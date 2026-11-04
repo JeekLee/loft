@@ -5,7 +5,7 @@ import { createWorld } from "@/entities/world";
 import { worldMessages as m } from "@/shared/api/mocks";
 
 import { createMapController } from "./map-controller";
-import { loadMap } from "./map-source";
+import { loadTestMap as loadMap } from "./testing/maps";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
@@ -108,30 +108,30 @@ describe("map controller: click/tap to move", () => {
 
 describe("map controller: interactions", () => {
   it("sits with E near a free seat, renders at the seat point, and E stands up", () => {
-    const { world, controller, cases } = setup({ x: 272, y: 176 });
+    const { world, controller, cases } = setup({ x: 272, y: 165 });
     expect(controller.hint()).toEqual({ kind: "seat", seatId: "53" });
     controller.interact();
     expect(cases().at(-1)).toBe("sit");
     world.receive(m.sit(b(2), "me", "53"));
-    expect(controller.selfView()).toMatchObject({ x: 272, y: 144, seatId: "53", facing: Facing.UP });
+    expect(controller.selfView()).toMatchObject({ x: 272, y: 137, seatId: "53", facing: Facing.UP });
     expect(controller.hint()).toEqual({ kind: "stand" });
     controller.interact();
     expect(cases().at(-1)).toBe("stand");
   });
 
   it("does not offer a seat someone else sits on", () => {
-    const { world, controller } = setup({ x: 272, y: 176 });
+    const { world, controller } = setup({ x: 272, y: 165 });
     world.receive(m.sit(b(2), "sol", "53"));
     expect(controller.hint()).not.toEqual({ kind: "seat", seatId: "53" });
   });
 
   it("moving off a seat stands up locally (the server stands up on the Move)", () => {
-    const { world, controller, frames, moves } = setup({ x: 272, y: 176 });
+    const { world, controller, frames, moves } = setup({ x: 272, y: 165 });
     controller.interact();
     world.receive(m.sit(b(2), "me", "53"));
     frames(10, { dx: 0, dy: 1 });
     expect(controller.selfView().seatId).toBe("");
-    expect(controller.selfView().y).toBeGreaterThan(144);
+    expect(controller.selfView().y).toBeGreaterThan(137);
     expect(moves()[0]).toMatchObject({ moving: true });
   });
 
@@ -149,6 +149,25 @@ describe("map controller: interactions", () => {
       controller.frame(16, { dx: 0, dy: 0 });
     }
     expect(notices).toEqual(["public-studio:1"]);
+  });
+
+  it("walking onto a door cell triggers it once (doors are walk-on triggers); placement on one does not", () => {
+    const { world, controller, frames, notices } = setup({ x: 112, y: 144 });
+    frames(30, { dx: 0, dy: -1 });
+    expect(notices).toEqual(["public-studio:2"]);
+    frames(30, { dx: 0, dy: -1 });
+    expect(notices).toEqual(["public-studio:2"]);
+    frames(30, { dx: 0, dy: 1 });
+    frames(30, { dx: 0, dy: -1 });
+    expect(notices).toEqual(["public-studio:2", "public-studio:2"]);
+
+    world.receive(m.snapshot({ seq: 9, selfUserId: "me", presences: [{ userId: "me", x: 40, y: 112 }] }));
+    controller.frame(16, { dx: 0, dy: 0 });
+    expect(world.store.getState().elevator.open).toBe(false);
+    frames(20, { dx: 1, dy: 0 });
+    expect(world.store.getState().elevator.open).toBe(false);
+    frames(30, { dx: -1, dy: 0 });
+    expect(world.store.getState().elevator.open).toBe(true);
   });
 
   it("a click on a far seat walks there and sits on arrival", () => {
@@ -171,7 +190,7 @@ describe("map controller: remote avatars", () => {
     expect(controller.remoteView("sol")?.x).toBeCloseTo(245);
 
     world.receive(m.sit(b(4), "sol", "52"));
-    expect(controller.remoteView("sol")).toMatchObject({ x: 240, y: 144, seatId: "52" });
+    expect(controller.remoteView("sol")).toMatchObject({ x: 240, y: 137, seatId: "52" });
   });
 
   it("forgets people who left", () => {

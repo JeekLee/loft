@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { avatarDepth, DEPTH, propDepth, seatedDepth } from "./depth";
 import type { MapProp } from "./map-format";
-import { loadMap } from "./map-source";
+import { loadTestMap as loadMap } from "./testing/maps";
 
 const prop = (over: Partial<MapProp>): MapProp => ({
   id: 1,
@@ -28,12 +28,15 @@ describe("depth (y sort by the feet line)", () => {
     expect(avatarDepth(100)).toBeLessThan(avatarDepth(101));
   });
 
-  it("keeps rugs under and wall/ceiling pieces behind every avatar, lights and labels above", () => {
+  it("follows M2a's layer order: tiles, rugs, wall pieces, y-sorted, lights, night tint, labels", () => {
+    expect(DEPTH.walls).toBeGreaterThan(DEPTH.floor);
+    expect(propDepth(prop({ kind: "underlay", bottom: 999 }))).toBeGreaterThan(DEPTH.walls);
     expect(propDepth(prop({ kind: "underlay", bottom: 999 }))).toBeLessThan(avatarDepth(0));
+    expect(propDepth(prop({ kind: "wall", bottom: 999 }))).toBeGreaterThan(propDepth(prop({ kind: "underlay" })));
     expect(propDepth(prop({ kind: "wall", bottom: 999 }))).toBeLessThan(avatarDepth(0));
-    expect(DEPTH.night).toBeGreaterThan(avatarDepth(10_000));
-    expect(DEPTH.light).toBeGreaterThan(DEPTH.night);
-    expect(DEPTH.labels).toBeGreaterThan(DEPTH.light);
+    expect(DEPTH.light).toBeGreaterThan(avatarDepth(10_000));
+    expect(DEPTH.night).toBeGreaterThan(DEPTH.light);
+    expect(DEPTH.labels).toBeGreaterThan(DEPTH.night);
   });
 
   it("draws a seated avatar just above its seat prop (hall-1f stools and booth)", async () => {

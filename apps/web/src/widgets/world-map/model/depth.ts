@@ -2,9 +2,9 @@ import type { MapModel, MapProp, MapSeat } from "./map-format";
 
 /**
  * Draw order. Avatars and standing props share one band sorted by their foot line (avatar feet y, prop bottom
- * edge: props are anchored bottom-left so the bottom edge is where their footprint meets the floor). Rugs stay
- * under avatars, wall-mounted and ceiling pieces behind them (packages/art/README.md "Props"). The night tone
- * and the lights cover the scene; name tags, bubbles and emotes stay readable above everything.
+ * edge: props are anchored bottom-left so the bottom edge is where their footprint meets the floor). M2a's
+ * binding layer order: tile layers, underlay props, wall-mounted / ceiling props, y-sorted props + avatars,
+ * the additive light layer, the night tint, then name tags and bubbles (readable above everything).
  */
 export const DEPTH = {
   floor: 0,
@@ -13,8 +13,8 @@ export const DEPTH = {
   wall: 3,
   shadow: 4,
   sorted: 1_000,
-  night: 100_000,
-  light: 100_001,
+  light: 100_000,
+  night: 100_001,
   labels: 200_000,
 } as const;
 

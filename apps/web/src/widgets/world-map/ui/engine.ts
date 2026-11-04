@@ -41,7 +41,17 @@ export type MapEngine = {
   destroy(): void;
 };
 
-export type MapStats = { frames: number; avgMs: number; p95Ms: number; maxMs: number; fps: number; avatars: number };
+/** Frame interval numbers, plus `workMs*` = time spent in the scene's own update per frame. */
+export type MapStats = {
+  frames: number;
+  avgMs: number;
+  p95Ms: number;
+  maxMs: number;
+  fps: number;
+  workAvgMs: number;
+  workP95Ms: number;
+  avatars: number;
+};
 
 const DIRECTIONS: Record<Facing, AvatarDirection> = {
   [Facing.UNSPECIFIED]: "down",
@@ -82,8 +92,10 @@ class WorldScene extends Phaser.Scene {
   private keyboard: ReturnType<typeof createKeyboard> | null = null;
   private unsubscribe: (() => void) | null = null;
   private lastHint = "";
-  private textResolution = 1;
+  /** Camera zoom: texts are sized in screen pixels (scale 1 / zoom), so tags stay 10 px at any zoom. */
+  private zoom = 1;
   readonly frameTimes: number[] = [];
+  readonly workTimes: number[] = [];
 
   constructor(options: MapEngineOptions) {
     super("world");
@@ -214,7 +226,18 @@ class WorldScene extends Phaser.Scene {
       const object = this.addTile(prop.gid, prop.x, prop.y, propDepth(prop), map);
       object?.setDisplaySize(prop.width, prop.height);
     }
-    // Night tone over the whole floor, then the lamps' glow on top of it (no light is baked into the art).
+    // Floor number on the floor template's sign plate (art ships it blank, R7).
+    const floor = this.options.world.store.getState().floor;
+    for (const plate of map.floorLabels) {
+      if (!floor) break;
+      const label = this.makeText(10, { color: color.text.DEFAULT })
+        .setText(String(floor.number))
+        .setOrigin(0.5, 0.5)
+        .setPosition(plate.x + plate.width / 2, plate.y + plate.height / 2)
+        .setDepth(DEPTH.wall + 0.5);
+      this.mapObjects.push(label);
+    }
+    // Lamps' glow (additive, no light is baked into the art), then the night tint over the floor (M2a order).
     const night = this.add
       .rectangle(0, 0, map.widthPx, map.heightPx, hex(color.bg), NIGHT_ALPHA)
       .setOrigin(0, 0)
@@ -241,12 +264,12 @@ class WorldScene extends Phaser.Scene {
     camera.setZoom(zoom);
     camera.setBounds(0, 0, map.widthPx, map.heightPx);
     camera.setRoundPixels(true);
-    const resolution = zoom * (window.devicePixelRatio || 1);
-    if (resolution !== this.textResolution) {
-      this.textResolution = resolution;
+    if (zoom !== this.zoom) {
+      this.zoom = zoom;
       for (const avatar of this.avatars.values()) {
-        for (const text of [avatar.label, avatar.bubble, avatar.emote]) text.setResolution(resolution);
+        for (const text of [avatar.label, avatar.bubble, avatar.emote]) text.setScale(1 / zoom);
       }
+      for (const object of this.mapObjects) if (object instanceof Phaser.GameObjects.Text) object.setScale(1 / zoom);
     }
   }
 
@@ -280,30 +303,32 @@ class WorldScene extends Phaser.Scene {
     return promise;
   }
 
+  /** A text sized in screen pixels (`fontSize` px whatever the zoom). */
   private makeText(fontSize: number, style: Phaser.Types.GameObjects.Text.TextStyle = {}) {
     return this.add
       .text(0, 0, "", {
         fontFamily: "Galmuri9, Pretendard Variable, sans-serif",
         fontSize: `${fontSize}px`,
         color: color.text.DEFAULT,
-        resolution: this.textResolution,
+        resolution: window.devicePixelRatio || 1,
         ...style,
       })
-      .setOrigin(0.5, 1);
+      .setOrigin(0.5, 1)
+      .setScale(1 / this.zoom);
   }
 
   private createAvatar(userId: string): AvatarObjects {
     const shadow = this.add.ellipse(0, 0, 18, 6, 0x000000, 0.35).setDepth(DEPTH.shadow);
     const sprite = this.add.image(0, 0, "__MISSING").setVisible(false);
     const label = this.makeText(10, { stroke: color.bg, strokeThickness: 3 });
-    const bubble = this.makeText(9, {
+    const bubble = this.makeText(12, {
       fontFamily: "Pretendard Variable, sans-serif",
       backgroundColor: color.surface.raised,
-      padding: { x: 4, y: 2 },
-      wordWrap: { width: 120, useAdvancedWrap: true },
+      padding: { x: 6, y: 3 },
+      wordWrap: { width: 180, useAdvancedWrap: true },
       align: "center",
     }).setVisible(false);
-    const emote = this.makeText(14).setVisible(false);
+    const emote = this.makeText(20).setVisible(false);
     let phase = 0;
     for (const ch of userId) phase = (phase * 31 + ch.charCodeAt(0)) % 997;
     return { sprite, shadow, label, bubble, bubbleId: 0, emote, emoteId: 0, phase };
@@ -323,6 +348,13 @@ class WorldScene extends Phaser.Scene {
   override update(time: number, delta: number) {
     this.frameTimes.push(delta);
     if (this.frameTimes.length > 600) this.frameTimes.shift();
+    const started = performance.now();
+    this.updateScene(time, delta);
+    this.workTimes.push(performance.now() - started);
+    if (this.workTimes.length > 600) this.workTimes.shift();
+  }
+
+  private updateScene(time: number, delta: number) {
     const controller = this.controller;
     const map = this.map;
     const manifest = this.manifest;
@@ -381,7 +413,7 @@ class WorldScene extends Phaser.Scene {
       avatar.shadow.setPosition(x, y - 1).setVisible(!seat).setDepth(depth - 0.01);
 
       // Name tag (name only, no #tag), then the bubble and the emote above the head.
-      let top = y - (anchor.feet.y - anchor.head.y) - 5;
+      let top = y - (anchor.feet.y - anchor.head.y) - 4;
       avatar.label.setText(person.name).setPosition(x, top).setDepth(labelDepth(y));
       top -= avatar.label.displayHeight + 1;
       const bubble = state.bubbles[person.userId];
@@ -409,14 +441,20 @@ class WorldScene extends Phaser.Scene {
   }
 
   stats(): MapStats {
-    const times = [...this.frameTimes].sort((a, b) => a - b);
-    const avg = times.reduce((sum, t) => sum + t, 0) / Math.max(times.length, 1);
+    const sorted = (list: number[]) => [...list].sort((a, b) => a - b);
+    const mean = (list: number[]) => list.reduce((sum, t) => sum + t, 0) / Math.max(list.length, 1);
+    const p95 = (list: number[]) => list[Math.floor(list.length * 0.95)] ?? 0;
+    const times = sorted(this.frameTimes);
+    const work = sorted(this.workTimes);
+    const avg = mean(times);
     return {
       frames: times.length,
       avgMs: avg,
-      p95Ms: times[Math.floor(times.length * 0.95)] ?? 0,
+      p95Ms: p95(times),
       maxMs: times.at(-1) ?? 0,
       fps: avg > 0 ? 1000 / avg : 0,
+      workAvgMs: mean(work),
+      workP95Ms: p95(work),
       avatars: this.avatars.size,
     };
   }
