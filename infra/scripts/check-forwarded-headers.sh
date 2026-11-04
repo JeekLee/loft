@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks which forwarding headers the web image's nginx sends upstream, whatever the client sends.
-# Runs the image against an echo upstream (aliased `server`) on a throwaway network, so it needs no
-# database or Spring server and never touches a running stack.
+# Runs the image against a Node echo/WebSocket upstream (aliased `server`) on a throwaway network, so it needs
+# no database, Spring server or login and never touches a running stack.
 #   bash infra/scripts/check-forwarded-headers.sh [web-image]   (default: loft-web:local)
 set -euo pipefail
 
@@ -18,19 +18,40 @@ cleanup() {
 tmp="$(mktemp -d)"
 trap cleanup EXIT
 
-cat >"$tmp/echo.conf" <<'NGINX'
-server {
-  listen 8080;
-  location / {
-    default_type text/plain;
-    return 200 "host=$http_host\nxfh=$http_x_forwarded_host\nxfp=$http_x_forwarded_proto\nxff=$http_x_forwarded_for\nxri=$http_x_real_ip\nforwarded=$http_forwarded\nprefix=$http_x_forwarded_prefix\nport=$http_x_forwarded_port\nssl=$http_x_forwarded_ssl\nupgrade=$http_upgrade\n";
+# Upstream (aliased `server`, port 8080): echoes the forwarding headers it received, and completes a real
+# WebSocket handshake (101 + Sec-WebSocket-Accept) when Upgrade/Connection arrive, so /ws proxying is proven
+# end to end without a Spring server or a login.
+cat >"$tmp/upstream.mjs" <<'NODE'
+import { createHash } from "node:crypto";
+import { createServer } from "node:http";
+
+const h = (headers, name) => headers[name] ?? "";
+const fields = [["host", "host"], ["xfh", "x-forwarded-host"], ["xfp", "x-forwarded-proto"],
+  ["xff", "x-forwarded-for"], ["xri", "x-real-ip"], ["forwarded", "forwarded"], ["prefix", "x-forwarded-prefix"],
+  ["port", "x-forwarded-port"], ["ssl", "x-forwarded-ssl"], ["upgrade", "upgrade"]];
+const echo = (headers) => fields.map(([label, name]) => `${label}=${h(headers, name)}`).join("\n") + "\n";
+
+const server = createServer((req, res) => {
+  res.writeHead(200, { "content-type": "text/plain" });
+  res.end(echo(req.headers));
+});
+// Node emits `upgrade` only when both Upgrade and Connection: upgrade reached it.
+server.on("upgrade", (req, socket) => {
+  const key = h(req.headers, "sec-websocket-key");
+  if (req.url === "/ws" && key) {
+    const accept = createHash("sha1").update(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
+    socket.end(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  } else {
+    const body = echo(req.headers);
+    socket.end(`HTTP/1.1 200 OK\r\ncontent-type: text/plain\r\ncontent-length: ${Buffer.byteLength(body)}\r\nconnection: close\r\n\r\n${body}`);
   }
-}
-NGINX
+});
+server.listen(8080);
+NODE
 
 docker network create "$tag" >/dev/null
 docker run -d --name "$tag-echo" --network "$tag" --network-alias server \
-  -v "$tmp/echo.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine >/dev/null
+  -v "$tmp/upstream.mjs:/upstream.mjs:ro" node:24-alpine node /upstream.mjs >/dev/null
 docker run -d --name "$tag-web" --network "$tag" -p "127.0.0.1:$port:80" "$image" >/dev/null
 for _ in $(seq 1 30); do
   curl -sf -o /dev/null "http://127.0.0.1:$port/api/ready" && break
@@ -77,9 +98,13 @@ expect tunnel "$body" "forwarded="
 expect tunnel "$body" "prefix="
 expect tunnel "$body" "port="
 
-# Only /ws forwards Upgrade.
-body="$(curl -s -H 'Upgrade: websocket' -H 'Connection: Upgrade' "http://127.0.0.1:$port/ws")"
-expect ws "$body" "upgrade=websocket"
+# Only /ws forwards Upgrade/Connection, and a real handshake through nginx ends in 101 with the upstream's
+# Sec-WebSocket-Accept (RFC 6455 sample key -> s3pPLMBiTxaQ9kYGzzhZRbK+xOo=).
+ws_headers="$(curl -s -o /dev/null -D - --max-time 5 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+  -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "http://127.0.0.1:$port/ws" | tr -d '\r' || true)"
+expect ws "$(head -n 1 <<<"$ws_headers" | cut -d' ' -f2)" "101"
+expect ws "$(grep -i '^sec-websocket-accept:' <<<"$ws_headers" | sed 's/^[^:]*: */sec-websocket-accept: /')" \
+  "sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
 
 if [ "$failures" -gt 0 ]; then
   echo "check-forwarded-headers: $failures check(s) failed" >&2

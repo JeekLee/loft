@@ -4,7 +4,8 @@
 # Starts a throwaway PostgreSQL container (random 127.0.0.1 port, removed on exit), builds the server
 # jar, then runs apps/web/playwright.live.config.ts, which starts the server under the `e2e` Spring profile
 # (POST /api/dev/login instead of Google) and Vite, each on a free 127.0.0.1 port (override with
-# LOFT_E2E_SERVER_PORT / LOFT_E2E_WEB_PORT). Needs Docker, Java 21, Node 24.
+# LOFT_E2E_SERVER_PORT / LOFT_E2E_WEB_PORT). LOFT_E2E_SERVER_LOGS=1 shows the server log. Needs Docker, Java 21,
+# Node 24.
 # Touches neither `pnpm dev` (8080/5173, infra/.env) nor production.
 set -euo pipefail
 
@@ -19,15 +20,17 @@ docker run -d --rm --name "$container" \
   -e POSTGRES_DB=loft -e POSTGRES_USER=loft -e POSTGRES_PASSWORD=loft \
   -p 127.0.0.1::5432 postgres:17 >/dev/null
 for _ in $(seq 1 60); do
-  docker exec "$container" pg_isready -U loft -d loft -q 2>/dev/null && break
+  # Over TCP: the image's init-phase server listens on the Unix socket only, then restarts.
+  docker exec "$container" pg_isready -h 127.0.0.1 -U loft -d loft -q 2>/dev/null && break
   sleep 1
 done
-docker exec "$container" pg_isready -U loft -d loft -q || { echo "e2e-live: PostgreSQL did not start" >&2; exit 1; }
+docker exec "$container" pg_isready -h 127.0.0.1 -U loft -d loft -q || { echo "e2e-live: PostgreSQL did not start" >&2; exit 1; }
 db_port="$(docker port "$container" 5432/tcp | head -n 1 | sed 's/.*://')"
 
 echo "e2e-live: building the server jar..."
 (cd "$root/apps/server" && ./gradlew --console=plain -q :api:bootJar)
-jar="$(find "$root/apps/server/api/build/libs" -name 'loft-api*.jar' ! -name '*-plain.jar' | head -n 1)"
+# The jar bootJar just wrote (newest), never a leftover from an older version name.
+jar="$(ls -t "$root"/apps/server/api/build/libs/loft-api*.jar 2>/dev/null | grep -v -- '-plain\.jar$' | head -n 1 || true)"
 [ -n "$jar" ] || { echo "e2e-live: server jar not found under apps/server/api/build/libs" >&2; exit 1; }
 
 free_port() { node -e 'const s=require("node:net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
