@@ -58,7 +58,9 @@ expect_security_headers() {
     "x-frame-options: DENY" \
     "referrer-policy: strict-origin-when-cross-origin" \
     "content-security-policy: default-src 'self'" \
-    "wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com;" \
+    "wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com" \
+    "media-src 'self' blob: https://ax4yxkqaarae.objectstorage.ap-chuncheon-1.oci.customer-oci.com;" \
+    "frame-src https://www.youtube-nocookie.com;" \
     "frame-ancestors 'none'"; do
     # Exactly one copy: nginx owns these headers and hides Spring Security's.
     [ "$(grep -ciF -- "$h" <<<"$headers")" = 1 ] && pass "$path has '$h'" || fail "$path: '$h' missing or duplicated"
