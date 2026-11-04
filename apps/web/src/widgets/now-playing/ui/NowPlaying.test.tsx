@@ -1,0 +1,245 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
+
+import {
+  type PlaybackItem,
+  PlaybackProvider,
+  type PlaybackSession,
+  type PlaybackStoreState,
+  type PlayerStatus,
+} from "@/entities/playback";
+import { type Viewer, viewerQueryKey } from "@/entities/viewer";
+import { createWorld, WorldProvider } from "@/entities/world";
+import { mockViewers, worldMessages as m } from "@/shared/api/mocks";
+import { t } from "@/shared/lib/i18n";
+
+import { NowPlaying } from "./NowPlaying";
+
+vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
+
+const server = setupServer();
+const requests: string[] = [];
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  server.events.on("request:start", ({ request }) => {
+    requests.push(`${request.method} ${new URL(request.url).pathname}`);
+  });
+});
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  requests.length = 0;
+  vi.useRealTimers();
+});
+afterAll(() => server.close());
+
+const ME = mockViewers.onboarded();
+const START = 1_000_000;
+
+const item = (over: Partial<PlaybackItem> = {}): PlaybackItem => ({
+  itemId: "item-1",
+  source: "YOUTUBE",
+  sourceRef: "dQw4w9WgXcQ",
+  title: "밤의 노래",
+  durationMs: 213_000,
+  thumbnailUrl: null,
+  addedBy: { userId: ME.id, name: "루나" },
+  perform: false,
+  lyrics: "NONE",
+  hasCover: false,
+  ...over,
+});
+
+function fakeSession(nowPlaying: PlaybackItem | null, player: PlayerStatus = "playing") {
+  const store = createStore<PlaybackStoreState>()(() => ({
+    channelId: "studio:public-1",
+    state:
+      nowPlaying === null
+        ? null
+        : {
+            channelId: "studio:public-1",
+            version: 1n,
+            nowPlaying: { item: nowPlaying, startedAtServerMs: START, delayMs: 0 },
+            upcoming: [],
+            listenerDelayMs: 500,
+          },
+    player,
+    volume: 0.8,
+    hallVolume: 0.3,
+    hallMuted: false,
+  }));
+  return {
+    store,
+    mountVideo: vi.fn(),
+    analyser: vi.fn(() => null),
+    setVolume: vi.fn((v: number) => store.setState({ volume: v })),
+  } as unknown as PlaybackSession & { mountVideo: ReturnType<typeof vi.fn>; setVolume: ReturnType<typeof vi.fn> };
+}
+
+function setup({
+  nowPlaying = item(),
+  player = "playing" as PlayerStatus,
+  viewer = ME as Viewer,
+  ownerUserId = "",
+  clock = { now: START + 30_000 },
+}: {
+  nowPlaying?: PlaybackItem | null;
+  player?: PlayerStatus;
+  viewer?: Viewer;
+  ownerUserId?: string;
+  clock?: { now: number };
+} = {}) {
+  const world = createWorld({ now: () => 0 });
+  world.connected(() => {});
+  world.receive(
+    m.studioEntered({
+      studio: { studioId: "public-1", name: "공개 작업실 1", floorId: "1", slot: 1, ownerUserId },
+      seq: 1,
+      selfUserId: viewer.id,
+      presences: [{ userId: viewer.id, displayName: "루나", tag: "1234" }],
+    }),
+  );
+  const session = fakeSession(nowPlaying, player);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient.setQueryData(viewerQueryKey, viewer);
+  render(
+    <QueryClientProvider client={queryClient}>
+      <WorldProvider world={world}>
+        <PlaybackProvider playback={session}>
+          <NowPlaying now={() => clock.now} />
+        </PlaybackProvider>
+      </WorldProvider>
+    </QueryClientProvider>,
+  );
+  return { session, clock };
+}
+
+const region = () => screen.getByRole("region", { name: t("playback.nowPlaying.region") });
+
+describe("NowPlaying", () => {
+  it("says the queue is empty when nothing plays", () => {
+    setup({ nowPlaying: null });
+    expect(within(region()).getByText(t("playback.nowPlaying.empty"))).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /건너뛰기/u })).toBeNull();
+  });
+
+  it("YouTube: mounts the player in a visible ≥ 200 px container and shows title, adder and m:ss / m:ss", () => {
+    const { session } = setup();
+    const video = screen.getByRole("region", { name: t("playback.nowPlaying.video", { title: "밤의 노래" }) });
+    expect(session.mountVideo).toHaveBeenCalledWith(video);
+    expect(video.className).toContain("min-h-video");
+    expect(within(region()).getByText("밤의 노래")).toBeTruthy();
+    expect(within(region()).getByText(t("playback.nowPlaying.addedBy", { name: "루나" }))).toBeTruthy();
+    expect(within(region()).getByText("0:30 / 3:33")).toBeTruthy();
+    const bar = screen.getByRole("progressbar", { name: t("playback.nowPlaying.progress") });
+    expect(bar.getAttribute("value")).toBe("30000");
+    expect(bar.getAttribute("max")).toBe("213000");
+  });
+
+  it("releases the video container when it unmounts", () => {
+    const { session } = setup();
+    cleanup();
+    expect(session.mountVideo).toHaveBeenLastCalledWith(null);
+  });
+
+  it("advances the progress with the clock", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const { clock } = setup();
+    clock.now += 53_000;
+    act(() => vi.advanceTimersByTime(500));
+    expect(within(region()).getByText("1:23 / 3:33")).toBeTruthy();
+  });
+
+  it("public studio: skip only for the adder and admins", () => {
+    setup({ nowPlaying: item({ addedBy: { userId: "someone-else", name: "솔" } }) });
+    expect(screen.queryByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: "밤의 노래" }) })).toBeNull();
+    cleanup();
+    setup({ nowPlaying: item({ addedBy: { userId: "someone-else", name: "솔" } }), viewer: mockViewers.admin() });
+    expect(screen.getByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: "밤의 노래" }) })).toBeTruthy();
+  });
+
+  it("allocated studio: anyone inside may skip; the click posts the current item", async () => {
+    let body: unknown = null;
+    server.use(
+      http.post("*/api/studios/public-1/playback/skip", async ({ request }) => {
+        body = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    setup({ nowPlaying: item({ addedBy: { userId: "someone-else", name: "솔" } }), ownerUserId: "owner-1" });
+    fireEvent.click(screen.getByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: "밤의 노래" }) }));
+    await waitFor(() => expect(body).toEqual({ itemId: "item-1" }));
+  });
+
+  it("shows a refused skip inline", async () => {
+    server.use(
+      http.post("*/api/studios/public-1/playback/skip", () =>
+        HttpResponse.json({ code: "COM-429", message: "x", timestamp: "" }, { status: 429 }),
+      ),
+    );
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: "밤의 노래" }) }));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("playback.error.tooMany"));
+  });
+
+  it("the volume slider starts at the stored 80 % and sets the session's volume", () => {
+    const { session } = setup();
+    const slider = screen.getByRole("slider", { name: t("playback.nowPlaying.volume") }) as HTMLInputElement;
+    expect(slider.value).toBe("80");
+    fireEvent.change(slider, { target: { value: "50" } });
+    expect(session.setVolume).toHaveBeenCalledWith(0.5);
+  });
+
+  it("an unplayable song says so", () => {
+    setup({ player: "unplayable" });
+    expect(within(region()).getByText(t("playback.nowPlaying.unplayable"))).toBeTruthy();
+  });
+
+  it("mp3 with a cover and LRC lyrics: the cover, and the current line follows the position", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    server.use(
+      http.get("*/api/playback/items/item-1/media", () =>
+        HttpResponse.json({
+          audioUrl: "/a.mp3",
+          coverUrl: "/cover.jpg",
+          lyrics: "[00:10]첫 줄\n[00:31]둘째 줄\n[00:50]셋째 줄",
+          lyricsKind: "LRC",
+          expiresAt: "2026-11-05T01:00:00Z",
+        }),
+      ),
+    );
+    const { clock } = setup({ nowPlaying: item({ source: "UPLOAD", sourceRef: "up-1", lyrics: "LRC", hasCover: true }) });
+    const cover = await screen.findByRole("img", { name: t("playback.nowPlaying.cover", { title: "밤의 노래" }) });
+    expect(cover.getAttribute("src")).toBe("/cover.jpg");
+    const current = () => screen.getByRole("list", { name: t("playback.nowPlaying.lyrics") }).querySelector('[aria-current="true"]');
+    expect(current()?.textContent).toBe("첫 줄");
+    clock.now += 2000;
+    act(() => vi.advanceTimersByTime(500));
+    expect(current()?.textContent).toBe("둘째 줄");
+    expect(screen.queryByRole("region", { name: /YouTube/u })).toBeNull();
+  });
+
+  it("mp3 with text lyrics: a scrolling lyrics box", async () => {
+    server.use(
+      http.get("*/api/playback/items/item-1/media", () =>
+        HttpResponse.json({ audioUrl: "/a.mp3", coverUrl: null, lyrics: "한 줄\n두 줄", lyricsKind: "TEXT", expiresAt: "2026-11-05T01:00:00Z" }),
+      ),
+    );
+    setup({ nowPlaying: item({ source: "UPLOAD", lyrics: "TEXT" }) });
+    const box = await screen.findByRole("region", { name: t("playback.nowPlaying.lyrics") });
+    expect(box.textContent).toContain("한 줄");
+    expect(screen.getByTestId("lp-art")).toBeTruthy();
+  });
+
+  it("mp3 without lyrics or cover: the LP art and a decorative visualizer (no analyser), no media request", () => {
+    setup({ nowPlaying: item({ source: "UPLOAD", lyrics: "NONE", hasCover: false }) });
+    expect(screen.getByTestId("lp-art")).toBeTruthy();
+    expect(screen.getByTestId("visualizer").getAttribute("data-mode")).toBe("decorative");
+    expect(requests).toEqual([]);
+  });
+});

@@ -557,7 +557,8 @@
       "volume": "볼륨",
       "video": "YouTube 영상: {{title}}",
       "cover": "{{title}} 커버",
-      "lyrics": "가사"
+      "lyrics": "가사",
+      "instrumental": "♪"
     },
     "queue": {
       "tab": "큐",
