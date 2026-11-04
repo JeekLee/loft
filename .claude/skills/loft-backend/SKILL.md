@@ -17,7 +17,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 - 서버 인스턴스는 하나. 실시간 상태는 메모리, 큐·계정처럼 남아야 하는 것만 DB. (`docs/adr/0002-single-instance-in-memory-authority.md`)
 - PostgreSQL + JPA + Flyway.
 - 인증: Spring Security OAuth2 Client(Google 만), 세션 쿠키.
-- LiveKit: LiveKit 서버 SDK(JVM)로 입장 토큰 발급과 구독 권한 관리.
+- LiveKit: LiveKit 서버 SDK(JVM)로 입장 토큰 서명과 탈퇴한 계정의 `RemoveParticipant`. 구독 권한은 발화자 브라우저가 건다(ADR-0014).
 - 업로드: OCI Object Storage(S3 호환)에 서명된 URL 로 브라우저가 직접 올린다.
 
 ## 구조
