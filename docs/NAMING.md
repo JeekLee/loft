@@ -41,7 +41,7 @@
 - 도메인 모델은 불변 record. 상태 변경 메서드는 동사 이름에 새 인스턴스를 돌려준다(`User.recordLogin`, `promoteToAdmin`, `changeNickname`). `set*` 이름은 쓰지 않는다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`).
 - BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 8개만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
 - ID 값 객체: `<애그리거트>Id`(`StudioId`, `UserId` …). JSON 에서는 문자열.
-- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN`·`WLD` 외에는 초안):
+- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN`·`WLD`·`MOD` 외에는 초안):
 
   | BC | 접두어 |
   |---|---|
@@ -59,11 +59,12 @@
 
   | 코드 | HTTP | 뜻 | 쓰는 곳 |
   |---|---|---|---|
-  | `COM-400` | 400 | 요청 형식 오류(본문 누락, 빈 값 검증 실패 등) | `PUT /api/me/nickname` 에 `name` 없음, 깨진 WebSocket 프레임 응답 |
+  | `COM-400` | 400 | 요청 형식 오류(본문 누락, 빈 값 검증 실패, 형식이 틀린 경로·쿼리 값 등) | `PUT /api/me/nickname` 에 `name` 없음, UUID 가 아닌 `userId`, `GET /api/admin/reports` 의 `limit` 이 1–100 밖, 깨진 WebSocket 프레임 응답 |
   | `COM-401` | 401 | 로그인 필요 | 익명 `/api/**`·`/ws`(리다이렉트 아님), 탈퇴한 사용자의 남은 세션, 익명의 메서드 보안 거부, 운영의 익명 `/v3/api-docs`·`POST /api/dev/login` |
   | `COM-403` | 403 | 권한 없음 | CSRF 토큰 누락·불일치, 로그인한 사용자의 권한 부족 |
   | `COM-404` | 404 | 없는 경로·자원 | 로그인한 사용자의 운영 `/v3/api-docs`·`POST /api/dev/login` |
   | `COM-409` | 409 | 현재 상태와 충돌. **재시도하면 풀릴 수 있는 동시성 충돌**에 쓴다 | 같은 사용자의 동시 저장(낙관적 잠금 `@Version`), 닉네임 태그 배정이 재시도 뒤에도 충돌. 로그인 중이면 `/login?error=server_error`(KI-007) |
+  | `COM-429` | 429 | 속도 제한(사용자 단위 슬라이딩 윈도, 판정 R11). `Retry-After` 헤더(초, 올림)를 함께 보낸다. 어노테이션 `@RateLimited(key, permits, windowSeconds)`, 같은 `key` 는 한 예산을 나눠 쓴다 | `PUT /api/me/nickname` 5/분, `PUT /api/me/avatar` 20/분, `PUT`·`DELETE /api/me/blocks/{userId}` 합쳐 20/분, `POST /api/reports` 5/10분 |
   | `COM-500` | 500 | 예상하지 못한 서버 오류(내부 메시지 노출 없음) | 전역 |
   | `IDN-001` | 400 | 닉네임 형식 오류(길이 2–12, 허용 문자) | `PUT /api/me/nickname`, `POST /api/dev/login` |
   | `IDN-002` | 400 | 예약어 닉네임(`admin`, `관리자` 등, 대소문자·공백 무시) | 같음 |
@@ -71,6 +72,13 @@
   | `IDN-004` | 403 | 온보딩(닉네임 + 아바타) 전이라 허용 목록 밖의 `/api/**`·`/ws` 를 못 씀 | `OnboardingGuardFilter`, WebSocket 핸드셰이크 |
   | `IDN-005` | 404 | 사용자 없음 | `AccountService.get`(세션은 있는데 계정이 지워진 경우는 가드가 먼저 401) |
   | `IDN-006` | 400 | 아바타 외형 id 가 매니페스트(`avatar-manifest.json`)의 그 축 옵션에 없음 | `PUT /api/me/avatar` |
+  | `MOD-001` | 400 | 자기 자신을 차단·해제하려 함 | `PUT`·`DELETE /api/me/blocks/{userId}` |
+  | `MOD-002` | 404 | 대상 사용자 없음(없는 id 또는 탈퇴) | `PUT /api/me/blocks/{userId}`, `POST /api/reports` |
+  | `MOD-003` | 409 | 이미 200명을 차단 중(같은 사람을 다시 차단하는 것은 성공) | `PUT /api/me/blocks/{userId}` |
+  | `MOD-004` | 400 | 자기 자신을 신고 | `POST /api/reports` |
+  | `MOD-005` | 400 | 사유가 `OTHER` 인데 설명이 없음(공백만 포함) | `POST /api/reports` |
+  | `MOD-006` | 400 | 신고 설명이 500자(코드 포인트)를 넘음 | `POST /api/reports` |
+  | `MOD-007` | 400 | 이전 페이지가 준 것이 아닌 커서 | `GET /api/admin/reports` |
   | `WLD-001` | 409 | 건물 정원(50명, 유예 중인 사람 포함)이 찼다 | `JoinWorld` (소켓은 열린 채 입장 안 됨, R9) |
   | `WLD-002` | 400 | 월드에 입장하지 않았거나 이 연결이 그 사용자의 현재 연결이 아니다 | 입장 전·교체된 탭의 월드 명령 |
   | `WLD-003` | 400 | 말풍선이 공백 제거 후 1–80 코드 포인트가 아니다 | `SendChat` |
@@ -93,6 +101,7 @@
 
 - identity 용어: 계정 `User`(`UserId`, UUID v7 문자열), 역할 `Role`(`USER`, `ADMIN`), 닉네임 `Nickname` = 이름 `NicknameName`(정규화 값 `value()`, 비교 키 `key()`) + 태그 `NicknameTag`(4자리 `0000`–`9999`), 표기 `display` = `이름#1234`. 웹에서 로그인한 사람은 `viewer`(`entities/viewer`), 전체 표기 컴포넌트는 `DisplayName`. 온보딩 = 첫 로그인 뒤 닉네임, 그다음 아바타를 정하는 것(`OnboardingStep` `NICKNAME` → `AVATAR` → `COMPLETE`, 둘 다 끝나면 `onboarded()`). 아바타 외형 `AvatarAppearance`(축 `skin`, `hairStyle`, `hairColor`, `outfit`, `accessory`, id 는 매니페스트 문자열).
 - studio 용어: 작업실 `Studio`(`StudioId`: 분양마다 새 UUID v7 문자열, 공개 작업실은 고정 `public-1`·`public-2`), 종류 `StudioKind`(`PUBLIC`, `ALLOCATED`), 상태 `StudioStatus`(`ALLOCATED` = 쓰는 중(공개 작업실 포함), `REVOKED` 회수, `RETURNED` 반납), 신청 `StudioApplication`(`ApplicationId`, `ApplicationStatus` `PENDING`→`APPROVED`|`REJECTED`), 알림 `StudioNotice`(`NoticeId`, `NoticeKind` `APPROVED`·`REJECTED`·`REVOKED`), 층 `FloorNumber`(1층은 고정, 분양 층은 2층부터), 칸 `SlotNumber`(1–4), 위치 `FloorSlot`(예: "3층 2호"), 값 `StudioName`·`StudioIntro`·`Reason`·`StudioPassword`(평문, `toString` 가림), 잠금 판(版) `lockVersion`(잠금·풀기·회수·반납마다 1 증가, 들어가기 허가가 맞춰 보는 값). studio 쪽 사용자 id 는 `MemberId`(identity `UserId` 의 문자열 값; studio-domain 은 identity 타입을 import 하지 않는다). 목록 갱신 이벤트 `StudioRenamed`, `StudioLockChanged`.
+- moderation 용어: 차단 `Block`(차단한 사람 `blocker`, 차단당한 사람 `blocked`, 양방향 쌍 `BlockedPair`), 신고 `Report`(`ReportId`, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 `detail`, 맥락 `ReportContext`), moderation 쪽 사용자 id `MemberId`. 이벤트 `UserBlocked`, `UserUnblocked`. 기능 플래그 `loft.features.voice`(판정 R17).
 - enum 은 `EnumType.STRING` 으로만 저장한다.
 
 **프로토콜**

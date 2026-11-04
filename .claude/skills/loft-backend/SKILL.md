@@ -73,7 +73,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
 ## 예외와 API
 
-- 공통 예외 계층: `AbstractException` + HTTP 타입별 6종, BC 별 에러 코드 enum(`STU-001` 등) + `ExceptionCreator`. 응답 본문 형식 통일. 4xx 는 `warn`, 5xx 만 `error` 로그. `[playground ADR-11, pfplay-platform]`
+- 공통 예외 계층: `AbstractException` + HTTP 타입별 7종(429 `TooManyRequestsException` 포함), BC 별 에러 코드 enum(`STU-001` 등) + `ExceptionCreator`. 응답 본문 형식 통일. 4xx 는 `warn`, 5xx 만 `error` 로그. `[playground ADR-11, pfplay-platform]`
   - 위치: `shared-kernel` 의 `com.jeeklee.loft.shared.exception`(`ErrorCode`, `ErrorType`, `AbstractException`, `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ConflictException`, `InternalServerException`, `TooManyRequestsException`(429, M4), `ExceptionCreator`, `CommonErrorCode`). 핸들러는 `api` 의 `com.jeeklee.loft.api.error.GlobalExceptionHandler`.
   - 새 BC 는 `enum XxxErrorCode implements ErrorCode` 를 만들고 `throw ExceptionCreator.create(XxxErrorCode.Y)` 로 던진다.
   - 에러 코드 형식 `<BC 3글자>-<3자리>`(예: `STU-001`). 공통은 `COM-`.
@@ -95,6 +95,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - 아바타 외형 id 의 유일한 출처는 M2a 의 `apps/web/public/assets/art/avatar/avatar-manifest.json` 이다. `identity-infra` 빌드가 그 파일을 클래스패스 `loft/avatar/avatar-manifest.json` 으로 복사하고(`processResources`, Docker 빌드도 같은 파일을 복사), `ManifestAvatarCatalog`(포트 `AvatarCatalog`)가 읽는다. id 를 손으로 나열하지 않는다. 부트 jar 에 들어갔는지는 `:runnable:server:verifyBootJarAvatarManifest`(`check`)가 본다. 저장할 때만 검증하고(없는 id → 400 `IDN-006`), 읽을 때는 `AvatarService.resolve` 로 매니페스트에서 사라진 id 를 축별 기본값으로 바꾼다(500 금지, 판정 R11). 외형을 읽는 쪽(Viewer, 월드 입장)은 `AvatarService.appearanceOf`/`resolve` 를 거친다. 바뀌면 `AvatarService.set` 이 저장 커밋 뒤 `AvatarChangedEvent(userId, appearance)` 를 한 번 낸다(같은 외형 재설정·실패 제외, 받는 법은 닉네임 이벤트와 같다).
   - 계정 삭제 같은 "사용자 전체" 정리는 `UserDeletedEvent` 를 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(세션 행 삭제 `AccountSessionsRevoker`, 소켓 4401 닫기 `api.realtime.RealtimeLoginRevocation`).
   - 통합 테스트 PostgreSQL 은 `max_connections=300`(`support/TestContainersConfig`). 캐시된 Spring 테스트 컨텍스트마다 Hikari 풀(10)을 잡기 때문이다. `@MockitoBean`·프로필·속성이 다른 IT 를 늘리면 컨텍스트가 늘어난다. 가능하면 기존 구성을 재사용한다(KI-008).
+- HTTP 속도 제한은 컨트롤러(또는 `XxxApi`) 메서드에 `@RateLimited(key, permits, windowSeconds)`(`shared.ratelimit`) 하나로 건다. 집행은 조립 루트 `api.config.RateLimitInterceptor`(사용자 단위 슬라이딩 윈도, 주입한 `Clock`, 키 수 상한) → `429 COM-429` + `Retry-After`, OpenAPI 의 429 응답은 `OpenApiConfig` 가 자동으로 붙인다. 같은 `key` 는 한 예산을 나눈다(판정 R11). 직접 세는 코드를 새로 만들지 않는다.
 - 시간은 모두 주입한 `java.time.Clock` 으로 다룬다(`com.jeeklee.loft.api.config.ClockConfig` 의 빈). `Instant.now()`, `LocalDateTime.now()`, `System.currentTimeMillis()` 를 직접 부르지 않는다. 테스트는 `Clock.fixed(...)` 를 주입한다. `[pfplay-platform]`
 - Actuator(헬스, 메트릭)를 처음부터 켠다. 노출은 기본(운영) `health` 만, `dev` 프로필(`application-dev.yml`, `pnpm dev:server` 가 `SPRING_PROFILES_ACTIVE=dev`)에서 `health,info,metrics`. `[pfplay-platform: 없음]` `[M0 final review minor 1]`
 - 설정 기본값은 운영에 안전한 쪽으로 둔다. 개발용 값(Vite 출처 `http://localhost:5173` 등)은 `dev` 프로필에만 둔다. 예: `loft.realtime.allowed-origins` 기본값은 비어 있다(같은 출처만). `[M0 final review I2]`
