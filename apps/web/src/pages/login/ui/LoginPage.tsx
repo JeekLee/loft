@@ -48,10 +48,7 @@ export function LoginPage() {
 
   return (
     <main className="hero-glow flex min-h-full flex-col items-center justify-center gap-10 bg-bg px-6 py-16 text-center">
-      <div className="flex flex-col items-center gap-5">
-        <Wordmark />
-        <p className="text-base text-text-muted">{t("app.tagline")}</p>
-      </div>
+      <Wordmark />
       {message !== null ? (
         <div role="alert" className="flex max-w-sm flex-col gap-1 rounded-lg border border-danger bg-surface px-5 py-4 text-left">
           <p className="text-sm font-semibold text-danger">{t(messageKeys[message].title)}</p>
