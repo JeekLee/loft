@@ -153,7 +153,13 @@ function fakeDevices(initial: InputDevice[] = [{ deviceId: "default", label: "" 
   const devices = {
     list: initial,
     isAvailable: true,
+    /** What the browser answers to the permission prompt; granting reveals labels. */
+    permission: "granted" as "granted" | "denied" | "unavailable",
     available: () => devices.isAvailable,
+    requestPermission: vi.fn(async () => {
+      if (devices.permission === "granted") devices.list = devices.list.map((d, i) => ({ ...d, label: d.label || `Mic ${i}` }));
+      return devices.permission;
+    }),
     async listDevices() {
       return devices.list;
     },
@@ -207,7 +213,12 @@ function setup(overrides: Partial<VoiceSessionOptions> = {}, seed: Record<string
     },
     fetchToken,
     audio,
-    devices: { available: devices.available, list: () => devices.listDevices(), onChange: devices.onChange },
+    devices: {
+      available: devices.available,
+      list: () => devices.listDevices(),
+      onChange: devices.onChange,
+      requestPermission: () => devices.requestPermission(),
+    },
     storage,
     positions,
     onUnauthorized,
@@ -818,6 +829,49 @@ describe("voice session: input devices", () => {
     expect(voice.store.getState().selectedInputId).toBeNull();
     expect(storage.data.has("loft.voice.inputDevice")).toBe(false);
     expect(room.switchInputDevice).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("voice session: permission and devices outside the mic (settings, V7)", () => {
+  it("refreshes the device list without a LiveKit connection", async () => {
+    const { voice, devices } = setup();
+    devices.list = [{ deviceId: "mic-2", label: "" }];
+    await voice.refreshInputDevices();
+    expect(voice.store.getState().inputDevices).toEqual([{ deviceId: "mic-2", label: "" }]);
+  });
+
+  it("asks for the mic permission without turning the mic on, then lists the named devices", async () => {
+    const { voice, devices, rooms } = setup();
+    expect(await voice.requestMicPermission()).toBe("granted");
+    expect(devices.requestPermission).toHaveBeenCalledTimes(1);
+    expect(voice.store.getState().inputDevices).toEqual([{ deviceId: "default", label: "Mic 0" }]);
+    expect(voice.store.getState().mic).toBe("off");
+    expect(rooms).toHaveLength(0);
+  });
+
+  it("a refusal marks the mic denied; a later grant clears it back to off", async () => {
+    const { voice, devices } = setup();
+    devices.permission = "denied";
+    expect(await voice.requestMicPermission()).toBe("denied");
+    expect(voice.store.getState().mic).toBe("denied");
+    devices.permission = "granted";
+    expect(await voice.requestMicPermission()).toBe("granted");
+    expect(voice.store.getState().mic).toBe("off");
+  });
+
+  it("is unavailable without media devices", async () => {
+    const { voice, devices } = setup();
+    devices.isAvailable = false;
+    expect(await voice.requestMicPermission()).toBe("unavailable");
+    expect(devices.requestPermission).not.toHaveBeenCalled();
+  });
+
+  it("does not touch a live mic", async () => {
+    const { voice, joined } = setup();
+    await joined();
+    await voice.enableMic();
+    expect(await voice.requestMicPermission()).toBe("granted");
+    expect(voice.store.getState().mic).toBe("on");
   });
 });
 
