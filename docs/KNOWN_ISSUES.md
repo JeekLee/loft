@@ -251,3 +251,12 @@
 - 증상: 한 사용자가 1분에 닉네임을 6번 바꾸면(아바타 21번, 차단·해제 21번, 10분에 신고 6번) 6번째부터 `429 COM-429` 다. 같은 서버로 여러 테스트가 같은 사용자를 쓰면 앞 테스트의 호출이 뒤 테스트의 예산을 먹는다.
 - 원인: 예산은 메모리의 슬라이딩 윈도(판정 R11)이고 서버(테스트에서는 캐시된 Spring 컨텍스트)가 살아 있는 동안 남는다. 실패한 호출도 센다.
 - 피하는 법: 통합 테스트는 `DatabaseCleaner` 확장이 테스트마다 `RateLimitConfig.resetBudgets()` 로 비운다. 한 테스트 안에서는 한도를 넘지 않게 짠다(예: `MeApiIT.putNicknameErrors` 는 닉네임 호출이 딱 5번). 라이브 e2e(Playwright, `e2e:live`)는 서버 하나를 끝까지 쓰므로, 같은 계정으로 위 한도를 넘는 시나리오는 테스트마다 다른 계정(이메일)으로 로그인한다.
+
+### KI-026: 운영 서버 컨테이너가 VM 자신의 공인 IP 로 LiveKit API 에 닿는지 확인하지 않았다 (M3)
+
+- 상태: Open (음성 플래그를 처음 켜는 배포에서 확인)
+- 영역: infra
+- 근거 파일: `infra/compose.prod.yml`(`server` 의 `LOFT_VOICE_LIVEKIT_API_URL`), `infra/livekit/livekit.yaml`(`bind_addresses: 127.0.0.1`), `apps/server/voice/voice-infra/.../LiveKitProperties.java`(`serverApiUrl()`)
+- 증상: 없음(아직 플래그가 꺼져 있다). 켜면 서버는 LiveKit API 를 `LOFT_VOICE_LIVEKIT_API_URL` 이 비어 있으면 `https://lk.loft.jeeklee.com` 으로 부른다. 서버 컨테이너(브리지 네트워크)에서 이 이름은 VM 자신의 고정 공인 IP `140.245.68.250` 이다. OCI 가 그 주소로 나갔다 돌아오는 연결(헤어핀)을 넘겨주는지 확인하지 않았다. 안 되면 계정 삭제 때의 `RemoveParticipant` 만 실패한다(토큰 발급은 서버 안에서 서명할 뿐이라 LiveKit 을 부르지 않는다, 판정 R18).
+- 원인: LiveKit 시그널링(7880)은 VM 루프백에만 있고(호스트 네트워크) Caddy 만 `:443` 에서 받는다. 브리지 컨테이너에서 루프백은 보이지 않는다.
+- 피하는 법: 플래그를 켠 첫 배포 뒤 `ssh prod-app-01 'docker exec loft-server-1 curl -sS -o /dev/null -w "%{http_code}\n" https://lk.loft.jeeklee.com/'` 이 200 인지 본다. 안 되면 `.env.prod` 에 `LOFT_VOICE_LIVEKIT_API_URL` 을 두고 `server` 에 `extra_hosts: ["lk.loft.jeeklee.com:host-gateway"]` 를 더해 Caddy 의 `:443`(모든 주소)으로 보내거나(인증서 이름이 맞는다), 다른 경로를 고른다. 7880 을 루프백 밖으로 열지 않는다.

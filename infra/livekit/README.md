@@ -34,7 +34,7 @@
 - TURN/TLS 는 Caddy 가 PROXY protocol v2 헤더로 클라이언트 주소를 넘긴다(`turn.proxy_protocol: true`, 신뢰 `127.0.0.1/32`). 없으면 TURN 이 모든 클라이언트를 127.0.0.1 로 보고 그 주소를 XOR-MAPPED-ADDRESS 로 돌려주는데, Firefox 같은 브라우저는 루프백 주소를 받으면 할당을 버린다.
 - DNS: `lk.loft.jeeklee.com`, `turn.loft.jeeklee.com` → A `140.245.68.250`, Cloudflare **DNS only**(회색 구름). 프록시를 켜면 UDP·TURN·인증서 발급이 모두 깨진다.
 - 공인 IP 는 설정에 적지 않는다: `rtc.use_external_ip: true` 가 STUN 으로 찾는다(로그 `found external IP via STUN`). 후보는 VM NIC `enp0s6` 에서만 모은다(host 네트워크라 Docker 브리지가 보이기 때문).
-- 앱 연동(토큰 발급, 클라이언트 SDK, CSP `connect-src wss://lk.loft.jeeklee.com`)은 M3 에서 한다. 클라이언트 URL 은 `wss://lk.loft.jeeklee.com`.
+- 앱 연동(M3): 서버가 `POST /api/voice/token` 으로 참가 토큰과 클라이언트 URL `wss://lk.loft.jeeklee.com` 을 준다(웹 빌드에 URL 을 넣지 않는다). `compose.prod.yml` 의 `server` 가 `LOFT_FEATURES_VOICE`(기본 `false`), `LOFT_VOICE_LIVEKIT_URL`(기본 `wss://lk.loft.jeeklee.com`), `LOFT_VOICE_LIVEKIT_API_URL`(기본 빈 값 = URL 의 https), 그리고 이 서비스와 같은 `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` 을 `LOFT_VOICE_LIVEKIT_API_KEY`/`SECRET` 으로 받는다. 플래그가 켜져 있는데 값이 없으면 서버가 뜨지 않고(속성 이름만 알린다), `deploy.sh` 가 이미지를 보내기 전에 멈춘다. 서버 → LiveKit API 경로(헤어핀)는 KI-026. 웹 CSP `connect-src` 는 `wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com`(livekit-client 가 실패한 접속 뒤 `GET /rtc/validate`, 온라인·오프라인 때 `HEAD /` 를 https 로 부른다). TURN·미디어는 `RTCPeerConnection` 이라 CSP 대상이 아니다.
 
 ## 판단 기록
 

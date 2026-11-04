@@ -307,6 +307,18 @@ creds="$(env_value LOFT_CLOUDFLARED_CREDENTIALS)"
 for key in LOFT_GOOGLE_CLIENT_ID LOFT_GOOGLE_CLIENT_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (Google OAuth client; see infra/.env.prod.example)"
 done
+# M3 voice flag (Ruling R17): only `true` turns it on (Spring's @ConditionalOnProperty), so anything else but
+# empty/false is a typo that would silently leave voice off. On, the server needs the LiveKit pair and would
+# otherwise fail its health check after the images are shipped.
+voice_flag="$(env_value LOFT_FEATURES_VOICE)"
+case "$voice_flag" in
+  "" | false) ;;
+  true)
+    for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
+      [ -n "$(env_value "$key")" ] || die "LOFT_FEATURES_VOICE=true needs $key in $env_file (the LiveKit key pair)"
+    done ;;
+  *) die "LOFT_FEATURES_VOICE in $env_file must be true or false" ;;
+esac
 # Values copied unchanged from .env.prod.example (`change-me…`) pass the presence checks and even start the
 # server, but Google login is then broken. Report only the key names.
 placeholders="$(grep -E '^[A-Z0-9_]+=.*change-me' "$env_file" | cut -d= -f1 | sort -u | tr '\n' ' ' || true)"
