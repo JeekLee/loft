@@ -276,12 +276,12 @@ loft/
     - `lk.loft.jeeklee.com`: 시그널링. TLS 는 Caddy 가 끝낸다.
     - `turn.loft.jeeklee.com`: TURN/TLS. Caddy 가 443 에서 SNI 로 나눠 TLS 를 끝내고 LiveKit 의 TURN/TCP 로 넘긴다.
     - 인증서는 Caddy 가 ACME(HTTP-01, 포트 80)로 받는다.
-  - 포트(OCI NSG `nsg-prod-app` + 호스트 `INPUT`): TCP 80·443·7881(ICE/TCP), UDP 3478(TURN)·50000–50100(미디어).
+  - 포트(OCI NSG `nsg-prod-app` + 호스트 `INPUT`): TCP 80(ACME HTTP-01 전용, 닫지 않는다)·443·7881(ICE/TCP), UDP 3478(TURN)·50000–50100(미디어).
 
 ### 10.5 인프라와 배포
 
 - **환경은 하나다.** (결정, ADR-0008) `main` 이 곧 운영이고 `https://loft.jeeklee.com` 에 **공개**로 서비스한다(Cloudflare Access 없음). dev/staging 환경을 따로 두지 않는다. 변경은 PR 로 `main` 에 들어간 뒤 배포한다. merge 조건은 빌드, 테스트, 린트, ArchUnit 통과다. CI 는 모든 마일스톤(M6) 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 그동안은 로컬 검증과 리뷰로 막는다. (갱신: ADR-0008, TD-002)
-- 운영은 OCI `prod-app-01`(Always Free A1 2 OCPU / 16GB, Ubuntu 24.04 ARM64, Docker Compose)의 `/opt/loft`, compose 프로젝트 `loft` 에서 돈다. (결정, ADR-0012, M7) pfplay 운영 서버가 같은 VM 에 있다. 처음에는 같이 두고 모니터링하고, VM 은 한 신뢰 경계로 본다(TD-008).
+- 운영은 OCI `prod-app-01`(Always Free A1 2 OCPU / 16GB, Ubuntu 24.04 ARM64, Docker Compose)의 `/opt/loft`, compose 프로젝트 `loft` 에서 돈다. (결정, ADR-0012, M7) 컷오버는 2026-11-05 KST(2026-11-04 UTC)에 끝났다(중단 83초, 런북 실행 기록). pfplay 운영 서버가 같은 VM 에 있다. 처음에는 같이 두고 모니터링하고, VM 은 한 신뢰 경계로 본다(TD-008).
   - 웹과 WebSocket 은 전용 Cloudflare 터널 `loft` 로 노출한다. 호스트 포트는 `127.0.0.1` 에만 바인드한다.
   - VM 의 cloudflared 는 `/opt/loft/state/tunnel-armed` 마커가 있을 때만 뜬다. 커넥터 둘이 두 DB 앞에 서지 않게 하려는 것이다(KI-023). 컷오버·롤백은 `docs/runbooks/cutover-oci.md`.
   - 구성: `infra/compose.prod.yml`(postgres, server, web(nginx), 프로필 `tunnel` 의 cloudflared, 프로필 `livekit` 의 livekit·caddy).
@@ -291,7 +291,7 @@ loft/
   - 집 서버(aarch64)가 이미지를 arm64 로 빌드하고 커밋 SHA 로 태그한다.
   - `docker save | zstd | ssh` 로 VM 에 보내고 `up -d --no-build` 한다. 레지스트리·CI 빌드는 없다(TD-010).
   - 롤백은 `deploy.sh --rollback <sha>`(최근 3 SHA), 상태는 `deploy.sh --status`.
-- DB 백업: VM 의 systemd 타이머가 매일 `pg_dump -Fc` 를 인스턴스 주체(키 없음)로 비공개 버킷 `loft-backups-prod`(14일 수명 주기)에 올린다. 복원·훈련은 `docs/runbooks/db-backup-restore.md`.
+- DB 백업: VM 의 systemd 타이머가 매일 `pg_dump -Fc`(Spring Session 행 제외: 세션 id 가 곧 쿠키라서, 되살리면 모두 다시 로그인한다) 를 인스턴스 주체(키 없음)로 비공개 버킷 `loft-backups-prod`(14일 수명 주기)에 올린다. 복원·훈련은 `docs/runbooks/db-backup-restore.md`.
 - OCI 기반 자원(고정 IP, NSG, 버킷, 동적 그룹·정책)은 `infra/oci/`(README 에 목록·포트 이유·되돌리기)에서 멱등 스크립트로 관리한다. `dev-app-01` 은 쓰지 않는다(환경은 하나).
 - 업로드 버킷은 기존 명명 규칙을 따라 하나만 만든다(`loft-uploads-prod`, 비공개, M7 에 만들었다. 접근 권한은 M5). (판단)
 - 도메인: 웹 **`loft.jeeklee.com`**. (결정) LiveKit은 Cloudflare 프록시를 끈 DNS only 호스트 `lk.loft.jeeklee.com`(시그널링)·`turn.loft.jeeklee.com`(TURN/TLS)로 VM 고정 IP에 직접 연결하고, 인증서는 그 호스트들로 발급한다(10.4). (판단) Google OAuth 리디렉션과 세션 쿠키 도메인은 이 도메인 기준이다.

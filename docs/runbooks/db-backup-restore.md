@@ -11,6 +11,7 @@
 | systemd | `infra/systemd/loft-db-backup.{service,timer}` → VM `/etc/systemd/system/` |
 | 버킷 | `loft-backups-prod`(compartment `prod`, 비공개, 14일 뒤 삭제 수명 규칙), 네임스페이스 `ax4yxkqaarae`, 리전 `ap-chuncheon-1` |
 | 객체 이름 | `postgres/loft-<UTC 시각 YYYYMMDDTHHMMSSZ>.dump.zst` (`pg_dump -Fc` 를 zstd 로 압축) |
+| 빼는 것 | `loft.spring_session*` 의 **행**(테이블 구조는 남는다). 세션 id 가 곧 쿠키라서 |
 | 로컬 사본 | VM `/opt/loft/backups/`(0700)에 최신 덤프 하나만(0600) |
 | 인증 | 인스턴스 주체. 동적 그룹 `loft-prod-app`(이 VM 의 OCID), 정책 `loft-prod-app-backups`(그 버킷의 객체 CREATE·INSPECT·READ 만) |
 | OCI CLI | `ghcr.io/oracle/oci-cli:20261021@sha256:36e5…074c`(태그 + digest 고정, arm64 포함) |
@@ -22,12 +23,14 @@
 - `loft-db-backup.timer`: 매일 `18:30 UTC`(한국 03:30) + 최대 30분 무작위 지연, `Persistent=true`(VM 이 꺼져 있었으면 켜진 뒤 따라잡는다).
 - 상태 한눈에: `bash infra/scripts/deploy.sh --status`(이 호스트에서, 읽기 전용). 실패 알림은 없다(TD-009).
 - `loft-db-backup.service`(oneshot, `ubuntu` + `docker` 그룹)가 `backup-db.sh` 를 돌린다:
-  1. `loft` 프로젝트의 postgres 컨테이너에서 `docker exec … pg_dump -Fc`(컨테이너 안의 `POSTGRES_USER`/`POSTGRES_DB`, 비밀번호 불필요) → `zstd -10` → 숨은 `.partial` 파일.
+  1. `loft` 프로젝트의 postgres 컨테이너에서 `docker exec … pg_dump -Fc --exclude-table-data='loft.spring_session*'`(컨테이너 안의 `POSTGRES_USER`/`POSTGRES_DB`, 비밀번호 불필요) → `zstd -10` → 숨은 `.partial` 파일.
   2. 정식 이름으로 바꾸기 전에 확인한다: `pg_dump` 가 0 으로 끝났는지(`pipefail`, 덤프가 끝까지 쓰였다는 근거는 이것이다), `zstd -t`(압축 무결성), `pg_restore --list` 가 목차를 읽는지(항목 수 > 0). 목차는 덤프 앞쪽에 있으므로 `--list` 는 데이터 부분까지 검사하지 않는다. 실제로 되살아나는지는 복원 훈련이 확인한다. 실패하면 `.partial` 은 지워지고, 중간에 죽어 남은 `.loft-*.partial` 은 다음 실행이 처음에 지운다.
   3. 더 오래된 로컬 덤프를 지운다.
   4. 한 번의 PUT 으로 올린다(`--no-multipart --no-overwrite`, 읽기 전용 마운트). 정책에 multipart 권한이 없어서 stdin 업로드(multipart)는 404 `BucketNotFound` 로 거절된다.
   5. `os object head` 로 올라간 크기가 로컬과 같은지 확인한다.
 - 어느 단계든 실패하면 0 이 아닌 값으로 끝나고 유닛이 `failed` 가 된다.
+- **세션은 백업하지 않는다**(M7 최종 리뷰 m1). Spring Session JDBC 에서 세션 id 는 곧 `LOFT_SESSION` 쿠키 값이라, 세션 행이 든 덤프는 14일 동안 로그인한 모든 사용자(관리자 포함)로 들어갈 수 있는 열쇠가 된다. 테이블 구조는 남으므로 Flyway 와 서버는 그대로 뜬다. **덤프로 되살리면 모두 다시 로그인한다.** 컷오버 덤프(`cutover-db.sh`)는 따로 만들고 세션을 옮긴다.
+  - VM 반영: 이 변경은 M7 뒤 **첫 일반 배포**가 `/opt/loft/scripts/backup-db.sh` 를 바꿀 때 들어간다(`docs/TECH_DEBT.md` TD-013). 그 전 덤프(2026-11-05 컷오버 무렵 것 포함)에는 세션 행이 있고, 버킷 수명 규칙(14일)으로 사라진다.
 
 확인:
 
@@ -49,7 +52,7 @@ oci os object list -ns ax4yxkqaarae -bn loft-backups-prod --prefix postgres/ --q
 - 대상:
   - `throwaway`(기본): 네트워크 없고 포트 없는 새 `postgres:17` 컨테이너 `loft-restore-<시각>`. 끝나면 지운다(`--keep` 이면 남기고 지우는 명령을 출력).
   - `loft`: 운영 `loft` postgres. **서버 컨테이너가 떠 있으면 거절한다.** `pg_restore --clean --if-exists --no-owner --no-acl --single-transaction --exit-on-error` 로 한 트랜잭션에 덮어쓴다.
-- 끝에 모든 테이블의 행 수(`count(*)`)를 출력한다. `--compare` 는 같은 수를 운영 DB 에서도 세어 다르면 실패한다(throwaway 대상에서만).
+- 끝에 모든 테이블의 행 수(`count(*)`)를 출력한다. `--compare` 는 같은 수를 운영 DB 에서도 세어 다르면 실패한다(throwaway 대상에서만). `loft.spring_session*` 은 비교하지 않는다(매일 백업에 세션 행이 없다).
 - 내려받은 파일은 `/opt/loft/backups/restore/`(0700)에 두었다가 끝나면 지운다.
 
 ### 운영 DB 로 되살리기 (사고 복구, 컷오버)
@@ -61,6 +64,8 @@ $dc stop server                                  # 쓰기를 멈춘다(복원 �
 bash /opt/loft/scripts/restore-db.sh --target loft [--object postgres/loft-….dump.zst]
 $dc start server                                 # 서버 healthy 확인: $dc ps
 ```
+
+매일 백업에는 세션이 없으므로 되살린 뒤에는 모든 사용자가 다시 로그인한다(데이터는 그대로).
 
 빈 볼륨에서 시작하려면(컷오버처럼 다른 DB 를 옮겨 올 때) `stop server` 다음 `$dc rm -sf postgres && docker volume rm loft_postgres-data && $dc up -d --no-build postgres` 로 새 DB 를 띄운 뒤 복원한다. 서버를 먼저 띄우면 Flyway 가 테이블을 만들어 둔다(그래도 `--clean` 이 덮어쓴다).
 
@@ -89,10 +94,13 @@ $dc start server                                 # 서버 healthy 확인: $dc ps
    restore-db: compare: all 5 tables match the live database
    ```
    임시 컨테이너와 내려받은 파일은 남지 않았다.
+   (이 훈련은 세션을 빼기 전이다. 지금의 백업으로 돌리면 `loft.spring_session`·`loft.spring_session_attributes` 가 0 이고, `compare` 는 이 둘을 건너뛰어 `all 3 tables match` 처럼 나온다.)
 4. 운영 대상 경로: 서버가 떠 있을 때 `--target loft` 는 거절(`the loft server is running; stop it first`). `stop server` → `--target loft --file …` → 같은 행 수 → `start server` → healthy, `/actuator/health` UP.
 5. 훈련용 테이블은 지웠다.
 
 훈련에서 배운 것: stdin(multipart) 업로드는 정책상 거절된다(위 4단계). 처음 정책을 만든 뒤 몇 분은 인스턴스 주체 요청이 404 일 수 있다(IAM 전파).
+
+2026-11-05(M7 최종 수정): 세션을 뺀 `pg_dump` 플래그를 이 호스트의 임시 `postgres:17`(V1–V5 마이그레이션 + 사용자 2, 세션 3·속성 3)에 돌려 되살리면 `users 2`, `spring_session 0`, `spring_session_attributes 0` 이고 두 테이블과 인덱스는 남았다. `restore-db.sh --file … --compare` 는 세션 테이블을 건너뛰고 통과했다.
 
 다음 훈련: 분기마다, 또는 스키마가 크게 바뀐 뒤 `restore-db.sh --compare` 를 한 번 돌리고 결과를 여기에 덧붙인다.
 

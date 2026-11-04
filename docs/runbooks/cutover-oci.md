@@ -35,15 +35,16 @@ git fetch origin && git status --porcelain && git rev-parse --abbrev-ref HEAD &&
 - 확인: `status` 출력이 비어 있고, 브랜치가 `main` 이며, 두 SHA 가 같다.
 - 실패하면: 코디네이터 흐름대로 `git pull --ff-only` 한다(`reset --hard` 금지). 더러우면 원인을 먼저 찾는다.
 
-0.2 `infra/.env.prod` 의 DB 계정이 집 DB 의 실제 계정과 같다. `deploy.sh` 가 VM 의 `/opt/loft/.env.prod` 를 이 파일로 쓴다. 그래서 컷오버 뒤 OCI DB 는 **집과 같은 사용자·비밀번호**로 초기화되고, 복원한 데이터도 그 사용자 소유가 된다(`--no-owner`). 값은 출력하지 않고 해시만 비교한다.
+0.2 `infra/.env.prod` 의 DB 계정이 집 DB 의 실제 계정과 같다. `deploy.sh` 가 VM 의 `/opt/loft/.env.prod` 를 이 파일로 쓴다. 그래서 컷오버 뒤 OCI DB 는 **집과 같은 사용자·비밀번호**로 초기화되고, 복원한 데이터도 그 사용자 소유가 된다(`--no-owner`). 값도 해시도 출력하지 않고 한 줄에서 비교만 한다(솔트 없는 해시는 약한 비밀번호를 드러낼 수 있다).
 
 ```sh
-docker exec "$($hdc ps -q postgres)" sh -c 'printf "%s\n%s\n" "$POSTGRES_USER" "$POSTGRES_PASSWORD"' | sha256sum
-{ sed -n 's/^LOFT_DB_USER=//p' infra/.env.prod | tail -n 1; sed -n 's/^LOFT_DB_PASSWORD=//p' infra/.env.prod | tail -n 1; } | sha256sum
+[ "$(docker exec "$($hdc ps -q postgres)" sh -c 'printf "%s\n%s\n" "$POSTGRES_USER" "$POSTGRES_PASSWORD"' | sha256sum)" \
+  = "$({ sed -n 's/^LOFT_DB_USER=//p' infra/.env.prod | tail -n 1; sed -n 's/^LOFT_DB_PASSWORD=//p' infra/.env.prod | tail -n 1; } | sha256sum)" ] \
+  && echo "same DB credentials" || echo "DB credentials DIFFER"
 ```
 
-- 확인: 두 해시가 같다.
-- 실패하면: 멈춘다. `.env.prod` 를 바꾼 적이 있거나 값에 따옴표가 있으면 해시가 다르다. 집 DB 의 비밀번호가 맞는 값이니 `.env.prod` 를 그 값으로 고친다(PostgreSQL 은 비밀번호를 초기화 때 한 번만 쓴다).
+- 확인: `same DB credentials`.
+- 실패하면(`DB credentials DIFFER`): 멈춘다. `.env.prod` 를 바꾼 적이 있거나 값에 따옴표가 있으면 해시가 다르다. 집 DB 의 비밀번호가 맞는 값이니 `.env.prod` 를 그 값으로 고친다(PostgreSQL 은 비밀번호를 초기화 때 한 번만 쓴다).
 
 0.3 VM 의 시험용 DB 를 지운다. O2 시험 배포가 다른 비밀번호로 만든 볼륨이다. 그대로 두면 다음 배포에서 서버가 DB 인증에 실패한다. 시험 데이터라 잃을 것이 없다.
 
@@ -83,7 +84,7 @@ bash infra/scripts/deploy.sh --status
 bash infra/scripts/cutover-db.sh plan
 ```
 
-- 확인: `--status` 가 `running tag` = 0.4 의 SHA, `marker tunnel-armed: absent`, `marker livekit-enabled: SET` 을 보인다. 양쪽 모두 여유가 DB 크기(`home DB size`)의 10배 이상이다. `VM postgres runs with the same user/password/db as home (hash)`. 행 수 비교는 이 시점에 MISMATCH 가 정상이다(VM 은 빈 DB).
+- 확인: `--status` 가 `configured tag` 와 `running:` 의 `server=`·`web=` 태그 = 0.4 의 SHA, `marker tunnel-armed: absent`, `marker livekit-enabled: SET` 을 보인다. 양쪽 모두 여유가 DB 크기(`home DB size`)의 10배 이상이다. `VM postgres runs with the same user/password/db as home (hash)`. 행 수 비교는 이 시점에 MISMATCH 가 정상이다(VM 은 빈 DB).
 - 실패하면: 해시가 다르면 0.2 로 돌아간다. 공간이 모자라면 오래된 이미지(`docker image ls 'loft-*'`)를 정리한다. pfplay 이미지는 건드리지 않는다.
 
 0.6 덤프 훈련: 집 DB 를 덤프해 임시 컨테이너(네트워크 없음)에 복원하고 비교한다. 집 DB 는 읽기만 하고 VM 은 건드리지 않는다.
@@ -240,9 +241,10 @@ bash infra/scripts/livekit-smoke.sh
 
 ## 6. 마무리
 
-6.1 집 스택은 **멈춘 채 두고 지우지 않는다**(볼륨 `loft_postgres-data` 포함, 롤백용).
+6.1 집 스택은 **멈춘 채 두고 지우지 않는다**(볼륨 `loft_postgres-data` 포함, 롤백용). 1단계 뒤에도 덤프를 위해 켜 둔 집 `postgres` 를 여기서 멈춘다. 2단계가 덤프를 끝냈으므로 더 쓸 일이 없고, 켜 두면 아무도 보지 않는 두 번째 운영 DB 처럼 보인다.
 
 ```sh
+$hdc stop postgres
 docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}} {{.State.Status}}' $($hdc ps -aq)
 ```
 
@@ -264,13 +266,16 @@ bash infra/scripts/deploy.sh --status | grep -qx 'marker tunnel-armed: SET' \
   && echo "6.2 guards passed" \
   && $hdc start postgres \
   && docker exec "$($hdc ps -q postgres)" sh -c 'exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > ~/loft-cutover/loft-home-final.dump \
-  && $hdc down && docker volume rm loft_postgres-data
+  && $hdc down && docker volume rm loft_postgres-data \
+  && ssh prod-app-01 'rm -fv /opt/loft/backups/cutover-*.dump.zst' \
+  && rm -fv ~/loft-cutover/loft-home-2*.dump ~/loft-cutover/loft-home-2*.counts \
+  && echo "6.2 done: home volume and cutover dumps removed; kept ~/loft-cutover/loft-home-final.dump"
 ```
 
-- 확인: `6.2 guards passed` 다음 오류 없이 끝나고, `docker volume ls -q | grep -x loft_postgres-data` 가 비어 있다. 그다음 TD-012 를 Paid 로 바꾼다.
+- 확인: `6.2 guards passed` 다음 오류 없이 `6.2 done` 으로 끝나고, `docker volume ls -q | grep -x loft_postgres-data` 가 비어 있다. 그다음 TD-012 를 Paid 로 바꾼다.
 - 실패하면: 관문이 실패했으면 **아무것도 지우지 않은 것**이다. 어느 관문인지 보고 집 스택이 운영인지부터 확인한다.
 
-마지막 덤프는 레포 밖 `~/loft-cutover/` 에 남는다(0700).
+컷오버 덤프(`~/loft-cutover/loft-home-<UTC>.dump`·`.counts`, VM `/opt/loft/backups/cutover-*.dump.zst`)는 사용자 데이터 전체와 **세션 id** 를 담고 있고 어떤 보관 규칙에도 걸리지 않는다. 매일 백업(`backup-db.sh`)은 `loft-*.dump.zst` 만 정리한다. 그래서 위 블록이 함께 지운다. 마지막 덤프 `~/loft-cutover/loft-home-final.dump`(레포 밖, 0700)만 남는다. 버킷에 매일 백업이 14개(= 14일) 쌓이면 그것도 지운다(`rm ~/loft-cutover/loft-home-final.dump`, TD-012).
 
 6.3 VM 의 매일 백업 타이머가 켜져 있고, 첫 백업을 손으로 돌린다.
 
@@ -281,7 +286,7 @@ ssh prod-app-01 'systemctl list-timers loft-db-backup.timer --no-pager; sudo sys
 - 확인(또는 `bash infra/scripts/deploy.sh --status` 의 `== backup`): `NEXT` 가 다음 18:30 UTC 근처이고, 로그 끝에 `uploaded oci://loft-backups-prod@ax4yxkqaarae/postgres/loft-<UTC>.dump.zst` 가 나온다.
 - 실패하면: `docs/runbooks/db-backup-restore.md` 를 보고, 권한 문제(404)면 KI-015 를 본다.
 
-6.4 평소 배포 경로가 장착된 상태에서 동작하는지 본다(멱등: 이미지가 이미 있어 배송하지 않는다).
+6.4 평소 배포 경로가 장착된 상태에서 동작하는지 본다(멱등: 이미지가 이미 있어 배송하지 않는다). 2026-11-05 컷오버에서는 이 단계를 `bash infra/scripts/deploy.sh --status` 로 바꿨다(Ruling R16, 실행 기록 참고): `main` 의 HEAD 를 내보내지 않으려고. 평소 배포 경로는 M7 뒤 첫 일반 배포가 확인한다(로드맵 M3 진입 항목, `docs/TECH_DEBT.md` TD-013).
 
 ```sh
 corepack pnpm run deploy
@@ -391,4 +396,40 @@ B.5 VM 스택은 터널 없이 남는다. 다음 `corepack pnpm run deploy` 도 
 
 ## 실행 기록
 
-<<CUTOVER_TIMELINE>>
+### 2026-11-05 KST (2026-11-04 UTC): 집 → OCI, 성공
+
+오케스트레이터가 `main` `fb15a61` 의 이 런북대로 실행했다. 중단 시간 **83초**(`step1` → `step5-pass`).
+
+| 단계 | KST | UTC | 결과 |
+|---|---|---|---|
+| 0.1 | — | — | 메인 체크아웃 깨끗, `main` = `origin/main` = `fb15a61` |
+| 0.2 | — | — | DB 계정 해시가 집 = `infra/.env.prod` |
+| 0.3 | — | — | VM 시험 볼륨 삭제(미장착 확인 뒤) |
+| 0.4 | — | — | 일회용 빌드 `0f283ca` 배포(아래), 미장착. `server`·`livekit`·`caddy` healthy, 스모크·`check-forwarded-headers` 통과, `TUNNEL NOT ARMED` |
+| 0.5 | — | — | `--status`: 태그 `0f283ca`, `livekit-enabled: SET`, `tunnel-armed: absent`. Flyway 체크섬 같음 |
+| 0.6 | — | — | 훈련: 5개 항목 모두 일치(덤프 15 KB, 1초) |
+| 0.7 / 1 | 01:24:13 | 16:24:13 | 커넥터 집 1. 집 `server`·`web` 멈춤 → 공개 502 |
+| 2 | 01:24:17 | 16:24:17 | `cutover-db.sh run`: 덤프 15,005 B(TOC 20) → VM 복원, sha256 일치, 5개 항목 일치 |
+| 3 | 01:24:33 | 16:24:33 | OCI `server`·`web` healthy, 포워드 스모크 통과, 장착, OCI cloudflared healthy, 커넥터 집 1 + OCI 1 |
+| 4 | 01:25:23 | 16:25:23 | 집 cloudflared 멈춤, 커넥터 OCI 1(origin `140.245.68.250`) |
+| 5 | 01:25:36 | 16:25:36 | 공개 스모크 82/82 통과(`step5-pass`) |
+| 6.1 | — | — | 집 `postgres` 도 멈춤(덤프가 끝났으므로) → 집 스택 네 컨테이너 모두 `unless-stopped exited`, 볼륨 `loft_postgres-data` 유지(2026-11-12 전에는 지우지 않는다, TD-012) |
+| 6.3 | 01:26:35 | 16:26:35 | 타이머 active, 첫 수동 백업 `postgres/loft-20261104T162635Z.dump.zst` 업로드 |
+| 6.4 | — | — | **`deploy.sh --status` 로 대체**(R16): `0f283ca` 실행 중, `tunnel-armed: SET`, `livekit-enabled: SET` |
+| 6.5 | — | — | `cutover-db.sh` 가 거절한다(장착됨) |
+
+옮긴 데이터(집 = VM, 행 수만): `loft.users` 2, `loft.spring_session` 3, `loft.spring_session_attributes` 3, `loft.flyway_schema_history` 6(V1–V5 + 스키마 행), 시퀀스·Flyway 체크섬 일치. 세션을 옮겼으므로 로그인은 유지됐다.
+
+공개 스모크(`https://loft.jeeklee.com`, 82/82): 로그인 화면 200, 익명 `/api/me` 401 JSON `COM-401`, 세션 없는 `/ws` 401, 낯선 Origin `/ws` 403, 헬스 UP, `/assets/art/…` `no-cache` + ETag, 해시된 JS `immutable`, `/oauth2/authorization/google` 303 → `accounts.google.com`(`redirect_uri` 정확), 보안 헤더 한 벌.
+
+LiveKit 외부 스모크(이 호스트에서, `livekit-smoke.sh`): 통과. 두 이름 모두 Let's Encrypt 인증서(notAfter 2027-02-02). UDP: 고른 쌍이 로컬 `udp4 host 140.245.68.250:500xx` ↔ 원격 `udp prflx`(`connectionType=udp`). UDP 를 막은 클라이언트: `connectionType=turn`, 원격 `udp relay`(`turn.loft.jeeklee.com:443` 의 TURN/TLS 경유).
+
+pfplay 의 네 컨테이너는 그대로 `Up 2 days`.
+
+**빌드 태그 `0f283ca` 와 그 이유(Ruling R16).** 컷오버 때 `main` 의 HEAD(`fb15a61`)에는 M3/M4 의 아직 숨기지 않은 UI 가 들어 있었다. 플래너는 "이사 중에는 제품을 바꾸지 않는다"를 골랐다. 그래서 집에서 돌던 제품 `c7f5340` 에 머지된 인프라(`fb15a61` 의 `infra/`)만 얹은 일회용 이미지를 0.4 에서 배포했다. 만든 방법:
+
+1. 메인 체크아웃 밖 로컬 브랜치 `m7-cutover-build` = `c7f5340`, 그 위에 `git checkout fb15a61 -- infra` 를 한 커밋으로(push 하지 않음). 그 커밋의 짧은 SHA 가 `0f283ca` 다.
+2. 그 worktree 에서 `LOFT_DEPLOY_ALLOW_WORKTREE=1 LOFT_DEPLOY_ENV_FILE=<메인 체크아웃>/infra/.env.prod bash infra/scripts/deploy.sh`(미장착 상태에서만 허용되는 시험 모드). 이미지 태그 = `0f283ca`.
+3. 장착한 뒤에는 이 모드가 거절하므로 다시 쓸 수 없다. 그래서 6.4(일반 배포)는 `--status` 로 바꿨다. VM 의 `deployed-tags` 는 `main` 에 없는 SHA 로 시작하고, M7 뒤 첫 일반 배포(플래너의 배포 잠금 아래)가 `main` 의 HEAD 로 바꾼다.
+
+남긴 것(6.2 에서 지운다): 집 `~/loft-cutover/loft-home-20261104T162418Z.dump`(`.counts`), VM `/opt/loft/backups/cutover-20261104T162418Z.dump.zst`.

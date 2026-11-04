@@ -1,6 +1,6 @@
 # ADR-0012: 운영을 OCI prod-app-01 로 옮긴다
 
-- Status: Accepted (2026-11-05). ADR-0008 의 "집 서버에서 돌린다"와 ADR-0005 의 노출 위치를 갱신한다.
+- Status: Accepted (2026-11-05). 시행: 컷오버 2026-11-05 01:24–01:25 KST(2026-11-04 UTC), 중단 83초, 터널 장착(`/opt/loft/state/tunnel-armed`), 런북 `docs/runbooks/cutover-oci.md` 실행 기록. ADR-0008 의 "집 서버에서 돌린다"와 ADR-0005 의 노출 위치를 갱신한다.
 - 근거: 설계 문서 §10.4, §10.5, 로드맵 M7, 런북 `docs/runbooks/cutover-oci.md`·`docs/runbooks/db-backup-restore.md`, `infra/oci/README.md`, `infra/livekit/README.md`
 
 ## Context
@@ -41,7 +41,8 @@ M0 부터 M2b 까지 운영은 집 서버(aarch64, Docker)에서 Cloudflare 터�
   - 호스트 방화벽은 `rules.v4` 를 손으로 고친다(KI-014).
   - Caddy 인증서를 갱신해야 한다(볼륨 `caddy-data`).
   - 백업 실패를 알리는 장치가 없다. 실패는 journal 에만 남는다(TD-009).
-- 집 스택은 컷오버 뒤 7일 동안 멈춘 채 롤백용으로 남기고 그다음 지운다(TD-012, 런북 6.2).
+- 집 스택은 컷오버 뒤 7일 동안 멈춘 채 롤백용으로 남기고 그다음 지운다(TD-012, 런북 6.2). 제거일 2026-11-12, 6.2 의 관문을 통과할 때만.
+- 포트 80 은 Caddy 의 ACME HTTP-01 전용이다. 평소 듣는 것이 없어 보여도 닫으면 인증서 갱신이 조용히 실패한다(`deploy.sh --status` 의 `notAfter`).
 
 ## Alternatives considered
 

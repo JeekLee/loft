@@ -22,7 +22,7 @@
 
 | 바깥 | 프로토콜 | 받는 곳 | 용도 |
 |---|---|---|---|
-| 80 | TCP | Caddy | ACME HTTP-01 |
+| 80 | TCP | Caddy | ACME HTTP-01 **만**(발급·갱신 때만 듣는다, 리다이렉트 없음). 닫지 않는다 |
 | 443 | TCP | Caddy | SNI `lk.loft.jeeklee.com` → TLS 종료 → `127.0.0.1:7880`(시그널링, WebSocket) / SNI `turn.loft.jeeklee.com` → TLS 종료 → `127.0.0.1:5349`(TURN over TCP, `turn.external_tls`) |
 | 7881 | TCP | LiveKit | ICE/TCP |
 | 3478 | UDP | LiveKit | TURN/UDP |
@@ -56,7 +56,7 @@ docker stats --no-stream loft-livekit-1 loft-caddy-1
 
 - **켜기/끄기**: 켜기 = `touch /opt/loft/state/livekit-enabled` 후 배포(또는 `$C up -d livekit caddy`). 끄기 = 마커 삭제 + `$C rm -sf livekit caddy`(볼륨 유지, 다음 배포도 마커가 없으면 이 둘을 멈춘다).
 - **완전히 걷어내기**: 위의 끄기 + `docker volume rm loft_caddy-data`(ACME 계정·인증서) + Cloudflare 의 `lk.loft`·`turn.loft` A 레코드 삭제 + 메인 체크아웃 `infra/.env.prod` 와 VM `/opt/loft/.env.prod` 의 `LIVEKIT_*` 줄 삭제(VM 쪽은 다음 배포가 메인 파일로 다시 쓴다).
-- **인증서 갱신**: Caddy 가 만료 30일 전쯤 HTTP-01 로 알아서 갱신한다(80 이 열려 있어야 한다). 확인: `openssl s_client -connect 140.245.68.250:443 -servername turn.loft.jeeklee.com </dev/null 2>/dev/null | openssl x509 -noout -enddate` (lk 도 같은 방법). LiveKit 재시작은 필요 없다.
+- **인증서 갱신**: Caddy 가 만료 30일 전쯤 HTTP-01 로 알아서 갱신한다. **80 이 열려 있어야 한다**: 평소 80 에는 아무것도 듣지 않아(바깥에서 `refused`) 쓰지 않는 포트처럼 보이지만 ACME 풀이 전용이다. 정리한다고 닫으면 다음 갱신(약 60일 뒤)이 조용히 실패하고, 만료되는 날 음성이 끊겨서야 알게 된다. 만료일은 이 호스트에서 `bash infra/scripts/deploy.sh --status` 의 `== LiveKit TLS certificates`(두 이름의 `notAfter`)로 본다. 손으로 확인: `openssl s_client -connect 140.245.68.250:443 -servername turn.loft.jeeklee.com </dev/null 2>/dev/null | openssl x509 -noout -enddate` (lk 도 같은 방법). LiveKit 재시작은 필요 없다.
 - **키 교체**: 메인 체크아웃 `infra/.env.prod` 에서 새 값 생성(`LIVEKIT_API_KEY=API$(openssl rand -hex 8)`, `LIVEKIT_API_SECRET=$(openssl rand -base64 48 | tr -d '\n=+/')`, 값을 화면에 찍지 않는다) → 배포(`livekit` 이 새 환경으로 다시 만들어진다). 옛 키로 발급된 토큰과 접속은 끊긴다. M3 이후에는 서버(토큰 발급)도 같은 배포로 새 키를 받는다.
 - **업그레이드·설정 변경**: 이미지 태그를 정확한 버전으로 바꾸거나(예: `v1.13.12`) `livekit.yaml`/`caddy.yaml` 을 고치고 배포 → 바뀐 컨테이너가 다시 만들어진다(통화가 끊긴다) → 아래 스모크.
 
