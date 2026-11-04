@@ -119,6 +119,10 @@ services:
         LIVEKIT_KEYS="$$LIVEKIT_API_KEY: $$LIVEKIT_API_SECRET" exec /livekit-server --config /etc/livekit.yaml
     volumes:
       - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
+    # sha256 of livekit.yaml, written into .env.prod by deploy.sh. Compose's config hash does not cover the content
+    # of bind-mounted files, so without this a changed config would never be applied (LiveKit does not reload it).
+    labels:
+      loft.config-sha: ${LOFT_LIVEKIT_CONFIG_SHA:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7880/ | grep -q OK"]
       interval: 15s
@@ -138,6 +142,9 @@ services:
     volumes:
       - ./livekit/caddy.yaml:/etc/caddy.yaml:ro
       - caddy-data:/data
+    # sha256 of caddy.yaml (see livekit above); a Caddy-only change does not restart LiveKit.
+    labels:
+      loft.config-sha: ${LOFT_CADDY_CONFIG_SHA:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:2019/config/ || exit 1"]
       interval: 15s

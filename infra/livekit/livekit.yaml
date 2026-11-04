@@ -21,16 +21,63 @@ rtc:
 turn:
   enabled: true
   domain: turn.loft.jeeklee.com
-  # Caddy terminates TLS for turn.loft.jeeklee.com on :443 (cert renewed by Caddy) and forwards plain TCP to 5349 on
-  # loopback-only traffic (5349 is not opened in the NSG/firewall). external_tls makes LiveKit advertise
-  # turns:turn.loft.jeeklee.com:443.
+  # TURN/TLS (Ruling R15): Caddy terminates TLS for turn.loft.jeeklee.com on :443 with the certificate it renews
+  # itself and forwards plain TCP to 127.0.0.1:5349. No SNI passthrough: LiveKit loads a TLS certificate only at
+  # start, so passthrough would need a restart on every renewal. external_tls makes LiveKit advertise
+  # turns:turn.loft.jeeklee.com:443. The 5349 listener binds all addresses (turn.bind_addresses would move the UDP
+  # 3478 listener too); only the NSG and the host iptables keep it closed from outside.
   tls_port: 5349
   external_tls: true
+  # Caddy sends a PROXY protocol v2 header on the turn route, so TURN sees the client's address instead of
+  # 127.0.0.1 (browsers such as Firefox abandon an allocation whose XOR-MAPPED-ADDRESS is loopback). Only Caddy on
+  # loopback is trusted; anything else reaching 5349 without the header is closed.
+  proxy_protocol: true
+  proxy_protocol_trusted_cidrs:
+    - "127.0.0.1/32"
   # TURN/UDP (NSG + host firewall open UDP 3478).
   udp_port: 3478
   # Relay allocations use LiveKit's default relay range 30000-40000, deliberately NOT opened in the NSG/firewall:
   # the only peer of a relay is this SFU on the same host, so relay traffic never enters from outside (verified in
   # the O3 smoke: connectionType "turn" with the range closed).
+  # Peers: the only legitimate relay peer is this SFU at the reserved IP, so deny every other IPv4 address (LiveKit's
+  # built-in denies for loopback, link-local, private, CGNAT, multicast and NAT64 still apply first). Without this an
+  # authenticated participant could relay UDP to any public host. The list is 0.0.0.0/0 minus 140.245.68.250/32,
+  # generated with: python3 -c 'import ipaddress as i; [print(n) for n in sorted(i.ip_network("0.0.0.0/0")
+  #   .address_exclude(i.ip_network("140.245.68.250/32")))]'
+  # If the reserved IP changes, regenerate it (KI-021). IPv6: the VM has no global IPv6 address, so no IPv6 relay.
+  deny_peer_cidrs:
+    - "0.0.0.0/1"
+    - "128.0.0.0/5"
+    - "136.0.0.0/6"
+    - "140.0.0.0/9"
+    - "140.128.0.0/10"
+    - "140.192.0.0/11"
+    - "140.224.0.0/12"
+    - "140.240.0.0/14"
+    - "140.244.0.0/16"
+    - "140.245.0.0/18"
+    - "140.245.64.0/22"
+    - "140.245.68.0/25"
+    - "140.245.68.128/26"
+    - "140.245.68.192/27"
+    - "140.245.68.224/28"
+    - "140.245.68.240/29"
+    - "140.245.68.248/31"
+    - "140.245.68.251/32"
+    - "140.245.68.252/30"
+    - "140.245.69.0/24"
+    - "140.245.70.0/23"
+    - "140.245.72.0/21"
+    - "140.245.80.0/20"
+    - "140.245.96.0/19"
+    - "140.245.128.0/17"
+    - "140.246.0.0/15"
+    - "140.248.0.0/13"
+    - "141.0.0.0/8"
+    - "142.0.0.0/7"
+    - "144.0.0.0/4"
+    - "160.0.0.0/3"
+    - "192.0.0.0/2"
 logging:
   level: info
   pion_level: error
