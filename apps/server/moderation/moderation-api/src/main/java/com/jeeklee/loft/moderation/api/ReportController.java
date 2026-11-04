@@ -5,12 +5,14 @@ import com.jeeklee.loft.moderation.api.response.ReportFiledResponse;
 import com.jeeklee.loft.moderation.application.service.ReportService;
 import com.jeeklee.loft.moderation.domain.model.ReportId;
 import java.security.Principal;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /** {@code POST /api/reports}. */
 @RestController
+@ConditionalOnProperty(name = ModerationFeature.PROPERTY, havingValue = "true")
 public class ReportController implements ReportApi {
 
     private final ReportService reports;

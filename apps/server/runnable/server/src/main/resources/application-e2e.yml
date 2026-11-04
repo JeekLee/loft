@@ -15,3 +15,8 @@ server:
     session:
       cookie:
         secure: false
+
+loft:
+  features:
+    # M3 voice and safety endpoints (ruling R17).
+    voice: true
