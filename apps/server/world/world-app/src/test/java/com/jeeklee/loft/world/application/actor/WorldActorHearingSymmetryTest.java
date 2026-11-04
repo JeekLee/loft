@@ -114,7 +114,13 @@ class WorldActorHearingSymmetryTest extends WorldActorTestBase {
                     learn(u, m, changed.snapshot());
                 }
             }
-            case 5 -> m.heading = random.nextInt(8);
+            case 5 -> {
+                if (random.nextBoolean()) {
+                    m.heading = random.nextInt(8);
+                } else {
+                    connect(u, m); // a second tab replaces the live one (no Disconnect)
+                }
+            }
             case 6 -> {
                 // Head for the elevator corner, where riders go.
                 m.heading = -1;
