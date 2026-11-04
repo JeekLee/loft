@@ -325,7 +325,7 @@ done
 
 # --- Ship config, scripts and units (the compose file is the same file as in the repo, not a fork) ---
 tar -C infra -cf - compose.prod.yml cloudflared/loft.yml scripts/backup-db.sh scripts/restore-db.sh \
-  systemd/loft-db-backup.service systemd/loft-db-backup.timer \
+  systemd/loft-db-backup.service systemd/loft-db-backup.timer livekit/livekit.yaml livekit/caddy.yaml \
   | remote "tar -C $remote_dir --no-same-owner -xf -"
 
 # Tunnel credentials: 0400, owned by the uid cloudflared runs as. Copied only when they changed.
