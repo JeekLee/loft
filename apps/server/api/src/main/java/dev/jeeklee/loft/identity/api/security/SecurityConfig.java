@@ -143,7 +143,8 @@ public class SecurityConfig {
     SessionLogout sessionLogout(
             CsrfTokenRepository csrfTokens,
             ObjectProvider<LogoutHandler> extraLogoutHandlers,
+            ObjectProvider<SessionLogoutListener> logoutListeners,
             @Value("${server.servlet.session.cookie.name:LOFT_SESSION}") String sessionCookieName) {
-        return new SessionLogout(csrfTokens, extraLogoutHandlers, sessionCookieName);
+        return new SessionLogout(csrfTokens, extraLogoutHandlers, logoutListeners, sessionCookieName);
     }
 }

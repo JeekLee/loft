@@ -3,6 +3,7 @@ package dev.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.jeeklee.loft.identity.api.security.SessionLogoutListener;
 import dev.jeeklee.loft.identity.application.repository.UserRepository;
 import dev.jeeklee.loft.identity.application.service.AccountService;
 import dev.jeeklee.loft.identity.domain.model.UserId;
@@ -11,16 +12,24 @@ import dev.jeeklee.loft.protocol.v1.Ping;
 import dev.jeeklee.loft.protocol.v1.ServerMessage;
 import dev.jeeklee.loft.support.IntegrationTest;
 import dev.jeeklee.loft.support.LoftHttp;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -34,7 +43,26 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
  */
 @IntegrationTest
 @ActiveProfiles("e2e")
+// The recording logout listener lives here rather than in its own IT class, to avoid one more cached context
+// (each holds its own connection pool against the shared PostgreSQL container).
+@Import(RealtimeAuthIT.RecordingLogoutListenerConfig.class)
 class RealtimeAuthIT {
+
+    /** What a {@link SessionLogoutListener} saw: the session id and whether that session still existed. */
+    record LogoutCall(String sessionId, boolean sessionExisted) {}
+
+    static final List<LogoutCall> LOGOUT_CALLS = new CopyOnWriteArrayList<>();
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class RecordingLogoutListenerConfig {
+        @Bean
+        SessionLogoutListener recordingLogoutListener(SessionRepository<? extends Session> sessions) {
+            return id -> LOGOUT_CALLS.add(new LogoutCall(id, sessions.findById(id) != null));
+        }
+    }
+
+    @Autowired
+    SessionRepository<? extends Session> sessions;
 
     @LocalServerPort
     int port;
@@ -137,6 +165,44 @@ class RealtimeAuthIT {
         assertThatThrownBy(() -> connect(session))
                 .isInstanceOf(ExecutionException.class)
                 .hasStackTraceContaining("[401]");
+    }
+
+    /**
+     * Review U5 r1: logout listeners (the socket close among them) run after the session row is deleted, so a
+     * handshake on the same cookie cannot pass its "session still exists" re-check after the close.
+     */
+    @Test
+    void logoutListenersRunAfterTheSessionIsDeleted() {
+        LOGOUT_CALLS.clear();
+        String cookie = http().devLogin("luna@example.com", "루나");
+        String sessionId = sessionId(cookie);
+        assertThat(sessions.findById(sessionId))
+                .as("session exists before logout")
+                .isNotNull();
+
+        assertThat(http().send("POST", "/api/logout", cookie, null, true).statusCode())
+                .isEqualTo(204);
+
+        assertThat(LOGOUT_CALLS).containsExactly(new LogoutCall(sessionId, false));
+    }
+
+    /** DELETE /api/me logs out through the same SessionLogout: listeners also run after the deletion. */
+    @Test
+    void deleteMeRunsLogoutListenersAfterTheSessionIsDeleted() {
+        LOGOUT_CALLS.clear();
+        String cookie = http().devLogin("sol@example.com", "솔라");
+        String sessionId = sessionId(cookie);
+        assertThat(sessions.findById(sessionId)).isNotNull();
+
+        assertThat(http().send("DELETE", "/api/me", cookie, null, true).statusCode())
+                .isEqualTo(204);
+
+        assertThat(LOGOUT_CALLS).containsExactly(new LogoutCall(sessionId, false));
+    }
+
+    private static String sessionId(String cookie) {
+        return new String(
+                Base64.getDecoder().decode(cookie.substring(cookie.indexOf('=') + 1)), StandardCharsets.UTF_8);
     }
 
     private LoftHttp http() {
