@@ -149,8 +149,8 @@ def _side(frame: str) -> Pose:
         legs.append((x, 26, x + 2, 29))
         shoes.append((x, 30, x + 2 + i, 30))
     if frame == "sing":
-        arms = (((15, t + 15, 16, t + 16), (17, t + 15, 20, t + 16)),)
-        hands = ((21, t + 14, 22, t + 15),)
+        arms = (((15, t + 15, 16, t + 16), (17, t + 15, 19, t + 16)),)
+        hands = ((20, t + 14, 21, t + 15),)
         return Pose(
             "right", frame, t, torso, arms, hands, tuple(legs), tuple(shoes), (CENTRE_X, 31), True
         )

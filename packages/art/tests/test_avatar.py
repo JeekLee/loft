@@ -18,6 +18,7 @@ from PIL import Image, ImageChops
 
 from loft_art import palette
 from loft_art.avatar import pose as poses
+from loft_art.avatar.accessory import HEADPHONE_BAND
 from loft_art.avatar.canvas import ClipError, FrameCanvas
 from loft_art.generators import avatar as gen
 from loft_art.registry import discover
@@ -42,6 +43,14 @@ def manifest() -> dict:
 @cache
 def sheet(path: str) -> Image.Image:
     return Image.open(io.BytesIO(outputs()[ROOT + path])).convert("RGBA")
+
+
+def axis(axis_id: str) -> dict:
+    return next(a for a in manifest()["axes"] if a["id"] == axis_id)
+
+
+def axis_ids(axis_id: str) -> list[str]:
+    return [o["id"] for o in axis(axis_id)["options"]]
 
 
 def layer(layer_id: str) -> dict:
@@ -101,9 +110,9 @@ def test_outputs_live_under_the_avatar_dir():
 
 
 def test_build_is_deterministic():
-    first = gen.build()
-    second = gen.build()
-    assert first == second
+    # one fresh build against the cached one (cross-process determinism is
+    # A1's png_bytes test plus `build --check`)
+    assert gen.build() == outputs()
     assert outputs()[MANIFEST].endswith(b"\n")
 
 
@@ -123,10 +132,9 @@ def test_manifest_shape():
 
 
 def test_option_counts_match_the_plan():
-    m = manifest()
     assert len(options("body")) == 5
-    assert len(m["hairStyles"]) == 6
-    assert len(m["hairColors"]) == 8
+    assert len(axis_ids("hairStyle")) == 6
+    assert len(axis_ids("hairColor")) == 8
     assert len(options("hair")) == 48
     assert 7 <= len(options("outfit")) <= 9
     assert [o["id"] for o in options("accessory")] == [
@@ -143,33 +151,58 @@ def test_option_counts_match_the_plan():
 
 def test_ids_are_stable_readable_strings_and_keys_are_i18n():
     m = manifest()
-    groups = [*(e["options"] for e in m["layers"]), m["hairStyles"], m["hairColors"]]
+    groups = [*(e["options"] for e in m["layers"]), *(a["options"] for a in m["axes"])]
     for group in groups:
         ids = [o["id"] for o in group]
+        keys = [o["nameKey"] for o in group]
         assert len(ids) == len(set(ids))
+        assert len(keys) == len(set(keys)), "each option has its own label key"
         for o in group:
             assert re.fullmatch(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", o["id"]), o["id"]
             assert re.fullmatch(r"avatar(\.[a-z0-9-]+)+", o["nameKey"]), o["nameKey"]
-    assert {s["nameKey"] for s in m["hairStyles"]} >= {"avatar.hair.style.bob"}
+    assert "avatar.hair.style.bob" in {o["nameKey"] for o in axis("hairStyle")["options"]}
     for o in options("hair"):
-        assert o["id"] == f"{o['style']}-{o['color']}"
-        assert o["sheet"] == f"avatar/hair/{o['style']}-{o['color']}.png"
-    styles = [s["id"] for s in m["hairStyles"]]
-    colors = [c["id"] for c in m["hairColors"]]
-    assert [(o["style"], o["color"]) for o in options("hair")] == list(
-        itertools.product(styles, colors)
+        style, color = o["select"]["hairStyle"], o["select"]["hairColor"]
+        assert o["id"] == f"{style}-{color}"
+        assert o["sheet"] == f"avatar/hair/{style}-{color}.png"
+    assert [(o["select"]["hairStyle"], o["select"]["hairColor"]) for o in options("hair")] == list(
+        itertools.product(axis_ids("hairStyle"), axis_ids("hairColor"))
     )
+
+
+def test_axes_are_machine_readable():
+    """A consumer validates an appearance with the axes alone and resolves
+    each layer's sheet by matching ``select`` -- no per-layer special cases."""
+    m = manifest()
+    names = [a["id"] for a in m["axes"]]
+    assert names == ["skin", "hairStyle", "hairColor", "outfit", "accessory"]
+    for e in m["layers"]:
+        assert e["axes"] and set(e["axes"]) <= set(names)
+        for o in e["options"]:
+            assert set(o["select"]) == set(e["axes"]), (e["id"], o["id"])
+            for k, v in o["select"].items():
+                assert v in axis_ids(k), (e["id"], o["id"], k, v)
+    # every axis is used by exactly one layer
+    assert sorted(a for e in m["layers"] for a in e["axes"]) == sorted(names)
+    # every appearance picks exactly one option per layer
+    index = {
+        e["id"]: {tuple(sorted(o["select"].items())): o for o in e["options"]} for e in m["layers"]
+    }
+    for e in m["layers"]:
+        assert len(index[e["id"]]) == len(e["options"]), "select values are unique"
+    for values in itertools.product(*(axis_ids(n) for n in names)):
+        appearance = dict(zip(names, values, strict=True))
+        for e in m["layers"]:
+            key = tuple(sorted((a, appearance[a]) for a in e["axes"]))
+            assert key in index[e["id"]], (e["id"], appearance)
 
 
 def test_default_appearance_points_at_existing_ids():
     m = manifest()
     d = m["default"]
-    assert set(d) == {"skin", "hairStyle", "hairColor", "outfit", "accessory"}
-    assert d["skin"] in {o["id"] for o in options("body")}
-    assert d["hairStyle"] in {s["id"] for s in m["hairStyles"]}
-    assert d["hairColor"] in {c["id"] for c in m["hairColors"]}
-    assert d["outfit"] in {o["id"] for o in options("outfit")}
-    assert d["accessory"] in {o["id"] for o in options("accessory")}
+    assert set(d) == {a["id"] for a in m["axes"]}
+    for k, v in d.items():
+        assert v in axis_ids(k), (k, v)
 
 
 def test_frame_rects_tile_the_sheet_rows_by_direction():
@@ -218,25 +251,72 @@ def test_frame_canvas_refuses_pixels_that_would_be_clipped():
     fc.frame(outline_color="OUTLINE")
 
 
+def _bad_ring_pixels(im: Image.Image) -> Image.Image:
+    """Mask of ring pixels that are filled and not OUTLINE."""
+    outline_im = Image.new("RGBA", im.size, OUTLINE)
+    not_outline = (
+        ImageChops.difference(im, outline_im).convert("L").point(lambda v: 255 if v else 0)
+    )
+    filled = im.getchannel("A")
+    return ImageChops.multiply(ImageChops.multiply(filled, not_outline), _ring_mask(im.size))
+
+
 def test_every_combination_fits_the_frame_without_clipping():
     """Rule: in every composited frame, a pixel on the 1-px border ring is
     transparent or OUTLINE (so no fill sits where its own outline would be
-    cut), checked for all skins x styles x colors x outfits x accessories."""
-    size = (manifest()["sheetWidth"], manifest()["sheetHeight"])
-    ring = _ring_mask(size)
-    outline_im = Image.new("RGBA", size, OUTLINE)
-    count = 0
-    for combo in all_combos():
-        im = composite(combo_paths(*combo))
-        # pixels on the ring that are filled and not OUTLINE
-        not_outline = (
-            ImageChops.difference(im, outline_im).convert("L").point(lambda v: 255 if v else 0)
-        )
-        filled = im.getchannel("A")
-        bad = ImageChops.multiply(ImageChops.multiply(filled, not_outline), ring)
-        assert bad.getbbox() is None, [o["id"] for o in combo]
-        count += 1
-    assert count == 5 * 48 * len(options("outfit")) * 5
+    cut).
+
+    Checked per layer sheet: a composited pixel is the topmost non-transparent
+    layer pixel, so if every layer's ring pixels are transparent or OUTLINE,
+    so are those of all 5 x 48 x 8 x 5 combinations. (The random smoke test
+    composites real combinations too.)"""
+    for e in manifest()["layers"]:
+        for o in e["options"]:
+            if o["sheet"] is not None:
+                assert _bad_ring_pixels(sheet(o["sheet"])).getbbox() is None, o["sheet"]
+
+
+def _enclosed_outline(fr: Image.Image) -> list[tuple[int, int]]:
+    """OUTLINE pixels not reachable from the frame border over transparent or
+    OUTLINE pixels (4-neighbour flood fill) -- i.e. outline trapped in fill."""
+    w, h = fr.size
+    px = fr.load()
+
+    def open_(x: int, y: int) -> bool:
+        p = px[x, y]
+        return p[3] == 0 or p == OUTLINE
+
+    border = [(x, y) for x in range(w) for y in (0, h - 1)]
+    border += [(x, y) for y in range(h) for x in (0, w - 1)]
+    stack = [p for p in border if open_(*p)]
+    seen = set(stack)
+    while stack:
+        x, y = stack.pop()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in seen and open_(nx, ny):
+                seen.add((nx, ny))
+                stack.append((nx, ny))
+    return [
+        (x, y) for y in range(h) for x in range(w) if px[x, y] == OUTLINE and (x, y) not in seen
+    ]
+
+
+def test_no_outline_pixel_is_enclosed_by_fill():
+    """Outlines only on the outer edge: no stray dark notches inside hair."""
+    body = options("body")[0]
+    hair_by_style = {}
+    for o in options("hair"):
+        hair_by_style.setdefault(o["select"]["hairStyle"], o)
+    stacks = [
+        [body["sheet"], options("outfit")[0]["sheet"], h["sheet"], a["sheet"]]
+        for h in hair_by_style.values()
+        for a in options("accessory")
+    ] + [[body["sheet"], o["sheet"], options("hair")[0]["sheet"], None] for o in options("outfit")]
+    for paths in stacks:
+        im = composite(paths)
+        for d, f in cells():
+            bad = _enclosed_outline(im.crop(frame_rect(d, f)))
+            assert not bad, (paths, d, f, bad[:6])
 
 
 # -- eyes and transparency between layers ----------------------------------
@@ -350,7 +430,9 @@ def test_left_is_the_mirror_of_right():
         assert left["head"]["y"] == r["head"]["y"]
         assert left["feet"]["y"] == r["feet"]["y"]
     for e in m["layers"]:
-        for o in e["options"][:3]:
+        for o in e["options"]:
+            if o["sheet"] is None:
+                continue
             for f in m["frameNames"]:
                 right = frame_of(o["sheet"], "right", f)
                 assert (
@@ -391,21 +473,40 @@ def test_head_moves_with_the_walk_bob_and_sit():
 # -- looks -----------------------------------------------------------------
 
 
-def test_beanie_and_cap_differ_from_the_front():
+def _lum(p) -> float:
+    return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
+
+
+def test_beanie_and_cap_read_differently_from_the_front():
+    """Beanie: a pom-pom two or more rows above the skull. Cap: nothing more
+    than a row above the skull, and a dark brim row wider than the skull."""
     acc = {o["id"]: o for o in options("accessory")}
     for f in manifest()["frameNames"]:
-        beanie = _filled(frame_of(acc["beanie"]["sheet"], "down", f))
-        cap = _filled(frame_of(acc["cap"]["sheet"], "down", f))
-        assert len(beanie ^ cap) >= 12
+        top = poses.pose("down", f).top
+        beanie = frame_of(acc["beanie"]["sheet"], "down", f)
+        cap = frame_of(acc["cap"]["sheet"], "down", f)
+        b_fill = _filled(beanie, outline=False)
+        c_fill = _filled(cap, outline=False)
+        assert min(y for _, y in b_fill) <= top - 3
+        assert min(y for _, y in c_fill) >= top - 1
+        crown = cap.getpixel((10, top + 1))
+        brim_rows = [
+            y
+            for y in range(top, top + 8)
+            if {x for x, yy in c_fill if yy == y} >= set(range(7, 25))
+            and all(_lum(cap.getpixel((x, y))) < _lum(crown) for x in range(7, 25))
+        ]
+        assert brim_rows, f
 
 
 def test_side_hair_differs_per_style():
     """Long hair and ponytail have their own side and back silhouettes."""
+    first_color = axis_ids("hairColor")[0]
     by_style: dict[str, set] = {}
     for o in options("hair"):
-        if o["color"] != manifest()["hairColors"][0]["id"]:
+        if o["select"]["hairColor"] != first_color:
             continue
-        by_style[o["style"]] = _filled(frame_of(o["sheet"], "right", "walk0")) | {
+        by_style[o["select"]["hairStyle"]] = _filled(frame_of(o["sheet"], "right", "walk0")) | {
             (x + 100, y) for x, y in _filled(frame_of(o["sheet"], "up", "walk0"))
         }
     shapes = list(by_style.values())
@@ -413,13 +514,54 @@ def test_side_hair_differs_per_style():
 
 
 def test_hair_colors_are_palette_swaps_of_one_shape():
-    m = manifest()
-    for s in m["hairStyles"]:
+    for style in axis_ids("hairStyle"):
         shapes = {
-            frozenset(_filled(sheet(f"avatar/hair/{s['id']}-{c['id']}.png")))
-            for c in m["hairColors"]
+            frozenset(_filled(sheet(f"avatar/hair/{style}-{color}.png")))
+            for color in axis_ids("hairColor")
         }
-        assert len(shapes) == 1, s["id"]
+        assert len(shapes) == 1, style
+
+
+def test_back_hair_leaves_the_arms_and_hem_visible():
+    """From behind, hair below the shoulders stays within the torso plus the
+    inner arm column (x 10..21) and ends two rows above the hem."""
+    for o in options("hair"):
+        for f in manifest()["frameNames"]:
+            p = poses.pose("up", f)
+            arm_top = min(seg[1] for arm in p.arms for seg in arm)
+            fill = _filled(frame_of(o["sheet"], "up", f), outline=False)
+            low = {(x, y) for x, y in fill if y >= arm_top}
+            assert all(10 <= x <= 21 for x, _ in low), (o["id"], f)
+            assert max(y for _, y in fill) <= p.torso[3] - 2, (o["id"], f)
+
+
+def test_hair_has_no_stray_shade_dots():
+    """Shade pixels form strands or bands, never lone dots (lone dots on the
+    back of the head read as a face)."""
+    for style in axis_ids("hairStyle"):
+        o = next(h for h in options("hair") if h["select"]["hairStyle"] == style)
+        shade = palette.rgba(palette.HAIR_COLORS[o["select"]["hairColor"]].shade)
+        for d, f in cells():
+            im = frame_of(o["sheet"], d, f)
+            for x, y in _filled(im, outline=False):
+                if im.getpixel((x, y)) != shade:
+                    continue
+                around = [
+                    im.getpixel((nx, ny))
+                    for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+                    if 0 <= nx < FRAME and 0 <= ny < FRAME
+                ]
+                assert shade in around, (style, d, f, x, y)
+
+
+def _dist(a: str, b: str) -> float:
+    return sum((p - q) ** 2 for p, q in zip(palette.rgb(a), palette.rgb(b), strict=True)) ** 0.5
+
+
+def test_dark_hair_and_headphones_stand_apart_from_the_outline():
+    for color, ramp in palette.HAIR_COLORS.items():
+        assert _dist(ramp.base, "OUTLINE") >= 24, color
+        assert _dist(ramp.base, HEADPHONE_BAND) >= 24, color
 
 
 def test_random_combinations_render():
@@ -430,6 +572,7 @@ def test_random_combinations_render():
     for body, outfit, hair, acc in rnd.sample(combos, 100):
         im = composite(combo_paths(body, outfit, hair, acc))
         palette.check_image(im)
+        assert _bad_ring_pixels(im).getbbox() is None
         for d, f in cells():
             fr = im.crop(frame_rect(d, f))
             assert fr.getbbox() is not None

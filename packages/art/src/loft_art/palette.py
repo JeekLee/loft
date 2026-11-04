@@ -330,7 +330,7 @@ SKIN_TONES: tuple[Ramp, ...] = (
 )
 HAIR_COLORS: Mapping[str, Ramp] = {
     "plum": Ramp("HAIR_PLUM_SHADE", "HAIR_PLUM", "HAIR_PLUM_LIGHT"),
-    "black": Ramp("GREY_1", "GREY_2", "GREY_5"),
+    "black": Ramp("GREY_3", "GREY_4", "GREY_6"),  # lifted off OUTLINE so the silhouette reads
     "brown": Ramp("HAIR_BROWN_SHADE", "HAIR_BROWN", "HAIR_BROWN_LIGHT"),
     "blonde": Ramp("HAIR_BLONDE_SHADE", "HAIR_BLONDE", "HAIR_BLONDE_LIGHT"),
     "rose": Ramp("HAIR_ROSE_SHADE", "HAIR_ROSE", "HAIR_ROSE_LIGHT"),
