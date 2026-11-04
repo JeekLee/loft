@@ -260,3 +260,21 @@
 - 증상: 없음(아직 플래그가 꺼져 있다). 켜면 서버는 LiveKit API 를 `LOFT_VOICE_LIVEKIT_API_URL` 이 비어 있으면 `https://lk.loft.jeeklee.com` 으로 부른다. 서버 컨테이너(브리지 네트워크)에서 이 이름은 VM 자신의 고정 공인 IP `140.245.68.250` 이다. OCI 가 그 주소로 나갔다 돌아오는 연결(헤어핀)을 넘겨주는지 확인하지 않았다. 안 되면 계정 삭제 때의 `RemoveParticipant` 만 실패한다(토큰 발급은 서버 안에서 서명할 뿐이라 LiveKit 을 부르지 않는다, 판정 R18).
 - 원인: LiveKit 시그널링(7880)은 VM 루프백에만 있고(호스트 네트워크) Caddy 만 `:443` 에서 받는다. 브리지 컨테이너에서 루프백은 보이지 않는다.
 - 피하는 법: 플래그를 켠 첫 배포의 확인 목록(`infra/livekit/README.md` "음성 플래그를 처음 켤 때" 3번)대로 `ssh prod-app-01 'docker exec loft-server-1 curl -sS -o /dev/null -w "%{http_code}\n" https://lk.loft.jeeklee.com/'` 이 200 인지 본다. 안 되면 `.env.prod` 에 `LOFT_VOICE_LIVEKIT_API_URL` 을 두고 `server` 에 `extra_hosts: ["lk.loft.jeeklee.com:host-gateway"]` 를 더해 Caddy 의 `:443`(모든 주소)으로 보내거나(인증서 이름이 맞는다), 다른 경로를 고른다. 7880 을 루프백 밖으로 열지 않는다.
+
+### KI-027: 작업실 비밀번호 실패 횟수는 메모리에만 있다 (재시작하면 초기화) (M4)
+
+- 상태: Open
+- 영역: backend
+- 근거 파일: `apps/server/studio/studio-app/src/main/java/com/jeeklee/loft/studio/application/service/StudioAccessService.java`
+- 증상: 서버를 다시 띄우면 (작업실, 사용자)당 "10분에 5번 실패" 카운터가 비어, 막혀 있던 사람이 곧바로 다시 5번 시도할 수 있다.
+- 원인: 카운터는 단일 인스턴스 메모리 상태다(판정 R4, ADR-0002, ADR-0013).
+- 피하는 법: 재시작은 드물고 BCrypt 확인은 bounded 풀(소켓마다 한 번에 하나)을 지나므로 받아들인다. 다중 인스턴스로 가면 공유 저장소로 옮긴다.
+
+### KI-028: 회수 알림이 `StudioExited(CLOSED)` 보다 먼저 올 수 있다 (M4)
+
+- 상태: Open
+- 영역: realtime
+- 근거 파일: `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/StudioWorldFeed.java`, `apps/server/world/world-infra/src/main/java/com/jeeklee/loft/world/infrastructure/studio/StudioEventRelay.java`
+- 증상: 작업실 안에 있던 주인이 회수되면 홈의 "작업실이 회수됐어요" 카드가 맵이 복도로 바뀌기 전에 보일 수 있다.
+- 원인: `StudioNotice` 는 액터를 거치지 않고 사용자 소켓에 직접 가고, 내보내기(`StudioClosed` → `StudioExited`)는 액터 명령으로 간다(ADR-0013).
+- 피하는 법: 웹은 두 메시지의 순서를 가정하지 않는다. 테스트도 둘을 따로 기다린다(`apps/web/e2e/live/studio.spec.ts`).
