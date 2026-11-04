@@ -18,6 +18,8 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
@@ -30,49 +32,105 @@ import org.springframework.beans.factory.DisposableBean;
  * {@link OciStorageClient} on the OCI Java SDK with the VM's instance principal (no keys; policy {@code
  * loft-prod-app-uploads}, {@code infra/oci/identity.sh}). The instance principal only exists on the VM, so nothing
  * touches OCI until the first call: the server starts (and its health check passes) even when OCI is unreachable, and
- * uploads then answer {@code UPL-008}. A failed first call is retried on the next one.
+ * uploads then answer {@code UPL-008}.
+ *
+ * <p>Two SDK clients with bounded budgets ({@link OciClientSettings}): one for small API calls, one for puts. A failed
+ * build (no instance metadata, IMDS down) is logged once at WARN and not tried again for {@link #REBUILD_AFTER}; calls
+ * in that window fail at once instead of each waiting on IMDS behind the build lock (review P3 M2).
  */
 @Slf4j
 class SdkOciStorageClient implements OciStorageClient, DisposableBean {
 
+    static final Duration REBUILD_AFTER = Duration.ofSeconds(30);
+
+    /** The two SDK clients: {@code api} for PAR and delete calls, {@code put} for PutObject. */
+    record Clients(ObjectStorageClient api, ObjectStorageClient put) {}
+
+    /** Builds the clients; the production one authenticates as the instance principal (an IMDS call). */
+    @FunctionalInterface
+    interface ClientFactory {
+        Clients build();
+    }
+
     private final String namespace;
     private final String bucket;
-    private final Region region;
-    private @Nullable ObjectStorageClient client;
+    private final Clock clock;
+    private final ClientFactory factory;
+    private @Nullable Clients clients;
+    private @Nullable RuntimeException lastFailure;
+    private @Nullable Instant lastFailureAt;
 
-    SdkOciStorageClient(String namespace, String bucket, String region) {
+    SdkOciStorageClient(String namespace, String bucket, Clock clock, ClientFactory factory) {
         this.namespace = namespace;
         this.bucket = bucket;
-        this.region = Region.fromRegionId(region);
+        this.clock = clock;
+        this.factory = factory;
+    }
+
+    /** The production factory for {@code region}: instance principal, {@link OciClientSettings} budgets. */
+    static ClientFactory instancePrincipal(String region) {
+        Region r = Region.fromRegionId(region);
+        return () -> {
+            InstancePrincipalsAuthenticationDetailsProvider auth =
+                    InstancePrincipalsAuthenticationDetailsProvider.builder().build();
+            ObjectStorageClient api = ObjectStorageClient.builder()
+                    .region(r)
+                    .configuration(OciClientSettings.apiCalls())
+                    .build(auth);
+            ObjectStorageClient put = ObjectStorageClient.builder()
+                    .region(r)
+                    .configuration(OciClientSettings.puts())
+                    .build(auth);
+            return new Clients(api, put);
+        };
     }
 
     synchronized boolean started() {
-        return client != null;
+        return clients != null;
     }
 
-    private synchronized ObjectStorageClient client() {
-        ObjectStorageClient c = client;
-        if (c == null) {
-            InstancePrincipalsAuthenticationDetailsProvider auth =
-                    InstancePrincipalsAuthenticationDetailsProvider.builder().build();
-            c = ObjectStorageClient.builder().region(region).build(auth);
-            log.info("OCI Object Storage client ready (bucket {}, region {})", bucket, region.getRegionId());
-            client = c;
+    private synchronized Clients clients() {
+        Clients c = clients;
+        if (c != null) {
+            return c;
         }
+        Instant now = clock.instant();
+        RuntimeException failure = lastFailure;
+        Instant failedAt = lastFailureAt;
+        if (failure != null && failedAt != null && now.isBefore(failedAt.plus(REBUILD_AFTER))) {
+            throw new IllegalStateException("OCI client unavailable (failed at " + failedAt + ")", failure);
+        }
+        try {
+            c = factory.build();
+        } catch (RuntimeException e) {
+            lastFailure = e;
+            lastFailureAt = now;
+            log.warn(
+                    "Could not build the OCI Object Storage client; not retrying for {}: {}",
+                    REBUILD_AFTER,
+                    e.toString());
+            throw e;
+        }
+        log.info("OCI Object Storage client ready (bucket {})", bucket);
+        lastFailure = null;
+        lastFailureAt = null;
+        clients = c;
         return c;
     }
 
     @Override
     public void putObject(String key, Path file, String contentType) {
         try (InputStream body = Files.newInputStream(file)) {
-            client().putObject(PutObjectRequest.builder()
-                    .namespaceName(namespace)
-                    .bucketName(bucket)
-                    .objectName(key)
-                    .contentType(contentType)
-                    .contentLength(Files.size(file))
-                    .putObjectBody(body)
-                    .build());
+            clients()
+                    .put()
+                    .putObject(PutObjectRequest.builder()
+                            .namespaceName(namespace)
+                            .bucketName(bucket)
+                            .objectName(key)
+                            .contentType(contentType)
+                            .contentLength(Files.size(file))
+                            .putObjectBody(body)
+                            .build());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -81,11 +139,13 @@ class SdkOciStorageClient implements OciStorageClient, DisposableBean {
     @Override
     public void deleteObject(String key) {
         try {
-            client().deleteObject(DeleteObjectRequest.builder()
-                    .namespaceName(namespace)
-                    .bucketName(bucket)
-                    .objectName(key)
-                    .build());
+            clients()
+                    .api()
+                    .deleteObject(DeleteObjectRequest.builder()
+                            .namespaceName(namespace)
+                            .bucketName(bucket)
+                            .objectName(key)
+                            .build());
         } catch (BmcException e) {
             if (e.getStatusCode() != 404) {
                 throw e;
@@ -95,12 +155,13 @@ class SdkOciStorageClient implements OciStorageClient, DisposableBean {
 
     @Override
     public CreatedPar createObjectReadPar(String name, String objectName, Instant expiresAt) {
-        PreauthenticatedRequest par = client().createPreauthenticatedRequest(
-                        CreatePreauthenticatedRequestRequest.builder()
-                                .namespaceName(namespace)
-                                .bucketName(bucket)
-                                .createPreauthenticatedRequestDetails(readParDetails(name, objectName, expiresAt))
-                                .build())
+        PreauthenticatedRequest par = clients()
+                .api()
+                .createPreauthenticatedRequest(CreatePreauthenticatedRequestRequest.builder()
+                        .namespaceName(namespace)
+                        .bucketName(bucket)
+                        .createPreauthenticatedRequestDetails(readParDetails(name, objectName, expiresAt))
+                        .build())
                 .getPreauthenticatedRequest();
         return new CreatedPar(par.getId(), par.getAccessUri());
     }
@@ -121,12 +182,13 @@ class SdkOciStorageClient implements OciStorageClient, DisposableBean {
         List<ParSummary> found = new ArrayList<>();
         String page = null;
         do {
-            ListPreauthenticatedRequestsResponse response = client().listPreauthenticatedRequests(
-                            ListPreauthenticatedRequestsRequest.builder()
-                                    .namespaceName(namespace)
-                                    .bucketName(bucket)
-                                    .page(page)
-                                    .build());
+            ListPreauthenticatedRequestsResponse response = clients()
+                    .api()
+                    .listPreauthenticatedRequests(ListPreauthenticatedRequestsRequest.builder()
+                            .namespaceName(namespace)
+                            .bucketName(bucket)
+                            .page(page)
+                            .build());
             for (PreauthenticatedRequestSummary par : response.getItems()) {
                 if (par.getName() != null && par.getName().startsWith(namePrefix)) {
                     found.add(new ParSummary(
@@ -141,11 +203,13 @@ class SdkOciStorageClient implements OciStorageClient, DisposableBean {
     @Override
     public void deletePar(String parId) {
         try {
-            client().deletePreauthenticatedRequest(DeletePreauthenticatedRequestRequest.builder()
-                    .namespaceName(namespace)
-                    .bucketName(bucket)
-                    .parId(parId)
-                    .build());
+            clients()
+                    .api()
+                    .deletePreauthenticatedRequest(DeletePreauthenticatedRequestRequest.builder()
+                            .namespaceName(namespace)
+                            .bucketName(bucket)
+                            .parId(parId)
+                            .build());
         } catch (BmcException e) {
             if (e.getStatusCode() != 404) {
                 throw e;
@@ -155,10 +219,11 @@ class SdkOciStorageClient implements OciStorageClient, DisposableBean {
 
     @Override
     public synchronized void destroy() {
-        ObjectStorageClient c = client;
+        Clients c = clients;
         if (c != null) {
-            c.close();
-            client = null;
+            c.api().close();
+            c.put().close();
+            clients = null;
         }
     }
 }

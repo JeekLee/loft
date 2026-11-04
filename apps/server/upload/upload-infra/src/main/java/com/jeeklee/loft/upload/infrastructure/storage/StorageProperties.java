@@ -37,9 +37,8 @@ public record StorageProperties(
      *
      * @param namespace the tenancy's Object Storage namespace ({@code LOFT_STORAGE_OCI_NAMESPACE})
      * @param bucket the private uploads bucket ({@code LOFT_STORAGE_OCI_BUCKET}, production {@code loft-uploads-prod})
-     * @param region the region id ({@code LOFT_STORAGE_OCI_REGION}, e.g. {@code ap-chuncheon-1})
-     * @param endpoint the origin read URLs point at; empty = {@code https://<namespace>.objectstorage.<region>.oci.
-     *     customer-oci.com}. The web CSP names this origin for media and images.
+     * @param region the region id ({@code LOFT_STORAGE_OCI_REGION}, e.g. {@code ap-chuncheon-1}). Read URLs are on
+     *     {@code https://<namespace>.objectstorage.<region>.oci.customer-oci.com}, the origin the web CSP names.
      * @param parCleanupInterval how often expired read PARs are deleted (default daily)
      * @param parCleanupFirstDelay the first cleanup after start
      */
@@ -47,7 +46,6 @@ public record StorageProperties(
             @DefaultValue("") String namespace,
             @DefaultValue("") String bucket,
             @DefaultValue("") String region,
-            @DefaultValue("") String endpoint,
             @DefaultValue("24h") Duration parCleanupInterval,
             @DefaultValue("10m") Duration parCleanupFirstDelay) {}
 }

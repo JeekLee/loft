@@ -162,12 +162,11 @@ loft:
     oci:
       # Read only when kind=oci (then an empty namespace, bucket or region stops the startup). Authenticated as the VM's
       # instance principal (policy loft-prod-app-uploads, infra/oci/identity.sh): no keys, nothing secret here. Read
-      # URLs are object-scoped ObjectRead PARs (1 h) on https://<namespace>.objectstorage.<region>.oci.customer-oci.com
-      # (LOFT_STORAGE_OCI_ENDPOINT overrides it; the web CSP names that origin).
+      # URLs are object-scoped ObjectRead PARs (1 h) on https://<namespace>.objectstorage.<region>.oci.customer-oci.com,
+      # the exact origin the web CSP names (apps/web/nginx/security-headers.conf), so it is not configurable.
       namespace: ${LOFT_STORAGE_OCI_NAMESPACE:}
       bucket: ${LOFT_STORAGE_OCI_BUCKET:}
       region: ${LOFT_STORAGE_OCI_REGION:}
-      endpoint: ${LOFT_STORAGE_OCI_ENDPOINT:}
   identity:
     admin-bootstrap:
       # The Google email (verified) that becomes the first ADMIN. Empty = nobody. Set only in infra/.env.prod.
