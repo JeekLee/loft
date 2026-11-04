@@ -2,15 +2,31 @@ package com.jeeklee.loft.world.domain.model;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Full state of one floor for one receiver. {@code seq} is the floor's broadcast seq when it was taken: the
- * receiver applies only floor events with a greater seq. Never contains speech bubbles or emotes.
+ * Full state of one floor, or of one studio room, for one receiver. {@code seq} is the floor's (room's) broadcast seq
+ * when it was taken: the receiver applies only events of that scope with a greater seq. Never contains speech bubbles
+ * or emotes. A floor snapshot carries the floor's studio doors in {@code slots} (empty for floor 1) and no
+ * {@code studio}; a room snapshot carries its {@code studio} (its {@code floor.mapId()} is {@code studio}) and no
+ * slots.
  */
 @CheckReturnValue
-public record FloorSnapshot(long seq, ParticipantId self, FloorInfo floor, List<Presence> presences) {
+public record FloorSnapshot(
+        long seq,
+        ParticipantId self,
+        FloorInfo floor,
+        List<Presence> presences,
+        List<StudioSlot> slots,
+        @Nullable StudioInfo studio) {
 
     public FloorSnapshot {
         presences = List.copyOf(presences);
+        slots = List.copyOf(slots);
+    }
+
+    /** A floor snapshot without studio doors. */
+    public FloorSnapshot(long seq, ParticipantId self, FloorInfo floor, List<Presence> presences) {
+        this(seq, self, floor, presences, List.of(), null);
     }
 }

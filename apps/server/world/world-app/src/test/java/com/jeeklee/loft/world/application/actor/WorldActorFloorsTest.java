@@ -109,7 +109,8 @@ class WorldActorFloorsTest extends WorldActorTestBase {
         assertThat(list.floors()).extracting(FloorSummary::online).containsExactly(1, 1);
         assertThat(list.floors()).extracting(f -> f.floor().number()).containsExactly(1, 2);
         assertThat(list.floors().get(0).slots()).isEmpty();
-        assertThat(list.floors().get(1).slots()).hasSize(4).containsOnly(StudioSlot.empty());
+        assertThat(list.floors().get(1).slots())
+                .containsExactly(StudioSlot.empty(1), StudioSlot.empty(2), StudioSlot.empty(3), StudioSlot.empty(4));
     }
 
     // --- sit / stand
@@ -238,8 +239,9 @@ class WorldActorFloorsTest extends WorldActorTestBase {
                 d.elevatorRidesPerSecond(),
                 d.seatReachPx(),
                 10_000);
-        WorldActor lift = new WorldActor(
-                everywhere, WorldFixtures.floors(), outbox, connections, scheduler, clock, Runnable::run);
+        WorldActor lift =
+                new WorldActor(everywhere, WorldFixtures.maps(), outbox, connections, scheduler, clock, Runnable::run);
+        lift.tell(new WorldCommand.LoadDirectory(List.of(), List.of(FLOOR_2)));
         lift.tell(new WorldCommand.Join(user(7), profile("u7"), conn("lift")));
 
         lift.tell(new WorldCommand.UseElevator(user(7), conn("lift"), FLOOR_2));

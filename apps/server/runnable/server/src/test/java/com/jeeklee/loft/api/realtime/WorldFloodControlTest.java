@@ -19,6 +19,7 @@ import com.jeeklee.loft.protocol.v1.Ping;
 import com.jeeklee.loft.protocol.v1.SendChat;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.domain.model.Appearance;
 import com.jeeklee.loft.world.domain.model.FloorId;
@@ -109,7 +110,7 @@ class WorldFloodControlTest {
             return () -> {};
         };
         runtime = new WorldRuntime(
-                List.of(new FloorMap(
+                maps(new FloorMap(
                         new FloorInfo(new FloorId("1"), 1, "test"),
                         40,
                         40,
@@ -348,5 +349,10 @@ class WorldFloodControlTest {
         await().atMost(Duration.ofSeconds(10)).until(() -> handled("Tick") > ticksBefore + 3);
         assertThat(queuedWhileStalled).isGreaterThan(5);
         assertThat(handled("Move")).isLessThanOrEqualTo(1 + 5);
+    }
+
+    /** One map as hall, floor template and studio (the world-app port shape, M4). */
+    private static WorldMaps maps(FloorMap map) {
+        return new WorldMaps(map, map, map);
     }
 }

@@ -7,6 +7,7 @@ import com.jeeklee.loft.protocol.v1.Emote;
 import com.jeeklee.loft.protocol.v1.Error;
 import com.jeeklee.loft.protocol.v1.FloorChanged;
 import com.jeeklee.loft.protocol.v1.FloorList;
+import com.jeeklee.loft.protocol.v1.FloorsChanged;
 import com.jeeklee.loft.protocol.v1.PositionCorrection;
 import com.jeeklee.loft.protocol.v1.PositionsBatch;
 import com.jeeklee.loft.protocol.v1.PresenceJoined;
@@ -17,9 +18,17 @@ import com.jeeklee.loft.protocol.v1.Scope;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.protocol.v1.SitState;
 import com.jeeklee.loft.protocol.v1.Snapshot;
+import com.jeeklee.loft.protocol.v1.StudioEntered;
+import com.jeeklee.loft.protocol.v1.StudioExitReason;
+import com.jeeklee.loft.protocol.v1.StudioExited;
+import com.jeeklee.loft.protocol.v1.StudioKind;
 import com.jeeklee.loft.protocol.v1.StudioSlotState;
+import com.jeeklee.loft.protocol.v1.StudioSlotUpdated;
+import com.jeeklee.loft.protocol.v1.StudioUpdated;
+import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
@@ -37,6 +46,7 @@ import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.PositionUpdate;
 import com.jeeklee.loft.world.domain.model.Presence;
 import com.jeeklee.loft.world.domain.model.Profile;
+import com.jeeklee.loft.world.domain.model.StudioInfo;
 import com.jeeklee.loft.world.domain.model.StudioSlot;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
 import java.util.Objects;
@@ -47,7 +57,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Outbound: a floor broadcast keeps its floor seq and carries {@code Scope{world_id, floor_id}}; a direct reply has
  * {@code seq = 0} (ADR-0004), a Snapshot/FloorChanged reply the scope of its (new) floor, every other reply the world
- * scope only. Inbound: {@link #decode} turns a world command body into a {@link WorldCommand}; what the world model
+ * scope only. M4: a room broadcast (and a room snapshot, StudioEntered) carries {@code Scope{world_id, studio_id}};
+ * StudioExited carries the scope of the floor returned to. Inbound: {@link #decode} turns a world command body into a {@link WorldCommand}; what the world model
  * cannot express ({@code EMOTE_KIND_UNSPECIFIED}, an empty floor or seat id) becomes a WLD error instead.
  */
 public final class WorldMessages {
@@ -62,7 +73,7 @@ public final class WorldMessages {
 
     public ServerMessage broadcast(FloorBroadcast broadcast) {
         ServerMessage.Builder message =
-                ServerMessage.newBuilder().setSeq(broadcast.seq()).setScope(scope(broadcast.floor()));
+                ServerMessage.newBuilder().setSeq(broadcast.seq()).setScope(broadcastScope(broadcast));
         switch (broadcast.event()) {
             case FloorEvent.PositionsBatch e -> {
                 PositionsBatch.Builder batch = PositionsBatch.newBuilder();
@@ -92,6 +103,10 @@ public final class WorldMessages {
                 message.setSitState(SitState.newBuilder()
                         .setUserId(e.userId().value())
                         .setSeatId(Objects.requireNonNullElse(e.seatId(), "")));
+            case FloorEvent.SlotUpdated e ->
+                message.setStudioSlotUpdated(StudioSlotUpdated.newBuilder().setSlot(slot(e.slot())));
+            case FloorEvent.StudioUpdated e ->
+                message.setStudioUpdated(StudioUpdated.newBuilder().setStudio(studioInfo(e.studio())));
         }
         return message.build();
     }
@@ -100,7 +115,7 @@ public final class WorldMessages {
         ServerMessage.Builder message = ServerMessage.newBuilder().setSeq(0);
         switch (reply) {
             case WorldReply.Snapshot r ->
-                message.setScope(scope(r.snapshot().floor().id())).setSnapshot(snapshot(r.snapshot()));
+                message.setScope(snapshotScope(r.snapshot())).setSnapshot(snapshot(r.snapshot()));
             case WorldReply.FloorChanged r ->
                 message.setScope(scope(r.to()))
                         .setFloorChanged(FloorChanged.newBuilder()
@@ -121,6 +136,19 @@ public final class WorldMessages {
                                 // uint32 on the wire: the low 32 bits of the echoed input seq.
                                 .setLastInputSeq((int) r.lastInputSeq()));
             case WorldReply.Rejected r -> message.setScope(worldScope()).setError(errorBody(r.code()));
+            case WorldReply.StudioEntered r ->
+                message.setScope(snapshotScope(r.snapshot()))
+                        .setStudioEntered(StudioEntered.newBuilder()
+                                .setStudio(studioInfo(r.studio()))
+                                .setSnapshot(snapshot(r.snapshot())));
+            case WorldReply.StudioExited r ->
+                message.setScope(snapshotScope(r.snapshot()))
+                        .setStudioExited(StudioExited.newBuilder()
+                                .setStudioId(r.studioId())
+                                .setReason(exitReason(r.reason()))
+                                .setSnapshot(snapshot(r.snapshot())));
+            case WorldReply.FloorsChanged r ->
+                message.setScope(worldScope()).setFloorsChanged(FloorsChanged.getDefaultInstance());
         }
         return message.build();
     }
@@ -138,11 +166,26 @@ public final class WorldMessages {
         return Scope.newBuilder().setWorldId(worldId).setFloorId(floor.value()).build();
     }
 
+    /** A room broadcast carries the studio scope (floor_id empty), a floor broadcast the floor scope. */
+    private Scope broadcastScope(FloorBroadcast broadcast) {
+        RoomId room = broadcast.room();
+        return room == null ? scope(broadcast.floor()) : studioScope(room.studioId());
+    }
+
+    private Scope snapshotScope(FloorSnapshot snapshot) {
+        StudioInfo studio = snapshot.studio();
+        return studio == null ? scope(snapshot.floor().id()) : studioScope(studio.studioId());
+    }
+
+    private Scope studioScope(String studioId) {
+        return Scope.newBuilder().setWorldId(worldId).setStudioId(studioId).build();
+    }
+
     private Scope worldScope() {
         return Scope.newBuilder().setWorldId(worldId).build();
     }
 
-    private static Error errorBody(WorldErrorCode code) {
+    private static Error errorBody(ErrorCode code) {
         return Error.newBuilder()
                 .setCode(code.code())
                 .setMessage(code.message())
@@ -155,6 +198,11 @@ public final class WorldMessages {
                 .setSelfUserId(snapshot.self().value())
                 .setFloor(floorInfo(snapshot.floor()));
         snapshot.presences().forEach(p -> out.addPresences(presence(p)));
+        snapshot.slots().forEach(s -> out.addSlots(slot(s)));
+        StudioInfo studio = snapshot.studio();
+        if (studio != null) {
+            out.setStudio(studioInfo(studio));
+        }
         return out.build();
     }
 
@@ -171,15 +219,47 @@ public final class WorldMessages {
                 .setFloorId(summary.floor().id().value())
                 .setNumber(summary.floor().number())
                 .setOnline(summary.online());
-        for (StudioSlot slot : summary.slots()) {
-            out.addSlots(com.jeeklee.loft.protocol.v1.StudioSlot.newBuilder()
-                    .setState(
-                            switch (slot.state()) {
-                                case EMPTY -> StudioSlotState.STUDIO_SLOT_STATE_EMPTY;
-                            })
-                    .setName(slot.name()));
-        }
+        summary.slots().forEach(s -> out.addSlots(slot(s)));
         return out.build();
+    }
+
+    private static com.jeeklee.loft.protocol.v1.StudioSlot slot(StudioSlot slot) {
+        return com.jeeklee.loft.protocol.v1.StudioSlot.newBuilder()
+                .setState(
+                        switch (slot.state()) {
+                            case EMPTY -> StudioSlotState.STUDIO_SLOT_STATE_EMPTY;
+                            case OCCUPIED -> StudioSlotState.STUDIO_SLOT_STATE_OCCUPIED;
+                            case LOCKED -> StudioSlotState.STUDIO_SLOT_STATE_LOCKED;
+                        })
+                .setName(slot.name())
+                .setSlot(slot.slot())
+                .setStudioId(slot.studioId())
+                .setOnline(slot.online())
+                .build();
+    }
+
+    private static com.jeeklee.loft.protocol.v1.StudioInfo studioInfo(StudioInfo studio) {
+        ParticipantId owner = studio.owner();
+        return com.jeeklee.loft.protocol.v1.StudioInfo.newBuilder()
+                .setStudioId(studio.studioId())
+                .setName(studio.name())
+                .setOwnerUserId(owner == null ? "" : owner.value())
+                .setLocked(studio.locked())
+                .setFloorId(studio.floor().value())
+                .setSlot(studio.slot())
+                .setKind(
+                        switch (studio.kind()) {
+                            case PUBLIC -> StudioKind.STUDIO_KIND_PUBLIC;
+                            case ALLOCATED -> StudioKind.STUDIO_KIND_ALLOCATED;
+                        })
+                .build();
+    }
+
+    private static StudioExitReason exitReason(com.jeeklee.loft.world.domain.model.StudioExitReason reason) {
+        return switch (reason) {
+            case LEFT -> StudioExitReason.STUDIO_EXIT_REASON_LEFT;
+            case CLOSED -> StudioExitReason.STUDIO_EXIT_REASON_CLOSED;
+        };
     }
 
     private static com.jeeklee.loft.protocol.v1.Presence presence(Presence presence) {

@@ -41,8 +41,10 @@ abstract class WorldActorTestBase {
 
     @BeforeEach
     void startActor() {
-        actor = new WorldActor(settings, WorldFixtures.floors(), outbox, connections, scheduler, clock, Runnable::run);
+        actor = new WorldActor(settings, WorldFixtures.maps(), outbox, connections, scheduler, clock, Runnable::run);
         actor.start();
+        // R2: floor 2 always exists (the studio directory names it at startup).
+        actor.tell(new WorldCommand.LoadDirectory(List.of(), List.of(WorldFixtures.FLOOR_2)));
     }
 
     void join(int user, String connection) {
@@ -108,6 +110,12 @@ abstract class WorldActorTestBase {
             if (reply instanceof WorldReply.FloorChanged f) {
                 return f.snapshot();
             }
+            if (reply instanceof WorldReply.StudioEntered e) {
+                return e.snapshot();
+            }
+            if (reply instanceof WorldReply.StudioExited e) {
+                return e.snapshot();
+            }
         }
         throw new AssertionError("no snapshot for " + connection);
     }
@@ -145,7 +153,7 @@ abstract class WorldActorTestBase {
 
     long lastSeq(FloorId floor) {
         return outbox.broadcasts().stream()
-                .filter(b -> b.floor().equals(floor))
+                .filter(b -> b.floor().equals(floor) && b.room() == null)
                 .mapToLong(b -> b.seq())
                 .max()
                 .orElse(0);

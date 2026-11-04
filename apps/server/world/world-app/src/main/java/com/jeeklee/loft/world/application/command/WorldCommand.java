@@ -6,7 +6,9 @@ import com.jeeklee.loft.world.domain.model.Facing;
 import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.Profile;
+import com.jeeklee.loft.world.domain.model.StudioEntry;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
+import java.util.List;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -73,6 +75,35 @@ public sealed interface WorldCommand {
 
     /** {@code blocker} unblocked {@code blocked} (moderation, after commit). Idempotent. */
     record RemoveBlock(ParticipantId blocker, ParticipantId blocked) implements WorldCommand {}
+
+    // --- studios (M4): the directory comes from the studio BC (world-infra adapter), entry from the client.
+
+    /**
+     * The whole studio directory and the allocated floors (startup, or a re-sync): floors are added, never removed;
+     * studios missing from {@code studios} are closed (everyone inside moved out), the others are added or updated.
+     */
+    record LoadDirectory(List<StudioEntry> studios, List<FloorId> floors) implements WorldCommand {
+        public LoadDirectory {
+            studios = List.copyOf(studios);
+            floors = List.copyOf(floors);
+        }
+    }
+
+    /** A studio was allocated, renamed, locked or unlocked. A studio taking an occupied slot closes the old one. */
+    record StudioChanged(StudioEntry studio) implements WorldCommand {}
+
+    /** A studio was revoked or returned: everyone inside comes out at its door ({@code CLOSED}), the slot empties. */
+    record StudioClosed(String studioId) implements WorldCommand {}
+
+    /** A floor was added to the building (floor template). Idempotent. */
+    record FloorAdded(FloorId floor) implements WorldCommand {}
+
+    /** Enter studio {@code studioId} through its door; {@code grant} is the password check done outside the actor. */
+    record EnterStudio(ParticipantId userId, ConnectionId connection, String studioId, EntryGrant grant)
+            implements WorldCommand {}
+
+    /** Leave the current studio through its exit door. */
+    record LeaveStudio(ParticipantId userId, ConnectionId connection) implements WorldCommand {}
 
     /**
      * 20 Hz: flush accepted moves as one PositionsBatch per floor; every {@code audibleEveryTicks}-th tick also

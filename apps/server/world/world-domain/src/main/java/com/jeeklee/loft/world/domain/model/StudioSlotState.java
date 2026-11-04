@@ -1,6 +1,11 @@
 package com.jeeklee.loft.world.domain.model;
 
-/** State of a studio slot in the elevator list. Only EMPTY exists in M2 (R12). */
+/** State of a studio door on a floor (Ruling R3). */
 public enum StudioSlotState {
-    EMPTY
+    /** Not allocated: the door cannot be entered. */
+    EMPTY,
+    /** Allocated and open. */
+    OCCUPIED,
+    /** Allocated and locked with a password. */
+    LOCKED
 }

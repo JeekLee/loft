@@ -12,8 +12,10 @@ import com.jeeklee.loft.protocol.v1.StudioSlotState;
 import com.jeeklee.loft.protocol.v1.UseElevator;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
+import com.jeeklee.loft.world.domain.exception.StudioEntryError;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
 import com.jeeklee.loft.world.domain.model.Appearance;
 import com.jeeklee.loft.world.domain.model.ChatText;
@@ -29,6 +31,9 @@ import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.PositionUpdate;
 import com.jeeklee.loft.world.domain.model.Presence;
 import com.jeeklee.loft.world.domain.model.Profile;
+import com.jeeklee.loft.world.domain.model.StudioExitReason;
+import com.jeeklee.loft.world.domain.model.StudioInfo;
+import com.jeeklee.loft.world.domain.model.StudioKind;
 import com.jeeklee.loft.world.domain.model.StudioSlot;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
 import java.time.Instant;
@@ -127,7 +132,7 @@ class WorldMessagesTest {
         ServerMessage list = messages.reply(new WorldReply.FloorList(List.of(new FloorSummary(
                 new FloorInfo(new FloorId("2"), 2, "floor-template"),
                 3,
-                List.of(StudioSlot.empty(), StudioSlot.empty())))));
+                List.of(StudioSlot.empty(1), StudioSlot.empty(2))))));
         assertThat(list.getScope().getFloorId()).isEmpty();
         assertThat(list.getFloorList().getFloors(0).getOnline()).isEqualTo(3);
         assertThat(list.getFloorList().getFloors(0).getSlotsList())
@@ -220,5 +225,99 @@ class WorldMessagesTest {
                                 CONN)
                         .error())
                 .isEqualTo(WorldErrorCode.UNKNOWN_SEAT);
+    }
+
+    // --- studios (M4)
+
+    static final StudioInfo S2 = new StudioInfo(
+            "0190f0f0-0000-7000-8000-0000000000aa", "루나의 방", LUNA, true, new FloorId("2"), 2, StudioKind.ALLOCATED);
+
+    @Test
+    void roomBroadcastsCarryTheStudioScopeAndFloorBroadcastsTheFloorScope() {
+        ServerMessage inRoom = messages.broadcast(new FloorBroadcast(
+                new FloorId("2"),
+                4,
+                new FloorEvent.PresenceJoined(SEATED),
+                List.of(CONN),
+                java.util.Set.of(),
+                new RoomId(S2.studioId())));
+        assertThat(inRoom.getSeq()).isEqualTo(4);
+        assertThat(inRoom.getScope().getWorldId()).isEqualTo("loft");
+        assertThat(inRoom.getScope().getStudioId()).isEqualTo(S2.studioId());
+        assertThat(inRoom.getScope().getFloorId()).isEmpty();
+
+        ServerMessage slot = messages.broadcast(new FloorBroadcast(
+                new FloorId("2"),
+                5,
+                new FloorEvent.SlotUpdated(new StudioSlot(
+                        com.jeeklee.loft.world.domain.model.StudioSlotState.LOCKED, "루나의 방", 2, S2.studioId(), 3)),
+                List.of(CONN)));
+        assertThat(slot.getScope().getFloorId()).isEqualTo("2");
+        assertThat(slot.getScope().getStudioId()).isEmpty();
+        assertThat(slot.getStudioSlotUpdated().getSlot().getState())
+                .isEqualTo(StudioSlotState.STUDIO_SLOT_STATE_LOCKED);
+        assertThat(slot.getStudioSlotUpdated().getSlot().getSlot()).isEqualTo(2);
+        assertThat(slot.getStudioSlotUpdated().getSlot().getOnline()).isEqualTo(3);
+        assertThat(slot.getStudioSlotUpdated().getSlot().getStudioId()).isEqualTo(S2.studioId());
+
+        ServerMessage updated = messages.broadcast(new FloorBroadcast(
+                new FloorId("2"),
+                6,
+                new FloorEvent.StudioUpdated(S2),
+                List.of(CONN),
+                java.util.Set.of(),
+                new RoomId(S2.studioId())));
+        assertThat(updated.getStudioUpdated().getStudio().getLocked()).isTrue();
+        assertThat(updated.getStudioUpdated().getStudio().getOwnerUserId()).isEqualTo(LUNA.value());
+        assertThat(updated.getStudioUpdated().getStudio().getKind())
+                .isEqualTo(com.jeeklee.loft.protocol.v1.StudioKind.STUDIO_KIND_ALLOCATED);
+    }
+
+    @Test
+    void studioRepliesAreDirectWithTheScopeOfWhereTheReceiverNowIs() {
+        FloorSnapshot room = new FloorSnapshot(
+                7, LUNA, new FloorInfo(new FloorId("2"), 2, "studio"), List.of(SEATED), List.of(), S2);
+        ServerMessage entered = messages.reply(new WorldReply.StudioEntered(S2, room));
+        assertThat(entered.getSeq()).isZero();
+        assertThat(entered.getScope().getStudioId()).isEqualTo(S2.studioId());
+        assertThat(entered.getScope().getFloorId()).isEmpty();
+        assertThat(entered.getStudioEntered().getStudio().getName()).isEqualTo("루나의 방");
+        assertThat(entered.getStudioEntered().getSnapshot().getSeq()).isEqualTo(7);
+        assertThat(entered.getStudioEntered().getSnapshot().getFloor().getMapId())
+                .isEqualTo("studio");
+        assertThat(entered.getStudioEntered().getSnapshot().getStudio().getStudioId())
+                .isEqualTo(S2.studioId());
+
+        // A snapshot request inside a room is answered in the room's scope.
+        assertThat(messages.reply(new WorldReply.Snapshot(room)).getScope().getStudioId())
+                .isEqualTo(S2.studioId());
+
+        FloorSnapshot floor = new FloorSnapshot(
+                9,
+                LUNA,
+                new FloorInfo(new FloorId("2"), 2, "floor-template"),
+                List.of(),
+                List.of(
+                        StudioSlot.empty(1),
+                        new StudioSlot(com.jeeklee.loft.world.domain.model.StudioSlotState.OCCUPIED, "a", 2, "x", 0)),
+                null);
+        ServerMessage exited =
+                messages.reply(new WorldReply.StudioExited(S2.studioId(), StudioExitReason.CLOSED, floor));
+        assertThat(exited.getScope().getFloorId()).isEqualTo("2");
+        assertThat(exited.getScope().getStudioId()).isEmpty();
+        assertThat(exited.getStudioExited().getReason())
+                .isEqualTo(com.jeeklee.loft.protocol.v1.StudioExitReason.STUDIO_EXIT_REASON_CLOSED);
+        assertThat(exited.getStudioExited().getSnapshot().getSlotsList())
+                .extracting(s -> s.getState())
+                .containsExactly(StudioSlotState.STUDIO_SLOT_STATE_EMPTY, StudioSlotState.STUDIO_SLOT_STATE_OCCUPIED);
+        assertThat(exited.getStudioExited().getSnapshot().hasStudio()).isFalse();
+
+        ServerMessage hint = messages.reply(new WorldReply.FloorsChanged());
+        assertThat(hint.getSeq()).isZero();
+        assertThat(hint.hasFloorsChanged()).isTrue();
+        assertThat(hint.getScope().getFloorId()).isEmpty();
+
+        ServerMessage refused = messages.reply(new WorldReply.Rejected(StudioEntryError.STUDIO_FULL));
+        assertThat(refused.getError().getCode()).isEqualTo("STU-001");
     }
 }

@@ -35,6 +35,11 @@ public final class MovementValidator {
         if (map.isBlocked(to) || map.collisions().stream().anyMatch(rect -> rect.contains(to))) {
             return MoveVerdict.BLOCKED;
         }
+        for (Area booth : map.booths()) {
+            if (booth.contains(to) || (!booth.contains(from) && booth.intersects(from, to))) {
+                return MoveVerdict.BLOCKED; // closed until M6 opens the booth for a performance
+            }
+        }
         Cell start = map.cellOf(from);
         for (Area rect : map.collisions()) {
             if (!rect.contains(from)) {

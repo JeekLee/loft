@@ -17,6 +17,7 @@ import com.jeeklee.loft.protocol.v1.ListFloors;
 import com.jeeklee.loft.protocol.v1.RequestSnapshot;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
+import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.domain.model.Appearance;
 import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.FloorInfo;
@@ -48,7 +49,7 @@ class WorldGatewayTest {
 
     private WorldRuntime runtime(int capacity) {
         return new WorldRuntime(
-                List.of(new FloorMap(
+                maps(new FloorMap(
                         new FloorInfo(new FloorId("1"), 1, "test"),
                         10,
                         8,
@@ -189,5 +190,10 @@ class WorldGatewayTest {
                 .until(() -> to("tab").stream()
                         .anyMatch(m -> m.hasPresenceUpdated()
                                 && m.getPresenceUpdated().getDisplayName().equals("새이름")));
+    }
+
+    /** One map as hall, floor template and studio (the world-app port shape, M4). */
+    private static WorldMaps maps(FloorMap map) {
+        return new WorldMaps(map, map, map);
     }
 }

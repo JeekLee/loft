@@ -123,7 +123,7 @@ class WorldActorJoinTest extends WorldActorTestBase {
         List<Runnable> mailbox = new ArrayList<>();
         WorldActor queued = new WorldActor(
                 settings,
-                com.jeeklee.loft.world.application.support.WorldFixtures.floors(),
+                com.jeeklee.loft.world.application.support.WorldFixtures.maps(),
                 outbox,
                 connections,
                 scheduler,

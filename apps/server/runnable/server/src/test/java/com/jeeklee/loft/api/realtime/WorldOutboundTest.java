@@ -289,4 +289,49 @@ class WorldOutboundTest {
 
         outbound.reply(second, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED)); // closed: dropped, no throw
     }
+
+    @Test
+    void theFloorsChangedHintIsHeldBackUntilStudiosAreWired() {
+        ConnectionId a = outbound.open(socket("a"), SLOW_USER);
+
+        outbound.reply(a, new WorldReply.FloorsChanged()); // Rule 11: M4 S5 forwards it behind the feature flag
+        outbound.reply(a, new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(a).size() == 1);
+        assertThat(to(a).get(0).hasError()).isTrue();
+    }
+
+    @Test
+    void aStudioEnteredWhileWaitingForASnapshotEndsTheWait() {
+        ConnectionId slow = outbound.open(socket("slow"), SLOW_USER);
+        int before = behindAndAwaitingSnapshot(slow);
+
+        outbound.reply(
+                slow,
+                new WorldReply.StudioEntered(
+                        STUDIO,
+                        new FloorSnapshot(
+                                9, SLOW_USER, new FloorInfo(FLOOR, 1, "studio"), List.of(), List.of(), STUDIO)));
+        outbound.broadcast(new FloorBroadcast(
+                FLOOR,
+                10,
+                new FloorEvent.PresenceLeft(SLOW_USER, com.jeeklee.loft.world.domain.model.LeaveReason.FLOOR_CHANGED),
+                List.of(slow),
+                java.util.Set.of(),
+                new com.jeeklee.loft.world.application.port.RoomId("public-1")));
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(slow).size() == before + 2);
+        assertThat(to(slow).get(before).hasStudioEntered()).isTrue();
+        assertThat(to(slow).get(before + 1).getSeq()).isEqualTo(10);
+    }
+
+    private static final com.jeeklee.loft.world.domain.model.StudioInfo STUDIO =
+            new com.jeeklee.loft.world.domain.model.StudioInfo(
+                    "public-1",
+                    "공개 작업실 1",
+                    null,
+                    false,
+                    FLOOR,
+                    1,
+                    com.jeeklee.loft.world.domain.model.StudioKind.PUBLIC);
 }

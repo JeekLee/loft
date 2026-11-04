@@ -90,4 +90,28 @@ class FloorMapTest {
                         0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void findsDoorsByTargetWithTheirRectAndSlot() {
+        Door door = map.door("studio:1").orElseThrow();
+        assertThat(door.area()).isEqualTo(new Area(64, 0, 32, 32));
+        assertThat(door.slot()).isEqualTo(1);
+        assertThat(map.door("studio:9")).isEmpty();
+    }
+
+    @Test
+    void aDoorCellIsTheCentreCellOfItsRect() {
+        assertThat(map.door("studio:1").orElseThrow().centreCell(32)).isEqualTo(new WorldPoint(80, 16));
+        assertThat(new Door("d", "x", new Area(96, 96, 64, 32), null).centreCell(32))
+                .isEqualTo(new WorldPoint(144, 112));
+    }
+
+    @Test
+    void withInfoRelabelsTheSameGeometry() {
+        FloorMap three = map.withInfo(new FloorInfo(new FloorId("3"), 3, "floor-template"));
+        assertThat(three.id()).isEqualTo(new FloorId("3"));
+        assertThat(three.collisions()).isEqualTo(map.collisions());
+        assertThat(three.doors()).isEqualTo(map.doors());
+        assertThat(three.booths()).isEqualTo(map.booths());
+    }
 }

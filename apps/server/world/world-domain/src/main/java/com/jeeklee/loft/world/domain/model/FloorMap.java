@@ -25,6 +25,8 @@ import java.util.Set;
  * @param elevators elevator interaction areas in world pixels
  * @param studioSlots number of studio doors shown in the elevator list (0 for the hall; the floor template's doors
  *     carry {@code slot} 1-4)
+ * @param booths performer regions ({@code booth} objects): walkable in the walk model, but closed to walking until
+ *     M6 opens them during a performance (so they are not part of {@link #blockedCells()})
  */
 @CheckReturnValue
 public record FloorMap(
@@ -37,7 +39,8 @@ public record FloorMap(
         List<Seat> seats,
         List<Door> doors,
         List<Area> elevators,
-        int studioSlots) {
+        int studioSlots,
+        List<Area> booths) {
 
     public FloorMap {
         if (columns <= 0 || rows <= 0 || tileSize <= 0) {
@@ -60,6 +63,38 @@ public record FloorMap(
         seats = List.copyOf(seats);
         doors = List.copyOf(doors);
         elevators = List.copyOf(elevators);
+        booths = List.copyOf(booths);
+    }
+
+    /** A floor without booths. */
+    public FloorMap(
+            FloorInfo info,
+            int columns,
+            int rows,
+            int tileSize,
+            List<Area> collisions,
+            List<WorldPoint> spawns,
+            List<Seat> seats,
+            List<Door> doors,
+            List<Area> elevators,
+            int studioSlots) {
+        this(info, columns, rows, tileSize, collisions, spawns, seats, doors, elevators, studioSlots, List.of());
+    }
+
+    /** The same map shown as another floor (a floor template instance, a studio room). */
+    public FloorMap withInfo(FloorInfo newInfo) {
+        return new FloorMap(
+                newInfo, columns, rows, tileSize, collisions, spawns, seats, doors, elevators, studioSlots, booths);
+    }
+
+    /** The door leading to {@code target} ({@code studio:2}, {@code public-studio:1}, {@code exit}), if any. */
+    public Optional<Door> door(String target) {
+        return doors.stream().filter(d -> d.target().equals(target)).findFirst();
+    }
+
+    /** True when {@code point} lies in a booth (closed to walking). */
+    public boolean inBooth(WorldPoint point) {
+        return booths.stream().anyMatch(booth -> booth.contains(point));
     }
 
     public FloorId id() {

@@ -144,8 +144,16 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         if (outlet == null) {
             return; // closed meanwhile; the client recovers through a snapshot
         }
+        if (reply instanceof WorldReply.FloorsChanged) {
+            // Rule 11: nothing new reaches clients before the studio feature is wired (M4 S5 forwards this hint
+            // behind loft.features.studios); the actor already produces it, at most once a second.
+            return;
+        }
         Kind kind;
-        if (reply instanceof WorldReply.Snapshot || reply instanceof WorldReply.FloorChanged) {
+        if (reply instanceof WorldReply.Snapshot
+                || reply instanceof WorldReply.FloorChanged
+                || reply instanceof WorldReply.StudioEntered
+                || reply instanceof WorldReply.StudioExited) {
             kind = Kind.BASELINE;
         } else if (reply instanceof WorldReply.Rejected r && r.code() == WorldErrorCode.NOT_JOINED) {
             kind = Kind.NOT_JOINED;
@@ -190,7 +198,7 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
     private enum Kind {
         /** A floor broadcast (seq >= 1): dropped while the socket waits for a snapshot. */
         FLOOR_EVENT,
-        /** A Snapshot or FloorChanged: a full baseline, ends any wait. */
+        /** A Snapshot, FloorChanged, StudioEntered or StudioExited: a full baseline, ends any wait. */
         BASELINE,
         /** WLD-002: the actor does not know this connection as joined, so no snapshot will come; ends the wait. */
         NOT_JOINED,

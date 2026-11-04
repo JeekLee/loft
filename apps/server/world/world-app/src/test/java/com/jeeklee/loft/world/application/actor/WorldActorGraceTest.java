@@ -153,7 +153,7 @@ class WorldActorGraceTest extends WorldActorTestBase {
         // A restarted server has no presences: the grace after boot is trivially satisfied.
         WorldActor rebooted = new WorldActor(
                 settings,
-                com.jeeklee.loft.world.application.support.WorldFixtures.floors(),
+                com.jeeklee.loft.world.application.support.WorldFixtures.maps(),
                 outbox,
                 connections,
                 scheduler,

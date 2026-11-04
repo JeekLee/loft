@@ -7,12 +7,14 @@ import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.PositionUpdate;
 import com.jeeklee.loft.world.domain.model.Presence;
 import com.jeeklee.loft.world.domain.model.Profile;
+import com.jeeklee.loft.world.domain.model.StudioInfo;
+import com.jeeklee.loft.world.domain.model.StudioSlot;
 import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A floor-scoped broadcast event. Each state change gets the next seq of its floor; one state transition is one
+ * A floor-scoped broadcast event; inside a studio the same events are room-scoped (M4). Each state change gets the next seq of its floor; one state transition is one
  * event. Speech bubbles and emotes are events only: they are never part of the floor state or a snapshot, and they
  * are not {@link #sequenced()} (Ruling R3: they go out with seq 0 so skipping a blocked recipient leaves no gap).
  */
@@ -57,4 +59,10 @@ public sealed interface FloorEvent {
 
     /** Someone sat down ({@code seatId}) or stood up ({@code null}). */
     record SitState(ParticipantId userId, @Nullable String seatId) implements FloorEvent {}
+
+    /** A studio door on the floor changed state, name or head count (floor scope only). */
+    record SlotUpdated(StudioSlot slot) implements FloorEvent {}
+
+    /** The studio's name or lock changed (room scope only). */
+    record StudioUpdated(StudioInfo studio) implements FloorEvent {}
 }

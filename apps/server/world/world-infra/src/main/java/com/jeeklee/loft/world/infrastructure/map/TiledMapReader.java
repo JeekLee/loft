@@ -32,6 +32,7 @@ import org.jspecify.annotations.Nullable;
  *   <li>{@code door}: id = object id, required {@code target}; studio doors carry {@code slot} 1–4 (each once), and
  *       the number of slotted doors is the floor's studio slot count.
  *   <li>{@code elevator}: rectangles.
+ *   <li>{@code booth}: rectangles, closed to walking until M6 (not part of the walk model's blocked cells).
  * </ul>
  *
  * Tile layers and tile objects ({@code props}) are not read: the server needs no tileset, so it never touches the
@@ -75,6 +76,7 @@ public final class TiledMapReader {
         private final List<TiledDoor> doors = new ArrayList<>();
         private final Set<Integer> slots = new HashSet<>();
         private final List<Area> elevators = new ArrayList<>();
+        private final List<Area> booths = new ArrayList<>();
 
         Reader(FloorInfo info, JsonNode root) {
             this.info = info;
@@ -104,8 +106,9 @@ public final class TiledMapReader {
                         case "seat" -> seats.add(seat(object));
                         case "door" -> doors.add(door(object));
                         case "elevator" -> elevators.add(rect(object, "elevator"));
+                        case "booth" -> booths.add(rect(object, "booth"));
                         default -> {
-                            // board, nowPlaying, booth, light, floorLabel, nameplate: client-side only
+                            // board, nowPlaying, light, floorLabel, nameplate: client-side only
                         }
                     }
                 }
@@ -131,11 +134,22 @@ public final class TiledMapReader {
             if (spawns.isEmpty()) {
                 throw malformed("no walkable spawn");
             }
-            List<Door> plainDoors =
-                    doors.stream().map(d -> new Door(d.id(), d.target())).toList();
+            List<Door> plainDoors = doors.stream()
+                    .map(d -> new Door(d.id(), d.target(), d.area(), d.slot()))
+                    .toList();
             return new TiledFloor(
                     new FloorMap(
-                            info, columns, rows, tile, collisions, spawns, seats, plainDoors, elevators, slots.size()),
+                            info,
+                            columns,
+                            rows,
+                            tile,
+                            collisions,
+                            spawns,
+                            seats,
+                            plainDoors,
+                            elevators,
+                            slots.size(),
+                            booths),
                     List.copyOf(doors));
         }
 
