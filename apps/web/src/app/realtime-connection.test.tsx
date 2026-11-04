@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { setViewer, type Viewer, viewerQueryKey } from "@/entities/viewer";
-import type { SocketClient, SocketRejection } from "@/shared/api/realtime";
+import { createWorld } from "@/entities/world";
+import type { SocketClient, SocketRejection, SocketStatus } from "@/shared/api/realtime";
 import { createIdentityMock, mockViewers } from "@/shared/api/mocks";
 
 import { useRealtimeConnection } from "./realtime-connection";
@@ -25,7 +26,10 @@ function fakeClient() {
     connect: vi.fn(),
     disconnect: vi.fn(),
     onMessage: vi.fn(() => () => {}),
-    onStatus: vi.fn(() => () => {}),
+    onStatus: vi.fn((handler: (status: SocketStatus) => void) => {
+      status.add(handler);
+      return () => status.delete(handler);
+    }),
     onClockOffset: vi.fn(() => () => {}),
     resume: vi.fn(),
     onRejected: vi.fn((handler: (reason: SocketRejection) => void) => {
@@ -35,13 +39,15 @@ function fakeClient() {
     send: vi.fn(),
   } satisfies SocketClient;
   const rejected = new Set<(reason: SocketRejection) => void>();
+  const status = new Set<(status: SocketStatus) => void>();
+  const emitStatus = (next: SocketStatus) => status.forEach((h) => h(next));
   const reject = (reason: SocketRejection) => {
     for (const handler of rejected) handler(reason);
   };
-  return Object.assign(client, { reject });
+  return Object.assign(client, { reject, emitStatus });
 }
 
-function setup(viewer: Viewer | null) {
+function setup(viewer: Viewer | null, world = createWorld({ now: () => 0 })) {
   const identity = createIdentityMock({ viewer });
   server.use(...identity.handlers);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -50,8 +56,8 @@ function setup(viewer: Viewer | null) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  renderHook(() => useRealtimeConnection(createClient), { wrapper });
-  return { queryClient, socket, createClient, identity };
+  const hook = renderHook(() => useRealtimeConnection(createClient, world), { wrapper });
+  return { queryClient, socket, createClient, identity, world, hook };
 }
 
 async function settled(queryClient: QueryClient) {
@@ -137,5 +143,19 @@ describe("useRealtimeConnection", () => {
     await waitFor(() => expect(socket.disconnect).toHaveBeenCalledTimes(1));
     expect(socket.connect).toHaveBeenCalledTimes(1);
     expect(socket.resume).not.toHaveBeenCalled();
+  });
+
+  it("joins the world when the socket opens and resets it when the socket stops", async () => {
+    const { socket, world, queryClient } = setup(mockViewers.onboarded());
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+
+    act(() => socket.emitStatus("open"));
+    expect(socket.send).toHaveBeenCalledWith(expect.objectContaining({ body: expect.objectContaining({ case: "joinWorld" }) }));
+    expect(world.store.getState().status).toBe("joining");
+
+    act(() => setViewer(queryClient, null));
+    await waitFor(() => expect(socket.disconnect).toHaveBeenCalledTimes(1));
+    expect(world.store.getState().status).toBe("offline");
+    expect(socket.onMessage).toHaveBeenCalled();
   });
 });

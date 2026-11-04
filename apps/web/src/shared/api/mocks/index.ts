@@ -8,3 +8,10 @@ export {
   mockViewers,
   validateNickname,
 } from "./identity";
+export {
+  MOCK_WORLD_ID,
+  mockAppearance,
+  mockPresence,
+  type PresenceInput,
+  worldMessages,
+} from "./world-messages";

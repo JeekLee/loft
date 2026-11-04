@@ -3,6 +3,7 @@ import { useEffect } from "react";
 
 import { bindConnectionStore } from "@/entities/connection";
 import { isOnboarded, useViewer, type Viewer, viewerQueryKey } from "@/entities/viewer";
+import { bindWorldSession, type World } from "@/entities/world";
 import { createSocketClient, type SocketClient } from "@/shared/api/realtime";
 import { clientEnv } from "@/shared/config/client-env";
 
@@ -21,8 +22,13 @@ const createDefaultClient: CreateRealtimeClient = () =>
  * route guard to `/login`; after a 4401 with a still-onboarded viewer the socket resumes (with backoff).
  * Every failed handshake re-checks (at most once per backoff step, capped at 30 s), so a session
  * that expires during an outage still ends at `/login`. `createClient: null` turns the socket off (tests).
+ * The `world` is bound to each client: JoinWorld on every open (re-join + Snapshot after a reconnect), reset
+ * when the client stops.
  */
-export function useRealtimeConnection(createClient: CreateRealtimeClient | null = createDefaultClient): void {
+export function useRealtimeConnection(
+  createClient: CreateRealtimeClient | null = createDefaultClient,
+  world: World | null = null,
+): void {
   const queryClient = useQueryClient();
   const { data: viewer } = useViewer();
   const active = createClient !== null && isOnboarded(viewer);
@@ -31,6 +37,7 @@ export function useRealtimeConnection(createClient: CreateRealtimeClient | null 
     if (!active || createClient === null) return;
     const client = createClient();
     const unbind = bindConnectionStore(client);
+    const unbindWorld = world ? bindWorldSession(world, client) : () => {};
     let stopped = false;
     const offRejected = client.onRejected((reason) => {
       void queryClient.invalidateQueries({ queryKey: viewerQueryKey }).then(() => {
@@ -48,6 +55,7 @@ export function useRealtimeConnection(createClient: CreateRealtimeClient | null 
       client.disconnect();
       offRejected();
       unbind();
+      unbindWorld();
     };
-  }, [active, createClient, queryClient]);
+  }, [active, createClient, queryClient, world]);
 }
