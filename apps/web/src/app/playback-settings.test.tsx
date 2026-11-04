@@ -94,6 +94,8 @@ describe("settings with playback on (M5 P9)", () => {
     const slider = (await within(section).findByRole("slider", { name: t("settings.studio.delay.label") })) as HTMLInputElement;
     expect(slider.value).toBe("500");
     expect(within(section).getByText(t("settings.studio.delay.unknown"))).toBeTruthy();
+    // The real D is unknown: saving the default as it stands is allowed (review M5).
+    expect((within(section).getByRole("button", { name: t("settings.studio.delay.save") }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.change(slider, { target: { value: "600" } });
     fireEvent.click(within(section).getByRole("button", { name: t("settings.studio.delay.save") }));
     expect((await within(section).findByRole("alert")).textContent).toBe(t("playback.error.forbidden"));
