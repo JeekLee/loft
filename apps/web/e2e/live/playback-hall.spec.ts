@@ -70,21 +70,22 @@ test("1F hall playlist: heard on floor 1 outside rooms only; 소리 켜기 under
       await strict.close();
     }
 
-    // Floor 2 is quiet: no channel, nothing plays.
-    await rideTo(h, 2);
-    await expect.poll(async () => (await sample(h)).channel).toBeNull();
-    await expect.poll(async () => (await sample(h)).pos).toBeNull();
-    await expect(h.getByText(t(ko.playback.hall.label, { title }))).toHaveCount(0);
-
-    // Back on 1F the hall plays again; inside public studio 1 the studio's own channel replaces it.
-    await rideTo(h, 1);
-    await playing(h, hallItem);
+    // Inside public studio 1 the studio's own channel replaces the hall; back out on 1F the hall plays again.
     await enterPublic(h);
     await expect.poll(async () => (await sample(h)).channel).toBe(`studio:${PUBLIC}`);
     await expect.poll(async () => (await sample(h)).item).not.toBe(hallItem);
     await expect(h.getByText(t(ko.playback.hall.label, { title }))).toHaveCount(0);
     expect(await outOfScope(h), "no hall state inside the studio").toBe(0);
     await leaveStudio(h);
+    await playing(h, hallItem);
+    await expect(h.getByText(t(ko.playback.hall.label, { title }))).toBeVisible();
+
+    // Floor 2 is quiet: no channel, nothing plays, no hall strip.
+    await rideTo(h, 2);
+    await expect.poll(async () => (await sample(h)).channel).toBeNull();
+    await expect.poll(async () => (await sample(h)).pos).toBeNull();
+    await expect(h.getByText(t(ko.playback.hall.label, { title }))).toHaveCount(0);
+    expect(await outOfScope(h), "no hall state on floor 2").toBe(0);
   } finally {
     // Deleting the upload takes it off the playlist (UploadDeleted), so later scenarios find a quiet hall.
     expect((await admin.call("DELETE", `/api/uploads/${upload.id}`)).status).toBe(204);
