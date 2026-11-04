@@ -88,7 +88,16 @@
       "saved": "아바타를 바꿨어요."
     },
     "studio": {
-      "heading": "작업실"
+      "heading": "작업실",
+      "delay": {
+        "label": "재생 지연",
+        "hint": "다음 곡부터 적용돼요",
+        "value": "{{seconds}}초",
+        "save": "저장",
+        "saving": "저장하는 중…",
+        "saved": "재생 지연을 {{seconds}}초로 바꿨어요. 다음 곡부터 적용돼요.",
+        "unknown": "지금 값을 불러오지 못해 기본값 0.5초를 보여요."
+      }
     },
     "mic": {
       "heading": "마이크",
@@ -113,6 +122,9 @@
       "unblockLabel": "{{display}} 차단 해제",
       "deleted": "탈퇴한 사용자",
       "list": "차단한 사람"
+    },
+    "uploads": {
+      "heading": "내 업로드"
     }
   },
   "logout": {
@@ -450,7 +462,8 @@
       "applications": "신청",
       "studios": "분양 작업실",
       "public": "공개 작업실",
-      "reports": "신고"
+      "reports": "신고",
+      "hall": "1층 플레이리스트"
     },
     "applications": {
       "empty": "검토할 신청이 없어요.",
@@ -483,7 +496,21 @@
       "pending": "처리하는 중…"
     },
     "public": {
-      "placeholder": "공개 작업실 큐 관리는 M5 에서 생겨요."
+      "placeholder": "공개 작업실 큐 관리는 M5 에서 생겨요.",
+      "studioName": "공개 작업실 {{number}}",
+      "nowPlaying": "지금 재생",
+      "nothing": "재생 중인 곡이 없어요.",
+      "queue": "다음 곡",
+      "queueEmpty": "큐가 비어 있어요.",
+      "skip": "건너뛰기",
+      "skipLabel": "{{title}} 건너뛰기",
+      "remove": "삭제",
+      "removeLabel": "{{title}} 삭제",
+      "removed": "{{title}} 을(를) 지웠어요.",
+      "skipped": "{{title}} 을(를) 건너뛰었어요.",
+      "delaySaved": "{{name}}: 재생 지연을 {{seconds}}초로 바꿨어요. 다음 곡부터 적용돼요.",
+      "refresh": "새로 고침",
+      "empty": "공개 작업실이 없어요."
     },
     "reports": {
       "placeholder": "신고 목록은 아직 준비 중이에요.",
@@ -491,6 +518,21 @@
       "item": "{{reporter}} → {{target}}",
       "reason": "사유 {{reason}}",
       "more": "더 보기"
+    },
+    "hall": {
+      "lead": "1층(작업실 밖)에 있는 모두가 같은 위치로 들어요. 끝나면 처음부터 반복해요.",
+      "empty": "mp3 를 올려 홀 플레이리스트를 채워 보세요",
+      "nowPlaying": "지금 재생",
+      "listLabel": "1층 플레이리스트",
+      "moveUp": "{{title}} 위로",
+      "moveDown": "{{title}} 아래로",
+      "remove": "{{title}} 삭제",
+      "removed": "{{title}} 을(를) 플레이리스트에서 뺐어요.",
+      "add": "내 업로드에서 추가",
+      "addLabel": "{{title}} 플레이리스트에 추가",
+      "added": "{{title}} 을(를) 플레이리스트에 넣었어요.",
+      "noUploads": "올린 mp3 가 없어요. 설정의 \"내 업로드\"에서 먼저 올려 주세요.",
+      "delaySaved": "1층: 재생 지연을 {{seconds}}초로 바꿨어요. 다음 곡부터 적용돼요."
     }
   },
   "voice": {
@@ -591,7 +633,8 @@
       "uploadsFailed": "목록을 불러오지 못했어요. 다시 시도해 주세요.",
       "uploadsEmpty": "올린 mp3 가 없어요. 설정의 \"내 업로드\"에서 올려 주세요.",
       "addUpload": "{{title}} 추가",
-      "newUpload": "새 mp3 올리기"
+      "newUpload": "새 mp3 올리기",
+      "newUploadDone": "올렸어요. 목록에서 골라 추가해 주세요."
     },
     "error": {
       "notYouTube": "YouTube 주소가 아니에요. 영상 주소를 확인해 주세요.",
@@ -602,6 +645,92 @@
       "forbidden": "이 곡은 넣은 사람이나 관리자만 바꿀 수 있어요.",
       "gone": "이미 끝났거나 지워진 곡이에요.",
       "youtubeDown": "YouTube 정보를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.",
+      "tooMany": "잠시 후 다시 시도해 주세요",
+      "generic": "요청을 처리하지 못했어요. 다시 시도해 주세요.",
+      "badDelay": "재생 지연은 0.4초에서 1.5초 사이, 0.05초 단위로만 정할 수 있어요.",
+      "notUpload": "홀 플레이리스트에는 올린 mp3 만 넣을 수 있어요.",
+      "uploadGone": "업로드를 찾을 수 없어요"
+    },
+    "hall": {
+      "region": "1층 음악",
+      "label": "♪ 1층 음악 · {{title}}",
+      "mute": "1층 음악 끄기",
+      "unmute": "1층 음악 켜기",
+      "volume": "1층 음악 볼륨"
+    }
+  },
+  "upload": {
+    "quota": {
+      "label": "사용한 용량",
+      "value": "{{used}} / {{limit}}"
+    },
+    "loading": "목록을 불러오는 중이에요",
+    "loadFailed": "목록을 불러오지 못했어요. 다시 시도해 주세요.",
+    "empty": "아직 올린 mp3 가 없어요.",
+    "listLabel": "내 mp3",
+    "open": "mp3 올리기",
+    "meta": "{{duration}} · {{size}}",
+    "lyricsBadge": {
+      "TEXT": "가사",
+      "LRC": "LRC 가사"
+    },
+    "coverBadge": "커버",
+    "edit": "수정",
+    "editLabel": "{{title}} 수정",
+    "remove": "삭제",
+    "removeLabel": "{{title}} 삭제",
+    "form": {
+      "title": "mp3 올리기",
+      "file": "mp3 파일",
+      "fileHint": "mp3 만, 20MB 까지. 합계 200MB 까지 올릴 수 있어요.",
+      "chosen": "{{name}} · {{size}}",
+      "songTitle": "제목",
+      "songTitlePlaceholder": "비워 두면 mp3 의 제목이나 파일 이름을 써요",
+      "lyrics": "가사 (선택)",
+      "lyricsPlaceholder": "가사를 붙여 넣거나 .lrc / .txt 파일을 불러오세요",
+      "lyricsFile": "파일에서 불러오기 (.lrc, .txt)",
+      "lyricsKind": "가사 종류",
+      "kindText": "텍스트",
+      "kindLrc": "LRC (시간 표시)",
+      "kindDetected": "[mm:ss] 시간 표시가 있으면 LRC 로 골라요. 바꿀 수 있어요.",
+      "lyricsFileFailed": "가사 파일을 읽지 못했어요.",
+      "cover": "커버 (선택)",
+      "coverHint": "jpg · png · webp, 2MB 까지. 없으면 mp3 안의 그림을 써요.",
+      "coverCurrent": "지금 커버",
+      "coverReplace": "커버 바꾸기 (선택)",
+      "submit": "올리기",
+      "uploading": "올리는 중… {{percent}}%",
+      "progress": "올리는 중",
+      "cancel": "취소",
+      "done": "{{title}} 을(를) 올렸어요.",
+      "chooseFile": "mp3 파일을 골라 주세요."
+    },
+    "editor": {
+      "title": "업로드 수정: {{title}}",
+      "loadingLyrics": "가사를 불러오는 중이에요",
+      "save": "저장",
+      "saving": "저장하는 중…",
+      "saved": "{{title}} 을(를) 고쳤어요.",
+      "close": "닫기"
+    },
+    "delete": {
+      "title": "{{title}} 을(를) 지울까요?",
+      "body": "파일과 이 곡을 쓰는 큐 항목이 모두 사라지고, 되돌릴 수 없어요.",
+      "confirm": "지우기",
+      "pending": "지우는 중…",
+      "cancel": "취소",
+      "done": "{{title}} 을(를) 지웠어요."
+    },
+    "error": {
+      "notMp3": "mp3 파일만 올릴 수 있어요.",
+      "tooLarge": "mp3 는 20MB 까지 올릴 수 있어요.",
+      "quota": "용량이 부족해요. 다른 파일을 지운 뒤 올려 주세요.",
+      "gone": "이미 지워진 업로드예요.",
+      "lyrics": "가사는 10,000자까지 넣을 수 있어요.",
+      "lrcWithoutTimes": "LRC 가사에 [mm:ss] 시간 표시가 있는 줄이 하나도 없어요. 텍스트로 바꾸거나 시간을 넣어 주세요.",
+      "title": "제목은 1–100자로 써 주세요.",
+      "cover": "커버는 jpg · png · webp, 2MB 까지예요.",
+      "storage": "저장소에 문제가 있어요. 잠시 후 다시 시도해 주세요.",
       "tooMany": "잠시 후 다시 시도해 주세요",
       "generic": "요청을 처리하지 못했어요. 다시 시도해 주세요."
     }
