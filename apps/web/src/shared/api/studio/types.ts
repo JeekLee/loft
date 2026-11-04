@@ -20,8 +20,11 @@ export type AdminStudio = Schemas["AdminStudio"];
 export type AdminStudioKind = AdminStudio["kind"];
 export type ApproveResult = Schemas["StudioApproveResult"];
 
-/** Not in the server's OpenAPI document yet (M3 moderation owns it): written by hand. */
-/** M3 moderation `GET /api/admin/reports` (M4 ruling R7). */
+/**
+ * M3 moderation `GET /api/admin/reports` (M4 ruling R7), written by hand from the planner's contract. M3 has since
+ * merged its own generated `AdminReport` (`context` an object, names nullable): switching the reports tab to it is
+ * M4 S8's (plan S7 "그 뒤 연결은 S8").
+ */
 export type AdminReport = {
   id: string;
   reporterId: string;
