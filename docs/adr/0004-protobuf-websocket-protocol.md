@@ -27,13 +27,18 @@
 - 주의: 이미 한도를 넘은 소켓은 Spring 데코레이터가 어떤 종료 코드든 4500 으로 바꿔 닫는다. 그래서 느린 소켓을 로그아웃·탈퇴·세션 점검이 닫으면 4401 대신 4500 이 간다. 클라이언트는 재연결하고, 핸드셰이크가 401 이 되어 viewer 재확인으로 `/login` 에 간다. 결과는 같고 한 번 돌아갈 뿐이다.
 - 탭 교체(M2 W5, `WorldGateway`): 소켓 하나 = 월드의 사람 하나. 같은 계정이 다른 소켓에서 `JoinWorld` 하면 서버가 이전 소켓을 종료 코드 **4409** (`replaced`, HTTP 409 에 대응)로 닫고, 액터의 `Join` 이 그 사람을 새 연결로 한 번에 옮긴다(유예 없음, 다른 사람에게 PresenceLeft/Joined 없음). 클라이언트는 4409 를 받으면 **재연결하지 않는다**(`onRejected("replaced")`): 다시 붙으면 다른 탭을 4409 로 밀어내서 두 탭이 서로를 끝없이 닫는다. 안내 문구는 웹(W8)이 붙인다.
   - 교체는 소켓이 열릴 때가 아니라 `JoinWorld` 때 일어난다(Ruling R33): 소켓은 월드에 들어간 뒤에야 사람을 가진다. 그래서 들어가지 않은 탭(핑만 하는 소켓, M1 의 여러 소켓)은 아무도 밀어내지 않고, 정원 초과(`WLD-001`)로 거절된 탭은 "그 사용자의 탭"이 아니므로 다음 탭이 들어올 때 4409 로 닫히지 않는다.
-- 느린 월드 소켓(M2 W5, `WorldOutbound`): 월드 메시지는 소켓마다 큐에 쌓이고 I/O 스레드가 비운다. 큐가 `loft.world.resync-depth`(기본 200)를 넘으면 그 소켓의 층 이벤트를 버리고, 큐가 비면 새 Snapshot 을 보낸다(닫지 않는다, 클라이언트는 Snapshot 을 기준점으로 다시 맞춘다). 스냅샷을 기다리는 동안 `WLD-002`(그 연결이 입장하지 않음)가 오면 기다림을 끝내고, 요청이 사라졌으면 층 이벤트를 `resync-depth` 만큼 더 버린 뒤 다시 요청한다. 그래도 직접 응답이 `loft.world.close-depth`(기본 1000)를 넘으면 4500 으로 닫는다. `RequestSnapshot`·`ListFloors` 는 소켓마다 초당 2회(넘으면 직접 `WLD-004`).
+- 느린 월드 소켓(M2 W5, `WorldOutbound`): 월드 메시지는 소켓마다 큐에 쌓이고 I/O 스레드가 비운다. 큐가 `loft.world.resync-depth`(기본 200)를 넘으면 그 소켓의 층 이벤트를 버리고, 큐가 비면 새 Snapshot 을 보낸다(닫지 않는다, 클라이언트는 Snapshot 을 기준점으로 다시 맞춘다). 스냅샷을 기다리는 동안 `WLD-002`(그 연결이 입장하지 않음)가 오면 기다림을 끝내고, 요청이 사라졌으면 층 이벤트를 `resync-depth` 만큼 더 버린 뒤 다시 요청한다. 그래도 직접 응답이 `loft.world.close-depth`(기본 1000)를 넘으면 4500 으로 닫는다. `RequestSnapshot`·`ListFloors` 는 소켓마다 초당 2회, `JoinWorld` 는 초당 1회(프로필 DB 읽기 전에 검사), 넘으면 직접 `WLD-004`.
+- 들어오는 프레임 예산(M2 최종 리뷰 I1, Ruling R34, `WorldGateway.admit`/`InboundBudget`): 소켓마다 모든 프레임(Ping·깨진 프레임 포함)이 디코딩 전에 토큰 하나를 쓴다. 토큰 버킷 `loft.realtime.inbound-frames-per-second`(기본 60, 20Hz 이동 + 나머지 여유) / `inbound-burst`(기본 30). 토큰이 없으면 프레임을 버리고 직접 `WLD-004` 를 **초당 한 번만** 보낸다. 조용한 1초 없이 `inbound-abuse-close-after`(기본 3초) 동안 계속 넘으면 종료 코드 **1008** 로 닫는다.
+- 입장하지 않은 소켓(입장 전, 정원 초과로 거절됨, 다른 탭에 교체됨)의 `JoinWorld`·`Ping` 이 아닌 명령은 게이트웨이가 직접 `WLD-002` 로 답하고 액터에 넘기지 않는다. 80 코드 포인트를 넘는 `SendChat` 도 게이트웨이가 직접 `WLD-003`.
+- 액터 메일박스는 클라이언트 명령에 대해 `loft.world.mailbox-capacity`(기본 10 000)로 묶인다(`WorldRuntime.offer`). 그만큼 쌓여 있으면 그 명령을 버리고 보낸 소켓을 종료 코드 **1013** 으로 닫는다. 액터 자신의 틱·주기 점검(그리고 어댑터의 끊김·퇴장·프로필 갱신·재동기 요청)은 이 한도를 거치지 않으므로 버려지지 않는다.
 
 | 종료 코드 | 뜻 | 서버 | 클라이언트 |
 |---|---|---|---|
 | 4401 `unauthenticated` | 로그인이 사라짐(로그아웃, 탈퇴, 세션 만료) | `RealtimeConnections.UNAUTHENTICATED` | 재연결하지 않고 viewer 재확인, 아직 유효하면 백오프로 재개 |
 | 4409 `replaced` | 같은 계정의 다른 소켓이 월드에 들어옴 | `RealtimeConnections.REPLACED` | 재연결하지 않음(`REPLACED_CLOSE_CODE`) |
 | 4500 `SESSION_NOT_RELIABLE` | 소켓이 너무 느림 | `RealtimeSendOverflow.CLOSE`, `WorldOutbound` | 백오프로 재연결, 스냅샷으로 재수화 |
+| 1008 `POLICY_VIOLATION` | 프레임 예산을 3초 넘게 계속 넘음(R34) | `RealtimeConnections.FLOODING` | 백오프로 재연결. 그 뒤 60초 동안은 Pong 이 시도 횟수를 0 으로 돌리지 않음(`POLICY_BACKOFF_HOLD_MS`): 다시 넘치는 클라이언트가 3초마다 붙지 않고 30초 상한까지 물러난다 |
+| 1013 `SERVICE_OVERLOAD` | 월드 메일박스가 가득 차 명령을 받지 못함(R34) | `RealtimeConnections.OVERLOADED` | 1008 과 같다 |
 
 **순번(`seq`)**
 - **직접 응답**(`Pong`, `Error` 처럼 특정 요청에 대한 답)은 `seq = 0` 이다. 순번 검사 대상이 아니다.

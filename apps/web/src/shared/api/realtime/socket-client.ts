@@ -29,6 +29,16 @@ export const UNAUTHENTICATED_CLOSE_CODE = 4401;
 export const REPLACED_CLOSE_CODE = 4409;
 
 /**
+ * Standard close codes the server uses when this socket sent more than its frame budget (1008 policy violation) or
+ * the world was too busy to take its command (1013 try again later); see `RealtimeConnections.FLOODING`/`OVERLOADED`
+ * on the server (Ruling R34). The client reconnects with its normal backoff, but a Pong does not reset the attempt
+ * count for `POLICY_BACKOFF_HOLD_MS` afterwards: a client that floods again right after reconnecting would otherwise
+ * come back every ~3 s forever (it gets a Pong before it is closed again).
+ */
+export const POLICY_CLOSE_CODES: readonly number[] = [1008, 1013];
+export const POLICY_BACKOFF_HOLD_MS = 60_000;
+
+/**
  * Why the server would not (or no longer) serve this socket:
  * - `unauthenticated`: closed with 4401. The client stops reconnecting.
  * - `replaced`: closed with 4409, another tab of the same account took over. The client stops reconnecting;
@@ -109,6 +119,8 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
   let socket: WebSocket | null = null;
   let wanted = false;
   let attempt = 0;
+  /** Until when a Pong must not reset `attempt` (after a policy close). */
+  let holdBackoffUntil = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let pingTimer: ReturnType<typeof setInterval> | null = null;
   let samples: ClockSample[] = [];
@@ -131,10 +143,11 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
   };
 
   const handlePong = (clientSentAtMs: bigint, serverNowMs: bigint) => {
-    // A Pong proves the server accepted and serves this connection; only now is the backoff reset.
+    // A Pong proves the server accepted and serves this connection; only now is the backoff reset (not while the
+    // hold after a policy close lasts).
     // Resetting on open would let an accept-then-close server (e.g. auth after the upgrade) make
     // the client reconnect every <= 500 ms forever.
-    attempt = 0;
+    if (now() >= holdBackoffUntil) attempt = 0;
     samples = [
       ...samples,
       { clientSentAt: Number(clientSentAtMs), serverNow: Number(serverNowMs), clientReceivedAt: now() },
@@ -210,6 +223,10 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
         statusListeners.emit("closed");
         rejectedListeners.emit("replaced");
         return;
+      }
+      if (POLICY_CLOSE_CODES.includes(event.code)) {
+        recordClientEvent("socket_policy_closed", { code: event.code });
+        holdBackoffUntil = now() + POLICY_BACKOFF_HOLD_MS;
       }
       statusListeners.emit("closed");
       if (!opened) rejectedListeners.emit("handshake_failed");

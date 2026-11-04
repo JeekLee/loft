@@ -270,7 +270,10 @@ class RealtimeConnectionsTest {
         RealtimeProperties tight = new RealtimeProperties(
                 Duration.ofMillis(50),
                 DataSize.ofBytes(64),
-                RealtimeProperties.defaults().sessionCheckInterval());
+                RealtimeProperties.defaults().sessionCheckInterval(),
+                60,
+                30,
+                Duration.ofSeconds(3));
         List<WebSocketSession> overflowed = new CopyOnWriteArrayList<>();
         RealtimeConnections limited = new RealtimeConnections(tight, Runnable::run, (s, c) -> overflowed.add(s));
         WebSocketSession stalled = socket("s1", ALICE, "http-a");

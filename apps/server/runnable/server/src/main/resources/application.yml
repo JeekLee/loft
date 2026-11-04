@@ -90,6 +90,12 @@ loft:
     # rehydrates from a snapshot.
     send-time-limit: 5s
     send-buffer-size-limit: 512KB
+    # Per-socket inbound budget (WorldGateway.admit, Ruling R34): every frame spends a token of a bucket refilled at
+    # inbound-frames-per-second holding at most inbound-burst. Over it the frame is dropped (WLD-004 once a second);
+    # a socket over it for inbound-abuse-close-after without a quiet second is closed with 1008.
+    inbound-frames-per-second: 60
+    inbound-burst: 30
+    inbound-abuse-close-after: 3s
     # How often every open socket's login is re-checked (RealtimeSessionSweep, KI-006): an expired HTTP session or a
     # deleted account closes it with 4401.
     session-check-interval: 60s
@@ -104,6 +110,9 @@ loft:
     resync-depth: 200
     # Queued messages after which a socket that stays stalled is closed with 4500.
     close-depth: 1000
+    # Client commands waiting for the actor above which a new one is refused and its socket closed with 1013
+    # (WorldRuntime.offer, Ruling R34). The actor's own tick and periodic check are never refused.
+    mailbox-capacity: 10000
   identity:
     admin-bootstrap:
       # The Google email (verified) that becomes the first ADMIN. Empty = nobody. Set only in infra/.env.prod.

@@ -59,7 +59,7 @@ class WorldGatewayTest {
                         List.of(),
                         List.of(),
                         0)),
-                new WorldProperties(capacity, Duration.ofSeconds(10), 200, 1000),
+                new WorldProperties(capacity, Duration.ofSeconds(10), 200, 1000, 10_000),
                 (socket, message) -> sent.computeIfAbsent(socket.getId(), k -> new CopyOnWriteArrayList<>())
                         .add(message),
                 socket -> {},
@@ -73,7 +73,7 @@ class WorldGatewayTest {
 
     private WorldGateway gateway(ParticipantProfiles profiles) {
         runtime.start();
-        return new WorldGateway(runtime, profiles, connections, Clock.systemUTC());
+        return new WorldGateway(runtime, profiles, connections, RealtimeProperties.defaults(), Clock.systemUTC());
     }
 
     private static WebSocketSession socket(String id, UserId user) {

@@ -7,6 +7,7 @@ import com.jeeklee.loft.identity.domain.model.UserId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
+import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
@@ -34,6 +35,14 @@ import org.springframework.web.socket.WebSocketSession;
  * WorldOutbound#replace}). Recording the current connection and telling the {@code Join} happen under the same
  * per-user lock, so the actor sees joins in the order they were recorded.
  *
+ * <p><b>Flood control (final review I1, Ruling R34).</b> Every frame first spends from the socket's {@link
+ * InboundBudget} ({@link #admit}, before decoding): over it the frame is dropped with one {@code WLD-004} per second,
+ * and a socket that stays over it is closed with 1008. {@code JoinWorld} (a profile read here and a whole-floor
+ * Snapshot from the actor) is limited to {@value #JOINS_PER_SECOND} per second per socket, checked before the read.
+ * Other commands from a socket that is not the user's joined one are answered {@code WLD-002} here and never reach the
+ * actor; an over-long chat is answered {@code WLD-003} here. A client command the actor's full mailbox refuses ({@link
+ * WorldRuntime#offer}) closes its socket with 1013.
+ *
  * <p><b>Leaving.</b> A closed current socket (network drop, logout or session sweep with 4401) is a {@code Disconnect}:
  * the presence stays for the grace and then leaves (DISCONNECTED). A deleted account leaves at once (REMOVED).
  */
@@ -44,12 +53,17 @@ public class WorldGateway {
     /** RequestSnapshot and ListFloors per socket per second (M4; the client asks again only after 3 s). */
     static final int QUERIES_PER_SECOND = 2;
 
+    /** JoinWorld per socket per second (R34): a client joins once per socket, and again only after WLD-001. */
+    static final int JOINS_PER_SECOND = 1;
+
     private final WorldRuntime world;
     private final WorldOutbound outbound;
     private final WorldMessages messages;
     private final ParticipantProfiles profiles;
     private final RealtimeConnections connections;
     private final SocketCommandThrottle queries;
+    private final SocketCommandThrottle joins;
+    private final InboundBudget inbound;
     /**
      * The connection each user joined with (or is joining with). A join the actor refuses for capacity is removed
      * again ({@link #joinRefused}), so a refused tab is never "the user's tab" for a later 4409.
@@ -59,13 +73,23 @@ public class WorldGateway {
     private final Set<ParticipantId> profileChanged = ConcurrentHashMap.newKeySet();
 
     public WorldGateway(
-            WorldRuntime world, ParticipantProfiles profiles, RealtimeConnections connections, Clock clock) {
+            WorldRuntime world,
+            ParticipantProfiles profiles,
+            RealtimeConnections connections,
+            RealtimeProperties properties,
+            Clock clock) {
         this.world = world;
         this.outbound = world.outbound();
         this.messages = world.messages();
         this.profiles = profiles;
         this.connections = connections;
         this.queries = new SocketCommandThrottle(QUERIES_PER_SECOND, clock);
+        this.joins = new SocketCommandThrottle(JOINS_PER_SECOND, clock);
+        this.inbound = new InboundBudget(
+                properties.inboundFramesPerSecond(),
+                properties.inboundBurst(),
+                properties.inboundAbuseCloseAfter(),
+                clock);
         world.onJoinRefused(this::joinRefused);
     }
 
@@ -82,6 +106,8 @@ public class WorldGateway {
         ConnectionId connection = new ConnectionId(socket.getId());
         outbound.closed(connection);
         queries.forget(socket.getId());
+        joins.forget(socket.getId());
+        inbound.forget(socket.getId());
         ParticipantId user = participant(socket);
         if (user == null) {
             return;
@@ -95,6 +121,31 @@ public class WorldGateway {
         });
     }
 
+    /**
+     * Spends one frame of the socket's inbound budget; false when the frame must be dropped undecoded (R34). Called for
+     * every frame before it is decoded, Ping and invalid frames included.
+     */
+    public boolean admit(WebSocketSession socket) {
+        switch (inbound.admit(socket.getId())) {
+            case ACCEPT -> {
+                return true;
+            }
+            case DROP -> {
+                return false;
+            }
+            case DROP_AND_NOTIFY -> {
+                outbound.direct(new ConnectionId(socket.getId()), messages.error(WorldErrorCode.RATE_LIMITED));
+                return false;
+            }
+            case CLOSE -> {
+                log.warn("Realtime session {} kept flooding: closed", socket.getId());
+                connections.close(socket, RealtimeConnections.FLOODING);
+                return false;
+            }
+        }
+        return false;
+    }
+
     /** A decoded client message other than Ping. */
     public void handle(WebSocketSession socket, ClientMessage message) {
         ParticipantId user = participant(socket);
@@ -105,7 +156,16 @@ public class WorldGateway {
         ConnectionId connection = new ConnectionId(socket.getId());
         ClientMessage.BodyCase kind = message.getBodyCase();
         if (kind == ClientMessage.BodyCase.JOIN_WORLD) {
+            if (!joins.tryAcquire(socket.getId(), kind)) {
+                outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED));
+                return;
+            }
             join(socket, user, connection);
+            return;
+        }
+        if (!connection.equals(current.get(user))) {
+            // Not joined (never, refused for capacity, or replaced by another tab): the actor would only refuse it.
+            outbound.reply(connection, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
             return;
         }
         if ((kind == ClientMessage.BodyCase.REQUEST_SNAPSHOT || kind == ClientMessage.BodyCase.LIST_FLOORS)
@@ -115,7 +175,7 @@ public class WorldGateway {
         }
         WorldMessages.Decoded decoded = WorldMessages.decode(message, user, connection);
         if (decoded.command() != null) {
-            world.tell(decoded.command());
+            send(socket, decoded.command());
         } else if (decoded.error() != null) {
             outbound.direct(connection, messages.error(decoded.error()));
         }
@@ -144,12 +204,26 @@ public class WorldGateway {
                     connections.close(old, RealtimeConnections.REPLACED);
                 }
             }
-            world.tell(new WorldCommand.Join(id, profile, connection));
+            if (!world.offer(new WorldCommand.Join(id, profile, connection))) {
+                overloaded(socket);
+            }
             return connection;
         });
         if (profileChanged.remove(user)) {
             profiles.find(user).ifPresent(fresh -> world.tell(new WorldCommand.UpdateProfile(user, fresh)));
         }
+    }
+
+    /** A client command to the actor; a full mailbox refuses it and closes the socket it came from (R34). */
+    private void send(WebSocketSession socket, WorldCommand command) {
+        if (!world.offer(command)) {
+            overloaded(socket);
+        }
+    }
+
+    private void overloaded(WebSocketSession socket) {
+        log.warn("World mailbox full: refused a command from realtime session {} and closed it", socket.getId());
+        connections.close(socket, RealtimeConnections.OVERLOADED);
     }
 
     /** The actor refused {@code connection}'s join (full building): it is not the user's tab in the world (M6). */

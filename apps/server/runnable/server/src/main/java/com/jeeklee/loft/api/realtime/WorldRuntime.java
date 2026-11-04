@@ -15,10 +15,12 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
@@ -50,12 +52,17 @@ import org.springframework.web.socket.WebSocketSession;
 @EnableConfigurationProperties(WorldProperties.class)
 public class WorldRuntime implements SmartLifecycle {
 
-    private final ExecutorService mailbox = Executors.newSingleThreadExecutor(daemon("world-actor"));
+    /** The actor's queue: unbounded for the actor's own tick and check, bounded for client commands by {@link #offer}. */
+    private final LinkedBlockingQueue<Runnable> queue = new LinkedBlockingQueue<>();
+
+    private final ExecutorService mailbox =
+            new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, queue, daemon("world-actor"));
     private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor(daemon("world-ticker"));
     private final ExecutorService io = Executors.newCachedThreadPool(daemon("world-out"));
     private final WorldActor actor;
     private final WorldOutbound outbound;
     private final WorldMessages messages;
+    private final int mailboxCapacity;
     private volatile boolean running;
     private volatile BiConsumer<ParticipantId, ConnectionId> joinRefusals = (user, connection) -> {};
 
@@ -96,6 +103,7 @@ public class WorldRuntime implements SmartLifecycle {
             Consumer<WebSocketSession> closeSlow,
             Clock clock,
             WorldMetrics metrics) {
+        this.mailboxCapacity = properties.mailboxCapacity();
         WorldSettings defaults = WorldSettings.defaults();
         WorldSettings settings = new WorldSettings(
                 defaults.worldId(),
@@ -142,6 +150,27 @@ public class WorldRuntime implements SmartLifecycle {
         } catch (RejectedExecutionException e) {
             log.debug("World stopped; dropped {}", command.getClass().getSimpleName());
         }
+    }
+
+    /**
+     * Hands a command that came from a client to the actor, unless {@code mailboxCapacity} commands are already waiting
+     * (Ruling R34): then it is refused and the caller closes the socket it came from (1013). The actor's own tick and
+     * periodic check never come through here (the actor's scheduler tells them directly), so a full mailbox never sheds
+     * them; nor do the adapter's own commands ({@link #tell}: disconnects, leaves, profile updates, resync requests),
+     * which are bounded by the sockets and identity events behind them. The check and the enqueue are not atomic, so a
+     * few concurrent offers may pass the limit by one each: the bound is soft, it only has to stop unbounded growth.
+     */
+    public boolean offer(WorldCommand command) {
+        if (queue.size() >= mailboxCapacity) {
+            return false;
+        }
+        tell(command);
+        return true;
+    }
+
+    /** Commands waiting for the actor (tests). */
+    int queuedCommands() {
+        return queue.size();
     }
 
     /** Who to tell when the actor refuses a join for capacity (called on the actor thread: must only record). */

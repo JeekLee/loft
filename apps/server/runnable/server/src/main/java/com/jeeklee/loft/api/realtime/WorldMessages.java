@@ -24,6 +24,7 @@ import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
 import com.jeeklee.loft.world.domain.model.Appearance;
+import com.jeeklee.loft.world.domain.model.ChatText;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
 import com.jeeklee.loft.world.domain.model.EmoteKind;
 import com.jeeklee.loft.world.domain.model.Facing;
@@ -280,9 +281,13 @@ public final class WorldMessages {
                         ? Decoded.rejected(WorldErrorCode.UNKNOWN_FLOOR)
                         : Decoded.of(new WorldCommand.UseElevator(user, connection, new FloorId(floor)));
             }
-            case SEND_CHAT ->
-                Decoded.of(new WorldCommand.SendChat(
-                        user, connection, message.getSendChat().getText()));
+            case SEND_CHAT -> {
+                // Checked here too (Minor 6) so a 64 KB text is refused before it is queued to the actor.
+                String text = message.getSendChat().getText();
+                yield ChatText.parse(text).isEmpty()
+                        ? Decoded.rejected(WorldErrorCode.INVALID_CHAT)
+                        : Decoded.of(new WorldCommand.SendChat(user, connection, text));
+            }
             case SEND_EMOTE -> {
                 EmoteKind kind = emoteOrNull(message.getSendEmote().getKind());
                 yield kind == null
