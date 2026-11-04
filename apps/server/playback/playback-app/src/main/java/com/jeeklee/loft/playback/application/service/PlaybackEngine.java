@@ -52,6 +52,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * {@link #SWEEP_PERIOD} moves on any playing channel whose end has passed (lost timer, failed end change). Failed
  * end changes back off exponentially up to {@link #MAX_RETRY_BACKOFF}.
  *
+ * <p>Occupancy is not trusted to arrive either (review P6 I1, Ruling R37): every sweep compares each known channel's
+ * occupied flag with {@link ChannelAudience#isOccupied} (a memory read) and applies the audience's answer when they
+ * disagree, so a lost "emptied" cannot drain a queue in an empty studio and a lost "filled" cannot leave people in
+ * silence for longer than one sweep. A failed occupancy change is retried by that sweep with the same exponential
+ * backoff; an end that comes while the flag is stale applies the audience's answer instead of moving on.
+ *
  * <p>A channel's timeline starts the first time it is touched: IDLE, occupied as {@link ChannelAudience} says,
  * and (if occupied with items stored) playing its next item — that is how a restarted server resumes a queue. A
  * first look ({@link #stateOf}) only reads storage. A closed channel (a revoked or returned studio) refuses changes
@@ -210,7 +216,14 @@ public class PlaybackEngine {
         if (closed.contains(channel)) {
             return;
         }
-        change(channel, (c, timeline, now) -> Change.of(c, timeline.onOccupancy(occupied, now, c.items(), c.delay())));
+        try {
+            change(
+                    channel,
+                    (c, timeline, now) -> Change.of(c, timeline.onOccupancy(occupied, now, c.items(), c.delay())));
+        } catch (RuntimeException e) {
+            // Never thrown to the world's executor: the sweep reconciles this channel after a backoff.
+            occupancyFailed(channel, e);
+        }
     }
 
     /**
@@ -243,12 +256,64 @@ public class PlaybackEngine {
     public void sweep() {
         long now = clock.millis();
         for (Map.Entry<ChannelId, Slot> entry : slots.entrySet()) {
+            ChannelId channel = entry.getKey();
             Slot slot = entry.getValue();
             NowPlaying playing = slot.playing;
             if (playing != null && playing.endsAtMs() <= now && slot.retryAtMs <= now) {
-                due(entry.getKey());
+                due(channel);
+                continue;
+            }
+            Boolean occupied = slot.occupied;
+            if (occupied != null
+                    && !slot.closed
+                    && slot.occupancyRetryAtMs <= now
+                    && occupied != audience.isOccupied(channel)) {
+                reconcileOccupancy(channel);
             }
         }
+    }
+
+    /** Applies the audience's current answer to {@code channel}'s occupied flag (sweep, Ruling R37). */
+    private void reconcileOccupancy(ChannelId channel) {
+        if (closed.contains(channel)) {
+            return;
+        }
+        try {
+            change(
+                    channel,
+                    (c, timeline, now) -> Change.of(
+                            c, timeline.onOccupancy(audience.isOccupied(channel), now, c.items(), c.delay())));
+        } catch (RuntimeException e) {
+            occupancyFailed(channel, e);
+        }
+    }
+
+    /** Backs a failed occupancy change off like a failed end: 1, 2, 4 … 30 s, logged on every doubling. */
+    private void occupancyFailed(ChannelId channel, RuntimeException e) {
+        Slot slot = slots.get(channel);
+        if (slot == null) {
+            LOG.log(System.Logger.Level.WARNING, "Playback channel " + channel + " could not follow its audience", e);
+            return;
+        }
+        slot.lock.lock();
+        try {
+            slot.occupancyFailures++;
+            long backoff = backoff(slot.occupancyFailures);
+            slot.occupancyRetryAtMs = clock.millis() + backoff;
+            if (Integer.bitCount(slot.occupancyFailures) == 1) {
+                LOG.log(
+                        System.Logger.Level.WARNING,
+                        "Playback channel " + channel + " could not follow its audience (attempt "
+                                + slot.occupancyFailures + "), reconciling in " + backoff + " ms",
+                        e);
+            }
+        } finally {
+            slot.lock.unlock();
+        }
+    }
+
+    private static long backoff(int failures) {
+        return Math.min(MAX_RETRY_BACKOFF.toMillis(), SWEEP_PERIOD.toMillis() << Math.min(failures - 1, 20));
     }
 
     /** Every channel with an item playing {@code upload}, for {@code QueueService.removeUpload}. */
@@ -300,6 +365,9 @@ public class PlaybackEngine {
         slot.channel = applied.channel();
         slot.failures = 0;
         slot.retryAtMs = 0;
+        slot.occupied = applied.timeline().occupied();
+        slot.occupancyFailures = 0;
+        slot.occupancyRetryAtMs = 0;
         rearm(channel, slot);
         if (view != null) {
             slot.view = view;
@@ -326,7 +394,15 @@ public class PlaybackEngine {
             return;
         }
         try {
-            change(channel, (c, timeline, now) -> Change.of(c, timeline.onDue(now, c.items(), c.delay())));
+            change(channel, (c, timeline, now) -> {
+                // A stale occupied flag (a lost "emptied") must not move an empty channel on: the audience wins.
+                boolean actual = audience.isOccupied(channel);
+                return Change.of(
+                        c,
+                        actual != timeline.occupied()
+                                ? timeline.onOccupancy(actual, now, c.items(), c.delay())
+                                : timeline.onDue(now, c.items(), c.delay()));
+            });
         } catch (RuntimeException e) {
             Slot slot = slots.get(channel);
             if (slot == null) {
@@ -335,8 +411,7 @@ public class PlaybackEngine {
             slot.lock.lock();
             try {
                 slot.failures++;
-                long backoff = Math.min(
-                        MAX_RETRY_BACKOFF.toMillis(), SWEEP_PERIOD.toMillis() << Math.min(slot.failures - 1, 20));
+                long backoff = backoff(slot.failures);
                 slot.retryAtMs = clock.millis() + backoff;
                 // Log the first failure and then every doubling, not once a second.
                 if (Integer.bitCount(slot.failures) == 1) {
@@ -443,6 +518,12 @@ public class PlaybackEngine {
         boolean closed;
         int failures;
         volatile long retryAtMs;
+
+        /** The timeline's occupied flag, for the sweep's reconcile; null until the timeline exists. */
+        volatile @Nullable Boolean occupied;
+
+        int occupancyFailures;
+        volatile long occupancyRetryAtMs;
 
         void cancelTimer() {
             if (timer != null) {
