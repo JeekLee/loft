@@ -344,8 +344,12 @@ The validator enforces these; rules live in `loft_art/maps/validate.py`, one
   the top wall rows, plus a left wall column, a right wall column and a bottom
   finish row drawn with the `interior` frame tiles (`frame-*` warm LP-bar for
   the hall and the floor template, `frame-grey-*` for the studio: `left`,
-  `right`, `bottom`, `bottom-left`, `bottom-right`; cap on the map-edge side,
-  baseboard trim on the room side) and covered by collision rects
+  `right`, `bottom`, `bottom-left`, `bottom-right` along the floor, and
+  `left-wall`, `right-wall` beside the top wall rows). Each piece is a wall top
+  seen from above, from the map edge inward: an `OUTLINE` edge, a shadow, the
+  cap in its own tone (walnut `WOOD_3`, studio `GREY_6`), a lit edge, and along
+  the floor only the chair rail / panel / baseboard trim, so the baseboard
+  stops where the floor starts. The pieces are covered by collision rects
   (`frame left`, `frame right`, `frame bottom`). Validator `frame`: every cell
   of the outer ring is blocked and fully covered by collision, so no walk step
   or move reaches the map edge. Validator `sprite-inside`: the walk model stays
