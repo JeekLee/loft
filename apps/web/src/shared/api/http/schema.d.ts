@@ -112,7 +112,7 @@ export interface paths {
         post?: never;
         /**
          * Unblock a user (idempotent)
-         * @description Unblocking someone not blocked (or an unknown id) changes nothing.
+         * @description Unblocking someone not blocked (or an unknown or deleted id) changes nothing: 204, never 404.
          */
         delete: operations["unblockUser"];
         options?: never;
@@ -236,7 +236,7 @@ export interface components {
             blockedAt: string;
             /**
              * @description Nickname name now; null once the account is deleted
-             * @example 밥
+             * @example 루나
              */
             name: string | null;
             /**
@@ -275,7 +275,7 @@ export interface components {
             reporterPosition: components["schemas"]["ReportContextPosition"] | null;
             /**
              * @description The target's nickname then (name#tag); null if they had none
-             * @example 밥#0427
+             * @example 루나#0427
              */
             targetNickname: string | null;
             /** @description Target's position then; null when unknown */
