@@ -7,6 +7,7 @@ import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
 import com.jeeklee.loft.identity.domain.model.AvatarAxis;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -19,12 +20,17 @@ import org.springframework.stereotype.Component;
  * each axis ({@code axes[].options[].id}) and the {@code default} look. The build copies the web's
  * {@code apps/web/public/assets/art/avatar/avatar-manifest.json} to {@value #RESOURCE} on this module's classpath
  * (ruling R8; see {@code identity-infra/build.gradle.kts}), so the server and the web read the same file and no id is
- * listed by hand. Loaded once at startup; a missing or inconsistent manifest fails the startup.
+ * listed by hand. Loaded once at startup; a missing or inconsistent manifest fails the startup: a missing, unknown or
+ * repeated axis, a default outside its axis, or an option id longer than the {@code varchar(32)} columns (final review
+ * Minors 3 and 4).
  */
 @Component
 class ManifestAvatarCatalog implements AvatarCatalog {
 
     static final String RESOURCE = "loft/avatar/avatar-manifest.json";
+
+    /** The {@code varchar(32)} of the {@code app_user.avatar_*} columns (V5). */
+    static final int MAX_ID_LENGTH = 32;
 
     private final Map<AvatarAxis, Set<String>> options;
     private final AvatarAppearance defaultAppearance;
@@ -36,16 +42,29 @@ class ManifestAvatarCatalog implements AvatarCatalog {
     private ManifestAvatarCatalog(JsonNode manifest) {
         Map<AvatarAxis, Set<String>> byAxis = new EnumMap<>(AvatarAxis.class);
         for (JsonNode axis : manifest.path("axes")) {
-            for (AvatarAxis known : AvatarAxis.values()) {
-                if (known.id().equals(axis.path("id").asText())) {
-                    Set<String> ids = new HashSet<>();
-                    for (JsonNode option : axis.path("options")) {
-                        ids.add(option.path("id").asText());
-                    }
-                    ids.remove("");
-                    byAxis.put(known, Set.copyOf(ids));
-                }
+            String axisId = axis.path("id").asText();
+            AvatarAxis known = Arrays.stream(AvatarAxis.values())
+                    .filter(candidate -> candidate.id().equals(axisId))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Avatar manifest has an unknown axis " + axisId
+                            + " (the server knows "
+                            + Arrays.stream(AvatarAxis.values())
+                                    .map(AvatarAxis::id)
+                                    .toList() + ")"));
+            if (byAxis.containsKey(known)) {
+                throw new IllegalStateException("Avatar manifest lists the axis " + axisId + " twice");
             }
+            Set<String> ids = new HashSet<>();
+            for (JsonNode option : axis.path("options")) {
+                String id = option.path("id").asText();
+                if (id.length() > MAX_ID_LENGTH) {
+                    throw new IllegalStateException("Avatar manifest option id is longer than " + MAX_ID_LENGTH
+                            + " characters (the database column): " + id);
+                }
+                ids.add(id);
+            }
+            ids.remove("");
+            byAxis.put(known, Set.copyOf(ids));
         }
         JsonNode defaults = manifest.path("default");
         for (AvatarAxis axis : AvatarAxis.values()) {
