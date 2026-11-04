@@ -59,6 +59,12 @@ describe("WorldMap", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("gives the engine the translated 'E or tap to open' prompt for doors and the elevator", async () => {
+    const { options } = renderMap();
+    await act(async () => {});
+    expect(options().openPrompt).toBe(t("world.map.openPrompt"));
+  });
+
   it("shows what E would do as a button (touch and mouse too) that interacts", async () => {
     const { engine, options } = renderMap();
     await act(async () => {});
@@ -68,7 +74,9 @@ describe("WorldMap", () => {
     expect(engine.interact).toHaveBeenCalledTimes(1);
 
     act(() => options().onHint({ kind: "elevator" }));
-    expect(screen.getByRole("button", { name: /엘리베이터/ })).toBeTruthy();
+    // The hint button is one of the three ways to open the elevator (E, a click/tap on it, this button).
+    fireEvent.click(screen.getByRole("button", { name: /엘리베이터/ }));
+    expect(engine.interact).toHaveBeenCalledTimes(2);
     act(() => options().onHint(null));
     expect(screen.queryByRole("button")).toBeNull();
   });

@@ -5,8 +5,8 @@ import {
   availableInteraction,
   canInteract,
   ELEVATOR_MARGIN_PX,
-  doorUnder,
   hitTarget,
+  promptAnchor,
   SEAT_REACH_PX,
 } from "./interaction";
 import { loadTestMap as loadMap } from "./testing/maps";
@@ -41,10 +41,16 @@ describe("interaction proximity (server rules R25)", () => {
     });
   });
 
-  it("finds the door under the feet (doors are walk-on triggers)", () => {
-    expect(doorUnder(hall, { x: 40, y: 100 })).toEqual({ kind: "elevator" });
-    expect(doorUnder(hall, { x: 100, y: 127 })).toEqual({ kind: "door", target: "public-studio:2" });
-    expect(doorUnder(hall, { x: 100, y: 128 })).toBeNull();
+  it("anchors the open prompt at the top centre of the door or the elevator's door; none for seats", () => {
+    const top = (target: string) => {
+      const r = hall.doors.find((d) => d.target === target)!.rect;
+      return { x: r.x + r.width / 2, y: r.y };
+    };
+    expect(promptAnchor(hall, { x: 32, y: 112 }, { kind: "elevator" })).toEqual(top("elevator"));
+    expect(promptAnchor(hall, { x: 80, y: 112 }, { kind: "door", target: "public-studio:1" })).toEqual(top("public-studio:1"));
+    expect(promptAnchor(hall, { x: 80, y: 112 }, { kind: "seat", seatId: "52" })).toBeNull();
+    expect(promptAnchor(hall, { x: 80, y: 112 }, { kind: "stand" })).toBeNull();
+    expect(promptAnchor(hall, { x: 80, y: 112 }, null)).toBeNull();
   });
 
   it("offers the elevator in front of it and a 'not yet' door at studio doors (hall public studios too)", () => {

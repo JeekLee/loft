@@ -11,6 +11,7 @@ import { createWalkModel } from "./walk";
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 const hall = await loadMap("hall-1f");
+const floor2 = await loadMap("floor-template");
 const b = (seq: number) => ({ seq, floorId: "1" });
 
 let t = 0;
@@ -18,7 +19,7 @@ beforeEach(() => {
   t = 10_000;
 });
 
-function setup(self = { x: 112, y: 144 }) {
+function setup(self = { x: 112, y: 144 }, map = hall) {
   const sent: ClientMessage[] = [];
   const world = createWorld({ now: () => t, schedule: () => () => {} });
   world.connected((message) => sent.push(message));
@@ -33,7 +34,7 @@ function setup(self = { x: 112, y: 144 }) {
     }),
   );
   const notices: string[] = [];
-  const controller = createMapController({ world, map: hall, now: () => t, onDoor: (target) => notices.push(target) });
+  const controller = createMapController({ world, map, now: () => t, onDoor: (target) => notices.push(target) });
   const frames = (n: number, dir = { dx: 0, dy: 0 }) => {
     for (let i = 0; i < n; i++) {
       t += 16;
@@ -179,23 +180,56 @@ describe("map controller: interactions", () => {
     expect(notices).toEqual(["public-studio:1"]);
   });
 
-  it("walking onto a door cell triggers it once (doors are walk-on triggers); placement on one does not", () => {
-    const { world, controller, frames, notices } = setup({ x: 112, y: 144 });
-    frames(30, { dx: 0, dy: -1 });
-    expect(notices).toEqual(["public-studio:2"]);
-    frames(30, { dx: 0, dy: -1 });
-    expect(notices).toEqual(["public-studio:2"]);
-    frames(30, { dx: 0, dy: 1 });
-    frames(30, { dx: 0, dy: -1 });
-    expect(notices).toEqual(["public-studio:2", "public-studio:2"]);
+  it("walking over door cells opens nothing (user decision: no walk-on triggers); E there does", () => {
+    // Floor 2, row 3: the corridor in front of the studio doors (cells 3, 6, 9, 12); a wall at cell 2.
+    const { world, controller, frames, notices } = setup({ x: 144, y: 112 }, floor2);
+    frames(120, { dx: 1, dy: 0 }); // east over studio:2, studio:3, studio:4
+    frames(240, { dx: -1, dy: 0 }); // back west over every door to the wall, standing on studio:1
+    expect(notices).toEqual([]);
+    expect(Math.floor(controller.selfView().x / 32)).toBe(3);
+    controller.interact();
+    expect(notices).toEqual(["studio:1"]);
 
-    world.receive(m.snapshot({ seq: 9, selfUserId: "me", presences: [{ userId: "me", x: 40, y: 112 }] }));
-    controller.frame(16, { dx: 0, dy: 0 });
+    // The elevator door (cells 0–1 of row 3), walked onto from the row below: no dialog until E.
+    const lift = setup({ x: 16, y: 144 }, floor2);
+    lift.frames(60, { dx: 0, dy: -1 });
+    expect(Math.floor(lift.controller.selfView().y / 32)).toBe(3);
+    expect(lift.world.store.getState().elevator.open).toBe(false);
+    lift.controller.interact();
+    expect(lift.world.store.getState().elevator.open).toBe(true);
     expect(world.store.getState().elevator.open).toBe(false);
-    frames(20, { dx: 1, dy: 0 });
-    expect(world.store.getState().elevator.open).toBe(false);
-    frames(30, { dx: -1, dy: 0 });
+  });
+
+  it("a click path that crosses door cells neither stops nor says 'not yet'; a click on the elevator opens it on arrival", () => {
+    const { world, controller, frames, notices } = setup({ x: 464, y: 112 }, floor2);
+    controller.clickAt({ x: 144, y: 112 }); // west along the corridor, over studio:4, studio:3, studio:2
+    frames(300);
+    expect(controller.selfView()).toMatchObject({ x: 144, y: 112 });
+    expect(notices).toEqual([]);
+
+    controller.clickAt({ x: 32, y: 112 }); // the elevator door
+    frames(200);
     expect(world.store.getState().elevator.open).toBe(true);
+    expect(notices).toEqual([]);
+  });
+
+  it("prompts at a door or the elevator in reach and hides the prompt out of reach", () => {
+    const { controller, frames } = setup({ x: 208, y: 112 }, floor2);
+    // On studio:2's door cell: the prompt sits at the top centre of that door.
+    const door = floor2.doors.find((d) => d.target === "studio:2")!;
+    expect(controller.prompt()).toEqual({ x: door.rect.x + door.rect.width / 2, y: door.rect.y });
+    frames(30, { dx: 0, dy: 1 }); // a step down the corridor: out of reach
+    expect(controller.prompt()).toBeNull();
+
+    const atLift = setup({ x: 32, y: 112 }, floor2).controller;
+    const lift = floor2.doors.find((d) => d.target === "elevator")!;
+    expect(atLift.prompt()).toEqual({ x: lift.rect.x + lift.rect.width / 2, y: lift.rect.y });
+
+    // Seats are not doors: no prompt there (the hint button still offers sitting).
+    const seat = hall.seats[0]!;
+    const atSeat = setup({ x: seat.x, y: seat.y + 8 }).controller;
+    expect(atSeat.hint()?.kind).toBe("seat");
+    expect(atSeat.prompt()).toBeNull();
   });
 
   it("a click on a far seat walks there and sits on arrival; every Move chord passes the server check", () => {
