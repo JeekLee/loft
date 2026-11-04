@@ -21,6 +21,7 @@ const rawManifest = import.meta.glob<string>("../../../../public/assets/art/avat
 const manifest = parseAvatarManifest(JSON.parse(Object.values(rawManifest)[0]!));
 const hall = await loadTestMap("hall-1f");
 const floor2 = await loadTestMap("floor-template");
+const studioMap = await loadTestMap("studio");
 
 afterEach(() => vi.useRealTimers());
 
@@ -55,7 +56,9 @@ function setup(options: { loadMap?: (id: string) => Promise<MapModel>; loadManif
     clear: vi.fn(),
   };
   const statuses: MapStatus[] = [];
-  const loadMap = vi.fn(options.loadMap ?? (async (id: string) => (id === "hall-1f" ? hall : floor2)));
+  const loadMap = vi.fn(
+    options.loadMap ?? (async (id: string) => (id === "hall-1f" ? hall : id === "studio" ? studioMap : floor2)),
+  );
   const session = createMapSession({
     world,
     renderer,
@@ -91,6 +94,23 @@ describe("map session", () => {
     await flush();
     expect(renderer.shown).toEqual(["hall-1f@1", "floor-template@2"]);
     expect(loadMap).toHaveBeenLastCalledWith("floor-template");
+    session.dispose();
+  });
+
+  it("M4: entering and leaving a studio switches to the studio map and back; another room rebuilds too", async () => {
+    const { world, session, renderer } = setup();
+    await flush();
+    const pub = { studioId: "public-1", name: "공개 작업실 1", floorId: "1", slot: 1 };
+    world.receive(m.studioEntered({ studio: pub, seq: 2, selfUserId: "me", presences: [{ userId: "me", x: 208, y: 112 }] }));
+    await flush();
+    expect(renderer.shown).toEqual(["hall-1f@1", "studio@1"]);
+    // A re-join after the grace period may land in another room with the same map.
+    world.receive(m.snapshot({ studio: { ...pub, studioId: "public-2" }, seq: 5, selfUserId: "me", presences: [{ userId: "me" }] }));
+    await flush();
+    expect(renderer.shown).toHaveLength(3);
+    world.receive(m.studioExited("public-2", { floorId: "1", seq: 9, selfUserId: "me", presences: [{ userId: "me", x: 144, y: 112 }] }));
+    await flush();
+    expect(renderer.shown.at(-1)).toBe("hall-1f@1");
     session.dispose();
   });
 

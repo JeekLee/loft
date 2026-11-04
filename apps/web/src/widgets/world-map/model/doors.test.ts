@@ -1,0 +1,52 @@
+import { StudioSlotState } from "@loft/protocol";
+import { describe, expect, it } from "vitest";
+
+import { doorSpriteName, doorSprites, fitText } from "./doors";
+import { loadTestMap } from "./testing/maps";
+
+describe("studio door sprites (Ruling R3)", () => {
+  it("names the sprite by state and slot colour: 1 violet, 2 mint, 3 amber, 4 pink", () => {
+    expect(doorSpriteName(1, StudioSlotState.OCCUPIED)).toBe("studio-door-occupied");
+    expect(doorSpriteName(2, StudioSlotState.OCCUPIED)).toBe("studio-door-occupied-mint");
+    expect(doorSpriteName(3, StudioSlotState.LOCKED)).toBe("studio-door-locked-amber");
+    expect(doorSpriteName(4, StudioSlotState.LOCKED)).toBe("studio-door-locked-pink");
+    expect(doorSpriteName(2, StudioSlotState.LOCKED)).toBe("studio-door-locked-mint");
+    expect(doorSpriteName(1, StudioSlotState.LOCKED)).toBe("studio-door-locked");
+    // Empty (or unknown) slots share the one dark plate.
+    expect(doorSpriteName(3, StudioSlotState.EMPTY)).toBe("studio-door-empty");
+    expect(doorSpriteName(4, StudioSlotState.UNSPECIFIED)).toBe("studio-door-empty");
+    expect(doorSpriteName(7, StudioSlotState.OCCUPIED)).toBe("studio-door-occupied");
+  });
+
+  it("resolves each slot's door prop and every state's gid on the floor template", async () => {
+    const map = await loadTestMap("floor-template");
+    const doors = doorSprites(map);
+    expect(doors.map((d) => d.slot)).toEqual([1, 2, 3, 4]);
+    const second = doors[1]!;
+    expect(map.tileImages.get(second.gidOf(StudioSlotState.LOCKED))?.url).toBe(
+      "/assets/art/fixtures/studio-door-locked-mint.png",
+    );
+    expect(map.tileImages.get(second.gidOf(StudioSlotState.EMPTY))?.url).toBe("/assets/art/fixtures/studio-door-empty.png");
+    expect(second.plate).toEqual({ x: 229, y: 38, width: 22, height: 8 });
+    expect(second.prop.slot).toBe(2);
+  });
+
+  it("has no slotted doors on the hall or the studio", async () => {
+    expect(doorSprites(await loadTestMap("hall-1f"))).toEqual([]);
+    expect(doorSprites(await loadTestMap("studio"))).toEqual([]);
+  });
+});
+
+describe("nameplate text", () => {
+  const width = (text: string) => [...text].length * 10;
+
+  it("keeps a name that fits", () => {
+    expect(fitText("솔의 방", 80, width)).toBe("솔의 방");
+  });
+
+  it("cuts a long name with an ellipsis (by code point, emoji safe)", () => {
+    expect(fitText("아주 긴 작업실 이름", 50, width)).toBe("아주 긴…");
+    expect(fitText("🎵🎵🎵🎵🎵🎵", 30, width)).toBe("🎵🎵…");
+    expect(fitText("abc", 5, width)).toBe("…");
+  });
+});

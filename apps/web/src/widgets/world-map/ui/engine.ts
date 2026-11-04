@@ -1,4 +1,4 @@
-import { Facing } from "@loft/protocol";
+import { Facing, StudioSlotState } from "@loft/protocol";
 import Phaser from "phaser";
 
 import {
@@ -9,11 +9,12 @@ import {
   composeAvatarSheet,
   loadBrowserImage,
 } from "@/entities/avatar";
-import { emoteEmoji, type World, type WorldFloor, type WorldPerson } from "@/entities/world";
+import { emoteEmoji, type World, type WorldFloor, type WorldPerson, type WorldState } from "@/entities/world";
 import { color } from "@/shared/ui/tokens";
 
 import { frameCamera } from "../model/camera-frame";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
+import { type DoorSprite, doorSpriteName, doorSprites, fitText } from "../model/doors";
 import type { Interaction } from "../model/interaction";
 import type { MapModel, TileImage } from "../model/map-format";
 import { createMapSession, type MapRenderer, type MapSession, type MapStatus } from "../model/map-session";
@@ -34,6 +35,8 @@ export type MapEngineOptions = {
   onStatus: (status: MapStatus) => void;
   /** The "E or tap to open" prompt drawn over a door or the elevator in reach (i18n, from React). */
   openPrompt: string;
+  /** Rule 11 (M4 studios flag): door sprites and name plates follow the floor's slots. Off = M2 (all doors as placed). */
+  studios?: boolean;
 };
 
 export type MapEngine = {
@@ -62,7 +65,11 @@ export type MapView = {
   avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null }[];
   elevators: { x: number; y: number; width: number; height: number }[];
   doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
+  /** M4: each slotted studio door as drawn: sprite name and the name plate text (empty when none). */
+  slots: { slot: number; sprite: string; nameplate: string }[];
 };
+
+type DoorObjects = { sprite: DoorSprite; image: Phaser.GameObjects.Image; plate: Phaser.GameObjects.Text | null; name: string; spriteName: string };
 
 /** Frame interval numbers, plus `workMs*` = time spent in the scene's own update per frame. */
 export type MapStats = {
@@ -114,6 +121,9 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private map: MapModel | null = null;
   private mapObjects: Phaser.GameObjects.GameObject[] = [];
   private readonly avatars = new Map<string, AvatarObjects>();
+  /** M4 (studios on): the floor's slotted doors and plates; refreshed when `state.slots` changes. */
+  private readonly doorObjects = new Map<number, DoorObjects>();
+  private appliedSlots: WorldState["slots"] | null = null;
   private readonly lookTextures = new Map<string, Promise<void>>();
   private readonly follow = { x: 0, y: 0 };
   /** Over the door or elevator in reach (doors never open by walking onto them, only E / tap / hint). */
@@ -176,7 +186,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   async prepare(map: MapModel, manifest: AvatarManifest): Promise<void> {
     // Canvas text does not redraw when a web font arrives later: load the tag font first (M3).
     await document.fonts?.load('10px "Galmuri9"').catch(() => undefined);
-    await this.loadTileTextures(map);
+    await this.loadTileTextures(map, this.options.studios ? this.doorStateImages(map) : []);
     await this.ensureLook(manifest, manifest.default);
   }
 
@@ -193,6 +203,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.prompt?.setVisible(false);
     for (const object of this.mapObjects) object.destroy();
     this.mapObjects = [];
+    this.doorObjects.clear();
+    this.appliedSlots = null;
     for (const avatar of this.avatars.values()) this.destroyAvatar(avatar);
     this.avatars.clear();
   }
@@ -234,9 +246,20 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     }
   }
 
-  private loadTileTextures(map: MapModel): Promise<void> {
+  /** Every state sprite of the map's slotted doors (only the empty one is placed on the map). */
+  private doorStateImages(map: MapModel): TileImage[] {
+    const states = [StudioSlotState.EMPTY, StudioSlotState.OCCUPIED, StudioSlotState.LOCKED];
+    return doorSprites(map).flatMap((door) =>
+      states.flatMap((state) => {
+        const image = map.tileImages.get(door.gidOf(state));
+        return image ? [image] : [];
+      }),
+    );
+  }
+
+  private loadTileTextures(map: MapModel, extra: TileImage[] = []): Promise<void> {
     let queued = 0;
-    for (const image of map.tiles.values()) {
+    for (const image of [...map.tiles.values(), ...extra]) {
       const key = tileKey(image);
       if (this.textures.exists(key)) continue;
       if (image.kind === "frame") {
@@ -274,9 +297,22 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         this.addTile(gid, (i % layer.width) * map.tile, Math.floor(i / layer.width) * map.tile, depth, map);
       });
     });
+    const doors = this.options.studios ? doorSprites(map) : [];
     for (const prop of map.props) {
       const object = this.addTile(prop.gid, prop.x, prop.y, propDepth(prop), map);
       object?.setDisplaySize(prop.width, prop.height);
+      const door = doors.find((d) => d.prop === prop);
+      if (door && object) {
+        // Studio name plates (R7: art ships them blank); the text is set from the slots.
+        const plate = door.plate
+          ? this.makeText(10, { color: color.text.DEFAULT })
+              .setOrigin(0.5, 0.5)
+              .setPosition(door.plate.x + door.plate.width / 2, door.plate.y + door.plate.height / 2)
+              .setDepth(DEPTH.wall + 0.5)
+          : null;
+        if (plate) this.mapObjects.push(plate);
+        this.doorObjects.set(door.slot, { sprite: door, image: object, plate, name: "", spriteName: prop.name });
+      }
     }
     // Floor number on the floor template's sign plate (art ships it blank, R7).
     for (const plate of map.floorLabels) {
@@ -341,6 +377,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       }
       this.prompt?.setScale(1 / zoom);
       for (const object of this.mapObjects) if (object instanceof Phaser.GameObjects.Text) object.setScale(1 / zoom);
+      for (const door of this.doorObjects.values()) this.writePlate(door);
     }
   }
 
@@ -430,6 +467,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     else this.prompt?.setVisible(false);
 
     const state = this.options.world.store.getState();
+    if (this.doorObjects.size > 0 && state.slots !== this.appliedSlots) this.applySlots(state.slots, map);
     for (const [userId, avatar] of this.avatars) {
       if (!(userId in state.people)) {
         this.destroyAvatar(avatar);
@@ -507,6 +545,35 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     }
   }
 
+  /** Door sprite by slot state + plate colour, and the studio name on its plate (M4, Ruling R3). */
+  private applySlots(slots: WorldState["slots"], map: MapModel) {
+    this.appliedSlots = slots;
+    for (const door of this.doorObjects.values()) {
+      const slot = slots[door.sprite.slot];
+      const state = slot?.state ?? StudioSlotState.EMPTY;
+      const image = map.tileImages.get(door.sprite.gidOf(state));
+      const key = image ? tileKey(image) : null;
+      if (image?.kind === "image" && key && this.textures.exists(key)) {
+        door.image.setTexture(key).setDisplaySize(door.sprite.prop.width, door.sprite.prop.height);
+        door.spriteName = doorSpriteName(door.sprite.slot, state);
+      }
+      door.name = state === StudioSlotState.EMPTY ? "" : (slot?.name ?? "");
+      this.writePlate(door);
+    }
+  }
+
+  /** The name, cut with "…" to the plate's width at the current zoom (text is sized in screen pixels). */
+  private writePlate(door: DoorObjects) {
+    const plate = door.plate;
+    const rect = door.sprite.plate;
+    if (!plate || !rect) return;
+    const measure = (text: string) => {
+      plate.setText(text);
+      return plate.width;
+    };
+    plate.setText(fitText(door.name, rect.width * this.zoom, measure));
+  }
+
   inspect(): MapView {
     const map = this.map;
     return {
@@ -533,6 +600,11 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       })),
       elevators: map ? map.elevators.map((r) => ({ ...r })) : [],
       doors: map ? map.doors.map((d) => ({ target: d.target, slot: d.slot, ...d.rect })) : [],
+      slots: [...this.doorObjects.values()].map((d) => ({
+        slot: d.sprite.slot,
+        sprite: d.spriteName,
+        nameplate: d.plate?.text ?? "",
+      })),
     };
   }
 

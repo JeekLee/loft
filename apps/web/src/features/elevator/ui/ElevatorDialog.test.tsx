@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ClientMessage } from "@loft/protocol";
+import { type ClientMessage, StudioSlotState } from "@loft/protocol";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -135,5 +135,51 @@ describe("ElevatorDialog", () => {
     act(() => world.receive(m.error("WLD-008")));
 
     expect(second.getAttribute("aria-disabled")).toBe("false");
+  });
+
+  describe("studios on (VITE_FEATURE_STUDIOS, M4)", () => {
+    const studioFloors = () =>
+      m.floorList([
+        { floorId: "1", number: 1, online: 3 },
+        {
+          floorId: "2",
+          number: 2,
+          online: 5,
+          slots: [
+            { slot: 1, state: StudioSlotState.OCCUPIED, name: "솔의 방", studioId: "s1", online: 2 },
+            { slot: 3, state: StudioSlotState.LOCKED, name: "비밀 작업실", studioId: "s3", online: 0 },
+          ],
+        },
+      ]);
+
+    it("shows each door's name, lock and head count; empty slots stay 빈 칸", () => {
+      vi.stubEnv("VITE_FEATURE_STUDIOS", "true");
+      const { world } = setup();
+      act(() => world.openElevator());
+      act(() => world.receive(studioFloors()));
+      const second = screen.getByRole("button", { name: new RegExp(t("world.elevator.go", { number: 2 })) });
+      expect(within(second).getByText("솔의 방")).toBeTruthy();
+      expect(within(second).getByText(t("world.elevator.slotOnline", { count: 2 }))).toBeTruthy();
+      expect(within(second).getByText(t("world.elevator.slotLocked"))).toBeTruthy();
+      expect(within(second).getAllByText(t("world.elevator.emptySlot"))).toHaveLength(2);
+    });
+
+    it("asks for the list again on FloorsChanged while open", () => {
+      vi.stubEnv("VITE_FEATURE_STUDIOS", "true");
+      const { world, sent } = setup();
+      act(() => world.openElevator());
+      act(() => world.receive(m.floorsChanged()));
+      expect(sent.filter((s) => s.body.case === "listFloors")).toHaveLength(2);
+    });
+
+    it("flag off: names only, no lock or head count (M2 look)", () => {
+      const { world } = setup();
+      act(() => world.openElevator());
+      act(() => world.receive(studioFloors()));
+      const second = screen.getByRole("button", { name: new RegExp(t("world.elevator.go", { number: 2 })) });
+      expect(within(second).getByText("솔의 방")).toBeTruthy();
+      expect(within(second).queryByText(t("world.elevator.slotLocked"))).toBeNull();
+      expect(within(second).queryByText(t("world.elevator.slotOnline", { count: 2 }))).toBeNull();
+    });
   });
 });

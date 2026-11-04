@@ -103,4 +103,26 @@ describe("PeoplePanel", () => {
     expect(world.store.getState().positions.u2?.x).toBe(21);
     expect(renders()).toBe(before);
   });
+
+  it("inside a studio lists the studio's people (M4: the room snapshot replaces the floor)", () => {
+    const { world } = setup();
+    act(() =>
+      world.receive(
+        m.studioEntered({
+          studio: { studioId: "public-1", name: "공개 작업실 1", floorId: "1", slot: 1 },
+          seq: 1,
+          selfUserId: "u1",
+          presences: [
+            { userId: "u1", displayName: "루나", tag: "0427" },
+            { userId: "u9", displayName: "하늘", tag: "4444" },
+          ],
+        }),
+      ),
+    );
+    const list = screen.getByRole("list", { name: t("world.people.listLabelStudio") });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent?.replace(t("world.people.self"), ""))).toEqual([
+      "루나",
+      "하늘",
+    ]);
+  });
 });

@@ -53,6 +53,35 @@ describe("map format (Tiled .tmj + .tsj)", () => {
     expect(map.floorLabels).toHaveLength(1);
   });
 
+  it("M4: floor-template nameplates by slot, door props with their slot, every tile findable by tileset + name", async () => {
+    const map = await loadTestMap("floor-template");
+    expect(map.nameplates.map((p) => p.slot)).toEqual([1, 2, 3, 4]);
+    expect(map.nameplates[0]).toEqual({ slot: 1, rect: { x: 133, y: 38, width: 22, height: 8 } });
+    expect(map.props.filter((p) => p.slot !== null).map((p) => [p.name, p.slot])).toEqual([
+      ["studio-door-empty", 1],
+      ["studio-door-empty", 2],
+      ["studio-door-empty", 3],
+      ["studio-door-empty", 4],
+    ]);
+    // Not placed on the map, still resolvable (the engine swaps door sprites by name).
+    const gid = map.tileGids.get("fixtures/studio-door-locked-mint");
+    expect(gid).toBeDefined();
+    expect(map.tileImages.get(gid!)).toEqual({
+      kind: "image",
+      url: "/assets/art/fixtures/studio-door-locked-mint.png",
+      width: 32,
+      height: 64,
+    });
+    expect(map.tileGids.get("fixtures/studio-door-empty")).toBe(map.props.find((p) => p.slot === 1)?.gid);
+  });
+
+  it("M4: the studio map's exit door and booth", async () => {
+    const map = await loadTestMap("studio");
+    expect(map.doors.map((d) => d.target)).toEqual(["exit"]);
+    expect(map.booths).toEqual([{ x: 224, y: 64, width: 64, height: 160 }]);
+    expect(map.nameplates).toEqual([]);
+  });
+
   it("fetches /assets/art/maps/<id>.json and retries a failed load", async () => {
     const urls: string[] = [];
     await expect(

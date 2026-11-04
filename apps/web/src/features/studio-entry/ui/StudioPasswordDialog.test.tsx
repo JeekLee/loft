@@ -1,0 +1,104 @@
+// @vitest-environment jsdom
+import { type ClientMessage, StudioSlotState } from "@loft/protocol";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { createWorld, WorldProvider } from "@/entities/world";
+import { worldMessages as m } from "@/shared/api/mocks";
+import { t } from "@/shared/lib/i18n";
+
+import { StudioPasswordDialog } from "./StudioPasswordDialog";
+
+vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
+
+afterEach(cleanup);
+
+function setup() {
+  const sent: ClientMessage[] = [];
+  const world = createWorld({ now: () => 0 });
+  world.connected((message) => sent.push(message));
+  world.receive(
+    m.snapshot({
+      floorId: "2",
+      seq: 1,
+      selfUserId: "u1",
+      presences: [{ userId: "u1" }],
+      slots: [{ slot: 2, state: StudioSlotState.LOCKED, name: "비밀 작업실", studioId: "s-secret" }],
+    }),
+  );
+  render(
+    <WorldProvider world={world}>
+      <StudioPasswordDialog />
+    </WorldProvider>,
+  );
+  return { world, sent, last: () => sent.at(-1) };
+}
+
+/** The door was used and the server answered "locked". */
+function askedForPassword() {
+  const ctx = setup();
+  act(() => ctx.world.useDoor("studio:2"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  act(() => ctx.world.receive(m.error("STU-002")));
+  return ctx;
+}
+
+const input = () => screen.getByLabelText(t("world.studio.password.label")) as HTMLInputElement;
+const submit = () => screen.getByRole("button", { name: t("world.studio.password.submit") });
+
+describe("StudioPasswordDialog", () => {
+  it("opens on STU-002 for the studio at that door and sends the password with EnterStudio", () => {
+    const { last } = askedForPassword();
+    expect(screen.getByRole("dialog", { name: t("world.studio.password.title", { name: "비밀 작업실" }) })).toBeTruthy();
+    expect(input().type).toBe("password");
+    expect(submit().hasAttribute("disabled")).toBe(true);
+
+    fireEvent.change(input(), { target: { value: "1234" } });
+    fireEvent.click(submit());
+    expect(last()?.body).toMatchObject({ case: "enterStudio", value: { studioId: "s-secret", password: "1234" } });
+    expect(screen.getByRole("button", { name: t("world.studio.password.pending") }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it.each([
+    ["STU-003", "world.studio.error.wrongPassword"],
+    ["STU-004", "world.studio.error.tooManyAttempts"],
+  ] as const)("shows %s in the dialog and lets you try again", (code, key) => {
+    const { world, sent } = askedForPassword();
+    fireEvent.change(input(), { target: { value: "0000" } });
+    fireEvent.submit(input().form!);
+    act(() => world.receive(m.error(code)));
+    expect(screen.getByRole("alert").textContent).toBe(t(key));
+    expect(world.store.getState().notice).toBeNull();
+    fireEvent.submit(input().form!);
+    expect(sent.filter((s) => s.body.case === "enterStudio")).toHaveLength(3);
+  });
+
+  it("cancel closes it and forgets the attempt", () => {
+    const { world } = askedForPassword();
+    fireEvent.click(screen.getByRole("button", { name: t("world.studio.password.cancel") }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(world.store.getState().entry).toBeNull();
+  });
+
+  it("closes once the studio lets you in", () => {
+    const { world } = askedForPassword();
+    act(() =>
+      world.receive(
+        m.studioEntered({
+          studio: { studioId: "s-secret", name: "비밀 작업실", locked: true, slot: 2 },
+          seq: 1,
+          selfUserId: "u1",
+          presences: [{ userId: "u1" }],
+        }),
+      ),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("controls are at least 40 px tall (touch)", () => {
+    askedForPassword();
+    for (const element of [input(), submit(), screen.getByRole("button", { name: t("world.studio.password.cancel") })]) {
+      expect(element.className).toContain("min-h-10");
+    }
+  });
+});

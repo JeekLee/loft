@@ -31,11 +31,15 @@ export type MapProp = {
   /** Bottom edge (the line the prop stands on): its depth key. */
   bottom: number;
   kind: PropKind;
+  /** Studio door props carry their door `slot` (floor template, M4); null otherwise. */
+  slot: number | null;
 };
 
 export type MapSeat = { id: string; x: number; y: number; facing: SeatFacing; group: string | null };
 export type MapDoor = { id: number; rect: Rect; target: string; slot: number | null };
 export type MapLight = { x: number; y: number; rgb: number; radius: number; intensity: number };
+/** Where the engine writes a studio's name (floor template, paired with the door by `slot`). */
+export type MapNameplate = { slot: number; rect: Rect };
 
 export type MapModel = {
   id: string;
@@ -56,6 +60,14 @@ export type MapModel = {
   lights: MapLight[];
   /** Where the floor number is drawn (floor template). */
   floorLabels: Rect[];
+  /** M4: studio name plates by door slot (floor template). */
+  nameplates: MapNameplate[];
+  /** M4: the studio map's booth (closed until M6: the walk treats it as blocked, like the server). */
+  booths: Rect[];
+  /** Every named tile of the map's tilesets, `<tileset>/<tile name>` → gid (loft-art: resolve by name, never by number). */
+  tileGids: ReadonlyMap<string, number>;
+  /** Image of every named tile (`tileGids` values), placed on the map or not (e.g. door state sprites). */
+  tileImages: ReadonlyMap<number, TileImage>;
 };
 
 type TiledProperty = { name: string; type?: string; value: unknown };
@@ -131,36 +143,53 @@ export function parseTiledMap(id: string, map: TiledMap): MapModel {
 
   const tileProps = new Map<number, TiledProperty[] | undefined>();
   const tiles = new Map<number, TileImage>();
-  const resolve = (rawGid: number): number => {
-    const gid = rawGid & GID_MASK;
-    if (gid === 0 || tiles.has(gid)) return gid;
+  const imageOf = (gid: number): { image: TileImage; properties: TiledProperty[] | undefined } => {
     const owner = sets.find((s) => gid >= s.firstgid);
     if (!owner) throw new Error(`gid ${gid} has no tileset in map ${id}`);
     const localId = gid - owner.firstgid;
     const set = owner.set;
     const entry = set.tiles?.find((t) => t.id === localId);
-    tileProps.set(gid, entry?.properties);
     if (set.image !== undefined && set.columns > 0) {
-      tiles.set(gid, {
-        kind: "frame",
-        url: webUrlOf(set.image),
-        frame: localId,
-        columns: set.columns,
-        tileWidth: set.tilewidth,
-        tileHeight: set.tileheight,
-      });
-    } else if (entry?.image !== undefined) {
-      tiles.set(gid, {
-        kind: "image",
-        url: webUrlOf(entry.image),
-        width: entry.imagewidth ?? tile,
-        height: entry.imageheight ?? tile,
-      });
-    } else {
-      throw new Error(`gid ${gid} (tileset ${set.name}, tile ${localId}) has no image`);
+      return {
+        image: {
+          kind: "frame",
+          url: webUrlOf(set.image),
+          frame: localId,
+          columns: set.columns,
+          tileWidth: set.tilewidth,
+          tileHeight: set.tileheight,
+        },
+        properties: entry?.properties,
+      };
     }
+    if (entry?.image !== undefined) {
+      return {
+        image: { kind: "image", url: webUrlOf(entry.image), width: entry.imagewidth ?? tile, height: entry.imageheight ?? tile },
+        properties: entry.properties,
+      };
+    }
+    throw new Error(`gid ${gid} (tileset ${set.name}, tile ${localId}) has no image`);
+  };
+  const resolve = (rawGid: number): number => {
+    const gid = rawGid & GID_MASK;
+    if (gid === 0 || tiles.has(gid)) return gid;
+    const { image, properties } = imageOf(gid);
+    tileProps.set(gid, properties);
+    tiles.set(gid, image);
     return gid;
   };
+
+  const tileGids = new Map<string, number>();
+  const tileImages = new Map<number, TileImage>();
+  for (const { firstgid, set } of sets) {
+    for (const entry of set.tiles ?? []) {
+      const name = property(entry.properties, "name");
+      if (typeof name !== "string") continue;
+      const gid = firstgid + entry.id;
+      tileGids.set(`${set.name}/${name}`, gid);
+      tileImages.set(gid, imageOf(gid).image);
+    }
+  }
 
   const layers: TileLayer[] = [];
   const objects = (name: string): TiledObject[] => {
@@ -184,8 +213,22 @@ export function parseTiledMap(id: string, map: TiledMap): MapModel {
       : property(p, "wallMounted") || property(p, "ceiling")
         ? "wall"
         : "standing";
+    const slot = property(o.properties, "slot");
     // Tile objects are anchored bottom-left: y is the bottom edge.
-    return [{ id: o.id, name: o.name ?? "", gid, x: o.x, y: o.y - height, width, height, bottom: o.y, kind }];
+    return [
+      {
+        id: o.id,
+        name: o.name ?? "",
+        gid,
+        x: o.x,
+        y: o.y - height,
+        width,
+        height,
+        bottom: o.y,
+        kind,
+        slot: typeof slot === "number" ? slot : null,
+      },
+    ];
   });
 
   const seats: MapSeat[] = objects("seat").map((o) => {
@@ -235,5 +278,12 @@ export function parseTiledMap(id: string, map: TiledMap): MapModel {
     seats,
     lights,
     floorLabels: objects("floorLabel").map(rectOf),
+    nameplates: objects("nameplate").flatMap((o) => {
+      const slot = property(o.properties, "slot");
+      return typeof slot === "number" ? [{ slot, rect: rectOf(o) }] : [];
+    }),
+    booths: objects("booth").map(rectOf),
+    tileGids,
+    tileImages,
   };
 }

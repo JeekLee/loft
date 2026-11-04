@@ -245,11 +245,11 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   await expect.poll(async () => await avatarOf(b, aId)).toBeNull();
   await expect(peopleList(b).getByText(aName, { exact: true })).toHaveCount(0);
 
-  // A studio door is "not ready yet" in M2 (click it: A walks onto it).
+  // A door of a slot nobody has been allocated says so (M4, VITE_FEATURE_STUDIOS on; click it: A walks onto it).
   const door = upstairs?.doors.find((d) => d.slot === 1);
   expect(door).toBeDefined();
   await clickMap(a, (door?.x ?? 0) + (door?.width ?? 0) / 2, (door?.y ?? 0) + (door?.height ?? 0) / 2);
-  await expect(a.getByText(ko.world.map.doorNotReady)).toBeVisible({ timeout: 15_000 });
+  await expect(a.getByText(ko.world.studio.error.empty)).toBeVisible({ timeout: 15_000 });
   // Standing on it, the "E or tap to open" prompt is drawn over that door (doors never open by walking on).
   await expect
     .poll(async () => (await mapView(a))?.prompt ?? null)

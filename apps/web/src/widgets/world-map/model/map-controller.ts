@@ -58,12 +58,13 @@ export function createMapController(options: {
   world: World;
   map: MapModel;
   now: () => number;
-  /** A studio / public-studio door was used (E, click/tap or the hint button; "준비 중" in M2). */
+  /** A studio, public-studio or exit door was used (E, click/tap or the hint button). */
   onDoor: (target: string) => void;
 }): MapController {
   const { world, map, now, onDoor } = options;
   const { store } = world;
-  const walk = createWalkModel(map);
+  // The booth is closed until M6: blocked like a collision rect (the server rejects moves into it, M4 plan).
+  const walk = createWalkModel(map.booths.length > 0 ? { ...map, collision: [...map.collision, ...map.booths] } : map);
   const seats = new Map(map.seats.map((s) => [s.id, s]));
   const interpolator = createInterpolator();
   const sender = createMoveSender({ now, send: (move) => world.sendMove(move), canMove: walk.canMove });

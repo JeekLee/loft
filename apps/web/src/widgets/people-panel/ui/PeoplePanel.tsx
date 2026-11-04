@@ -13,6 +13,8 @@ export function PeoplePanel() {
   const { t } = useTranslation();
   const people = useWorldState((s) => s.people);
   const selfUserId = useWorldState((s) => s.selfUserId);
+  /** M4: inside a studio the people are the room's (its snapshot replaced the floor's). */
+  const inStudio = useWorldState((s) => s.studio !== null);
   const tabId = useId();
   const panelId = useId();
 
@@ -42,9 +44,9 @@ export function PeoplePanel() {
       </div>
       <div id={panelId} role="tabpanel" aria-labelledby={tabId} className="min-h-0 flex-1 overflow-y-auto p-2">
         {sorted.length === 0 ? (
-          <p className="p-2 text-sm text-text-muted">{t("world.people.empty")}</p>
+          <p className="p-2 text-sm text-text-muted">{t(inStudio ? "world.people.emptyStudio" : "world.people.empty")}</p>
         ) : (
-          <ul aria-label={t("world.people.listLabel")} className="flex flex-col gap-0.5">
+          <ul aria-label={t(inStudio ? "world.people.listLabelStudio" : "world.people.listLabel")} className="flex flex-col gap-0.5">
             {sorted.map((person) => (
               <li key={person.userId}>
                 <PersonRow person={person} self={person.userId === selfUserId} />

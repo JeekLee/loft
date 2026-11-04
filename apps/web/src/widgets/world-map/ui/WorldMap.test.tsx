@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StudioSlotState } from "@loft/protocol";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,10 +14,10 @@ vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 afterEach(cleanup);
 
-function renderMap() {
+function renderMap(snapshot = m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] })) {
   const world = createWorld({ now: () => 0, schedule: () => () => {} });
   world.connected(() => {});
-  world.receive(m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] }));
+  world.receive(snapshot);
   const engine = {
     interact: vi.fn(),
     retry: vi.fn(),
@@ -38,7 +39,7 @@ function renderMap() {
       <WorldMap loadEngine={loadEngine} />
     </WorldProvider>,
   );
-  return { engine, options: () => options!, view, loadEngine };
+  return { engine, options: () => options!, view, loadEngine, world };
 }
 
 describe("WorldMap", () => {
@@ -89,11 +90,12 @@ describe("WorldMap", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("says a studio door is not ready yet, then clears the notice", async () => {
+  it("flag off (rule 11): a studio door is not ready yet, then the notice clears; the engine draws no door states", async () => {
     vi.useFakeTimers();
     try {
       const { options } = renderMap();
       await act(async () => {});
+      expect(options().studios).toBe(false);
       act(() => options().onDoor("studio:2"));
       expect(screen.getByRole("status").textContent).toBe(t("world.map.doorNotReady"));
       act(() => vi.advanceTimersByTime(3000));
@@ -132,5 +134,44 @@ describe("WorldMap", () => {
       });
       i18n.removeResourceBundle("en", "translation");
     }
+  });
+
+  describe("studios on (VITE_FEATURE_STUDIOS, M4)", () => {
+    const floor2 = () =>
+      m.snapshot({
+        floorId: "2",
+        seq: 1,
+        selfUserId: "me",
+        presences: [{ userId: "me" }],
+        slots: [{ slot: 2, state: StudioSlotState.OCCUPIED, name: "솔의 방", studioId: "s-sol" }],
+      });
+
+    it("a door enters its studio instead of the '준비 중' notice; the engine draws door states", async () => {
+      vi.stubEnv("VITE_FEATURE_STUDIOS", "true");
+      const { options, world } = renderMap(floor2());
+      await act(async () => {});
+      expect(options().studios).toBe(true);
+      act(() => options().onDoor("studio:2"));
+      expect(world.store.getState().entry).toMatchObject({ studioId: "s-sol", pending: true });
+      expect(screen.queryByText(t("world.map.doorNotReady"))).toBeNull();
+    });
+
+    it("inside a studio: its name and a lock mark instead of the floor number; the exit hint says 나가기", async () => {
+      vi.stubEnv("VITE_FEATURE_STUDIOS", "true");
+      const { options } = renderMap(
+        m.snapshot({
+          studio: { studioId: "s1", name: "비밀 작업실", locked: true },
+          seq: 1,
+          selfUserId: "me",
+          presences: [{ userId: "me" }],
+        }),
+      );
+      await act(async () => {});
+      expect(screen.getByText("비밀 작업실")).toBeTruthy();
+      expect(screen.getByText(t("world.studio.locked"))).toBeTruthy();
+      expect(screen.queryByText(t("world.floor", { number: 2 }))).toBeNull();
+      act(() => options().onHint({ kind: "door", target: "exit" }));
+      expect(screen.getByRole("button", { name: `${t("world.map.interactKey")}${t("world.map.hint.exit")}` })).toBeTruthy();
+    });
   });
 });
