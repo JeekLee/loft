@@ -27,3 +27,8 @@ management:
     web:
       exposure:
         include: health,info,metrics
+
+loft:
+  realtime:
+    # Cross-origin WebSocket handshakes to accept (comma-separated). Same-origin is always allowed.
+    allowed-origins: ${LOFT_WS_ALLOWED_ORIGINS:http://localhost:5173}
