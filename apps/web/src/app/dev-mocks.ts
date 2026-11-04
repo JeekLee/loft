@@ -1,6 +1,36 @@
 import { setupWorker } from "msw/browser";
 
+import { loadAvatarManifest } from "@/entities/avatar";
 import { createIdentityMock, mockViewers, worldWsHandler } from "@/shared/api/mocks";
+
+/** Walkable hall-1f cells (maps/conformance/hall-1f.walk.json) where extra bots start. */
+const HALL_START_CELLS = [
+  ...[0, 1, 2, 3, 4].map((x) => [x, 3] as const),
+  ...[0, 1, 2, 3, 4, 5, 6].map((x) => [x, 4] as const),
+  ...[6, 7, 8, 9, 10, 11].map((x) => [x, 5] as const),
+];
+
+/**
+ * `?bots=N` (dev only): N bots on floor 1 with random looks from the avatar manifest — the map's frame-time
+ * harness (W7: 50 avatars).
+ */
+async function extraBots(count: number) {
+  const manifest = await loadAvatarManifest();
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
+  return Array.from({ length: count }, (_, i) => {
+    const [cx, cy] = pick(HALL_START_CELLS);
+    const appearance = Object.fromEntries(manifest.axes.map((axis) => [axis.id, pick(axis.options).id]));
+    return {
+      userId: `bot-${i}`,
+      displayName: `봇${i}`,
+      tag: String(1000 + i),
+      floorId: "1",
+      x: cx * 32 + 16,
+      y: cy * 32 + 16,
+      appearance,
+    };
+  });
+}
 
 /**
  * `pnpm dev` without the Spring server (`VITE_LOFT_MOCKS=true corepack pnpm --filter @loft/web dev`):
@@ -13,10 +43,12 @@ export async function startDevMocks(): Promise<void> {
   const viewer = mockViewers.onboarded();
   const identity = createIdentityMock({ viewer });
   const nickname = viewer.nickname;
+  const botCount = Number(new URLSearchParams(window.location.search).get("bots") ?? 0);
   const worker = setupWorker(
     ...identity.handlers,
     worldWsHandler({
       self: { userId: viewer.id, displayName: nickname?.name ?? "", tag: nickname?.tag ?? "" },
+      ...(botCount > 0 ? { bots: await extraBots(Math.min(botCount, 200)) } : {}),
     }),
   );
   await worker.start({ onUnhandledRequest: "bypass", quiet: true });

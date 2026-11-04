@@ -11,7 +11,7 @@ import {
 } from "@loft/protocol";
 import { ws } from "msw";
 
-import { type PresenceInput, worldMessages as m } from "./world-messages";
+import { type PresenceInput, worldMessages as m, mockAppearance } from "./world-messages";
 
 /**
  * A fake world server for tests and for `pnpm dev` without the Spring server (`VITE_LOFT_MOCKS=true`). It
@@ -42,21 +42,53 @@ export type MockWorld = {
   onSend(listener: (message: ServerMessage) => void): () => void;
 };
 
-type Person = { userId: string; displayName: string; tag: string; floorId: string; x: number; y: number; facing: Facing; moving: boolean; seatId: string };
+type Person = {
+  userId: string;
+  displayName: string;
+  tag: string;
+  floorId: string;
+  x: number;
+  y: number;
+  facing: Facing;
+  moving: boolean;
+  seatId: string;
+  appearance: ReturnType<typeof mockAppearance>;
+};
+
+/**
+ * Walkable cells of the mock floors (`#` blocked), as in maps/conformance/{hall-1f,floor-template}.walk.json.
+ * Bots walk cell to cell on them so they stay on the floor in dev.
+ */
+const FLOOR_GRIDS: Record<string, readonly string[]> = {
+  "1": ["############", "############", "############", ".....#######", ".......#####", "######......", "#.....######"],
+  "2": [
+    "###############",
+    "###############",
+    "###############",
+    "..#............",
+    "...............",
+    "...............",
+    "....##........#",
+  ],
+};
+const TILE = 32;
+/** Arrival points (a spawn cell centre) per floor. */
+const SPAWNS: Record<string, { x: number; y: number }> = { "1": { x: 112, y: 144 }, "2": { x: 48, y: 144 } };
+
+const walkable = (floorId: string, cx: number, cy: number) => FLOOR_GRIDS[floorId]?.[cy]?.[cx] === ".";
 
 const defaultBots = (): (PresenceInput & { floorId: string })[] => [
-  { userId: "bot-sol", displayName: "솔", tag: "1111", floorId: "1", x: 240, y: 200 },
-  { userId: "bot-garam", displayName: "가람", tag: "2222", floorId: "1", x: 320, y: 260 },
-  { userId: "bot-daon", displayName: "다온", tag: "3333", floorId: "1", x: 400, y: 180 },
-  { userId: "bot-haneul", displayName: "하늘", tag: "4444", floorId: "2", x: 300, y: 220 },
+  { userId: "bot-sol", displayName: "솔", tag: "1111", floorId: "1", x: 208, y: 144 },
+  { userId: "bot-garam", displayName: "가람", tag: "2222", floorId: "1", x: 272, y: 176 },
+  { userId: "bot-daon", displayName: "다온", tag: "3333", floorId: "1", x: 16, y: 144 },
+  { userId: "bot-haneul", displayName: "하늘", tag: "4444", floorId: "2", x: 240, y: 144 },
 ];
 
 const FLOORS = ["1", "2"] as const;
 const BOT_LINES = ["안녕하세요!", "이 노래 좋다", "오늘 뭐 틀어요?", "커피 한 잔 할래요?", "ㅋㅋㅋ", "2층 가 봤어요?"];
 const BOT_EMOTES = [EmoteKind.THUMBS_UP, EmoteKind.LAUGH, EmoteKind.HEART, EmoteKind.CLAP, EmoteKind.MUSIC];
-/** 4 tiles/s × 16 px at 10 steps/s. */
-const BOT_STEP_PX = 6;
-const BOUNDS = { minX: 80, maxX: 560, minY: 120, maxY: 360 };
+/** 4 tiles/s at 10 steps/s. */
+const BOT_STEP_PX = 12.8;
 
 export function createMockWorld(options: MockWorldOptions): MockWorld {
   const { self, now, random = Math.random, full = false } = options;
@@ -80,6 +112,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
       facing: Facing.DOWN,
       moving: false,
       seatId: "",
+      appearance: mockAppearance(bot.appearance),
     });
   }
 
@@ -122,7 +155,15 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
           return;
         }
         if (!me()) {
-          people.set(self.userId, { ...self, floorId: "1", x: 160, y: 300, facing: Facing.DOWN, moving: false, seatId: "" });
+          people.set(self.userId, {
+            ...self,
+            floorId: "1",
+            ...SPAWNS["1"]!,
+            facing: Facing.DOWN,
+            moving: false,
+            seatId: "",
+            appearance: mockAppearance(),
+          });
           joined = true;
           const person = me()!;
           broadcast("1", (b) => m.joined(b, person));
@@ -174,6 +215,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
         // goes to every joined connection there, the mover included, before FloorChanged; the embedded
         // snapshot's seq covers it.
         person.floorId = to;
+        Object.assign(person, SPAWNS[to] ?? {}, { seatId: "", moving: false });
         broadcast(from, (b) => m.left(b, person.userId, PresenceLeftReason.FLOOR_CHANGED));
         broadcast(to, (b) => m.joined(b, person));
         send(m.floorChanged(from, snapshot(to)));
@@ -204,17 +246,25 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
       if (person.userId === self.userId) continue;
       let target = targets.get(person.userId);
       if (!target) {
-        if (random() > 0.03) {
+        if (random() > 0.15) {
           if (person.moving) {
             person.moving = false;
             moved.add(person.userId);
           }
           continue;
         }
-        target = {
-          x: Math.round(BOUNDS.minX + random() * (BOUNDS.maxX - BOUNDS.minX)),
-          y: Math.round(BOUNDS.minY + random() * (BOUNDS.maxY - BOUNDS.minY)),
-        };
+        // A random walkable 4-neighbour cell: bots never leave the floor or cross furniture.
+        const cx = Math.floor(person.x / TILE);
+        const cy = Math.floor(person.y / TILE);
+        const options = [
+          [cx + 1, cy],
+          [cx - 1, cy],
+          [cx, cy + 1],
+          [cx, cy - 1],
+        ].filter(([x, y]) => walkable(person.floorId, x!, y!));
+        const next = options[Math.floor(random() * options.length)];
+        if (!next) continue;
+        target = { x: next[0]! * TILE + TILE / 2, y: next[1]! * TILE + TILE / 2 };
         targets.set(person.userId, target);
       }
       const dx = target.x - person.x;
