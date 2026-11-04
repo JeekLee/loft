@@ -28,8 +28,9 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 
 ## 작업 흐름
 
-- 모든 구현은 `.claude/worktrees/` 의 git worktree 에서 하고 PR → rebase merge(`gh pr merge --rebase`)로 합친다.
-- 메인 체크아웃에서 직접 push 하지 않는다. `git reset --hard origin/main` 금지.
+- 구현은 Orca 가 만든 worktree `~/orca/workspaces/loft/<name>` 에서 한다(`orca worktree create` 또는 `orca orchestration worker-start --worktree new-top-level`). 메인 체크아웃에서 구현하지 않는다.
+- 워커는 자기 브랜치에 커밋만 한다. push, PR, merge 는 하지 않는다.
+- 코디네이터가 브랜치를 `origin/main` 위로 rebase → PR → rebase merge(`gh pr merge --rebase`) → 메인 체크아웃을 `git pull --ff-only` 로 fast-forward 한다. `git reset --hard origin/main` 금지.
 - 커밋 메시지는 Conventional Commits(commitlint 로 강제).
 - 빌드, 테스트, 린트, ArchUnit 을 모두 통과해야 merge 한다. CI 는 M7 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 지금은 로컬 검증(`cd apps/server && ./gradlew build integrationTest`, 루트 `corepack pnpm lint`·`typecheck`·`test`·`build`)과 리뷰로 막는다.
 - 설계 문서와 `docs/superpowers/specs/assets/` 에 없는 UI 변경은 **먼저 묻고**, 반영 후 문서를 갱신한다.
