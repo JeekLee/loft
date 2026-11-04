@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Daily Loft database backup (runs on the VM from loft-db-backup.service; deploy.sh ships it to /opt/loft).
+#   pg_dump -Fc from the `loft` compose project's postgres -> zstd -> checked (zstd -t, pg_restore --list) ->
+#   uploaded to Object Storage as postgres/loft-<UTC timestamp>.dump.zst.
+# Auth: OCI instance principal (Ruling R7): no keys on disk. The bucket keeps objects 14 days (lifecycle rule).
+# Only the newest dump stays in /opt/loft/backups (0600); a failed run leaves no partial file and exits non-zero
+# (systemd marks the unit failed; see `journalctl -u loft-db-backup`).
+#   LOFT_BACKUP_SKIP_UPLOAD=1 makes a local dump only (testing).
+set -euo pipefail
+
+namespace="${LOFT_BACKUP_NAMESPACE:-ax4yxkqaarae}"
+region="${LOFT_BACKUP_REGION:-ap-chuncheon-1}"
+bucket="${LOFT_BACKUP_BUCKET:-loft-backups-prod}"
+backup_dir="${LOFT_BACKUP_DIR:-/opt/loft/backups}"
+# Pinned by digest (multi-arch index; arm64 included).
+oci_image="ghcr.io/oracle/oci-cli:20261021@sha256:36e59064541e0caefc5ede31f487868e103a2937a03f49aa6bc2b114ac29074c"
+
+die() {
+  echo "backup-db: $*" >&2
+  exit 1
+}
+
+container="$(docker ps -q --filter label=com.docker.compose.project=loft --filter label=com.docker.compose.service=postgres)"
+[ -n "$container" ] || die "no running postgres container in compose project loft"
+[ "$(wc -l <<<"$container")" = 1 ] || die "more than one postgres container in project loft"
+
+umask 077
+install -d -m 0700 "$backup_dir"
+ts="$(date -u +%Y%m%dT%H%M%SZ)"
+name="loft-$ts.dump.zst"
+partial="$backup_dir/.$name.partial"
+trap 'rm -f "$partial"' EXIT
+
+# The container's own POSTGRES_USER/POSTGRES_DB: no credentials needed here (local socket, trust).
+docker exec "$container" sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' | zstd -q -T0 -10 >"$partial"
+zstd -q -t "$partial" || die "compressed dump does not verify"
+entries="$(zstd -q -dc "$partial" | docker exec -i "$container" pg_restore --list | grep -c '^[0-9]' || true)"
+[ "$entries" -gt 0 ] || die "dump has no entries (pg_restore --list)"
+mv -f "$partial" "$backup_dir/$name"
+trap - EXIT
+size="$(stat -c %s "$backup_dir/$name")"
+echo "backup-db: $backup_dir/$name ($size bytes, $entries TOC entries)"
+
+# Keep only the newest local dump.
+find "$backup_dir" -maxdepth 1 -name 'loft-*.dump.zst' ! -name "$name" -delete
+
+if [ "${LOFT_BACKUP_SKIP_UPLOAD:-0}" = 1 ]; then
+  echo "backup-db: LOFT_BACKUP_SKIP_UPLOAD=1, not uploading"
+  exit 0
+fi
+
+# stdin upload: the container needs no access to the 0600 file.
+docker run --rm -i "$oci_image" os object put --auth instance_principal --region "$region" \
+  --namespace "$namespace" --bucket-name "$bucket" --name "postgres/$name" --file - --no-overwrite \
+  --content-type application/zstd <"$backup_dir/$name" >/dev/null \
+  || die "upload of postgres/$name to $bucket failed"
+uploaded="$(docker run --rm "$oci_image" os object head --auth instance_principal --region "$region" \
+  --namespace "$namespace" --bucket-name "$bucket" --name "postgres/$name" | tr -d '\r' \
+  | sed -n 's/^ *"content-length": *"\{0,1\}\([0-9]*\)"\{0,1\},\{0,1\}$/\1/p')" \
+  || die "cannot read back postgres/$name"
+[ "$uploaded" = "$size" ] || die "uploaded postgres/$name is ${uploaded:-?} bytes, local dump is $size"
+echo "backup-db: uploaded oci://$bucket@$namespace/postgres/$name"
