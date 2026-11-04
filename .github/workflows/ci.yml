@@ -1,10 +1,11 @@
 name: ci
 
 on:
+  # Disabled on purpose until after M7 (user decision 2026-11-04): branch mainn does not exist. Restore to main to re-enable.
   pull_request:
-    branches: [main]
+    branches: [mainn]
   push:
-    branches: [main]
+    branches: [mainn]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

@@ -14,7 +14,7 @@
 | M4 | 작업실과 분양 | 공개 작업실 2개, 작업실 출입·정원·작업실 음성/채팅, 분양 신청·승인·반려·회수·반납, 층 추가, 잠금, 서비스 관리자 화면 | §4.2 |
 | M5 | 큐와 재생 | 큐(종류별 권한), YouTube + mp3 업로드(Object Storage, 1인 200MB), 가사(LRC/텍스트), 동기 재생 + 드리프트 보정, 지금 재생 화면, 오른쪽 패널 | §5, §8 |
 | M6 | Perform | 부스 자동 이동, 공연자 목소리 싱크(S1 결과), 토크백, 공연자 화면 | §6 |
-| M7 | OCI 이전 | 이 호스트(터널 `loft`)에서 OCI `prod-app-01` 로 이전, GitHub Actions arm64 이미지 + SHA 태그 배포, LiveKit 공인 IP + UDP + TURN/TLS, 고정 IP. 환경은 계속 하나(`main` = 운영, ADR-0008) | §10.4, §10.5 |
+| M7 | OCI 이전 | 이 호스트(터널 `loft`)에서 OCI `prod-app-01` 로 이전, GitHub Actions arm64 이미지 + SHA 태그 배포, LiveKit 공인 IP + UDP + TURN/TLS, 고정 IP. 환경은 계속 하나(`main` = 운영, ADR-0008). M7 이후 CI 재활성화(TD-002) | §10.4, §10.5 |
 
 S1 은 M3 이후 아무 때나 병렬로 진행할 수 있다.
 
