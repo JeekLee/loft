@@ -96,6 +96,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
                     rejectInvalid(session, "studio messages are not served (loft.features.studios is off)");
                 }
             }
+            // M5 P1: not served until the playback adapter is wired (P6); same reply as loft.features.playback off.
+            case REQUEST_PLAYBACK -> rejectInvalid(session, "playback messages are not served yet");
         }
     }
 

@@ -394,6 +394,8 @@ export function createWorld(options: WorldOptions): World {
     pong: () => {},
     // Direct, per-listener voice state (M3): the voice feature consumes it, the world store does not.
     voiceAudibleSet: () => {},
+    // Direct, full playback state (M5): the playback feature consumes it (P7), the world store does not.
+    playbackState: () => {},
     error: (error) => {
       const s = getState();
       if (s.entry?.pending) {

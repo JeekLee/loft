@@ -449,8 +449,9 @@ public final class WorldMessages {
             case REQUEST_SNAPSHOT -> Decoded.of(new WorldCommand.RequestSnapshot(user, connection));
             case LIST_FLOORS -> Decoded.of(new WorldCommand.ListFloors(connection));
             case LEAVE_STUDIO -> Decoded.of(new WorldCommand.LeaveStudio(user, connection));
-            // EnterStudio may need a password check off the actor first (StudioEntry).
-            case PING, JOIN_WORLD, ENTER_STUDIO, BODY_NOT_SET ->
+            // EnterStudio may need a password check off the actor first (StudioEntry). RequestPlayback is not a world
+            // command (M5: answered by the playback adapter).
+            case PING, JOIN_WORLD, ENTER_STUDIO, REQUEST_PLAYBACK, BODY_NOT_SET ->
                 throw new IllegalArgumentException("Not a decodable world command: " + message.getBodyCase());
         };
     }

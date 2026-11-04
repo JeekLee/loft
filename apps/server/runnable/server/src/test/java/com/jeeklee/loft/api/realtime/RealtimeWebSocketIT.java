@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.Ping;
+import com.jeeklee.loft.protocol.v1.RequestPlayback;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
@@ -129,6 +130,20 @@ class RealtimeWebSocketIT {
     @Test
     void emptyClientMessageGetsError() throws Exception {
         session.sendMessage(new BinaryMessage(ClientMessage.getDefaultInstance().toByteArray()));
+
+        ServerMessage reply = nextMessage();
+        assertThat(reply.getSeq()).isZero();
+        assertThat(reply.getError().getCode()).isEqualTo("COM-400");
+        assertConnectionOpen();
+    }
+
+    /** M5 P1: RequestPlayback is not served before the playback adapter (P6); like flag-off, COM-400 and stay open. */
+    @Test
+    void requestPlaybackIsRejectedUntilPlaybackIsWired() throws Exception {
+        session.sendMessage(new BinaryMessage(ClientMessage.newBuilder()
+                .setRequestPlayback(RequestPlayback.getDefaultInstance())
+                .build()
+                .toByteArray()));
 
         ServerMessage reply = nextMessage();
         assertThat(reply.getSeq()).isZero();

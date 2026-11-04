@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package loft.v1;
 
+import "loft/v1/playback.proto";
 import "loft/v1/studio.proto";
 import "loft/v1/world.proto";
 
@@ -25,6 +26,8 @@ message ClientMessage {
     // M4 studios (60–89).
     EnterStudio enter_studio = 60;
     LeaveStudio leave_studio = 61;
+    // M5 playback (90–119).
+    RequestPlayback request_playback = 90;
   }
 }
 
