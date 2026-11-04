@@ -30,12 +30,12 @@ ASSUME_YES=0
 usage_common() {
   cat <<'EOF'
   --dry-run   print the current state and what would change; change nothing
-  --yes       (public-ip.sh only) allow the disruptive ephemeral → reserved IP swap
+  --yes       public-ip.sh: allow the disruptive ephemeral → reserved IP swap; imds.sh: apply the change
   -h|--help   this help
 EOF
 }
 
-# shellcheck disable=SC2034  # ASSUME_YES is read by public-ip.sh
+# shellcheck disable=SC2034  # ASSUME_YES is read by public-ip.sh and imds.sh
 parse_common_args() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
