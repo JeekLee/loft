@@ -74,6 +74,16 @@ describe("http client", () => {
     expect(init.body).toBe(JSON.stringify({ name: "루나" }));
   });
 
+  it("sends PATCH with a JSON body and the CSRF header", async () => {
+    document.cookie = "XSRF-TOKEN=tok; path=/";
+    await http.patch("/api/uploads/u1", { title: "곡" });
+
+    const { init } = lastInit(fetchMock);
+    expect(init.method).toBe("PATCH");
+    expect(init.body).toBe(JSON.stringify({ title: "곡" }));
+    expect(new Headers(init.headers).get("X-XSRF-TOKEN")).toBe("tok");
+  });
+
   it("parses a JSON response", async () => {
     await expect(http.get("/api/me")).resolves.toEqual({ ok: true });
   });
