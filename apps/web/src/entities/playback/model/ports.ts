@@ -38,4 +38,8 @@ export type VideoPlayer = TrackPlayer & {
 /** The mp3 player exposes its analyser for the bar visualiser (P8); `null` before first use. */
 export type AudioTrackPlayer = TrackPlayer & { analyser(): AnalyserNode | null };
 
-export type FetchMedia = (itemId: string) => Promise<PlaybackMedia>;
+/**
+ * `GET …/media` for an upload item. `fresh: true` (the URL refresh before expiry) must ask the server, never answer
+ * from a cache: a cached URL is the one about to expire (P8 re-review N1).
+ */
+export type FetchMedia = (itemId: string, options?: { fresh?: boolean }) => Promise<PlaybackMedia>;

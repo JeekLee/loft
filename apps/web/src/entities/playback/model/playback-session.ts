@@ -181,9 +181,16 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       refreshTimer = null;
       if (mine !== generation) return;
       if (expected(np) >= np.item.durationMs) return;
-      fetchMedia(np.item.itemId).then(
+      fetchMedia(np.item.itemId, { fresh: true }).then(
         (media) => {
           if (mine !== generation) return;
+          if (media.expiresAt <= expiresAt) {
+            // Not a newer URL (a cache or a proxy answered): reloading it would only loop. Retry like a failure.
+            recordClientEvent("playback_media_refresh_stale", { retryMs: retry });
+            if (serverNow() + retry >= expiresAt) return;
+            scheduleRefresh(np, expiresAt, mine, retry, Math.min(retry * 2, REFRESH_RETRY_MAX_MS));
+            return;
+          }
           const position = Math.max(0, expected(np));
           corrector.noteSeek();
           audio.load(media.audioUrl, position);
