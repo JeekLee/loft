@@ -247,15 +247,15 @@ export const worldMessages = {
   correction: (x: number, y: number, lastInputSeq = 1, facing = Facing.DOWN): ServerMessage =>
     direct({ case: "positionCorrection", value: { x, y, facing, lastInputSeq } }),
 
-  /** M3 `VoiceAudibleSet` (direct, seq 0) with the ruling R1 radii. */
+  /** M3 `VoiceAudibleSet` (direct, seq 0) with the ruling R1 radii; `studioId` = a room listener's set (room scope). */
   audibleSet: (
     version: number,
     audible: string[],
-    { floorId = "1", worldId = MOCK_WORLD_ID, sameRoom = [] as string[] } = {},
+    { floorId = "1", worldId = MOCK_WORLD_ID, studioId = "", sameRoom = [] as string[] } = {},
   ): ServerMessage =>
     create(ServerMessageSchema, {
       seq: 0n,
-      scope: scope(floorId, worldId),
+      scope: scope(floorId, worldId, studioId),
       body: {
         case: "voiceAudibleSet",
         value: {
