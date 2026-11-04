@@ -16,6 +16,7 @@ M7(운영을 집 서버에서 OCI 로 이전)의 OCI 기반 작업. 무엇이 �
 | 수명 주기 서비스 정책 | `loft-objectstorage-lifecycle` | `prod` | `buckets.sh` |
 | 동적 그룹 | `loft-prod-app` (`instance.id = '<prod-app-01>'`) | Default 아이덴티티 도메인 | `identity.sh` |
 | VM 백업 정책 | `loft-prod-app-backups` | `prod` | `identity.sh` |
+| IMDSv2 만 | `prod-app-01` 인스턴스 옵션 `areLegacyImdsEndpointsDisabled=true`(레거시 `/opc/v1/` 끔). 헤더 없는 v1 은 GET 하나짜리 SSRF 로 인스턴스 주체를 내준다(M7 최종 리뷰 I1, TD-008). 재부팅 없음. pfplay 와 같은 VM 이라 사용자 승인 뒤에만 적용 | `prod` | `imds.sh` |
 
 정책 문장:
 
@@ -32,13 +33,15 @@ LiveKit 공식 자체 호스팅 구성(R5): `livekit-server` + `caddyl4`, 둘 �
 
 | 포트 | 왜 |
 |---|---|
-| TCP 80 | Caddy: ACME HTTP-01 인증서 발급, https 리다이렉트 |
-| TCP 443 | Caddy: `lk.loft.jeeklee.com` 시그널링 TLS 종료, `turn.loft.jeeklee.com` TURN/TLS 는 SNI 로 LiveKit 에 그대로 넘김(UDP 가 막힌 사용자용) |
+| TCP 80 | Caddy: ACME HTTP-01 인증서 발급·갱신**만**. 평소에는 아무것도 듣지 않고(바깥에서 보면 `refused`) 리다이렉트도 없다. Caddy 가 발급·갱신하는 동안만 연다. **닫지 않는다**: 닫으면 약 60일 뒤 갱신이 실패하고, 인증서가 만료될 때까지(TLS 가 깨져 음성이 끊길 때까지) 아무도 모른다. 만료일은 `deploy.sh --status` 의 `notAfter`. NSG·iptables 설명의 "+ redirect" 는 옛 표현이다(공유 VM 이라 고치지 않았다) |
+| TCP 443 | Caddy: SNI 로 나눠 두 이름 모두 TLS 를 끝낸다. `lk.loft.jeeklee.com` → 시그널링, `turn.loft.jeeklee.com` → LiveKit TURN(평문 + PROXY v2, UDP 가 막힌 사용자용, Ruling R15) |
 | TCP 7881 | LiveKit ICE/TCP |
 | UDP 3478 | LiveKit TURN/UDP |
 | UDP 50000–50100 | LiveKit WebRTC 미디어. 음성 수십 명이면 충분한 가장 작은 범위(R4). 부족하면 NSG·방화벽·LiveKit 설정을 같이 넓힌다 |
 
 기존 규칙(SSH 22 ← 집 서버 IP 하나: NSG 규칙 `SSH from home server`, 모든 이그레스)은 그대로다. 웹과 WebSocket 은 이 포트가 아니라 Cloudflare 터널로 나간다.
+
+**IPv6 는 지금 꺼져 있어서 열려 있지 않을 뿐이다.** VNIC·서브넷에 IPv6 가 없고 NSG 에도 IPv6 규칙이 없다. 하지만 호스트 `ip6tables INPUT` 은 정책 ACCEPT 에 규칙이 없고, sshd·rpcbind 는 `[::]`, LiveKit 은 `*`(5349, 7881, 3478)에서 듣는다. `turn.deny_peer_cidrs` 도 IPv4 만 막는다. 그래서 **IPv6 를 켜기 전에** `ip6tables INPUT` 을 v4 와 같게 만들고(`/etc/iptables/rules.v6`, 위 영구화 규칙과 같은 방식) `livekit.yaml` 의 `deny_peer_cidrs` 에 `::/0` 을 더한다.
 
 ## 다시 돌리기
 
@@ -46,7 +49,7 @@ LiveKit 공식 자체 호스팅 구성(R5): `livekit-server` + `caddyl4`, 둘 �
 
 ```sh
 bash infra/oci/status.sh                       # 읽기 전용: 모든 스크립트를 --dry-run 으로
-bash infra/oci/apply.sh [--yes]                # 전부 순서대로 (public-ip → nsg → host-firewall → buckets → identity)
+bash infra/oci/apply.sh [--yes]                # 전부 순서대로 (public-ip → nsg → host-firewall → buckets → identity → imds)
 bash infra/oci/<script>.sh --dry-run           # 하나만, 바꾸지 않고 상태와 할 일만
 bash infra/oci/verify-instance-principal.sh    # VM 에서 인스턴스 주체 허용/거절 확인 (아래)
 ```
@@ -71,6 +74,7 @@ bash infra/oci/verify-instance-principal.sh    # VM 에서 인스턴스 주체 �
 | 호스트 방화벽 | VM 에서 `sudo iptables -S INPUT \| grep 'loft: '` 의 각 줄을 `-A` → `-D` 로 바꿔 `sudo iptables …` 실행, `sudo sed -i '/loft: /d' /etc/iptables/rules.v4`(또는 백업 파일로 복원). 그다음 `sudo iptables-restore --test < /etc/iptables/rules.v4` |
 | 버킷 | 비운 뒤 `oci os bucket delete --bucket-name <name>`(수명 주기는 버킷과 함께 사라진다) |
 | oci-cli 이미지 | O2 백업이 쓰지 않게 된 뒤에만: VM 에서 `docker rmi ghcr.io/oracle/oci-cli@sha256:36e59064541e0caefc5ede31f487868e103a2937a03f49aa6bc2b114ac29074c` |
+| IMDSv2 만 | `oci compute instance update --instance-id <prod-app-01> --instance-options '{"areLegacyImdsEndpointsDisabled": false}' --force`(재부팅 없음). 확인: VM 에서 `curl -s -o /dev/null -w '%{http_code}' http://169.254.169.254/opc/v1/instance/` 가 다시 200 |
 | 정책·동적 그룹 | `oci iam policy delete --policy-id …`(`loft-prod-app-backups`, `loft-objectstorage-lifecycle`), `oci iam dynamic-group delete --dynamic-group-id …`(`loft-prod-app`) |
 
 ## Always Free 확인 (2026-11-04)

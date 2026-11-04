@@ -87,8 +87,12 @@
 
 - 상태: Open
 - 영역: infra
-- 위치: `infra/oci/identity.sh`(동적 그룹 `loft-prod-app`, 정책 `loft-prod-app-backups`)
+- 위치: `infra/oci/identity.sh`(동적 그룹 `loft-prod-app`, 정책 `loft-prod-app-backups`), `infra/oci/imds.sh`, VM `/opt/loft/.env.prod`·`/opt/loft/secrets/`
 - 내용: `prod-app-01` 의 인스턴스 주체는 `loft-backups-prod` 에 객체를 만들고·나열하고·읽을 수 있다(R7). 같은 VM 의 pfplay 프로세스·컨테이너도 인스턴스 메타데이터로 같은 자격을 얻으므로 loft DB 덤프를 읽거나 새 객체를 쓸 수 있다(덮어쓰기·삭제는 정책이 막는다). 하지만 읽기 권한을 빼도 경계는 좁아지지 않는다: pfplay 러너 사용자가 `docker` 그룹에 있어 root 와 같고, `docker exec` 로 loft 의 PostgreSQL 을 바로 읽을 수 있다. 그래서 VM 전체가 하나의 신뢰 경계이고, 정책은 그대로 둔다(R8). VM 위에서의 복구(O2 `restore-db.sh`)에는 `OBJECT_READ` 가 필요하다.
+  - 범위는 덤프와 라이브 DB 보다 넓다(M7 최종 리뷰 m8): `docker` 그룹은 `docker inspect`·`exec`·볼륨으로 `/opt/loft/.env.prod`(DB 비밀번호, Google 클라이언트 시크릿, LiveKit API 키·시크릿)와 터널 자격 증명 `/opt/loft/secrets/cloudflared-loft.json` 까지 읽는다. 터널 자격 증명이 있으면 어디서든 `loft.jeeklee.com` 커넥터를 띄워 사이트를 대신 내보낼 수 있다.
+  - 덜어 낸 것: 매일 백업에서 Spring Session 행을 뺀다(`backup-db.sh`, 최종 리뷰 m1). 세션 id 가 곧 쿠키라 덤프가 로그인 수단이 되지 않게. VM 에는 M7 뒤 첫 일반 배포 때 들어간다(TD-013).
+  - IMDSv1(최종 리뷰 I1): `/opc/v1/` 은 헤더 없이 인스턴스 주체 인증서를 내주므로, VM 의 웹 프로세스에 GET 하나만 보내게 하는 SSRF 로도 이 자격을 얻는다(코드 실행이 없어도). 막는 스크립트는 `infra/oci/imds.sh`(`areLegacyImdsEndpointsDisabled=true`, `apply.sh` 가 부른다). 상태: **열림 — 아직 적용하지 않았다**(공유 VM 이라 사용자 승인 대기). 적용하면 이 줄을 "닫힘(날짜), v1 404·v2 200 확인"으로 바꾼다.
+  - pfplay(또는 VM)가 뚫렸다고 보면 돌릴 것: 터널 자격 증명(Cloudflare 에서 터널 토큰 재발급 → `~/work/personal/secrets/loft/cloudflared-loft.json` 교체 → 배포), Google OAuth 클라이언트 시크릿(Google 콘솔에서 재발급 → `infra/.env.prod`), LiveKit API 키·시크릿(새 값 → `infra/.env.prod`), DB 비밀번호(`ALTER ROLE … PASSWORD` 와 `infra/.env.prod` 를 함께), 그리고 모든 세션 무효화(`DELETE FROM loft.spring_session`). 바꾼 값은 다음 배포가 VM 에 쓴다. 버킷의 덤프는 지울 수 없으니(정책) 14일 수명이 지나기를 기다린다.
 - 이유: 디스크에 오래 사는 키를 두지 않는 쪽을 골랐고, 한 VM 을 두 서비스가 같이 쓰는 동안은 인스턴스 단위보다 좁게 나눌 수 없다.
 - 갚는 시점: loft 를 자기 VM 으로 옮기거나, 덤프를 VM 밖에 둔 키로 암호화할 때(예: `age` 공개 키로 암호화, 개인 키는 VM 밖). 라이브 DB 까지 떼어 내는 것은 VM 분리뿐이다(암호화는 버킷 속 덤프만 지킨다).
 
@@ -126,4 +130,17 @@
 - 위치: 집 서버의 compose 프로젝트 `loft`(멈춘 컨테이너 4개, 볼륨 `loft_postgres-data`), `~/loft-cutover/`(컷오버 덤프, 0700), `docs/runbooks/cutover-oci.md` 6.2
 - 내용: 컷오버 뒤 롤백(런북 B)을 위해 집 스택과 볼륨을 멈춘 채 남겨 두었다. 메인 체크아웃에서 실수로 `up` 하면 커넥터와 DB 가 둘이 된다(KI-023).
 - 이유: 7일 동안은 집 DB 로 바로 되돌릴 수 있어야 한다.
-- 갚는 시점: 컷오버 + 7일(2026-11-12, 컷오버 날짜가 다르면 그 날짜 + 7일). **롤백 B(런북)를 했다면 이 항목은 취소다**(집이 다시 운영). 런북 6.2 의 관문이 모두 통과할 때만 지운다: `deploy.sh --status` 가 `marker tunnel-armed: SET`, `tunnel-connectors.sh --expect oci`, 집 `server`·`web`·`cloudflared` 가 하나도 돌지 않음. 그다음 마지막 덤프를 남기고 `down` + `docker volume rm loft_postgres-data` 를 한다(6.2 의 한 덩어리 명령). 그 뒤 이 항목을 Paid 로 바꾸고, 원하면 `~/loft-cutover/` 의 덤프도 지운다.
+- 갚는 시점: 컷오버 + 7일(2026-11-12, 컷오버 날짜가 다르면 그 날짜 + 7일). **롤백 B(런북)를 했다면 이 항목은 취소다**(집이 다시 운영). 런북 6.2 의 관문이 모두 통과할 때만 지운다: `deploy.sh --status` 가 `marker tunnel-armed: SET`, `tunnel-connectors.sh --expect oci`, 집 `server`·`web`·`cloudflared` 가 하나도 돌지 않음. 그다음 마지막 덤프를 남기고 `down` + `docker volume rm loft_postgres-data` 를 한다(6.2 의 한 덩어리 명령). 6.2 블록은 컷오버 덤프(집 `~/loft-cutover/loft-home-<UTC>.dump`·`.counts`, VM `/opt/loft/backups/cutover-*.dump.zst`)도 함께 지운다. 사용자 데이터와 세션 id 를 담고 있고 보관 규칙이 없기 때문이다. 그 뒤 이 항목을 Paid 로 바꾼다. `~/loft-cutover/loft-home-final.dump` 하나만 남는다. 버킷에 매일 백업이 14개 쌓이면(2026-11-19 무렵) 그것도 지운다.
+  - 컷오버는 2026-11-05 KST(2026-11-04 UTC)에 끝났다(런북 실행 기록). **제거 날짜: 2026-11-12**, 6.2 의 관문(`marker tunnel-armed: SET`, `tunnel-connectors.sh --expect oci`, 집 `server`·`web`·`cloudflared` 정지)을 모두 통과할 때만.
+
+### TD-013: M7 뒤 첫 일반 배포가 확인할 것 (컷오버는 일회용 빌드 `0f283ca`) (M7)
+
+- 상태: Open
+- 영역: infra
+- 위치: `infra/scripts/deploy.sh`, `infra/scripts/backup-db.sh`, `docs/runbooks/cutover-oci.md`(실행 기록, 6.4), Ruling R16
+- 내용: 컷오버는 `main` 이 아닌 일회용 빌드 `0f283ca`(= 제품 `c7f5340` + 인프라 `fb15a61`)로 했고, 런북 6.4(장착 상태의 일반 배포)는 `--status` 로 대신했다. 그래서 다음은 아직 운영에서 돌아 본 적이 없다:
+  - 장착 상태의 `corepack pnpm run deploy`(경고 없이 `--profile tunnel`, 공개 스모크, `done -> https://loft.jeeklee.com`).
+  - M7 최종 수정의 `backup-db.sh`(Spring Session 행 제외). VM 의 `/opt/loft/scripts/backup-db.sh` 는 다음 일반 배포 전까지 옛 파일이다(**M7 뒤 첫 배포 대기**).
+  - `deployed-tags` 를 최근 3개로 줄이는 이력 정리.
+- 이유: 컷오버 동안 제품을 바꾸지 않기로 했다(플래너). 장착 뒤에는 worktree 시험 모드가 거절하므로, 일반 배포는 `main` 의 HEAD 를 내보낸다.
+- 갚는 시점: M7 뒤 첫 일반 배포(보통 M3). 그 배포는 `main` 의 HEAD 를 내보내므로 플래너의 배포 잠금 아래에서 한다. 끝나면 `bash infra/scripts/deploy.sh --status`(`configured tag` = `running:` = 그 SHA, `marker tunnel-armed: SET`, `rollback tags` 3개 이하)와 수동 백업 한 번(`ssh prod-app-01 'sudo systemctl start loft-db-backup.service; journalctl -u loft-db-backup -n 5 --no-pager -o cat'` → `uploaded …`)을 확인하고 이 항목을 Paid 로 바꾼다. 확인하고 싶으면 그 덤프를 `restore-db.sh --compare` 로 되살려 `loft.spring_session` 이 0 인지 본다.

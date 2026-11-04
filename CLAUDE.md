@@ -27,7 +27,7 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 - 서버: `cd apps/server && ./gradlew build`
 - 로컬 실행: `pnpm dev:infra` 다음 `pnpm dev`
 - 라이브 e2e(진짜 서버 + 임시 PostgreSQL + Playwright): `corepack pnpm e2e:live`
-- 배포(환경은 하나, `main` = https://loft.jeeklee.com, ADR-0008): 메인 체크아웃의 깨끗한 `main` 에서 `corepack pnpm run deploy` — 이 호스트에서 이미지를 빌드해 OCI VM `prod-app-01` 의 `/opt/loft` 로 보내 띄운다(ADR-0012, `loft-infra` 스킬). 상태 `bash infra/scripts/deploy.sh --status`, 코드 롤백 `deploy.sh --rollback <sha>`
+- 배포(환경은 하나, `main` = https://loft.jeeklee.com, ADR-0008): 메인 체크아웃의 깨끗한 `main` 에서 `corepack pnpm run deploy` — 이 호스트에서 이미지를 빌드해 OCI VM `prod-app-01` 의 `/opt/loft` 로 보내 띄운다(ADR-0012, `loft-infra` 스킬). 운영은 2026-11-05 컷오버부터 OCI 다(터널 장착됨). 집 서버의 옛 운영 스택은 멈춘 롤백용이니 켜지 않는다(2026-11-12 제거, TD-012). 배포는 플래너의 배포 잠금 아래에서만 한다. 상태 `bash infra/scripts/deploy.sh --status`, 코드 롤백 `deploy.sh --rollback <sha>`
 - 런북: 컷오버·호스트 롤백 `docs/runbooks/cutover-oci.md`, DB 백업·복원 `docs/runbooks/db-backup-restore.md`
 
 ## 작업 흐름
