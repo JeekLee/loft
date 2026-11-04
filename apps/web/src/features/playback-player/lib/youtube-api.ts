@@ -7,6 +7,8 @@ export type YTPlayer = {
   playVideo(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
+  /** Seconds; 0 until the video's metadata is known (the add dialog's preview measures with it, P8). */
+  getDuration(): number;
   getPlayerState(): number;
   setVolume(volume: number): void;
   stopVideo(): void;
@@ -17,10 +19,12 @@ export type YTPlayerOptions = {
   host: string;
   width: string;
   height: string;
+  /** Cue this video on creation (the add dialog's preview, P8). */
+  videoId?: string;
   playerVars: Record<string, number>;
   events: {
     onReady: () => void;
-    onStateChange: (event: { data: number }) => void;
+    onStateChange?: (event: { data: number }) => void;
     onError: (event: { data: number }) => void;
   };
 };
