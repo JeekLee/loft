@@ -66,4 +66,17 @@ describe("mock world", () => {
     send({ body: { case: "joinWorld", value: {} } });
     expect(out.map((m) => (m.body.case === "error" ? m.body.value.code : m.body.case))).toEqual(["WLD-001"]);
   });
+
+  it("sends the mover its new floor's PresenceJoined before FloorChanged, covered by its seq (R16)", () => {
+    const { out, send } = setup();
+    send({ body: { case: "joinWorld", value: {} } });
+    out.length = 0;
+
+    send({ body: { case: "useElevator", value: { floorId: "2" } } });
+
+    expect(out.map((m) => m.body.case)).toEqual(["presenceJoined", "floorChanged"]);
+    const [joined, changed] = out;
+    expect(joined?.scope?.floorId).toBe("2");
+    expect(changed?.body.case === "floorChanged" && changed.body.value.snapshot?.seq).toBe(joined?.seq);
+  });
 });

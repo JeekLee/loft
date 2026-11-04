@@ -28,4 +28,15 @@ describe("createRateLimiter", () => {
     t = 1000;
     expect(limiter.tryTake()).toBe(true);
   });
+
+  it("can check before acting and count only what was done", () => {
+    let t = 0;
+    const limiter = createRateLimiter({ max: 1, windowMs: 1000, now: () => t });
+    expect(limiter.canTake()).toBe(true);
+    expect(limiter.canTake()).toBe(true);
+    limiter.take();
+    expect(limiter.canTake()).toBe(false);
+    t = 1000;
+    expect(limiter.canTake()).toBe(true);
+  });
 });

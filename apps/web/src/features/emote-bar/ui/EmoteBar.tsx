@@ -13,15 +13,20 @@ export function EmoteBar() {
   const { t } = useTranslation();
   const world = useWorld();
   const [limiter] = useState(() => createRateLimiter({ max: EMOTES_PER_SECOND, windowMs: 1000, now: world.now }));
-  const [tooFast, setTooFast] = useState(false);
+  const [problem, setProblem] = useState<"tooFast" | "offline" | null>(null);
 
   const send = (kind: EmoteKind) => {
-    if (!limiter.tryTake()) {
-      setTooFast(true);
+    if (!limiter.canTake()) {
+      setProblem("tooFast");
       return;
     }
-    setTooFast(false);
-    world.sendEmote(kind);
+    // Only an emote that actually went out counts against the limit.
+    if (!world.sendEmote(kind)) {
+      setProblem("offline");
+      return;
+    }
+    limiter.take();
+    setProblem(null);
   };
 
   return (
@@ -41,7 +46,7 @@ export function EmoteBar() {
         ))}
       </div>
       <p role="status" className="min-h-4 text-xs text-warm">
-        {tooFast ? t("world.emote.tooFast") : ""}
+        {problem === "tooFast" ? t("world.emote.tooFast") : problem === "offline" ? t("world.offline") : ""}
       </p>
     </div>
   );

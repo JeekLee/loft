@@ -1,6 +1,10 @@
 export type RateLimiter = {
   /** True (and counted) when another action fits in the window; false (not counted) otherwise. */
   tryTake(): boolean;
+  /** Whether another action fits now, without counting it (check, act, then `take()` on success). */
+  canTake(): boolean;
+  /** Counts an action that was done. */
+  take(): void;
 };
 
 export type RateLimiterOptions = { max: number; windowMs: number; now: () => number };
@@ -11,13 +15,21 @@ export type RateLimiterOptions = { max: number; windowMs: number; now: () => num
  */
 export function createRateLimiter({ max, windowMs, now }: RateLimiterOptions): RateLimiter {
   let taken: number[] = [];
+  const canTake = () => {
+    const t = now();
+    taken = taken.filter((at) => t - at < windowMs);
+    return taken.length < max;
+  };
+  const take = () => {
+    taken.push(now());
+  };
   return {
     tryTake() {
-      const t = now();
-      taken = taken.filter((at) => t - at < windowMs);
-      if (taken.length >= max) return false;
-      taken.push(t);
+      if (!canTake()) return false;
+      take();
       return true;
     },
+    canTake,
+    take,
   };
 }

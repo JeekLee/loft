@@ -35,3 +35,8 @@ export type WorldNoticeKey = (typeof noticeKeys)[keyof typeof noticeKeys];
 export function worldNoticeKey(code: string): WorldNoticeKey {
   return (noticeKeys as Record<string, WorldNoticeKey>)[code] ?? "world.error.generic";
 }
+
+/** Error codes that refuse the join itself (R9: the building is full); other errors keep the join going. */
+const joinRejectionCodes: ReadonlySet<string> = new Set(["WLD-001"]);
+
+export const isJoinRejection = (code: string): boolean => joinRejectionCodes.has(code);

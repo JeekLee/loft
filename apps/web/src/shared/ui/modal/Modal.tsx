@@ -39,19 +39,24 @@ export function Modal({ title, onClose, children, initialFocusRef }: ModalProps)
     }
     const first = initialFocusRef?.current ?? panelRef.current?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? panelRef.current)?.focus();
+    // Escape on the document, not only on the panel: if the focus ever falls to <body> (e.g. the focused
+    // control went away), Escape must still close the dialog.
+    const onDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      onCloseRef.current();
+    };
+    document.addEventListener("keydown", onDocumentKeyDown);
     return () => {
+      document.removeEventListener("keydown", onDocumentKeyDown);
       for (const child of madeInert) child.removeAttribute("inert");
       container.remove();
       previousFocus?.focus();
     };
   }, [container, initialFocusRef]);
 
+  // Escape is handled on the document (above); here only Tab is kept inside.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      onCloseRef.current();
-      return;
-    }
     if (event.key !== "Tab") return;
     const focusable = [...(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
     const first = focusable[0];

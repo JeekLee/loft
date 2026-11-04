@@ -59,7 +59,7 @@ describe("bindWorldSession", () => {
     unbind();
 
     expect(socket.listeners()).toBe(0);
-    expect(world.store.getState().status).toBe("offline");
+    expect(world.store.getState().status).toBe("idle");
     expect(world.store.getState().people).toEqual({});
   });
 });

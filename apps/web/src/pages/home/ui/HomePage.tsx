@@ -74,14 +74,14 @@ function MapSlot() {
     <section
       aria-label={t("world.map.region")}
       data-world-map-slot
-      className="hero-glow flex h-full flex-col items-center justify-center gap-4 bg-bg p-6 pb-40"
+      className="hero-glow flex h-full flex-col items-center justify-center gap-4 bg-bg p-6 pb-32"
     >
       {floor ? <p className="font-pixel text-2xl text-text">{t("world.floor", { number: floor.number })}</p> : null}
       <p className="text-sm text-text-muted">{t("world.map.loading")}</p>
       <button
         type="button"
         disabled={!joined}
-        onClick={world.openElevator}
+        onClick={() => world.openElevator()}
         className="min-h-10 rounded-lg border border-border bg-surface-raised px-4 text-sm text-text hover:border-primary disabled:opacity-60"
       >
         {t("world.map.openElevator")}
