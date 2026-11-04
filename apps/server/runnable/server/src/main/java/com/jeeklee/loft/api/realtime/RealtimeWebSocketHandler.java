@@ -96,8 +96,12 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
                     rejectInvalid(session, "studio messages are not served (loft.features.studios is off)");
                 }
             }
-            // M5 P1: not served until the playback adapter is wired (P6); same reply as loft.features.playback off.
-            case REQUEST_PLAYBACK -> rejectInvalid(session, "playback messages are not served yet");
+            case REQUEST_PLAYBACK -> {
+                // M5 Ruling R19: not served until the playback adapter is wired (P6) → the EMPTY state, not an Error.
+                // DEBUG: clients send this on reconnect / tab wake / song end, so it is routine, not a fault.
+                log.debug("RequestPlayback from session {} not served; replying with the empty state", session.getId());
+                send(session, ServerMessages.emptyPlayback());
+            }
         }
     }
 

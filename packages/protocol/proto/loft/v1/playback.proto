@@ -16,8 +16,10 @@ option java_package = "com.jeeklee.loft.protocol.v1";
 
 // Client → server: "send me the state of my current channel". Used after a reconnect, when the tab wakes up
 // and when a song ended but no new state arrived within 3 s. Answered with a direct PlaybackState of the
-// sender's current channel.
-// With loft.features.playback off it gets a direct Error COM-400.
+// sender's current channel. When the server cannot serve it (loft.features.playback off, playback not wired
+// yet, or the sender is where no music plays) the reply is the EMPTY PlaybackState: channel_id "", version 0,
+// no now_playing, no upcoming, listener_delay_ms 0, no envelope scope. Never an Error (M5 Ruling R19), so
+// the reply can never be mistaken for the answer to another pending request.
 message RequestPlayback {}
 
 // Where a queue item's audio comes from.
@@ -31,8 +33,9 @@ enum PlaybackSource {
 
 // Lyrics attached to an uploaded mp3 (fetched over HTTP with the media URL, never broadcast).
 enum LyricsKind {
+  // Read as NONE.
   LYRICS_KIND_UNSPECIFIED = 0;
-  // No lyrics (always for YouTube items).
+  // No lyrics. The server always sets it for YouTube items.
   LYRICS_KIND_NONE = 1;
   // Plain text.
   LYRICS_KIND_TEXT = 2;
@@ -65,8 +68,9 @@ message PlaybackItem {
 
 // The song playing now on the server's clock. Listeners play it at position
 //   positionMs = serverNowMs - started_at_server_ms - delay_ms
-// (negative = not started yet), clamped to 0..duration_ms. Reload on a new item_id, never on source_ref (the
-// same song may come twice in a row).
+// Negative = not started yet: wait -positionMs, then start from 0 (the start lead relies on this; never start
+// early). Otherwise seek to min(positionMs, duration_ms). Reload on a new item_id, never on source_ref (the same
+// song may come twice in a row).
 message NowPlaying {
   PlaybackItem item = 1;
   // Server time (epoch ms) at which position 0 starts, before the listener delay.
@@ -80,9 +84,11 @@ message NowPlaying {
 // state changes, right after StudioEntered / a floor-1 Snapshot or FloorChanged, and in reply to
 // RequestPlayback. Client rule: drop a state whose version is <= the last applied version for that channel.
 message PlaybackState {
-  // `studio:<studioId>` or `hall`; empty = the receiver is in no channel (nothing plays).
+  // `studio:<studioId>` or `hall`. "" = nothing plays here (the EMPTY state, see RequestPlayback): stop any
+  // music; it is not versioned against a channel, so apply it whatever its version.
   string channel_id = 1;
-  // Strictly increasing per channel, also across server restarts (boot epoch ms × 1000 + counter).
+  // Strictly increasing per channel, also across server restarts (boot epoch ms × 1000 + counter); 0 only in
+  // the EMPTY state.
   int64 version = 2;
   // Absent = nothing plays (IDLE).
   NowPlaying now_playing = 3;

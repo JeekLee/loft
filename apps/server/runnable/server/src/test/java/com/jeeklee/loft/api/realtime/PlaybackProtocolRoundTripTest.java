@@ -1,6 +1,7 @@
 package com.jeeklee.loft.api.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 
 import com.google.protobuf.Descriptors.Descriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
@@ -13,13 +14,10 @@ import com.jeeklee.loft.protocol.v1.PlaybackState;
 import com.jeeklee.loft.protocol.v1.RequestPlayback;
 import com.jeeklee.loft.protocol.v1.Scope;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.regex.Pattern;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** M5 playback messages (P1): PlaybackState / RequestPlayback survive a round trip, and the wire bytes match TS. */
@@ -27,12 +25,13 @@ class PlaybackProtocolRoundTripTest {
 
     /** Same bytes as packages/protocol/test/playback.test.ts (field-by-field breakdown there). */
     private static final String PLAYBACK_STATE_GOLDEN = "120a" + "0a046c6f6674" + "12027331"
-            + "d20552"
+            + "d20554"
             + "0a09" + "73747564696f3a7331" + "1007"
             + "1a24" + "0a1c" + "0a026931" + "1002" + "1a027531" + "220174" + "28e807" + "3a0161" + "420162" + "4801"
             + "5003" + "5801"
             + "10d209" + "18f403"
-            + "221a" + "0a026932" + "1001" + "1a027631" + "220179" + "28d00f" + "32027468" + "3a0161" + "420162"
+            + "221c" + "0a026932" + "1001" + "1a027631" + "220179" + "28d00f" + "32027468" + "3a0161" + "420162"
+            + "5001"
             + "28c203";
 
     private static ServerMessage playing() {
@@ -64,7 +63,8 @@ class PlaybackProtocolRoundTripTest {
                                 .setDurationMs(2000)
                                 .setThumbnailUrl("th")
                                 .setAddedByUserId("a")
-                                .setAddedByName("b"))
+                                .setAddedByName("b")
+                                .setLyrics(LyricsKind.LYRICS_KIND_NONE))
                         .setListenerDelayMs(450))
                 .build();
     }
@@ -114,27 +114,58 @@ class PlaybackProtocolRoundTripTest {
                 .isEqualTo(message);
     }
 
-    /** Ruling R9: media URLs are never broadcast; the only URL is the public YouTube thumbnail. */
+    /** The EMPTY state (Ruling R19): nothing plays here; same bytes as the TS test. */
     @Test
-    void playbackStateCarriesNoMediaUrl() {
-        List<String> urlFields = new ArrayList<>();
-        collectUrlFields(PlaybackState.getDescriptor(), new HashSet<>(), urlFields);
+    void emptyPlaybackStateIsJustTheOneofTag() throws Exception {
+        ServerMessage empty = ServerMessages.emptyPlayback();
 
-        assertThat(urlFields).containsExactly("loft.v1.PlaybackItem.thumbnail_url");
+        assertThat(HexFormat.of().formatHex(empty.toByteArray())).isEqualTo("d20500");
+        assertThat(empty.getSeq()).isZero();
+        assertThat(empty.hasScope()).isFalse();
+        assertThat(empty.getPlaybackState()).isEqualTo(PlaybackState.getDefaultInstance());
     }
 
-    private static final Pattern URL_LIKE = Pattern.compile("url|uri|link|href");
+    /**
+     * Ruling R9: media URLs are never broadcast. Every field under PlaybackState is on this allow-list; a new one
+     * must be added here on purpose (and must not be a media locator). The only URL is the public thumbnail.
+     */
+    @Test
+    void playbackStateFieldsAreOnTheAllowList() {
+        Map<String, List<String>> fields = new LinkedHashMap<>();
+        collectFields(PlaybackState.getDescriptor(), fields);
 
-    private static void collectUrlFields(Descriptor descriptor, Set<String> seen, List<String> out) {
-        if (!seen.add(descriptor.getFullName())) {
+        assertThat(fields)
+                .containsOnly(
+                        entry(
+                                "loft.v1.PlaybackState",
+                                List.of("channel_id", "version", "now_playing", "upcoming", "listener_delay_ms")),
+                        entry("loft.v1.NowPlaying", List.of("item", "started_at_server_ms", "delay_ms")),
+                        entry(
+                                "loft.v1.PlaybackItem",
+                                List.of(
+                                        "item_id",
+                                        "source",
+                                        "source_ref",
+                                        "title",
+                                        "duration_ms",
+                                        "thumbnail_url",
+                                        "added_by_user_id",
+                                        "added_by_name",
+                                        "perform",
+                                        "lyrics",
+                                        "has_cover")));
+    }
+
+    private static void collectFields(Descriptor descriptor, Map<String, List<String>> out) {
+        if (out.containsKey(descriptor.getFullName())) {
             return;
         }
+        out.put(
+                descriptor.getFullName(),
+                descriptor.getFields().stream().map(FieldDescriptor::getName).toList());
         for (FieldDescriptor field : descriptor.getFields()) {
-            if (URL_LIKE.matcher(field.getName().toLowerCase(Locale.ROOT)).find()) {
-                out.add(field.getFullName());
-            }
             if (field.getType() == FieldDescriptor.Type.MESSAGE) {
-                collectUrlFields(field.getMessageType(), seen, out);
+                collectFields(field.getMessageType(), out);
             }
         }
     }
