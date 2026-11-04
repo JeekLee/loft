@@ -9,4 +9,4 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @Configuration(proxyBeanMethods = false)
 @EntityScan(basePackageClasses = MediaJpaEntity.class)
 @EnableJpaRepositories(basePackages = "com.jeeklee.archfixture.admin.infrastructure")
-public class AdminPersistenceConfig {}
+public class AdminJpaConfig {}

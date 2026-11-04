@@ -1,11 +1,11 @@
-package com.jeeklee.archfixture.moderation.infrastructure;
+package com.jeeklee.archfixture.studio.infrastructure.persistence;
 
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
-/** Violation: outside moderation.infrastructure.persistence (it would scan all of infrastructure). */
+/** Violation: the pre-ADR-0011 name; a BC's JPA config is named StudioJpaConfig. */
 @Configuration(proxyBeanMethods = false)
 @EntityScan
 @EnableJpaRepositories
-public class ModerationPersistenceConfig {}
+public class StudioPersistenceConfig {}

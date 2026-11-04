@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * The logged-in user ({@code Viewer} in the plan's REST contract and in the web). Ids are strings.
  * {@code nickname} is required and nullable; springdoc cannot say "a $ref or null", so {@code
- * IdentityOpenApiConfig} rewrites it to {@code oneOf: [ViewerNickname, null]}.
+ * IdentityApiGroupConfig} rewrites it to {@code oneOf: [ViewerNickname, null]}.
  */
 @Schema(name = "Viewer")
 public record ViewerResponse(

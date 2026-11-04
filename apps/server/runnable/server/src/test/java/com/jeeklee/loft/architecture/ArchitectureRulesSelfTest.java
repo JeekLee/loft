@@ -2,13 +2,14 @@ package com.jeeklee.loft.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.archfixture.admin.infrastructure.persistence.AdminPersistenceConfig;
+import com.jeeklee.archfixture.admin.infrastructure.persistence.AdminJpaConfig;
+import com.jeeklee.archfixture.media.infrastructure.persistence.JpaMediaRepository;
+import com.jeeklee.archfixture.media.infrastructure.persistence.MediaJpaConfig;
 import com.jeeklee.archfixture.media.infrastructure.persistence.MediaJpaEntity;
-import com.jeeklee.archfixture.media.infrastructure.persistence.MediaJpaRepository;
-import com.jeeklee.archfixture.media.infrastructure.persistence.MediaPersistenceConfig;
-import com.jeeklee.archfixture.moderation.infrastructure.ModerationPersistenceConfig;
+import com.jeeklee.archfixture.moderation.infrastructure.ModerationJpaConfig;
 import com.jeeklee.archfixture.playback.infrastructure.QueueJpaRow;
-import com.jeeklee.archfixture.playback.infrastructure.persistence.PlaybackPersistenceConfig;
+import com.jeeklee.archfixture.playback.infrastructure.persistence.PlaybackJpaConfig;
+import com.jeeklee.archfixture.studio.infrastructure.persistence.StudioPersistenceConfig;
 import com.jeeklee.archfixture.voice.infrastructure.persistence.VoiceJpaSetup;
 import com.jeeklee.archfixture.world.infrastructure.persistence.WorldJpaEntity;
 import com.jeeklee.loft.archfixture.FixtureRootThing;
@@ -351,51 +352,58 @@ class ArchitectureRulesSelfTest {
     }
 
     @Nested
-    class PersistenceConfigPerBoundedContext {
+    class JpaConfigPerBoundedContext {
 
         @Test
         void allowsAConfigScanningExactlyItsOwnPersistencePackage() {
             EvaluationResult result = evaluate(
-                    PERSISTENCE_RULES.persistenceConfigPerBoundedContext(),
-                    MediaPersistenceConfig.class,
+                    PERSISTENCE_RULES.jpaConfigPerBoundedContext(),
+                    MediaJpaConfig.class,
                     MediaJpaEntity.class,
-                    MediaJpaRepository.class);
+                    JpaMediaRepository.class);
 
             assertThat(result.hasViolation()).isFalse();
         }
 
         @Test
         void flagsAnEntityInABoundedContextWithoutConfig() {
-            EvaluationResult result =
-                    evaluate(PERSISTENCE_RULES.persistenceConfigPerBoundedContext(), WorldJpaEntity.class);
+            EvaluationResult result = evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), WorldJpaEntity.class);
 
             assertThat(result.hasViolation()).isTrue();
-            assertThat(result.getFailureReport().toString()).contains("WorldPersistenceConfig");
+            assertThat(result.getFailureReport().toString()).contains("WorldJpaConfig");
         }
 
         @Test
         void flagsARepositoryInABoundedContextWithoutConfig() {
-            // MediaJpaRepository alone: its BC's config is not among the classes.
+            // JpaMediaRepository alone: its BC's config is not among the classes.
             EvaluationResult result =
-                    evaluate(PERSISTENCE_RULES.persistenceConfigPerBoundedContext(), MediaJpaRepository.class);
+                    evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), JpaMediaRepository.class);
 
             assertThat(result.hasViolation()).isTrue();
-            assertThat(result.getFailureReport().toString()).contains("MediaPersistenceConfig");
+            assertThat(result.getFailureReport().toString()).contains("MediaJpaConfig");
         }
 
         @Test
         void flagsAMisnamedConfig() {
-            EvaluationResult result =
-                    evaluate(PERSISTENCE_RULES.persistenceConfigPerBoundedContext(), VoiceJpaSetup.class);
+            EvaluationResult result = evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), VoiceJpaSetup.class);
 
             assertThat(result.hasViolation()).isTrue();
-            assertThat(result.getFailureReport().toString()).contains("VoicePersistenceConfig");
+            assertThat(result.getFailureReport().toString()).contains("VoiceJpaConfig");
+        }
+
+        @Test
+        void flagsTheOldPersistenceConfigName() {
+            EvaluationResult result =
+                    evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), StudioPersistenceConfig.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("StudioJpaConfig");
         }
 
         @Test
         void flagsAConfigOutsideThePersistencePackage() {
             EvaluationResult result =
-                    evaluate(PERSISTENCE_RULES.persistenceConfigPerBoundedContext(), ModerationPersistenceConfig.class);
+                    evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), ModerationJpaConfig.class);
 
             assertThat(result.hasViolation()).isTrue();
             assertThat(result.getFailureReport().toString())
@@ -405,9 +413,7 @@ class ArchitectureRulesSelfTest {
         @Test
         void flagsAConfigScanningOutsideItsOwnPersistencePackage() {
             EvaluationResult result = evaluate(
-                    PERSISTENCE_RULES.persistenceConfigPerBoundedContext(),
-                    AdminPersistenceConfig.class,
-                    MediaJpaEntity.class);
+                    PERSISTENCE_RULES.jpaConfigPerBoundedContext(), AdminJpaConfig.class, MediaJpaEntity.class);
 
             assertThat(result.hasViolation()).isTrue();
             assertThat(result.getFailureReport().toString())
@@ -417,8 +423,7 @@ class ArchitectureRulesSelfTest {
 
         @Test
         void flagsAConfigMissingConfigurationOrRepositories() {
-            EvaluationResult result =
-                    evaluate(PERSISTENCE_RULES.persistenceConfigPerBoundedContext(), PlaybackPersistenceConfig.class);
+            EvaluationResult result = evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), PlaybackJpaConfig.class);
 
             assertThat(result.hasViolation()).isTrue();
             assertThat(result.getFailureReport().toString())
@@ -429,9 +434,7 @@ class ArchitectureRulesSelfTest {
         @Test
         void flagsAnEntityOutsideThePersistencePackage() {
             EvaluationResult result = evaluate(
-                    PERSISTENCE_RULES.persistenceConfigPerBoundedContext(),
-                    QueueJpaRow.class,
-                    PlaybackPersistenceConfig.class);
+                    PERSISTENCE_RULES.jpaConfigPerBoundedContext(), QueueJpaRow.class, PlaybackJpaConfig.class);
 
             assertThat(result.getFailureReport().toString())
                     .contains("QueueJpaRow")

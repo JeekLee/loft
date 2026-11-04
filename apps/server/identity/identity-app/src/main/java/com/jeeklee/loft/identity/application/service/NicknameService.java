@@ -57,9 +57,8 @@ public class NicknameService {
                     users.findById(userId).orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
             Optional<Nickname> before = user.nickname();
             Nickname after = new Nickname(name, chooseTag(user, name));
-            user.setNickname(after);
             try {
-                User saved = users.save(user);
+                User saved = users.save(user.changeNickname(after));
                 if (!before.equals(Optional.of(after))) {
                     // The save above committed its own transaction (no surrounding one), so this is after commit.
                     events.publishEvent(new NicknameChangedEvent(

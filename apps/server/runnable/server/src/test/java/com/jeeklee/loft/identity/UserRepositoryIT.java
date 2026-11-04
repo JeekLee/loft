@@ -72,10 +72,9 @@ class UserRepositoryIT {
     void updatesAnExistingUser() {
         User user = users.save(user("sub-1"));
         assertThat(user.version()).isNotNull();
-        user.recordLogin(new GoogleAccount("sub-1", "new@example.com", true), NOW.plusSeconds(60));
-        user.promoteToAdmin();
 
-        users.save(user);
+        users.save(user.recordLogin(new GoogleAccount("sub-1", "new@example.com", true), NOW.plusSeconds(60))
+                .promoteToAdmin());
 
         User loaded = users.findById(user.id()).orElseThrow();
         assertThat(loaded.email()).isEqualTo("new@example.com");
@@ -91,12 +90,9 @@ class UserRepositoryIT {
         UserId id = users.save(user("sub-1")).id();
         User first = users.findById(id).orElseThrow();
         User stale = users.findById(id).orElseThrow();
-        first.setNickname(new Nickname(NicknameName.of("Luna"), NicknameTag.of(1)));
-        users.save(first);
+        users.save(first.changeNickname(new Nickname(NicknameName.of("Luna"), NicknameTag.of(1))));
 
-        stale.promoteToAdmin();
-
-        assertThatThrownBy(() -> users.save(stale))
+        assertThatThrownBy(() -> users.save(stale.promoteToAdmin()))
                 .isInstanceOf(ConflictException.class)
                 .hasFieldOrPropertyWithValue("errorCode", CommonErrorCode.CONFLICT)
                 .hasCauseInstanceOf(OptimisticLockingFailureException.class);

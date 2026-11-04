@@ -7,5 +7,5 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 /** Allowed: the per-BC convention, scanning exactly its own persistence package. */
 @Configuration(proxyBeanMethods = false)
 @EntityScan(basePackageClasses = MediaJpaEntity.class)
-@EnableJpaRepositories(basePackageClasses = MediaJpaRepository.class)
-public class MediaPersistenceConfig {}
+@EnableJpaRepositories(basePackageClasses = JpaMediaRepository.class)
+public class MediaJpaConfig {}

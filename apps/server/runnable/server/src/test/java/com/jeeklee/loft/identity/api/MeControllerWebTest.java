@@ -194,8 +194,7 @@ class MeControllerWebTest {
                     new UserId(UUID.randomUUID().toString()),
                     new GoogleAccount("other-" + tag, "other" + tag + "@example.com", true),
                     java.time.Instant.EPOCH);
-            other.setNickname(new Nickname(luna, NicknameTag.of(tag)));
-            users.save(other);
+            users.save(other.changeNickname(new Nickname(luna, NicknameTag.of(tag))));
         }
         MockHttpSession session = devLogin("new@example.com", null);
 

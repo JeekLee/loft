@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
  * ({@code LoftOidcUser}); the security chain has already checked that the account exists.
  */
 @RestController
-public class MeController implements MeOpenApi {
+public class MeController implements MeApi {
 
     private final AccountService accounts;
     private final NicknameService nicknames;

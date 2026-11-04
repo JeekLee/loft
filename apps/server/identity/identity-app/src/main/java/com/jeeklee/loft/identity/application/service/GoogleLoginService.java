@@ -34,13 +34,10 @@ public class GoogleLoginService {
     public User login(GoogleAccount account, @Nullable String adminBootstrapEmail) {
         Instant now = clock.instant();
         User user = users.findByGoogleSubject(account.subject())
-                .map(existing -> {
-                    existing.recordLogin(account, now);
-                    return existing;
-                })
+                .map(existing -> existing.recordLogin(account, now))
                 .orElseGet(() -> User.register(ids.next(), account, now));
         if (isBootstrapAdmin(account, adminBootstrapEmail)) {
-            user.promoteToAdmin();
+            user = user.promoteToAdmin();
         }
         return users.save(user);
     }

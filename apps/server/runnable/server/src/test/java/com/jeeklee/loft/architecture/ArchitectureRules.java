@@ -121,8 +121,8 @@ public final class ArchitectureRules {
      */
     public static final ArchRule SHARED_KERNEL_IS_INDEPENDENT = PRODUCTION.sharedKernelIsIndependent();
 
-    /** Each BC with JPA code registers it in its own {@code <Bc>PersistenceConfig} (M1 review m14). */
-    public static final ArchRule PERSISTENCE_CONFIG_PER_BC = PRODUCTION.persistenceConfigPerBoundedContext();
+    /** Each BC with JPA code registers it in its own {@code <Bc>JpaConfig} (M1 review m14, ADR-0011 naming). */
+    public static final ArchRule JPA_CONFIG_PER_BC = PRODUCTION.jpaConfigPerBoundedContext();
 
     private ArchitectureRules() {}
 
@@ -133,7 +133,7 @@ public final class ArchitectureRules {
             ArchRule enumsPersistedAsString,
             ArchRule applicationDoesNotDependOnInfrastructure,
             ArchRule topLevelPackagesAreKnown,
-            ArchRule persistenceConfigPerBoundedContext) {}
+            ArchRule jpaConfigPerBoundedContext) {}
 
     public static RuleSet forRoot(String rootPackage) {
         return new RuleSet(
@@ -143,7 +143,7 @@ public final class ArchitectureRules {
                 enumsPersistedAsString(rootPackage),
                 applicationDoesNotDependOnInfrastructure(rootPackage),
                 topLevelPackagesAreKnown(rootPackage),
-                persistenceConfigPerBoundedContext(rootPackage));
+                jpaConfigPerBoundedContext(rootPackage));
     }
 
     private static ArchRule bcSlicesRespectContextMap(String root) {
@@ -267,27 +267,27 @@ public final class ArchitectureRules {
     }
 
     /**
-     * The per-BC persistence convention ({@code IdentityPersistenceConfig} is the reference). Boot's default scan
+     * The per-BC persistence convention ({@code IdentityJpaConfig} in identity-infra is the reference). Boot's default scan
      * starts at {@code com.jeeklee.loft.api} and finds no persistence code, so every BC with JPA entities or Spring
      * Data repositories must
      *
      * <ul>
      *   <li>keep them under {@code <root>.<bc>.infrastructure.persistence};
-     *   <li>declare exactly there a {@code <Bc>PersistenceConfig} with {@code @Configuration}, {@code @EntityScan}
+     *   <li>declare exactly there a {@code <Bc>JpaConfig} with {@code @Configuration}, {@code @EntityScan}
      *       and {@code @EnableJpaRepositories}, both scanning that package and nothing else (no other BC's tables,
      *       no half-scanned BC).
      * </ul>
      *
-     * Any class with {@code @EntityScan}/{@code @EnableJpaRepositories}, or named {@code *PersistenceConfig}, is held
+     * Any class with {@code @EntityScan}/{@code @EnableJpaRepositories}, or named {@code *JpaConfig} (or the pre-ADR-0011 {@code *PersistenceConfig}), is held
      * to the second point.
      */
-    private static ArchRule persistenceConfigPerBoundedContext(String root) {
+    private static ArchRule jpaConfigPerBoundedContext(String root) {
         return classes()
                 .that()
                 .resideInAPackage(root + "..")
-                .should(new PersistenceConfigConvention(root))
+                .should(new JpaConfigConvention(root))
                 .allowEmptyShould(true)
-                .because("a BC's JPA code is only found through its own PersistenceConfig (M1 review m14)");
+                .because("a BC's JPA code is only found through its own JpaConfig (M1 review m14)");
     }
 
     // --- BC slicing ---
@@ -363,14 +363,14 @@ public final class ArchitectureRules {
         }
     }
 
-    // --- persistence config ---
+    // --- JPA config ---
 
-    private static final class PersistenceConfigConvention extends ArchCondition<JavaClass> {
+    private static final class JpaConfigConvention extends ArchCondition<JavaClass> {
         private final String root;
         private Set<String> configuredBcs = Set.of();
 
-        PersistenceConfigConvention(String root) {
-            super("follow the per-BC PersistenceConfig convention");
+        JpaConfigConvention(String root) {
+            super("follow the per-BC JpaConfig convention");
             this.root = root;
         }
 
@@ -386,7 +386,7 @@ public final class ArchitectureRules {
 
         @Override
         public void check(JavaClass javaClass, ConditionEvents events) {
-            if (isPersistenceConfigCandidate(javaClass)) {
+            if (isJpaConfigCandidate(javaClass)) {
                 checkConfig(javaClass, events);
             }
             if (isJpaManaged(javaClass)) {
@@ -459,12 +459,13 @@ public final class ArchitectureRules {
         }
 
         private static String configName(String bc) {
-            return Character.toUpperCase(bc.charAt(0)) + bc.substring(1) + "PersistenceConfig";
+            return Character.toUpperCase(bc.charAt(0)) + bc.substring(1) + "JpaConfig";
         }
 
-        private static boolean isPersistenceConfigCandidate(JavaClass javaClass) {
+        private static boolean isJpaConfigCandidate(JavaClass javaClass) {
             return javaClass.isAnnotatedWith(ENTITY_SCAN)
                     || javaClass.isAnnotatedWith(ENABLE_JPA_REPOSITORIES)
+                    || javaClass.getSimpleName().endsWith("JpaConfig")
                     || javaClass.getSimpleName().endsWith("PersistenceConfig");
         }
 
