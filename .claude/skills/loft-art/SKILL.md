@@ -121,7 +121,7 @@ uv run ruff check && uv run ruff format --check
   - `collision` 은 **모서리 `[x0, y0, x1, y1]`**(반열린)이다. Tiled 의 `x, y, width, height` 가 아니다.
   - `rows`, `blockedCells`, `blockedSteps`(오른쪽·아래 이웃으로 한 번씩).
   - `doorCells`(문마다 `{target, slot?, cells}`), `spawnCells`, `seatCells`(의자마다 `{cell, point, facing, group?}`).
-- **M2 결정 사항: 연속 이동.** 이 모델은 칸 중심 사이 걸음만 다룬다. M2 가 아바타를 칸 단위가 아니라 연속으로 움직이면, 서버는 연속한 두 위치 사이 선분을 충돌 사각형과 검사해야 한다(8px 유리 띠를 건너뛰면 안 된다). M2 W2/W5 에서 명시적으로 정한다.
+- **연속 이동 (M2 에서 정함, 판정 R22·R32).** 이 모델은 칸 중심 사이 걸음만 다룬다. 아바타는 연속으로 움직이므로 서버(`world-domain` `MovementValidator`)는 수락하는 이동마다 직전 위치→새 위치 선분을 충돌 사각형과 검사하고(8px 유리 띠를 건너뛰지 못한다), 지나는 칸 사이가 위 걸음으로 이어져야 한다. 웹(`widgets/world-map/model/walk.ts`)은 같은 검사를 하고, 보낸 Move 사이 선분이 모두 그 검사를 통과하게 방향이 바뀌는 점마다 Move 를 보낸다. A* 의 대각선은 양쪽 직교 칸과 네 걸음이 모두 열리고 대각 선분도 통과할 때만. 맵을 바꾸면 Java 로더와 웹 경로 찾기 테스트가 새 `walk.json` 으로 다시 확인한다.
 
 ### 웹용 맵
 
@@ -134,7 +134,7 @@ uv run ruff check && uv run ruff format --check
 - 스키마 원본: `packages/art/README.md` 의 "Avatar" 절, 파일 `apps/web/public/assets/art/avatar/avatar-manifest.json`.
 - 레이어 `body` → `outfit` → `hair` → `accessory`(`layerOrder`). 시트 160×128: 행 `down, left, right, up`, 열 `walk0, walk1, walk2, sit, sing`. `walkCycle` 은 `walk1, walk0, walk2, walk0`, `walk0` 이 서 있는 자세다.
 - 축: `skin` 5, `hairStyle` 6 × `hairColor` 8, `outfit` 8, `accessory` 5(`none` 은 시트 없음). 9 600 조합.
-- **매니페스트가 아바타 id 의 유일한 출처다.** id 는 안정된 kebab-case 문자열이고 덧붙이기만 한다(이름 바꾸기·재사용 금지). 서버는 축마다 값을 검증하고, 없거나 모르는 값은 `default` 의 그 축 값으로 바꾼다.
+- **매니페스트가 아바타 id 의 유일한 출처다.** id 는 안정된 kebab-case 문자열이고 덧붙이기만 한다(이름 바꾸기·재사용 금지). 서버(`identity-infra` `ManifestAvatarCatalog`, 빌드가 이 파일을 클래스패스로 복사)는 **저장할 때** 축마다 검증해 모르는 값을 400 `IDN-006` 으로 거절하고, **읽을 때**는 매니페스트에서 사라진 값을 `default` 의 그 축 값으로 바꾼다(판정 R11). 웹도 그릴 때 같은 대체를 한다(`entities/avatar`). 그래서 id 를 지우면 기존 사용자는 기본값으로 보인다. 축을 늘리거나 바꾸면 ko.json `avatar.*` 키(`nameKey`)도 함께 추가한다(웹 테스트가 지킨다).
 - 앵커: `head`(이름표는 그 위, 머리카락·모자는 3px 더 올라감), `feet`(바닥 접점, `sit` 에서는 좌석 접점. 위 "앉기 배치와 깊이").
 - 어두운 피부(`tone-4`, `tone-5`)는 눈 옆에 1px 밝은 점(`BONE`)이 있다. 1× 에서 눈이 보이게 하려는 것이다.
 
