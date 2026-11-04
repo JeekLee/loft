@@ -36,6 +36,16 @@
 - 공인 IP 는 설정에 적지 않는다: `rtc.use_external_ip: true` 가 STUN 으로 찾는다(로그 `found external IP via STUN`). 후보는 VM NIC `enp0s6` 에서만 모은다(host 네트워크라 Docker 브리지가 보이기 때문).
 - 앱 연동(M3): 서버가 `POST /api/voice/token` 으로 참가 토큰과 클라이언트 URL `wss://lk.loft.jeeklee.com` 을 준다(웹 빌드에 URL 을 넣지 않는다). `compose.prod.yml` 의 `server` 가 `LOFT_FEATURES_VOICE`(기본 `false`), `LOFT_VOICE_LIVEKIT_URL`(기본 `wss://lk.loft.jeeklee.com`), `LOFT_VOICE_LIVEKIT_API_URL`(기본 빈 값 = URL 의 https), 그리고 이 서비스와 같은 `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` 을 `LOFT_VOICE_LIVEKIT_API_KEY`/`SECRET` 으로 받는다. 플래그가 켜져 있는데 값이 없으면 서버가 뜨지 않고(속성 이름만 알린다), `deploy.sh` 가 이미지를 보내기 전에 멈춘다. 서버 → LiveKit API 경로(헤어핀)는 KI-026. 웹 CSP `connect-src` 는 `wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com`(livekit-client 가 실패한 접속 뒤 `GET /rtc/validate`, 온라인·오프라인 때 `HEAD /` 를 https 로 부른다). TURN·미디어는 `RTCPeerConnection` 이라 CSP 대상이 아니다.
 
+## 음성 플래그를 처음 켤 때 (M3 마지막 PR·그 배포)
+
+M3 마지막 PR 이 `compose.prod.yml` 의 `${LOFT_FEATURES_VOICE:-false}` 를 `true` 로, 웹 빌드의 `VITE_FEATURE_VOICE` 를 켠다. 그 PR 과 배포를 맡은 사람이 따른다:
+
+1. 메인 체크아웃 `infra/.env.prod` 에 `LOFT_FEATURES_VOICE` 줄이 없는지(값은 보지 말고 `grep -c '^LOFT_FEATURES_VOICE=' infra/.env.prod` 가 0). 있으면 compose 기본값을 덮는다. `LIVEKIT_API_KEY`/`SECRET` 은 `deploy.sh` 가 늘 확인한다.
+2. VM 에 `/opt/loft/state/livekit-enabled` 가 있는지(`deploy.sh --status`), LiveKit·Caddy 가 healthy 인지.
+3. 배포 뒤 서버 → LiveKit API 경로(KI-026, 헤어핀): `ssh prod-app-01 'docker exec loft-server-1 curl -sS -o /dev/null -w "%{http_code}\n" https://lk.loft.jeeklee.com/'` 이 200. 아니면 KI-026 의 대안(`LOFT_VOICE_LIVEKIT_API_URL` + `extra_hosts: lk.loft.jeeklee.com:host-gateway`)을 적용한다. 이 경로는 계정 삭제 때 `RemoveParticipant` 에만 쓰인다.
+4. 두 브라우저(서로 다른 Google 계정, 가능하면 한쪽은 다른 네트워크)로 `https://loft.jeeklee.com` 에 들어가 같은 층에서 마이크를 켜고: 가까우면 서로 들리고, 6타일 밖으로 가면 끊기고, 다른 층에서는 안 들리는지. 브라우저 콘솔에 CSP 위반(`connect-src`)이 없는지.
+5. 결과(1–4)를 M3 최종 리포트에 남긴다. 3 이 200 이면 KI-026 을 Resolved 로 바꾼다.
+
 ## 판단 기록
 
 - **Caddy 가 TURN TLS 도 끝낸다**(Ruling R15, 설계의 R5 "SNI 패스스루" 를 대신한다). SNI 패스스루 + LiveKit 이 Caddy 인증서 파일을 읽는 방식은 쓰지 않는다. LiveKit 은 인증서 파일이 바뀌어도 다시 읽지 않으므로 패스스루 방식은 90일 갱신마다 재시작이 필요하고, Caddy 저장소 경로(발급자 디렉터리)에 묶인다. `turn.external_tls: true` 면 LiveKit 이 `turns:turn.loft.jeeklee.com:443` 을 광고하고 5349 에서 평문 TCP 를 받는다. LiveKit 공식 자체 호스팅 구성(생성기)과 같은 모양이다.

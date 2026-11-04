@@ -307,17 +307,19 @@ creds="$(env_value LOFT_CLOUDFLARED_CREDENTIALS)"
 for key in LOFT_GOOGLE_CLIENT_ID LOFT_GOOGLE_CLIENT_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (Google OAuth client; see infra/.env.prod.example)"
 done
-# M3 voice flag (Ruling R17): only `true` turns it on (Spring's @ConditionalOnProperty), so anything else but
-# empty/false is a typo that would silently leave voice off. On, the server needs the LiveKit pair and would
-# otherwise fail its health check after the images are shipped.
-voice_flag="$(env_value LOFT_FEATURES_VOICE)"
+# M3 voice (Ruling R17). The LiveKit pair is required whatever the flag says: the flag normally comes from
+# compose.prod.yml's default (flipped to true by M3's final PR), not from this file, so a check keyed on an explicit
+# value here would miss exactly that case and ship a server that refuses to start. Prod has both keys since M7 (the
+# `livekit` service uses them too). Names only, never values.
+for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
+  [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (LiveKit key pair; the server needs it once voice is on)"
+done
+# An explicit flag must be true/false: Spring turns voice on only for `true` (case-insensitive), so a typo would
+# silently leave it off. Compose strips surrounding quotes, so accept them here too.
+voice_flag="$(env_value LOFT_FEATURES_VOICE | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" | tr '[:upper:]' '[:lower:]')"
 case "$voice_flag" in
-  "" | false) ;;
-  true)
-    for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
-      [ -n "$(env_value "$key")" ] || die "LOFT_FEATURES_VOICE=true needs $key in $env_file (the LiveKit key pair)"
-    done ;;
-  *) die "LOFT_FEATURES_VOICE in $env_file must be true or false" ;;
+  "" | true | false) ;;
+  *) die "LOFT_FEATURES_VOICE in $env_file must be true or false (case-insensitive, optionally quoted), or unset for the compose default" ;;
 esac
 # Values copied unchanged from .env.prod.example (`change-me…`) pass the presence checks and even start the
 # server, but Google login is then broken. Report only the key names.

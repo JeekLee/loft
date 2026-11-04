@@ -44,7 +44,7 @@ services:
       # M3 voice and safety (Ruling R17): off until M3's final PR flips this default to true (.env.prod may override
       # it either way; the web build has its own VITE_FEATURE_VOICE). Off = no voice/moderation
       # endpoints (404) and no LiveKit settings read. On = the server refuses to start without the three LiveKit
-      # values below (LiveKitProperties names the missing property, never its value); deploy.sh checks them first.
+      # values below (LiveKitProperties names the missing property, never its value); deploy.sh requires them before shipping.
       LOFT_FEATURES_VOICE: ${LOFT_FEATURES_VOICE:-false}
       # What browsers connect to (returned with every join token; not built into the web bundle). Caddy on the VM
       # terminates TLS for this name (infra/livekit/README.md).
