@@ -7,7 +7,7 @@ public enum ErrorType {
     FORBIDDEN(403),
     NOT_FOUND(404),
     CONFLICT(409),
-    /** Rate limited: the caller tried too often and must wait (e.g. {@code STU-004}). */
+    /** Rate limited: the caller tried too often and must wait (e.g. {@code STU-004}, the HTTP rate limits' {@code COM-429}). */
     TOO_MANY_REQUESTS(429),
     INTERNAL(500);
 

@@ -25,7 +25,7 @@ public class RateLimitConfig implements WebMvcConfigurer {
 
     /**
      * Forgets every user's budgets. For tests only: the integration test harness calls it after each test
-     * ({@code DatabaseCleaner}), so calls of one test never count against the next (KI-024).
+     * ({@code DatabaseCleaner}), so calls of one test never count against the next (KI-025).
      */
     public void resetBudgets() {
         limiter.clear();

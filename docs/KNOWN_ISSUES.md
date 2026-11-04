@@ -241,3 +241,12 @@
   - 서버(V2b): 소켓이 닫힌 참가자(유예 중 포함)는 그 즉시 모든 듣기 쌍에서 빠진다(다른 사람들의 집합에서 바로 사라지고, 그들의 허용 목록에서도 빠진다). 다시 들어오면 처음부터 계산한다.
   - 대가: 네트워크가 잠깐 흔들리면 그동안 소리가 끊긴다.
   - 남는 것: 발화자 브라우저가 이 규칙을 어기는 버그(그 발화자 한 명의 소리만 드러남). V6 라이브 e2e 가 "월드 소켓을 끊은 발화자의 소리가 멀어진 사람에게 0 바이트" 를 지켜야 한다. 변조된 발화자는 자기 소리만 드러낼 수 있다.
+
+### KI-025: HTTP 속도 제한 예산은 서버가 살아 있는 동안 남는다 (테스트가 한도에 걸릴 수 있다) (M3)
+
+- 상태: Open
+- 영역: backend
+- 근거 파일: `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/config/{HttpRateLimiter,RateLimitConfig}.java`, `apps/server/runnable/server/src/test/java/com/jeeklee/loft/support/DatabaseCleaner.java`
+- 증상: 한 사용자가 1분에 닉네임을 6번 바꾸면(아바타 21번, 차단·해제 21번, 10분에 신고 6번) 6번째부터 `429 COM-429` 다. 같은 서버로 여러 테스트가 같은 사용자를 쓰면 앞 테스트의 호출이 뒤 테스트의 예산을 먹는다.
+- 원인: 예산은 메모리의 슬라이딩 윈도(판정 R11)이고 서버(테스트에서는 캐시된 Spring 컨텍스트)가 살아 있는 동안 남는다. 실패한 호출도 센다.
+- 피하는 법: 통합 테스트는 `DatabaseCleaner` 확장이 테스트마다 `RateLimitConfig.resetBudgets()` 로 비운다. 한 테스트 안에서는 한도를 넘지 않게 짠다(예: `MeApiIT.putNicknameErrors` 는 닉네임 호출이 딱 5번). 라이브 e2e(Playwright, `e2e:live`)는 서버 하나를 끝까지 쓰므로, 같은 계정으로 위 한도를 넘는 시나리오는 테스트마다 다른 계정(이메일)으로 로그인한다.
