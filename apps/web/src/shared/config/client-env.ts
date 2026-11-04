@@ -28,16 +28,26 @@ export interface ClientFeatures {
    * button, speaking ring, people-tab menu and settings sections. Off: no voice code runs at all.
    */
   readonly voice: boolean;
+  /**
+   * M5 queue and synced playback (ruling R16): the playback engine (`entities/playback`: state, sync, YouTube and
+   * mp3 players, hall music) and every playback screen. Off: no playback code runs, no audio, no `RequestPlayback`.
+   */
+  readonly playback: boolean;
 }
 
 export interface RawClientEnv {
   readonly VITE_WS_URL?: string;
   readonly VITE_FEATURE_STUDIOS?: string;
   readonly VITE_FEATURE_VOICE?: string;
+  readonly VITE_FEATURE_PLAYBACK?: string;
 }
 
 export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
-  return { studios: raw.VITE_FEATURE_STUDIOS === "true", voice: raw.VITE_FEATURE_VOICE === "true" };
+  return {
+    studios: raw.VITE_FEATURE_STUDIOS === "true",
+    voice: raw.VITE_FEATURE_VOICE === "true",
+    playback: raw.VITE_FEATURE_PLAYBACK === "true",
+  };
 }
 
 /**

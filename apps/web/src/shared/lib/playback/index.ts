@@ -1,0 +1,9 @@
+export {
+  createDriftCorrector,
+  DRIFT_CHECK_INTERVAL_MS,
+  DRIFT_QUIET_AFTER_SEEK_MS,
+  DRIFT_THRESHOLD_MS,
+  type DriftCorrector,
+  type DriftCorrectorOptions,
+} from "./drift";
+export { expectedPositionMs, songPositionMs } from "./position";

@@ -31,6 +31,21 @@ describe("feature flags per mode", () => {
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_VOICE=true$/mu);
   });
 
+  it("dev and vitest turn playback on (M5, ruling R16)", () => {
+    expect(read(".env.development")).toMatch(/^VITE_FEATURE_PLAYBACK=true$/mu);
+    expect(read(".env.test")).toMatch(/^VITE_FEATURE_PLAYBACK=true$/mu);
+  });
+
+  it("the hermetic and live e2e runs turn playback on", () => {
+    expect(read("playwright.config.ts")).toMatch(/VITE_FEATURE_PLAYBACK: "true"/u);
+    expect(read("playwright.live.config.ts")).toMatch(/VITE_FEATURE_PLAYBACK: "true"/u);
+  });
+
+  it("the production build keeps playback off (M5 turns it on in its last fix PR)", () => {
+    expect(read("Dockerfile")).not.toMatch(/VITE_FEATURE_PLAYBACK\s*[:=]/u);
+    expect(repo("infra/compose.prod.yml")).not.toMatch(/VITE_FEATURE_PLAYBACK\s*[:=]/u);
+  });
+
   it("the production image build turns studios on in the Dockerfile's build stage, before the web build", () => {
     expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIOS=true$/mu);
     expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIOS=\$\{VITE_FEATURE_STUDIOS\}$/mu);
