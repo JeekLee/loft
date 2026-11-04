@@ -268,7 +268,11 @@ public final class WorldActor {
 
     private void join(WorldCommand.Join c, Instant now) {
         Member existing = members.get(c.userId());
+        Set<ParticipantId> blocked = c.blocked();
         if (existing != null) {
+            if (blocked != null) {
+                replaceBlocks(c.userId(), blocked); // in this command: no grace expiry can come between (I1)
+            }
             // Same connection: re-send. New connection: reconnect within the grace, or a second tab that replaced
             // the first (the adapter closes the old socket). Either way the same presence carries on.
             if (!c.connection().equals(existing.connection)) {
@@ -294,6 +298,9 @@ public final class WorldActor {
         if (members.size() >= settings.capacity()) {
             reply(c.connection(), new WorldReply.Rejected(WorldErrorCode.WORLD_FULL));
             return;
+        }
+        if (blocked != null) {
+            replaceBlocks(c.userId(), blocked);
         }
         FloorState floor = entryFloor;
         Presence presence = new Presence(c.userId(), c.profile(), freeSpawn(floor), Facing.DOWN, false, null);
@@ -614,19 +621,30 @@ public final class WorldActor {
     // --- blocks (Ruling R4)
 
     private void setBlocks(WorldCommand.SetBlocks c) {
-        Set<ParticipantId> blocked = new HashSet<>(c.blocked());
-        blocked.remove(c.userId());
-        Set<ParticipantId> before = blocked.isEmpty() ? blocksBy.remove(c.userId()) : blocksBy.put(c.userId(), blocked);
+        if (members.containsKey(c.userId())) { // not in the world: their next Join brings them (no stale entries)
+            replaceBlocks(c.userId(), c.blocked());
+        }
+    }
+
+    private void replaceBlocks(ParticipantId user, Set<ParticipantId> next) {
+        Set<ParticipantId> blocked = new HashSet<>(next);
+        blocked.remove(user);
+        Set<ParticipantId> before = blocked.isEmpty() ? blocksBy.remove(user) : blocksBy.put(user, blocked);
         Set<ParticipantId> touched = new HashSet<>(blocked);
         if (before != null) {
             touched.addAll(before);
         }
-        blocksChanged(c.userId(), touched);
+        blocksChanged(user, touched);
+    }
+
+    /** How many people the actor holds blocks for (tests: nobody outside the world is kept). */
+    int blockersHeld() {
+        return blocksBy.size();
     }
 
     private void addBlock(WorldCommand.AddBlock c) {
-        if (c.blocker().equals(c.blocked())) {
-            return;
+        if (c.blocker().equals(c.blocked()) || !members.containsKey(c.blocker())) {
+            return; // a blocker not in the world: their next Join reads it
         }
         if (blocksBy.computeIfAbsent(c.blocker(), k -> new HashSet<>()).add(c.blocked())) {
             blocksChanged(c.blocker(), Set.of(c.blocked()));

@@ -330,10 +330,9 @@ class WorldActorHearingTest extends WorldActorTestBase {
     }
 
     @Test
-    void set_blocks_replaces_a_users_blocks_and_may_come_before_the_join() {
+    void set_blocks_replaces_a_users_blocks_and_the_join_carries_them() {
         join(1, "a");
-        actor.tell(new WorldCommand.SetBlocks(user(2), Set.of(user(1))));
-        join(2, "b");
+        actor.tell(new WorldCommand.Join(user(2), profile("u2"), conn("b"), Set.of(user(1))));
         cycle();
         assertThat(latest(1)).isEmpty();
         assertThat(latest(2)).isEmpty();
@@ -347,11 +346,10 @@ class WorldActorHearingTest extends WorldActorTestBase {
     @Test
     void a_users_blocks_are_dropped_when_they_leave_the_world() {
         join(1, "a");
-        actor.tell(new WorldCommand.SetBlocks(user(2), Set.of(user(1))));
-        join(2, "b");
+        actor.tell(new WorldCommand.Join(user(2), profile("u2"), conn("b"), Set.of(user(1))));
         actor.tell(new WorldCommand.Leave(user(2)));
 
-        join(2, "b"); // came back without a SetBlocks
+        join(2, "b"); // came back with no blocks read
         cycle();
 
         assertThat(latest(2)).isEqualTo(users(1));

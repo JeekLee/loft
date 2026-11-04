@@ -78,8 +78,12 @@ public class WorldReportContextSource implements ReportContextSource {
         world.tell(new WorldCommand.Locate(Set.of(reporter, target), answer));
         try {
             return answer.get(wait.toNanos(), TimeUnit.NANOSECONDS);
-        } catch (TimeoutException | ExecutionException e) {
-            log.warn("The world did not say where a report's people are; filed without the location", e);
+        } catch (TimeoutException e) {
+            // An expected degradation (a busy or stopped actor): the report is filed, only without the location.
+            log.warn("The world did not say within {} where a report's people are; filed without the location", wait);
+            return Map.of();
+        } catch (ExecutionException e) {
+            log.warn("The world could not say where a report's people are; filed without the location", e);
             return Map.of();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

@@ -22,8 +22,26 @@ import org.jspecify.annotations.Nullable;
  */
 public sealed interface WorldCommand {
 
-    /** Enter the world, or reconnect (resume within the grace), or re-ask for the snapshot. */
-    record Join(ParticipantId userId, Profile profile, ConnectionId connection) implements WorldCommand {}
+    /**
+     * Enter the world, or reconnect (resume within the grace), or re-ask for the snapshot. {@code blocked} is everyone
+     * the joiner blocked, read by the adapter for this join (Ruling R4): applied in the same command, before the member
+     * is created or re-attached, so nothing between "blocks set" and "joined" (a grace expiry) can erase them (review
+     * V5 I1). A refused join keeps none. Null keeps what the actor holds (tests, re-sent joins).
+     */
+    record Join(
+            ParticipantId userId,
+            Profile profile,
+            ConnectionId connection,
+            @Nullable Set<ParticipantId> blocked) implements WorldCommand {
+        public Join {
+            blocked = blocked == null ? null : Set.copyOf(blocked);
+        }
+
+        /** A join that keeps the blocks the actor holds. */
+        public Join(ParticipantId userId, Profile profile, ConnectionId connection) {
+            this(userId, profile, connection, null);
+        }
+    }
 
     /** The connection closed: the presence stays for the grace period. Ignored for a replaced connection. */
     record Disconnect(ParticipantId userId, ConnectionId connection) implements WorldCommand {}
@@ -63,9 +81,10 @@ public sealed interface WorldCommand {
     record UpdateProfile(ParticipantId userId, Profile profile) implements WorldCommand {}
 
     /**
-     * Everyone {@code userId} has blocked (Ruling R4), replacing what the actor held for them. The adapter sends it
-     * before (or with) each Join, read from moderation; it may come before the Join, and is dropped when the user
-     * leaves the world. Blocks are mutual for hearing and bubbles (R8): a pair is blocked when either side blocked.
+     * Everyone {@code userId} has blocked (Ruling R4), replacing what the actor held for them: a re-read after a Join
+     * whose read raced a block event. Ignored for someone not in the world (their next {@link Join} carries their
+     * blocks); dropped when the user leaves. Blocks are mutual for hearing and bubbles (R8): a pair is blocked when
+     * either side blocked.
      */
     record SetBlocks(ParticipantId userId, Set<ParticipantId> blocked) implements WorldCommand {
         public SetBlocks {
@@ -73,7 +92,10 @@ public sealed interface WorldCommand {
         }
     }
 
-    /** {@code blocker} blocked {@code blocked} (moderation, after commit). Idempotent. */
+    /**
+     * {@code blocker} blocked {@code blocked} (moderation, after commit). Idempotent. Ignored while the blocker is not in
+     * the world: their next {@link Join} reads it.
+     */
     record AddBlock(ParticipantId blocker, ParticipantId blocked) implements WorldCommand {}
 
     /** {@code blocker} unblocked {@code blocked} (moderation, after commit). Idempotent. */

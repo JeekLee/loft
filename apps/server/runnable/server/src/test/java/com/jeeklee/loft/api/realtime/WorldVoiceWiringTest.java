@@ -220,6 +220,35 @@ class WorldVoiceWiringTest {
         assertBlockedFor500ms();
     }
 
+    @Test
+    void aFailedReReadAfterARacingBlockClosesTheSocketInsteadOfLeavingTheStaleSet() throws Exception {
+        runtime.start();
+        AtomicInteger reads = new AtomicInteger();
+        WorldBlocks[] blocks = new WorldBlocks[1];
+        blocks[0] = new WorldBlocks(runtime, user -> {
+            if (reads.incrementAndGet() == 1) {
+                blocks[0].onUserBlocked(new UserBlocked(new MemberId(LUNA.value()), new MemberId(SOL.value())));
+                return Set.of();
+            }
+            throw new IllegalStateException("the block store went away");
+        });
+        RealtimeConnections connections = mock(RealtimeConnections.class);
+        WorldGateway gateway = new WorldGateway(
+                runtime,
+                user -> Optional.of(new Profile("p", "0001", new Appearance("a", "b", "c", "d", "e"))),
+                blocks[0],
+                connections,
+                RealtimeProperties.defaults(),
+                Clock.systemUTC());
+        WebSocketSession luna = socket("luna", LUNA);
+        gateway.opened(luna);
+
+        gateway.handle(luna, join());
+
+        assertThat(reads).hasValue(2);
+        org.mockito.Mockito.verify(connections).close(luna, org.springframework.web.socket.CloseStatus.SERVER_ERROR);
+    }
+
     // --- helpers
 
     private void assertBlockedFor500ms() throws InterruptedException {
