@@ -79,3 +79,34 @@ LOFT_LOAD_REPORT=/tmp/studio-load.json corepack pnpm load:smoke:studios
 | 하니스 이벤트 루프 지연 p50 / p99 / max | 5.1 / 5.9 / 27.5 ms |
 
 같은 날 월드 스모크(50명, 하니스를 나눈 뒤): 교정·빈 번호·오류 0, 지연 p95 52.6ms, 틱 창 p99 1.7ms.
+
+## 음성 (M3 V9)
+
+LiveKit(SFU)이 "20명이 동시에 말할 때" 얼마나 쓰는지 본다. 월드 서버·브라우저는 없다: SFU 부하는 Loft 코드가 아니라 전달하는 오디오 스트림 수(= 모든 사람의 듣기 집합 크기 합)로 정해진다.
+
+```bash
+corepack pnpm voice:smoke                          # 루트에서. Docker, Node 24 필요
+VOICE_SMOKE_TALKERS=50 corepack pnpm voice:smoke   # 발화자 수(기본 20), 구독자 수는 VOICE_SMOKE_SUBSCRIBERS(기본 = 발화자 수)
+VOICE_SMOKE_SECONDS=120 corepack pnpm voice:smoke  # 부하 시간(기본 75초, 앞 VOICE_SMOKE_WARMUP=15초는 수치에서 뺀다)
+```
+
+`infra/scripts/voice-smoke.sh` 가 운영과 같은 `livekit/livekit-server:v1.13.11 --dev` 를 host 네트워크·`127.0.0.1` 빈 포트에 띄우고(키·시크릿은 실행마다 새로 만들고 출력하지 않는다), `livekit/livekit-cli:v2.19.3` 의 `lk load-test --audio-publishers N --subscribers N --layout 5x5` 를 Docker 로 돌리면서 `docker stats` 로 LiveKit 컨테이너의 CPU(%, 한 코어 = 100)와 메모리를 약 2초마다 잰다. 레이아웃 `5x5` 는 구독자 하나가 트랙을 25개까지 받는다(기본 `speaker` 는 6개뿐이라 20명 실험에 맞지 않는다). 가짜 발행자는 쉬지 않고 소리를 낸다(~20kbps, 무음 압축 없음): 실제 대화보다 무겁다. `pnpm test`·`e2e:live` 에 없다. LiveKit 버전·설정이나 듣기 규칙(반경·방)이 바뀌면 손으로 돌린다(TD-006 과 같은 방식, TD-014).
+
+### 최근 수치
+
+2026-11-05, 개발 기계(aarch64 Cortex-X925 ×10 + Cortex-A725 ×10, 최대 3.9GHz, 128GB, NVIDIA 커널 — GB10 칩으로 보임), LiveKit·`lk` 가 같은 기계(루프백, 네트워크 지연·손실 없음):
+
+| 구성 | 전달 스트림 | 받은 트랙 / 손실 | LiveKit CPU 평균 / p95 / 최대 (한 코어 = 100%) | 메모리 최대 |
+|---|---|---|---|---|
+| 발화자 20 + 구독자 20 (모두가 모두를 들음) | 400 | 400/400, 0% | 56% / 71% / 72% | 251 MiB |
+| 같은 구성 (첫 실행) | 400 | 400/400, 0% | 55% / 70% / 72% | 242 MiB |
+| 발화자 50 + 구독자 50 (구독자당 25 트랙 상한) | 1 250 | 1 250/2 500(레이아웃 상한), 0% | 159% / 175% / 184% | 620 MiB |
+
+LiveKit 로그의 WARN 은 `error reading data channel` 만(구독자 수 × 5 정도, `lk` 가 끝날 때 연결을 닫으며 남는 것으로 보인다). ERROR 는 없었다.
+
+읽는 법과 운영(OCI `prod-app-01`, Ampere A1 2 OCPU, LiveKit 컨테이너 상한 1코어·1g)과의 비교:
+
+- CPU 는 전달 스트림 수에 거의 비례한다(400 → 0.56코어, 1 250 → 1.6코어: 스트림 1 000 개당 약 1.3코어). 메모리는 참가자 수를 따라가고(20+20 = 250 MiB, 50+50 = 620 MiB) 1g 상한 안이다.
+- 20명이 한 무리로 모두 서로 듣는 것은 최악이다. 실제로는 듣기 집합이 5–6타일 반경으로 잘리고(넓은 홀의 무리 몇 개), 말하지 않는 사람은 마이크가 꺼져 있거나 무음이라 전달할 패킷이 거의 없다(Opus DTX). 20명이 여러 무리로 나뉘면 스트림은 수십–백여 개다.
+- A1(Neoverse N1, 3.0GHz)은 코어당 성능이 X925 보다 낮다(대략 절반–2/3 로 본다, 이 기계에서 잰 값이 아니다). 그 비율이면 400 스트림 최악은 A1 한 코어의 0.8–1.1 배로, **LiveKit 컨테이너 상한 1코어에 걸린다**. 50명 최악(1 250 스트림)은 상한을 크게 넘는다. 평소(무리로 나뉘고 일부만 말함)는 여유가 크다. 설계 §10.4 의 "수십 명 규모면 CPU 1코어 이하" 는 무리로 나뉜 경우에만 맞다.
+- 그래서 VM 에서 직접 재야 한다(TD-014): 이 스크립트는 저장소 없이도 돈다(Docker 와 Node 만 필요). pfplay 가 같은 VM 에 있으므로 사람이 적은 시간에 짧게 돌린다.
