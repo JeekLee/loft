@@ -1,0 +1,267 @@
+{
+  "compressionlevel": -1,
+  "height": 5,
+  "infinite": false,
+  "layers": [
+    {
+      "data": [
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        1,
+        2,
+        3,
+        4,
+        1,
+        2,
+        1,
+        2,
+        3,
+        4,
+        1,
+        2,
+        1,
+        2,
+        3,
+        4,
+        1,
+        2
+      ],
+      "height": 5,
+      "id": 1,
+      "name": "floor",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 2,
+      "name": "props",
+      "objects": [
+        {
+          "gid": 66,
+          "height": 32,
+          "id": 1,
+          "name": "",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 32,
+          "x": 128,
+          "y": 128
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 3,
+      "name": "collision",
+      "objects": [
+        {
+          "height": 64,
+          "id": 2,
+          "name": "walls",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 192,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 32,
+          "id": 3,
+          "name": "stool",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 32,
+          "x": 128,
+          "y": 96
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 4,
+      "name": "spawn",
+      "objects": [
+        {
+          "height": 0,
+          "id": 4,
+          "name": "",
+          "point": true,
+          "rotation": 0,
+          "type": "spawn",
+          "visible": true,
+          "width": 0,
+          "x": 48,
+          "y": 112
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 5,
+      "name": "door",
+      "objects": [
+        {
+          "height": 32,
+          "id": 5,
+          "name": "",
+          "properties": [
+            {
+              "name": "target",
+              "type": "string",
+              "value": "studio:1"
+            }
+          ],
+          "rotation": 0,
+          "type": "door",
+          "visible": true,
+          "width": 32,
+          "x": 64,
+          "y": 64
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 6,
+      "name": "seat",
+      "objects": [
+        {
+          "height": 0,
+          "id": 6,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "facing",
+              "type": "string",
+              "value": "up"
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "bar"
+            }
+          ],
+          "rotation": 0,
+          "type": "seat",
+          "visible": true,
+          "width": 0,
+          "x": 144,
+          "y": 112
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 7,
+      "name": "light",
+      "objects": [
+        {
+          "height": 0,
+          "id": 7,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "color",
+              "type": "color",
+              "value": "#ffffd27a"
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.6
+            },
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 64
+            }
+          ],
+          "rotation": 0,
+          "type": "light",
+          "visible": true,
+          "width": 0,
+          "x": 96,
+          "y": 40
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "nextlayerid": 8,
+  "nextobjectid": 8,
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "tiledversion": "1.11.2",
+  "tileheight": 32,
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "source": "tilesets/interior.tsj"
+    },
+    {
+      "firstgid": 33,
+      "source": "tilesets/fixtures.tsj"
+    },
+    {
+      "firstgid": 56,
+      "source": "tilesets/lpbar.tsj"
+    },
+    {
+      "firstgid": 83,
+      "source": "tilesets/studio.tsj"
+    }
+  ],
+  "tilewidth": 32,
+  "type": "map",
+  "version": "1.10",
+  "width": 6
+}

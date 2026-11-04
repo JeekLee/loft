@@ -1,0 +1,567 @@
+"""Map validator (``loft-art validate-maps``).
+
+Rules are registered with ``@rule("name")`` into ``RULES`` and run in order on
+every ``maps/*.tmj``; a new check is a new decorated function. Each rule yields
+messages; ``validate_file`` turns them into ``Finding``s ("map: [rule] message").
+
+Walk model (what "walkable" and "reachable" mean here, and what the server's
+collision grid should match):
+- the map is a grid of 32-px cells; a cell is **blocked** when its centre lies
+  inside a ``collision`` rectangle (half-open: x0 <= cx < x1);
+- a 4-neighbour **step** between two unblocked cells is allowed unless the
+  segment joining their centres crosses a collision rectangle. So a thin wall
+  (the 8-px glass strip) blocks the step across it without blocking the cells
+  on either side.
+- door and spawn rectangles cover the cells whose centres they contain; a
+  point covers the cell it is in. A seat's cell may be blocked (it sits on the
+  furniture) but must have an unblocked 4-neighbour, the cell you sit down from.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections import deque
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from PIL import Image, ImageChops, ImageDraw
+
+from .tmj import FLIP_H, FLIP_V, GID_MASK, MapError, MapObject, TiledMap, load_map
+
+TILE = 32
+Cell = tuple[int, int]
+Rect = tuple[float, float, float, float]
+
+DOOR_TARGET = re.compile(r"^(elevator|exit|studio:[1-4]|public-studio:[12])$")
+FACINGS = ("up", "down", "left", "right")
+COLOR = re.compile(r"^#[0-9a-fA-F]{8}$")  # Tiled color property, #AARRGGBB
+LIGHT_RADIUS = (0.0, 512.0)  # px, exclusive min, inclusive max
+LIGHT_INTENSITY = (0.0, 1.0)  # exclusive min, inclusive max
+
+PROPS_LAYER = "props"
+# object kind (= object `type` = name of its object layer) -> allowed shapes
+KINDS: dict[str, frozenset[str]] = {
+    "spawn": frozenset({"point", "rectangle"}),
+    "collision": frozenset({"rectangle"}),
+    "door": frozenset({"rectangle"}),
+    "elevator": frozenset({"rectangle"}),
+    "board": frozenset({"rectangle", "point"}),
+    "nowPlaying": frozenset({"rectangle", "point"}),
+    "booth": frozenset({"rectangle"}),
+    "seat": frozenset({"point", "rectangle"}),
+    "light": frozenset({"point"}),
+    "floorLabel": frozenset({"rectangle", "point"}),
+    "nameplate": frozenset({"rectangle", "point"}),
+}
+# kind -> {property: (Tiled type, required)}; any other property is an error
+PROPERTIES: dict[str, dict[str, tuple[str, bool]]] = {
+    "door": {"target": ("string", True)},
+    "seat": {"facing": ("string", True), "group": ("string", False)},
+    "light": {"color": ("color", True), "radius": ("float", True), "intensity": ("float", True)},
+    "nameplate": {"slot": ("int", True)},
+}
+
+# per map (file stem): size in tiles, and what it must contain
+SIZES: dict[str, tuple[int, int]] = {
+    "hall-1f": (12, 7),
+    "floor-template": (15, 7),
+    "studio": (8, 7),
+}
+
+
+@dataclass(frozen=True)
+class Requirement:
+    kinds: tuple[str, ...] = ()  # at least one object of each
+    doors: tuple[str, ...] = ()  # exactly one door with each target
+    nameplate_slots: tuple[int, ...] = ()  # exactly one nameplate per slot
+
+
+REQUIREMENTS: dict[str, Requirement] = {
+    "hall-1f": Requirement(
+        kinds=("nowPlaying", "elevator", "board"),
+        doors=("elevator", "public-studio:1", "public-studio:2"),
+    ),
+    "floor-template": Requirement(
+        kinds=("elevator", "floorLabel"),
+        doors=("elevator", "studio:1", "studio:2", "studio:3", "studio:4"),
+        nameplate_slots=(1, 2, 3, 4),
+    ),
+    "studio": Requirement(kinds=("booth",), doors=("exit",)),
+}
+
+
+# --- registry ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Rule:
+    name: str
+    check: Callable[[TiledMap], Iterable[str]]
+
+
+RULES: list[Rule] = []
+
+
+def rule(name: str) -> Callable[[Callable[[TiledMap], Iterable[str]]], Callable]:
+    def register(fn: Callable[[TiledMap], Iterable[str]]) -> Callable:
+        if any(r.name == name for r in RULES):
+            raise ValueError(f"duplicate rule {name!r}")
+        RULES.append(Rule(name, fn))
+        return fn
+
+    return register
+
+
+@dataclass(frozen=True)
+class Finding:
+    map: str
+    rule: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.map}: [{self.rule}] {self.message}"
+
+
+def validate_map(m: TiledMap) -> list[Finding]:
+    file = m.path.name
+    return [Finding(file, r.name, msg) for r in RULES for msg in r.check(m)]
+
+
+def validate_file(path: Path | str) -> list[Finding]:
+    try:
+        m = load_map(path)
+    except MapError as e:
+        return [Finding(Path(path).name, "map-header", str(e))]
+    return validate_map(m)
+
+
+def validate_dir(maps_dir: Path) -> dict[str, list[Finding]]:
+    return {p.name: validate_file(p) for p in sorted(maps_dir.glob("*.tmj"))}
+
+
+# --- geometry ---------------------------------------------------------------------------
+
+
+def cell_of(x: float, y: float) -> Cell:
+    return (math.floor(x / TILE), math.floor(y / TILE))
+
+
+def centre(cell: Cell) -> tuple[float, float]:
+    return (cell[0] * TILE + TILE / 2, cell[1] * TILE + TILE / 2)
+
+
+def _inside(px: float, py: float, r: Rect) -> bool:
+    return r[0] <= px < r[2] and r[1] <= py < r[3]
+
+
+def cells_of(o: MapObject) -> list[Cell]:
+    """Cells an object marks: the point's cell, or the cells whose centre the rect holds."""
+    if o.is_point:
+        return [cell_of(o.x, o.y)]
+    r = o.rect()
+    cells = []
+    for cy in range(math.floor(r[1] / TILE), math.ceil(r[3] / TILE)):
+        for cx in range(math.floor(r[0] / TILE), math.ceil(r[2] / TILE)):
+            if _inside(*centre((cx, cy)), r):
+                cells.append((cx, cy))
+    return cells
+
+
+def neighbours(cell: Cell) -> Iterator[Cell]:
+    x, y = cell
+    yield from ((x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y))
+
+
+def _valid_rect(o: MapObject) -> bool:
+    return o.shape == "rectangle" and o.width > 0 and o.height > 0 and not o.raw.get("rotation")
+
+
+class WalkGrid:
+    """The collision grid of a map (see the module doc for the walk model)."""
+
+    def __init__(self, width: int, height: int, rects: Iterable[Rect]):
+        self.width, self.height = width, height
+        self.rects = list(rects)
+
+    @classmethod
+    def from_map(cls, m: TiledMap) -> WalkGrid:
+        return cls(m.width, m.height, [o.rect() for o in m.of_type("collision") if _valid_rect(o)])
+
+    def in_bounds(self, cell: Cell) -> bool:
+        return 0 <= cell[0] < self.width and 0 <= cell[1] < self.height
+
+    def walkable(self, cell: Cell) -> bool:
+        if not self.in_bounds(cell):
+            return False
+        cx, cy = centre(cell)
+        return not any(_inside(cx, cy, r) for r in self.rects)
+
+    def can_step(self, a: Cell, b: Cell) -> bool:
+        if abs(a[0] - b[0]) + abs(a[1] - b[1]) != 1:
+            return False
+        if not (self.walkable(a) and self.walkable(b)):
+            return False
+        (ax, ay), (bx, by) = centre(a), centre(b)
+        lo_x, hi_x, lo_y, hi_y = min(ax, bx), max(ax, bx), min(ay, by), max(ay, by)
+        for x0, y0, x1, y1 in self.rects:
+            if ay == by and y0 <= ay < y1 and x0 < hi_x and x1 > lo_x:
+                return False
+            if ax == bx and x0 <= ax < x1 and y0 < hi_y and y1 > lo_y:
+                return False
+        return True
+
+    def reachable(self, start: Iterable[Cell]) -> set[Cell]:
+        seen = {c for c in start if self.walkable(c)}
+        queue = deque(sorted(seen))
+        while queue:
+            cur = queue.popleft()
+            for nxt in neighbours(cur):
+                if nxt not in seen and self.can_step(cur, nxt):
+                    seen.add(nxt)
+                    queue.append(nxt)
+        return seen
+
+
+# --- rules ------------------------------------------------------------------------------
+
+
+@rule("map-header")
+def _map_header(m: TiledMap) -> Iterator[str]:
+    raw = m.raw
+    if raw.get("type") != "map":
+        yield "top-level type must be 'map'"
+    if raw.get("orientation") != "orthogonal":
+        yield "orientation must be orthogonal"
+    if raw.get("infinite"):
+        yield "map must not be infinite"
+    if (m.tilewidth, m.tileheight) != (TILE, TILE):
+        yield f"tile size {m.tilewidth}x{m.tileheight}, expected {TILE}x{TILE}"
+    if m.width <= 0 or m.height <= 0:
+        yield f"bad map size {m.width}x{m.height}"
+    for lyr in m.tile_layers():
+        name = lyr.get("name")
+        data = lyr.get("data")
+        if lyr.get("encoding") not in (None, "csv") or not isinstance(data, list):
+            yield f"tile layer {name!r}: data must be a plain JSON array (CSV encoding)"
+            continue
+        if (lyr.get("width"), lyr.get("height")) != (m.width, m.height):
+            yield f"tile layer {name!r}: size differs from the map"
+        if len(data) != m.width * m.height:
+            yield f"tile layer {name!r}: {len(data)} cells, expected {m.width * m.height}"
+
+
+@rule("tilesets")
+def _tilesets(m: TiledMap) -> Iterator[str]:
+    if not m.tilesets:
+        yield "no tilesets"
+    prev_end = 1
+    for ts in sorted(m.tilesets, key=lambda t: t.firstgid):
+        label = ts.source or f"firstgid {ts.firstgid}"
+        if ts.error:
+            yield ts.error
+            continue
+        src = ts.source or ""
+        if Path(src).is_absolute() or not re.fullmatch(r"tilesets/[a-z0-9-]+\.tsj", src):
+            yield f"tileset source {src!r} must be a relative 'tilesets/<name>.tsj'"
+        if ts.firstgid < prev_end:
+            yield f"tileset {label}: firstgid {ts.firstgid} overlaps the previous tileset"
+        count = int((ts.data or {}).get("tilecount", 0))
+        prev_end = ts.firstgid + count
+        for tile in ts.tiles.values():
+            if not tile.image_path.is_file():
+                yield f"tileset {label}: image missing for tile {tile.name!r}"
+
+
+def _gids(m: TiledMap) -> Iterator[tuple[str, int]]:
+    for lyr in m.tile_layers():
+        data = lyr.get("data")
+        if not isinstance(data, list):
+            continue
+        for i, gid in enumerate(data):
+            if isinstance(gid, int) and gid:
+                yield (f"layer {lyr.get('name')!r} cell {i}", gid)
+            elif not isinstance(gid, int):
+                yield (f"layer {lyr.get('name')!r} cell {i}", -1)
+    for o in m.objects:
+        if o.gid is not None:
+            yield (o.describe(), o.gid)
+
+
+@rule("gids")
+def _gids_resolve(m: TiledMap) -> Iterator[str]:
+    for where, gid in _gids(m):
+        if gid < 0 or m.tile(gid) is None:
+            yield f"{where}: GID {gid & GID_MASK if gid >= 0 else gid} resolves to no tile"
+
+
+@rule("tile-objects")
+def _tile_objects(m: TiledMap) -> Iterator[str]:
+    for o in m.objects:
+        if o.gid is None:
+            continue
+        if o.layer != PROPS_LAYER:
+            yield f"{o.describe()}: tile objects belong in the {PROPS_LAYER!r} layer"
+        if o.raw.get("rotation"):
+            yield f"{o.describe()}: rotated tile objects are not supported"
+        if o.properties:
+            yield f"{o.describe()}: tile objects take their properties from the tileset"
+        tile = m.tile(o.gid)
+        if tile and (o.width, o.height) != (tile.width, tile.height):
+            yield (
+                f"{o.describe()} ({tile.name}): size {o.width:g}x{o.height:g} "
+                f"differs from the sprite {tile.width}x{tile.height}"
+            )
+
+
+@rule("object-types")
+def _object_types(m: TiledMap) -> Iterator[str]:
+    for lyr in m.object_layers():
+        name = lyr.get("name")
+        if name != PROPS_LAYER and name not in KINDS:
+            yield f"unknown object layer {name!r} (allowed: {PROPS_LAYER}, {', '.join(KINDS)})"
+    for o in m.objects:
+        if o.layer == PROPS_LAYER:
+            if o.gid is None:
+                yield f"{o.describe()}: the {PROPS_LAYER!r} layer holds tile objects only"
+            continue
+        if o.layer in KINDS and o.type != o.layer:
+            yield f"{o.describe()}: object type must be {o.layer!r} (its layer)"
+        if o.type in KINDS and o.type not in ("collision", "door", "seat", "light"):
+            if o.shape not in KINDS[o.type]:
+                yield f"{o.describe()}: shape {o.shape} not allowed ({sorted(KINDS[o.type])})"
+            if o.raw.get("rotation"):
+                yield f"{o.describe()}: must not be rotated"
+
+
+def _type_ok(tiled_type: str, value: Any) -> bool:
+    if tiled_type == "string":
+        return isinstance(value, str)
+    if tiled_type == "int":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if tiled_type == "float":
+        return isinstance(value, int | float) and not isinstance(value, bool)
+    if tiled_type == "bool":
+        return isinstance(value, bool)
+    if tiled_type == "color":
+        return isinstance(value, str) and bool(COLOR.match(value))
+    return False
+
+
+@rule("properties")
+def _properties(m: TiledMap) -> Iterator[str]:
+    for o in m.objects:
+        if o.gid is not None:
+            continue
+        schema = PROPERTIES.get(o.type, {})
+        seen: set[str] = set()
+        for p in o.properties:
+            key = p.get("name")
+            if key in seen:
+                yield f"{o.describe()}: duplicate property {key!r}"
+            seen.add(key)
+            if key not in schema:
+                yield f"{o.describe()}: unknown property {key!r}"
+                continue
+            want = schema[key][0]
+            if p.get("type", "string") != want or not _type_ok(want, p.get("value")):
+                yield (
+                    f"{o.describe()}: property {key!r} must be a {want} "
+                    f"(got {p.get('type', 'string')} {p.get('value')!r})"
+                )
+        for key, (want, required) in schema.items():
+            if required and key not in seen:
+                yield f"{o.describe()}: missing {want} property {key!r}"
+
+
+@rule("collision")
+def _collision(m: TiledMap) -> Iterator[str]:
+    for o in m.of_type("collision"):
+        if not _valid_rect(o):
+            yield f"{o.describe()}: must be an unrotated rectangle with a positive size"
+            continue
+        x0, y0, x1, y1 = o.rect()
+        if x0 < 0 or y0 < 0 or x1 > m.width * TILE or y1 > m.height * TILE:
+            yield f"{o.describe()}: extends outside the map"
+
+
+def _collision_mask(m: TiledMap) -> Image.Image:
+    mask = Image.new("L", (m.width * TILE, m.height * TILE), 0)
+    draw = ImageDraw.Draw(mask)
+    for x0, y0, x1, y1 in WalkGrid.from_map(m).rects:
+        draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=255)
+    return mask
+
+
+def _uncovered(mask: Image.Image, need: Image.Image, at: tuple[int, int]) -> int:
+    """Pixels set in ``need`` (L, 0/255) placed at ``at`` that ``mask`` does not cover."""
+    canvas = Image.new("L", mask.size, 0)
+    canvas.paste(need, at)
+    missing = ImageChops.subtract(canvas, mask)
+    return missing.histogram()[255]
+
+
+@rule("collision-complete")
+def _collision_complete(m: TiledMap) -> Iterator[str]:
+    """Explicit collision must cover every drawn pixel of a colliding grid tile and
+    every colliding prop's footprint (the server never reads tileset flags)."""
+    mask = _collision_mask(m)
+    for lyr in m.tile_layers():
+        data = lyr.get("data")
+        if not isinstance(data, list) or len(data) != m.width * m.height:
+            continue
+        for i, gid in enumerate(data):
+            tile = m.tile(gid) if isinstance(gid, int) else None
+            if not tile or not tile.prop("collides") or not tile.image_path.is_file():
+                continue
+            alpha = tile.image().getchannel("A").point(lambda a: 255 if a else 0)
+            if gid & FLIP_H:
+                alpha = alpha.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            if gid & FLIP_V:
+                alpha = alpha.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+            cell = (i % m.width, i // m.width)
+            n = _uncovered(mask, alpha, (cell[0] * TILE, cell[1] * TILE))
+            if n:
+                yield (
+                    f"layer {lyr.get('name')!r} cell {cell} ({tile.name}) collides "
+                    f"but {n} drawn px are outside every collision rect"
+                )
+    for o in m.objects:
+        tile = m.tile(o.gid) if o.gid is not None else None
+        if not tile or not tile.prop("collides"):
+            continue
+        fw, fh = int(tile.prop("footprintW", 1)), int(tile.prop("footprintH", 1))
+        fx = int(tile.prop("footprintX", 0) or 0)
+        x0 = o.x + fx * TILE
+        if (o.gid or 0) & FLIP_H:
+            x0 = o.x + o.width - (fx + fw) * TILE
+        need = Image.new("L", (fw * TILE, fh * TILE), 255)
+        n = _uncovered(mask, need, (round(x0), round(o.y - fh * TILE)))
+        if n:
+            yield f"{o.describe()} ({tile.name}): {n} footprint px outside every collision rect"
+
+
+@rule("spawn")
+def _spawn(m: TiledMap) -> Iterator[str]:
+    spawns = m.of_type("spawn")
+    if not spawns:
+        yield "no spawn object"
+    grid = WalkGrid.from_map(m)
+    for o in spawns:
+        cells = cells_of(o)
+        if not cells:
+            yield f"{o.describe()}: covers no cell centre"
+        for c in cells:
+            if not grid.walkable(c):
+                yield f"{o.describe()}: cell {c} is blocked or outside the map"
+
+
+@rule("doors")
+def _doors(m: TiledMap) -> Iterator[str]:
+    grid = WalkGrid.from_map(m)
+    for o in m.of_type("door"):
+        if not _valid_rect(o):
+            yield f"{o.describe()}: must be an unrotated rectangle over its approach tile(s)"
+            continue
+        target = o.prop("target")
+        if not isinstance(target, str) or not DOOR_TARGET.match(target):
+            yield (
+                f"{o.describe()}: target {target!r} not one of elevator | exit | "
+                "studio:<1-4> | public-studio:<1|2>"
+            )
+        cells = cells_of(o)
+        if not cells:
+            yield f"{o.describe()}: covers no cell centre"
+        for c in cells:
+            if not grid.walkable(c):
+                yield f"{o.describe()}: approach cell {c} is blocked or outside the map"
+
+
+def seat_cell(o: MapObject) -> Cell:
+    return cell_of(*o.anchor())
+
+
+@rule("seats")
+def _seats(m: TiledMap) -> Iterator[str]:
+    grid = WalkGrid.from_map(m)
+    for o in m.of_type("seat"):
+        if o.shape not in KINDS["seat"] or o.raw.get("rotation"):
+            yield f"{o.describe()}: must be a point or an unrotated rectangle"
+            continue
+        if not o.is_point and not (0 < o.width <= TILE and 0 < o.height <= TILE):
+            yield f"{o.describe()}: a seat rect is at most one tile"
+        facing = o.prop("facing")
+        if facing is not None and facing not in FACINGS:
+            yield f"{o.describe()}: facing {facing!r} not in {FACINGS}"
+        group = o.prop("group")
+        if group is not None and not (isinstance(group, str) and group):
+            yield f"{o.describe()}: group must be a non-empty string"
+        cell = seat_cell(o)
+        if not grid.in_bounds(cell):
+            yield f"{o.describe()}: outside the map"
+        elif not any(grid.walkable(n) for n in neighbours(cell)):
+            yield f"{o.describe()}: no walkable 4-neighbour to sit down from"
+
+
+@rule("reachability")
+def _reachability(m: TiledMap) -> Iterator[str]:
+    grid = WalkGrid.from_map(m)
+    for s in m.of_type("spawn"):
+        start = [c for c in cells_of(s) if grid.walkable(c)]
+        if not start:
+            continue  # reported by `spawn`
+        reach = grid.reachable(start)
+        for d in m.of_type("door"):
+            for c in cells_of(d):
+                if grid.walkable(c) and c not in reach:
+                    yield f"{s.describe()} cannot reach {d.describe()} cell {c}"
+        for seat in m.of_type("seat"):
+            around = [n for n in neighbours(seat_cell(seat)) if grid.walkable(n)]
+            if around and not any(n in reach for n in around):
+                yield f"{s.describe()} cannot reach a cell next to {seat.describe()}"
+
+
+@rule("lights")
+def _lights(m: TiledMap) -> Iterator[str]:
+    for o in m.of_type("light"):
+        if not o.is_point:
+            yield f"{o.describe()}: must be a point"
+        radius, intensity = o.prop("radius"), o.prop("intensity")
+        if _type_ok("float", radius) and not (LIGHT_RADIUS[0] < radius <= LIGHT_RADIUS[1]):
+            lo, hi = LIGHT_RADIUS
+            yield f"{o.describe()}: radius {radius} not in ({lo:g}, {hi:g}]"
+        if _type_ok("float", intensity) and not (
+            LIGHT_INTENSITY[0] < intensity <= LIGHT_INTENSITY[1]
+        ):
+            yield f"{o.describe()}: intensity {intensity} not in (0, 1]"
+        if not (0 <= o.x <= m.width * TILE and 0 <= o.y <= m.height * TILE):
+            yield f"{o.describe()}: outside the map"
+
+
+@rule("required")
+def _required(m: TiledMap) -> Iterator[str]:
+    req = REQUIREMENTS.get(m.name)
+    if req is None:
+        return
+    for kind in req.kinds:
+        if not m.of_type(kind):
+            yield f"{m.name} needs a {kind!r} object"
+    targets = [o.prop("target") for o in m.of_type("door")]
+    for t in req.doors:
+        n = targets.count(t)
+        if n != 1:
+            yield f"{m.name} needs exactly one door with target {t!r} (found {n})"
+    slots = [o.prop("slot") for o in m.of_type("nameplate")]
+    for s in req.nameplate_slots:
+        n = slots.count(s)
+        if n != 1:
+            yield f"{m.name} needs exactly one nameplate with slot {s} (found {n})"
+
+
+@rule("size")
+def _size(m: TiledMap) -> Iterator[str]:
+    want = SIZES.get(m.name)
+    if want and (m.width, m.height) != want:
+        yield f"{m.name} is {m.width}x{m.height} tiles; the design says {want[0]}x{want[1]}"

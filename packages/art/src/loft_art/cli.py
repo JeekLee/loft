@@ -1,10 +1,13 @@
 """``loft-art`` command line.
 
-    loft-art build            write every generator output into the repo
-    loft-art build --check    write nothing; exit 1 on missing/different/stale
-                              or renumbered tilesets
+loft-art build            write every generator output into the repo
+loft-art build --check    write nothing; exit 1 on missing/different/stale
+                          or renumbered tilesets
 
-Add new subcommands in ``_parser`` + ``main`` (A5: ``validate-maps``).
+loft-art validate-maps [--maps-dir DIR]
+                          check every maps/*.tmj (rules: loft_art.maps.validate)
+loft-art render-map MAP OUT [--scale N] [--debug]
+                          compose a map into a PNG at OUT (scratch output)
 """
 
 from __future__ import annotations
@@ -40,7 +43,51 @@ def _parser() -> argparse.ArgumentParser:
     b = sub.add_parser("build", help="generate art into the repo")
     b.add_argument("--check", action="store_true", help="write nothing; fail if out of date")
     b.add_argument("--root", type=Path, help="output root (default: the repo root)")
+    vm = sub.add_parser("validate-maps", help="validate every maps/*.tmj")
+    vm.add_argument("--maps-dir", type=Path, help="maps directory (default: <repo>/maps)")
+    rm = sub.add_parser("render-map", help="compose a map into a PNG")
+    rm.add_argument("map", type=Path, help="the .tmj to render")
+    rm.add_argument("out", type=Path, help="PNG to write (only this file is written)")
+    rm.add_argument("--scale", type=int, default=1, help="integer scale (default 1)")
+    rm.add_argument("--debug", action="store_true", help="overlay collision/spawn/door/seat/light")
     return parser
+
+
+def _cmd_validate_maps(args: argparse.Namespace) -> int:
+    from .maps.validate import validate_dir
+
+    maps_dir = (args.maps_dir or find_repo_root() / "maps").resolve()
+    results = validate_dir(maps_dir)
+    if not results:
+        print(f"loft-art: no .tmj maps in {maps_dir}")
+        return 1
+    failed = 0
+    for name, findings in results.items():
+        for f in findings:
+            print(f)
+        if findings:
+            failed += 1
+        else:
+            print(f"ok: {name}")
+    print(f"loft-art: {len(results)} maps, {failed} failed")
+    return 1 if failed else 0
+
+
+def _cmd_render_map(args: argparse.Namespace) -> int:
+    from .maps.render import render_map, write_png
+    from .maps.tmj import MapError, load_map
+
+    if args.scale < 1:
+        print("loft-art: --scale must be >= 1")
+        return 2
+    try:
+        m = load_map(args.map)
+    except MapError as e:
+        print(f"loft-art: {e}")
+        return 1
+    write_png(render_map(m, scale=args.scale, debug=args.debug), args.out)
+    print(f"wrote: {args.out}")
+    return 0
 
 
 def _cmd_build(args: argparse.Namespace) -> int:
@@ -80,6 +127,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "build":
         return _cmd_build(args)
+    if args.command == "validate-maps":
+        return _cmd_validate_maps(args)
+    if args.command == "render-map":
+        return _cmd_render_map(args)
     raise AssertionError(args.command)  # pragma: no cover
 
 
