@@ -6,10 +6,11 @@ import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { useConnectionStore } from "@/entities/connection";
+import { myStudioQueryKey } from "@/entities/studio";
 import { setViewer, type Viewer, viewerQueryKey } from "@/entities/viewer";
 import { createWorld } from "@/entities/world";
 import type { SocketClient, SocketRejection, SocketStatus } from "@/shared/api/realtime";
-import { createIdentityMock, mockViewers } from "@/shared/api/mocks";
+import { createIdentityMock, mockViewers, worldMessages } from "@/shared/api/mocks";
 
 import { useRealtimeConnection } from "./realtime-connection";
 
@@ -197,5 +198,13 @@ describe("useRealtimeConnection: 4409 replaced (another tab took over, R27)", ()
 
     await waitFor(() => expect(socket.disconnect).toHaveBeenCalledTimes(1));
     expect(useConnectionStore.getState().replaced).toBeNull();
+  });
+
+  it("a live StudioNotice refetches the viewer's studio (M4: the home notice cards read it)", async () => {
+    const { queryClient, socket, world } = setup(mockViewers.onboarded());
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    act(() => world.receive(worldMessages.studioNotice({ noticeId: "n1", kind: 1 })));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: myStudioQueryKey });
   });
 });

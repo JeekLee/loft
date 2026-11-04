@@ -9,6 +9,9 @@ import {
   type PositionUpdate,
   type ServerMessage,
   ServerMessageSchema,
+  StudioExitReason,
+  StudioKind,
+  type StudioNoticeKind,
   StudioSlotState,
 } from "@loft/protocol";
 
@@ -57,7 +60,9 @@ export function mockPresence(input: PresenceInput): Omit<Presence, "$typeName" |
   };
 }
 
-const scope = (floorId: string, worldId = MOCK_WORLD_ID) => ({ worldId, floorId, studioId: "" });
+/** A floor scope, or a studio room scope (M4: `studio_id` set, `floor_id` empty) when `studioId` is given. */
+const scope = (floorId: string, worldId = MOCK_WORLD_ID, studioId = "") =>
+  studioId ? { worldId, floorId: "", studioId } : { worldId, floorId, studioId: "" };
 
 const floorInfo = (floorId: string) => ({
   floorId,
@@ -65,30 +70,94 @@ const floorInfo = (floorId: string) => ({
   mapId: floorId === "1" ? "hall-1f" : "floor-template",
 });
 
-type SnapshotInput = { floorId?: string; seq?: number; selfUserId: string; presences: PresenceInput[] };
+/** A studio (M4 `StudioInfo`). Defaults: an open allocated studio in slot 1 of floor 2. */
+export type StudioInput = {
+  studioId: string;
+  name?: string;
+  ownerUserId?: string;
+  locked?: boolean;
+  floorId?: string;
+  slot?: number;
+  kind?: StudioKind;
+};
 
-const snapshotBody = ({ floorId = "1", seq = 0, selfUserId, presences }: SnapshotInput) => ({
-  seq: BigInt(seq),
-  selfUserId,
-  floor: floorInfo(floorId),
-  presences: presences.map(mockPresence),
+export const mockStudio = (input: StudioInput) => ({
+  studioId: input.studioId,
+  name: input.name ?? input.studioId,
+  ownerUserId: input.ownerUserId ?? "",
+  locked: input.locked ?? false,
+  floorId: input.floorId ?? "2",
+  slot: input.slot ?? 1,
+  kind: input.kind ?? StudioKind.ALLOCATED,
 });
 
-/** Floor-scoped broadcast envelope (seq >= 1). `worldId` / `floorId` override the scope (out-of-scope tests). */
-type Broadcast = { seq: number; floorId?: string; worldId?: string };
+/** A door on a floor (M4 `StudioSlot`). EMPTY unless a state is given. */
+export type SlotInput = { slot: number; state?: StudioSlotState; name?: string; studioId?: string; online?: number };
+
+export const mockSlot = (input: SlotInput) => ({
+  slot: input.slot,
+  state: input.state ?? StudioSlotState.EMPTY,
+  name: input.name ?? "",
+  studioId: input.studioId ?? "",
+  online: input.online ?? 0,
+});
+
+/** The four doors of an allocated floor, all empty except the given ones. */
+export const mockFloorSlots = (slots: SlotInput[] = []): ReturnType<typeof mockSlot>[] =>
+  [1, 2, 3, 4].map((slot) => mockSlot(slots.find((s) => s.slot === slot) ?? { slot }));
+
+type SnapshotInput = {
+  floorId?: string;
+  seq?: number;
+  selfUserId: string;
+  presences: PresenceInput[];
+  /** Floor snapshot (above floor 1): the doors that are not empty. */
+  slots?: SlotInput[];
+  /** Room snapshot: the studio (the map becomes "studio", the scope the room). */
+  studio?: StudioInput;
+};
+
+const snapshotBody = ({ floorId = "1", seq = 0, selfUserId, presences, slots, studio }: SnapshotInput) => ({
+  seq: BigInt(seq),
+  selfUserId,
+  floor: studio ? { ...floorInfo(studio.floorId ?? "2"), mapId: "studio" } : floorInfo(floorId),
+  presences: presences.map(mockPresence),
+  // Like the server: an allocated floor always lists its four doors; floor 1 and rooms none.
+  slots: studio || floorId === "1" ? [] : mockFloorSlots(slots),
+  ...(studio ? { studio: mockStudio(studio) } : {}),
+});
+
+/** Scope of a snapshot's direct envelope: the room for a room snapshot, else the floor. */
+const snapshotScope = (input: SnapshotInput) =>
+  input.studio ? scope("", MOCK_WORLD_ID, input.studio.studioId) : scope(input.floorId ?? "1");
+
+/**
+ * Broadcast envelope (seq >= 1): floor-scoped, or room-scoped when `studioId` is set. `worldId` / `floorId`
+ * override the scope (out-of-scope tests).
+ */
+type Broadcast = { seq: number; floorId?: string; worldId?: string; studioId?: string };
 
 /** Init shape of a ServerMessage body (plain objects, as `create` accepts them). */
 type BodyInit = NonNullable<NonNullable<Parameters<typeof create<typeof ServerMessageSchema>>[1]>["body"]>;
 
 const broadcast = (b: Broadcast, body: BodyInit): ServerMessage =>
-  create(ServerMessageSchema, { seq: BigInt(b.seq), scope: scope(b.floorId ?? "1", b.worldId), body });
+  create(ServerMessageSchema, { seq: BigInt(b.seq), scope: scope(b.floorId ?? "1", b.worldId, b.studioId), body });
 
-const direct = (body: BodyInit, floorId = ""): ServerMessage =>
-  create(ServerMessageSchema, { seq: 0n, scope: floorId ? scope(floorId) : undefined, body });
+type EnvelopeScope = ReturnType<typeof scope>;
+
+const direct = (body: BodyInit, at: string | EnvelopeScope = ""): ServerMessage =>
+  create(ServerMessageSchema, {
+    seq: 0n,
+    scope: typeof at === "string" ? (at ? scope(at) : undefined) : at,
+    body,
+  });
+
+/** World-only scope (no floor, no room): FloorsChanged, StudioNotice. */
+const worldScope = () => ({ worldId: MOCK_WORLD_ID, floorId: "", studioId: "" });
 
 export const worldMessages = {
   snapshot: (input: SnapshotInput): ServerMessage =>
-    direct({ case: "snapshot", value: snapshotBody(input) }, input.floorId ?? "1"),
+    direct({ case: "snapshot", value: snapshotBody(input) }, snapshotScope(input)),
 
   floorChanged: (fromFloorId: string, input: SnapshotInput): ServerMessage =>
     direct(
@@ -97,6 +166,49 @@ export const worldMessages = {
         value: { fromFloorId, toFloorId: input.floorId ?? "1", snapshot: snapshotBody(input) },
       },
       input.floorId ?? "1",
+    ),
+
+  /** M4: direct reply to EnterStudio, scope = the room; the room snapshot is the room's seq baseline. */
+  studioEntered: (input: SnapshotInput & { studio: StudioInput }): ServerMessage =>
+    direct({ case: "studioEntered", value: { studio: mockStudio(input.studio), snapshot: snapshotBody(input) } }, snapshotScope(input)),
+
+  /** M4: direct, scope = the floor returned to (its snapshot); `reason` LEFT or CLOSED. */
+  studioExited: (studioId: string, input: SnapshotInput, reason = StudioExitReason.LEFT): ServerMessage =>
+    direct({ case: "studioExited", value: { studioId, reason, snapshot: snapshotBody(input) } }, snapshotScope(input)),
+
+  /** M4: floor-scoped broadcast, a door changed (state, name, head count). */
+  slotUpdated: (b: Broadcast, slot: SlotInput): ServerMessage =>
+    broadcast(b, { case: "studioSlotUpdated", value: { slot: mockSlot(slot) } }),
+
+  /** M4: room-scoped broadcast (`b.studioId`), the studio's name or lock changed. */
+  studioUpdated: (b: Broadcast, studio: StudioInput): ServerMessage =>
+    broadcast(b, { case: "studioUpdated", value: { studio: mockStudio(studio) } }),
+
+  /** M4: world hint (seq 0), the floor list changed. */
+  floorsChanged: (): ServerMessage => direct({ case: "floorsChanged", value: {} }, worldScope()),
+
+  /** M4: direct (seq 0) allocation result for the receiver. */
+  studioNotice: (notice: {
+    noticeId: string;
+    kind: StudioNoticeKind;
+    studioName?: string;
+    reason?: string;
+    floorNumber?: number;
+    slot?: number;
+  }): ServerMessage =>
+    direct(
+      {
+        case: "studioNotice",
+        value: {
+          noticeId: notice.noticeId,
+          kind: notice.kind,
+          studioName: notice.studioName ?? "",
+          reason: notice.reason ?? "",
+          floorNumber: notice.floorNumber ?? 0,
+          slot: notice.slot ?? 0,
+        },
+      },
+      worldScope(),
     ),
 
   positions: (b: Broadcast, positions: Omit<PositionUpdate, "$typeName">[]): ServerMessage =>
@@ -123,15 +235,12 @@ export const worldMessages = {
   sit: (b: Broadcast, userId: string, seatId: string): ServerMessage =>
     broadcast(b, { case: "sitState", value: { userId, seatId } }),
 
-  floorList: (floors: Omit<FloorSummary, "$typeName" | "slots">[]): ServerMessage =>
+  /** Floors above 1 get four doors: the given `slots`, the rest empty. */
+  floorList: (floors: (Omit<FloorSummary, "$typeName" | "slots"> & { slots?: SlotInput[] })[]): ServerMessage =>
     direct({
       case: "floorList",
       value: {
-        floors: floors.map((f) => ({
-          ...f,
-          slots:
-            f.number === 1 ? [] : Array.from({ length: 4 }, () => ({ state: StudioSlotState.EMPTY, name: "" })),
-        })),
+        floors: floors.map(({ slots, ...f }) => ({ ...f, slots: f.number === 1 ? [] : mockFloorSlots(slots) })),
       },
     }),
 

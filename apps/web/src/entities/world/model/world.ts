@@ -7,14 +7,27 @@ import {
   Facing,
   type Presence,
   type ServerMessage,
+  type Scope,
   type Snapshot,
-  type StudioSlotState,
+  StudioExitReason,
+  type StudioInfo,
+  StudioSlotState,
 } from "@loft/protocol";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
-import { isJoinRejection } from "./catalog";
+import { isJoinRejection, STUDIO_CLOSED_NOTICE } from "./catalog";
+import {
+  entryOutcome,
+  parseDoorTarget,
+  type StudioEntry,
+  toSlot,
+  toStudio,
+  type WorldSlot,
+  type WorldStudio,
+  type WorldStudioNotice,
+} from "./studio";
 
 /**
  * Client state of the world (M2): the people on the current floor, their positions, speech bubbles,
@@ -75,7 +88,7 @@ export type ElevatorFloor = {
   floorId: string;
   number: number;
   online: number;
-  slots: { state: StudioSlotState; name: string }[];
+  slots: WorldSlot[];
 };
 
 /** A server error to show once (i18n by `code`). `id` tells repeated errors apart. */
@@ -84,7 +97,14 @@ export type WorldNotice = { id: number; code: string };
 export type WorldState = {
   status: WorldStatus;
   worldId: string | null;
+  /** The map shown: a floor, or inside a studio the room's FloorInfo (map `studio`). */
   floor: WorldFloor | null;
+  /** M4: set while inside a studio (the room scope); null on a floor. */
+  studio: WorldStudio | null;
+  /** M4: the current floor's studio doors by slot number (empty inside a studio and on floor 1). */
+  slots: Readonly<Record<number, WorldSlot>>;
+  /** M4: the EnterStudio in progress (password dialog included). */
+  entry: StudioEntry | null;
   selfUserId: string | null;
   /** Last applied floor seq (the Snapshot's seq right after a Snapshot). */
   seq: bigint;
@@ -155,6 +175,19 @@ export type World = {
   openElevator(): boolean;
   closeElevator(): void;
   rideElevator(floorId: string): void;
+  /**
+   * M4: a studio door was used (E, click/tap, hint): `studio:<n>` enters the studio in that slot (an empty
+   * slot only says so), `public-studio:<n>` enters `public-<n>`, `exit` leaves the studio.
+   */
+  useDoor(target: string): void;
+  /** M4: sends EnterStudio (`password` only for a locked studio); false offline. */
+  enterStudio(studioId: string, password?: string): boolean;
+  /** M4: closes the password dialog / forgets the entry attempt. */
+  cancelStudioEntry(): void;
+  /** M4: sends LeaveStudio (at the exit door); false offline. */
+  leaveStudio(): boolean;
+  /** M4: live StudioNotice listener (e.g. to refetch the viewer's studio); returns an unsubscribe function. */
+  onStudioNotice(listener: (notice: WorldStudioNotice) => void): () => void;
   dismissNotice(id: number): void;
   /** Cancels pending timers and forgets everything. */
   dispose(): void;
@@ -164,6 +197,9 @@ const initialState = (): WorldState => ({
   status: "idle",
   worldId: null,
   floor: null,
+  studio: null,
+  slots: {},
+  entry: null,
   selfUserId: null,
   seq: 0n,
   people: {},
@@ -219,6 +255,17 @@ type Body = ServerMessage["body"];
 type BodyCase = NonNullable<Body["case"]>;
 type Handlers = { [K in BodyCase]: (value: Extract<Body, { case: K }>["value"], message: ServerMessage) => void };
 
+/** Floor (or room) the state is in, as a comparable key. */
+const scopeKeyOf = (floorId: string | undefined, studio: WorldStudio | null) =>
+  studio ? `studio:${studio.studioId}` : floorId === undefined ? undefined : `floor:${floorId}`;
+
+/** Whether an envelope scope is the current floor (no studio) or the current room (studio id, no floor). */
+const inCurrentScope = (scope: Scope | undefined, s: Pick<WorldState, "worldId" | "floor" | "studio">): boolean => {
+  if (scope?.worldId !== s.worldId || s.floor === null) return false;
+  if (s.studio) return scope.studioId === s.studio.studioId && scope.floorId === "";
+  return scope.floorId === s.floor.floorId && scope.studioId === "";
+};
+
 export function createWorld(options: WorldOptions): World {
   const { now, schedule = defaultSchedule } = options;
   const store = createStore<WorldState>()(initialState);
@@ -233,6 +280,7 @@ export function createWorld(options: WorldOptions): World {
     cancelResyncRetry?.();
     cancelResyncRetry = null;
   }
+  const noticeListeners = new Set<(notice: WorldStudioNotice) => void>();
   const bubbleTimers = new Map<string, () => void>();
   const emoteTimers = new Map<string, () => void>();
 
@@ -251,15 +299,21 @@ export function createWorld(options: WorldOptions): World {
 
   const notify = (code: string) => setState({ notice: { id: nextId++, code } });
 
-  const applySnapshot = (snapshot: Snapshot | undefined, message: ServerMessage, viaElevator: boolean) => {
+  /**
+   * `moved` = FloorChanged / StudioEntered / StudioExited (always a new place). `info` = the StudioEntered's own
+   * StudioInfo (else the snapshot's `studio`, set only in a room snapshot).
+   */
+  const applySnapshot = (snapshot: Snapshot | undefined, message: ServerMessage, moved: boolean, info?: StudioInfo) => {
     if (!snapshot?.floor) {
       recordClientEvent("world_snapshot_invalid");
       return;
     }
     cancelResync();
-    // A Snapshot of another floor without FloorChanged (re-join after the grace period) is a floor change too.
-    const previousFloorId = getState().floor?.floorId;
-    const floorChanged = viaElevator || (previousFloorId !== undefined && previousFloorId !== snapshot.floor.floorId);
+    const studioInfo = info ?? snapshot.studio;
+    const studio = studioInfo ? toStudio(studioInfo) : null;
+    // A Snapshot of another floor or room without FloorChanged (re-join after the grace period) is a move too.
+    const previousKey = scopeKeyOf(getState().floor?.floorId, getState().studio);
+    const floorChanged = moved || (previousKey !== undefined && previousKey !== scopeKeyOf(snapshot.floor.floorId, studio));
     const people: Record<string, WorldPerson> = {};
     const positions: Record<string, WorldPosition> = {};
     for (const presence of snapshot.presences) {
@@ -276,6 +330,8 @@ export function createWorld(options: WorldOptions): World {
       status: "joined",
       worldId: message.scope?.worldId ?? previous.worldId,
       floor: { floorId: snapshot.floor.floorId, number: snapshot.floor.number, mapId: snapshot.floor.mapId },
+      studio,
+      slots: Object.fromEntries(snapshot.slots.map((slot) => [slot.slot, toSlot(slot)])),
       selfUserId: snapshot.selfUserId,
       seq: snapshot.seq,
       people,
@@ -287,6 +343,7 @@ export function createWorld(options: WorldOptions): World {
     });
     recordClientEvent(floorChanged ? "world_floor_changed" : "world_snapshot", {
       floorId: snapshot.floor.floorId,
+      studioId: studio?.studioId ?? "",
       seq: String(snapshot.seq),
       presences: snapshot.presences.length,
     });
@@ -333,6 +390,14 @@ export function createWorld(options: WorldOptions): World {
     voiceAudibleSet: () => {},
     error: (error) => {
       const s = getState();
+      if (s.entry?.pending) {
+        // The only replies an EnterStudio gets are StudioEntered or an Error (client.proto).
+        const outcome = entryOutcome(error.code, s.entry);
+        recordClientEvent("world_studio_entry_refused", { code: error.code, studioId: s.entry.studioId });
+        if (outcome === "ask") return setState({ entry: { ...s.entry, pending: false, askPassword: true, error: null } });
+        if (outcome === "dialog") return setState({ entry: { ...s.entry, pending: false, error: error.code } });
+        setState({ entry: null });
+      }
       if (s.status === "joining" && isJoinRejection(error.code)) setState({ status: "rejected" });
       // Any error ends a pending ride (the elevator errors are the only replies a UseElevator can get
       // besides FloorChanged); the dialog stays open so another floor can be chosen.
@@ -353,7 +418,7 @@ export function createWorld(options: WorldOptions): World {
             floorId: f.floorId,
             number: f.number,
             online: f.online,
-            slots: f.slots.map((slot) => ({ state: slot.state, name: slot.name })),
+            slots: f.slots.map(toSlot),
           })),
         },
       });
@@ -432,14 +497,52 @@ export function createWorld(options: WorldOptions): World {
         EMOTE_DURATION_MS,
       );
     },
-    // M4 studio messages: handled in S6. Until then a sequenced one still advances the seq (admit) and is ignored.
-    studioEntered: () => {},
-    studioExited: () => {},
-    studioSlotUpdated: () => {},
-    studioUpdated: () => {},
-    floorsChanged: () => {},
-    studioNotice: () => {},
+    studioEntered: (entered, message) => {
+      setState({ entry: null });
+      applySnapshot(entered.snapshot, message, true, entered.studio);
+    },
+    studioExited: (exited, message) => {
+      setState({ entry: null });
+      applySnapshot(exited.snapshot, message, true);
+      if (exited.reason === StudioExitReason.CLOSED) notify(STUDIO_CLOSED_NOTICE);
+    },
+    studioSlotUpdated: (updated) => {
+      const slot = updated.slot;
+      if (!slot || getState().studio !== null) return;
+      setState({ slots: { ...getState().slots, [slot.slot]: toSlot(slot) } });
+    },
+    studioUpdated: (updated) => {
+      const { studio } = getState();
+      if (!updated.studio || studio?.studioId !== updated.studio.studioId) return;
+      setState({ studio: toStudio(updated.studio) });
+    },
+    floorsChanged: () => {
+      if (getState().elevator.open) sendBody({ case: "listFloors", value: {} });
+    },
+    studioNotice: (notice) => {
+      const value: WorldStudioNotice = {
+        noticeId: notice.noticeId,
+        kind: notice.kind,
+        studioName: notice.studioName,
+        reason: notice.reason,
+        floorNumber: notice.floorNumber,
+        slot: notice.slot,
+      };
+      for (const listener of [...noticeListeners]) listener(value);
+    },
   };
+
+  const newEntry = (studioId: string): StudioEntry => ({ studioId, name: "", pending: true, askPassword: false, error: null });
+  /** The password is sent only to the server, never recorded. */
+  const sendEnter = (studioId: string, password: string) => sendBody({ case: "enterStudio", value: { studioId, password } });
+
+  const enterStudio = (studioId: string, password: string): boolean => {
+    if (!sendEnter(studioId, password)) return false;
+    const previous = getState().entry;
+    setState({ entry: previous?.studioId === studioId ? { ...previous, pending: true, error: null } : newEntry(studioId) });
+    return true;
+  };
+  const leaveStudio = () => sendBody({ case: "leaveStudio", value: {} });
 
   const requestSnapshot = (reason: string, data: Record<string, unknown>) => {
     recordClientEvent(reason, data);
@@ -463,14 +566,18 @@ export function createWorld(options: WorldOptions): World {
     const s = getState();
     if (s.floor === null || (s.status !== "joined" && s.status !== "resyncing")) return false;
     const scope = message.scope;
-    if (scope?.worldId !== s.worldId || scope.floorId !== s.floor.floorId) {
+    if (!inCurrentScope(scope, s)) {
       // R16: during a ride the new floor's PresenceJoined (the mover's own) comes before FloorChanged;
-      // the embedded Snapshot covers it, so it is expected, not a scope bug.
-      if (scope?.worldId === s.worldId && scope?.floorId === s.elevator.riding) return false;
+      // the embedded Snapshot covers it, so it is expected, not a scope bug. The same for the room's events
+      // before StudioEntered, and the floor's (the studio's door floor) before StudioExited.
+      if (scope?.worldId === s.worldId && scope?.floorId === s.elevator.riding && !scope.studioId) return false;
+      if (scope?.worldId === s.worldId && scope.studioId !== "" && scope.studioId === s.entry?.studioId) return false;
+      if (scope?.worldId === s.worldId && s.studio && !scope.studioId && scope.floorId === s.studio.floorId) return false;
       recordClientEvent("world_event_out_of_scope", {
         case: message.body.case,
         worldId: scope?.worldId,
         floorId: scope?.floorId,
+        studioId: scope?.studioId,
       });
       return false;
     }
@@ -495,6 +602,18 @@ export function createWorld(options: WorldOptions): World {
     const body = message.body;
     if (body.case === undefined) return;
     if (message.seq !== 0n && !admit(message)) return;
+    // Unsequenced bubbles and emotes (R12) still belong to one floor or room.
+    if (message.seq === 0n && (body.case === "chatBubble" || body.case === "emote") && message.scope) {
+      const s = getState();
+      if (!inCurrentScope(message.scope, s)) {
+        recordClientEvent("world_event_out_of_scope", {
+          case: body.case,
+          floorId: message.scope.floorId,
+          studioId: message.scope.studioId,
+        });
+        return;
+      }
+    }
     (handlers[body.case] as (value: unknown, message: ServerMessage) => void)(body.value, message);
   };
 
@@ -510,7 +629,7 @@ export function createWorld(options: WorldOptions): World {
     disconnected() {
       send = null;
       cancelResync();
-      setState({ status: "offline", elevator: { open: false, floors: null, riding: null } });
+      setState({ status: "offline", elevator: { open: false, floors: null, riding: null }, entry: null });
     },
     receive,
     sendChat(text) {
@@ -547,10 +666,39 @@ export function createWorld(options: WorldOptions): World {
       if (elevator.riding !== null) return;
       if (sendBody({ case: "useElevator", value: { floorId } })) setState({ elevator: { ...elevator, riding: floorId } });
     },
+    useDoor(target) {
+      const door = parseDoorTarget(target);
+      const s = getState();
+      if (!door || s.entry?.pending) return;
+      if (door.kind === "exit") {
+        leaveStudio();
+        return;
+      }
+      if (door.kind === "public") {
+        enterStudio(door.studioId, "");
+        return;
+      }
+      const slot = s.slots[door.slot];
+      if (!slot || slot.studioId === "" || (slot.state !== StudioSlotState.OCCUPIED && slot.state !== StudioSlotState.LOCKED)) {
+        notify("STU-005");
+        return;
+      }
+      if (sendEnter(slot.studioId, "")) setState({ entry: { ...newEntry(slot.studioId), name: slot.name } });
+    },
+    enterStudio: (studioId, password = "") => enterStudio(studioId, password),
+    cancelStudioEntry() {
+      setState({ entry: null });
+    },
+    leaveStudio: () => leaveStudio(),
+    onStudioNotice(listener) {
+      noticeListeners.add(listener);
+      return () => noticeListeners.delete(listener);
+    },
     dismissNotice(id) {
       if (getState().notice?.id === id) setState({ notice: null });
     },
     dispose() {
+      noticeListeners.clear();
       clearTimers();
       cancelResync();
       send = null;
