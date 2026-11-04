@@ -40,6 +40,31 @@ class ErrorCodeTest {
     }
 
     @Test
+    void creatorMapsTooManyRequests() {
+        ErrorCode limited = new ErrorCode() {
+            @Override
+            public String code() {
+                return "TST-429";
+            }
+
+            @Override
+            public String message() {
+                return "Slow down";
+            }
+
+            @Override
+            public ErrorType type() {
+                return ErrorType.TOO_MANY_REQUESTS;
+            }
+        };
+
+        assertThat(ErrorType.TOO_MANY_REQUESTS.status()).isEqualTo(429);
+        assertThat(ExceptionCreator.create(limited)).isInstanceOf(TooManyRequestsException.class);
+        assertThat(ExceptionCreator.create(limited, new IllegalStateException()))
+                .isInstanceOf(TooManyRequestsException.class);
+    }
+
+    @Test
     void allCodesMatchFormat() {
         for (CommonErrorCode code : CommonErrorCode.values()) {
             assertThat(code.code()).matches(CODE_FORMAT);
