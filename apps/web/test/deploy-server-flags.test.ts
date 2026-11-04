@@ -1,0 +1,18 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+const script = fileURLToPath(new URL("../../../infra/scripts/test/server-flags.test.sh", import.meta.url));
+
+/**
+ * deploy.sh reads the running server's feature flags over ssh (M4 final fix, re-review N1). The shell test runs the
+ * sourced helper against a fake ssh that re-splits the command like a remote shell and a fake docker that only accepts
+ * the exact template, so a template sent as separate ssh words fails here instead of in a production deploy.
+ */
+describe("deploy server flags (infra/scripts/lib/server-flags.sh)", () => {
+  it("passes the shell test", () => {
+    const out = execFileSync("bash", [script], { encoding: "utf8" });
+    expect(out).toContain("server-flags: all checks passed");
+  });
+});
