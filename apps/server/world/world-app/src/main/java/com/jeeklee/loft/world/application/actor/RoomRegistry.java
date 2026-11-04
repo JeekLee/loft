@@ -6,6 +6,7 @@ import com.jeeklee.loft.world.application.port.OccupancyFeed;
 import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.application.port.RoomMembership;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,12 +41,14 @@ final class RoomRegistry implements RoomMembership, AudienceDirectory {
     private final Map<String, Long> lastSeqs = new HashMap<>();
 
     private final Executor occupancyEvents;
+    private final FloorId hallFloor;
     private final List<OccupancyFeed.OccupancyListener> listeners = new CopyOnWriteArrayList<>();
 
     private volatile Copy published = Copy.EMPTY;
 
-    RoomRegistry(Executor occupancyEvents) {
+    RoomRegistry(Executor occupancyEvents, FloorId hallFloor) {
         this.occupancyEvents = occupancyEvents;
+        this.hallFloor = hallFloor;
     }
 
     /** The seq a room reopening now starts from (0 for a studio never opened). */
@@ -112,6 +115,11 @@ final class RoomRegistry implements RoomMembership, AudienceDirectory {
     @Override
     public Set<ParticipantId> members(AudienceSpace space) {
         return published.members().getOrDefault(space, Set.of());
+    }
+
+    @Override
+    public FloorId hallFloor() {
+        return hallFloor;
     }
 
     @Override

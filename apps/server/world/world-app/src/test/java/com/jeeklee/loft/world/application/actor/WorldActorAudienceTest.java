@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
  */
 class WorldActorAudienceTest extends WorldActorTestBase {
 
-    private static final AudienceSpace HALL = new AudienceSpace.Hall(FLOOR_1);
+    private static final AudienceSpace HALL = AudienceSpace.HALL;
     private static final AudienceSpace PUBLIC_2 = new AudienceSpace.Room(new RoomId("public-2"));
 
     private final List<String> occupancy = new ArrayList<>();
@@ -48,6 +48,7 @@ class WorldActorAudienceTest extends WorldActorTestBase {
         join(2, "b");
 
         assertThat(actor.audience().spaceOf(user(1))).contains(HALL);
+        assertThat(actor.audience().hallFloor()).isEqualTo(FLOOR_1);
         assertThat(actor.audience().members(HALL)).containsExactlyInAnyOrder(user(1), user(2));
         assertThat(actor.audience().connections(HALL)).containsExactlyInAnyOrder(conn("a"), conn("b"));
         assertThat(occupancy).containsExactly("hall+");

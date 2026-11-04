@@ -171,7 +171,7 @@ public final class WorldActor {
             Executor mailbox,
             WorldMetrics metrics,
             Executor occupancyEvents) {
-        this.roomRegistry = new RoomRegistry(occupancyEvents);
+        this.roomRegistry = new RoomRegistry(occupancyEvents, maps.hall().id());
         this.metrics = metrics;
         this.settings = settings;
         this.outbox = outbox;
@@ -1033,8 +1033,7 @@ public final class WorldActor {
         Map<ParticipantId, ConnectionId> live = new HashMap<>();
         FloorState hall = floors.get(maps.hall().id());
         if (hall != null) {
-            AudienceSpace.Hall space = new AudienceSpace.Hall(hall.map.id());
-            hall.members.forEach((id, member) -> spaces.put(id, space));
+            hall.members.forEach((id, member) -> spaces.put(id, AudienceSpace.HALL));
         }
         for (FloorState room : rooms.values()) {
             AudienceSpace.Room space = new AudienceSpace.Room(Objects.requireNonNull(room.room));

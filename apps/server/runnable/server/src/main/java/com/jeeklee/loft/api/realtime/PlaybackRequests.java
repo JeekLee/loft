@@ -33,7 +33,12 @@ import org.springframework.web.socket.WebSocketSession;
  * copy that already had this socket, and {@code stateOf} returns that state or a newer one, so nothing is missed.
  *
  * <p>Ruling R19: a request that cannot be served (flag off, nowhere with music, a channel closed by a revoke) gets the
- * EMPTY state, never an Error.
+ * EMPTY state, never an Error. Ruling R37: so does a request or baseline push whose state cannot be read (a database
+ * error on a channel's first look): an answer, never silence; the client asks again on its own triggers.
+ *
+ * <p>Flood control (Ruling R37, review P6 M1): a RequestPlayback frame spends the socket's existing inbound budget
+ * ({@link WorldGateway#admit}, which the handler calls for every frame before decoding) like any other command; there
+ * is no separate limiter.
  */
 @Slf4j
 @Component
@@ -69,7 +74,7 @@ public class PlaybackRequests implements DisposableBean {
         ParticipantId user = new ParticipantId(userId.value());
         submit(connection, () -> {
             Optional<ChannelId> channel = world.audience().spaceOf(user).map(PlaybackPushes::channelOf);
-            ServerMessage state = channel.map(this::stateOf).orElse(null);
+            ServerMessage state = channel.map(c -> stateOrEmpty(c, connection)).orElse(null);
             if (state == null) {
                 log.debug("RequestPlayback from {} where no music plays; replying with the empty state", connection);
             }
@@ -83,7 +88,7 @@ public class PlaybackRequests implements DisposableBean {
                 .spaceOf(user)
                 .map(PlaybackPushes::channelOf)
                 .ifPresent(channel -> submit(connection, () -> {
-                    ServerMessage state = stateOf(channel);
+                    ServerMessage state = stateOrEmpty(channel, connection);
                     if (state != null) {
                         world.outbound().direct(connection, state);
                     }
@@ -99,6 +104,19 @@ public class PlaybackRequests implements DisposableBean {
                 return null;
             }
             throw e;
+        }
+    }
+
+    /**
+     * {@link #stateOf}, or the EMPTY state when it cannot be read (Ruling R37: never silence); null for a closed
+     * channel.
+     */
+    private @Nullable ServerMessage stateOrEmpty(ChannelId channel, ConnectionId connection) {
+        try {
+            return stateOf(channel);
+        } catch (RuntimeException e) {
+            log.warn("Could not read the playback state of {} for {}; sending the empty state", channel, connection, e);
+            return ServerMessages.emptyPlayback();
         }
     }
 
