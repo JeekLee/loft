@@ -1,0 +1,99 @@
+import net.ltgt.gradle.errorprone.CheckSeverity
+import net.ltgt.gradle.errorprone.errorprone
+
+plugins {
+    java
+    id("io.spring.dependency-management")
+    id("com.diffplug.spotless")
+    id("net.ltgt.errorprone")
+}
+
+group = "dev.jeeklee.loft"
+version = "0.0.1-SNAPSHOT"
+
+val libs = the<VersionCatalogsExtension>().named("libs")
+fun lib(alias: String) = libs.findLibrary(alias).get()
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Imported as a BOM (not a platform dependency) so loft.layer-exclusions can exclude
+// org.springframework.boot without losing version alignment.
+dependencyManagement {
+    imports {
+        mavenBom(lib("spring-boot-bom").get().toString())
+    }
+}
+
+dependencies {
+    compileOnly(lib("lombok"))
+    annotationProcessor(lib("lombok"))
+    testCompileOnly(lib("lombok"))
+    testAnnotationProcessor(lib("lombok"))
+
+    implementation(lib("jspecify"))
+
+    errorprone(lib("errorprone-core"))
+    errorprone(lib("nullaway"))
+
+    testImplementation(lib("junit-jupiter"))
+    testImplementation(lib("assertj-core"))
+    testRuntimeOnly(lib("junit-platform-launcher"))
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    options.compilerArgs.add("-parameters")
+    options.errorprone {
+        check("NullAway", CheckSeverity.ERROR)
+        option("NullAway:AnnotatedPackages", "dev.jeeklee.loft")
+        // Tests use mocks and partially-built fixtures; NullAway guards production code only.
+        if (name.contains("Test")) {
+            check("NullAway", CheckSeverity.OFF)
+        }
+    }
+}
+
+spotless {
+    java {
+        palantirJavaFormat(libs.findVersion("palantir-java-format").get().requiredVersion)
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+}
+
+tasks.named<Test>("test") {
+    useJUnitPlatform {
+        excludeTags("integration")
+    }
+}
+
+val integrationTest = tasks.register<Test>("integrationTest") {
+    description = "Runs tests tagged 'integration' (needs Docker)."
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    val testSourceSet = sourceSets["test"]
+    testClassesDirs = testSourceSet.output.classesDirs
+    classpath = testSourceSet.runtimeClasspath
+    useJUnitPlatform {
+        includeTags("integration")
+    }
+    // A module may have unit tests but no integration tests yet.
+    failOnNoDiscoveredTests = false
+    shouldRunAfter(tasks.named("test"))
+}
+
+tasks.named("check") {
+    dependsOn(tasks.named("test"), integrationTest)
+}
