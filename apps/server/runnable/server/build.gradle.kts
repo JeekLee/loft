@@ -29,6 +29,9 @@ dependencies {
     implementation(project(":voice:voice-app"))
     // Playback (M5): queues, the hall playlist and the timeline; brings playback-infra at runtime only (ADR-0011).
     implementation(project(":playback:playback-api"))
+    // mp3 uploads (M5 P2): /api/uploads, /api/me/uploads, the local store's signed reads; brings upload-infra at
+    // runtime only.
+    implementation(project(":upload:upload-api"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":protocol"))
 
@@ -48,6 +51,9 @@ dependencies {
     testImplementation(project(":studio:studio-app"))
     // Playback ITs (PlaybackChannelRepositoryIT, QueueServiceIT) drive the engine and services directly.
     testImplementation(project(":playback:playback-app"))
+    // Upload ITs seed rows and race uploads through upload-app's service, with generated mp3s (no binaries).
+    testImplementation(project(":upload:upload-app"))
+    testImplementation(testFixtures(project(":upload:upload-app")))
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.security.test)
     testImplementation(libs.spring.boot.testcontainers)

@@ -31,7 +31,7 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
  * <ul>
  *   <li>Public: {@code /actuator/health/**}, the OAuth2 endpoints {@code /oauth2/**}, {@code /login/oauth2/**},
  *       {@code /error}; under {@code dev} also the rest of {@code /actuator/**} (denied otherwise); under {@code
- *       dev}/{@code e2e} also {@code POST /api/dev/login}. Everything else, {@code /api/**} and {@code /ws}
+ *       dev}/{@code e2e} also {@code POST /api/dev/login}; {@code GET /api/storage/local/**} (signed upload reads, M5). Everything else, {@code /api/**} and {@code /ws}
  *       included, needs a login; under {@code dev} the springdoc paths ({@code /v3/api-docs}, {@code
  *       /swagger-ui}) are public too (springdoc is off elsewhere). SPA screens are static files
  *       served by nginx and are guarded client-side (R8).
@@ -107,6 +107,12 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.POST, "/api/dev/login")
                                 .permitAll();
                     }
+                    // The local object store's signed read URLs (M5 upload, loft.storage.kind=local): authorised by the
+                    // URL's HMAC signature alone, since an <audio> element fetches them. The controller exists only
+                    // while loft.features.playback is on; otherwise this path is a 404 for anyone.
+                    authorize
+                            .requestMatchers(HttpMethod.GET, "/api/storage/local/**")
+                            .permitAll();
                     // Admin screens (M4 studio-api, M3 moderation): session ROLE_ADMIN and the stored role (KI-005).
                     authorize.requestMatchers("/api/admin/**").access(new CurrentAdminAuthorizationManager(users));
                     authorize.anyRequest().authenticated();

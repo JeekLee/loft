@@ -57,7 +57,7 @@
   | `world` | `WLD` |
   | `studio` | `STU` |
   | `playback` | `PLY` (M5 가 확정, 초안 `PLB` 대신) |
-  | `media` | `MED` |
+  | `upload` | `UPL` |
   | `voice` | `VOC` |
   | `moderation` | `MOD` |
   | `admin` | `ADM` |
@@ -71,6 +71,7 @@
   | `COM-403` | 403 | 권한 없음 | CSRF 토큰 누락·불일치, 로그인한 사용자의 권한 부족 |
   | `COM-404` | 404 | 없는 경로·자원 | 로그인한 사용자의 운영 `/v3/api-docs`·`POST /api/dev/login`, 음성 플래그(`loft.features.voice`)가 꺼졌을 때 `/api/voice/token`·`/api/me/blocks/**`·`/api/reports`·`/api/admin/reports` |
   | `COM-409` | 409 | 현재 상태와 충돌. **재시도하면 풀릴 수 있는 동시성 충돌**에 쓴다 | 같은 사용자의 동시 저장(낙관적 잠금 `@Version`), 닉네임 태그 배정이 재시도 뒤에도 충돌. 로그인 중이면 `/login?error=server_error`(KI-007) |
+  | `COM-413` | 413 | 요청 본문이 서버의 multipart 한도(파일 21MB, 요청 24MB)를 넘음. 업로드 본문 하나가 20MB 를 넘는 것은 `UPL-002` | `POST /api/uploads`, `PUT /api/uploads/{id}/cover` |
   | `COM-429` | 429 | 속도 제한(사용자 단위 슬라이딩 윈도, 판정 R11). 429 의 유일한 공통 코드(작업실 비밀번호 시도 초과는 studio 의 `STU-004`, `Retry-After` 없음). `Retry-After` 헤더(초, 올림)를 함께 보낸다. 어노테이션 `@RateLimited(key, permits, windowSeconds)`, 같은 `key` 는 한 예산을 나눠 쓴다 | `PUT /api/me/nickname` 5/분, `PUT /api/me/avatar` 20/분, `PUT`·`DELETE /api/me/blocks/{userId}` 합쳐 20/분, `POST /api/reports` 5/10분, `POST /api/voice/token` 10/분 |
   | `COM-500` | 500 | 예상하지 못한 서버 오류(내부 메시지 노출 없음) | 전역 |
   | `IDN-001` | 400 | 닉네임 형식 오류(길이 2–12, 허용 문자) | `PUT /api/me/nickname`, `POST /api/dev/login` |
@@ -124,12 +125,21 @@
   | `PLY-011` | 503 | YouTube 정보 서버에 닿지 못함(3초 시간 제한, 5xx, 키·할당량 거절) | 큐에 YouTube 추가 |
   | `PLY-012` | 400 | 홀 플레이리스트에 업로드 mp3 가 아닌 곡 | 홀에 추가 |
   | `PLY-013` | 404 | 업로드를 찾을 수 없어요(없는 업로드 또는 남의 업로드, 판정 R26) | 큐·홀에 업로드 추가 |
+  | `UPL-001` | 400 | mp3 가 아니다(ID3 태그 뒤에 MPEG Layer III 프레임 헤더 두 개가 이어지지 않음) | `POST /api/uploads` |
+  | `UPL-002` | 413 | mp3 가 20MB(20 × 1024 × 1024 바이트)를 넘음(넘는 순간 읽기를 멈춘다) | `POST /api/uploads` |
+  | `UPL-003` | 409 | 1인 용량 200MB(mp3 + 커버 바이트 합)를 넘음. 같은 사람의 동시 업로드도 사용자별 잠금으로 막는다 | `POST /api/uploads`, `PUT /api/uploads/{id}/cover` |
+  | `UPL-004` | 404 | 없는 업로드(남의 업로드, UUID 가 아닌 id 포함) | `PATCH`·`DELETE /api/uploads/{id}`, `PUT /api/uploads/{id}/cover`, `GET /api/uploads/{id}/lyrics` |
+  | `UPL-005` | 400 | 가사가 10,000 코드 포인트를 넘거나, LRC 인데 시간 표시(`[mm:ss.xx]`) 줄이 하나도 없음 | 업로드, `PATCH /api/uploads/{id}` |
+  | `UPL-006` | 400 | 제목이 앞뒤 공백 제거 후 1–100 코드 포인트가 아님(ID3·파일 이름에서 온 제목은 100자로 자른다) | 업로드, `PATCH /api/uploads/{id}` |
+  | `UPL-007` | 400 | 커버가 jpg/png/webp(바이트로 판정)가 아니거나 2MB 초과 | 업로드, `PUT /api/uploads/{id}/cover` |
+  | `UPL-008` | 503 | 저장소 오류(다시 시도). DB 행은 남지 않는다 | 업로드, 커버 바꾸기, 읽기 URL 서명 |
 
 - identity 용어: 계정 `User`(`UserId`, UUID v7 문자열), 역할 `Role`(`USER`, `ADMIN`), 닉네임 `Nickname` = 이름 `NicknameName`(정규화 값 `value()`, 비교 키 `key()`) + 태그 `NicknameTag`(4자리 `0000`–`9999`), 표기 `display` = `이름#1234`. 웹에서 로그인한 사람은 `viewer`(`entities/viewer`), 전체 표기 컴포넌트는 `DisplayName`. 온보딩 = 첫 로그인 뒤 닉네임, 그다음 아바타를 정하는 것(`OnboardingStep` `NICKNAME` → `AVATAR` → `COMPLETE`, 둘 다 끝나면 `onboarded()`). 아바타 외형 `AvatarAppearance`(축 `skin`, `hairStyle`, `hairColor`, `outfit`, `accessory`, id 는 매니페스트 문자열).
 - studio 용어: 작업실 `Studio`(`StudioId`: 분양마다 새 UUID v7 문자열, 공개 작업실은 고정 `public-1`·`public-2`), 종류 `StudioKind`(`PUBLIC`, `ALLOCATED`), 상태 `StudioStatus`(`ALLOCATED` = 쓰는 중(공개 작업실 포함), `REVOKED` 회수, `RETURNED` 반납), 신청 `StudioApplication`(`ApplicationId`, `ApplicationStatus` `PENDING`→`APPROVED`|`REJECTED`), 알림 `StudioNotice`(`NoticeId`, `NoticeKind` `APPROVED`·`REJECTED`·`REVOKED`), 층 `FloorNumber`(1층은 고정, 분양 층은 2층부터), 칸 `SlotNumber`(1–4), 위치 `FloorSlot`(예: "3층 2호"), 값 `StudioName`·`StudioIntro`·`Reason`·`StudioPassword`(평문, `toString` 가림), 잠금 판(版) `lockVersion`(잠금·풀기·회수·반납마다 1 증가, 들어가기 허가가 맞춰 보는 값). studio 쪽 사용자 id 는 `MemberId`(identity `UserId` 의 문자열 값; studio-domain 은 identity 타입을 import 하지 않는다). 목록 갱신 이벤트 `StudioRenamed`, `StudioLockChanged`.
 - moderation 용어: 차단 `Block`(차단한 사람 `blocker`, 차단당한 사람 `blocked`, 양방향 쌍 `BlockedPair`), 신고 `Report`(`ReportId`, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 `detail`, 맥락 `ReportContext`), moderation 쪽 사용자 id `MemberId`. 이벤트 `UserBlocked`, `UserUnblocked`. 기능 플래그 `loft.features.voice`(판정 R17).
 - voice 용어: LiveKit 방 `VoiceRoom`(건물 하나 = 방 하나, 이름 `loft-<worldId>` = `loft-loft`), 참가자 `VoiceParticipant`(identity = `UserId` 문자열 = 월드 `ParticipantId`, name = 닉네임 이름, 태그 없음), 입장 토큰 `VoiceToken`(`{token, url}`). 기능 플래그는 `loft.features.<name>`(`loft.features.voice`), LiveKit 설정은 `loft.voice.livekit.*`(env `LOFT_VOICE_LIVEKIT_*`), 메트릭 `loft.voice.livekit.calls{call,outcome}`.
 - playback 용어: 채널 `ChannelId`(`studio:<studioId>` 또는 `hall`, 2층 이상 복도는 채널 없음), 종류 `ChannelKind`(`QUEUE` 작업실: 재생한 곡을 지움 / `PLAYLIST` 홀: 커서가 돌고 끝나면 처음으로), 채널 저장 상태 `PlaybackChannel`(애그리거트: 설정 + 곡 목록), 큐 항목 `QueueItem`(`ItemId` UUID v7, `position`, 출처 `ItemSource` `YOUTUBE`·`UPLOAD`, `sourceRef`, 추가한 사람 이름 스냅샷 `addedByName`, `perform`), 청중 딜레이 `ListenerDelay`(D, 400–1500ms 50 단위, 기본 500), 곡 길이 `SongDuration`(1초–20분), 영상 id `VideoId`, 메모리 타임라인 `Timeline`(`IDLE`/지금 곡 `NowPlaying(itemId, startedAtMs, durationMs, delayMs)`, 전이 결과 `Transition`), 상태 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터), playback 쪽 사용자 id `MemberId`, 업로드 id `UploadId`. 기능 플래그 `loft.features.playback`(판정 R16), YouTube 설정 `loft.playback.youtube.*`(키 env `LOFT_YOUTUBE_API_KEY`).
+- upload 용어: 업로드 `Upload`(`UploadId` UUID v7 문자열, 주인 `MemberId` = identity `UserId` 값), 제목 `UploadTitle`, 가사 `Lyrics`(종류 `LyricsKind` `NONE`·`TEXT`·`LRC`), 커버 `Cover`(`CoverFormat` `JPEG`·`PNG`·`WEBP`), 길이·인코더 지연 `AudioFacts`, 용량 `StorageQuota`. 객체 키 `uploads/<ownerId>/<uploadId>.mp3`, `covers/<uploadId>.<jpg|png|webp>`. 객체 저장소 포트 `ObjectStore`(`loft.storage.kind` = `local`·`oci`), 읽기 URL `ReadUrl`(URL + 만료 시각). 지운 업로드 이벤트 `UploadDeleted`.
 - enum 은 `EnumType.STRING` 으로만 저장한다.
 
 **프로토콜**

@@ -314,6 +314,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My uploads, newest first, with my storage use */
+        get: operations["listMyUploads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports": {
         parameters: {
             query?: never;
@@ -342,6 +359,81 @@ export interface paths {
         put?: never;
         /** Apply for a studio (an admin approves or rejects it; there is no withdraw) */
         post: operations["applyForStudio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload an mp3
+         * @description The title defaults to the ID3 title ("artist - title" when both are set), else the file name without its extension. The cover defaults to the ID3 picture when it is a jpg/png/webp of at most 2 MB.
+         */
+        post: operations["createUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete my upload
+         * @description Removes the file and its cover; queue items that play it are removed too.
+         */
+        delete: operations["deleteUpload"];
+        options?: never;
+        head?: never;
+        /** Change the title and/or lyrics of my upload */
+        patch: operations["updateUpload"];
+        trace?: never;
+    };
+    "/api/uploads/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or replace the cover of my upload */
+        put: operations["replaceUploadCover"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/{id}/lyrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lyrics of my upload */
+        get: operations["getUploadLyrics"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -544,6 +636,20 @@ export interface components {
             /** @description The viewer's active studio, or null */
             studio: components["schemas"]["MyStudio"] | null;
         };
+        MyUploads: {
+            /** @description Newest first */
+            items: components["schemas"]["Upload"][];
+            /**
+             * Format: int64
+             * @description The quota (200 MB)
+             */
+            limitBytes: number;
+            /**
+             * Format: int64
+             * @description Bytes used by every mp3 and cover
+             */
+            usedBytes: number;
+        };
         NicknameRequest: {
             /**
              * @description Wanted name, 2-12 characters (Hangul syllables, Latin letters, digits, '_', inner spaces). Normalized by the server (NFC, trimmed, runs of spaces collapsed).
@@ -670,6 +776,67 @@ export interface components {
             tag: string | null;
             /** @description User id (UUID v7) */
             userId: string;
+        };
+        Upload: {
+            /** @description A read URL of the cover that works for about an hour; null without a cover */
+            coverUrl: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: int64
+             * @description Length in milliseconds
+             */
+            durationMs: number;
+            hasCover: boolean;
+            /** @description Upload id (UUID string) */
+            id: string;
+            /** @enum {string} */
+            lyricsKind: "NONE" | "TEXT" | "LRC";
+            /**
+             * Format: int64
+             * @description The mp3's size in bytes
+             */
+            sizeBytes: number;
+            /** @example 밤편지 */
+            title: string;
+        };
+        UploadForm: {
+            /**
+             * Format: binary
+             * @description Cover image: jpg, png or webp, at most 2 MB
+             */
+            cover?: string;
+            /**
+             * Format: binary
+             * @description The mp3 (at most 20 MB)
+             */
+            file: string;
+            /** @description Lyrics (text or LRC), at most 10,000 characters */
+            lyrics?: string;
+            /**
+             * @description Without it, lyrics with a time tag are LRC and others TEXT
+             * @enum {string}
+             */
+            lyricsKind?: "NONE" | "TEXT" | "LRC";
+            /** @description Title, 1-100 characters; default from the tags or the file name */
+            title?: string;
+        };
+        UploadLyrics: {
+            /** @description Empty when lyricsKind is NONE */
+            lyrics: string;
+            /** @enum {string} */
+            lyricsKind: "NONE" | "TEXT" | "LRC";
+        };
+        UploadPatchRequest: {
+            /** @description New lyrics, at most 10,000 characters (UPL-005); blank = none */
+            lyrics?: string | null;
+            /**
+             * @description NONE clears the lyrics; LRC needs at least one [mm:ss.xx] line (UPL-005); without it, lyrics with a time tag are LRC and others TEXT
+             * @enum {string|null}
+             */
+            lyricsKind?: "NONE" | "TEXT" | "LRC" | null;
+            /** @description New title, 1-100 characters after trimming (UPL-006) */
+            title?: string | null;
         };
         Viewer: {
             /** @description null until the avatar step of onboarding */
@@ -1812,6 +1979,53 @@ export interface operations {
             };
         };
     };
+    listMyUploads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My uploads */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyUploads"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-004: onboarding not complete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UPL-008: storage unavailable (cover URLs), try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     reportUser: {
         parameters: {
             query?: never;
@@ -1946,6 +2160,372 @@ export interface operations {
                 headers: {
                     /** @description Seconds until a call is allowed again */
                     "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadForm"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            /** @description UPL-001: not an mp3; UPL-005: bad lyrics; UPL-006: bad title; UPL-007: bad cover; COM-400: no file part or a bad lyricsKind */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding not complete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UPL-003: the 200 MB quota would be exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UPL-002: the mp3 is over 20 MB; COM-413: the request is over the server's multipart limit (21 MB per file, 24 MB in all) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 10 calls in 3600 s (budget 'upload', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UPL-008: storage unavailable, try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding not complete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UPL-004: no such upload of mine */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'upload-edit', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            /** @description UPL-005: bad lyrics; UPL-006: bad title; COM-400: malformed body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding not complete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UPL-004: no such upload of mine */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'upload-edit', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    replaceUploadCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description jpg, png or webp, at most 2 MB
+                     */
+                    cover: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            /** @description UPL-007: not a jpg/png/webp of at most 2 MB; COM-400: no cover part */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding not complete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UPL-004: no such upload of mine */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UPL-003: the 200 MB quota would be exceeded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'upload-edit', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UPL-008: storage unavailable, try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getUploadLyrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lyrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadLyrics"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-004: onboarding not complete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UPL-004: no such upload of mine */
+            404: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

@@ -86,11 +86,11 @@ public final class ArchitectureRules {
     static final Map<String, Set<String>> ALLOWED_BC_DEPENDENCIES = Map.of(
             "admin", Set.of("studio", "identity", "playback"),
             "studio", Set.of("identity"),
-            "playback", Set.of("studio", "media"),
+            "playback", Set.of("studio", "upload"),
             "voice", Set.of("world", "studio"),
             "moderation", Set.of("identity"),
             "world", Set.of("identity", "studio"),
-            "media", Set.of("identity"),
+            "upload", Set.of("identity"),
             "identity", Set.of());
 
     private static final RuleSet PRODUCTION = forRoot(ROOT_PACKAGE);

@@ -1,10 +1,10 @@
-package com.jeeklee.archfixture.media.infrastructure.persistence;
+package com.jeeklee.archfixture.upload.infrastructure.persistence;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 
 @Entity
-public class MediaJpaEntity {
+public class UploadJpaEntity {
     @Id
     private Long id = 0L;
 

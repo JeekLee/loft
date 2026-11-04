@@ -3,13 +3,13 @@ package com.jeeklee.loft.architecture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.archfixture.admin.infrastructure.persistence.AdminJpaConfig;
-import com.jeeklee.archfixture.media.infrastructure.persistence.JpaMediaRepository;
-import com.jeeklee.archfixture.media.infrastructure.persistence.MediaJpaConfig;
-import com.jeeklee.archfixture.media.infrastructure.persistence.MediaJpaEntity;
 import com.jeeklee.archfixture.moderation.infrastructure.ModerationJpaConfig;
 import com.jeeklee.archfixture.playback.infrastructure.QueueJpaRow;
 import com.jeeklee.archfixture.playback.infrastructure.persistence.PlaybackJpaConfig;
 import com.jeeklee.archfixture.studio.infrastructure.persistence.StudioPersistenceConfig;
+import com.jeeklee.archfixture.upload.infrastructure.persistence.JpaUploadRepository;
+import com.jeeklee.archfixture.upload.infrastructure.persistence.UploadJpaConfig;
+import com.jeeklee.archfixture.upload.infrastructure.persistence.UploadJpaEntity;
 import com.jeeklee.archfixture.voice.infrastructure.persistence.VoiceJpaSetup;
 import com.jeeklee.archfixture.world.infrastructure.persistence.WorldJpaEntity;
 import com.jeeklee.loft.archfixture.FixtureRootThing;
@@ -385,9 +385,9 @@ class ArchitectureRulesSelfTest {
         void allowsAConfigScanningExactlyItsOwnPersistencePackage() {
             EvaluationResult result = evaluate(
                     PERSISTENCE_RULES.jpaConfigPerBoundedContext(),
-                    MediaJpaConfig.class,
-                    MediaJpaEntity.class,
-                    JpaMediaRepository.class);
+                    UploadJpaConfig.class,
+                    UploadJpaEntity.class,
+                    JpaUploadRepository.class);
 
             assertThat(result.hasViolation()).isFalse();
         }
@@ -402,12 +402,12 @@ class ArchitectureRulesSelfTest {
 
         @Test
         void flagsARepositoryInABoundedContextWithoutConfig() {
-            // JpaMediaRepository alone: its BC's config is not among the classes.
+            // JpaUploadRepository alone: its BC's config is not among the classes.
             EvaluationResult result =
-                    evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), JpaMediaRepository.class);
+                    evaluate(PERSISTENCE_RULES.jpaConfigPerBoundedContext(), JpaUploadRepository.class);
 
             assertThat(result.hasViolation()).isTrue();
-            assertThat(result.getFailureReport().toString()).contains("MediaJpaConfig");
+            assertThat(result.getFailureReport().toString()).contains("UploadJpaConfig");
         }
 
         @Test
@@ -440,11 +440,11 @@ class ArchitectureRulesSelfTest {
         @Test
         void flagsAConfigScanningOutsideItsOwnPersistencePackage() {
             EvaluationResult result = evaluate(
-                    PERSISTENCE_RULES.jpaConfigPerBoundedContext(), AdminJpaConfig.class, MediaJpaEntity.class);
+                    PERSISTENCE_RULES.jpaConfigPerBoundedContext(), AdminJpaConfig.class, UploadJpaEntity.class);
 
             assertThat(result.hasViolation()).isTrue();
             assertThat(result.getFailureReport().toString())
-                    .contains("EntityScan scans com.jeeklee.archfixture.media.infrastructure.persistence")
+                    .contains("EntityScan scans com.jeeklee.archfixture.upload.infrastructure.persistence")
                     .contains("EnableJpaRepositories scans com.jeeklee.archfixture.admin.infrastructure");
         }
 

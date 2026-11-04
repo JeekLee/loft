@@ -1,0 +1,457 @@
+package com.jeeklee.loft.upload.application.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.jeeklee.loft.shared.exception.AbstractException;
+import com.jeeklee.loft.upload.application.event.UploadDeleted;
+import com.jeeklee.loft.upload.application.support.MutableClock;
+import com.jeeklee.loft.upload.application.support.RecordingEvents;
+import com.jeeklee.loft.upload.application.support.StubMp3Probe;
+import com.jeeklee.loft.upload.application.testing.FakeObjectStore;
+import com.jeeklee.loft.upload.application.testing.InMemoryUploadRepository;
+import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
+import com.jeeklee.loft.upload.domain.model.AudioFacts;
+import com.jeeklee.loft.upload.domain.model.Lyrics;
+import com.jeeklee.loft.upload.domain.model.LyricsKind;
+import com.jeeklee.loft.upload.domain.model.MemberId;
+import com.jeeklee.loft.upload.domain.model.Upload;
+import com.jeeklee.loft.upload.domain.model.UploadId;
+import com.jeeklee.loft.upload.domain.model.UploadTitle;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.SplittableRandom;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.transaction.support.TransactionOperations;
+
+class UploadServiceTest {
+
+    private static final long MIB = 1024L * 1024L;
+    private static final MemberId LUNA = new MemberId("0190a000-0000-7000-8000-0000000000aa");
+    private static final MemberId MIRO = new MemberId("0190a000-0000-7000-8000-0000000000bb");
+
+    @TempDir
+    Path staging;
+
+    private final MutableClock clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z"));
+    private final InMemoryUploadRepository uploads = new InMemoryUploadRepository();
+    private final FakeObjectStore objects = new FakeObjectStore(clock);
+    private final StubMp3Probe probe = new StubMp3Probe();
+    private final RecordingEvents events = new RecordingEvents();
+    private UploadService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new UploadService(
+                uploads,
+                objects,
+                probe,
+                new UploadIdGenerator(clock, new SplittableRandom(7)),
+                events,
+                clock,
+                TransactionOperations.withoutTransaction(),
+                staging);
+    }
+
+    @AfterEach
+    void stagingIsAlwaysEmptyAfterwards() throws IOException {
+        try (Stream<Path> left = Files.list(staging)) {
+            assertThat(left).isEmpty();
+        }
+    }
+
+    @Test
+    void storesTheMp3AndItsRow() {
+        UploadView view = service.upload(LUNA, mp3(10), "My Song.mp3", UploadMeta.empty(), null);
+
+        assertThat(view.title()).isEqualTo("My Song");
+        assertThat(view.ownerId()).isEqualTo(LUNA);
+        assertThat(view.sizeBytes()).isEqualTo(10 * Mp3Fixtures.FRAME_128);
+        assertThat(view.durationMs()).isEqualTo(180_000);
+        assertThat(view.encoderDelaySamples()).isEqualTo(576);
+        assertThat(view.encoderPaddingSamples()).isEqualTo(1_000);
+        assertThat(view.lyricsKind()).isEqualTo(LyricsKind.NONE);
+        assertThat(view.hasCover()).isFalse();
+        assertThat(view.createdAt()).isEqualTo(clock.instant());
+        String key = "uploads/" + LUNA + "/" + view.uploadId() + ".mp3";
+        assertThat(objects.objects()).containsOnlyKeys(key);
+        assertThat(objects.contentType(key)).isEqualTo("audio/mpeg");
+        assertThat(uploads.find(view.uploadId())).isPresent();
+        assertThat(uploads.locks()).containsExactly(LUNA);
+    }
+
+    @Test
+    void exactlyTwentyMegabytesIsAccepted() {
+        UploadView view = service.upload(
+                LUNA, new ByteArrayInputStream(Mp3Fixtures.cbrOfSize(20 * MIB)), "big.mp3", UploadMeta.empty(), null);
+
+        assertThat(view.sizeBytes()).isEqualTo(20 * MIB);
+    }
+
+    @Test
+    void oneByteMoreIsRefusedWithoutReadingTheRest() {
+        CountingStream body = new CountingStream(25 * MIB);
+
+        assertCode(() -> service.upload(LUNA, body, "big.mp3", UploadMeta.empty(), null), "UPL-002");
+        assertThat(body.read).isLessThanOrEqualTo(20 * MIB + 64 * 1024);
+        assertThat(objects.objects()).isEmpty();
+
+        byte[] overByOne = Mp3Fixtures.cbrOfSize(20 * MIB + 1);
+        assertCode(
+                () -> service.upload(LUNA, new ByteArrayInputStream(overByOne), "big.mp3", UploadMeta.empty(), null),
+                "UPL-002");
+    }
+
+    @Test
+    void notAnMp3IsRefused() {
+        byte[] png = Mp3Fixtures.png(5_000);
+
+        assertCode(
+                () -> service.upload(LUNA, new ByteArrayInputStream(png), "cover.mp3", UploadMeta.empty(), null),
+                "UPL-001");
+        assertCode(
+                () -> service.upload(
+                        LUNA, new ByteArrayInputStream(new byte[0]), "empty.mp3", UploadMeta.empty(), null),
+                "UPL-001");
+        assertThat(objects.objects()).isEmpty();
+    }
+
+    @Test
+    void titleComesFromTheUserThenId3ThenTheFileName() {
+        probe.tags("Song", "Band");
+        assertThat(service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta("  Mine ", null, null), null)
+                        .title())
+                .isEqualTo("Mine");
+        assertThat(service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null)
+                        .title())
+                .isEqualTo("Band - Song");
+        probe.tags("Song", null);
+        assertThat(service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null)
+                        .title())
+                .isEqualTo("Song");
+        probe.tags(null, "Band");
+        assertThat(service.upload(LUNA, mp3(1), "dir/노래 파일.MP3", UploadMeta.empty(), null)
+                        .title())
+                .isEqualTo("노래 파일");
+        assertThat(service.upload(LUNA, mp3(1), null, UploadMeta.empty(), null).title())
+                .isEqualTo("Untitled");
+    }
+
+    @Test
+    void badMetaIsRefusedBeforeAnythingIsStored() {
+        assertCode(() -> service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(" ", null, null), null), "UPL-006");
+        assertCode(
+                () -> service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta("x".repeat(101), null, null), null),
+                "UPL-006");
+        assertCode(
+                () -> service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "가".repeat(10_001), null), null),
+                "UPL-005");
+        assertCode(
+                () -> service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "plain", LyricsKind.LRC), null),
+                "UPL-005");
+        assertThat(objects.objects()).isEmpty();
+    }
+
+    @Test
+    void lyricsAreStored() {
+        UploadView view =
+                service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "[00:01.00]하나\n[00:02.00]둘", null), null);
+
+        assertThat(view.lyricsKind()).isEqualTo(LyricsKind.LRC);
+        assertThat(new UploadQueries(uploads, objects)
+                        .lyrics(LUNA, view.uploadId())
+                        .lyrics())
+                .isEqualTo("[00:01.00]하나\n[00:02.00]둘");
+    }
+
+    @Test
+    void aSentCoverIsStoredByItsBytesFormat() {
+        UploadView view = service.upload(
+                LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(1_000))));
+
+        assertThat(view.hasCover()).isTrue();
+        String key = "covers/" + view.uploadId() + ".png";
+        assertThat(objects.objects()).containsKey(key);
+        assertThat(objects.contentType(key)).isEqualTo("image/png");
+        assertThat(uploads.usedBytes(LUNA)).isEqualTo(Mp3Fixtures.FRAME_128 + 1_000);
+    }
+
+    @Test
+    void aBadCoverIsRefused() {
+        assertCode(
+                () -> service.upload(
+                        LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(new byte[] {'G', 'I', 'F'}))),
+                "UPL-007");
+        assertCode(
+                () -> service.upload(
+                        LUNA,
+                        mp3(1),
+                        "a.mp3",
+                        UploadMeta.empty(),
+                        new CoverInput(stream(Mp3Fixtures.jpeg((int) (2 * MIB) + 1)))),
+                "UPL-007");
+        assertThat(objects.objects()).isEmpty();
+        UploadView exact = service.upload(
+                LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.jpeg((int) (2 * MIB)))));
+        assertThat(exact.hasCover()).isTrue();
+    }
+
+    @Test
+    void theId3PictureIsTheCoverWhenNoneIsSent() {
+        probe.picture(Mp3Fixtures.jpeg(3_000));
+        UploadView fromTag = service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null);
+        assertThat(objects.objects()).containsKey("covers/" + fromTag.uploadId() + ".jpg");
+
+        UploadView sent =
+                service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(10))));
+        assertThat(objects.objects()).containsKey("covers/" + sent.uploadId() + ".png");
+
+        probe.picture(new byte[] {'G', 'I', 'F', '8', '9', 'a'});
+        assertThat(service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null)
+                        .hasCover())
+                .isFalse();
+        probe.picture(Mp3Fixtures.png((int) (2 * MIB) + 1));
+        assertThat(service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null)
+                        .hasCover())
+                .isFalse();
+    }
+
+    @Test
+    void quotaCountsMp3sAndCovers() {
+        seed(LUNA, 199 * MIB);
+        byte[] twoMegabytes = Mp3Fixtures.cbrOfSize(2 * MIB);
+
+        assertCode(() -> service.upload(LUNA, stream(twoMegabytes), "a.mp3", UploadMeta.empty(), null), "UPL-003");
+        assertThat(objects.objects()).isEmpty();
+        assertThat(uploads.usedBytes(LUNA)).isEqualTo(199 * MIB);
+
+        // Someone else's usage does not count.
+        assertThat(service.upload(MIRO, stream(twoMegabytes), "a.mp3", UploadMeta.empty(), null)
+                        .sizeBytes())
+                .isEqualTo(2 * MIB);
+        // What is left (1 MB) still fits.
+        assertThat(service.upload(LUNA, stream(Mp3Fixtures.cbrOfSize(MIB)), "a.mp3", UploadMeta.empty(), null)
+                        .sizeBytes())
+                .isEqualTo(MIB);
+    }
+
+    @Test
+    void storageFailureLeavesNoRow() {
+        objects.failPuts(true);
+
+        assertCode(() -> service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null), "UPL-008");
+        assertThat(uploads.byOwner(LUNA)).isEmpty();
+    }
+
+    @Test
+    void ownersEditTitleAndLyrics() {
+        UploadView view = service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null);
+
+        UploadView renamed = service.update(LUNA, view.uploadId(), new UploadMeta("New", null, null));
+        assertThat(renamed.title()).isEqualTo("New");
+        assertThat(renamed.lyricsKind()).isEqualTo(LyricsKind.NONE);
+
+        UploadView withLyrics = service.update(LUNA, view.uploadId(), new UploadMeta(null, "words", null));
+        assertThat(withLyrics.title()).isEqualTo("New");
+        assertThat(withLyrics.lyricsKind()).isEqualTo(LyricsKind.TEXT);
+
+        UploadView cleared = service.update(LUNA, view.uploadId(), new UploadMeta(null, null, LyricsKind.NONE));
+        assertThat(cleared.lyricsKind()).isEqualTo(LyricsKind.NONE);
+
+        assertCode(() -> service.update(LUNA, view.uploadId(), new UploadMeta("", null, null)), "UPL-006");
+        assertCode(() -> service.update(MIRO, view.uploadId(), new UploadMeta("Theirs", null, null)), "UPL-004");
+        assertCode(
+                () -> service.update(
+                        LUNA, new UploadId("0190a000-0000-7000-8000-00000000ffff"), new UploadMeta("x", null, null)),
+                "UPL-004");
+    }
+
+    @Test
+    void changingOnlyTheKindRechecksTheText() {
+        UploadView view = service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "plain words", null), null);
+
+        assertCode(() -> service.update(LUNA, view.uploadId(), new UploadMeta(null, null, LyricsKind.LRC)), "UPL-005");
+    }
+
+    @Test
+    void replacingTheCoverQueuesTheOldObjectWhenItsKeyChanges() {
+        UploadView view =
+                service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(100))));
+
+        UploadView replaced = service.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(Mp3Fixtures.jpeg(50))));
+
+        assertThat(replaced.hasCover()).isTrue();
+        assertThat(objects.objects()).containsKey("covers/" + view.uploadId() + ".jpg");
+        assertThat(objects.objects()).doesNotContainKey("covers/" + view.uploadId() + ".png");
+        assertThat(uploads.removalQueue()).isEmpty();
+        assertThat(uploads.usedBytes(LUNA)).isEqualTo(Mp3Fixtures.FRAME_128 + 50);
+        assertCode(
+                () -> service.replaceCover(MIRO, view.uploadId(), new CoverInput(stream(Mp3Fixtures.png(10)))),
+                "UPL-004");
+        assertCode(
+                () -> service.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(new byte[] {1, 2, 3}))),
+                "UPL-007");
+    }
+
+    @Test
+    void aCoverStoredWhileTheUploadIsDeletedIsRemovedAgain() {
+        UploadView view =
+                service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(100))));
+        String coverKey = "covers/" + view.uploadId() + ".png";
+        FakeObjectStore racing = new FakeObjectStore(clock) {
+            @Override
+            public void put(String key, Path file, String contentType) {
+                super.put(key, file, contentType);
+                uploads.remove(view.uploadId()); // the owner deletes it from another tab meanwhile
+            }
+        };
+        UploadService raced = new UploadService(
+                uploads,
+                racing,
+                probe,
+                new UploadIdGenerator(clock, new SplittableRandom(8)),
+                events,
+                clock,
+                TransactionOperations.withoutTransaction(),
+                staging);
+
+        assertCode(
+                () -> raced.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(Mp3Fixtures.png(50)))),
+                "UPL-004");
+        assertThat(racing.objects()).doesNotContainKey(coverKey);
+    }
+
+    @Test
+    void aCoverThatDoesNotFitIsRefused() {
+        UploadView view = service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null);
+        seed(LUNA, 200 * MIB - Mp3Fixtures.FRAME_128 - 10);
+
+        assertCode(
+                () -> service.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(Mp3Fixtures.png(11)))),
+                "UPL-003");
+        assertThat(objects.objects()).doesNotContainKey("covers/" + view.uploadId() + ".png");
+    }
+
+    @Test
+    void deletingPublishesUploadDeletedOnceAndRemovesTheObjects() {
+        UploadView view =
+                service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(100))));
+
+        assertCode(() -> service.delete(MIRO, view.uploadId()), "UPL-004");
+        service.delete(LUNA, view.uploadId());
+
+        assertThat(events.events()).containsExactly(new UploadDeleted(view.uploadId(), LUNA));
+        assertThat(uploads.find(view.uploadId())).isEmpty();
+        assertThat(objects.objects()).isEmpty();
+        assertThat(uploads.removalQueue()).isEmpty();
+        assertCode(() -> service.delete(LUNA, view.uploadId()), "UPL-004");
+        assertThat(events.events()).hasSize(1);
+    }
+
+    @Test
+    void anObjectThatCannotBeRemovedStaysQueued() {
+        UploadView view = service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null);
+        objects.failDeletes(true);
+
+        service.delete(LUNA, view.uploadId());
+
+        String key = "uploads/" + LUNA + "/" + view.uploadId() + ".mp3";
+        assertThat(uploads.removalQueue()).containsExactly(key);
+        objects.failDeletes(false);
+        assertThat(service.removeQueuedObjects()).isEqualTo(1);
+        assertThat(uploads.removalQueue()).isEmpty();
+        assertThat(objects.objects()).isEmpty();
+    }
+
+    @Test
+    void deletingAnAccountDeletesEveryUpload() {
+        UploadView first = service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null);
+        clock.advance(Duration.ofSeconds(1));
+        UploadView second = service.upload(LUNA, mp3(1), "b.mp3", UploadMeta.empty(), null);
+        service.upload(MIRO, mp3(1), "c.mp3", UploadMeta.empty(), null);
+
+        assertThat(service.deleteAllOf(LUNA)).isEqualTo(2);
+
+        assertThat(uploads.byOwner(LUNA)).isEmpty();
+        assertThat(uploads.byOwner(MIRO)).hasSize(1);
+        assertThat(events.events())
+                .containsExactlyInAnyOrder(
+                        new UploadDeleted(first.uploadId(), LUNA), new UploadDeleted(second.uploadId(), LUNA));
+        assertThat(objects.objects()).hasSize(1);
+    }
+
+    private void seed(MemberId owner, long bytes) {
+        uploads.add(Upload.create(
+                new UploadId("0190a000-0000-7000-8000-" + String.format("%012x", bytes)),
+                owner,
+                UploadTitle.of("seed"),
+                new AudioFacts(1_000, null, null),
+                Math.min(bytes, 20 * MIB),
+                Lyrics.none(),
+                null,
+                clock.instant().minusSeconds(60)));
+        long rest = bytes - Math.min(bytes, 20 * MIB);
+        if (rest > 0) {
+            seed(owner, rest);
+        }
+    }
+
+    private static InputStream mp3(int frames) {
+        return stream(Mp3Fixtures.cbr(frames));
+    }
+
+    private static InputStream stream(byte[] bytes) {
+        return new ByteArrayInputStream(bytes);
+    }
+
+    private static void assertCode(Executable call, String code) {
+        assertThatThrownBy(call::execute)
+                .isInstanceOf(AbstractException.class)
+                .extracting(e -> ((AbstractException) e).errorCode().code())
+                .isEqualTo(code);
+    }
+
+    /** An endless-looking mp3 body that counts what was read from it. */
+    private static final class CountingStream extends InputStream {
+
+        private final long size;
+        long read;
+
+        CountingStream(long size) {
+            this.size = size;
+        }
+
+        @Override
+        public int read() {
+            if (read >= size) {
+                return -1;
+            }
+            int b = read < 2 ? (read == 0 ? 0xFF : 0xFB) : 0;
+            read++;
+            return b;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) {
+            if (read >= size) {
+                return -1;
+            }
+            int n = (int) Math.min(length, size - read);
+            for (int i = 0; i < n; i++) {
+                buffer[offset + i] = (byte) (read + i == 0 ? 0xFF : read + i == 1 ? 0xFB : 0);
+            }
+            read += n;
+            return n;
+        }
+    }
+}

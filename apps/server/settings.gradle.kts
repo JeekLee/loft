@@ -28,5 +28,9 @@ include(
     "playback:playback-app",
     "playback:playback-infra",
     "playback:playback-api",
+    "upload:upload-domain",
+    "upload:upload-app",
+    "upload:upload-infra",
+    "upload:upload-api",
     "runnable:server",
 )
