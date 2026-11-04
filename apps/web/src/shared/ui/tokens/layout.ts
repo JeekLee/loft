@@ -15,6 +15,10 @@ export const layout = {
     /** The drawer below the breakpoint: most of a phone screen, never wider than the desktop panel. */
     drawer: "min(85vw, 24rem)",
   },
+  minHeight: {
+    /** M5: the now-playing YouTube player (YouTube's minimum visible player is 200×200; plan "16:9, 최소 200px"). */
+    video: "200px",
+  },
 } as const;
 
 /** The media query `useMediaQuery` uses for the wide (side panel) layout. */

@@ -21,6 +21,7 @@ export default {
       screens: { panel: tokens.layout.breakpoint.panel },
       gridTemplateColumns: tokens.layout.gridTemplateColumns,
       width: tokens.layout.width,
+      minHeight: tokens.layout.minHeight,
     },
   },
   plugins: [],

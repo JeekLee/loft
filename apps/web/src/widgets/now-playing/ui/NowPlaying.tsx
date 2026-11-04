@@ -1,0 +1,226 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { type ChangeEvent, useEffect, useState } from "react";
+
+import {
+  canModifyItem,
+  fetchPlaybackMedia,
+  type NowPlaying as NowPlayingState,
+  type PlaybackItem,
+  playbackErrorKey,
+  type PlaybackErrorKey,
+  usePlayback,
+  usePlaybackState,
+} from "@/entities/playback";
+import { useViewer } from "@/entities/viewer";
+import { useWorldState } from "@/entities/world";
+import { queueApi } from "@/shared/api/playback";
+import { useTranslation } from "@/shared/lib/i18n";
+import { formatSongTime } from "@/shared/lib/playback";
+
+import { useSongPosition } from "../model/use-song-position";
+import { BarVisualizer } from "./BarVisualizer";
+import { LpArt } from "./LpArt";
+import { LrcLyrics, TextLyrics } from "./Lyrics";
+
+const systemNow = () => Date.now();
+/** Cover and lyrics of an mp3 come with its short-lived media URLs (`GET …/media`, ruling R9); a song is ≤ 20 min. */
+const MEDIA_STALE_MS = 20 * 60_000;
+
+/**
+ * 지금 재생, the top of the right panel inside a studio (plan P8, "사용자에게 보이는 기본값"): YouTube in a visible
+ * 16:9 player (≥ 200 px high, the engine renders into it via `mountVideo`); an mp3 as its cover (or the LP art) with
+ * LRC lyrics (current line highlighted), text lyrics (slow scroll) or a bar visualizer. Under it the title, who added
+ * it, the progress `m:ss / m:ss`, 건너뛰기 (only with the right, ruling R15) and the volume (this browser, 80 %).
+ * `now` is injectable for tests; positions follow the server timeline, not the player.
+ */
+export function NowPlaying({ now = systemNow }: { now?: () => number }) {
+  const { t } = useTranslation();
+  const nowPlaying = usePlaybackState((s) => s.state?.nowPlaying ?? null);
+  const player = usePlaybackState((s) => s.player);
+
+  return (
+    <section aria-label={t("playback.nowPlaying.region")} className="flex flex-col gap-3 border-b border-border p-3">
+      {nowPlaying === null ? (
+        <div className="flex items-center gap-3">
+          <LpArt spinning={false} className="size-16 shrink-0 opacity-60" />
+          <p className="text-sm text-text-muted">{t("playback.nowPlaying.empty")}</p>
+        </div>
+      ) : (
+        <Playing key={`${nowPlaying.item.itemId}@${nowPlaying.startedAtServerMs}`} nowPlaying={nowPlaying} player={player} now={now} />
+      )}
+    </section>
+  );
+}
+
+function Playing({ nowPlaying, player, now }: { nowPlaying: NowPlayingState; player: string; now: () => number }) {
+  const { t } = useTranslation();
+  const { item } = nowPlaying;
+  const position = useSongPosition(nowPlaying, now);
+  const status =
+    player === "unplayable" ? t("playback.nowPlaying.unplayable") : player === "waiting" ? t("playback.nowPlaying.waiting") : null;
+
+  return (
+    <>
+      <div className="relative">
+        {item.source === "YOUTUBE" ? <VideoStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} />}
+        {status !== null ? (
+          <p
+            role="status"
+            className="absolute inset-x-2 bottom-2 rounded-lg bg-bg px-3 py-2 text-center text-sm text-text opacity-90"
+          >
+            {status}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="truncate font-semibold text-text" title={item.title}>
+            {item.title}
+          </p>
+          {item.perform ? <PerformBadge /> : null}
+        </div>
+        <p className="truncate text-xs text-text-muted">{t("playback.nowPlaying.addedBy", { name: item.addedBy.name })}</p>
+      </div>
+      <div className="flex flex-col gap-1">
+        <progress
+          aria-label={t("playback.nowPlaying.progress")}
+          value={position}
+          max={item.durationMs}
+          className="h-1 w-full accent-primary"
+        />
+        <p className="text-xs tabular-nums text-text-muted">
+          {t("playback.nowPlaying.progressValue", {
+            position: formatSongTime(position),
+            duration: formatSongTime(item.durationMs),
+          })}
+        </p>
+      </div>
+      <Controls nowPlaying={nowPlaying} />
+    </>
+  );
+}
+
+function PerformBadge() {
+  const { t } = useTranslation();
+  return (
+    <span className="shrink-0 rounded-sm border border-accent px-1.5 text-xs font-semibold text-accent">
+      {t("playback.perform")}
+    </span>
+  );
+}
+
+/** The YouTube player's visible container: handed to the engine while mounted, released on unmount. */
+function VideoStage({ item }: { item: PlaybackItem }) {
+  const { t } = useTranslation();
+  const playback = usePlayback();
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (element === null || playback === null) return;
+    playback.mountVideo(element);
+    return () => playback.mountVideo(null);
+  }, [element, playback]);
+
+  return (
+    <div
+      ref={setElement}
+      role="region"
+      aria-label={t("playback.nowPlaying.video", { title: item.title })}
+      className="aspect-video min-h-video w-full overflow-hidden rounded-lg bg-bg"
+    />
+  );
+}
+
+/** An mp3: cover (or LP art) beside its lyrics or the visualizer. Cover and lyrics come from `GET …/media`. */
+function UploadStage({ item, position, playing }: { item: PlaybackItem; position: number; playing: boolean }) {
+  const { t } = useTranslation();
+  const playback = usePlayback();
+  const wantsMedia = item.hasCover || item.lyrics !== "NONE";
+  const media = useQuery({
+    queryKey: ["playback", "media", item.itemId],
+    queryFn: () => fetchPlaybackMedia(item.itemId),
+    enabled: wantsMedia,
+    staleTime: MEDIA_STALE_MS,
+  });
+  const coverUrl = media.data?.coverUrl ?? null;
+  const lyrics = media.data?.lyrics ?? null;
+  const kind = media.data?.lyricsKind ?? "NONE";
+
+  return (
+    <div className="flex gap-3">
+      {coverUrl !== null ? (
+        <img
+          src={coverUrl}
+          alt={t("playback.nowPlaying.cover", { title: item.title })}
+          className="size-24 shrink-0 rounded-lg object-cover"
+        />
+      ) : (
+        <LpArt spinning={playing} className="size-24 shrink-0" />
+      )}
+      <div className="flex min-w-0 flex-1 items-end">
+        {lyrics !== null && kind === "LRC" ? (
+          <LrcLyrics text={lyrics} positionMs={position} />
+        ) : lyrics !== null && kind === "TEXT" ? (
+          <TextLyrics text={lyrics} positionMs={position} durationMs={item.durationMs} />
+        ) : (
+          <BarVisualizer analyser={playback?.analyser() ?? null} playing={playing} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 건너뛰기 (the same right as delete, ruling R15) and the local volume. */
+function Controls({ nowPlaying }: { nowPlaying: NowPlayingState }) {
+  const { t } = useTranslation();
+  const playback = usePlayback();
+  const volume = usePlaybackState((s) => s.volume);
+  const studio = useWorldState((s) => s.studio);
+  const { data: viewer } = useViewer();
+  const [problem, setProblem] = useState<PlaybackErrorKey | null>(null);
+  const { item } = nowPlaying;
+  const canSkip =
+    studio !== null && canModifyItem(studio, { userId: viewer?.id ?? null, isAdmin: viewer?.role === "ADMIN" }, item);
+  const skip = useMutation({
+    mutationFn: () => queueApi.skip(studio!.studioId, item.itemId),
+    onMutate: () => setProblem(null),
+    onError: (error) => setProblem(playbackErrorKey(error)),
+  });
+
+  const onVolume = (event: ChangeEvent<HTMLInputElement>) => playback?.setVolume(Number(event.target.value) / 100);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-3">
+        <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-xs text-text-muted">
+          <span className="shrink-0">{t("playback.nowPlaying.volume")}</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={Math.round(volume * 100)}
+            onChange={onVolume}
+            className="min-w-0 flex-1 accent-primary"
+          />
+        </label>
+        {canSkip ? (
+          <button
+            type="button"
+            aria-label={t("playback.nowPlaying.skipLabel", { title: item.title })}
+            disabled={skip.isPending}
+            onClick={() => skip.mutate()}
+            className="min-h-10 shrink-0 rounded-lg border border-border bg-surface-raised px-4 text-sm text-text hover:border-primary disabled:opacity-60"
+          >
+            {t("playback.nowPlaying.skip")}
+          </button>
+        ) : null}
+      </div>
+      {problem !== null ? (
+        <p role="alert" className="text-xs text-danger">
+          {t(problem)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
