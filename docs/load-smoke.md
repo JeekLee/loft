@@ -90,11 +90,11 @@ VOICE_SMOKE_TALKERS=50 corepack pnpm voice:smoke   # 발화자 수(기본 20), �
 VOICE_SMOKE_SECONDS=120 corepack pnpm voice:smoke  # 부하 시간(기본 75초, 앞 VOICE_SMOKE_WARMUP=15초는 수치에서 뺀다)
 ```
 
-`infra/scripts/voice-smoke.sh` 가 운영과 같은 `livekit/livekit-server:v1.13.11 --dev` 를 host 네트워크·`127.0.0.1` 빈 포트에 띄우고(키·시크릿은 실행마다 새로 만들고 출력하지 않는다), `livekit/livekit-cli:v2.19.3` 의 `lk load-test --audio-publishers N --subscribers N --layout 5x5` 를 Docker 로 돌리면서 `docker stats` 로 LiveKit 컨테이너의 CPU(%, 한 코어 = 100)와 메모리를 약 2초마다 잰다. 레이아웃 `5x5` 는 구독자 하나가 트랙을 25개까지 받는다(기본 `speaker` 는 6개뿐이라 20명 실험에 맞지 않는다). 가짜 발행자는 쉬지 않고 소리를 낸다(~20kbps, 무음 압축 없음): 실제 대화보다 무겁다. `pnpm test`·`e2e:live` 에 없다. LiveKit 버전·설정이나 듣기 규칙(반경·방)이 바뀌면 손으로 돌린다(TD-006 과 같은 방식, TD-014).
+`infra/scripts/voice-smoke.sh` 가 운영과 같은 `livekit/livekit-server:v1.13.11 --dev` 를 host 네트워크·`127.0.0.1` 빈 포트에 띄우고(시그널링과 UDP 만, 루프백 인터페이스만, ICE/TCP 끔 — `e2e-live.sh` 와 같은 설정. 키·시크릿은 실행마다 새로 만들고 출력하지 않는다), `livekit/livekit-cli:v2.19.3` 의 `lk load-test --audio-publishers N --subscribers N --layout 5x5` 를 Docker 로 돌리면서 `docker stats` 로 LiveKit 컨테이너의 CPU(%, 한 코어 = 100)와 메모리를 쉬지 않고 잰다(`docker stats --no-stream` 한 번이 1–2초 걸려 표본 간격도 그만큼). 레이아웃 `5x5` 는 구독자 하나가 트랙을 25개까지 받는다(기본 `speaker` 는 6개뿐이라 20명 실험에 맞지 않는다). 가짜 발행자는 쉬지 않고 소리를 낸다(~20kbps, 무음 압축 없음): 실제 대화보다 무겁다. `pnpm test`·`e2e:live` 에 없다. LiveKit 버전·설정이나 듣기 규칙(반경·방)이 바뀌면 손으로 돌린다(TD-006 과 같은 방식, TD-014).
 
 ### 최근 수치
 
-2026-11-05, 개발 기계(aarch64 Cortex-X925 ×10 + Cortex-A725 ×10, 최대 3.9GHz, 128GB, NVIDIA 커널 — GB10 칩으로 보임), LiveKit·`lk` 가 같은 기계(루프백, 네트워크 지연·손실 없음):
+2026-11-05, 개발 기계(aarch64 Cortex-X925 ×10 + Cortex-A725 ×10, 최대 3.9GHz, 128GB, NVIDIA DGX Spark(GB10) — `/sys/devices/virtual/dmi/id/product_name`), LiveKit·`lk` 가 같은 기계(루프백, 네트워크 지연·손실 없음):
 
 | 구성 | 전달 스트림 | 받은 트랙 / 손실 | LiveKit CPU 평균 / p95 / 최대 (한 코어 = 100%) | 메모리 최대 |
 |---|---|---|---|---|

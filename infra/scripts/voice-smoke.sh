@@ -29,15 +29,21 @@ trap cleanup EXIT
 
 free_port() { node -e 'const s=require("node:net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
 free_udp_port() { node -e 'const s=require("node:dgram").createSocket("udp4");s.bind(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
-port="$(free_port)"; tcp_port="$(free_port)"; udp_port="$(free_udp_port)"
+port="$(free_port)"; udp_port="$(free_udp_port)"
 cat >"$work/livekit.yaml" <<YAML
 port: $port
 bind_addresses: ["127.0.0.1"]
 rtc:
-  tcp_port: $tcp_port
+  # ICE/TCP off: LiveKit binds it on every address (rtc.interfaces does not apply to it).
+  tcp_port: 0
   udp_port: $udp_port
   node_ip: 127.0.0.1
   use_external_ip: false
+  # UDP mux on the loopback interface only (without these it binds every non-loopback interface: LAN, docker
+  # bridges). Checked with ss -lnu / ss -lnt: signal 127.0.0.1:<port>, UDP 127.0.0.1:<udp>, no TCP.
+  enable_loopback_candidate: true
+  interfaces:
+    includes: [lo]
 YAML
 chmod 0644 "$work/livekit.yaml"
 
@@ -47,13 +53,13 @@ export LIVEKIT_API_KEY LIVEKIT_API_SECRET
 export LIVEKIT_KEYS="$LIVEKIT_API_KEY: $LIVEKIT_API_SECRET"
 export LIVEKIT_URL="ws://127.0.0.1:$port"
 
-echo "voice-smoke: starting LiveKit ($livekit_image, :$port tcp $tcp_port udp $udp_port)..."
+echo "voice-smoke: starting LiveKit ($livekit_image, :$port udp $udp_port)..."
 docker run -d --rm --name "$livekit" --network host -e LIVEKIT_KEYS \
   -v "$work/livekit.yaml:/etc/livekit.yaml:ro" "$livekit_image" --dev --config /etc/livekit.yaml >/dev/null
 for _ in $(seq 1 60); do curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break; sleep 0.5; done
 curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 || { echo "voice-smoke: LiveKit did not start" >&2; docker logs "$livekit" 2>&1 | tail -n 20 >&2; exit 1; }
 
-# docker stats every ~1 s: "<epoch> <cpu%> <mem used>" (CPU% of one core = 100).
+# docker stats back to back (each --no-stream call takes ~1–2 s): "<epoch> <cpu%> <mem used>" (CPU% of one core = 100).
 samples="$work/stats.txt"
 (
   while docker inspect "$livekit" >/dev/null 2>&1; do
