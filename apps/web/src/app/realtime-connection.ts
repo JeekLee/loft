@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { bindConnectionStore } from "@/entities/connection";
-import { isOnboarded, useViewer, viewerQueryKey } from "@/entities/viewer";
+import { isOnboarded, useViewer, type Viewer, viewerQueryKey } from "@/entities/viewer";
 import { createSocketClient, type SocketClient } from "@/shared/api/realtime";
 import { clientEnv } from "@/shared/config/client-env";
 
@@ -18,7 +18,9 @@ const createDefaultClient: CreateRealtimeClient = () =>
  * logged in and onboarded, and stops when the viewer becomes `null` (logout, delete, any 401).
  * When the server rejects the socket (close 4401 after logout/delete, or a failed handshake) the
  * viewer is re-fetched: a 401 there turns it into `null`, which stops the socket and sends the
- * route guard to `/login`. `createClient: null` turns the socket off (tests).
+ * route guard to `/login`; after a 4401 with a still-onboarded viewer the socket connects again.
+ * Every failed handshake re-checks (at most once per backoff step, capped at 30 s), so a session
+ * that expires during an outage still ends at `/login`. `createClient: null` turns the socket off (tests).
  */
 export function useRealtimeConnection(createClient: CreateRealtimeClient | null = createDefaultClient): void {
   const queryClient = useQueryClient();
@@ -29,11 +31,19 @@ export function useRealtimeConnection(createClient: CreateRealtimeClient | null 
     if (!active || createClient === null) return;
     const client = createClient();
     const unbind = bindConnectionStore(client);
-    const offRejected = client.onRejected(() => {
-      void queryClient.invalidateQueries({ queryKey: viewerQueryKey });
+    let stopped = false;
+    const offRejected = client.onRejected((reason) => {
+      void queryClient.invalidateQueries({ queryKey: viewerQueryKey }).then(() => {
+        // A 4401 stops the client. If the session turns out to be fine (e.g. the socket was tied to a rotated
+        // session id), connect again; a gone session makes the viewer null and this effect tears down instead.
+        if (!stopped && reason === "unauthenticated" && isOnboarded(queryClient.getQueryData<Viewer | null>(viewerQueryKey))) {
+          client.connect();
+        }
+      });
     });
     client.connect();
     return () => {
+      stopped = true;
       client.disconnect();
       offRejected();
       unbind();
