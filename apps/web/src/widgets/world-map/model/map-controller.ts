@@ -240,7 +240,7 @@ export function createMapController(options: {
       return availableInteraction(map, self, context());
     },
     prompt() {
-      return promptAnchor(map, self, availableInteraction(map, self, context()));
+      return promptAnchor(map, self, context());
     },
     selfView() {
       return { ...self, seatId };

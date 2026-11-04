@@ -41,16 +41,26 @@ describe("interaction proximity (server rules R25)", () => {
     });
   });
 
-  it("anchors the open prompt at the top centre of the door or the elevator's door; none for seats", () => {
+  it("anchors the open prompt at the top centre of the door or the elevator's door in reach; none for seats", () => {
     const top = (target: string) => {
       const r = hall.doors.find((d) => d.target === target)!.rect;
       return { x: r.x + r.width / 2, y: r.y };
     };
-    expect(promptAnchor(hall, { x: 32, y: 112 }, { kind: "elevator" })).toEqual(top("elevator"));
-    expect(promptAnchor(hall, { x: 80, y: 112 }, { kind: "door", target: "public-studio:1" })).toEqual(top("public-studio:1"));
-    expect(promptAnchor(hall, { x: 80, y: 112 }, { kind: "seat", seatId: "52" })).toBeNull();
-    expect(promptAnchor(hall, { x: 80, y: 112 }, { kind: "stand" })).toBeNull();
-    expect(promptAnchor(hall, { x: 80, y: 112 }, null)).toBeNull();
+    expect(promptAnchor(hall, { x: 32, y: 112 }, none)).toEqual(top("elevator"));
+    expect(promptAnchor(hall, { x: 80, y: 112 }, none)).toEqual(top("public-studio:1"));
+    expect(promptAnchor(hall, { x: 144, y: 144 }, none)).toBeNull();
+    // Seated: E stands up; no door prompt.
+    expect(promptAnchor(hall, { x: 32, y: 112 }, { occupied: new Set(), seatedOn: "52" })).toBeNull();
+  });
+
+  it("keeps the door prompt when a nearer seat is what E would do (review W9 M6)", () => {
+    const area = hall.elevators[0]!;
+    const feet = { x: area.x + area.width / 2, y: area.y + area.height + ELEVATOR_MARGIN_PX - 4 };
+    const seatNextToLift = { ...hall.seats[0]!, x: feet.x, y: feet.y + 2 };
+    const map = { ...hall, seats: [seatNextToLift] };
+    expect(availableInteraction(map, feet, none)?.kind).toBe("seat");
+    const lift = hall.doors.find((d) => d.target === "elevator")!.rect;
+    expect(promptAnchor(map, feet, none)).toEqual({ x: lift.x + lift.width / 2, y: lift.y });
   });
 
   it("offers the elevator in front of it and a 'not yet' door at studio doors (hall public studios too)", () => {

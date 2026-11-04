@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useWorld, useWorldState } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
+import { clientEnv } from "@/shared/config/client-env";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import type { Interaction } from "../model/interaction";
@@ -45,6 +46,10 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
   const [attempt, setAttempt] = useState(0);
   const [hint, setHint] = useState<Interaction | null>(null);
   const [doorNotice, setDoorNotice] = useState(0);
+  /** The prompt text the engine starts with; later language changes go through `setOpenPrompt` (no restart). */
+  const openPrompt = t("world.map.openPrompt");
+  const openPromptRef = useRef(openPrompt);
+  openPromptRef.current = openPrompt;
 
   useEffect(() => {
     const parent = container.current;
@@ -61,16 +66,20 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
           onDoor: () => setDoorNotice((n) => n + 1),
           onHint: setHint,
           onStatus: setStatus,
-          openPrompt: t("world.map.openPrompt"),
+          openPrompt: openPromptRef.current,
         });
         engine.current = started;
-        const w = window as E2EWindow;
-        w.__LOFT_E2E__ = {
-          ...w.__LOFT_E2E__,
-          mapStats: () => started?.stats(),
-          mapView: () => started?.inspect(),
-          mapToClient: (x: number, y: number) => started?.toClient({ x, y }),
-        };
+        // Read-only views for the dev server's e2e and frame measurements only (review W9 M4): not in builds.
+        if (clientEnv.isDev) {
+          const live = started;
+          const w = window as E2EWindow;
+          w.__LOFT_E2E__ = {
+            ...w.__LOFT_E2E__,
+            mapStats: () => live.stats(),
+            mapView: () => live.inspect(),
+            mapToClient: (x: number, y: number) => live.toClient({ x, y }),
+          };
+        }
       },
       (error: unknown) => {
         if (cancelled) return;
@@ -82,8 +91,17 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
       cancelled = true;
       started?.destroy();
       engine.current = null;
+      // Nothing may keep the destroyed game reachable (or call into it) after the map is gone.
+      const w = window as E2EWindow;
+      if (w.__LOFT_E2E__) {
+        for (const hook of ["mapStats", "mapView", "mapToClient"]) delete w.__LOFT_E2E__[hook];
+      }
     };
-  }, [world, loadEngine, attempt, t]);
+  }, [world, loadEngine, attempt]);
+
+  useEffect(() => {
+    engine.current?.setOpenPrompt(openPrompt);
+  }, [openPrompt]);
 
   const retry = () => {
     if (engine.current) engine.current.retry();
