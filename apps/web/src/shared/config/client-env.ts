@@ -91,3 +91,10 @@ export const clientEnv: ClientEnv = {
     return resolveFeatures(import.meta.env);
   },
 };
+
+/**
+ * `import.meta.env.MODE === "production"` as a plain constant (not a getter like `clientEnv.isProduction`), so Vite
+ * folds it to `true` in the production build and the bundler drops code behind `if (!IS_PRODUCTION_BUILD)`. For test
+ * and debug levers that must not ship at all (M3 final review M8), not for behaviour.
+ */
+export const IS_PRODUCTION_BUILD: boolean = import.meta.env.MODE === "production";
