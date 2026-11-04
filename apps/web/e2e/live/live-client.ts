@@ -96,12 +96,21 @@ export async function approveByName(admin: ApiSession, name: string): Promise<Al
   return admin.ok<Allocation>("POST", `/api/admin/studio-applications/${application?.id ?? ""}/approve`);
 }
 
-/** Revokes every allocated studio whose name starts with `prefix` (scenario cleanup, so reruns start from empty slots). */
+/**
+ * Revokes every allocated studio whose name starts with `prefix` (scenario cleanup, so reruns start from empty slots).
+ * Every revoke is attempted before any failure is reported (final review M23): one failure does not leave the others.
+ */
 export async function revokeAllNamed(admin: ApiSession, prefix: string) {
   const studios = await admin.ok<AdminStudio[]>("GET", "/api/admin/studios");
+  const failures: string[] = [];
   for (const studio of studios.filter((s) => s.kind === "ALLOCATED" && s.name.startsWith(prefix))) {
-    await admin.ok("POST", `/api/admin/studios/${studio.id}/revoke`, { reason: "e2e 정리" });
+    try {
+      await admin.ok("POST", `/api/admin/studios/${studio.id}/revoke`, { reason: "e2e 정리" });
+    } catch (error) {
+      failures.push(`${studio.name}: ${String(error)}`);
+    }
   }
+  expect(failures, "every revoke succeeded").toEqual([]);
 }
 
 /** Init shape of a ClientMessage body (plain objects, as `create` accepts them). */
@@ -145,7 +154,10 @@ export class BotSocket {
     };
   }
 
-  /** Opens a socket for `session` and waits for its join snapshot (floor 1). */
+  /**
+   * Opens a socket for `session` and waits for its join snapshot (floor 1). A walk waits two ticks before its first
+   * Move (a placement starts with an empty move budget, final review M24, like the load harness).
+   */
   static async join(session: ApiSession): Promise<BotSocket> {
     const bot = new BotSocket(session);
     await expect.poll(() => bot.userId, { timeout: 15_000 }).not.toBe("");
@@ -170,6 +182,9 @@ export class BotSocket {
   async walkTo(x: number, y: number) {
     const step = 5;
     let { x: cx, y: cy } = this.position;
+    if (cx === x && cy === y) return;
+    // Two ticks first: after a placement (join, studio entry or exit) the move budget starts empty.
+    await new Promise((resolve) => setTimeout(resolve, 100));
     while (cx !== x || cy !== y) {
       cx += Math.sign(x - cx) * Math.min(step, Math.abs(x - cx));
       cy += Math.sign(y - cy) * Math.min(step, Math.abs(y - cy));
@@ -178,7 +193,23 @@ export class BotSocket {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     this.position = { x, y };
+    // A correction for the last Moves may still be on its way (final review M24): wait for an actor reply sent after
+    // them first. The socket's outbound queue is FIFO and the actor handles commands in order, so once the FloorList
+    // has arrived, any correction for these Moves has too. (A Pong is no barrier: the handler answers Ping itself.)
+    await this.actorBarrier();
     expect(this.corrections, "the server accepted the walk").toBe(0);
+  }
+
+  private lastBarrierAt = 0;
+
+  /** ListFloors → FloorList, an actor reply; at most one per 500 ms (the server allows two a second per socket). */
+  private async actorBarrier() {
+    const wait = this.lastBarrierAt + 500 - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    this.lastBarrierAt = Date.now();
+    const from = this.frames.length;
+    this.send({ case: "listFloors", value: {} });
+    await this.next((m) => m.body.case === "floorList", from);
   }
 
   /** EnterStudio; resolves with the direct reply (StudioEntered or an Error). */
