@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Deploy main to production (https://loft.jeeklee.com) on this host. ADR-0008.
+# Run from the main checkout (not a worktree), on a clean `main`:
+#   corepack pnpm run deploy        (or: bash infra/scripts/deploy.sh)
+set -euo pipefail
+
+die() {
+  echo "deploy: $*" >&2
+  exit 1
+}
+
+root="$(git rev-parse --show-toplevel)" || die "not inside a git repository"
+cd "$root"
+
+# The main checkout has .git as a directory; linked worktrees have a .git file.
+[ "$(git rev-parse --git-dir)" = "$(git rev-parse --git-common-dir)" ] \
+  || die "run from the main checkout, not a worktree"
+
+branch="$(git rev-parse --abbrev-ref HEAD)"
+[ "$branch" = "main" ] || die "on '$branch'; switch to main first"
+
+[ -z "$(git status --porcelain)" ] || die "working tree is dirty; commit or clean it first"
+
+env_file="infra/.env.prod"
+[ -f "$env_file" ] || die "$env_file not found: cp infra/.env.prod.example $env_file and fill it in"
+
+creds="$(sed -n 's/^LOFT_CLOUDFLARED_CREDENTIALS=//p' "$env_file" | tail -n 1)"
+[ -n "$creds" ] || die "LOFT_CLOUDFLARED_CREDENTIALS is not set in $env_file"
+[ -r "$creds" ] || die "tunnel credentials file is missing or unreadable: $creds"
+
+git pull --ff-only
+
+commit="$(git rev-parse --short HEAD)"
+export LOFT_IMAGE_TAG="$commit"
+
+compose=(docker compose -f infra/compose.prod.yml --env-file "$env_file")
+
+"${compose[@]}" --profile tunnel up -d --build
+
+echo "deploy: waiting for server health..."
+server_id="$("${compose[@]}" ps -q server)"
+[ -n "$server_id" ] || die "server container not found"
+for _ in $(seq 1 60); do
+  status="$(docker inspect -f '{{.State.Health.Status}}' "$server_id")"
+  case "$status" in
+    healthy) break ;;
+    unhealthy) "${compose[@]}" logs --tail 100 server >&2; die "server is unhealthy" ;;
+  esac
+  sleep 5
+done
+[ "$status" = "healthy" ] || { "${compose[@]}" logs --tail 100 server >&2; die "server not healthy after 5 minutes"; }
+
+echo "deploy: commit $commit ($(git log -1 --format=%s))"
+"${compose[@]}" --profile tunnel images
+"${compose[@]}" --profile tunnel ps
+echo "deploy: done -> https://loft.jeeklee.com"

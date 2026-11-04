@@ -1,0 +1,27 @@
+# syntax=docker/dockerfile:1
+# Loft web image: Vite build served by nginx, which also reverse-proxies the server.
+# Build context is the repository root (pnpm workspace):
+#   docker build -f apps/web/Dockerfile .
+
+FROM node:24-alpine AS build
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    HUSKY=0 \
+    PNPM_HOME=/pnpm
+RUN corepack enable
+WORKDIR /src
+# Workspace manifests first so the dependency layer is cached across source edits.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY apps/web/package.json apps/web/
+COPY packages/protocol/package.json packages/protocol/
+RUN --mount=type=cache,target=/pnpm/store \
+    corepack pnpm install --frozen-lockfile --ignore-scripts --filter "@loft/web..."
+COPY packages/protocol packages/protocol
+COPY apps/web apps/web
+# @loft/protocol's TS code is generated (buf) and must exist before the web build.
+RUN corepack pnpm --filter @loft/protocol run generate \
+ && corepack pnpm --filter @loft/web run build
+
+FROM nginx:alpine
+COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /src/apps/web/dist /usr/share/nginx/html
+EXPOSE 80
