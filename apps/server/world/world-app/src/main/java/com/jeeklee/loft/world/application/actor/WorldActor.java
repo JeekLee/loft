@@ -2,7 +2,10 @@ package com.jeeklee.loft.world.application.actor;
 
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.AudibleSet;
+import com.jeeklee.loft.world.application.port.AudienceDirectory;
+import com.jeeklee.loft.world.application.port.AudienceSpace;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.application.port.OccupancyFeed;
 import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.application.port.RoomMembership;
 import com.jeeklee.loft.world.application.port.Whereabouts;
@@ -111,7 +114,7 @@ public final class WorldActor {
     /** Who each user blocked (directed, as moderation stores it); a pair is blocked if either side blocked. */
     private final Map<ParticipantId, Set<ParticipantId>> blocksBy = new HashMap<>();
     /** Room seqs that outlive a room, and the published room membership (M4). */
-    private final RoomRegistry roomRegistry = new RoomRegistry();
+    private final RoomRegistry roomRegistry;
     /** Studio rooms with someone inside, by studio id; a room is dropped when its last person leaves (M4). */
     private final Map<String, FloorState> rooms = new LinkedHashMap<>();
 
@@ -151,6 +154,24 @@ public final class WorldActor {
             Clock clock,
             Executor mailbox,
             WorldMetrics metrics) {
+        this(settings, maps, outbox, connections, scheduler, clock, mailbox, metrics, Runnable::run);
+    }
+
+    /**
+     * {@code occupancyEvents}: where {@link OccupancyFeed} listeners run (M5 P6). Production passes a world-owned
+     * single thread; the shorter constructors run them inline (tests on a same-thread mailbox).
+     */
+    public WorldActor(
+            WorldSettings settings,
+            WorldMaps maps,
+            WorldOutbox outbox,
+            WorldConnections connections,
+            WorldScheduler scheduler,
+            Clock clock,
+            Executor mailbox,
+            WorldMetrics metrics,
+            Executor occupancyEvents) {
+        this.roomRegistry = new RoomRegistry(occupancyEvents);
         this.metrics = metrics;
         this.settings = settings;
         this.outbox = outbox;
@@ -177,6 +198,19 @@ public final class WorldActor {
     /** Which room each participant is in: a copy published after every change, safe to read from any thread. */
     public RoomMembership roomMembership() {
         return roomRegistry;
+    }
+
+    /**
+     * Who is in each studio room and in the hall (M5 P6), with live connections: a copy published before the replies
+     * of the command that changed it, safe to read from any thread.
+     */
+    public AudienceDirectory audience() {
+        return roomRegistry;
+    }
+
+    /** When a studio room or the hall empties or fills (M5 P6); listeners run on the occupancy executor. */
+    public OccupancyFeed occupancy() {
+        return roomRegistry::subscribe;
     }
 
     /** Starts the 20 Hz tick and the periodic check. Call once. */
@@ -207,6 +241,12 @@ public final class WorldActor {
         WorldMetrics.Sample sample = metrics.start(command);
         try {
             dispatch(command);
+            if (membershipChanged) {
+                // M5 P6 (Ruling R3): the audience copy changes before the replies leave, so whoever reacts to a
+                // StudioEntered/Snapshot already sees the move.
+                membershipChanged = false;
+                publishMembership();
+            }
             for (Object out : pending) {
                 if (out instanceof FloorBroadcast broadcast) {
                     outbox.broadcast(broadcast);
@@ -280,6 +320,7 @@ public final class WorldActor {
             }
             existing.connection = c.connection();
             existing.disconnectedAt = null;
+            membershipChanged = true; // the audience copy carries connections (M5 P6)
             existing.budget = MoveBudget.empty(now);
             needsFreshAudibleSet(existing);
             if (!existing.presence.profile().equals(c.profile())) {
@@ -308,6 +349,7 @@ public final class WorldActor {
         members.put(c.userId(), member);
         floor.members.put(c.userId(), member);
         floorsChanged = true;
+        membershipChanged = true; // M5 P6: the hall audience
         needsFreshAudibleSet(member);
         broadcast(floor, new FloorEvent.PresenceJoined(presence));
         reply(c.connection(), new WorldReply.Snapshot(snapshot(floor, c.userId())));
@@ -394,6 +436,7 @@ public final class WorldActor {
         broadcast(to, new FloorEvent.PresenceJoined(member.presence));
         reply(c.connection(), new WorldReply.FloorChanged(from.map.id(), to.map.id(), snapshot(to, c.userId())));
         floorsChanged = true;
+        membershipChanged = true; // M5 P6: the hall audience
     }
 
     private void sendChat(WorldCommand.SendChat c, Instant now) {
@@ -986,13 +1029,24 @@ public final class WorldActor {
     }
 
     private void publishMembership() {
-        Map<ParticipantId, RoomId> membership = new HashMap<>();
+        Map<ParticipantId, AudienceSpace> spaces = new LinkedHashMap<>();
+        Map<ParticipantId, ConnectionId> live = new HashMap<>();
+        FloorState hall = floors.get(maps.hall().id());
+        if (hall != null) {
+            AudienceSpace.Hall space = new AudienceSpace.Hall(hall.map.id());
+            hall.members.forEach((id, member) -> spaces.put(id, space));
+        }
         for (FloorState room : rooms.values()) {
-            for (ParticipantId id : room.members.keySet()) {
-                membership.put(id, Objects.requireNonNull(room.room));
+            AudienceSpace.Room space = new AudienceSpace.Room(Objects.requireNonNull(room.room));
+            room.members.forEach((id, member) -> spaces.put(id, space));
+        }
+        for (ParticipantId id : spaces.keySet()) {
+            Member member = members.get(id);
+            if (member != null && member.connection != null) {
+                live.put(id, member.connection);
             }
         }
-        roomRegistry.publish(membership);
+        roomRegistry.publish(spaces, live);
     }
 
     private List<FloorState> floorsInOrder() {
@@ -1025,6 +1079,7 @@ public final class WorldActor {
         leaveHearing(member);
         member.connection = null;
         member.disconnectedAt = now;
+        membershipChanged = true; // M5 P6: no live connection in the audience copy
         if (member.presence.moving()) {
             member.presence = member.presence.stopped();
             member.floor.dirty.add(member);
@@ -1041,6 +1096,7 @@ public final class WorldActor {
         blocksBy.remove(userId); // re-sent with the next Join (SetBlocks); others' blocks of them stay
         broadcast(floor, new FloorEvent.PresenceLeft(userId, reason));
         floorsChanged = true;
+        membershipChanged = true; // M5 P6: the hall audience too
         if (floor.room != null) {
             roomLeft(floor);
         }
