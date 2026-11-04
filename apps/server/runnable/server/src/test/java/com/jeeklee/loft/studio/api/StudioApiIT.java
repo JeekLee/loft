@@ -288,6 +288,63 @@ class StudioApiIT {
     }
 
     @Test
+    void deletedAccountsShowWithANullNameAndTagOnTheAdminLists() {
+        // Ruling R23: the studio keeps member ids only; once the account is gone the admin still sees the row.
+        String luna = http.devLogin("luna@example.com", "루나");
+        String sol = http.devLogin("sol@example.com", "솔라");
+        String lunaId = users.findByGoogleSubject("dev:luna@example.com")
+                .orElseThrow()
+                .id()
+                .value();
+        String solId = users.findByGoogleSubject("dev:sol@example.com")
+                .orElseThrow()
+                .id()
+                .value();
+        String pending = group(
+                ID,
+                post(luna, "/api/studio-applications", application("남은 신청", "")).body());
+        String solApplication = group(
+                ID,
+                post(sol, "/api/studio-applications", application("솔라의 방", "")).body());
+        String studioId = group(
+                STUDIO_ID,
+                post(admin, "/api/admin/studio-applications/" + solApplication + "/approve", null)
+                        .body());
+
+        assertThat(send(luna, "DELETE", "/api/me", null).statusCode()).isEqualTo(204);
+        assertThat(send(sol, "DELETE", "/api/me", null).statusCode()).isEqualTo(204);
+
+        assertThat(http.get("/api/admin/studio-applications", admin).body())
+                .matches("\\[\\{\"id\":\"" + pending + "\",\"applicant\":\\{\"userId\":\"" + lunaId
+                        + "\",\"name\":null,\"tag\":null},\"name\":\"남은 신청\",\"intro\":\"\",\"submittedAt\":"
+                        + TIME + "}]");
+        assertThat(http.get("/api/admin/studios", admin).body())
+                .contains("{\"id\":\"" + studioId + "\",\"kind\":\"ALLOCATED\",\"floor\":2,\"slot\":1,"
+                        + "\"name\":\"솔라의 방\",\"owner\":{\"userId\":\"" + solId
+                        + "\",\"name\":null,\"tag\":null},\"locked\":false,\"allocatedAt\":");
+    }
+
+    @Test
+    void studioCallsAreRateLimitedPerUser() {
+        // Same per-user limits as M3's endpoints (@RateLimited): applying 5 times in 10 minutes, failed calls included.
+        String luna = http.devLogin("luna@example.com", "루나");
+        assertThat(post(luna, "/api/studio-applications", application("방", "")).statusCode())
+                .isEqualTo(201);
+        for (int i = 0; i < 4; i++) {
+            assertCode(post(luna, "/api/studio-applications", application("방", "")), 409, "STU-008");
+        }
+
+        HttpResponse<String> limited = post(luna, "/api/studio-applications", application("방", ""));
+
+        assertCode(limited, 429, "COM-429");
+        assertThat(limited.headers().firstValue("Retry-After")).isPresent();
+        // Another user's budget is untouched.
+        String sol = http.devLogin("sol@example.com", "솔라");
+        assertThat(post(sol, "/api/studio-applications", application("방", "")).statusCode())
+                .isEqualTo(201);
+    }
+
+    @Test
     void passwordsNeverReachResponsesOrLogs(CapturedOutput output) {
         String luna = http.devLogin("luna@example.com", "루나");
         String applicationId = group(

@@ -2,20 +2,22 @@ package com.jeeklee.loft.studio.infrastructure.member;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.domain.model.Nickname;
+import com.jeeklee.loft.identity.domain.model.User;
 import com.jeeklee.loft.identity.domain.model.UserId;
 import com.jeeklee.loft.studio.application.port.MemberName;
 import com.jeeklee.loft.studio.application.port.StudioMembers;
 import com.jeeklee.loft.studio.domain.model.MemberId;
 import java.util.Collection;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /**
  * {@link StudioMembers} from identity (CONTEXT_MAP {@code studio → identity}): a member's id is the identity
- * {@code UserId} value; the name and tag are the user's current nickname. One primary-key read per distinct member
- * (admin lists are short).
+ * {@code UserId} value; the name and tag are the user's current nickname. One batched read for the whole list
+ * ({@link UserRepository#findAllById}), so an admin page costs one query however many studios there are.
  */
 @Component
 public class IdentityStudioMembers implements StudioMembers {
@@ -28,12 +30,15 @@ public class IdentityStudioMembers implements StudioMembers {
 
     @Override
     public Map<MemberId, MemberName> namesOf(Collection<MemberId> members) {
-        Map<MemberId, MemberName> names = new LinkedHashMap<>();
-        for (MemberId member : new LinkedHashSet<>(members)) {
-            users.findById(new UserId(member.value()))
-                    .flatMap(user -> user.nickname())
-                    .map(IdentityStudioMembers::name)
-                    .ifPresent(name -> names.put(member, name));
+        if (members.isEmpty()) {
+            return Map.of();
+        }
+        List<UserId> ids = new LinkedHashSet<>(members)
+                .stream().map(member -> new UserId(member.value())).toList();
+        Map<MemberId, MemberName> names = new HashMap<>();
+        for (User user : users.findAllById(ids)) {
+            user.nickname()
+                    .ifPresent(nickname -> names.put(new MemberId(user.id().value()), name(nickname)));
         }
         return names;
     }
