@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.security.Principal;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +26,8 @@ import org.springframework.web.bind.annotation.RequestBody;
  * {@code ErrorResponse} ({@code dev.jeeklee.loft.api.config.OpenApiConfig} registers the schema).
  *
  * <p>Every call needs the {@code LOFT_SESSION} cookie; {@code PUT}/{@code DELETE} also need the {@code
- * X-XSRF-TOKEN} header equal to the {@code XSRF-TOKEN} cookie. Before onboarding these are the only {@code
+ * X-XSRF-TOKEN} header equal to the {@code XSRF-TOKEN} cookie (both at once: {@code IdentityOpenApiConfig}
+ * documents that requirement, which the annotations can only express as "either"). Before onboarding these are the only {@code
  * /api/**} calls allowed (others: 403 {@code IDN-004}).
  */
 @Tag(name = "me", description = "The logged-in user's own account")
@@ -34,7 +36,7 @@ public interface MeOpenApi {
 
     String ERROR = "#/components/schemas/ErrorResponse";
 
-    @GetMapping("/api/me")
+    @GetMapping(path = "/api/me", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(operationId = "getMe", summary = "The logged-in user (nickname null = not onboarded yet)")
     @ApiResponse(responseCode = "200", description = "The viewer")
     @ApiResponse(
@@ -43,13 +45,13 @@ public interface MeOpenApi {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ViewerResponse getMe(@Parameter(hidden = true) Principal principal);
 
-    @PutMapping("/api/me/nickname")
+    @PutMapping(path = "/api/me/nickname", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             operationId = "setNickname",
             summary = "Set (onboarding) or change the nickname",
             description = "A change keeps the current tag when the new name with that tag is free; otherwise the"
                     + " server assigns a random free tag.",
-            security = {@SecurityRequirement(name = "session"), @SecurityRequirement(name = "xsrf")})
+            security = @SecurityRequirement(name = "session"))
     @ApiResponse(responseCode = "200", description = "The viewer with the new nickname")
     @ApiResponse(
             responseCode = "400",
@@ -78,7 +80,7 @@ public interface MeOpenApi {
             summary = "Delete the account",
             description = "Irreversible. Ends this session (session cookie cleared) and every other session of the"
                     + " account (other tabs and browsers get 401 at once).",
-            security = {@SecurityRequirement(name = "session"), @SecurityRequirement(name = "xsrf")})
+            security = @SecurityRequirement(name = "session"))
     @ApiResponse(responseCode = "204", description = "Deleted, logged out")
     @ApiResponse(
             responseCode = "401",

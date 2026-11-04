@@ -25,8 +25,14 @@ public class AccountSessionsRevoker {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void revoke(UserDeletedEvent event) {
-        var ids = sessions.findByPrincipalName(event.userId().value()).keySet();
-        ids.forEach(sessions::deleteById);
-        log.info("Account deleted, {} session(s) revoked", ids.size());
+        try {
+            var ids = sessions.findByPrincipalName(event.userId().value()).keySet();
+            ids.forEach(sessions::deleteById);
+            log.info("Account deleted, {} session(s) revoked", ids.size());
+        } catch (RuntimeException e) {
+            // The delete has committed and the client gets 204 either way. Leftover sessions are still refused
+            // on their next request (OnboardingGuardFilter: account gone → 401), just not "at once".
+            log.warn("Account deleted but its other sessions could not be revoked; they end on their next request", e);
+        }
     }
 }
