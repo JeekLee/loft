@@ -152,17 +152,102 @@ class WorldActorHearingTest extends WorldActorTestBase {
     }
 
     @Test
-    void someone_whose_grace_expires_drops_out_of_every_set() {
+    void someone_whose_socket_closes_drops_out_of_every_set_at_once_not_at_the_end_of_the_grace() {
+        join(1, "a");
+        join(2, "b");
+        join(3, "c");
+        cycle();
+        outbox.clear();
+
+        actor.tell(new WorldCommand.Disconnect(user(2), conn("b")));
+        cycle();
+
+        // Ruling R19: the allow list never outlives the connection that maintains it.
+        assertThat(latest(1)).isEqualTo(users(3));
+        assertThat(latest(3)).isEqualTo(users(1));
+        assertThat(setsOf(2)).isEmpty(); // nobody to send to during the grace
+
+        outbox.clear();
+        advance(settings.grace().plusSeconds(2)); // the grace ends: already out of every set, nothing to send
+        assertThat(outbox.audibleSets()).isEmpty();
+    }
+
+    @Test
+    void a_socket_found_dead_by_the_periodic_check_leaves_the_pairs_too() {
         join(1, "a");
         join(2, "b");
         cycle();
-        actor.tell(new WorldCommand.Disconnect(user(2), conn("b")));
-        cycle();
-        assertThat(latest(1)).isEqualTo(users(2)); // still there during the grace
 
-        advance(settings.grace().plusSeconds(2));
+        connections.close(conn("b"));
+        advance(settings.checkPeriod().plus(settings.tickPeriod().multipliedBy(settings.audibleEveryTicks())));
 
         assertThat(latest(1)).isEmpty();
+    }
+
+    @Test
+    void a_reconnect_starts_with_no_pair_state_and_a_fresh_set() {
+        join(1, "a");
+        join(2, "b");
+        cycle();
+        walk(1, "a", 48, 218); // 173 px from 2: connected only through the hysteresis
+        cycle();
+        assertThat(latest(2)).isEqualTo(users(1));
+
+        actor.tell(new WorldCommand.Disconnect(user(2), conn("b")));
+        join(2, "b2"); // back inside one cycle, still at spawn B
+        cycle();
+
+        assertThat(latest(1)).isEmpty();
+        assertThat(latest(2)).isEmpty();
+        assertThat(setsOf(2).get(setsOf(2).size() - 1).connection()).isEqualTo(conn("b2"));
+    }
+
+    @Test
+    void a_reconnect_within_the_enter_radius_is_sent_again_to_the_other_side() {
+        join(1, "a");
+        join(2, "b");
+        cycle();
+        outbox.clear();
+
+        actor.tell(new WorldCommand.Disconnect(user(2), conn("b")));
+        join(2, "b2"); // inside one cycle: 1's set looks unchanged, but 2 is a new voice participant
+        cycle();
+
+        assertThat(latest(1)).isEqualTo(users(2));
+        assertThat(latest(2)).isEqualTo(users(1));
+    }
+
+    @Test
+    void a_leave_and_re_join_inside_one_cycle_starts_the_pair_fresh_on_both_sides() {
+        join(1, "a");
+        join(2, "b");
+        cycle();
+        walk(1, "a", 48, 218); // 173 px from 2 at spawn B: inside the leave radius, the pair stays connected
+        cycle();
+        assertThat(latest(1)).isEqualTo(users(2));
+        assertThat(latest(2)).isEqualTo(users(1));
+
+        actor.tell(new WorldCommand.Leave(user(2)));
+        join(2, "b2"); // spawn A (48, 48) is free now: 170 px from 1, outside the enter radius
+        cycle();
+
+        assertThat(latest(1)).isEmpty();
+        assertThat(latest(2)).isEmpty();
+    }
+
+    @Test
+    void a_re_joiner_within_the_enter_radius_is_sent_again_to_those_who_heard_them_before() {
+        join(1, "a");
+        join(2, "b");
+        cycle();
+        outbox.clear();
+
+        actor.tell(new WorldCommand.Leave(user(2)));
+        join(2, "b2"); // back at a spawn next to 1: a new voice participant for 1, though 1's set looks the same
+        cycle();
+
+        assertThat(latest(1)).isEqualTo(users(2));
+        assertThat(latest(2)).isEqualTo(users(1));
     }
 
     @Test
@@ -181,7 +266,8 @@ class WorldActorHearingTest extends WorldActorTestBase {
         join(2, "b2");
         outbox.clear();
         cycle();
-        assertThat(outbox.audibleSets()).extracting(AudibleSet::listener).containsExactly(user(2));
+        // R19: the reconnect is a new voice client, so the other side is sent its (same) set again too.
+        assertThat(outbox.audibleSets()).extracting(AudibleSet::listener).containsExactlyInAnyOrder(user(1), user(2));
         assertThat(setsOf(2).get(0).connection()).isEqualTo(conn("b2"));
     }
 

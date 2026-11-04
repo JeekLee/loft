@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
  * it is monotonic per listener even across a leave and re-join; a consumer keeps only the highest it has seen.
  *
  * @param listener whose set this is
- * @param connection the listener's current connection, {@code null} during the disconnect grace
+ * @param connection the listener's current connection (nullable in the type, but since Ruling R19 nobody in the
+ *     disconnect grace is sent a set)
  * @param audible who the listener hears, never the listener
  * @param sameRoom the members of {@code audible} in the listener's room (heard at full gain); empty in the open
  * @param version monotonic, >= 1

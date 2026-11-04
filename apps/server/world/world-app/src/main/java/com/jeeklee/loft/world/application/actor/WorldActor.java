@@ -21,6 +21,7 @@ import com.jeeklee.loft.world.domain.model.FloorMap;
 import com.jeeklee.loft.world.domain.model.FloorSnapshot;
 import com.jeeklee.loft.world.domain.model.FloorSummary;
 import com.jeeklee.loft.world.domain.model.Hearer;
+import com.jeeklee.loft.world.domain.model.HearingPair;
 import com.jeeklee.loft.world.domain.model.LeaveReason;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.PositionUpdate;
@@ -46,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -60,10 +62,11 @@ import org.jspecify.annotations.Nullable;
  * bubbles and emotes are broadcast only, never kept, and take no floor seq (Ruling R3): they go out with seq 0 and
  * skip everyone in a blocked pair with the sender.
  *
- * <p>Hearing (Rulings R1/R2/R4): the actor holds who blocked whom and, every {@code audibleEveryTicks}-th tick,
- * recomputes the audible sets of floors where positions, presence, floor or room membership or blocks changed,
- * sending an {@link AudibleSet} only to listeners whose set changed (or who need a fresh one after joining,
- * reconnecting, riding the elevator or asking for a snapshot).
+ * <p>Hearing (Rulings R1/R2/R4/R18/R19): the actor holds who blocked whom and, every {@code audibleEveryTicks}-th
+ * tick, recomputes the connected pairs of floors where positions, presence, connection, floor or room membership or
+ * blocks changed, sending an {@link AudibleSet} only to listeners whose set changed (or who need a fresh one after
+ * joining, reconnecting, riding the elevator or asking for a snapshot). The hysteresis is kept per unordered pair, so
+ * the relation is symmetric; someone whose socket closed is in no pair until they reconnect, starting fresh.
  */
 public final class WorldActor {
 
@@ -223,6 +226,9 @@ public final class WorldActor {
         if (existing != null) {
             // Same connection: re-send. New connection: reconnect within the grace, or a second tab that replaced
             // the first (the adapter closes the old socket). Either way the same presence carries on.
+            if (!c.connection().equals(existing.connection)) {
+                leaveHearing(existing); // a new voice client: no pair state carries over (R19)
+            }
             existing.connection = c.connection();
             existing.disconnectedAt = null;
             existing.budget = MoveBudget.empty(now);
@@ -318,13 +324,12 @@ public final class WorldActor {
         }
         // Old floor: the mover is still a member, so it hears its own leave and the floor seq stays continuous.
         broadcast(from, new FloorEvent.PresenceLeft(c.userId(), LeaveReason.FLOOR_CHANGED));
+        leaveHearing(member);
         from.members.remove(c.userId());
         from.dirty.remove(member);
-        from.hearingChanged = true;
         member.presence = member.presence.arrivedAt(freeSpawn(to));
         member.floor = to;
         member.budget = MoveBudget.empty(now);
-        member.audible = Set.of(); // nobody upstairs was heard before: no hysteresis carries over
         to.members.put(c.userId(), member);
         needsFreshAudibleSet(member);
         broadcast(to, new FloorEvent.PresenceJoined(member.presence));
@@ -463,13 +468,19 @@ public final class WorldActor {
                 continue;
             }
             floor.hearingChanged = false;
+            // R19: someone in the disconnect grace is in no pair (leaveHearing dropped them) and gets no set.
+            List<Member> connected = new ArrayList<>(floor.members.size());
             List<Hearer> hearers = new ArrayList<>(floor.members.size());
             for (Member member : floor.members.values()) {
-                hearers.add(hearer(member));
+                if (member.connection != null) {
+                    connected.add(member);
+                    hearers.add(hearer(member));
+                }
             }
-            for (Member member : floor.members.values()) {
+            floor.pairs = hearing.pairs(hearers, blockedPairs, floor.pairs);
+            for (Member member : connected) {
                 Hearer listener = hearer(member);
-                Set<ParticipantId> next = hearing.audible(listener, hearers, blockedPairs, member.audible);
+                Set<ParticipantId> next = HearingRule.audibleOf(listener.id(), floor.pairs);
                 if (!member.freshAudibleSet && next.equals(member.audible)) {
                     continue;
                 }
@@ -495,6 +506,24 @@ public final class WorldActor {
                 id,
                 member.presence.position(),
                 rooms.roomOf(id).map(RoomId::studioId).orElse(null));
+    }
+
+    /**
+     * {@code member} leaves the hearing of their floor (leave, grace start, elevator, a new connection): their pairs
+     * are dropped, so whoever comes back starts with no hysteresis (R18/R19). Anyone whose last set held them gets a
+     * fresh one at the next recompute, even if it ends up the same (they may be a new voice participant by then).
+     */
+    private void leaveHearing(Member member) {
+        ParticipantId id = member.presence.userId();
+        FloorState floor = member.floor;
+        floor.pairs = floor.pairs.stream().filter(p -> !p.contains(id)).collect(Collectors.toUnmodifiableSet());
+        for (Member other : floor.members.values()) {
+            if (other != member && other.audible.contains(id)) {
+                other.freshAudibleSet = true;
+            }
+        }
+        member.audible = Set.of();
+        floor.hearingChanged = true;
     }
 
     private void needsFreshAudibleSet(Member member) {
@@ -583,6 +612,7 @@ public final class WorldActor {
     }
 
     private void startGrace(Member member, Instant now) {
+        leaveHearing(member);
         member.connection = null;
         member.disconnectedAt = now;
         if (member.presence.moving()) {
@@ -594,9 +624,9 @@ public final class WorldActor {
     private void remove(Member member, LeaveReason reason) {
         ParticipantId userId = member.presence.userId();
         FloorState floor = floorOf(member);
+        leaveHearing(member);
         floor.members.remove(userId);
         floor.dirty.remove(member);
-        floor.hearingChanged = true;
         members.remove(userId);
         blocksBy.remove(userId); // re-sent with the next Join (SetBlocks); others' blocks of them stay
         broadcast(floor, new FloorEvent.PresenceLeft(userId, reason));
@@ -685,6 +715,8 @@ public final class WorldActor {
         final Set<Member> dirty = new LinkedHashSet<>();
         /** Something hearing depends on changed since the last audible-set recompute. */
         boolean hearingChanged;
+        /** The pairs connected at the last recompute (R18: the hysteresis is per unordered pair, not per listener). */
+        Set<HearingPair> pairs = Set.of();
 
         FloorState(FloorMap map) {
             this.map = map;
@@ -712,7 +744,7 @@ public final class WorldActor {
 
         final SlidingWindowRateLimiter elevatorLimit;
 
-        /** The last audible set sent for this member (the hysteresis input). */
+        /** The last audible set sent for this member (change detection only; the hysteresis is the floor's pairs). */
         Set<ParticipantId> audible = Set.of();
         /** Send the next audible set even if unchanged (joined, reconnected, elevator, snapshot request). */
         boolean freshAudibleSet;
