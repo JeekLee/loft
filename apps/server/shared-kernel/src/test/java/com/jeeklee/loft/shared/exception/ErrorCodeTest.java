@@ -79,6 +79,32 @@ class ErrorCodeTest {
     }
 
     @Test
+    void creatorMapsServiceUnavailable() {
+        ErrorCode unreachable = new ErrorCode() {
+            @Override
+            public String code() {
+                return "TST-503";
+            }
+
+            @Override
+            public String message() {
+                return "Try again";
+            }
+
+            @Override
+            public ErrorType type() {
+                return ErrorType.SERVICE_UNAVAILABLE;
+            }
+        };
+
+        assertThat(ErrorType.SERVICE_UNAVAILABLE.status()).isEqualTo(503);
+        assertThat(ExceptionCreator.create(unreachable)).isInstanceOf(ServiceUnavailableException.class);
+        assertThat(ExceptionCreator.create(unreachable, new IllegalStateException()))
+                .isInstanceOf(ServiceUnavailableException.class)
+                .hasCauseInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void allCodesMatchFormat() {
         for (CommonErrorCode code : CommonErrorCode.values()) {
             assertThat(code.code()).matches(CODE_FORMAT);

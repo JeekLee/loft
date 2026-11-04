@@ -24,5 +24,9 @@ include(
     "voice:voice-app",
     "voice:voice-infra",
     "voice:voice-api",
+    "playback:playback-domain",
+    "playback:playback-app",
+    "playback:playback-infra",
+    "playback:playback-api",
     "runnable:server",
 )

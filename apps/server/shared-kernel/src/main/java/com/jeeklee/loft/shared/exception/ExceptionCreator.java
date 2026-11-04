@@ -16,6 +16,7 @@ public final class ExceptionCreator {
             case CONFLICT -> new ConflictException(code);
             case TOO_MANY_REQUESTS -> new TooManyRequestsException(code);
             case INTERNAL -> new InternalServerException(code);
+            case SERVICE_UNAVAILABLE -> new ServiceUnavailableException(code);
         };
     }
 
@@ -40,6 +41,7 @@ public final class ExceptionCreator {
             case CONFLICT -> new ConflictException(code, cause);
             case TOO_MANY_REQUESTS -> new TooManyRequestsException(code, cause);
             case INTERNAL -> new InternalServerException(code, cause);
+            case SERVICE_UNAVAILABLE -> new ServiceUnavailableException(code, cause);
         };
     }
 }
