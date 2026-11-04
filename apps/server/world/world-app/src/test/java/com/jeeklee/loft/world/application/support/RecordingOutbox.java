@@ -1,0 +1,88 @@
+package com.jeeklee.loft.world.application.support;
+
+import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.application.port.WorldOutbox;
+import com.jeeklee.loft.world.domain.event.FloorEvent;
+import com.jeeklee.loft.world.domain.event.WorldReply;
+import com.jeeklee.loft.world.domain.model.ConnectionId;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Records everything the actor sends, in order, and shows it per connection like a socket would. */
+public final class RecordingOutbox implements WorldOutbox {
+
+    /** One delivery to one connection: a direct reply (seq 0) or a broadcast event. */
+    public sealed interface Delivery {}
+
+    public record Direct(WorldReply reply) implements Delivery {}
+
+    public record Event(FloorBroadcast broadcast) implements Delivery {
+        public long seq() {
+            return broadcast.seq();
+        }
+
+        public FloorEvent event() {
+            return broadcast.event();
+        }
+    }
+
+    private final List<Object> log = new ArrayList<>();
+
+    @Override
+    public void reply(ConnectionId to, WorldReply reply) {
+        log.add(new Addressed(to, new Direct(reply)));
+    }
+
+    @Override
+    public void broadcast(FloorBroadcast broadcast) {
+        log.add(broadcast);
+    }
+
+    public List<FloorBroadcast> broadcasts() {
+        return log.stream()
+                .filter(FloorBroadcast.class::isInstance)
+                .map(FloorBroadcast.class::cast)
+                .toList();
+    }
+
+    /** What {@code connection} received, in order. */
+    public List<Delivery> receivedBy(ConnectionId connection) {
+        List<Delivery> out = new ArrayList<>();
+        for (Object entry : log) {
+            if (entry instanceof Addressed(ConnectionId to, Direct direct) && to.equals(connection)) {
+                out.add(direct);
+            } else if (entry instanceof FloorBroadcast b && b.recipients().contains(connection)) {
+                out.add(new Event(b));
+            }
+        }
+        return out;
+    }
+
+    public List<WorldReply> repliesTo(ConnectionId connection) {
+        return receivedBy(connection).stream()
+                .filter(Direct.class::isInstance)
+                .map(d -> ((Direct) d).reply())
+                .toList();
+    }
+
+    public List<FloorEvent> eventsTo(ConnectionId connection) {
+        return receivedBy(connection).stream()
+                .filter(Event.class::isInstance)
+                .map(d -> ((Event) d).event())
+                .toList();
+    }
+
+    public WorldReply lastReplyTo(ConnectionId connection) {
+        List<WorldReply> replies = repliesTo(connection);
+        if (replies.isEmpty()) {
+            throw new AssertionError("no reply to " + connection);
+        }
+        return replies.get(replies.size() - 1);
+    }
+
+    public void clear() {
+        log.clear();
+    }
+
+    private record Addressed(ConnectionId to, Direct direct) {}
+}

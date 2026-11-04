@@ -9,5 +9,6 @@ include(
     "identity:identity-api",
     "identity:identity-infra",
     "world:world-domain",
+    "world:world-app",
     "runnable:server",
 )
