@@ -1,10 +1,12 @@
 package com.jeeklee.loft.world.application.support;
 
+import com.jeeklee.loft.world.application.port.AudibleSet;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,6 +38,24 @@ public final class RecordingOutbox implements WorldOutbox {
     @Override
     public void broadcast(FloorBroadcast broadcast) {
         log.add(broadcast);
+    }
+
+    @Override
+    public void audibleSet(AudibleSet update) {
+        log.add(update);
+    }
+
+    /** Every audible set sent, in order. */
+    public List<AudibleSet> audibleSets() {
+        return log.stream()
+                .filter(AudibleSet.class::isInstance)
+                .map(AudibleSet.class::cast)
+                .toList();
+    }
+
+    /** The audible sets sent for {@code listener}, in order. */
+    public List<AudibleSet> audibleSetsOf(ParticipantId listener) {
+        return audibleSets().stream().filter(a -> a.listener().equals(listener)).toList();
     }
 
     public List<FloorBroadcast> broadcasts() {

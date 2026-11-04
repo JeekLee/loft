@@ -1,6 +1,7 @@
 package com.jeeklee.loft.world.application.actor;
 
 import com.jeeklee.loft.world.domain.model.FloorId;
+import com.jeeklee.loft.world.domain.model.HearingRange;
 import com.jeeklee.loft.world.domain.service.MovementRules;
 import java.time.Duration;
 
@@ -19,6 +20,8 @@ import java.time.Duration;
  * @param elevatorRidesPerSecond elevator rides per user per second (sliding window)
  * @param seatReachPx how close the feet must be to a seat to sit (1.5 tiles)
  * @param elevatorMarginPx how far outside an elevator area the feet may be (1 tile)
+ * @param hearing voice range in the open (Ruling R1: enter 5 tiles, leave 6 tiles)
+ * @param audibleEveryTicks audible sets are recomputed every this many ticks (4 = 5 Hz at 20 Hz, Ruling R2)
  */
 public record WorldSettings(
         String worldId,
@@ -33,7 +36,50 @@ public record WorldSettings(
         int sitsPerSecond,
         int elevatorRidesPerSecond,
         double seatReachPx,
-        int elevatorMarginPx) {
+        int elevatorMarginPx,
+        HearingRange hearing,
+        int audibleEveryTicks) {
+
+    public WorldSettings {
+        if (audibleEveryTicks < 1) {
+            throw new IllegalArgumentException("audibleEveryTicks must be >= 1");
+        }
+    }
+
+    /** Settings with the default hearing range and cadence. */
+    public WorldSettings(
+            String worldId,
+            FloorId entryFloor,
+            int capacity,
+            Duration tickPeriod,
+            Duration grace,
+            Duration checkPeriod,
+            MovementRules movement,
+            int chatPerSecond,
+            int emotesPerSecond,
+            int sitsPerSecond,
+            int elevatorRidesPerSecond,
+            double seatReachPx,
+            int elevatorMarginPx) {
+        this(
+                worldId,
+                entryFloor,
+                capacity,
+                tickPeriod,
+                grace,
+                checkPeriod,
+                movement,
+                chatPerSecond,
+                emotesPerSecond,
+                sitsPerSecond,
+                elevatorRidesPerSecond,
+                seatReachPx,
+                elevatorMarginPx,
+                HearingRange.defaults(),
+                DEFAULT_AUDIBLE_EVERY_TICKS);
+    }
+
+    public static final int DEFAULT_AUDIBLE_EVERY_TICKS = 4;
 
     public static WorldSettings defaults() {
         int tile = MovementRules.TILE_SIZE_PX;

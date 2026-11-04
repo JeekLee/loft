@@ -1,7 +1,10 @@
 package com.jeeklee.loft.world.application.actor;
 
 import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.port.AudibleSet;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.application.port.RoomId;
+import com.jeeklee.loft.world.application.port.RoomMembership;
 import com.jeeklee.loft.world.application.port.WorldConnections;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
@@ -9,6 +12,7 @@ import com.jeeklee.loft.world.application.port.WorldScheduler;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
+import com.jeeklee.loft.world.domain.model.BlockedPairs;
 import com.jeeklee.loft.world.domain.model.ChatText;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
 import com.jeeklee.loft.world.domain.model.Facing;
@@ -16,6 +20,7 @@ import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.FloorMap;
 import com.jeeklee.loft.world.domain.model.FloorSnapshot;
 import com.jeeklee.loft.world.domain.model.FloorSummary;
+import com.jeeklee.loft.world.domain.model.Hearer;
 import com.jeeklee.loft.world.domain.model.LeaveReason;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.PositionUpdate;
@@ -23,6 +28,7 @@ import com.jeeklee.loft.world.domain.model.Presence;
 import com.jeeklee.loft.world.domain.model.Seat;
 import com.jeeklee.loft.world.domain.model.StudioSlot;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
+import com.jeeklee.loft.world.domain.service.HearingRule;
 import com.jeeklee.loft.world.domain.service.MoveBudget;
 import com.jeeklee.loft.world.domain.service.MoveVerdict;
 import com.jeeklee.loft.world.domain.service.MovementValidator;
@@ -32,6 +38,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -49,7 +57,13 @@ import org.jspecify.annotations.Nullable;
  * <p>Floor sequencing (ADR-0004, R16): every floor broadcast gets the floor's next seq and goes to every connected
  * member of the floor, the sender included. A connection entering a floor gets its Snapshot after its own
  * PresenceJoined was sequenced, so each floor seq either reaches it or is covered by {@code Snapshot.seq}. Speech
- * bubbles and emotes are broadcast only, never kept.
+ * bubbles and emotes are broadcast only, never kept, and take no floor seq (Ruling R3): they go out with seq 0 and
+ * skip everyone in a blocked pair with the sender.
+ *
+ * <p>Hearing (Rulings R1/R2/R4): the actor holds who blocked whom and, every {@code audibleEveryTicks}-th tick,
+ * recomputes the audible sets of floors where positions, presence, floor or room membership or blocks changed,
+ * sending an {@link AudibleSet} only to listeners whose set changed (or who need a fresh one after joining,
+ * reconnecting, riding the elevator or asking for a snapshot).
  */
 public final class WorldActor {
 
@@ -62,14 +76,24 @@ public final class WorldActor {
     private final Clock clock;
     private final Executor mailbox;
     private final MovementValidator validator;
+    private final HearingRule hearing;
     private final WorldMetrics metrics;
 
     // --- actor state: touched only by handle(), i.e. on the mailbox
     private final Map<FloorId, FloorState> floors = new LinkedHashMap<>();
     private final Map<ParticipantId, Member> members = new LinkedHashMap<>();
     private final List<WorldScheduler.Cancellable> scheduled = new ArrayList<>();
-    /** Replies ({@link Addressed}) and broadcasts of the command being handled, sent when it finishes. */
+    /** Replies ({@link Addressed}), broadcasts and audible sets of the command being handled, sent when it finishes. */
     private final List<Object> pending = new ArrayList<>();
+    /** Who each user blocked (directed, as moderation stores it); a pair is blocked if either side blocked. */
+    private final Map<ParticipantId, Set<ParticipantId>> blocksBy = new HashMap<>();
+    /** Which room someone is in. M3 has no rooms; M4 answers from studio entry kept in this actor. */
+    private final RoomMembership rooms = RoomMembership.NONE;
+
+    private final BlockedPairs blockedPairs = (a, b) -> blockedOneWay(a, b) || blockedOneWay(b, a);
+    private long ticks;
+    /** The last audible set version sent, world-wide (so it never goes back for a listener who re-joins). */
+    private long audibleVersion;
 
     private final FloorState entryFloor;
 
@@ -101,6 +125,7 @@ public final class WorldActor {
         this.clock = clock;
         this.mailbox = mailbox;
         this.validator = new MovementValidator();
+        this.hearing = new HearingRule(settings.hearing());
         floorMaps.stream()
                 .sorted(Comparator.comparingInt(m -> m.info().number()))
                 .forEach(map -> {
@@ -150,6 +175,8 @@ public final class WorldActor {
             for (Object out : pending) {
                 if (out instanceof FloorBroadcast broadcast) {
                     outbox.broadcast(broadcast);
+                } else if (out instanceof AudibleSet audible) {
+                    outbox.audibleSet(audible);
                 } else if (out instanceof Addressed(ConnectionId to, WorldReply reply)) {
                     outbox.reply(to, reply);
                 }
@@ -181,6 +208,9 @@ public final class WorldActor {
             case WorldCommand.RequestSnapshot c -> requestSnapshot(c);
             case WorldCommand.ListFloors c -> listFloors(c);
             case WorldCommand.UpdateProfile c -> updateProfile(c);
+            case WorldCommand.SetBlocks c -> setBlocks(c);
+            case WorldCommand.AddBlock c -> addBlock(c);
+            case WorldCommand.RemoveBlock c -> removeBlock(c);
             case WorldCommand.Tick c -> tick();
             case WorldCommand.PeriodicCheck c -> periodicCheck(now);
         }
@@ -196,6 +226,7 @@ public final class WorldActor {
             existing.connection = c.connection();
             existing.disconnectedAt = null;
             existing.budget = MoveBudget.empty(now);
+            needsFreshAudibleSet(existing);
             if (!existing.presence.profile().equals(c.profile())) {
                 existing.presence = existing.presence.withProfile(c.profile());
                 broadcast(floorOf(existing), new FloorEvent.PresenceUpdated(c.userId(), c.profile()));
@@ -212,6 +243,7 @@ public final class WorldActor {
         Member member = new Member(presence, floor, c.connection(), now);
         members.put(c.userId(), member);
         floor.members.put(c.userId(), member);
+        needsFreshAudibleSet(member);
         broadcast(floor, new FloorEvent.PresenceJoined(presence));
         reply(c.connection(), new WorldReply.Snapshot(snapshot(floor, c.userId())));
     }
@@ -257,6 +289,7 @@ public final class WorldActor {
         }
         if (!moved.equals(current.standing())) {
             floor.dirty.add(member); // a re-sent identical move changes nothing and is not batched
+            floor.hearingChanged = true;
         }
     }
 
@@ -287,10 +320,13 @@ public final class WorldActor {
         broadcast(from, new FloorEvent.PresenceLeft(c.userId(), LeaveReason.FLOOR_CHANGED));
         from.members.remove(c.userId());
         from.dirty.remove(member);
+        from.hearingChanged = true;
         member.presence = member.presence.arrivedAt(freeSpawn(to));
         member.floor = to;
         member.budget = MoveBudget.empty(now);
+        member.audible = Set.of(); // nobody upstairs was heard before: no hysteresis carries over
         to.members.put(c.userId(), member);
+        needsFreshAudibleSet(member);
         broadcast(to, new FloorEvent.PresenceJoined(member.presence));
         reply(c.connection(), new WorldReply.FloorChanged(from.map.id(), to.map.id(), snapshot(to, c.userId())));
     }
@@ -309,7 +345,7 @@ public final class WorldActor {
             reply(c.connection(), new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
             return;
         }
-        broadcast(floorOf(member), new FloorEvent.ChatBubble(c.userId(), text, now));
+        broadcastUnsequenced(floorOf(member), new FloorEvent.ChatBubble(c.userId(), text, now));
     }
 
     private void sendEmote(WorldCommand.SendEmote c, Instant now) {
@@ -321,7 +357,7 @@ public final class WorldActor {
             reply(c.connection(), new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
             return;
         }
-        broadcast(floorOf(member), new FloorEvent.EmoteShown(c.userId(), c.kind()));
+        broadcastUnsequenced(floorOf(member), new FloorEvent.EmoteShown(c.userId(), c.kind()));
     }
 
     private void sit(WorldCommand.Sit c, Instant now) {
@@ -354,6 +390,7 @@ public final class WorldActor {
         member.presence = member.presence.seatedOn(seat);
         member.budget = MoveBudget.empty(now);
         floor.dirty.remove(member);
+        floor.hearingChanged = true;
         broadcast(floor, new FloorEvent.SitState(c.userId(), seat.id()));
     }
 
@@ -373,6 +410,7 @@ public final class WorldActor {
     private void requestSnapshot(WorldCommand.RequestSnapshot c) {
         Member member = caller(c.userId(), c.connection());
         if (member != null) {
+            needsFreshAudibleSet(member);
             reply(c.connection(), new WorldReply.Snapshot(snapshot(floorOf(member), c.userId())));
         }
     }
@@ -409,6 +447,108 @@ public final class WorldActor {
             }
             floor.dirty.clear();
             broadcast(floor, new FloorEvent.PositionsBatch(positions));
+        }
+        if (++ticks % settings.audibleEveryTicks() == 0) {
+            recomputeAudibleSets();
+        }
+    }
+
+    /**
+     * Ruling R2: for each floor where something hearing depends on changed, the new set of every member; sent only
+     * when it differs from the last one sent (or the member needs a fresh one).
+     */
+    private void recomputeAudibleSets() {
+        for (FloorState floor : floors.values()) {
+            if (!floor.hearingChanged) {
+                continue;
+            }
+            floor.hearingChanged = false;
+            List<Hearer> hearers = new ArrayList<>(floor.members.size());
+            for (Member member : floor.members.values()) {
+                hearers.add(hearer(member));
+            }
+            for (Member member : floor.members.values()) {
+                Hearer listener = hearer(member);
+                Set<ParticipantId> next = hearing.audible(listener, hearers, blockedPairs, member.audible);
+                if (!member.freshAudibleSet && next.equals(member.audible)) {
+                    continue;
+                }
+                member.audible = next;
+                member.freshAudibleSet = false;
+                Set<ParticipantId> sameRoom = new HashSet<>();
+                if (listener.room() != null) {
+                    for (Hearer other : hearers) {
+                        if (next.contains(other.id()) && listener.room().equals(other.room())) {
+                            sameRoom.add(other.id());
+                        }
+                    }
+                }
+                pending.add(
+                        new AudibleSet(member.presence.userId(), member.connection, next, sameRoom, ++audibleVersion));
+            }
+        }
+    }
+
+    private Hearer hearer(Member member) {
+        ParticipantId id = member.presence.userId();
+        return new Hearer(
+                id,
+                member.presence.position(),
+                rooms.roomOf(id).map(RoomId::studioId).orElse(null));
+    }
+
+    private void needsFreshAudibleSet(Member member) {
+        member.freshAudibleSet = true;
+        member.floor.hearingChanged = true;
+    }
+
+    // --- blocks (Ruling R4)
+
+    private void setBlocks(WorldCommand.SetBlocks c) {
+        Set<ParticipantId> blocked = new HashSet<>(c.blocked());
+        blocked.remove(c.userId());
+        Set<ParticipantId> before = blocked.isEmpty() ? blocksBy.remove(c.userId()) : blocksBy.put(c.userId(), blocked);
+        Set<ParticipantId> touched = new HashSet<>(blocked);
+        if (before != null) {
+            touched.addAll(before);
+        }
+        blocksChanged(c.userId(), touched);
+    }
+
+    private void addBlock(WorldCommand.AddBlock c) {
+        if (c.blocker().equals(c.blocked())) {
+            return;
+        }
+        if (blocksBy.computeIfAbsent(c.blocker(), k -> new HashSet<>()).add(c.blocked())) {
+            blocksChanged(c.blocker(), Set.of(c.blocked()));
+        }
+    }
+
+    private void removeBlock(WorldCommand.RemoveBlock c) {
+        Set<ParticipantId> blocked = blocksBy.get(c.blocker());
+        if (blocked != null && blocked.remove(c.blocked())) {
+            if (blocked.isEmpty()) {
+                blocksBy.remove(c.blocker());
+            }
+            blocksChanged(c.blocker(), Set.of(c.blocked()));
+        }
+    }
+
+    private boolean blockedOneWay(ParticipantId blocker, ParticipantId blocked) {
+        Set<ParticipantId> set = blocksBy.get(blocker);
+        return set != null && set.contains(blocked);
+    }
+
+    /** Hearing on the floors of {@code blocker} and everyone whose pair with them changed must be recomputed. */
+    private void blocksChanged(ParticipantId blocker, Set<ParticipantId> others) {
+        markHearing(blocker);
+        others.forEach(this::markHearing);
+    }
+
+    private void markHearing(ParticipantId participant) {
+        Member member = members.get(participant);
+        if (member != null) {
+            member.floor.hearingChanged = true;
         }
     }
 
@@ -456,7 +596,9 @@ public final class WorldActor {
         FloorState floor = floorOf(member);
         floor.members.remove(userId);
         floor.dirty.remove(member);
+        floor.hearingChanged = true;
         members.remove(userId);
+        blocksBy.remove(userId); // re-sent with the next Join (SetBlocks); others' blocks of them stay
         broadcast(floor, new FloorEvent.PresenceLeft(userId, reason));
     }
 
@@ -506,6 +648,29 @@ public final class WorldActor {
         pending.add(new FloorBroadcast(floor.map.id(), floor.seq, event, recipients));
     }
 
+    /** A bubble or emote (R3): seq 0, and nobody in a blocked pair with the sender receives it. */
+    private void broadcastUnsequenced(FloorState floor, FloorEvent event) {
+        ParticipantId sender = switch (event) {
+            case FloorEvent.ChatBubble e -> e.userId();
+            case FloorEvent.EmoteShown e -> e.userId();
+            default -> throw new IllegalArgumentException("Not an unsequenced event: " + event);
+        };
+        List<ConnectionId> recipients = new ArrayList<>();
+        Set<ParticipantId> excluded = new HashSet<>();
+        for (Member member : floor.members.values()) {
+            ParticipantId id = member.presence.userId();
+            if (blockedPairs.blocked(sender, id)) {
+                excluded.add(id);
+                continue;
+            }
+            ConnectionId connection = member.connection;
+            if (connection != null) {
+                recipients.add(connection);
+            }
+        }
+        pending.add(new FloorBroadcast(floor.map.id(), 0, event, recipients, excluded));
+    }
+
     private void reply(ConnectionId connection, WorldReply reply) {
         pending.add(new Addressed(connection, reply));
     }
@@ -518,6 +683,8 @@ public final class WorldActor {
         long seq;
         final Map<ParticipantId, Member> members = new LinkedHashMap<>();
         final Set<Member> dirty = new LinkedHashSet<>();
+        /** Something hearing depends on changed since the last audible-set recompute. */
+        boolean hearingChanged;
 
         FloorState(FloorMap map) {
             this.map = map;
@@ -544,6 +711,11 @@ public final class WorldActor {
         final SlidingWindowRateLimiter sitLimit;
 
         final SlidingWindowRateLimiter elevatorLimit;
+
+        /** The last audible set sent for this member (the hysteresis input). */
+        Set<ParticipantId> audible = Set.of();
+        /** Send the next audible set even if unchanged (joined, reconnected, elevator, snapshot request). */
+        boolean freshAudibleSet;
 
         Member(Presence presence, FloorState floor, ConnectionId connection, Instant now) {
             this.presence = presence;

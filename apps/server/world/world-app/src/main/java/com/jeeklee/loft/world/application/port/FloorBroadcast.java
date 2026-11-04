@@ -3,18 +3,41 @@ package com.jeeklee.loft.world.application.port;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
 import com.jeeklee.loft.world.domain.model.FloorId;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.List;
+import java.util.Set;
 
 /**
- * One floor-scoped broadcast: {@code seq} is the floor's next seq (>= 1) and {@code recipients} every connection
- * joined to the floor at that moment, the sender included (no floor seq is skipped for anyone on the floor).
+ * One floor-scoped broadcast.
+ *
+ * <p>A {@link FloorEvent#sequenced() sequenced} event has the floor's next seq ({@code >= 1}) and goes to every
+ * connection joined to the floor at that moment, the sender included (no floor seq is skipped for anyone on the
+ * floor), so {@code excluded} is empty.
+ *
+ * <p>A speech bubble or emote is not sequenced (Ruling R3): the actor sends it with {@code seq = 0} (the record does
+ * not insist, so adapter tests that predate R3 still build) and it skips the people in a blocked pair with the
+ * sender. {@code excluded} names them and {@code recipients} already leaves their connections out, so
+ * the adapter builds the frame once and sends it to {@code recipients} only.
  */
-public record FloorBroadcast(FloorId floor, long seq, FloorEvent event, List<ConnectionId> recipients) {
+public record FloorBroadcast(
+        FloorId floor, long seq, FloorEvent event, List<ConnectionId> recipients, Set<ParticipantId> excluded) {
 
     public FloorBroadcast {
-        if (seq < 1) {
-            throw new IllegalArgumentException("Broadcast seq starts at 1");
+        if (event.sequenced() && seq < 1) {
+            throw new IllegalArgumentException("A sequenced broadcast's seq starts at 1");
+        }
+        if (seq < 0) {
+            throw new IllegalArgumentException("Negative seq");
+        }
+        if (event.sequenced() && !excluded.isEmpty()) {
+            throw new IllegalArgumentException("A sequenced broadcast reaches the whole floor");
         }
         recipients = List.copyOf(recipients);
+        excluded = Set.copyOf(excluded);
+    }
+
+    /** A broadcast that excludes nobody. */
+    public FloorBroadcast(FloorId floor, long seq, FloorEvent event, List<ConnectionId> recipients) {
+        this(floor, seq, event, recipients, Set.of());
     }
 }
