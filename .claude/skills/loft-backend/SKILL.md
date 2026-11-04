@@ -6,7 +6,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 # loft-backend
 
 `apps/server` 의 Java/Spring 코드 규칙. 출처는 설계 문서 §14.3, §10.3(`docs/superpowers/specs/2026-11-04-loft-design.md`).
-각 규칙 끝의 `[출처]` 는 그 규칙이 생긴 경험이다. 규칙은 가능한 한 도구(컴파일, Gradle 의존성, ArchUnit, Spotless, Error Prone, CI)로 강제하고, 도구가 잡지 못하는 부분만 이 문서로 지킨다.
+각 규칙 끝의 `[출처]` 는 그 규칙이 생긴 경험이다. 규칙은 가능한 한 도구(컴파일, Gradle 의존성, ArchUnit, Spotless, Error Prone)로 강제하고, 도구가 잡지 못하는 부분만 이 문서로 지킨다.
 
 실시간 상태(WebSocket, 월드 액터, `seq`, 스냅샷, 시계)를 건드리면 `loft-realtime` 스킬도 함께 쓴다.
 
@@ -26,18 +26,20 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
   | 모듈 | 무엇 | 허용 의존성 | 컨벤션 플러그인 |
   |---|---|---|---|
-  | `shared-kernel` | 모든 BC 가 쓰는 원시 타입(`dev.jeeklee.loft.shared..`) | JDK, Lombok 뿐. loft 모듈 금지 | `loft.shared-kernel` |
+  | `shared-kernel` | 모든 BC 가 쓰는 원시 타입(`dev.jeeklee.loft.shared..`) | JDK, Lombok, JSpecify(널 어노테이션, `loft.java-conventions` 가 모든 모듈에 넣는다) 뿐. loft 모듈 금지 | `loft.shared-kernel` |
   | `domain` | 순수 도메인 모델 | `shared-kernel`(`api`), JDK, Lombok, `spring-context` | `loft.domain` |
   | `app` | 유스케이스, 포트 | `domain`, `shared-kernel`(`api`), `spring-context`, `spring-tx`, Lombok | `loft.app` |
   | `api` | 웹·WebSocket 진입점, 부팅 | `app`, `domain`, `shared-kernel`, Spring Boot. `infra` 는 `runtimeOnly` | `loft.api` |
   | `infra` | 포트 구현(JPA, 외부 연동) | `app`, `domain`, `shared-kernel`, JPA, Flyway | `loft.infra` |
 
-  - `api → app → domain`, `infra → app, domain`, `api → infra` 는 `runtimeOnly` 만. 역방향 import 는 컴파일되면 안 된다.
-  - `domain` 허용 의존성: JDK, Lombok, `spring-context`(도메인 서비스 `@Service` 전용). `spring-boot*`, `spring-web*`, `spring-data-*`, `jakarta.persistence`, `com.fasterxml.jackson.*` 금지.
-  - `app` 허용: `domain`, `spring-context`, `spring-tx`, Lombok. 웹, JPA, 데이터 금지.
+  - `api → app → domain`, `infra → app, domain`, `api → infra` 는 `runtimeOnly` 만. 네 레이어 모듈 모두 `→ shared-kernel`(`domain`·`app` 은 `api` 스코프, `api`·`infra` 는 `implementation`). 역방향 import 는 컴파일되면 안 된다.
+  - `shared-kernel` 허용 의존성: JDK, Lombok, JSpecify. Spring(`spring-context` 포함), `jakarta.*`, Jackson, 다른 loft 모듈 금지.
+  - `domain` 허용 의존성: `shared-kernel`, JDK, Lombok, `spring-context`(도메인 서비스 `@Service` 전용). `spring-boot*`, `spring-web*`, `spring-data-*`, `jakarta.persistence`, `com.fasterxml.jackson.*` 금지.
+  - `app` 허용: `domain`, `shared-kernel`, `spring-context`, `spring-tx`, Lombok. 웹, JPA, 데이터 금지.
   - 이유: 문서로만 둔 레이어 규칙은 지켜지지 않았다. 의존성을 Gradle 에서 막으면 위반이 컴파일 오류가 된다. (`docs/adr/0001-modular-monolith-layer-modules.md`)
-- BC 패키지(초안): `identity`, `world`(건물, 층, 위치), `studio`(작업실, 분양, 잠금), `playback`, `media`(업로드·가사), `voice`(LiveKit), `moderation`, `admin`(관리자 화면용 유스케이스). BC 간 의존은 ArchUnit **일반 규칙**(`slices().should().notDependOnEachOther()` + 허용 목록)으로 강제한다. BC 마다 규칙을 손으로 나열하지 않는다. `[pfplay-platform: 수동 나열로 누락]`
+- BC 패키지: `identity`, `world`(건물, 층, 위치), `studio`(작업실, 분양, 잠금), `playback`, `media`(업로드·가사), `voice`(LiveKit), `moderation`, `admin`(관리자 화면용 유스케이스). BC 간 의존은 ArchUnit **일반 규칙**(`slices().should().notDependOnEachOther()` + 허용 목록)으로 강제한다. BC 마다 규칙을 손으로 나열하지 않는다. `[pfplay-platform: 수동 나열로 누락]`
   - 패키지 규약: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. 공통은 `dev.jeeklee.loft.shared..`(모든 BC 가 써도 된다).
+  - BC 가 아닌 최상위 패키지 `dev.jeeklee.loft.api..`(조립 루트, 실시간 어댑터)와 `dev.jeeklee.loft.protocol..`(생성 코드)은 BC 슬라이스 밖이다. 의존 규칙은 `docs/CONTEXT_MAP.md` 의 "BC 가 아닌 최상위 패키지" 절. 새 최상위 패키지는 BC 로 추가하거나 그 표에 넣는다(`TOP_LEVEL_PACKAGES_ARE_KNOWN`).
 - **공유 커널은 BC 를 가로지르는 원시 타입만 담는다: 에러 모델, ID·값 객체 기반 타입. 비즈니스 로직은 넣지 않는다.** `shared` 코드는 `shared-kernel` 모듈에만 두고(레이어 모듈 안에 `shared` 패키지를 만들지 않는다), 어떤 BC·`api`·`protocol`·Spring·Jakarta·Jackson 에도 의존하지 않는다. Gradle 컨벤션 `loft.shared-kernel`, `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 가 강제한다. 한 BC 만 쓰는 타입은 그 BC 에 둔다. `[playground: 공유 커널 별도 모듈]`
   - 허용 의존 방향의 출처는 `docs/CONTEXT_MAP.md` 의 표다. BC 간 의존을 새로 만들려면 그 표를 먼저 고치고 이유를 남긴다.
 - BC 간 호출은 **호출하는 쪽 BC 가 자기 용어로 정의한 포트**를 통한다. `[pfplay-platform ADR-005]`
@@ -75,12 +77,12 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 ## 도구와 테스트
 
 - 버전은 `apps/server/gradle/libs.versions.toml` 에서만 관리한다. 모듈 `build.gradle.kts` 에 버전 하드코딩 금지. Spotless(포맷), Error Prone + NullAway(null 검사)를 빌드에 포함한다. `[pfplay-platform: 포맷·린트 도구 없음]`
-  - 공통 빌드 규칙은 `apps/server/buildSrc/src/main/kotlin/loft.{java-conventions,shared-kernel,domain,app,api,infra}.gradle.kts` 컨벤션 플러그인에 둔다. 모듈 `build.gradle.kts` 는 플러그인 한 줄 + 모듈 의존성만.
+  - 공통 빌드 규칙은 `apps/server/buildSrc/src/main/kotlin/loft.{java-conventions,layer-exclusions,shared-kernel,domain,app,api,infra}.gradle.kts` 컨벤션 플러그인에 둔다(`layer-exclusions` 는 `shared-kernel`·`domain`·`app` 의 금지 의존성 제외). 모듈 `build.gradle.kts` 는 플러그인 한 줄 + 모듈 의존성만.
 - 단위 테스트는 도메인과 유스케이스 중심(큐, 잠금, perform 상태 전이, 재생 타임라인 계산). 통합 테스트는 `@Tag("integration")` 으로 분리하고, 싱글턴 Testcontainers(PostgreSQL) + 운영과 같은 Flyway + 테스트 간 `DatabaseCleaner`. `[pfplay-platform ADR-007]`
   - 통합 테스트는 `dev.jeeklee.loft.support.IntegrationTest` 메타 어노테이션을 붙인다(`@SpringBootTest(RANDOM_PORT)` + `@Tag("integration")` + Testcontainers 설정). 이름은 `*IT.java`.
 - ArchUnit 은 레이어, BC 경계, enum 저장 방식, 엔티티 캡슐화 같은 규약까지 검사한다. 규칙은 `api/src/test/java/dev/jeeklee/loft/architecture/ArchitectureRules.java`.
 
-## 경로와 명령 (M0 계획 기준, Task 13 에서 실제 값으로 동기화)
+## 경로와 명령 (`apps/server` 에서 실행, 2026-11-04 `main` 에서 실행 확인)
 
 | 무엇 | 경로·명령 |
 |---|---|
@@ -93,13 +95,13 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 | 모듈 단위 테스트 | `./gradlew :shared-kernel:test`, `./gradlew :domain:test`, `./gradlew :api:test` |
 | 통합 테스트 (Docker 필요) | `./gradlew :api:integrationTest` |
 | 아키텍처 테스트 | `./gradlew :api:test --tests '*Architecture*'` |
-| CI 와 같은 전체 검사 | `./gradlew build integrationTest` |
+| merge 전 전체 검사(CI `server` 잡과 같음. CI 는 M7 이후까지 꺼 둠, `docs/TECH_DEBT.md` TD-002) | `./gradlew build integrationTest` |
 | 로컬 실행 | 루트에서 `pnpm dev:infra` 후 `./gradlew :api:bootRun` (또는 루트 `pnpm dev`) |
 
 ## 참고 문서
 
-- `docs/CONTEXT_MAP.md` — BC 목록과 허용 의존 방향(ArchUnit 허용 목록의 출처)
+- `docs/CONTEXT_MAP.md` — BC 목록과 허용 의존 방향(ArchUnit 허용 목록의 출처), 공유 커널 절, "BC 가 아닌 최상위 패키지" 절
 - `docs/NAMING.md` — 이름 규칙
 - `docs/KNOWN_ISSUES.md` — 코드만 봐서는 안 보이는 함정과 근거 파일
-- `docs/TECH_DEBT.md`
+- `docs/TECH_DEBT.md` — TD-002: CI 를 M7 이후까지 꺼 둠
 - `docs/adr/0001-modular-monolith-layer-modules.md`, `0002-single-instance-in-memory-authority.md`, `0003-no-outbox-in-v1.md`

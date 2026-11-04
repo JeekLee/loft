@@ -9,9 +9,9 @@ description: Use when creating or changing pixel art, tilesets or maps
 
 ## 경로
 
-- `packages/art` — 픽셀아트 생성 스크립트(Python + Pillow) → 스프라이트 시트, 타일셋. M2 에서 생긴다. 명령은 그때 이 스킬에 적는다.
-- `maps/` — Tiled 맵(`.tmj`).
-- 참고 이미지: `assets/character-sheet.png`(캐릭터), `assets/layout-options.png`(화면 배치).
+- `packages/art` — 픽셀아트 생성 스크립트(Python + Pillow) → 스프라이트 시트, 타일셋. M2 에서 생긴다(아직 없음). 명령은 그때 이 스킬에 적는다.
+- `maps/` — Tiled 맵(`.tmj`). M2 에서 생긴다(아직 없음).
+- 참고 이미지(`docs/superpowers/specs/assets/`): `character-sheet.png`(캐릭터), `layout-options.png`(화면 배치), `studio-scene.png`(작업실 장면).
 
 ## 규칙
 
@@ -23,4 +23,4 @@ description: Use when creating or changing pixel art, tilesets or maps
 - 타일과 소품은 같은 스크립트 체계로 만들고 **Tiled 타일셋**으로 내보낸다.
 - 무드등과 조명은 그림에 넣지 않는다. **엔진의 빛 레이어**(반투명 원형 그라디언트)로 얹는다(`loft-frontend` 의 Phaser 절).
 - 시제품 장면 스크립트는 레포 밖에 버렸다. `packages/art` 는 새로 작성하되 같은 방식(격자 + 팔레트 + 외곽선 자동 생성)을 따른다.
-- 1층 맵, 분양 층 템플릿의 세부 레이아웃(메인홀, 엘리베이터, 복도)과 충돌 영역은 빌더 재량(§13). 설계 문서와 `assets/` 에 없는 새 화면 요소는 먼저 묻는다.
+- 1층 맵, 분양 층 템플릿의 세부 레이아웃(메인홀, 엘리베이터, 복도)과 충돌 영역은 빌더 재량(§13). 설계 문서와 `docs/superpowers/specs/assets/` 에 없는 새 화면 요소는 먼저 묻는다.

@@ -45,7 +45,7 @@ public final class ArchitectureRules {
      */
     static final String SHARED = "shared";
 
-    /** Framework packages the shared kernel must not touch (its module is JDK + Lombok only). */
+    /** Framework packages the shared kernel must not touch (its module is JDK + Lombok + JSpecify only). */
     private static final String[] SHARED_KERNEL_FORBIDDEN_FRAMEWORKS = {
         "org.springframework..", "jakarta..", "javax.persistence..", "com.fasterxml.jackson.."
     };

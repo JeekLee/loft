@@ -12,9 +12,9 @@
 apps/web           React + Vite + Phaser 3 SPA (@loft/web)
 apps/server        Java 21 + Spring Boot 3, Gradle 멀티모듈 (domain / app / api / infra + shared-kernel)
 packages/protocol  WebSocket 메시지 Protobuf → Java, TS 코드 생성 (@loft/protocol)
-packages/art       픽셀아트 생성 스크립트 → 스프라이트 시트, 타일셋
-maps/              Tiled 맵 (.tmj)
-infra/             docker compose, 배포 스크립트
+packages/art       픽셀아트 생성 스크립트 → 스프라이트 시트, 타일셋 (M2 에서 생김)
+maps/              Tiled 맵 (.tmj) (M2 에서 생김)
+infra/             docker compose, 배포 스크립트 (백엔드 Gradle 모듈 apps/server/infra 와 다름)
 docs/              ADR, 살아 있는 문서, 설계·계획
 ```
 
@@ -31,9 +31,9 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 - 모든 구현은 `.claude/worktrees/` 의 git worktree 에서 하고 PR → rebase merge(`gh pr merge --rebase`)로 합친다.
 - 메인 체크아웃에서 직접 push 하지 않는다. `git reset --hard origin/main` 금지.
 - 커밋 메시지는 Conventional Commits(commitlint 로 강제).
-- CI 에서 빌드, 테스트, 린트, ArchUnit 을 모두 통과해야 merge 한다.
-- 설계 문서와 `assets/` 에 없는 UI 변경은 **먼저 묻고**, 반영 후 문서를 갱신한다.
-- 규칙은 가능한 한 도구(컴파일, 린트, ArchUnit, CI)로 강제한다. 문서로만 있는 규칙은 지켜지지 않는다.
+- 빌드, 테스트, 린트, ArchUnit 을 모두 통과해야 merge 한다. CI 는 M7 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 지금은 로컬 검증(`cd apps/server && ./gradlew build integrationTest`, 루트 `corepack pnpm lint`·`typecheck`·`test`·`build`)과 리뷰로 막는다.
+- 설계 문서와 `docs/superpowers/specs/assets/` 에 없는 UI 변경은 **먼저 묻고**, 반영 후 문서를 갱신한다.
+- 규칙은 가능한 한 도구(컴파일, 린트, ArchUnit, 커밋 훅, CI)로 강제한다. 문서로만 있는 규칙은 지켜지지 않는다.
 
 ## 작업 → 스킬
 
@@ -41,8 +41,8 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 
 | 작업 | 스킬 |
 |---|---|
-| `apps/server` 의 Java/Spring 코드 작성·리뷰 | `loft-backend` |
+| `apps/server` 의 Java/Spring 코드 작성·리뷰 (백엔드 `infra` 모듈 `apps/server/infra` 포함) | `loft-backend` |
 | WebSocket 메시지, `packages/protocol`, 월드 액터, seq/스냅샷, 시계·재생 동기화 (양쪽) | `loft-realtime` |
 | `apps/web` 코드 작성·리뷰 | `loft-frontend` |
-| `infra/`, Docker, CI 워크플로, OCI, Cloudflare 터널, LiveKit 배포 | `loft-infra` |
+| 레포 루트 `infra/`, Docker, CI 워크플로, OCI, Cloudflare 터널, LiveKit 배포 | `loft-infra` |
 | 픽셀아트, 타일셋, 맵 생성·변경 | `loft-art` |
