@@ -84,7 +84,8 @@ jobs:
       - name: Install Playwright browsers
         run: corepack pnpm --filter @loft/web exec playwright install --with-deps chromium
 
-      # Default e2e only; the live-server scenario needs LOFT_E2E_LIVE=1 and stays skipped here.
+      # Hermetic e2e only (no server). The live scenarios (apps/web/e2e/live, real server + PostgreSQL) run with
+      # `corepack pnpm e2e:live` locally; not wired into CI yet (CI is off until after M7, TD-002).
       - name: E2E
         run: corepack pnpm --filter @loft/web e2e
 
