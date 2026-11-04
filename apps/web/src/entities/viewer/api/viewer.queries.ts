@@ -32,3 +32,12 @@ export function useViewer() {
 export function setViewer(queryClient: QueryClient, viewer: Viewer | null): void {
   queryClient.setQueryData(viewerQueryKey, viewer);
 }
+
+/**
+ * After logout or account deletion: drop every cached query (they belonged to that user) and
+ * record "logged out", so the guards send the browser to `/login` without another request.
+ */
+export function clearViewerSession(queryClient: QueryClient): void {
+  queryClient.clear();
+  setViewer(queryClient, null);
+}

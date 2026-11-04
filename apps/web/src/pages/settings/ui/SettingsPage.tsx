@@ -1,12 +1,77 @@
-import { useTranslation } from "@/shared/lib/i18n";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "react-router";
 
-/** Placeholder until U7 builds the real screen. */
+import { DisplayName, isOnboarded, setViewer, useViewer, type Viewer } from "@/entities/viewer";
+import { DeleteAccountButton } from "@/features/delete-account";
+import { LogoutButton } from "@/features/logout";
+import { NicknameForm } from "@/features/nickname-form";
+import { routePaths } from "@/shared/config/routes";
+import { useTranslation } from "@/shared/lib/i18n";
+import { Wordmark } from "@/shared/ui/wordmark";
+
+/** Current `이름#1234`, rename, logout and account deletion. Behind the member guard. */
 export function SettingsPage() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const { data: viewer } = useViewer();
+  const [renamedTo, setRenamedTo] = useState<string | null>(null);
+
+  // The member guard renders this page only for an onboarded viewer.
+  if (!isOnboarded(viewer)) return null;
+
+  const renamed = (next: Viewer) => {
+    setViewer(queryClient, next);
+    setRenamedTo(next.nickname?.display ?? null);
+  };
 
   return (
-    <main className="flex h-full flex-col items-center justify-center gap-4 p-6">
-      <h1 className="text-2xl font-bold text-text-primary">{t("settings.title")}</h1>
-    </main>
+    <div className="flex min-h-full flex-col bg-bg">
+      <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
+        <Wordmark size="compact" as="span" />
+        <Link to={routePaths.home} className="text-sm text-text-muted hover:text-text">
+          {t("settings.backHome")}
+        </Link>
+      </header>
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-6 py-10">
+        <h1 className="font-pixel text-xl text-text">{t("settings.title")}</h1>
+        <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
+          <section aria-labelledby="settings-nickname" className="flex flex-col gap-4 p-6">
+            <h2 id="settings-nickname" className="text-base font-semibold text-text">
+              {t("settings.nickname.heading")}
+            </h2>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-text-muted">{t("settings.nickname.current")}</span>
+              <DisplayName nickname={viewer.nickname} variant="chip" />
+            </div>
+            <NicknameForm
+              initialName={viewer.nickname.name}
+              label={t("settings.nickname.newName")}
+              submitLabel={t("settings.nickname.submit")}
+              onSaved={renamed}
+            />
+            <p role="status" className="text-sm text-live">
+              {renamedTo !== null ? t("settings.nickname.renamed", { display: renamedTo }) : null}
+            </p>
+          </section>
+          <section aria-labelledby="settings-account" className="flex flex-col gap-4 p-6">
+            <h2 id="settings-account" className="text-base font-semibold text-text">
+              {t("settings.account.heading")}
+            </h2>
+            <p className="text-sm text-text-muted">{t("settings.account.signedInAs", { email: viewer.email })}</p>
+            <LogoutButton />
+          </section>
+          <section aria-labelledby="settings-danger" className="flex flex-col gap-4 p-6">
+            <h2 id="settings-danger" className="text-base font-semibold text-text">
+              {t("settings.danger.heading")}
+            </h2>
+            <p className="text-sm text-text-muted">{t("settings.danger.description")}</p>
+            <div>
+              <DeleteAccountButton nickname={viewer.nickname} />
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
   );
 }

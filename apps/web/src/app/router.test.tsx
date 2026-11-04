@@ -33,13 +33,13 @@ function renderApp(path: string, viewer: MockViewer | null) {
 }
 
 describe("app routes", () => {
-  it("serves the login placeholder at /login", async () => {
+  it("serves the login page at /login", async () => {
     renderApp("/login", null);
 
-    expect(await screen.findByRole("heading", { name: t("login.title") })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: t("app.name") })).toBeTruthy();
   });
 
-  it("serves the onboarding placeholder at /onboarding", async () => {
+  it("serves the onboarding page at /onboarding", async () => {
     renderApp("/onboarding", mockViewers.pendingOnboarding());
 
     expect(await screen.findByRole("heading", { name: t("onboarding.title") })).toBeTruthy();
@@ -51,7 +51,7 @@ describe("app routes", () => {
     expect(await screen.findByRole("heading", { level: 1, name: t("app.shortName") })).toBeTruthy();
   });
 
-  it("serves the settings placeholder at /settings", async () => {
+  it("serves the settings page at /settings", async () => {
     renderApp("/settings", mockViewers.onboarded());
 
     expect(await screen.findByRole("heading", { name: t("settings.title") })).toBeTruthy();

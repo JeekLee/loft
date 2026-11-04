@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Background is implicitly transparent in SVG -->
+  
+  <!-- Circle with specified color -->
+  <circle cx="100" cy="100" r="95" fill="#525e54" />
+  
+  <!-- Stylized JL monogram -->
+  <path d="M65 50 
+           L95 50 
+           L95 130 
+           Q95 150, 115 150 
+           L135 150" 
+        stroke="#ffffff" stroke-width="18" fill="none" stroke-linecap="round" />
+</svg>
