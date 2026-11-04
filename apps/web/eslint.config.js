@@ -1,5 +1,4 @@
 // @ts-check
-import { existsSync } from "node:fs";
 import path from "node:path";
 
 import js from "@eslint/js";
@@ -60,6 +59,8 @@ export default defineConfig(
       "boundaries/root-path": webRoot,
       "boundaries/legacy-templates": false,
       "boundaries/include": ["src/**/*"],
+      // Ambient type declarations, not code anyone imports.
+      "boundaries/ignore": ["src/vite-env.d.ts"],
       "boundaries/elements": [
         { type: "app", pattern: "src/app", mode: "folder" },
         ...sliceLayers.map((layer) => ({
@@ -72,6 +73,9 @@ export default defineConfig(
       ],
     },
     rules: {
+      // Files outside the declared layers would otherwise escape every rule below.
+      "boundaries/no-unknown-files": "error",
+      "boundaries/no-unknown": "error",
       "boundaries/element-types": ["error", { default: "disallow", rules: layerRules }],
       "boundaries/entry-point": [
         "error",
@@ -87,6 +91,8 @@ export default defineConfig(
   },
 
   // Env access only through `shared/config/client-env.ts`.
+  // Flat config replaces (not merges) a rule's options per block: to add a restriction,
+  // extend this block's array instead of declaring `no-restricted-syntax` again.
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/shared/config/**"],
@@ -97,11 +103,21 @@ export default defineConfig(
           selector: "MemberExpression[object.meta.name='import'][property.name='env']",
           message: "Read env through clientEnv (src/shared/config/client-env.ts).",
         },
+        {
+          // import.meta["env"], import.meta[key]
+          selector: "MemberExpression[object.meta.name='import'][computed=true]",
+          message: "Read env through clientEnv (src/shared/config/client-env.ts).",
+        },
+        {
+          // const { env } = import.meta
+          selector: "VariableDeclarator[init.meta.name='import'] > ObjectPattern",
+          message: "Read env through clientEnv (src/shared/config/client-env.ts).",
+        },
       ],
     },
   },
 
-  // Phaser lives only in the world-map widget.
+  // Phaser lives only in the world-map widget. Same as above: extend, don't redeclare.
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/widgets/world-map/**"],
@@ -116,17 +132,47 @@ export default defineConfig(
     },
   },
 
-  // Design tokens only: no Tailwind arbitrary values. No literal UI strings: i18n keys.
+  // Design tokens only: no Tailwind arbitrary values (className and clsx/cva-style calls).
+  // No literal UI strings in JSX (text, expressions, user-visible attributes): i18n keys.
   {
-    files: ["src/**/*.tsx"],
+    files: ["src/**/*.{ts,tsx}"],
     plugins: { tailwindcss, i18next },
     settings: {
-      // Inline empty config until tailwind.config.ts exists; arbitrary-value checks need no theme.
-      tailwindcss: { config: existsSync(tailwindConfig) ? tailwindConfig : {} },
+      tailwindcss: { config: tailwindConfig },
     },
     rules: {
       "tailwindcss/no-arbitrary-value": "error",
-      "i18next/no-literal-string": ["error", { mode: "jsx-text-only" }],
+      "i18next/no-literal-string": [
+        "error",
+        {
+          mode: "jsx-only",
+          // Non-text props. Native tags still check placeholder/alt/aria-label/value/title.
+          "jsx-attributes": {
+            exclude: [
+              "className",
+              "style",
+              "type",
+              "key",
+              "id",
+              "width",
+              "height",
+              "name",
+              "htmlFor",
+              "role",
+              "rel",
+              "target",
+              "href",
+              "src",
+              "to",
+              "as",
+              "variant",
+              "size",
+              "data-.*",
+              "aria-(?!label$).*",
+            ],
+          },
+        },
+      ],
     },
   },
 );

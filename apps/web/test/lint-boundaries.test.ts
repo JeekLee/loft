@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
 
+const webRoot = fileURLToPath(new URL("..", import.meta.url));
 const configFile = fileURLToPath(new URL("../eslint.config.js", import.meta.url));
 // The boundaries rules only see imports that resolve to real files, so the snippets are
 // linted as if they lived in a small FSD tree whose import targets exist.
@@ -48,6 +49,27 @@ describe("web lint boundaries", () => {
     expect(ids).toContain("boundaries/entry-point");
   });
 
+  it("forbids importing another slice of the same layer", async () => {
+    const ids = await ruleIdsFor(
+      "src/features/a/ui/A.tsx",
+      'import { x } from "@/features/b";\nexport const A = () => x;\n',
+    );
+    expect(ids).toContain("boundaries/element-types");
+  });
+
+  it("forbids files outside the declared layers", async () => {
+    const ids = await ruleIdsFor("src/utils/u.ts", "export const u = 1;\n");
+    expect(ids).toContain("boundaries/no-unknown-files");
+  });
+
+  it("forbids importing a file outside the declared layers", async () => {
+    const ids = await ruleIdsFor(
+      "src/pages/home/ui/H.tsx",
+      'import { u } from "@/utils/u";\nexport const n = u;\n',
+    );
+    expect(ids).toContain("boundaries/no-unknown");
+  });
+
   it("forbids tailwind arbitrary values", async () => {
     const ids = await ruleIdsFor(
       "src/pages/home/ui/H.tsx",
@@ -64,9 +86,46 @@ describe("web lint boundaries", () => {
     expect(ids).toContain("no-restricted-syntax");
   });
 
+  it("forbids tailwind arbitrary values in class helpers in .ts files", async () => {
+    const ids = await ruleIdsFor(
+      "src/shared/ui/cn.ts",
+      'declare const clsx: (...c: string[]) => string;\nexport const c = clsx("w-[360px]");\n',
+    );
+    expect(ids).toContain("tailwindcss/no-arbitrary-value");
+  });
+
+  it.each([
+    ["computed member", 'export const x: unknown = import.meta["env"];\n'],
+    ["destructuring", "const { env } = import.meta;\nexport const x: unknown = env;\n"],
+  ])("forbids import.meta env access by %s outside shared/config", async (_, code) => {
+    const ids = await ruleIdsFor("src/pages/home/ui/R.ts", code);
+    expect(ids).toContain("no-restricted-syntax");
+  });
+
   it("forbids literal strings in JSX", async () => {
     const ids = await ruleIdsFor("src/pages/home/ui/H.tsx", "export const Hello = () => <p>안녕</p>;\n");
     expect(ids).toContain("i18next/no-literal-string");
+  });
+
+  it.each([
+    ["a user-visible attribute", 'export const Hello = () => <input placeholder="안녕" />;\n'],
+    ["an expression", 'export const Hello = () => <p>{"안녕"}</p>;\n'],
+  ])("forbids literal strings in JSX %s", async (_, code) => {
+    const ids = await ruleIdsFor("src/pages/home/ui/H.tsx", code);
+    expect(ids).toContain("i18next/no-literal-string");
+  });
+
+  it("allows non-text JSX attributes", async () => {
+    const ids = await ruleIdsFor(
+      "src/pages/home/ui/H.tsx",
+      'declare const Button: (p: { variant: string; className: string }) => null;\n' +
+        'export const Hello = () => (\n' +
+        '  <div className="flex p-2" data-testid="home" role="main">\n' +
+        '    <Button variant="primary" className="p-2" />\n' +
+        "  </div>\n" +
+        ");\n",
+    );
+    expect(ids).toEqual([]);
   });
 
   it("forbids phaser outside the world-map widget", async () => {
@@ -99,5 +158,14 @@ describe("web lint boundaries", () => {
       'import Phaser from "phaser";\nexport const g = Phaser;\n',
     );
     expect(ids).not.toContain("no-restricted-imports");
+  });
+
+  it("passes every real source file", async () => {
+    const results = await new ESLint({ cwd: webRoot }).lintFiles(["src"]);
+    const errors = results.flatMap((r) =>
+      r.messages.filter((m) => m.severity === 2).map((m) => `${r.filePath}: ${m.ruleId}`),
+    );
+    expect(results.length).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
   });
 });

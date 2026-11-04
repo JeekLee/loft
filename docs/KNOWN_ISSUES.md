@@ -19,4 +19,11 @@
 
 ## 항목
 
-(아직 없음)
+### KI-001: 대문자 이름 변수에 담은 JSX 문자열은 i18n 린트를 통과한다
+
+- 상태: Open
+- 영역: frontend
+- 근거 파일: `apps/web/eslint.config.js` (`i18next/no-literal-string`), `apps/web/test/lint-boundaries.test.ts`
+- 증상: `const BANNER = <p>안녕</p>` 이나 `const H = () => <p>안녕</p>` 는 오류가 나지 않는다. `const Hello = …` 는 오류가 난다.
+- 원인: `eslint-plugin-i18next` 는 이름이 전부 대문자(`/^[A-Z_-]+$/`)인 변수 선언 안의 문자열을 상수로 보고 건너뛴다.
+- 피하는 법: 컴포넌트는 PascalCase 로 짓고, 화면 문자열을 대문자 상수에 담지 않는다. 린트 테스트에서 컴포넌트 이름을 한 글자 대문자로 쓰지 않는다.
