@@ -68,10 +68,11 @@
 
 - 상태: Open
 - 영역: realtime
-- 위치: `infra/scripts/load-smoke.sh`, `apps/web/playwright.load.config.ts`, `apps/web/e2e/load/world-load.smoke.ts`, `docs/load-smoke.md`
+- 위치: `infra/scripts/load-smoke.sh`, `apps/web/playwright.load.config.ts`, `apps/web/e2e/load/{world-load,studio-load}.smoke.ts`, `docs/load-smoke.md`
 - 내용: 가짜 클라이언트 50명 스모크(틱 시간, PositionsBatch 지연, 교정·오류·seq 빈 번호)는 `corepack pnpm load:smoke` 로 손으로 돌린다. `pnpm test`, `e2e:live`, CI 어디에도 없다. 한 기계에서 클라이언트와 서버를 함께 돌리므로 네트워크 지연이 없고, 문턱(p95 < 250ms, 틱 p99 < 20ms)은 넉넉한 회귀 경보일 뿐이다.
 - 이유: 1분 이상 걸리고 Docker·jar 빌드가 필요해 merge 마다 돌리기 무겁다. CI 는 TD-002 로 꺼져 있다.
 - 참고(M3 V8): 스모크가 보지 않는 "멈춘 클라이언트 하나가 다른 사람을 늦추지 않는다"는 이제 `integrationTest` 의 `StalledSocketIT`(진짜 TCP, 매 merge 전 로컬 검증)가 지킨다(KI-009). 이 항목의 나머지(50명 규모 지연·틱 시간)는 그대로다.
+- 참고(M4 S8): 작업실 스모크(`corepack pnpm load:smoke:studios`, 작업실 4개 × 8 + 복도 10명, 범위 밖 프레임까지 센다)도 같은 처지다.
 - 갚는 시점: CI 를 다시 켤 때(TD-002) 야간 잡으로 넣고 결과 JSON(`LOFT_LOAD_REPORT`)을 남긴다. 또는 운영 서버에서 `loft.world.command` 를 관측하게 되면(현재 actuator 노출은 `dev` 만) 그 값으로 대신한다.
 
 ### TD-007: 들어오는 흐름 제어는 소켓 단위뿐이다 (사용자당 소켓 수)
