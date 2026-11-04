@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import dev.jeeklee.loft.identity.domain.model.UserId;
 import dev.jeeklee.loft.protocol.v1.ServerMessage;
@@ -33,6 +34,7 @@ import org.springframework.util.unit.DataSize;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.adapter.NativeWebSocketSession;
 
 class RealtimeConnectionsTest {
 
@@ -126,7 +128,7 @@ class RealtimeConnectionsTest {
     }
 
     @Test
-    void socketWithoutBoundUserIsIgnored() {
+    void unboundSocketIsNotCountedForAnyUser() {
         WebSocketSession unbound = socket("s1", null, null);
 
         connections.register(unbound);
@@ -244,7 +246,7 @@ class RealtimeConnectionsTest {
             }));
             start.countDown();
             for (Future<?> future : futures) {
-                future.get(10, TimeUnit.SECONDS); // rethrows anything a caller saw
+                future.get(10, TimeUnit.SECONDS);
             }
             closer.shutdown();
             assertThat(closer.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
@@ -253,6 +255,7 @@ class RealtimeConnectionsTest {
             closer.shutdownNow();
         }
 
+        // The real assertion: send swallows IllegalStateException by design, so callers never see one.
         assertThat(unsafe.overlaps.get()).as("overlapping sends").isZero();
         assertThat(unsafe.sends.get()).isPositive();
         assertThat(unsafe.closes.get()).isEqualTo(1);
@@ -303,6 +306,68 @@ class RealtimeConnectionsTest {
         verify(stalled, times(1)).sendMessage(any());
     }
 
+    /**
+     * R19: the decorator does not bound the caller that performs the write — it blocks for the whole write while
+     * others queue and return. The bound is the container's blocking-send timeout, set per socket below.
+     */
+    @Test
+    void theWritingCallerBlocksForTheStalledWriteWhileOthersReturn() throws Exception {
+        WebSocketSession stalled = socket("s1", ALICE, "http-a");
+        CountDownLatch writeEntered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        doAnswer(invocation -> {
+                    writeEntered.countDown();
+                    release.await();
+                    return null;
+                })
+                .when(stalled)
+                .sendMessage(any());
+        connections.register(stalled);
+        CountDownLatch writerReturned = new CountDownLatch(1);
+        Thread writer = new Thread(() -> {
+            connections.send(stalled, ServerMessage.newBuilder().setSeq(1).build());
+            writerReturned.countDown();
+        });
+        writer.start();
+        try {
+            assertThat(writeEntered.await(5, TimeUnit.SECONDS)).isTrue();
+
+            assertTimeoutPreemptively(
+                    Duration.ofSeconds(1),
+                    () -> connections.send(
+                            stalled, ServerMessage.newBuilder().setSeq(2).build()));
+
+            assertThat(writerReturned.getCount())
+                    .as("the writing caller is still blocked")
+                    .isEqualTo(1);
+            assertThat(writer.getState()).isEqualTo(Thread.State.WAITING);
+        } finally {
+            release.countDown();
+        }
+        assertThat(writerReturned.await(5, TimeUnit.SECONDS)).isTrue();
+        writer.join(5_000);
+    }
+
+    /** R19: every container write on the socket (data and close frame) is capped at the send time limit. */
+    @Test
+    void registerCapsTheContainerBlockingSendTimeoutAtTheSendTimeLimit() {
+        WebSocketSession tomcatBacked =
+                mock(WebSocketSession.class, withSettings().extraInterfaces(NativeWebSocketSession.class));
+        jakarta.websocket.Session container = mock(jakarta.websocket.Session.class);
+        Map<String, Object> userProperties = new HashMap<>();
+        when(container.getUserProperties()).thenReturn(userProperties);
+        when(((NativeWebSocketSession) tomcatBacked).getNativeSession(jakarta.websocket.Session.class))
+                .thenReturn(container);
+        when(tomcatBacked.getId()).thenReturn("s1");
+
+        connections.register(tomcatBacked);
+
+        assertThat(userProperties)
+                .containsEntry(
+                        RealtimeConnections.TOMCAT_BLOCKING_SEND_TIMEOUT,
+                        RealtimeProperties.defaults().sendTimeLimit().toMillis());
+    }
+
     @Test
     void defaultOverflowClosesTheSocketAsNotReliable() throws Exception {
         WebSocketSession slow = socket("s1", ALICE, "http-a");
@@ -319,6 +384,7 @@ class RealtimeConnectionsTest {
         final AtomicInteger overlaps = new AtomicInteger();
         final AtomicInteger sends = new AtomicInteger();
         final AtomicInteger closes = new AtomicInteger();
+        final AtomicInteger closesDuringSend = new AtomicInteger();
         volatile boolean closed;
 
         void send() {
@@ -338,7 +404,15 @@ class RealtimeConnectionsTest {
             }
         }
 
+        /**
+         * Records a close that lands during a write but does not fail it: neither the decorator's close nor the
+         * fallback takes the flush lock, so a close may overlap a write. That is safe only because the container
+         * serializes the close frame behind the write in progress (Tomcat waits for it); this code relies on that.
+         */
         void close() {
+            if (inFlight.get() > 0) {
+                closesDuringSend.incrementAndGet();
+            }
             closes.incrementAndGet();
             closed = true;
         }
