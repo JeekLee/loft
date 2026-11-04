@@ -50,6 +50,11 @@ for _ in $(seq 1 60); do
 done
 [ "$status" = "healthy" ] || { "${compose[@]}" logs --tail 100 server >&2; die "server not healthy after 5 minutes"; }
 
+echo "deploy: smoke test..."
+ws_origin="$(sed -n 's/^LOFT_WS_ALLOWED_ORIGINS=//p' "$env_file" | tail -n 1 | cut -d, -f1)"
+bash infra/scripts/smoke.sh http://127.0.0.1:8088 "${ws_origin:-https://loft.jeeklee.com}" \
+  || die "smoke test failed (the new version is running; check it or roll back)"
+
 echo "deploy: commit $commit ($(git log -1 --format=%s))"
 "${compose[@]}" --profile tunnel images
 "${compose[@]}" --profile tunnel ps
