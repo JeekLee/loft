@@ -33,6 +33,7 @@ import com.jeeklee.loft.studio.domain.model.StudioId;
 import com.jeeklee.loft.studio.domain.model.StudioKind;
 import com.jeeklee.loft.studio.domain.model.StudioName;
 import com.jeeklee.loft.studio.domain.model.StudioNotice;
+import com.jeeklee.loft.support.CommittedEventRecorder;
 import com.jeeklee.loft.support.IntegrationTest;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -51,7 +52,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -62,7 +62,6 @@ import org.springframework.transaction.support.TransactionTemplate;
  * password check, and that events reach listeners only after commit (ADR-0003).
  */
 @IntegrationTest
-@Import(StudioEventRecorder.class)
 @ExtendWith(OutputCaptureExtension.class)
 class StudioAllocationServiceIT {
 
@@ -84,7 +83,7 @@ class StudioAllocationServiceIT {
     StudioAccessService access;
 
     @Autowired
-    StudioEventRecorder recorder;
+    CommittedEventRecorder recorder;
 
     @Autowired
     PlatformTransactionManager transactionManager;
@@ -93,21 +92,14 @@ class StudioAllocationServiceIT {
     JdbcTemplate jdbc;
 
     @BeforeEach
-    void reseed() {
-        // DatabaseCleaner truncates every table after each test, seed rows included: put the migration's back.
-        jdbc.update("insert into loft.studio_floor (number, created_at) values (2, now()) on conflict do nothing");
-        jdbc.update("insert into loft.studio (id, kind, floor, slot, name, intro, owner_id, lock_hash, lock_version,"
-                + " status, allocated_at, ended_at, version) values"
-                + " ('public-1', 'PUBLIC', 1, 1, '공개 작업실 1', '', null, null, 0, 'ALLOCATED', now(), null, 0),"
-                + " ('public-2', 'PUBLIC', 1, 2, '공개 작업실 2', '', null, null, 0, 'ALLOCATED', now(), null, 0)"
-                + " on conflict do nothing");
+    void clearEvents() {
         recorder.clear();
     }
 
     @Test
     void theDirectoryListsThePublicStudiosAndFloorTwo() {
-        // The migration's own rows are checked on a fresh database by StudioMigrationIT (the cleaner wipes them
-        // between tests here, so @BeforeEach puts the same rows back).
+        // The migration's rows themselves are checked on a fresh database by StudioMigrationIT; here they come
+        // back after every test through DatabaseCleaner (ruling R21).
         assertThat(queries.floors()).containsExactly(new FloorNumber(2));
         assertThat(queries.directory())
                 .extracting(
@@ -177,6 +169,49 @@ class StudioAllocationServiceIT {
                 .extracting(StudioView::location)
                 .doesNotHaveDuplicates()
                 .hasSize(count);
+    }
+
+    @Test
+    void revokesRacingApprovalsNeverShareASlot() throws Exception {
+        // Review Focus 3 ("동시 승인·회수"): floor 2 full, then revokes of two of its studios race four approvals.
+        List<StudioId> full = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            full.add(allocation
+                    .approve(applications.submit(member(), "꽉 찬 " + i, ""), ADMIN)
+                    .studioId());
+        }
+        List<ApplicationId> waiting = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            waiting.add(applications.submit(member(), "대기 " + i, ""));
+        }
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<?>> results = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(6)) {
+            for (StudioId studio : full.subList(0, 2)) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    allocation.revoke(studio, ADMIN, "회수");
+                    return null;
+                }));
+            }
+            for (ApplicationId id : waiting) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return allocation.approve(id, ADMIN);
+                }));
+            }
+            start.countDown();
+            for (Future<?> result : results) {
+                result.get(60, TimeUnit.SECONDS);
+            }
+        }
+
+        List<StudioView> active = queries.allocated();
+        assertThat(active).hasSize(6).extracting(StudioView::location).doesNotHaveDuplicates();
+        // An approval that ran before a revoke committed saw the slot taken and went up; never more than one new
+        // floor for four approvals, and every floor is used from slot 1.
+        assertThat(queries.floors()).containsExactly(new FloorNumber(2), new FloorNumber(3));
+        assertThat(active).extracting(StudioView::studioId).doesNotContainAnyElementsOf(full.subList(0, 2));
     }
 
     @Test

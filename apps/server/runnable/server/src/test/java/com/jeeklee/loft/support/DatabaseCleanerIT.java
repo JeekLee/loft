@@ -36,6 +36,32 @@ class DatabaseCleanerIT {
         assertThat(count("loft.flyway_schema_history")).isPositive();
     }
 
+    @Test
+    void restoresTheRowsTheMigrationsSeeded() throws SQLException {
+        // Review S2 I2 / ruling R21: reference rows from Flyway (studio floor 2, the public studios) survive.
+        execute("insert into loft.studio_floor (number, created_at) values (3, now())");
+        execute("delete from loft.studio where id = 'public-1'");
+
+        cleaner.clean();
+
+        assertThat(strings("select number::text from loft.studio_floor order by number"))
+                .containsExactly("2");
+        assertThat(strings("select id || ':' || name from loft.studio order by id"))
+                .containsExactly("public-1:공개 작업실 1", "public-2:공개 작업실 2");
+    }
+
+    private java.util.List<String> strings(String sql) throws SQLException {
+        java.util.List<String> values = new java.util.ArrayList<>();
+        try (Connection c = dataSource.getConnection();
+                Statement s = c.createStatement();
+                ResultSet rs = s.executeQuery(sql)) {
+            while (rs.next()) {
+                values.add(rs.getString(1));
+            }
+        }
+        return values;
+    }
+
     private void execute(String sql) throws SQLException {
         try (Connection c = dataSource.getConnection();
                 Statement s = c.createStatement()) {
