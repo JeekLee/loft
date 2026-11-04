@@ -20,3 +20,5 @@ loft:
   features:
     # M3 voice and safety endpoints (ruling R17).
     voice: true
+    # M4 studios (production keeps it off, application.yml).
+    studios: true
