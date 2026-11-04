@@ -1,12 +1,12 @@
 package com.jeeklee.archfixture.admin.infrastructure.persistence;
 
-import com.jeeklee.archfixture.media.infrastructure.persistence.MediaJpaEntity;
+import com.jeeklee.archfixture.upload.infrastructure.persistence.UploadJpaEntity;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
-/** Violation: scans another BC (media) and a package outside admin.infrastructure.persistence. */
+/** Violation: scans another BC (upload) and a package outside admin.infrastructure.persistence. */
 @Configuration(proxyBeanMethods = false)
-@EntityScan(basePackageClasses = MediaJpaEntity.class)
+@EntityScan(basePackageClasses = UploadJpaEntity.class)
 @EnableJpaRepositories(basePackages = "com.jeeklee.archfixture.admin.infrastructure")
 public class AdminJpaConfig {}

@@ -16,7 +16,7 @@ BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 | `world` | 건물, 층, 위치 |
 | `studio` | 작업실, 분양(신청·승인·회수·반납), 잠금 |
 | `playback` | 큐, 재생 타임라인, perform |
-| `media` | 업로드, 가사 |
+| `upload` | 사용자별 mp3 업로드(가사·커버·용량), 객체 저장소 |
 | `voice` | LiveKit 입장 토큰, 참가자 제거(구독 강제는 발화자 브라우저의 발행자 쪽 구독 권한, ADR-0014) |
 | `moderation` | 개인 음소거, 차단, 신고 |
 | `admin` | 관리자 화면용 유스케이스 |
@@ -29,11 +29,11 @@ BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 |---|---|
 | `admin` | `studio`, `identity`, `playback` |
 | `studio` | `identity` |
-| `playback` | `studio`, `media` |
+| `playback` | `studio`, `upload` |
 | `voice` | `world`, `studio` |
 | `moderation` | `identity` |
 | `world` | `identity`, `studio` |
-| `media` | `identity` |
+| `upload` | `identity` |
 | `identity` | (없음) |
 
 규칙:
@@ -119,10 +119,21 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 - **application** `playback.application`: 포트 `repository.PlaybackChannelRepository`(채널 행 `FOR UPDATE` 잠금 + 곡), `port.ChannelAudience`, `port.StudioDirectoryView`, `port.UploadLookup`, `port.PlaybackPublisher`(채널 잠금 아래 버전 순서로 불림: 큐에 넣고 바로 돌아간다), `port.PlaybackScheduler`(곡 끝 타이머), `port.YouTubeMetadata`. 유스케이스 `service.PlaybackEngine`(채널마다 잠금 + 메모리 `Timeline`, 변경마다 자기 트랜잭션, 커밋 뒤 실패하지 않는 상태 만들기(업로드 정보 조회 실패는 빼고 보냄)·타이머 다시 걸기·버전·발행. 곡 끝 타이머만 믿지 않는다: 모든 변경 뒤 다시 걸고, 1초마다 "끝났는데 재생 중"인 채널을 넘기는 점검(실패하면 30초까지 지수 백오프). 첫 조회는 저장소를 읽기만 한다. 닫힌(회수·반납) 채널은 그 실행 동안 `PLY-010`), `service.QueueService`(작업실 큐), `service.HallPlaylistService`(홀, 관리자). 결과 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터).
 - **infrastructure** `playback.infrastructure`: 테이블 `playback_channel`·`playback_item`(Flyway `V8__playback.sql` — 임시 번호, merge 직전 다음 빈 번호로 바꾼다. `(channel_id, position)` 유니크는 deferrable), `persistence.PlaybackJpaConfig`, JPA 엔티티·손 매퍼·`PlaybackChannelRepositoryImpl`, `youtube.YouTubeConfig`(키 `loft.playback.youtube.api-key` 가 있으면 `DataApiYouTubeMetadata`, 없으면 `OEmbedYouTubeMetadata`. JDK `HttpClient`, 3초, 실패는 URI·원인 없이 `PLY-011` — 키가 로그에 남지 않게), `scheduler.ExecutorPlaybackScheduler`(타이머 스레드 하나 → 가상 스레드), `studio.*`, `fallback.PlaybackFallbacks`.
 
+## upload (M5 P2 에서 구현)
+
+허용 방향 `upload → identity`: 주인은 upload 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. identity 에서 쓰는 것은 탈퇴 이벤트 하나다. `playback → upload`(M5 P4–P6): playback-infra 가 upload-app 의 `UploadQueries`(`find`, `media`)와 `UploadDeleted` 를 쓴다. upload 는 playback 을 모른다.
+
+- **모듈** `:upload:upload-domain`(→ `shared-kernel`), `:upload:upload-app`(→ 자기 domain, `shared-kernel`. `java-test-fixtures`: 코드로 만드는 작은 mp3 `Mp3Fixtures`, `InMemoryUploadRepository`, `FakeObjectStore`), `:upload:upload-infra`(→ 자기 app·domain, `setting:database`, `identity-app`, ID3 라이브러리 jaudiotagger), `:upload:upload-api`(컨트롤러·OpenAPI, `runtimeOnly(upload-infra)`). `runnable:server → upload-api`(테스트만 `→ upload-app` 과 그 test fixtures).
+- **domain** `upload.domain`(불변 record): `Upload`(애그리거트, `UploadId` UUID v7, 주인 `MemberId`, `UploadTitle` 1–100 코드 포인트 `UPL-006`, `Lyrics` 10,000 코드 포인트·LRC 는 시간 표시 필요 `UPL-005`, `Cover` jpg/png/webp 2MB `UPL-007`, `AudioFacts` 길이·LAME 인코더 지연/패딩, 객체 키), `StorageQuota`(mp3 + 커버 합 200MB `UPL-003`), `UploadLimits`, `UploadErrorCode`(`UPL-001`–`008`).
+- **application** `upload.application`: 포트 `repository.UploadRepository`(쓰기·조회 + 주인별 잠금 `lockOwner` + 객체 삭제 대기열), `port.ObjectStore`(`put`·`delete`·`readUrl` → `ReadUrl`(URL, 만료 시각)), `port.SignedLocalObjects`(로컬 저장소의 서명 읽기), `port.Mp3Probe`(프레임·길이·ID3). 유스케이스 `service.UploadService`(`upload`·`update`·`replaceCover`·`delete`·`deleteAllOf`·`removeQueuedObjects`. 쓰기는 `REQUIRES_NEW` 트랜잭션), `service.UploadQueries`(`mine`·`find`·`coverUrl`·`media`·`lyrics`, 읽기 URL 1시간). 이벤트 `event.UploadDeleted(uploadId, ownerId)`(지우는 트랜잭션 안에서 발행, 받는 쪽은 AFTER_COMMIT).
+- **infrastructure** `upload.infrastructure`: `uploads`·`upload_object_removals` 테이블(Flyway, M5 동안 임시 `V901`), `persistence.UploadRepositoryImpl`(잠금 = PostgreSQL advisory lock `UPL\1` + 주인 해시), `mp3.FileMp3Probe`(자체 `MpegFrameScanner`: ID3v2 뒤 Layer III 프레임 동기 두 번, Xing/Info·VBRI 프레임 수, LAME 지연/패딩, 없으면 프레임 전체 스캔 + jaudiotagger 의 ID3v2.2–2.4 읽기), `storage.LocalObjectStore`(`loft.storage.kind=local`, 디렉터리 `loft.storage.local.dir`, HMAC-SHA256 서명 URL `/api/storage/local/<key>?exp=&sig=`, 비밀값 `loft.storage.local.secret` 없으면 부팅마다 무작위), `cleanup.ObjectRemovalSweeper`(대기열 재시도, 10분), `identity.UploadAccountDeletionCleanup`(`UserDeletedEvent` AFTER_COMMIT → `deleteAllOf`). OCI 어댑터는 M5 P3.
+- **api** `upload.api`: `UploadApi` ← `UploadController`(`POST /api/uploads` multipart, `GET /api/me/uploads`, `PATCH /api/uploads/{id}`, `PUT /api/uploads/{id}/cover`, `DELETE /api/uploads/{id}`, `GET /api/uploads/{id}/lyrics`. 업로드 10/시간, 수정·커버·삭제 합쳐 30/분), `LocalStorageController`(`GET /api/storage/local/**`, 서명만으로 허용 — 보안 체인의 `permitAll`, `Range` → 206, OpenAPI 밖). 둘 다 `loft.features.playback=true` 일 때만 있다(꺼지면 404).
+- **업로드 흐름(판정 R8)**: 서버를 거친다. 본문을 임시 파일로 복사하며 20MB + 1 바이트에서 멈추고(`UPL-002`), mp3 검사·태그·용량 사전 검사 → 객체 저장 → 짧은 트랜잭션(주인 잠금, 용량 재검사, 행 추가). 저장소 실패는 `UPL-008` 이고 행이 없다. 실패한 업로드가 이미 저장한 객체는 바로 지우고, 못 지우면 대기열에 넣는다. 지운 업로드·바뀐 커버 키의 객체는 같은 트랜잭션에서 대기열에 들어가고 커밋 뒤 지운다.
+
 ## 공유 커널 (`shared`)
 
 - 위치: Gradle 모듈 `apps/server/shared-kernel`, 패키지 `com.jeeklee.loft.shared..`. BC 모듈·`runnable:server` 안에는 `shared` 코드를 두지 않는다.
-- 담는 것: BC 를 가로지르는 원시 타입만 — 에러 모델(`shared.exception`: `ErrorCode`, `ErrorType`, `AbstractException` 과 8개 하위 예외(429 `TooManyRequestsException` 은 M4 S2, 503 `ServiceUnavailableException` 은 M5 P4), `ExceptionCreator`, `CommonErrorCode`), ID·값 객체 기반 타입, HTTP 속도 제한 표시 `shared.ratelimit.RateLimited`(어노테이션만. 집행은 조립 루트 `api.config.RateLimitInterceptor`). 비즈니스 로직은 두지 않는다.
+- 담는 것: BC 를 가로지르는 원시 타입만 — 에러 모델(`shared.exception`: `ErrorCode`, `ErrorType`, `AbstractException` 과 9개 하위 예외(429 `TooManyRequestsException` 은 M4 S2, 413 `PayloadTooLargeException` 은 M5 P2, 503 `ServiceUnavailableException` 은 M5 P4), `ExceptionCreator`, `CommonErrorCode`), ID·값 객체 기반 타입, HTTP 속도 제한 표시 `shared.ratelimit.RateLimited`(어노테이션만. 집행은 조립 루트 `api.config.RateLimitInterceptor`). 비즈니스 로직은 두지 않는다.
 - 의존할 수 있는 것: JDK(와 컴파일 시 Lombok, 널 어노테이션 JSpecify)뿐. 어떤 BC 에도, `api`·`protocol` 에도, Spring·Jakarta·Jackson 에도 의존하지 않는다.
 - 의존할 수 있는 쪽: 모든 BC 와 `api`.
 - 강제: Gradle 컨벤션 `loft.shared-kernel`(프레임워크 제외, loft 모듈 의존 금지), `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 와 `BC_SLICES_RESPECT_CONTEXT_MAP`, 다른 모듈에 `shared` 클래스가 생기면 `ArchitectureTest.sharedPackageLivesOnlyInTheSharedKernelModule`·`everyClassLivesInTheModuleItsPackageNames`.
@@ -152,11 +163,11 @@ graph LR
   admin --> playback
   studio --> identity
   playback --> studio
-  playback --> media
+  playback --> upload
   voice --> world
   voice --> studio
   moderation --> identity
   world --> identity
   world --> studio
-  media --> identity
+  upload --> identity
 ```

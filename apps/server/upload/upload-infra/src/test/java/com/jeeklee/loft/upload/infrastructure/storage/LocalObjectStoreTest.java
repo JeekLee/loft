@@ -1,0 +1,166 @@
+package com.jeeklee.loft.upload.infrastructure.storage;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.jeeklee.loft.shared.exception.AbstractException;
+import com.jeeklee.loft.upload.application.port.LocalObject;
+import com.jeeklee.loft.upload.application.port.ReadUrl;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class LocalObjectStoreTest {
+
+    private static final String KEY =
+            "uploads/0190a000-0000-7000-8000-0000000000aa/0190a000-0000-7000-8000-000000000001.mp3";
+
+    @TempDir
+    Path root;
+
+    @TempDir
+    Path source;
+
+    private final TestClock clock = new TestClock(Instant.parse("2026-11-05T10:00:00Z"));
+
+    @Test
+    void storesReadsAndSignsObjects() throws IOException {
+        LocalObjectStore store = new LocalObjectStore(root, "secret-one".getBytes(StandardCharsets.UTF_8), clock);
+        store.put(KEY, file("mp3 bytes"), "audio/mpeg");
+
+        ReadUrl url = store.readUrl(KEY, Duration.ofHours(1));
+
+        assertThat(url.uri().getPath()).isEqualTo("/api/storage/local/" + KEY);
+        assertThat(url.expiresAt()).isEqualTo(clock.instant().plus(Duration.ofHours(1)));
+        Map<String, String> query = query(url.uri());
+        LocalObject object = store.open(KEY, Long.parseLong(query.get("exp")), query.get("sig"))
+                .orElseThrow();
+        assertThat(object.contentType()).isEqualTo("audio/mpeg");
+        assertThat(Files.readString(object.file())).isEqualTo("mp3 bytes");
+    }
+
+    @Test
+    void anExpiredUrlIsForbidden() throws IOException {
+        LocalObjectStore store = new LocalObjectStore(root, "secret-one".getBytes(StandardCharsets.UTF_8), clock);
+        store.put(KEY, file("x"), "audio/mpeg");
+        Map<String, String> query =
+                query(store.readUrl(KEY, Duration.ofHours(1)).uri());
+        long exp = Long.parseLong(query.get("exp"));
+
+        clock.advance(Duration.ofHours(1));
+        assertThat(store.open(KEY, exp, query.get("sig"))).isPresent();
+        clock.advance(Duration.ofMillis(1));
+        assertForbidden(() -> store.open(KEY, exp, query.get("sig")));
+    }
+
+    @Test
+    void aForgedOrMovedSignatureIsForbidden() throws IOException {
+        LocalObjectStore store = new LocalObjectStore(root, "secret-one".getBytes(StandardCharsets.UTF_8), clock);
+        store.put(KEY, file("x"), "audio/mpeg");
+        Map<String, String> query =
+                query(store.readUrl(KEY, Duration.ofHours(1)).uri());
+        long exp = Long.parseLong(query.get("exp"));
+
+        assertForbidden(() -> store.open(KEY, exp, "AAAA" + query.get("sig").substring(4)));
+        assertForbidden(() -> store.open(KEY, exp + 3600, query.get("sig")));
+        assertForbidden(() -> store.open(KEY.replace("01.mp3", "02.mp3"), exp, query.get("sig")));
+        assertForbidden(() -> store.open(KEY, exp, ""));
+        // Another boot's secret signs differently.
+        LocalObjectStore other = new LocalObjectStore(root, "secret-two".getBytes(StandardCharsets.UTF_8), clock);
+        assertForbidden(() -> other.open(KEY, exp, query.get("sig")));
+    }
+
+    @Test
+    void keysOutsideTheStoreAreRefused() throws IOException {
+        LocalObjectStore store = new LocalObjectStore(root, "s".getBytes(StandardCharsets.UTF_8), clock);
+
+        assertThatThrownBy(() -> store.put("../escape.mp3", file("x"), "audio/mpeg"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> store.put("uploads/../../escape.mp3", file("x"), "audio/mpeg"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> store.put("/etc/passwd", file("x"), "audio/mpeg"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertForbidden(() -> store.open("../escape.mp3", clock.instant().getEpochSecond() + 10, "x"));
+    }
+
+    @Test
+    void deleteIsIdempotentAndAMissingObjectIsEmpty() throws IOException {
+        LocalObjectStore store = new LocalObjectStore(root, "s".getBytes(StandardCharsets.UTF_8), clock);
+        store.put("covers/0190a000-0000-7000-8000-000000000001.png", file("png"), "image/png");
+        Map<String, String> query =
+                query(store.readUrl("covers/0190a000-0000-7000-8000-000000000001.png", Duration.ofHours(1))
+                        .uri());
+
+        store.delete("covers/0190a000-0000-7000-8000-000000000001.png");
+        store.delete("covers/0190a000-0000-7000-8000-000000000001.png");
+
+        assertThat(store.open(
+                        "covers/0190a000-0000-7000-8000-000000000001.png",
+                        Long.parseLong(query.get("exp")),
+                        query.get("sig")))
+                .isEmpty();
+    }
+
+    private Path file(String content) throws IOException {
+        Path file = Files.createTempFile(source, "src-", ".bin");
+        Files.writeString(file, content);
+        return file;
+    }
+
+    private static Map<String, String> query(URI uri) {
+        Map<String, String> params = new LinkedHashMap<>();
+        for (String pair : java.util.regex.Pattern.compile("&")
+                .splitAsStream(uri.getRawQuery())
+                .toList()) {
+            int eq = pair.indexOf('=');
+            params.put(pair.substring(0, eq), pair.substring(eq + 1));
+        }
+        return params;
+    }
+
+    private static void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+        assertThatThrownBy(call)
+                .isInstanceOf(AbstractException.class)
+                .extracting(e -> ((AbstractException) e).errorCode().code())
+                .isEqualTo("COM-403");
+    }
+
+    private static final class TestClock extends Clock {
+
+        private Instant now;
+
+        TestClock(Instant now) {
+            this.now = now;
+        }
+
+        void advance(Duration step) {
+            now = now.plus(step);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+}

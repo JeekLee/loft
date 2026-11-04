@@ -18,6 +18,9 @@ livekit-server = "0.16.0"
 # manage it down to 1.9.25; loft.java-conventions sets the BOM's kotlin.version to this instead (review V4 I1). The
 # stdlib is backward compatible, so raise it with the SDK, never below what the SDK requests.
 kotlin = "2.3.0"
+# upload-infra reads ID3v2 tags (title, artist, cover) of uploaded mp3s. The most widely used pure-Java tag library
+# (ID3v2.2-2.4, unsynchronisation, every text encoding, APIC), no transitive dependencies. 3.0.1 is the newest release.
+jaudiotagger = "3.0.1"
 
 [libraries]
 # Versions for Spring, JUnit, AssertJ and Lombok come from the Spring Boot BOM
@@ -73,6 +76,8 @@ micrometer-core = { module = "io.micrometer:micrometer-core" }
 spring-boot-autoconfigure = { module = "org.springframework.boot:spring-boot-autoconfigure" }
 # VoiceLiveKitIT runs livekit/livekit-server in a GenericContainer; version from the Spring Boot BOM.
 testcontainers = { module = "org.testcontainers:testcontainers" }
+# upload-infra: ID3 tags of uploaded mp3s (frames, duration and the LAME tag are parsed by Loft's own scanner).
+jaudiotagger = { module = "net.jthink:jaudiotagger", version.ref = "jaudiotagger" }
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 
 # Gradle plugins as buildSrc dependencies (applied by id inside the convention plugins).

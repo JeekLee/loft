@@ -41,6 +41,12 @@ spring:
       # Flyway V3 owns the schema; plain JDBC does not use Flyway's search_path, so the table is schema-qualified.
       initialize-schema: never
       table-name: loft.spring_session
+  servlet:
+    multipart:
+      # mp3 uploads (M5 P2): the use case stops reading one byte past 20 MiB (UPL-002); these are the container's
+      # outer limits (an mp3 plus a 2 MB cover). Over them: 413 COM-413. Web nginx allows 25m on /api/uploads only.
+      max-file-size: 21MB
+      max-request-size: 24MB
 
 server:
   tomcat:
@@ -89,8 +95,8 @@ loft:
     # apps/web/Dockerfile). Gates the studio-api endpoints (not mapped while off: 404; /api/admin/** still checks the
     # admin role first), studio entry, live studio notices and the FloorsChanged hint on the socket (M4 S5).
     studios: ${LOFT_FEATURES_STUDIOS:true}
-    # M5 queue and synced playback (ruling R16): off in production until the milestone's last PR. Will gate the
-    # playback and upload endpoints (404 while off), RequestPlayback (COM-400) and PlaybackState pushes. dev, e2e and
+    # M5 queue and synced playback (ruling R16): off in production until the milestone's last PR. Gates the
+    # playback and upload endpoints (/api/uploads/**, /api/me/uploads and /api/storage/local/**: 404 while off), RequestPlayback (COM-400) and PlaybackState pushes. dev, e2e and
     # the integration tests turn it on.
     playback: ${LOFT_FEATURES_PLAYBACK:false}
   playback:
@@ -145,6 +151,14 @@ loft:
       api-secret: ${LOFT_VOICE_LIVEKIT_API_SECRET:}
       # Join token lifetime (LiveKit refreshes the token of a live connection every 5 min, V1 spike).
       token-ttl: 10m
+  storage:
+    # Where upload objects live (M5 P2/P3): local (default; development, tests, e2e) or oci (production, P3).
+    kind: ${LOFT_STORAGE_KIND:local}
+    local:
+      # Empty = <java.io.tmpdir>/loft-storage.
+      dir: ${LOFT_STORAGE_LOCAL_DIR:}
+      # HMAC key of the local store's signed read URLs. Empty = random per boot (URLs die with the process).
+      secret: ${LOFT_STORAGE_LOCAL_SECRET:}
   identity:
     admin-bootstrap:
       # The Google email (verified) that becomes the first ADMIN. Empty = nobody. Set only in infra/.env.prod.
