@@ -9,6 +9,7 @@ import { bindWorldSession, type World } from "@/entities/world";
 import { createSocketClient, type SocketClient } from "@/shared/api/realtime";
 import { clientEnv } from "@/shared/config/client-env";
 
+import { type AppPlayback, bindPlaybackSession } from "./playback-binding";
 import { bindVoiceSession } from "./voice-binding";
 
 export type CreateRealtimeClient = () => SocketClient;
@@ -33,11 +34,14 @@ const createDefaultClient: CreateRealtimeClient = () =>
  * The `voice` session (M3, `null` when `features.voice` is off) follows the world: it starts on the join, fails
  * closed while the socket is down, and leaves on a 4409 takeover and whenever this effect tears down (logout,
  * account deleted, any 401, unmount) — `bindVoiceSession`.
+ * The `playback` engine (M5, `null` when `features.playback` is off) follows the world's place and takes
+ * `PlaybackState` from the socket; `RequestPlayback` goes out on this client while it is the current one.
  */
 export function useRealtimeConnection(
   createClient: CreateRealtimeClient | null = createDefaultClient,
   world: World | null = null,
   voice: Voice | null = null,
+  playback: AppPlayback | null = null,
 ): void {
   const queryClient = useQueryClient();
   const { data: viewer } = useViewer();
@@ -52,6 +56,8 @@ export function useRealtimeConnection(
     const offStudioNotice = world?.onStudioNotice(() => void queryClient.invalidateQueries({ queryKey: myStudioQueryKey }));
     // After the world binding: voice reads the world state the Snapshot just produced.
     const unbindVoice = world && voice ? bindVoiceSession(voice, world, client) : () => {};
+    const unbindPlayback = world && playback ? bindPlaybackSession(playback.session, world, client) : () => {};
+    const detachPlayback = playback ? playback.requester.attach(client) : () => {};
     let stopped = false;
     const offRejected = client.onRejected((reason) => {
       if (reason === "replaced") {
@@ -85,7 +91,9 @@ export function useRealtimeConnection(
       offStudioNotice?.();
       unbind();
       unbindVoice();
+      detachPlayback();
+      unbindPlayback();
       unbindWorld();
     };
-  }, [active, createClient, queryClient, world, voice]);
+  }, [active, createClient, queryClient, world, voice, playback]);
 }

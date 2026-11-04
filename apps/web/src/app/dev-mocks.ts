@@ -4,6 +4,7 @@ import { loadAvatarManifest } from "@/entities/avatar";
 import {
   createIdentityMock,
   createModerationMock,
+  createPlaybackMock,
   createStudioMock,
   createVoiceTokenMock,
   mockViewers,
@@ -60,15 +61,27 @@ export async function startDevMocks(): Promise<void> {
     pendingApplications: 2,
     isAdmin: () => identity.viewer?.role === "ADMIN",
   });
+  // M5 (P5 contract): queue, skip, D, media URLs, the hall playlist. `?music=1` seeds the hall and public studio 1
+  // with a song each (the push reaches the browser once P1's playback_state case exists).
+  const playback = createPlaybackMock({
+    self: { userId: viewer.id, name: nickname?.name ?? "" },
+    isAdmin: () => identity.viewer?.role === "ADMIN",
+  });
+  if (params.has("music")) {
+    playback.seed("hall", [{ source: "UPLOAD", sourceRef: "hall-demo", title: "홀 데모", durationMs: 30_000 }]);
+    playback.seed("studio:public-1", [{ source: "YOUTUBE", sourceRef: "dQw4w9WgXcQ", title: "데모 영상", durationMs: 213_000 }]);
+  }
   const worker = setupWorker(
     ...identity.handlers,
     ...studio.handlers,
     // No LiveKit behind the mocks: the token endpoint answers 404, so voice stays "unavailable" (M3 V6).
     ...createVoiceTokenMock({ unavailable: true }).handlers,
     ...createModerationMock({ selfUserId: viewer.id }).handlers,
+    ...playback.handlers,
     worldWsHandler({
       self: { userId: viewer.id, displayName: nickname?.name ?? "", tag: nickname?.tag ?? "" },
       ...(botCount > 0 ? { bots: await extraBots(Math.min(botCount, 200)) } : {}),
+      playback,
     }),
   );
   await worker.start({ onUnhandledRequest: "bypass", quiet: true });

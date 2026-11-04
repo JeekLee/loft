@@ -14,6 +14,7 @@ import {
 } from "@loft/protocol";
 import { ws } from "msw";
 
+import { type PlaybackMock, playbackStateMessage } from "./playback";
 import { type PresenceInput, type SlotInput, type StudioInput, worldMessages as m, mockAppearance } from "./world-messages";
 
 /**
@@ -57,6 +58,11 @@ export type MockWorldOptions = {
   studios?: MockStudio[];
   /** People per studio (default 8). */
   studioCapacity?: number;
+  /**
+   * M5: push the channel's `PlaybackState` right after StudioEntered / a floor-1 snapshot and on every change, like
+   * the server (plan "모델 결정"). Dormant until the generated protocol has the `playback_state` case (P1).
+   */
+  playback?: PlaybackMock;
 };
 
 export type MockWorld = {
@@ -223,6 +229,17 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
     for (const listener of listeners) listener(wire);
   };
   const me = () => people.get(self.userId);
+  /** M5: the playback channel of where the person is (room, floor 1 = hall, elsewhere none). */
+  const channelOfPerson = (p: Person) => (p.studioId ? `studio:${p.studioId}` : p.floorId === "1" ? "hall" : null);
+  const pushPlayback = (p: Person | undefined) => {
+    const channel = p && options.playback ? channelOfPerson(p) : null;
+    const message = channel === null ? null : playbackStateMessage(options.playback!.wire(channel));
+    if (message) send(message);
+  };
+  options.playback?.onChange((channel) => {
+    const p = me();
+    if (joined && p && channelOfPerson(p) === channel) pushPlayback(p);
+  });
   type Where = { floorId: string; studioId: string };
   const scopeKey = (w: Where) => (w.studioId ? `room:${w.studioId}` : w.floorId);
   /**
@@ -316,6 +333,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
     broadcast(from, (b) => m.left(b, person.userId, PresenceLeftReason.FLOOR_CHANGED));
     broadcast(person, (b) => m.joined(b, person));
     send(m.studioEntered(roomSnapshot(studio)));
+    pushPlayback(person);
     slotChanged(studio);
   };
 
@@ -332,6 +350,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
     broadcast(room, (b) => m.left(b, person.userId, PresenceLeftReason.FLOOR_CHANGED));
     broadcast(person.floorId, (b) => m.joined(b, person));
     send(m.studioExited(studio.studioId, snapshot(person.floorId), reason));
+    pushPlayback(person);
     slotChanged(studio);
   };
   const allow = (times: number[], max: number) => {
@@ -370,6 +389,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
         }
         joined = true;
         send(currentSnapshot(me()!));
+        pushPlayback(me());
         return;
       }
       case "requestSnapshot":
@@ -430,6 +450,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
         broadcast(from, (b) => m.left(b, person.userId, PresenceLeftReason.FLOOR_CHANGED));
         broadcast(to, (b) => m.joined(b, person));
         send(m.floorChanged(from, snapshot(to)));
+        pushPlayback(person);
         return;
       }
       case "sit": {

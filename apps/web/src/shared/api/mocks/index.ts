@@ -34,3 +34,12 @@ export {
 export { createStudioMock, type StudioMock, type StudioMockOptions } from "./studio";
 export { createVoiceTokenMock, type VoiceTokenMock, type VoiceTokenMockOptions } from "./voice";
 export { createModerationMock, type ModerationMock, type ModerationMockOptions } from "./moderation";
+export {
+  createPlaybackMock,
+  type MockWirePlaybackState,
+  type PlaybackDto,
+  type PlaybackItemDto,
+  type PlaybackMock,
+  type PlaybackMockOptions,
+  playbackStateMessage,
+} from "./playback";
