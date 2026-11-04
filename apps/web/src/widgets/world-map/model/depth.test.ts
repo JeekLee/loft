@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { avatarDepth, DEPTH, propDepth, seatedDepth } from "./depth";
+import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "./depth";
 import type { MapProp } from "./map-format";
 import { loadTestMap as loadMap } from "./testing/maps";
 
@@ -37,6 +37,11 @@ describe("depth (y sort by the feet line)", () => {
     expect(DEPTH.light).toBeGreaterThan(avatarDepth(10_000));
     expect(DEPTH.night).toBeGreaterThan(DEPTH.light);
     expect(DEPTH.labels).toBeGreaterThan(DEPTH.night);
+  });
+
+  it("shades the frame over the night tint but under the labels (M2b)", () => {
+    expect(DEPTH.vignette).toBeGreaterThan(DEPTH.night);
+    expect(DEPTH.vignette).toBeLessThan(labelDepth(0));
   });
 
   it("draws a seated avatar just above its seat prop (hall-1f stools and booth)", async () => {

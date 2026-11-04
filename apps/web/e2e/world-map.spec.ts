@@ -87,3 +87,70 @@ test("phone width: the map canvas renders the floor and the people drawer toggle
   await page.getByRole("button", { name: ko.world.panel.close }).click();
   await expect(panel).toHaveCount(0);
 });
+
+type Camera = { zoom: number; viewport: { x: number; y: number; width: number; height: number } };
+const camera = (page: import("@playwright/test").Page) =>
+  page.evaluate(
+    () =>
+      (globalThis as { __LOFT_E2E__?: { mapView?: () => { camera: Camera | null } } }).__LOFT_E2E__?.mapView?.()
+        .camera ?? null,
+  );
+
+test("M2b framing: whole-number zoom, the hall centred where it fits, followed where it does not", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  const canvas = page.getByRole("region", { name: ko.world.map.region }).locator("[data-world-map-canvas] canvas");
+  await expect.poll(() => camera(page)).not.toBeNull();
+
+  const centred = async () => {
+    const box = (await canvas.boundingBox())!;
+    const cam = (await camera(page))!;
+    return { box, cam };
+  };
+  // Desktop: the map fits both axes, so the viewport is the zoomed map, centred, with the dark bg around it.
+  await expect
+    .poll(async () => {
+      const { box, cam } = await centred();
+      const leftOver = (box.width - cam.viewport.width) / 2;
+      const topOver = (box.height - cam.viewport.height) / 2;
+      return (
+        Number.isInteger(cam.zoom) &&
+        cam.zoom >= 2 &&
+        cam.zoom <= 4 &&
+        cam.viewport.width < box.width &&
+        Math.abs(cam.viewport.x - leftOver) <= 1 &&
+        Math.abs(cam.viewport.y - topOver) <= 1
+      );
+    })
+    .toBe(true);
+
+  // Phone: zoom 2 makes the hall wider than the canvas: x follows (whole width), y stays centred.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(async () => {
+      const { box, cam } = await centred();
+      return cam.zoom === 2 && cam.viewport.x === 0 && Math.abs(cam.viewport.width - box.width) <= 1;
+    })
+    .toBe(true);
+});
+
+test("M2b U2: Enter toggles the speech-bubble input (opens; empty Enter closes; text Enter sends and closes)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect.poll(() => camera(page)).not.toBeNull();
+  const input = page.getByRole("textbox", { name: ko.world.bubble.label });
+
+  await page.locator("body").press("Enter");
+  await expect(input).toBeFocused();
+  await input.press("Enter");
+  await expect(input).toHaveCount(0);
+
+  await page.locator("body").press("Enter");
+  await input.fill("안녕");
+  await input.press("Enter");
+  // Closing with text means it went out (offline keeps it open with a notice); what was sent: the unit test.
+  await expect(input).toHaveCount(0);
+  await page.locator("body").press("Enter");
+  await expect(input).toHaveValue("");
+});
