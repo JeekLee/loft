@@ -1,0 +1,36 @@
+# LiveKit production config (OCI VM prod-app-01, compose profile `livekit` in infra/compose.prod.yml).
+# No secrets here: the API key/secret come from LIVEKIT_API_KEY / LIVEKIT_API_SECRET in .env.prod (compose turns
+# them into LIVEKIT_KEYS). Layout, ports and rulings: infra/livekit/README.md.
+port: 7880
+# Signalling (HTTP/WebSocket) only on loopback: Caddy terminates TLS for lk.loft.jeeklee.com on :443 and proxies here.
+bind_addresses:
+  - "127.0.0.1"
+rtc:
+  # ICE/TCP fallback (NSG + host firewall open TCP 7881).
+  tcp_port: 7881
+  # Media over UDP. NSG + host firewall open exactly this range.
+  port_range_start: 50000
+  port_range_end: 50100
+  # The VM only sees its private address (OCI 1:1 NAT); discover the public (reserved) IP over STUN and advertise it.
+  use_external_ip: true
+  # Host networking also shows LiveKit the Docker bridges (pfplay's included). Gather candidates on the VM's only
+  # real NIC; nothing else is reachable from outside anyway.
+  interfaces:
+    includes:
+      - enp0s6
+turn:
+  enabled: true
+  domain: turn.loft.jeeklee.com
+  # Caddy terminates TLS for turn.loft.jeeklee.com on :443 (cert renewed by Caddy) and forwards plain TCP to 5349 on
+  # loopback-only traffic (5349 is not opened in the NSG/firewall). external_tls makes LiveKit advertise
+  # turns:turn.loft.jeeklee.com:443.
+  tls_port: 5349
+  external_tls: true
+  # TURN/UDP (NSG + host firewall open UDP 3478).
+  udp_port: 3478
+  # Relay allocations use LiveKit's default relay range 30000-40000, deliberately NOT opened in the NSG/firewall:
+  # the only peer of a relay is this SFU on the same host, so relay traffic never enters from outside (verified in
+  # the O3 smoke: connectionType "turn" with the range closed).
+logging:
+  level: info
+  pion_level: error
