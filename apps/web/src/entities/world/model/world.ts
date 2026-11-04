@@ -145,6 +145,10 @@ export type World = {
   sendEmote(kind: EmoteKind): boolean;
   /** Sends a movement intent with the next input_seq (returned; 0 when offline). */
   sendMove(move: WorldMove): number;
+  /** Sits on a map `seat` (id = Tiled object id, R25); the server answers with SitState or an Error. False offline. */
+  sendSit(seatId: string): boolean;
+  /** Stands up from the current seat (moving stands up too, server-side). False offline. */
+  sendStand(): boolean;
   /** Opens the elevator dialog (the map calls this at the elevator) and asks for the floor list; false (and stays closed) when offline. */
   openElevator(): boolean;
   closeElevator(): void;
@@ -510,6 +514,12 @@ export function createWorld(options: WorldOptions): World {
       setState({ input: { ...getState().input, lastSent: inputSeq } });
       sendBody({ case: "move", value: { ...move, inputSeq } });
       return inputSeq;
+    },
+    sendSit(seatId) {
+      return sendBody({ case: "sit", value: { seatId } });
+    },
+    sendStand() {
+      return sendBody({ case: "stand", value: {} });
     },
     openElevator() {
       if (send === null) return false;
