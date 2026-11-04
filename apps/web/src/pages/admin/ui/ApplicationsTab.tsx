@@ -11,6 +11,7 @@ import { applicationsQuery, refreshAdminLists } from "../api/admin.queries";
 import { Flash, useFlash } from "./Flash";
 import { ListState } from "./ListState";
 import { ReasonDialog } from "./ReasonDialog";
+import { userDisplay } from "./user-display";
 
 /** Pending applications, oldest first: approve (lowest free slot) or reject with a reason. */
 export function ApplicationsTab() {
@@ -73,7 +74,7 @@ export function ApplicationsTab() {
                 <p className="text-xs text-text-muted">
                   <span>
                     {t("admin.applications.applicant", {
-                      display: `${application.applicant.name}#${application.applicant.tag}`,
+                      display: userDisplay(application.applicant, t("admin.deletedUser")),
                     })}
                   </span>
                   <span className="mx-2" aria-hidden="true">

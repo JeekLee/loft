@@ -403,6 +403,7 @@
     "backHome": "다락방으로 돌아가기",
     "loading": "불러오는 중이에요…",
     "loadFailed": "목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+    "deletedUser": "탈퇴한 사용자",
     "tabs": {
       "label": "관리 항목",
       "applications": "신청",

@@ -11,6 +11,7 @@ import { refreshAdminLists, studiosQuery } from "../api/admin.queries";
 import { Flash, useFlash } from "./Flash";
 import { ListState } from "./ListState";
 import { ReasonDialog } from "./ReasonDialog";
+import { userDisplay } from "./user-display";
 
 /** Allocated studios (public ones have their own tab): revoke with a reason. */
 export function StudiosTab() {
@@ -55,7 +56,7 @@ export function StudiosTab() {
                 </div>
                 <p className="text-xs text-text-muted">
                   {studio.owner !== null ? (
-                    <span>{t("admin.studios.owner", { display: `${studio.owner.name}#${studio.owner.tag}` })}</span>
+                    <span>{t("admin.studios.owner", { display: userDisplay(studio.owner, t("admin.deletedUser")) })}</span>
                   ) : null}
                   {studio.allocatedAt !== null ? (
                     <>

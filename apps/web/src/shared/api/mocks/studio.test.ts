@@ -107,6 +107,15 @@ describe("studio MSW handlers (S3 contract)", () => {
     expect(await codeOf(adminStudioApi.revoke(mine.id, "다시"))).toBe("409 STU-013");
   });
 
+  it("unknown ids answer 404 COM-404 like the server; a public studio cannot be revoked (STU-013)", async () => {
+    use();
+    expect(await codeOf(adminStudioApi.approve("no-such-application"))).toBe("404 COM-404");
+    expect(await codeOf(adminStudioApi.reject("no-such-application", "사유"))).toBe("404 COM-404");
+    expect(await codeOf(adminStudioApi.revoke("no-such-studio", "사유"))).toBe("404 COM-404");
+    expect(await codeOf(adminStudioApi.revoke("public-1", "사유"))).toBe("409 STU-013");
+    expect(await codeOf(studioApi.ackNotice("no-such-notice"))).toBe("404 COM-404");
+  });
+
   it("admin endpoints answer 403 COM-403 to a non-admin", async () => {
     use({ isAdmin: () => false });
     expect(await codeOf(adminStudioApi.applications())).toBe("403 COM-403");
