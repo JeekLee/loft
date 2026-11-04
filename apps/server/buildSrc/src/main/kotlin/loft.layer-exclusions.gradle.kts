@@ -1,4 +1,4 @@
-// Shared by loft.domain and loft.app: keep Spring Boot, web, data/JPA and Jackson off the classpath.
+// Shared by loft.shared-kernel, loft.domain and loft.app: keep Spring Boot, web, data/JPA and Jackson off the classpath.
 // Applied to resolvable configurations only, so the excludes never leak into consumers (e.g. loft-api).
 configurations.matching { it.isCanBeResolved }.configureEach {
     exclude(group = "org.springframework.boot")

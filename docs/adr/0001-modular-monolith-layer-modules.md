@@ -1,6 +1,6 @@
-# ADR-0001: 모듈러 모놀리스 — 레이어 모듈 4개 + BC 패키지
+# ADR-0001: 모듈러 모놀리스 — 레이어 모듈 4개 + 공유 커널 모듈 + BC 패키지
 
-- Status: Accepted (2026-11-04)
+- Status: Accepted (2026-11-04), 개정 2026-11-04(공유 커널을 별도 모듈로 분리)
 - 근거: 설계 문서 §10.1, §14.3
 
 ## Context
@@ -13,12 +13,14 @@ Loft 는 혼자 만드는 프로젝트다. 범위와 운영 부담이 작아야 
 
 ## Decision
 
-- 백엔드(`apps/server`)는 **모듈러 모놀리스**다. Gradle 레이어 모듈 4개:
-  - `loft-domain`: 순수 Java 도메인 모델. 허용 의존성은 JDK, Lombok, `spring-context`(상태 없는 도메인 서비스의 `@Service` 전용)뿐이다.
-  - `loft-app`: 유스케이스와 포트. `loft-domain`, `spring-context`, `spring-tx`, Lombok 만 허용.
+- 백엔드(`apps/server`)는 **모듈러 모놀리스**다. Gradle 모듈은 레이어 모듈 4개 + 공유 커널 모듈 1개:
+  - `loft-shared-kernel`: 모든 BC 가 쓰는 공통 원시 타입(에러 모델, ID·값 객체 기반 타입)만. 패키지는 `dev.jeeklee.loft.shared..`. 허용 의존성은 **JDK 와 Lombok 뿐**이다(`spring-*`, `jakarta.*`, Jackson 금지). 어떤 loft 모듈에도 의존하지 않는다. 비즈니스 로직은 두지 않는다. `[playground: 공유 커널 별도 모듈]`
+  - `loft-domain`: 순수 Java 도메인 모델. 허용 의존성은 `loft-shared-kernel`, JDK, Lombok, `spring-context`(상태 없는 도메인 서비스의 `@Service` 전용)뿐이다.
+  - `loft-app`: 유스케이스와 포트. `loft-domain`, `loft-shared-kernel`, `spring-context`, `spring-tx`, Lombok 만 허용.
   - `loft-api`: 웹·WebSocket 진입점과 부팅. `loft-app`, `loft-domain` 에 의존하고 `loft-infra` 는 `runtimeOnly` 로만 둔다.
   - `loft-infra`: `loft-app` 포트를 구현하는 말단(JPA 엔티티, 매퍼, 외부 연동). `loft-app`, `loft-domain` 에 의존.
-- 방향: `loft-api → loft-app → loft-domain`, `loft-infra → loft-app, loft-domain`. 역방향 import 는 **컴파일되지 않아야** 한다(모듈별 허용 의존성 고정). `[playground ADR-02]`
+- 방향: `loft-api → loft-app → loft-domain`, `loft-infra → loft-app, loft-domain`, 네 레이어 모듈 모두 `→ loft-shared-kernel`(`loft-domain`·`loft-app` 은 공개 API 에 드러나므로 `api` 스코프). 역방향 import 는 **컴파일되지 않아야** 한다(모듈별 허용 의존성 고정). `[playground ADR-02]`
+- 공유 커널의 독립성은 세 겹으로 막는다: Gradle 컨벤션 `loft.shared-kernel`(Spring·Jakarta·Jackson 제외, loft 모듈 의존 시 빌드 실패), 클래스패스 테스트(`SharedKernelClasspathTest`), ArchUnit `SHARED_KERNEL_IS_INDEPENDENT`(BC·`api`·`protocol`·프레임워크 패키지 의존 금지).
 - 레이어 모듈 안에서 BC 를 패키지로 나눈다: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 목록과 허용 의존 방향은 `docs/CONTEXT_MAP.md` 가 유일한 출처다.
 - BC 간 의존은 ArchUnit **일반 규칙**(BC 슬라이스 + CONTEXT_MAP 허용 목록)으로 강제한다. 슬라이스는 CONTEXT_MAP 의 **8개 BC 패키지 + `shared`** 만 잡는다. 최상위 `dev.jeeklee.loft.api`(조립 루트, 실시간 어댑터)와 `dev.jeeklee.loft.protocol`(생성 코드)은 BC 가 아니라서 슬라이스에서 뺀다. 의존 규칙은 `docs/CONTEXT_MAP.md` 의 "BC 가 아닌 최상위 패키지" 절을 따른다. BC 마다 규칙을 손으로 나열하지 않는다.
 - BC 간 호출은 호출하는 쪽 BC 가 자기 용어로 정의한 포트를 통한다. `[pfplay-platform ADR-005]`
@@ -27,7 +29,7 @@ Loft 는 혼자 만드는 프로젝트다. 범위와 운영 부담이 작아야 
 
 ## Consequences
 
-- 레이어 위반은 컴파일 에러, BC 위반은 ArchUnit 테스트 실패로 잡힌다. 둘 다 CI 에서 merge 를 막는다.
+- 레이어 위반과 공유 커널의 프레임워크 의존은 컴파일 에러, BC 위반은 ArchUnit 테스트 실패로 잡힌다. 둘 다 CI 에서 merge 를 막는다.
 - 새 BC 를 추가하거나 의존 방향을 바꾸려면 `docs/CONTEXT_MAP.md` 를 먼저 고친다. ArchUnit 허용 목록이 그 표를 따른다.
 - 도메인과 영속 모델이 분리되어 매퍼 코드가 늘어난다. 그 대가로 도메인 테스트는 Spring 없이 돈다.
 - 배포 단위는 하나라서 운영 부담은 단일 서비스와 같다. 나중에 서비스를 쪼갤 일이 생기면 BC 경계가 절단선이 된다.

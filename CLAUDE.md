@@ -10,7 +10,7 @@
 
 ```
 apps/web           React + Vite + Phaser 3 SPA (@loft/web)
-apps/server        Java 21 + Spring Boot 3, Gradle 멀티모듈 (loft-domain / loft-app / loft-api / loft-infra)
+apps/server        Java 21 + Spring Boot 3, Gradle 멀티모듈 (loft-domain / loft-app / loft-api / loft-infra + loft-shared-kernel)
 packages/protocol  WebSocket 메시지 Protobuf → Java, TS 코드 생성 (@loft/protocol)
 packages/art       픽셀아트 생성 스크립트 → 스프라이트 시트, 타일셋
 maps/              Tiled 맵 (.tmj)

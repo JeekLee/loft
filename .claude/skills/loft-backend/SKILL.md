@@ -22,13 +22,23 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
 ## 구조
 
-- 레이어 모듈 4개: `loft-domain` ← `loft-app` ← `loft-api`, `loft-infra` 는 `loft-app` 포트를 구현하는 말단. 방향 역행은 컴파일 단계에서 막는다(모듈별 허용 의존성 고정). `[playground ADR-02]`
+- 레이어 모듈 4개 + 공유 커널 모듈 1개: `loft-domain` ← `loft-app` ← `loft-api`, `loft-infra` 는 `loft-app` 포트를 구현하는 말단. 네 모듈 모두 `loft-shared-kernel` 에 의존한다. 방향 역행은 컴파일 단계에서 막는다(모듈별 허용 의존성 고정). `[playground ADR-02]`
+
+  | 모듈 | 무엇 | 허용 의존성 | 컨벤션 플러그인 |
+  |---|---|---|---|
+  | `loft-shared-kernel` | 모든 BC 가 쓰는 원시 타입(`dev.jeeklee.loft.shared..`) | JDK, Lombok 뿐. loft 모듈 금지 | `loft.shared-kernel` |
+  | `loft-domain` | 순수 도메인 모델 | `loft-shared-kernel`(`api`), JDK, Lombok, `spring-context` | `loft.domain` |
+  | `loft-app` | 유스케이스, 포트 | `loft-domain`, `loft-shared-kernel`(`api`), `spring-context`, `spring-tx`, Lombok | `loft.app` |
+  | `loft-api` | 웹·WebSocket 진입점, 부팅 | `loft-app`, `loft-domain`, `loft-shared-kernel`, Spring Boot. `loft-infra` 는 `runtimeOnly` | `loft.api` |
+  | `loft-infra` | 포트 구현(JPA, 외부 연동) | `loft-app`, `loft-domain`, `loft-shared-kernel`, JPA, Flyway | `loft.infra` |
+
   - `loft-api → loft-app → loft-domain`, `loft-infra → loft-app, loft-domain`, `loft-api → loft-infra` 는 `runtimeOnly` 만. 역방향 import 는 컴파일되면 안 된다.
   - `loft-domain` 허용 의존성: JDK, Lombok, `spring-context`(도메인 서비스 `@Service` 전용). `spring-boot*`, `spring-web*`, `spring-data-*`, `jakarta.persistence`, `com.fasterxml.jackson.*` 금지.
   - `loft-app` 허용: `loft-domain`, `spring-context`, `spring-tx`, Lombok. 웹, JPA, 데이터 금지.
   - 이유: 문서로만 둔 레이어 규칙은 지켜지지 않았다. 의존성을 Gradle 에서 막으면 위반이 컴파일 오류가 된다. (`docs/adr/0001-modular-monolith-layer-modules.md`)
 - BC 패키지(초안): `identity`, `world`(건물, 층, 위치), `studio`(작업실, 분양, 잠금), `playback`, `media`(업로드·가사), `voice`(LiveKit), `moderation`, `admin`(관리자 화면용 유스케이스). BC 간 의존은 ArchUnit **일반 규칙**(`slices().should().notDependOnEachOther()` + 허용 목록)으로 강제한다. BC 마다 규칙을 손으로 나열하지 않는다. `[pfplay-platform: 수동 나열로 누락]`
   - 패키지 규약: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. 공통은 `dev.jeeklee.loft.shared..`(모든 BC 가 써도 된다).
+- **공유 커널은 BC 를 가로지르는 원시 타입만 담는다: 에러 모델, ID·값 객체 기반 타입. 비즈니스 로직은 넣지 않는다.** `shared` 코드는 `loft-shared-kernel` 모듈에만 두고(레이어 모듈 안에 `shared` 패키지를 만들지 않는다), 어떤 BC·`api`·`protocol`·Spring·Jakarta·Jackson 에도 의존하지 않는다. Gradle 컨벤션 `loft.shared-kernel`, `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 가 강제한다. 한 BC 만 쓰는 타입은 그 BC 에 둔다. `[playground: 공유 커널 별도 모듈]`
   - 허용 의존 방향의 출처는 `docs/CONTEXT_MAP.md` 의 표다. BC 간 의존을 새로 만들려면 그 표를 먼저 고치고 이유를 남긴다.
 - BC 간 호출은 **호출하는 쪽 BC 가 자기 용어로 정의한 포트**를 통한다. `[pfplay-platform ADR-005]`
 - 애그리거트 간 참조는 **ID 값 객체로만**. BC 를 넘는 FK 없음. ID 는 BC 별 값 객체(`StudioId`, `UserId`…)이고, JSON 에서는 **문자열**로 직렬화한다(JS 정밀도 손실 방지). `[pfplay-platform ADR-003, KNOWN_ISSUES C-4]`
@@ -54,7 +64,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 ## 예외와 API
 
 - 공통 예외 계층: `AbstractException` + HTTP 타입별 6종, BC 별 에러 코드 enum(`STU-001` 등) + `ExceptionCreator`. 응답 본문 형식 통일. 4xx 는 `warn`, 5xx 만 `error` 로그. `[playground ADR-11, pfplay-platform]`
-  - 위치: `loft-domain` 의 `dev.jeeklee.loft.shared.exception`(`ErrorCode`, `ErrorType`, `AbstractException`, `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ConflictException`, `InternalServerException`, `ExceptionCreator`, `CommonErrorCode`). 핸들러는 `loft-api` 의 `dev.jeeklee.loft.api.error.GlobalExceptionHandler`.
+  - 위치: `loft-shared-kernel` 의 `dev.jeeklee.loft.shared.exception`(`ErrorCode`, `ErrorType`, `AbstractException`, `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ConflictException`, `InternalServerException`, `ExceptionCreator`, `CommonErrorCode`). 핸들러는 `loft-api` 의 `dev.jeeklee.loft.api.error.GlobalExceptionHandler`.
   - 새 BC 는 `enum XxxErrorCode implements ErrorCode` 를 만들고 `throw ExceptionCreator.create(XxxErrorCode.Y)` 로 던진다.
   - 에러 코드 형식 `<BC 3글자>-<3자리>`(예: `STU-001`). 공통은 `COM-`.
   - 응답 본문: `{"code": string, "message": string, "timestamp": ISO-8601 string}`. 5xx 응답 메시지는 일반 문구(`COM-500`, "Unexpected server error"), 스택트레이스·내부 메시지 노출 금지.
@@ -65,7 +75,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 ## 도구와 테스트
 
 - 버전은 `apps/server/gradle/libs.versions.toml` 에서만 관리한다. 모듈 `build.gradle.kts` 에 버전 하드코딩 금지. Spotless(포맷), Error Prone + NullAway(null 검사)를 빌드에 포함한다. `[pfplay-platform: 포맷·린트 도구 없음]`
-  - 공통 빌드 규칙은 `apps/server/buildSrc/src/main/kotlin/loft.{java-conventions,domain,app,api,infra}.gradle.kts` 컨벤션 플러그인에 둔다. 모듈 `build.gradle.kts` 는 플러그인 한 줄 + 모듈 의존성만.
+  - 공통 빌드 규칙은 `apps/server/buildSrc/src/main/kotlin/loft.{java-conventions,shared-kernel,domain,app,api,infra}.gradle.kts` 컨벤션 플러그인에 둔다. 모듈 `build.gradle.kts` 는 플러그인 한 줄 + 모듈 의존성만.
 - 단위 테스트는 도메인과 유스케이스 중심(큐, 잠금, perform 상태 전이, 재생 타임라인 계산). 통합 테스트는 `@Tag("integration")` 으로 분리하고, 싱글턴 Testcontainers(PostgreSQL) + 운영과 같은 Flyway + 테스트 간 `DatabaseCleaner`. `[pfplay-platform ADR-007]`
   - 통합 테스트는 `dev.jeeklee.loft.support.IntegrationTest` 메타 어노테이션을 붙인다(`@SpringBootTest(RANDOM_PORT)` + `@Tag("integration")` + Testcontainers 설정). 이름은 `*IT.java`.
 - ArchUnit 은 레이어, BC 경계, enum 저장 방식, 엔티티 캡슐화 같은 규약까지 검사한다. 규칙은 `loft-api/src/test/java/dev/jeeklee/loft/architecture/ArchitectureRules.java`.
@@ -80,7 +90,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 | 설정 | `apps/server/loft-api/src/main/resources/application.yml` (DB 는 `LOFT_DB_URL/USER/PASSWORD`) |
 | 빌드 + 단위 테스트 + 포맷·정적 검사 | `cd apps/server && ./gradlew build` |
 | 포맷 검사 / 자동 수정 | `./gradlew spotlessCheck` / `./gradlew spotlessApply` |
-| 모듈 단위 테스트 | `./gradlew :loft-domain:test`, `./gradlew :loft-api:test` |
+| 모듈 단위 테스트 | `./gradlew :loft-shared-kernel:test`, `./gradlew :loft-domain:test`, `./gradlew :loft-api:test` |
 | 통합 테스트 (Docker 필요) | `./gradlew :loft-api:integrationTest` |
 | 아키텍처 테스트 | `./gradlew :loft-api:test --tests '*Architecture*'` |
 | CI 와 같은 전체 검사 | `./gradlew build integrationTest` |
