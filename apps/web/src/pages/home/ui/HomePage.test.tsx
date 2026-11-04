@@ -78,9 +78,9 @@ describe("HomePage", () => {
     expect(screen.queryByText(/함께 떠들고/)).toBeNull();
   });
 
-  it("opens the elevator dialog from the map slot until the map does it", () => {
+  it("has no temporary elevator button: the map opens the elevator at the elevator (W7)", () => {
     renderHome();
-    fireEvent.click(screen.getByRole("button", { name: t("world.map.openElevator") }));
-    expect(screen.getByRole("dialog", { name: t("world.elevator.title") })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t("world.map.hint.elevator") })).toBeNull();
+    expect(screen.getByText(t("world.map.loading"))).toBeTruthy();
   });
 });

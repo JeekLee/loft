@@ -402,3 +402,14 @@ describe("sitting (W7)", () => {
     expect(world.sendStand()).toBe(false);
   });
 });
+
+describe("snapshot counter (W7)", () => {
+  it("counts applied snapshots so the map can re-read its own position, even joined → joined", () => {
+    const { world, state } = joined();
+    const before = state().snapshots;
+    world.receive(m.snapshot({ seq: 9, selfUserId: "u1", presences: [luna] }));
+    expect(state().snapshots).toBe(before + 1);
+    world.receive(m.positions({ seq: 10 }, []));
+    expect(state().snapshots).toBe(before + 1);
+  });
+});
