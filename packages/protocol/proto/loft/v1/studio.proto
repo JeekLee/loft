@@ -83,8 +83,10 @@ message StudioUpdated {
   StudioInfo studio = 1;
 }
 
-// Server → client, world hint, direct (seq 0), scope = world only: the floor list changed (a floor was
-// added). A client with the elevator list open asks again with ListFloors.
+// Server → client, world hint, direct (seq 0), scope = world only: something the elevator's floor list
+// shows changed (a floor was added, a studio door's state or name, or head counts on floors or in
+// studios). Coalesced to at most one per second and sent to every connected client (Ruling R26); a
+// client asks again with ListFloors only while its elevator list is open, and ignores it otherwise.
 message FloorsChanged {}
 
 // Server → client, direct (seq 0), scope = world only: an allocation result for the receiver, sent live

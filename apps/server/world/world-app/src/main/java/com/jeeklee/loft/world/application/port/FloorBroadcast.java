@@ -44,6 +44,18 @@ public record FloorBroadcast(
         excluded = Set.copyOf(excluded);
     }
 
+    /**
+     * The scope this broadcast's seq counts in: {@code "studio:<id>"} for a room, {@code "floor:<id>"} for a floor.
+     *
+     * @apiNote A room broadcast keeps the studio's floor in {@link #floor()} (the room's FloorInfo id), so anything
+     *     that orders, groups or checks seqs must key on this, never on {@code floor()} alone, or floor and room seqs
+     *     mix.
+     */
+    public String scopeKey() {
+        RoomId r = room;
+        return r == null ? "floor:" + floor.value() : "studio:" + r.studioId();
+    }
+
     /** A floor (not room) broadcast. */
     public FloorBroadcast(
             FloorId floor, long seq, FloorEvent event, List<ConnectionId> recipients, Set<ParticipantId> excluded) {

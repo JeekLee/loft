@@ -206,9 +206,6 @@ public final class WorldActor {
         WorldMetrics.Sample sample = metrics.start(command);
         try {
             dispatch(command);
-            if (membershipChanged) {
-                publishMembership();
-            }
             for (Object out : pending) {
                 if (out instanceof FloorBroadcast broadcast) {
                     outbox.broadcast(broadcast);
@@ -225,7 +222,12 @@ public final class WorldActor {
                     "World command failed: " + command.getClass().getSimpleName(),
                     e);
         } finally {
-            membershipChanged = false;
+            if (membershipChanged) {
+                // Also after a failed command: whatever moved before it threw is what the actor now holds, and
+                // RoomMembership must never lag behind it (voice gates on it).
+                membershipChanged = false;
+                publishMembership();
+            }
             pending.clear();
             sample.stop();
         }
@@ -710,7 +712,6 @@ public final class WorldActor {
                 exitRoom(member, entry, StudioExitReason.CLOSED, now);
             }
         }
-        roomRegistry.forget(studioId);
         slotEmptied(entry.info());
     }
 

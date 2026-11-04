@@ -9,7 +9,9 @@ import java.util.Optional;
 
 /**
  * What outlives a studio room inside the world actor (M4): the last seq of every room that emptied, so a reopened room
- * keeps counting from there (room seqs are monotonic per studio id), and the published room membership.
+ * keeps counting from there. Ruling R25: room seqs are monotonic per studio id for the life of the process, so a seq
+ * is never forgotten, not even when the studio closes (public studio ids come back; one long per studio ever opened).
+ * It also holds the published room membership.
  *
  * <p>{@link RoomMembership} is read from other threads (voice, M3). The actor publishes an immutable copy after every
  * command that changed who is in which room, so readers never touch actor state and always see a whole map.
@@ -29,11 +31,6 @@ final class RoomRegistry implements RoomMembership {
     /** Called when a room empties and is dropped. */
     void remember(String studioId, long seq) {
         lastSeqs.put(studioId, seq);
-    }
-
-    /** A studio closed for good (its id is never allocated again): its seq need not be kept. */
-    void forget(String studioId) {
-        lastSeqs.remove(studioId);
     }
 
     void publish(Map<ParticipantId, RoomId> membership) {

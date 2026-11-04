@@ -16,6 +16,7 @@ class StudioEntryErrorTest {
         assertThat(StudioEntryError.WRONG_PASSWORD.code()).isEqualTo("STU-003");
         assertThat(StudioEntryError.WRONG_PASSWORD.type()).isEqualTo(ErrorType.FORBIDDEN);
         assertThat(StudioEntryError.TOO_MANY_ATTEMPTS.code()).isEqualTo("STU-004");
+        assertThat(StudioEntryError.TOO_MANY_ATTEMPTS.type()).isEqualTo(ErrorType.TOO_MANY_REQUESTS);
         assertThat(StudioEntryError.UNKNOWN_STUDIO.code()).isEqualTo("STU-005");
         assertThat(StudioEntryError.UNKNOWN_STUDIO.type()).isEqualTo(ErrorType.NOT_FOUND);
         assertThat(StudioEntryError.TOO_FAR_FROM_DOOR.code()).isEqualTo("STU-006");
@@ -25,7 +26,7 @@ class StudioEntryErrorTest {
     }
 
     @Test
-    void messagesNeverCarryAPassword() {
+    void messagesAreFixedTexts() {
         for (StudioEntryError error : StudioEntryError.values()) {
             assertThat(error.message()).isNotBlank().doesNotContain("%");
         }
