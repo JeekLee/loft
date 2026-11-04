@@ -17,6 +17,10 @@ dependencies {
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
+
+    // Architecture rules (ArchUnit) and the JPA annotations their violation fixtures use.
+    testImplementation(libs.archunit)
+    testImplementation(libs.jakarta.persistence.api)
 }
 
 // --- Protobuf (loft.v1 wire protocol) ---
