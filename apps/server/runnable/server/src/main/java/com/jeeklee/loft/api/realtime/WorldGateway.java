@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -52,7 +53,7 @@ import org.springframework.web.socket.WebSocketSession;
  */
 @Slf4j
 @Component
-public class WorldGateway {
+public class WorldGateway implements DisposableBean {
 
     /** RequestSnapshot and ListFloors per socket per second (M4; the client asks again only after 3 s). */
     static final int QUERIES_PER_SECOND = 2;
@@ -337,6 +338,12 @@ public class WorldGateway {
             world.tell(new WorldCommand.Leave(id));
             return null;
         });
+    }
+
+    /** Shuts the studio password pool down with the context (S5 M2). */
+    @Override
+    public void destroy() {
+        studioEntries.close();
     }
 
     private static @Nullable ParticipantId participant(WebSocketSession socket) {

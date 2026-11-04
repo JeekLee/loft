@@ -121,4 +121,50 @@ class StudioEntryRequestsTest {
 
         assertThat(sent).containsExactly(new WorldCommand.EnterStudio(LUNA, CONN, "s-1", EntryGrant.NONE));
     }
+
+    @Test
+    void aSecondAttemptWaitsUntilTheFirstReplyIsSentSoRepliesKeepTheirOrder() {
+        // S5 M1: the socket stays "checking" until the first command is handed on, so a quick second attempt cannot
+        // overtake it on the way to the actor.
+        List<Integer> busyWhileSending = new ArrayList<>();
+        StudioEntryRequests ordered = new StudioEntryRequests((s, p, w) -> EntryGrant.PASSWORD_WRONG, Runnable::run);
+        EnterStudio request =
+                EnterStudio.newBuilder().setStudioId("s-1").setPassword("0000").build();
+        int[] refused = {0};
+
+        ordered.enter(
+                LUNA,
+                CONN,
+                request,
+                command -> {
+                    ordered.enter(LUNA, CONN, request, sent::add, () -> refused[0]++);
+                    busyWhileSending.add(refused[0]);
+                    sent.add(command);
+                },
+                () -> refused[0]++);
+
+        assertThat(busyWhileSending).containsExactly(1);
+        assertThat(sent).containsExactly(new WorldCommand.EnterStudio(LUNA, CONN, "s-1", EntryGrant.PASSWORD_WRONG));
+
+        ordered.enter(LUNA, CONN, request, sent::add, () -> refused[0]++); // sent: the next one is accepted
+        assertThat(sent).hasSize(2);
+    }
+
+    @Test
+    void closingShutsThePasswordPoolDown() {
+        // S5 M2: the gateway closes it on shutdown; afterwards a password entry is refused as busy, never hangs.
+        StudioEntryRequests owned = new StudioEntryRequests((s, p, w) -> EntryGrant.NONE);
+        owned.close();
+        int[] refused = {0};
+
+        owned.enter(
+                LUNA,
+                CONN,
+                EnterStudio.newBuilder().setStudioId("s-1").setPassword("1234").build(),
+                sent::add,
+                () -> refused[0]++);
+
+        assertThat(refused[0]).isEqualTo(1);
+        assertThat(sent).isEmpty();
+    }
 }

@@ -10,12 +10,14 @@ import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code EnterStudio} on its way to the actor (M4 S5, Ruling R4). Without a password it goes on at once with {@link
@@ -23,7 +25,8 @@ import lombok.extern.slf4j.Slf4j;
  * pool ({@value #CHECKERS} threads, {@value #WAITING} waiting), and only the result enters the actor as the grant; the
  * actor still compares it with the studio's current lock version. One check per socket at a time: a second request
  * while the first is checked, or a full pool, is refused ({@code busy}, the caller answers {@code WLD-004}). The frame
- * itself was already counted against the socket's inbound budget (R34). The password is never logged.
+ * itself was already counted against the socket's inbound budget (R34). The socket counts as checking until its
+ * command is handed on, so the replies to two quick attempts keep their order. The password is never logged.
  */
 @Slf4j
 final class StudioEntryRequests {
@@ -33,15 +36,22 @@ final class StudioEntryRequests {
 
     private final StudioPasswords passwords;
     private final Executor checks;
+    private final @Nullable ExecutorService ownPool;
     private final Set<ConnectionId> checking = ConcurrentHashMap.newKeySet();
 
+    /** With its own bounded pool, shut down by {@link #close} (the gateway's shutdown, S5 M2). */
     StudioEntryRequests(StudioPasswords passwords) {
-        this(passwords, pool());
+        this(passwords, pool(), true);
     }
 
     StudioEntryRequests(StudioPasswords passwords, Executor checks) {
+        this(passwords, checks, false);
+    }
+
+    private StudioEntryRequests(StudioPasswords passwords, Executor checks, boolean owned) {
         this.passwords = passwords;
         this.checks = checks;
+        this.ownPool = owned && checks instanceof ExecutorService service ? service : null;
     }
 
     /**
@@ -66,17 +76,20 @@ final class StudioEntryRequests {
         }
         try {
             checks.execute(() -> {
-                EntryGrant grant;
                 try {
-                    grant = passwords.check(studioId, user, password);
-                } catch (RuntimeException e) {
-                    // A locked door stays shut (STU-002); the client may try again.
-                    log.warn("Studio password check failed for connection {}", connection, e);
-                    grant = EntryGrant.NONE;
+                    EntryGrant grant;
+                    try {
+                        grant = passwords.check(studioId, user, password);
+                    } catch (RuntimeException e) {
+                        // A locked door stays shut (STU-002); the client may try again.
+                        log.warn("Studio password check failed for connection {}", connection, e);
+                        grant = EntryGrant.NONE;
+                    }
+                    send.accept(new WorldCommand.EnterStudio(user, connection, studioId, grant));
                 } finally {
+                    // Only after the send (S5 M1): a quick second attempt cannot reach the actor before this one.
                     checking.remove(connection);
                 }
-                send.accept(new WorldCommand.EnterStudio(user, connection, studioId, grant));
             });
         } catch (RejectedExecutionException e) {
             checking.remove(connection);
@@ -89,7 +102,14 @@ final class StudioEntryRequests {
         checking.remove(connection);
     }
 
-    private static Executor pool() {
+    /** Stops the own pool (checks in flight are interrupted; their sockets are closing anyway). Later entries: busy. */
+    void close() {
+        if (ownPool != null) {
+            ownPool.shutdownNow();
+        }
+    }
+
+    private static ExecutorService pool() {
         AtomicInteger counter = new AtomicInteger();
         return new ThreadPoolExecutor(
                 CHECKERS,
