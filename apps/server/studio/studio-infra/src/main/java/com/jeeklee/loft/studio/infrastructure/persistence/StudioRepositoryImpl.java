@@ -21,6 +21,9 @@ class StudioRepositoryImpl implements StudioRepository {
     /** Partial unique index: one active studio per owner ("1인 1작업실"). */
     static final String OWNER_ACTIVE_UNIQUE = "studio_owner_active_uk";
 
+    /** Partial unique index: one active studio per slot. */
+    static final String LOCATION_ACTIVE_UNIQUE = "studio_location_active_uk";
+
     private final JpaStudioRepository jpa;
 
     StudioRepositoryImpl(JpaStudioRepository jpa) {
@@ -52,8 +55,12 @@ class StudioRepositoryImpl implements StudioRepository {
             if (Constraints.violates(e, OWNER_ACTIVE_UNIQUE)) {
                 throw ExceptionCreator.create(StudioErrorCode.ALREADY_HAS_STUDIO_OR_APPLICATION, e);
             }
-            // studio_location_active_uk: approvals are serialized, so only a bug or a manual write gets here.
-            throw ExceptionCreator.create(CommonErrorCode.CONFLICT, e);
+            if (Constraints.violates(e, LOCATION_ACTIVE_UNIQUE)) {
+                // Approvals are serialized by the allocation lock, so this is a race with a manual write.
+                throw ExceptionCreator.create(CommonErrorCode.CONFLICT, e);
+            }
+            // Any other constraint (checks, not null, lengths) means the code drifted from the schema: a bug, 500.
+            throw e;
         } catch (OptimisticLockingFailureException e) {
             throw ExceptionCreator.create(CommonErrorCode.CONFLICT, e);
         }
