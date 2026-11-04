@@ -28,7 +28,7 @@ class ArchitectureTest {
             .importPackages(ArchitectureRules.ROOT_PACKAGE);
 
     /**
-     * The build passes the absolute path as {@code loft.contextMap} (loft-api/build.gradle.kts). Without it (e.g. an
+     * The build passes the absolute path as {@code loft.contextMap} (api/build.gradle.kts). Without it (e.g. an
      * IDE runner that bypasses Gradle) we walk up from the working directory to the repository's docs/.
      */
     private static final Path CONTEXT_MAP = locateContextMap();
@@ -68,9 +68,9 @@ class ArchitectureTest {
                         .filter(c -> !c.getSource()
                                 .map(source -> source.getUri().toString())
                                 .orElse("")
-                                .contains("/loft-shared-kernel/"))
+                                .contains("/shared-kernel/"))
                         .map(JavaClass::getName))
-                .as("shared classes outside apps/server/loft-shared-kernel")
+                .as("shared classes outside apps/server/shared-kernel")
                 .isEmpty();
     }
 

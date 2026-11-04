@@ -1,9 +1,9 @@
 plugins { id("loft.infra") }
 
 dependencies {
-    implementation(project(":loft-shared-kernel"))
-    implementation(project(":loft-app"))
-    implementation(project(":loft-domain"))
+    implementation(project(":shared-kernel"))
+    implementation(project(":app"))
+    implementation(project(":domain"))
 
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.flyway.core)

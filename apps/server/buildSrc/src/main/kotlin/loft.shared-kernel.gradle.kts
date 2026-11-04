@@ -20,7 +20,7 @@ afterEvaluate {
     configurations.forEach { configuration ->
         configuration.dependencies.withType<ProjectDependency>().forEach { dependency ->
             throw GradleException(
-                "loft-shared-kernel must not depend on other modules, found ${dependency.name} in '${configuration.name}'")
+                "shared-kernel must not depend on other modules, found ${dependency.name} in '${configuration.name}'")
         }
     }
 }

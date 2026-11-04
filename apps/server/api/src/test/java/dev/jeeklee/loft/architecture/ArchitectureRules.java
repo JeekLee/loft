@@ -40,7 +40,7 @@ public final class ArchitectureRules {
     public static final String ROOT_PACKAGE = "dev.jeeklee.loft";
 
     /**
-     * The shared kernel ({@code loft-shared-kernel} module): every BC may depend on it, it depends on no BC, no
+     * The shared kernel ({@code shared-kernel} module): every BC may depend on it, it depends on no BC, no
      * non-BC package and no framework.
      */
     static final String SHARED = "shared";

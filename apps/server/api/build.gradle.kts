@@ -6,10 +6,10 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":loft-shared-kernel"))
-    implementation(project(":loft-app"))
-    implementation(project(":loft-domain"))
-    runtimeOnly(project(":loft-infra"))
+    implementation(project(":shared-kernel"))
+    implementation(project(":app"))
+    implementation(project(":domain"))
+    runtimeOnly(project(":infra"))
 
     // Boot, actuator and the integration test harness (Testcontainers PostgreSQL).
     implementation(libs.spring.boot.starter.web)
@@ -26,7 +26,7 @@ dependencies {
 }
 
 // --- Protobuf (loft.v1 wire protocol) ---
-// Schemas live in packages/protocol; generated Java classes stay in loft-api only.
+// Schemas live in packages/protocol; generated Java classes stay in api only.
 sourceSets {
     main {
         proto {

@@ -1,6 +1,6 @@
 # ADR-0001: 모듈러 모놀리스 — 레이어 모듈 4개 + 공유 커널 모듈 + BC 패키지
 
-- Status: Accepted (2026-11-04), 개정 2026-11-04(공유 커널을 별도 모듈로 분리)
+- Status: Accepted (2026-11-04), 개정 2026-11-04(공유 커널을 별도 모듈로 분리; 모듈 이름에서 `loft-` 접두사 제거)
 - 근거: 설계 문서 §10.1, §14.3
 
 ## Context
@@ -14,18 +14,19 @@ Loft 는 혼자 만드는 프로젝트다. 범위와 운영 부담이 작아야 
 ## Decision
 
 - 백엔드(`apps/server`)는 **모듈러 모놀리스**다. Gradle 모듈은 레이어 모듈 4개 + 공유 커널 모듈 1개:
-  - `loft-shared-kernel`: 모든 BC 가 쓰는 공통 원시 타입(에러 모델, ID·값 객체 기반 타입)만. 패키지는 `dev.jeeklee.loft.shared..`. 허용 의존성은 **JDK 와 Lombok 뿐**이다(`spring-*`, `jakarta.*`, Jackson 금지). 어떤 loft 모듈에도 의존하지 않는다. 비즈니스 로직은 두지 않는다. `[playground: 공유 커널 별도 모듈]`
-  - `loft-domain`: 순수 Java 도메인 모델. 허용 의존성은 `loft-shared-kernel`, JDK, Lombok, `spring-context`(상태 없는 도메인 서비스의 `@Service` 전용)뿐이다.
-  - `loft-app`: 유스케이스와 포트. `loft-domain`, `loft-shared-kernel`, `spring-context`, `spring-tx`, Lombok 만 허용.
-  - `loft-api`: 웹·WebSocket 진입점과 부팅. `loft-app`, `loft-domain` 에 의존하고 `loft-infra` 는 `runtimeOnly` 로만 둔다.
-  - `loft-infra`: `loft-app` 포트를 구현하는 말단(JPA 엔티티, 매퍼, 외부 연동). `loft-app`, `loft-domain` 에 의존.
-- 방향: `loft-api → loft-app → loft-domain`, `loft-infra → loft-app, loft-domain`, 네 레이어 모듈 모두 `→ loft-shared-kernel`(`loft-domain`·`loft-app` 은 공개 API 에 드러나므로 `api` 스코프). 역방향 import 는 **컴파일되지 않아야** 한다(모듈별 허용 의존성 고정). `[playground ADR-02]`
+  - `shared-kernel`: 모든 BC 가 쓰는 공통 원시 타입(에러 모델, ID·값 객체 기반 타입)만. 패키지는 `dev.jeeklee.loft.shared..`. 허용 의존성은 **JDK 와 Lombok 뿐**이다(`spring-*`, `jakarta.*`, Jackson 금지). 어떤 loft 모듈에도 의존하지 않는다. 비즈니스 로직은 두지 않는다. `[playground: 공유 커널 별도 모듈]`
+  - `domain`: 순수 Java 도메인 모델. 허용 의존성은 `shared-kernel`, JDK, Lombok, `spring-context`(상태 없는 도메인 서비스의 `@Service` 전용)뿐이다.
+  - `app`: 유스케이스와 포트. `domain`, `shared-kernel`, `spring-context`, `spring-tx`, Lombok 만 허용.
+  - `api`: 웹·WebSocket 진입점과 부팅. `app`, `domain` 에 의존하고 `infra` 는 `runtimeOnly` 로만 둔다.
+  - `infra`: `app` 포트를 구현하는 말단(JPA 엔티티, 매퍼, 외부 연동). `app`, `domain` 에 의존.
+- 모듈 디렉터리·Gradle 경로에는 `loft-` 접두사를 붙이지 않는다(`apps/server` 안에 서버 앱이 하나뿐이라 경로만 길어진다, `:api:bootRun`). 산출 jar 이름만 `base.archivesName = "loft-<module>"`(컨벤션 `loft.java-conventions`)로 구분한다. Java 패키지(`dev.jeeklee.loft..`)와 컨벤션 플러그인 id(`loft.*`)는 그대로다.
+- 방향: `api → app → domain`, `infra → app, domain`, 네 레이어 모듈 모두 `→ shared-kernel`(`domain`·`app` 은 공개 API 에 드러나므로 `api` 스코프). 역방향 import 는 **컴파일되지 않아야** 한다(모듈별 허용 의존성 고정). `[playground ADR-02]`
 - 공유 커널의 독립성은 세 겹으로 막는다: Gradle 컨벤션 `loft.shared-kernel`(Spring·Jakarta·Jackson 제외, loft 모듈 의존 시 빌드 실패), 클래스패스 테스트(`SharedKernelClasspathTest`), ArchUnit `SHARED_KERNEL_IS_INDEPENDENT`(BC·`api`·`protocol`·프레임워크 패키지 의존 금지).
 - 레이어 모듈 안에서 BC 를 패키지로 나눈다: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 목록과 허용 의존 방향은 `docs/CONTEXT_MAP.md` 가 유일한 출처다.
 - BC 간 의존은 ArchUnit **일반 규칙**(BC 슬라이스 + CONTEXT_MAP 허용 목록)으로 강제한다. 슬라이스는 CONTEXT_MAP 의 **8개 BC 패키지 + `shared`** 만 잡는다. 최상위 `dev.jeeklee.loft.api`(조립 루트, 실시간 어댑터)와 `dev.jeeklee.loft.protocol`(생성 코드)은 BC 가 아니라서 슬라이스에서 뺀다. 의존 규칙은 `docs/CONTEXT_MAP.md` 의 "BC 가 아닌 최상위 패키지" 절을 따른다. BC 마다 규칙을 손으로 나열하지 않는다.
 - BC 간 호출은 호출하는 쪽 BC 가 자기 용어로 정의한 포트를 통한다. `[pfplay-platform ADR-005]`
 - 애그리거트 간 참조는 BC 별 ID 값 객체로만 한다. BC 를 넘는 FK 는 없다. `[pfplay-platform ADR-003]`
-- JPA 엔티티는 `loft-infra` 에 따로 두고 손으로 쓴 매퍼로 변환한다.
+- JPA 엔티티는 `infra` 에 따로 두고 손으로 쓴 매퍼로 변환한다.
 
 ## Consequences
 

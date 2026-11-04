@@ -14,7 +14,7 @@ description: Use when touching infra/, Docker, CI workflows, OCI, Cloudflare tun
 - 로컬 실행 (루트에서):
   - `cp infra/.env.example infra/.env`
   - `pnpm dev:infra` (= `docker compose -f infra/compose.dev.yml --env-file infra/.env up -d`), 확인 `docker compose -f infra/compose.dev.yml ps`
-  - `pnpm dev` — 서버(`apps/server` 의 `./gradlew :loft-api:bootRun`) + 웹(`pnpm --filter @loft/web dev`), 헬스 `curl -s localhost:8080/actuator/health`
+  - `pnpm dev` — 서버(`apps/server` 의 `./gradlew :api:bootRun`) + 웹(`pnpm --filter @loft/web dev`), 헬스 `curl -s localhost:8080/actuator/health`
 - CI: `.github/workflows/ci.yml` — 잡 `server`(Temurin 21, `./gradlew build integrationTest`), `web`(Node 24 + pnpm 10, `pnpm install --frozen-lockfile`, protocol generate, `pnpm -r lint/typecheck/test/build`, e2e), `protocol`(`bufbuild/buf-action` lint + PR breaking 검사), `commitlint`.
 
 ## 운영 (환경은 하나, ADR-0008)

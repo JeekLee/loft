@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Loft server image. Build context is the repository root (the protobuf schemas in
-# packages/protocol/proto are compiled into :loft-api):
+# packages/protocol/proto are compiled into :api):
 #   docker build -f apps/server/Dockerfile .
 # Base images are multi-arch; on this host (and OCI) they resolve to arm64.
 
@@ -10,8 +10,8 @@ COPY packages/protocol/proto packages/protocol/proto
 COPY apps/server apps/server
 WORKDIR /src/apps/server
 RUN --mount=type=cache,target=/root/.gradle \
-    ./gradlew --no-daemon --console=plain :loft-api:bootJar \
- && cp "$(find loft-api/build/libs -name '*.jar' ! -name '*-plain.jar' | head -n 1)" /app.jar
+    ./gradlew --no-daemon --console=plain :api:bootJar \
+ && cp "$(find api/build/libs -name '*.jar' ! -name '*-plain.jar' | head -n 1)" /app.jar
 
 FROM eclipse-temurin:21-jre
 RUN groupadd --system loft && useradd --system --gid loft --home-dir /app --no-create-home loft
