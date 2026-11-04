@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import { QueryObserver } from "@tanstack/react-query";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { viewerQueryKey } from "@/entities/viewer";
+import { viewerQueryKey, viewerQueryOptions } from "@/entities/viewer";
 import { http } from "@/shared/api/http";
 import { mockErrorResponse, mockViewers } from "@/shared/api/mocks";
 
@@ -45,5 +46,22 @@ describe("createQueryClient", () => {
     await client.fetchQuery({ queryKey: ["things"], queryFn: () => http.get("/api/things") }).catch(() => {});
 
     expect(client.getQueryData(viewerQueryKey)).toEqual(viewer);
+    expect(client.getQueryState(viewerQueryKey)?.isInvalidated).toBe(false);
+  });
+
+  it("re-checks the viewer when a request fails CSRF (COM-403), e.g. after another tab logged out", async () => {
+    server.use(
+      mockErrorResponse("post", "/api/logout", 403, "COM-403"),
+      mockErrorResponse("get", "/api/me", 401, "COM-401"),
+    );
+    const client = createQueryClient();
+    client.setQueryData(viewerQueryKey, mockViewers.onboarded());
+    const unsubscribe = new QueryObserver(client, viewerQueryOptions()).subscribe(() => {});
+
+    const mutation = client.getMutationCache().build(client, { mutationFn: () => http.post("/api/logout") });
+    await mutation.execute(undefined).catch(() => {});
+
+    await vi.waitFor(() => expect(client.getQueryData(viewerQueryKey)).toBeNull());
+    unsubscribe();
   });
 });
