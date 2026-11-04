@@ -146,6 +146,8 @@ export default defineConfig(
         "error",
         {
           mode: "jsx-only",
+          // Template literals (`{`…`}`) are strings too.
+          "should-validate-template": true,
           // Non-text props. Native tags still check placeholder/alt/aria-label/value/title.
           "jsx-attributes": {
             exclude: [

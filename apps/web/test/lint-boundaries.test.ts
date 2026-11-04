@@ -110,6 +110,14 @@ describe("web lint boundaries", () => {
   it.each([
     ["a user-visible attribute", 'export const Hello = () => <input placeholder="안녕" />;\n'],
     ["an expression", 'export const Hello = () => <p>{"안녕"}</p>;\n'],
+    ["alt", 'export const Hello = () => <img alt="안녕" src="/a.png" />;\n'],
+    ["title", 'export const Hello = () => <p title="안녕" />;\n'],
+    ["aria-label", 'export const Hello = () => <button aria-label="Close" />;\n'],
+    ["an attribute expression", 'export const Hello = () => <p title={"안녕"} />;\n'],
+    ["an attribute template literal", "export const Hello = () => <p title={`안녕`} />;\n"],
+    ["a child template literal", "export const Hello = () => <p>{`안녕`}</p>;\n"],
+    ["a conditional", 'declare const on: boolean;\nexport const Hello = () => <p>{on ? "켜짐" : "꺼짐"}</p>;\n'],
+    ["a component text prop", 'declare const F: (p: { label: string }) => null;\nexport const Hello = () => <F label="이름" />;\n'],
   ])("forbids literal strings in JSX %s", async (_, code) => {
     const ids = await ruleIdsFor("src/pages/home/ui/H.tsx", code);
     expect(ids).toContain("i18next/no-literal-string");
