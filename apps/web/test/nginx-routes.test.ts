@@ -20,3 +20,23 @@ describe("server routes vs SPA routes", () => {
     expect(vite).toContain('"/login/oauth2/":');
   });
 });
+
+describe("request body limits", () => {
+  const location = (nginx: string, path: string) => {
+    const start = nginx.indexOf(`location ${path} {`);
+    expect(start).toBeGreaterThanOrEqual(0);
+    return nginx.slice(start, nginx.indexOf("}", start));
+  };
+
+  // M5 P2: an mp3 is at most 20 MB plus a 2 MB cover; the server's multipart limits are 21 MB per file and 24 MB per
+  // request, so nginx lets 25 MB through for uploads only. Everything else keeps nginx's 1 MB default.
+  it("lets mp3 uploads through and keeps the default limit elsewhere", () => {
+    const nginx = file("nginx.conf");
+    const uploads = location(nginx, "/api/uploads");
+    expect(uploads).toContain("client_max_body_size 25m;");
+    expect(uploads).toContain("include /etc/nginx/loft/proxy.conf;");
+    expect(location(nginx, "/api/")).not.toContain("client_max_body_size");
+    expect(nginx.match(/client_max_body_size/gu)).toHaveLength(1);
+    expect(file("nginx/proxy.conf")).not.toContain("client_max_body_size");
+  });
+});
