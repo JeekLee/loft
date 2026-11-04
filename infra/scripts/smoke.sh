@@ -58,6 +58,7 @@ expect_security_headers() {
     "x-frame-options: DENY" \
     "referrer-policy: strict-origin-when-cross-origin" \
     "content-security-policy: default-src 'self'" \
+    "wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com;" \
     "frame-ancestors 'none'"; do
     # Exactly one copy: nginx owns these headers and hides Spring Security's.
     [ "$(grep -ciF -- "$h" <<<"$headers")" = 1 ] && pass "$path has '$h'" || fail "$path: '$h' missing or duplicated"
@@ -87,6 +88,15 @@ xsrf="$(grep -i '^set-cookie: XSRF-TOKEN=' <<<"$me_headers" | head -n 1 | sed -e
 dev="$(status_of -X POST -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $xsrf" -b "XSRF-TOKEN=$xsrf" \
   --data '{"email":"smoke@example.com"}' "$base/api/dev/login")"
 [ "$dev" = 401 ] && pass "POST /api/dev/login anonymous -> 401" || fail "POST /api/dev/login anonymous -> $dev (want 401; never 2xx)"
+
+# Voice join token (M3, VOC-): the security chain answers before routing, so an anonymous caller (valid CSRF pair)
+# gets 401 COM-401 whether loft.features.voice is on (controller exists) or off (no controller; signed-in users
+# would get 404). Never a token without a session. Verified on a local stack with both flag values (V10 report).
+voice_body="$(curl -s --max-time 10 -w '\n%{http_code}' -X POST -H "X-XSRF-TOKEN: $xsrf" -b "XSRF-TOKEN=$xsrf" \
+  "$base/api/voice/token")"
+voice="$(tail -n 1 <<<"$voice_body")"
+if [ "$voice" = 401 ] && grep -q '"code":"COM-401"' <<<"$voice_body"; then pass "POST /api/voice/token anonymous -> 401 COM-401"
+else fail "POST /api/voice/token anonymous -> $voice (want 401 COM-401; never a token)"; fi
 
 # The API description is dev-only. nginx does not proxy /v3 or /swagger-ui at all (SPA fallback), and the
 # server has no springdoc in production (anonymous 401, OpenApiProductionIT): never an OpenAPI document.
