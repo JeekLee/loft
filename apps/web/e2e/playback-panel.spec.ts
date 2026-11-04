@@ -194,5 +194,5 @@ test("the studio drawer: now playing, the queue with my rights, 곡 추가 with 
   await expect(drawer.getByRole("list", { name: ko.world.people.listLabelStudio })).toContainText("솔");
 
   // Nothing overflows the phone's width.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

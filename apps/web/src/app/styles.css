@@ -33,6 +33,27 @@
       radial-gradient(ellipse 60% 50% at 70% 90%, theme("colors.accent / 16%"), transparent 70%);
   }
 
+  /* M5 now playing: the song's progress bar in the studio's colours (a native <progress> is green in Chromium). */
+  .song-progress {
+    appearance: none;
+    border: none;
+    background-color: theme("colors.surface.raised");
+    border-radius: theme("borderRadius.full");
+    overflow: hidden;
+  }
+
+  .song-progress::-webkit-progress-bar {
+    background-color: theme("colors.surface.raised");
+  }
+
+  .song-progress::-webkit-progress-value {
+    background-color: theme("colors.primary.DEFAULT");
+  }
+
+  .song-progress::-moz-progress-bar {
+    background-color: theme("colors.primary.DEFAULT");
+  }
+
   /* M5 now playing: the LP turns while a song plays, and the decorative equalizer moves (the fallback when the analyser
      hears nothing). Both stand still for people who ask for less motion. */
   @media (prefers-reduced-motion: no-preference) {
