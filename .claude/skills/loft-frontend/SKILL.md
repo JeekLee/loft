@@ -69,6 +69,16 @@ description: Use when writing or reviewing code under apps/web
 - 프레임 측정: `VITE_LOFT_MOCKS=true` 개발 서버에서 `/?bots=50` → `window.__LOFT_E2E__.mapStats()`(프레임 간격 avg/p95, 장면 작업 시간).
 - e2e 훅(M2 W9, 개발 서버 `clientEnv.isDev` 에서만 설치, 맵이 내려가면 지운다 — 파괴된 엔진을 붙잡지 않게): `window.__LOFT_E2E__.mapView()` = 장면이 지금 그리는 것(아바타 `userId`·이름·그려진 x/y·보이는 말풍선/이모지 글자, 엘리베이터·문 사각형, `mapId`, `camera` = 줌과 캔버스 안 뷰포트), `mapToClient(x, y)` = 맵 픽셀 → 페이지 좌표(카메라가 따라가므로 클릭 직전에 계산). 라이브 e2e(`e2e/live/world.spec.ts`)는 캔버스를 이 훅과 DOM 으로만 기다린다(고정 sleep 없음). "오지 않아야 하는 것"은 화면이 아니라 **와이어**(`page.on("websocket")` 으로 받은 `ServerMessage` 를 디코딩)에서 FIFO 장벽 뒤에 확인한다: 같은 받는 쪽이 액터가 나중에 만든 이벤트를 받았으면 그 전 것은 이미 와 있다(액터 단일 스레드, 소켓별 송신 큐 FIFO). 엔진 내부를 테스트에서 직접 만지지 않는다.
 
+## 음성 (M3 V6)
+
+- 슬라이스는 `src/entities/voice`(feature 가 아니라 entity: V7 의 마이크 버튼(feature)·맵 링·사람 탭(widget)이 모두 읽어야 해서). `livekit-client` 는 이 슬라이스 안에서만 import(lint `no-restricted-imports`, `test/lint-boundaries.test.ts`). 실제로 쓰는 곳은 `api/livekit-room.ts` 하나이고 지연 로드 청크다(플래그가 꺼져 있으면 받지도 않음). 결정은 전부 `model/voice-session.ts`(LiveKit 없음, 가짜 `VoiceRoom`·`AudioOutput`·`InputDevices` 로 단위 테스트).
+- 플래그 `VITE_FEATURE_VOICE`(`features.voice`, Ruling R17): 꺼져 있으면 `Providers` 가 세션을 만들지 않는다(`useVoice()` = `null`, 토큰 요청·LiveKit 연결 없음). `.env.development`·`.env.test` 에서 켬.
+- 수명: `app/voice-binding.ts` 가 월드에 묶는다. JoinWorld → Snapshot(`joining`→`joined`) 에서 `worldJoined`(토큰 `POST /api/voice/token` → `Room.connect(url, token, { autoSubscribe: false })`), 소켓 끊김 = `worldOffline`(fail closed, LiveKit 은 유지), 층 이동 = `floorChanged`, 입장 거절·바인딩 해제(로그아웃·탈퇴·401·언마운트)·4409 = `leave`. `VoiceAudibleSet` 은 현재 월드·층 scope 일 때만 넘긴다. 토큰 401/403 → viewer 재확인, 404 → `unavailable`(서버 플래그 꺼짐), 나머지 → 백오프(429 는 `Retry-After` 이상, `ApiError.retryAfterMs`). LiveKit `DUPLICATE_IDENTITY` 는 다시 들어가지 않는다(다음 입장까지 `replaced`).
+- 강제(Ruling R18/R19, V1 스파이크): 허용 목록 = 구독 = 최신 집합 S(대칭). 연결 전·직후·마이크 전에 `setTrackSubscriptionPermissions(false, [])`, 새 `version` 마다 S 허용 + S(개인 음소거 제외) 구독. 월드 끊김·(재)입장/층 이동 뒤 첫 집합 전·LiveKit 전체 재연결(`RoomEvent.Reconnecting`) 동안은 닫힘. 전체 재연결이 끝나면 그동안 월드 소켓이 살아 있었을 때만 현재 집합을 다시 건다(서버는 바뀔 때만 보내므로).
+- 소리: 공유 `AudioContext` 하나, 사람마다 `MediaStreamSource(원본 트랙) → GainNode`(`lib/web-audio-output.ts`). 이득 = `distanceGain`(같은 방 1, 아니면 `clamp((leave-d)/(leave-full),0,1)`), 월드 store 위치로 100ms 마다(React 렌더 없음). 개인 음소거 = 이득 0 + 구독 해제, `localStorage` `loft.voice.muted.<내 userId>`. 입력 장치 `loft.voice.inputDevice`(사라지면 기본값).
+- V7 이 쓰는 것: `useVoice()`(`enableMic`/`disableMic`/`selectInputDevice`/`setMuted`/`startAudio`, `store`), `useMicState()`(`off|pending|on|denied|unavailable|error`, 입장 때 off·R9), `useParticipantMic(id)`(off/on/speaking, 말하는 중은 나와 구독 중인 사람만·R10), `useCanPlaybackAudio()`(false 면 "소리 켜기"), `useInputDevices()`, `useIsMuted(id)`. 맵 링은 React 없이 `useVoice()?.store.subscribe` 로 `participants[id].level` 을 읽는다.
+- e2e 훅(V9): production 빌드가 아니면(`clientEnv.isProduction` false: 개발 서버·hermetic·라이브 e2e) `window.__loftVoice` = `{ status(), mic(), subscribedIds(), allowedIds(), version(), rms(id), rmsAll(), gains() }`. `rms` 는 받은 소리(이득 전) `AnalyserNode` RMS(0..1), `allowedIds` 는 지금 SFU 에 건 허용 목록(`[]` = 닫힘).
+
 ## 플레이어
 
 - YouTube 자동 재생 차단 감지: 준비 후 일정 시간(예: 1.5초) 안에 재생이 시작되지 않으면 클릭 유도 화면. 외부 원인 일시정지는 자동 재개를 시도한다. `[pfplay-web]`
