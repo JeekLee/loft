@@ -12,6 +12,7 @@ import {
 import { emoteEmoji, type World, type WorldFloor, type WorldPerson } from "@/entities/world";
 import { color } from "@/shared/ui/tokens";
 
+import { frameCamera } from "../model/camera-frame";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
 import type { Interaction } from "../model/interaction";
 import type { MapModel, TileImage } from "../model/map-format";
@@ -53,6 +54,8 @@ export type MapEngine = {
 /** The drawn scene, read by the live e2e: avatars as rendered (bubble/emote text only while visible). */
 export type MapView = {
   mapId: string | null;
+  /** How the map sits in the canvas (M2b R4): zoom and the camera viewport in canvas pixels; null before a floor. */
+  camera: { zoom: number; viewport: { x: number; y: number; width: number; height: number } } | null;
   /** Where the "E or tap to open" prompt is drawn (map pixels), null while hidden. */
   prompt: { x: number; y: number } | null;
   avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null }[];
@@ -82,6 +85,12 @@ const DIRECTIONS: Record<Facing, AvatarDirection> = {
 /** One walk-cycle frame lasts this long (4 frames ≈ one step pair at 4 tiles/s). */
 const WALK_FRAME_MS = 140;
 const LIGHT_TEXTURE = "loft:light";
+/** Edge shading inside the map frame ("outside the building" reads darker towards the edge). */
+const VIGNETTE_X_TEXTURE = "loft:vignette-x";
+const VIGNETTE_Y_TEXTURE = "loft:vignette-y";
+/** Width of the edge shading, in map pixels (half a tile). */
+const VIGNETTE_PX = 16;
+const VIGNETTE_ALPHA = 0.55;
 const NIGHT_ALPHA = 0.42;
 const hex = (value: string) => Number.parseInt(value.replace("#", ""), 16);
 
@@ -120,6 +129,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   create() {
     this.makeLightTexture();
+    this.makeVignetteTextures();
     this.prompt = this.makeText(10, {
       backgroundColor: color.surface.raised,
       padding: { x: 4, y: 2 },
@@ -130,6 +140,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
       if (pointer.getDistance() > 8) return;
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      // A click in the dark around a centred map is not a walk target.
+      if (!this.map || p.x < 0 || p.y < 0 || p.x >= this.map.widthPx || p.y >= this.map.heightPx) return;
       this.session?.clickAt({ x: p.x, y: p.y });
     });
     this.scale.on("resize", () => this.fitCamera());
@@ -200,6 +212,27 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
   }
 
+  /** Bg-coloured gradients, opaque-ish at the edge and clear inward: one horizontal, one vertical. */
+  private makeVignetteTextures() {
+    const shade = hex(color.bg);
+    const rgb = `${(shade >> 16) & 255},${(shade >> 8) & 255},${shade & 255}`;
+    for (const [key, w, h] of [
+      [VIGNETTE_X_TEXTURE, 32, 1],
+      [VIGNETTE_Y_TEXTURE, 1, 32],
+    ] as const) {
+      const texture = this.textures.createCanvas(key, w, h);
+      if (!texture) continue;
+      const ctx = texture.getContext();
+      const gradient = ctx.createLinearGradient(0, 0, w > 1 ? w : 0, h > 1 ? h : 0);
+      gradient.addColorStop(0, `rgba(${rgb},1)`);
+      gradient.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+      texture.refresh();
+      texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    }
+  }
+
   private loadTileTextures(map: MapModel): Promise<void> {
     let queued = 0;
     for (const image of map.tiles.values()) {
@@ -268,14 +301,34 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         .setDepth(DEPTH.light);
       this.mapObjects.push(glow);
     }
+    // A soft shade along the frame, inside the map (the camera viewport clips everything to the map).
+    const { widthPx: w, heightPx: h } = map;
+    const edges = [
+      this.add.image(0, 0, VIGNETTE_X_TEXTURE).setDisplaySize(VIGNETTE_PX, h),
+      this.add.image(w - VIGNETTE_PX, 0, VIGNETTE_X_TEXTURE).setDisplaySize(VIGNETTE_PX, h).setFlipX(true),
+      this.add.image(0, 0, VIGNETTE_Y_TEXTURE).setDisplaySize(w, VIGNETTE_PX),
+      this.add.image(0, h - VIGNETTE_PX, VIGNETTE_Y_TEXTURE).setDisplaySize(w, VIGNETTE_PX).setFlipY(true),
+    ];
+    for (const edge of edges) {
+      edge.setOrigin(0, 0).setAlpha(VIGNETTE_ALPHA).setDepth(DEPTH.vignette);
+      this.mapObjects.push(edge);
+    }
   }
 
-  /** Integer zoom so the floor's height fills the view (pixel art stays crisp); the camera follows the viewer. */
+  /**
+   * Frames the floor (M2b R4, `frameCamera`): the largest whole zoom (2..4) at which the map fits; an axis where
+   * it fits is centred (the viewport is the map, the rest of the canvas is the `bg` colour), an axis where it does
+   * not follows the viewer, clamped to the map so no void shows. The viewport also clips lights and the night tint.
+   */
   private fitCamera() {
     const camera = this.cameras.main;
     const map = this.map;
     if (!map) return;
-    const zoom = Math.min(4, Math.max(1, Math.floor(this.scale.height / map.heightPx)));
+    const { zoom, viewport } = frameCamera(
+      { viewW: this.scale.width, viewH: this.scale.height },
+      { mapW: map.widthPx, mapH: map.heightPx },
+    );
+    camera.setViewport(viewport.x, viewport.y, viewport.width, viewport.height);
     camera.setZoom(zoom);
     camera.setBounds(0, 0, map.widthPx, map.heightPx);
     camera.setRoundPixels(true);
@@ -456,6 +509,17 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const map = this.map;
     return {
       mapId: map?.id ?? null,
+      camera: map
+        ? {
+            zoom: this.cameras.main.zoom,
+            viewport: {
+              x: this.cameras.main.x,
+              y: this.cameras.main.y,
+              width: this.cameras.main.width,
+              height: this.cameras.main.height,
+            },
+          }
+        : null,
       prompt: this.prompt?.visible ? { x: this.prompt.x, y: this.prompt.y } : null,
       avatars: [...this.avatars].map(([userId, a]) => ({
         userId,

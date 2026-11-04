@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+
+import { frameCamera } from "./camera-frame";
+
+/** Today's hall (12×7 tiles) and the framed one B1 ships (14×8); the rule must not care which. */
+const HALL = { mapW: 384, mapH: 224 };
+const FRAMED_HALL = { mapW: 448, mapH: 256 };
+
+describe("frameCamera (R4)", () => {
+  it("1920×1080: zoom 4, the hall centred on both axes", () => {
+    expect(frameCamera({ viewW: 1920, viewH: 1080 }, HALL)).toEqual({
+      zoom: 4,
+      viewport: { x: 192, y: 92, width: 1536, height: 896 },
+      follow: { x: false, y: false },
+    });
+  });
+
+  it("1920×1080 with the framed hall: still the largest integer zoom that fits both axes", () => {
+    expect(frameCamera({ viewW: 1920, viewH: 1080 }, FRAMED_HALL)).toEqual({
+      zoom: 4,
+      viewport: { x: 64, y: 28, width: 1792, height: 1024 },
+      follow: { x: false, y: false },
+    });
+  });
+
+  it("1366×768: zoom 3 (the smaller axis decides), centred", () => {
+    expect(frameCamera({ viewW: 1366, viewH: 768 }, HALL)).toEqual({
+      zoom: 3,
+      viewport: { x: 107, y: 48, width: 1152, height: 672 },
+      follow: { x: false, y: false },
+    });
+  });
+
+  it("390×844: fit would be 1, the floor of 2 wins; follows on x, centred on y", () => {
+    expect(frameCamera({ viewW: 390, viewH: 844 }, HALL)).toEqual({
+      zoom: 2,
+      viewport: { x: 0, y: 198, width: 390, height: 448 },
+      follow: { x: true, y: false },
+    });
+  });
+
+  it("a map exactly fitting the view fills it with no offset and no scrolling", () => {
+    expect(frameCamera({ viewW: 768, viewH: 448 }, HALL)).toEqual({
+      zoom: 2,
+      viewport: { x: 0, y: 0, width: 768, height: 448 },
+      follow: { x: false, y: false },
+    });
+  });
+
+  it("larger than the view on x only: follows on x, centred on y", () => {
+    expect(frameCamera({ viewW: 500, viewH: 1000 }, HALL)).toEqual({
+      zoom: 2,
+      viewport: { x: 0, y: 276, width: 500, height: 448 },
+      follow: { x: true, y: false },
+    });
+  });
+
+  it("larger than the view on y only: centred on x, follows on y", () => {
+    expect(frameCamera({ viewW: 1000, viewH: 300 }, HALL)).toEqual({
+      zoom: 2,
+      viewport: { x: 116, y: 0, width: 768, height: 300 },
+      follow: { x: false, y: true },
+    });
+  });
+
+  it("larger on both axes: follows on both, the viewport is the whole view", () => {
+    expect(frameCamera({ viewW: 300, viewH: 200 }, HALL)).toEqual({
+      zoom: 2,
+      viewport: { x: 0, y: 0, width: 300, height: 200 },
+      follow: { x: true, y: true },
+    });
+  });
+
+  it("never zooms past 4, and only ever by whole numbers", () => {
+    const frame = frameCamera({ viewW: 4000, viewH: 3000 }, HALL);
+    expect(frame.zoom).toBe(4);
+    expect(frame.viewport).toEqual({ x: 1232, y: 1052, width: 1536, height: 896 });
+    for (const [w, h] of [
+      [1000, 700],
+      [1234, 567],
+      [801, 451],
+    ] as const) {
+      expect(Number.isInteger(frameCamera({ viewW: w, viewH: h }, HALL).zoom)).toBe(true);
+    }
+  });
+
+  it("an odd leftover rounds the offset down to a whole pixel", () => {
+    expect(frameCamera({ viewW: 769, viewH: 449 }, HALL).viewport).toEqual({ x: 0, y: 0, width: 768, height: 448 });
+  });
+
+  it("an empty view (hidden canvas) or an empty map does not divide by zero", () => {
+    expect(frameCamera({ viewW: 0, viewH: 0 }, HALL)).toEqual({
+      zoom: 2,
+      viewport: { x: 0, y: 0, width: 0, height: 0 },
+      follow: { x: true, y: true },
+    });
+    expect(frameCamera({ viewW: 800, viewH: 600 }, { mapW: 0, mapH: 0 }).zoom).toBe(4);
+  });
+});
