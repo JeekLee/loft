@@ -685,4 +685,63 @@ class WorldActorStudioTest extends WorldActorTestBase {
 
         assertThat(seen).contains(PUBLIC_2);
     }
+
+    @Test
+    void membership_is_published_even_when_the_command_fails_after_moving_someone() {
+        WorldActor failing = new WorldActor(
+                settings,
+                com.jeeklee.loft.world.application.support.WorldFixtures.maps(),
+                new com.jeeklee.loft.world.application.port.WorldOutbox() {
+                    @Override
+                    public void reply(com.jeeklee.loft.world.domain.model.ConnectionId to, WorldReply reply) {
+                        if (reply instanceof WorldReply.StudioEntered) {
+                            throw new IllegalStateException("outbox broke");
+                        }
+                    }
+
+                    @Override
+                    public void broadcast(FloorBroadcast broadcast) {}
+                },
+                connections,
+                scheduler,
+                clock,
+                Runnable::run);
+        failing.tell(new WorldCommand.LoadDirectory(List.of(publicStudio(2)), List.of(FLOOR_2)));
+        failing.tell(new WorldCommand.Join(
+                user(1), com.jeeklee.loft.world.application.support.WorldFixtures.profile("u1"), conn("a")));
+
+        failing.tell(new WorldCommand.EnterStudio(user(1), conn("a"), "public-2", EntryGrant.NONE));
+
+        assertThat(failing.roomMembership().roomOf(user(1))).contains(PUBLIC_2);
+    }
+
+    @Test
+    void a_studio_that_closes_and_comes_back_keeps_counting_its_room_seq() {
+        load(publicStudio(2));
+        join(1, "a");
+        enter(1, "a", "public-2");
+        long before = entered("a").snapshot().seq();
+        load(); // public-2 vanished from a reload: closed, everyone out
+        assertThat(exited("a").reason()).isEqualTo(StudioExitReason.CLOSED);
+
+        load(publicStudio(2)); // and came back (Ruling R25)
+        enter(1, "a", "public-2");
+
+        assertThat(entered("a").snapshot().seq()).isGreaterThan(before + 1);
+    }
+
+    @Test
+    void room_broadcasts_count_in_the_room_scope_not_the_floor_scope() {
+        load(publicStudio(2));
+        join(1, "a");
+
+        enter(1, "a", "public-2");
+
+        assertThat(roomBroadcasts("public-2")).allSatisfy(b -> {
+            assertThat(b.floor()).isEqualTo(FLOOR_1);
+            assertThat(b.scopeKey()).isEqualTo("studio:public-2");
+        });
+        assertThat(outbox.broadcasts().stream().filter(b -> b.room() == null))
+                .allSatisfy(b -> assertThat(b.scopeKey()).startsWith("floor:"));
+    }
 }

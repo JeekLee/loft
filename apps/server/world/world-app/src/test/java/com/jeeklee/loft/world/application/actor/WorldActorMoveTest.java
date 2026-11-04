@@ -154,8 +154,9 @@ class WorldActorMoveTest extends WorldActorTestBase {
             advance(Duration.ofMillis(50));
             move(1, "a", 48 + i * 3, 48 + i * 3);
         }
-        // Nothing refused (the only direct reply is the elevator list hint after the join, M4).
-        assertThat(repliesTo("a")).allMatch(WorldReply.FloorsChanged.class::isInstance);
+        // Nothing refused (the elevator list hint after the join, M4, is not about moves).
+        assertThat(repliesTo("a").stream().filter(r -> !(r instanceof WorldReply.FloorsChanged)))
+                .isEmpty();
     }
 
     @Test

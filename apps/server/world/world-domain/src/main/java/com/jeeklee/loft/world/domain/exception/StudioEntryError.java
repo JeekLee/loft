@@ -13,8 +13,7 @@ public enum StudioEntryError implements ErrorCode {
     STUDIO_FULL("STU-001", "The studio is full (8 people)", ErrorType.CONFLICT),
     PASSWORD_REQUIRED("STU-002", "The studio is locked, enter its password", ErrorType.FORBIDDEN),
     WRONG_PASSWORD("STU-003", "Wrong studio password", ErrorType.FORBIDDEN),
-    /** HTTP 429 in the plan; the shared kernel has no 429 type yet, so (like WLD-004) it categorizes as 400. */
-    TOO_MANY_ATTEMPTS("STU-004", "Too many password attempts, try again later", ErrorType.BAD_REQUEST),
+    TOO_MANY_ATTEMPTS("STU-004", "Too many password attempts, try again later", ErrorType.TOO_MANY_REQUESTS),
     UNKNOWN_STUDIO("STU-005", "No studio behind that door", ErrorType.NOT_FOUND),
     TOO_FAR_FROM_DOOR("STU-006", "Walk to the door first", ErrorType.BAD_REQUEST),
     WRONG_PLACE("STU-007", "Not inside a studio, or already inside it", ErrorType.BAD_REQUEST);

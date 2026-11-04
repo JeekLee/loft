@@ -153,7 +153,7 @@ abstract class WorldActorTestBase {
 
     long lastSeq(FloorId floor) {
         return outbox.broadcasts().stream()
-                .filter(b -> b.floor().equals(floor) && b.room() == null)
+                .filter(b -> b.scopeKey().equals("floor:" + floor.value()))
                 .mapToLong(b -> b.seq())
                 .max()
                 .orElse(0);
