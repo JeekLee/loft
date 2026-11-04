@@ -21,6 +21,14 @@ spring:
     # baseline marker.
     schemas: loft
     default-schema: loft
+  session:
+    # Inactivity timeout of a login session (Spring Session JDBC, stored in PostgreSQL so logins survive a
+    # redeploy). Cookie attributes are set by the security configuration (server.servlet.session.cookie.*).
+    timeout: 30d
+    jdbc:
+      # Flyway V3 owns the schema; plain JDBC does not use Flyway's search_path, so the table is schema-qualified.
+      initialize-schema: never
+      table-name: loft.spring_session
 
 management:
   endpoints:

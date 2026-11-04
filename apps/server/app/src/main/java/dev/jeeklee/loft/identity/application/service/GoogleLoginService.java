@@ -7,9 +7,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
 import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Google login: registers the account on first login, refreshes it afterwards, applies the admin bootstrap. */
+@Service
 public class GoogleLoginService {
 
     private final UserRepository users;

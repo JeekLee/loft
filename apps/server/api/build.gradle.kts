@@ -18,6 +18,8 @@ dependencies {
     implementation(libs.spring.boot.starter.websocket)
     // Security exception types and the ErrorResponse entry point/denied handler (I1). No filter chain until M1.
     implementation(libs.spring.security.web)
+    // HTTP sessions stored in PostgreSQL (schema from Flyway V3, never auto-initialized).
+    implementation(libs.spring.session.jdbc)
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.postgresql)

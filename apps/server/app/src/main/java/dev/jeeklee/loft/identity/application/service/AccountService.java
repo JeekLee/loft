@@ -6,9 +6,11 @@ import dev.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
 import dev.jeeklee.loft.identity.domain.model.UserId;
 import dev.jeeklee.loft.shared.exception.ExceptionCreator;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Account lifecycle beyond login: deletion. */
+@Service
 public class AccountService {
 
     private final UserRepository users;
