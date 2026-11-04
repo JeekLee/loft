@@ -3,6 +3,7 @@ import { ClientMessageSchema, create, type ServerMessage } from "@loft/protocol"
 import {
   channelOf,
   createPlaybackSession,
+  type FetchMedia,
   fetchPlaybackMedia,
   type PlaybackDebugView,
   type PlaybackSession,
@@ -100,13 +101,18 @@ const browserStorage = () => {
 /** The playback session with the real players (YouTube IFrame, `<audio>` into the shared 48 kHz context). */
 export type AppPlayback = { session: PlaybackSession; requester: PlaybackRequester };
 
-export function createBrowserPlayback(options: { now: () => number; clockOffset: () => number | null }): AppPlayback {
+export function createBrowserPlayback(options: {
+  now: () => number;
+  clockOffset: () => number | null;
+  /** Default: straight to the server. The app passes the query-cached one (shared with the panel, P8 review M4). */
+  fetchMedia?: FetchMedia;
+}): AppPlayback {
   const requester = createPlaybackRequester();
   const session = createPlaybackSession({
     now: options.now,
     clockOffset: options.clockOffset,
     requestPlayback: () => requester.request(),
-    fetchMedia: fetchPlaybackMedia,
+    fetchMedia: options.fetchMedia ?? fetchPlaybackMedia,
     video: createYouTubePlayer(),
     audio: createAudioElementPlayer({ audio: sharedAudio }),
     unlock: audioUnlock,

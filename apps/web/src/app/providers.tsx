@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 
 import { useConnectionStore } from "@/entities/connection";
-import { PlaybackProvider } from "@/entities/playback";
+import { createCachedFetchMedia, PlaybackProvider } from "@/entities/playback";
 import { viewerQueryKey } from "@/entities/viewer";
 import { createBrowserVoice, installVoiceDebugHook, type Voice, VoiceProvider } from "@/entities/voice";
 import { createWorld, type World, WorldProvider } from "@/entities/world";
@@ -44,10 +44,16 @@ const createDefaultVoice: CreateVoice = (world, queryClient) =>
  * M5 playback (ruling R16): the synced player engine, or `null` when `features.playback` is off (no playback code
  * runs, no audio, no RequestPlayback). Real clock and the socket's clock offset are injected here.
  */
-const createDefaultPlayback = (): AppPlayback | null =>
-  features.playback
-    ? createBrowserPlayback({ now: () => Date.now(), clockOffset: () => useConnectionStore.getState().clockOffsetMs })
-    : null;
+const createDefaultPlayback = (queryClient: QueryClient): AppPlayback | null => {
+  if (!features.playback) return null;
+  const now = () => Date.now();
+  return createBrowserPlayback({
+    now,
+    clockOffset: () => useConnectionStore.getState().clockOffsetMs,
+    // One GET …/media per item, shared with the now-playing panel's cover and lyrics (P8 review M4).
+    fetchMedia: createCachedFetchMedia(queryClient, now),
+  });
+};
 
 function RealtimeConnection({
   createClient,
@@ -91,7 +97,7 @@ export function Providers({ children, queryClient, createRealtimeClient, createV
   const [voice] = useState(() => createVoice(world, client));
   useVoiceDebugHook(voice);
   // Lives as long as the app, like voice; the realtime connection binds it to each socket.
-  const [playback] = useState(createDefaultPlayback);
+  const [playback] = useState(() => createDefaultPlayback(client));
   usePlaybackDebugHook(playback);
   return (
     <QueryClientProvider client={client}>

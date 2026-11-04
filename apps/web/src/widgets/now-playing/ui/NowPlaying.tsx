@@ -3,10 +3,10 @@ import { type ChangeEvent, useEffect, useState } from "react";
 
 import {
   canModifyItem,
-  fetchPlaybackMedia,
   type NowPlaying as NowPlayingState,
   type PlaybackItem,
   playbackErrorKey,
+  playbackMediaQueryOptions,
   type PlaybackErrorKey,
   usePlayback,
   usePlaybackState,
@@ -23,8 +23,6 @@ import { LpArt } from "./LpArt";
 import { LrcLyrics, TextLyrics } from "./Lyrics";
 
 const systemNow = () => Date.now();
-/** Cover and lyrics of an mp3 come with its short-lived media URLs (`GET …/media`, ruling R9); a song is ≤ 20 min. */
-const MEDIA_STALE_MS = 20 * 60_000;
 
 /**
  * 지금 재생, the top of the right panel inside a studio (plan P8, "사용자에게 보이는 기본값"): YouTube in a visible
@@ -62,7 +60,7 @@ function Playing({ nowPlaying, player, now }: { nowPlaying: NowPlayingState; pla
   return (
     <>
       <div className="relative">
-        {item.source === "YOUTUBE" ? <VideoStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} />}
+        {item.source === "YOUTUBE" ? <VideoStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} now={now} />}
         {status !== null ? (
           <p
             role="status"
@@ -132,16 +130,22 @@ function VideoStage({ item }: { item: PlaybackItem }) {
 }
 
 /** An mp3: cover (or LP art) beside its lyrics or the visualizer. Cover and lyrics come from `GET …/media`. */
-function UploadStage({ item, position, playing }: { item: PlaybackItem; position: number; playing: boolean }) {
+function UploadStage({
+  item,
+  position,
+  playing,
+  now,
+}: {
+  item: PlaybackItem;
+  position: number;
+  playing: boolean;
+  now: () => number;
+}) {
   const { t } = useTranslation();
   const playback = usePlayback();
   const wantsMedia = item.hasCover || item.lyrics !== "NONE";
-  const media = useQuery({
-    queryKey: ["playback", "media", item.itemId],
-    queryFn: () => fetchPlaybackMedia(item.itemId),
-    enabled: wantsMedia,
-    staleTime: MEDIA_STALE_MS,
-  });
+  // The engine already asked for this item's media (audio URL): the shared cache answers (review M4).
+  const media = useQuery({ ...playbackMediaQueryOptions(item.itemId, now), enabled: wantsMedia });
   const coverUrl = media.data?.coverUrl ?? null;
   const lyrics = media.data?.lyrics ?? null;
   const kind = media.data?.lyricsKind ?? "NONE";
