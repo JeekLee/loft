@@ -46,7 +46,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The playback BC on the real schema (Flyway V902, renumbered at merge): queues survive a restart, reorders stay
+ * The playback BC on the real schema (Flyway V8, renumbered at merge): queues survive a restart, reorders stay
  * consistent, concurrent adds never share a position, and a revoked studio loses its queue. Engines are built by
  * hand on the context's repository and transactions (everyone inside, a fake YouTube): no new Spring context
  * (KI-008).
