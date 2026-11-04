@@ -7,6 +7,7 @@ import dev.jeeklee.loft.protocol.v1.Ping;
 import dev.jeeklee.loft.protocol.v1.Pong;
 import dev.jeeklee.loft.protocol.v1.Scope;
 import dev.jeeklee.loft.protocol.v1.ServerMessage;
+import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 
 class ProtocolRoundTripTest {
@@ -41,6 +42,25 @@ class ProtocolRoundTripTest {
         assertThat(decoded.getSeq()).isEqualTo(42L);
         assertThat(decoded.getScope().getWorldId()).isEqualTo("w-1");
         assertThat(decoded.getBodyCase()).isEqualTo(ServerMessage.BodyCase.ERROR);
+    }
+
+    /**
+     * Same message and bytes as packages/protocol/test/roundtrip.test.ts: both sides pin the wire
+     * encoding, so a field-number drift between the Java and TS generated code fails a test.
+     */
+    @Test
+    void broadcastShapeMatchesTheGoldenBytesSharedWithTs() throws Exception {
+        String golden = "082a" + "1208" + "0a027731" + "12027331" + "5a0e" + "0a07434f4d2d343030" + "1203626164";
+        ServerMessage message = ServerMessage.newBuilder()
+                .setSeq(42)
+                .setScope(Scope.newBuilder().setWorldId("w1").setStudioId("s1"))
+                .setError(dev.jeeklee.loft.protocol.v1.Error.newBuilder()
+                        .setCode("COM-400")
+                        .setMessage("bad"))
+                .build();
+
+        assertThat(HexFormat.of().formatHex(message.toByteArray())).isEqualTo(golden);
+        assertThat(ServerMessage.parseFrom(HexFormat.of().parseHex(golden))).isEqualTo(message);
     }
 
     @Test
