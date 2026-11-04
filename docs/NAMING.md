@@ -34,9 +34,12 @@
 ## 코드 규칙
 
 **백엔드**
-- Java 패키지 루트 `dev.jeeklee.loft`, Gradle group `dev.jeeklee.loft`.
-- 레이어 모듈: `domain`, `app`, `api`, `infra`. 공유 커널 모듈: `shared-kernel`.
-- BC 패키지: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 8개만 쓴다. 공통 코드는 `dev.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `dev.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `dev.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
+- Java 패키지 루트 `com.jeeklee.loft`, Gradle group `com.jeeklee.loft`.
+- 모듈(ADR-0011): BC 마다 `:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`. 그 밖에 `:shared-kernel`, `:setting:database`(JPA·Flyway·마이그레이션), `:protocol`(생성 코드), `:runnable:server`(Boot 앱). jar 이름은 `loft-<모듈 이름>`(예: `loft-identity-app`, `loft-server`).
+- 앱 포트 패키지: `<bc>.application.repository`(애그리거트 영속, 애그리거트당 하나), `<bc>.application.dao`(읽기 전용 조회, 앱 DTO 반환), `<bc>.application.port`(외부 호출).
+- 클래스 이름: Spring Data `JpaXxxRepository`, 포트 구현 `XxxRepositoryImpl`·`XxxDaoImpl`, 매퍼 `XxxEntityMapper`, JPA 엔티티 `XxxJpaEntity`, BC 의 JPA 설정 `XxxJpaConfig`(예: `IdentityJpaConfig`), Swagger 인터페이스 `XxxApi` ← `XxxController`(예: `MeApi` ← `MeController`), BC 의 OpenAPI 설정 `XxxApiGroupConfig`.
+- 도메인 모델은 불변 record. 상태 변경 메서드는 동사 이름에 새 인스턴스를 돌려준다(`User.recordLogin`, `promoteToAdmin`, `changeNickname`). `set*` 이름은 쓰지 않는다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`).
+- BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 8개만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
 - ID 값 객체: `<애그리거트>Id`(`StudioId`, `UserId` …). JSON 에서는 문자열.
 - 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN` 외에는 초안):
 

@@ -7,7 +7,7 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
 
 출처: 설계 문서 §14.6, §10.4, §10.5 (`docs/superpowers/specs/2026-11-04-loft-design.md`), ADR-0008. `[출처]` 는 규칙의 근거가 된 경험이다.
 
-범위: 레포 루트 `infra/`(compose, env, 배포 스크립트, cloudflared), Dockerfile, `.github/workflows/`. 백엔드 Gradle 모듈 `apps/server/infra`(JPA·Flyway 어댑터)는 이 스킬이 아니라 `loft-backend` 다.
+범위: 레포 루트 `infra/`(compose, env, 배포 스크립트, cloudflared), Dockerfile, `.github/workflows/`. 백엔드 Gradle 모듈 `apps/server/<bc>/<bc>-infra`(JPA 어댑터)와 `apps/server/setting/database`(Flyway)는 이 스킬이 아니라 `loft-backend` 다. 서버 이미지는 `apps/server/Dockerfile` 이 `:runnable:server:bootJar` 로 만든다.
 
 ## 경로와 명령: 로컬 개발
 
@@ -17,7 +17,7 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
   - `cp infra/.env.example infra/.env`
   - `pnpm dev:infra` (= `docker compose -f infra/compose.dev.yml --env-file infra/.env up -d`), 확인 `docker compose -f infra/compose.dev.yml ps`
   - `corepack pnpm e2e:live` — 라이브 e2e(`infra/scripts/e2e-live.sh`): 임시 `postgres:17` 컨테이너(`127.0.0.1` 임의 포트, TCP `pg_isready` 대기, 끝나면 삭제) + 서버 jar(`e2e` 프로필, `127.0.0.1` 에만 바인드 — 개발용 로그인이 켜진 프로필이다; 서버 로그는 `LOFT_E2E_SERVER_LOGS=1`) + Vite 를 빈 포트에 띄워 `apps/web/e2e/live` 를 돌린다. `pnpm dev`·`infra/.env`·운영과 겹치지 않는다.
-  - `pnpm dev` — 서버(`apps/server` 의 `SPRING_PROFILES_ACTIVE=dev ./gradlew :api:bootRun`, `dev` 프로필이 Vite WS 출처와 actuator `info,metrics` 를 연다) + 웹(`pnpm --filter @loft/web dev`), 헬스 `curl -s localhost:8080/actuator/health`
+  - `pnpm dev` — 서버(`apps/server` 의 `SPRING_PROFILES_ACTIVE=dev ./gradlew :runnable:server:bootRun`, `dev` 프로필이 Vite WS 출처와 actuator `info,metrics` 를 연다) + 웹(`pnpm --filter @loft/web dev`), 헬스 `curl -s localhost:8080/actuator/health`
 - CI: `.github/workflows/ci.yml` — 잡 `server`(Temurin 21, `./gradlew build integrationTest`), `web`(Node 24 + pnpm 10, `pnpm install --frozen-lockfile`, protocol generate, `pnpm -r lint/typecheck/test/build`, e2e), `protocol`(`bufbuild/buf-action` lint + PR breaking 검사), `commitlint`.
   - **지금은 꺼져 있다**(M7 이후까지, 사용자 결정, `docs/TECH_DEBT.md` TD-002): 트리거 브랜치 필터가 존재하지 않는 `mainn`. 다시 켜려면 `pull_request`·`push` 의 `branches` 를 `main` 으로 되돌린다. 잡 정의는 현재 모듈 구조에 맞춰 유지한다.
 

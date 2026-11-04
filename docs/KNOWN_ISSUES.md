@@ -32,7 +32,7 @@
 
 - 상태: Open
 - 영역: infra
-- 근거 파일: Google Cloud 콘솔(OAuth 동의 화면), `apps/web/src/pages/login/`(`?error=access_denied` 문구), `apps/server/api/src/main/java/dev/jeeklee/loft/identity/api/security/LoginFailureHandler.java`
+- 근거 파일: Google Cloud 콘솔(OAuth 동의 화면), `apps/web/src/pages/login/`(`?error=access_denied` 문구), `apps/server/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoginFailureHandler.java`
 - 증상: 콘솔의 "테스트 사용자" 목록에 없는 Google 계정은 동의 화면에서 막히고 `/login?error=access_denied` 로 돌아온다. 사용자가 취소해도 같은 코드다.
 - 원인: 동의 화면의 게시 상태가 Testing(사용자 결정, 2026-11-04). 설계상 가입 제한은 없지만(§7) Google 이 먼저 막는다.
 - 피하는 법: 가입을 열려면 콘솔에서 동의 화면을 **게시(In production)** 한다(`openid email profile` 만 쓰므로 민감 범위 심사 없음). 그 전에는 새 사용자를 테스트 사용자로 추가한다. 로그인 화면은 이 경우를 "초대받은 Google 계정만" 문구로 설명한다.
@@ -50,16 +50,16 @@
 
 - 상태: Open
 - 영역: backend
-- 근거 파일: `apps/server/api/src/main/java/dev/jeeklee/loft/identity/api/security/LoftOidcUser.java:27`, `apps/server/api/src/main/resources/application.yml:43`(`loft.spring_session`), ADR-0009
+- 근거 파일: `apps/server/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoftOidcUser.java:27`, `apps/server/runnable/server/src/main/resources/application.yml:43`(`loft.spring_session`), ADR-0009
 - 증상: Spring Security(또는 Spring Session)를 올려 배포한 뒤, 기존 세션을 가진 사용자가 요청할 때 역직렬화 오류(500)나 이유 없는 로그아웃이 생길 수 있다.
 - 원인: Spring Session JDBC 는 `SecurityContext`(`LoftOidcUser` 와 그 안의 Spring 클래스)를 JDK 직렬화로 `loft.spring_session_attributes` 에 저장한다. Spring Security 클래스의 `serialVersionUID` 는 마이너 버전마다 바뀐다.
-- 피하는 법: Spring Security/Spring Session 버전을 올리는 PR 은 배포 직후 `truncate loft.spring_session cascade;`(속성 테이블까지 지워짐)로 세션을 비운다고 PR 에 적는다. 모두 한 번 다시 로그인한다. `LoftOidcUser` 필드를 바꿀 때도 같다.
+- 피하는 법: Spring Security/Spring Session 버전을 올리는 PR 은 배포 직후 `truncate loft.spring_session cascade;`(속성 테이블까지 지워짐)로 세션을 비운다고 PR 에 적는다. 모두 한 번 다시 로그인한다. `LoftOidcUser` 필드나 **패키지·클래스 이름**을 바꿀 때도 같다(ADR-0011 의 패키지 루트 변경이 그렇다: 그 변경을 배포한 직후 세션을 비운다).
 
 ### KI-005: 역할(ADMIN)은 로그인 시점의 스냅샷이다
 
 - 상태: Open
 - 영역: backend
-- 근거 파일: `apps/server/api/src/main/java/dev/jeeklee/loft/identity/api/security/LoftOidcUser.java:49`, `apps/server/api/src/main/java/dev/jeeklee/loft/identity/api/security/OnboardingGuardFilter.java`
+- 근거 파일: `apps/server/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoftOidcUser.java:49`, `apps/server/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/OnboardingGuardFilter.java`
 - 증상: 관리자 권한을 주거나 뺏어도 그 사용자의 세션 권한(`ROLE_ADMIN`)은 다음 로그인 때까지 그대로다.
 - 원인: 권한은 로그인할 때 `LoftOidcUser` 에 담겨 세션에 저장된다. 온보딩 가드는 매 요청 사용자 존재와 온보딩만 DB 에서 다시 읽는다(R5).
 - 피하는 법: 관리자 기능(M5 `admin`)의 권한 검사는 `@PreAuthorize("hasRole('ADMIN')")` 만 믿지 말고 유스케이스에서 `UserRepository` 로 현재 역할을 읽는다. 강등을 즉시 반영하려면 그 사용자의 세션을 지운다(`FindByIndexNameSessionRepository.findByPrincipalName`, `AccountSessionsRevoker` 참고).
@@ -68,7 +68,7 @@
 
 - 상태: Resolved (M2 W3)
 - 영역: realtime
-- 근거 파일: `apps/server/api/src/main/java/dev/jeeklee/loft/api/realtime/`(`RealtimeSessionSweep`, `RealtimeLoginCheck`, `RealtimeConnections`), `apps/web/src/app/realtime-connection.ts`
+- 근거 파일: `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/`(`RealtimeSessionSweep`, `RealtimeLoginCheck`, `RealtimeConnections`), `apps/web/src/app/realtime-connection.ts`
 - 증상: HTTP 세션이 비활동 30일로 만료돼도, 그때 열려 있던 WebSocket 은 끊길 때까지 계속 메시지를 주고받았다.
 - 원인: 소켓은 핸드셰이크 때만 인증한다. 로그아웃(그 세션의 소켓)과 탈퇴(그 사용자의 모든 소켓)는 4401 로 닫지만, Spring Session JDBC 는 만료 이벤트를 내지 않는다.
 - 해결: `RealtimeSessionSweep` 이 `loft.realtime.session-check-interval`(기본 60초)마다 열린 소켓 전부를 `RealtimeLoginCheck` 로 다시 확인한다. HTTP 세션 행이 없거나 주입한 `Clock` 기준으로 비활동 시간이 지났거나, 계정이 없으면 4401 로 닫는다. 조회가 실패하면(DB 장애) 닫지 않는다. 그러므로 만료 뒤 소켓이 닫히기까지 최대 한 주기(60초)가 걸린다. 소켓 활동은 HTTP 세션의 마지막 접근 시각을 갱신하지 않는다: 30일 동안 HTTP 요청 없이 소켓만 열려 있으면 그 세션도 만료된다.
@@ -77,7 +77,7 @@
 
 - 상태: Open
 - 영역: backend
-- 근거 파일: `apps/server/api/src/main/java/dev/jeeklee/loft/identity/api/security/LoftOidcUserService.java:49`, `apps/server/infra/src/main/java/dev/jeeklee/loft/identity/infrastructure/persistence/UserRepositoryImpl.java:62`, `apps/server/infra/src/main/resources/db/migration/V2__identity_users.sql:16`
+- 근거 파일: `apps/server/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoftOidcUserService.java:49`, `apps/server/identity/identity-infra/src/main/java/com/jeeklee/loft/identity/infrastructure/persistence/UserRepositoryImpl.java:62`, `apps/server/setting/database/src/main/resources/db/migration/V2__identity_users.sql:16`
 - 증상: (1) 같은 사용자가 로그인하는 동안 다른 요청이 같은 `User` 를 저장하면(낙관적 잠금 `@Version` 충돌, `COM-409`) 로그인이 `/login?error=server_error` 로 끝난다. (2) **처음** 로그인하는 같은 Google 계정의 콜백이 거의 동시에 두 번 오면(두 탭, 더블 클릭) 늦은 쪽이 `users_google_subject_uk` 위반으로 실패하고, 역시 `/login?error=server_error` 로 끝난다.
 - 원인: (1) 로그인은 `GoogleLoginService.login` 이 사용자 전체를 저장한다. (2) 가입은 "없으면 만든다"라서 동시에 둘 다 "없음"을 본다. 유니크 제약이 최종 방어다. `UserRepositoryImpl.save` 가 이 위반을 `COM-409` 로 바꾸고(`UserRepositoryIT.sameGoogleSubjectTwiceIsConflict`), `LoftOidcUserService` 가 그것을 OAuth2 실패로 감싼다(M1 final fix m1, 이전에는 콜백이 500 이었다).
 - 피하는 법: 다시 로그인하면 된다(먼저 가입한 계정이 남는다). 드물고 보안 영향이 없어 재시도 대신 실패 화면으로 둔다.
@@ -86,7 +86,7 @@
 
 - 상태: Open
 - 영역: backend
-- 근거 파일: `apps/server/api/src/test/java/dev/jeeklee/loft/support/TestContainersConfig.java`(`max_connections=300`)
+- 근거 파일: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/support/TestContainersConfig.java`(`max_connections=300`)
 - 증상: 새 IT 를 추가했더니 상관없는 IT 들이 컨텍스트 시작 단계에서 `FATAL: sorry, too many clients already` 로 실패한다.
 - 원인: Spring 은 구성이 다른 테스트 컨텍스트를 캐시해 둔 채 유지하고, 컨텍스트마다 Hikari 풀(기본 10개 연결)을 잡는다. 모든 IT 는 싱글턴 Testcontainers PostgreSQL 하나를 같이 쓴다. 기본 `max_connections=100` 이면 컨텍스트 약 9개에서 막혀서 300 으로 올렸다(약 29개).
 - 피하는 법: IT 마다 `@MockitoBean`·프로필·`properties` 를 새로 조합하지 말고 기존 구성을 재사용한다(컨텍스트 수 = 서로 다른 구성 수). 그래도 모자라면 `max_connections` 를 올리거나 테스트 프로필에서 `spring.datasource.hikari.maximum-pool-size` 를 줄인다.

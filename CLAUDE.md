@@ -10,11 +10,13 @@
 
 ```
 apps/web           React + Vite + Phaser 3 SPA (@loft/web)
-apps/server        Java 21 + Spring Boot 3, Gradle 멀티모듈 (domain / app / api / infra + shared-kernel)
+apps/server        Java 21 + Spring Boot 3, Gradle 멀티모듈, BC 별 모듈 (ADR-0011):
+                   identity/identity-{domain,app,api,infra}, shared-kernel, setting/database (JPA·Flyway·마이그레이션),
+                   protocol (생성 코드), runnable/server (Boot 앱, 실시간 어댑터, IT·ArchUnit)
 packages/protocol  WebSocket 메시지 Protobuf → Java, TS 코드 생성 (@loft/protocol)
 packages/art       픽셀아트 생성 스크립트 → 스프라이트 시트, 타일셋 (M2 에서 생김)
 maps/              Tiled 맵 (.tmj) (M2 에서 생김)
-infra/             docker compose, 배포 스크립트 (백엔드 Gradle 모듈 apps/server/infra 와 다름)
+infra/             docker compose, 배포 스크립트 (백엔드 `<bc>-infra` Gradle 모듈과 다름)
 docs/              ADR, 살아 있는 문서, 설계·계획
 ```
 
@@ -43,7 +45,7 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 
 | 작업 | 스킬 |
 |---|---|
-| `apps/server` 의 Java/Spring 코드 작성·리뷰 (백엔드 `infra` 모듈 `apps/server/infra` 포함) | `loft-backend` |
+| `apps/server` 의 Java/Spring 코드 작성·리뷰 (BC 의 `<bc>-infra` 모듈, `setting/database` 포함) | `loft-backend` |
 | WebSocket 메시지, `packages/protocol`, 월드 액터, seq/스냅샷, 시계·재생 동기화 (양쪽) | `loft-realtime` |
 | `apps/web` 코드 작성·리뷰 | `loft-frontend` |
 | 레포 루트 `infra/`, Docker, CI 워크플로, OCI, Cloudflare 터널, LiveKit 배포 | `loft-infra` |

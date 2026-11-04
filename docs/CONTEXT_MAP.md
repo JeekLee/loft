@@ -1,14 +1,14 @@
 # Context Map
 
-백엔드 바운디드 컨텍스트(BC)와 허용 의존 방향. 근거: 설계 문서 §14.3, ADR-0001.
+백엔드 바운디드 컨텍스트(BC)와 허용 의존 방향. 근거: 설계 문서 §14.3, ADR-0011(ADR-0001 대체).
 
-> **이 문서가 ArchUnit BC 허용 목록의 유일한 출처다.** 아래 "허용 의존 방향" 표에 없는 BC 간 의존은
-> `ArchitectureRules.BC_SLICES_RESPECT_CONTEXT_MAP` 이 실패시킨다. 의존을 추가하려면 이 표를 먼저 고치고
-> 같은 PR 에서 ArchUnit 허용 목록을 맞춘다.
+> **이 문서가 BC 허용 목록의 유일한 출처다.** 아래 "허용 의존 방향" 표에 없는 BC 간 의존은
+> `ArchitectureRules.BC_SLICES_RESPECT_CONTEXT_MAP`(패키지)과 Gradle `loft.module-boundaries`(모듈)가 실패시킨다.
+> 의존을 추가하려면 이 표를 먼저 고치고 같은 PR 에서 ArchUnit 허용 목록을 맞춘다(Gradle 은 이 표를 직접 읽는다).
 
 ## BC 목록
 
-BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
+BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
 
 | BC | 담당 |
 |---|---|
@@ -38,8 +38,21 @@ BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
-- `dev.jeeklee.loft.shared..` 는 BC 가 아니며 모든 BC 가 의존할 수 있다. 아래 "공유 커널" 절을 본다.
+- `com.jeeklee.loft.shared..` 는 BC 가 아니며 모든 BC 가 의존할 수 있다. 아래 "공유 커널" 절을 본다.
 - BC 간 호출은 호출하는 쪽 BC 가 자기 용어로 정의한 포트를 통한다. 애그리거트 간 참조는 ID 값 객체로만 한다(BC 를 넘는 FK 없음).
+
+## Gradle 모듈 간선 (ADR-0011)
+
+BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의존은 **호출하는 BC 의 `-infra` → 호출받는 BC 의 `-app`** 하나뿐이다(호출하는 BC 의 app 에 포트, infra 에 구현). 위 표에 없는 간선은 Gradle 설정 단계에서 실패한다(`apps/server/buildSrc/src/main/kotlin/loft.module-boundaries.gradle.kts`).
+
+| 모듈 | 의존할 수 있는 loft 모듈 |
+|---|---|
+| `<bc>-domain` | `shared-kernel` |
+| `<bc>-app` | `shared-kernel`, 자기 `-domain` |
+| `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, 위 표가 허용한 BC 의 `-app` |
+| `<bc>-api` | `shared-kernel`, 자기 `-app`·`-domain`, 자기 `-infra`(`runtimeOnly`) |
+| `runnable:server` | `shared-kernel`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터) |
+| `shared-kernel`, `setting:*`, `protocol` | 없음 |
 
 ## identity (M1 에서 구현)
 
@@ -47,28 +60,28 @@ BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 
 - **domain** `identity.domain`: `User`(애그리거트, `UserId` UUID v7, `GoogleAccount(subject, email, emailVerified)`, `Role`, 선택적 `Nickname`), `NicknameName`·`NicknameTag`·`Nickname`, 도메인 서비스 `NicknameTagAllocator`, `IdentityErrorCode`(`IDN-001`–`005`).
 - **application** `identity.application`: 포트 `UserRepository`(애그리거트당 하나), `RandomPort`. `UserIdGenerator`(주입한 `Clock` + `RandomPort` 로 UUID v7). 유스케이스 `GoogleLoginService.login`(가입·재로그인·관리자 부트스트랩), `NicknameService.set`(최초·변경 공통, 태그 유지 우선, 충돌 시 1회 재시도), `AccountService.get/delete`. 탈퇴는 `UserDeletedEvent(UserId)` 를 발행하고, 소비자는 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다.
-- **infrastructure** `identity.infrastructure`: `users` 테이블(Flyway `V2`), JPA 엔티티 + 손 매퍼, `UserRepositoryImpl`(유니크 위반 → `NicknameAlreadyTakenException`, 낙관적 잠금 → `COM-409`), Spring Session JDBC 테이블(`V3`, `loft.spring_session`).
-- **api** `identity.api`: `SecurityConfig`(유일한 필터 체인), OIDC 로그인(`LoftOidcUserService`, `LoftOidcUser` — 주체 이름 = `UserId`), `OnboardingGuardFilter`, `MeController`(`/api/me` 계열), 세션 정리 `AccountSessionsRevoker`, 개발용 로그인 `dev.DevLoginController`(`dev`/`e2e` 프로필만).
+- **infrastructure** `identity.infrastructure`: `users` 테이블(Flyway `V2`), `UserJpaEntity` + 손 매퍼 `UserEntityMapper`, Spring Data `JpaUserRepository`, `IdentityJpaConfig`, `UserRepositoryImpl`(유니크 위반 → `NicknameAlreadyTakenException`, 낙관적 잠금 → `COM-409`), Spring Session JDBC 테이블(`V3`, `loft.spring_session`).
+- **api** `identity.api`(모듈 `identity-api`): `SecurityConfig`(유일한 필터 체인), OIDC 로그인(`LoftOidcUserService`, `LoftOidcUser` — 주체 이름 = `UserId`), `OnboardingGuardFilter`, `MeApi` ← `MeController`(`/api/me` 계열), OpenAPI 보정 `IdentityApiGroupConfig`, 세션 정리 `AccountSessionsRevoker`, 개발용 로그인 `dev.DevLoginController`(`dev`/`e2e` 프로필만).
 - **다른 BC 가 사용자를 아는 방법**: `UserId` 값 객체로만 참조한다(FK 없음). 표시 이름이 필요하면 호출하는 BC 가 자기 포트(예: `world` 의 "참가자 이름 조회")를 정의하고 identity 의 유스케이스로 구현한다. 역할은 세션 스냅샷이 아니라 `UserRepository` 에서 읽는다(KI-005).
-- **조립 루트와의 접점**: `dev.jeeklee.loft.api.realtime` 의 WebSocket 핸드셰이크가 같은 규칙(주체 이름이 `UserId`, 계정 존재, 온보딩 완료)을 확인하고 `UserDeletedEvent`·로그아웃에 소켓을 4401 로 닫는다. identity 는 `dev.jeeklee.loft.api..` 를 import 하지 않는다: 에러 응답 작성기는 Spring 인터페이스(`AuthenticationEntryPoint`, `AccessDeniedHandler`)로, 로그아웃 훅은 identity 가 정의한 `identity.api.security.SessionLogoutListener`(세션 무효화 뒤 호출)로 주입받는다. 방향은 `api.realtime → identity`(허용, 조립 루트는 모든 BC 에 의존 가능)다.
+- **조립 루트와의 접점**: `com.jeeklee.loft.api.realtime` 의 WebSocket 핸드셰이크가 같은 규칙(주체 이름이 `UserId`, 계정 존재, 온보딩 완료)을 확인하고 `UserDeletedEvent`·로그아웃에 소켓을 4401 로 닫는다. identity 는 `com.jeeklee.loft.api..` 를 import 하지 않는다: 에러 응답 작성기는 Spring 인터페이스(`AuthenticationEntryPoint`, `AccessDeniedHandler`)로, 로그아웃 훅은 identity 가 정의한 `identity.api.security.SessionLogoutListener`(세션 무효화 뒤 호출)로 주입받는다. 방향은 `api.realtime → identity`(허용, 조립 루트는 모든 BC 에 의존 가능)다.
 
 ## 공유 커널 (`shared`)
 
-- 위치: Gradle 모듈 `apps/server/shared-kernel`, 패키지 `dev.jeeklee.loft.shared..`. 레이어 모듈(`domain`, `app`, `api`, `infra`) 안에는 `shared` 코드를 두지 않는다.
+- 위치: Gradle 모듈 `apps/server/shared-kernel`, 패키지 `com.jeeklee.loft.shared..`. BC 모듈·`runnable:server` 안에는 `shared` 코드를 두지 않는다.
 - 담는 것: BC 를 가로지르는 원시 타입만 — 에러 모델(`shared.exception`: `ErrorCode`, `ErrorType`, `AbstractException` 과 6개 하위 예외, `ExceptionCreator`, `CommonErrorCode`), ID·값 객체 기반 타입. 비즈니스 로직은 두지 않는다.
 - 의존할 수 있는 것: JDK(와 컴파일 시 Lombok, 널 어노테이션 JSpecify)뿐. 어떤 BC 에도, `api`·`protocol` 에도, Spring·Jakarta·Jackson 에도 의존하지 않는다.
 - 의존할 수 있는 쪽: 모든 BC 와 `api`.
-- 강제: Gradle 컨벤션 `loft.shared-kernel`(프레임워크 제외, loft 모듈 의존 금지), `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 와 `BC_SLICES_RESPECT_CONTEXT_MAP`, 레이어 모듈에 `shared` 클래스가 생기면 `ArchitectureTest.sharedPackageLivesOnlyInTheSharedKernelModule`.
+- 강제: Gradle 컨벤션 `loft.shared-kernel`(프레임워크 제외, loft 모듈 의존 금지), `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 와 `BC_SLICES_RESPECT_CONTEXT_MAP`, 다른 모듈에 `shared` 클래스가 생기면 `ArchitectureTest.sharedPackageLivesOnlyInTheSharedKernelModule`·`everyClassLivesInTheModuleItsPackageNames`.
 
 ## BC 가 아닌 최상위 패키지
 
-BC 슬라이스는 위 **8개 BC 패키지 + `shared`** 만 대상으로 한다. `dev.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
+BC 슬라이스는 위 **8개 BC 패키지 + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
 아래 두 패키지는 BC 가 아니며 BC 슬라이스 규칙(`BC_SLICES_RESPECT_CONTEXT_MAP`) 밖에 있다. 여기에 BC 코드를 두지 않는다.
 
 | 패키지 | 무엇 | 이 패키지가 의존할 수 있는 것 | 이 패키지를 의존할 수 있는 것 |
 |---|---|---|---|
-| `dev.jeeklee.loft.api..` | 조립 루트(composition root): 부팅(`LoftApplication`), 설정(`config`), 전역 예외 처리(`error`), WebSocket 실시간 어댑터(`realtime`) | 모든 BC, `shared`, `protocol` | 없음(어떤 BC 도, `shared` 도 의존하지 않는다) |
-| `dev.jeeklee.loft.protocol..` | `packages/protocol` 에서 생성한 Protobuf Java 코드(`protocol.v1`). 손으로 고치지 않는다 | (생성 코드, protobuf 런타임만) | `dev.jeeklee.loft.api..` 만(실제로는 `api.realtime` 어댑터). BC 는 생성 타입을 직접 쓰지 않는다 |
+| `com.jeeklee.loft.api..` | 조립 루트(composition root): 부팅(`LoftApplication`), 설정(`config`), 전역 예외 처리(`error`), WebSocket 실시간 어댑터(`realtime`) | 모든 BC, `shared`, `protocol` | 없음(어떤 BC 도, `shared` 도 의존하지 않는다) |
+| `com.jeeklee.loft.protocol..` | `packages/protocol` 에서 생성한 Protobuf Java 코드(`protocol.v1`). 손으로 고치지 않는다 | (생성 코드, protobuf 런타임만) | `com.jeeklee.loft.api..` 만(실제로는 `api.realtime` 어댑터). BC 는 생성 타입을 직접 쓰지 않는다 |
 
 - 실시간 어댑터(`api.realtime`)는 BC 규칙을 거치지 않고 여러 BC 를 부를 수 있다. 이 예외는 M2(월드 액터·실시간 BC 구현) 때 다시 검토한다.
 - 최상위 패키지를 새로 만들려면 BC 로 추가(위 표 갱신)하거나 이 표에 넣는다. 어느 쪽에도 없는 최상위 패키지는 두지 않는다. `ArchitectureRules.TOP_LEVEL_PACKAGES_ARE_KNOWN` 이 강제한다.
