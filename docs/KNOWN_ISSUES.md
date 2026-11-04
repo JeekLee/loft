@@ -78,9 +78,9 @@
 - 상태: Open
 - 영역: backend
 - 근거 파일: `apps/server/api/src/main/java/dev/jeeklee/loft/identity/api/security/LoftOidcUserService.java:49`, `apps/server/infra/src/main/java/dev/jeeklee/loft/identity/infrastructure/persistence/UserRepositoryImpl.java:62`, `apps/server/infra/src/main/resources/db/migration/V2__identity_users.sql:16`
-- 증상: (1) 같은 사용자가 로그인하는 동안 다른 요청이 같은 `User` 를 저장하면(낙관적 잠금 `@Version` 충돌, `COM-409`) 로그인이 `/login?error=server_error` 로 끝난다. (2) **처음** 로그인하는 같은 Google 계정의 콜백이 거의 동시에 두 번 오면(두 탭, 더블 클릭) 늦은 쪽이 `users_google_subject_uk` 위반으로 콜백 요청이 500 이 된다(로그인 실패 화면이 아니라 서버 오류 응답).
-- 원인: (1) 로그인은 `GoogleLoginService.login` 이 사용자 전체를 저장한다. (2) 가입은 "없으면 만든다"라서 동시에 둘 다 "없음"을 본다. 유니크 제약이 최종 방어인데, 이 위반은 `AbstractException` 으로 바뀌지 않아 `LoftOidcUserService` 가 OAuth2 실패로 감싸지 못한다.
-- 피하는 법: 둘 다 다시 로그인하면 된다(먼저 가입한 계정이 남는다). 고치려면 `UserRepositoryImpl.save` 가 `users_google_subject_uk` 위반도 `COM-409` 로 바꾸면 (2) 도 `/login?error=server_error` 가 된다. 규모상 미뤘다(U1 리뷰 M4 deferred).
+- 증상: (1) 같은 사용자가 로그인하는 동안 다른 요청이 같은 `User` 를 저장하면(낙관적 잠금 `@Version` 충돌, `COM-409`) 로그인이 `/login?error=server_error` 로 끝난다. (2) **처음** 로그인하는 같은 Google 계정의 콜백이 거의 동시에 두 번 오면(두 탭, 더블 클릭) 늦은 쪽이 `users_google_subject_uk` 위반으로 실패하고, 역시 `/login?error=server_error` 로 끝난다.
+- 원인: (1) 로그인은 `GoogleLoginService.login` 이 사용자 전체를 저장한다. (2) 가입은 "없으면 만든다"라서 동시에 둘 다 "없음"을 본다. 유니크 제약이 최종 방어다. `UserRepositoryImpl.save` 가 이 위반을 `COM-409` 로 바꾸고(`UserRepositoryIT.sameGoogleSubjectTwiceIsConflict`), `LoftOidcUserService` 가 그것을 OAuth2 실패로 감싼다(M1 final fix m1, 이전에는 콜백이 500 이었다).
+- 피하는 법: 다시 로그인하면 된다(먼저 가입한 계정이 남는다). 드물고 보안 영향이 없어 재시도 대신 실패 화면으로 둔다.
 
 ### KI-008: 통합 테스트 컨텍스트가 많아지면 PostgreSQL 연결이 바닥난다
 

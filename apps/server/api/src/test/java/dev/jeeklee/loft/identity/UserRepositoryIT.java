@@ -136,10 +136,26 @@ class UserRepositoryIT {
     }
 
     @Test
-    void otherConstraintViolationsAreNotTranslated() {
-        users.save(user("same-subject"));
+    void sameGoogleSubjectTwiceIsConflict() {
+        // KI-007(2): two concurrent first logins of one Google account both see "no user" and both insert.
+        User first = users.save(user("same-subject"));
 
         assertThatThrownBy(() -> users.save(user("same-subject")))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", CommonErrorCode.CONFLICT)
+                .hasCauseInstanceOf(DataIntegrityViolationException.class);
+
+        assertThat(users.findByGoogleSubject("same-subject")).map(User::id).contains(first.id());
+        assertThat(jdbc.queryForObject("select count(*) from loft.users", Integer.class))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void otherConstraintViolationsAreNotTranslated() {
+        UserId id = new UserId(UUID.randomUUID().toString());
+        users.save(User.register(id, new GoogleAccount("a", "a@example.com", true), NOW));
+
+        assertThatThrownBy(() -> users.save(User.register(id, new GoogleAccount("b", "b@example.com", true), NOW)))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .isNotInstanceOf(NicknameAlreadyTakenException.class);
     }
