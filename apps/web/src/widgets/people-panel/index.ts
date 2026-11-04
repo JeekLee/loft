@@ -1,1 +1,1 @@
-export { PeoplePanel } from "./ui/PeoplePanel";
+export { PeopleList, PeoplePanel, usePeopleCount } from "./ui/PeoplePanel";

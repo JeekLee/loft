@@ -16,21 +16,9 @@ import { BlockedBadge, MutedMark, PersonMic } from "./PersonVoice";
  */
 export function PeoplePanel() {
   const { t } = useTranslation();
-  const people = useWorldState((s) => s.people);
-  const selfUserId = useWorldState((s) => s.selfUserId);
-  /** M4: inside a studio the people are the room's (its snapshot replaced the floor's). */
-  const inStudio = useWorldState((s) => s.studio !== null);
+  const count = usePeopleCount();
   const tabId = useId();
   const panelId = useId();
-
-  const sorted = useMemo(() => {
-    const collator = new Intl.Collator("ko");
-    return Object.values(people).sort((a, b) => {
-      if (a.userId === selfUserId) return -1;
-      if (b.userId === selfUserId) return 1;
-      return collator.compare(a.name, b.name) || a.tag.localeCompare(b.tag);
-    });
-  }, [people, selfUserId]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -44,23 +32,54 @@ export function PeoplePanel() {
           className="flex min-h-10 items-center gap-2 border-b-2 border-primary px-3 text-sm font-semibold text-text"
         >
           {t("world.people.tab")}
-          <span className="text-xs font-normal text-text-muted">{t("world.people.count", { count: sorted.length })}</span>
+          <span className="text-xs font-normal text-text-muted">{t("world.people.count", { count })}</span>
         </button>
       </div>
       <div id={panelId} role="tabpanel" aria-labelledby={tabId} className="min-h-0 flex-1 overflow-y-auto p-2">
-        {sorted.length === 0 ? (
-          <p className="p-2 text-sm text-text-muted">{t(inStudio ? "world.people.emptyStudio" : "world.people.empty")}</p>
-        ) : (
-          <ul aria-label={t(inStudio ? "world.people.listLabelStudio" : "world.people.listLabel")} className="flex flex-col gap-0.5">
-            {sorted.map((person) => (
-              <li key={person.userId}>
-                <PersonRow person={person} self={person.userId === selfUserId} />
-              </li>
-            ))}
-          </ul>
-        )}
+        <PeopleList />
       </div>
     </div>
+  );
+}
+
+/** Me first, then by name (Korean collation) and tag. */
+function usePeopleSorted() {
+  const people = useWorldState((s) => s.people);
+  const selfUserId = useWorldState((s) => s.selfUserId);
+  return useMemo(() => {
+    const collator = new Intl.Collator("ko");
+    return Object.values(people).sort((a, b) => {
+      if (a.userId === selfUserId) return -1;
+      if (b.userId === selfUserId) return 1;
+      return collator.compare(a.name, b.name) || a.tag.localeCompare(b.tag);
+    });
+  }, [people, selfUserId]);
+}
+
+/** How many people the 사람 tab lists (its label's count). */
+export function usePeopleCount(): number {
+  return useWorldState((s) => Object.keys(s.people).length);
+}
+
+/**
+ * The 사람 tab's content without the tab itself: the studio panel (M5 P8) puts it under its own 큐 / 사람 tabs.
+ */
+export function PeopleList() {
+  const { t } = useTranslation();
+  const sorted = usePeopleSorted();
+  const selfUserId = useWorldState((s) => s.selfUserId);
+  /** M4: inside a studio the people are the room's (its snapshot replaced the floor's). */
+  const inStudio = useWorldState((s) => s.studio !== null);
+  return sorted.length === 0 ? (
+    <p className="p-2 text-sm text-text-muted">{t(inStudio ? "world.people.emptyStudio" : "world.people.empty")}</p>
+  ) : (
+    <ul aria-label={t(inStudio ? "world.people.listLabelStudio" : "world.people.listLabel")} className="flex flex-col gap-0.5">
+      {sorted.map((person) => (
+        <li key={person.userId}>
+          <PersonRow person={person} self={person.userId === selfUserId} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
