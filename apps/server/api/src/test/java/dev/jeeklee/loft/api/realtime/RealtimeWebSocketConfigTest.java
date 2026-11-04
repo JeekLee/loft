@@ -17,9 +17,11 @@ class RealtimeWebSocketConfigTest {
     void originIsCheckedBeforeTheAuthInterceptor() {
         RealtimeHandshakeInterceptor auth = mock(RealtimeHandshakeInterceptor.class);
         RealtimeWebSocketConfig config = new RealtimeWebSocketConfig(
-                IdentityFixtures.CLOCK, new RealtimeConnections(), auth, mock(RealtimeLoginCheck.class), new String[] {
-                    "https://loft.example"
-                });
+                IdentityFixtures.CLOCK,
+                RealtimeTestConnections.inline(),
+                auth,
+                mock(RealtimeLoginCheck.class),
+                new String[] {"https://loft.example"});
         ServletWebSocketHandlerRegistry registry = new ServletWebSocketHandlerRegistry();
 
         config.registerWebSocketHandlers(registry);

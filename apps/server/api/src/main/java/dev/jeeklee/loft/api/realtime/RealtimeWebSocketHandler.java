@@ -4,8 +4,6 @@ import com.google.protobuf.InvalidProtocolBufferException;
 import dev.jeeklee.loft.protocol.v1.ClientMessage;
 import dev.jeeklee.loft.protocol.v1.ServerMessage;
 import dev.jeeklee.loft.shared.exception.CommonErrorCode;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +18,7 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
  * or is a text frame gets {@code Error{code="COM-400"}} with {@code seq = 0}; the connection stays
  * open. In M0 only {@code Ping} is handled; M2 hands decoded commands to the world actor. Every session is bound to
  * an onboarded account at the handshake ({@link RealtimeSessionAttributes}) and tracked in {@link
- * RealtimeConnections} while open.
+ * RealtimeConnections} while open; every reply goes through {@link RealtimeConnections#send} (serialized sends).
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -37,10 +35,10 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
      */
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        connections.add(session);
-        if (!loginCheck.isStillValid(session)) {
+        WebSocketSession socket = connections.register(session);
+        if (!loginCheck.isStillValid(socket)) {
             log.info("Realtime session {} lost its login during the handshake", session.getId());
-            connections.close(session);
+            connections.close(socket);
         }
     }
 
@@ -50,7 +48,7 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
     }
 
     @Override
-    protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) throws IOException {
+    protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
         ClientMessage clientMessage;
         try {
             clientMessage = ClientMessage.parseFrom(message.getPayload());
@@ -67,19 +65,16 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
     /** Overrides the base class, which would close the session on a text frame. */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
-        try {
-            rejectInvalid(session, "text frame");
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        rejectInvalid(session, "text frame");
     }
 
-    private void rejectInvalid(WebSocketSession session, String reason) throws IOException {
+    private void rejectInvalid(WebSocketSession session, String reason) {
         log.warn("Rejected realtime frame from session {}: {}", session.getId(), reason);
         send(session, ServerMessages.error(CommonErrorCode.INVALID_REQUEST));
     }
 
-    private static void send(WebSocketSession session, ServerMessage message) throws IOException {
-        session.sendMessage(new BinaryMessage(message.toByteArray()));
+    /** Through {@link RealtimeConnections}, never {@code session.sendMessage}: sends must be serialized (m5). */
+    private void send(WebSocketSession session, ServerMessage message) {
+        connections.send(session, message);
     }
 }

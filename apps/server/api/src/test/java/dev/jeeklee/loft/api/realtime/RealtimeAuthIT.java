@@ -76,6 +76,9 @@ class RealtimeAuthIT {
     @Autowired
     RealtimeConnections connections;
 
+    @Autowired
+    RealtimeSessionSweep sweep;
+
     private final List<Client> clients = new ArrayList<>();
 
     @AfterEach
@@ -198,6 +201,40 @@ class RealtimeAuthIT {
                 .isEqualTo(204);
 
         assertThat(LOGOUT_CALLS).containsExactly(new LogoutCall(sessionId, false));
+    }
+
+    /**
+     * KI-006 / m7: Spring Session JDBC announces no expiry. Once the session row is gone (expired and cleaned up),
+     * the periodic sweep closes its socket with 4401; other sockets stay.
+     */
+    @Test
+    void sweepClosesTheSocketOfAnExpiredHttpSession() throws Exception {
+        String expiring = http().devLogin("luna@example.com", "루나");
+        String live = http().devLogin("sol@example.com", "솔라");
+        Client tab = connect(expiring);
+        Client other = connect(live);
+        sessions.deleteById(sessionId(expiring));
+
+        sweep.sweep();
+
+        assertThat(tab.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
+        other.ping(3);
+        assertThat(other.nextMessage().getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
+    }
+
+    /** m5: Pongs being written while the logout closes the socket (another thread) still end in a clean 4401. */
+    @Test
+    void pingsRacingALogoutEndWithTheUnauthenticatedClose() throws Exception {
+        String session = http().devLogin("luna@example.com", "루나");
+        Client tab = connect(session);
+        for (int i = 0; i < 50; i++) {
+            tab.ping(i);
+        }
+
+        assertThat(http().send("POST", "/api/logout", session, null, true).statusCode())
+                .isEqualTo(204);
+
+        assertThat(tab.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
     }
 
     private static String sessionId(String cookie) {

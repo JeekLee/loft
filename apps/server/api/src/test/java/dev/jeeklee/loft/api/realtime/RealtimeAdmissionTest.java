@@ -29,7 +29,7 @@ class RealtimeAdmissionTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final MapSessionRepository httpSessions = new MapSessionRepository(new HashMap<>());
-    private final RealtimeConnections connections = new RealtimeConnections();
+    private final RealtimeConnections connections = RealtimeTestConnections.inline();
     private final RealtimeLoginRevocation revocation = new RealtimeLoginRevocation(connections);
 
     @Test
@@ -136,7 +136,9 @@ class RealtimeAdmissionTest {
 
     private RealtimeWebSocketHandler handler(UserRepository userRepository) {
         return new RealtimeWebSocketHandler(
-                IdentityFixtures.CLOCK, connections, new RealtimeLoginCheck(userRepository, httpSessions));
+                IdentityFixtures.CLOCK,
+                connections,
+                new RealtimeLoginCheck(userRepository, httpSessions, IdentityFixtures.CLOCK));
     }
 
     private User onboarded() {

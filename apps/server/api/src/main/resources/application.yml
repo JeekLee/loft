@@ -84,6 +84,15 @@ loft:
     # Empty by default: any launch without LOFT_WS_ALLOWED_ORIGINS accepts same-origin only. The Vite
     # dev origin comes from the `dev` profile (application-dev.yml), never from this default.
     allowed-origins: ${LOFT_WS_ALLOWED_ORIGINS:}
+    # Per-socket send limits (RealtimeConnections, M1 review m5). Sends to one socket are serialized; a send blocked
+    # longer than send-time-limit, or more than send-buffer-size-limit queued behind it, marks the socket too slow:
+    # it gets no further messages and is closed with 4500 (RealtimeSendOverflow), so the client reconnects and
+    # rehydrates from a snapshot.
+    send-time-limit: 5s
+    send-buffer-size-limit: 512KB
+    # How often every open socket's login is re-checked (RealtimeSessionSweep, KI-006): an expired HTTP session or a
+    # deleted account closes it with 4401.
+    session-check-interval: 60s
   identity:
     admin-bootstrap:
       # The Google email (verified) that becomes the first ADMIN. Empty = nobody. Set only in infra/.env.prod.
