@@ -7,3 +7,4 @@ export {
   type DriftCorrectorOptions,
 } from "./drift";
 export { expectedPositionMs, songPositionMs } from "./position";
+export { formatSongTime } from "./time";
