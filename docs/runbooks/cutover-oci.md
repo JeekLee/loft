@@ -11,14 +11,16 @@ cd /home/jeek_lee/work/personal/loft
 hdc="docker compose -f infra/compose.prod.yml --env-file infra/.env.prod --profile tunnel"   # 집 스택
 vdc="env -u COMPOSE_PROFILES docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod"   # VM 스택(ssh 로)
 log=~/loft-cutover/timeline.txt; install -d -m 0700 ~/loft-cutover
+# VM 에서 loft 의 server·web·cloudflared 가 하나도 돌지 않으면 0, 하나라도 돌면 1, ssh 가 실패하면 255
+oci_quiet='for s in server web cloudflared; do [ -z "$(docker ps -q --filter label=com.docker.compose.project=loft --filter label=com.docker.compose.service=$s)" ] || { echo "OCI $s still running"; exit 1; }; done; echo "OCI server/web/cloudflared stopped"'
 ```
 
-`vdc` 는 `ssh prod-app-01 "$vdc …"` 처럼 집에서 펼쳐 보낸다. `env -u COMPOSE_PROFILES` 는 프로필이 마커로만 정해지게 한다(R10).
+`vdc`·`oci_quiet` 는 `ssh prod-app-01 "$vdc …"` 처럼 집에서 펼쳐 보낸다. `env -u COMPOSE_PROFILES` 는 프로필이 마커로만 정해지게 한다(R10).
 
 도구:
 
 - `bash infra/scripts/cutover-db.sh plan|drill|compare|wipe-vm --yes|run --yes`: DB 를 옮기고 테이블마다 행 수를 비교한다. 기본은 읽기 전용(`plan`)이다. `/opt/loft/state/tunnel-armed` 가 있으면 `wipe-vm`·`run` 을 거절한다.
-- `bash infra/scripts/tunnel-connectors.sh [--expect home|oci|both|none] [--wait 초]`: 터널 `loft` 의 커넥터와 출발 IP(집 `1.214.201.178`, OCI `140.245.68.250`)를 보여 준다(읽기 전용). `cloudflared tunnel info loft` 를 그냥 치지 않는다: 이 호스트의 `~/.cloudflared/config.yml` 이 다른 터널(`spark`)을 가리켜 그 터널이 나온다(KI-020). 스크립트는 `--config /dev/null` 과 `infra/cloudflared/loft.yml` 의 터널 id 를 쓴다.
+- `bash infra/scripts/tunnel-connectors.sh [--expect home|oci|both|none] [--wait 초]`: 터널 `loft` 의 커넥터와 출발 IP(집 = 실행할 때 알아낸 이 호스트의 공인 IP 또는 `LOFT_HOME_EGRESS_IP`, 집 IP 는 레포에 두지 않는다. OCI = `140.245.68.250`)를 보여 준다(읽기 전용). `--expect no-oci` 는 "OCI 커넥터도 모르는 커넥터도 없다"이고, 롤백에서 집을 켜기 전의 관문이다. `cloudflared tunnel info loft` 를 그냥 치지 않는다: 이 호스트의 `~/.cloudflared/config.yml` 이 다른 터널(`spark`)을 가리켜 그 터널이 나온다(KI-020). 스크립트는 `--config /dev/null` 과 `infra/cloudflared/loft.yml` 의 터널 id 를 쓴다.
 
 예상 중단 시간: 1단계부터 5단계 통과까지 **10분 안팎**. DB 는 수 MB 라 덤프·배송·복원이 1분 안쪽이고, 나머지는 서버 기동(약 1분)과 확인이다.
 
@@ -53,13 +55,24 @@ bash infra/scripts/cutover-db.sh wipe-vm --yes
 - 확인: `not-armed` 가 나오고, 이어서 `removed volume loft_postgres-data`(또는 `does not exist`)가 나온다.
 - 실패하면: `tunnel-armed` 가 있으면 **멈춘다**. 누군가 이미 장착했다는 뜻이고, VM DB 가 운영 DB 일 수 있다. ssh 가 안 되면 `~/.ssh/config` 의 `prod-app-01` 과 NSG(집 IP 만 22)를 본다.
 
-0.4 VM 에 `main` 을 배포한다(터널 미장착).
+0.4 LiveKit 마커를 만들고(R13) VM 에 `main` 을 배포한다(터널 미장착).
+
+LiveKit(`livekit` 프로필: `livekit`·`caddy`, `infra/livekit/README.md`)은 터널·DB 와 무관하다. 그래서 컷오버 전에 켜 두고, 컷오버 내내 그대로 둔다. 배포는 마커가 없는 프로필의 서비스를 멈추므로(R10), 마커를 배포 **전에** 만든다. 조건은 세 가지다:
+
+- O3 가 `main` 에 있다.
+- 메인 체크아웃의 `infra/.env.prod` 에 `LIVEKIT_API_KEY`·`LIVEKIT_API_SECRET` 가 있다.
+- `lk.`·`turn.loft.jeeklee.com` A 레코드가 `140.245.68.250` 이다.
+
+지금 VM 에는 O3 시험이 띄운 `loft-livekit-1`·`loft-caddy-1` 이 프로젝트 `loft` 로 돌고 있을 수 있다. 같은 서비스 이름이므로 이 배포가 프로필 `livekit` 으로 이어받는다(바뀐 설정이면 다시 만든다). 마커 없이 배포하면 R10 에 따라 지워진다.
 
 ```sh
+grep -cE '^LIVEKIT_API_(KEY|SECRET)=.+' infra/.env.prod      # 2 여야 한다(값은 출력하지 않는다)
+ssh prod-app-01 'touch /opt/loft/state/livekit-enabled'
 corepack pnpm run deploy
+ssh prod-app-01 "$vdc --profile livekit ps livekit caddy"
 ```
 
-- 확인: `TUNNEL NOT ARMED` 경고, `server healthy`, `smoke: all checks passed`, `check-forwarded-headers: all checks passed` 가 나오고 마지막이 `done on prod-app-01 (tunnel not armed: not public)`. 이미지 태그는 `git rev-parse --short HEAD` 와 같다(`ssh prod-app-01 "$vdc images"`).
+- 확인: 마지막 `ps` 에서 `livekit`·`caddy` 가 `running` 이다. 배포 출력에는 `TUNNEL NOT ARMED` 경고, `server healthy`, `smoke: all checks passed`, `check-forwarded-headers: all checks passed` 가 나오고 마지막이 `done on prod-app-01 (tunnel not armed: not public)`. 이미지 태그는 `git rev-parse --short HEAD` 와 같다(`ssh prod-app-01 "$vdc images"`).
 - 실패하면: 출력의 단계에서 고친다. 이 시점에는 공개 서비스가 집이라 사용자 영향이 없다.
 
 0.5 디스크와 상태를 본다. `plan` 은 읽기만 한다.
@@ -70,7 +83,7 @@ bash infra/scripts/deploy.sh --status
 bash infra/scripts/cutover-db.sh plan
 ```
 
-- 확인: `--status` 가 `running tag` = 0.4 의 SHA, `marker tunnel-armed: absent` 를 보인다. 양쪽 모두 여유가 DB 크기(`home DB size`)의 10배 이상이다. `VM postgres runs with the same user/password/db as home (hash)`. 행 수 비교는 이 시점에 MISMATCH 가 정상이다(VM 은 빈 DB).
+- 확인: `--status` 가 `running tag` = 0.4 의 SHA, `marker tunnel-armed: absent`, `marker livekit-enabled: SET` 을 보인다. 양쪽 모두 여유가 DB 크기(`home DB size`)의 10배 이상이다. `VM postgres runs with the same user/password/db as home (hash)`. 행 수 비교는 이 시점에 MISMATCH 가 정상이다(VM 은 빈 DB).
 - 실패하면: 해시가 다르면 0.2 로 돌아간다. 공간이 모자라면 오래된 이미지(`docker image ls 'loft-*'`)를 정리한다. pfplay 이미지는 건드리지 않는다.
 
 0.6 덤프 훈련: 집 DB 를 덤프해 임시 컨테이너(네트워크 없음)에 복원하고 비교한다. 집 DB 는 읽기만 하고 VM 은 건드리지 않는다.
@@ -79,7 +92,7 @@ bash infra/scripts/cutover-db.sh plan
 bash infra/scripts/cutover-db.sh drill
 ```
 
-- 확인: 덤프·복원 시간이 나오고 `compare: all N tables match` 가 나온다. 서버가 도는 중이라 `loft.spring_session` 같은 행 수가 한두 개 다를 수 있다. 그때는 한 번 더 돌린다.
+- 확인: 덤프·복원 시간이 나오고 `compare: all N entries match` 가 나온다. 서버가 도는 중이라 `loft.spring_session` 같은 행 수가 한두 개 다를 수 있다. 그때는 한 번 더 돌린다.
 - 실패하면: `pg_restore` 오류는 컷오버에서도 그대로 난다. 원인을 고치기 전에는 진행하지 않는다.
 
 0.7 커넥터가 집 하나뿐인지 보고 시작 시각을 적는다.
@@ -92,7 +105,7 @@ echo "start $(date -Is)" | tee -a "$log"
 - 확인: `OK (expected home)`.
 - 실패하면: OCI 커넥터가 보이면 R2 위반이다. 즉시 `ssh prod-app-01 "rm -f /opt/loft/state/tunnel-armed; $vdc --profile tunnel rm -sf cloudflared"` 를 하고 원인을 찾는다.
 
-LiveKit(`livekit` 프로필, 마커 `/opt/loft/state/livekit-enabled`)은 컷오버와 무관하다. 마커는 O3 의 절차(`infra/livekit/README.md`)대로 따로 만든다. 아래 3단계는 마커가 있으면 그 프로필도 함께 올린다.
+LiveKit 은 0.4 부터 켜져 있다. 아래 3단계의 compose 호출은 마커가 있으면 `--profile livekit` 도 붙인다. 그래야 R10 과 같은 결과가 되어 LiveKit 을 건드리지 않는다.
 
 ## 1. 공지하고 집 서버를 멈춘다 (중단 시작)
 
@@ -128,7 +141,12 @@ bash infra/scripts/cutover-db.sh run --yes
 4. VM 의 `postgres`/`server`/`web`(그리고 혹시 있는 `cloudflared`) 컨테이너와 볼륨 `loft_postgres-data` 를 지운다. 0.4 의 빈 DB 에는 Flyway 테이블과 스모크가 만든 세션만 있다.
 5. VM 에 postgres 만 새로 띄운다(`/opt/loft/.env.prod` = 집 계정). healthy 가 되면 계정 해시를 다시 확인한다.
 6. `pg_restore --no-owner --no-acl --single-transaction --exit-on-error` 로 복원한다(빈 DB 라 `--clean` 이 필요 없다).
-7. 모든 기본 테이블의 `count(*)` 를 집과 VM 에서 세어 비교하고, 다르면 0 이 아닌 값으로 끝난다. `loft.flyway_schema_history`, `loft.users`, Spring Session 의 **`loft.spring_session`·`loft.spring_session_attributes`**(로그인 유지)가 들어 있어야 한다.
+7. 집과 VM 에서 다음을 세어 비교하고, 하나라도 다르면 0 이 아닌 값으로 끝난다:
+   - 모든 기본 테이블의 `count(*)`
+   - 모든 시퀀스의 `last_value`
+   - Flyway 이력의 `version:checksum` 목록
+
+   이 중 `loft.flyway_schema_history`, `loft.users`, Spring Session 의 **`loft.spring_session`·`loft.spring_session_attributes`**(로그인 유지)가 들어 있어야 한다.
 
 `infra/scripts/restore-db.sh --target loft` 를 쓰지 않는 이유:
 
@@ -136,8 +154,8 @@ bash infra/scripts/cutover-db.sh run --yes
 - 하지만 프로젝트 이름 `loft` 가 박혀 있다. 그 스크립트를 감싼 도구를 이 호스트에서 시험하면 집 운영 DB 에 복원하게 된다.
 - `cutover-db.sh` 는 같은 플래그로 직접 복원하고, 덤프·배송·비교를 한 곳에서 확인한다.
 
-- 확인: `compare: all N tables match (sessions included: users stay logged in)`, `done. The VM DB now equals the home DB.`
-- 실패하면: VM 에는 아직 커넥터가 없고 집 DB 는 그대로다. 어느 단계에서 멈췄든 원인을 고치고 `run --yes` 를 다시 돌리면 된다. VM DB 를 매번 새로 만든다. 10분 안에 못 고치면 롤백 A(아래)로 집을 다시 켠다.
+- 확인: `compare: all N entries match: row counts, sequences, Flyway checksums (sessions included: users stay logged in)`, `done. The VM DB now equals the home DB.`
+- 실패하면: VM 에는 아직 커넥터가 없고 집 DB 는 그대로다. 어느 단계에서 멈췄든 원인을 고치고 `run --yes` 를 다시 돌리면 된다. VM DB 를 매번 새로 만들고, 앞선 실행이 지운 뒤라 VM postgres 가 없으면 postgres 만 다시 띄운다. 10분 안에 못 고치면 롤백 A(아래)로 집을 다시 켠다.
 
 ## 3. OCI 스택을 올리고 터널을 장착한다
 
@@ -152,21 +170,27 @@ ssh prod-app-01 "$vdc up -d --no-build --wait server web && $vdc ps"
 장착 전에 ssh 포워드로 VM 을 스모크한다(공개 경로와 같은 검사).
 
 ```sh
-ssh -f -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18089:127.0.0.1:8088 prod-app-01 && bash infra/scripts/smoke.sh http://127.0.0.1:18089; pkill -f 'L 127.0.0.1:18089:127.0.0.1:8088'
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18089:127.0.0.1:8088 prod-app-01 & fwd=$!; sleep 3
+bash infra/scripts/smoke.sh http://127.0.0.1:18089; rc=$?; kill "$fwd"; [ "$rc" = 0 ] && echo "forward smoke ok"
 ```
 
-- 확인: `smoke: all checks passed`.
+포워드는 `$!` 로 지운다. `pkill -f` 는 이 줄을 돌리는 셸 자신과도 맞을 수 있다.
+
+- 확인: `smoke: all checks passed`, `forward smoke ok`.
 - 실패하면: 장착하지 않는다. 고치거나 롤백 A.
 
 장착한다. 마커를 만든 뒤 `deploy.sh` 와 같은 env 로 cloudflared 를 띄운다. 이 단계에서 `corepack pnpm run deploy` 를 쓰지 않는 이유가 있다. 배포 끝의 공개 스모크가 아직 살아 있는 집 커넥터(502)에 걸려 무작위로 실패하기 때문이다.
 
 ```sh
-ssh prod-app-01 'touch /opt/loft/state/tunnel-armed'
-ssh prod-app-01 "p='--profile tunnel'; [ -e /opt/loft/state/livekit-enabled ] && p=\"\$p --profile livekit\"; $vdc \$p up -d --no-build --wait && $vdc \$p ps"
-bash infra/scripts/tunnel-connectors.sh --expect both --wait 60
+[ -z "$($hdc ps -q server web)" ] && echo "home server/web stopped" \
+  && ssh prod-app-01 'touch /opt/loft/state/tunnel-armed' \
+  && ssh prod-app-01 "p='--profile tunnel'; [ -e /opt/loft/state/livekit-enabled ] && p=\"\$p --profile livekit\"; $vdc \$p up -d --no-build --wait && $vdc \$p ps" \
+  && bash infra/scripts/tunnel-connectors.sh --expect both --wait 60
 ```
 
-- 확인: VM 에 `cloudflared` 가 `healthy` 로 있고, `OK (expected both)` 가 나온다.
+첫 줄은 2단계가 확인한 불변식(집에는 쓰기를 받는 서버가 없다)을 장착 직전에 한 번 더 본다.
+
+- 확인: `home server/web stopped`, VM 에 `cloudflared` 가 `healthy` 로 있고, `OK (expected both)` 가 나온다.
 - 실패하면: cloudflared 로그를 본다(`ssh prod-app-01 "$vdc --profile tunnel logs --tail 50 cloudflared"`). 자격 증명은 `deploy.sh` 가 `/opt/loft/secrets/cloudflared-loft.json`(0400, uid 1001)에 둔다. 5분 안에 안 붙으면 마커를 지우고(`rm /opt/loft/state/tunnel-armed`) `rm -sf cloudflared` 한 뒤 롤백 A.
 
 지금은 커넥터가 둘이다. 요청 일부는 집 커넥터로 가서 502 를 받는다. **바로 4단계로 간다.**
@@ -200,6 +224,18 @@ bash infra/scripts/smoke.sh https://loft.jeeklee.com && echo "step5-pass $(date 
 - 확인: `smoke: all checks passed`. 브라우저로 이미 로그인된 계정이 홈에 바로 들어가고(세션 유지), 월드에 입장되는지 손으로 한 번 본다.
 - 실패하면: 실패한 검사를 본다. VM 쪽 문제면 `ssh prod-app-01 "$vdc logs --tail 100 server web"`. 15분 안에 못 고치면 롤백 A.
 
+LiveKit 외부 스모크(O3, 이 호스트에서, 키는 `infra/.env.prod` 에서 읽고 출력하지 않는다):
+
+```sh
+bash infra/scripts/livekit-smoke.sh
+```
+
+- 확인: `livekit-smoke: all checks passed`. 검사 항목은 다음과 같다:
+  - 두 이름의 DNS·인증서, `/rtc/validate`
+  - UDP 미디어(`udp4 host 140.245.68.250:500xx`)
+  - UDP 를 막은 클라이언트의 TURN/TLS relay
+- 실패하면: M3 전에는 LiveKit 을 쓰는 기능이 없으므로 **롤백 사유가 아니다**. 결과를 실행 기록에 남기고, `infra/livekit/README.md` 의 운영 절로 따로 고친다(`ssh prod-app-01 "$vdc --profile livekit logs --tail 100 livekit caddy"`).
+
 중단 시간 = `step1` 부터 `step5-pass` 까지(`cat "$log"`).
 
 ## 6. 마무리
@@ -213,13 +249,26 @@ docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}} {{.State.Status}
 - 확인: 네 컨테이너 모두 `unless-stopped exited` 다. 재부팅이나 Docker 재시작 때 `unless-stopped` 는 **멈춘 상태로 남는다**(Docker 문서의 동작). 직접 멈춘 컨테이너는 다시 켜지 않는다. 이 호스트에는 loft 스택을 띄우는 systemd 유닛이나 cron 이 없다(2026-11-04 확인: `systemctl list-unit-files | grep loft`, `crontab -l` 모두 비어 있음). 재부팅으로 직접 시험하지는 않았다.
 - 주의: 메인 체크아웃에서 `$hdc up` 이나 `start` 를 치지 않는다. `corepack pnpm run deploy` 는 이제 VM 으로만 배포하므로 집 스택을 켜지 않는다.
 
-6.2 집 스택 제거 예정일: 컷오버 + 7일. `docs/TECH_DEBT.md` TD-012 에 날짜를 적는다. 그날 할 일:
+6.2 집 스택 제거 예정일: 컷오버 + 7일. `docs/TECH_DEBT.md` TD-012 에 날짜를 적는다. **롤백 B 를 했다면 하지 않는다**(그때 집이 운영이다). B.5 가 TD-012 를 취소한다.
+
+그날은 먼저 관문을 본다. 셋 다 통과해야 지운다:
+
+1. VM 이 운영이다(`marker tunnel-armed: SET`).
+2. 터널 커넥터가 OCI 뿐이다.
+3. 집 server·web·cloudflared 가 하나도 돌지 않는다.
 
 ```sh
-$hdc start postgres
-docker exec "$($hdc ps -q postgres)" sh -c 'exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > ~/loft-cutover/loft-home-final.dump
-$hdc down && docker volume rm loft_postgres-data
+bash infra/scripts/deploy.sh --status | grep -qx 'marker tunnel-armed: SET' \
+  && bash infra/scripts/tunnel-connectors.sh --expect oci \
+  && [ -z "$($hdc ps -q server web cloudflared)" ] \
+  && echo "6.2 guards passed" \
+  && $hdc start postgres \
+  && docker exec "$($hdc ps -q postgres)" sh -c 'exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > ~/loft-cutover/loft-home-final.dump \
+  && $hdc down && docker volume rm loft_postgres-data
 ```
+
+- 확인: `6.2 guards passed` 다음 오류 없이 끝나고, `docker volume ls -q | grep -x loft_postgres-data` 가 비어 있다. 그다음 TD-012 를 Paid 로 바꾼다.
+- 실패하면: 관문이 실패했으면 **아무것도 지우지 않은 것**이다. 어느 관문인지 보고 집 스택이 운영인지부터 확인한다.
 
 마지막 덤프는 레포 밖 `~/loft-cutover/` 에 남는다(0700).
 
@@ -250,12 +299,20 @@ corepack pnpm run deploy
 
 집 DB 는 1단계 이후 바뀌지 않았다. VM 에 쓰인 것은 버린다.
 
+**OCI 커넥터가 0 이 아니거나 VM 의 server·web·cloudflared 가 멈췄는지 확인하지 못하면 집 서버를 켜지 않는다.** 둘 다 살면 커넥터 둘이 서로 다른 DB 앞에 선다(KI-021). 아래 블록은 한 줄이라도 실패하면(ssh 실패 포함) 그 뒤를 실행하지 않는다. 그러니 한 덩어리로 붙여 넣는다.
+
 ```sh
-ssh prod-app-01 "rm -f /opt/loft/state/tunnel-armed; $vdc --profile tunnel rm -sf cloudflared; $vdc stop server web"
-bash infra/scripts/tunnel-connectors.sh          # OCI 커넥터가 없어야 한다
-$hdc start server web && $hdc ps && bash infra/scripts/smoke.sh
-$hdc start cloudflared && bash infra/scripts/tunnel-connectors.sh --expect home --wait 60 && bash infra/scripts/smoke.sh https://loft.jeeklee.com
+ssh prod-app-01 "rm -f /opt/loft/state/tunnel-armed && $vdc --profile tunnel rm -sf cloudflared && $vdc stop server web" \
+  && ssh prod-app-01 "$oci_quiet" \
+  && bash infra/scripts/tunnel-connectors.sh --expect no-oci --wait 60 \
+  && $hdc start server web && $hdc ps && bash infra/scripts/smoke.sh \
+  && $hdc start cloudflared && bash infra/scripts/tunnel-connectors.sh --expect home --wait 60 \
+  && bash infra/scripts/smoke.sh https://loft.jeeklee.com \
+  && echo "rollback-A-done $(date -Is)" | tee -a "$log"
 ```
+
+- 확인: `OCI server/web/cloudflared stopped`, `OK (expected no-oci)`, 로컬·공개 스모크 통과, `rollback-A-done`.
+- 실패하면: 집 쪽은 처음 실패한 줄 앞까지만 바뀌었다. VM 에 ssh 가 닿지 않아 첫 두 줄이 실패하면 집을 켜지 않고 사이트를 내려 둔 채(502/1033) 사용자에게 알린다. VM 을 OCI 콘솔에서 멈추는 것은 같은 VM 의 pfplay 도 멈추므로 사용자가 정한다.
 
 3단계 뒤에 실패했다면 그 사이 OCI 로 간 요청의 쓰기(새 세션 등)는 버려진다. 집 cloudflared 가 4단계에서 멈췄으면 `start cloudflared` 가 다시 켠다. 멈추지 않았으면 이미 떠 있다.
 
@@ -269,9 +326,13 @@ B.1 OCI 커넥터와 서버를 멈춘다(중단 시작, 사이트는 1033).
 
 ```sh
 echo "rollback-start $(date -Is)" | tee -a "$log"
-ssh prod-app-01 "rm -f /opt/loft/state/tunnel-armed && $vdc --profile tunnel stop cloudflared && $vdc stop server web"
-bash infra/scripts/tunnel-connectors.sh --expect none --wait 60
+ssh prod-app-01 "rm -f /opt/loft/state/tunnel-armed && $vdc --profile tunnel stop cloudflared && $vdc stop server web" \
+  && ssh prod-app-01 "$oci_quiet" \
+  && bash infra/scripts/tunnel-connectors.sh --expect none --wait 60
 ```
+
+- 확인: `OCI server/web/cloudflared stopped`, `OK (expected none)`.
+- 실패하면: 롤백 A 와 같다. 확인하지 못하면 집을 켜지 않는다.
 
 마커를 먼저 지운다. 그래야 그 뒤의 배포가 cloudflared 를 다시 켜지 않는다(R2). 마커가 없으면 배포가 떠 있는 cloudflared 를 지운다.
 
@@ -291,19 +352,29 @@ docker exec -i "$($hdc ps -q postgres)" sh -c 'exec pg_restore -U "$POSTGRES_USE
 bash infra/scripts/cutover-db.sh compare
 ```
 
-- 확인: `compare: all N tables match`. 집과 VM 의 행 수가 같다.
+- 확인: `compare: all N entries match`. 집과 VM 의 행 수·시퀀스·Flyway 가 같다.
 - 실패하면: `--single-transaction` 이라 집 DB 는 복원 전 그대로다. 원인을 고치거나, OCI 데이터를 포기하고 B.4 로 간다(집 DB = 컷오버 시점).
 - 주의(Flyway): OCI 에서 집 이미지보다 새 마이그레이션이 돌았다면, 집 서버(옛 이미지)는 모르는 마이그레이션 때문에 Flyway 검증에서 멈춘다. 그때는 집에서 같은 커밋으로 이미지를 다시 만들어야 한다(`export LOFT_IMAGE_TAG=<VM 의 sha>; $hdc build server web && $hdc up -d --no-deps server web`, `up` 에도 같은 `LOFT_IMAGE_TAG` 가 있어야 한다). 그렇지 않으면 OCI 데이터를 포기한다.
 
 B.4 집 스택을 켠다. cloudflared 는 마지막이다.
 
 ```sh
-$hdc start server web && $hdc ps && bash infra/scripts/smoke.sh
-$hdc start cloudflared && bash infra/scripts/tunnel-connectors.sh --expect home --wait 60
-bash infra/scripts/smoke.sh https://loft.jeeklee.com && echo "rollback-done $(date -Is)" | tee -a "$log"
+ssh prod-app-01 "$oci_quiet" \
+  && bash infra/scripts/tunnel-connectors.sh --expect no-oci \
+  && $hdc start server web && $hdc ps && bash infra/scripts/smoke.sh \
+  && $hdc start cloudflared && bash infra/scripts/tunnel-connectors.sh --expect home --wait 60 \
+  && bash infra/scripts/smoke.sh https://loft.jeeklee.com && echo "rollback-done $(date -Is)" | tee -a "$log"
 ```
 
-B.5 VM 스택은 터널 없이 남는다. 다음 `corepack pnpm run deploy` 도 VM 으로 가지만(마커가 없어 공개되지 않음) 집 스택은 고치지 않는다. 롤백 상태에서 새 코드를 내보내려면 다시 컷오버하거나, 이 런북 이전의 집 배포 방법(`$hdc up -d --build`, `LOFT_IMAGE_TAG` 에 SHA)을 손으로 쓴다. 롤백했으면 원인을 `docs/KNOWN_ISSUES.md` 에 적는다.
+B.5 VM 스택은 터널 없이 남는다. 다음 `corepack pnpm run deploy` 도 VM 으로 가지만(마커가 없어 공개되지 않음) 집 스택은 고치지 않는다. 롤백 상태에서 새 코드를 내보내려면 다시 컷오버하거나, 이 런북 이전의 집 배포 방법(`$hdc up -d --build`, `LOFT_IMAGE_TAG` 에 SHA)을 손으로 쓴다. 롤백했으면 다음을 한다:
+
+- 원인을 `docs/KNOWN_ISSUES.md` 에 적는다.
+- `docs/TECH_DEBT.md` 의 **TD-012 를 취소한다**(날짜를 지우고 "롤백 B, 집이 운영"이라고 적는다). 6.2 의 관문도 지우기를 막는다.
+- 백업이 바뀐다:
+  - VM 의 `loft-db-backup.timer` 는 이제 멈춘(낡은) VM DB 를 계속 올린다.
+  - 집 DB 에는 자동 백업이 **없다**.
+  - 다시 컷오버할 때까지 하루 한 번 이상 손으로 덤프한다: `docker exec "$($hdc ps -q postgres)" sh -c 'exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > ~/loft-cutover/loft-home-$(date -u +%Y%m%dT%H%M%SZ).dump`.
+  - 원하면 VM 타이머를 끈다: `ssh prod-app-01 'sudo systemctl disable --now loft-db-backup.timer'`. 다음 배포가 다시 켠다.
 
 ### C. 7일 뒤 (집 볼륨을 지운 뒤)
 
