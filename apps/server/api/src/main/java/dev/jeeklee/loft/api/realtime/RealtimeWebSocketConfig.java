@@ -1,6 +1,7 @@
 package dev.jeeklee.loft.api.realtime;
 
 import java.time.Clock;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -8,6 +9,7 @@ import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 import org.springframework.web.socket.server.standard.ServletServerContainerFactoryBean;
+import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;
 
 /**
  * Registers the realtime endpoint at {@code /ws}. Frames are binary protobuf, at most 64 KB. Same-origin
@@ -31,15 +33,21 @@ public class RealtimeWebSocketConfig implements WebSocketConfigurer {
             Clock clock,
             RealtimeConnections connections,
             RealtimeHandshakeInterceptor handshakeInterceptor,
+            RealtimeLoginCheck loginCheck,
             @Value("${loft.realtime.allowed-origins:}") String[] allowedOrigins) {
-        this.handler = new RealtimeWebSocketHandler(clock, connections);
+        this.handler = new RealtimeWebSocketHandler(clock, connections, loginCheck);
         this.handshakeInterceptor = handshakeInterceptor;
         this.allowedOrigins = allowedOrigins;
     }
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        registry.addHandler(handler, PATH).addInterceptors(handshakeInterceptor).setAllowedOrigins(allowedOrigins);
+        // Origin first: a cross-origin handshake is refused (403) before any session or account lookup. Spring
+        // appends its own origin interceptor (from setAllowedOrigins, same list) after the registered ones; it is
+        // kept because without it Spring would add a same-origin-only one.
+        registry.addHandler(handler, PATH)
+                .addInterceptors(new OriginHandshakeInterceptor(List.of(allowedOrigins)), handshakeInterceptor)
+                .setAllowedOrigins(allowedOrigins);
     }
 
     @Bean

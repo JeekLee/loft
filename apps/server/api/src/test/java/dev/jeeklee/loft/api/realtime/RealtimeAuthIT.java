@@ -63,7 +63,7 @@ class RealtimeAuthIT {
     void anonymousHandshakeIs401() {
         assertThatThrownBy(() -> connect("LOFT_SESSION=none"))
                 .isInstanceOf(ExecutionException.class)
-                .hasStackTraceContaining("401");
+                .hasStackTraceContaining("[401]");
     }
 
     @Test
@@ -72,7 +72,7 @@ class RealtimeAuthIT {
 
         assertThatThrownBy(() -> connect(session))
                 .isInstanceOf(ExecutionException.class)
-                .hasStackTraceContaining("403");
+                .hasStackTraceContaining("[403]");
     }
 
     @Test
@@ -98,7 +98,7 @@ class RealtimeAuthIT {
 
         assertThatThrownBy(() -> connect(session))
                 .isInstanceOf(ExecutionException.class)
-                .hasStackTraceContaining("401");
+                .hasStackTraceContaining("[401]");
     }
 
     @Test
@@ -136,7 +136,7 @@ class RealtimeAuthIT {
         assertThat(bystander.nextMessage().getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
         assertThatThrownBy(() -> connect(session))
                 .isInstanceOf(ExecutionException.class)
-                .hasStackTraceContaining("401");
+                .hasStackTraceContaining("[401]");
     }
 
     private LoftHttp http() {

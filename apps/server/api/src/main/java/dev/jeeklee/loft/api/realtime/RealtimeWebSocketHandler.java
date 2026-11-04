@@ -28,10 +28,20 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
 
     private final Clock clock;
     private final RealtimeConnections connections;
+    private final RealtimeLoginCheck loginCheck;
 
+    /**
+     * Registers first, then re-checks the login. A delete or logout that commits after the handshake check but
+     * before the registration would otherwise miss this socket for good; in this order it either sees the
+     * registered socket and closes it, or it committed before the re-check, which then fails and closes it.
+     */
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         connections.add(session);
+        if (!loginCheck.isStillValid(session)) {
+            log.info("Realtime session {} lost its login during the handshake", session.getId());
+            connections.close(session);
+        }
     }
 
     @Override

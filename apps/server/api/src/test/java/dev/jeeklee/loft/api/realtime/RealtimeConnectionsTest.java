@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -80,6 +81,32 @@ class RealtimeConnectionsTest {
         connections.closeUser(ALICE);
 
         verify(tab).close(RealtimeConnections.UNAUTHENTICATED);
+    }
+
+    /** Review U5 M1: a failed close keeps the socket tracked, so a later revocation reaches it again. */
+    @Test
+    void socketWhoseCloseFailedStaysTrackedAndIsRetried() throws Exception {
+        WebSocketSession broken = socket("s1", ALICE, "http-a");
+        doThrow(new IOException("busy")).when(broken).close(any(CloseStatus.class));
+        connections.add(broken);
+
+        connections.closeUser(ALICE);
+
+        assertThat(connections.count(ALICE)).isEqualTo(1);
+        connections.closeHttpSession("http-a");
+        verify(broken, times(2)).close(RealtimeConnections.UNAUTHENTICATED);
+    }
+
+    @Test
+    void closedSocketLeavesTheRegistryOnlyWhenRemoved() throws Exception {
+        WebSocketSession tab = socket("s1", ALICE, "http-a");
+        connections.add(tab);
+
+        connections.closeUser(ALICE);
+        assertThat(connections.count(ALICE)).isEqualTo(1);
+
+        connections.remove(tab);
+        assertThat(connections.count(ALICE)).isZero();
     }
 
     @Test
