@@ -4,6 +4,8 @@
 #
 #   cutover-db.sh plan              read-only: what would happen, the checks, row counts on both sides (default)
 #   cutover-db.sh compare           read-only: row counts of every table, home vs VM; non-zero on mismatch
+#   cutover-db.sh drill             home pg_dump -Fc -> throwaway local postgres:17 (no network) -> compare row
+#                                   counts -> remove it. Reads the home DB only; the VM is not contacted.
 #   cutover-db.sh wipe-vm --yes     remove the VM's postgres/server/web containers and its postgres volume
 #   cutover-db.sh run --yes         home pg_dump -Fc -> ship to the VM -> wipe the VM DB -> fresh postgres ->
 #                                   pg_restore -> compare row counts (non-zero on mismatch)
@@ -27,7 +29,7 @@ die() {
 }
 note() { echo "cutover-db: $*"; }
 usage() {
-  sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 }
 
@@ -41,7 +43,7 @@ while [ $# -gt 0 ]; do
     *) die "unknown argument: $1 (see --help)" ;;
   esac
 done
-case "$cmd" in plan | compare | wipe-vm | run) ;; -h | --help) usage ;; *) die "unknown command: $cmd (see --help)" ;; esac
+case "$cmd" in plan | compare | drill | wipe-vm | run) ;; -h | --help) usage ;; *) die "unknown command: $cmd (see --help)" ;; esac
 
 host="${LOFT_CUTOVER_HOST:-prod-app-01}"
 home_project="${LOFT_CUTOVER_HOME_PROJECT:-loft}"
@@ -96,17 +98,17 @@ armed() { # 0 = armed, 1 = not armed; any other ssh failure stops the script
   case "$rc" in 0 | 1) return "$rc" ;; *) die "cannot reach $host (ssh exit $rc)" ;; esac
 }
 
-compare_counts() { # <home counts> <vm counts>
+compare_counts() { # <home counts> <other counts> [<other label>]
   local required
   for required in loft.spring_session loft.spring_session_attributes loft.flyway_schema_history; do
     grep -q "^$required " <<<"$1" || die "home DB has no $required table; is this the Loft DB?"
   done
-  echo "cutover-db: row counts (home | VM):"
+  echo "cutover-db: row counts (home | ${3:-VM}):"
   join -a1 -a2 -e MISSING -o 0,1.2,2.2 <(grep . <<<"$1" || true) <(grep . <<<"$2" || true) | awk '{ printf "  %-40s %8s | %s\n", $1, $2, $3 }'
   if [ "$1" = "$2" ]; then
     note "compare: all $(wc -l <<<"$1") tables match (sessions included: users stay logged in)"
   else
-    echo "cutover-db: compare: MISMATCH between home and VM" >&2
+    echo "cutover-db: compare: MISMATCH between home and ${3:-VM}" >&2
     return 1
   fi
 }
@@ -166,6 +168,30 @@ case "$cmd" in
     if [ -n "$(home_container server)$(home_container web)" ]; then
       note "run would refuse now: home server/web are running (runbook step 1 stops them)"
     fi
+    ;;
+  drill)
+    umask 077
+    install -d -m 0700 "$dump_dir"
+    dump="$(mktemp "$dump_dir/.drill-XXXXXX.dump")"
+    name="loft-cutover-drill-$(date -u +%Y%m%dT%H%M%SZ)"
+    trap 'rm -f "$dump"; docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+    start=$SECONDS
+    docker exec "$home_pg" sh -c 'exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >"$dump" || die "pg_dump failed"
+    note "dump: $(stat -c %s "$dump") bytes in $((SECONDS - start))s"
+    docker run -d --name "$name" --network none -e POSTGRES_USER=loft -e POSTGRES_DB=loft \
+      -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17 >/dev/null
+    for _ in $(seq 1 60); do
+      docker exec "$name" pg_isready -q -h 127.0.0.1 -U loft -d loft && break
+      sleep 1
+    done
+    start=$SECONDS
+    docker exec -i "$name" pg_restore -U loft -d loft --no-owner --no-acl --single-transaction --exit-on-error <"$dump" \
+      || die "pg_restore into the throwaway container failed"
+    note "restore into throwaway $name: $((SECONDS - start))s"
+    # The home counts are taken after the dump; with the server running they may have moved on (a mismatch here
+    # while the server serves users is not a failure of the dump; rerun or compare once the server is stopped).
+    drill_counts="$(docker exec -i "$name" sh -c "$psql_in" <<<"$count_sql" | sort)"
+    compare_counts "$(home_counts "$home_pg")" "$drill_counts" drill
     ;;
   compare)
     vm_pg="$(vm_container postgres)"
