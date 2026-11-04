@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { useConnectionStore } from "@/entities/connection";
 import { myStudioQueryKey } from "@/entities/studio";
 import { setViewer, type Viewer, viewerQueryKey } from "@/entities/viewer";
+import type { Voice } from "@/entities/voice";
 import { createWorld } from "@/entities/world";
 import type { SocketClient, SocketRejection, SocketStatus } from "@/shared/api/realtime";
 import { createIdentityMock, mockViewers, worldMessages } from "@/shared/api/mocks";
@@ -49,7 +50,17 @@ function fakeClient() {
   return Object.assign(client, { reject, emitStatus });
 }
 
-function setup(viewer: Viewer | null, world = createWorld({ now: () => 0 })) {
+function fakeVoice() {
+  return {
+    worldJoined: vi.fn(),
+    worldOffline: vi.fn(),
+    floorChanged: vi.fn(),
+    receiveAudibleSet: vi.fn(),
+    leave: vi.fn(),
+  } satisfies Partial<Voice>;
+}
+
+function setup(viewer: Viewer | null, world = createWorld({ now: () => 0 }), voice: ReturnType<typeof fakeVoice> | null = null) {
   const identity = createIdentityMock({ viewer });
   server.use(...identity.handlers);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -58,7 +69,7 @@ function setup(viewer: Viewer | null, world = createWorld({ now: () => 0 })) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  const hook = renderHook(() => useRealtimeConnection(createClient, world), { wrapper });
+  const hook = renderHook(() => useRealtimeConnection(createClient, world, voice as unknown as Voice | null), { wrapper });
   return { queryClient, socket, createClient, identity, world, hook };
 }
 
@@ -208,3 +219,36 @@ describe("useRealtimeConnection: 4409 replaced (another tab took over, R27)", ()
     expect(invalidate).toHaveBeenCalledWith({ queryKey: myStudioQueryKey });
   });
 });
+
+describe("useRealtimeConnection: voice (M3 V6)", () => {
+  afterEach(() => useConnectionStore.setState({ replaced: null }));
+
+  it("starts voice only after the world join succeeds", async () => {
+    const voice = fakeVoice();
+    const { socket, world } = setup(mockViewers.onboarded(), undefined, voice);
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    act(() => socket.emitStatus("open"));
+    expect(voice.worldJoined).not.toHaveBeenCalled();
+    act(() => world.receive(worldMessages.snapshot({ seq: 1, selfUserId: "u1", presences: [] })));
+    expect(voice.worldJoined).toHaveBeenCalledWith("u1");
+  });
+
+  it("leaves voice on a 4409 takeover", async () => {
+    const voice = fakeVoice();
+    const { socket } = setup(mockViewers.onboarded(), undefined, voice);
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    act(() => socket.reject("replaced"));
+    expect(voice.leave).toHaveBeenCalled();
+  });
+
+  it.each(["logout", "unmount"])("leaves voice on %s", async (how) => {
+    const voice = fakeVoice();
+    const { socket, queryClient, hook } = setup(mockViewers.onboarded(), undefined, voice);
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    voice.leave.mockClear();
+    if (how === "logout") act(() => setViewer(queryClient, null));
+    else hook.unmount();
+    await waitFor(() => expect(voice.leave).toHaveBeenCalled());
+  });
+});
+

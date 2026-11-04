@@ -1,0 +1,165 @@
+import {
+  DisconnectReason,
+  MediaDeviceFailure,
+  type Participant,
+  RemoteParticipant,
+  type RemoteTrack,
+  type RemoteTrackPublication,
+  Room,
+  RoomEvent,
+  Track,
+  type TrackPublication,
+} from "livekit-client";
+
+import type { CreateVoiceRoom, MicResult, VoiceDisconnectReason, VoiceRoom, VoiceRoomEvents } from "../model/ports";
+import type { RemotePublication } from "../model/subscriptions";
+
+/**
+ * The only `livekit-client` user (lint: `no-restricted-imports` outside `src/entities/voice`). A thin mapping of
+ * LiveKit's `Room` onto the `VoiceRoom` port; every decision (what to allow, subscribe, retry) is in
+ * `model/voice-session.ts`, which the tests drive with a fake room.
+ *
+ * Audio is not attached here: the session routes `track.mediaStreamTrack` through its own Web Audio graph, so
+ * LiveKit creates no `<audio>` elements and the raw track stays reachable (plan S1 note: M6 may need encoded
+ * insertable streams; nothing here enables E2EE or changes codecs).
+ */
+
+const NO_REJOIN: ReadonlySet<DisconnectReason> = new Set([
+  DisconnectReason.PARTICIPANT_REMOVED,
+  DisconnectReason.ROOM_DELETED,
+  DisconnectReason.USER_REJECTED,
+  DisconnectReason.USER_UNAVAILABLE,
+]);
+
+export function toDisconnectReason(reason: DisconnectReason | undefined): VoiceDisconnectReason {
+  if (reason === DisconnectReason.CLIENT_INITIATED) return "client";
+  if (reason === DisconnectReason.DUPLICATE_IDENTITY) return "duplicate_identity";
+  if (reason !== undefined && NO_REJOIN.has(reason)) return "removed";
+  return "transient";
+}
+
+export function toMicResult(error: unknown): MicResult {
+  switch (MediaDeviceFailure.getFailure(error)) {
+    case MediaDeviceFailure.PermissionDenied:
+      return "denied";
+    case MediaDeviceFailure.NotFound:
+      return "not_found";
+    default:
+      // OverconstrainedError: the exact deviceId we asked for does not exist (any more).
+      return error instanceof Error && error.name === "OverconstrainedError" ? "not_found" : "error";
+  }
+}
+
+const kindOf = (publication: TrackPublication): RemotePublication["kind"] =>
+  publication.kind === Track.Kind.Audio ? "audio" : publication.kind === Track.Kind.Video ? "video" : "other";
+
+const isMicOn = (participant: Participant) => {
+  const mic = participant.getTrackPublication(Track.Source.Microphone);
+  return mic !== undefined && !mic.isMuted;
+};
+
+export const createLiveKitRoom: CreateVoiceRoom = (events: VoiceRoomEvents): VoiceRoom => {
+  const room = new Room({
+    // Audio only; no video layers to adapt, and our own Web Audio graph does the mixing.
+    adaptiveStream: false,
+    dynacast: false,
+    // Keep LiveKit's reconnection (signal resume, then full reconnect); the session rejoins after it gives up.
+  });
+
+  const micChanged = (participant: Participant) => events.micChanged(participant.identity, isMicOn(participant));
+  const remoteSnapshot = () => {
+    for (const participant of room.remoteParticipants.values()) micChanged(participant);
+    events.publicationsChanged();
+  };
+
+  room
+    .on(RoomEvent.ParticipantConnected, (participant) => {
+      micChanged(participant);
+      events.publicationsChanged();
+    })
+    .on(RoomEvent.ParticipantDisconnected, (participant) => events.participantLeft(participant.identity))
+    .on(RoomEvent.TrackPublished, (_publication, participant) => {
+      micChanged(participant);
+      events.publicationsChanged();
+    })
+    .on(RoomEvent.TrackUnpublished, (_publication, participant) => micChanged(participant))
+    .on(RoomEvent.TrackMuted, (_publication, participant) => micChanged(participant))
+    .on(RoomEvent.TrackUnmuted, (_publication, participant) => micChanged(participant))
+    .on(RoomEvent.LocalTrackPublished, () => micChanged(room.localParticipant))
+    .on(RoomEvent.LocalTrackUnpublished, () => micChanged(room.localParticipant))
+    .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => {
+      if (track.kind !== Track.Kind.Audio) {
+        publication.setSubscribed(false);
+        return;
+      }
+      events.trackSubscribed(participant.identity, publication.trackSid, track.mediaStreamTrack);
+    })
+    .on(RoomEvent.TrackUnsubscribed, (_track, publication, participant) =>
+      events.trackUnsubscribed(participant.identity, publication.trackSid),
+    )
+    .on(RoomEvent.ActiveSpeakersChanged, (speakers) =>
+      events.activeSpeakers(speakers.map((p) => ({ identity: p.identity, level: p.audioLevel }))),
+    )
+    .on(RoomEvent.Reconnecting, () => events.reconnecting())
+    .on(RoomEvent.Reconnected, () => {
+      events.reconnected();
+      remoteSnapshot();
+    })
+    .on(RoomEvent.Disconnected, (reason) => events.disconnected(toDisconnectReason(reason)));
+
+  return {
+    async connect(url, token) {
+      await room.connect(url, token, { autoSubscribe: false });
+      micChanged(room.localParticipant);
+      remoteSnapshot();
+    },
+    disconnect() {
+      void room.disconnect();
+    },
+    setSubscriptionPermissions(allowed) {
+      room.localParticipant.setTrackSubscriptionPermissions(
+        false,
+        allowed.map((participantIdentity) => ({ participantIdentity, allowAll: true })),
+      );
+    },
+    publications() {
+      const list: RemotePublication[] = [];
+      for (const participant of room.remoteParticipants.values()) {
+        for (const publication of participant.trackPublications.values()) {
+          list.push({
+            identity: participant.identity,
+            sid: publication.trackSid,
+            kind: kindOf(publication),
+            subscribed: publication.isDesired,
+          });
+        }
+      }
+      return list;
+    },
+    setSubscribed(sid, subscribed) {
+      for (const participant of room.remoteParticipants.values()) {
+        const publication = participant.trackPublications.get(sid);
+        if (publication) {
+          publication.setSubscribed(subscribed);
+          return;
+        }
+      }
+    },
+    async setMicrophoneEnabled(enabled, deviceId) {
+      try {
+        await room.localParticipant.setMicrophoneEnabled(enabled, deviceId === null ? undefined : { deviceId: { exact: deviceId } });
+        return "ok";
+      } catch (error) {
+        return toMicResult(error);
+      }
+    },
+    async switchInputDevice(deviceId) {
+      try {
+        await room.switchActiveDevice("audioinput", deviceId ?? "default");
+      } catch {
+        // The device vanished in between; the next devicechange falls back to the default.
+      }
+    },
+    startAudio: () => room.startAudio(),
+  };
+};
