@@ -16,6 +16,7 @@ springdoc:
 loft:
   features:
     voice: true
+    studios: true
   realtime:
     # The Vite dev server (http://localhost:5173) proxies /ws with its own Origin.
     allowed-origins: ${LOFT_WS_ALLOWED_ORIGINS:http://localhost:5173}
