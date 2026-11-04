@@ -10,7 +10,8 @@
 #            unless --keep. loft: the `loft` project's postgres (the live database). Refused while the loft
 #            server container is running; the dump is restored with --clean --if-exists in one transaction.
 #   --compare  print the row counts of every table in the restored database next to the live `loft` database
-#            and exit non-zero when they differ (the drill).
+#            and exit non-zero when they differ (the drill). loft.spring_session* is left out: daily backups
+#            carry no session rows (backup-db.sh).
 set -euo pipefail
 
 namespace="${LOFT_BACKUP_NAMESPACE:-ax4yxkqaarae}"
@@ -125,7 +126,10 @@ if [ "$compare" = 1 ]; then
   live_container="$(loft_container postgres)"
   [ -n "$live_container" ] || die "--compare needs the running loft postgres"
   [ "$live_container" != "$container" ] || die "--compare needs --target throwaway"
-  live="$(counts "$live_container")"
+  # Daily backups leave out Spring Session rows (backup-db.sh), so the session tables are not compared.
+  live="$(counts "$live_container" | { grep -v '^loft\.spring_session' || true; })"
+  restored="$(grep -v '^loft\.spring_session' <<<"$restored" || true)"
+  echo "restore-db: compare skips loft.spring_session* (daily backups carry no session rows)"
   if diff <(echo "$live") <(echo "$restored") >/dev/null; then
     echo "restore-db: compare: all $(wc -l <<<"$live") tables match the live database"
   else

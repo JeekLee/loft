@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Daily Loft database backup (runs on the VM from loft-db-backup.service; deploy.sh ships it to /opt/loft).
-#   pg_dump -Fc from the `loft` compose project's postgres -> zstd -> checked (zstd -t, pg_restore --list) ->
+#   pg_dump -Fc (without Spring Session rows) from the `loft` compose project's postgres -> zstd -> checked (zstd -t, pg_restore --list) ->
 #   uploaded to Object Storage as postgres/loft-<UTC timestamp>.dump.zst.
 # Auth: OCI instance principal (Ruling R7): no keys on disk. The bucket keeps objects 14 days (lifecycle rule).
 # Only the newest dump stays in /opt/loft/backups (0600); a failed run leaves no partial file and exits non-zero
@@ -34,7 +34,12 @@ partial="$backup_dir/.$name.partial"
 trap 'rm -f "$partial"' EXIT
 
 # The container's own POSTGRES_USER/POSTGRES_DB: no credentials needed here (local socket, trust).
-docker exec "$container" sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' | zstd -q -T0 -10 >"$partial"
+# Spring Session rows are left out (their schema stays): the session id is the cookie value, so a dump that holds
+# them is a login as every signed-in user for 14 days. A restore simply makes everyone log in again. The cutover
+# (cutover-db.sh) dumps separately and keeps sessions.
+docker exec "$container" sh -c \
+  'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --exclude-table-data="loft.spring_session*"' \
+  | zstd -q -T0 -10 >"$partial"
 zstd -q -t "$partial" || die "compressed dump does not verify"
 # pipefail: a failing zstd or pg_restore fails this line; only grep's "no match" is tolerated.
 entries="$(zstd -q -dc "$partial" | docker exec -i "$container" pg_restore --list | { grep -c '^[0-9]' || true; })" \
