@@ -8,7 +8,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationTrustResolver;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -26,6 +30,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
 
     private final Clock clock;
+    private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
 
     @ExceptionHandler(AbstractException.class)
     ResponseEntity<ErrorResponse> handleApplication(AbstractException e) {
@@ -49,8 +54,16 @@ public class GlobalExceptionHandler {
         return respond(401, CommonErrorCode.UNAUTHENTICATED, e);
     }
 
+    /**
+     * Method security or a controller denying the caller: {@code 403} for a logged-in caller, but {@code 401}
+     * for an anonymous one (or none at all), who needs to log in rather than lacking a permission.
+     */
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException e) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || trustResolver.isAnonymous(authentication)) {
+            return respond(401, CommonErrorCode.UNAUTHENTICATED, e);
+        }
         return respond(403, CommonErrorCode.FORBIDDEN, e);
     }
 
