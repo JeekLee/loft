@@ -27,7 +27,6 @@ CONTRACT = {
     "footprintW": "int",
     "footprintH": "int",
     "wallMounted": "bool",
-    "seat": "bool",
     "underlay": "bool",
     "ceiling": "bool",
 }
@@ -209,18 +208,19 @@ def test_contract_properties_have_the_right_types(outputs):
         v = values(tile)
         assert v["kind"] in ("prop", "wall-decor")
         assert v["name"]
-        if v["seat"]:
-            assert p["seatFacing"][0] == "string"
+        if v.get("seat"):
+            assert p["seat"] == ("bool", True)
+            assert p["seatFacing"][0] == "string" and p["seatY"][0] == "int"
             assert v["seatFacing"] in ("up", "down", "left", "right")
-        else:
-            assert "seatFacing" not in v
+        else:  # seat properties only on seats
+            assert not {"seat", "seatFacing", "seatY"} & set(v)
 
 
 def test_seats_and_facings(outputs):
     seats = {}
     for _, tile in all_tiles(outputs):
         v = values(tile)
-        if v["seat"]:
+        if v.get("seat"):
             seats[v["name"]] = v["seatFacing"]
             # R18: sitting is an interaction from a 4-adjacent walkable tile;
             # seat furniture is solid like any other furniture
@@ -228,12 +228,29 @@ def test_seats_and_facings(outputs):
     assert seats == SEATS
 
 
+def test_seat_y_is_on_the_seat_surface(outputs):
+    """``seatY`` (the sprite row where a sitter's `feet` go) is an opaque row in
+    the sprite's middle columns: the cushion or stool top, not the legs' gap."""
+    for key, tile in all_tiles(outputs):
+        v = values(tile)
+        if not v.get("seat"):
+            continue
+        im = image_for(outputs, key, tile)
+        y = v["seatY"]
+        assert 0 <= y < im.height, v["name"]
+        row = [im.getpixel((x, y))[3] for x in range(im.width)]
+        filled = [x for x, a in enumerate(row) if a]
+        assert filled, f"{v['name']}: seatY {y} is a transparent row"
+        # the surface spans the seat: at least 8 px wide without a gap
+        assert max(filled) - min(filled) + 1 == len(filled) >= 8, (v["name"], y)
+
+
 def test_rugs_are_walkable_underlays(outputs):
     for _, tile in all_tiles(outputs):
         v = values(tile)
         assert v["underlay"] == (v["name"] in UNDERLAYS)
         if v["underlay"]:
-            assert not v["collides"] and not v["wallMounted"] and not v["seat"]
+            assert not v["collides"] and not v["wallMounted"] and not v.get("seat")
 
 
 def test_wall_mounted_pieces_do_not_collide(outputs):

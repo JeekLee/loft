@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import cache
 
+from loft_art import paths
 from loft_art.avatar.accessory import ACCESSORIES
 from loft_art.avatar.body import draw_body
 from loft_art.avatar.canvas import FrameCanvas, HeadPen, Point
@@ -23,7 +24,7 @@ from loft_art.recolor import ramp_map, recolor
 from loft_art.registry import Generator
 from loft_art.sheet import json_bytes, pack_rows, png_bytes
 
-ART = "apps/web/public/assets/art/"
+ART = paths.ART + "/"
 DIR = "avatar/"
 MANIFEST = ART + DIR + "avatar-manifest.json"
 OUTLINE = "OUTLINE"

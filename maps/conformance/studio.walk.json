@@ -243,9 +243,20 @@
       128
     ]
   ],
+  "doorCells": [
+    {
+      "cells": [
+        [
+          5,
+          2
+        ]
+      ],
+      "target": "exit"
+    }
+  ],
   "height": 7,
   "map": "studio.tmj",
-  "model": "loft-walk-v1",
+  "model": "loft-walk-v2",
   "rows": [
     "########",
     "########",
@@ -254,6 +265,50 @@
     "........",
     "........",
     "###..#.."
+  ],
+  "seatCells": [
+    {
+      "cell": [
+        3,
+        3
+      ],
+      "facing": "up",
+      "group": "desk",
+      "point": [
+        112,
+        112
+      ]
+    },
+    {
+      "cell": [
+        0,
+        6
+      ],
+      "facing": "down",
+      "group": "sofa",
+      "point": [
+        16,
+        208
+      ]
+    },
+    {
+      "cell": [
+        1,
+        6
+      ],
+      "facing": "down",
+      "group": "sofa",
+      "point": [
+        48,
+        208
+      ]
+    }
+  ],
+  "spawnCells": [
+    [
+      5,
+      3
+    ]
   ],
   "tile": 32,
   "width": 8

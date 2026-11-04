@@ -8,8 +8,13 @@ from ..grid import Canvas
 from ..outline import outline
 from ..recolor import recolor
 
-ALBUM_COLORS = {"pink": "PINK", "blue": "SKY", "yellow": "WARM_LIGHT", "violet": "VIOLET"}
-ALBUM_COLORS["mint"] = "MINT"
+ALBUM_COLORS = {
+    "pink": "PINK",
+    "blue": "SKY",
+    "yellow": "WARM_LIGHT",
+    "violet": "VIOLET",
+    "mint": "MINT",
+}
 
 
 def sconce() -> Canvas:

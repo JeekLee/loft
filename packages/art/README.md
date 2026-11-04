@@ -13,10 +13,11 @@ uv run pytest
 uv run ruff check && uv run ruff format --check
 ```
 
-Outputs go to `apps/web/public/assets/art/**` and `maps/tilesets/**` (paths
-resolved from the repo root, not the CWD).
+Outputs go to `apps/web/public/assets/art/**`, `maps/tilesets/**` and
+`maps/conformance/**` (paths resolved from the repo root, not the CWD).
 
-**`build` owns `apps/web/public/assets/art/` and `maps/tilesets/`:** it deletes
+**`build` owns `apps/web/public/assets/art/`, `maps/tilesets/` and
+`maps/conformance/`:** it deletes
 every file there that no generator produces (`--check` reports them as
 `stale`). Never put hand-made files in those directories.
 
@@ -36,6 +37,8 @@ at the end of the tile list.
 - `tiled.py` — Tiled `.tsj` writers (grid and image-collection tilesets); sizes come
   from the `Canvas` you export.
 - `registry.py` — generator discovery; `build.py` — write/check; `cli.py`.
+- `paths.py` — the shared output paths (`ART`, `TILESETS`, `MAPS`, `WEB_MAPS`).
+- `swatch.py` — the palette swatch (`palette.png` in the preview, not a web asset).
 
 ## Adding a generator
 
@@ -69,10 +72,14 @@ id order (append only) and write `props/{lpbar,studio}/<name>.png` plus
   canvas top row: the object's top edge is the ceiling line (object bottom =
   ceiling y + sprite height). They are wall-mounted (behind avatars, not
   y-sorted), so place them over wall areas only, never over walkable floor.
-- Seats (`seat`, `seatFacing`) collide like any furniture (ruling R18): the
-  map's `seat` object sits on the collision tile, next to a walkable tile, and
-  sitting is an interaction.
-- Rugs carry `underlay: true`: draw under avatars. Every prop has both bools.
+- Seats (`seat: true`, `seatFacing`, `seatY`) collide like any furniture
+  (ruling R18): the map's `seat` object sits on the collision tile, next to a
+  walkable tile, and sitting is an interaction. `seatY` is the sprite row of
+  the seat surface (stool top, cushion), where a sitter's `feet` go; the map's
+  seat point is placed there (validator `seat-surface`). Non-seats carry none
+  of the three properties (absent = not a seat).
+- Rugs carry `underlay: true`: draw under avatars. Every prop has `underlay`
+  and `ceiling`.
 - `pig` stands on `coffee-machine` (both wall-decor): same x, pig object
   bottom 19 px above the machine's object bottom.
 - No glow is drawn; lamps are bodies only (`light` map objects add the glow).
@@ -200,7 +207,13 @@ x 16, and left frames are already mirrored.
   reach up to 3 px higher.
 - `feet` is the bottom edge of the shoes, the point that stands on the floor tile.
 - In `sit` frames, `feet` is the seat contact point (bottom of the hips/thighs).
-  Put it on the seat.
+  **Sitting:** place the `sit` frame so `feet` = the map's `seat` point (which
+  lies on the prop's seat surface, `seatY`), facing the seat's `facing`. Draw
+  the seated avatar directly above its seat prop in depth (the seat prop's sort
+  key + ε), never by its own `feet` y: the seat point is above the prop's
+  bottom edge, so sorting by feet would draw the sofa or stool over the sitter.
+- **Deep skin tones** (`tone-4`, `tone-5`) get a 1-px `BONE` catchlight beside
+  each eye so the `INK` eyes read at 1×.
 - `sing` is a standing pose with the hands raised under the chin, as if holding
   the booth mic, and the mouth open.
 
@@ -242,13 +255,44 @@ exactly this, from the `collision` object layer only (never from tileset
   glass strip) blocks crossing without blocking the cells on either side.
 - Diagonal moves are not steps; movement is 4-neighbour.
 
+The model covers **cell-centre steps only**. If M2 moves avatars continuously
+(not cell to cell), the server must test the segment between consecutive
+positions against the collision rects (the 8-px glass strip must not be
+skipped). That is an M2 decision (W2/W5); this model stays the grid contract.
+
 `loft-art build` writes a **conformance vector** per map,
-`maps/conformance/<map>.walk.json` (generated, never hand-edited; `build
---check` fails when a map changes without it): the `collision` rects as read,
-the grid as `rows` (`#` blocked, `.` walkable), `blockedCells` `[x, y]`, and
-`blockedSteps` `[[x, y], [x2, y2]]` between two walkable cells (each step once,
-toward the right or down neighbour). A loader asserts it derives the same
-cells and steps from the `.tmj`.
+`maps/conformance/<map>.walk.json` (`model: "loft-walk-v2"`; generated, never
+hand-edited; `build --check` fails when a map changes without it):
+- `collision`: the rects as **corners `[x0, y0, x1, y1]`** (half-open), not
+  Tiled `x, y, width, height`;
+- `rows` (`#` blocked, `.` walkable), `blockedCells` `[x, y]`, and
+  `blockedSteps` `[[x, y], [x2, y2]]` between two walkable cells (each step
+  once, toward the right or down neighbour);
+- `doorCells`: per `door` object (by object id) `{target, slot?, cells}`;
+- `spawnCells`: every cell of every spawn, sorted;
+- `seatCells`: per `seat` object (by object id) `{cell, point, facing, group?}`.
+
+A loader asserts it derives the same cells, steps and object cells from the
+`.tmj` (see "Object semantics").
+
+### Object semantics (binding)
+
+- **Cells of an object:** a rectangle covers the cells whose **centre** it
+  contains (half-open, as for collision); a point covers the cell it lies in.
+  A seat (point, or rect ≤ 1 tile) maps to the cell of its anchor (the point,
+  or the rect's centre).
+- `spawn`: arrival picks **any walkable cell** of the spawn object(s)
+  (`spawnCells`); every one is walkable (validator).
+- `door`: a **trigger**: standing on one of its cells (`doorCells`) fires it.
+  `elevator` opens the floor list, `exit` returns to where you came from,
+  `studio:n` / `public-studio:n` enter that studio.
+- `elevator`, `board`, `nowPlaying`: **click/hover hotspots** over their
+  (blocked) sprites; never walk triggers. The elevator dialog is opened by the
+  `door` with target `elevator`, or by clicking the `elevator` hotspot.
+- `booth`: the **performer region** (where the performer stands in the booth).
+- `seat`: sit from a walkable 4-neighbour of its cell (see Avatar "Sitting").
+- `light`: engine glow; `floorLabel` / `nameplate`: where the engine draws the
+  floor number / studio name.
 
 ### Map conventions
 
@@ -256,7 +300,11 @@ The validator enforces these; rules live in `loft_art/maps/validate.py`, one
 `@rule` function each.
 
 - 32-px orthogonal maps; tilesets are external `tilesets/<name>.tsj`
-  (`interior` firstgid 1, `fixtures` 33, `lpbar` 56, `studio` 83).
+  (`interior` firstgid 1, `fixtures` 1001, `lpbar` 2001, `studio` 3001).
+  Each tileset keeps ≥ 100 spare ids before the next firstgid (validator
+  `tilesets`), so appending tiles never renumbers a map. **Resolve GIDs by
+  tileset `name` + tile `name`** (`firstgid + id` of the tile with that name),
+  never by literal numbers.
 - Tile layers `floor`, `walls` (and `glass` in the studio); the `props` object
   layer holds tile objects only, at their sprite size, anchored bottom-left.
   Tile objects take their properties from the tileset, except `slot` (int 1–4)
@@ -277,7 +325,14 @@ The validator enforces these; rules live in `loft_art/maps/validate.py`, one
   plate) without matching positions.
 - `seat` = point (or ≤ 1-tile rect) on the furniture cell, `facing`
   (`up|down|left|right`), optional non-empty `group`; it needs a walkable
-  4-neighbour.
+  4-neighbour, and its anchor lies on a `seat` prop within 2 px of the prop's
+  seat surface (prop top + `seatY`; validator `seat-surface`).
+- Studio door sprites (`fixtures`): `studio-door-<occupied|locked|empty>` with
+  the violet plate, and `studio-door-<occupied|locked>-<mint|amber|pink>` for
+  the other plate colors (`empty` has one dark plate). The engine swaps the
+  slot's sprite by name for the door state; which plate color a studio gets
+  is an engine/product choice (M4), M2 uses `empty` only. Public doors
+  (`public-studio-door-1/2`) have no states.
 - `light` = point inside the map with `color` (`#AARRGGBB`), `radius` (px,
   0 < r ≤ 512) and `intensity` (0 < i ≤ 1).
 - Every spawn reaches every door approach and a neighbour of every seat.
@@ -287,6 +342,23 @@ The validator enforces these; rules live in `loft_art/maps/validate.py`, one
   so the hall allows 11–13 × 6–8; the floor template (builder's call) gets
   14–16 × 5–8; the studio is exactly 8×7 as the design fixes it. The committed
   maps are 12×7, 15×7 and 8×7.
+
+### Web maps (`generators/web_maps.py`)
+
+Phaser's `load.tilemapTiledJSON` cannot load the source maps (external
+tilesets, repo-relative image paths). `build` therefore writes
+`apps/web/public/assets/art/maps/<map>.json` for every `maps/*.tmj`: the same
+map (layers, objects, GIDs, properties unchanged) with every tileset embedded
+(`firstgid` + the `.tsj` content, no `source`) and every `image` path relative
+to `assets/art/` (e.g. `tiles/interior.png`, `props/lpbar/bar-stool.png`).
+Compact JSON, deterministic, build-owned (never edit them; edit the `.tmj`).
+
+- **Server:** reads `maps/*.tmj` (objects only) + `maps/conformance/`.
+- **Web:** loads `assets/art/maps/<map>.json`. Tile layers work with Phaser's
+  tilemap (the grid tileset `interior`). The `props` layer is image-collection
+  **tile objects**: Phaser does not place them; load each tile image as its own
+  texture (keyed by tileset + tile name, or GID) and place them yourself
+  (bottom-left anchor, depth as in "Map conventions"/render order).
 
 ## Preview (A6)
 
@@ -304,7 +376,7 @@ network). It reads the committed outputs, so run `build` first. It shows:
   with the others at `default`, the hair style × color grid, and full
   composited sheets for a few appearances;
 - contact sheets of every tileset (id, `name`, kind, size, footprint, flags)
-  and the palette;
+  and the palette swatch (`palette.png`, written only here);
 - the size of `apps/web/public/assets/art/**` + `maps/**` against the 1 MB
   budget (`tests/test_preview.py` fails above it).
 

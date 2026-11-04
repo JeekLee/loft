@@ -30,9 +30,9 @@ from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw
 
+from ..grid import TILE
 from .tmj import FLIP_H, FLIP_V, GID_MASK, MapError, MapObject, TiledMap, load_map
 
-TILE = 32
 Cell = tuple[int, int]
 Rect = tuple[float, float, float, float]
 
@@ -41,6 +41,8 @@ FACINGS = ("up", "down", "left", "right")
 COLOR = re.compile(r"^#[0-9a-fA-F]{8}$")  # Tiled color property, #AARRGGBB
 LIGHT_RADIUS = (0.0, 512.0)  # px, exclusive min, inclusive max
 LIGHT_INTENSITY = (0.0, 1.0)  # exclusive min, inclusive max
+GID_HEADROOM = 100  # spare ids each tileset keeps before the next firstgid (append-only ids)
+SEAT_TOLERANCE = 2  # px between a seat point and its prop's seat surface (`seatY`)
 
 PROPS_LAYER = "props"
 STUDIO_DOOR = "studio-door-"  # fixtures tiles whose state the engine swaps
@@ -272,6 +274,7 @@ def _tilesets(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     if not m.tilesets:
         yield "no tilesets"
     prev_end = 1
+    prev_label = ""
     for ts in sorted(m.tilesets, key=lambda t: t.firstgid):
         label = ts.source or f"firstgid {ts.firstgid}"
         if ts.error:
@@ -282,6 +285,13 @@ def _tilesets(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
             yield f"tileset source {src!r} must be a relative 'tilesets/<name>.tsj'"
         if ts.firstgid < prev_end:
             yield f"tileset {label}: firstgid {ts.firstgid} overlaps the previous tileset"
+        elif prev_label and ts.firstgid < prev_end + GID_HEADROOM:
+            yield (
+                f"tileset {prev_label}: only {ts.firstgid - prev_end} spare ids before "
+                f"{label} (firstgid {ts.firstgid}); keep >= {GID_HEADROOM} so appended "
+                "tiles never renumber the map"
+            )
+        prev_label = label
         count = int((ts.data or {}).get("tilecount", 0))
         prev_end = ts.firstgid + count
         for tile in ts.tiles.values():
@@ -528,6 +538,43 @@ def _seats(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
             yield f"{o.describe()}: outside the map"
         elif not any(grid.walkable(n) for n in neighbours(cell)):
             yield f"{o.describe()}: no walkable 4-neighbour to sit down from"
+
+
+def seat_prop(m: TiledMap, o: MapObject) -> tuple[MapObject, Any] | None:
+    """The ``seat`` prop (tile object) under a seat object's anchor, with its tile."""
+    x, y = o.anchor()
+    for p in m.objects:
+        tile = m.tile(p.gid) if p.gid is not None else None
+        if tile is None or not tile.prop("seat"):
+            continue
+        x0, y0, x1, y1 = p.rect()
+        if x0 <= x < x1 and y0 <= y < y1:
+            return p, tile
+    return None
+
+
+@rule("seat-surface")
+def _seat_surface(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
+    """A seat sits on a seat prop, at its seat surface: the sit frame's `feet`
+    go on the seat point, so a point off the surface floats or sinks the sitter."""
+    for o in m.of_type("seat"):
+        found = seat_prop(m, o)
+        if found is None:
+            yield f"{o.describe()}: not on a seat prop (a `props` tile with `seat`)"
+            continue
+        p, tile = found
+        seat_y = tile.prop("seatY")
+        if not isinstance(seat_y, int):
+            yield f"{o.describe()}: seat prop {tile.name!r} has no int `seatY`"
+            continue
+        surface = p.rect()[1] + seat_y
+        y = o.anchor()[1]
+        if abs(y - surface) > SEAT_TOLERANCE:
+            yield (
+                f"{o.describe()}: y {y:g} is {y - surface:+g} px from the seat surface of "
+                f"{tile.name!r} (y {surface:g} = prop top + seatY {seat_y}); "
+                f"keep within {SEAT_TOLERANCE} px"
+            )
 
 
 @rule("reachability")

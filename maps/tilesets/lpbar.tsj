@@ -50,11 +50,6 @@
           "value": "bar-counter"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -101,11 +96,6 @@
           "name": "name",
           "type": "string",
           "value": "bar-counter-end-left"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -156,11 +146,6 @@
           "value": "bar-counter-end-right"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -207,11 +192,6 @@
           "name": "name",
           "type": "string",
           "value": "bar-counter-corner-left"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -262,11 +242,6 @@
           "value": "bar-counter-leg-left"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -313,11 +288,6 @@
           "name": "name",
           "type": "string",
           "value": "bar-counter-leg-end-left"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -368,11 +338,6 @@
           "value": "bar-counter-corner-right"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -419,11 +384,6 @@
           "name": "name",
           "type": "string",
           "value": "bar-counter-leg-right"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -474,11 +434,6 @@
           "value": "bar-counter-leg-end-right"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -525,11 +480,6 @@
           "name": "name",
           "type": "string",
           "value": "bar-counter-order-sign"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -590,6 +540,11 @@
           "value": "up"
         },
         {
+          "name": "seatY",
+          "type": "int",
+          "value": 9
+        },
+        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -636,11 +591,6 @@
           "name": "name",
           "type": "string",
           "value": "back-shelf"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -691,11 +641,6 @@
           "value": "pendant-flower"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -742,11 +687,6 @@
           "name": "name",
           "type": "string",
           "value": "pendant-dome"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -797,11 +737,6 @@
           "value": "turntable"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -848,11 +783,6 @@
           "name": "name",
           "type": "string",
           "value": "lp-shelf"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -913,6 +843,11 @@
           "value": "down"
         },
         {
+          "name": "seatY",
+          "type": "int",
+          "value": 48
+        },
+        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -961,11 +896,6 @@
           "value": "coffee-table"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -1012,11 +942,6 @@
           "name": "name",
           "type": "string",
           "value": "cafe-table"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -1077,6 +1002,11 @@
           "value": "right"
         },
         {
+          "name": "seatY",
+          "type": "int",
+          "value": 22
+        },
+        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -1135,6 +1065,11 @@
           "value": "left"
         },
         {
+          "name": "seatY",
+          "type": "int",
+          "value": 22
+        },
+        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -1181,11 +1116,6 @@
           "name": "name",
           "type": "string",
           "value": "pig"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -1236,11 +1166,6 @@
           "value": "record-crate"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -1289,11 +1214,6 @@
           "value": "coffee-machine"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -1340,11 +1260,6 @@
           "name": "name",
           "type": "string",
           "value": "potted-plant"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -1405,6 +1320,11 @@
           "value": "down"
         },
         {
+          "name": "seatY",
+          "type": "int",
+          "value": 17
+        },
+        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -1451,11 +1371,6 @@
           "name": "name",
           "type": "string",
           "value": "wire-basket"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",

@@ -21,8 +21,10 @@ import posixpath
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
+from .paths import ART, TILESETS
+
 DEFAULT_PACKAGE = "loft_art.generators"
-OUTPUT_ROOTS = ("apps/web/public/assets/art", "maps/tilesets", "maps/conformance")
+OUTPUT_ROOTS = (ART, TILESETS, "maps/conformance")
 
 
 class RegistryError(ValueError):

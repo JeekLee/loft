@@ -247,7 +247,7 @@ def absolute_tileset_source(d):
 
 
 def embedded_tileset(d):
-    d["tilesets"][3] = {"firstgid": 83, "name": "studio", "tiles": []}
+    d["tilesets"][3] = {"firstgid": 3001, "name": "studio", "tiles": []}
 
 
 def wrong_tile_size(d):
@@ -273,13 +273,25 @@ def tile_object_with_properties(d):
 
 def studio_door_bad_slot(d):
     layer(d, "props")["objects"].append(
-        mk(40, "", gid=33 + 9, x=0, y=64, width=32, height=64,
+        mk(40, "", gid=1001 + 9, x=0, y=64, width=32, height=64,
            properties=[{"name": "slot", "type": "string", "value": "1"}])
     )  # fmt: skip
 
 
 def firstgid_overlap(d):
     d["tilesets"][1]["firstgid"] = 20
+
+
+def firstgid_no_headroom(d):
+    d["tilesets"][1]["firstgid"] = 40  # interior has 32 tiles: only 7 spare ids
+
+
+def seat_floating(d):
+    obj(d, "seat")["y"] = 99  # 6 px above the stool top
+
+
+def seat_off_furniture(d):
+    obj(d, "seat")["x"] = 112  # the cell left of the stool
 
 
 def booth_as_point(d):
@@ -367,6 +379,9 @@ BAD_CASES = {
     "tile_object_with_properties": (tile_object_with_properties, "tile-objects"),
     "studio_door_bad_slot": (studio_door_bad_slot, "tile-objects"),
     "firstgid_overlap": (firstgid_overlap, "tilesets"),
+    "firstgid_no_headroom": (firstgid_no_headroom, "tilesets"),
+    "seat_floating": (seat_floating, "seat-surface"),
+    "seat_off_furniture": (seat_off_furniture, "seat-surface"),
     "booth_as_point": (booth_as_point, "object-types"),
     "booth_rotated": (booth_rotated, "object-types"),
     "nameplate_slot_wrong_type": (nameplate_slot_wrong_type, "properties"),
@@ -548,7 +563,7 @@ def test_render_scale_and_debug(tmp_path):
 def test_render_draws_props_in_depth_order(tmp_path):
     d = copy.deepcopy(MINI)
     # a plant one tile lower, overlapping the stool: listed first, drawn last (lower bottom y)
-    plant_gid = 56 + 24
+    plant_gid = 2001 + 24
     layer(d, "props")["objects"].insert(
         0, {"gid": plant_gid, "height": 32, "id": 50, "name": "", "rotation": 0, "type": "",
             "visible": True, "width": 32, "x": 128, "y": 140}
@@ -628,7 +643,7 @@ def test_conformance_vector_matches_the_walk_model(name):
     assert {(tuple(a), tuple(b)) for a, b in vec["blockedSteps"]} == steps
     assert ["".join("#" if (x, y) in blocked else "." for x in range(m.width))
             for y in range(m.height)] == vec["rows"]  # fmt: skip
-    assert (vec["model"], vec["width"], vec["height"]) == ("loft-walk-v1", m.width, m.height)
+    assert (vec["model"], vec["width"], vec["height"]) == ("loft-walk-v2", m.width, m.height)
 
 
 def test_studio_glass_wall_blocks_only_its_steps():
@@ -645,3 +660,21 @@ def test_conformance_generator_covers_every_map(tmp_path):
     built = map_conformance.build(write_map(tmp_path, d).parent)
     vec = json.loads(built["maps/conformance/mini.walk.json"])
     assert [[2, 3], [3, 3]] in vec["blockedSteps"]
+
+
+def test_conformance_vector_lists_object_cells():
+    """v2: door/spawn/seat cells, so a loader asserts its object parsing too."""
+    vec = json.loads((MAPS / "conformance" / "floor-template.walk.json").read_text())
+    walkable = {(x, y) for y, row in enumerate(vec["rows"]) for x, c in enumerate(row) if c == "."}
+    targets = sorted(d["target"] for d in vec["doorCells"])
+    assert targets == ["elevator", "studio:1", "studio:2", "studio:3", "studio:4"]
+    for d in vec["doorCells"]:
+        assert d["cells"] and {tuple(c) for c in d["cells"]} <= walkable
+        if d["target"].startswith("studio:"):
+            assert d["slot"] == int(d["target"].split(":")[1])
+    assert vec["spawnCells"] and {tuple(c) for c in vec["spawnCells"]} <= walkable
+    for s in vec["seatCells"]:
+        x, y = s["cell"]
+        assert (x, y) not in walkable  # on the (colliding) bench
+        assert [s["point"][0] // 32, s["point"][1] // 32] == s["cell"]
+        assert s["facing"] in ("up", "down", "left", "right")

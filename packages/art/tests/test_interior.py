@@ -14,6 +14,8 @@ from loft_art import palette
 from loft_art.generators import interior as gen
 from loft_art.grid import TILE
 from loft_art.interior import tileset as ts
+from loft_art.interior.doors import PLATE_CENTER
+from loft_art.interior.floors import RUNNER_EDGE
 from loft_art.registry import discover
 
 # Pinned tile ids: maps reference these GIDs. Append-only — never edit a line.
@@ -179,10 +181,10 @@ def test_floors_walk_and_walls_block():
 
 def test_runner_edges_are_gold():
     tiles = {t.name: c for t, c in ts.GRID_TILES}
-    assert tiles["runner-top"].get(5, ts.RUNNER_EDGE) == "RUNNER_GOLD"
-    assert tiles["runner-bottom"].get(5, TILE - 1 - ts.RUNNER_EDGE) == "RUNNER_GOLD"
-    assert tiles["runner-left"].get(ts.RUNNER_EDGE, 20) == "RUNNER_GOLD"
-    assert tiles["runner-right"].get(TILE - 1 - ts.RUNNER_EDGE, 20) == "RUNNER_GOLD"
+    assert tiles["runner-top"].get(5, RUNNER_EDGE) == "RUNNER_GOLD"
+    assert tiles["runner-bottom"].get(5, TILE - 1 - RUNNER_EDGE) == "RUNNER_GOLD"
+    assert tiles["runner-left"].get(RUNNER_EDGE, 20) == "RUNNER_GOLD"
+    assert tiles["runner-right"].get(TILE - 1 - RUNNER_EDGE, 20) == "RUNNER_GOLD"
 
 
 def test_door_states_cover_occupied_locked_empty():
@@ -197,7 +199,7 @@ def test_door_states_cover_occupied_locked_empty():
 def test_occupied_plate_is_lit_and_empty_plate_is_dark():
     sprites = {t.name: t.canvas for t in ts.fixture_tiles()}
     occ, empty = sprites["studio-door-occupied"], sprites["studio-door-empty"]
-    x, y = ts.PLATE_CENTER
+    x, y = PLATE_CENTER
     assert occ.get(x, y) == "VIOLET"
     assert empty.get(x, y) not in ("VIOLET", "MINT", "AMBER", "PINK")
     locked = sprites["studio-door-locked"]
@@ -250,11 +252,18 @@ def test_fixtures_tsj_is_valid_tiled_json(outputs):
         assert p["collides"][0] == "bool"
         assert p["wallMounted"] == ("bool", True)
         assert p["footprintW"][0] == "int" and p["footprintH"][0] == "int"
-        assert p["footprintW"][1] * TILE <= tile["imagewidth"]
-        assert p["footprintH"][1] * TILE <= tile["imageheight"]
+        # fixtures sit on wall rows: the footprint is the whole sprite
+        assert p["footprintW"][1] * TILE == tile["imagewidth"], p["name"]
+        assert p["footprintH"][1] * TILE == tile["imageheight"], p["name"]
         if p["name"][1].startswith("studio-door"):
             assert p["doorState"][0] == "string"
             assert p["doorState"][1] in ("occupied", "locked", "empty")
+
+
+def test_fixture_ids_are_sequential(outputs):
+    tsj = load(outputs, ts.FIXTURES_TSJ)
+    assert [t["id"] for t in tsj["tiles"]] == list(range(len(tsj["tiles"])))
+    assert [props(t)["name"][1] for t in tsj["tiles"]] == [t.name for t in ts.fixture_tiles()]
 
 
 def test_every_fixture_png_is_listed_in_the_tileset(outputs):

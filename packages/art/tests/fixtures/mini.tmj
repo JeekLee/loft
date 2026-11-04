@@ -52,7 +52,7 @@
       "name": "props",
       "objects": [
         {
-          "gid": 66,
+          "gid": 2011,
           "height": 32,
           "id": 1,
           "name": "",
@@ -185,7 +185,7 @@
           "visible": true,
           "width": 0,
           "x": 144,
-          "y": 112
+          "y": 105
         }
       ],
       "opacity": 1,
@@ -248,15 +248,15 @@
       "source": "tilesets/interior.tsj"
     },
     {
-      "firstgid": 33,
+      "firstgid": 1001,
       "source": "tilesets/fixtures.tsj"
     },
     {
-      "firstgid": 56,
+      "firstgid": 2001,
       "source": "tilesets/lpbar.tsj"
     },
     {
-      "firstgid": 83,
+      "firstgid": 3001,
       "source": "tilesets/studio.tsj"
     }
   ],

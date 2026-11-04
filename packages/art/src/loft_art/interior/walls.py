@@ -55,8 +55,9 @@ def wainscot() -> Canvas:
     _cream(c, 0, 1)
     c.hline(0, _LAST, 2, "WOOD_8")
     c.hline(0, _LAST, 3, "WOOD_7")
-    for x in range(TILE):
-        c.vline(x, 4, 27, "WOOD_6" if (x // 8) % 2 else "WOOD_5")
+    c.rect(0, 4, _LAST, 27, "WOOD_6")  # boards on one base colour,
+    for x in range(7, TILE, 8):  # thin dark joints every 8 px (mockup)
+        c.vline(x, 4, 27, "WOOD_4")
     c.hline(0, _LAST, 28, "WOOD_4")
     c.rect(0, 29, _LAST, _LAST, "WOOD_PANEL_DARK")
     return c

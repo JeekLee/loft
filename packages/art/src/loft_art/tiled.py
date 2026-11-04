@@ -185,9 +185,9 @@ def collection_tileset(*, name: str, tsj_path: str, tiles: Sequence[SpriteTile])
             "footprintW": t.footprint_w,
             "footprintH": t.footprint_h,
             "wallMounted": t.wall_mounted,
-            "seat": t.seat_facing is not None,
         }
-        if t.seat_facing is not None:
+        if t.seat_facing is not None:  # seat properties only on seats
+            base["seat"] = True
             base["seatFacing"] = t.seat_facing
         if t.footprint_x is not None:
             base["footprintX"] = t.footprint_x
