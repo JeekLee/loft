@@ -11,7 +11,7 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
 
 ## 경로와 명령: 로컬 개발
 
-- `infra/compose.dev.yml` — 로컬용 `postgres:17`(5432, 볼륨), `livekit/livekit-server` `--dev` 모드(7880/7881/7882udp, `infra/livekit.dev.yaml` 마운트). 포트는 모두 `127.0.0.1` 에만 바인드한다(이 호스트가 운영도 돌린다, ADR-0008).
+- `infra/compose.dev.yml` — 로컬용 `postgres:17`(5432, 볼륨), `livekit/livekit-server` `--dev` 모드(7880/7881/7882udp, `infra/livekit.dev.yaml` 마운트). 포트는 모두 `127.0.0.1` 에만 바인드한다(이 호스트는 운영 이미지를 빌드·배포하는 머신이다, ADR-0012).
 - `infra/.env.example` — 자리표시자만(`LOFT_DB_URL`, `LOFT_DB_USER`, `LOFT_DB_PASSWORD`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, 주석 처리한 `LOFT_GOOGLE_CLIENT_ID`/`SECRET`, `LOFT_ADMIN_BOOTSTRAP_EMAIL`). 실제 값은 `infra/.env`(gitignore). 로컬에서 Google 값이 없거나 비면 `dev` 프로필의 자리표시자를 쓰고(`pnpm dev:server` 가 빈 값을 unset), 로그인은 `POST /api/dev/login` 으로 한다. 서버는 `compose.dev.yml` 에 없다(`pnpm dev:server` 가 `infra/.env` 를 읽어 실행).
 - 로컬 실행 (루트에서):
   - `cp infra/.env.example infra/.env`
@@ -19,12 +19,14 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
   - `corepack pnpm e2e:live` — 라이브 e2e(`infra/scripts/e2e-live.sh`): 임시 `postgres:17` 컨테이너(`127.0.0.1` 임의 포트, TCP `pg_isready` 대기, 끝나면 삭제) + 서버 jar(`e2e` 프로필, `127.0.0.1` 에만 바인드 — 개발용 로그인이 켜진 프로필이다; 서버 로그는 `LOFT_E2E_SERVER_LOGS=1`) + Vite 를 빈 포트에 띄워 `apps/web/e2e/live` 를 돌린다. `pnpm dev`·`infra/.env`·운영과 겹치지 않는다.
   - `pnpm dev` — 서버(`apps/server` 의 `SPRING_PROFILES_ACTIVE=dev ./gradlew :runnable:server:bootRun`, `dev` 프로필이 Vite WS 출처와 actuator `info,metrics` 를 연다) + 웹(`pnpm --filter @loft/web dev`), 헬스 `curl -s localhost:8080/actuator/health`
 - CI: `.github/workflows/ci.yml` — 잡 `server`(Temurin 21, `./gradlew build integrationTest`), `web`(Node 24 + pnpm 10, `pnpm install --frozen-lockfile`, protocol generate, `pnpm -r lint/typecheck/test/build`, e2e), `protocol`(`bufbuild/buf-action` lint + PR breaking 검사), `commitlint`.
-  - **지금은 꺼져 있다**(M7 이후까지, 사용자 결정, `docs/TECH_DEBT.md` TD-002): 트리거 브랜치 필터가 존재하지 않는 `mainn`. 다시 켜려면 `pull_request`·`push` 의 `branches` 를 `main` 으로 되돌린다. 잡 정의는 현재 모듈 구조에 맞춰 유지한다.
+  - **지금은 꺼져 있다**(모든 마일스톤(M6) 이후까지, 사용자 결정, `docs/TECH_DEBT.md` TD-002): 트리거 브랜치 필터가 존재하지 않는 `mainn`. 다시 켜려면 `pull_request`·`push` 의 `branches` 를 `main` 으로 되돌린다. 잡 정의는 현재 모듈 구조에 맞춰 유지한다.
 
 ## 운영 (환경은 하나, ADR-0008)
 
 - `main` = 운영 = `https://loft.jeeklee.com`, 공개(Cloudflare Access 없음). dev/staging 환경은 없다. 만들지 않는다.
-- 위치: 배포 대상은 OCI VM `prod-app-01`(ssh 별칭, aarch64, `/opt/loft`, compose 프로젝트 `loft`, pfplay 운영과 같은 VM — `/opt/pfplay`·`pfplay-prod` 는 건드리지 않는다). 공개 경로(터널)는 컷오버(M7 O4)가 `/opt/loft/state/tunnel-armed` 를 만든 뒤에만 VM 에서 뜬다. 그 전까지 공개 서비스는 집 서버의 기존 스택이다.
+- 지금 위치: 운영은 OCI VM `prod-app-01` 이다(ADR-0012, ssh 별칭, aarch64, `/opt/loft`, compose 프로젝트 `loft`). pfplay 운영과 같은 VM 이고 `/opt/pfplay`·`pfplay-prod` 는 건드리지 않는다.
+  - 공개 경로(터널)는 `/opt/loft/state/tunnel-armed` 가 있을 때만 VM 에서 뜬다. 이 마커는 컷오버 런북 `docs/runbooks/cutover-oci.md` 만 만든다. `deploy.sh --status` 의 `marker tunnel-armed: SET` 이면 컷오버가 끝난 것이다.
+  - 집 서버는 빌드·배포 머신이다. 옛 운영 스택(프로젝트 `loft`)은 컷오버 뒤 7일 동안 롤백용으로 멈춘 채 남는다(TD-012). 켜지 않는다: 커넥터와 DB 가 둘이 된다(KI-021).
 - 파일:
   - `infra/compose.prod.yml` — compose 프로젝트 `loft`: `postgres`(볼륨 `postgres-data`, 비공개), `server`(`apps/server/Dockerfile`, 비공개, 헬스 `/actuator/health`), `web`(`apps/web/Dockerfile` = nginx, `127.0.0.1:8088:80` 만), `cloudflared`(프로필 `tunnel`).
   - `apps/web/nginx.conf` — SPA 폴백, `/api/` `/oauth2/` `/login/oauth2/` `/ws`(업그레이드, 1h 타임아웃) → `server:8080`, Actuator 는 `/actuator/health` 만 공개. `/login` 자체는 SPA 화면이라 `location /login/` 를 두지 않는다(nginx 가 `/login?error` 를 `/login/` 로 301 해 서버로 보낸다). 캐시: `/assets/` 는 Vite 해시 이름이라 `immutable` 1년, **`/assets/art/`(아트·맵·아바타 매니페스트, 이름이 고정이고 내용은 바뀐다)는 `no-cache`**(ETag 재검증, 최종 리뷰 I2, R35). 고정 이름 파일을 `/assets/` 아래 새로 두면 `immutable` 을 받지 않게 같은 처리를 한다. `site.webmanifest` 는 MIME 이 없어 전용 location 에서 `application/manifest+json`. 조각 파일 `apps/web/nginx/{proxy,security-headers}.conf` 는 이미지의 `/etc/nginx/loft/` 로 들어간다.
@@ -51,21 +53,25 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
 - 검사 스크립트:
   - `bash infra/scripts/smoke.sh [base-url] [public-origin]`(기본 `http://127.0.0.1:8088`, `https://loft.jeeklee.com`) — 로그인하지 않는다(운영에 개발용 로그인이 없다). `/`·딥 링크·`/login`·`/login?error=…` 가 SPA 200, 헬스 UP, `/actuator/env`·`/metrics` 404, 익명 `/api/me` 401 JSON `COM-401`(세션 없음, `XSRF-TOKEN` 발급), 익명 `POST /api/dev/login`(CSRF 포함) 401, API 문서 없음(`/v3/api-docs` 는 nginx 가 프록시하지 않아 SPA, 서버도 운영에는 springdoc 이 없다 — OpenAPI 본문이 보이면 실패), 보안 헤더가 정확히 한 벌, 세션 없는 `/ws` 업그레이드 401(101 아님), 낯선 Origin 의 `/ws` 업그레이드 403(서버 `RealtimeOriginFilter` 가 보안 체인보다 먼저 검사하므로 세션 없이 배포된 `LOFT_WS_ALLOWED_ORIGINS` 를 확인한다), 해시된 `/assets/*.js` 는 `immutable`, `/assets/art/maps/hall-1f.json`·`/assets/art/avatar/avatar-manifest.json` 200 + `no-cache`(immutable 아님) + ETag, `/oauth2/authorization/google` 302/303 → `accounts.google.com`·`redirect_uri=<public-origin>/login/oauth2/code/google`·`LOFT_SESSION` HttpOnly·Secure·Lax, 위조한 `X-Forwarded-Host`/`Forwarded` 로도 `redirect_uri` 그대로·로그인 실패 리다이렉트는 상대 경로. http 기본 URL 에서는 터널이 붙이는 헤더(`Host`, `CF-Connecting-IP`, `X-Forwarded-Proto: https`)를 흉내 낸다. `deploy.sh` 가 배포 뒤에 돌린다. 세션이 있는 Origin 허용·거절은 통합 테스트(`RealtimeWebSocketIT`)가 맡고, nginx 의 `/ws` 업그레이드 프록시는 `check-forwarded-headers.sh` 가 맡는다(`deploy.sh` 가 배포한 웹 이미지로 둘 다 돌린다).
   - `bash infra/scripts/check-forwarded-headers.sh [web-image]` — 웹 이미지를 Node 에코·WebSocket 업스트림(`node:24-alpine`, 별칭 `server`)과 임시 네트워크에 띄워, 위조한 `Forwarded`/`X-Forwarded-*`/`Upgrade` 가 업스트림에 닿지 않는지, 그리고 `/ws` 핸드셰이크가 nginx 를 지나 **101 + 올바른 `Sec-WebSocket-Accept`** 로 끝나는지 확인한다(서버·로그인 불필요). 실행 중인 스택을 건드리지 않는다. `deploy.sh` 가 스모크 뒤에 배포한 이미지로 돌린다.
-- 머지 전 검증(터널 없이): `docker compose -f infra/compose.prod.yml --env-file <임시 env> up -d --build` → `curl -s localhost:8088/`, `/actuator/health`(UP), `/actuator/env`(404), 딥 링크(index.html), 세션 없는 `/ws` 401(=`smoke.sh`) → `down -v`. worktree 에서 `tunnel` 프로필을 켜지 않는다(운영 터널과 커넥터가 겹친다). 운영과 같은 프로젝트 이름 `loft` 와 포트 `127.0.0.1:8088` 을 쓰므로 운영이 떠 있는 호스트(지금 이 집 서버)에서는 다른 프로젝트 이름과 포트로 띄운다. `web` 포트는 `compose.prod.yml` 에 고정이라 `-p` 만으로는 충돌한다. 레포 밖 임시 디렉터리에 덮어쓰기 파일(`services: web: ports: !override ["127.0.0.1:18088:80"]`)을 두고 `docker compose -p loft-verify -f infra/compose.prod.yml -f <덮어쓰기 파일> --env-file <임시 env> up -d --build --wait` → `LOFT_SMOKE_ALLOW_PLACEHOLDER_CLIENT=1 bash infra/scripts/smoke.sh http://127.0.0.1:18088`(자리표시자 Google 값을 일부러 쓰므로) 와 `bash infra/scripts/check-forwarded-headers.sh loft-web:verify` 로 확인 → 같은 인자로 `down -v`. 임시 env 에 Google 자리표시자 값(`LOFT_GOOGLE_CLIENT_ID=verify-placeholder…`, 없으면 compose 가 멈춘다)과 `LOFT_IMAGE_TAG=verify` 를 넣어 운영 이미지 태그와 겹치지 않게 하고, 끝나면 `docker rmi loft-server:verify loft-web:verify`.
-- 상태/로그(VM): `ssh prod-app-01 'docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod ps'` / `… logs -f server`, 백업 `systemctl list-timers loft-db-backup.timer`·`journalctl -u loft-db-backup`.
+- 머지 전 검증(터널 없이): `docker compose -f infra/compose.prod.yml --env-file <임시 env> up -d --build` → `curl -s localhost:8088/`, `/actuator/health`(UP), `/actuator/env`(404), 딥 링크(index.html), 세션 없는 `/ws` 401(=`smoke.sh`) → `down -v`. worktree 에서 `tunnel` 프로필을 켜지 않는다(운영 터널과 커넥터가 겹친다). 운영과 같은 프로젝트 이름 `loft` 와 포트 `127.0.0.1:8088` 을 쓰므로 이 집 서버에는 멈춘 옛 운영 스택(프로젝트 `loft`, TD-012)이 있으므로 다른 프로젝트 이름과 포트로 띄운다. `web` 포트는 `compose.prod.yml` 에 고정이라 `-p` 만으로는 충돌한다. 레포 밖 임시 디렉터리에 덮어쓰기 파일(`services: web: ports: !override ["127.0.0.1:18088:80"]`)을 두고 `docker compose -p loft-verify -f infra/compose.prod.yml -f <덮어쓰기 파일> --env-file <임시 env> up -d --build --wait` → `LOFT_SMOKE_ALLOW_PLACEHOLDER_CLIENT=1 bash infra/scripts/smoke.sh http://127.0.0.1:18088`(자리표시자 Google 값을 일부러 쓰므로) 와 `bash infra/scripts/check-forwarded-headers.sh loft-web:verify` 로 확인 → 같은 인자로 `down -v`. 임시 env 에 Google 자리표시자 값(`LOFT_GOOGLE_CLIENT_ID=verify-placeholder…`, 없으면 compose 가 멈춘다)과 `LOFT_IMAGE_TAG=verify` 를 넣어 운영 이미지 태그와 겹치지 않게 하고, 끝나면 `docker rmi loft-server:verify loft-web:verify`.
+- 상태/로그(VM): `bash infra/scripts/deploy.sh --status`, `ssh prod-app-01 'env -u COMPOSE_PROFILES docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod ps'` / `… logs -f server`, 백업 `systemctl list-timers loft-db-backup.timer`·`journalctl -u loft-db-backup`.
+- 런북:
+  - 컷오버·호스트 롤백(집 ↔ OCI): `docs/runbooks/cutover-oci.md`. 도구는 `bash infra/scripts/cutover-db.sh plan|drill|compare|wipe-vm|run` 이다. 기본은 읽기 전용이고, 터널이 장착되면 `wipe-vm`·`run` 을 거절한다.
+  - 커넥터 확인: `bash infra/scripts/tunnel-connectors.sh [--expect home|oci|both|none]`. 맨 `cloudflared tunnel info loft` 는 이 호스트에서 다른 터널을 보여 준다(KI-020).
+  - DB 백업·복원: `docs/runbooks/db-backup-restore.md`.
 
 ## 규칙
 
 - 시크릿은 커밋하지 않는다. `.env`(gitignore) + `.env.example` 자리표시자. `[playground]`
 - 빌드, 테스트, 린트, ArchUnit 을 모두 통과해야 merge 한다(§14.2). `main` 은 곧 운영이다. CI 가 꺼져 있는 동안(TD-002)은 로컬 검증(`cd apps/server && ./gradlew build integrationTest`, 루트 `corepack pnpm lint`·`typecheck`·`test`·`build`)과 리뷰로 막는다. CI 를 다시 켜면 CI 통과가 merge 조건이다.
-- 이미지는 **arm64** 로 빌드하고 **커밋 SHA 태그**로 배포한다. 이유: 대상 호스트(집 서버, 이후 OCI VM)가 ARM64 이고, SHA 태그라야 무엇이 떠 있는지 추적·롤백할 수 있다. 지금은 호스트에서 빌드, M7 에서 GitHub Actions 로 옮긴다.
+- 이미지는 **arm64** 로 빌드하고 **커밋 SHA 태그**로 배포한다. 이유: 대상 호스트(OCI VM)와 빌드하는 집 서버가 ARM64 이고, SHA 태그라야 무엇이 떠 있는지 추적·롤백할 수 있다. 지금은 집 서버에서 빌드해 ssh 로 보낸다(R6). 레지스트리·CI 빌드는 TD-002·TD-010.
 - 웹과 WebSocket 은 **Cloudflare 터널**로 노출한다. 호스트 포트는 `127.0.0.1` 에만 바인드한다. **LiveKit 만** 공인 IP 로 직접 노출한다(UDP + TURN/TLS, M7).
 - 서버는 nginx 뒤에서 `SERVER_FORWARD_HEADERS_STRATEGY=framework` 로 X-Forwarded-* 를 믿는다. 서버 포트를 nginx 말고 다른 곳에 열지 않는다.
 
-## 이후: OCI (M7, §10.5)
+## OCI (M7, §10.5)
 
 - 기존 OCI 환경: `prod-app-01`(2 OCPU / 16GB), Ubuntu 24.04 ARM64, Docker Compose. 무료 한도(Always Free) 안에서 운영한다. `dev-app-01` 은 쓰지 않는다(환경은 하나).
-- `prod-app-01` 에는 pfplay 운영 서버가 같이 돈다. 처음에는 같이 두고 모니터링한다.
+- `prod-app-01` 에는 pfplay 운영 서버가 같이 돈다. 처음에는 같이 두고 모니터링한다. DNS(`lk.`, `turn.` A 레코드)는 사람이 Cloudflare 대시보드에서 고친다(TD-011).
 - 업로드 버킷: `loft-uploads-prod` 하나. 브라우저가 서명된 URL 로 OCI Object Storage(S3 호환)에 직접 올린다. 버킷은 있고(비공개, Standard) 접근 권한은 아직 없다(M5 진입 항목, R7).
 - OCI 기반 자원은 `infra/oci/`(README 에 목록·포트 이유·되돌리기·Always Free 근거). 이 호스트에서 `bash infra/oci/status.sh`(읽기 전용), `bash infra/oci/apply.sh`(멱등, 이름으로 OCID 를 찾는다). 테넌시 `j3kkun`, 리전 `ap-chuncheon-1`, 구획 `prod`(VM·버킷·IP)·`shared`(VCN·NSG), 네임스페이스 `ax4yxkqaarae`.
   - 고정 공인 IP `prod-app-ip-01` = `140.245.68.250`(`~/.ssh/config` 의 `prod-app-01`). LiveKit DNS(`lk.`, `turn.loft.jeeklee.com`, DNS only)는 이 IP 로.

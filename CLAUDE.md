@@ -4,7 +4,7 @@
 
 - 설계: `docs/superpowers/specs/2026-11-04-loft-design.md` (규칙은 §14)
 - 로드맵: `docs/superpowers/plans/2026-11-04-loft-roadmap.md`, 마일스톤 계획: `docs/superpowers/plans/`
-- 결정 기록: `docs/adr/`, 함정: `docs/KNOWN_ISSUES.md`, 부채: `docs/TECH_DEBT.md`, BC 관계: `docs/CONTEXT_MAP.md`, 용어: `docs/NAMING.md`
+- 결정 기록: `docs/adr/`, 런북: `docs/runbooks/`, 함정: `docs/KNOWN_ISSUES.md`, 부채: `docs/TECH_DEBT.md`, BC 관계: `docs/CONTEXT_MAP.md`, 용어: `docs/NAMING.md`
 
 ## 레포 지도
 
@@ -27,7 +27,8 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 - 서버: `cd apps/server && ./gradlew build`
 - 로컬 실행: `pnpm dev:infra` 다음 `pnpm dev`
 - 라이브 e2e(진짜 서버 + 임시 PostgreSQL + Playwright): `corepack pnpm e2e:live`
-- 배포(환경은 하나, `main` = https://loft.jeeklee.com, ADR-0008): 메인 체크아웃의 깨끗한 `main` 에서 `corepack pnpm run deploy` — 이 호스트에서 이미지를 빌드해 OCI VM `prod-app-01` 의 `/opt/loft` 로 보내 띄운다(`loft-infra` 스킬)
+- 배포(환경은 하나, `main` = https://loft.jeeklee.com, ADR-0008): 메인 체크아웃의 깨끗한 `main` 에서 `corepack pnpm run deploy` — 이 호스트에서 이미지를 빌드해 OCI VM `prod-app-01` 의 `/opt/loft` 로 보내 띄운다(ADR-0012, `loft-infra` 스킬). 상태 `bash infra/scripts/deploy.sh --status`, 코드 롤백 `deploy.sh --rollback <sha>`
+- 런북: 컷오버·호스트 롤백 `docs/runbooks/cutover-oci.md`, DB 백업·복원 `docs/runbooks/db-backup-restore.md`
 
 ## 작업 흐름
 
@@ -35,7 +36,7 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 - 워커는 자기 브랜치에 커밋만 한다. push, PR, merge 는 하지 않는다.
 - 코디네이터가 브랜치를 `origin/main` 위로 rebase → PR → rebase merge(`gh pr merge --rebase`) → 메인 체크아웃을 `git pull --ff-only` 로 fast-forward 한다. `git reset --hard origin/main` 금지.
 - 커밋 메시지는 Conventional Commits(commitlint 로 강제).
-- 빌드, 테스트, 린트, ArchUnit 을 모두 통과해야 merge 한다. CI 는 M7 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 지금은 로컬 검증(`cd apps/server && ./gradlew build integrationTest`, 루트 `corepack pnpm lint`·`typecheck`·`test`·`build`)과 리뷰로 막는다.
+- 빌드, 테스트, 린트, ArchUnit 을 모두 통과해야 merge 한다. CI 는 모든 마일스톤(M6) 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 지금은 로컬 검증(`cd apps/server && ./gradlew build integrationTest`, 루트 `corepack pnpm lint`·`typecheck`·`test`·`build`)과 리뷰로 막는다.
 - 설계 문서와 `docs/superpowers/specs/assets/` 에 없는 UI 변경은 **먼저 묻고**, 반영 후 문서를 갱신한다.
 - 규칙은 가능한 한 도구(컴파일, 린트, ArchUnit, 커밋 훅, CI)로 강제한다. 문서로만 있는 규칙은 지켜지지 않는다.
 

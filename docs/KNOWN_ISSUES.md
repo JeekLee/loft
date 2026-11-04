@@ -208,3 +208,22 @@
 - 원인: `network_mode: host` 라 LiveKit 이 Docker 브리지(pfplay 네트워크 포함)까지 보므로, 후보를 실제 NIC 하나로 좁혔다. TURN 릴레이 포트(기본 30000–40000)도 일부러 열지 않았다: 릴레이 상대가 같은 호스트의 SFU 라서다. LiveKit 을 다른 호스트로 떼어 내면 이 전제가 깨진다.
 - 같은 전제: `turn.deny_peer_cidrs` 는 고정 IP `140.245.68.250` 하나만 릴레이 상대로 남긴다. 고정 IP 가 바뀌면 릴레이가 모두 거절된다(UDP 가 막힌 사용자만 음성이 안 된다).
 - 피하는 법: 고정 IP 가 바뀌면 `livekit.yaml` 주석의 명령으로 목록을 다시 만든다. VM 이 바뀌면 `ip -br link` 로 NIC 이름을 확인해 `includes` 를 고치고 `bash infra/scripts/livekit-smoke.sh` 로 UDP·TURN 을 다시 확인한다. SFU 와 TURN 을 다른 호스트로 나누면 릴레이 범위를 NSG 에 연다.
+
+### KI-022: 이 호스트에서 `cloudflared tunnel info loft` 는 다른 터널을 보여 준다 (M7)
+
+- 상태: Open
+- 영역: infra
+- 근거 파일: `~/.cloudflared/config.yml`(`tunnel:` 이 다른 터널 `spark`), `infra/scripts/tunnel-connectors.sh`, `infra/cloudflared/loft.yml`
+- 증상: `cloudflared tunnel info loft` 가 이름 `spark` 인 터널과 그 커넥터를 출력한다. 컷오버 중 "커넥터가 OCI 하나만 남았는지" 이것으로 보면 엉뚱한 터널을 확인하게 된다.
+- 원인: cloudflared 는 기본 설정 파일 `~/.cloudflared/config.yml` 을 읽고, 그 안의 `tunnel:` 이 명령줄의 터널 이름보다 앞선다.
+- 피하는 법: `bash infra/scripts/tunnel-connectors.sh` 를 쓴다. 이 스크립트는 `cloudflared --config /dev/null tunnel info <id>` 로 부르고, id 는 `infra/cloudflared/loft.yml` 에서 읽는다. 답한 터널 id 가 다르면 실패한다. 손으로 칠 때도 `--config /dev/null` 을 붙인다.
+
+### KI-023: 한 터널에 커넥터가 둘이면 요청이 두 호스트로 갈린다 (M7)
+
+- 상태: Open
+- 영역: infra
+- 근거 파일: `infra/compose.prod.yml`(`cloudflared`, 프로필 `tunnel`), `infra/scripts/deploy.sh`(마커 `/opt/loft/state/tunnel-armed`), `docs/runbooks/cutover-oci.md`
+- 증상: 같은 자격 증명으로 cloudflared 를 두 곳(집 서버와 VM, 또는 worktree)에서 띄우면 Cloudflare 가 `loft.jeeklee.com` 요청을 두 커넥터에 나눈다. 두 곳 모두 서버와 DB 가 살아 있으면 가입·세션·쓰기가 두 DB 로 갈라지고, 사용자는 요청마다 로그인됐다 안 됐다 한다. 갈라진 데이터는 합칠 수 없다.
+- 원인: 터널은 커넥터를 같은 출처의 복제본으로 보고 고르지 않는다. 어느 커넥터 뒤에 어느 DB 가 있는지 모른다.
+- 피하는 법: 운영 cloudflared 는 VM 에서만, `tunnel-armed` 마커가 있을 때만 뜬다(R2). `deploy.sh` 는 마커를 만들지 않고, 마커가 없으면 떠 있는 cloudflared 를 지운다. worktree 나 집 서버에서 `--profile tunnel` 을 켜지 않는다. 커넥터를 옮길 때(컷오버, 롤백)는 한쪽 서버를 먼저 멈춰서 겹치는 동안 쓰기를 받는 쪽이 하나뿐이게 한다. 확인은 `tunnel-connectors.sh --expect oci`.
+

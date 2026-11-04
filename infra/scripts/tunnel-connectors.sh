@@ -10,7 +10,7 @@
 #
 # Needs ~/.cloudflared/cert.pem (the tunnel login cert; TUNNEL_ORIGIN_CERT overrides). Runs
 # `cloudflared --config /dev/null tunnel info <id>`: without `--config /dev/null` a ~/.cloudflared/config.yml
-# with another `tunnel:` wins over the argument and you see the wrong tunnel (KI-016).
+# with another `tunnel:` wins over the argument and you see the wrong tunnel (KI-020).
 # Environment: LOFT_HOME_EGRESS_IP (default 1.214.201.178), LOFT_OCI_IP (default 140.245.68.250).
 set -euo pipefail
 

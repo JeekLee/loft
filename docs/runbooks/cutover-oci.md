@@ -2,7 +2,7 @@
 
 운영(`https://loft.jeeklee.com`)을 집 서버의 compose 프로젝트 `loft` 에서 OCI VM `prod-app-01` 의 `/opt/loft`(같은 프로젝트 이름 `loft`)로 옮긴다. 결정은 ADR-0012, 터널 장착 규칙은 Ruling R2(`/opt/loft/state/tunnel-armed`), 이미지 배송은 R6.
 
-**한 가지 원칙**: 한 터널(`loft`)에 커넥터가 둘이면 Cloudflare 가 요청을 둘에 나눈다. 두 호스트에 **서버가 동시에 떠 있으면** 쓰기가 두 DB 로 갈라지고 합칠 수 없다(KI-017). 그래서 순서는 "집 서버를 멈춘다 → DB 를 옮긴다 → OCI 커넥터를 켠다 → 집 커넥터를 끈다"이고, 커넥터 둘이 겹치는 동안 집 쪽에는 서버가 없다.
+**한 가지 원칙**: 한 터널(`loft`)에 커넥터가 둘이면 Cloudflare 가 요청을 둘에 나눈다. 두 호스트에 **서버가 동시에 떠 있으면** 쓰기가 두 DB 로 갈라지고 합칠 수 없다(KI-021). 그래서 순서는 "집 서버를 멈춘다 → DB 를 옮긴다 → OCI 커넥터를 켠다 → 집 커넥터를 끈다"이고, 커넥터 둘이 겹치는 동안 집 쪽에는 서버가 없다.
 
 모든 명령은 **집 서버의 메인 체크아웃**에서 실행한다(worktree 아님). 단계마다 `확인` 이 통과해야 다음으로 간다. `실패하면` 줄이 그 단계에서 할 일이다.
 
@@ -18,7 +18,7 @@ log=~/loft-cutover/timeline.txt; install -d -m 0700 ~/loft-cutover
 도구:
 
 - `bash infra/scripts/cutover-db.sh plan|drill|compare|wipe-vm --yes|run --yes`: DB 를 옮기고 테이블마다 행 수를 비교한다. 기본은 읽기 전용(`plan`)이다. `/opt/loft/state/tunnel-armed` 가 있으면 `wipe-vm`·`run` 을 거절한다.
-- `bash infra/scripts/tunnel-connectors.sh [--expect home|oci|both|none] [--wait 초]`: 터널 `loft` 의 커넥터와 출발 IP(집 `1.214.201.178`, OCI `140.245.68.250`)를 보여 준다(읽기 전용). `cloudflared tunnel info loft` 를 그냥 치지 않는다: 이 호스트의 `~/.cloudflared/config.yml` 이 다른 터널(`spark`)을 가리켜 그 터널이 나온다(KI-016). 스크립트는 `--config /dev/null` 과 `infra/cloudflared/loft.yml` 의 터널 id 를 쓴다.
+- `bash infra/scripts/tunnel-connectors.sh [--expect home|oci|both|none] [--wait 초]`: 터널 `loft` 의 커넥터와 출발 IP(집 `1.214.201.178`, OCI `140.245.68.250`)를 보여 준다(읽기 전용). `cloudflared tunnel info loft` 를 그냥 치지 않는다: 이 호스트의 `~/.cloudflared/config.yml` 이 다른 터널(`spark`)을 가리켜 그 터널이 나온다(KI-020). 스크립트는 `--config /dev/null` 과 `infra/cloudflared/loft.yml` 의 터널 id 를 쓴다.
 
 예상 중단 시간: 1단계부터 5단계 통과까지 **10분 안팎**. DB 는 수 MB 라 덤프·배송·복원이 1분 안쪽이고, 나머지는 서버 기동(약 1분)과 확인이다.
 
@@ -66,10 +66,11 @@ corepack pnpm run deploy
 
 ```sh
 df -h ~ ; ssh prod-app-01 'df -h /opt/loft /var/lib/docker'
+bash infra/scripts/deploy.sh --status
 bash infra/scripts/cutover-db.sh plan
 ```
 
-- 확인: 양쪽 모두 여유가 DB 크기(`home DB size`)의 10배 이상이다. `VM postgres runs with the same user/password/db as home (hash)`. 행 수 비교는 이 시점에 MISMATCH 가 정상이다(VM 은 빈 DB).
+- 확인: `--status` 가 `running tag` = 0.4 의 SHA, `marker tunnel-armed: absent` 를 보인다. 양쪽 모두 여유가 DB 크기(`home DB size`)의 10배 이상이다. `VM postgres runs with the same user/password/db as home (hash)`. 행 수 비교는 이 시점에 MISMATCH 가 정상이다(VM 은 빈 DB).
 - 실패하면: 해시가 다르면 0.2 로 돌아간다. 공간이 모자라면 오래된 이미지(`docker image ls 'loft-*'`)를 정리한다. pfplay 이미지는 건드리지 않는다.
 
 0.6 덤프 훈련: 집 DB 를 덤프해 임시 컨테이너(네트워크 없음)에 복원하고 비교한다. 집 DB 는 읽기만 하고 VM 은 건드리지 않는다.
@@ -212,7 +213,7 @@ docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}} {{.State.Status}
 - 확인: 네 컨테이너 모두 `unless-stopped exited` 다. 재부팅이나 Docker 재시작 때 `unless-stopped` 는 **멈춘 상태로 남는다**(Docker 문서의 동작). 직접 멈춘 컨테이너는 다시 켜지 않는다. 이 호스트에는 loft 스택을 띄우는 systemd 유닛이나 cron 이 없다(2026-11-04 확인: `systemctl list-unit-files | grep loft`, `crontab -l` 모두 비어 있음). 재부팅으로 직접 시험하지는 않았다.
 - 주의: 메인 체크아웃에서 `$hdc up` 이나 `start` 를 치지 않는다. `corepack pnpm run deploy` 는 이제 VM 으로만 배포하므로 집 스택을 켜지 않는다.
 
-6.2 집 스택 제거 예정일: 컷오버 + 7일. `docs/TECH_DEBT.md` TD-011 에 날짜를 적는다. 그날 할 일:
+6.2 집 스택 제거 예정일: 컷오버 + 7일. `docs/TECH_DEBT.md` TD-012 에 날짜를 적는다. 그날 할 일:
 
 ```sh
 $hdc start postgres
@@ -228,7 +229,7 @@ $hdc down && docker volume rm loft_postgres-data
 ssh prod-app-01 'systemctl list-timers loft-db-backup.timer --no-pager; sudo systemctl start loft-db-backup.service; journalctl -u loft-db-backup -n 5 --no-pager -o cat'
 ```
 
-- 확인: `NEXT` 가 다음 18:30 UTC 근처이고, 로그 끝에 `uploaded oci://loft-backups-prod@ax4yxkqaarae/postgres/loft-<UTC>.dump.zst` 가 나온다.
+- 확인(또는 `bash infra/scripts/deploy.sh --status` 의 `== backup`): `NEXT` 가 다음 18:30 UTC 근처이고, 로그 끝에 `uploaded oci://loft-backups-prod@ax4yxkqaarae/postgres/loft-<UTC>.dump.zst` 가 나온다.
 - 실패하면: `docs/runbooks/db-backup-restore.md` 를 보고, 권한 문제(404)면 KI-015 를 본다.
 
 6.4 평소 배포 경로가 장착된 상태에서 동작하는지 본다(멱등: 이미지가 이미 있어 배송하지 않는다).
@@ -242,6 +243,8 @@ corepack pnpm run deploy
 6.5 `bash infra/scripts/cutover-db.sh plan` 이 `armed: wipe-vm/run will refuse` 를 보이는지 확인한다. 이제부터 VM DB 가 운영 DB 다.
 
 ## 롤백
+
+이 절은 **호스트**를 되돌린다(OCI → 집). 같은 VM 에서 **코드**만 이전 버전으로 되돌릴 때는 `bash infra/scripts/deploy.sh --rollback <sha>` 를 쓴다(R9, 최근 3 SHA, `--status` 가 목록을 보여 준다). 마커와 DB 는 그대로다.
 
 ### A. 컷오버 중 (5단계 전에 실패)
 
