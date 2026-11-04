@@ -1,6 +1,6 @@
 # ADR-0005: 음성 전용, LiveKit 직접 호스팅
 
-- Status: Accepted (2026-11-04). 갱신: ADR-0012(2026-11-05) — 운영은 이제 OCI `prod-app-01` 이다. LiveKit 은 고정 IP `140.245.68.250` 에서 Caddy L4 뒤에 있다(`lk.loft.jeeklee.com` 시그널링, `turn.loft.jeeklee.com` TURN/TLS). 갱신: ADR-0013(2026-11-05, M3) — 구독 권한은 서버가 아니라 **발화자 브라우저**가 SFU 에 건다(발행자 쪽 구독 권한, 서버가 계산한 대칭 듣기 집합대로). 서버의 LiveKit 일은 토큰 발급과 탈퇴 시 참가자 제거뿐이다.
+- Status: Accepted (2026-11-04). 갱신: ADR-0012(2026-11-05) — 운영은 이제 OCI `prod-app-01` 이다. LiveKit 은 고정 IP `140.245.68.250` 에서 Caddy L4 뒤에 있다(`lk.loft.jeeklee.com` 시그널링, `turn.loft.jeeklee.com` TURN/TLS). 갱신: ADR-0014(2026-11-05, M3) — 구독 권한은 서버가 아니라 **발화자 브라우저**가 SFU 에 건다(발행자 쪽 구독 권한, 서버가 계산한 대칭 듣기 집합대로). 서버의 LiveKit 일은 토큰 발급과 탈퇴 시 참가자 제거뿐이다.
 - 근거: 설계 문서 §3, §4.1, §7, §10.4, §10.5
 
 ## Context
