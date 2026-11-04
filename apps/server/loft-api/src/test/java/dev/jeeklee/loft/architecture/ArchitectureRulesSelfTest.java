@@ -16,7 +16,13 @@ import dev.jeeklee.loft.archfixture.playback.application.QueueUsesStudio;
 import dev.jeeklee.loft.archfixture.playback.infrastructure.QueueRow;
 import dev.jeeklee.loft.archfixture.protocol.FixtureMessage;
 import dev.jeeklee.loft.archfixture.shared.FixtureShared;
+import dev.jeeklee.loft.archfixture.shared.FixtureSharedError;
 import dev.jeeklee.loft.archfixture.shared.SharedLeaksIntoStudio;
+import dev.jeeklee.loft.archfixture.shared.SharedUsesJackson;
+import dev.jeeklee.loft.archfixture.shared.SharedUsesJpa;
+import dev.jeeklee.loft.archfixture.shared.SharedUsesProtocol;
+import dev.jeeklee.loft.archfixture.shared.SharedUsesSpring;
+import dev.jeeklee.loft.archfixture.shared.SharedUsesWiring;
 import dev.jeeklee.loft.archfixture.studio.application.StudioCallsWiring;
 import dev.jeeklee.loft.archfixture.studio.application.StudioUsesProtocol;
 import dev.jeeklee.loft.archfixture.studio.application.StudioUsesRoot;
@@ -114,6 +120,64 @@ class ArchitectureRulesSelfTest {
             EvaluationResult result = evaluate(RULES.bcSlicesRespectContextMap(), FixtureWiring.class);
 
             assertThat(result.hasViolation()).isFalse();
+        }
+    }
+
+    @Nested
+    class SharedKernelIsIndependent {
+
+        @Test
+        void flagsSharedDependingOnABoundedContext() {
+            assertFlags(SharedLeaksIntoStudio.class, "StudioId", StudioId.class);
+        }
+
+        @Test
+        void flagsSharedDependingOnTheCompositionRoot() {
+            assertFlags(SharedUsesWiring.class, "FixtureWiring", FixtureWiring.class);
+        }
+
+        @Test
+        void flagsSharedDependingOnGeneratedProtocol() {
+            assertFlags(SharedUsesProtocol.class, "FixtureMessage", FixtureMessage.class);
+        }
+
+        @Test
+        void flagsSpringEvenTheStereotype() {
+            assertFlags(SharedUsesSpring.class, "org.springframework.stereotype.Service");
+        }
+
+        @Test
+        void flagsJpa() {
+            assertFlags(SharedUsesJpa.class, "jakarta.persistence.Embeddable");
+        }
+
+        @Test
+        void flagsJackson() {
+            assertFlags(SharedUsesJackson.class, "com.fasterxml.jackson.annotation.JsonProperty");
+        }
+
+        @Test
+        void allowsSharedTypesUsingEachOtherAndTheJdk() {
+            assertThat(evaluate(RULES.sharedKernelIsIndependent(), FixtureShared.class, FixtureSharedError.class)
+                            .hasViolation())
+                    .isFalse();
+        }
+
+        @Test
+        void ignoresBoundedContextsDependingOnShared() {
+            assertThat(evaluate(RULES.sharedKernelIsIndependent(), QueueUsesStudio.class, FixtureShared.class)
+                            .hasViolation())
+                    .isFalse();
+        }
+
+        private void assertFlags(Class<?> fixture, String target, Class<?>... others) {
+            Class<?>[] types = new Class<?>[others.length + 1];
+            types[0] = fixture;
+            System.arraycopy(others, 0, types, 1, others.length);
+            EvaluationResult result = evaluate(RULES.sharedKernelIsIndependent(), types);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains(target);
         }
     }
 

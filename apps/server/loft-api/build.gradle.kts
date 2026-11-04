@@ -6,6 +6,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":loft-shared-kernel"))
     implementation(project(":loft-app"))
     implementation(project(":loft-domain"))
     runtimeOnly(project(":loft-infra"))

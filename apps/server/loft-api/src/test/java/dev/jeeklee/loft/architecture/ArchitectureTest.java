@@ -48,6 +48,33 @@ class ArchitectureTest {
     }
 
     @Test
+    void sharedKernelIsIndependent() {
+        ArchitectureRules.SHARED_KERNEL_IS_INDEPENDENT.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void importsTheSharedKernelModule() {
+        // The shared kernel lives in its own module; make sure its classes are on the test classpath and imported,
+        // otherwise SHARED_KERNEL_IS_INDEPENDENT would pass vacuously.
+        assertThat(PRODUCTION_CLASSES.contain("dev.jeeklee.loft.shared.exception.AbstractException"))
+                .isTrue();
+    }
+
+    @Test
+    void sharedPackageLivesOnlyInTheSharedKernelModule() {
+        // A dev.jeeklee.loft.shared class compiled in a layer module would dodge the shared kernel's Gradle guard.
+        assertThat(PRODUCTION_CLASSES.stream()
+                        .filter(c -> c.getPackageName().startsWith(ArchitectureRules.ROOT_PACKAGE + ".shared"))
+                        .filter(c -> !c.getSource()
+                                .map(source -> source.getUri().toString())
+                                .orElse("")
+                                .contains("/loft-shared-kernel/"))
+                        .map(JavaClass::getName))
+                .as("shared classes outside apps/server/loft-shared-kernel")
+                .isEmpty();
+    }
+
+    @Test
     void domainIsFrameworkFree() {
         ArchitectureRules.DOMAIN_IS_FRAMEWORK_FREE.check(PRODUCTION_CLASSES);
     }

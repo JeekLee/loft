@@ -38,8 +38,16 @@ BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
-- `dev.jeeklee.loft.shared..` 는 BC 가 아니며 모든 BC 가 의존할 수 있다. `shared` 는 어떤 BC 에도 의존하지 않는다.
+- `dev.jeeklee.loft.shared..` 는 BC 가 아니며 모든 BC 가 의존할 수 있다. 아래 "공유 커널" 절을 본다.
 - BC 간 호출은 호출하는 쪽 BC 가 자기 용어로 정의한 포트를 통한다. 애그리거트 간 참조는 ID 값 객체로만 한다(BC 를 넘는 FK 없음).
+
+## 공유 커널 (`shared`)
+
+- 위치: Gradle 모듈 `apps/server/loft-shared-kernel`, 패키지 `dev.jeeklee.loft.shared..`. 레이어 모듈(`loft-domain`, `loft-app`, `loft-api`, `loft-infra`) 안에는 `shared` 코드를 두지 않는다.
+- 담는 것: BC 를 가로지르는 원시 타입만 — 에러 모델(`shared.exception`: `ErrorCode`, `ErrorType`, `AbstractException` 과 6개 하위 예외, `ExceptionCreator`, `CommonErrorCode`), ID·값 객체 기반 타입. 비즈니스 로직은 두지 않는다.
+- 의존할 수 있는 것: JDK(와 컴파일 시 Lombok)뿐. 어떤 BC 에도, `api`·`protocol` 에도, Spring·Jakarta·Jackson 에도 의존하지 않는다.
+- 의존할 수 있는 쪽: 모든 BC 와 `api`.
+- 강제: Gradle 컨벤션 `loft.shared-kernel`(프레임워크 제외, loft 모듈 의존 금지), `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 와 `BC_SLICES_RESPECT_CONTEXT_MAP`, 레이어 모듈에 `shared` 클래스가 생기면 `ArchitectureTest.sharedPackageLivesOnlyInTheSharedKernelModule`.
 
 ## BC 가 아닌 최상위 패키지
 

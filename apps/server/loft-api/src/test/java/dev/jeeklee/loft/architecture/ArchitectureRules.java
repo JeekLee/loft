@@ -39,8 +39,16 @@ public final class ArchitectureRules {
 
     public static final String ROOT_PACKAGE = "dev.jeeklee.loft";
 
-    /** The shared kernel: every BC may depend on it, it depends on no BC. */
+    /**
+     * The shared kernel ({@code loft-shared-kernel} module): every BC may depend on it, it depends on no BC, no
+     * non-BC package and no framework.
+     */
     static final String SHARED = "shared";
+
+    /** Framework packages the shared kernel must not touch (its module is JDK + Lombok only). */
+    private static final String[] SHARED_KERNEL_FORBIDDEN_FRAMEWORKS = {
+        "org.springframework..", "jakarta..", "javax.persistence..", "com.fasterxml.jackson.."
+    };
 
     private static final String ENUMERATED = "jakarta.persistence.Enumerated";
     private static final String TRANSIENT = "jakarta.persistence.Transient";
@@ -96,10 +104,17 @@ public final class ArchitectureRules {
     /** Every class under the root is in one of the 8 BCs, {@code shared}, {@code api} or {@code protocol}. */
     public static final ArchRule TOP_LEVEL_PACKAGES_ARE_KNOWN = PRODUCTION.topLevelPackagesAreKnown();
 
+    /**
+     * The shared kernel depends only on itself and the JDK: no BC, no {@code api}/{@code protocol} or other
+     * top-level package, no Spring, Jakarta or Jackson.
+     */
+    public static final ArchRule SHARED_KERNEL_IS_INDEPENDENT = PRODUCTION.sharedKernelIsIndependent();
+
     private ArchitectureRules() {}
 
     public record RuleSet(
             ArchRule bcSlicesRespectContextMap,
+            ArchRule sharedKernelIsIndependent,
             ArchRule domainIsFrameworkFree,
             ArchRule enumsPersistedAsString,
             ArchRule applicationDoesNotDependOnInfrastructure,
@@ -108,6 +123,7 @@ public final class ArchitectureRules {
     public static RuleSet forRoot(String rootPackage) {
         return new RuleSet(
                 bcSlicesRespectContextMap(rootPackage),
+                sharedKernelIsIndependent(rootPackage),
                 domainIsFrameworkFree(rootPackage),
                 enumsPersistedAsString(rootPackage),
                 applicationDoesNotDependOnInfrastructure(rootPackage),
@@ -120,6 +136,27 @@ public final class ArchitectureRules {
                 .should(respectContextMap(root))
                 .allowEmptyShould(true)
                 .because("BC dependencies must follow docs/CONTEXT_MAP.md");
+    }
+
+    private static ArchRule sharedKernelIsIndependent(String root) {
+        String shared = root + "." + SHARED + "..";
+        ArchRule noLoftOutsideShared = noClasses()
+                .that()
+                .resideInAPackage(shared)
+                .should()
+                .dependOnClassesThat(resideInAPackage(root + "..").and(not(resideInAPackage(shared))))
+                .as("shared kernel classes should not depend on any BC, api, protocol or other package under " + root);
+        ArchRule noFramework = noClasses()
+                .that()
+                .resideInAPackage(shared)
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(SHARED_KERNEL_FORBIDDEN_FRAMEWORKS);
+        return CompositeArchRule.of(noLoftOutsideShared)
+                .and(noFramework)
+                .allowEmptyShould(true)
+                .because("the shared kernel holds cross-BC primitives only and depends on nothing but the JDK"
+                        + " (ADR-0001)");
     }
 
     private static ArchRule domainIsFrameworkFree(String root) {
