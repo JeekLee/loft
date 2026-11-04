@@ -12,9 +12,14 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Same routes as nginx (apps/web/nginx.conf). No changeOrigin: the server must see the browser's
+    // Host (localhost:5173) so the OAuth redirect_uri, post-login redirects and the session cookie
+    // all point at this page, as they point at loft.jeeklee.com in production.
     proxy: {
-      "/api": { target: backend, changeOrigin: true },
-      "/ws": { target: backend, ws: true, changeOrigin: true },
+      "/api/": { target: backend },
+      "/oauth2/": { target: backend },
+      "/login/": { target: backend },
+      "/ws": { target: backend, ws: true },
     },
   },
   test: {
