@@ -22,25 +22,30 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
 ## 구조
 
-- 레이어 모듈 4개 + 공유 커널 모듈 1개: `domain` ← `app` ← `api`, `infra` 는 `app` 포트를 구현하는 말단. 네 모듈 모두 `shared-kernel` 에 의존한다. 방향 역행은 컴파일 단계에서 막는다(모듈별 허용 의존성 고정). `[playground ADR-02]`
+- BC 마다 레이어 모듈 4개 + 공통 모듈(ADR-0011, Connectors 패턴). 방향 역행과 BC 경계 위반은 Gradle 이 설정 단계에서 막는다(`loft.module-boundaries`), 클래스패스 금지는 `loft.layer-exclusions`. `[playground ADR-02]` `[Connectors]`
 
-  | 모듈 | 무엇 | 허용 의존성 | 컨벤션 플러그인 |
+  | 모듈(Gradle 경로) | 무엇 | 허용 의존성 | 컨벤션 플러그인 |
   |---|---|---|---|
-  | `shared-kernel` | 모든 BC 가 쓰는 원시 타입(`dev.jeeklee.loft.shared..`) | JDK, Lombok, JSpecify(널 어노테이션, `loft.java-conventions` 가 모든 모듈에 넣는다) 뿐. loft 모듈 금지 | `loft.shared-kernel` |
-  | `domain` | 순수 도메인 모델 | `shared-kernel`(`api`), JDK, Lombok, `spring-context` | `loft.domain` |
-  | `app` | 유스케이스, 포트 | `domain`, `shared-kernel`(`api`), `spring-context`, `spring-tx`, Lombok | `loft.app` |
-  | `api` | 웹·WebSocket 진입점, 부팅 | `app`, `domain`, `shared-kernel`, Spring Boot. `infra` 는 `runtimeOnly` | `loft.api` |
-  | `infra` | 포트 구현(JPA, 외부 연동) | `app`, `domain`, `shared-kernel`, JPA, Flyway | `loft.infra` |
+  | `:shared-kernel` | 모든 BC 가 쓰는 원시 타입(`com.jeeklee.loft.shared..`) | JDK, Lombok, JSpecify(널 어노테이션, `loft.java-conventions` 가 모든 모듈에 넣는다) 뿐. loft 모듈 금지 | `loft.shared-kernel` |
+  | `:setting:database` | JPA·Flyway 의존성 묶음 + 모든 Flyway 마이그레이션 | starter-data-jpa, flyway(`api`), PostgreSQL 드라이버(`runtimeOnly`). loft 모듈 금지 | `loft.setting` |
+  | `:protocol` | `packages/protocol/proto` 생성 코드(`com.jeeklee.loft.protocol.v1`) | protobuf-java. `runnable:server` 만 의존 | (모듈 빌드 파일) |
+  | `:<bc>:<bc>-domain` | 순수 도메인 모델 | `shared-kernel`(`api`), JDK, Lombok, `spring-context` | `loft.domain` |
+  | `:<bc>:<bc>-app` | 유스케이스, 포트(`repository`, `dao`, `port`) | 자기 `-domain`·`shared-kernel`(`api`), `spring-context`, `spring-tx`, Lombok | `loft.app` |
+  | `:<bc>:<bc>-infra` | 포트 구현(JPA, 외부 연동) | 자기 `-app`·`-domain`, `shared-kernel`, `setting:*`, CONTEXT_MAP 이 허용한 BC 의 `-app` | `loft.infra` |
+  | `:<bc>:<bc>-api` | BC 의 웹 진입점(컨트롤러, 보안, OpenAPI). 라이브러리 | 자기 `-app`·`-domain`, `shared-kernel`, 웹·보안. 자기 `-infra` 는 `runtimeOnly` | `loft.bc-api` |
+  | `:runnable:server` | Boot 앱: `LoftApplication`, 전역 설정(`Clock`), `api.error`, 실시간 어댑터 `api.realtime`, IT 하네스, ArchUnit | 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터), `protocol`, `shared-kernel` | `loft.boot` |
 
-  - `api → app → domain`, `infra → app, domain`, `api → infra` 는 `runtimeOnly` 만. 네 레이어 모듈 모두 `→ shared-kernel`(`domain`·`app` 은 `api` 스코프, `api`·`infra` 는 `implementation`). 역방향 import 는 컴파일되면 안 된다.
+  - 새 BC 는 모듈 4개를 만들고 `settings.gradle.kts` 에 넣고 `runnable:server` 에 `implementation(project(":<bc>:<bc>-api"))` 한 줄. BC 간 호출은 **호출하는 BC 의 `-infra` → 호출받는 BC 의 `-app`** 간선 하나뿐이다(포트는 호출하는 BC 의 app 에, 구현은 그 BC 의 infra 에).
   - `shared-kernel` 허용 의존성: JDK, Lombok, JSpecify. Spring(`spring-context` 포함), `jakarta.*`, Jackson, 다른 loft 모듈 금지.
-  - `domain` 허용 의존성: `shared-kernel`, JDK, Lombok, `spring-context`(도메인 서비스 `@Service` 전용). `spring-boot*`, `spring-web*`, `spring-data-*`, `jakarta.persistence`, `com.fasterxml.jackson.*` 금지.
-  - `app` 허용: `domain`, `shared-kernel`, `spring-context`, `spring-tx`, Lombok. 웹, JPA, 데이터 금지.
-  - 이유: 문서로만 둔 레이어 규칙은 지켜지지 않았다. 의존성을 Gradle 에서 막으면 위반이 컴파일 오류가 된다. (`docs/adr/0001-modular-monolith-layer-modules.md`)
+  - `<bc>-domain` 허용 의존성: `shared-kernel`, JDK, Lombok, `spring-context`(도메인 서비스 `@Service` 전용). `spring-boot*`, `spring-web*`, `spring-data-*`, `jakarta.persistence`, `com.fasterxml.jackson.*` 금지.
+  - `<bc>-app` 허용: 자기 domain, `shared-kernel`, `spring-context`, `spring-tx`, Lombok. 웹, JPA, 데이터 금지.
+  - 패키지와 모듈은 1:1 이다(`<bc>.domain..` → `<bc>-domain` …, `api..` → `runnable:server`). `ArchitectureTest.everyClassLivesInTheModuleItsPackageNames` 가 강제한다.
+  - Flyway 마이그레이션은 BC 모듈이 아니라 `setting/database` 한 곳(전역 버전 순서).
+  - 이유: 문서로만 둔 레이어 규칙은 지켜지지 않았다. 의존성을 Gradle 에서 막으면 위반이 빌드 오류가 된다. (`docs/adr/0011-per-bc-modules-connectors-pattern.md`, ADR-0001 대체)
 - BC 패키지: `identity`, `world`(건물, 층, 위치), `studio`(작업실, 분양, 잠금), `playback`, `media`(업로드·가사), `voice`(LiveKit), `moderation`, `admin`(관리자 화면용 유스케이스). BC 간 의존은 ArchUnit **일반 규칙**(`slices().should().notDependOnEachOther()` + 허용 목록)으로 강제한다. BC 마다 규칙을 손으로 나열하지 않는다. `[pfplay-platform: 수동 나열로 누락]`
-  - 패키지 규약: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. 공통은 `dev.jeeklee.loft.shared..`(모든 BC 가 써도 된다).
-  - BC 가 아닌 최상위 패키지 `dev.jeeklee.loft.api..`(조립 루트, 실시간 어댑터)와 `dev.jeeklee.loft.protocol..`(생성 코드)은 BC 슬라이스 밖이다. 의존 규칙은 `docs/CONTEXT_MAP.md` 의 "BC 가 아닌 최상위 패키지" 절. 새 최상위 패키지는 BC 로 추가하거나 그 표에 넣는다(`TOP_LEVEL_PACKAGES_ARE_KNOWN`).
-- **공유 커널은 BC 를 가로지르는 원시 타입만 담는다: 에러 모델, ID·값 객체 기반 타입. 비즈니스 로직은 넣지 않는다.** `shared` 코드는 `shared-kernel` 모듈에만 두고(레이어 모듈 안에 `shared` 패키지를 만들지 않는다), 어떤 BC·`api`·`protocol`·Spring·Jakarta·Jackson 에도 의존하지 않는다. Gradle 컨벤션 `loft.shared-kernel`, `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 가 강제한다. 한 BC 만 쓰는 타입은 그 BC 에 둔다. `[playground: 공유 커널 별도 모듈]`
+  - 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. 공통은 `com.jeeklee.loft.shared..`(모든 BC 가 써도 된다).
+  - BC 가 아닌 최상위 패키지 `com.jeeklee.loft.api..`(조립 루트, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(생성 코드)은 BC 슬라이스 밖이다. 의존 규칙은 `docs/CONTEXT_MAP.md` 의 "BC 가 아닌 최상위 패키지" 절. 새 최상위 패키지는 BC 로 추가하거나 그 표에 넣는다(`TOP_LEVEL_PACKAGES_ARE_KNOWN`).
+- **공유 커널은 BC 를 가로지르는 원시 타입만 담는다: 에러 모델, ID·값 객체 기반 타입. 비즈니스 로직은 넣지 않는다.** `shared` 코드는 `shared-kernel` 모듈에만 두고(다른 모듈 안에 `shared` 패키지를 만들지 않는다), 어떤 BC·`api`·`protocol`·Spring·Jakarta·Jackson 에도 의존하지 않는다. Gradle 컨벤션 `loft.shared-kernel`, `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 가 강제한다. 한 BC 만 쓰는 타입은 그 BC 에 둔다. `[playground: 공유 커널 별도 모듈]`
   - 허용 의존 방향의 출처는 `docs/CONTEXT_MAP.md` 의 표다. BC 간 의존을 새로 만들려면 그 표를 먼저 고치고 이유를 남긴다.
 - BC 간 호출은 **호출하는 쪽 BC 가 자기 용어로 정의한 포트**를 통한다. `[pfplay-platform ADR-005]`
 - 애그리거트 간 참조는 **ID 값 객체로만**. BC 를 넘는 FK 없음. ID 는 BC 별 값 객체(`StudioId`, `UserId`…)이고, JSON 에서는 **문자열**로 직렬화한다(JS 정밀도 손실 방지). `[pfplay-platform ADR-003, KNOWN_ISSUES C-4]`
@@ -48,14 +53,15 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
 ## 도메인과 영속성
 
-- 도메인 모델은 순수 Java(record 또는 불변 클래스). Spring, JPA, Jackson 어노테이션 금지. 상태가 없는 도메인 서비스에만 `@Service` 허용. `[playground ADR-02]`
-- JPA 엔티티는 `infra` 에 따로 두고, 손으로 쓴 매퍼로 변환한다. 도메인 = JPA 엔티티 구조는 쓰지 않는다. `[pfplay-platform: *Data 이중 ID 문제]`
-  - BC 마다 JPA 엔티티·Spring Data 리포지토리는 `<bc>.infrastructure.persistence..` 에 두고, 바로 그 패키지에 `<Bc>PersistenceConfig`(`@Configuration` + `@EntityScan` + `@EnableJpaRepositories`, 둘 다 그 패키지만 스캔)를 둔다. 기준은 `IdentityPersistenceConfig`. Boot 기본 스캔은 `dev.jeeklee.loft.api` 에서 시작해 영속성 코드를 찾지 못한다. ArchUnit `PERSISTENCE_CONFIG_PER_BC` 가 강제한다(M1 review m14). 그 규칙의 픽스처는 앱 컴포넌트 스캔 밖인 `dev.jeeklee.archfixture` 에 둔다(설정 클래스가 IT 컨텍스트에 끼면 스키마 검증이 깨진다).
+- 도메인 모델은 순수 Java **불변 record**. 상태 변경은 새 인스턴스를 돌려주고(`User.changeNickname` 처럼 동사 이름, `set*` 금지), 호출한 쪽이 돌려받은 값을 저장한다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`)를 붙여 결과를 버리면 컴파일 오류(Error Prone)가 나게 한다. Spring, JPA, Jackson 어노테이션 금지. 상태가 없는 도메인 서비스에만 `@Service` 허용. `[playground ADR-02]` `[Connectors]`
+- JPA 엔티티(`XxxJpaEntity`)는 `<bc>-infra` 에 따로 두고, 손으로 쓴 매퍼(`XxxEntityMapper`)로 변환한다. Spring Data 는 `JpaXxxRepository`, 포트 구현은 `XxxRepositoryImpl`. 도메인 = JPA 엔티티 구조는 쓰지 않는다. `[pfplay-platform: *Data 이중 ID 문제]`
+  - BC 마다 JPA 엔티티·Spring Data 리포지토리는 `<bc>.infrastructure.persistence..` 에 두고, 바로 그 패키지에 `<Bc>JpaConfig`(`@Configuration` + `@EntityScan` + `@EnableJpaRepositories`, 둘 다 그 패키지만 스캔)를 둔다. 기준은 `IdentityJpaConfig`. Boot 기본 스캔은 `com.jeeklee.loft.api` 에서 시작해 영속성 코드를 찾지 못한다. ArchUnit `JPA_CONFIG_PER_BC` 가 강제한다(M1 review m14). 그 규칙의 픽스처는 앱 컴포넌트 스캔 밖인 `com.jeeklee.archfixture` 에 둔다(설정 클래스가 IT 컨텍스트에 끼면 스키마 검증이 깨진다).
 - **애그리거트당 포트 하나**. 유스케이스가 리포지토리 여러 개를 직접 주입받지 않는다(ArchUnit 강제). `[pfplay-platform ADR-002]`
+- 앱 포트 분류: `application.repository`(애그리거트 영속), `application.dao`(읽기 전용 조회 포트 `XxxDao`, 앱 DTO 반환, 구현 `XxxDaoImpl`. 목록·조회 화면은 앞으로 dao 로. 순수 조회가 아닌 기존 코드는 dao 로 다시 쓰지 않는다), `application.port`(외부 호출). `[Connectors]`
 - 불변식의 진실은 **한 곳에만** 둔다. 예: 작업실 주인은 `Studio` 의 단일 필드(분양 애그리거트가 DB 에 저장)이고, 화면의 주인 표시와 잠금 권한은 거기서 파생한다. "1인 1작업실"은 DB 유니크 제약으로 최종 방어한다. `[pfplay-platform: host 이중 진실 버그]`
 - enum 은 `STRING` 으로 저장한다(`@Enumerated(EnumType.STRING)`). ORDINAL 금지(ArchUnit). `[pfplay-platform]`
 - Flyway 마이그레이션이 스키마의 유일한 출처. 운영과 테스트 모두 `ddl-auto: validate`.
-  - 마이그레이션 위치: `apps/server/infra/src/main/resources/db/migration/V<n>__<설명>.sql`. 이미 merge 된 마이그레이션 파일은 고치지 않고 새 버전을 추가한다.
+  - 마이그레이션 위치: `apps/server/setting/database/src/main/resources/db/migration/V<n>__<설명>.sql`. 이미 merge 된 마이그레이션 파일은 고치지 않고 새 버전을 추가한다.
 
 ## 트랜잭션과 이벤트 (DB 상태)
 
@@ -67,18 +73,18 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 ## 예외와 API
 
 - 공통 예외 계층: `AbstractException` + HTTP 타입별 6종, BC 별 에러 코드 enum(`STU-001` 등) + `ExceptionCreator`. 응답 본문 형식 통일. 4xx 는 `warn`, 5xx 만 `error` 로그. `[playground ADR-11, pfplay-platform]`
-  - 위치: `shared-kernel` 의 `dev.jeeklee.loft.shared.exception`(`ErrorCode`, `ErrorType`, `AbstractException`, `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ConflictException`, `InternalServerException`, `ExceptionCreator`, `CommonErrorCode`). 핸들러는 `api` 의 `dev.jeeklee.loft.api.error.GlobalExceptionHandler`.
+  - 위치: `shared-kernel` 의 `com.jeeklee.loft.shared.exception`(`ErrorCode`, `ErrorType`, `AbstractException`, `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ConflictException`, `InternalServerException`, `ExceptionCreator`, `CommonErrorCode`). 핸들러는 `api` 의 `com.jeeklee.loft.api.error.GlobalExceptionHandler`.
   - 새 BC 는 `enum XxxErrorCode implements ErrorCode` 를 만들고 `throw ExceptionCreator.create(XxxErrorCode.Y)` 로 던진다.
   - 에러 코드 형식 `<BC 3글자>-<3자리>`(예: `STU-001`). 공통은 `COM-`.
   - 응답 본문: `{"code": string, "message": string, "timestamp": ISO-8601 string}`. 5xx 응답 메시지는 일반 문구(`COM-500`, "Unexpected server error"), 스택트레이스·내부 메시지 노출 금지.
-  - MVC 밖(서블릿 필터, 보안 필터 체인)에서 난 에러는 `@RestControllerAdvice` 에 오지 않는다. 같은 본문은 `ErrorResponseWriter` 로 쓴다. 보안은 `ErrorResponseAuthenticationEntryPoint`(401 `COM-401`, 로그인 리다이렉트 없음)와 `ErrorResponseAccessDeniedHandler`(403 `COM-403`, CSRF 실패 포함. 원인이 `AbstractException` 이면 그 코드, 예: 온보딩 가드의 `IDN-004`)를 `identity.api.security.SecurityConfig` 의 필터 체인이 `exceptionHandling` 에 연결한다(BC 코드는 `dev.jeeklee.loft.api..` 를 import 할 수 없으므로 `AuthenticationEntryPoint`/`AccessDeniedHandler` 인터페이스로 주입). MVC 안의 `AuthenticationException` 은 401, `AccessDeniedException` 은 로그인한 사용자면 403·익명이면 401 이다. `[M0 final review I1]`
+  - MVC 밖(서블릿 필터, 보안 필터 체인)에서 난 에러는 `@RestControllerAdvice` 에 오지 않는다. 같은 본문은 `ErrorResponseWriter` 로 쓴다. 보안은 `ErrorResponseAuthenticationEntryPoint`(401 `COM-401`, 로그인 리다이렉트 없음)와 `ErrorResponseAccessDeniedHandler`(403 `COM-403`, CSRF 실패 포함. 원인이 `AbstractException` 이면 그 코드, 예: 온보딩 가드의 `IDN-004`)를 `identity.api.security.SecurityConfig` 의 필터 체인이 `exceptionHandling` 에 연결한다(BC 코드는 `com.jeeklee.loft.api..` 를 import 할 수 없으므로 `AuthenticationEntryPoint`/`AccessDeniedHandler` 인터페이스로 주입). MVC 안의 `AuthenticationException` 은 401, `AccessDeniedException` 은 로그인한 사용자면 403·익명이면 401 이다. `[M0 final review I1]`
   - 인프라 실패를 감쌀 때는 `ExceptionCreator.create(code, cause)` 로 원인을 남긴다.
 - 세션 끝내기(로그아웃)는 `identity.api.security.SessionLogout` 하나가 정의한다. `POST /api/logout` 과 `DELETE /api/me` 가 함께 쓴다. 로그아웃 때 할 일을 더하려면 빈을 선언한다(체인에 직접 넣지 않는다): 세션·인증을 아직 봐야 하면 `LogoutHandler`(무효화 **전**), 세션이 사라진 뒤 해야 하면 — 소켓 닫기처럼 — `SessionLogoutListener`(무효화 **뒤**, 세션 id 를 받음, 멱등). 소켓을 닫는 훅은 반드시 `SessionLogoutListener` 다(`RealtimeLoginRevocation`): 무효화 전에 닫으면 같은 쿠키의 핸드셰이크가 재확인을 통과해 살아남는다.
 - REST 는 OpenAPI 인터페이스를 컨트롤러가 구현한다. 이 문서에서 TS 클라이언트를 생성한다. `[playground]`
-  - 예: `identity.api.MeOpenApi`(어노테이션) ← `MeController`. 에러 응답은 `@Schema(ref = "#/components/schemas/ErrorResponse")`(스키마는 `api.config.OpenApiConfig` 가 등록, BC 는 `dev.jeeklee.loft.api..` 를 import 못 함). 필터가 답하는 경로(`POST /api/logout` 등)는 `OpenApiCustomizer` 로 문서화.
+  - 예: `identity.api.MeApi`(어노테이션) ← `MeController`. 에러 응답은 `@Schema(ref = "#/components/schemas/ErrorResponse")`(스키마는 `api.config.OpenApiConfig` 가 등록, BC 는 `com.jeeklee.loft.api..` 를 import 못 함). 필터가 답하는 경로(`POST /api/logout` 등)는 `OpenApiCustomizer` 로 문서화.
   - springdoc 은 `dev` 프로필에서만 켜고, 그 경로의 permitAll 도 `dev` 에서만 둔다. 운영(프로필 없음)은 springdoc 빈이 없고 익명은 401(`OpenApiProductionIT`). 문서 범위 `/api/**`, `/api/dev/**` 제외.
-  - 쿠키+CSRF 헤더가 함께 필요한 요구는 보안 요구 객체 하나에 둘 다 넣는다(어노테이션 여러 개는 "둘 중 하나"가 된다). `IdentityOpenApiConfig` 가 GET 외 작업에 적용한다.
-  - 문서의 커밋된 사본 `apps/server/api/openapi/loft-api.json` 이 웹 타입 생성의 입력이다. API 를 바꾸면 `./gradlew :api:openApiSpec`(Docker 필요, 서버 수동 실행 불필요)으로 다시 쓰고 `corepack pnpm --filter @loft/web gen:api`. 사본이 낡으면 `OpenApiDevIT`, 생성 타입이 낡으면 web `test/api-schema.test.ts` 가 실패한다.
+  - 쿠키+CSRF 헤더가 함께 필요한 요구는 보안 요구 객체 하나에 둘 다 넣는다(어노테이션 여러 개는 "둘 중 하나"가 된다). `IdentityApiGroupConfig` 가 GET 외 작업에 적용한다.
+  - 문서의 커밋된 사본 `apps/server/runnable/server/openapi/loft-api.json` 이 웹 타입 생성의 입력이다. API 를 바꾸면 `./gradlew :runnable:server:openApiSpec`(Docker 필요, 서버 수동 실행 불필요)으로 다시 쓰고 `corepack pnpm --filter @loft/web gen:api`. 사본이 낡으면 `OpenApiDevIT`, 생성 타입이 낡으면 web `test/api-schema.test.ts` 가 실패한다.
 - **인증·세션(identity, ADR-0009)**: 필터 체인은 `identity.api.security.SecurityConfig` 하나. 세션은 Spring Session JDBC(`loft.spring_session`, 쿠키 `LOFT_SESSION` HttpOnly·Lax·기본 Secure, 비활동 30일), 주체 이름 = `UserId` 문자열. CSRF 는 `XSRF-TOKEN` 쿠키 + `X-XSRF-TOKEN` 헤더(모든 응답이 쿠키를 심는다). 리다이렉트는 상대 경로(`server.tomcat.use-relative-redirects`) — 로그인 후 이동에 요청 매개변수나 저장된 요청을 쓰지 않는다.
   - 새 `/api/**` 는 기본으로 로그인 + 온보딩(닉네임)이 필요하다. 온보딩 전 허용 목록은 `OnboardingGuardFilter` 에만 있다(`GET /api/me`, `PUT /api/me/nickname`, `DELETE /api/me`, `POST /api/logout`). 넓히려면 ADR-0009 를 고친다.
   - 현재 사용자는 주체 이름을 `UserId` 로 읽고, 역할·존재·닉네임은 **`UserRepository` 에서 다시 읽는다**. 세션의 권한(`ROLE_ADMIN`)은 로그인 시점 스냅샷이다(KI-005).
@@ -87,33 +93,36 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - 닉네임이 바뀌면(첫 설정 포함, 같은 값 재설정·실패 제외) `NicknameService.set` 이 저장 커밋 뒤 `NicknameChangedEvent(userId, displayName, tag)` 를 한 번 낸다(M1 review m6). 서비스에 바깥 트랜잭션이 없으므로 받는 쪽은 `@TransactionalEventListener(phase = AFTER_COMMIT, fallbackExecution = true)` 로 받는다(월드 연결은 M2 W5).
   - 계정 삭제 같은 "사용자 전체" 정리는 `UserDeletedEvent` 를 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(세션 행 삭제 `AccountSessionsRevoker`, 소켓 4401 닫기 `api.realtime.RealtimeLoginRevocation`).
   - 통합 테스트 PostgreSQL 은 `max_connections=300`(`support/TestContainersConfig`). 캐시된 Spring 테스트 컨텍스트마다 Hikari 풀(10)을 잡기 때문이다. `@MockitoBean`·프로필·속성이 다른 IT 를 늘리면 컨텍스트가 늘어난다. 가능하면 기존 구성을 재사용한다(KI-008).
-- 시간은 모두 주입한 `java.time.Clock` 으로 다룬다(`dev.jeeklee.loft.api.config.ClockConfig` 의 빈). `Instant.now()`, `LocalDateTime.now()`, `System.currentTimeMillis()` 를 직접 부르지 않는다. 테스트는 `Clock.fixed(...)` 를 주입한다. `[pfplay-platform]`
+- 시간은 모두 주입한 `java.time.Clock` 으로 다룬다(`com.jeeklee.loft.api.config.ClockConfig` 의 빈). `Instant.now()`, `LocalDateTime.now()`, `System.currentTimeMillis()` 를 직접 부르지 않는다. 테스트는 `Clock.fixed(...)` 를 주입한다. `[pfplay-platform]`
 - Actuator(헬스, 메트릭)를 처음부터 켠다. 노출은 기본(운영) `health` 만, `dev` 프로필(`application-dev.yml`, `pnpm dev:server` 가 `SPRING_PROFILES_ACTIVE=dev`)에서 `health,info,metrics`. `[pfplay-platform: 없음]` `[M0 final review minor 1]`
 - 설정 기본값은 운영에 안전한 쪽으로 둔다. 개발용 값(Vite 출처 `http://localhost:5173` 등)은 `dev` 프로필에만 둔다. 예: `loft.realtime.allowed-origins` 기본값은 비어 있다(같은 출처만). `[M0 final review I2]`
 
 ## 도구와 테스트
 
 - 버전은 `apps/server/gradle/libs.versions.toml` 에서만 관리한다. 모듈 `build.gradle.kts` 에 버전 하드코딩 금지. Spotless(포맷), Error Prone + NullAway(null 검사)를 빌드에 포함한다. `[pfplay-platform: 포맷·린트 도구 없음]`
-  - 공통 빌드 규칙은 `apps/server/buildSrc/src/main/kotlin/loft.{java-conventions,layer-exclusions,shared-kernel,domain,app,api,infra}.gradle.kts` 컨벤션 플러그인에 둔다(`layer-exclusions` 는 `shared-kernel`·`domain`·`app` 의 금지 의존성 제외). 모듈 `build.gradle.kts` 는 플러그인 한 줄 + 모듈 의존성만.
+  - 공통 빌드 규칙은 `apps/server/buildSrc/src/main/kotlin/loft.{java-conventions,module-boundaries,layer-exclusions,shared-kernel,setting,domain,app,infra,bc-api,boot}.gradle.kts` 컨벤션 플러그인에 둔다(`layer-exclusions` 는 `shared-kernel`·`domain`·`app` 의 금지 의존성 제외, `module-boundaries` 는 모듈 간 의존 규칙). 모듈 `build.gradle.kts` 는 플러그인 한 줄 + 모듈 의존성만.
 - 단위 테스트는 도메인과 유스케이스 중심(큐, 잠금, perform 상태 전이, 재생 타임라인 계산). 통합 테스트는 `@Tag("integration")` 으로 분리하고, 싱글턴 Testcontainers(PostgreSQL) + 운영과 같은 Flyway + 테스트 간 `DatabaseCleaner`. `[pfplay-platform ADR-007]`
-  - 통합 테스트는 `dev.jeeklee.loft.support.IntegrationTest` 메타 어노테이션을 붙인다(`@SpringBootTest(RANDOM_PORT)` + `@Tag("integration")` + Testcontainers 설정). 이름은 `*IT.java`.
-- ArchUnit 은 레이어, BC 경계, enum 저장 방식, 엔티티 캡슐화 같은 규약까지 검사한다. 규칙은 `api/src/test/java/dev/jeeklee/loft/architecture/ArchitectureRules.java`.
+  - 통합 테스트는 `com.jeeklee.loft.support.IntegrationTest` 메타 어노테이션을 붙인다(`@SpringBootTest(RANDOM_PORT)` + `@Tag("integration")` + Testcontainers 설정). 이름은 `*IT.java`.
+  - 테스트 위치: Spring 컨텍스트가 필요한 테스트(`@IntegrationTest`, `@WebMvcTest`)와 IT 하네스(`support/*`)·ArchUnit 은 `runnable/server` 에(부팅 클래스가 거기 있다). Spring 없이 도는 테스트는 그 코드의 모듈에. BC 의 테스트용 대역(예: identity 의 `InMemoryUserRepository`, `IdentityFixtures`, `IdentityTestConfig`)은 `<bc>-api` 의 `java-test-fixtures`(`src/testFixtures`)에 두고 `runnable:server` 가 `testImplementation(testFixtures(...))` 로 쓴다. ArchUnit 은 test fixture 를 운영 코드로 가져오지 않는다.
+- ArchUnit 은 레이어, BC 경계, enum 저장 방식, 엔티티 캡슐화 같은 규약까지 검사한다. 규칙은 `runnable/server/src/test/java/com/jeeklee/loft/architecture/ArchitectureRules.java`.
 
 ## 경로와 명령 (`apps/server` 에서 실행, 2026-11-04 `main` 에서 실행 확인)
 
 | 무엇 | 경로·명령 |
 |---|---|
-| 패키지 루트 / Gradle group | `dev.jeeklee.loft` |
+| 패키지 루트 / Gradle group | `com.jeeklee.loft` |
+| 마이그레이션 | `apps/server/setting/database/src/main/resources/db/migration` |
+| 서버 jar | `apps/server/runnable/server/build/libs/loft-server-<version>.jar` (`./gradlew :runnable:server:bootJar`) |
 | Gradle 루트 | `apps/server` (`rootProject.name = "loft-server"`) |
-| 진입점 | `apps/server/api/src/main/java/dev/jeeklee/loft/api/LoftApplication.java` |
-| 설정 | `apps/server/api/src/main/resources/application.yml` (DB 는 `LOFT_DB_URL/USER/PASSWORD`) |
+| 진입점 | `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/LoftApplication.java` |
+| 설정 | `apps/server/runnable/server/src/main/resources/application.yml` (DB 는 `LOFT_DB_URL/USER/PASSWORD`) |
 | 빌드 + 단위 테스트 + 포맷·정적 검사 | `cd apps/server && ./gradlew build` |
 | 포맷 검사 / 자동 수정 | `./gradlew spotlessCheck` / `./gradlew spotlessApply` |
-| 모듈 단위 테스트 | `./gradlew :shared-kernel:test`, `./gradlew :domain:test`, `./gradlew :api:test` |
-| 통합 테스트 (Docker 필요) | `./gradlew :api:integrationTest` |
-| 아키텍처 테스트 | `./gradlew :api:test --tests '*Architecture*'` |
+| 모듈 단위 테스트 | `./gradlew :shared-kernel:test`, `./gradlew :identity:identity-domain:test`, `./gradlew :identity:identity-api:test`, `./gradlew :runnable:server:test` |
+| 통합 테스트 (Docker 필요) | `./gradlew :runnable:server:integrationTest` |
+| 아키텍처 테스트 | `./gradlew :runnable:server:test --tests '*Architecture*'` |
 | merge 전 전체 검사(CI `server` 잡과 같음. CI 는 M7 이후까지 꺼 둠, `docs/TECH_DEBT.md` TD-002) | `./gradlew build integrationTest` |
-| 로컬 실행 | 루트에서 `pnpm dev:infra` 후 `./gradlew :api:bootRun` (또는 루트 `pnpm dev`) |
+| 로컬 실행 | 루트에서 `pnpm dev:infra` 후 `./gradlew :runnable:server:bootRun` (또는 루트 `pnpm dev`) |
 | 라이브 e2e(서버 jar + 임시 PostgreSQL + Playwright, `e2e` 프로필) | 루트에서 `corepack pnpm e2e:live` |
 
 ## 참고 문서
@@ -122,4 +131,4 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 - `docs/NAMING.md` — 이름 규칙
 - `docs/KNOWN_ISSUES.md` — 코드만 봐서는 안 보이는 함정과 근거 파일
 - `docs/TECH_DEBT.md` — TD-002: CI 를 M7 이후까지 꺼 둠
-- `docs/adr/0001-modular-monolith-layer-modules.md`, `0002-single-instance-in-memory-authority.md`, `0003-no-outbox-in-v1.md`, `0009-identity-sessions-and-login.md`
+- `docs/adr/0011-per-bc-modules-connectors-pattern.md`(모듈 구조, ADR-0001 대체), `0002-single-instance-in-memory-authority.md`, `0003-no-outbox-in-v1.md`, `0009-identity-sessions-and-login.md`
