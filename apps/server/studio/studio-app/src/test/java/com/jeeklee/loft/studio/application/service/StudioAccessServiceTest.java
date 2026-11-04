@@ -36,7 +36,8 @@ class StudioAccessServiceTest {
 
     private final MutableClock clock = new MutableClock(NOW);
     private final FakeStudios studios = new FakeStudios();
-    private final StudioAccessService access = new StudioAccessService(studios, new PlainHasher(), clock);
+    private final PlainHasher hasher = new PlainHasher();
+    private final StudioAccessService access = new StudioAccessService(studios, hasher, clock);
 
     StudioAccessServiceTest() {
         studios.put(studio(LOCKED, 1).lock("hash:" + SECRET));
@@ -102,6 +103,47 @@ class StudioAccessServiceTest {
     }
 
     @Test
+    void aWrongGuessRacingTheRightPasswordStillCounts() {
+        // Three failures; the right attempt's own reservation makes four, the racing wrong one five.
+        for (int i = 0; i < StudioAccessService.MAX_FAILURES - 2; i++) {
+            access.checkPassword(LOCKED, GUEST, "wrong-" + i);
+        }
+        // While the right password is being compared, a wrong one from the same pair is reserved and fails.
+        hasher.duringMatch = () ->
+                assertThat(access.checkPassword(LOCKED, GUEST, "racing-wrong")).isInstanceOf(Wrong.class);
+        assertThat(access.checkPassword(LOCKED, GUEST, SECRET)).isEqualTo(new Ok(1));
+        hasher.duringMatch = () -> {};
+
+        // The success cleared everything up to its own reservation but not the racing failure: four more reach
+        // the limit.
+        for (int i = 0; i < StudioAccessService.MAX_FAILURES - 1; i++) {
+            assertThat(access.checkPassword(LOCKED, GUEST, "wrong-" + i)).isInstanceOf(Wrong.class);
+        }
+        assertThat(access.checkPassword(LOCKED, GUEST, SECRET)).isInstanceOf(RateLimited.class);
+    }
+
+    @Test
+    void expiredPairsAreSweptOnceManyAreTracked() {
+        for (int i = 0; i <= StudioAccessService.SWEEP_THRESHOLD; i++) {
+            access.checkPassword(
+                    LOCKED, new MemberId(java.util.UUID.randomUUID().toString()), "wrong");
+        }
+        assertThat(access.trackedPairs()).isEqualTo(StudioAccessService.SWEEP_THRESHOLD + 1);
+
+        clock.advance(StudioAccessService.WINDOW);
+        access.checkPassword(LOCKED, GUEST, "wrong");
+
+        assertThat(access.trackedPairs()).isEqualTo(1);
+    }
+
+    @Test
+    void aSuccessAloneLeavesNothingTracked() {
+        access.checkPassword(LOCKED, GUEST, "wrong");
+        access.checkPassword(LOCKED, GUEST, SECRET);
+        assertThat(access.trackedPairs()).isZero();
+    }
+
+    @Test
     void resultsNeverCarryThePassword() {
         assertThat(access.checkPassword(LOCKED, GUEST, SECRET).toString()).doesNotContain(SECRET);
         assertThat(access.checkPassword(LOCKED, GUEST, "wrong-secret").toString())
@@ -114,6 +156,8 @@ class StudioAccessServiceTest {
 
     /** "Hashes" by prefixing: enough to tell right from wrong without BCrypt's cost. */
     private static final class PlainHasher implements PasswordHasher {
+        Runnable duringMatch = () -> {};
+
         @Override
         public String hash(StudioPassword password) {
             return "hash:" + password.reveal();
@@ -121,7 +165,13 @@ class StudioAccessServiceTest {
 
         @Override
         public boolean matches(StudioPassword password, String hash) {
-            return hash.equals(hash(password));
+            boolean match = hash.equals(hash(password));
+            if (match) {
+                Runnable hook = duringMatch;
+                duringMatch = () -> {};
+                hook.run();
+            }
+            return match;
         }
     }
 

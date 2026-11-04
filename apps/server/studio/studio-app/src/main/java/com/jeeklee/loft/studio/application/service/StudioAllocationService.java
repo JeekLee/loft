@@ -38,11 +38,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The allocation lifecycle: approve (allocate the lowest free slot, adding a floor when all are full), reject,
- * revoke, and the owner's return, rename, lock and unlock. Every method is one transaction; its events are
+ * revoke, and the owner's return, rename, lock and unlock. Every method is one transaction (lock hashes before
+ * its transaction starts); its events are
  * published inside it and reach {@code @TransactionalEventListener(AFTER_COMMIT)} listeners only on commit
  * (ADR-0003).
  */
@@ -57,6 +60,7 @@ public class StudioAllocationService {
     private final StudioIdGenerator ids;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final TransactionTemplate transaction;
 
     public StudioAllocationService(
             StudioRepository studios,
@@ -66,7 +70,8 @@ public class StudioAllocationService {
             PasswordHasher hasher,
             StudioIdGenerator ids,
             ApplicationEventPublisher events,
-            Clock clock) {
+            Clock clock,
+            PlatformTransactionManager transactionManager) {
         this.studios = studios;
         this.applications = applications;
         this.floors = floors;
@@ -75,6 +80,7 @@ public class StudioAllocationService {
         this.ids = ids;
         this.events = events;
         this.clock = clock;
+        this.transaction = new TransactionTemplate(transactionManager);
     }
 
     /**
@@ -84,7 +90,9 @@ public class StudioAllocationService {
      * serialized by the allocation lock ({@link StudioFloorRepository#lockForAllocation()}).
      *
      * @throws com.jeeklee.loft.shared.exception.AbstractException {@code COM-404} for an unknown application,
-     *     {@code STU-013} when it is not pending, {@code STU-008} when the applicant already owns an active studio
+     *     {@code STU-013} when it is not pending. (An applicant who already owns an active studio cannot reach
+     *     here, since submitting is refused then; if it happened anyway, the owner index would refuse the save
+     *     with {@code STU-008}.)
      */
     @Transactional
     public AllocatedStudio approve(ApplicationId applicationId, MemberId admin) {
@@ -206,17 +214,22 @@ public class StudioAllocationService {
 
     /**
      * Locks the owner's studio with {@code rawPassword}, or changes the password of a locked one (stored as a hash
-     * only). Publishes {@link StudioLockChanged} with the new lock version.
+     * only). Publishes {@link StudioLockChanged} with the new lock version. Not one {@code @Transactional} method on
+     * purpose: the hash is computed before its transaction starts.
      *
      * @throws com.jeeklee.loft.shared.exception.AbstractException {@code STU-011} for a bad password,
      *     {@code STU-012} when the user owns no studio
      */
-    @Transactional
     public void lock(MemberId owner, String rawPassword) {
         StudioPassword password = StudioPassword.of(rawPassword);
-        Studio studio = owned(owner);
-        Studio locked = studios.save(studio.lock(hasher.hash(password)));
-        events.publishEvent(new StudioLockChanged(locked.id(), true, locked.lockVersion()));
+        // Cheap ownership check first, then BCrypt (~80 ms) outside any transaction: no connection or row is held
+        // while hashing. The transaction below loads the studio again, so a revoke in between still wins.
+        owned(owner);
+        String hash = hasher.hash(password);
+        transaction.executeWithoutResult(status -> {
+            Studio locked = studios.save(owned(owner).lock(hash));
+            events.publishEvent(new StudioLockChanged(locked.id(), true, locked.lockVersion()));
+        });
     }
 
     /**
