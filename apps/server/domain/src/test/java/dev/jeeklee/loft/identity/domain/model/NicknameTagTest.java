@@ -3,6 +3,7 @@ package dev.jeeklee.loft.identity.domain.model;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 class NicknameTagTest {
@@ -12,6 +13,19 @@ class NicknameTagTest {
         assertThat(NicknameTag.of(7).value()).isEqualTo("0007");
         assertThat(NicknameTag.of(0).value()).isEqualTo("0000");
         assertThat(NicknameTag.of(9999).value()).isEqualTo("9999");
+    }
+
+    @Test
+    void usesAsciiDigitsWhateverTheDefaultLocale() {
+        Locale original = Locale.getDefault();
+        try {
+            for (String tag : new String[] {"th-TH-u-nu-thai", "ar-EG"}) {
+                Locale.setDefault(Locale.forLanguageTag(tag));
+                assertThat(NicknameTag.of(42).value()).as(tag).isEqualTo("0042");
+            }
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 
     @Test

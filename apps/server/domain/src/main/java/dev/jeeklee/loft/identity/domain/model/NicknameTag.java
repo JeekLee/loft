@@ -1,5 +1,6 @@
 package dev.jeeklee.loft.identity.domain.model;
 
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /** The 4-digit discriminator after {@code #} ({@code 0000}-{@code 9999}), assigned by the server. */
@@ -30,7 +31,7 @@ public record NicknameTag(int number) {
 
     /** Zero-padded 4-digit form. */
     public String value() {
-        return String.format("%04d", number);
+        return String.format(Locale.ROOT, "%04d", number);
     }
 
     @Override
