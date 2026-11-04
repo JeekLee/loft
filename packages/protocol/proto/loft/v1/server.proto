@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package loft.v1;
+
+import "loft/v1/common.proto";
+
+option java_multiple_files = true;
+option java_package = "dev.jeeklee.loft.protocol.v1";
+
+message ServerMessage {
+  // 0 = direct reply, >= 1 = per-scope broadcast sequence number.
+  uint64 seq = 1;
+  Scope scope = 2;
+  oneof body {
+    Pong pong = 10;
+    Error error = 11;
+  }
+}
+
+message Pong {
+  int64 client_sent_at_ms = 1;
+  int64 server_now_ms = 2;
+}
