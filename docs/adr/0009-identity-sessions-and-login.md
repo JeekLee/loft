@@ -36,8 +36,8 @@ M1 에서 Google 로그인으로 누구나 가입하고, 첫 로그인 때 닉�
 - 화면은 서버가 지키지 않는다(R8). SPA 정적 파일은 nginx 가 주고 데이터가 없다. 클라이언트 가드(`features/auth-guard`)가 `/api/me` 로 `/login`·`/onboarding`·`/` 를 고른다.
 
 **온보딩 게이트**
-- 닉네임이 없는 로그인 사용자는 `GET /api/me`, `PUT /api/me/nickname`, `DELETE /api/me`, `POST /api/logout` 만 쓸 수 있다. 나머지 `/api/**` 와 `/ws` 는 403 `IDN-004`(`OnboardingGuardFilter`, WebSocket 핸드셰이크에서 한 번 더).
-- 게이트는 세션의 스냅샷이 아니라 **요청마다 `UserRepository` 를 읽는다**(R5, PK 조회 하나). 닉네임을 정한 그 세션에서 바로 풀리고, 탈퇴한 계정의 남은 세션은 무효화하고 401 이다. 역할(`ADMIN`)은 로그인 시점 스냅샷이므로 관리자 검사도 DB 를 읽는다(KI-005).
+- 온보딩 = 닉네임 **그리고** 아바타(M2 W4, `User.onboarded()`). 온보딩이 끝나지 않은 로그인 사용자는 `GET /api/me`, `PUT /api/me/nickname`, `PUT /api/me/avatar`, `DELETE /api/me`, `POST /api/logout` 만 쓸 수 있다. 나머지 `/api/**` 와 `/ws` 는 403 `IDN-004`(`OnboardingGuardFilter`, WebSocket 핸드셰이크에서 한 번 더). `Viewer.onboarding`(`NICKNAME`·`AVATAR`·`COMPLETE`)이 다음 단계를 알려 준다. M1 에서 닉네임만 정한 사용자는 아바타 단계를 거친다(M2 계획 P10).
+- 게이트는 세션의 스냅샷이 아니라 **요청마다 `UserRepository` 를 읽는다**(R5, PK 조회 하나). 닉네임·아바타를 정한 그 세션에서 바로 풀리고, 탈퇴한 계정의 남은 세션은 무효화하고 401 이다. 역할(`ADMIN`)은 로그인 시점 스냅샷이므로 관리자 검사도 DB 를 읽는다(KI-005).
 - 첫 관리자: `LOFT_ADMIN_BOOTSTRAP_EMAIL` 과 Google 이메일이 대소문자 무시로 같고 `email_verified=true` 일 때 `ADMIN`(R1). 비우면 아무도 아니다.
 
 **로그아웃과 탈퇴**
