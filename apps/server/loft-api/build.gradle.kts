@@ -1,7 +1,46 @@
-plugins { id("loft.api") }
+import net.ltgt.gradle.errorprone.errorprone
+
+plugins {
+    id("loft.api")
+    alias(libs.plugins.protobuf)
+}
 
 dependencies {
     implementation(project(":loft-app"))
     implementation(project(":loft-domain"))
     runtimeOnly(project(":loft-infra"))
+}
+
+// --- Protobuf (loft.v1 wire protocol) ---
+// Schemas live in packages/protocol; generated Java classes stay in loft-api only.
+sourceSets {
+    main {
+        proto {
+            srcDir("../../../packages/protocol/proto")
+        }
+    }
+}
+
+dependencies {
+    implementation(libs.protobuf.java)
+}
+
+protobuf {
+    protoc {
+        artifact = libs.protobuf.protoc.get().toString()
+    }
+}
+
+// Generated code is not ours to format or lint.
+spotless {
+    java {
+        targetExclude("build/generated/**")
+    }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.errorprone {
+        disableWarningsInGeneratedCode = true
+        excludedPaths = ".*/build/generated/.*"
+    }
 }
