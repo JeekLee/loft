@@ -21,7 +21,7 @@ export default defineConfig({
     command: `vite --port ${port} --strictPort`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
-    // Rule 11 / Ruling R18: unfinished features are on in the hermetic e2e (off in production builds).
+    // Rule 11 / Ruling R18: features are on in the hermetic e2e (production builds set their flags in apps/web/Dockerfile).
     env: { VITE_FEATURE_STUDIOS: "true" },
   },
 });

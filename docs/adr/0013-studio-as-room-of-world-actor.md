@@ -42,5 +42,5 @@ M4 에서 사람이 작업실에 들어간다. 작업실 안에서는 그 작업
 - 층과 방이 같은 코드를 쓰므로 순번·스냅샷·재동기 규칙(ADR-0004)이 그대로 맞는다. 범위 밖 이벤트는 클라이언트가 버린다.
 - 방이 같은 액터에 있으므로 정원·출입·회수가 한 명령 안에서 원자적이다. 대신 모든 작업실의 부하가 한 스레드에 모인다. 다중 인스턴스나 큰 규모가 필요해지면 건물(월드) 단위로 나누고(ADR-0002), 같은 프로토콜 뒤에서 방을 액터로 쪼갤 수 있다.
 - 실시간 알림(`StudioNotice`)은 액터를 거치지 않고 사용자 소켓에 직접 간다. 그래서 회수 때 알림이 `StudioExited(CLOSED)` 보다 먼저 올 수 있다(KI-028). 웹은 둘의 순서를 가정하지 않는다.
-- 운영에서는 기능 플래그(`loft.features.studios`, `VITE_FEATURE_STUDIOS`)가 꺼져 있는 동안 작업실 입장·알림·`FloorsChanged` 가 클라이언트에 닿지 않는다(층은 목록에서 온다). 마일스톤을 마치는 배포에서 켠다.
+- 운영에서는 기능 플래그(`loft.features.studios`, `VITE_FEATURE_STUDIOS`)가 꺼져 있는 동안 작업실 입장·알림·`FloorsChanged` 가 클라이언트에 닿지 않는다(층은 목록에서 온다). 마일스톤을 마치는 배포에서 켠다: M4 최종 수정에서 서버는 `application.yml` 의 `${LOFT_FEATURES_STUDIOS:true}`, 웹은 `apps/web/Dockerfile` 빌드 단계의 `ARG`/`ENV VITE_FEATURE_STUDIOS=true` 로 켰다(`.dockerignore` 가 `.env.*` 를 빼므로 `.env.production` 은 이미지에 닿지 않는다, 최종 리뷰 I2).
 - 검증: 액터 테스트(가상 시계), `StudioRealtimeIT`(진짜 소켓, FIFO 장벽), 라이브 e2e `apps/web/e2e/live/studio.spec.ts`(두 브라우저, 와이어 장벽, 잠금, 정원 8, 새 층, 반납), 부하 스모크 `corepack pnpm load:smoke:studios`.

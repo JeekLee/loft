@@ -17,7 +17,8 @@ export interface ClientEnv {
 /**
  * Unfinished user-visible features stay dark in production (parallel rule 11, M4 ruling R18): each is a
  * build-time `VITE_FEATURE_<NAME>`, on only when exactly `"true"`. `.env.development` (dev server, hermetic
- * and live e2e) and `.env.test` (Vitest) turn them on; the production build sets none.
+ * and live e2e) and `.env.test` (Vitest) turn them on; the production image turns a shipped one on in the build stage
+ * of `apps/web/Dockerfile` (studios since M4), never in `.env.production` (`.dockerignore` drops it).
  */
 export interface ClientFeatures {
   /** M4 studio screens: settings 작업실, home notice cards, `/admin`. */

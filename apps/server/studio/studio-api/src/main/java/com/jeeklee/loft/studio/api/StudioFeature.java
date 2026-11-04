@@ -8,9 +8,10 @@ import java.lang.annotation.Target;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 /**
- * The bean exists only while {@code loft.features.studios=true}: off in production ({@code application.yml}), on in
- * the dev and e2e profiles (parallel rule 11, M4 ruling R18). Off, the studio endpoints are simply not mapped, so
- * they answer 404 {@code COM-404} like any unknown path. M4 S8 turns it on before the deploy.
+ * The bean exists only while {@code loft.features.studios=true} (parallel rule 11, M4 ruling R18): on in production
+ * since the M4 final fix wave ({@code application.yml}: {@code LOFT_FEATURES_STUDIOS}, default true) and in the dev and
+ * e2e profiles. Off, the studio endpoints are simply not mapped, so they answer 404 {@code COM-404} like any unknown
+ * path.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

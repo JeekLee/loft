@@ -163,6 +163,21 @@ wait_stack_healthy() {
   fi
 }
 
+# Prints the running server's feature flags (compose always passes them; application.yml binds the same names). The
+# smoke cannot see them without a session (the security chain answers before routing). Studios off is a deliberate
+# escape hatch (LOFT_FEATURES_STUDIOS=false in .env.prod), so it is reported loudly, not refused.
+server_flags() {
+  local id env flag value
+  id="$(remote "$compose ${profiles[*]} ps -q server")"
+  env="$(remote docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id")" || die "cannot read the server env on $host"
+  for flag in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE; do
+    value="$(sed -n "s/^$flag=//p" <<<"$env" | tail -n 1)"
+    note "server $flag=${value:-unset}"
+  done
+  [ "$(sed -n 's/^LOFT_FEATURES_STUDIOS=//p' <<<"$env" | tail -n 1)" = true ] \
+    || echo "deploy: WARNING: studios are OFF on the server (LOFT_FEATURES_STUDIOS in $remote_dir/.env.prod) while the web build has them on" >&2
+}
+
 # smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
 # when the tunnel is armed.
 smoke() {
@@ -423,6 +438,7 @@ EOF
 read_markers
 up_stack
 wait_stack_healthy
+server_flags
 smoke "$commit" "the new version"
 
 # --- Report ---

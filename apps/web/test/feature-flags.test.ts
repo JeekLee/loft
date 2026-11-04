@@ -5,10 +5,20 @@ import { describe, expect, it } from "vitest";
 
 const path = (name: string) => fileURLToPath(new URL(`../${name}`, import.meta.url));
 const read = (name: string) => (existsSync(path(name)) ? readFileSync(path(name), "utf8") : "");
+const repo = (name: string) => read(`../../${name}`);
+
+/** The Dockerfile's build stage, up to the line that runs the web build. */
+const buildStageBeforeBuild = () => {
+  const dockerfile = read("Dockerfile");
+  const stage = dockerfile.slice(0, dockerfile.search(/^FROM nginx/mu));
+  return stage.slice(0, stage.indexOf("--filter @loft/web run build"));
+};
 
 /**
  * Rule 11 (parallel-rules-m3-m4, ruling R18): unfinished features are on in dev, Vitest and the e2e runs
- * (all `vite` serve = mode development, or mode test) and off in the production build (mode production).
+ * (all `vite` serve = mode development, or mode test). The production image turns a feature on in the Dockerfile's
+ * build stage — never in `.env.production`, which `.dockerignore` (`**\/.env.*`) drops from the image build context
+ * (M4 final review I2). M4 shipped studios (on); M3 voice stays off until its own last PR.
  */
 describe("feature flags per mode", () => {
   it("dev (pnpm dev, hermetic e2e, e2e:live) and vitest turn studios on", () => {
@@ -21,8 +31,20 @@ describe("feature flags per mode", () => {
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_VOICE=true$/mu);
   });
 
-  it("the production build never sets a feature flag", () => {
-    for (const name of [".env", ".env.production", ".env.local", ".env.production.local", "Dockerfile"]) {
+  it("the production image build turns studios on in the Dockerfile's build stage, before the web build", () => {
+    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIOS=true$/mu);
+    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIOS=\$\{VITE_FEATURE_STUDIOS\}$/mu);
+  });
+
+  it("the production build keeps voice off (M3 turns it on in its own last PR)", () => {
+    // Comments may name the flag; neither file may set it (ARG/ENV, build arg or variable).
+    expect(read("Dockerfile")).not.toMatch(/VITE_FEATURE_VOICE\s*[:=]/u);
+    expect(repo("infra/compose.prod.yml")).not.toMatch(/VITE_FEATURE_VOICE\s*[:=]/u);
+  });
+
+  it("no .env file sets a production flag (the image build never sees them)", () => {
+    expect(repo(".dockerignore")).toMatch(/^\*\*\/\.env\.\*$/mu);
+    for (const name of [".env", ".env.production", ".env.local", ".env.production.local"]) {
       expect(read(name), name).not.toMatch(/VITE_FEATURE_/u);
     }
   });
