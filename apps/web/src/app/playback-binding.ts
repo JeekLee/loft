@@ -1,4 +1,4 @@
-import { type ClientMessage, ClientMessageSchema, create, type ServerMessage } from "@loft/protocol";
+import { ClientMessageSchema, create, type ServerMessage } from "@loft/protocol";
 
 import {
   channelOf,
@@ -7,7 +7,6 @@ import {
   type PlaybackDebugView,
   type PlaybackSession,
   toPlaybackState,
-  type WirePlaybackState,
 } from "@/entities/playback";
 import type { World, WorldState } from "@/entities/world";
 import { createAudioElementPlayer, createYouTubePlayer } from "@/features/playback-player";
@@ -24,12 +23,6 @@ export type VisibilitySource = {
   removeEventListener(type: "visibilitychange", listener: () => void): void;
 };
 
-/**
- * Whether the generated protocol has `ClientMessage.request_playback` (P1). Until P1 is on main it does not, and a
- * message with an unknown oneof case would go out as an empty frame — so nothing is sent.
- */
-const protocolHasRequestPlayback = () => "requestPlayback" in ClientMessageSchema.field;
-
 export type PlaybackRequester = {
   /** Sends `RequestPlayback` on the attached socket (ruling R3). */
   request(): void;
@@ -41,7 +34,7 @@ export type PlaybackRequester = {
  * The session lives as long as the app, sockets come and go: `RequestPlayback` goes to whichever client is attached.
  * Only ever created while `features.playback` is on (Ruling R19 (1)).
  */
-export function createPlaybackRequester(supported: () => boolean = protocolHasRequestPlayback): PlaybackRequester {
+export function createPlaybackRequester(): PlaybackRequester {
   let current: Pick<SocketClient, "send"> | null = null;
   return {
     request() {
@@ -49,12 +42,7 @@ export function createPlaybackRequester(supported: () => boolean = protocolHasRe
         recordClientEvent("playback_request_dropped", { reason: "no socket" });
         return;
       }
-      if (!supported()) {
-        recordClientEvent("playback_request_dropped", { reason: "unsupported" });
-        return;
-      }
-      // Typed by hand until P1's generated `requestPlayback` case exists.
-      current.send(create(ClientMessageSchema, { body: { case: "requestPlayback", value: {} } } as never) as ClientMessage);
+      current.send(create(ClientMessageSchema, { body: { case: "requestPlayback", value: {} } }));
     },
     attach(client) {
       current = client;
@@ -85,10 +73,9 @@ export function bindPlaybackSession(
   });
 
   const offMessage = client.onMessage((message: ServerMessage) => {
-    // Read loosely until P1's generated `playbackState` case exists (same field names, see entities/playback types).
-    const body = message.body as { case?: string; value?: unknown };
-    if (body.case !== "playbackState") return;
-    playback.receive(toPlaybackState(body.value as WirePlaybackState));
+    // The world store ignores this direct message (seq 0); the session checks the channel and the version.
+    if (message.body.case !== "playbackState") return;
+    playback.receive(toPlaybackState(message.body.value));
   });
 
   const onVisibility = () => playback.visibilityChanged(visibility.visibilityState === "visible");

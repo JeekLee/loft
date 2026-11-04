@@ -14,8 +14,15 @@ import {
 } from "@loft/protocol";
 import { ws } from "msw";
 
-import { type PlaybackMock, playbackStateMessage } from "./playback";
-import { type PresenceInput, type SlotInput, type StudioInput, worldMessages as m, mockAppearance } from "./world-messages";
+import { emptyPlaybackState, type PlaybackMock, playbackStateMessage } from "./playback";
+import {
+  MOCK_WORLD_ID,
+  mockAppearance,
+  type PresenceInput,
+  type SlotInput,
+  type StudioInput,
+  worldMessages as m,
+} from "./world-messages";
 
 /**
  * A fake world server for tests and for `pnpm dev` without the Spring server (`VITE_LOFT_MOCKS=true`). It
@@ -60,7 +67,7 @@ export type MockWorldOptions = {
   studioCapacity?: number;
   /**
    * M5: push the channel's `PlaybackState` right after StudioEntered / a floor-1 snapshot and on every change, like
-   * the server (plan "모델 결정"). Dormant until the generated protocol has the `playback_state` case (P1).
+   * the server (plan "모델 결정"), and answer RequestPlayback (the EMPTY state where no music plays, Ruling R19).
    */
   playback?: PlaybackMock;
 };
@@ -233,8 +240,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
   const channelOfPerson = (p: Person) => (p.studioId ? `studio:${p.studioId}` : p.floorId === "1" ? "hall" : null);
   const pushPlayback = (p: Person | undefined) => {
     const channel = p && options.playback ? channelOfPerson(p) : null;
-    const message = channel === null ? null : playbackStateMessage(options.playback!.wire(channel));
-    if (message) send(message);
+    if (channel !== null) send(playbackStateMessage(options.playback!.wire(channel), MOCK_WORLD_ID));
   };
   options.playback?.onChange((channel) => {
     const p = me();
@@ -477,6 +483,13 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
         const person = me();
         if (!joined || !person) return send(m.error("WLD-002"));
         leaveStudio(person, StudioExitReason.LEFT);
+        return;
+      }
+      case "requestPlayback": {
+        const person = me();
+        const channel = joined && person && options.playback ? channelOfPerson(person) : null;
+        if (channel === null) send(playbackStateMessage(emptyPlaybackState(), MOCK_WORLD_ID));
+        else pushPlayback(person);
         return;
       }
       case undefined:

@@ -26,10 +26,5 @@ export {
   type PlaybackState,
   toPlaybackItem,
   toPlaybackState,
-  WireLyricsKind,
-  type WireNowPlaying,
-  type WirePlaybackItem,
-  WirePlaybackSource,
-  type WirePlaybackState,
 } from "./model/types";
 export { PlaybackProvider, usePlayback, usePlaybackState } from "./ui/playback-context";

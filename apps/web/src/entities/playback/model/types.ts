@@ -1,44 +1,14 @@
+import {
+  LyricsKind as WireLyricsKind,
+  type PlaybackItem as WirePlaybackItem,
+  type PlaybackState as WirePlaybackState,
+  PlaybackSource as WirePlaybackSource,
+} from "@loft/protocol";
+
 /**
- * Playback state as the app uses it (numbers for times, `bigint` version), converted from the wire message.
- *
- * Until P1 (`packages/protocol/proto/loft/v1/playback.proto`) is on main, `Wire*` below is a hand-written mirror of
- * the plan's P1 messages in protobuf-es's generated shape (int64 → bigint, enums → numbers). When P1 lands, the
- * `Wire*` types are replaced by the generated `PlaybackState`/`PlaybackItem`/`NowPlaying` and the enums by
- * `PlaybackSource`/`LyricsKind` from `@loft/protocol` (field names are identical).
+ * Playback state as the app uses it (numbers for times, `bigint` version, string unions), converted from the
+ * generated `loft.v1.PlaybackState` (P1, `playback.proto`).
  */
-
-/** `enum PlaybackSource` (P1). */
-export const WirePlaybackSource = { UNSPECIFIED: 0, YOUTUBE: 1, UPLOAD: 2 } as const;
-/** `enum LyricsKind` (P1). */
-export const WireLyricsKind = { UNSPECIFIED: 0, NONE: 1, TEXT: 2, LRC: 3 } as const;
-
-/** `message PlaybackItem` (P1). */
-export type WirePlaybackItem = {
-  itemId: string;
-  source: number;
-  sourceRef: string;
-  title: string;
-  durationMs: number;
-  thumbnailUrl: string;
-  addedByUserId: string;
-  addedByName: string;
-  perform: boolean;
-  lyrics: number;
-  hasCover: boolean;
-};
-
-/** `message NowPlaying` (P1). */
-export type WireNowPlaying = { item?: WirePlaybackItem; startedAtServerMs: bigint; delayMs: number };
-
-/** `message PlaybackState` (P1, `ServerMessage.playback_state = 90`, direct, seq 0). */
-export type WirePlaybackState = {
-  channelId: string;
-  version: bigint;
-  nowPlaying?: WireNowPlaying;
-  upcoming: WirePlaybackItem[];
-  listenerDelayMs: number;
-};
-
 export type PlaybackSource = "YOUTUBE" | "UPLOAD";
 export type LyricsKind = "NONE" | "TEXT" | "LRC";
 
@@ -63,6 +33,7 @@ export type NowPlaying = { item: PlaybackItem; startedAtServerMs: number; delayM
 export type ChannelId = string;
 
 export type PlaybackState = {
+  /** `""` = the EMPTY state (Ruling R19): nothing plays here. */
   channelId: ChannelId;
   /** Strictly increasing per channel, also across server restarts; older or equal versions are dropped. */
   version: bigint;
@@ -72,10 +43,11 @@ export type PlaybackState = {
   listenerDelayMs: number;
 };
 
-const sourceOf = (value: number): PlaybackSource | null =>
+const sourceOf = (value: WirePlaybackSource): PlaybackSource | null =>
   value === WirePlaybackSource.YOUTUBE ? "YOUTUBE" : value === WirePlaybackSource.UPLOAD ? "UPLOAD" : null;
 
-const lyricsOf = (value: number): LyricsKind =>
+/** UNSPECIFIED (and anything unknown) reads as NONE (Ruling R19). */
+const lyricsOf = (value: WireLyricsKind): LyricsKind =>
   value === WireLyricsKind.LRC ? "LRC" : value === WireLyricsKind.TEXT ? "TEXT" : "NONE";
 
 /** `null` for an item this client cannot play (unknown source from a newer server). */

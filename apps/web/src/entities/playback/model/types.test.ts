@@ -1,8 +1,20 @@
+import {
+  create,
+  LyricsKind,
+  type PlaybackItem,
+  PlaybackItemSchema,
+  PlaybackSource,
+  type PlaybackState,
+  PlaybackStateSchema,
+} from "@loft/protocol";
 import { describe, expect, it } from "vitest";
 
-import { toPlaybackState, type WirePlaybackItem, WirePlaybackSource } from "./types";
+import { toPlaybackState } from "./types";
 
-const wireItem = (over: Partial<WirePlaybackItem> = {}): WirePlaybackItem => ({
+type ItemInit = Omit<PlaybackItem, "$typeName" | "$unknown">;
+const WirePlaybackSource = PlaybackSource;
+const wireItem = (over: Partial<ItemInit> = {}): PlaybackItem =>
+  create(PlaybackItemSchema, {
   itemId: "i1",
   source: WirePlaybackSource.UPLOAD,
   sourceRef: "u1",
@@ -12,20 +24,22 @@ const wireItem = (over: Partial<WirePlaybackItem> = {}): WirePlaybackItem => ({
   addedByUserId: "user",
   addedByName: "지크",
   perform: true,
-  lyrics: 3,
+  lyrics: LyricsKind.LRC,
   hasCover: true,
   ...over,
-});
+  });
+type StateInit = Parameters<typeof create<typeof PlaybackStateSchema>>[1];
+const wireState = (init: StateInit): PlaybackState => create(PlaybackStateSchema, init);
 
 describe("toPlaybackState (wire → app)", () => {
   it("converts times to numbers and keeps the version a bigint", () => {
-    const state = toPlaybackState({
+    const state = toPlaybackState(wireState({
       channelId: "hall",
       version: 1_730_000_000_000_001n,
       nowPlaying: { item: wireItem(), startedAtServerMs: 1_730_000_000_000n, delayMs: 500 },
       upcoming: [wireItem({ itemId: "i2", source: WirePlaybackSource.YOUTUBE, thumbnailUrl: "https://i.ytimg.com/x.jpg" })],
       listenerDelayMs: 700,
-    });
+    }));
     expect(state).toEqual({
       channelId: "hall",
       version: 1_730_000_000_000_001n,
@@ -51,25 +65,25 @@ describe("toPlaybackState (wire → app)", () => {
   });
 
   it("no now_playing = nothing playing; an unknown source is left out", () => {
-    const state = toPlaybackState({
+    const state = toPlaybackState(wireState({
       channelId: "studio:public-1",
       version: 2n,
-      nowPlaying: { item: wireItem({ source: 0 }), startedAtServerMs: 1n, delayMs: 500 },
-      upcoming: [wireItem({ source: 7 })],
+      nowPlaying: { item: wireItem({ source: PlaybackSource.UNSPECIFIED }), startedAtServerMs: 1n, delayMs: 500 },
+      upcoming: [wireItem({ source: 7 as PlaybackSource })],
       listenerDelayMs: 500,
-    });
+    }));
     expect(state.nowPlaying).toBeNull();
     expect(state.upcoming).toEqual([]);
     // Ruling R19: LyricsKind UNSPECIFIED reads as NONE.
     expect(
-      toPlaybackState({
+      toPlaybackState(wireState({
         channelId: "hall",
         version: 1n,
-        nowPlaying: { item: wireItem({ lyrics: 0 }), startedAtServerMs: 1n, delayMs: 500 },
+        nowPlaying: { item: wireItem({ lyrics: LyricsKind.UNSPECIFIED }), startedAtServerMs: 1n, delayMs: 500 },
         upcoming: [],
         listenerDelayMs: 500,
-      }).nowPlaying?.item.lyrics,
+      })).nowPlaying?.item.lyrics,
     ).toBe("NONE");
-    expect(toPlaybackState({ channelId: "hall", version: 1n, upcoming: [], listenerDelayMs: 500 }).nowPlaying).toBeNull();
+    expect(toPlaybackState(wireState({ channelId: "hall", version: 1n, upcoming: [], listenerDelayMs: 500 })).nowPlaying).toBeNull();
   });
 });
