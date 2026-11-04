@@ -8,8 +8,10 @@
   optional ``footprintX``.
 
 Tile ids are the index in the ``tiles`` list you pass: keep that list fixed
-in code and only append (maps reference GIDs). Paths are given repo-relative
-(POSIX); ``image`` fields are written relative to the ``.tsj`` file.
+in code and only append (maps reference GIDs); ``loft-art build`` and
+``--check`` fail if an existing ``.tsj`` loses or reorders tiles. Image sizes
+come from the ``Canvas`` you also export, so they cannot drift. Paths are given
+repo-relative (POSIX); ``image`` fields are written relative to the ``.tsj``.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from .grid import TILE
+from .grid import TILE, Canvas
 from .sheet import json_bytes
 
 TILED_VERSION = "1.11.2"
@@ -50,14 +52,21 @@ class SpriteTile:
     kind: str
     collides: bool
     image: str  # repo-relative path of the PNG (a generator output path)
-    width: int
-    height: int
+    canvas: Canvas  # the sprite written to ``image``; its size is the tile size
     footprint_w: int
     footprint_h: int
     wall_mounted: bool = False
     seat_facing: str | None = None  # set => seat: true
     footprint_x: int | None = None
     extra: Mapping[str, PropValue] = field(default_factory=dict)
+
+    @property
+    def width(self) -> int:
+        return self.canvas.width
+
+    @property
+    def height(self) -> int:
+        return self.canvas.height
 
 
 def relative_image_path(tsj_path: str, image_path: str) -> str:
@@ -120,11 +129,12 @@ def grid_tileset(
     name: str,
     tsj_path: str,
     image_path: str,
-    image_width: int,
-    image_height: int,
+    image: Canvas,
     tiles: Sequence[GridTile],
 ) -> dict[str, Any]:
-    """Grid tileset dict; tile i is cell i of the image, row-major."""
+    """Grid tileset dict; tile i is cell i of ``image`` (the sheet written to
+    ``image_path``), row-major."""
+    image_width, image_height = image.size
     if image_width <= 0 or image_height <= 0 or image_width % TILE or image_height % TILE:
         raise TilesetError(f"image {image_width}x{image_height} is not a multiple of {TILE}")
     columns = image_width // TILE

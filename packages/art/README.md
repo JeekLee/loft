@@ -14,9 +14,16 @@ uv run ruff check && uv run ruff format --check
 ```
 
 Outputs go to `apps/web/public/assets/art/**` and `maps/tilesets/**` (paths
-resolved from the repo root, not the CWD). Those directories are owned by the
-generators: `build` removes files no generator produces, `--check` reports them
-as stale.
+resolved from the repo root, not the CWD).
+
+**`build` owns `apps/web/public/assets/art/` and `maps/tilesets/`:** it deletes
+every file there that no generator produces (`--check` reports them as
+`stale`). Never put hand-made files in those directories.
+
+Files are compared byte for byte. Tilesets keep their tile ids: if an existing
+`.tsj` would lose or reorder tiles (maps reference tiles by id), both `build`
+and `--check` fail with `renumbered:` and nothing is written. Append new tiles
+at the end of the tile list.
 
 ## Modules
 
@@ -26,7 +33,8 @@ as stale.
 - `outline.py` — automatic 4-neighbour outline; `darkest()` picks an outline shade.
 - `recolor.py` — palette swap (`recolor`, `ramp_map`).
 - `sheet.py` — `pack`/`pack_rows` sheets, deterministic `png_bytes`/`json_bytes`.
-- `tiled.py` — Tiled `.tsj` writers (grid and image-collection tilesets).
+- `tiled.py` — Tiled `.tsj` writers (grid and image-collection tilesets); sizes come
+  from the `Canvas` you export.
 - `registry.py` — generator discovery; `build.py` — write/check; `cli.py`.
 
 ## Adding a generator

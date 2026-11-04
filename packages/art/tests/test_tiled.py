@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from loft_art.grid import Canvas
 from loft_art.tiled import (
     TILED_FORMAT_VERSION,
     TILED_VERSION,
@@ -44,8 +45,7 @@ def test_grid_tileset_shape():
         name="interior",
         tsj_path="maps/tilesets/interior.tsj",
         image_path=f"{ART}/tiles/interior.png",
-        image_width=128,
-        image_height=64,
+        image=Canvas(128, 64),
         tiles=[
             GridTile("wood-floor", "floor", collides=False),
             GridTile("cream-wall", "wall", collides=True, extra={"variant": 2}),
@@ -79,8 +79,7 @@ def test_collection_tileset_shape():
                 "prop",
                 collides=True,
                 image=f"{ART}/props/lpbar/stool.png",
-                width=32,
-                height=32,
+                canvas=Canvas(32, 32),
                 footprint_w=1,
                 footprint_h=1,
                 seat_facing="up",
@@ -90,8 +89,7 @@ def test_collection_tileset_shape():
                 "wall-decor",
                 collides=False,
                 image=f"{ART}/props/lpbar/shelf.png",
-                width=96,
-                height=64,
+                canvas=Canvas(96, 64),
                 footprint_w=3,
                 footprint_h=1,
                 wall_mounted=True,
@@ -129,8 +127,7 @@ def test_tileset_bytes_is_valid_json_with_trailing_newline():
         name="t",
         tsj_path="maps/tilesets/t.tsj",
         image_path=f"{ART}/tiles/t.png",
-        image_width=32,
-        image_height=32,
+        image=Canvas(32, 32),
         tiles=[GridTile("a", "floor", collides=False)],
     )
     data = tileset_bytes(ts)
@@ -144,11 +141,13 @@ def sprite(**kw):
         kind="prop",
         collides=False,
         image=f"{ART}/props/x.png",
-        width=32,
-        height=32,
+        canvas=Canvas(32, 32),
         footprint_w=1,
         footprint_h=1,
     )
+    size = kw.pop("size", None)
+    if size:
+        base["canvas"] = Canvas(*size, grid=False)
     base.update(kw)
     return SpriteTile(**base)
 
@@ -159,7 +158,7 @@ def sprite(**kw):
         [],
         [sprite(), sprite()],  # duplicate names
         [sprite(kind="floor")],
-        [sprite(width=33)],
+        [sprite(size=(33, 32))],
         [sprite(footprint_w=2)],
         [sprite(footprint_h=0)],
         [sprite(seat_facing="north")],
@@ -186,7 +185,13 @@ def test_grid_tileset_rejects_contract_violations(tiles, w):
             name="x",
             tsj_path="maps/tilesets/x.tsj",
             image_path=f"{ART}/tiles/x.png",
-            image_width=w,
-            image_height=32,
+            image=Canvas(w, 32, grid=False),
             tiles=tiles,
         )
+
+
+def test_sprite_size_comes_from_its_canvas():
+    t = sprite(size=(64, 96), footprint_w=2)
+    assert (t.width, t.height) == (64, 96)
+    ts = collection_tileset(name="x", tsj_path="maps/tilesets/x.tsj", tiles=[t])
+    assert (ts["tiles"][0]["imagewidth"], ts["tiles"][0]["imageheight"]) == (64, 96)

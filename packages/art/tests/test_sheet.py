@@ -117,3 +117,10 @@ def test_json_bytes_is_stable_and_readable():
     assert text.index('"a"') < text.index('"b"')
     assert text.splitlines()[1].startswith('  "a"')
     assert json.loads(text) == {"a": ["é", {"c": None, "d": True}], "b": 1}
+
+
+def test_hidden_rgb_of_transparent_pixels_is_normalized():
+    dirty = Image.new("RGBA", (32, 32), (9, 9, 9, 0))
+    clean = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    assert png_bytes(dirty) == png_bytes(clean)
+    assert Canvas.from_image(dirty).image().tobytes() == clean.tobytes()

@@ -1,13 +1,19 @@
-"""Write generator outputs into a repo root, or check them (write nothing)."""
+"""Write generator outputs into a repo root, or check them (write nothing).
+
+Files are compared byte for byte (Pillow is pinned by ``uv.lock``; PNGs are
+byte-identical for the same input). Tilesets (``*.tsj``) must keep their tile
+ids: every tile already on disk keeps its id and name; new tiles may only be
+appended. A renumbered tileset fails both ``build`` and ``--check`` because
+maps reference tiles by GID. (If a tileset is not used by any map yet and you
+really mean to reorder it, delete the ``.tsj`` and build again.)
+"""
 
 from __future__ import annotations
 
-import io
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-
-from PIL import Image
 
 from .registry import OUTPUT_ROOTS
 
@@ -17,36 +23,34 @@ class Report:
     missing: list[str] = field(default_factory=list)
     different: list[str] = field(default_factory=list)
     stale: list[str] = field(default_factory=list)
+    renumbered: list[str] = field(default_factory=list)
     unchanged: list[str] = field(default_factory=list)
     written: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
-        return not (self.missing or self.different or self.stale)
+        return not (self.missing or self.different or self.stale or self.renumbered)
 
 
-def _png_pixels(data: bytes) -> tuple[tuple[int, int], bytes] | None:
+def tile_names(data: bytes) -> dict[int, str | None]:
+    """Tile id -> ``name`` property of a ``.tsj`` file."""
+    tileset = json.loads(data)
+    names: dict[int, str | None] = {}
+    for tile in tileset.get("tiles", []):
+        props = {p.get("name"): p.get("value") for p in tile.get("properties", [])}
+        names[int(tile["id"])] = props.get("name")
+    return names
+
+
+def keeps_tile_ids(old: bytes, new: bytes) -> bool:
+    """True if every tile of ``old`` has the same id and name in ``new``."""
     try:
-        with Image.open(io.BytesIO(data)) as im:
-            if im.format != "PNG":
-                return None
-            rgba = im.convert("RGBA")
-            return rgba.size, rgba.tobytes()
-    except Exception:
-        return None
-
-
-def same_content(path: str, existing: bytes, expected: bytes) -> bool:
-    """Byte-equal, or — for PNGs — the same decoded RGBA pixels. Generators
-    write byte-identical PNGs on one machine; a zlib build on another machine
-    may encode the same pixels differently, which is not an art change."""
-    if existing == expected:
-        return True
-    if not path.endswith(".png"):
-        return False
-    a, b = _png_pixels(existing), _png_pixels(expected)
-    return a is not None and a == b
+        before = tile_names(old)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return True  # unreadable old file: nothing to preserve, it gets rewritten
+    after = tile_names(new)
+    return all(after.get(i) == name for i, name in before.items())
 
 
 def _files_under_roots(root: Path) -> list[str]:
@@ -65,18 +69,24 @@ def check(root: Path, outputs: Mapping[str, bytes]) -> Report:
         target = root / path
         if not target.is_file():
             report.missing.append(path)
-        elif same_content(path, target.read_bytes(), data):
+            continue
+        existing = target.read_bytes()
+        if existing == data:
             report.unchanged.append(path)
-        else:
-            report.different.append(path)
+            continue
+        report.different.append(path)
+        if path.endswith(".tsj") and not keeps_tile_ids(existing, data):
+            report.renumbered.append(path)
     report.stale = [p for p in _files_under_roots(root) if p not in outputs]
     return report
 
 
 def build(root: Path, outputs: Mapping[str, bytes]) -> Report:
     """Write missing/different outputs and delete stale files (the output
-    roots are generator-owned)."""
+    roots are generator-owned). Writes nothing if a tileset was renumbered."""
     report = check(root, outputs)
+    if report.renumbered:
+        return report
     for path in sorted(report.missing + report.different):
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
