@@ -3,10 +3,18 @@ syntax = "proto3";
 package loft.v1;
 
 import "loft/v1/common.proto";
+import "loft/v1/world.proto";
 
 option java_multiple_files = true;
 option java_package = "dev.jeeklee.loft.protocol.v1";
 
+// Server → client envelope. One binary WebSocket frame = one ServerMessage.
+//
+// Sequencing (ADR-0004): `seq = 0` marks a direct reply to one connection (Pong, Error, Snapshot,
+// FloorChanged, FloorList, PositionCorrection) and is excluded from gap checks. Broadcast events have
+// `seq >= 1`, monotonic per scope; floor-scoped events count per floor (scope.floor_id). After a
+// Snapshot/FloorChanged the client applies only events with `seq > Snapshot.seq` of that floor and asks
+// for a new Snapshot (RequestSnapshot) on a gap or reversal.
 message ServerMessage {
   // 0 = direct reply, >= 1 = per-scope broadcast sequence number.
   uint64 seq = 1;
@@ -14,10 +22,153 @@ message ServerMessage {
   oneof body {
     Pong pong = 10;
     Error error = 11;
+    Snapshot snapshot = 12;
+    PositionsBatch positions_batch = 13;
+    PresenceJoined presence_joined = 14;
+    PresenceLeft presence_left = 15;
+    PresenceUpdated presence_updated = 16;
+    FloorChanged floor_changed = 17;
+    ChatBubble chat_bubble = 18;
+    Emote emote = 19;
+    SitState sit_state = 20;
+    FloorList floor_list = 21;
+    PositionCorrection position_correction = 22;
   }
 }
 
+// Direct reply to Ping. Times are epoch milliseconds.
 message Pong {
   int64 client_sent_at_ms = 1;
   int64 server_now_ms = 2;
+}
+
+// Full state of one floor, sent as a direct reply (envelope seq 0, scope = that floor) to JoinWorld and
+// RequestSnapshot, and embedded in FloorChanged. The client replaces its floor state with it.
+message Snapshot {
+  // The floor's broadcast seq at the moment the snapshot was taken (0 if nothing was broadcast yet).
+  // The client applies only floor events with seq > this value.
+  uint64 seq = 1;
+  // The receiving user's own id, so the client can tell its avatar apart in `presences`.
+  string self_user_id = 2;
+  FloorInfo floor = 3;
+  // Everyone on the floor, the receiver included. Seat occupancy is Presence.seat_id (no separate list).
+  repeated Presence presences = 4;
+}
+
+// Position changes on one floor since the previous tick (20 Hz), only people who moved. Floor-scoped
+// broadcast (seq >= 1). The client interpolates others over ~100 ms.
+message PositionsBatch {
+  repeated PositionUpdate positions = 1;
+}
+
+// One person's new position inside a PositionsBatch.
+message PositionUpdate {
+  string user_id = 1;
+  // Feet position in world pixels (see world.proto).
+  sint32 x = 2;
+  sint32 y = 3;
+  Facing facing = 4;
+  bool moving = 5;
+}
+
+// Someone appeared on the floor (joined the world, came by elevator, or came back after the grace
+// period expired). Floor-scoped broadcast. Not sent to the person who joined (they get a Snapshot).
+message PresenceJoined {
+  Presence presence = 1;
+}
+
+// Why a presence left a floor.
+enum PresenceLeftReason {
+  PRESENCE_LEFT_REASON_UNSPECIFIED = 0;
+  // The connection dropped and the 10 s grace period expired.
+  PRESENCE_LEFT_REASON_DISCONNECTED = 1;
+  // Took the elevator to another floor.
+  PRESENCE_LEFT_REASON_FLOOR_CHANGED = 2;
+  // Removed by the server (signed out, account deleted, session expired).
+  PRESENCE_LEFT_REASON_REMOVED = 3;
+}
+
+// Someone left the floor. Floor-scoped broadcast.
+message PresenceLeft {
+  string user_id = 1;
+  PresenceLeftReason reason = 2;
+}
+
+// Someone changed their nickname or avatar while in the world. Floor-scoped broadcast. Carries the
+// full current name, tag and appearance (replace, not merge).
+message PresenceUpdated {
+  string user_id = 1;
+  string display_name = 2;
+  string tag = 3;
+  AvatarAppearance appearance = 4;
+}
+
+// Direct reply to UseElevator (envelope seq 0, scope = the new floor). The embedded snapshot replaces
+// the client's floor state in one step, so the client never sees an in-between state.
+message FloorChanged {
+  string from_floor_id = 1;
+  string to_floor_id = 2;
+  // State of the new floor; its seq is the new floor's seq baseline.
+  Snapshot snapshot = 3;
+}
+
+// Speech bubble from someone on the floor. Floor-scoped broadcast; never stored or replayed.
+message ChatBubble {
+  string user_id = 1;
+  // Trimmed text, 1..80 Unicode code points.
+  string text = 2;
+  // Server time (epoch ms) the server accepted the message.
+  int64 sent_at_ms = 3;
+}
+
+// Someone showed an emote. Floor-scoped broadcast.
+message Emote {
+  string user_id = 1;
+  EmoteKind kind = 2;
+}
+
+// Someone sat down or stood up. Floor-scoped broadcast.
+message SitState {
+  string user_id = 1;
+  // Map `seat` object id; empty = standing.
+  string seat_id = 2;
+}
+
+// Direct reply to ListFloors: the floors the elevator can go to, in floor-number order.
+message FloorList {
+  repeated FloorSummary floors = 1;
+}
+
+// One floor in the elevator dialog.
+message FloorSummary {
+  string floor_id = 1;
+  // Floor number shown to people.
+  int32 number = 2;
+  // People currently on that floor.
+  uint32 online = 3;
+  // The floor's studio doors, in door order (index 0 = door 1); empty for the hall (floor 1).
+  repeated StudioSlot slots = 4;
+}
+
+// State of a studio slot on a floor.
+enum StudioSlotState {
+  STUDIO_SLOT_STATE_UNSPECIFIED = 0;
+  // Nobody owns the slot ("빈 칸"). Every slot is EMPTY in M2; owned studios come in M4.
+  STUDIO_SLOT_STATE_EMPTY = 1;
+}
+
+// One studio door on a floor.
+message StudioSlot {
+  StudioSlotState state = 1;
+  // Studio name; empty while EMPTY.
+  string name = 2;
+}
+
+// Direct reply to a rejected Move (envelope seq 0): the server's authoritative position. The client
+// snaps its own avatar there. Rejected moves are never broadcast.
+message PositionCorrection {
+  // Feet position in world pixels (see world.proto).
+  sint32 x = 1;
+  sint32 y = 2;
+  Facing facing = 3;
 }

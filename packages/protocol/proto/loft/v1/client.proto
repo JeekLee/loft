@@ -2,15 +2,80 @@ syntax = "proto3";
 
 package loft.v1;
 
+import "loft/v1/world.proto";
+
 option java_multiple_files = true;
 option java_package = "dev.jeeklee.loft.protocol.v1";
 
+// Client → server envelope. One binary WebSocket frame = one ClientMessage.
+// The server answers bad input with a direct `Error` (seq 0); it never closes the socket for it.
 message ClientMessage {
   oneof body {
     Ping ping = 1;
+    JoinWorld join_world = 2;
+    Move move = 3;
+    UseElevator use_elevator = 4;
+    SendChat send_chat = 5;
+    SendEmote send_emote = 6;
+    Sit sit = 7;
+    Stand stand = 8;
+    RequestSnapshot request_snapshot = 9;
+    ListFloors list_floors = 10;
   }
 }
 
+// Clock probe; the server answers with a direct Pong.
 message Ping {
   int64 client_sent_at_ms = 1;
 }
+
+// Enter the world (M2: the single world "loft"). The server places the user on floor 1 at a spawn
+// point and replies with a direct Snapshot; the floor gets a PresenceJoined. Joining while already
+// joined just re-sends the Snapshot. A full building (capacity) gets a direct Error instead.
+message JoinWorld {}
+
+// Movement intent: where the avatar's feet are now, as the client predicts it. Sent while moving
+// (at most at the tick rate) and once when stopping (`moving = false`). The server checks speed
+// (elapsed time × speed + margin) and collision; a rejected move is not broadcast and the mover gets
+// a direct PositionCorrection. Moving while seated stands up first.
+message Move {
+  // Feet position in world pixels (see world.proto).
+  sint32 x = 1;
+  sint32 y = 2;
+  Facing facing = 3;
+  // False on the final message of a walk.
+  bool moving = 4;
+}
+
+// Ride the elevator to `floor_id` (a FloorSummary.floor_id from FloorList). The server answers with a
+// direct FloorChanged that embeds the new floor's Snapshot; the old floor gets
+// PresenceLeft(FLOOR_CHANGED) and the new floor a PresenceJoined.
+message UseElevator {
+  string floor_id = 1;
+}
+
+// Say something as a speech bubble to everyone on the same floor (studio, M4+). Not stored; nobody
+// who joins later sees it. The server trims it and accepts 1..80 Unicode code points; empty, too long
+// or rate-limited messages get a direct Error and are dropped.
+message SendChat {
+  string text = 1;
+}
+
+// Show an emote over the sender's avatar to the same floor. Rate-limited; UNSPECIFIED is rejected.
+message SendEmote {
+  EmoteKind kind = 1;
+}
+
+// Sit on a map `seat` object (must be near and free). Broadcast as SitState.
+message Sit {
+  string seat_id = 1;
+}
+
+// Stand up from the current seat. Broadcast as SitState with an empty seat_id.
+message Stand {}
+
+// Ask for a fresh direct Snapshot of the current floor, e.g. after the client sees a seq gap.
+message RequestSnapshot {}
+
+// Ask for the elevator's floor list; answered with a direct FloorList.
+message ListFloors {}

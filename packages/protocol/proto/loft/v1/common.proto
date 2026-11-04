@@ -5,11 +5,21 @@ package loft.v1;
 option java_multiple_files = true;
 option java_package = "dev.jeeklee.loft.protocol.v1";
 
+// Target of a server message. The client drops any message whose scope differs from the one it is
+// currently in. Empty fields mean "not scoped by that level".
 message Scope {
+  // World id. M2 has one world, "loft".
   string world_id = 1;
+  // Studio id, for studio-scoped events (M4+). Empty outside a studio.
   string studio_id = 2;
+  // Floor id inside the world (e.g. "1", "2"), for floor-scoped events (M2+). Floor-scoped events
+  // (Snapshot, PositionsBatch, PresenceJoined/Left/Updated, ChatBubble, Emote, SitState) carry
+  // world_id + floor_id, and their `ServerMessage.seq` counts per floor.
+  string floor_id = 3;
 }
 
+// Direct error reply (`ServerMessage.seq = 0`). `code` is a registered error code (docs/NAMING.md),
+// e.g. "COM-400" or "WLD-...". `message` is for logs only; the client shows an i18n text for `code`.
 message Error {
   string code = 1;
   string message = 2;

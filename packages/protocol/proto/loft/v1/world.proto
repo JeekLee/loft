@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package loft.v1;
+
+option java_multiple_files = true;
+option java_package = "dev.jeeklee.loft.protocol.v1";
+
+// Shared world types used by both client commands and server events (M2).
+//
+// Coordinates: every x / y in the world messages is an integer in **world pixels** of the floor's
+// Tiled map: origin at the map's top-left corner, x grows right, y grows down, 1 unit = 1 map pixel
+// (not a tile index, not a screen pixel). The point is the avatar's **feet** (bottom-center of the
+// sprite), which is also the point the server checks against the collision grid and sorts depth by.
+
+// Direction an avatar faces. Four directions; diagonal movement faces the horizontal direction.
+enum Facing {
+  FACING_UNSPECIFIED = 0;
+  FACING_DOWN = 1;
+  FACING_UP = 2;
+  FACING_LEFT = 3;
+  FACING_RIGHT = 4;
+}
+
+// The six fixed emotes (👍 😂 😮 ❤️ 👏 🎵). UNSPECIFIED is never valid on the wire; the server rejects it.
+enum EmoteKind {
+  EMOTE_KIND_UNSPECIFIED = 0;
+  // 👍
+  EMOTE_KIND_THUMBS_UP = 1;
+  // 😂
+  EMOTE_KIND_LAUGH = 2;
+  // 😮
+  EMOTE_KIND_WOW = 3;
+  // ❤️
+  EMOTE_KIND_HEART = 4;
+  // 👏
+  EMOTE_KIND_CLAP = 5;
+  // 🎵
+  EMOTE_KIND_MUSIC = 6;
+}
+
+// Layered avatar look. Every field is an option id from the art track's `avatar-manifest.json`
+// (apps/web/public/assets/art/avatar-manifest.json), the only source of valid ids; ids are strings,
+// not enums, so a manifest change needs no protocol change. An id the current manifest no longer
+// has is shown as that layer's manifest default (server on read, client on render).
+message AvatarAppearance {
+  // Skin tone id.
+  string skin = 1;
+  // Hair style id.
+  string hair_style = 2;
+  // Hair color id.
+  string hair_color = 3;
+  // Outfit id (each outfit has one color).
+  string outfit = 4;
+  // Accessory id; "no accessory" is whatever id the manifest uses for it.
+  string accessory = 5;
+}
+
+// One person in the world, as seen by others on the same floor.
+message Presence {
+  // User id (string form of the server's UserId).
+  string user_id = 1;
+  // Nickname name only (e.g. "루나"), what map name tags show.
+  string display_name = 2;
+  // 4-digit nickname tag without '#' (e.g. "1234"); lists show it on hover as `name#tag`.
+  string tag = 3;
+  AvatarAppearance appearance = 4;
+  // Floor the person is on (same as the enclosing scope's floor_id).
+  string floor_id = 5;
+  // Feet position in world pixels (see the file comment).
+  sint32 x = 6;
+  sint32 y = 7;
+  Facing facing = 8;
+  // True while the avatar is walking (drives the walk animation).
+  bool moving = 9;
+  // Seat the person sits on (a map `seat` object id); empty = standing.
+  string seat_id = 10;
+}
+
+// Static description of a floor.
+message FloorInfo {
+  // Floor id, the value used in Scope.floor_id and UseElevator.floor_id.
+  string floor_id = 1;
+  // Floor number shown to people (1 = the LP bar hall).
+  int32 number = 2;
+  // Map the client loads for this floor: `maps/<map_id>.tmj` (e.g. "hall-1f", "floor-template").
+  string map_id = 3;
+}
