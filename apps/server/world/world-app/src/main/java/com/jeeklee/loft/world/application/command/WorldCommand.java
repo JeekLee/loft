@@ -7,6 +7,7 @@ import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.Profile;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -56,7 +57,27 @@ public sealed interface WorldCommand {
     /** Name, tag or look changed (from identity events). Ignored when the user is not in the world. */
     record UpdateProfile(ParticipantId userId, Profile profile) implements WorldCommand {}
 
-    /** 20 Hz: flush accepted moves as one PositionsBatch per floor. */
+    /**
+     * Everyone {@code userId} has blocked (Ruling R4), replacing what the actor held for them. The adapter sends it
+     * before (or with) each Join, read from moderation; it may come before the Join, and is dropped when the user
+     * leaves the world. Blocks are mutual for hearing and bubbles (R8): a pair is blocked when either side blocked.
+     */
+    record SetBlocks(ParticipantId userId, Set<ParticipantId> blocked) implements WorldCommand {
+        public SetBlocks {
+            blocked = Set.copyOf(blocked);
+        }
+    }
+
+    /** {@code blocker} blocked {@code blocked} (moderation, after commit). Idempotent. */
+    record AddBlock(ParticipantId blocker, ParticipantId blocked) implements WorldCommand {}
+
+    /** {@code blocker} unblocked {@code blocked} (moderation, after commit). Idempotent. */
+    record RemoveBlock(ParticipantId blocker, ParticipantId blocked) implements WorldCommand {}
+
+    /**
+     * 20 Hz: flush accepted moves as one PositionsBatch per floor; every {@code audibleEveryTicks}-th tick also
+     * recompute audible sets of floors that changed.
+     */
     record Tick() implements WorldCommand {}
 
     /** Every few seconds: fix invariants (dead connections start the grace, expired graces leave). */

@@ -13,6 +13,12 @@ public interface WorldOutbox {
     /** A direct reply to one connection (wire seq 0). */
     void reply(ConnectionId to, WorldReply reply);
 
-    /** A floor event with its floor seq, for every listed connection. */
+    /** A floor event for every listed connection: sequenced with its floor seq, or a bubble/emote with seq 0. */
     void broadcast(FloorBroadcast broadcast);
+
+    /**
+     * A listener's new audible set (at most every fourth tick, only when it changed; wire seq 0). The voice adapter
+     * (M3 V5) applies it to the listener's subscriptions and tells the client; until then nothing consumes it.
+     */
+    default void audibleSet(AudibleSet update) {}
 }

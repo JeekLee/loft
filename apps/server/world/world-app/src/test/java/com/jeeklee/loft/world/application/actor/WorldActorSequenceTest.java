@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.model.EmoteKind;
 import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.FloorSnapshot;
@@ -50,7 +51,7 @@ class WorldActorSequenceTest extends WorldActorTestBase {
 
         for (FloorId floor : List.of(FLOOR_1, FLOOR_2)) {
             List<Long> seqs = outbox.broadcasts().stream()
-                    .filter(b -> b.floor().equals(floor))
+                    .filter(b -> b.floor().equals(floor) && b.event().sequenced())
                     .map(FloorBroadcast::seq)
                     .toList();
             assertThat(seqs).isNotEmpty();
@@ -58,6 +59,18 @@ class WorldActorSequenceTest extends WorldActorTestBase {
                 assertThat(seqs.get(i)).as("floor %s event %d", floor, i).isEqualTo(i + 1L);
             }
         }
+    }
+
+    @Test
+    void bubblesAndEmotesTakeNoFloorSeq() {
+        busyScenario();
+
+        List<FloorBroadcast> unsequenced =
+                outbox.broadcasts().stream().filter(b -> !b.event().sequenced()).toList();
+        assertThat(unsequenced)
+                .extracting(b -> (Object) b.event().getClass())
+                .containsExactly(FloorEvent.ChatBubble.class, FloorEvent.EmoteShown.class);
+        assertThat(unsequenced).allSatisfy(b -> assertThat(b.seq()).isZero());
     }
 
     @Test

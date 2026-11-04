@@ -61,7 +61,11 @@ abstract class WorldActorTestBase {
      * a test that relies on getting somewhere really got there.
      */
     void walk(int user, String connection, int x, int y) {
-        WorldPoint from = presenceOf(freshSnapshot(user, connection), user).position();
+        walk(user, connection, presenceOf(freshSnapshot(user, connection), user).position(), x, y);
+    }
+
+    /** {@link #walk(int, String, int, int)} from a known position, without asking for a snapshot. */
+    void walk(int user, String connection, WorldPoint from, int x, int y) {
         int corrections = corrections(connection);
         int steps = (int) Math.ceil(from.distanceTo(new WorldPoint(x, y)) / STEP_PX);
         for (int i = 1; i <= steps; i++) {
