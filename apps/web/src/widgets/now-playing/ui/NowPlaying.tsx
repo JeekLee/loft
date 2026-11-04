@@ -86,7 +86,7 @@ function Playing({ nowPlaying, player, now }: { nowPlaying: NowPlayingState; pla
           aria-label={t("playback.nowPlaying.progress")}
           value={position}
           max={item.durationMs}
-          className="h-1 w-full accent-primary"
+          className="song-progress h-1 w-full"
         />
         <p className="text-xs tabular-nums text-text-muted">
           {t("playback.nowPlaying.progressValue", {
