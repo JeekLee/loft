@@ -5,6 +5,7 @@ import { setupServer } from "msw/node";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { useConnectionStore } from "@/entities/connection";
 import { setViewer, type Viewer, viewerQueryKey } from "@/entities/viewer";
 import { createWorld } from "@/entities/world";
 import type { SocketClient, SocketRejection, SocketStatus } from "@/shared/api/realtime";
@@ -157,5 +158,44 @@ describe("useRealtimeConnection", () => {
     await waitFor(() => expect(socket.disconnect).toHaveBeenCalledTimes(1));
     expect(world.store.getState().status).toBe("idle");
     expect(socket.onMessage).toHaveBeenCalled();
+  });
+});
+
+describe("useRealtimeConnection: 4409 replaced (another tab took over, R27)", () => {
+  afterEach(() => useConnectionStore.setState({ replaced: null }));
+
+  it("records the takeover without re-checking the session or reconnecting", async () => {
+    const { queryClient, socket } = setup(mockViewers.onboarded());
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    await settled(queryClient);
+    const fetches = queryClient.getQueryState(viewerQueryKey)?.dataUpdateCount;
+
+    act(() => socket.reject("replaced"));
+
+    expect(useConnectionStore.getState().replaced).toEqual({ useHere: expect.any(Function) });
+    expect(socket.resume).not.toHaveBeenCalled();
+    expect(queryClient.getQueryState(viewerQueryKey)?.dataUpdateCount).toBe(fetches);
+  });
+
+  it("'use here' resumes the socket (the server then moves the session to this tab) and clears the notice", async () => {
+    const { socket } = setup(mockViewers.onboarded());
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    act(() => socket.reject("replaced"));
+
+    act(() => useConnectionStore.getState().replaced?.useHere());
+
+    expect(socket.resume).toHaveBeenCalledTimes(1);
+    expect(useConnectionStore.getState().replaced).toBeNull();
+  });
+
+  it("forgets the takeover when the socket stops (logout)", async () => {
+    const { queryClient, socket } = setup(mockViewers.onboarded());
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    act(() => socket.reject("replaced"));
+
+    act(() => setViewer(queryClient, null));
+
+    await waitFor(() => expect(socket.disconnect).toHaveBeenCalledTimes(1));
+    expect(useConnectionStore.getState().replaced).toBeNull();
   });
 });

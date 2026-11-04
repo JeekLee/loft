@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { bindConnectionStore } from "@/entities/connection";
+import { bindConnectionStore, useConnectionStore } from "@/entities/connection";
 import { isOnboarded, useViewer, type Viewer, viewerQueryKey } from "@/entities/viewer";
 import { bindWorldSession, type World } from "@/entities/world";
 import { createSocketClient, type SocketClient } from "@/shared/api/realtime";
@@ -22,6 +22,8 @@ const createDefaultClient: CreateRealtimeClient = () =>
  * route guard to `/login`; after a 4401 with a still-onboarded viewer the socket resumes (with backoff).
  * Every failed handshake re-checks (at most once per backoff step, capped at 30 s), so a session
  * that expires during an outage still ends at `/login`. `createClient: null` turns the socket off (tests).
+ * A 4409 (`replaced`: the same user opened the world in another tab) is not a session problem: nothing is
+ * re-checked, the client stays stopped and the connection store offers `useHere()`, which resumes it.
  * The `world` is bound to each client: JoinWorld on every open (re-join + Snapshot after a reconnect), reset
  * when the client stops.
  */
@@ -40,6 +42,17 @@ export function useRealtimeConnection(
     const unbindWorld = world ? bindWorldSession(world, client) : () => {};
     let stopped = false;
     const offRejected = client.onRejected((reason) => {
+      if (reason === "replaced") {
+        useConnectionStore.setState({
+          replaced: {
+            useHere: () => {
+              useConnectionStore.setState({ replaced: null });
+              if (!stopped) client.resume();
+            },
+          },
+        });
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: viewerQueryKey }).then(() => {
         // A 4401 stops the client. If the session turns out to be fine (e.g. the socket was tied to a rotated
         // session id), connect again; a gone session makes the viewer null and this effect tears down instead.
@@ -52,6 +65,7 @@ export function useRealtimeConnection(
     client.connect();
     return () => {
       stopped = true;
+      useConnectionStore.setState({ replaced: null });
       client.disconnect();
       offRejected();
       unbind();
