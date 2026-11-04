@@ -193,7 +193,7 @@
 ```
 loft/
   apps/web        # React + Vite + Phaser 3 (pnpm)
-  apps/server     # Java 21 + Spring Boot 3 (Gradle)
+  apps/server     # Java 21 + Spring Boot 3 (Gradle 멀티모듈: domain / app / api / infra + shared-kernel)
   packages/protocol  # WebSocket 메시지 Protobuf 정의 → Java, TS 코드 생성
   packages/art    # 픽셀아트 생성 스크립트 → 스프라이트 시트, 타일셋
   maps/           # Tiled 맵 (.tmj)
@@ -202,7 +202,7 @@ loft/
 ```
 
 - 백엔드와 프론트엔드는 분리한다. (결정) 루트에서 한 명령으로 둘 다 빌드하고 테스트할 수 있게 묶는다.
-- 백엔드는 **모듈러 모놀리스**: 레이어 모듈 4개(`loft-domain` / `loft-app` / `loft-api` / `loft-infra`) 안에서 바운디드 컨텍스트를 패키지로 나눈다. 레이어 규칙은 Gradle 의존성으로, BC 간 경계는 ArchUnit 테스트로 강제한다. (결정) 세부는 14장.
+- 백엔드는 **모듈러 모놀리스**: 레이어 모듈 4개(`domain` / `app` / `api` / `infra`)와 공유 커널 모듈 `shared-kernel` 안에서 바운디드 컨텍스트를 패키지로 나눈다. 레이어 규칙은 Gradle 의존성으로, BC 간 경계는 ArchUnit 테스트로 강제한다. (결정) 세부는 14장. (갱신: ADR-0001, 모듈 이름에서 `loft-` 접두사를 뺐고 공유 커널을 별도 모듈로 분리)
 
 ### 10.2 프론트엔드
 
@@ -229,9 +229,10 @@ loft/
 
 ### 10.5 인프라와 배포
 
-- **환경은 하나다.** (결정, ADR-0008) `main` 이 곧 운영이고 `https://loft.jeeklee.com` 에 **공개**로 서비스한다(Cloudflare Access 없음). dev/staging 환경을 따로 두지 않는다. 변경은 PR + CI 를 통과해 `main` 에 들어간 뒤 배포한다.
+- **환경은 하나다.** (결정, ADR-0008) `main` 이 곧 운영이고 `https://loft.jeeklee.com` 에 **공개**로 서비스한다(Cloudflare Access 없음). dev/staging 환경을 따로 두지 않는다. 변경은 PR 로 `main` 에 들어간 뒤 배포한다. merge 조건은 빌드, 테스트, 린트, ArchUnit 통과다. CI 는 M7 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 그동안은 로컬 검증과 리뷰로 막는다. (갱신: ADR-0008, TD-002)
 - 지금은 집 서버(aarch64, Docker Compose)에서 돌린다. 웹과 WebSocket 은 전용 Cloudflare 터널 `loft` 로 노출한다. 구성: `infra/compose.prod.yml`(postgres, server, web(nginx), cloudflared), 배포는 메인 체크아웃의 `main` 에서 `corepack pnpm run deploy`(`infra/scripts/deploy.sh`).
-- nginx(web 컨테이너)가 SPA 를 서빙하고 `/api/`, `/oauth2/`, `/login/`, `/ws` 를 서버로 넘긴다. Actuator 는 `/actuator/health` 만 공개한다.
+- nginx(web 컨테이너)가 SPA 를 서빙하고 `/api/`, `/oauth2/`, `/login/`, `/ws` 를 서버로 넘긴다. Actuator 는 `/actuator/health` 만 공개한다(서버도 운영 설정에서 `health` 만 노출).
+- 서버는 nginx 가 보낸 `X-Forwarded-*` 를 믿으므로 nginx 가 전달 헤더를 직접 정한다: 클라이언트 IP 는 `CF-Connecting-IP`, scheme 은 터널 요청일 때만 Cloudflare 의 `X-Forwarded-Proto`, 클라이언트가 보낸 `Forwarded`·`X-Forwarded-Prefix`·`X-Forwarded-Port` 는 버린다. 보안 응답 헤더(HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, CSP)도 nginx 가 붙인다. 세부는 `loft-infra` 스킬. (갱신: M0 최종 리뷰 I3, I4)
 - 이미지는 arm64 로 빌드하고 커밋 SHA 로 태그한다(지금은 호스트에서 `deploy` 가 빌드).
 - **OCI 로 옮기는 것은 나중 마일스톤(M7)이다.** 그때 쓸 기존 OCI 환경: `prod-app-01`(2 OCPU / 16GB), Ubuntu 24.04 ARM64, Docker Compose, 무료 한도(Always Free) 안. `prod-app-01` 에는 pfplay 운영 서버가 같이 돌고 있어 처음에는 같이 두고 모니터링한다. 이미지 빌드는 그때 GitHub Actions 로 옮긴다. LiveKit 은 공인 IP 로 직접 노출해야 하므로(10.4) 그 전까지 음성(M3)은 이 호스트에서 가능한 범위로 다룬다.
 - 업로드 버킷은 기존 명명 규칙을 따라 하나만 만든다(`loft-uploads-prod`). (판단)
@@ -283,26 +284,27 @@ loft/
 
 - `CLAUDE.md` 는 짧게 유지한다. 레포 지도, 작업 흐름, "어떤 작업에 어떤 스킬"만 둔다.
 - 문서 체계: `docs/adr/`(결정과 이유), `docs/KNOWN_ISSUES.md`(코드만 봐서는 안 보이는 함정과 근거 파일), `docs/TECH_DEBT.md`, `docs/CONTEXT_MAP.md`(BC 관계), `docs/NAMING.md`. `[pfplay-platform, pfplay-web]`
-- 규칙은 가능한 한 **도구로 강제**한다(컴파일, 린트, ArchUnit, CI). 문서로만 있는 규칙은 지켜지지 않았다. `[pfplay-web: FSD 위반 누적, 토큰 우회]`
+- 규칙은 가능한 한 **도구로 강제**한다(컴파일, 린트, ArchUnit, 커밋 훅, CI — CI 는 M7 이후까지 꺼 둠, TD-002). 문서로만 있는 규칙은 지켜지지 않았다. `[pfplay-web: FSD 위반 누적, 토큰 우회]`
 
 ### 14.2 공통 작업 흐름
 
-- 모든 구현은 `.claude/worktrees/` 의 git worktree에서 하고 PR → rebase merge 로 합친다. 메인 체크아웃에서 직접 push 하지 않는다. `git reset --hard origin/main` 금지. `[playground]`
+- 모든 구현은 Orca 가 만든 worktree(`~/orca/workspaces/loft/<name>`)에서 한다. 워커는 자기 브랜치에 커밋만 하고, 코디네이터가 `origin/main` 위로 rebase → PR → rebase merge 로 합친 뒤 메인 체크아웃을 `git pull --ff-only` 로 맞춘다. 메인 체크아웃에서 구현하거나 직접 push 하지 않는다. `git reset --hard origin/main` 금지. `[playground]` (갱신: `CLAUDE.md` 작업 흐름, T16)
 - 커밋 메시지는 Conventional Commits, commitlint 로 강제한다. `[pfplay-web: 없음]`
-- CI(GitHub Actions)에서 빌드, 테스트, 린트, ArchUnit 을 모두 통과해야 merge 한다.
+- 빌드, 테스트, 린트, ArchUnit 을 모두 통과해야 merge 한다. CI(GitHub Actions)는 M7 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 그동안은 로컬 검증(`cd apps/server && ./gradlew build integrationTest`, 루트 `corepack pnpm lint`·`typecheck`·`test`·`build`)과 리뷰로 막는다. CI 를 다시 켜면 CI 통과가 merge 조건이다. (갱신: TD-002)
 - 설계 문서와 `assets/` 에 없는 즉흥 UI 변경은 먼저 묻고, 반영 후 문서를 갱신한다. `[playground]`
 
 ### 14.3 백엔드 (`loft-backend`)
 
 **구조**
-- 레이어 모듈 4개: `loft-domain` ← `loft-app` ← `loft-api`, `loft-infra` 는 `loft-app` 포트를 구현하는 말단. 방향 역행은 컴파일 단계에서 막는다(모듈별 허용 의존성 고정). `[playground ADR-02]`
+- 레이어 모듈 4개: `domain` ← `app` ← `api`, `infra` 는 `app` 포트를 구현하는 말단. 방향 역행은 컴파일 단계에서 막는다(모듈별 허용 의존성 고정). `[playground ADR-02]` (갱신: ADR-0001, `loft-` 접두사 제거)
+- 공유 커널(에러 모델, ID·값 객체 기반 타입)은 별도 모듈 `shared-kernel` 이다. 네 레이어 모듈 모두 여기에 의존하고, `shared-kernel` 은 JDK·Lombok·JSpecify 외에 아무것에도 의존하지 않는다(Gradle 컨벤션 + ArchUnit). 비즈니스 로직은 넣지 않는다. (갱신: ADR-0001)
 - BC 패키지(초안): `identity`, `world`(건물, 층, 위치), `studio`(작업실, 분양, 잠금), `playback`, `media`(업로드·가사), `voice`(LiveKit), `moderation`, `admin`(관리자 화면용 유스케이스). BC 간 의존은 ArchUnit **일반 규칙**(`slices().should().notDependOnEachOther()` + 허용 목록)으로 강제한다. BC마다 규칙을 손으로 나열하지 않는다. `[pfplay-platform: 수동 나열로 누락]`
 - BC 간 호출은 **호출하는 쪽 BC가 자기 용어로 정의한 포트**를 통한다. `[pfplay-platform ADR-005]`
 - 애그리거트 간 참조는 **ID 값 객체로만**. BC를 넘는 FK 없음. ID는 BC별 값 객체(`StudioId`, `UserId`…)이고, JSON 에서는 **문자열**로 직렬화한다(JS 정밀도 손실 방지). `[pfplay-platform ADR-003, KNOWN_ISSUES C-4]`
 
 **도메인과 영속성**
 - 도메인 모델은 순수 Java(record 또는 불변 클래스). Spring, JPA, Jackson 어노테이션 금지. 상태가 없는 도메인 서비스에만 `@Service` 허용. `[playground ADR-02]`
-- JPA 엔티티는 `loft-infra` 에 따로 두고, 손으로 쓴 매퍼로 변환한다. 도메인 = JPA 엔티티 구조는 쓰지 않는다. `[pfplay-platform: *Data 이중 ID 문제]`
+- JPA 엔티티는 `infra` 모듈에 따로 두고, 손으로 쓴 매퍼로 변환한다. 도메인 = JPA 엔티티 구조는 쓰지 않는다. `[pfplay-platform: *Data 이중 ID 문제]`
 - **애그리거트당 포트 하나**. 유스케이스가 리포지토리 여러 개를 직접 주입받지 않는다(ArchUnit 강제). `[pfplay-platform ADR-002]`
 - 불변식의 진실은 **한 곳에만** 둔다. 예: 작업실 주인은 `Studio` 의 단일 필드(분양 애그리거트가 DB 에 저장)이고, 화면의 주인 표시와 잠금 권한은 거기서 파생한다. "1인 1작업실"은 DB 유니크 제약으로 최종 방어한다. `[pfplay-platform: host 이중 진실 버그]`
 - enum 은 `STRING` 으로 저장한다. ORDINAL 금지(ArchUnit). `[pfplay-platform]`
@@ -317,7 +319,7 @@ loft/
 - 공통 예외 계층: `AbstractException` + HTTP 타입별 6종, BC별 에러 코드 enum(`STU-001` 등) + `ExceptionCreator`. 응답 본문 형식 통일. 4xx 는 `warn`, 5xx 만 `error` 로그. `[playground ADR-11, pfplay-platform]`
 - REST 는 OpenAPI 인터페이스를 컨트롤러가 구현한다. 이 문서에서 TS 클라이언트를 생성한다. `[playground]`
 - 시간은 모두 주입한 `Clock` 으로 다룬다. `[pfplay-platform]`
-- Actuator(헬스, 메트릭)를 처음부터 켠다. `[pfplay-platform: 없음]`
+- Actuator(헬스, 메트릭)를 처음부터 켠다. `[pfplay-platform: 없음]` 운영 설정은 `health` 만 노출하고, 개발용 `dev` 프로필에서 `info`·`metrics` 를 연다. 개발용 값(Vite 출처 등)은 `dev` 프로필에만 둔다. (갱신: M0 최종 리뷰 I2, minor 1)
 
 **도구와 테스트**
 - 버전은 `libs.versions.toml` 에서만 관리. Spotless(포맷), Error Prone + NullAway(null 검사)를 빌드에 포함한다. `[pfplay-platform: 포맷·린트 도구 없음]`
