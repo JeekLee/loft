@@ -1,5 +1,7 @@
 interface ImportMetaEnv {
   readonly VITE_WS_URL?: string;
+  /** "true" turns the M4 studio screens on (src/shared/config/client-env.ts `ClientFeatures`). */
+  readonly VITE_FEATURE_STUDIOS?: string;
 }
 
 /** True only in `pnpm dev` with VITE_LOFT_MOCKS=true (vite.config.ts `define`): run against the MSW mocks. */

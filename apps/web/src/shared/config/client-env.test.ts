@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clientEnv, resolveClientEnv } from "./client-env";
+import { clientEnv, resolveClientEnv, resolveFeatures } from "./client-env";
 
 describe("resolveClientEnv", () => {
   it("uses VITE_WS_URL when it is set", () => {
@@ -69,5 +69,21 @@ describe("clientEnv", () => {
 
     vi.stubEnv("MODE", "development");
     expect(clientEnv.isTest).toBe(false);
+  });
+});
+
+describe("resolveFeatures (rule 11: unfinished features stay dark)", () => {
+  it("is off unless the flag is exactly \"true\"", () => {
+    expect(resolveFeatures({}).studios).toBe(false);
+    expect(resolveFeatures({ VITE_FEATURE_STUDIOS: "false" }).studios).toBe(false);
+    expect(resolveFeatures({ VITE_FEATURE_STUDIOS: "1" }).studios).toBe(false);
+    expect(resolveFeatures({ VITE_FEATURE_STUDIOS: "true" }).studios).toBe(true);
+  });
+
+  it("clientEnv.features reads VITE_FEATURE_STUDIOS", () => {
+    vi.stubEnv("VITE_FEATURE_STUDIOS", "false");
+    expect(clientEnv.features.studios).toBe(false);
+    vi.stubEnv("VITE_FEATURE_STUDIOS", "true");
+    expect(clientEnv.features.studios).toBe(true);
   });
 });

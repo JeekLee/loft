@@ -4,6 +4,7 @@ import { DisplayName, isOnboarded, useViewer } from "@/entities/viewer";
 import { BubbleInput } from "@/features/bubble-input";
 import { ElevatorDialog } from "@/features/elevator";
 import { EmoteBar } from "@/features/emote-bar";
+import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { Wordmark } from "@/shared/ui/wordmark";
@@ -33,7 +34,7 @@ export function HomePage() {
               <div className="hidden sm:block">
                 <ConnectionIndicator />
               </div>
-              {viewer?.role === "ADMIN" ? (
+              {features.studios && viewer?.role === "ADMIN" ? (
                 <Link
                   to={routePaths.admin}
                   className="flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg border border-border px-3 text-sm text-text-muted transition-colors hover:border-primary hover:text-text"
@@ -56,7 +57,7 @@ export function HomePage() {
         map={<WorldMap />}
         overlay={
           <div className="flex flex-col items-center gap-2">
-            <StudioNoticeCards />
+            {features.studios ? <StudioNoticeCards /> : null}
             <WorldNotice />
           </div>
         }
