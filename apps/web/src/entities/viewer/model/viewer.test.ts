@@ -8,6 +8,8 @@ type ContractViewer = {
   email: string;
   role: "USER" | "ADMIN";
   nickname: { name: string; tag: string; display: string } | null;
+  avatar: { skin: string; hairStyle: string; hairColor: string; outfit: string; accessory: string } | null;
+  onboarding: "NICKNAME" | "AVATAR" | "COMPLETE";
 };
 
 describe("Viewer (generated from the OpenAPI document)", () => {

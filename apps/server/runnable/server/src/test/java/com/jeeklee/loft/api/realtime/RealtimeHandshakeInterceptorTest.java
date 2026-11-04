@@ -85,6 +85,19 @@ class RealtimeHandshakeInterceptorTest {
         assertThat(attributes).isEmpty();
     }
 
+    /** M2 W4: the nickname alone is not onboarded; the avatar step must be done too. */
+    @Test
+    void userWithNicknameButNoAvatarIsRejectedWith403() throws Exception {
+        User user = login();
+        IdentityFixtures.nicknames(users).set(user.id(), "루나");
+
+        assertThat(handshake(principal(user), null)).isFalse();
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(errorCode()).isEqualTo("IDN-004");
+        assertThat(attributes).isEmpty();
+    }
+
     @Test
     void onboardedUserIsAcceptedAndBoundToTheSocketSession() throws Exception {
         User user = onboarded();
@@ -125,6 +138,7 @@ class RealtimeHandshakeInterceptorTest {
     private User onboarded() {
         User user = login();
         IdentityFixtures.nicknames(users).set(user.id(), "루나");
+        IdentityFixtures.avatars(users).set(user.id(), IdentityFixtures.OTHER_LOOK);
         return user;
     }
 

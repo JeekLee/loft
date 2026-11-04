@@ -11,8 +11,9 @@ public enum IdentityErrorCode implements ErrorCode {
             ErrorType.BAD_REQUEST),
     RESERVED_NICKNAME("IDN-002", "Nickname is reserved", ErrorType.BAD_REQUEST),
     NICKNAME_TAGS_EXHAUSTED("IDN-003", "No tag is left for this nickname", ErrorType.CONFLICT),
-    ONBOARDING_REQUIRED("IDN-004", "Set a nickname first", ErrorType.FORBIDDEN),
-    USER_NOT_FOUND("IDN-005", "User not found", ErrorType.NOT_FOUND);
+    ONBOARDING_REQUIRED("IDN-004", "Finish onboarding first (nickname and avatar)", ErrorType.FORBIDDEN),
+    USER_NOT_FOUND("IDN-005", "User not found", ErrorType.NOT_FOUND),
+    UNKNOWN_AVATAR_OPTION("IDN-006", "Unknown avatar option", ErrorType.BAD_REQUEST);
 
     private final String code;
     private final String message;

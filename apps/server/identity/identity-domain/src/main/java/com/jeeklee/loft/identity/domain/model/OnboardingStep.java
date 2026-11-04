@@ -1,0 +1,11 @@
+package com.jeeklee.loft.identity.domain.model;
+
+/** Where a user is in onboarding: the next missing step, or {@link #COMPLETE}. */
+public enum OnboardingStep {
+    /** No nickname yet (first step). */
+    NICKNAME,
+    /** Nickname set, no avatar yet (second step). */
+    AVATAR,
+    /** Nickname and avatar set: the user may enter the building ({@code /ws}) and use the whole API. */
+    COMPLETE
+}

@@ -15,24 +15,33 @@ export type MockViewer = components["schemas"]["Viewer"];
 
 const nickname = (name: string, tag: string) => ({ name, tag, display: `${name}#${tag}` });
 
+/** The avatar manifest's default look (`assets/art/avatar/avatar-manifest.json` `default`). */
+const defaultAvatar = () => ({ skin: "tone-2", hairStyle: "short", hairColor: "brown", outfit: "tee", accessory: "none" });
+
 export const mockViewers = {
   onboarded: ({ name = "루나", tag = "1234" }: { name?: string; tag?: string } = {}): MockViewer => ({
     id: "0190f5a2-7b3c-7def-8000-000000000001",
     email: "luna@example.com",
     role: "USER",
     nickname: nickname(name, tag),
+    avatar: defaultAvatar(),
+    onboarding: "COMPLETE",
   }),
   pendingOnboarding: (): MockViewer => ({
     id: "0190f5a2-7b3c-7def-8000-000000000002",
     email: "new@example.com",
     role: "USER",
     nickname: null,
+    avatar: null,
+    onboarding: "NICKNAME",
   }),
   admin: (): MockViewer => ({
     id: "0190f5a2-7b3c-7def-8000-000000000003",
     email: "admin@example.com",
     role: "ADMIN",
     nickname: nickname("지크", "0001"),
+    avatar: defaultAvatar(),
+    onboarding: "COMPLETE",
   }),
 };
 
@@ -102,7 +111,12 @@ export function createIdentityMock(options: IdentityMockOptions = {}): IdentityM
       if (exhausted.has(result.name.toLowerCase())) {
         return HttpResponse.json(errorBody("IDN-003"), { status: 409 });
       }
-      viewer = { ...viewer, nickname: nickname(result.name, viewer.nickname?.tag ?? nextTag) };
+      viewer = {
+        ...viewer,
+        nickname: nickname(result.name, viewer.nickname?.tag ?? nextTag),
+        // Like the server (M2 W4): onboarding is complete only once the avatar is set too.
+        onboarding: viewer.avatar ? "COMPLETE" : "AVATAR",
+      };
       return HttpResponse.json(viewer);
     }),
 

@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.identity.application.repository.NicknameAlreadyTakenException;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
+import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
 import com.jeeklee.loft.identity.domain.model.GoogleAccount;
 import com.jeeklee.loft.identity.domain.model.Nickname;
 import com.jeeklee.loft.identity.domain.model.NicknameName;
@@ -66,6 +67,31 @@ class UserRepositoryIT {
                 .containsEntry("nickname_name", "Luna Moon")
                 .containsEntry("nickname_key", "luna moon")
                 .containsEntry("nickname_tag", "0042");
+    }
+
+    @Test
+    void savesAndLoadsAnAvatar() {
+        AvatarAppearance look = new AvatarAppearance("tone-3", "ponytail", "rose", "overalls", "headphones");
+        User saved = users.save(user("sub-1").changeAvatar(look));
+
+        assertThat(users.findById(saved.id()).orElseThrow().avatar()).contains(look);
+        assertThat(jdbc.queryForMap("select avatar_skin, avatar_hair_style, avatar_hair_color, avatar_outfit,"
+                        + " avatar_accessory from loft.users"))
+                .containsEntry("avatar_skin", "tone-3")
+                .containsEntry("avatar_hair_style", "ponytail")
+                .containsEntry("avatar_hair_color", "rose")
+                .containsEntry("avatar_outfit", "overalls")
+                .containsEntry("avatar_accessory", "headphones");
+    }
+
+    @Test
+    void avatarColumnsAreAllOrNone() {
+        User saved = users.save(user("sub-1"));
+
+        assertThatThrownBy(() -> jdbc.update(
+                        "update loft.users set avatar_skin = 'tone-1' where id = ?",
+                        saved.id().value()))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

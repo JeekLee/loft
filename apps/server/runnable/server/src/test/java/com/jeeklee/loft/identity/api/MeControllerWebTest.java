@@ -16,12 +16,16 @@ import com.jeeklee.loft.api.error.ErrorResponseAuthenticationEntryPoint;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
 import com.jeeklee.loft.identity.api.dev.DevLoginController;
 import com.jeeklee.loft.identity.api.security.SecurityConfig;
+import com.jeeklee.loft.identity.api.support.IdentityFixtures;
 import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
+import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
+import com.jeeklee.loft.identity.domain.model.AvatarAxis;
 import com.jeeklee.loft.identity.domain.model.GoogleAccount;
 import com.jeeklee.loft.identity.domain.model.Nickname;
 import com.jeeklee.loft.identity.domain.model.NicknameName;
 import com.jeeklee.loft.identity.domain.model.NicknameTag;
+import com.jeeklee.loft.identity.domain.model.OnboardingStep;
 import com.jeeklee.loft.identity.domain.model.User;
 import com.jeeklee.loft.identity.domain.model.UserId;
 import jakarta.servlet.http.Cookie;
@@ -65,6 +69,9 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 @TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
 class MeControllerWebTest {
 
+    private static final AvatarAppearance DEFAULT_LOOK = IdentityFixtures.AVATARS.defaultAppearance();
+    private static final AvatarAppearance OTHER_LOOK = IdentityFixtures.OTHER_LOOK;
+
     @Autowired
     MockMvc mvc;
 
@@ -99,8 +106,21 @@ class MeControllerWebTest {
                 .andExpect(jsonPath("$.id").value(user.id().value()))
                 .andExpect(jsonPath("$.email").value("new@example.com"))
                 .andExpect(jsonPath("$.role").value("USER"))
+                .andExpect(jsonPath("$.onboarding").value("NICKNAME"))
                 // Present and null (not omitted): the web's Viewer has `nickname: ViewerNickname | null`.
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"nickname\":null")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"nickname\":null")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"avatar\":null")));
+    }
+
+    @Test
+    void getMeAfterTheNicknameStepAsksForTheAvatar() throws Exception {
+        MockHttpSession session = devLogin("luna@example.com", "루나", false);
+
+        mvc.perform(get("/api/me").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nickname.name").value("루나"))
+                .andExpect(jsonPath("$.onboarding").value("AVATAR"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"avatar\":null")));
     }
 
     @Test
@@ -117,7 +137,101 @@ class MeControllerWebTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nickname.name").value("루나"))
                 .andExpect(jsonPath("$.nickname.tag").value(tag))
-                .andExpect(jsonPath("$.nickname.display").value("루나#" + tag));
+                .andExpect(jsonPath("$.nickname.display").value("루나#" + tag))
+                .andExpect(jsonPath("$.onboarding").value("COMPLETE"))
+                .andExpect(jsonPath("$.avatar.skin").value(DEFAULT_LOOK.skin()));
+    }
+
+    /** RF5 / ruling R11: an id the current manifest no longer has is shown as the default, never a 500. */
+    @Test
+    void getMeShowsTheDefaultForAStoredIdTheManifestDropped() throws Exception {
+        MockHttpSession session = devLogin("luna@example.com", "루나", false);
+        User user = users.findByGoogleSubject("dev:luna@example.com").orElseThrow();
+        users.save(user.changeAvatar(OTHER_LOOK.withOption(AvatarAxis.HAIR_STYLE, "mohawk-retired")));
+
+        mvc.perform(get("/api/me").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatar.skin").value(OTHER_LOOK.skin()))
+                .andExpect(jsonPath("$.avatar.hairStyle").value(DEFAULT_LOOK.hairStyle()))
+                .andExpect(jsonPath("$.avatar.hairColor").value(OTHER_LOOK.hairColor()))
+                .andExpect(jsonPath("$.onboarding").value("COMPLETE"));
+    }
+
+    // --- PUT /api/me/avatar ---
+
+    @Test
+    void avatarStepCompletesOnboarding() throws Exception {
+        MockHttpSession session = devLogin("luna@example.com", "루나", false);
+
+        mvc.perform(putAvatar(session, avatarJson(OTHER_LOOK)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatar.skin").value(OTHER_LOOK.skin()))
+                .andExpect(jsonPath("$.avatar.hairStyle").value(OTHER_LOOK.hairStyle()))
+                .andExpect(jsonPath("$.avatar.hairColor").value(OTHER_LOOK.hairColor()))
+                .andExpect(jsonPath("$.avatar.outfit").value(OTHER_LOOK.outfit()))
+                .andExpect(jsonPath("$.avatar.accessory").value(OTHER_LOOK.accessory()))
+                .andExpect(jsonPath("$.nickname.name").value("루나"))
+                .andExpect(jsonPath("$.onboarding").value("COMPLETE"));
+        assertThat(users.findByGoogleSubject("dev:luna@example.com")
+                        .orElseThrow()
+                        .avatar())
+                .contains(OTHER_LOOK);
+    }
+
+    @Test
+    void avatarBeforeTheNicknameIsSavedButOnboardingStillAsksForTheNickname() throws Exception {
+        MockHttpSession session = devLogin("new@example.com", null);
+
+        mvc.perform(putAvatar(session, avatarJson(OTHER_LOOK)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatar.outfit").value(OTHER_LOOK.outfit()))
+                .andExpect(jsonPath("$.onboarding").value("NICKNAME"));
+    }
+
+    @Test
+    void unknownAvatarOptionIs400Idn006() throws Exception {
+        MockHttpSession session = devLogin("luna@example.com", "루나", false);
+
+        for (AvatarAxis axis : AvatarAxis.values()) {
+            mvc.perform(putAvatar(session, avatarJson(OTHER_LOOK.withOption(axis, "not-in-the-manifest"))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("IDN-006"));
+        }
+        assertThat(users.findByGoogleSubject("dev:luna@example.com")
+                        .orElseThrow()
+                        .avatar())
+                .isEmpty();
+    }
+
+    @Test
+    void missingAvatarAxisIs400() throws Exception {
+        MockHttpSession session = devLogin("luna@example.com", "루나", false);
+
+        mvc.perform(putAvatar(session, "{\"skin\":\"tone-1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COM-400"));
+    }
+
+    @Test
+    void putAvatarWithoutXsrfIs403() throws Exception {
+        MockHttpSession session = devLogin("luna@example.com", "루나", false);
+
+        mvc.perform(put("/api/me/avatar")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(avatarJson(OTHER_LOOK)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COM-403"));
+    }
+
+    @Test
+    void anonymousPutAvatarIs401() throws Exception {
+        mvc.perform(put("/api/me/avatar")
+                        .with(xsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(avatarJson(OTHER_LOOK)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("COM-401"));
     }
 
     @Test
@@ -142,8 +256,8 @@ class MeControllerWebTest {
                 .andExpect(jsonPath("$.email").value("new@example.com"));
         assertThat(users.findByGoogleSubject("dev:new@example.com")
                         .orElseThrow()
-                        .onboarded())
-                .isTrue();
+                        .onboardingStep())
+                .isEqualTo(OnboardingStep.AVATAR);
     }
 
     @Test
@@ -312,10 +426,29 @@ class MeControllerWebTest {
         return request;
     }
 
+    private MockHttpServletRequestBuilder putAvatar(MockHttpSession session, String json) {
+        return put("/api/me/avatar")
+                .session(session)
+                .with(xsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json);
+    }
+
+    private static String avatarJson(AvatarAppearance look) {
+        return "{\"skin\":\"" + look.skin() + "\",\"hairStyle\":\"" + look.hairStyle() + "\",\"hairColor\":\""
+                + look.hairColor() + "\",\"outfit\":\"" + look.outfit() + "\",\"accessory\":\"" + look.accessory()
+                + "\"}";
+    }
+
     private MockHttpSession devLogin(String email, @Nullable String name) throws Exception {
+        return devLogin(email, name, true);
+    }
+
+    /** {@code avatar=false}: the name only, so the avatar step is still open. */
+    private MockHttpSession devLogin(String email, @Nullable String name, boolean avatar) throws Exception {
         String body = name == null
                 ? "{\"email\":\"" + email + "\"}"
-                : "{\"email\":\"" + email + "\",\"name\":\"" + name + "\"}";
+                : "{\"email\":\"" + email + "\",\"name\":\"" + name + "\",\"avatar\":" + avatar + "}";
         MvcResult result = mvc.perform(post("/api/dev/login")
                         .with(xsrf())
                         .contentType(MediaType.APPLICATION_JSON)

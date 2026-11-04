@@ -13,7 +13,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
-/** Row of {@code loft.users} (Flyway V2). Converted to and from the domain {@code User} by {@link UserEntityMapper}. */
+/** Row of {@code loft.users} (Flyway V2, avatar columns V5). Converted to and from the domain {@code User} by {@link UserEntityMapper}. */
 @Entity
 @Table(name = "users")
 class UserJpaEntity {
@@ -42,6 +42,21 @@ class UserJpaEntity {
     @Column(name = "nickname_tag", length = 4)
     private @Nullable String nicknameTag;
 
+    @Column(name = "avatar_skin", length = 32)
+    private @Nullable String avatarSkin;
+
+    @Column(name = "avatar_hair_style", length = 32)
+    private @Nullable String avatarHairStyle;
+
+    @Column(name = "avatar_hair_color", length = 32)
+    private @Nullable String avatarHairColor;
+
+    @Column(name = "avatar_outfit", length = 32)
+    private @Nullable String avatarOutfit;
+
+    @Column(name = "avatar_accessory", length = 32)
+    private @Nullable String avatarAccessory;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -64,6 +79,11 @@ class UserJpaEntity {
             @Nullable String nicknameName,
             @Nullable String nicknameKey,
             @Nullable String nicknameTag,
+            @Nullable String avatarSkin,
+            @Nullable String avatarHairStyle,
+            @Nullable String avatarHairColor,
+            @Nullable String avatarOutfit,
+            @Nullable String avatarAccessory,
             Instant createdAt,
             Instant lastLoginAt,
             @Nullable Long version) {
@@ -74,6 +94,11 @@ class UserJpaEntity {
         this.nicknameName = nicknameName;
         this.nicknameKey = nicknameKey;
         this.nicknameTag = nicknameTag;
+        this.avatarSkin = avatarSkin;
+        this.avatarHairStyle = avatarHairStyle;
+        this.avatarHairColor = avatarHairColor;
+        this.avatarOutfit = avatarOutfit;
+        this.avatarAccessory = avatarAccessory;
         this.createdAt = createdAt;
         this.lastLoginAt = lastLoginAt;
         this.version = version;
@@ -108,6 +133,31 @@ class UserJpaEntity {
     @Nullable
     String nicknameTag() {
         return nicknameTag;
+    }
+
+    @Nullable
+    String avatarSkin() {
+        return avatarSkin;
+    }
+
+    @Nullable
+    String avatarHairStyle() {
+        return avatarHairStyle;
+    }
+
+    @Nullable
+    String avatarHairColor() {
+        return avatarHairColor;
+    }
+
+    @Nullable
+    String avatarOutfit() {
+        return avatarOutfit;
+    }
+
+    @Nullable
+    String avatarAccessory() {
+        return avatarAccessory;
     }
 
     Instant createdAt() {

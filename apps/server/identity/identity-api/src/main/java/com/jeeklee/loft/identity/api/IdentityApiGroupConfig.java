@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Documents the identity endpoints that the security filter chain answers (no controller, so springdoc cannot see
  * them): {@code POST /api/logout} (U3, R2) and {@code GET /oauth2/authorization/google}. Also states that
- * {@code Viewer.nickname} may be null, which springdoc cannot express for a referenced schema, and that unsafe
+ * {@code Viewer.nickname} and {@code Viewer.avatar} may be null, which springdoc cannot express for a referenced schema, and that unsafe
  * calls need the session cookie and the CSRF header together.
  *
  * <p>Identity's per-BC OpenAPI config ({@code <Bc>ApiGroupConfig}, ADR-0011). The API is still one document
@@ -71,25 +71,32 @@ public class IdentityApiGroupConfig {
                             operation.setSecurity(List.of(SESSION_AND_XSRF));
                         }
                     }));
-            // Viewer.nickname: present and either a ViewerNickname or null (null = not onboarded yet).
+            // Viewer.nickname / Viewer.avatar: present and either the object or null (null = that onboarding step
+            // is not done yet).
             Schema<?> viewer = openApi.getComponents().getSchemas().get("Viewer");
             if (viewer != null && viewer.getProperties() != null) {
-                Schema<?> nickname = viewer.getProperties().get("nickname");
-                viewer.addProperty(
-                        "nickname",
-                        new Schema<>()
-                                .description(nickname == null ? null : nickname.getDescription())
-                                .oneOf(List.of(
-                                        new Schema<>().$ref("#/components/schemas/ViewerNickname"),
-                                        new Schema<>().types(Set.of("null")))));
+                nullableRef(viewer, "nickname", "ViewerNickname");
+                nullableRef(viewer, "avatar", "ViewerAvatar");
             }
             // Every other /api call made before onboarding is refused; recorded once for the whole API.
             openApi.getComponents()
                     .addResponses(
                             "OnboardingRequired",
-                            error("IDN-004: the account has no nickname yet; only GET /api/me, PUT /api/me/nickname,"
-                                    + " DELETE /api/me and POST /api/logout are allowed"));
+                            error("IDN-004: onboarding is not complete (no nickname or no avatar yet); only GET"
+                                    + " /api/me, PUT /api/me/nickname, PUT /api/me/avatar, DELETE /api/me and POST"
+                                    + " /api/logout are allowed"));
         };
+    }
+
+    private static void nullableRef(Schema<?> owner, String property, String schemaName) {
+        Schema<?> current = owner.getProperties().get(property);
+        owner.addProperty(
+                property,
+                new Schema<>()
+                        .description(current == null ? null : current.getDescription())
+                        .oneOf(List.of(
+                                new Schema<>().$ref("#/components/schemas/" + schemaName),
+                                new Schema<>().types(Set.of("null")))));
     }
 
     private static ApiResponse error(String description) {

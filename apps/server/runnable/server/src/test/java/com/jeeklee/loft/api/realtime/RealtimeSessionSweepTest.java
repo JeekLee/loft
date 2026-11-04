@@ -157,6 +157,7 @@ class RealtimeSessionSweepTest {
     private User onboarded(String subject, String name) {
         User user = logins.login(new GoogleAccount(subject, subject + "@example.com", true), null);
         IdentityFixtures.nicknames(users).set(user.id(), name);
+        IdentityFixtures.avatars(users).set(user.id(), IdentityFixtures.OTHER_LOOK);
         return users.findById(user.id()).orElseThrow();
     }
 

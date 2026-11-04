@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The logged-in user (nickname null = not onboarded yet) */
+        /** The logged-in user (onboarding = the next missing step, or COMPLETE) */
         get: operations["getMe"];
         put?: never;
         post?: never;
@@ -37,6 +37,26 @@ export interface paths {
          * @description Irreversible. Ends this session (session cookie cleared) and every other session of the account (other tabs and browsers get 401 at once).
          */
         delete: operations["deleteMe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set (onboarding step 2) or change the avatar look
+         * @description One option id per axis of the avatar manifest (assets/art/avatar/avatar-manifest.json). Allowed before onboarding is complete; with a nickname already set it completes onboarding. Setting the same look again changes nothing.
+         */
+        put: operations["setAvatar"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -86,6 +106,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AvatarRequest: {
+            /**
+             * @description Manifest axis accessory
+             * @example none
+             */
+            accessory: string;
+            /**
+             * @description Manifest axis hairColor
+             * @example brown
+             */
+            hairColor: string;
+            /**
+             * @description Manifest axis hairStyle
+             * @example short
+             */
+            hairStyle: string;
+            /**
+             * @description Manifest axis outfit
+             * @example tee
+             */
+            outfit: string;
+            /**
+             * @description Manifest axis skin
+             * @example tone-2
+             */
+            skin: string;
+        };
         /** @description Every error body (ErrorResponse) */
         ErrorResponse: {
             /**
@@ -106,14 +153,33 @@ export interface components {
             name: string;
         };
         Viewer: {
+            /** @description null until the avatar step of onboarding */
+            avatar: components["schemas"]["ViewerAvatar"] | null;
             /** @description Google account email */
             email: string;
             /** @description User id (UUID v7) */
             id: string;
-            /** @description null until onboarding (no nickname yet) */
+            /** @description null until the nickname step of onboarding */
             nickname: components["schemas"]["ViewerNickname"] | null;
+            /**
+             * @description Next onboarding step: NICKNAME (no nickname yet), AVATAR (nickname set, no avatar yet) or COMPLETE. Until COMPLETE only the onboarding calls work and /ws answers 403 IDN-004.
+             * @enum {string}
+             */
+            onboarding: "NICKNAME" | "AVATAR" | "COMPLETE";
             /** @enum {string} */
             role: "USER" | "ADMIN";
+        };
+        ViewerAvatar: {
+            /** @example none */
+            accessory: string;
+            /** @example brown */
+            hairColor: string;
+            /** @example short */
+            hairStyle: string;
+            /** @example tee */
+            outfit: string;
+            /** @example tone-2 */
+            skin: string;
         };
         ViewerNickname: {
             /**
@@ -134,7 +200,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description IDN-004: the account has no nickname yet; only GET /api/me, PUT /api/me/nickname, DELETE /api/me and POST /api/logout are allowed */
+        /** @description IDN-004: onboarding is not complete (no nickname or no avatar yet); only GET /api/me, PUT /api/me/nickname, PUT /api/me/avatar, DELETE /api/me and POST /api/logout are allowed */
         OnboardingRequired: {
             headers: {
                 [name: string]: unknown;
@@ -234,6 +300,66 @@ export interface operations {
             };
             /** @description COM-403: missing or wrong X-XSRF-TOKEN */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvatarRequest"];
+            };
+        };
+        responses: {
+            /** @description The viewer with the new avatar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Viewer"];
+                };
+            };
+            /** @description IDN-006: an id is not an option of its axis in the manifest; COM-400: malformed body (an axis missing) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: missing or wrong X-XSRF-TOKEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-409: concurrent change of the same account, try again */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

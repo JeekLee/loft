@@ -56,9 +56,17 @@ public final class LoftHttp {
      * as a {@code Cookie} header.
      */
     public String devLogin(String email, @Nullable String name) {
+        return devLogin(email, name, true);
+    }
+
+    /**
+     * Like {@link #devLogin(String, String)}; with a {@code name} and {@code avatar=false} only the nickname step is
+     * done (the avatar step stays open, M2 W4).
+     */
+    public String devLogin(String email, @Nullable String name, boolean avatar) {
         String body = name == null
                 ? "{\"email\":\"" + email + "\"}"
-                : "{\"email\":\"" + email + "\",\"name\":\"" + name + "\"}";
+                : "{\"email\":\"" + email + "\",\"name\":\"" + name + "\",\"avatar\":" + avatar + "}";
         HttpResponse<String> response = send("POST", "/api/dev/login", null, body, true);
         if (response.statusCode() != 204) {
             throw new IllegalStateException("dev login failed: " + response.statusCode() + " " + response.body());

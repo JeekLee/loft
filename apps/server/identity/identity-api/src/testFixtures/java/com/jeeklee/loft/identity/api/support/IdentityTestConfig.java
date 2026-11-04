@@ -2,6 +2,7 @@ package com.jeeklee.loft.identity.api.support;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AccountService;
+import com.jeeklee.loft.identity.application.service.AvatarService;
 import com.jeeklee.loft.identity.application.service.GoogleLoginService;
 import com.jeeklee.loft.identity.application.service.NicknameService;
 import java.time.Clock;
@@ -29,6 +30,11 @@ public class IdentityTestConfig {
     @Bean
     NicknameService nicknameService(UserRepository users) {
         return IdentityFixtures.nicknames(users);
+    }
+
+    @Bean
+    AvatarService avatarService(UserRepository users) {
+        return IdentityFixtures.avatars(users);
     }
 
     @Bean
