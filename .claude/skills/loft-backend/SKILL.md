@@ -73,8 +73,8 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
 ## 예외와 API
 
-- 공통 예외 계층: `AbstractException` + HTTP 타입별 7종(429 `TooManyRequestsException` 포함), BC 별 에러 코드 enum(`STU-001` 등) + `ExceptionCreator`. 응답 본문 형식 통일. 4xx 는 `warn`, 5xx 만 `error` 로그. `[playground ADR-11, pfplay-platform]`
-  - 위치: `shared-kernel` 의 `com.jeeklee.loft.shared.exception`(`ErrorCode`, `ErrorType`, `AbstractException`, `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ConflictException`, `InternalServerException`, `TooManyRequestsException`(429, M4), `ExceptionCreator`, `CommonErrorCode`). 핸들러는 `api` 의 `com.jeeklee.loft.api.error.GlobalExceptionHandler`.
+- 공통 예외 계층: `AbstractException` + HTTP 타입별 8종(429 `TooManyRequestsException`, 503 `ServiceUnavailableException`(M5) 포함), BC 별 에러 코드 enum(`STU-001` 등) + `ExceptionCreator`. 응답 본문 형식 통일. 4xx 는 `warn`, 5xx 만 `error` 로그. `[playground ADR-11, pfplay-platform]`
+  - 위치: `shared-kernel` 의 `com.jeeklee.loft.shared.exception`(`ErrorCode`, `ErrorType`, `AbstractException`, `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ConflictException`, `InternalServerException`, `TooManyRequestsException`(429, M4), `ServiceUnavailableException`(503, M5), `ExceptionCreator`, `CommonErrorCode`). 핸들러는 `api` 의 `com.jeeklee.loft.api.error.GlobalExceptionHandler`.
   - 새 BC 는 `enum XxxErrorCode implements ErrorCode` 를 만들고 `throw ExceptionCreator.create(XxxErrorCode.Y)` 로 던진다.
   - 에러 코드 형식 `<BC 3글자>-<3자리>`(예: `STU-001`). 공통은 `COM-`.
   - 응답 본문: `{"code": string, "message": string, "timestamp": ISO-8601 string}`. 5xx 응답 메시지는 일반 문구(`COM-500`, "Unexpected server error"), 스택트레이스·내부 메시지 노출 금지.

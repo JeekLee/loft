@@ -1,0 +1,87 @@
+package com.jeeklee.loft.playback.infrastructure.persistence;
+
+import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
+import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.ItemSource;
+import com.jeeklee.loft.playback.domain.model.ListenerDelay;
+import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
+import com.jeeklee.loft.playback.domain.model.QueueItem;
+import com.jeeklee.loft.playback.domain.model.UploadId;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import org.springframework.stereotype.Repository;
+
+/**
+ * JPA adapter for {@link PlaybackChannelRepository}. Runs inside the engine's transaction: the row lock taken by
+ * {@link #lock} ({@code SELECT … FOR UPDATE}) lasts until it ends.
+ */
+@Repository
+class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
+
+    private final JpaPlaybackChannelRepository channels;
+    private final JpaPlaybackItemRepository items;
+    private final EntityManager entityManager;
+
+    PlaybackChannelRepositoryImpl(
+            JpaPlaybackChannelRepository channels, JpaPlaybackItemRepository items, EntityManager entityManager) {
+        this.channels = channels;
+        this.items = items;
+        this.entityManager = entityManager;
+    }
+
+    @Override
+    public PlaybackChannel lock(ChannelId channel) {
+        channels.createIfAbsent(channel.value());
+        PlaybackChannelJpaEntity row = Objects.requireNonNull(
+                entityManager.find(PlaybackChannelJpaEntity.class, channel.value(), LockModeType.PESSIMISTIC_WRITE));
+        List<QueueItem> stored = items.findChannel(channel.value()).stream()
+                .map(PlaybackItemEntityMapper::toDomain)
+                .toList();
+        return new PlaybackChannel(channel, new ListenerDelay(row.listenerDelayMs()), stored);
+    }
+
+    @Override
+    public void save(PlaybackChannel channel) {
+        PlaybackChannelJpaEntity row =
+                entityManager.find(PlaybackChannelJpaEntity.class, channel.id().value());
+        if (row == null) {
+            channels.createIfAbsent(channel.id().value());
+            row = Objects.requireNonNull(entityManager.find(
+                    PlaybackChannelJpaEntity.class, channel.id().value()));
+        }
+        row.changeListenerDelayMs(channel.delay().ms());
+        Map<UUID, PlaybackItemJpaEntity> existing = new HashMap<>();
+        for (PlaybackItemJpaEntity item : items.findChannel(channel.id().value())) {
+            existing.put(item.id(), item);
+        }
+        for (QueueItem item : channel.items()) {
+            PlaybackItemJpaEntity stored = existing.remove(item.id().uuid());
+            if (stored == null) {
+                entityManager.persist(PlaybackItemEntityMapper.toEntity(item));
+            } else if (stored.position() != item.position()) {
+                stored.moveTo(item.position());
+            }
+        }
+        existing.values().forEach(entityManager::remove);
+        // (channel_id, position) is checked at commit (deferred): a reorder may pass through duplicates.
+        entityManager.flush();
+    }
+
+    @Override
+    public void delete(ChannelId channel) {
+        items.deleteChannel(channel.value());
+        channels.deleteChannel(channel.value());
+    }
+
+    @Override
+    public List<ChannelId> channelsWithUpload(UploadId uploadId) {
+        return items.findChannelsWith(ItemSource.UPLOAD, uploadId.value()).stream()
+                .map(ChannelId::new)
+                .toList();
+    }
+}

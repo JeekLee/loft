@@ -22,6 +22,8 @@ loft:
     voice: true
     # M4 studios (on in production too since the M4 final fix wave, application.yml).
     studios: true
+    # M5 playback (ruling R16).
+    playback: true
   voice:
     livekit:
       # Placeholders until e2e:live starts a LiveKit container (M3 V9 sets LOFT_VOICE_LIVEKIT_*). Tokens are only
