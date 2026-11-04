@@ -20,10 +20,11 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-/** Voice switched off (no {@code VoiceService} bean, Ruling R17): the endpoint is 404 {@code VOC-001}. */
+/** Voice switched off (Ruling R17): no controller, so the path is unknown (404 {@code COM-404}), like moderation's. */
 @WebMvcTest(controllers = {VoiceController.class, DevLoginController.class})
 @ContextConfiguration(classes = LoftApplication.class)
 @Import({
@@ -34,6 +35,7 @@ import org.springframework.test.web.servlet.MvcResult;
     ErrorResponseAccessDeniedHandler.class,
 })
 @ActiveProfiles("dev")
+@TestPropertySource(properties = "loft.features.voice=false")
 class VoiceControllerDisabledWebTest {
 
     @Autowired
@@ -52,7 +54,7 @@ class VoiceControllerDisabledWebTest {
 
         mvc.perform(post("/api/voice/token").session(session).with(VoiceControllerWebTest.xsrf()))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("VOC-001"));
+                .andExpect(jsonPath("$.code").value("COM-404"));
     }
 
     @Test

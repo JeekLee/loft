@@ -38,7 +38,8 @@ import org.testcontainers.containers.wait.strategy.Wait;
 /**
  * V4 against a real LiveKit ({@code livekit/livekit-server:v1.13.11 --dev}, the version infra runs): a token from
  * {@code POST /api/voice/token} joins the room {@code loft-loft} over LiveKit's signal WebSocket with the user id as
- * identity and the nickname name as name; deleting the account removes the participant (RoomService).
+ * identity and the nickname name as name; deleting the account removes the participant (RoomService); the
+ * endpoint's rate limit (10/min per user, Ruling R11) answers 429 {@code COM-429} with {@code Retry-After}.
  *
  * <p>The signal connection is enough for LiveKit to accept and list the participant (it checks the token and its
  * grants there); no media is sent. Own context (the container's URL), kept small: one container per class.
@@ -154,6 +155,29 @@ class VoiceLiveKitIT {
                                 .build(),
                         HttpResponse.BodyHandlers.ofString());
         assertThat(validate.statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void moreThanTenTokensAMinuteIs429WithRetryAfter() {
+        String session = http.devLogin("luna@example.com", "루나");
+        for (int i = 0; i < 10; i++) {
+            assertThat(http.send("POST", "/api/voice/token", session, null, true)
+                            .statusCode())
+                    .as("call %d", i + 1)
+                    .isEqualTo(200);
+        }
+
+        HttpResponse<String> limited = http.send("POST", "/api/voice/token", session, null, true);
+
+        assertThat(limited.statusCode()).isEqualTo(429);
+        assertThat(limited.body()).contains("\"code\":\"COM-429\"");
+        long retryAfter =
+                Long.parseLong(limited.headers().firstValue("Retry-After").orElseThrow());
+        assertThat(retryAfter).isBetween(1L, 60L);
+        // Per user: someone else still gets a token.
+        String other = http.devLogin("sol@example.com", "솔라");
+        assertThat(http.send("POST", "/api/voice/token", other, null, true).statusCode())
+                .isEqualTo(200);
     }
 
     private List<ParticipantInfo> participants() {

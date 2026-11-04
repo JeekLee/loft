@@ -1,6 +1,6 @@
 plugins { id("loft.domain") }
 
 dependencies {
-    // VoiceErrorCode implements ErrorCode; records use @CheckReturnValue.
+    // Records use @CheckReturnValue from the shared kernel.
     api(project(":shared-kernel"))
 }
