@@ -12,6 +12,7 @@ public final class ExceptionCreator {
             case FORBIDDEN -> new ForbiddenException(code);
             case NOT_FOUND -> new NotFoundException(code);
             case CONFLICT -> new ConflictException(code);
+            case TOO_MANY_REQUESTS -> new TooManyRequestsException(code);
             case INTERNAL -> new InternalServerException(code);
         };
     }
@@ -24,6 +25,7 @@ public final class ExceptionCreator {
             case FORBIDDEN -> new ForbiddenException(code, cause);
             case NOT_FOUND -> new NotFoundException(code, cause);
             case CONFLICT -> new ConflictException(code, cause);
+            case TOO_MANY_REQUESTS -> new TooManyRequestsException(code, cause);
             case INTERNAL -> new InternalServerException(code, cause);
         };
     }
