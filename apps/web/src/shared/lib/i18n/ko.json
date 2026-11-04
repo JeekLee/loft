@@ -2,5 +2,14 @@
   "home": {
     "title": "Loft",
     "subtitle": "함께 떠들고, 곡을 틀고, 노래하는 작은 다락방"
+  },
+  "connection": {
+    "status": {
+      "connecting": "연결 중",
+      "open": "연결됨",
+      "closed": "끊김"
+    },
+    "clockOffset": "시계 오프셋 {{offsetMs}}ms",
+    "clockOffsetUnknown": "시계 오프셋 측정 중"
   }
 }

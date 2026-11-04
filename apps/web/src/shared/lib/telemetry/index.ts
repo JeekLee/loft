@@ -7,7 +7,8 @@ export { createClientEventRecorder } from "./record-client-event";
 
 const recorder = createClientEventRecorder({
   now: () => Date.now(),
-  log: clientEnv.isDev ? (...args) => console.debug(...args) : null,
+  // No console output under Vitest: DEV is true there too, and test output must stay clean.
+  log: clientEnv.isDev && !clientEnv.isTest ? (...args) => console.debug(...args) : null,
 });
 
 /**
