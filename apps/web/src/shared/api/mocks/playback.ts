@@ -1,0 +1,319 @@
+import { create, type ServerMessage, ServerMessageSchema } from "@loft/protocol";
+import { http, type HttpHandler, HttpResponse } from "msw";
+
+import { errorBody } from "./identity";
+
+/**
+ * Fake of the P5 playback HTTP contract (plan P5) for tests and the dev mocks, and the source of the mock
+ * `PlaybackState` push (P1 `ServerMessage.playback_state`). In memory, one timeline per channel: a song starts 1.5 s
+ * after it is due, D is fixed per song at its start, a queue drops played songs, the hall playlist loops. Permission
+ * rules are the server's (P4); the mock checks only what the web must show (PLY-001/005/007/009, admin 403).
+ * The DTOs are hand-written until P5's OpenAPI entries land in `schema.d.ts`.
+ */
+export type PlaybackItemDto = {
+  id: string;
+  source: "YOUTUBE" | "UPLOAD";
+  sourceRef: string;
+  title: string;
+  durationMs: number;
+  thumbnailUrl: string | null;
+  addedBy: { userId: string; name: string };
+  perform: boolean;
+  lyricsKind: "NONE" | "TEXT" | "LRC";
+  hasCover: boolean;
+};
+
+export type PlaybackDto = {
+  channelId: string;
+  version: number;
+  nowPlaying: { item: PlaybackItemDto; startedAtServerMs: number; delayMs: number } | null;
+  upcoming: PlaybackItemDto[];
+  listenerDelayMs: number;
+};
+
+/** The wire shape of `PlaybackState` (protobuf-es: int64 → bigint, enums → numbers), as `entities/playback` reads it. */
+export type MockWirePlaybackState = {
+  channelId: string;
+  version: bigint;
+  nowPlaying?: { item: MockWireItem; startedAtServerMs: bigint; delayMs: number };
+  upcoming: MockWireItem[];
+  listenerDelayMs: number;
+};
+type MockWireItem = {
+  itemId: string;
+  source: number;
+  sourceRef: string;
+  title: string;
+  durationMs: number;
+  thumbnailUrl: string;
+  addedByUserId: string;
+  addedByName: string;
+  perform: boolean;
+  lyrics: number;
+  hasCover: boolean;
+};
+
+export type PlaybackMockOptions = {
+  now?: () => number;
+  /** The caller (added-by on new items). */
+  self?: { userId: string; name: string };
+  isAdmin?: () => boolean;
+  /** Whether the caller is inside that studio (else PLY-005 on add). Default: inside every studio. */
+  inside?: (studioId: string) => boolean;
+  /** Read URL for an upload item (default `/mock-media/<uploadId>.mp3`). */
+  mediaUrl?: (item: PlaybackItemDto) => string;
+  /** Media URL lifetime (default 1 h). */
+  mediaTtlMs?: number;
+};
+
+export type PlaybackMock = {
+  handlers: HttpHandler[];
+  /** The channel's state now (advancing finished songs first). */
+  dto(channelId: string): PlaybackDto;
+  wire(channelId: string): MockWirePlaybackState;
+  /** Adds items as if someone queued them (starts the first when idle). */
+  seed(channelId: string, items: Partial<PlaybackItemDto>[]): PlaybackItemDto[];
+  /** Called with the channel id whenever its state changed (the push trigger). */
+  onChange(listener: (channelId: string) => void): () => void;
+};
+
+type Channel = {
+  kind: "QUEUE" | "PLAYLIST";
+  now: { item: PlaybackItemDto; startedAtServerMs: number; delayMs: number } | null;
+  upcoming: PlaybackItemDto[];
+  listenerDelayMs: number;
+  version: number;
+};
+
+const START_LEAD_MS = 1500;
+const YOUTUBE_ID = /(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/u;
+
+const SOURCES = { YOUTUBE: 1, UPLOAD: 2 } as const;
+const LYRICS = { NONE: 1, TEXT: 2, LRC: 3 } as const;
+
+const toWireItem = (item: PlaybackItemDto): MockWireItem => ({
+  itemId: item.id,
+  source: SOURCES[item.source],
+  sourceRef: item.sourceRef,
+  title: item.title,
+  durationMs: item.durationMs,
+  thumbnailUrl: item.thumbnailUrl ?? "",
+  addedByUserId: item.addedBy.userId,
+  addedByName: item.addedBy.name,
+  perform: item.perform,
+  lyrics: LYRICS[item.lyricsKind],
+  hasCover: item.hasCover,
+});
+
+/**
+ * A `ServerMessage` carrying the state (direct, seq 0), or `null` while the generated protocol has no
+ * `playback_state` case yet (before P1): encoding an unknown case would send an empty frame.
+ */
+export function playbackStateMessage(state: MockWirePlaybackState): ServerMessage | null {
+  if (!("playbackState" in ServerMessageSchema.field)) return null;
+  return create(ServerMessageSchema, { seq: 0n, body: { case: "playbackState", value: state } } as never) as ServerMessage;
+}
+
+export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackMock {
+  const now = options.now ?? (() => Date.now());
+  const self = options.self ?? { userId: "mock-self", name: "나" };
+  const isAdmin = options.isAdmin ?? (() => false);
+  const inside = options.inside ?? (() => true);
+  const mediaUrl = options.mediaUrl ?? ((item: PlaybackItemDto) => `/mock-media/${item.sourceRef}.mp3`);
+  const mediaTtlMs = options.mediaTtlMs ?? 60 * 60_000;
+  const channels = new Map<string, Channel>();
+  const listeners = new Set<(channelId: string) => void>();
+  let nextId = 1;
+
+  const channel = (id: string): Channel => {
+    let c = channels.get(id);
+    if (!c) {
+      c = { kind: id === "hall" ? "PLAYLIST" : "QUEUE", now: null, upcoming: [], listenerDelayMs: 500, version: 0 };
+      channels.set(id, c);
+    }
+    return c;
+  };
+  const changed = (id: string) => {
+    channel(id).version += 1;
+    listeners.forEach((l) => l(id));
+  };
+  const startNext = (c: Channel, at: number) => {
+    if (c.kind === "PLAYLIST" && c.now) c.upcoming.push(c.now.item);
+    const item = c.upcoming.shift();
+    c.now = item ? { item, startedAtServerMs: at, delayMs: c.listenerDelayMs } : null;
+  };
+  /** Finished songs give way to the next one, at their end (lazily, on read). */
+  const advance = (id: string) => {
+    const c = channel(id);
+    let moved = false;
+    while (c.now && now() >= c.now.startedAtServerMs + c.now.delayMs + c.now.item.durationMs) {
+      const end = c.now.startedAtServerMs + c.now.item.durationMs;
+      startNext(c, end);
+      moved = true;
+      if (c.kind === "PLAYLIST" && c.upcoming.length === 0 && c.now === null) break;
+    }
+    if (moved) changed(id);
+    return c;
+  };
+  const dto = (id: string): PlaybackDto => {
+    const c = advance(id);
+    return {
+      channelId: id,
+      version: c.version,
+      nowPlaying: c.now,
+      upcoming: [...c.upcoming],
+      listenerDelayMs: c.listenerDelayMs,
+    };
+  };
+  const wire = (id: string): MockWirePlaybackState => {
+    const d = dto(id);
+    return {
+      channelId: id,
+      version: BigInt(d.version),
+      ...(d.nowPlaying
+        ? {
+            nowPlaying: {
+              item: toWireItem(d.nowPlaying.item),
+              startedAtServerMs: BigInt(d.nowPlaying.startedAtServerMs),
+              delayMs: d.nowPlaying.delayMs,
+            },
+          }
+        : {}),
+      upcoming: d.upcoming.map(toWireItem),
+      listenerDelayMs: d.listenerDelayMs,
+    };
+  };
+  const newItem = (over: Partial<PlaybackItemDto>): PlaybackItemDto => ({
+    id: `item-${nextId++}`,
+    source: "UPLOAD",
+    sourceRef: `upload-${nextId}`,
+    title: "목 곡",
+    durationMs: 180_000,
+    thumbnailUrl: null,
+    addedBy: { ...self },
+    perform: false,
+    lyricsKind: "NONE",
+    hasCover: false,
+    ...over,
+  });
+  const add = (id: string, item: PlaybackItemDto) => {
+    const c = advance(id);
+    c.upcoming.push(item);
+    if (c.now === null) startNext(c, now() + START_LEAD_MS);
+    changed(id);
+    return item;
+  };
+  const findItem = (c: Channel, itemId: string) =>
+    c.now?.item.id === itemId ? c.now.item : c.upcoming.find((i) => i.id === itemId);
+  const fail = (status: number, code: string) => HttpResponse.json(errorBody(code), { status });
+
+  const studioChannel = (studioId: string) => `studio:${studioId}`;
+  const removeIn = (id: string, itemId: string) => {
+    const c = advance(id);
+    if (c.now?.item.id === itemId) startNext(c, now() + START_LEAD_MS);
+    else if (c.upcoming.some((i) => i.id === itemId)) c.upcoming = c.upcoming.filter((i) => i.id !== itemId);
+    else return fail(404, "PLY-007");
+    changed(id);
+    return new HttpResponse(null, { status: 204 });
+  };
+  const moveIn = async (id: string, itemId: string, request: Request) => {
+    const { index } = (await request.json()) as { index: number };
+    const c = advance(id);
+    const from = c.upcoming.findIndex((i) => i.id === itemId);
+    if (from < 0) return fail(404, "PLY-007");
+    const [item] = c.upcoming.splice(from, 1);
+    c.upcoming.splice(Math.max(0, Math.min(index, c.upcoming.length)), 0, item!);
+    changed(id);
+    return new HttpResponse(null, { status: 204 });
+  };
+  const delayIn = async (id: string, request: Request) => {
+    const { delayMs } = (await request.json()) as { delayMs: number };
+    if (!Number.isInteger(delayMs) || delayMs < 400 || delayMs > 1500 || delayMs % 50 !== 0) return fail(400, "PLY-009");
+    channel(id).listenerDelayMs = delayMs;
+    changed(id);
+    return new HttpResponse(null, { status: 204 });
+  };
+
+  const handlers: HttpHandler[] = [
+    http.get("*/api/studios/:studioId/playback", ({ params }) => HttpResponse.json(dto(studioChannel(String(params.studioId))))),
+    http.post("*/api/studios/:studioId/queue", async ({ params, request }) => {
+      const studioId = String(params.studioId);
+      if (!inside(studioId) && !isAdmin()) return fail(403, "PLY-005");
+      const body = (await request.json()) as
+        | { source: "YOUTUBE"; url: string; durationMs?: number }
+        | { source: "UPLOAD"; uploadId: string; perform?: boolean };
+      if (body.source === "YOUTUBE") {
+        const videoId = YOUTUBE_ID.exec(body.url)?.[1];
+        if (!videoId) return fail(400, "PLY-001");
+        const item = newItem({
+          source: "YOUTUBE",
+          sourceRef: videoId,
+          title: `YouTube ${videoId}`,
+          durationMs: body.durationMs ?? 213_000,
+          thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        });
+        return HttpResponse.json(add(studioChannel(studioId), item), { status: 201 });
+      }
+      const item = newItem({ source: "UPLOAD", sourceRef: body.uploadId, perform: body.perform ?? false });
+      return HttpResponse.json(add(studioChannel(studioId), item), { status: 201 });
+    }),
+    http.delete("*/api/studios/:studioId/queue/:itemId", ({ params }) =>
+      removeIn(studioChannel(String(params.studioId)), String(params.itemId)),
+    ),
+    http.put("*/api/studios/:studioId/queue/:itemId/position", ({ params, request }) =>
+      moveIn(studioChannel(String(params.studioId)), String(params.itemId), request),
+    ),
+    http.post("*/api/studios/:studioId/playback/skip", async ({ params, request }) => {
+      const id = studioChannel(String(params.studioId));
+      const { itemId } = (await request.json()) as { itemId: string };
+      const c = advance(id);
+      if (c.now?.item.id !== itemId) return fail(404, "PLY-007");
+      startNext(c, now() + START_LEAD_MS);
+      changed(id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.put("*/api/studios/:studioId/playback/delay", ({ params, request }) =>
+      delayIn(studioChannel(String(params.studioId)), request),
+    ),
+    http.get("*/api/playback/items/:itemId/media", ({ params }) => {
+      const itemId = String(params.itemId);
+      for (const id of channels.keys()) {
+        const item = findItem(advance(id), itemId);
+        if (!item) continue;
+        if (item.source !== "UPLOAD") return fail(404, "PLY-007");
+        return HttpResponse.json({
+          audioUrl: mediaUrl(item),
+          coverUrl: null,
+          lyrics: null,
+          lyricsKind: item.lyricsKind,
+          expiresAt: new Date(now() + mediaTtlMs).toISOString(),
+        });
+      }
+      return fail(404, "PLY-007");
+    }),
+    http.get("*/api/admin/hall-playlist", () => (isAdmin() ? HttpResponse.json(dto("hall")) : fail(403, "COM-403"))),
+    http.post("*/api/admin/hall-playlist", async ({ request }) => {
+      if (!isAdmin()) return fail(403, "COM-403");
+      const { uploadId } = (await request.json()) as { uploadId: string };
+      return HttpResponse.json(add("hall", newItem({ source: "UPLOAD", sourceRef: uploadId })), { status: 201 });
+    }),
+    http.put("*/api/admin/hall-playlist/delay", ({ request }) => (isAdmin() ? delayIn("hall", request) : fail(403, "COM-403"))),
+    http.delete("*/api/admin/hall-playlist/:itemId", ({ params }) =>
+      isAdmin() ? removeIn("hall", String(params.itemId)) : fail(403, "COM-403"),
+    ),
+    http.put("*/api/admin/hall-playlist/:itemId/position", ({ params, request }) =>
+      isAdmin() ? moveIn("hall", String(params.itemId), request) : fail(403, "COM-403"),
+    ),
+  ];
+
+  return {
+    handlers,
+    dto,
+    wire,
+    seed: (id, items) => items.map((over) => add(id, newItem(over))),
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}

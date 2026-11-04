@@ -63,7 +63,7 @@ export function HomePage() {
         map={<WorldMap />}
         overlay={
           <div className="flex flex-col items-center gap-2">
-            {features.voice ? <StartAudioPill /> : null}
+            {features.voice || features.playback ? <StartAudioPill /> : null}
             {features.studios ? <StudioNoticeCards /> : null}
             <WorldNotice />
           </div>

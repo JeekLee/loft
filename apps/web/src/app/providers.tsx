@@ -2,6 +2,8 @@ import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 
+import { useConnectionStore } from "@/entities/connection";
+import { PlaybackProvider } from "@/entities/playback";
 import { viewerQueryKey } from "@/entities/viewer";
 import { createBrowserVoice, installVoiceDebugHook, type Voice, VoiceProvider } from "@/entities/voice";
 import { createWorld, type World, WorldProvider } from "@/entities/world";
@@ -9,6 +11,7 @@ import { clientEnv } from "@/shared/config/client-env";
 import { features } from "@/shared/config/features";
 import { i18n } from "@/shared/lib/i18n";
 
+import { type AppPlayback, createBrowserPlayback, installPlaybackDebugHook } from "./playback-binding";
 import { createQueryClient } from "./query-client";
 import { type CreateRealtimeClient, useRealtimeConnection } from "./realtime-connection";
 
@@ -37,22 +40,41 @@ const createDefaultVoice: CreateVoice = (world, queryClient) =>
       })
     : null;
 
+/**
+ * M5 playback (ruling R16): the synced player engine, or `null` when `features.playback` is off (no playback code
+ * runs, no audio, no RequestPlayback). Real clock and the socket's clock offset are injected here.
+ */
+const createDefaultPlayback = (): AppPlayback | null =>
+  features.playback
+    ? createBrowserPlayback({ now: () => Date.now(), clockOffset: () => useConnectionStore.getState().clockOffsetMs })
+    : null;
+
 function RealtimeConnection({
   createClient,
   world,
   voice,
+  playback,
 }: {
   createClient: CreateRealtimeClient | null | undefined;
   world: World;
   voice: Voice | null;
+  playback: AppPlayback | null;
 }) {
-  useRealtimeConnection(createClient, world, voice);
+  useRealtimeConnection(createClient, world, voice, playback);
   return null;
 }
 
 /** `window.__loftVoice` for the voice e2e (V9), never in a production build. */
 function useVoiceDebugHook(voice: Voice | null) {
   useEffect(() => (voice !== null && !clientEnv.isProduction ? installVoiceDebugHook(voice) : undefined), [voice]);
+}
+
+/** `window.__loftPlayback` for the playback e2e (P10), never in a production build. */
+function usePlaybackDebugHook(playback: AppPlayback | null) {
+  useEffect(
+    () => (playback !== null && !clientEnv.isProduction ? installPlaybackDebugHook(playback.session) : undefined),
+    [playback],
+  );
 }
 
 /**
@@ -68,13 +90,18 @@ export function Providers({ children, queryClient, createRealtimeClient, createV
   // StrictMode's effect replay cannot leave a disposed session behind).
   const [voice] = useState(() => createVoice(world, client));
   useVoiceDebugHook(voice);
+  // Lives as long as the app, like voice; the realtime connection binds it to each socket.
+  const [playback] = useState(createDefaultPlayback);
+  usePlaybackDebugHook(playback);
   return (
     <QueryClientProvider client={client}>
       <I18nextProvider i18n={i18n}>
         <WorldProvider world={world}>
           <VoiceProvider voice={voice}>
-            <RealtimeConnection createClient={createRealtimeClient} world={world} voice={voice} />
-            {children}
+            <PlaybackProvider playback={playback?.session ?? null}>
+              <RealtimeConnection createClient={createRealtimeClient} world={world} voice={voice} playback={playback} />
+              {children}
+            </PlaybackProvider>
           </VoiceProvider>
         </WorldProvider>
       </I18nextProvider>
