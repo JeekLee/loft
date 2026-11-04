@@ -36,8 +36,9 @@ public class RealtimeWebSocketConfig implements WebSocketConfigurer {
             RealtimeConnections connections,
             RealtimeHandshakeInterceptor handshakeInterceptor,
             RealtimeLoginCheck loginCheck,
+            WorldGateway world,
             @Value("${loft.realtime.allowed-origins:}") String[] allowedOrigins) {
-        this.handler = new RealtimeWebSocketHandler(clock, connections, loginCheck);
+        this.handler = new RealtimeWebSocketHandler(clock, connections, loginCheck, world);
         this.handshakeInterceptor = handshakeInterceptor;
         this.allowedOrigins = allowedOrigins;
     }

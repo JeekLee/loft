@@ -93,6 +93,17 @@ loft:
     # How often every open socket's login is re-checked (RealtimeSessionSweep, KI-006): an expired HTTP session or a
     # deleted account closes it with 4401.
     session-check-interval: 60s
+  world:
+    # The building (WorldRuntime, M2 W5). Capacity counts people in their disconnect grace too (R9); over it a
+    # JoinWorld gets WLD-001 and the socket stays open but not joined.
+    capacity: 50
+    # How long a dropped connection keeps its avatar before it leaves (a reconnect within it resumes silently).
+    grace: 10s
+    # Messages queued for one socket before it counts as behind (WorldOutbound): its floor events are dropped and it
+    # gets a fresh Snapshot once its queue has drained. 200 is about 10 s of 20 Hz position batches.
+    resync-depth: 200
+    # Queued messages after which a socket that stays stalled is closed with 4500.
+    close-depth: 1000
   identity:
     admin-bootstrap:
       # The Google email (verified) that becomes the first ADMIN. Empty = nobody. Set only in infra/.env.prod.

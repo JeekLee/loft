@@ -21,6 +21,7 @@ class RealtimeWebSocketConfigTest {
                 RealtimeTestConnections.inline(),
                 auth,
                 mock(RealtimeLoginCheck.class),
+                mock(WorldGateway.class),
                 new String[] {"https://loft.example"});
         ServletWebSocketHandlerRegistry registry = new ServletWebSocketHandlerRegistry();
 

@@ -1,0 +1,328 @@
+package com.jeeklee.loft.api.realtime;
+
+import com.jeeklee.loft.protocol.v1.AvatarAppearance;
+import com.jeeklee.loft.protocol.v1.ChatBubble;
+import com.jeeklee.loft.protocol.v1.ClientMessage;
+import com.jeeklee.loft.protocol.v1.Emote;
+import com.jeeklee.loft.protocol.v1.Error;
+import com.jeeklee.loft.protocol.v1.FloorChanged;
+import com.jeeklee.loft.protocol.v1.FloorList;
+import com.jeeklee.loft.protocol.v1.PositionCorrection;
+import com.jeeklee.loft.protocol.v1.PositionsBatch;
+import com.jeeklee.loft.protocol.v1.PresenceJoined;
+import com.jeeklee.loft.protocol.v1.PresenceLeft;
+import com.jeeklee.loft.protocol.v1.PresenceLeftReason;
+import com.jeeklee.loft.protocol.v1.PresenceUpdated;
+import com.jeeklee.loft.protocol.v1.Scope;
+import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.protocol.v1.SitState;
+import com.jeeklee.loft.protocol.v1.Snapshot;
+import com.jeeklee.loft.protocol.v1.StudioSlotState;
+import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.domain.event.FloorEvent;
+import com.jeeklee.loft.world.domain.event.WorldReply;
+import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
+import com.jeeklee.loft.world.domain.model.Appearance;
+import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.EmoteKind;
+import com.jeeklee.loft.world.domain.model.Facing;
+import com.jeeklee.loft.world.domain.model.FloorId;
+import com.jeeklee.loft.world.domain.model.FloorInfo;
+import com.jeeklee.loft.world.domain.model.FloorSnapshot;
+import com.jeeklee.loft.world.domain.model.FloorSummary;
+import com.jeeklee.loft.world.domain.model.LeaveReason;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.PositionUpdate;
+import com.jeeklee.loft.world.domain.model.Presence;
+import com.jeeklee.loft.world.domain.model.Profile;
+import com.jeeklee.loft.world.domain.model.StudioSlot;
+import com.jeeklee.loft.world.domain.model.WorldPoint;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Protobuf ↔ world mapping, the only place that knows both (CONTEXT_MAP: the world never sees generated types).
+ *
+ * <p>Outbound: a floor broadcast keeps its floor seq and carries {@code Scope{world_id, floor_id}}; a direct reply has
+ * {@code seq = 0} (ADR-0004), a Snapshot/FloorChanged reply the scope of its (new) floor, every other reply the world
+ * scope only. Inbound: {@link #decode} turns a world command body into a {@link WorldCommand}; what the world model
+ * cannot express ({@code EMOTE_KIND_UNSPECIFIED}, an empty floor or seat id) becomes a WLD error instead.
+ */
+public final class WorldMessages {
+
+    private final String worldId;
+
+    public WorldMessages(String worldId) {
+        this.worldId = worldId;
+    }
+
+    // --- outbound
+
+    public ServerMessage broadcast(FloorBroadcast broadcast) {
+        ServerMessage.Builder message =
+                ServerMessage.newBuilder().setSeq(broadcast.seq()).setScope(scope(broadcast.floor()));
+        switch (broadcast.event()) {
+            case FloorEvent.PositionsBatch e -> {
+                PositionsBatch.Builder batch = PositionsBatch.newBuilder();
+                e.positions().forEach(p -> batch.addPositions(position(p)));
+                message.setPositionsBatch(batch);
+            }
+            case FloorEvent.PresenceJoined e ->
+                message.setPresenceJoined(PresenceJoined.newBuilder().setPresence(presence(e.presence())));
+            case FloorEvent.PresenceLeft e ->
+                message.setPresenceLeft(
+                        PresenceLeft.newBuilder().setUserId(e.userId().value()).setReason(reason(e.reason())));
+            case FloorEvent.PresenceUpdated e ->
+                message.setPresenceUpdated(PresenceUpdated.newBuilder()
+                        .setUserId(e.userId().value())
+                        .setDisplayName(e.profile().displayName())
+                        .setTag(e.profile().tag())
+                        .setAppearance(appearance(e.profile().appearance())));
+            case FloorEvent.ChatBubble e ->
+                message.setChatBubble(ChatBubble.newBuilder()
+                        .setUserId(e.userId().value())
+                        .setText(e.text().value())
+                        .setSentAtMs(e.sentAt().toEpochMilli()));
+            case FloorEvent.EmoteShown e ->
+                message.setEmote(
+                        Emote.newBuilder().setUserId(e.userId().value()).setKind(emote(e.kind())));
+            case FloorEvent.SitState e ->
+                message.setSitState(SitState.newBuilder()
+                        .setUserId(e.userId().value())
+                        .setSeatId(Objects.requireNonNullElse(e.seatId(), "")));
+        }
+        return message.build();
+    }
+
+    public ServerMessage reply(WorldReply reply) {
+        ServerMessage.Builder message = ServerMessage.newBuilder().setSeq(0);
+        switch (reply) {
+            case WorldReply.Snapshot r ->
+                message.setScope(scope(r.snapshot().floor().id())).setSnapshot(snapshot(r.snapshot()));
+            case WorldReply.FloorChanged r ->
+                message.setScope(scope(r.to()))
+                        .setFloorChanged(FloorChanged.newBuilder()
+                                .setFromFloorId(r.from().value())
+                                .setToFloorId(r.to().value())
+                                .setSnapshot(snapshot(r.snapshot())));
+            case WorldReply.FloorList r -> {
+                FloorList.Builder list = FloorList.newBuilder();
+                r.floors().forEach(f -> list.addFloors(summary(f)));
+                message.setScope(worldScope()).setFloorList(list);
+            }
+            case WorldReply.PositionCorrection r ->
+                message.setScope(worldScope())
+                        .setPositionCorrection(PositionCorrection.newBuilder()
+                                .setX(r.position().x())
+                                .setY(r.position().y())
+                                .setFacing(facing(r.facing()))
+                                // uint32 on the wire: the low 32 bits of the echoed input seq.
+                                .setLastInputSeq((int) r.lastInputSeq()));
+            case WorldReply.Rejected r -> message.setScope(worldScope()).setError(errorBody(r.code()));
+        }
+        return message.build();
+    }
+
+    /** A WLD error found by the adapter itself (seq 0, world scope). */
+    public ServerMessage error(WorldErrorCode code) {
+        return ServerMessage.newBuilder()
+                .setSeq(0)
+                .setScope(worldScope())
+                .setError(errorBody(code))
+                .build();
+    }
+
+    private Scope scope(FloorId floor) {
+        return Scope.newBuilder().setWorldId(worldId).setFloorId(floor.value()).build();
+    }
+
+    private Scope worldScope() {
+        return Scope.newBuilder().setWorldId(worldId).build();
+    }
+
+    private static Error errorBody(WorldErrorCode code) {
+        return Error.newBuilder()
+                .setCode(code.code())
+                .setMessage(code.message())
+                .build();
+    }
+
+    private static Snapshot snapshot(FloorSnapshot snapshot) {
+        Snapshot.Builder out = Snapshot.newBuilder()
+                .setSeq(snapshot.seq())
+                .setSelfUserId(snapshot.self().value())
+                .setFloor(floorInfo(snapshot.floor()));
+        snapshot.presences().forEach(p -> out.addPresences(presence(p)));
+        return out.build();
+    }
+
+    private static com.jeeklee.loft.protocol.v1.FloorInfo floorInfo(FloorInfo floor) {
+        return com.jeeklee.loft.protocol.v1.FloorInfo.newBuilder()
+                .setFloorId(floor.id().value())
+                .setNumber(floor.number())
+                .setMapId(floor.mapId())
+                .build();
+    }
+
+    private static com.jeeklee.loft.protocol.v1.FloorSummary summary(FloorSummary summary) {
+        com.jeeklee.loft.protocol.v1.FloorSummary.Builder out = com.jeeklee.loft.protocol.v1.FloorSummary.newBuilder()
+                .setFloorId(summary.floor().id().value())
+                .setNumber(summary.floor().number())
+                .setOnline(summary.online());
+        for (StudioSlot slot : summary.slots()) {
+            out.addSlots(com.jeeklee.loft.protocol.v1.StudioSlot.newBuilder()
+                    .setState(
+                            switch (slot.state()) {
+                                case EMPTY -> StudioSlotState.STUDIO_SLOT_STATE_EMPTY;
+                            })
+                    .setName(slot.name()));
+        }
+        return out.build();
+    }
+
+    private static com.jeeklee.loft.protocol.v1.Presence presence(Presence presence) {
+        Profile profile = presence.profile();
+        return com.jeeklee.loft.protocol.v1.Presence.newBuilder()
+                .setUserId(presence.userId().value())
+                .setDisplayName(profile.displayName())
+                .setTag(profile.tag())
+                .setAppearance(appearance(profile.appearance()))
+                .setX(presence.position().x())
+                .setY(presence.position().y())
+                .setFacing(facing(presence.facing()))
+                .setMoving(presence.moving())
+                .setSeatId(Objects.requireNonNullElse(presence.seatId(), ""))
+                .build();
+    }
+
+    private static com.jeeklee.loft.protocol.v1.PositionUpdate position(PositionUpdate update) {
+        return com.jeeklee.loft.protocol.v1.PositionUpdate.newBuilder()
+                .setUserId(update.userId().value())
+                .setX(update.position().x())
+                .setY(update.position().y())
+                .setFacing(facing(update.facing()))
+                .setMoving(update.moving())
+                .build();
+    }
+
+    private static AvatarAppearance appearance(Appearance appearance) {
+        return AvatarAppearance.newBuilder()
+                .setSkin(appearance.skin())
+                .setHairStyle(appearance.hairStyle())
+                .setHairColor(appearance.hairColor())
+                .setOutfit(appearance.outfit())
+                .setAccessory(appearance.accessory())
+                .build();
+    }
+
+    private static com.jeeklee.loft.protocol.v1.Facing facing(Facing facing) {
+        return switch (facing) {
+            case DOWN -> com.jeeklee.loft.protocol.v1.Facing.FACING_DOWN;
+            case UP -> com.jeeklee.loft.protocol.v1.Facing.FACING_UP;
+            case LEFT -> com.jeeklee.loft.protocol.v1.Facing.FACING_LEFT;
+            case RIGHT -> com.jeeklee.loft.protocol.v1.Facing.FACING_RIGHT;
+        };
+    }
+
+    private static PresenceLeftReason reason(LeaveReason reason) {
+        return switch (reason) {
+            case DISCONNECTED -> PresenceLeftReason.PRESENCE_LEFT_REASON_DISCONNECTED;
+            case FLOOR_CHANGED -> PresenceLeftReason.PRESENCE_LEFT_REASON_FLOOR_CHANGED;
+            case REMOVED -> PresenceLeftReason.PRESENCE_LEFT_REASON_REMOVED;
+        };
+    }
+
+    private static com.jeeklee.loft.protocol.v1.EmoteKind emote(EmoteKind kind) {
+        return switch (kind) {
+            case THUMBS_UP -> com.jeeklee.loft.protocol.v1.EmoteKind.EMOTE_KIND_THUMBS_UP;
+            case LAUGH -> com.jeeklee.loft.protocol.v1.EmoteKind.EMOTE_KIND_LAUGH;
+            case WOW -> com.jeeklee.loft.protocol.v1.EmoteKind.EMOTE_KIND_WOW;
+            case HEART -> com.jeeklee.loft.protocol.v1.EmoteKind.EMOTE_KIND_HEART;
+            case CLAP -> com.jeeklee.loft.protocol.v1.EmoteKind.EMOTE_KIND_CLAP;
+            case MUSIC -> com.jeeklee.loft.protocol.v1.EmoteKind.EMOTE_KIND_MUSIC;
+        };
+    }
+
+    // --- inbound
+
+    /** A decoded world command, or the WLD error to answer instead. Exactly one is set. */
+    public record Decoded(
+            @Nullable WorldCommand command, @Nullable WorldErrorCode error) {
+        static Decoded of(WorldCommand command) {
+            return new Decoded(command, null);
+        }
+
+        static Decoded rejected(WorldErrorCode error) {
+            return new Decoded(null, error);
+        }
+    }
+
+    /**
+     * The world command for a client message other than {@code Ping} and {@code JoinWorld} (the join needs the
+     * profile, which the gateway reads). Throws {@link IllegalArgumentException} for any other body.
+     */
+    public static Decoded decode(ClientMessage message, ParticipantId user, ConnectionId connection) {
+        return switch (message.getBodyCase()) {
+            case MOVE -> {
+                var move = message.getMove();
+                yield Decoded.of(new WorldCommand.Move(
+                        user,
+                        connection,
+                        new WorldPoint(move.getX(), move.getY()),
+                        facingOrNull(move.getFacing()),
+                        move.getMoving(),
+                        Integer.toUnsignedLong(move.getInputSeq())));
+            }
+            case USE_ELEVATOR -> {
+                String floor = message.getUseElevator().getFloorId();
+                yield floor.isBlank()
+                        ? Decoded.rejected(WorldErrorCode.UNKNOWN_FLOOR)
+                        : Decoded.of(new WorldCommand.UseElevator(user, connection, new FloorId(floor)));
+            }
+            case SEND_CHAT ->
+                Decoded.of(new WorldCommand.SendChat(
+                        user, connection, message.getSendChat().getText()));
+            case SEND_EMOTE -> {
+                EmoteKind kind = emoteOrNull(message.getSendEmote().getKind());
+                yield kind == null
+                        ? Decoded.rejected(WorldErrorCode.INVALID_EMOTE)
+                        : Decoded.of(new WorldCommand.SendEmote(user, connection, kind));
+            }
+            case SIT -> {
+                String seat = message.getSit().getSeatId();
+                yield seat.isBlank()
+                        ? Decoded.rejected(WorldErrorCode.UNKNOWN_SEAT)
+                        : Decoded.of(new WorldCommand.Sit(user, connection, seat));
+            }
+            case STAND -> Decoded.of(new WorldCommand.Stand(user, connection));
+            case REQUEST_SNAPSHOT -> Decoded.of(new WorldCommand.RequestSnapshot(user, connection));
+            case LIST_FLOORS -> Decoded.of(new WorldCommand.ListFloors(connection));
+            case PING, JOIN_WORLD, BODY_NOT_SET ->
+                throw new IllegalArgumentException("Not a decodable world command: " + message.getBodyCase());
+        };
+    }
+
+    /** FACING_UNSPECIFIED (and an unknown value) keeps the previous facing (W1, world.proto). */
+    private static @Nullable Facing facingOrNull(com.jeeklee.loft.protocol.v1.Facing facing) {
+        return switch (facing) {
+            case FACING_DOWN -> Facing.DOWN;
+            case FACING_UP -> Facing.UP;
+            case FACING_LEFT -> Facing.LEFT;
+            case FACING_RIGHT -> Facing.RIGHT;
+            case FACING_UNSPECIFIED, UNRECOGNIZED -> null;
+        };
+    }
+
+    private static @Nullable EmoteKind emoteOrNull(com.jeeklee.loft.protocol.v1.EmoteKind kind) {
+        return switch (kind) {
+            case EMOTE_KIND_THUMBS_UP -> EmoteKind.THUMBS_UP;
+            case EMOTE_KIND_LAUGH -> EmoteKind.LAUGH;
+            case EMOTE_KIND_WOW -> EmoteKind.WOW;
+            case EMOTE_KIND_HEART -> EmoteKind.HEART;
+            case EMOTE_KIND_CLAP -> EmoteKind.CLAP;
+            case EMOTE_KIND_MUSIC -> EmoteKind.MUSIC;
+            case EMOTE_KIND_UNSPECIFIED, UNRECOGNIZED -> null;
+        };
+    }
+}

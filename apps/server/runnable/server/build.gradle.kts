@@ -14,6 +14,8 @@ dependencies {
     implementation(project(":identity:identity-app"))
     // The world actor (W2); the realtime adapter (W5) drives it. Also puts world classes under ArchUnit.
     implementation(project(":world:world-app"))
+    // Brings world-infra (map loader, identity-backed profiles) at runtime only (ADR-0011).
+    implementation(project(":world:world-api"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":protocol"))
 
