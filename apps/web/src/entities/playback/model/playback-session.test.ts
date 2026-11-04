@@ -1,0 +1,542 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { HALL_CHANNEL } from "./channel";
+import { createPlaybackSession, type PlaybackSession, type PlaybackSessionOptions } from "./playback-session";
+import type { AudioTrackPlayer, PlayerEvent, VideoPlayer } from "./ports";
+import type { PlaybackItem, PlaybackMedia, PlaybackState } from "./types";
+
+const STUDIO = "studio:public-1";
+
+/** A player that plays along the fake clock: position = loaded start + time since play() (+ injected drift). */
+class FakePlayer {
+  calls: string[] = [];
+  src: string | null = null;
+  startMs = 0;
+  playingSince: number | null = null;
+  drift = 0;
+  volume = 1;
+  mounted: HTMLElement | null = null;
+  private listeners = new Set<(event: PlayerEvent) => void>();
+  constructor(private readonly clock: () => number) {}
+
+  load(src: string, startMs: number) {
+    this.calls.push(`load ${src} ${startMs}`);
+    this.src = src;
+    this.startMs = startMs;
+    this.playingSince = null;
+  }
+  play() {
+    this.calls.push("play");
+    if (this.playingSince === null) this.playingSince = this.clock();
+  }
+  seek(ms: number) {
+    this.calls.push(`seek ${ms}`);
+    this.startMs = ms;
+    this.drift = 0;
+    if (this.playingSince !== null) this.playingSince = this.clock();
+  }
+  positionMs() {
+    if (this.playingSince === null) return null;
+    return this.startMs + (this.clock() - this.playingSince) + this.drift;
+  }
+  setVolume(value: number) {
+    this.volume = value;
+  }
+  stop() {
+    this.calls.push("stop");
+    this.src = null;
+    this.playingSince = null;
+  }
+  onEvent(listener: (event: PlayerEvent) => void) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+  emit(event: PlayerEvent) {
+    if (event !== "playing") this.playingSince = null;
+    this.listeners.forEach((l) => l(event));
+  }
+  mount(element: HTMLElement | null) {
+    this.mounted = element;
+  }
+  analyser() {
+    return null;
+  }
+  dispose() {
+    this.calls.push("dispose");
+  }
+}
+
+const item = (over: Partial<PlaybackItem> = {}): PlaybackItem => ({
+  itemId: "item-1",
+  source: "YOUTUBE",
+  sourceRef: "dQw4w9WgXcQ",
+  title: "곡",
+  durationMs: 180_000,
+  thumbnailUrl: null,
+  addedBy: { userId: "u1", name: "지크" },
+  perform: false,
+  lyrics: "NONE",
+  hasCover: false,
+  ...over,
+});
+
+const state = (over: Partial<PlaybackState> = {}): PlaybackState => ({
+  channelId: STUDIO,
+  version: 1n,
+  nowPlaying: null,
+  upcoming: [],
+  listenerDelayMs: 500,
+  ...over,
+});
+
+class MemoryStorage {
+  map = new Map<string, string>();
+  getItem = (k: string) => this.map.get(k) ?? null;
+  setItem = (k: string, v: string) => void this.map.set(k, v);
+  removeItem = (k: string) => void this.map.delete(k);
+}
+
+function setup(over: Partial<PlaybackSessionOptions> = {}) {
+  let now = 1_000_000;
+  let offset: number | null = 0;
+  const clock = () => now;
+  const video = new FakePlayer(clock);
+  const audio = new FakePlayer(clock);
+  const requests: number[] = [];
+  const reported = new Map<string, () => void>();
+  const unlock = {
+    report: vi.fn((source: string, resume: () => void) => void reported.set(source, resume)),
+    clear: vi.fn((source: string) => void reported.delete(source)),
+  };
+  let mediaCount = 0;
+  const fetchMedia = vi.fn(
+    async (itemId: string): Promise<PlaybackMedia> => {
+      mediaCount += 1;
+      return {
+        audioUrl: `https://media.test/${itemId}.mp3?v=${mediaCount}`,
+        coverUrl: null,
+        lyrics: null,
+        lyricsKind: "NONE",
+        expiresAt: now + 10 * 60_000,
+      };
+    },
+  );
+  const storage = new MemoryStorage();
+  const session = createPlaybackSession({
+    now: clock,
+    clockOffset: () => offset,
+    requestPlayback: () => requests.push(now),
+    fetchMedia,
+    video: video as unknown as VideoPlayer,
+    audio: audio as unknown as AudioTrackPlayer,
+    unlock,
+    storage,
+    ...over,
+  });
+  const advance = async (ms: number) => {
+    now += ms;
+    await vi.advanceTimersByTimeAsync(ms);
+  };
+  return {
+    session,
+    video,
+    audio,
+    requests,
+    unlock,
+    reported,
+    fetchMedia,
+    storage,
+    advance,
+    now: () => now,
+    setOffset: (ms: number | null) => {
+      offset = ms;
+    },
+    /** A state whose song started `positionMs` ago for this listener (D included). */
+    playingAt(positionMs: number, over: Partial<PlaybackItem> = {}, version = 1n, channelId = STUDIO): PlaybackState {
+      return state({
+        channelId,
+        version,
+        nowPlaying: { item: item(over), startedAtServerMs: now - positionMs - 500, delayMs: 500 },
+      });
+    },
+  };
+}
+
+let t: ReturnType<typeof setup>;
+let session: PlaybackSession;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  session?.dispose();
+  vi.useRealTimers();
+});
+
+describe("PlaybackSession: state and versions (ruling R3)", () => {
+  it("applies a state for the current channel", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(state({ version: 5n }));
+    expect(session.store.getState().state?.version).toBe(5n);
+  });
+
+  it("drops an older or equal version", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(1000, { itemId: "new" }, 5n));
+    session.receive(t.playingAt(1000, { itemId: "old" }, 4n));
+    session.receive(t.playingAt(1000, { itemId: "same" }, 5n));
+    expect(session.store.getState().state?.nowPlaying?.item.itemId).toBe("new");
+  });
+
+  it("drops a state for another channel", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(state({ channelId: "studio:other", version: 9n }));
+    expect(session.store.getState().state).toBeNull();
+  });
+
+  it("keeps the version floor across leaving and coming back to a channel", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(state({ version: 7n }));
+    session.setChannel(null);
+    session.setChannel(STUDIO);
+    expect(session.store.getState().state).toBeNull();
+    session.receive(state({ version: 6n }));
+    expect(session.store.getState().state).toBeNull();
+    session.receive(state({ version: 8n }));
+    expect(session.store.getState().state?.version).toBe(8n);
+  });
+});
+
+describe("PlaybackSession: playing in sync", () => {
+  it("a late joiner starts where everyone is (90 s into the song)", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(90_000));
+    expect(t.video.calls).toEqual(["load dQw4w9WgXcQ 90000", "play"]);
+    t.video.emit("playing");
+    expect(session.store.getState().player).toBe("playing");
+  });
+
+  it("uses the clock offset: a client 300 ms behind the server still starts at the server position", () => {
+    t = setup();
+    session = t.session;
+    const s = t.playingAt(90_000);
+    t.setOffset(300);
+    session.setChannel(STUDIO);
+    session.receive(s);
+    expect(t.video.calls[0]).toBe("load dQw4w9WgXcQ 90300");
+  });
+
+  it("waits for the start (1.5 s lead) before playing, cued at 0", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(-2000));
+    expect(t.video.calls).toEqual(["load dQw4w9WgXcQ 0"]);
+    expect(session.store.getState().player).toBe("waiting");
+    await t.advance(1999);
+    expect(t.video.calls).toEqual(["load dQw4w9WgXcQ 0"]);
+    await t.advance(1);
+    expect(t.video.calls).toEqual(["load dQw4w9WgXcQ 0", "play"]);
+  });
+
+  it("an upload item fetches its media URL and plays it on the audio player", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(10_000, { itemId: "up-1", source: "UPLOAD", sourceRef: "upload-9" }));
+    expect(t.fetchMedia).toHaveBeenCalledWith("up-1");
+    expect(session.store.getState().player).toBe("loading");
+    await t.advance(0);
+    expect(t.audio.calls).toEqual(["load https://media.test/up-1.mp3?v=1 10000", "play"]);
+    expect(t.video.calls).toEqual([]);
+  });
+
+  it("does not reload when only the queue changed (same song, newer version)", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    const first = t.playingAt(5000);
+    session.receive(first);
+    session.receive({ ...first, version: 2n, upcoming: [item({ itemId: "next" })] });
+    expect(t.video.calls).toEqual(["load dQw4w9WgXcQ 5000", "play"]);
+  });
+
+  it("reloads the same item when it starts again (playlist loop: same item id, new start)", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(HALL_CHANNEL);
+    session.receive(t.playingAt(5000, { source: "UPLOAD" }, 1n, HALL_CHANNEL));
+    session.receive(t.playingAt(0, { source: "UPLOAD" }, 2n, HALL_CHANNEL));
+    expect(t.fetchMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it("a state without a song stops the player", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000));
+    session.receive(state({ version: 2n }));
+    expect(t.video.calls.at(-1)).toBe("stop");
+    expect(session.store.getState().player).toBe("idle");
+  });
+
+  it("corrects drift: +250 ms is sought back after the 3 s quiet that follows a load", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000));
+    t.video.emit("playing");
+    t.video.play();
+    t.video.drift = 250;
+    await t.advance(3000);
+    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 8000"]);
+  });
+
+  it("leaves +150 ms alone", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000));
+    t.video.emit("playing");
+    t.video.play();
+    t.video.drift = 150;
+    await t.advance(10_000);
+    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual([]);
+  });
+
+  it("checks drift at once when the tab is visible again, and asks for the state", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000));
+    t.video.emit("playing");
+    t.video.play();
+    t.video.drift = 4000;
+    session.visibilityChanged(true);
+    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 5000"]);
+    expect(t.requests).toHaveLength(1);
+  });
+});
+
+describe("PlaybackSession: places (plan P7 scope)", () => {
+  it("leaving the room for a 2nd-floor hallway stops the music", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000));
+    session.setChannel(null);
+    expect(t.video.calls.at(-1)).toBe("stop");
+    expect(session.store.getState()).toMatchObject({ channelId: null, state: null, player: "idle" });
+  });
+
+  it("floor 1 plays the hall at its own volume (default 0.3)", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(HALL_CHANNEL);
+    session.receive(t.playingAt(1000, { source: "UPLOAD" }, 1n, HALL_CHANNEL));
+    await t.advance(0);
+    expect(t.audio.volume).toBe(0.3);
+  });
+
+  it("hall mute and volume are remembered in this browser", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(HALL_CHANNEL);
+    session.setHallVolume(0.5);
+    expect(t.audio.volume).toBe(0.5);
+    session.setHallMuted(true);
+    expect(t.audio.volume).toBe(0);
+    expect(t.storage.getItem("loft.playback.hall.muted")).toBe("true");
+    expect(t.storage.getItem("loft.playback.hall.volume")).toBe("0.5");
+  });
+
+  it("a studio plays at the studio volume (default 0.8, remembered)", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    expect(t.video.volume).toBe(0.8);
+    session.setVolume(0.4);
+    expect(t.video.volume).toBe(0.4);
+    expect(t.storage.getItem("loft.playback.volume")).toBe("0.4");
+  });
+
+  it("works without storage (blocked localStorage)", () => {
+    const throwing = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("SecurityError");
+      },
+      removeItem: () => {},
+    };
+    t = setup({ storage: throwing });
+    session = t.session;
+    session.setChannel(HALL_CHANNEL);
+    session.setHallMuted(true);
+    expect(session.store.getState().hallMuted).toBe(true);
+    expect(session.store.getState().hallVolume).toBe(0.3);
+  });
+});
+
+describe("PlaybackSession: asking for the state again (ruling R3)", () => {
+  it("asks after a (re)join while in a channel, not outside one", () => {
+    t = setup();
+    session = t.session;
+    session.worldJoined();
+    expect(t.requests).toHaveLength(0);
+    session.setChannel(STUDIO);
+    session.worldJoined();
+    expect(t.requests).toHaveLength(1);
+  });
+
+  it("asks when the song ended here and no new state came within 3 s", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(170_000)); // 10 s left
+    await t.advance(10_000 + 2999);
+    expect(t.requests).toHaveLength(0);
+    await t.advance(1);
+    expect(t.requests).toHaveLength(1);
+  });
+
+  it("does not ask when the next state came in time", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(170_000));
+    await t.advance(10_500);
+    session.receive(t.playingAt(0, { itemId: "item-2" }, 2n));
+    await t.advance(5000);
+    expect(t.requests).toHaveLength(0);
+  });
+
+  it("a state for a song that already ended here is not played, and the state is asked for after 3 s", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(181_000));
+    expect(t.video.calls).toEqual([]);
+    await t.advance(3000);
+    expect(t.requests).toHaveLength(1);
+  });
+});
+
+describe("PlaybackSession: autoplay blocked and unplayable", () => {
+  it("blocked → reports to the 소리 켜기 pill; the click seeks to now and plays; playing clears it", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000));
+    t.video.emit("blocked");
+    expect(session.store.getState().player).toBe("blocked");
+    expect(t.unlock.report).toHaveBeenCalledWith("playback", expect.any(Function));
+    await t.advance(4000);
+    t.reported.get("playback")?.();
+    expect(t.video.calls.slice(-2)).toEqual(["seek 9000", "play"]);
+    t.video.emit("playing");
+    expect(t.unlock.clear).toHaveBeenCalledWith("playback");
+    expect(session.store.getState().player).toBe("playing");
+  });
+
+  it("unplayable → shown, no skip and no request: the server timeline goes on", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000));
+    t.video.emit("unplayable");
+    expect(session.store.getState().player).toBe("unplayable");
+    await t.advance(5000);
+    expect(t.requests).toHaveLength(0);
+    session.receive(t.playingAt(-1500, { itemId: "item-2" }, 2n));
+    expect(session.store.getState().player).toBe("waiting");
+  });
+
+  it("leaving the channel clears a blocked report", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000));
+    t.video.emit("blocked");
+    session.setChannel(null);
+    expect(t.unlock.clear).toHaveBeenCalledWith("playback");
+  });
+
+  it("a failed media request shows the song as unplayable", async () => {
+    t = setup({ fetchMedia: vi.fn(async () => Promise.reject(new Error("PLY-007"))) });
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000, { source: "UPLOAD" }));
+    await t.advance(0);
+    expect(session.store.getState().player).toBe("unplayable");
+  });
+});
+
+describe("PlaybackSession: media URL refresh", () => {
+  it("fetches a fresh URL one minute before it expires and continues at the right position", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(0, { source: "UPLOAD", durationMs: 20 * 60_000 }));
+    await t.advance(0);
+    t.audio.emit("playing");
+    t.audio.play();
+    expect(t.fetchMedia).toHaveBeenCalledTimes(1);
+    await t.advance(9 * 60_000 - 1);
+    expect(t.fetchMedia).toHaveBeenCalledTimes(1);
+    await t.advance(1);
+    expect(t.fetchMedia).toHaveBeenCalledTimes(2);
+    expect(t.audio.calls.slice(-2)).toEqual([`load https://media.test/item-1.mp3?v=2 ${9 * 60_000}`, "play"]);
+  });
+
+  it("does not refresh for a song that is over", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(0, { source: "UPLOAD", durationMs: 60_000 }));
+    await t.advance(0);
+    session.receive(state({ version: 2n }));
+    await t.advance(60 * 60_000);
+    expect(t.fetchMedia).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("PlaybackSession: video mount and debug view", () => {
+  it("passes the panel's container to the video player", () => {
+    t = setup();
+    session = t.session;
+    const el = {} as HTMLElement;
+    session.mountVideo(el);
+    expect(t.video.mounted).toBe(el);
+  });
+
+  it("debugView reports channel, item and the player's position", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000));
+    const view = session.debugView();
+    expect(view.channelId()).toBe(STUDIO);
+    expect(view.itemId()).toBe("item-1");
+    expect(view.positionMs()).toBe(5000);
+  });
+
+  it("dispose stops and disposes both players", () => {
+    t = setup();
+    session = t.session;
+    session.dispose();
+    expect(t.video.calls).toContain("dispose");
+    expect(t.audio.calls).toContain("dispose");
+  });
+});
