@@ -53,6 +53,23 @@ describe("WorldNotice", () => {
     expect(screen.getByRole("status").textContent).toContain(t("world.error.generic"));
   });
 
+  it("says nothing before the first connection (M9)", () => {
+    const world = createWorld({ now: () => 0 });
+    render(
+      <WorldProvider world={world}>
+        <WorldNotice />
+      </WorldProvider>,
+    );
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("says when it is resyncing (M4)", () => {
+    const world = setup();
+    act(() => world.receive(m.snapshot({ seq: 1, selfUserId: "u1", presences: [{ userId: "u1" }] })));
+    act(() => world.receive(m.joined({ seq: 5 }, { userId: "u2" })));
+    expect(screen.getByRole("status").textContent).toContain(t("world.status.resyncing"));
+  });
+
   it("says when it is joining or reconnecting", () => {
     const world = setup();
     expect(screen.getByRole("status").textContent).toContain(t("world.status.joining"));

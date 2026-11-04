@@ -14,6 +14,8 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
+import { isJoinRejection } from "./catalog";
+
 /**
  * Client state of the world (M2): the people on the current floor, their positions, speech bubbles,
  * emotes, the elevator dialog and error notices. The server is the authority; this mirrors it from a
@@ -31,7 +33,9 @@ import { recordClientEvent } from "@/shared/lib/telemetry";
  */
 
 export type WorldStatus =
-  /** No socket. */
+  /** Never connected yet (first load). */
+  | "idle"
+  /** The socket was open and is gone (reconnecting). */
   | "offline"
   /** JoinWorld sent, waiting for the Snapshot. */
   | "joining"
@@ -88,8 +92,11 @@ export type WorldState = {
   positions: Readonly<Record<string, WorldPosition>>;
   bubbles: Readonly<Record<string, WorldBubble>>;
   emotes: Readonly<Record<string, WorldEmote>>;
-  /** `floors` is null until the FloorList reply arrives. */
-  elevator: { open: boolean; floors: ElevatorFloor[] | null };
+  /**
+   * `floors` is null until the FloorList reply arrives. `riding` = the floor a UseElevator was sent for,
+   * until FloorChanged or an error reply.
+   */
+  elevator: { open: boolean; floors: ElevatorFloor[] | null; riding: string | null };
   notice: WorldNotice | null;
   /**
    * Move input bookkeeping for the map's prediction (W7), the barrier rule of `client.proto` Move:
@@ -103,6 +110,8 @@ export type WorldMove = { x: number; y: number; facing: Facing; moving: boolean 
 
 export const MAX_BUBBLE_LENGTH = 80;
 export const EMOTE_DURATION_MS = 2000;
+/** A requested Snapshot that hasn't come by then is requested again. */
+export const RESYNC_RETRY_MS = 3000;
 const BUBBLE_BASE_MS = 4000;
 const BUBBLE_PER_CHAR_MS = 50;
 const BUBBLE_MAX_MS = 8000;
@@ -136,8 +145,8 @@ export type World = {
   sendEmote(kind: EmoteKind): boolean;
   /** Sends a movement intent with the next input_seq (returned; 0 when offline). */
   sendMove(move: WorldMove): number;
-  /** Opens the elevator dialog (the map calls this at the elevator) and asks for the floor list. */
-  openElevator(): void;
+  /** Opens the elevator dialog (the map calls this at the elevator) and asks for the floor list; false (and stays closed) when offline. */
+  openElevator(): boolean;
   closeElevator(): void;
   rideElevator(floorId: string): void;
   dismissNotice(id: number): void;
@@ -146,7 +155,7 @@ export type World = {
 };
 
 const initialState = (): WorldState => ({
-  status: "offline",
+  status: "idle",
   worldId: null,
   floor: null,
   selfUserId: null,
@@ -155,7 +164,7 @@ const initialState = (): WorldState => ({
   positions: {},
   bubbles: {},
   emotes: {},
-  elevator: { open: false, floors: null },
+  elevator: { open: false, floors: null, riding: null },
   notice: null,
   input: { lastSent: 0, barrier: 0 },
 });
@@ -212,6 +221,11 @@ export function createWorld(options: WorldOptions): World {
   /** Broadcast events applied since the last Snapshot (a stale seq right after a Snapshot is not a reversal). */
   let appliedSinceSnapshot = 0;
   let nextId = 1;
+  let cancelResyncRetry: (() => void) | null = null;
+  function cancelResync() {
+    cancelResyncRetry?.();
+    cancelResyncRetry = null;
+  }
   const bubbleTimers = new Map<string, () => void>();
   const emoteTimers = new Map<string, () => void>();
 
@@ -230,11 +244,15 @@ export function createWorld(options: WorldOptions): World {
 
   const notify = (code: string) => setState({ notice: { id: nextId++, code } });
 
-  const applySnapshot = (snapshot: Snapshot | undefined, message: ServerMessage, floorChanged: boolean) => {
+  const applySnapshot = (snapshot: Snapshot | undefined, message: ServerMessage, viaElevator: boolean) => {
     if (!snapshot?.floor) {
       recordClientEvent("world_snapshot_invalid");
       return;
     }
+    cancelResync();
+    // A Snapshot of another floor without FloorChanged (re-join after the grace period) is a floor change too.
+    const previousFloorId = getState().floor?.floorId;
+    const floorChanged = viaElevator || (previousFloorId !== undefined && previousFloorId !== snapshot.floor.floorId);
     const people: Record<string, WorldPerson> = {};
     const positions: Record<string, WorldPosition> = {};
     for (const presence of snapshot.presences) {
@@ -257,7 +275,7 @@ export function createWorld(options: WorldOptions): World {
       positions,
       bubbles: keep(previous.bubbles),
       emotes: keep(previous.emotes),
-      elevator: floorChanged ? { open: false, floors: null } : previous.elevator,
+      elevator: floorChanged ? { open: false, floors: null, riding: null } : previous.elevator,
     });
     recordClientEvent(floorChanged ? "world_floor_changed" : "world_snapshot", {
       floorId: snapshot.floor.floorId,
@@ -304,7 +322,11 @@ export function createWorld(options: WorldOptions): World {
   const handlers: Handlers = {
     pong: () => {},
     error: (error) => {
-      if (getState().status === "joining") setState({ status: "rejected" });
+      const s = getState();
+      if (s.status === "joining" && isJoinRejection(error.code)) setState({ status: "rejected" });
+      // Any error ends a pending ride (the elevator errors are the only replies a UseElevator can get
+      // besides FloorChanged); the dialog stays open so another floor can be chosen.
+      if (s.elevator.riding !== null) setState({ elevator: { ...s.elevator, riding: null } });
       recordClientEvent("world_error", { code: error.code });
       notify(error.code);
     },
@@ -316,6 +338,7 @@ export function createWorld(options: WorldOptions): World {
       setState({
         elevator: {
           open: true,
+          riding: elevator.riding,
           floors: list.floors.map((f) => ({
             floorId: f.floorId,
             number: f.number,
@@ -404,9 +427,19 @@ export function createWorld(options: WorldOptions): World {
   const requestSnapshot = (reason: string, data: Record<string, unknown>) => {
     recordClientEvent(reason, data);
     setState({ status: "resyncing" });
+    askForSnapshot();
+  };
+
+  function askForSnapshot() {
+    cancelResync();
     sendBody({ case: "requestSnapshot", value: {} });
     recordClientEvent("world_resync_requested");
-  };
+    // Lost on a half-open socket or dropped by the server: ask again rather than freeze the floor.
+    cancelResyncRetry = schedule(() => {
+      cancelResyncRetry = null;
+      if (getState().status === "resyncing" && send !== null) askForSnapshot();
+    }, RESYNC_RETRY_MS);
+  }
 
   /** True when a floor broadcast may be applied (and advances the seq). */
   const admit = (message: ServerMessage): boolean => {
@@ -414,6 +447,9 @@ export function createWorld(options: WorldOptions): World {
     if (s.floor === null || (s.status !== "joined" && s.status !== "resyncing")) return false;
     const scope = message.scope;
     if (scope?.worldId !== s.worldId || scope.floorId !== s.floor.floorId) {
+      // R16: during a ride the new floor's PresenceJoined (the mover's own) comes before FloorChanged;
+      // the embedded Snapshot covers it, so it is expected, not a scope bug.
+      if (scope?.worldId === s.worldId && scope?.floorId === s.elevator.riding) return false;
       recordClientEvent("world_event_out_of_scope", {
         case: message.body.case,
         worldId: scope?.worldId,
@@ -456,7 +492,8 @@ export function createWorld(options: WorldOptions): World {
     },
     disconnected() {
       send = null;
-      setState({ status: "offline", elevator: { open: false, floors: null } });
+      cancelResync();
+      setState({ status: "offline", elevator: { open: false, floors: null, riding: null } });
     },
     receive,
     sendChat(text) {
@@ -475,20 +512,24 @@ export function createWorld(options: WorldOptions): World {
       return inputSeq;
     },
     openElevator() {
-      setState({ elevator: { open: true, floors: null } });
-      sendBody({ case: "listFloors", value: {} });
+      if (send === null) return false;
+      setState({ elevator: { open: true, floors: null, riding: null } });
+      return sendBody({ case: "listFloors", value: {} });
     },
     closeElevator() {
-      setState({ elevator: { open: false, floors: null } });
+      setState({ elevator: { open: false, floors: null, riding: null } });
     },
     rideElevator(floorId) {
-      sendBody({ case: "useElevator", value: { floorId } });
+      const { elevator } = getState();
+      if (elevator.riding !== null) return;
+      if (sendBody({ case: "useElevator", value: { floorId } })) setState({ elevator: { ...elevator, riding: floorId } });
     },
     dismissNotice(id) {
       if (getState().notice?.id === id) setState({ notice: null });
     },
     dispose() {
       clearTimers();
+      cancelResync();
       send = null;
       setState(initialState());
     },

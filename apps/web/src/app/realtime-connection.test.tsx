@@ -155,7 +155,7 @@ describe("useRealtimeConnection", () => {
 
     act(() => setViewer(queryClient, null));
     await waitFor(() => expect(socket.disconnect).toHaveBeenCalledTimes(1));
-    expect(world.store.getState().status).toBe("offline");
+    expect(world.store.getState().status).toBe("idle");
     expect(socket.onMessage).toHaveBeenCalled();
   });
 });

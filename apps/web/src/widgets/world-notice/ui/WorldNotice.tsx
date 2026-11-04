@@ -29,8 +29,15 @@ export function WorldNotice() {
     );
   }
 
+  // Nothing before the first connection ("idle"): "connection lost" would be wrong on first load.
   const statusText =
-    status === "offline" ? t("world.status.offline") : status === "joining" ? t("world.status.joining") : null;
+    status === "offline"
+      ? t("world.status.offline")
+      : status === "joining"
+        ? t("world.status.joining")
+        : status === "resyncing"
+          ? t("world.status.resyncing")
+          : null;
   const messages = [statusText, notice ? t(worldNoticeKey(notice.code)) : null].filter((x): x is string => x !== null);
 
   return (

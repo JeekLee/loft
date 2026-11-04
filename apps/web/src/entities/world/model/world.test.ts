@@ -63,6 +63,19 @@ describe("joining", () => {
     expect(state().people).toEqual({});
   });
 
+  it("starts idle (never connected), not offline", () => {
+    const world = createWorld({ now: () => 0 });
+    expect(world.store.getState().status).toBe("idle");
+  });
+
+  it("does not treat other errors during the join as a refusal (M1)", () => {
+    const { world, state } = setup();
+    world.receive(m.error("WLD-004"));
+    expect(state().status).toBe("joining");
+    world.receive(m.snapshot({ seq: 1, selfUserId: "u1", presences: [luna] }));
+    expect(state().status).toBe("joined");
+  });
+
   it("marks a capacity rejection of the join and shows it", () => {
     const { world, state } = setup();
     world.receive(m.error("WLD-001"));
@@ -103,6 +116,31 @@ describe("seq", () => {
 
     world.receive(m.left({ seq: 9 }, "u4"));
     expect(state().people.u4).toBeUndefined();
+  });
+
+  it("asks again when the requested snapshot does not come within 3 s (M4)", () => {
+    const { world, cases } = joined(5);
+    world.receive(m.joined({ seq: 7 }, { userId: "u3" }));
+    expect(cases().filter((c) => c === "requestSnapshot")).toHaveLength(1);
+
+    vi.advanceTimersByTime(3000);
+    expect(cases().filter((c) => c === "requestSnapshot")).toHaveLength(2);
+
+    world.receive(m.snapshot({ seq: 9, selfUserId: "u1", presences: [luna] }));
+    vi.advanceTimersByTime(10_000);
+    expect(cases().filter((c) => c === "requestSnapshot")).toHaveLength(2);
+  });
+
+  it("treats a snapshot of another floor (re-join after the grace period) as a floor change (M3)", () => {
+    const { world, state } = joined(5);
+    world.receive(m.chat({ seq: 6 }, "u1", "안녕"));
+    world.receive(m.emote({ seq: 7 }, "u1"));
+
+    world.receive(m.snapshot({ floorId: "2", seq: 3, selfUserId: "u1", presences: [luna] }));
+
+    expect(state().floor?.floorId).toBe("2");
+    expect(state().bubbles).toEqual({});
+    expect(state().emotes).toEqual({});
   });
 
   it("asks for a new snapshot when the seq goes backwards after events were applied", () => {
@@ -280,7 +318,7 @@ describe("elevator", () => {
     world.receive(m.chat({ seq: 6 }, "u2", "안녕"));
 
     world.openElevator();
-    expect(state().elevator).toEqual({ open: true, floors: null });
+    expect(state().elevator).toEqual({ open: true, floors: null, riding: null });
     expect(cases().at(-1)).toBe("listFloors");
 
     world.receive(m.floorList([{ floorId: "1", number: 1, online: 2 }, { floorId: "2", number: 2, online: 0 }]));
@@ -303,10 +341,36 @@ describe("elevator", () => {
     expect(state().people.u9).toBeDefined();
   });
 
+  it("tracks the ride until FloorChanged or an error, and drops the new floor's early events quietly (M2, M5)", () => {
+    const { world, state } = joined(5);
+    world.openElevator();
+    world.rideElevator("2");
+    expect(state().elevator.riding).toBe("2");
+
+    vi.mocked(recordClientEvent).mockClear();
+    // R16: the mover's own PresenceJoined on the new floor arrives before FloorChanged.
+    world.receive(m.joined({ seq: 30, floorId: "2" }, luna));
+    expect(recordClientEvent).not.toHaveBeenCalledWith("world_event_out_of_scope", expect.anything());
+
+    world.receive(m.error("WLD-008"));
+    expect(state().elevator.riding).toBeNull();
+    expect(state().elevator.open).toBe(true);
+
+    world.rideElevator("2");
+    world.receive(m.floorChanged("1", { floorId: "2", seq: 30, selfUserId: "u1", presences: [luna] }));
+    expect(state().elevator).toEqual({ open: false, floors: null, riding: null });
+  });
+
+  it("does not open the elevator while offline (M10)", () => {
+    const world = createWorld({ now: () => 0 });
+    expect(world.openElevator()).toBe(false);
+    expect(world.store.getState().elevator.open).toBe(false);
+  });
+
   it("ignores a floor list nobody asked for", () => {
     const { world, state } = joined(5);
     world.receive(m.floorList([{ floorId: "1", number: 1, online: 2 }]));
-    expect(state().elevator).toEqual({ open: false, floors: null });
+    expect(state().elevator).toEqual({ open: false, floors: null, riding: null });
   });
 });
 

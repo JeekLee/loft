@@ -21,4 +21,4 @@ export {
 } from "./model/world";
 export { bindWorldSession } from "./model/world-session";
 export { useWorld, useWorldState, WorldProvider } from "./ui/world-context";
-export { emoteEmoji, emotes, type WorldNoticeKey, worldNoticeKey } from "./model/catalog";
+export { emoteEmoji, emotes, isJoinRejection, type WorldNoticeKey, worldNoticeKey } from "./model/catalog";

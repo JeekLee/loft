@@ -13,6 +13,8 @@ const INTERACTIVE = "input, textarea, select, button, a[href], [contenteditable=
 function isPageEnter(event: globalThis.KeyboardEvent): boolean {
   if (event.key !== "Enter" || event.isComposing || event.defaultPrevented) return false;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+  // Never under a modal dialog: Enter that lands on <body> behind an open dialog is not for the map.
+  if (document.querySelector("[aria-modal='true']")) return false;
   const target = event.target;
   return !(target instanceof Element && target.closest(INTERACTIVE));
 }
@@ -30,7 +32,8 @@ export function BubbleInput() {
   const world = useWorld();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const [tooFast, setTooFast] = useState(false);
+  const [problem, setProblem] = useState<"tooFast" | "offline" | null>(null);
+  const restoreFocus = useRef(false);
   const [limiter] = useState(() => createRateLimiter({ max: CHAT_PER_SECOND, windowMs: 1000, now: world.now }));
   const inputRef = useRef<HTMLInputElement>(null);
   const openButtonRef = useRef<HTMLButtonElement>(null);
@@ -48,11 +51,16 @@ export function BubbleInput() {
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
+    else if (restoreFocus.current) {
+      // The open button mounts only after the close, so focus it here.
+      restoreFocus.current = false;
+      openButtonRef.current?.focus();
+    }
   }, [open]);
 
   const close = () => {
     setOpen(false);
-    setTooFast(false);
+    setProblem(null);
   };
 
   const send = () => {
@@ -62,14 +70,18 @@ export function BubbleInput() {
       close();
       return;
     }
-    if (!limiter.tryTake()) {
-      setTooFast(true);
+    if (!limiter.canTake()) {
+      setProblem("tooFast");
       return;
     }
-    if (world.sendChat(trimmed)) {
-      setText("");
-      close();
+    // Only a message that actually went out counts against the limit.
+    if (!world.sendChat(trimmed)) {
+      setProblem("offline");
+      return;
     }
+    limiter.take();
+    setText("");
+    close();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -80,8 +92,8 @@ export function BubbleInput() {
       send();
     } else if (event.key === "Escape") {
       event.preventDefault();
+      restoreFocus.current = true;
       close();
-      openButtonRef.current?.focus();
     }
   };
 
@@ -109,7 +121,7 @@ export function BubbleInput() {
           value={text}
           onChange={(event) => {
             setText(clamp(event.target.value));
-            setTooFast(false);
+            setProblem(null);
           }}
           onKeyDown={onKeyDown}
           aria-label={t("world.bubble.label")}
@@ -131,7 +143,7 @@ export function BubbleInput() {
         </button>
       </div>
       <p role="status" className="min-h-4 px-4 text-xs text-warm">
-        {tooFast ? t("world.bubble.tooFast") : ""}
+        {problem === "tooFast" ? t("world.bubble.tooFast") : problem === "offline" ? t("world.offline") : ""}
       </p>
     </div>
   );

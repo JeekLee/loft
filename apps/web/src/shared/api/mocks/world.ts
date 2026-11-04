@@ -170,13 +170,12 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
         if (!FLOORS.includes(to as (typeof FLOORS)[number])) return send(m.error("WLD-006"));
         if (to === person.floorId) return send(m.error("WLD-007"));
         const from = person.floorId;
-        // The old floor hears the leave (the mover is no longer there), the new floor the join (mover
-        // included, covered by the embedded snapshot's seq).
-        joined = false;
-        broadcast(from, (b) => m.left(b, person.userId, PresenceLeftReason.FLOOR_CHANGED));
+        // The old floor hears the leave (the mover is no longer there). R16: the new floor's PresenceJoined
+        // goes to every joined connection there, the mover included, before FloorChanged; the embedded
+        // snapshot's seq covers it.
         person.floorId = to;
+        broadcast(from, (b) => m.left(b, person.userId, PresenceLeftReason.FLOOR_CHANGED));
         broadcast(to, (b) => m.joined(b, person));
-        joined = true;
         send(m.floorChanged(from, snapshot(to)));
         return;
       }

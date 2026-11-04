@@ -32,7 +32,12 @@ function setup() {
     </WorldProvider>,
   );
   const chats = () => sent.filter((s) => s.body.case === "sendChat").map((s) => (s.body.value as { text: string }).text);
-  return { world, chats, receive: world.receive };
+  return { world, chats, sent, receive: world.receive };
+}
+
+function setupWithSent() {
+  const ctx = setup();
+  return { ...ctx, sent: ctx.sent };
 }
 
 const input = () => screen.queryByRole("textbox", { name: t("world.bubble.label") });
@@ -50,6 +55,44 @@ describe("BubbleInput", () => {
 
     fireEvent.click(screen.getByRole("button", { name: t("world.bubble.open") }));
     expect(document.activeElement).toBe(input());
+  });
+
+  it("does not open under a modal dialog, even when Enter lands on <body> (I1)", () => {
+    setup();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.appendChild(dialog);
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    expect(input()).toBeNull();
+    dialog.remove();
+  });
+
+  it("gives the focus back to the open button after Escape (M6)", () => {
+    setup();
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    fireEvent.keyDown(input()!, { key: "Escape" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: t("world.bubble.open") }));
+  });
+
+  it("says so offline and does not spend the rate limit (M7)", () => {
+    const { world, sent } = setupWithSent();
+    world.disconnected();
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    const say = (text: string) => {
+      fireEvent.change(input()!, { target: { value: text } });
+      fireEvent.keyDown(input()!, { key: "Enter" });
+    };
+    say("하나");
+    say("하나");
+    say("하나");
+    expect(screen.getByRole("status").textContent).toBe(t("world.offline"));
+
+    // Back online: the offline attempts did not use up the 2/s budget.
+    world.connected((message) => sent.push(message));
+    say("둘");
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    say("셋");
+    expect(sent.filter((s) => s.body.case === "sendChat")).toHaveLength(2);
   });
 
   it("does not steal Enter from buttons or other inputs", () => {

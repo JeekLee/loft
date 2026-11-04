@@ -1,5 +1,5 @@
 import { StudioSlotState } from "@loft/protocol";
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 
 import { type ElevatorFloor, useWorld, useWorldState } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -22,18 +22,8 @@ function ElevatorDialogContent({ onClose }: { onClose: () => void }) {
   const world = useWorld();
   const floors = useWorldState((s) => s.elevator.floors);
   const currentFloorId = useWorldState((s) => s.floor?.floorId ?? null);
-  const noticeId = useWorldState((s) => s.notice?.id ?? null);
-  const [pending, setPending] = useState<string | null>(null);
-
-  // An error reply (e.g. not at the elevator) ends the ride attempt; the notice says why.
-  useEffect(() => {
-    setPending(null);
-  }, [noticeId]);
-
-  const ride = (floorId: string) => {
-    setPending(floorId);
-    world.rideElevator(floorId);
-  };
+  // Set by rideElevator, cleared only by FloorChanged (closes the dialog) or an error reply.
+  const pending = useWorldState((s) => s.elevator.riding);
 
   return (
     <Modal title={t("world.elevator.title")} onClose={onClose}>
@@ -46,8 +36,8 @@ function ElevatorDialogContent({ onClose }: { onClose: () => void }) {
               <FloorButton
                 floor={floor}
                 current={floor.floorId === currentFloorId}
-                disabled={pending !== null}
-                onRide={() => ride(floor.floorId)}
+                pending={pending !== null}
+                onRide={() => world.rideElevator(floor.floorId)}
               />
             </li>
           ))}
@@ -60,15 +50,19 @@ function ElevatorDialogContent({ onClose }: { onClose: () => void }) {
   );
 }
 
+/**
+ * While a ride is pending the buttons are `aria-disabled`, not `disabled`: a disabled button drops the
+ * focus to <body>, outside the modal (review W6 I1). The current floor is plainly disabled.
+ */
 function FloorButton({
   floor,
   current,
-  disabled,
+  pending,
   onRide,
 }: {
   floor: ElevatorFloor;
   current: boolean;
-  disabled: boolean;
+  pending: boolean;
   onRide: () => void;
 }) {
   const { t } = useTranslation();
@@ -76,11 +70,14 @@ function FloorButton({
   return (
     <button
       type="button"
-      onClick={onRide}
-      disabled={current || disabled}
+      onClick={() => {
+        if (!pending) onRide();
+      }}
+      disabled={current}
+      aria-disabled={current || pending}
       aria-label={t("world.elevator.go", { number: floor.number })}
       aria-describedby={detailsId}
-      className="flex min-h-10 w-full flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3 text-left transition-colors hover:border-primary disabled:cursor-not-allowed disabled:hover:border-border"
+      className="flex min-h-10 w-full flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3 text-left transition-colors hover:border-primary aria-disabled:cursor-not-allowed aria-disabled:hover:border-border"
     >
       <span className="flex w-full items-baseline justify-between gap-3">
         <span className="font-pixel text-lg text-text">{t("world.floor", { number: floor.number })}</span>

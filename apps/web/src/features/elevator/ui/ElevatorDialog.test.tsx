@@ -87,16 +87,53 @@ describe("ElevatorDialog", () => {
     expect(document.activeElement).toBe(map);
   });
 
+  it("keeps the focus in the dialog while a ride is pending, so Escape still closes it after an error (I1)", () => {
+    const { world } = setup();
+    const map = screen.getByRole("button", { name: MAP });
+    map.focus();
+    act(() => world.openElevator());
+    act(() => world.receive(floors()));
+    const second = screen.getByRole("button", { name: new RegExp(t("world.elevator.go", { number: 2 })) });
+    second.focus();
+
+    fireEvent.click(second);
+    expect(second.getAttribute("aria-disabled")).toBe("true");
+    expect(second.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(second);
+    fireEvent.click(second); // no second ride while pending
+    act(() => world.receive(m.error("WLD-008")));
+
+    // Escape works even if the focus ended up on <body>.
+    document.body.focus();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(map);
+  });
+
+  it("stays pending when an unrelated notice is dismissed (M2)", () => {
+    const { world, sent } = setup();
+    act(() => world.receive(m.error("WLD-004")));
+    const noticeId = world.store.getState().notice!.id;
+    act(() => world.openElevator());
+    act(() => world.receive(floors()));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(t("world.elevator.go", { number: 2 })) }));
+
+    act(() => world.dismissNotice(noticeId));
+
+    expect(screen.getByText(t("world.elevator.moving"))).toBeTruthy();
+    expect(sent.filter((s) => s.body.case === "useElevator")).toHaveLength(1);
+  });
+
   it("re-enables the floors after an error reply", () => {
     const { world } = setup();
     act(() => world.openElevator());
     act(() => world.receive(floors()));
     const second = screen.getByRole("button", { name: new RegExp(t("world.elevator.go", { number: 2 })) });
     fireEvent.click(second);
-    expect(second.hasAttribute("disabled")).toBe(true);
+    expect(second.getAttribute("aria-disabled")).toBe("true");
 
     act(() => world.receive(m.error("WLD-008")));
 
-    expect(second.hasAttribute("disabled")).toBe(false);
+    expect(second.getAttribute("aria-disabled")).toBe("false");
   });
 });
