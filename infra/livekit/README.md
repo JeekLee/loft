@@ -34,17 +34,31 @@
 - TURN/TLS 는 Caddy 가 PROXY protocol v2 헤더로 클라이언트 주소를 넘긴다(`turn.proxy_protocol: true`, 신뢰 `127.0.0.1/32`). 없으면 TURN 이 모든 클라이언트를 127.0.0.1 로 보고 그 주소를 XOR-MAPPED-ADDRESS 로 돌려주는데, Firefox 같은 브라우저는 루프백 주소를 받으면 할당을 버린다.
 - DNS: `lk.loft.jeeklee.com`, `turn.loft.jeeklee.com` → A `140.245.68.250`, Cloudflare **DNS only**(회색 구름). 프록시를 켜면 UDP·TURN·인증서 발급이 모두 깨진다.
 - 공인 IP 는 설정에 적지 않는다: `rtc.use_external_ip: true` 가 STUN 으로 찾는다(로그 `found external IP via STUN`). 후보는 VM NIC `enp0s6` 에서만 모은다(host 네트워크라 Docker 브리지가 보이기 때문).
-- 앱 연동(M3): 서버가 `POST /api/voice/token` 으로 참가 토큰과 클라이언트 URL `wss://lk.loft.jeeklee.com` 을 준다(웹 빌드에 URL 을 넣지 않는다). `compose.prod.yml` 의 `server` 가 `LOFT_FEATURES_VOICE`(기본 `false`), `LOFT_VOICE_LIVEKIT_URL`(기본 `wss://lk.loft.jeeklee.com`), `LOFT_VOICE_LIVEKIT_API_URL`(기본 빈 값 = URL 의 https), 그리고 이 서비스와 같은 `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` 을 `LOFT_VOICE_LIVEKIT_API_KEY`/`SECRET` 으로 받는다. 플래그가 켜져 있는데 값이 없으면 서버가 뜨지 않고(속성 이름만 알린다), `deploy.sh` 가 이미지를 보내기 전에 멈춘다. 서버 → LiveKit API 경로(헤어핀)는 KI-026. 웹 CSP `connect-src` 는 `wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com`(livekit-client 가 실패한 접속 뒤 `GET /rtc/validate`, 온라인·오프라인 때 `HEAD /` 를 https 로 부른다). TURN·미디어는 `RTCPeerConnection` 이라 CSP 대상이 아니다.
+- 앱 연동(M3): 서버가 `POST /api/voice/token` 으로 참가 토큰과 클라이언트 URL `wss://lk.loft.jeeklee.com` 을 준다(웹 빌드에 URL 을 넣지 않는다). `compose.prod.yml` 의 `server` 가 `LOFT_FEATURES_VOICE`(기본 `true`, M3 출시, 판정 R24), `LOFT_VOICE_LIVEKIT_URL`(기본 `wss://lk.loft.jeeklee.com`), `LOFT_VOICE_LIVEKIT_API_URL`(기본 빈 값 = URL 의 https), 그리고 이 서비스와 같은 `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` 을 `LOFT_VOICE_LIVEKIT_API_KEY`/`SECRET` 으로 받는다. 플래그가 켜져 있는데 값이 없으면 서버가 뜨지 않고(속성 이름만 알린다), `deploy.sh` 가 이미지를 보내기 전에 멈춘다. 서버 → LiveKit API 경로(헤어핀)는 KI-026. 웹 CSP `connect-src` 는 `wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com`(livekit-client 가 실패한 접속 뒤 `GET /rtc/validate`, 온라인·오프라인 때 `HEAD /` 를 https 로 부른다). TURN·미디어는 `RTCPeerConnection` 이라 CSP 대상이 아니다.
 
 ## 음성 플래그를 처음 켤 때 (M3 마지막 PR·그 배포)
 
-M3 마지막 PR 이 `compose.prod.yml` 의 `${LOFT_FEATURES_VOICE:-false}` 를 `true` 로, 웹 빌드의 `VITE_FEATURE_VOICE` 를 켠다. 웹 플래그는 `apps/web/Dockerfile` 빌드 단계에 `ARG VITE_FEATURE_VOICE=true` + `ENV VITE_FEATURE_VOICE=${VITE_FEATURE_VOICE}` 로 넣는다(M4 의 `VITE_FEATURE_STUDIOS` 와 같은 방식). `apps/web/.env.production` 은 `.dockerignore`(`**/.env.*`)가 빌드 컨텍스트에서 빼므로 이미지에 닿지 않는다(M4 최종 리뷰 I2). `apps/web/test/feature-flags.test.ts` 의 "voice off" 검사를 같은 PR 에서 "on" 으로 바꾸고, `smoke.sh` 가 찍는 `web voice flag: on` 을 확인한다. 그 PR 과 배포를 맡은 사람이 따른다:
+M3 의 F1(#160, 판정 R24)이 플래그를 켰다. M4 가 작업실을 켠 방식과 같다:
 
-1. 메인 체크아웃 `infra/.env.prod` 에 `LOFT_FEATURES_VOICE` 줄이 없는지(값은 보지 말고 `grep -c '^LOFT_FEATURES_VOICE=' infra/.env.prod` 가 0). 있으면 compose 기본값을 덮는다. `LIVEKIT_API_KEY`/`SECRET` 은 `deploy.sh` 가 늘 확인한다.
-2. VM 에 `/opt/loft/state/livekit-enabled` 가 있는지(`deploy.sh --status`), LiveKit·Caddy 가 healthy 인지.
-3. 배포 뒤 서버 → LiveKit API 경로(KI-026, 헤어핀): `ssh prod-app-01 'docker exec loft-server-1 curl -sS -o /dev/null -w "%{http_code}\n" https://lk.loft.jeeklee.com/'` 이 200. 아니면 KI-026 의 대안(`LOFT_VOICE_LIVEKIT_API_URL` + `extra_hosts: lk.loft.jeeklee.com:host-gateway`)을 적용한다. 이 경로는 계정 삭제 때 `RemoveParticipant` 에만 쓰인다.
-4. 두 브라우저(서로 다른 Google 계정, 가능하면 한쪽은 다른 네트워크)로 `https://loft.jeeklee.com` 에 들어가 같은 층에서 마이크를 켜고: 가까우면 서로 들리고, 6타일 밖으로 가면 끊기고, 다른 층에서는 안 들리는지. 브라우저 콘솔에 CSP 위반(`connect-src`)이 없는지.
-5. 결과(1–4)를 M3 최종 리포트에 남긴다. 3 이 200 이면 KI-026 을 Resolved 로 바꾼다.
+- 웹: `apps/web/Dockerfile` 빌드 단계의 `ARG VITE_FEATURE_VOICE=true` + `ENV VITE_FEATURE_VOICE=${VITE_FEATURE_VOICE}`(빌드 시점 플래그). `apps/web/.env.production` 에 두지 않는다: `.dockerignore`(`**/.env.*`)가 빌드 컨텍스트에서 빼서 로컬 빌드만 바뀐다(M4 최종 리뷰 I2).
+- 서버: `compose.prod.yml` 의 `LOFT_FEATURES_VOICE: ${LOFT_FEATURES_VOICE:-true}`. `application.yml` 기본값은 `false` 로 남는다(LiveKit 설정이 없는 맨 jar 도 떠야 한다). 운영에서는 compose 가 정한다.
+- `deploy.sh` 는 `.env.prod` 의 `LOFT_FEATURES_VOICE=false`(그리고 `true`/`false` 가 아닌 값)를 이미지를 만들기 전에 거절한다: 웹 이미지가 켜져 있어 마이크 버튼이 404 서버 앞에 서게 된다. 배포 뒤에는 서버 컨테이너의 `LOFT_FEATURES_VOICE` 가 `true` 가 아니면 실패한다(`infra/scripts/lib/server-flags.sh`). 다시 끄려면 Dockerfile ARG 와 compose 기본값을 함께 바꾸는 코드 변경이다.
+- 지키는 테스트: `apps/web/test/feature-flags.test.ts`(Dockerfile ARG/ENV, compose 기본값 두 개, deploy.sh 거절), `FeatureFlagDefaultsTest`(application.yml 기본 `false`), `bash infra/scripts/test/server-flags.test.sh`.
+
+배포를 맡은 사람이 따른다:
+
+1. 메인 체크아웃 `infra/.env.prod` 에 `LOFT_FEATURES_VOICE` 줄이 없는지(값은 보지 말고 `grep -c '^LOFT_FEATURES_VOICE=' infra/.env.prod` 가 0). `false` 면 `deploy.sh` 가 멈추니 줄을 지운다. `LIVEKIT_API_KEY`/`SECRET` 은 `deploy.sh` 가 늘 확인한다.
+2. VM 에 `/opt/loft/state/livekit-enabled` 가 있는지(`deploy.sh --status` 의 마커), LiveKit·Caddy 가 healthy 인지. 없으면 서버는 토큰을 주지만 브라우저가 `wss://lk.loft.jeeklee.com` 에 닿지 못한다.
+3. 배포 출력에서 `deploy: server LOFT_FEATURES_VOICE=true` 와 스모크의 두 줄 `PASS /assets/index-….js is built with VITE_FEATURE_VOICE=true`, `PASS … has the voice client (/api/voice/token)` 를 확인한다. 손으로 확인(공개 주소):
+   ```bash
+   asset="$(curl -s https://loft.jeeklee.com/ | grep -o '/assets/index-[^"]*\.js' | head -n 1)"
+   curl -s "https://loft.jeeklee.com$asset" | grep -cE 'VITE_FEATURE_VOICE:[`"'"'"']true'   # 1 이상
+   curl -s "https://loft.jeeklee.com$asset" | grep -c '/api/voice/token'                     # 1 이상
+   ```
+   `/api/voice/token` 만으로는 부족하다: `features.voice` 는 실행 시점 분기라 꺼진 빌드에도 이 문자열이 있다. 판정은 첫 줄(Vite 가 진입 청크에 넣는 `import.meta.env` 의 `VITE_FEATURE_VOICE`)이다.
+4. 서버 → LiveKit API 경로(KI-026, 헤어핀): `ssh prod-app-01 'docker exec loft-server-1 curl -sS -o /dev/null -w "%{http_code}\n" https://lk.loft.jeeklee.com/'` 이 200. 아니면 KI-026 의 대안(`LOFT_VOICE_LIVEKIT_API_URL` + `extra_hosts: lk.loft.jeeklee.com:host-gateway`)을 적용한다. 이 경로는 계정 삭제 때 `RemoveParticipant` 에만 쓰인다.
+5. 두 브라우저(서로 다른 Google 계정, 가능하면 한쪽은 다른 네트워크)로 `https://loft.jeeklee.com` 에 들어가 같은 층에서 마이크를 켜고: 가까우면 서로 들리고, 6타일 밖으로 가면 끊기고, 다른 층에서는 안 들리는지. 브라우저 콘솔에 CSP 위반(`connect-src`)이 없는지.
+6. 결과(1–5)를 M3 최종 리포트에 남긴다. 4 가 200 이면 KI-026 을 Resolved 로 바꾼다.
 
 ## 판단 기록
 

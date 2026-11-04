@@ -167,13 +167,14 @@ wait_stack_healthy() {
 
 # Prints the running server's feature flags (compose always passes them; application.yml binds the same names). The
 # smoke cannot see them without a session (the security chain answers before routing). Reading them is cosmetic: a
-# failure is only a warning (re-review N1). Studios resolving off fails the deploy (M4 shipped them; the env file was
-# already checked before shipping, so this only catches a VM that differs). Tested: infra/scripts/test/server-flags.test.sh.
+# failure is only a warning (re-review N1). Studios or voice resolving off fails the deploy (M4 shipped studios, M3
+# voice, and the web image has both on; the env file was already checked before shipping, so this only catches a VM
+# that differs). Tested: infra/scripts/test/server-flags.test.sh.
 server_flags() {
   local id status=0
   id="$(remote "$compose ${profiles[*]} ps -q server" 2>/dev/null)" || id=""
   server_flags_report "$host" "$id" || status=$?
-  [ "$status" != 2 ] || die "studios are off on the server; LOFT_FEATURES_STUDIOS must be true or unset (check $remote_dir/.env.prod)"
+  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_STUDIOS and LOFT_FEATURES_VOICE must be true or unset (check $remote_dir/.env.prod)"
 }
 
 # smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
@@ -320,24 +321,20 @@ creds="$(env_value LOFT_CLOUDFLARED_CREDENTIALS)"
 for key in LOFT_GOOGLE_CLIENT_ID LOFT_GOOGLE_CLIENT_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (Google OAuth client; see infra/.env.prod.example)"
 done
-# M3 voice (Ruling R17). The LiveKit pair is required whatever the flag says: the flag normally comes from
-# compose.prod.yml's default (flipped to true by M3's final PR), not from this file, so a check keyed on an explicit
-# value here would miss exactly that case and ship a server that refuses to start. Prod has both keys since M7 (the
+# M3 voice (Ruling R17, on since M3 shipped, R24). The LiveKit pair is required: the flag comes from compose.prod.yml's
+# default (true), not from this file, and a server with voice on refuses to start without it. Prod has both keys since M7 (the
 # `livekit` service uses them too). Names only, never values.
 for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (LiveKit key pair; the server needs it once voice is on)"
 done
-# An explicit flag must be true/false: Spring turns voice on only for `true` (case-insensitive), so a typo would
-# silently leave it off. Compose strips surrounding quotes, so accept them here too.
-# M4 studios: on by default (compose.prod.yml, application.yml) and in the web image. A false here would ship a server
-# with studios off behind a web build that shows them, so it is refused before anything is built or shipped.
-[ "$(studios_state "$(env_value LOFT_FEATURES_STUDIOS)")" = on ] \
-  || die "LOFT_FEATURES_STUDIOS in $env_file must be true or unset (studios shipped in M4; the web image has them on)"
-voice_flag="$(env_value LOFT_FEATURES_VOICE | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" | tr '[:upper:]' '[:lower:]')"
-case "$voice_flag" in
-  "" | true | false) ;;
-  *) die "LOFT_FEATURES_VOICE in $env_file must be true or false (case-insensitive, optionally quoted), or unset for the compose default" ;;
-esac
+# M4 studios and M3 voice: on by default (compose.prod.yml) and in the web image (apps/web/Dockerfile ARG/ENV,
+# build-time). A false here would ship a server with the feature off behind a web build that shows it (voice: a mic
+# button whose token request 404s), so it is refused before anything is built or shipped. Anything but true/false
+# (any case, optionally quoted, as compose strips quotes) is refused too: Spring turns a flag on only for `true`.
+for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE; do
+  [ "$(env_flag_state "$(env_value "$key")")" = on ] \
+    || die "$key in $env_file must be true or unset (the web image has it on at build time; turning it off needs a code change: apps/web/Dockerfile and compose.prod.yml)"
+done
 # M5 playback and uploads (Ruling R16): same rule as voice. Uploads must go to the OCI bucket in production: `local`
 # would keep them in the server container's tmp dir (lost on every deploy), so only `oci` or unset (compose default oci).
 playback_flag="$(env_value LOFT_FEATURES_PLAYBACK | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" | tr '[:upper:]' '[:lower:]')"

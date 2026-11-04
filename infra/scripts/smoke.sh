@@ -144,15 +144,19 @@ studio="$(tail -n 1 <<<"$studio_body")"
 if [ "$studio" = 401 ] && grep -q '"code":"COM-401"' <<<"$studio_body"; then pass "GET /api/me/studio anonymous -> 401 COM-401"
 else fail "GET /api/me/studio anonymous -> $studio (want 401 COM-401)"; fi
 # The web flags are build-time: Vite inlines import.meta.env (with every VITE_FEATURE_* the image build set) into the
-# entry chunk, and only a set flag appears there. Studios must be on (apps/web/Dockerfile ARG/ENV, never
-# .env.production, which .dockerignore drops); the admin route ships in the same chunk. Voice is reported, not judged.
+# entry chunk, and only a set flag appears there. Studios and voice (M3, R24) must be on (apps/web/Dockerfile ARG/ENV,
+# never .env.production, which .dockerignore drops); the admin route and the voice token call ship in the same chunk.
+# The token path alone does not prove voice is on: features.voice is a runtime check, so a flag-off build has it too.
 if [ -n "$asset" ]; then
   entry="$(curl -s --max-time 10 "$base$asset")"
   if grep -Eq 'VITE_FEATURE_STUDIOS:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_STUDIOS=true"
   else fail "$asset is built with studios off (want VITE_FEATURE_STUDIOS=true)"; fi
   if grep -q '/api/admin/studio-applications' <<<"$entry"; then pass "$asset has the admin studio screens"
   else fail "$asset lacks the admin studio screens"; fi
-  if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "web voice flag: on"; else pass "web voice flag: off"; fi
+  if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_VOICE=true"
+  else fail "$asset is built with voice off (want VITE_FEATURE_VOICE=true)"; fi
+  if grep -q '/api/voice/token' <<<"$entry"; then pass "$asset has the voice client (/api/voice/token)"
+  else fail "$asset lacks the voice client (/api/voice/token)"; fi
 fi
 
 # --- WebSocket: no session, no upgrade (even from the accepted origin) ---

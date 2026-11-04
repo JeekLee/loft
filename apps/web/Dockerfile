@@ -19,9 +19,12 @@ COPY packages/protocol packages/protocol
 COPY apps/web apps/web
 # Production feature flags (parallel rule 11). Set here, never in apps/web/.env.production: .dockerignore drops every
 # .env.* from the build context, so such a file would change local builds but not this image (M4 final review I2).
-# Studios shipped in M4. Voice (VITE_FEATURE_VOICE) stays off until M3's last PR adds it here the same way.
+# Studios shipped in M4, voice in M3 (ruling R24). compose.prod.yml defaults the server to the same, and deploy.sh refuses
+# LOFT_FEATURES_*=false in .env.prod, so the UI is never on in front of a server that 404s.
 ARG VITE_FEATURE_STUDIOS=true
 ENV VITE_FEATURE_STUDIOS=${VITE_FEATURE_STUDIOS}
+ARG VITE_FEATURE_VOICE=true
+ENV VITE_FEATURE_VOICE=${VITE_FEATURE_VOICE}
 # @loft/protocol's TS code is generated (buf) and must exist before the web build.
 RUN corepack pnpm --filter @loft/protocol run generate \
  && corepack pnpm --filter @loft/web run build

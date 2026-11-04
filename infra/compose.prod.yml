@@ -41,11 +41,12 @@ services:
       LOFT_GOOGLE_CLIENT_SECRET: ${LOFT_GOOGLE_CLIENT_SECRET:?set LOFT_GOOGLE_CLIENT_SECRET in infra/.env.prod (Google OAuth client secret)}
       # First ADMIN (verified Google email, case-insensitive). Empty = nobody.
       LOFT_ADMIN_BOOTSTRAP_EMAIL: ${LOFT_ADMIN_BOOTSTRAP_EMAIL:-}
-      # M3 voice and safety (Ruling R17): off until M3's final PR flips this default to true (.env.prod may override
-      # it either way; the web build has its own VITE_FEATURE_VOICE). Off = no voice/moderation
-      # endpoints (404) and no LiveKit settings read. On = the server refuses to start without the three LiveKit
-      # values below (LiveKitProperties names the missing property, never its value); deploy.sh requires them before shipping.
-      LOFT_FEATURES_VOICE: ${LOFT_FEATURES_VOICE:-false}
+      # M3 voice and safety (Ruling R17, on since M3 shipped, R24). Production's source of truth: application.yml stays
+      # false so a bare jar without LiveKit starts. deploy.sh refuses LOFT_FEATURES_VOICE=false in .env.prod: the web
+      # image has voice on at build time (VITE_FEATURE_VOICE, apps/web/Dockerfile), and turning it off needs both changed.
+      # On = the server refuses to start without the three LiveKit values below (LiveKitProperties names the missing
+      # property, never its value); deploy.sh requires them before shipping.
+      LOFT_FEATURES_VOICE: ${LOFT_FEATURES_VOICE:-true}
       # M4 studios: on (application.yml default too). deploy.sh refuses LOFT_FEATURES_STUDIOS=false in .env.prod: the
       # web image has studios on at build time (VITE_FEATURE_STUDIOS, apps/web/Dockerfile).
       LOFT_FEATURES_STUDIOS: ${LOFT_FEATURES_STUDIOS:-true}

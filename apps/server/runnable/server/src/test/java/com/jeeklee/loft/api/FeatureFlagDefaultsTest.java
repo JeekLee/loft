@@ -13,7 +13,8 @@ import org.springframework.core.io.ClassPathResource;
 /**
  * Feature flag defaults (parallel rule 11, M4 ruling R18). M4 shipped studios: {@code loft.features.studios} is on in
  * {@code application.yml} (production has no profile) with the {@code LOFT_FEATURES_STUDIOS} escape hatch, like voice,
- * and on in the dev and e2e profiles. Voice ({@code loft.features.voice}) stays off in production until M3's last PR.
+ * and on in the dev and e2e profiles. Voice ({@code loft.features.voice}) defaults to off in {@code application.yml} so a
+ * bare jar without LiveKit settings starts; production turns it on through {@code compose.prod.yml} (M3 ruling R24).
  */
 class FeatureFlagDefaultsTest {
 
@@ -29,7 +30,7 @@ class FeatureFlagDefaultsTest {
 
     @ParameterizedTest
     @CsvSource({"application.yml, ${LOFT_FEATURES_VOICE:false}"})
-    void voiceStaysOffInProduction(String file, String expected) throws IOException {
+    void voiceDefaultsToOffWithoutCompose(String file, String expected) throws IOException {
         assertThat(property(file, "loft.features.voice")).isEqualTo(expected);
     }
 
