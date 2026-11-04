@@ -53,7 +53,7 @@
 - 근거 파일: `apps/server/identity/identity-api/src/main/java/com/jeeklee/loft/identity/api/security/LoftOidcUser.java:27`, `apps/server/runnable/server/src/main/resources/application.yml:43`(`loft.spring_session`), ADR-0009
 - 증상: Spring Security(또는 Spring Session)를 올려 배포한 뒤, 기존 세션을 가진 사용자가 요청할 때 역직렬화 오류(500)나 이유 없는 로그아웃이 생길 수 있다.
 - 원인: Spring Session JDBC 는 `SecurityContext`(`LoftOidcUser` 와 그 안의 Spring 클래스)를 JDK 직렬화로 `loft.spring_session_attributes` 에 저장한다. Spring Security 클래스의 `serialVersionUID` 는 마이너 버전마다 바뀐다.
-- 피하는 법: Spring Security/Spring Session 버전을 올리는 PR 은 배포 직후 `truncate loft.spring_session cascade;`(속성 테이블까지 지워짐)로 세션을 비운다고 PR 에 적는다. 모두 한 번 다시 로그인한다. `LoftOidcUser` 필드나 **패키지·클래스 이름**을 바꿀 때도 같다(ADR-0011 의 패키지 루트 변경이 그렇다: 그 변경을 배포한 직후 세션을 비운다).
+- 피하는 법: 세션을 깨는 변경(Spring Security/Spring Session 버전 올림, `LoftOidcUser` 필드나 **패키지·클래스 이름** 변경)은 같은 PR 에 `DELETE FROM spring_session;`(속성 행은 `ON DELETE CASCADE` 로 함께 지워짐) 한 줄짜리 Flyway 마이그레이션을 넣는다. Flyway 가 서버가 요청을 받기 전에 돌므로 손으로 할 일이 없고 빈 틈도 없다. 사용자는 한 번 다시 로그인한다. 예: ADR-0011 의 패키지 루트 변경 → `apps/server/setting/database/src/main/resources/db/migration/V4__clear_sessions_after_package_rename.sql`, 검증 `SessionWipeMigrationIT`.
 
 ### KI-005: 역할(ADMIN)은 로그인 시점의 스냅샷이다
 

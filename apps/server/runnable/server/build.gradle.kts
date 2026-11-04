@@ -27,6 +27,8 @@ dependencies {
     testImplementation(libs.spring.security.test)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
+    // SessionWipeMigrationIT runs the real migrations step by step on a scratch database.
+    testImplementation(libs.flyway.core)
 
     // Architecture rules (ArchUnit) and the JPA annotations their violation fixtures use.
     testImplementation(libs.archunit)
