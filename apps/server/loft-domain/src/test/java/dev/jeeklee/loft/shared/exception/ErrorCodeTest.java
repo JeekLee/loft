@@ -1,0 +1,43 @@
+package dev.jeeklee.loft.shared.exception;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+
+class ErrorCodeTest {
+
+    private static final Pattern CODE_FORMAT = Pattern.compile("^[A-Z]{3}-\\d{3}$");
+
+    @Test
+    void creatorMapsTypeToSubclass() {
+        AbstractException exception = ExceptionCreator.create(CommonErrorCode.NOT_FOUND);
+
+        assertThat(exception).isInstanceOf(NotFoundException.class);
+        assertThat(exception.errorCode().code()).isEqualTo("COM-404");
+    }
+
+    @Test
+    void creatorCoversEveryType() {
+        assertThat(ExceptionCreator.create(CommonErrorCode.INVALID_REQUEST)).isInstanceOf(BadRequestException.class);
+        assertThat(ExceptionCreator.create(CommonErrorCode.UNAUTHENTICATED)).isInstanceOf(UnauthorizedException.class);
+        assertThat(ExceptionCreator.create(CommonErrorCode.FORBIDDEN)).isInstanceOf(ForbiddenException.class);
+        assertThat(ExceptionCreator.create(CommonErrorCode.NOT_FOUND)).isInstanceOf(NotFoundException.class);
+        assertThat(ExceptionCreator.create(CommonErrorCode.CONFLICT)).isInstanceOf(ConflictException.class);
+        assertThat(ExceptionCreator.create(CommonErrorCode.INTERNAL)).isInstanceOf(InternalServerException.class);
+    }
+
+    @Test
+    void allCodesMatchFormat() {
+        for (CommonErrorCode code : CommonErrorCode.values()) {
+            assertThat(code.code()).matches(CODE_FORMAT);
+        }
+    }
+
+    @Test
+    void codeStatusMatchesType() {
+        for (CommonErrorCode code : CommonErrorCode.values()) {
+            assertThat(code.code()).isEqualTo("COM-" + code.type().status());
+        }
+    }
+}
