@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "./errors";
-import { http } from "./client";
+import { http, readCookie } from "./client";
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -47,6 +47,14 @@ describe("http client", () => {
       await send();
       expect(new Headers(lastInit(fetchMock).init.headers).get("X-XSRF-TOKEN")).toBe("tok+en");
     }
+  });
+
+  it("sends a malformed (not URI-encoded) XSRF-TOKEN cookie as is instead of throwing", async () => {
+    document.cookie = "XSRF-TOKEN=tok%E0%A4%A; path=/";
+
+    await http.post("/api/logout");
+
+    expect(new Headers(lastInit(fetchMock).init.headers).get("X-XSRF-TOKEN")).toBe("tok%E0%A4%A");
   });
 
   it("does not send the CSRF header on GET", async () => {
@@ -97,5 +105,19 @@ describe("http client", () => {
     fetchMock.mockResolvedValueOnce(new Response("<html>Bad Gateway</html>", { status: 502 }));
 
     await expect(http.get("/api/me")).rejects.toMatchObject({ status: 502, code: null });
+  });
+});
+
+describe("readCookie", () => {
+  it("decodes a URI-encoded value", () => {
+    expect(readCookie("XSRF-TOKEN", "a=1; XSRF-TOKEN=tok%2Ben")).toBe("tok+en");
+  });
+
+  it("falls back to the raw value when it is not valid URI encoding", () => {
+    expect(readCookie("XSRF-TOKEN", "XSRF-TOKEN=%E0%A4%A")).toBe("%E0%A4%A");
+  });
+
+  it("returns null for a missing cookie", () => {
+    expect(readCookie("XSRF-TOKEN", "a=1")).toBeNull();
   });
 });
