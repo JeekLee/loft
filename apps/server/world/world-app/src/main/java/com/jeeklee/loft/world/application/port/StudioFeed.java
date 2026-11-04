@@ -22,4 +22,10 @@ public interface StudioFeed {
 
     /** A stored notice for {@code participant} (approved, rejected, revoked), pushed live if they are connected. */
     void notice(ParticipantId participant, StudioNotice notice);
+
+    /**
+     * The whole directory as it is now (startup, and the periodic reconcile that repairs a change whose re-read
+     * failed). Idempotent: studios that did not change are left alone, studios missing from it are closed.
+     */
+    void reload(StudioDirectory.Loaded loaded);
 }

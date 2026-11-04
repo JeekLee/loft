@@ -26,13 +26,16 @@ import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.StudioEntry;
 import com.jeeklee.loft.world.domain.model.StudioInfo;
 import com.jeeklee.loft.world.domain.model.StudioKind;
+import java.lang.reflect.Method;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Committed studio events → the world's studio feed (M4 S5). State changes are re-read from the directory when they
@@ -46,7 +49,20 @@ class StudioEventRelayTest {
     private final Map<String, StudioEntry> active = new HashMap<>();
     private final List<String> fed = new ArrayList<>();
     private final List<Runnable> queued = new ArrayList<>();
-    private final Executor queue = queued::add;
+    /** Delayed tasks (retries, reconciles) with their delay; {@link #runLater} moves them onto the queue. */
+    private final List<Map.Entry<Duration, Runnable>> later = new ArrayList<>();
+
+    private final StudioEventRelay.Sync queue = new StudioEventRelay.Sync() {
+        @Override
+        public void execute(Runnable task) {
+            queued.add(task);
+        }
+
+        @Override
+        public void schedule(Duration delay, Runnable task) {
+            later.add(Map.entry(delay, task));
+        }
+    };
 
     private final StudioDirectory directory = new StudioDirectory() {
         @Override
@@ -80,6 +96,12 @@ class StudioEventRelayTest {
         @Override
         public void notice(ParticipantId participant, StudioNotice notice) {
             fed.add("notice " + participant.value() + " " + notice);
+        }
+
+        @Override
+        public void reload(StudioDirectory.Loaded loaded) {
+            fed.add("reload " + loaded.studios().size() + " studio(s), floors "
+                    + loaded.floors().stream().map(FloorId::value).toList());
         }
     };
 
@@ -211,6 +233,112 @@ class StudioEventRelayTest {
         runQueued();
 
         assertThat(fed).containsExactly("floor 3");
+    }
+
+    @Test
+    void aFailedReReadIsRetriedWithBackoffSoALockIsNeverLeftUnapplied() {
+        AtomicInteger failures = new AtomicInteger(2);
+        StudioEventRelay flaky = new StudioEventRelay(
+                new StudioDirectory() {
+                    @Override
+                    public Loaded load() {
+                        return directory.load();
+                    }
+
+                    @Override
+                    public Optional<StudioEntry> find(String studioId) {
+                        if (failures.getAndDecrement() > 0) {
+                            throw new IllegalStateException("pool exhausted");
+                        }
+                        return directory.find(studioId);
+                    }
+                },
+                feed,
+                queue);
+        active.put(STUDIO, entry("루나의 방", true, 1));
+        flaky.onLockChanged(new StudioLockChanged(new StudioId(STUDIO), true, 1));
+
+        runQueued(); // first read fails
+        assertThat(fed).isEmpty();
+        assertThat(retryDelays()).containsExactly(Duration.ofSeconds(1));
+        runLater(); // second read fails
+        assertThat(retryDelays()).containsExactly(Duration.ofSeconds(2));
+        runLater(); // third read succeeds
+
+        assertThat(fed).containsExactly("changed 루나의 방 locked=true v1");
+        assertThat(later).isEmpty();
+    }
+
+    @Test
+    void retriesStopAfterTheLastAttemptAndTheReconcileRepairsTheStudio() {
+        StudioEventRelay down = new StudioEventRelay(
+                new StudioDirectory() {
+                    @Override
+                    public Loaded load() {
+                        return directory.load();
+                    }
+
+                    @Override
+                    public Optional<StudioEntry> find(String studioId) {
+                        throw new IllegalStateException("database down");
+                    }
+                },
+                feed,
+                queue);
+        down.onLockChanged(new StudioLockChanged(new StudioId(STUDIO), true, 1));
+        runQueued();
+        List<Duration> delays = new ArrayList<>();
+        while (!later.isEmpty()) {
+            delays.addAll(retryDelays());
+            runLater();
+        }
+
+        assertThat(delays)
+                .containsExactly(
+                        Duration.ofSeconds(1),
+                        Duration.ofSeconds(2),
+                        Duration.ofSeconds(4),
+                        Duration.ofSeconds(8),
+                        Duration.ofSeconds(16));
+        assertThat(fed).isEmpty();
+    }
+
+    @Test
+    void theWholeDirectoryIsReconciledPeriodicallyOnTheSyncThread() {
+        active.put(STUDIO, entry("루나의 방", true, 1));
+
+        relay.reconcile();
+        assertThat(fed).isEmpty(); // queued behind earlier changes, never run on the caller
+        runQueued();
+
+        assertThat(fed).containsExactly("reload 1 studio(s), floors [2]");
+        assertThat(StudioEventRelay.RECONCILE_EVERY).isEqualTo(Duration.ofMinutes(5));
+    }
+
+    @Test
+    void everyListenerAlsoRunsWithoutATransaction() {
+        // An event published outside a transaction would otherwise be dropped silently (S5 M6); the relay re-reads,
+        // so running it at once is safe.
+        List<Method> listeners = new ArrayList<>();
+        for (Method method : StudioEventRelay.class.getMethods()) {
+            TransactionalEventListener listener = method.getAnnotation(TransactionalEventListener.class);
+            if (listener != null) {
+                listeners.add(method);
+                assertThat(listener.fallbackExecution()).as(method.getName()).isTrue();
+            }
+        }
+        assertThat(listeners).hasSize(8);
+    }
+
+    private List<Duration> retryDelays() {
+        return later.stream().map(Map.Entry::getKey).toList();
+    }
+
+    private void runLater() {
+        List<Runnable> tasks = later.stream().map(Map.Entry::getValue).toList();
+        later.clear();
+        tasks.forEach(Runnable::run);
+        runQueued();
     }
 
     private void runQueued() {

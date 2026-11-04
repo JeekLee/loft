@@ -64,14 +64,27 @@ public class StudioWorldFeed implements StudioFeed, SmartLifecycle {
         }
     }
 
-    /** Reads the directory (a failure stops the server from starting: the world would miss its floors). */
+    @Override
+    public void reload(StudioDirectory.Loaded loaded) {
+        world.tell(new WorldCommand.LoadDirectory(studios ? loaded.studios() : List.of(), loaded.floors()));
+    }
+
+    /**
+     * Reads the directory (a failure stops the server from starting: the world would miss its floors).
+     *
+     * <p><b>Startup invariant (S5 M4): no studio change commits before phase -2048.</b> Studio changes come only
+     * from HTTP requests (users, admins), and the web server opens at phase -2048, after this read and after the
+     * relay's listeners exist. So nothing can commit between this read and the relay seeing its event. A bean that
+     * commits a studio change during startup would break this: its change could be missed until the relay's periodic
+     * reconcile ({@code StudioEventRelay.RECONCILE_EVERY}) reloads the directory.
+     */
     @Override
     public synchronized void start() {
         if (running) {
             return;
         }
         StudioDirectory.Loaded loaded = directory.load();
-        world.tell(new WorldCommand.LoadDirectory(studios ? loaded.studios() : List.of(), loaded.floors()));
+        reload(loaded);
         log.info(
                 "Studio directory loaded: floors {}, {} studio(s){}",
                 loaded.floors().stream().map(FloorId::value).toList(),
