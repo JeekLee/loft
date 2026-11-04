@@ -182,7 +182,8 @@ public record Timeline(
         return new Timeline(kind, value, nowPlaying, cursor, lastEndMs, lastDelayMs);
     }
 
-    private Transition unchanged() {
+    /** No event: this timeline as it is. */
+    public Transition unchanged() {
         return new Transition(this, Optional.empty(), false);
     }
 }

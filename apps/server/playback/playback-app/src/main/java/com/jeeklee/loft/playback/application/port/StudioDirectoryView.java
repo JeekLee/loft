@@ -1,0 +1,20 @@
+package com.jeeklee.loft.playback.application.port;
+
+import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.StudioKindView;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+
+/** The studios playback may play in, from the studio BC (active ones only: revoked and returned are gone). */
+public interface StudioDirectoryView {
+
+    /** An active studio by id, empty when there is none (an empty slot, a revoked or unknown studio). */
+    Optional<StudioRef> studio(String studioId);
+
+    /**
+     * What playback needs to know about a studio.
+     *
+     * @param owner null for a public studio
+     */
+    record StudioRef(StudioKindView kind, @Nullable MemberId owner) {}
+}

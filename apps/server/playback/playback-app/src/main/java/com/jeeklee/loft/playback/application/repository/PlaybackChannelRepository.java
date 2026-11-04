@@ -1,0 +1,26 @@
+package com.jeeklee.loft.playback.application.repository;
+
+import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
+import com.jeeklee.loft.playback.domain.model.UploadId;
+import java.util.List;
+
+/** {@link PlaybackChannel} storage ({@code playback_channel} + {@code playback_item}). */
+public interface PlaybackChannelRepository {
+
+    /**
+     * The channel with its items, its row locked for the rest of the transaction ({@code FOR UPDATE}); a channel
+     * never stored before is created with the default delay. Serializes every change of one channel in the
+     * database, also across instances of the engine.
+     */
+    PlaybackChannel lock(ChannelId channel);
+
+    /** Stores {@code channel} as it is: its delay, its items (added, removed, moved) and nothing else. */
+    void save(PlaybackChannel channel);
+
+    /** Forgets the channel and its items (a revoked or returned studio). */
+    void delete(ChannelId channel);
+
+    /** The channels that have an item playing upload {@code uploadId}. */
+    List<ChannelId> channelsWithUpload(UploadId uploadId);
+}
