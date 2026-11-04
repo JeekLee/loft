@@ -15,6 +15,21 @@ import { type ClockSample, estimateClockOffset } from "./clock";
 
 export type SocketStatus = "connecting" | "open" | "closed";
 
+/**
+ * Close code the server uses when the login behind the socket is gone (logout of this session,
+ * account deleted). Mirrors HTTP 401; see `RealtimeConnections.UNAUTHENTICATED` on the server.
+ */
+export const UNAUTHENTICATED_CLOSE_CODE = 4401;
+
+/**
+ * Why the server would not (or no longer) serve this socket:
+ * - `unauthenticated`: closed with 4401. The client stops reconnecting.
+ * - `handshake_failed`: closed before it ever opened. The browser hides the HTTP status, so this
+ *   may be a 401/403 handshake or just the network; the client keeps backing off.
+ * Either way the session should be re-checked (`GET /api/me`).
+ */
+export type SocketRejection = "unauthenticated" | "handshake_failed";
+
 export type SocketClient = {
   /** Starts connecting and keeps reconnecting (exponential backoff) until `disconnect()`. */
   connect(): void;
@@ -25,6 +40,8 @@ export type SocketClient = {
   onStatus(handler: (status: SocketStatus) => void): () => void;
   /** New `serverClock - clientClock` estimate (ms) after each valid Pong. */
   onClockOffset(handler: (offsetMs: number) => void): () => void;
+  /** The server rejected the session behind this socket, or may have; see `SocketRejection`. */
+  onRejected(handler: (reason: SocketRejection) => void): () => void;
   /** Sends a binary `ClientMessage`; dropped (and recorded) when the socket is not open. */
   send(message: ClientMessage): void;
 };
@@ -72,6 +89,7 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
   const messageListeners = listeners<ServerMessage>("message");
   const statusListeners = listeners<SocketStatus>("status");
   const offsetListeners = listeners<number>("clockOffset");
+  const rejectedListeners = listeners<SocketRejection>("rejected");
 
   let socket: WebSocket | null = null;
   let wanted = false;
@@ -141,10 +159,12 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
     const ws = new WebSocketImpl(url);
     ws.binaryType = "arraybuffer";
     socket = ws;
+    let opened = false;
     statusListeners.emit("connecting");
 
     ws.onopen = () => {
       if (socket !== ws) return;
+      opened = true;
       samples = [];
       recordClientEvent("socket_open");
       statusListeners.emit("open");
@@ -160,7 +180,16 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
       socket = null;
       stopPing();
       recordClientEvent("socket_closed", { code: event.code });
+      if (event.code === UNAUTHENTICATED_CLOSE_CODE) {
+        // Reconnecting cannot help: the login is gone. Stop, and let the session be re-checked.
+        wanted = false;
+        recordClientEvent("socket_unauthenticated", { code: event.code });
+        statusListeners.emit("closed");
+        rejectedListeners.emit("unauthenticated");
+        return;
+      }
       statusListeners.emit("closed");
+      if (!opened) rejectedListeners.emit("handshake_failed");
       if (wanted) scheduleReconnect();
     };
   };
@@ -189,6 +218,7 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
     onMessage: messageListeners.add,
     onStatus: statusListeners.add,
     onClockOffset: offsetListeners.add,
+    onRejected: rejectedListeners.add,
     send: sendRaw,
   };
 }

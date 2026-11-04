@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { setViewer, type Viewer, viewerQueryKey } from "@/entities/viewer";
-import type { SocketClient } from "@/shared/api/realtime";
+import type { SocketClient, SocketRejection } from "@/shared/api/realtime";
 import { createIdentityMock, mockViewers } from "@/shared/api/mocks";
 
 import { useRealtimeConnection } from "./realtime-connection";
@@ -27,13 +27,22 @@ function fakeClient() {
     onMessage: vi.fn(() => () => {}),
     onStatus: vi.fn(() => () => {}),
     onClockOffset: vi.fn(() => () => {}),
+    onRejected: vi.fn((handler: (reason: SocketRejection) => void) => {
+      rejected.add(handler);
+      return () => rejected.delete(handler);
+    }),
     send: vi.fn(),
   } satisfies SocketClient;
-  return client;
+  const rejected = new Set<(reason: SocketRejection) => void>();
+  const reject = (reason: SocketRejection) => {
+    for (const handler of rejected) handler(reason);
+  };
+  return Object.assign(client, { reject });
 }
 
 function setup(viewer: Viewer | null) {
-  server.use(...createIdentityMock({ viewer }).handlers);
+  const identity = createIdentityMock({ viewer });
+  server.use(...identity.handlers);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const socket = fakeClient();
   const createClient = vi.fn(() => socket);
@@ -41,7 +50,7 @@ function setup(viewer: Viewer | null) {
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
   renderHook(() => useRealtimeConnection(createClient), { wrapper });
-  return { queryClient, socket, createClient };
+  return { queryClient, socket, createClient, identity };
 }
 
 async function settled(queryClient: QueryClient) {
@@ -88,4 +97,19 @@ describe("useRealtimeConnection", () => {
 
     await waitFor(() => expect(socket.disconnect).toHaveBeenCalledTimes(1));
   });
+
+  it.each<SocketRejection>(["unauthenticated", "handshake_failed"])(
+    "re-checks the session on %s and disconnects when it is gone",
+    async (reason) => {
+      const { queryClient, socket, identity } = setup(mockViewers.onboarded());
+      await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+      await settled(queryClient);
+      identity.setViewer(null);
+
+      act(() => socket.reject(reason));
+
+      await waitFor(() => expect(queryClient.getQueryData(viewerQueryKey)).toBeNull());
+      await waitFor(() => expect(socket.disconnect).toHaveBeenCalledTimes(1));
+    },
+  );
 });
