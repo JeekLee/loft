@@ -54,3 +54,12 @@
 - 내용: `packages/art` 는 `package.json` 이 없는 uv 프로젝트라 루트 `pnpm lint`·`test`·`build` 가 돌리지 않는다. 아트 검사(`uv run pytest`, `uv run ruff check`, `uv run ruff format --check`, `uv run loft-art build --check`, `uv run loft-art validate-maps`)는 `packages/art` 에서 손으로 돌린다. 맵이나 생성물이 어긋나도 루트 검사로는 막히지 않는다.
 - 이유: M2a 결정(R10). pnpm 작업 공간과 잠금 파일을 아트 트랙에서 건드리지 않고, CI 는 TD-002 로 꺼져 있다.
 - 갚는 시점: CI 를 다시 켤 때(TD-002). CI 에 `astral-sh/setup-uv` 아트 잡을 추가하고, 원하면 루트에 `test:art` 스크립트를 둔다. `--check` 는 Pillow 빌드가 같아야 하므로(R13) `uv.lock` 그대로 설치한다.
+
+### TD-005: Phaser 전체 빌드를 지연 청크로 번들
+
+- 상태: Open
+- 영역: frontend
+- 위치: `apps/web/src/widgets/world-map/ui/engine.ts`(`import Phaser from "phaser"`), `apps/web/package.json`(`phaser`)
+- 내용: 맵 엔진 청크(`engine-*.js`)가 Phaser 3 전체 빌드라 약 1.2 MB(gzip 약 328 kB)다. 맵은 이미지·텍스트·도형·카메라·포인터 입력·로더만 쓰는데 물리, 사운드, 타일맵 파서, 파티클 등도 함께 들어간다. 메인 청크와 분리해 지연 로드하므로 로그인·설정 화면에는 영향이 없다.
+- 이유: M2 W7 범위에서는 동작과 측정(50 아바타 60fps)이 우선이었다. Phaser 3 는 ES 모듈 트리 셰이킹이 잘 되지 않아 줄이려면 사용자 정의 빌드(webpack `phaser/src` 진입점 또는 Phaser 4 의 모듈 빌드)가 필요하다.
+- 갚는 시점: 첫 맵 진입 시간이 문제가 되거나(느린 모바일 회선) Phaser 4 로 올릴 때. 쓰는 모듈만 담은 사용자 정의 빌드로 바꾸고 `mapStats()` 로 회귀를 확인한다.
