@@ -4,7 +4,7 @@ import avatarManifest from "../../public/assets/art/avatar/avatar-manifest.json"
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 import { devLogin, fetchViewer, uniqueEmail } from "./dev-login";
-import { ApiSession, approveByName } from "./live-client";
+import { ApiSession, approveByName, revokeAllNamed } from "./live-client";
 import {
   avatarOf,
   blurPage,
@@ -138,6 +138,11 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   await a.getByRole("button", { name: ko.world.emote.thumbsUp }).click();
   await expect.poll(async () => (await avatarOf(b, aId))?.emote).toBe("👍");
 
+  // Floor 2 starts with four empty studio slots whatever ran before on this server (final review M23): this spec
+  // revokes the e2e studios itself instead of relying on studio.spec's cleanup.
+  const admin = await ApiSession.admin();
+  await revokeAllNamed(admin, "E2E ");
+
   // The elevator: click it (A walks there and the dialog opens), floor 2 has four empty studio slots.
   await rideTo(a, 2, 4);
 
@@ -151,7 +156,10 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   await expect(peopleList(b).getByText(aName, { exact: true })).toHaveCount(0);
 
   // A door of a slot nobody has been allocated says so (M4, VITE_FEATURE_STUDIOS on; click it: A walks onto it).
-  const door = upstairs?.doors.find((d) => d.slot === 1);
+  // The door is chosen by its drawn state, not its number, so the step holds whatever slots are taken.
+  const emptySlot = upstairs?.slots.find((s) => s.sprite === "studio-door-empty")?.slot;
+  expect(emptySlot, "an empty door on floor 2").toBeDefined();
+  const door = upstairs?.doors.find((d) => d.slot === emptySlot);
   expect(door).toBeDefined();
   await clickMap(a, (door?.x ?? 0) + (door?.width ?? 0) / 2, (door?.y ?? 0) + (door?.height ?? 0) / 2);
   await expect(a.getByText(ko.world.studio.error.empty)).toBeVisible({ timeout: 15_000 });
@@ -164,7 +172,6 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   // locks it, while A stands on floor 2. A sees the door turn locked live (SlotUpdated), opens it: the server says
   // locked (STU-002) and the dialog asks; a wrong password is refused by the server (STU-003), the right one lets A
   // into the studio map. A leaves through the glass door, then the admin revokes the studio: the door is empty again.
-  const admin = await ApiSession.admin();
   const owner = await ApiSession.onboarded(`주인${run}`);
   const studioName = `E2E ${run} 문`;
   await owner.ok("POST", "/api/studio-applications", { name: studioName, intro: "" });
