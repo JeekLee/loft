@@ -26,3 +26,4 @@ export {
   worldWsHandler,
   type WorldWsHandlerOptions,
 } from "./world";
+export { createStudioMock, type StudioMock, type StudioMockOptions } from "./studio";
