@@ -235,11 +235,12 @@
 - 상태: Open
 - 영역: realtime
 - 근거 파일: `docs/spikes/V1-livekit-subscription.md` §2·§5.4b, `packages/protocol/proto/loft/v1/voice.proto`(`VoiceAudibleSet`)
-- 증상: 음성의 SFU 강제는 발화자 브라우저가 거는 `setTrackSubscriptionPermissions` 다(Ruling R18). 그 허용 목록은 발화자의 **월드 WebSocket** 으로 오는 `VoiceAudibleSet` 를 받을 때만 바뀐다. 월드 소켓과 LiveKit 연결은 따로 끊긴다. 그래서 발화자의 월드 소켓이 끊겨 유예(10초) 중이거나 다시 붙는 중인데 LiveKit 은 살아 있으면, SFU 는 마지막 목록을 **시간 제한 없이** 지킨다. 그 사이 멀어진 사람도 계속 듣는다. 듣는 사람 쪽도 같다: 듣는 사람의 월드 소켓이 끊기면 다른 사람들의 집합에서 빠지는 것은 서버가 그를 지울 때다. 정상일 때의 지연(이동 → 가청 집합 재계산 ≤5Hz → 신호 왕복, 수백 ms)과 다른, 길이가 정해지지 않은 창이다.
+- 증상: 음성의 SFU 강제는 발화자 브라우저가 거는 `setTrackSubscriptionPermissions` 다(Ruling R18). 그 허용 목록은 발화자의 **월드 WebSocket** 으로 오는 `VoiceAudibleSet` 를 받을 때만 바뀐다. 월드 소켓과 LiveKit 연결은 따로 끊긴다. 그래서 발화자의 월드 소켓이 끊겨 유예(10초) 중이거나 다시 붙는 중인데 LiveKit 은 살아 있으면, SFU 는 그 소켓이 끊긴 것을 클라이언트가 알 때까지 마지막 목록을 지킨다(반쯤 열린 TCP 는 아래 Pong 감시가 15초 안에 끊는다). 그 사이 멀어진 사람도 계속 듣는다. 듣는 사람 쪽도 같다: 듣는 사람의 월드 소켓이 끊기면 다른 사람들의 집합에서 빠지는 것은 서버가 그를 지울 때다. 정상일 때의 지연(이동 → 가청 집합 재계산 ≤5Hz → 신호 왕복, 수백 ms)과 다른, 길이가 정해지지 않은 창이다.
 - 원인: 권한을 정하는 쪽(서버의 가청 관계)과 권한을 SFU 에 거는 쪽(발화자 브라우저)이 다르고, 둘을 잇는 것은 월드 소켓 하나뿐이다. LiveKit v1.13.11 에는 서버가 발화자별 허용 목록을 거는 API 가 없다(스파이크 §4).
 - 피하는 법 (Ruling R19, 양쪽 모두 fail closed):
   - 클라이언트(V6): ① 월드 소켓이 끊기면, ② (재)입장 뒤 첫 `VoiceAudibleSet` 을 받기 전에는, ③ LiveKit 이 전체 재연결(`RoomEvent.Reconnecting` → 새 참가자)할 때 `setTrackSubscriptionPermissions(false, [])` 를 걸고 모두 구독 해제한다. 새 집합이 와야 다시 연다. 마이크를 켜기 전에도 `(false, [])` 를 먼저 건다.
   - 서버(V2b): 소켓이 닫힌 참가자(유예 중 포함)는 그 즉시 모든 듣기 쌍에서 빠진다(다른 사람들의 집합에서 바로 사라지고, 그들의 허용 목록에서도 빠진다). 다시 들어오면 처음부터 계산한다.
+  - 반쯤 열린 소켓(M3 F1, 최종 리뷰 M1): 노트북이 Wi-Fi → 셀룰러로 옮기거나 잠에서 깨면 LiveKit 은 몇 초 안에 되살아나는데 월드 소켓의 옛 TCP 연결은 반쯤 열린 채로 남아 브라우저가 OS 시간 초과(수 분)까지 `open` 으로 본다. 그동안 ① 이 일어나지 않아 발화자의 허용 목록이 마지막 S 로 남는다. 그래서 `shared/api/realtime/socket-client.ts` 가 Pong 감시를 한다: 5초 Ping 틱마다 보낸 Ping 중 답이 없는 것이 2개면(`MAX_UNANSWERED_PINGS`) 소켓을 스스로 닫고 `closed`(→ 월드 `offline` → `voice.worldOffline()`, ①) 후 보통처럼 다시 연결한다. 마지막 Pong 뒤 10–15초. 벽시계가 아니라 틱으로 세므로 브라우저가 백그라운드 탭의 타이머를 늦춰도 죽은 소켓으로 보지 않는다(늦은 틱마다 보낸 Ping 이 다음 틱 전에 답을 받는다). 그래서 이 창의 상한은 이제 "마지막 Pong 뒤 약 15초 + 유예" 다(단위 테스트 `socket-client.test.ts` "Pong watchdog"). hermetic e2e 의 가짜 `/ws` 는 `e2e/pong.ts` 로 Ping 에 답한다.
   - 대가: 네트워크가 잠깐 흔들리면 그동안 소리가 끊긴다.
   - 남는 것: 발화자 브라우저가 이 규칙을 어기는 버그(그 발화자 한 명의 소리만 드러남). V6 라이브 e2e 가 "월드 소켓을 끊은 발화자의 소리가 멀어진 사람에게 0 바이트" 를 지켜야 한다. 변조된 발화자는 자기 소리만 드러낼 수 있다.
   - 확인 범위(M3 V9): 라이브 e2e `apps/web/e2e/live/voice.spec.ts` 는 정상 연결에서 먼 사람·차단·다른 층에 바이트가 가지 않음과 먼 제3자 0 바이트를 진짜 LiveKit 으로 지킨다. 듣는 쪽이 강제로 구독해도(`forceSubscribe`) 그렇다 — 발화자 허용 목록만의 성질이다. **월드 소켓만 끊긴 발화자**(위 ①)는 아직 라이브로 재지 않았다(단위 테스트 `voice-session.test.ts` 만). 라이브로 하려면 발화자 페이지의 `/ws` 만 끊는 훅이 필요하다(`page.routeWebSocket` 또는 개발 빌드 전용 끊기).

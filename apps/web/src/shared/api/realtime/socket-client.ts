@@ -39,6 +39,12 @@ export const POLICY_CLOSE_CODES: readonly number[] = [1008, 1013];
 export const POLICY_BACKOFF_HOLD_MS = 60_000;
 
 /**
+ * Not sent by the server: the code the client records when its Pong watchdog gave up on a silent socket (see
+ * `MAX_UNANSWERED_PINGS`). It then reconnects like after any drop.
+ */
+export const PONG_TIMEOUT_CLOSE_CODE = 4000;
+
+/**
  * Why the server would not (or no longer) serve this socket:
  * - `unauthenticated`: closed with 4401. The client stops reconnecting.
  * - `replaced`: closed with 4409, another tab of the same account took over. The client stops reconnecting;
@@ -81,6 +87,15 @@ export type SocketClientOptions = {
 };
 
 const DEFAULT_PING_INTERVAL_MS = 5000;
+/**
+ * Pong watchdog (M3 final review M1, KI-024): when this many Pings in a row are still unanswered at the next ping
+ * tick, the socket is treated as dead and closed locally (status `closed`, then the normal reconnect). A half-open TCP
+ * connection (Wi-Fi → cellular, wake from sleep) otherwise keeps `open` until the OS gives up minutes later, and voice
+ * keeps its last allow list all that time (`worldOffline` never fires). At the default 5 s interval this closes 10–15 s
+ * after the last Pong. Counted in ticks, not wall time, so a background tab whose timers the browser throttles is not
+ * mistaken for a dead socket: each throttled tick sends a Ping that is answered before the next one.
+ */
+const MAX_UNANSWERED_PINGS = 2;
 /** Only the most recent samples feed the offset estimate. */
 const MAX_CLOCK_SAMPLES = 8;
 const WS_OPEN = 1;
@@ -124,6 +139,8 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let pingTimer: ReturnType<typeof setInterval> | null = null;
   let samples: ClockSample[] = [];
+  /** Pings sent on the current socket since its last Pong (see `MAX_UNANSWERED_PINGS`). */
+  let unansweredPings = 0;
 
   const stopPing = () => {
     if (pingTimer !== null) clearInterval(pingTimer);
@@ -139,6 +156,7 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
   };
 
   const ping = () => {
+    unansweredPings += 1;
     sendRaw(create(ClientMessageSchema, { body: { case: "ping", value: { clientSentAtMs: BigInt(now()) } } }));
   };
 
@@ -148,6 +166,7 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
     // Resetting on open would let an accept-then-close server (e.g. auth after the upgrade) make
     // the client reconnect every <= 500 ms forever.
     if (now() >= holdBackoffUntil) attempt = 0;
+    unansweredPings = 0;
     samples = [
       ...samples,
       { clientSentAt: Number(clientSentAtMs), serverNow: Number(serverNowMs), clientReceivedAt: now() },
@@ -194,17 +213,32 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
       if (socket !== ws) return;
       opened = true;
       samples = [];
+      unansweredPings = 0;
       recordClientEvent("socket_open");
       statusListeners.emit("open");
       ping();
-      pingTimer = setInterval(ping, pingIntervalMs);
+      pingTimer = setInterval(() => {
+        if (socket !== ws) return;
+        if (unansweredPings >= MAX_UNANSWERED_PINGS) {
+          recordClientEvent("socket_pong_timeout", { unanswered: unansweredPings });
+          // Detach first: the browser may only fire the close event once the dead TCP connection times out.
+          ws.onopen = ws.onmessage = ws.onclose = null;
+          ws.close();
+          handleClose(ws, { code: PONG_TIMEOUT_CLOSE_CODE });
+          return;
+        }
+        ping();
+      }, pingIntervalMs);
     };
     ws.onmessage = (event: MessageEvent) => {
       if (socket !== ws) return;
       handleData(event.data);
     };
     ws.onclose = (event: CloseEvent) => {
-      if (socket !== ws) return;
+      handleClose(ws, event);
+    };
+    const handleClose = (closed: WebSocket, event: Pick<CloseEvent, "code">) => {
+      if (socket !== closed) return;
       socket = null;
       stopPing();
       recordClientEvent("socket_closed", { code: event.code });

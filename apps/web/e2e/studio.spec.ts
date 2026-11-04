@@ -15,6 +15,8 @@ import { expect, type Page, test } from "@playwright/test";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
+import { answerPing } from "./pong";
+
 // Hermetic (no server, VITE_FEATURE_STUDIOS=true): /ws is answered here. M4 S6: floor 2 doors drawn by slot
 // state with name plates, a locked studio asks for its password, the studio map and its name, and leaving
 // through the glass door. Phone width (390×844): the dialog's controls are touch-sized.
@@ -70,7 +72,7 @@ test.beforeEach(async ({ page }) => {
     const send = (message: ServerMessage) => ws.send(Buffer.from(toBinary(ServerMessageSchema, message)));
     const enterAttempts: string[] = [];
     ws.onMessage((data) => {
-      if (typeof data === "string") return;
+      if (typeof data === "string" || answerPing(ws, data)) return;
       const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
       const body = message.body;
       if (body.case === "joinWorld") {

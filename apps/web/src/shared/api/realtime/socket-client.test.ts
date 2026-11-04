@@ -363,10 +363,15 @@ describe("createSocketClient", () => {
   it("resume() does nothing while the client is connected or reconnecting", () => {
     const { client } = setup(() => 0);
     client.connect();
-    latest().open();
+    const ws = latest();
+    ws.open();
 
     client.resume();
-    vi.advanceTimersByTime(60_000);
+    for (let i = 0; i < 12; i += 1) {
+      ws.receive(pong(clock, clock)); // a live server, so the Pong watchdog keeps the socket
+      clock += 5000;
+      vi.advanceTimersByTime(5000);
+    }
 
     expect(FakeWebSocket.instances).toHaveLength(1);
   });
@@ -446,6 +451,78 @@ describe("createSocketClient", () => {
     expect(received).toHaveLength(1);
     expect(recordClientEvent).toHaveBeenCalledWith("listener_failed", expect.objectContaining({ channel: "message" }));
     expect(recordClientEvent).toHaveBeenCalledWith("listener_failed", expect.objectContaining({ channel: "status" }));
+  });
+
+  describe("Pong watchdog (M3 final review M1, KI-024)", () => {
+    const tick = () => {
+      clock += 5000;
+      vi.advanceTimersByTime(5000);
+    };
+
+    it("closes a socket whose Pongs stopped, reports closed and reconnects (half-open TCP)", () => {
+      const { client, statuses } = setup();
+      const rejected: SocketRejection[] = [];
+      client.onRejected((r) => rejected.push(r));
+      client.connect();
+      const ws = latest();
+      ws.open();
+      ws.receive(pong(1_000, 1_000)); // the first Ping is answered, then the network goes silent
+
+      tick(); // 2nd Ping, unanswered
+      tick(); // 3rd Ping, one interval without an answer
+      expect(statuses).toEqual(["connecting", "open"]);
+      tick(); // two intervals without an answer: the socket is dead
+
+      expect(statuses).toEqual(["connecting", "open", "closed"]);
+      expect(ws.readyState).toBe(FakeWebSocket.CLOSED);
+      expect(rejected).toEqual([]); // it had opened: not a handshake failure
+      expect(recordClientEvent).toHaveBeenCalledWith("socket_pong_timeout", { unanswered: 2 });
+
+      // A late frame from the old socket is ignored, and the client reconnects with its normal backoff.
+      ws.receive(pong(6_000, 6_000));
+      vi.advanceTimersByTime(nextReconnectDelay(0, () => 0));
+      expect(FakeWebSocket.instances).toHaveLength(2);
+      expect(statuses.at(-1)).toBe("connecting");
+    });
+
+    it("closes a socket that opened but never answered a Ping", () => {
+      const { client, statuses } = setup();
+      client.connect();
+      latest().open();
+
+      tick();
+      expect(statuses.at(-1)).toBe("open");
+      tick();
+      expect(statuses.at(-1)).toBe("closed");
+    });
+
+    it("keeps a socket whose Pongs arrive, however late within an interval", () => {
+      const { client, statuses } = setup();
+      client.connect();
+      const ws = latest();
+      ws.open();
+
+      for (let i = 0; i < 10; i += 1) {
+        tick();
+        ws.receive(pong(clock, clock)); // answered just before the next tick
+      }
+      expect(statuses).toEqual(["connecting", "open"]);
+    });
+
+    it("does not count time the timer did not run (a throttled background tab is not a dead socket)", () => {
+      const { client, statuses } = setup();
+      client.connect();
+      const ws = latest();
+      ws.open();
+      ws.receive(pong(1_000, 1_000));
+
+      // The browser delays the interval by a minute; the Ping it then sends is answered before the next tick.
+      clock += 60_000;
+      vi.advanceTimersByTime(5000);
+      ws.receive(pong(clock, clock));
+      tick();
+      expect(statuses).toEqual(["connecting", "open"]);
+    });
   });
 
   it("stops pinging and does not reconnect after disconnect()", () => {

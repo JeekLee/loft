@@ -4,6 +4,8 @@ import { expect, test } from "@playwright/test";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
+import { answerPing } from "./pong";
+
 // Hermetic (no server): /api/me is stubbed and /ws is answered here with real protocol frames, so the map
 // loads floor 1 (hall-1f) with two people. User decision (msg_7f62e830f4f5): at 390×844 the page loads,
 // the map canvas renders and the people drawer toggles.
@@ -24,7 +26,7 @@ test.beforeEach(async ({ page }) => {
   );
   await page.routeWebSocket(/\/ws$/, (ws) => {
     ws.onMessage((data) => {
-      if (typeof data === "string") return;
+      if (typeof data === "string" || answerPing(ws, data)) return;
       const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
       if (message.body.case !== "joinWorld") return;
       const person = (userId: string, displayName: string, tag: string, x: number) => ({
