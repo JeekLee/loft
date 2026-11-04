@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -225,6 +225,37 @@ describe("settings", () => {
     expect(await within(section).findByText(t("settings.avatar.saved"))).toBeTruthy();
     expect(mock.viewer?.avatar?.outfit).toBe("puffer");
     expect(mock.viewer?.onboarding).toBe("COMPLETE");
+  });
+
+  it("clears 'saved' as soon as the look changes again (review M3)", async () => {
+    renderApp("/settings", onboarded);
+    const section = await screen.findByRole("region", { name: t("settings.avatar.heading") });
+    fireEvent.click(await within(section).findByRole("radio", { name: t("avatar.outfit.puffer") }));
+    fireEvent.click(within(section).getByRole("button", { name: t("settings.avatar.submit") }));
+    expect(await within(section).findByText(t("settings.avatar.saved"))).toBeTruthy();
+
+    fireEvent.click(await within(section).findByRole("radio", { name: t("avatar.outfit.jacket") }));
+
+    expect(within(section).queryByText(t("settings.avatar.saved"))).toBeNull();
+  });
+
+  it("follows a refetched look from elsewhere (e.g. another tab) instead of keeping the old choice (review M4)", async () => {
+    const { queryClient } = renderApp("/settings", onboarded);
+    const section = await screen.findByRole("region", { name: t("settings.avatar.heading") });
+    expect(((await within(section).findByRole("radio", { name: t("avatar.outfit.tee") })) as HTMLInputElement).checked).toBe(true);
+
+    act(() =>
+      queryClient.setQueryData(["viewer"], {
+        ...mockViewers.onboarded(),
+        avatar: { ...mockViewers.onboarded().avatar!, outfit: "sweater" },
+      }),
+    );
+
+    await waitFor(async () =>
+      expect(((await within(section).findByRole("radio", { name: t("avatar.outfit.sweater") })) as HTMLInputElement).checked).toBe(
+        true,
+      ),
+    );
   });
 
   it("shows avatar save errors in the settings section", async () => {

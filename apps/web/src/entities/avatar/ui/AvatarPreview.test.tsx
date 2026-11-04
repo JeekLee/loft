@@ -2,8 +2,13 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { recordClientEvent } from "@/shared/lib/telemetry";
+import { t } from "@/shared/lib/i18n";
+
 import { parseAvatarManifest } from "../model/manifest";
 import { AvatarPreview, PREVIEW_FRAME_MS } from "./AvatarPreview";
+
+vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 const raw = import.meta.glob<string>("../../../../public/assets/art/avatar/avatar-manifest.json", {
   query: "?raw",
@@ -109,5 +114,35 @@ describe("AvatarPreview", () => {
     await settle();
 
     expect(layers.at(-1)?.at(-1)).toBe("/assets/art/avatar/accessory/cap.png");
+  });
+
+  it("a sheet that fails to load is recorded, says so, and can be retried", async () => {
+    let failing = true;
+    const loaded: string[] = [];
+    const compose = {
+      createCanvas: () => ({ getContext: () => ({ imageSmoothingEnabled: true, drawImage: () => {} }) }),
+      loadImage: async (url: string) => {
+        if (failing && url.includes("/outfit/")) throw new Error(`Could not load ${url}`);
+        loaded.push(url);
+        return { src: url } as unknown as CanvasImageSource;
+      },
+    };
+    render(<AvatarPreview manifest={manifest} look={manifest.default} direction={DOWN} label={LABEL} compose={compose} />);
+    await settle();
+
+    expect(screen.queryByRole("img", { name: LABEL })).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain(t("avatar.editor.previewFailed"));
+    expect(recordClientEvent).toHaveBeenCalledWith(
+      "avatar_preview_failed",
+      expect.objectContaining({ look: expect.any(String), error: expect.stringContaining("/outfit/") }),
+    );
+
+    failing = false;
+    act(() => screen.getByRole("button", { name: t("avatar.editor.retry") }).click());
+    await settle();
+
+    expect(screen.getByRole("img", { name: LABEL }).getAttribute("data-look")).not.toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(loaded.some((u) => u.includes("/outfit/"))).toBe(true);
   });
 });

@@ -60,8 +60,11 @@ export function SettingsPage() {
             <h2 id="settings-avatar" className="text-base font-semibold text-text">
               {t("settings.avatar.heading")}
             </h2>
+            {/* Keyed by the look: a newer look from a refetch (e.g. changed in another tab) restarts the editor. */}
             <AvatarEditor
+              key={JSON.stringify(viewer.avatar)}
               initial={viewer.avatar}
+              onChange={() => setAvatarSaved(false)}
               submitLabel={t("settings.avatar.submit")}
               onSaved={(next) => {
                 setViewer(queryClient, next);

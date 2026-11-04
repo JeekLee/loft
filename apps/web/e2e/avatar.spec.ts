@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 // Hermetic (no server): a viewer with a nickname but no avatar (an M1 user after W4) lands on the avatar step.
 // User decision (msg_7f62e830f4f5): it works at 390 px, touch targets ≥ 40 px, nothing hover-only.
-test.use({ viewport: { width: 390, height: 844 } });
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 const viewer = {
   id: "0190f5a2-7b3c-7def-8000-000000000004",
@@ -74,12 +75,11 @@ test("phone width: the avatar step fits, walks the preview, and saving goes home
   });
   expect(painted).toBeGreaterThan(50);
 
-  // Tap a choice (no hover), save, and the guard sends the completed viewer home.
-  await page.getByText(ko.avatar.accessory.cap, { exact: true }).tap().catch(async () => {
-    await page.getByText(ko.avatar.accessory.cap, { exact: true }).click();
-  });
+  // Tap a choice (touch, no hover), save, and the guard sends the completed viewer home.
+  await page.getByText(ko.avatar.accessory.cap, { exact: true }).tap();
   await page.route("**/api/me", (route) => route.fulfill({ json: { ...viewer, avatar: saved, onboarding: "COMPLETE" } }));
   await page.getByRole("button", { name: ko.onboarding.avatar.submit }).click();
   await expect(page).toHaveURL(/\/$/u);
-  expect(saved).toMatchObject({ accessory: "cap", skin: "tone-2" });
+  // Untouched axes keep the manifest default.
+  expect(saved).toEqual({ ...avatarManifest.default, accessory: "cap" });
 });

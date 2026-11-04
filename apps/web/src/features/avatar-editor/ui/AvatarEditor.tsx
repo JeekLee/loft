@@ -23,6 +23,8 @@ type AvatarEditorProps = {
   submitLabel: string;
   /** The `Viewer` the server returned. */
   onSaved: (viewer: Viewer) => void;
+  /** Called when the look is changed (a choice or "아무거나 고르기"), e.g. to clear a "saved" message. */
+  onChange?: () => void;
   /** Random source of "아무거나 고르기"; default `Math.random`. */
   random?: () => number;
 };
@@ -47,17 +49,26 @@ export function AvatarEditor(props: AvatarEditorProps) {
   return <Editor manifest={manifest} {...props} />;
 }
 
-function Editor({ manifest, initial, submitLabel, onSaved, random = Math.random }: AvatarEditorProps & { manifest: AvatarManifest }) {
+function Editor({
+  manifest,
+  initial,
+  submitLabel,
+  onSaved,
+  onChange,
+  random = Math.random,
+}: AvatarEditorProps & { manifest: AvatarManifest }) {
   const { t } = useTranslation();
-  const errorId = useId();
+  const baseId = useId();
+  const errorId = `${baseId}-error`;
   // Ids the manifest no longer has show (and save) as that axis's default (R11).
   const [look, setLook] = useState(() => resolveAppearance(manifest, initial ?? manifest.default));
   const [direction, setDirection] = useState<AvatarDirection>(manifest.directions[0] ?? "down");
   const mutation = useMutation({ mutationFn: updateAvatar, onSuccess: onSaved });
 
-  const choose = (axis: string, option: string) => {
+  const change = (next: (current: Record<string, string>) => Record<string, string>) => {
     if (mutation.isError) mutation.reset();
-    setLook((current) => ({ ...current, [axis]: option }));
+    setLook(next);
+    onChange?.();
   };
 
   const submit = (event: FormEvent) => {
@@ -69,10 +80,8 @@ function Editor({ manifest, initial, submitLabel, onSaved, random = Math.random 
     <form noValidate onSubmit={submit} aria-describedby={errorId} className="flex flex-col gap-6">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
         <div className="flex flex-col items-center gap-3 self-center sm:sticky sm:top-6 sm:self-start">
-          <div className="hero-glow flex h-32 w-32 items-center justify-center rounded-lg border border-border bg-surface-raised">
-            <div className="h-24 w-24">
-              <AvatarPreview manifest={manifest} look={look} direction={direction} label={t("avatar.editor.preview")} />
-            </div>
+          <div className="hero-glow h-32 w-32 rounded-lg border border-border bg-surface-raised">
+            <AvatarPreview manifest={manifest} look={look} direction={direction} label={t("avatar.editor.preview")} />
           </div>
           <button
             type="button"
@@ -84,8 +93,8 @@ function Editor({ manifest, initial, submitLabel, onSaved, random = Math.random 
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-5">
           {manifest.axes.map((axis) => (
-            <fieldset key={axis.id} role="radiogroup" aria-labelledby={`${errorId}-${axis.id}`} className="flex flex-col gap-2">
-              <legend id={`${errorId}-${axis.id}`} className="mb-2 text-sm font-semibold text-text">
+            <fieldset key={axis.id} className="flex flex-col gap-2">
+              <legend className="mb-2 text-sm font-semibold text-text">
                 {manifestText(axis.nameKey)}
               </legend>
               <div className="flex flex-wrap gap-2">
@@ -93,10 +102,10 @@ function Editor({ manifest, initial, submitLabel, onSaved, random = Math.random 
                   <label key={option.id} className="relative">
                     <input
                       type="radio"
-                      name={`${errorId}-${axis.id}`}
+                      name={`${baseId}-${axis.id}`}
                       value={option.id}
                       checked={look[axis.id] === option.id}
-                      onChange={() => choose(axis.id, option.id)}
+                      onChange={() => change((current) => ({ ...current, [axis.id]: option.id }))}
                       className="peer sr-only"
                     />
                     <span
@@ -118,10 +127,7 @@ function Editor({ manifest, initial, submitLabel, onSaved, random = Math.random 
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
-          onClick={() => {
-            if (mutation.isError) mutation.reset();
-            setLook(resolveAppearance(manifest, randomLook(manifest, random)));
-          }}
+          onClick={() => change(() => resolveAppearance(manifest, randomLook(manifest, random)))}
           className={`${buttonClass("secondary")} min-h-10`}
         >
           {t("avatar.editor.randomize")}
