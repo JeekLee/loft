@@ -1,6 +1,6 @@
 # LiveKit production config (OCI VM prod-app-01, compose profile `livekit` in infra/compose.prod.yml).
 # No secrets here: the API key/secret come from LIVEKIT_API_KEY / LIVEKIT_API_SECRET in .env.prod (compose turns
-# them into LIVEKIT_KEYS). Layout, ports and rulings: infra/livekit/README.md.
+# them into LIVEKIT_KEYS). Layout, ports and rulings: infra/livekit/README.md. A changed config is applied by the next deploy (config-sha label).
 port: 7880
 # Signalling (HTTP/WebSocket) only on loopback: Caddy terminates TLS for lk.loft.jeeklee.com on :443 and proxies here.
 bind_addresses:
