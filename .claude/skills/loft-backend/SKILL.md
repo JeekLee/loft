@@ -78,6 +78,12 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - springdoc 은 `dev` 프로필에서만 켜고, 그 경로의 permitAll 도 `dev` 에서만 둔다. 운영(프로필 없음)은 springdoc 빈이 없고 익명은 401(`OpenApiProductionIT`). 문서 범위 `/api/**`, `/api/dev/**` 제외.
   - 쿠키+CSRF 헤더가 함께 필요한 요구는 보안 요구 객체 하나에 둘 다 넣는다(어노테이션 여러 개는 "둘 중 하나"가 된다). `IdentityOpenApiConfig` 가 GET 외 작업에 적용한다.
   - 문서의 커밋된 사본 `apps/server/api/openapi/loft-api.json` 이 웹 타입 생성의 입력이다. API 를 바꾸면 `./gradlew :api:openApiSpec`(Docker 필요, 서버 수동 실행 불필요)으로 다시 쓰고 `corepack pnpm --filter @loft/web gen:api`. 사본이 낡으면 `OpenApiDevIT`, 생성 타입이 낡으면 web `test/api-schema.test.ts` 가 실패한다.
+- **인증·세션(identity, ADR-0009)**: 필터 체인은 `identity.api.security.SecurityConfig` 하나. 세션은 Spring Session JDBC(`loft.spring_session`, 쿠키 `LOFT_SESSION` HttpOnly·Lax·기본 Secure, 비활동 30일), 주체 이름 = `UserId` 문자열. CSRF 는 `XSRF-TOKEN` 쿠키 + `X-XSRF-TOKEN` 헤더(모든 응답이 쿠키를 심는다). 리다이렉트는 상대 경로(`server.tomcat.use-relative-redirects`) — 로그인 후 이동에 요청 매개변수나 저장된 요청을 쓰지 않는다.
+  - 새 `/api/**` 는 기본으로 로그인 + 온보딩(닉네임)이 필요하다. 온보딩 전 허용 목록은 `OnboardingGuardFilter` 에만 있다(`GET /api/me`, `PUT /api/me/nickname`, `DELETE /api/me`, `POST /api/logout`). 넓히려면 ADR-0009 를 고친다.
+  - 현재 사용자는 주체 이름을 `UserId` 로 읽고, 역할·존재·닉네임은 **`UserRepository` 에서 다시 읽는다**. 세션의 권한(`ROLE_ADMIN`)은 로그인 시점 스냅샷이다(KI-005).
+  - 개발용 로그인 `POST /api/dev/login` 은 `@Profile({"dev","e2e"})` 빈과 그 프로필에서만 붙는 `permitAll` 로만 존재한다. 개발 전용 엔드포인트를 새로 만들면 같은 두 겹 + 운영 프로필 IT(`DevLoginProfileIT` 처럼)를 둔다. 운영에는 Spring 프로필이 없다: 안전한 값을 `application.yml` 기본으로, 완화는 `application-dev.yml`/`application-e2e.yml` 에.
+  - 세션 주체 클래스(`LoftOidcUser`)나 Spring Security/Session 버전을 바꾸면 배포 뒤 세션을 비운다(KI-004).
+  - 계정 삭제 같은 "사용자 전체" 정리는 `UserDeletedEvent` 를 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(세션 행 삭제 `AccountSessionsRevoker`, 소켓 4401 닫기 `api.realtime`).
 - 시간은 모두 주입한 `java.time.Clock` 으로 다룬다(`dev.jeeklee.loft.api.config.ClockConfig` 의 빈). `Instant.now()`, `LocalDateTime.now()`, `System.currentTimeMillis()` 를 직접 부르지 않는다. 테스트는 `Clock.fixed(...)` 를 주입한다. `[pfplay-platform]`
 - Actuator(헬스, 메트릭)를 처음부터 켠다. 노출은 기본(운영) `health` 만, `dev` 프로필(`application-dev.yml`, `pnpm dev:server` 가 `SPRING_PROFILES_ACTIVE=dev`)에서 `health,info,metrics`. `[pfplay-platform: 없음]` `[M0 final review minor 1]`
 - 설정 기본값은 운영에 안전한 쪽으로 둔다. 개발용 값(Vite 출처 `http://localhost:5173` 등)은 `dev` 프로필에만 둔다. 예: `loft.realtime.allowed-origins` 기본값은 비어 있다(같은 출처만). `[M0 final review I2]`
@@ -105,6 +111,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 | 아키텍처 테스트 | `./gradlew :api:test --tests '*Architecture*'` |
 | merge 전 전체 검사(CI `server` 잡과 같음. CI 는 M7 이후까지 꺼 둠, `docs/TECH_DEBT.md` TD-002) | `./gradlew build integrationTest` |
 | 로컬 실행 | 루트에서 `pnpm dev:infra` 후 `./gradlew :api:bootRun` (또는 루트 `pnpm dev`) |
+| 라이브 e2e(서버 jar + 임시 PostgreSQL + Playwright, `e2e` 프로필) | 루트에서 `corepack pnpm e2e:live` |
 
 ## 참고 문서
 
@@ -112,4 +119,4 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 - `docs/NAMING.md` — 이름 규칙
 - `docs/KNOWN_ISSUES.md` — 코드만 봐서는 안 보이는 함정과 근거 파일
 - `docs/TECH_DEBT.md` — TD-002: CI 를 M7 이후까지 꺼 둠
-- `docs/adr/0001-modular-monolith-layer-modules.md`, `0002-single-instance-in-memory-authority.md`, `0003-no-outbox-in-v1.md`
+- `docs/adr/0001-modular-monolith-layer-modules.md`, `0002-single-instance-in-memory-authority.md`, `0003-no-outbox-in-v1.md`, `0009-identity-sessions-and-login.md`

@@ -27,3 +27,57 @@
 - 증상: `const BANNER = <p>안녕</p>` 이나 `const H = () => <p>안녕</p>` 는 오류가 나지 않는다. `const Hello = …` 는 오류가 난다.
 - 원인: `eslint-plugin-i18next` 는 이름이 전부 대문자(`/^[A-Z_-]+$/`)인 변수 선언 안의 문자열을 상수로 보고 건너뛴다.
 - 피하는 법: 컴포넌트는 PascalCase 로 짓고, 화면 문자열을 대문자 상수에 담지 않는다. 린트 테스트에서 컴포넌트 이름을 한 글자 대문자로 쓰지 않는다.
+
+### KI-002: Google OAuth 앱이 Testing 상태라 테스트 사용자만 로그인한다
+
+- 상태: Open
+- 영역: infra
+- 근거 파일: Google Cloud 콘솔(OAuth 동의 화면), `apps/web/src/pages/login/`(`?error=access_denied` 문구), `apps/server/api/src/main/java/dev/jeeklee/loft/identity/api/security/LoginFailureHandler.java`
+- 증상: 콘솔의 "테스트 사용자" 목록에 없는 Google 계정은 동의 화면에서 막히고 `/login?error=access_denied` 로 돌아온다. 사용자가 취소해도 같은 코드다.
+- 원인: 동의 화면의 게시 상태가 Testing(사용자 결정, 2026-11-04). 설계상 가입 제한은 없지만(§7) Google 이 먼저 막는다.
+- 피하는 법: 가입을 열려면 콘솔에서 동의 화면을 **게시(In production)** 한다(`openid email profile` 만 쓰므로 민감 범위 심사 없음). 그 전에는 새 사용자를 테스트 사용자로 추가한다. 로그인 화면은 이 경우를 "초대받은 Google 계정만" 문구로 설명한다.
+
+### KI-003: 동의 화면의 앱 이름은 콘솔에서 사람이 바꾼다
+
+- 상태: Open
+- 영역: infra
+- 근거 파일: Google Cloud 콘솔(OAuth 동의 화면 → 앱 이름), `apps/web/src/shared/lib/i18n/ko.json`(`app.name`)
+- 증상: Google 동의 화면에 제품 이름이 아닌 다른 이름(프로젝트 기본값)이 보일 수 있다.
+- 원인: 앱 이름은 레포가 아니라 콘솔 설정이다. 제품 이름은 "JeekLee's Loft"(사용자 결정, 설계 §8.1).
+- 피하는 법: 콘솔에서 앱 이름을 **"JeekLee's Loft"** 로 둔다(사용자 작업). 제품 이름을 바꾸면 `ko.json` 의 `app.name`, `index.html` `<title>`, 콘솔 셋을 같이 바꾼다.
+
+### KI-004: 세션에 JDK 직렬화한 보안 주체가 들어 있다 (Spring Security 업그레이드 때 세션 비우기)
+
+- 상태: Open
+- 영역: backend
+- 근거 파일: `apps/server/api/src/main/java/dev/jeeklee/loft/identity/api/security/LoftOidcUser.java:27`, `apps/server/api/src/main/resources/application.yml:43`(`loft.spring_session`), ADR-0009
+- 증상: Spring Security(또는 Spring Session)를 올려 배포한 뒤, 기존 세션을 가진 사용자가 요청할 때 역직렬화 오류(500)나 이유 없는 로그아웃이 생길 수 있다.
+- 원인: Spring Session JDBC 는 `SecurityContext`(`LoftOidcUser` 와 그 안의 Spring 클래스)를 JDK 직렬화로 `loft.spring_session_attributes` 에 저장한다. Spring Security 클래스의 `serialVersionUID` 는 마이너 버전마다 바뀐다.
+- 피하는 법: Spring Security/Spring Session 버전을 올리는 PR 은 배포 직후 `truncate loft.spring_session cascade;`(속성 테이블까지 지워짐)로 세션을 비운다고 PR 에 적는다. 모두 한 번 다시 로그인한다. `LoftOidcUser` 필드를 바꿀 때도 같다.
+
+### KI-005: 역할(ADMIN)은 로그인 시점의 스냅샷이다
+
+- 상태: Open
+- 영역: backend
+- 근거 파일: `apps/server/api/src/main/java/dev/jeeklee/loft/identity/api/security/LoftOidcUser.java:49`, `apps/server/api/src/main/java/dev/jeeklee/loft/identity/api/security/OnboardingGuardFilter.java`
+- 증상: 관리자 권한을 주거나 뺏어도 그 사용자의 세션 권한(`ROLE_ADMIN`)은 다음 로그인 때까지 그대로다.
+- 원인: 권한은 로그인할 때 `LoftOidcUser` 에 담겨 세션에 저장된다. 온보딩 가드는 매 요청 사용자 존재와 온보딩만 DB 에서 다시 읽는다(R5).
+- 피하는 법: 관리자 기능(M5 `admin`)의 권한 검사는 `@PreAuthorize("hasRole('ADMIN')")` 만 믿지 말고 유스케이스에서 `UserRepository` 로 현재 역할을 읽는다. 강등을 즉시 반영하려면 그 사용자의 세션을 지운다(`FindByIndexNameSessionRepository.findByPrincipalName`, `AccountSessionsRevoker` 참고).
+
+### KI-006: 세션이 만료돼도 열린 소켓은 닫히지 않는다 (M1)
+
+- 상태: Open
+- 영역: realtime
+- 근거 파일: `apps/server/api/src/main/java/dev/jeeklee/loft/api/realtime/`(`RealtimeConnections`, `RealtimeLoginRevocation`), `apps/web/src/app/realtime-connection.ts`
+- 증상: HTTP 세션이 비활동 30일로 만료돼도, 그때 열려 있던 WebSocket 은 끊길 때까지 계속 메시지를 주고받는다.
+- 원인: 소켓은 핸드셰이크 때만 인증한다. 로그아웃(그 세션의 소켓)과 탈퇴(그 사용자의 모든 소켓)는 4401 로 닫지만, Spring Session JDBC 는 만료 이벤트를 내지 않는다.
+- 피하는 법: 지금은 다음 재연결의 핸드셰이크가 401 이 되고, 클라이언트가 viewer 를 다시 확인해 `/login` 으로 보낸다. M2 월드 액터의 주기 점검(loft-realtime "정확성은 주기 점검으로")에 "소켓의 HTTP 세션이 아직 있는가"를 넣는다.
+
+### KI-007: 같은 계정의 동시 로그인·동시 저장은 드물게 로그인을 실패시킨다
+
+- 상태: Open
+- 영역: backend
+- 근거 파일: `apps/server/api/src/main/java/dev/jeeklee/loft/identity/api/security/LoftOidcUserService.java:49`, `apps/server/infra/src/main/java/dev/jeeklee/loft/identity/infrastructure/persistence/UserRepositoryImpl.java:62`, `apps/server/infra/src/main/resources/db/migration/V2__identity_users.sql:16`
+- 증상: (1) 같은 사용자가 로그인하는 동안 다른 요청이 같은 `User` 를 저장하면(낙관적 잠금 `@Version` 충돌, `COM-409`) 로그인이 `/login?error=server_error` 로 끝난다. (2) **처음** 로그인하는 같은 Google 계정의 콜백이 거의 동시에 두 번 오면(두 탭, 더블 클릭) 늦은 쪽이 `users_google_subject_uk` 위반으로 콜백 요청이 500 이 된다(로그인 실패 화면이 아니라 서버 오류 응답).
+- 원인: (1) 로그인은 `GoogleLoginService.login` 이 사용자 전체를 저장한다. (2) 가입은 "없으면 만든다"라서 동시에 둘 다 "없음"을 본다. 유니크 제약이 최종 방어인데, 이 위반은 `AbstractException` 으로 바뀌지 않아 `LoftOidcUserService` 가 OAuth2 실패로 감싸지 못한다.
+- 피하는 법: 둘 다 다시 로그인하면 된다(먼저 가입한 계정이 남는다). 고치려면 `UserRepositoryImpl.save` 가 `users_google_subject_uk` 위반도 `COM-409` 로 바꾸면 (2) 도 `/login?error=server_error` 가 된다. 규모상 미뤘다(U1 리뷰 M4 deferred).

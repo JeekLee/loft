@@ -162,7 +162,11 @@
 - 텍스트 채팅: 작업실 밖에서는 월드 전체 채팅, 작업실 안에서는 작업실 채팅. (판단)
 - 이모지 반응: 아바타 위에 잠깐 떠오른다.
 - 공용 월드라서 첫 버전부터 필요한 것: **개인 음소거, 차단**(차단한 사람의 음성과 채팅이 나에게 오지 않음), **신고**(기록만 남기고 처리는 수동). (판단)
-- 로그인 필수. **Google 소셜 로그인만** 지원한다. (결정)
+- 로그인 필수. **Google 소셜 로그인만** 지원한다. (결정) Google 계정이면 누구나 가입한다(가입 제한 없음). 다만 Google OAuth 동의 화면이 Testing 인 동안은 콘솔에 등록한 테스트 사용자만 들어올 수 있다(`docs/KNOWN_ISSUES.md` KI-002). 동의 화면의 앱 이름은 제품 이름 **"JeekLee's Loft"** 다. (결정)
+- 첫 로그인 때 **닉네임**을 정한다. 표기는 `이름#1234`: 이름은 2–12자(한글 음절, 영문, 숫자, `_`, 가운데 공백), 중복을 허용하고 서버가 붙이는 4자리 태그로 구분한다. 이름을 바꾸면 가능한 한 태그를 유지한다. 규칙 세부는 M1 계획(`docs/superpowers/plans/2026-11-04-m1-identity.md` "닉네임 규칙")과 `docs/NAMING.md`. (결정: 이름 중복 + 태그, 나머지 값은 판단)
+- **이름표 표시 규칙** (결정): 맵의 아바타 머리 위에는 **이름만** 보이고 태그(`#1234`)는 절대 붙이지 않는다. 전체 `이름#1234` 는 홈 오른쪽 위(설정으로 가는 링크), 설정 화면, 이후 프로필에서만 보인다. 사람 목록과 채팅도 이름만 보이고, 태그는 마우스를 올리거나 프로필을 열 때 보인다.
+- 첫 서비스 관리자는 환경 변수 `LOFT_ADMIN_BOOTSTRAP_EMAIL` 로 정한다. 그 이메일(Google `email_verified=true`, 대소문자 무시)로 로그인하면 `ADMIN` 이 된다. 값은 운영 `infra/.env.prod` 에만 둔다. (결정)
+- 세션·쿠키·CSRF·온보딩 게이트·개발용 로그인의 결정은 ADR-0009.
 
 ## 8. 화면
 
@@ -176,6 +180,19 @@
 - 공연자에게는 지금 재생 화면(가사)을 크게 키워 보여준다. (판단)
 - 데스크톱 우선. 모바일은 비목표다.
 
+### 8.1 시각 정체성 (Visual identity)
+
+방향 **A "Midnight Studio"** — 밤의 다락 작업실, 무드등 아래에서 같이 듣고 떠드는 곳. (결정, M1) 값의 유일한 출처는 `apps/web/src/shared/ui/tokens` 이고, 여기 적힌 값과 다르면 토큰이 맞다(바꿀 때는 이 절도 고친다).
+
+- **제품 이름**: "JeekLee's Loft"(문서 제목, 동의 화면, 워드마크의 접근 가능한 이름). 짧은 이름 "Loft". 코드·패키지 이름은 그대로 `loft`. (결정)
+- **색 토큰**: `bg` #15121d, `surface` #221d2e, `surface.raised` #2f2840, `border` #3a3250, `text` #ece6f5, `text.muted` #a99fbb, `primary` #b46cff(위의 글자 `primary.on` #15121d), `accent` #ff5c8a(PERFORM·강조), `warm` #ffb454(연결 중 등), `live` #5ee3a1(연결됨·말하는 중), `danger` #ff6b6b. 본문 조합은 WCAG AA(4.5:1) 이상이며 `contrast.test.ts` 가 지킨다. 예외: Google 버튼 전용 `google.{fill #ffffff, stroke #747775, text #1f1f1f}`(Google 브랜드 가이드).
+- **글꼴**: 본문·UI 는 **Pretendard**(가변, unicode-range 부분 집합). 픽셀 글꼴 **Galmuri** 는 정체성 요소에만 쓴다: **Galmuri11** = 워드마크·제목, **Galmuri9** = 이름표(`이름#1234`), 10px 격자의 배수(20px, 30px)로만. 둘 다 npm 패키지를 Vite 가 번들한다(운영 CSP 가 self 만 허용 — CDN·Google Fonts 없음). 부분 집합은 TD-003.
+- **워드마크**: 작은 대문자 "JEEKLEE'S"(`primary`) 위에 "Loft"(Galmuri11). 스크린 리더에는 "JeekLee's Loft".
+- **글로**: 히어로 화면(로그인) 뒤에 부드러운 원형 그라디언트 두 겹 — `primary` 24% 와 `accent` 16% (`.hero-glow`).
+- **파비콘**: `apps/web/public/` 의 `favicon.svg`, 96px PNG, `favicon.ico`, `apple-touch-icon.png`, `site.webmanifest`(192/512 아이콘, `purpose: any`), `theme-color` #15121d.
+- **Google 버튼**: 공식 G 로고(자체 호스팅 SVG), 라이트 테마, 알약 모양, 문구 "Google 로 계속하기", `/oauth2/authorization/google` 로 페이지 이동.
+- **이름표**: 7장의 표시 규칙을 따른다(맵 아바타 위 태그 없음, 전체 `이름#1234` 는 홈 오른쪽 위·설정·프로필만). 표시 컴포넌트는 `entities/viewer` 의 `DisplayName`.
+
 ## 9. 아트
 
 - **ZEP 같은 픽셀아트**. (결정)
@@ -184,6 +201,8 @@
 - 추가로 필요한 포즈: **앉기**(소파, 스툴), 부스에서 **노래하기**. (판단)
 - 타일과 소품은 같은 스크립트 체계로 만들고 Tiled 타일셋으로 내보낸다.
 - 무드등과 조명은 그림에 넣지 않고 **엔진의 빛 레이어**(반투명 원형 그라디언트)로 얹는다.
+- 화면 색·글꼴·워드마크는 8.1 시각 정체성을 따른다. 맵 팔레트도 같은 밤 분위기(남보라 배경, 보라·분홍 무드등)에 맞춘다. (판단)
+- 아바타 머리 위 이름표는 **이름만**(Galmuri9) 보이고 태그는 붙이지 않는다(7장). (결정)
 - 시제품 장면을 만든 스크립트는 레포 밖에 버렸다. `packages/art` 는 새로 작성하되 같은 방식(격자 + 팔레트 + 외곽선 자동 생성)을 따른다.
 
 ## 10. 기술 스택
@@ -217,7 +236,7 @@ loft/
 - 실시간 상태: Spring의 일반 WebSocket(STOMP 없음). 메시지는 Protobuf. 서버가 위치, 작업실 상태, 큐, 재생 타임라인, 잠금, perform 상태를 소유한다. 위치는 초당 10~20회 변경분만 보낸다.
 - 서버 인스턴스는 하나로 시작한다. 실시간 상태는 메모리에 두고, 큐와 계정 등 남아야 하는 것만 DB에 저장한다. (판단)
 - PostgreSQL + JPA + Flyway.
-- 인증: Spring Security OAuth2 Client (Google만), 세션 쿠키.
+- 인증: Spring Security OAuth2 Client (Google만, OIDC), 세션 쿠키. 세션은 Spring Session JDBC 로 PostgreSQL 에 저장해 배포해도 로그인이 유지된다. 세부는 ADR-0009.
 - LiveKit 연동: LiveKit 서버 SDK(Kotlin으로 작성된 JVM 라이브러리, Java에서 사용)로 입장 토큰 발급과 구독 권한 관리.
 - 업로드: OCI Object Storage(S3 호환 API)에 서명된 URL로 브라우저가 직접 올린다.
 
