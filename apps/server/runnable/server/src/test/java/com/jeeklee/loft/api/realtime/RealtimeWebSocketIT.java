@@ -8,6 +8,7 @@ import com.jeeklee.loft.protocol.v1.Ping;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.time.Clock;
 import java.time.Instant;
@@ -153,6 +154,30 @@ class RealtimeWebSocketIT {
                     .isInstanceOf(ExecutionException.class)
                     .hasStackTraceContaining("[403]");
         }
+    }
+
+    /**
+     * Final review Minor 5: the origin is refused before the login is looked at, so a deployed stack can be checked
+     * without a session (smoke.sh) and a foreign page never costs a session lookup. Same origin without a session is
+     * still the login's 401.
+     */
+    @Test
+    void aForeignOriginIsRefusedWith403EvenWithoutASession() {
+        WebSocketHttpHeaders foreign = new WebSocketHttpHeaders();
+        foreign.setOrigin("https://evil.example");
+        assertThatThrownBy(() -> new StandardWebSocketClient()
+                        .execute(new BinaryWebSocketHandler(), foreign, URI.create("ws://localhost:" + port + "/ws"))
+                        .get(5, TimeUnit.SECONDS))
+                .isInstanceOf(ExecutionException.class)
+                .hasStackTraceContaining("[403]");
+
+        WebSocketHttpHeaders same = new WebSocketHttpHeaders();
+        same.setOrigin("http://localhost:" + port);
+        assertThatThrownBy(() -> new StandardWebSocketClient()
+                        .execute(new BinaryWebSocketHandler(), same, URI.create("ws://localhost:" + port + "/ws"))
+                        .get(5, TimeUnit.SECONDS))
+                .isInstanceOf(ExecutionException.class)
+                .hasStackTraceContaining("[401]");
     }
 
     @Test
