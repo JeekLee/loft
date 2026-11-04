@@ -306,6 +306,40 @@ class TimelineTest {
         }
 
         @Test
+        void theCursorFollowsRenumberedPositionsSoRemovingAMovedPlayingItemWrapsCorrectly() {
+            QueueItem p4 = song(hall, 4, 10_000);
+            List<QueueItem> items = List.of(p1, p2, p3, p4);
+            Timeline t = Timeline.idle(ChannelKind.PLAYLIST, true)
+                    .onItemAdded(T0, items, D500)
+                    .timeline();
+            t = t.onSkip(p1.id(), T0 + 100, items, D500).timeline();
+            assertThat(t.playingId()).isEqualTo(p2.id());
+
+            // The admin moves the playing p2 to the end: positions are renumbered A1 C2 D3 B4.
+            List<QueueItem> moved = List.of(p1, p3.withPosition(2), p4.withPosition(3), p2.withPosition(4));
+            t = t.followCursor(moved);
+            assertThat(t.cursor()).isEqualTo(new Timeline.Cursor(p2.id(), 4));
+
+            // Removing it now plays what follows it in the new order: nothing, so wrap to the first.
+            Transition removed = t.onItemRemoved(p2.id(), T0 + 200, moved.subList(0, 3), D500);
+
+            assertThat(removed.timeline().playingId()).isEqualTo(p1.id());
+        }
+
+        @Test
+        void followCursorWithoutTheCursorsItemChangesNothing() {
+            Timeline t = Timeline.idle(ChannelKind.PLAYLIST, true)
+                    .onItemAdded(T0, List.of(p1, p2), D500)
+                    .timeline();
+
+            assertThat(t.followCursor(List.of(p2))).isEqualTo(t);
+            assertThat(Timeline.idle(ChannelKind.PLAYLIST, true)
+                            .followCursor(List.of(p1))
+                            .cursor())
+                    .isNull();
+        }
+
+        @Test
         void theHallEmptyingAndFillingResumesAfterTheCutItem() {
             List<QueueItem> items = List.of(p1, p2, p3);
             Timeline t = Timeline.idle(ChannelKind.PLAYLIST, true)

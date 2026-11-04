@@ -15,6 +15,12 @@ public interface PlaybackChannelRepository {
      */
     PlaybackChannel lock(ChannelId channel);
 
+    /**
+     * The channel as stored, without creating or locking anything: a channel never stored is an empty one with the
+     * default delay (a read must not write; review P4 M6).
+     */
+    PlaybackChannel peek(ChannelId channel);
+
     /** Stores {@code channel} as it is: its delay, its items (added, removed, moved) and nothing else. */
     void save(PlaybackChannel channel);
 
