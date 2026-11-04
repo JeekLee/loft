@@ -16,6 +16,12 @@ export default {
     fontFamily: tokens.font.family as unknown as Theme["fontFamily"],
     fontSize: tokens.font.size as unknown as Theme["fontSize"],
     borderRadius: tokens.radius as Theme["borderRadius"],
+    // Layout keys extend Tailwind's defaults (not token-owned keys).
+    extend: {
+      screens: { panel: tokens.layout.breakpoint.panel },
+      gridTemplateColumns: tokens.layout.gridTemplateColumns,
+      width: tokens.layout.width,
+    },
   },
   plugins: [],
 } satisfies Config;
