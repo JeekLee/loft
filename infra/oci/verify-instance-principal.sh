@@ -50,11 +50,11 @@ out=$(ssh -o BatchMode=yes "$LOFT_OCI_SSH_HOST" \
 printf '%s\n' "$out"
 grep -qx 'checks done: 7' <<<"$out" || { log "the remote checks did not all run"; rc=1; }
 
-if ocx os object head -bn "$LOFT_OCI_BACKUPS_BUCKET" --name "$obj" >/dev/null 2>&1; then
+if [ -n "$(ocq os object head -bn "$LOFT_OCI_BACKUPS_BUCKET" --name "$obj")" ]; then
   ocx os object delete -bn "$LOFT_OCI_BACKUPS_BUCKET" --name "$obj" --force
   log "deleted test object $obj with the caller's credentials"
 fi
-if ocx os object head -bn "$LOFT_OCI_UPLOADS_BUCKET" --name "$obj" >/dev/null 2>&1; then
+if [ -n "$(ocq os object head -bn "$LOFT_OCI_UPLOADS_BUCKET" --name "$obj")" ]; then
   ocx os object delete -bn "$LOFT_OCI_UPLOADS_BUCKET" --name "$obj" --force
   die "test object reached $LOFT_OCI_UPLOADS_BUCKET (deleted it); the deny check failed"
 fi

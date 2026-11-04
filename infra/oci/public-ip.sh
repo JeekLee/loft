@@ -16,7 +16,7 @@ vnic=$(primary_vnic_id "$inst")
 [ -n "$vnic" ] || die "no primary VNIC on $LOFT_OCI_INSTANCE"
 priv=$(primary_private_ip_id "$vnic")
 
-reserved=$(ocx network public-ip list -c "$prod" --scope REGION --lifetime RESERVED --all \
+reserved=$(ocq network public-ip list -c "$prod" --scope REGION --lifetime RESERVED --all \
   --query "data[?\"display-name\"=='$LOFT_OCI_RESERVED_IP']|[0]")
 if [ -z "$reserved" ] || [ "$reserved" = null ]; then
   log "reserved IP $LOFT_OCI_RESERVED_IP: missing → create (unassigned)"
@@ -38,7 +38,7 @@ else
 fi
 
 # What the primary private IP carries now (ephemeral, the reserved one, or nothing).
-current=$(ocx network public-ip get --private-ip-id "$priv" --query data 2>/dev/null || true)
+current=$(ocq network public-ip get --private-ip-id "$priv" --query data)
 if [ -n "$current" ] && [ "$(jq -r .id <<<"$current")" = "$reserved_id" ]; then
   log "already assigned: $LOFT_OCI_INSTANCE primary private IP → $reserved_ip (RESERVED)"
   exit 0

@@ -19,7 +19,7 @@ inst=$(instance_id)
 rule="instance.id = '$inst'"
 
 # `list` leaves matching-rule empty; read the group itself.
-dg_id=$(ocx iam dynamic-group list -c "$tenancy" --all --name "$LOFT_OCI_DYNAMIC_GROUP" --query 'data[0].id' --raw-output 2>/dev/null || true)
+dg_id=$(ocq iam dynamic-group list -c "$tenancy" --all --name "$LOFT_OCI_DYNAMIC_GROUP" --query 'data[0].id' --raw-output)
 dg=
 if [ -n "$dg_id" ] && [ "$dg_id" != null ]; then
   dg=$(ocx iam dynamic-group get --dynamic-group-id "$dg_id" --query data)

@@ -17,7 +17,7 @@ region=$(ocx iam region-subscription list --query 'data[?"is-home-region"]|[0]."
 
 ensure_bucket() {
   local name=$1 b
-  b=$(ocx os bucket get --bucket-name "$name" --query data 2>/dev/null || true)
+  b=$(ocq os bucket get --bucket-name "$name" --query data)
   if [ -z "$b" ]; then
     log "bucket $name: missing → create (private, Standard, versioning off)"
     run ocx os bucket create -c "$prod" --name "$name" --public-access-type NoPublicAccess \
@@ -28,6 +28,8 @@ ensure_bucket() {
   log "bucket $name: already exists ($summary)"
   [ "$(jq -r '."compartment-id"' <<<"$b")" = "$prod" ] || die "bucket $name is not in compartment $LOFT_OCI_PROD_COMPARTMENT"
   [ "$(jq -r '."public-access-type"' <<<"$b")" = NoPublicAccess ] || die "bucket $name is not private"
+  [ "$(jq -r '."storage-tier"' <<<"$b")" = Standard ] || die "bucket $name is not Standard tier (drift; fix by hand)"
+  [ "$(jq -r '.versioning' <<<"$b")" = Disabled ] || die "bucket $name has versioning on (drift; fix by hand)"
 }
 
 ensure_bucket "$LOFT_OCI_UPLOADS_BUCKET"
@@ -42,7 +44,8 @@ want=$(jq -cn --argjson d "$LOFT_OCI_BACKUP_RETENTION_DAYS" '[
   {name: "delete-after-\($d)-days", action: "DELETE", target: "objects", timeAmount: $d, timeUnit: "DAYS", isEnabled: true},
   {name: "abort-multipart-after-1-day", action: "ABORT", target: "multipart-uploads", timeAmount: 1, timeUnit: "DAYS", isEnabled: true}
 ]')
-have=$(ocx os object-lifecycle-policy get -bn "$LOFT_OCI_BACKUPS_BUCKET" --query 'data.items' 2>/dev/null || echo '[]')
+have=$(ocq os object-lifecycle-policy get -bn "$LOFT_OCI_BACKUPS_BUCKET" --query 'data.items')
+[ -n "$have" ] || have='[]'
 norm='map({name, action, target, timeAmount: (.timeAmount // .["time-amount"]), timeUnit: (.timeUnit // .["time-unit"]), isEnabled: (.isEnabled // .["is-enabled"])}) | sort_by(.name)'
 if [ "$(jq -cS "$norm" <<<"$have")" = "$(jq -cS "$norm" <<<"$want")" ]; then
   log "lifecycle on $LOFT_OCI_BACKUPS_BUCKET: already exists ($LOFT_OCI_BACKUP_RETENTION_DAYS-day delete, 1-day multipart abort)"
@@ -60,7 +63,7 @@ for i in 1 2 3 4 5 6; do
     log "lifecycle put"
     exit 0
   fi
-  log "lifecycle put failed (attempt $i: $(grep -oE '"code": "[A-Za-z]+"' <<<"$err" | head -1)), waiting for IAM propagation"
+  log "lifecycle put failed (attempt $i: $(grep -oE '"code": "[A-Za-z]+"' <<<"$err" | head -1 || true)), waiting for IAM propagation"
   sleep 10
 done
 die "could not put the lifecycle policy on $LOFT_OCI_BACKUPS_BUCKET"
