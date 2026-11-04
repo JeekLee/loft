@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.jeeklee.loft.api.realtime.RealtimeWebSocketITSupport;
 import dev.jeeklee.loft.support.IntegrationTest;
+import dev.jeeklee.loft.support.LoftHttp;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -25,7 +26,9 @@ class DevProfileIT {
 
     @Test
     void acceptsViteDevOrigin() throws Exception {
-        WebSocketSession session = RealtimeWebSocketITSupport.connectWithOrigin(port, "http://localhost:5173");
+        String sessionCookie = new LoftHttp(port).devLogin("dev@example.com", "개발");
+        WebSocketSession session =
+                RealtimeWebSocketITSupport.connectWithOrigin(port, sessionCookie, "http://localhost:5173");
         try {
             assertThat(session.isOpen()).isTrue();
         } finally {

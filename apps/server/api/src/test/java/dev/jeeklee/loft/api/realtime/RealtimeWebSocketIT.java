@@ -7,6 +7,7 @@ import dev.jeeklee.loft.protocol.v1.ClientMessage;
 import dev.jeeklee.loft.protocol.v1.Ping;
 import dev.jeeklee.loft.protocol.v1.ServerMessage;
 import dev.jeeklee.loft.support.IntegrationTest;
+import dev.jeeklee.loft.support.LoftHttp;
 import java.nio.ByteBuffer;
 import java.time.Clock;
 import java.time.Instant;
@@ -23,14 +24,19 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.BinaryWebSocketHandler;
 
 @IntegrationTest
+// /ws needs a logged-in, onboarded session (M1); e2e enables the dev login and otherwise keeps production
+// defaults (no extra allowed origins).
+@ActiveProfiles("e2e")
 // Explicit: @IntegrationTest names its classes, so nested @TestConfiguration is not auto-detected.
 @Import(RealtimeWebSocketIT.FixedClockConfig.class)
 class RealtimeWebSocketIT {
@@ -52,6 +58,7 @@ class RealtimeWebSocketIT {
     private final BlockingQueue<ServerMessage> received = new LinkedBlockingQueue<>();
     private final BlockingQueue<CloseStatus> closed = new LinkedBlockingQueue<>();
     private WebSocketSession session;
+    private String sessionCookie;
 
     @BeforeEach
     void connect() throws Exception {
@@ -66,9 +73,8 @@ class RealtimeWebSocketIT {
                 closed.add(status);
             }
         };
-        session = new StandardWebSocketClient()
-                .execute(client, "ws://localhost:" + port + "/ws")
-                .get(5, TimeUnit.SECONDS);
+        sessionCookie = new LoftHttp(port).devLogin("ws@example.com", "소켓");
+        session = RealtimeWebSocketITSupport.connect(port, sessionCookie, new WebSocketHttpHeaders(), client);
     }
 
     @AfterEach
@@ -130,6 +136,15 @@ class RealtimeWebSocketIT {
     }
 
     @Test
+    void anonymousHandshakeIsRejectedBeforeUpgrade() {
+        assertThatThrownBy(() -> new StandardWebSocketClient()
+                        .execute(new BinaryWebSocketHandler(), "ws://localhost:" + port + "/ws")
+                        .get(5, TimeUnit.SECONDS))
+                .isInstanceOf(ExecutionException.class)
+                .hasStackTraceContaining("401");
+    }
+
+    @Test
     void defaultConfigRejectsForeignOrigin() {
         // No LOFT_WS_ALLOWED_ORIGINS and no dev profile: not even the Vite dev origin is accepted.
         for (String origin : new String[] {"http://localhost:5173", "https://evil.example"}) {
@@ -151,7 +166,7 @@ class RealtimeWebSocketIT {
     }
 
     private WebSocketSession connectWithOrigin(String origin) throws Exception {
-        return RealtimeWebSocketITSupport.connectWithOrigin(port, origin);
+        return RealtimeWebSocketITSupport.connectWithOrigin(port, sessionCookie, origin);
     }
 
     private void sendPing(long clientSentAtMs) throws Exception {

@@ -1,6 +1,8 @@
 package dev.jeeklee.loft.api.error;
 
+import dev.jeeklee.loft.shared.exception.AbstractException;
 import dev.jeeklee.loft.shared.exception.CommonErrorCode;
+import dev.jeeklee.loft.shared.exception.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -11,10 +13,11 @@ import org.springframework.stereotype.Component;
 
 /**
  * Request denied by the security filter chain (authorization rule, CSRF failure): {@code 403
- * COM-403} as an {@link ErrorResponse} instead of Spring Security's empty 403.
+ * COM-403} as an {@link ErrorResponse} instead of Spring Security's empty 403. A filter that denies for a
+ * domain reason passes an {@link AbstractException} as the cause and its code is used instead (e.g. {@code
+ * IDN-004} from the identity onboarding guard).
  *
- * <p>M1 wires it in its {@code SecurityFilterChain}: {@code http.exceptionHandling(e ->
- * e.accessDeniedHandler(handler))}.
+ * <p>Wired by {@code identity.api.security.SecurityConfig}.
  */
 @Component
 @RequiredArgsConstructor
@@ -26,6 +29,9 @@ public class ErrorResponseAccessDeniedHandler implements AccessDeniedHandler {
     public void handle(
             HttpServletRequest request, HttpServletResponse response, AccessDeniedException accessDeniedException)
             throws IOException {
-        writer.write(response, CommonErrorCode.FORBIDDEN, accessDeniedException);
+        ErrorCode errorCode = accessDeniedException.getCause() instanceof AbstractException cause
+                ? cause.errorCode()
+                : CommonErrorCode.FORBIDDEN;
+        writer.write(response, errorCode, accessDeniedException);
     }
 }

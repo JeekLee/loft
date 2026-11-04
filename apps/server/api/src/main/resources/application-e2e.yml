@@ -1,0 +1,17 @@
+# End-to-end tests (Playwright, U8): the app on plain http with POST /api/dev/login enabled. Never active in
+# production.
+
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${LOFT_GOOGLE_CLIENT_ID:e2e-placeholder-client-id}
+            client-secret: ${LOFT_GOOGLE_CLIENT_SECRET:e2e-placeholder-client-secret}
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false

@@ -23,6 +23,7 @@ import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -30,6 +31,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,6 +40,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @WebMvcTest(controllers = GlobalExceptionHandlerTest.ThrowingController.class)
+// The handler itself is under test, not the security filter chain: the caller's identity comes from
+// @WithMockUser / @WithAnonymousUser (TestSecurityContextHolder), never from a filter.
+@AutoConfigureMockMvc(addFilters = false)
 // Nested test classes are skipped by component scanning (TestTypeExcludeFilter), so import them.
 @Import({GlobalExceptionHandlerTest.ThrowingController.class, GlobalExceptionHandlerTest.FixedClockConfig.class})
 class GlobalExceptionHandlerTest {
@@ -105,6 +111,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    @WithMockUser
     void accessDeniedExceptionIs403() throws Exception {
         mvc.perform(get("/test/denied"))
                 .andExpect(status().isForbidden())
@@ -112,6 +119,25 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.message").value(CommonErrorCode.FORBIDDEN.message()))
                 .andExpect(jsonPath("$.timestamp").value(FIXED_TIME));
         assertWarnWithoutStackTrace("COM-403");
+    }
+
+    /** Method security denying an anonymous caller means "log in", not "forbidden" (M0 final review). */
+    @Test
+    @WithAnonymousUser
+    void accessDeniedForAnonymousIs401() throws Exception {
+        mvc.perform(get("/test/denied"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("COM-401"))
+                .andExpect(jsonPath("$.message").value(CommonErrorCode.UNAUTHENTICATED.message()))
+                .andExpect(jsonPath("$.timestamp").value(FIXED_TIME));
+        assertWarnWithoutStackTrace("COM-401");
+    }
+
+    @Test
+    void accessDeniedWithoutAnyAuthenticationIs401() throws Exception {
+        mvc.perform(get("/test/denied"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("COM-401"));
     }
 
     @Test

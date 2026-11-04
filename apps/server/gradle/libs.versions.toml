@@ -33,8 +33,10 @@ spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-start
 spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
 spring-boot-starter-websocket = { module = "org.springframework.boot:spring-boot-starter-websocket" }
-# Exception types + entry point/handler interfaces only; no spring-security-config, so no filter chain yet (M1 adds the starter).
-spring-security-web = { module = "org.springframework.security:spring-security-web" }
+# M1: session-cookie security chain + Google OAuth2/OIDC login (identity BC); versions from the Spring Boot BOM.
+spring-boot-starter-security = { module = "org.springframework.boot:spring-boot-starter-security" }
+spring-boot-starter-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-oauth2-client" }
+spring-security-test = { module = "org.springframework.security:spring-security-test" }
 spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
 # HTTP sessions in PostgreSQL (loft.spring_session, Flyway V3) so logins survive a redeploy.
 spring-session-jdbc = { module = "org.springframework.session:spring-session-jdbc" }

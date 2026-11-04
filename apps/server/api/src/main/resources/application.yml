@@ -15,6 +15,18 @@ spring:
     properties:
       hibernate:
         default_schema: loft
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            # No defaults on purpose: a production launch without them fails at startup instead of
+            # serving a broken login. dev/e2e profiles and the integration tests use placeholders.
+            # Never commit or print the real values (they live in infra/.env.prod).
+            client-id: ${LOFT_GOOGLE_CLIENT_ID}
+            client-secret: ${LOFT_GOOGLE_CLIENT_SECRET}
+            scope: openid,email,profile
+            # Default redirect URI: {baseUrl}/login/oauth2/code/google.
   flyway:
     # Flyway is the only source of the schema. Flyway itself creates `loft` (listed in `schemas`)
     # before running migrations, so V1__baseline.sql's `create schema if not exists` is a no-op
@@ -30,6 +42,17 @@ spring:
       initialize-schema: never
       table-name: loft.spring_session
 
+server:
+  servlet:
+    session:
+      cookie:
+        # Honoured by both the servlet container and Spring Session's cookie serializer.
+        name: LOFT_SESSION
+        http-only: true
+        same-site: lax
+        # Production (no profile; behind https) is Secure. Only dev/e2e (plain http on localhost) turn it off.
+        secure: true
+
 management:
   endpoints:
     web:
@@ -44,3 +67,7 @@ loft:
     # Empty by default: any launch without LOFT_WS_ALLOWED_ORIGINS accepts same-origin only. The Vite
     # dev origin comes from the `dev` profile (application-dev.yml), never from this default.
     allowed-origins: ${LOFT_WS_ALLOWED_ORIGINS:}
+  identity:
+    admin-bootstrap:
+      # The Google email (verified) that becomes the first ADMIN. Empty = nobody. Set only in infra/.env.prod.
+      email: ${LOFT_ADMIN_BOOTSTRAP_EMAIL:}

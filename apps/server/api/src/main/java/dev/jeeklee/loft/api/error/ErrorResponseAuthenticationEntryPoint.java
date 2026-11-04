@@ -13,9 +13,8 @@ import org.springframework.stereotype.Component;
  * Unauthenticated request rejected by the security filter chain: {@code 401 COM-401} as an {@link
  * ErrorResponse}, never a redirect to the login page.
  *
- * <p>M1 wires it for the API in its {@code SecurityFilterChain}: {@code
- * http.exceptionHandling(e -> e.defaultAuthenticationEntryPointFor(entryPoint,
- * PathPatternRequestMatcher.withDefaults().matcher("/api/**")))}.
+ * <p>Wired by {@code identity.api.security.SecurityConfig} as the chain's only entry point (the SPA's
+ * screens are not served by Spring, so no request ever wants a login-page redirect).
  */
 @Component
 @RequiredArgsConstructor

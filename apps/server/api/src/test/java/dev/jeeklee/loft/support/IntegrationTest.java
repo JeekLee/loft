@@ -21,7 +21,14 @@ import org.springframework.context.annotation.Import;
 @Documented
 // classes is explicit: LoftApplication lives in dev.jeeklee.loft.api, so tests in other packages
 // (e.g. dev.jeeklee.loft.<bc>) would not find it by the upward package search.
-@SpringBootTest(classes = LoftApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// Google client placeholders: production has no defaults (fails fast), tests never talk to Google.
+@SpringBootTest(
+        classes = LoftApplication.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "spring.security.oauth2.client.registration.google.client-id=test-client-id",
+            "spring.security.oauth2.client.registration.google.client-secret=test-client-secret"
+        })
 @Tag("integration")
 @Import({TestContainersConfig.class, DatabaseCleaner.class})
 @ExtendWith(DatabaseCleaner.AfterEachExtension.class)
