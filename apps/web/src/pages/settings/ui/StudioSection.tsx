@@ -9,11 +9,20 @@ import { formatStudioTime } from "@/shared/lib/studio";
 /**
  * Settings "작업실" (M4 user-visible defaults): no studio → the application form, a pending application →
  * "검토 중", an allocated studio → its name, 위치, rename, lock and return. No application withdrawal (R8).
+ * A stale-state message (the studio went or came meanwhile) is held here, because the refetch it triggers may
+ * replace the panel or form that got it (final review M16).
  */
 export function StudioSection() {
   const { t } = useTranslation();
   const { data, isError } = useMyStudio();
   const [returned, setReturned] = useState(false);
+  const [stale, setStale] = useState<string | null>(null);
+  const staleMessage =
+    stale === null ? null : (
+      <p role="alert" className="text-sm text-danger">
+        {stale}
+      </p>
+    );
 
   if (data === undefined) {
     return isError ? (
@@ -26,11 +35,17 @@ export function StudioSection() {
   }
 
   if (data.studio !== null) {
-    return <StudioOwnerPanel studio={data.studio} onReturned={() => setReturned(true)} />;
+    return (
+      <div className="flex flex-col gap-4">
+        {staleMessage}
+        <StudioOwnerPanel studio={data.studio} onReturned={() => setReturned(true)} onStale={setStale} />
+      </div>
+    );
   }
 
   return (
     <div className="flex flex-col gap-4">
+      {staleMessage}
       <p role="status" className="text-sm text-live empty:hidden">
         {returned ? t("studio.owner.giveBack.done") : null}
       </p>
@@ -43,7 +58,7 @@ export function StudioSection() {
           </p>
         </div>
       ) : (
-        <StudioApplicationForm />
+        <StudioApplicationForm onStale={setStale} />
       )}
     </div>
   );

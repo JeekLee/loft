@@ -51,7 +51,7 @@ function renderApp(path: string, { viewer = mockViewers.onboarded(), ...studio }
       <RouterProvider router={router} />
     </Providers>,
   );
-  return { router, studio: studioMock };
+  return { router, studio: studioMock, queryClient };
 }
 
 const type = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } });
@@ -166,6 +166,18 @@ describe("settings: 작업실", () => {
     ]);
   });
 
+  it("owner: the lock password does not stay in the mutation cache after it was saved", async () => {
+    const { queryClient } = renderApp("/settings", { studio: { name: "방", floor: 2, slot: 1 } });
+    const section = await studioSection();
+    type(await within(section).findByLabelText(t("studio.owner.lock.password")), "쉿-비밀-7319");
+    fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.lock.set") }));
+    expect(await within(section).findByText(t("studio.owner.lock.lockedDone"))).toBeTruthy();
+
+    const variables = () => queryClient.getMutationCache().getAll().map((mutation) => mutation.state.variables);
+    await waitFor(() => expect(variables()).not.toContain("쉿-비밀-7319"));
+    expect(within(section).getByText(t("studio.owner.lock.lockedDone"))).toBeTruthy(); // the message stays
+  });
+
   it("owner: return asks first; cancel keeps it, confirm returns it and shows the form again", async () => {
     renderApp("/settings", { studio: { name: "방", floor: 2, slot: 4 } });
     const section = await studioSection();
@@ -195,6 +207,42 @@ describe("settings: 작업실", () => {
 
     expect((await within(section).findByRole("alert")).textContent).toBe(t("studio.error.notOwner"));
     await waitFor(() => expect(requests.filter((r) => r === "GET /api/me/studio").length).toBeGreaterThan(1));
+  });
+  it("owner: a stale-state message outlives the panel its refetch removes (the studio was revoked)", async () => {
+    renderApp("/settings", { studio: { name: "방", floor: 2, slot: 1 } });
+    const section = await studioSection();
+    const rename = await within(section).findByRole("textbox", { name: t("studio.owner.rename.label") });
+    server.use(
+      mockErrorResponse("put", "/api/me/studio/name", 403, "STU-012"),
+      http.get("*/api/me/studio", () => HttpResponse.json({ studio: null, application: null, notices: [] })),
+    );
+    type(rename, "새 이름");
+    fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.rename.submit") }));
+
+    // The refetch says "no studio": the owner panel goes, the form comes, and the reason stays.
+    expect(await within(section).findByRole("button", { name: t("studio.apply.submit") })).toBeTruthy();
+    expect(within(section).getByRole("alert").textContent).toBe(t("studio.error.notOwner"));
+  });
+
+  it("applicant: a stale-state message outlives the form its refetch removes (a studio arrived meanwhile)", async () => {
+    renderApp("/settings");
+    const section = await studioSection();
+    const name = await within(section).findByRole("textbox", { name: t("studio.apply.name") });
+    server.use(
+      mockErrorResponse("post", "/api/studio-applications", 409, "STU-008"),
+      http.get("*/api/me/studio", () =>
+        HttpResponse.json({
+          studio: { id: "s-1", name: "이미 받은 방", intro: "", floor: 2, slot: 3, locked: false },
+          application: null,
+          notices: [],
+        }),
+      ),
+    );
+    type(name, "밤 작업실");
+    fireEvent.click(within(section).getByRole("button", { name: t("studio.apply.submit") }));
+
+    expect(await within(section).findByText("이미 받은 방")).toBeTruthy();
+    expect(within(section).getByRole("alert").textContent).toBe(t("studio.error.alreadyHas"));
   });
 });
 
@@ -389,13 +437,60 @@ describe("/admin", () => {
     const panel = await screen.findByRole("tabpanel");
     expect(await within(panel).findByText(t("admin.reports.item", { reporter: "솔#0001", target: "별#0002" }))).toBeTruthy();
     expect(within(panel).getByText("도배해요")).toBeTruthy();
-    expect(within(panel).getByText(t("admin.reports.reason", { reason: t("admin.reports.reasons.SPAM") }))).toBeTruthy();
+    expect(within(panel).getByText(t("admin.reports.reason", { reason: t("report.reasons.SPAM") }))).toBeTruthy();
     expect(within(panel).queryByText(t("admin.reports.placeholder"))).toBeNull();
     // Deleted accounts (generated type: names nullable): the target falls back to the nickname captured at report time.
     expect(
       within(panel).getByText(t("admin.reports.item", { reporter: t("admin.deletedUser"), target: `${t("admin.deletedUser")} (옛이름#0003)` })),
     ).toBeTruthy();
-    expect(within(panel).getByText(t("admin.reports.reason", { reason: t("admin.reports.reasons.HARASSMENT") }))).toBeTruthy();
+    expect(within(panel).getByText(t("admin.reports.reason", { reason: t("report.reasons.HARASSMENT") }))).toBeTruthy();
+  });
+
+  it("reports tab: a failed 더 보기 says so and can be tried again", async () => {
+    const report = (id: string) => ({
+      id,
+      reporterId: "a",
+      reporterName: "솔#0001",
+      targetId: "b",
+      targetName: `별${id}#0002`,
+      reason: "SPAM" as const,
+      detail: null,
+      context: { capturedAt: "2026-11-05T00:00:00Z", floorId: "2", reporterPosition: null, targetNickname: null, targetPosition: null },
+      createdAt: "2026-11-05T00:00:00Z",
+    });
+    renderApp("/admin", { viewer: admin, reports: [report("1")] });
+    let failNext = true;
+    server.use(
+      http.get("*/api/admin/reports", ({ request }) => {
+        if (new URL(request.url).searchParams.get("cursor") === null) {
+          return HttpResponse.json({ items: [report("1")], nextCursor: "1" });
+        }
+        if (failNext) return HttpResponse.json({ code: "COM-500", message: "x", timestamp: "2026-11-05T00:00:00Z" }, { status: 500 });
+        return HttpResponse.json({ items: [report("2")], nextCursor: null });
+      }),
+    );
+    fireEvent.click(await screen.findByRole("tab", { name: t("admin.tabs.reports") }));
+    const panel = await screen.findByRole("tabpanel");
+    fireEvent.click(await within(panel).findByRole("button", { name: t("admin.reports.more") }));
+
+    expect((await within(panel).findByRole("alert")).textContent).toBe(t("admin.loadFailed"));
+    expect(within(panel).getByText(t("admin.reports.item", { reporter: "솔#0001", target: "별1#0002" }))).toBeTruthy();
+
+    failNext = false;
+    fireEvent.click(within(panel).getByRole("button", { name: t("admin.reports.more") }));
+    expect(await within(panel).findByText(t("admin.reports.item", { reporter: "솔#0001", target: "별2#0002" }))).toBeTruthy();
+    expect(within(panel).queryByRole("alert")).toBeNull();
+  });
+
+  it("only the selected tab points at the panel that exists (aria-controls)", async () => {
+    renderApp("/admin", { viewer: admin });
+    const tabs = await screen.findAllByRole("tab");
+    const panel = screen.getByRole("tabpanel");
+    for (const tab of tabs) {
+      const controls = tab.getAttribute("aria-controls");
+      if (tab.getAttribute("aria-selected") === "true") expect(controls).toBe(panel.id);
+      else expect(controls).toBeNull();
+    }
   });
 
   it("tabs move with the arrow keys", async () => {

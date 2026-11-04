@@ -490,13 +490,7 @@
       "empty": "들어온 신고가 없어요.",
       "item": "{{reporter}} → {{target}}",
       "reason": "사유 {{reason}}",
-      "more": "더 보기",
-      "reasons": {
-        "HARASSMENT": "괴롭힘·욕설",
-        "SEXUAL": "성적인 내용",
-        "SPAM": "스팸·광고",
-        "OTHER": "기타"
-      }
+      "more": "더 보기"
     }
   },
   "voice": {

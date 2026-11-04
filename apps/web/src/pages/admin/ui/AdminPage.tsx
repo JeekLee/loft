@@ -77,7 +77,8 @@ export function AdminPage() {
                 role="tab"
                 id={tabId(name)}
                 aria-selected={selected}
-                aria-controls={panelId(name)}
+                // Only the selected tab's panel is rendered (final review M18).
+                aria-controls={selected ? panelId(name) : undefined}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setTab(name)}
                 className={`-mb-px min-h-10 border-b-2 px-4 text-sm transition-colors ${
