@@ -217,31 +217,73 @@ uv run loft-art render-map ../../maps/hall-1f.tmj /tmp/hall.png --scale 3 [--deb
 `render-map` writes only the given PNG: tile layers, then `props` (rugs, then
 wall-mounted pieces, then the rest y-sorted by bottom edge). Lights are engine
 glow, drawn only as `--debug` markers with collision, spawn, door, seat and the
-other object rectangles.
+other object rectangles. Plain renders are byte-stable; **`--debug` renders are
+not** (the labels use Pillow's bundled default font, which can differ between
+Pillow builds), so never commit or byte-compare a debug render.
 
-Map conventions (the validator enforces them; rules live in
-`loft_art/maps/validate.py`, one `@rule` function each):
+### Walk model (binding contract for every map consumer)
+
+The server's collision grid and the web client's pathfinding MUST compute
+exactly this, from the `collision` object layer only (never from tileset
+`collides` flags):
+
+- Map pixels; a cell `(cx, cy)` covers `[32cx, 32cx+32) × [32cy, 32cy+32)`, its
+  **centre** is `(32cx+16, 32cy+16)`.
+- A collision rectangle with Tiled `x, y, width, height` is the half-open
+  region `R = [x, x+width) × [y, y+height)` (left/top edge inclusive,
+  right/bottom edge exclusive).
+- A cell is **blocked** iff its centre lies in some `R`, or it is outside the
+  map. Otherwise it is walkable.
+- A **step** between two 4-adjacent walkable cells `a`, `b` is **blocked** iff
+  the closed segment from `centre(a)` to `centre(b)` intersects some `R`. For a
+  horizontal step at row centre `y = c` from `x = p` to `x = q` (`p < q`):
+  blocked iff `y ≤ c < y+height` and `x < q` and `x+width > p` (vertical steps
+  likewise with the axes swapped). This is how a thin wall (the studio's 8-px
+  glass strip) blocks crossing without blocking the cells on either side.
+- Diagonal moves are not steps; movement is 4-neighbour.
+
+`loft-art build` writes a **conformance vector** per map,
+`maps/conformance/<map>.walk.json` (generated, never hand-edited; `build
+--check` fails when a map changes without it): the `collision` rects as read,
+the grid as `rows` (`#` blocked, `.` walkable), `blockedCells` `[x, y]`, and
+`blockedSteps` `[[x, y], [x2, y2]]` between two walkable cells (each step once,
+toward the right or down neighbour). A loader asserts it derives the same
+cells and steps from the `.tmj`.
+
+### Map conventions
+
+The validator enforces these; rules live in `loft_art/maps/validate.py`, one
+`@rule` function each.
 
 - 32-px orthogonal maps; tilesets are external `tilesets/<name>.tsj`
   (`interior` firstgid 1, `fixtures` 33, `lpbar` 56, `studio` 83).
 - Tile layers `floor`, `walls` (and `glass` in the studio); the `props` object
   layer holds tile objects only, at their sprite size, anchored bottom-left.
+  Tile objects take their properties from the tileset, except `slot` (int 1–4)
+  on `studio-door-*` sprites.
 - Every other object layer is named after its object `type`: `spawn`,
   `collision`, `door`, `elevator`, `board`, `nowPlaying`, `booth`, `seat`,
   `light`, `floorLabel`, `nameplate`.
 - `collision` rectangles are explicit and complete: they cover every drawn
   pixel of a colliding wall tile (the glass wall gets an 8-px strip) and the
   footprint of every colliding prop.
-- Walk model: a cell is blocked when its centre is inside a collision rect; a
-  4-neighbour step is blocked when the segment between the two centres crosses
-  a rect (so a thin wall blocks crossing without blocking its cells).
 - `door` = rectangle over the walkable approach cell(s) in front of the door,
   `target` ∈ `elevator` | `exit` | `studio:<1-4>` | `public-studio:<1|2>`
-  (`exit` = leave the studio back to where you came from).
+  (`exit` = leave the studio back to where you came from). Studio doors also
+  carry `slot` (int) equal to the target's slot.
+- Studio slots (floor template): the door sprite in `props`, the `door` rect
+  and the `nameplate` each carry `slot` 1–4, once per slot, so the engine pairs
+  them by slot (swap the sprite's GID for the door state, draw the name in the
+  plate) without matching positions.
 - `seat` = point (or ≤ 1-tile rect) on the furniture cell, `facing`
-  (`up|down|left|right`), optional `group`; it needs a walkable 4-neighbour.
-- `light` = point with `color` (`#AARRGGBB`), `radius` (px, 0 < r ≤ 512) and
-  `intensity` (0 < i ≤ 1).
-- `nameplate` carries `slot` (int, 1–4). Every spawn reaches every door
-  approach and a neighbour of every seat. Per-map requirements and sizes
-  (hall 12×7, floor template 15×7, studio 8×7) are in `REQUIREMENTS`/`SIZES`.
+  (`up|down|left|right`), optional non-empty `group`; it needs a walkable
+  4-neighbour.
+- `light` = point inside the map with `color` (`#AARRGGBB`), `radius` (px,
+  0 < r ≤ 512) and `intensity` (0 < i ≤ 1).
+- Every spawn reaches every door approach and a neighbour of every seat.
+- Every map needs an entry in `MAP_SPECS` (an unknown file stem fails
+  `map-spec`): its required objects and doors, studio slots, and size as
+  inclusive tile ranges. The design says the hall is "12×7 안팎" (about 12×7),
+  so the hall allows 11–13 × 6–8; the floor template (builder's call) gets
+  14–16 × 5–8; the studio is exactly 8×7 as the design fixes it. The committed
+  maps are 12×7, 15×7 and 8×7.

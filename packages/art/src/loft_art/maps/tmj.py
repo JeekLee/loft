@@ -51,14 +51,20 @@ class Tile:
         return _tile_image(self.image_path, self.cell)
 
 
-_IMAGES: dict[Path, Image.Image] = {}
+# Decoded tileset images, keyed by (path, mtime_ns, size): a file rewritten in a
+# long-lived process (e.g. `build` then `render-map` in one test run) is re-read.
+_IMAGES: dict[tuple[Path, int, int], Image.Image] = {}
 
 
 def _load_image(path: Path) -> Image.Image:
-    if path not in _IMAGES:
+    st = path.stat()
+    key = (path, st.st_mtime_ns, st.st_size)
+    if key not in _IMAGES:
+        for old in [k for k in _IMAGES if k[0] == path]:
+            del _IMAGES[old]
         with Image.open(path) as im:
-            _IMAGES[path] = im.convert("RGBA")
-    return _IMAGES[path]
+            _IMAGES[key] = im.convert("RGBA")
+    return _IMAGES[key]
 
 
 def _tile_image(path: Path, cell: tuple[int, int, int, int] | None) -> Image.Image:
