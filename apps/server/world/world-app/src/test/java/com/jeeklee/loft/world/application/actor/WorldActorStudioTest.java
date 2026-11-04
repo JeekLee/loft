@@ -659,6 +659,57 @@ class WorldActorStudioTest extends WorldActorTestBase {
         assertThat(latestAudible(2)).isEmpty();
     }
 
+    @Test
+    void a_close_drops_the_room_hearing_and_the_corridor_rule_takes_over_at_the_door() {
+        // Final review M12 (S4 N1): voice inside a room depends on the room's hearing, so a close must end it.
+        load(studio("s2", 2, 2, user(1)));
+        join(1, "a");
+        ride(1, "a", FLOOR_2);
+        join(2, "b");
+        ride(2, "b", FLOOR_2);
+        join(3, "c");
+        ride(3, "c", FLOOR_2); // stays in the corridor, within reach of door 2
+        enter(1, "a", "s2");
+        enter(2, "b", "s2");
+        cycleHearing();
+        assertThat(latestAudible(1)).isEqualTo(Set.of(user(2)));
+        assertThat(lastSet(1).sameRoom()).isEqualTo(Set.of(user(2)));
+        assertThat(latestAudible(3)).isEmpty();
+
+        actor.tell(new WorldCommand.StudioClosed("s2"));
+        cycleHearing();
+
+        // Everyone stands on the door cell next to 3: the corridor's distance rule, no "same room" any more.
+        assertThat(latestAudible(1)).isEqualTo(Set.of(user(2), user(3)));
+        assertThat(latestAudible(2)).isEqualTo(Set.of(user(1), user(3)));
+        assertThat(latestAudible(3)).isEqualTo(Set.of(user(1), user(2)));
+        assertThat(lastSet(1).sameRoom()).isEmpty();
+        assertThat(lastSet(3).sameRoom()).isEmpty();
+    }
+
+    @Test
+    void someone_in_the_grace_inside_a_room_is_heard_by_nobody_until_they_reconnect() {
+        // Final review M12 (S4 N1): a closed socket leaves every pair at once (R19), in a room too.
+        load(publicStudio(2));
+        join(1, "a");
+        enter(1, "a", "public-2");
+        join(2, "b");
+        enter(2, "b", "public-2");
+        cycleHearing();
+        assertThat(latestAudible(1)).isEqualTo(Set.of(user(2)));
+
+        actor.tell(new WorldCommand.Disconnect(user(2), conn("b")));
+        cycleHearing();
+        assertThat(latestAudible(1)).isEmpty();
+        assertThat(actor.roomMembership().roomOf(user(2))).contains(PUBLIC_2); // still counted inside
+
+        join(2, "b2"); // back within the grace: in the room again, heard again
+        cycleHearing();
+        assertThat(latestAudible(1)).isEqualTo(Set.of(user(2)));
+        assertThat(latestAudible(2)).isEqualTo(Set.of(user(1)));
+        assertThat(lastSet(2).sameRoom()).isEqualTo(Set.of(user(1)));
+    }
+
     private void cycleHearing() {
         advance(settings.tickPeriod().multipliedBy(settings.audibleEveryTicks()));
     }

@@ -21,6 +21,7 @@ import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -238,19 +239,33 @@ class StudioRealtimeIT {
         StudioTestClient sol = StudioTestClient.connect(port, http().devLogin("sol@example.com", "솔라"));
         clients.add(sol);
         sol.join();
+        // The actor keeps floors across tests (LoadDirectory only adds them), and only this test makes floor 3: if
+        // another test in this context ever does, this precondition says so instead of passing on a stale floor.
+        sol.listFloors();
+        assertThat(sol.next(ServerMessage::hasFloorList).getFloorList().getFloorsList())
+                .extracting(FloorSummary::getFloorId)
+                .as("floor 3 must not exist before the fifth approval")
+                .doesNotContain("3");
         for (int i = 1; i <= 4; i++) {
             approve(new MemberId(UUID.randomUUID().toString()), "작업실 " + i);
         }
-        Thread.sleep(1500); // past the FloorsChanged hint period, so the next hint is about the fifth
-        sol.drain();
 
         AllocatedStudio fifth = approve(new MemberId(UUID.randomUUID().toString()), "작업실 5");
 
+        // No sleep (S5 M3): hints from the first four may come first, but FloorAdded always raises one more within
+        // the hint period, so following hints until the list shows floor 3 ends, and floor 3 comes only from it.
         assertThat(fifth.location().floor().value()).isEqualTo(3);
-        ServerMessage hint = sol.next(ServerMessage::hasFloorsChanged);
-        assertThat(hint.getSeq()).isZero();
-        sol.listFloors();
-        FloorSummary floorThree = floor(sol.next(ServerMessage::hasFloorList), "3");
+        Optional<FloorSummary> listed = Optional.empty();
+        for (int hints = 0; listed.isEmpty(); hints++) {
+            assertThat(hints).as("FloorsChanged hints before floor 3 is listed").isLessThan(6);
+            ServerMessage hint = sol.next(ServerMessage::hasFloorsChanged);
+            assertThat(hint.getSeq()).isZero();
+            sol.listFloors();
+            listed = sol.next(ServerMessage::hasFloorList).getFloorList().getFloorsList().stream()
+                    .filter(f -> f.getFloorId().equals("3"))
+                    .findFirst();
+        }
+        FloorSummary floorThree = listed.orElseThrow();
         assertThat(floorThree.getNumber()).isEqualTo(3);
         assertThat(floorThree.getSlotsList())
                 .extracting(StudioSlot::getState)
