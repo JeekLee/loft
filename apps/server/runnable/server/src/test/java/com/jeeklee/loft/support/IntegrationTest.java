@@ -30,6 +30,6 @@ import org.springframework.context.annotation.Import;
             "spring.security.oauth2.client.registration.google.client-secret=test-client-secret"
         })
 @Tag("integration")
-@Import({TestContainersConfig.class, DatabaseCleaner.class})
+@Import({TestContainersConfig.class, DatabaseCleaner.class, CommittedEventRecorder.class})
 @ExtendWith(DatabaseCleaner.AfterEachExtension.class)
 public @interface IntegrationTest {}
