@@ -1,6 +1,8 @@
 # Local development infrastructure.
 # Usage: cp infra/.env.example infra/.env
 #        docker compose -f infra/compose.dev.yml --env-file infra/.env up -d
+# Every port binds to 127.0.0.1: this host also runs production (ADR-0008), and the dev
+# password is a placeholder.
 name: loft-dev
 
 services:
@@ -11,7 +13,7 @@ services:
       POSTGRES_USER: ${LOFT_DB_USER:?set LOFT_DB_USER in infra/.env}
       POSTGRES_PASSWORD: ${LOFT_DB_PASSWORD:?set LOFT_DB_PASSWORD in infra/.env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -27,9 +29,9 @@ services:
     environment:
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in infra/.env}: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in infra/.env}"
     ports:
-      - "7880:7880"
-      - "7881:7881"
-      - "7882:7882/udp"
+      - "127.0.0.1:7880:7880"
+      - "127.0.0.1:7881:7881"
+      - "127.0.0.1:7882:7882/udp"
     volumes:
       - ./livekit.dev.yaml:/etc/livekit.yaml:ro
     restart: unless-stopped

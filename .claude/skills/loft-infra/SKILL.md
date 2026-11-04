@@ -11,7 +11,7 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
 
 ## 경로와 명령: 로컬 개발
 
-- `infra/compose.dev.yml` — 로컬용 `postgres:17`(5432, 볼륨), `livekit/livekit-server` `--dev` 모드(7880/7881, `infra/livekit.dev.yaml` 마운트).
+- `infra/compose.dev.yml` — 로컬용 `postgres:17`(5432, 볼륨), `livekit/livekit-server` `--dev` 모드(7880/7881/7882udp, `infra/livekit.dev.yaml` 마운트). 포트는 모두 `127.0.0.1` 에만 바인드한다(이 호스트가 운영도 돌린다, ADR-0008).
 - `infra/.env.example` — 자리표시자만(`LOFT_DB_URL`, `LOFT_DB_USER`, `LOFT_DB_PASSWORD`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`). 실제 값은 `infra/.env`(gitignore).
 - 로컬 실행 (루트에서):
   - `cp infra/.env.example infra/.env`
