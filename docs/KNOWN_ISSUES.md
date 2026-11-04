@@ -93,12 +93,13 @@
 
 ### KI-009: 멈춘 클라이언트 격리는 단위 수준에서만 증명했다 (M2)
 
-- 상태: Open
+- 상태: Resolved (M3 V8, `StalledSocketIT.aStalledTcpClientDoesNotDelayOthersAndIsClosedWith4500`)
 - 영역: realtime
-- 근거 파일: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/api/realtime/WorldResyncWiringTest.java`, `WorldOutboundTest.java`, `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/WorldOutbound.java`
-- 증상: "느린 클라이언트 하나가 액터나 다른 사람의 전송을 막지 않는다"(M2 Review Focus 4)를 진짜 TCP 소켓으로 보여 주는 IT 가 없다.
-- 원인: 읽지 않는 클라이언트는 OS 소켓 버퍼(수백 KB)에 가려 IT 시간 안에 쓰기가 막히지 않는다(W3·W5). 그래서 쓰기가 래치에서 멈추는 가짜 소켓 + 진짜 액터·런타임·`world-out` 풀·`WorldOutbound`·`WorldGateway` 로 증명한다. 운영 경로는 같은 코드에 `RealtimeConnections::send` 만 다르다. 부하 스모크(`docs/load-smoke.md`)는 빠른 클라이언트 50명만 본다.
-- 피하는 법: 송신 경로(`WorldOutbound`, `RealtimeConnections.send`, 데코레이터 한도)를 바꾸면 `WorldResyncWiringTest` 의 세 검사(빠른 소켓 연속 수신, 멈춘 소켓의 큐 ≤ resync-depth 후 스냅샷 재수화, 쓰기 스레드 이름 `world-out-*`)가 그대로 의미 있는지 본다. 액터나 틱 스레드에서 `send` 를 부르지 않는다(R19).
+- 근거 파일: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/api/realtime/StalledSocketIT.java`, `WorldResyncWiringTest.java`, `WorldOutboundTest.java`, `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/WorldOutbound.java`
+- 증상: "느린 클라이언트 하나가 액터나 다른 사람의 전송을 막지 않는다"(M2 Review Focus 4)를 진짜 TCP 소켓으로 보여 주는 IT 가 없었다.
+- 원인: 읽지 않는 클라이언트는 OS 소켓 버퍼에 가려 IT 시간 안에 쓰기가 막히지 않는다(W3·W5). 루프백에서 Linux 는 서버 송신 버퍼를 4MB 까지 자동으로 키운다(받는 쪽 버퍼만 줄여서는 60초 동안 막히지 않았다).
+- 해결: `StalledSocketIT` 가 raw `java.net.Socket`(수신 버퍼 1KB, 핸드셰이크를 직접 함)으로 입장한 뒤 읽기를 멈추고, 자기 IT 컨텍스트에서만 Tomcat `socket.txBufSize=4096`(SO_SNDBUF 고정 → 자동 조정 꺼짐)으로 서버 송신 버퍼를 묶는다. 멈춘 소켓이 `ListFloors` 를 40/s 보내 직접 응답(`WLD-004`, 버리지 않음)을 쌓으면 몇 초 안에 `world-out` 쓰기가 컨테이너 안에서 막히고 큐 깊이가 `resync-depth` 를 넘는다(멈춤의 증거). 그동안 같은 층의 건강한 두 클라이언트는 걸음마다 PositionsBatch 를 1초 안에(실측 최악 50ms) 받고, 큐가 `close-depth` 를 넘으면 `RealtimeConnections.close(…, 4500)` 로 닫히고 유예 뒤 `PresenceLeft(DISCONNECTED)`. 남은 차이: 읽지 않는 클라이언트에게는 4500 **닫기 프레임이 닿을 수 없다**(창이 가득 참). Tomcat 은 닫기 프레임 쓰기에 실패하면 연결을 끊고(클라이언트는 reset/EOF 를 본다), 서버 쪽 상태는 4500 이다. 브라우저는 이를 1006 으로 보고 보통 백오프로 재연결한다.
+- 피하는 법: 송신 경로(`WorldOutbound`, `RealtimeConnections.send`, 데코레이터 한도, Tomcat 송신 시간 제한)를 바꾸면 `StalledSocketIT` 와 `WorldResyncWiringTest` 의 세 검사(빠른 소켓 연속 수신, 멈춘 소켓의 큐 ≤ resync-depth 후 스냅샷 재수화, 쓰기 스레드 이름 `world-out-*`)를 함께 돌린다. 액터나 틱 스레드에서 `send` 를 부르지 않는다(R19). "멈춘 클라이언트가 4500 프레임을 받는다"를 기대하는 테스트를 쓰지 않는다.
 
 ### KI-010: 타일 텍스처 404 는 맵 오류 화면으로 가지 않는다 (M2)
 
