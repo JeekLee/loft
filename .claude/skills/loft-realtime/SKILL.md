@@ -25,7 +25,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 ## 이벤트와 순번
 
 - 모든 서버→클라이언트 이벤트는 범위(월드 또는 작업실)별 **단조 증가 `seq`** 를 가진다. 클라이언트는 빈 번호나 역전을 발견하면 **스냅샷을 다시 받는다**. 재연결도 이벤트 재생이 아니라 스냅샷 재수화로 처리한다. `[pfplay-web·platform: seq 없음, 순서 역전]`
-  - 직접 응답(`Pong`, `Error`, `Snapshot`, `FloorChanged`, `FloorList`, `PositionCorrection`)은 `seq = 0`, 브로드캐스트 이벤트는 `seq ≥ 1`. **예외: `ChatBubble`·`Emote` 는 층 방송이지만 `seq = 0`**(M3 Ruling R3, `FloorEvent.sequenced() == false`): 보낸 사람과 차단 쌍인 사람을 빼고 보내므로(`FloorBroadcast.excluded`, `recipients` 에 이미 빠져 있음) 순번이 있으면 빈 번호가 생긴다. 상태가 아니라 스냅샷과 무관하다. 스냅샷은 본문 `Snapshot.seq` 를 기준점으로 담고, 층 브로드캐스트는 보낸 사람을 포함해 그 층의 입장한 모든 연결로 간다(ADR-0004, `server.proto` 주석). 클라이언트는 `seq = 0` 을 순번 검사에서 제외한다. (`docs/adr/0004-protobuf-websocket-protocol.md`)
+  - 직접 응답(`Pong`, `Error`, `Snapshot`, `FloorChanged`, `FloorList`, `PositionCorrection`)과 듣는 사람별 직접 메시지 `VoiceAudibleSet`(M3, 40번, 전체 집합 + `version`: 서버는 월드 전체에서 단조 증가하는 번호를 쓰고, 클라이언트는 연결·`JoinWorld`·층 이동마다 마지막 적용 번호를 0 으로 되돌린 뒤 `version ≤ 마지막 적용` 을 버림)은 `seq = 0`, 브로드캐스트 이벤트는 `seq ≥ 1`. **예외: `ChatBubble`·`Emote` 는 층 방송이지만 `seq = 0`**(M3 Ruling R3, `FloorEvent.sequenced() == false`): 보낸 사람과 차단 쌍인 사람을 빼고 보내므로(`FloorBroadcast.excluded`, `recipients` 에 이미 빠져 있음) 순번이 있으면 빈 번호가 생긴다. 상태가 아니라 스냅샷과 무관하다. 스냅샷은 본문 `Snapshot.seq` 를 기준점으로 담고, 층 브로드캐스트는 보낸 사람을 포함해 그 층의 입장한 모든 연결로 간다(ADR-0004, `server.proto` 주석). 클라이언트는 `seq = 0` 을 순번 검사에서 제외한다. (`docs/adr/0004-protobuf-websocket-protocol.md`)
 - 상태 전이는 **하나의 이벤트**로 보낸다. 예: 분양 회수는 `StudioRevoked(studioId, prevOwner, reason)` 하나로 보내고, 큐 비우기·잠금 해제·주인 제거를 별도 이벤트로 쪼개지 않는다. 클라이언트가 중간 상태를 보지 않게 한다. `[pfplay-platform: EXIT + 등급 변경 분리 문제]`
 - 아웃박스는 첫 버전에서 쓰지 않는다. 이유: 단일 프로세스 안에서 직접 전달하고, 유실은 `seq` + 스냅샷으로 복구하며, 프로세스가 죽으면 모든 연결이 끊겨 어차피 재수화한다. pfplay 의 유실은 인스턴스 간 Redis pub/sub 과 키 만료에서 왔다. 다중 인스턴스로 가면 다시 검토한다. (`docs/adr/0003-no-outbox-in-v1.md`)
 - **정확성은 주기 점검으로 보장한다**: 액터가 주기적으로 불변식(유예가 지난 끊긴 세션, 끝났는데 진행 중인 재생, 정원 초과, 분양 DB 상태와 메모리 상태의 불일치)을 검사하고 고친다. 판정은 클라이언트 신호가 아니라 실제 살아 있는 WebSocket 세션 기준이다. `[pfplay-platform ADR-008/009, 재생 11시간 정지 사례]`
@@ -34,7 +34,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 ## 프로토콜
 
 - 메시지는 `packages/protocol` 의 Protobuf 하나가 출처다. 클라이언트↔서버 봉투 하나에 `oneof` 로 종류를 나눈다. 하위 호환을 깨는 변경 금지(필드 번호 재사용 금지, `reserved`). enum 이나 타입을 손으로 복제하지 않는다. `[pfplay-web TD-006]`
-  - 봉투: `loft.v1.ClientMessage`(`oneof body`), `loft.v1.ServerMessage`(`seq`, `scope`, `oneof body`). 정의 파일: `packages/protocol/proto/loft/v1/{common,world,client,server}.proto`.
+  - 봉투: `loft.v1.ClientMessage`(`oneof body`), `loft.v1.ServerMessage`(`seq`, `scope`, `oneof body`). 정의 파일: `packages/protocol/proto/loft/v1/{common,world,client,server,studio,voice}.proto`.
   - 생성물: Java `com.jeeklee.loft.protocol.v1.*`(`apps/server/protocol` 모듈에서 생성, `runnable:server` 의 실시간 어댑터만 사용), TS `@loft/protocol`(`ClientMessageSchema`, `ServerMessageSchema`, `create`, `toBinary`, `fromBinary`). 생성물을 손으로 고치지 않는다.
   - 메시지 종류를 지울 때는 필드를 `reserved` 로 남긴다. buf breaking 검사(`FILE`)가 PR 에서 `main` 대비 확인한다(CI `protocol` 잡). CI 를 모든 마일스톤(M6) 이후까지 꺼 둔 동안(TD-002)은 이 검사가 돌지 않으므로 리뷰에서 `reserved` 를 확인한다.
 - 전송: 경로 `/ws`, **바이너리 프레임**만. 서버는 깨진 바이너리 프레임이나 텍스트 프레임을 받아도 연결을 끊지 않고 `Error{code="COM-400"}` 를 `seq = 0` 으로 응답한다. 클라이언트는 디코딩할 수 없거나 알 수 없는 `ServerMessage` 를 받으면 죽지 않고 `recordClientEvent("message_decode_failed")` 후 무시한다.
@@ -66,7 +66,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 
 | 무엇 | 경로·명령 |
 |---|---|
-| proto 정의 | `packages/protocol/proto/loft/v1/{common,world,client,server}.proto` |
+| proto 정의 | `packages/protocol/proto/loft/v1/{common,world,client,server,studio,voice}.proto` |
 | buf 설정 | `packages/protocol/buf.yaml`(lint `STANDARD`, breaking `FILE`), `buf.gen.yaml` |
 | TS 코드 생성 | `pnpm --filter @loft/protocol generate` |
 | 프로토콜 테스트 / lint | `pnpm --filter @loft/protocol test`, `pnpm --filter @loft/protocol lint` (`buf lint`) |

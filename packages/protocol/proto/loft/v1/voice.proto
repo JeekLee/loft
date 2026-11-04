@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package loft.v1;
+
+option java_multiple_files = true;
+option java_package = "com.jeeklee.loft.protocol.v1";
+
+// M3 voice messages. ServerMessage oneof numbers 40–59 belong to M3 (parallel rule 1).
+
+// Who this listener may hear right now (M3 V1). Sent as a **direct, per-listener** message
+// (`ServerMessage.seq = 0`, scope = world_id + the listener's floor_id): it is not a floor broadcast,
+// does not take a floor seq and is excluded from gap checks. It carries the **full state**, never a
+// delta, so a dropped or reordered copy is harmless: the client applies it only if `version` is
+// greater than the last version it applied and otherwise drops it. The server sends it to a listener
+// whenever that listener's set (or the hearing parameters) changed, and once after JoinWorld /
+// floor change.
+//
+// The client subscribes to LiveKit audio only for `audible_participant_ids` and unsubscribes from
+// everyone else. Gain per audible participant at feet distance `d` (world pixels):
+//   - in `same_room_participant_ids` ⇒ gain = 1 (no distance falloff),
+//   - otherwise gain = clamp((leave_radius_px - d) / (leave_radius_px - full_gain_radius_px), 0, 1).
+// Membership uses hysteresis (server side): a participant enters the set within `enter_radius_px`
+// and leaves it beyond `leave_radius_px`.
+message VoiceAudibleSet {
+  // Per-listener, strictly increasing over the life of the listener's connection to the world
+  // (starts at 1). The client drops any message whose version is <= the last applied one.
+  uint64 version = 1;
+  // World ParticipantIds (= UserId strings) the listener may hear. Full set; never contains the
+  // listener. Empty = hears nobody.
+  repeated string audible_participant_ids = 2;
+  // Subset of audible_participant_ids that share the listener's room (studio, M4+): heard at gain 1
+  // regardless of distance. Always empty until M4.
+  repeated string same_room_participant_ids = 3;
+  // Distance (px) up to which gain is 1.
+  uint32 full_gain_radius_px = 4;
+  // Distance (px) within which a participant enters the audible set.
+  uint32 enter_radius_px = 5;
+  // Distance (px) beyond which a participant leaves the audible set; gain reaches 0 here.
+  uint32 leave_radius_px = 6;
+}
