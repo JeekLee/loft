@@ -1,6 +1,7 @@
 package com.jeeklee.loft.api.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AccountService;
@@ -19,9 +20,14 @@ import com.jeeklee.loft.protocol.v1.Sit;
 import com.jeeklee.loft.protocol.v1.UseElevator;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
@@ -60,15 +66,37 @@ class WorldRealtimeIT {
 
     private final List<Client> clients = new ArrayList<>();
 
+    @Autowired
+    WorldRuntime world;
+
+    /** Everyone who joined in this test (Snapshot.self_user_id). */
+    private final Set<String> joined = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Empties the world deterministically (review W5 I1): every presence of this test leaves at once (no grace to
+     * wait for), then a probe socket asks for the floor list until nobody is on any floor. The next test starts
+     * with an empty building, so the small capacity never sees leftovers.
+     */
     @AfterEach
-    void closeAll() throws Exception {
+    void emptyTheWorld() throws Exception {
         for (Client client : clients) {
             if (client.session.isOpen()) {
                 client.session.close();
             }
         }
-        // Let the world forget everyone (grace 1 s + check period 1 s) before the next test joins again.
-        Thread.sleep(2_500);
+        joined.forEach(id -> world.tell(new WorldCommand.Leave(new ParticipantId(id))));
+        Client probe = connect("probe@example.com", "프로브");
+        await().atMost(Duration.ofSeconds(10))
+                .pollInterval(Duration.ofMillis(600))
+                .until(() -> {
+                    probe.send(ClientMessage.newBuilder()
+                            .setListFloors(ListFloors.getDefaultInstance())
+                            .build());
+                    ServerMessage reply = probe.next(m -> m.hasFloorList() || m.hasError());
+                    return reply.hasFloorList()
+                            && reply.getFloorList().getFloorsList().stream().allMatch(f -> f.getOnline() == 0);
+                });
+        probe.session.close();
     }
 
     @Test
@@ -299,7 +327,7 @@ class WorldRealtimeIT {
             client.send(move(path[i][0], path[i][1], i < path.length - 1, i + 1));
         }
         Thread.sleep(150); // the next 20 Hz tick
-        client.assertNothing(ServerMessage::hasPositionCorrection, 0);
+        client.assertNothing(ServerMessage::hasPositionCorrection, 300);
     }
 
     private LoftHttp http() {
@@ -327,7 +355,7 @@ class WorldRealtimeIT {
         return client;
     }
 
-    private static final class Client extends BinaryWebSocketHandler {
+    private final class Client extends BinaryWebSocketHandler {
         private final BlockingQueue<ServerMessage> received = new LinkedBlockingQueue<>();
         private final BlockingQueue<CloseStatus> closed = new LinkedBlockingQueue<>();
 
@@ -359,6 +387,7 @@ class WorldRealtimeIT {
             assertThat(snapshot.getSeq()).isZero();
             assertThat(snapshot.getScope().getWorldId()).isEqualTo("loft");
             assertThat(snapshot.getScope().getFloorId()).isEqualTo("1");
+            joined.add(snapshot.getSnapshot().getSelfUserId());
             return snapshot;
         }
 
