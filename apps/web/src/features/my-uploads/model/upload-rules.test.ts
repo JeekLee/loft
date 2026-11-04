@@ -78,6 +78,7 @@ describe("detectLyricsKind", () => {
     expect(detectLyricsKind("  \n ")).toBe("NONE");
     expect(detectLyricsKind("[ti:제목]\n[00:12.34]첫 줄\n[00:15]둘째 줄")).toBe("LRC");
     expect(detectLyricsKind("[01:02]하나")).toBe("LRC");
+    expect(detectLyricsKind("[1:5]한 자리 초")).toBe("LRC");
     expect(detectLyricsKind("[ti:제목]\n그냥 가사")).toBe("TEXT");
     expect(detectLyricsKind("첫 줄\n[후렴]\n둘째 줄")).toBe("TEXT");
   });
@@ -99,7 +100,7 @@ describe("uploadErrorKey", () => {
     expect(uploadErrorKey(new ApiError(413, null))).toBe("upload.error.tooLarge");
     expect(uploadErrorKey(new ApiError(409, "UPL-003"))).toBe("upload.error.quota");
     expect(uploadErrorKey(new ApiError(404, "UPL-004"))).toBe("upload.error.gone");
-    expect(uploadErrorKey(new ApiError(400, "UPL-005"))).toBe("upload.error.lyrics");
+    expect(uploadErrorKey(new ApiError(400, "UPL-005"))).toBe("upload.error.lyricsInvalid");
     expect(uploadErrorKey(new ApiError(400, "UPL-006"))).toBe("upload.error.title");
     expect(uploadErrorKey(new ApiError(400, "UPL-007"))).toBe("upload.error.cover");
     expect(uploadErrorKey(new ApiError(503, "UPL-008"))).toBe("upload.error.storage");

@@ -51,16 +51,15 @@ export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
       setProgress(0);
       return uploadsApi.create(body, { signal: controller.signal, onProgress: setProgress });
     },
-    onSuccess: (created) => {
-      void queryClient.invalidateQueries({ queryKey: myUploadsQueryKey });
-      onUploaded(created);
-    },
+    onSuccess: (created) => onUploaded(created),
     onError: (error) => {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setProblem(uploadErrorKey(error));
     },
+    // Also after an abort or a failure: the server may have stored the file before 취소 (review M1).
     onSettled: () => {
       abortRef.current = null;
+      void queryClient.invalidateQueries({ queryKey: myUploadsQueryKey });
     },
   });
   const pending = upload.isPending;

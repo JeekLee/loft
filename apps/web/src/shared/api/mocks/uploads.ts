@@ -37,7 +37,7 @@ export const UPLOAD_LIMIT_BYTES = 200 * 1024 * 1024;
 /** Under jsdom the XHR body loses the file's bytes; such a file counts as 4 MB. */
 const FALLBACK_SIZE = 4 * 1024 * 1024;
 const COVER_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const LRC_LINE = /^\s*\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/mu;
+const LRC_LINE = /^\s*\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/mu;
 
 /**
  * Fake of the P2 upload library: `GET /api/me/uploads` (`{items, usedBytes, limitBytes}`, newest first), `POST

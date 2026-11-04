@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 
 import { myUploadsQueryKey, type Upload } from "@/entities/upload";
 import { type UploadPatch, uploadsApi } from "@/shared/api/uploads";
@@ -15,6 +15,11 @@ import { fieldClass, LyricsField } from "./LyricsField";
 export function EditUploadDialog({ upload, onClose, onSaved }: { upload: Upload; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
   const hasLyrics = upload.lyricsKind !== "NONE";
+  // Not closable mid-save, like the delete dialog (review M3): the result must land in an open dialog.
+  const [saving, setSaving] = useState(false);
+  const close = () => {
+    if (!saving) onClose();
+  };
   const current = useQuery({
     queryKey: [...myUploadsQueryKey, upload.id, "lyrics"],
     queryFn: ({ signal }) => uploadsApi.lyrics(upload.id, { signal }),
@@ -28,7 +33,7 @@ export function EditUploadDialog({ upload, onClose, onSaved }: { upload: Upload;
       : null;
 
   return (
-    <Modal title={t("upload.editor.title", { title: upload.title })} onClose={onClose}>
+    <Modal title={t("upload.editor.title", { title: upload.title })} onClose={close}>
       {initial === null ? (
         current.isError ? (
           <p role="alert" className="text-sm text-danger">
@@ -38,7 +43,7 @@ export function EditUploadDialog({ upload, onClose, onSaved }: { upload: Upload;
           <p className="text-sm text-text-muted">{t("upload.editor.loadingLyrics")}</p>
         )
       ) : (
-        <EditForm upload={upload} initial={initial} onClose={onClose} onSaved={onSaved} />
+        <EditForm upload={upload} initial={initial} onClose={close} onSaved={onSaved} onPendingChange={setSaving} />
       )}
     </Modal>
   );
@@ -49,11 +54,13 @@ function EditForm({
   initial,
   onClose,
   onSaved,
+  onPendingChange,
 }: {
   upload: Upload;
   initial: LyricsDraft;
   onClose: () => void;
   onSaved: () => void;
+  onPendingChange: (pending: boolean) => void;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -73,6 +80,8 @@ function EditForm({
     // A partly applied save (title saved, cover refused) must still show in the list.
     onSettled: () => void queryClient.invalidateQueries({ queryKey: myUploadsQueryKey }),
   });
+
+  useEffect(() => onPendingChange(save.isPending), [onPendingChange, save.isPending]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -140,7 +149,7 @@ function EditForm({
         </p>
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onClose} className={`${buttonClass("secondary")} min-h-10`}>
+        <button type="button" disabled={save.isPending} onClick={onClose} className={`${buttonClass("secondary")} min-h-10`}>
           {t("upload.editor.close")}
         </button>
         <button type="submit" disabled={save.isPending} className={`${buttonClass("primary")} min-h-10`}>
