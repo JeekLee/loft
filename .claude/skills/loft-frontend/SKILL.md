@@ -1,0 +1,66 @@
+---
+name: loft-frontend
+description: Use when writing or reviewing code under apps/web
+---
+
+# loft-frontend
+
+출처: 설계 문서 §14.5, §8 (`docs/superpowers/specs/2026-11-04-loft-design.md`). `[출처]` 는 규칙의 근거가 된 경험이다.
+실시간(소켓, seq, 스냅샷, 시계 동기화)은 `loft-realtime` 스킬도 함께 로드한다.
+
+## 패키지와 명령 (M0)
+
+- 패키지 루트: `apps/web` (패키지 이름 `@loft/web`). React 19 + Vite SPA(SSR 없음), TypeScript strict(`noUncheckedIndexedAccess`).
+- 명령 (루트에서, `corepack pnpm` 으로 pnpm 10 사용):
+  - `pnpm --filter @loft/web dev` — 개발 서버 `http://localhost:5173`, `/ws`·`/api` 는 `http://localhost:8080` 으로 프록시
+  - `pnpm --filter @loft/web lint` (`eslint .`), `typecheck` (`tsc -b`), `test` (`vitest run`), `build`
+  - `pnpm --filter @loft/web e2e` (`playwright test`, 라이브 서버 시나리오는 `LOFT_E2E_LIVE=1`)
+- 주요 경로: `src/app/`(진입, providers, styles), `src/pages/home/`, `src/shared/config/client-env.ts`, `src/shared/ui/tokens/`, `src/shared/lib/i18n/{index.ts,ko.json}`, `src/shared/lib/telemetry/`, `src/shared/api/realtime/`, `test/lint-boundaries.test.ts`, `e2e/`.
+- 프로토콜 타입은 `@loft/protocol`(`packages/protocol`)에서 가져온다. 손으로 복제하지 않는다.
+
+## 구조
+
+- FSD 레이어 `app > pages > widgets > features > entities > shared`. 위 레이어만 아래 레이어를 import 한다. Vite SPA 라서 `pages` 를 그대로 쓴다.
+- 슬라이스는 `index.ts` 로만 공개하고 `@/` 절대경로로 import 한다(`@/features/foo`, `@/features/foo/model/x` 는 금지).
+- 레이어·슬라이스 경계는 첫 커밋부터 `eslint-plugin-boundaries` 로 error 강제한다(`boundaries/element-types`, `boundaries/entry-point`). 이유: 문서로만 두었더니 위반이 쌓였다. `[pfplay-web: 미강제로 위반 누적]`
+- API 는 함수형 모듈로 만든다. 서비스 클래스·데코레이터 금지. 에러 처리는 HTTP 클라이언트 한 곳 + 요청별 `meta` 로 전역 처리 건너뛰기 정도로 단순하게. 이유: 클래스·데코레이터 층이 복잡도만 늘렸다. `[pfplay-web ADR-005/007]`
+- REST 클라이언트는 백엔드 OpenAPI 문서에서 생성한다(§10.2).
+- 환경 변수는 `import.meta.env` 직접 접근 금지(lint, `shared/config` 밖에서 error). `clientEnv`(`src/shared/config/client-env.ts`)를 거친다. `[pfplay-web]`
+- 화면 문자열은 i18n 키로만(`i18next/no-literal-string`). 직접 만든 i18n 대신 i18next + react-i18next, 기본 언어 `ko`. `[pfplay-web ADR-006]`
+
+## 디자인 토큰과 화면
+
+- 색·간격·글꼴·반경은 `src/shared/ui/tokens` 가 유일한 출처. Tailwind 테마는 tokens 에서만 만든다.
+- Tailwind 임의값(`bg-[#…]`, `w-[360px]`) 금지(`tailwindcss/no-arbitrary-value: error`). 이유: 우회가 많아 토큰이 무의미해졌다. `[pfplay-web: 우회 다수]`
+- 화면 작업 전에 `frontend-design` 스킬을 쓴다. `[playground]`
+- 화면 배치(§8, 참고 `assets/layout-options.png` 의 B, 맵 위 화상 타일 줄은 없음):
+  - 왼쪽 맵(Phaser 캔버스), 아래 가운데 조작 버튼: 마이크, 토크백(꾹 누르기, perform 중 청중에게만 활성), 이모지.
+  - 오른쪽 고정 패널. 작업실 **안**: 위에 지금 재생 화면, 곡 제목, 추가한 사람, 진행 바 / 아래 **큐·채팅·사람** 탭. 작업실 **밖**: **채팅·사람** 탭만(지금 재생·큐 없음).
+  - 큐 항목: 곡 제목, 추가한 사람, perform 곡에 **PERFORM** 표시. 맨 아래 "곡 추가 (YouTube 링크 · mp3)".
+  - 공연자에게는 지금 재생 화면(가사)을 크게. 데스크톱 우선, 모바일은 비목표.
+- 설계 문서와 `assets/` 에 없는 UI 변경은 먼저 묻고, 반영 후 문서를 갱신한다. `[playground]`
+
+## 상태 소유
+
+- REST 로 가져오는 서버 데이터(큐, 업로드 목록, 프로필)는 **TanStack Query** 가 소유. WebSocket 이벤트가 오면 캐시를 직접 patch, 정보가 부족하면 invalidate.
+- 실시간 상태(위치, 출입, 주인, 잠금, 재생 시계, 말하는 중)는 **Zustand** 가 소유. 같은 데이터를 두 곳에 두지 않는다. `[pfplay-web: 큐/DJ 중복 보관]`
+- 공간 단위 store 는 Provider 와 함께 생성·파괴. 셀렉터 훅 + `useShallow` 가 기본. `[pfplay-web ADR-001, TD-009/013]`
+- 이벤트 처리기는 `Record<EventCase, Handler>` 로 만들어 누락을 컴파일 에러로. 처리기 안에서는 `store.getState()` 로 그 시점 상태를 읽는다. 처리기마다 단위 테스트. `[pfplay-web ADR-002, TD-011]`
+- 소켓 클라이언트는 "원하는 구독 집합"을 단일 출처로 두고, 재연결 시 그것으로 맞춘 뒤 스냅샷을 받는다. 재연결은 지수 백오프 + jitter(상한 30초, 연결 성공 시 시도 횟수 0). `[pfplay-web, TD-001]`
+- 시간은 주입한 `now: () => number` 로 다룬다(직접 `Date.now()` 금지 — 테스트 가능성).
+
+## Phaser
+
+- `phaser` 는 맵 위젯(`src/widgets/world-map/**`) 안에서만 import(lint `no-restricted-imports`). React 와는 Zustand store 와 이벤트로만 통신한다.
+- 위치처럼 자주 바뀌는 상태는 React 렌더를 거치지 않고 Zustand `subscribe` 로 Phaser 에 직접 반영. `[pfplay-web TD-013]`
+- 무드등·조명은 엔진 빛 레이어(반투명 원형 그라디언트)로 얹는다(§9, `loft-art`).
+
+## 플레이어
+
+- YouTube 자동 재생 차단 감지: 준비 후 일정 시간(예: 1.5초) 안에 재생이 시작되지 않으면 클릭 유도 화면. 외부 원인 일시정지는 자동 재개를 시도한다. `[pfplay-web]`
+
+## 테스트와 관측
+
+- Vitest, 테스트 파일은 소스 옆(`*.test.ts`). 통합은 MSW. Playwright e2e 는 시나리오 선정 정책을 문서로 둔다. e2e 용 연결 상태 훅을 노출한다(`window.__LOFT_E2E__`). `[pfplay-web]`
+- `recordClientEvent`(연결, 끊김, 재수화, 범위 밖 이벤트, 드리프트 보정, 디코딩 실패)를 처음부터 넣는다. 실시간 버그 진단에 결정적이었다. `[pfplay-web]`
+- husky: pre-commit 에 lint-staged, pre-push 에 타입 검사와 테스트, commit-msg 에 commitlint.

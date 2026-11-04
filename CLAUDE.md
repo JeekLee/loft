@@ -1,0 +1,47 @@
+# Loft
+
+픽셀아트 2D 공간에서 음성으로 떠들고, 음악 작업실에서 함께 곡을 틀고, 녹음 부스에서 노래하는 웹 서비스.
+
+- 설계: `docs/superpowers/specs/2026-11-04-loft-design.md` (규칙은 §14)
+- 로드맵: `docs/superpowers/plans/2026-11-04-loft-roadmap.md`, 마일스톤 계획: `docs/superpowers/plans/`
+- 결정 기록: `docs/adr/`, 함정: `docs/KNOWN_ISSUES.md`, 부채: `docs/TECH_DEBT.md`, BC 관계: `docs/CONTEXT_MAP.md`, 용어: `docs/NAMING.md`
+
+## 레포 지도
+
+```
+apps/web           React + Vite + Phaser 3 SPA (@loft/web)
+apps/server        Java 21 + Spring Boot 3, Gradle 멀티모듈 (loft-domain / loft-app / loft-api / loft-infra)
+packages/protocol  WebSocket 메시지 Protobuf → Java, TS 코드 생성 (@loft/protocol)
+packages/art       픽셀아트 생성 스크립트 → 스프라이트 시트, 타일셋
+maps/              Tiled 맵 (.tmj)
+infra/             docker compose, 배포 스크립트
+docs/              ADR, 살아 있는 문서, 설계·계획
+```
+
+## 명령
+
+- pnpm 10 은 `corepack pnpm` 으로 쓴다(`packageManager` 고정).
+- 루트: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` (`pnpm -r` 로 각 패키지 실행)
+- 서버: `cd apps/server && ./gradlew build`
+- 로컬 실행: `pnpm dev:infra` 다음 `pnpm dev`
+
+## 작업 흐름
+
+- 모든 구현은 `.claude/worktrees/` 의 git worktree 에서 하고 PR → rebase merge(`gh pr merge --rebase`)로 합친다.
+- 메인 체크아웃에서 직접 push 하지 않는다. `git reset --hard origin/main` 금지.
+- 커밋 메시지는 Conventional Commits(commitlint 로 강제).
+- CI 에서 빌드, 테스트, 린트, ArchUnit 을 모두 통과해야 merge 한다.
+- 설계 문서와 `assets/` 에 없는 UI 변경은 **먼저 묻고**, 반영 후 문서를 갱신한다.
+- 규칙은 가능한 한 도구(컴파일, 린트, ArchUnit, CI)로 강제한다. 문서로만 있는 규칙은 지켜지지 않는다.
+
+## 작업 → 스킬
+
+작업에 맞는 스킬을 먼저 로드한다(`.claude/skills/`). 여러 개 해당하면 모두 로드한다.
+
+| 작업 | 스킬 |
+|---|---|
+| `apps/server` 의 Java/Spring 코드 작성·리뷰 | `loft-backend` |
+| WebSocket 메시지, `packages/protocol`, 월드 액터, seq/스냅샷, 시계·재생 동기화 (양쪽) | `loft-realtime` |
+| `apps/web` 코드 작성·리뷰 | `loft-frontend` |
+| `infra/`, Docker, CI 워크플로, OCI, Cloudflare 터널, LiveKit 배포 | `loft-infra` |
+| 픽셀아트, 타일셋, 맵 생성·변경 | `loft-art` |
