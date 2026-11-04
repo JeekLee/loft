@@ -338,13 +338,30 @@ The validator enforces these; rules live in `loft_art/maps/validate.py`, one
   (`public-studio-door-1/2`) have no states.
 - `light` = point inside the map with `color` (`#AARRGGBB`), `radius` (px,
   0 < r ≤ 512) and `intensity` (0 < i ≤ 1).
-- Every spawn reaches every door approach and a neighbour of every seat.
+- Every spawn reaches every door approach, a neighbour of every seat and a
+  cell on or next to every `elevator` area (validator `reachability`).
+- **Frame (M2b, user decision).** Every map is closed by a one-tile frame:
+  the top wall rows, plus a left wall column, a right wall column and a bottom
+  finish row drawn with the `interior` frame tiles (`frame-*` warm LP-bar for
+  the hall and the floor template, `frame-grey-*` for the studio: `left`,
+  `right`, `bottom`, `bottom-left`, `bottom-right`; cap on the map-edge side,
+  baseboard trim on the room side) and covered by collision rects
+  (`frame left`, `frame right`, `frame bottom`). Validator `frame`: every cell
+  of the outer ring is blocked and fully covered by collision, so no walk step
+  or move reaches the map edge. Validator `sprite-inside`: the walk model stays
+  foot-point (R22), and from every point the server accepts (an integer point
+  in a walkable cell and in no collision rect) and every seat point, the 32×32
+  avatar box with the feet at its bottom centre stays inside the map. The
+  frame is a full tile, so a sprite may overlap the side frame by up to 16 px,
+  like standing against a wall.
 - Every map needs an entry in `MAP_SPECS` (an unknown file stem fails
   `map-spec`): its required objects and doors, studio slots, and size as
-  inclusive tile ranges. The design says the hall is "12×7 안팎" (about 12×7),
-  so the hall allows 11–13 × 6–8; the floor template (builder's call) gets
-  14–16 × 5–8; the studio is exactly 8×7 as the design fixes it. The committed
-  maps are 12×7, 15×7 and 8×7.
+  inclusive tile ranges, frame included. The design says the hall is "12×7
+  안팎" (about 12×7) and fixes the studio at 8×7; with the frame (+2 columns,
+  +1 row) the hall allows 13–15 × 7–9, the floor template (builder's call)
+  16–18 × 6–9 and the studio exactly 10×8. The committed maps are 14×8, 17×8
+  and 10×8 (M2b grew the M2 maps 12×7, 15×7 and 8×7 by one column left and
+  right and one row at the bottom, shifting every object 32 px right).
 
 ### Web maps (`generators/web_maps.py`)
 
