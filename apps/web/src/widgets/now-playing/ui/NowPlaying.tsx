@@ -4,6 +4,7 @@ import { type ChangeEvent, useEffect, useState } from "react";
 import {
   canModifyItem,
   type NowPlaying as NowPlayingState,
+  PerformBadge,
   type PlaybackItem,
   playbackErrorKey,
   playbackMediaQueryOptions,
@@ -95,15 +96,6 @@ function Playing({ nowPlaying, player, now }: { nowPlaying: NowPlayingState; pla
       </div>
       <Controls nowPlaying={nowPlaying} />
     </>
-  );
-}
-
-function PerformBadge() {
-  const { t } = useTranslation();
-  return (
-    <span className="shrink-0 rounded-sm border border-accent px-1.5 text-xs font-semibold text-accent">
-      {t("playback.perform")}
-    </span>
   );
 }
 

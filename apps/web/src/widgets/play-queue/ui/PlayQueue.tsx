@@ -1,7 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
-import { canModifyItem, type PlaybackItem, playbackErrorKey, type PlaybackErrorKey, usePlaybackState } from "@/entities/playback";
+import {
+  canModifyItem,
+  PerformBadge,
+  type PlaybackItem,
+  playbackErrorKey,
+  type PlaybackErrorKey,
+  usePlaybackState,
+} from "@/entities/playback";
 import { useViewer } from "@/entities/viewer";
 import { useWorldState } from "@/entities/world";
 import { loadYouTubeApi } from "@/features/playback-player";
@@ -23,6 +30,7 @@ const EMPTY: readonly PlaybackItem[] = [];
 export function PlayQueue() {
   const { t } = useTranslation();
   const upcoming = usePlaybackState((s) => s.state?.upcoming ?? EMPTY);
+  const version = usePlaybackState((s) => s.state?.version ?? null);
   const studio = useWorldState((s) => s.studio);
   const { data: viewer } = useViewer();
   const [adding, setAdding] = useState(false);
@@ -33,6 +41,8 @@ export function PlayQueue() {
     onMutate: () => setProblem(null),
     onError: (error) => setProblem(playbackErrorKey(error)),
   });
+  // A refusal is about the queue as it was: the next state replaces it (review M2).
+  useEffect(() => setProblem(null), [version]);
   const move = (itemId: string, index: number) => change.mutate({ kind: "move", itemId, index });
   const remove = (itemId: string) => change.mutate({ kind: "remove", itemId });
   if (studio === null) return null;
@@ -54,11 +64,7 @@ export function PlayQueue() {
                       <span className="truncate text-sm text-text" title={item.title}>
                         {item.title}
                       </span>
-                      {item.perform ? (
-                        <span className="shrink-0 rounded-sm border border-accent px-1.5 text-xs font-semibold text-accent">
-                          {t("playback.perform")}
-                        </span>
-                      ) : null}
+                      {item.perform ? <PerformBadge /> : null}
                     </div>
                     <span className="truncate text-xs tabular-nums text-text-muted">
                       {t("playback.queue.meta", { name: item.addedBy.name, duration: formatSongTime(item.durationMs) })}

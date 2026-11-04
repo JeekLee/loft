@@ -143,6 +143,33 @@ describe("QueueAddDialog — YouTube 링크", () => {
   });
 });
 
+describe("QueueAddDialog — review fixes", () => {
+  it("a server error for one link goes away when the link changes (M1)", async () => {
+    server.use(http.post("*/api/studios/public-1/queue", () => HttpResponse.json(errorBody("PLY-002"), { status: 400 })));
+    setup();
+    paste("https://youtu.be/dQw4w9WgXcQ");
+    await screen.findByText(t("playback.add.duration", { duration: "3:33" }));
+    fireEvent.click(addButton());
+    expect((await screen.findByRole("alert")).textContent).toBe(t("playback.error.unplayableVideo"));
+    paste("https://youtu.be/aaaaaaaaaaa");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("the tabs follow the WAI-ARIA pattern: arrow keys move and focus, only the selected tab is in the tab order (M7)", () => {
+    setup();
+    const [youtube, uploads] = screen.getAllByRole("tab");
+    expect(youtube!.tabIndex).toBe(0);
+    expect(uploads!.tabIndex).toBe(-1);
+    fireEvent.keyDown(youtube!, { key: "ArrowRight" });
+    expect(uploads!.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(uploads);
+    fireEvent.keyDown(uploads!, { key: "ArrowRight" });
+    expect(youtube!.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(youtube!, { key: "ArrowLeft" });
+    expect(uploads!.getAttribute("aria-selected")).toBe("true");
+  });
+});
+
 describe("QueueAddDialog — 내 업로드", () => {
   it("lists my uploads and adds one as an UPLOAD item; no perform checkbox (VITE_FEATURE_PERFORM off)", async () => {
     let body: unknown = null;

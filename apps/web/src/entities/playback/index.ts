@@ -36,4 +36,5 @@ export {
   toPlaybackItem,
   toPlaybackState,
 } from "./model/types";
+export { PerformBadge } from "./ui/PerformBadge";
 export { PlaybackProvider, usePlayback, usePlaybackState } from "./ui/playback-context";

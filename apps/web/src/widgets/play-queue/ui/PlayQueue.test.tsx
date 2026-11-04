@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { StudioKind } from "@loft/protocol";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { MemoryRouter } from "react-router";
@@ -77,6 +77,7 @@ function setup({ upcoming, viewer = ME as Viewer, ownerUserId = "" }: { upcoming
       </QueryClientProvider>
     </MemoryRouter>,
   );
+  return { store };
 }
 
 const list = () => screen.getByRole("list", { name: t("playback.queue.listLabel") });
@@ -143,6 +144,15 @@ describe("PlayQueue", () => {
     setup({ upcoming: [item("a", "내 곡")] });
     fireEvent.click(button("playback.queue.remove", "내 곡")!);
     expect((await screen.findByRole("alert")).textContent).toBe(t("playback.error.forbidden"));
+  });
+
+  it("a refused change's message goes when the next state arrives (review M2)", async () => {
+    server.use(http.delete("*/api/studios/public-1/queue/:itemId", () => HttpResponse.json(errorBody("PLY-007"), { status: 404 })));
+    const { store } = setup({ upcoming: [item("a", "내 곡")] });
+    fireEvent.click(button("playback.queue.remove", "내 곡")!);
+    expect((await screen.findByRole("alert")).textContent).toBe(t("playback.error.gone"));
+    act(() => store.setState((s) => ({ state: { ...s.state!, version: 2n, upcoming: [] } })));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("곡 추가 opens the dialog for this studio", async () => {
