@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;
@@ -41,6 +42,8 @@ import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -79,6 +82,8 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
         })
 @Import(StalledSocketIT.SmallSendBuffers.class)
 class StalledSocketIT {
+
+    private static final Logger log = LoggerFactory.getLogger(StalledSocketIT.class);
 
     /**
      * The server's socket send buffer, pinned small (Tomcat {@code socket.txBufSize} = SO_SNDBUF, which also turns off
@@ -213,15 +218,24 @@ class StalledSocketIT {
         assertThat(stalledSteps)
                 .as("healthy steps seen while the queue was stuck")
                 .isGreaterThanOrEqualTo(2);
-        System.out.printf(
-                "StalledSocketIT: max queue depth %d (close at %d), %d healthy steps (%d while stuck), worst %d ms%n",
-                maxDepth, CLOSE_DEPTH, steps, stalledSteps, worstMillis);
+        log.debug(
+                "Max queue depth {} (close at {}), {} healthy steps ({} while stuck), worst {} ms",
+                maxDepth,
+                CLOSE_DEPTH,
+                steps,
+                stalledSteps,
+                worstMillis);
 
-        // The server ended it by the M2 policy: close 4500 (WorldRuntime's overflow → RealtimeConnections), the only
-        // close it got. The close frame itself cannot reach a client that does not read (its window is full), so the
+        // The server ended it by the M2 policy: close 4500 (WorldRuntime's overflow → RealtimeConnections), and with
+        // no other close code (e.g. 1008 from the inbound budget). The close frame itself cannot reach a client that
+        // does not read (its window is full), so the
         // container gives up on it and drops the connection: the client sees the stream end, not a 4500 frame.
         verify(connections)
                 .close(argThat(s -> s.getId().equals(stuckConnection.value())), eq(CloseStatus.SESSION_NOT_RELIABLE));
+        verify(connections, never())
+                .close(
+                        argThat(s -> s.getId().equals(stuckConnection.value())),
+                        argThat(status -> !CloseStatus.SESSION_NOT_RELIABLE.equals(status)));
         assertThat(stuck.readsToEnd()).as("the stalled client's stream ends").isTrue();
 
         // Its presence follows the disconnect rules: it leaves after the grace.
