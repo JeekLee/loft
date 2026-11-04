@@ -24,6 +24,7 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 - 루트: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` (`pnpm -r` 로 각 패키지 실행)
 - 서버: `cd apps/server && ./gradlew build`
 - 로컬 실행: `pnpm dev:infra` 다음 `pnpm dev`
+- 배포(환경은 하나, `main` = https://loft.jeeklee.com, ADR-0008): 메인 체크아웃의 깨끗한 `main` 에서 `corepack pnpm run deploy`
 
 ## 작업 흐름
 

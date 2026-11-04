@@ -229,11 +229,12 @@ loft/
 
 ### 10.5 인프라와 배포
 
-- 기존 OCI 환경을 쓴다: `prod-app-01`(2 OCPU / 16GB), `dev-app-01`(2 OCPU / 8GB), Ubuntu 24.04 ARM64, Docker Compose. 무료 한도(Always Free) 안에서 운영한다.
-- `prod-app-01` 에는 pfplay 운영 서버가 같이 돌고 있다. 처음에는 같이 두고 모니터링한다.
-- 웹과 WebSocket은 Cloudflare 터널로 노출한다. LiveKit만 직접 노출한다.
-- GitHub Actions에서 arm64 이미지를 빌드한다.
-- 업로드 버킷은 기존 명명 규칙을 따라 새로 만든다(`loft-uploads-prod`, `loft-uploads-dev`). (판단)
+- **환경은 하나다.** (결정, ADR-0008) `main` 이 곧 운영이고 `https://loft.jeeklee.com` 에 **공개**로 서비스한다(Cloudflare Access 없음). dev/staging 환경을 따로 두지 않는다. 변경은 PR + CI 를 통과해 `main` 에 들어간 뒤 배포한다.
+- 지금은 집 서버(aarch64, Docker Compose)에서 돌린다. 웹과 WebSocket 은 전용 Cloudflare 터널 `loft` 로 노출한다. 구성: `infra/compose.prod.yml`(postgres, server, web(nginx), cloudflared), 배포는 메인 체크아웃의 `main` 에서 `corepack pnpm run deploy`(`infra/scripts/deploy.sh`).
+- nginx(web 컨테이너)가 SPA 를 서빙하고 `/api/`, `/oauth2/`, `/login/`, `/ws` 를 서버로 넘긴다. Actuator 는 `/actuator/health` 만 공개한다.
+- 이미지는 arm64 로 빌드하고 커밋 SHA 로 태그한다(지금은 호스트에서 `deploy` 가 빌드).
+- **OCI 로 옮기는 것은 나중 마일스톤(M7)이다.** 그때 쓸 기존 OCI 환경: `prod-app-01`(2 OCPU / 16GB), Ubuntu 24.04 ARM64, Docker Compose, 무료 한도(Always Free) 안. `prod-app-01` 에는 pfplay 운영 서버가 같이 돌고 있어 처음에는 같이 두고 모니터링한다. 이미지 빌드는 그때 GitHub Actions 로 옮긴다. LiveKit 은 공인 IP 로 직접 노출해야 하므로(10.4) 그 전까지 음성(M3)은 이 호스트에서 가능한 범위로 다룬다.
+- 업로드 버킷은 기존 명명 규칙을 따라 하나만 만든다(`loft-uploads-prod`). (판단)
 - 도메인: 웹 **`loft.jeeklee.com`**. (결정) LiveKit은 Cloudflare 프록시를 끈 DNS only 호스트(예: `lk.loft.jeeklee.com`)로 VM 공인 IP에 직접 연결하고, TURN/TLS 인증서는 그 호스트로 발급한다. (판단) Google OAuth 리디렉션과 세션 쿠키 도메인은 이 도메인 기준이다.
 
 ### 10.6 테스트
@@ -384,6 +385,7 @@ loft/
 - 시크릿은 커밋하지 않는다. `.env`(gitignore) + `.env.example` 자리표시자. `[playground]`
 - 웹과 WebSocket 은 Cloudflare 터널, LiveKit 은 공인 IP 직접(UDP + TURN/TLS). 세부는 10.4~10.5.
 - 이미지는 arm64 로 빌드하고 커밋 SHA 태그로 배포한다.
+- 환경은 하나(`main` = 운영). dev 환경을 만들지 않는다. 10.5, ADR-0008.
 
 ### 14.7 아트 (`loft-art`)
 
