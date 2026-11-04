@@ -2,11 +2,15 @@ package com.jeeklee.loft.world.domain.model;
 
 import com.jeeklee.loft.shared.annotation.CheckReturnValue;
 
-/** One studio door on a floor as the elevator list shows it; {@code name} is empty while EMPTY. */
+/**
+ * One studio door on a floor as the floor snapshot and the elevator list show it. {@code slot} is the door's slot
+ * number (1-4); {@code name} and {@code studioId} are empty while EMPTY; {@code online} counts the people inside,
+ * disconnect grace included.
+ */
 @CheckReturnValue
-public record StudioSlot(StudioSlotState state, String name) {
+public record StudioSlot(StudioSlotState state, String name, int slot, String studioId, int online) {
 
-    public static StudioSlot empty() {
-        return new StudioSlot(StudioSlotState.EMPTY, "");
+    public static StudioSlot empty(int slot) {
+        return new StudioSlot(StudioSlotState.EMPTY, "", slot, "", 0);
     }
 }

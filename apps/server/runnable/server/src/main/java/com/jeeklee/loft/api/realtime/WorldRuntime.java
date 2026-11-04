@@ -4,10 +4,12 @@ import com.jeeklee.loft.world.application.actor.WorldActor;
 import com.jeeklee.loft.world.application.actor.WorldSettings;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.FloorMaps;
+import com.jeeklee.loft.world.application.port.RoomMembership;
+import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.port.WorldScheduler;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
-import com.jeeklee.loft.world.domain.model.FloorMap;
+import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
@@ -84,12 +86,12 @@ public class WorldRuntime implements SmartLifecycle {
 
     /** The same wiring without metrics (tests). */
     WorldRuntime(
-            List<FloorMap> floors,
+            WorldMaps maps,
             WorldProperties properties,
             WorldOutbound.Sender sender,
             Consumer<WebSocketSession> closeSlow,
             Clock clock) {
-        this(floors, properties, sender, closeSlow, clock, WorldMetrics.NONE);
+        this(maps, properties, sender, closeSlow, clock, WorldMetrics.NONE);
     }
 
     /**
@@ -97,7 +99,7 @@ public class WorldRuntime implements SmartLifecycle {
      * RealtimeConnections#send}), {@code closeSlow} closes a socket that stays stalled (production: 4500).
      */
     WorldRuntime(
-            List<FloorMap> floors,
+            WorldMaps maps,
             WorldProperties properties,
             WorldOutbound.Sender sender,
             Consumer<WebSocketSession> closeSlow,
@@ -137,7 +139,10 @@ public class WorldRuntime implements SmartLifecycle {
                         joinRefusals.accept(user, connection);
                     }
                 });
-        this.actor = new WorldActor(settings, floors, outbound, outbound, this::schedule, clock, mailbox, metrics);
+        this.actor = new WorldActor(settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics);
+        // R2: floor 2 always exists. Until the studio adapter (M4 S5) loads the real directory, the world starts
+        // with floors 1 and 2 and no studios, exactly as before M4.
+        actor.tell(new WorldCommand.LoadDirectory(List.of(), List.of(new FloorId("2"))));
     }
 
     /**
@@ -184,6 +189,11 @@ public class WorldRuntime implements SmartLifecycle {
 
     public WorldMessages messages() {
         return messages;
+    }
+
+    /** Which studio room each participant is in (M4), from the actor's published copy; safe from any thread. */
+    public RoomMembership roomMembership() {
+        return actor.roomMembership();
     }
 
     private WorldScheduler.Cancellable schedule(Duration period, Runnable action) {

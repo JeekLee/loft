@@ -135,9 +135,10 @@ class TiledMapReaderTest {
         assertThat(hall.seat("61")).contains(new Seat("61", new WorldPoint(112, 182), Facing.LEFT, "cafe-1"));
         assertThat(hall.doors())
                 .containsExactly(
-                        new Door("46", "elevator"),
-                        new Door("47", "public-studio:1"),
-                        new Door("48", "public-studio:2"));
+                        new Door("46", "elevator", new Area(32, 96, 64, 32), null),
+                        new Door("47", "public-studio:1", new Area(96, 96, 32, 32), null),
+                        new Door("48", "public-studio:2", new Area(128, 96, 32, 32), null));
+        assertThat(hall.booths()).isEmpty();
         assertThat(hall.studioSlots()).isZero();
     }
 
@@ -151,6 +152,23 @@ class TiledMapReaderTest {
                 .containsExactly("elevator", "studio:1", "studio:2", "studio:3", "studio:4");
         assertThat(floor.elevators()).containsExactly(new Area(40, 32, 64, 64));
         assertThat(floor.seats()).extracting(Seat::id).containsExactly("31", "32");
+        assertThat(floor.door("studio:2")).contains(new Door("27", "studio:2", new Area(224, 96, 32, 32), 2));
+    }
+
+    @Test
+    void readsTheStudioExitAndBooth() throws IOException {
+        FloorMap studio = load("studio");
+
+        assertThat(studio.doors()).extracting(Door::target).containsExactly("exit");
+        assertThat(studio.door("exit").orElseThrow().area()).isEqualTo(new Area(192, 64, 32, 32));
+        assertThat(studio.booths()).containsExactly(new Area(224, 64, 64, 160));
+        assertThat(studio.elevators()).isEmpty();
+        assertThat(studio.studioSlots()).isZero();
+        // The spawn is within reach (48 px) of the exit: people arrive next to the door they came through.
+        assertThat(studio.spawns())
+                .allSatisfy(
+                        spawn -> assertThat(studio.door("exit").orElseThrow().reaches(spawn, 48))
+                                .isTrue());
     }
 
     // --- malformed maps fail loudly (the server must not start on a broken map)

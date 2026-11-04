@@ -1,29 +1,35 @@
 package com.jeeklee.loft.world.infrastructure.map;
 
 import com.jeeklee.loft.world.application.port.FloorMaps;
+import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.FloorInfo;
 import com.jeeklee.loft.world.domain.model.FloorMap;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
- * The world's floors from the Tiled maps on the classpath ({@code maps/<mapId>.tmj}, copied from the repository's
- * {@code maps/} at build time, R8). The floor list is static (R2) until floors are created at runtime (M4).
+ * The world's maps from the Tiled maps on the classpath ({@code maps/<mapId>.tmj}, copied from the repository's
+ * {@code maps/} at build time, R8): the hall (floor 1), the floor template (floors 2 and up, M4: the actor relabels it
+ * per floor) and the studio interior.
  */
 @Component
 public class TiledFloorMaps implements FloorMaps {
 
-    /** R2: floor "1" is the LP bar hall, floor "2" the development/test floor template (in production too). */
-    static final List<FloorInfo> FLOORS = List.of(
-            new FloorInfo(new FloorId("1"), 1, "hall-1f"), new FloorInfo(new FloorId("2"), 2, "floor-template"));
+    /** R2: floor "1" is the LP bar hall. */
+    static final FloorInfo HALL = new FloorInfo(new FloorId("1"), 1, "hall-1f");
+
+    /** The template as floor 2 (the floor that always exists, R2); other floors relabel it. */
+    static final FloorInfo FLOOR_TEMPLATE = new FloorInfo(new FloorId("2"), 2, "floor-template");
+
+    /** The studio interior; the actor relabels it with the studio's floor. */
+    static final FloorInfo STUDIO = new FloorInfo(new FloorId("studio"), 0, "studio");
 
     @Override
-    public List<FloorMap> load() {
-        return FLOORS.stream().map(TiledFloorMaps::load).toList();
+    public WorldMaps load() {
+        return new WorldMaps(load(HALL), load(FLOOR_TEMPLATE), load(STUDIO));
     }
 
     private static FloorMap load(FloorInfo floor) {

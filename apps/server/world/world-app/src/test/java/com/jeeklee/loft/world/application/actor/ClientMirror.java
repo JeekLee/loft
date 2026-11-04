@@ -113,6 +113,8 @@ final class ClientMirror {
             }
             case FloorEvent.ChatBubble c -> {}
             case FloorEvent.EmoteShown e -> {}
+            case FloorEvent.SlotUpdated e -> {}
+            case FloorEvent.StudioUpdated e -> {}
         }
     }
 }

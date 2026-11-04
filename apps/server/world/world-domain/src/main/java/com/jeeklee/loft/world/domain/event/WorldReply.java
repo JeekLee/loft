@@ -1,10 +1,12 @@
 package com.jeeklee.loft.world.domain.event;
 
-import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
+import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.world.domain.model.Facing;
 import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.FloorSnapshot;
 import com.jeeklee.loft.world.domain.model.FloorSummary;
+import com.jeeklee.loft.world.domain.model.StudioExitReason;
+import com.jeeklee.loft.world.domain.model.StudioInfo;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
 import java.util.List;
 
@@ -30,6 +32,15 @@ public sealed interface WorldReply {
      */
     record PositionCorrection(WorldPoint position, Facing facing, long lastInputSeq) implements WorldReply {}
 
-    /** A command was refused; nothing changed. */
-    record Rejected(WorldErrorCode code) implements WorldReply {}
+    /** A command was refused; nothing changed. {@code code} is a {@code WLD-} or (studio entry) {@code STU-} code. */
+    record Rejected(ErrorCode code) implements WorldReply {}
+
+    /** The receiver entered a studio; {@code snapshot} is the room (its seq baseline). */
+    record StudioEntered(StudioInfo studio, FloorSnapshot snapshot) implements WorldReply {}
+
+    /** The receiver came out of studio {@code studioId}; {@code snapshot} is the floor it now stands on. */
+    record StudioExited(String studioId, StudioExitReason reason, FloorSnapshot snapshot) implements WorldReply {}
+
+    /** World hint: the elevator's floor list changed; a client with it open asks again (at most once a second). */
+    record FloorsChanged() implements WorldReply {}
 }

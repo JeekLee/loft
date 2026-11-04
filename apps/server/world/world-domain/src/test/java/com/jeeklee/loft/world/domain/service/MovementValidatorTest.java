@@ -102,4 +102,20 @@ class MovementValidatorTest {
         assertThat(check(300, 240, 320, 240)).isEqualTo(MoveVerdict.OUT_OF_BOUNDS);
         assertThat(check(300, 240, 300, 256)).isEqualTo(MoveVerdict.OUT_OF_BOUNDS);
     }
+
+    @Test
+    void aBoothIsClosedToWalking() {
+        // A booth over cells (0..1, 3..4) of the test hall: walkable cells, but nobody may stand in them (M4).
+        FloorMap booth = TestFloorMaps.withBooth(new com.jeeklee.loft.world.domain.model.Area(0, 96, 64, 64));
+        assertThat(validator.check(booth, new WorldPoint(48, 48), new WorldPoint(48, 112), PLENTY, false))
+                .isEqualTo(MoveVerdict.BLOCKED);
+        // Passing through the booth is refused too, and the cells around it stay open.
+        assertThat(validator.check(booth, new WorldPoint(16, 80), new WorldPoint(16, 176), PLENTY, false))
+                .isEqualTo(MoveVerdict.BLOCKED);
+        assertThat(validator.check(booth, new WorldPoint(48, 48), new WorldPoint(80, 112), PLENTY, false))
+                .isEqualTo(MoveVerdict.ACCEPTED);
+        // The walk model (conformance) does not change: booth cells are not collision cells.
+        assertThat(booth.isBlocked(new WorldPoint(48, 112))).isFalse();
+        assertThat(booth.inBooth(new WorldPoint(48, 112))).isTrue();
+    }
 }

@@ -1,0 +1,38 @@
+package com.jeeklee.loft.world.domain.model;
+
+import com.jeeklee.loft.shared.annotation.CheckReturnValue;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A studio as the world shows it (the world's own view; world-domain does not know the studio BC). {@code floor} and
+ * {@code slot} place its door: on floor 1 the hall door {@code public-studio:slot}, above it the floor template door
+ * {@code studio:slot}. {@code owner} is null for public studios.
+ */
+@CheckReturnValue
+public record StudioInfo(
+        String studioId,
+        String name,
+        @Nullable ParticipantId owner,
+        boolean locked,
+        FloorId floor,
+        int slot,
+        StudioKind kind) {
+
+    public StudioInfo {
+        if (studioId.isBlank()) {
+            throw new IllegalArgumentException("Studio id must not be blank");
+        }
+        if (slot < 1) {
+            throw new IllegalArgumentException("Studio slot starts at 1");
+        }
+    }
+
+    /** The map door target of this studio's door. */
+    public String doorTarget() {
+        return (kind == StudioKind.PUBLIC ? "public-studio:" : "studio:") + slot;
+    }
+
+    public boolean ownedBy(ParticipantId participant) {
+        return participant.equals(owner);
+    }
+}

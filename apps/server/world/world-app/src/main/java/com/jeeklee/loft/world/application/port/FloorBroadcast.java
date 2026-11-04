@@ -6,9 +6,12 @@ import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.List;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
- * One floor-scoped broadcast.
+ * One floor-scoped broadcast, or (M4) one studio-room-scoped broadcast: {@code room} is then the room, {@code seq}
+ * counts per room and {@code floor} is the floor the studio's door is on (the room's FloorInfo id); the wire scope is
+ * {@code Scope{world_id, studio_id}}. Everything below applies to a room as to a floor.
  *
  * <p>A {@link FloorEvent#sequenced() sequenced} event has the floor's next seq ({@code >= 1}) and goes to every
  * connection joined to the floor at that moment, the sender included (no floor seq is skipped for anyone on the
@@ -20,7 +23,12 @@ import java.util.Set;
  * the adapter builds the frame once and sends it to {@code recipients} only.
  */
 public record FloorBroadcast(
-        FloorId floor, long seq, FloorEvent event, List<ConnectionId> recipients, Set<ParticipantId> excluded) {
+        FloorId floor,
+        long seq,
+        FloorEvent event,
+        List<ConnectionId> recipients,
+        Set<ParticipantId> excluded,
+        @Nullable RoomId room) {
 
     public FloorBroadcast {
         if (event.sequenced() && seq < 1) {
@@ -36,8 +44,14 @@ public record FloorBroadcast(
         excluded = Set.copyOf(excluded);
     }
 
-    /** A broadcast that excludes nobody. */
+    /** A floor (not room) broadcast. */
+    public FloorBroadcast(
+            FloorId floor, long seq, FloorEvent event, List<ConnectionId> recipients, Set<ParticipantId> excluded) {
+        this(floor, seq, event, recipients, excluded, null);
+    }
+
+    /** A floor broadcast that excludes nobody. */
     public FloorBroadcast(FloorId floor, long seq, FloorEvent event, List<ConnectionId> recipients) {
-        this(floor, seq, event, recipients, Set.of());
+        this(floor, seq, event, recipients, Set.of(), null);
     }
 }

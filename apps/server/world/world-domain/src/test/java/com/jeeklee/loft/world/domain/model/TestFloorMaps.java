@@ -30,6 +30,23 @@ public final class TestFloorMaps {
                 hall.studioSlots());
     }
 
+    /** Like {@link #hall()} with one booth (closed to walking). */
+    public static FloorMap withBooth(Area booth) {
+        FloorMap hall = hall();
+        return new FloorMap(
+                hall.info(),
+                hall.columns(),
+                hall.rows(),
+                hall.tileSize(),
+                hall.collisions(),
+                hall.spawns(),
+                hall.seats(),
+                hall.doors(),
+                hall.elevators(),
+                hall.studioSlots(),
+                List.of(booth));
+    }
+
     public static FloorMap hall() {
         return new FloorMap(
                 new FloorInfo(new FloorId("1"), 1, "hall-1f"),
@@ -44,7 +61,7 @@ public final class TestFloorMaps {
                         new Area(256, 224, 32, 32)),
                 List.of(new WorldPoint(48, 48), new WorldPoint(80, 48)),
                 List.of(new Seat("7", new WorldPoint(112, 144), Facing.UP, "bar")),
-                List.of(new Door("door-1", "studio:1")),
+                List.of(new Door("door-1", "studio:1", new Area(64, 0, 32, 32), 1)),
                 List.of(new Area(0, 192, 64, 64)),
                 0);
     }

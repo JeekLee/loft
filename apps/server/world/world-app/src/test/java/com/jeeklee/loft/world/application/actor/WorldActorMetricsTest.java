@@ -32,7 +32,7 @@ class WorldActorMetricsTest extends WorldActorTestBase {
     void startMeasuredActor() {
         actor.stop();
         actor = new WorldActor(
-                settings, WorldFixtures.floors(), outbox, connections, scheduler, clock, Runnable::run, metrics);
+                settings, WorldFixtures.maps(), outbox, connections, scheduler, clock, Runnable::run, metrics);
         actor.start();
     }
 
@@ -58,7 +58,7 @@ class WorldActorMetricsTest extends WorldActorTestBase {
             }
         };
         WorldActor failing = new WorldActor(
-                settings, WorldFixtures.floors(), broken, connections, scheduler, clock, Runnable::run, metrics);
+                settings, WorldFixtures.maps(), broken, connections, scheduler, clock, Runnable::run, metrics);
 
         failing.tell(new WorldCommand.Join(user(1), profile("u1"), conn("a")));
 

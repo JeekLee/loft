@@ -6,17 +6,21 @@ import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.application.port.RoomMembership;
 import com.jeeklee.loft.world.application.port.WorldConnections;
+import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
 import com.jeeklee.loft.world.application.port.WorldScheduler;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
+import com.jeeklee.loft.world.domain.exception.StudioEntryError;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
 import com.jeeklee.loft.world.domain.model.BlockedPairs;
 import com.jeeklee.loft.world.domain.model.ChatText;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.Door;
 import com.jeeklee.loft.world.domain.model.Facing;
 import com.jeeklee.loft.world.domain.model.FloorId;
+import com.jeeklee.loft.world.domain.model.FloorInfo;
 import com.jeeklee.loft.world.domain.model.FloorMap;
 import com.jeeklee.loft.world.domain.model.FloorSnapshot;
 import com.jeeklee.loft.world.domain.model.FloorSummary;
@@ -27,7 +31,12 @@ import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.PositionUpdate;
 import com.jeeklee.loft.world.domain.model.Presence;
 import com.jeeklee.loft.world.domain.model.Seat;
+import com.jeeklee.loft.world.domain.model.StudioEntry;
+import com.jeeklee.loft.world.domain.model.StudioExitReason;
+import com.jeeklee.loft.world.domain.model.StudioInfo;
+import com.jeeklee.loft.world.domain.model.StudioKind;
 import com.jeeklee.loft.world.domain.model.StudioSlot;
+import com.jeeklee.loft.world.domain.model.StudioSlotState;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
 import com.jeeklee.loft.world.domain.service.HearingRule;
 import com.jeeklee.loft.world.domain.service.MoveBudget;
@@ -37,7 +46,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -45,6 +53,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
@@ -62,6 +71,13 @@ import org.jspecify.annotations.Nullable;
  * bubbles and emotes are broadcast only, never kept, and take no floor seq (Ruling R3): they go out with seq 0 and
  * skip everyone in a blocked pair with the sender.
  *
+ * <p>Studios (M4, Ruling R1): a studio interior is a room of this actor, a {@code FloorState} with its own scope
+ * ({@link RoomId}), seq and studio map. Everything that works on a floor (moves, seats, bubbles, snapshots, the
+ * grace, hearing) works in a room unchanged; entering and leaving move a member between its floor and the room. The
+ * studio directory (from the studio BC, via {@link WorldCommand.LoadDirectory} and friends) decides which doors lead
+ * somewhere, the door states on each floor and which floors exist. Passwords are checked outside the actor and arrive
+ * as an {@code EntryGrant}.
+ *
  * <p>Hearing (Rulings R1/R2/R4/R18/R19): the actor holds who blocked whom and, every {@code audibleEveryTicks}-th
  * tick, recomputes the connected pairs of floors where positions, presence, connection, floor or room membership or
  * blocks changed, sending an {@link AudibleSet} only to listeners whose set changed (or who need a fresh one after
@@ -71,6 +87,9 @@ import org.jspecify.annotations.Nullable;
 public final class WorldActor {
 
     private static final System.Logger LOG = System.getLogger(WorldActor.class.getName());
+
+    /** The FloorsChanged hint goes out at most this often (M4 plan S4). */
+    static final Duration FLOORS_HINT_PERIOD = Duration.ofSeconds(1);
 
     private final WorldSettings settings;
     private final WorldOutbox outbox;
@@ -90,8 +109,19 @@ public final class WorldActor {
     private final List<Object> pending = new ArrayList<>();
     /** Who each user blocked (directed, as moderation stores it); a pair is blocked if either side blocked. */
     private final Map<ParticipantId, Set<ParticipantId>> blocksBy = new HashMap<>();
-    /** Which room someone is in. M3 has no rooms; M4 answers from studio entry kept in this actor. */
-    private final RoomMembership rooms = RoomMembership.NONE;
+    /** Room seqs that outlive a room, and the published room membership (M4). */
+    private final RoomRegistry roomRegistry = new RoomRegistry();
+    /** Studio rooms with someone inside, by studio id; a room is dropped when its last person leaves (M4). */
+    private final Map<String, FloorState> rooms = new LinkedHashMap<>();
+
+    private final StudioDirectoryState directory = new StudioDirectoryState();
+    private final WorldMaps maps;
+    /** Room membership changed in the command being handled: publish a new copy when it finishes. */
+    private boolean membershipChanged;
+    /** Something the elevator list shows changed since the last FloorsChanged hint. */
+    private boolean floorsChanged;
+
+    private @Nullable Instant lastFloorsHint;
 
     private final BlockedPairs blockedPairs = (a, b) -> blockedOneWay(a, b) || blockedOneWay(b, a);
     private long ticks;
@@ -102,18 +132,18 @@ public final class WorldActor {
 
     public WorldActor(
             WorldSettings settings,
-            List<FloorMap> floorMaps,
+            WorldMaps maps,
             WorldOutbox outbox,
             WorldConnections connections,
             WorldScheduler scheduler,
             Clock clock,
             Executor mailbox) {
-        this(settings, floorMaps, outbox, connections, scheduler, clock, mailbox, WorldMetrics.NONE);
+        this(settings, maps, outbox, connections, scheduler, clock, mailbox, WorldMetrics.NONE);
     }
 
     public WorldActor(
             WorldSettings settings,
-            List<FloorMap> floorMaps,
+            WorldMaps maps,
             WorldOutbox outbox,
             WorldConnections connections,
             WorldScheduler scheduler,
@@ -129,13 +159,9 @@ public final class WorldActor {
         this.mailbox = mailbox;
         this.validator = new MovementValidator();
         this.hearing = new HearingRule(settings.hearing());
-        floorMaps.stream()
-                .sorted(Comparator.comparingInt(m -> m.info().number()))
-                .forEach(map -> {
-                    if (floors.put(map.id(), new FloorState(map)) != null) {
-                        throw new IllegalArgumentException("Duplicate floor " + map.id());
-                    }
-                });
+        this.maps = maps;
+        // Floor 1 is the hall; floors 2 and up come from the studio directory (LoadDirectory, FloorAdded).
+        floors.put(maps.hall().id(), new FloorState(maps.hall(), null));
         FloorState entry = floors.get(settings.entryFloor());
         if (entry == null) {
             throw new IllegalArgumentException("Entry floor " + settings.entryFloor() + " has no map");
@@ -145,6 +171,11 @@ public final class WorldActor {
 
     public String worldId() {
         return settings.worldId();
+    }
+
+    /** Which room each participant is in: a copy published after every change, safe to read from any thread. */
+    public RoomMembership roomMembership() {
+        return roomRegistry;
     }
 
     /** Starts the 20 Hz tick and the periodic check. Call once. */
@@ -175,6 +206,9 @@ public final class WorldActor {
         WorldMetrics.Sample sample = metrics.start(command);
         try {
             dispatch(command);
+            if (membershipChanged) {
+                publishMembership();
+            }
             for (Object out : pending) {
                 if (out instanceof FloorBroadcast broadcast) {
                     outbox.broadcast(broadcast);
@@ -191,6 +225,7 @@ public final class WorldActor {
                     "World command failed: " + command.getClass().getSimpleName(),
                     e);
         } finally {
+            membershipChanged = false;
             pending.clear();
             sample.stop();
         }
@@ -214,7 +249,13 @@ public final class WorldActor {
             case WorldCommand.SetBlocks c -> setBlocks(c);
             case WorldCommand.AddBlock c -> addBlock(c);
             case WorldCommand.RemoveBlock c -> removeBlock(c);
-            case WorldCommand.Tick c -> tick();
+            case WorldCommand.LoadDirectory c -> loadDirectory(c, now);
+            case WorldCommand.StudioChanged c -> studioChanged(c.studio(), now);
+            case WorldCommand.StudioClosed c -> closeStudio(c.studioId(), now);
+            case WorldCommand.FloorAdded c -> ensureFloor(c.floor());
+            case WorldCommand.EnterStudio c -> enterStudio(c, now);
+            case WorldCommand.LeaveStudio c -> leaveStudio(c, now);
+            case WorldCommand.Tick c -> tick(now);
             case WorldCommand.PeriodicCheck c -> periodicCheck(now);
         }
     }
@@ -237,7 +278,13 @@ public final class WorldActor {
                 existing.presence = existing.presence.withProfile(c.profile());
                 broadcast(floorOf(existing), new FloorEvent.PresenceUpdated(c.userId(), c.profile()));
             }
-            reply(c.connection(), new WorldReply.Snapshot(snapshot(floorOf(existing), c.userId())));
+            FloorState at = floorOf(existing);
+            StudioEntry studio = studioOf(at);
+            reply(
+                    c.connection(),
+                    studio == null
+                            ? new WorldReply.Snapshot(snapshot(at, c.userId()))
+                            : new WorldReply.StudioEntered(studio.info(), snapshot(at, c.userId())));
             return;
         }
         if (members.size() >= settings.capacity()) {
@@ -249,6 +296,7 @@ public final class WorldActor {
         Member member = new Member(presence, floor, c.connection(), now);
         members.put(c.userId(), member);
         floor.members.put(c.userId(), member);
+        floorsChanged = true;
         needsFreshAudibleSet(member);
         broadcast(floor, new FloorEvent.PresenceJoined(presence));
         reply(c.connection(), new WorldReply.Snapshot(snapshot(floor, c.userId())));
@@ -314,7 +362,7 @@ public final class WorldActor {
             reply(c.connection(), new WorldReply.Rejected(WorldErrorCode.ALREADY_ON_FLOOR));
             return;
         }
-        if (!from.map.nearElevator(member.presence.position(), settings.elevatorMarginPx())) {
+        if (from.room != null || !from.map.nearElevator(member.presence.position(), settings.elevatorMarginPx())) {
             reply(c.connection(), new WorldReply.Rejected(WorldErrorCode.NOT_AT_ELEVATOR));
             return;
         }
@@ -334,6 +382,7 @@ public final class WorldActor {
         needsFreshAudibleSet(member);
         broadcast(to, new FloorEvent.PresenceJoined(member.presence));
         reply(c.connection(), new WorldReply.FloorChanged(from.map.id(), to.map.id(), snapshot(to, c.userId())));
+        floorsChanged = true;
     }
 
     private void sendChat(WorldCommand.SendChat c, Instant now) {
@@ -420,13 +469,18 @@ public final class WorldActor {
         }
     }
 
+    /** Floors in number order; a floor's online count includes the people inside its studios (M4). */
     private void listFloors(WorldCommand.ListFloors c) {
         List<FloorSummary> list = new ArrayList<>();
-        for (FloorState floor : floors.values()) {
-            list.add(new FloorSummary(
-                    floor.map.info(),
-                    floor.members.size(),
-                    Collections.nCopies(floor.map.studioSlots(), StudioSlot.empty())));
+        for (FloorState floor : floorsInOrder()) {
+            int online = floor.members.size();
+            for (FloorState room : rooms.values()) {
+                StudioEntry studio = studioOf(room);
+                if (studio != null && studio.info().floor().equals(floor.map.id())) {
+                    online += room.members.size();
+                }
+            }
+            list.add(new FloorSummary(floor.map.info(), online, slotsOf(floor)));
         }
         reply(c.connection(), new WorldReply.FloorList(list));
     }
@@ -440,8 +494,8 @@ public final class WorldActor {
         broadcast(floorOf(member), new FloorEvent.PresenceUpdated(c.userId(), c.profile()));
     }
 
-    private void tick() {
-        for (FloorState floor : floors.values()) {
+    private void tick(Instant now) {
+        for (FloorState floor : spaces()) {
             if (floor.dirty.isEmpty()) {
                 continue;
             }
@@ -456,6 +510,7 @@ public final class WorldActor {
         if (++ticks % settings.audibleEveryTicks() == 0) {
             recomputeAudibleSets();
         }
+        hintFloorsChanged(now);
     }
 
     /**
@@ -463,7 +518,8 @@ public final class WorldActor {
      * when it differs from the last one sent (or the member needs a fresh one).
      */
     private void recomputeAudibleSets() {
-        for (FloorState floor : floors.values()) {
+        // A studio room is its own hearing scope (M4): everyone in it hears everyone, nobody outside hears in.
+        for (FloorState floor : spaces()) {
             if (!floor.hearingChanged) {
                 continue;
             }
@@ -506,10 +562,8 @@ public final class WorldActor {
 
     private Hearer hearer(Member member) {
         ParticipantId id = member.presence.userId();
-        return new Hearer(
-                id,
-                member.presence.position(),
-                rooms.roomOf(id).map(RoomId::studioId).orElse(null));
+        RoomId room = member.floor.room;
+        return new Hearer(id, member.presence.position(), room == null ? null : room.studioId());
     }
 
     /**
@@ -603,6 +657,319 @@ public final class WorldActor {
         }
     }
 
+    // --- studios (M4): directory, rooms, entry and exit
+
+    private void loadDirectory(WorldCommand.LoadDirectory c, Instant now) {
+        c.floors().forEach(this::ensureFloor);
+        Set<String> kept = new HashSet<>();
+        c.studios().forEach(entry -> kept.add(entry.studioId()));
+        for (String id : directory.ids()) {
+            if (!kept.contains(id)) {
+                closeStudio(id, now);
+            }
+        }
+        c.studios().forEach(entry -> studioChanged(entry, now));
+    }
+
+    private void studioChanged(StudioEntry next, Instant now) {
+        StudioInfo info = next.info();
+        if (info.kind() == StudioKind.ALLOCATED) {
+            ensureFloor(info.floor());
+            StudioEntry holder =
+                    directory.allocatedAt(info.floor(), info.slot()).orElse(null);
+            if (holder != null && !holder.studioId().equals(next.studioId())) {
+                closeStudio(holder.studioId(), now); // its close never reached us: the slot has a new studio
+            }
+        }
+        StudioEntry previous = directory.put(next);
+        if (previous != null && previous.info().equals(info)) {
+            return; // e.g. a new password: only the lock version moved
+        }
+        if (previous != null
+                && !(previous.info().floor().equals(info.floor())
+                        && previous.info().slot() == info.slot())) {
+            slotEmptied(previous.info());
+        }
+        FloorState room = rooms.get(next.studioId());
+        if (room != null && previous != null) {
+            broadcast(room, new FloorEvent.StudioUpdated(info)); // locking keeps everyone inside
+        }
+        slotChanged(next);
+    }
+
+    /** Everyone inside comes out at the door (CLOSED), the slot empties and the studio leaves the directory. */
+    private void closeStudio(String studioId, Instant now) {
+        StudioEntry entry = directory.get(studioId);
+        if (entry == null) {
+            return;
+        }
+        directory.remove(studioId); // first, so the snapshots of those coming out already show the empty slot
+        FloorState room = rooms.get(studioId);
+        if (room != null) {
+            for (Member member : List.copyOf(room.members.values())) {
+                exitRoom(member, entry, StudioExitReason.CLOSED, now);
+            }
+        }
+        roomRegistry.forget(studioId);
+        slotEmptied(entry.info());
+    }
+
+    /** Adds floor {@code id} (2 and up) from the floor template. Floors are never removed. */
+    private void ensureFloor(FloorId id) {
+        if (floors.containsKey(id)) {
+            return;
+        }
+        int number;
+        try {
+            number = Integer.parseInt(id.value());
+        } catch (NumberFormatException e) {
+            LOG.log(System.Logger.Level.WARNING, "Ignoring floor with a non-numeric id " + id);
+            return;
+        }
+        if (number < 2) {
+            LOG.log(System.Logger.Level.WARNING, "Ignoring floor " + id + ": floor 1 is the hall");
+            return;
+        }
+        FloorMap template = maps.floorTemplate();
+        floors.put(
+                id,
+                new FloorState(
+                        template.withInfo(
+                                new FloorInfo(id, number, template.info().mapId())),
+                        null));
+        floorsChanged = true;
+    }
+
+    private void enterStudio(WorldCommand.EnterStudio c, Instant now) {
+        Member member = caller(c.userId(), c.connection());
+        if (member == null) {
+            return;
+        }
+        FloorState from = floorOf(member);
+        if (from.room != null) {
+            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.WRONG_PLACE));
+            return;
+        }
+        StudioEntry entry = directory.get(c.studioId());
+        if (entry == null) {
+            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.UNKNOWN_STUDIO));
+            return;
+        }
+        StudioInfo info = entry.info();
+        Door door = from.map.id().equals(info.floor())
+                ? from.map.door(info.doorTarget()).orElse(null)
+                : null;
+        if (door == null || !door.reaches(member.presence.position(), StudioEntryRules.DOOR_REACH_PX)) {
+            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.TOO_FAR_FROM_DOOR));
+            return;
+        }
+        FloorState open = rooms.get(entry.studioId());
+        if (open != null && open.members.size() >= StudioEntryRules.CAPACITY) {
+            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.STUDIO_FULL));
+            return;
+        }
+        StudioEntryError locked = StudioEntryRules.lockRefusal(entry, c.userId(), c.grant());
+        if (locked != null) {
+            reply(c.connection(), new WorldReply.Rejected(locked));
+            return;
+        }
+        // Floor first (the entrant still hears its own leave), then the room, then the room snapshot.
+        broadcast(from, new FloorEvent.PresenceLeft(c.userId(), LeaveReason.FLOOR_CHANGED));
+        leaveHearing(member); // no pair state crosses the room boundary (R18/R19)
+        from.members.remove(c.userId());
+        from.dirty.remove(member);
+        FloorState room = openRoom(entry, from);
+        member.presence = member.presence.arrivedAt(freeSpawn(room));
+        member.floor = room;
+        member.budget = MoveBudget.empty(now);
+        room.members.put(c.userId(), member);
+        needsFreshAudibleSet(member);
+        broadcast(room, new FloorEvent.PresenceJoined(member.presence));
+        reply(c.connection(), new WorldReply.StudioEntered(info, snapshot(room, c.userId())));
+        membershipChanged = true;
+        slotChanged(entry);
+    }
+
+    private void leaveStudio(WorldCommand.LeaveStudio c, Instant now) {
+        Member member = caller(c.userId(), c.connection());
+        if (member == null) {
+            return;
+        }
+        FloorState room = floorOf(member);
+        StudioEntry entry = studioOf(room);
+        if (entry == null) {
+            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.WRONG_PLACE));
+            return;
+        }
+        Door exit = room.map.door("exit").orElse(null);
+        if (exit == null || !exit.reaches(member.presence.position(), StudioEntryRules.DOOR_REACH_PX)) {
+            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.TOO_FAR_FROM_DOOR));
+            return;
+        }
+        exitRoom(member, entry, StudioExitReason.LEFT, now);
+        slotChanged(entry);
+    }
+
+    /**
+     * Moves {@code member} from its room to the studio's door on the studio's floor: the door's centre cell, standing,
+     * facing down (also for someone in the grace, who gets no reply). The room empties itself when last.
+     */
+    private void exitRoom(Member member, StudioEntry studio, StudioExitReason reason, Instant now) {
+        ParticipantId userId = member.presence.userId();
+        FloorState room = floorOf(member);
+        FloorState floor = Objects.requireNonNull(floors.get(studio.info().floor()), "studio floor");
+        broadcast(room, new FloorEvent.PresenceLeft(userId, LeaveReason.FLOOR_CHANGED));
+        leaveHearing(member);
+        room.members.remove(userId);
+        room.dirty.remove(member);
+        dropIfEmpty(room);
+        WorldPoint out = floor.map
+                .door(studio.info().doorTarget())
+                .map(door -> door.centreCell(floor.map.tileSize()))
+                .orElseGet(() -> freeSpawn(floor));
+        member.presence = member.presence.arrivedAt(out);
+        member.floor = floor;
+        member.budget = MoveBudget.empty(now);
+        floor.members.put(userId, member);
+        needsFreshAudibleSet(member);
+        broadcast(floor, new FloorEvent.PresenceJoined(member.presence));
+        ConnectionId connection = member.connection;
+        if (connection != null) {
+            reply(connection, new WorldReply.StudioExited(studio.studioId(), reason, snapshot(floor, userId)));
+        }
+        membershipChanged = true;
+        floorsChanged = true;
+    }
+
+    /** Someone left {@code room} for good (left the world, grace expired): drop it if empty, update the door. */
+    private void roomLeft(FloorState room) {
+        membershipChanged = true;
+        StudioEntry studio = studioOf(room);
+        dropIfEmpty(room);
+        if (studio != null) {
+            slotChanged(studio);
+        }
+    }
+
+    private FloorState openRoom(StudioEntry studio, FloorState floor) {
+        FloorState room = rooms.get(studio.studioId());
+        if (room == null) {
+            FloorMap map = maps.studio();
+            FloorInfo info = new FloorInfo(
+                    floor.map.id(), floor.map.info().number(), map.info().mapId());
+            room = new FloorState(map.withInfo(info), new RoomId(studio.studioId()));
+            room.seq = roomRegistry.seqOf(studio.studioId()); // monotonic across emptying and reopening
+            rooms.put(studio.studioId(), room);
+        }
+        return room;
+    }
+
+    private void dropIfEmpty(FloorState room) {
+        RoomId id = room.room;
+        if (id != null && room.members.isEmpty() && rooms.remove(id.studioId(), room)) {
+            roomRegistry.remember(id.studioId(), room.seq);
+        }
+    }
+
+    /** The studio of a room, or null for a floor. */
+    private @Nullable StudioEntry studioOf(FloorState space) {
+        return space.room == null ? null : directory.get(space.room.studioId());
+    }
+
+    /** The door's state on its floor changed (allocation, name, lock, head count): SlotUpdated on that floor. */
+    private void slotChanged(StudioEntry studio) {
+        floorsChanged = true;
+        FloorState floor = slotFloor(studio.info());
+        if (floor != null) {
+            broadcast(floor, new FloorEvent.SlotUpdated(slotOf(studio)));
+        }
+    }
+
+    private void slotEmptied(StudioInfo studio) {
+        floorsChanged = true;
+        FloorState floor = slotFloor(studio);
+        if (floor != null) {
+            broadcast(floor, new FloorEvent.SlotUpdated(StudioSlot.empty(studio.slot())));
+        }
+    }
+
+    /** The floor showing the studio's door as a slot: allocated studios only (the hall shows no slots). */
+    private @Nullable FloorState slotFloor(StudioInfo studio) {
+        if (studio.kind() != StudioKind.ALLOCATED) {
+            return null;
+        }
+        FloorState floor = floors.get(studio.floor());
+        return floor != null && studio.slot() <= floor.map.studioSlots() ? floor : null;
+    }
+
+    private StudioSlot slotOf(StudioEntry studio) {
+        StudioInfo info = studio.info();
+        FloorState room = rooms.get(studio.studioId());
+        return new StudioSlot(
+                info.locked() ? StudioSlotState.LOCKED : StudioSlotState.OCCUPIED,
+                info.name(),
+                info.slot(),
+                info.studioId(),
+                room == null ? 0 : room.members.size());
+    }
+
+    /** The floor's doors in slot order (empty for the hall and for rooms). */
+    private List<StudioSlot> slotsOf(FloorState floor) {
+        List<StudioSlot> slots = new ArrayList<>();
+        for (int slot = 1; slot <= floor.map.studioSlots(); slot++) {
+            int n = slot;
+            slots.add(directory
+                    .allocatedAt(floor.map.id(), slot)
+                    .map(this::slotOf)
+                    .orElseGet(() -> StudioSlot.empty(n)));
+        }
+        return slots;
+    }
+
+    /**
+     * At most one FloorsChanged hint per {@code FLOORS_HINT_PERIOD}, to everyone connected, after anything the
+     * elevator list shows changed (floors, slots, head counts).
+     */
+    private void hintFloorsChanged(Instant now) {
+        if (!floorsChanged
+                || (lastFloorsHint != null
+                        && Duration.between(lastFloorsHint, now).compareTo(FLOORS_HINT_PERIOD) < 0)) {
+            return;
+        }
+        floorsChanged = false;
+        lastFloorsHint = now;
+        for (Member member : members.values()) {
+            ConnectionId connection = member.connection;
+            if (connection != null) {
+                reply(connection, new WorldReply.FloorsChanged());
+            }
+        }
+    }
+
+    private void publishMembership() {
+        Map<ParticipantId, RoomId> membership = new HashMap<>();
+        for (FloorState room : rooms.values()) {
+            for (ParticipantId id : room.members.keySet()) {
+                membership.put(id, Objects.requireNonNull(room.room));
+            }
+        }
+        roomRegistry.publish(membership);
+    }
+
+    private List<FloorState> floorsInOrder() {
+        List<FloorState> ordered = new ArrayList<>(floors.values());
+        ordered.sort(Comparator.comparingInt(f -> f.map.info().number()));
+        return ordered;
+    }
+
+    /** Every floor, then every open room. */
+    private List<FloorState> spaces() {
+        List<FloorState> all = new ArrayList<>(floors.size() + rooms.size());
+        all.addAll(floors.values());
+        all.addAll(rooms.values());
+        return all;
+    }
+
     // --- helpers
 
     /** The member behind a client command, or null after replying WLD-002 (not joined on this connection). */
@@ -634,6 +1001,10 @@ public final class WorldActor {
         members.remove(userId);
         blocksBy.remove(userId); // re-sent with the next Join (SetBlocks); others' blocks of them stay
         broadcast(floor, new FloorEvent.PresenceLeft(userId, reason));
+        floorsChanged = true;
+        if (floor.room != null) {
+            roomLeft(floor);
+        }
     }
 
     private static FloorState floorOf(Member member) {
@@ -667,7 +1038,14 @@ public final class WorldActor {
         for (Member member : floor.members.values()) {
             presences.add(member.presence);
         }
-        return new FloorSnapshot(floor.seq, self, floor.map.info(), presences);
+        StudioEntry studio = studioOf(floor);
+        return new FloorSnapshot(
+                floor.seq,
+                self,
+                floor.map.info(),
+                presences,
+                floor.room == null ? slotsOf(floor) : List.of(),
+                studio == null ? null : studio.info());
     }
 
     private void broadcast(FloorState floor, FloorEvent event) {
@@ -679,7 +1057,7 @@ public final class WorldActor {
                 recipients.add(connection);
             }
         }
-        pending.add(new FloorBroadcast(floor.map.id(), floor.seq, event, recipients));
+        pending.add(new FloorBroadcast(floor.map.id(), floor.seq, event, recipients, Set.of(), floor.room));
     }
 
     /** A bubble or emote (R3): seq 0, and nobody in a blocked pair with the sender receives it. */
@@ -702,7 +1080,7 @@ public final class WorldActor {
                 recipients.add(connection);
             }
         }
-        pending.add(new FloorBroadcast(floor.map.id(), 0, event, recipients, excluded));
+        pending.add(new FloorBroadcast(floor.map.id(), 0, event, recipients, excluded, floor.room));
     }
 
     private void reply(ConnectionId connection, WorldReply reply) {
@@ -711,9 +1089,13 @@ public final class WorldActor {
 
     private record Addressed(ConnectionId to, WorldReply reply) {}
 
-    /** Per-floor state: its seq, members in arrival order, and who moved since the last tick. */
+    /**
+     * Per-floor state: its seq, members in arrival order, and who moved since the last tick. A studio room ({@code room}
+     * set, M4) is the same machinery with its own scope and seq.
+     */
     private static final class FloorState {
         final FloorMap map;
+        final @Nullable RoomId room;
         long seq;
         final Map<ParticipantId, Member> members = new LinkedHashMap<>();
         final Set<Member> dirty = new LinkedHashSet<>();
@@ -722,8 +1104,9 @@ public final class WorldActor {
         /** The pairs connected at the last recompute (R18: the hysteresis is per unordered pair, not per listener). */
         Set<HearingPair> pairs = Set.of();
 
-        FloorState(FloorMap map) {
+        FloorState(FloorMap map, @Nullable RoomId room) {
             this.map = map;
+            this.room = room;
         }
     }
 

@@ -90,7 +90,13 @@
   | `WLD-009` | 404 | 그 층에 없는 좌석 | `Sit` |
   | `WLD-010` | 400 | 좌석이 1.5타일보다 멀다 | `Sit` |
   | `WLD-011` | 409 | 다른 사람이 앉아 있는 좌석 | `Sit` |
+  | `STU-001` | 409 | 작업실 정원(8명, 유예 중인 사람 포함)이 찼다 | `EnterStudio`(월드 액터 `StudioEntryError`, 소켓은 열린 채 층에 남음) |
+  | `STU-002` | 403 | 잠긴 작업실, 비밀번호 필요(주인이 아니고 비밀번호가 없거나, 확인한 뒤 잠금이 바뀌었다) | `EnterStudio` |
+  | `STU-003` | 403 | 작업실 비밀번호가 틀렸다 | `EnterStudio` |
   | `STU-004` | 429 | 비밀번호 시도 초과(작업실·사용자당 10분에 5번 실패, 메모리 카운터) | `StudioAccessService.checkPassword` 의 `RateLimited` 결과(들어가기 응답은 M4 S4·S5) |
+  | `STU-005` | 404 | 없는 작업실이거나 빈 칸 | `EnterStudio` |
+  | `STU-006` | 400 | 문(또는 나가는 문) 닿는 거리(문 사각형에서 1.5타일) 밖이거나 다른 층의 문 | `EnterStudio`, `LeaveStudio` |
+  | `STU-007` | 400 | 작업실 안에 있지 않다(나가기) / 이미 작업실 안(들어가기) | `EnterStudio`, `LeaveStudio` |
   | `STU-008` | 409 | 이미 분양 중인 작업실이 있거나 대기 중인 신청이 있다 | `StudioApplicationService.submit`(부분 유니크 인덱스가 최종 방어) |
   | `STU-009` | 400 | 작업실 이름이 앞뒤 공백 제거 후 1–20 코드 포인트가 아니거나 개행·제어 문자가 있다 | 신청, 이름 바꾸기 |
   | `STU-010` | 400 | 작업실 소개가 0–200 코드 포인트가 아니다 | 신청 |
@@ -107,7 +113,7 @@
 **프로토콜**
 - Protobuf 패키지 `loft.v1`. 봉투 `ClientMessage`(클라이언트→서버), `ServerMessage`(서버→클라이언트).
 - 직접 응답(`Pong`, `Error`, `Snapshot`, `FloorChanged`, `FloorList`, `PositionCorrection`)은 `seq = 0`, 브로드캐스트(층) 이벤트는 층별 `seq ≥ 1`(ADR-0010).
-- world 용어: 건물 하나 = 월드 `"loft"`, 층 `FloorId`(`"1"`, `"2"`), 사람 `Presence`(월드 쪽 사용자 id `ParticipantId`), 연결 `ConnectionId`, 말풍선 `ChatBubble`(코드: `SendChat`·`ChatText`, 화면: "말풍선"; 채팅창은 없다), 이모지 `Emote`/`EmoteKind`, 좌석 id = Tiled 오브젝트 id, 작업실 칸 `StudioSlot`(M2 는 `EMPTY` 만). 메트릭 이름은 점 구분 소문자(`loft.world.command`).
+- world 용어: 건물 하나 = 월드 `"loft"`, 층 `FloorId`(`"1"`, `"2"`), 사람 `Presence`(월드 쪽 사용자 id `ParticipantId`), 연결 `ConnectionId`, 말풍선 `ChatBubble`(코드: `SendChat`·`ChatText`, 화면: "말풍선"; 채팅창은 없다), 이모지 `Emote`/`EmoteKind`, 좌석 id = Tiled 오브젝트 id, 작업실 칸 `StudioSlot`(`EMPTY`·`OCCUPIED`·`LOCKED`, M4), 작업실 안 = 방(room, `RoomId(studioId)`, 범위 `Scope.studio_id`, 방마다 seq), 월드 쪽 작업실 목록 `StudioEntry`(`StudioInfo` + `lockVersion`), 비밀번호 확인 결과 `EntryGrant`. 메트릭 이름은 점 구분 소문자(`loft.world.command`).
 - WebSocket 종료 코드: 응용 범위 4000–4999 를 HTTP 상태에 맞춰 `4xxx` 로 쓴다. `4401 unauthenticated`(로그아웃·탈퇴로 로그인이 사라짐; 서버 `RealtimeConnections.UNAUTHENTICATED`, 클라이언트 `UNAUTHENTICATED_CLOSE_CODE`), `4409 replaced`(같은 계정의 다른 탭이 월드에 들어옴; `RealtimeConnections.REPLACED`, `REPLACED_CLOSE_CODE`). Spring 이 정한 `4500 SESSION_NOT_RELIABLE`(느린 소켓)과 표준 `1008` 정책 위반(프레임 예산을 계속 넘음; `RealtimeConnections.FLOODING`), `1013` 나중에 다시(월드 메일박스가 가득 참; `RealtimeConnections.OVERLOADED`)도 쓴다(R34). 표는 ADR-0004.
 
 **프론트엔드**

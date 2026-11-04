@@ -10,6 +10,7 @@ import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.JoinWorld;
 import com.jeeklee.loft.protocol.v1.Move;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.domain.model.Appearance;
 import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.FloorInfo;
@@ -48,7 +49,7 @@ class WorldResyncWiringTest {
     private final List<Sent> sent = new CopyOnWriteArrayList<>();
     private final Map<String, CountDownLatch> stalls = new ConcurrentHashMap<>();
     private final WorldRuntime runtime = new WorldRuntime(
-            List.of(openFloor()),
+            maps(openFloor()),
             new WorldProperties(50, Duration.ofSeconds(10), RESYNC_DEPTH, 1000, 10_000),
             (socket, message) -> {
                 CountDownLatch stall = stalls.get(socket.getId());
@@ -215,5 +216,10 @@ class WorldResyncWiringTest {
             }
         }
         assertThat(problems).isEmpty();
+    }
+
+    /** One map as hall, floor template and studio (the world-app port shape, M4). */
+    private static WorldMaps maps(FloorMap map) {
+        return new WorldMaps(map, map, map);
     }
 }
