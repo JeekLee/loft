@@ -5,26 +5,36 @@ import { playbackErrorKey } from "@/entities/playback";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 
-import { DELAY_MAX_MS, DELAY_MIN_MS, DELAY_STEP_MS, formatDelaySeconds, isValidDelay, snapDelay } from "../model/delay";
+import {
+  DEFAULT_DELAY_MS,
+  DELAY_MAX_MS,
+  DELAY_MIN_MS,
+  DELAY_STEP_MS,
+  formatDelaySeconds,
+  isValidDelay,
+  snapDelay,
+} from "../model/delay";
 
 type DelayFieldProps = {
-  /** The channel's setting now. */
-  valueMs: number;
+  /** The channel's setting now; `null` when it couldn't be read (starts at the default, and any value can be saved). */
+  valueMs: number | null;
   /** `PUT …/delay` (studio or hall). */
   save: (delayMs: number) => Promise<void>;
   onSaved?: (delayMs: number) => void;
   /** Accessible name of the slider when one page shows several (admin); default "재생 지연". */
   label?: string;
+  /** Announce the save here; `false` when the parent announces it (one message for screen readers, review M4). */
+  showStatus?: boolean;
 };
 
 /**
  * "재생 지연" D (plan P9): a 0.4–1.5 s slider in 0.05 s steps and 저장, with the hint "다음 곡부터 적용돼요". Used by the
  * owner in settings "작업실" and by admins for public studios and the 1층 hall. Errors (PLY-006/009, 429) stay here.
  */
-export function DelayField({ valueMs, save, onSaved, label }: DelayFieldProps) {
+export function DelayField({ valueMs, save, onSaved, label, showStatus = true }: DelayFieldProps) {
   const { t } = useTranslation();
   const id = useId();
-  const [draft, setDraft] = useState(snapDelay(valueMs));
+  const [draft, setDraft] = useState(snapDelay(valueMs ?? DEFAULT_DELAY_MS));
   const [saved, setSaved] = useState<number | null>(null);
   const mutation = useMutation({
     mutationFn: (delayMs: number) => save(delayMs),
@@ -78,9 +88,11 @@ export function DelayField({ valueMs, save, onSaved, label }: DelayFieldProps) {
       <p id={`${id}-hint`} className="text-xs text-text-muted">
         {t("settings.studio.delay.hint")}
       </p>
-      <p role="status" className="text-sm text-live empty:hidden">
-        {saved !== null ? t("settings.studio.delay.saved", { seconds: formatDelaySeconds(saved) }) : null}
-      </p>
+      {showStatus ? (
+        <p role="status" className="text-sm text-live empty:hidden">
+          {saved !== null ? t("settings.studio.delay.saved", { seconds: formatDelaySeconds(saved) }) : null}
+        </p>
+      ) : null}
       {mutation.isError ? (
         <p role="alert" className="text-sm text-danger">
           {t(playbackErrorKey(mutation.error))}

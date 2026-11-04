@@ -77,6 +77,8 @@ describe("admin 공개 작업실 (playback on)", () => {
       await within(card).findByText(t("admin.public.delaySaved", { name: "공개 작업실 2", seconds: "1" })),
     ).toBeTruthy();
     expect(playback.dto("studio:public-2").listenerDelayMs).toBe(1000);
+    // One announcement (the card's), not the field's too (review M4).
+    expect(within(card).queryByText(t("settings.studio.delay.saved", { seconds: "1" }))).toBeNull();
   });
 
   it("shows a refused skip (PLY-007: the song already changed)", async () => {
@@ -128,6 +130,7 @@ describe("admin 1층 플레이리스트 (playback on)", () => {
     fireEvent.click(screen.getByRole("button", { name: t("settings.studio.delay.save") }));
     expect(await screen.findByText(t("admin.hall.delaySaved", { seconds: "0.45" }))).toBeTruthy();
     expect(playback.dto("hall").listenerDelayMs).toBe(450);
+    expect(screen.queryByText(t("settings.studio.delay.saved", { seconds: "0.45" }))).toBeNull();
   });
 
   it("without uploads points to settings 내 업로드", async () => {

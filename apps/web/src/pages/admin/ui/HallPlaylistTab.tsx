@@ -132,7 +132,8 @@ export function HallPlaylistTab() {
             key={data.listenerDelayMs}
             valueMs={data.listenerDelayMs}
             save={(delayMs) => hallPlaylistApi.setDelay(delayMs)}
-            onSaved={delaySaved}
+            showStatus={false}
+              onSaved={delaySaved}
           />
         </>
       )}

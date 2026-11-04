@@ -118,6 +118,7 @@ function PublicStudioCard({ studio }: { studio: AdminStudio }) {
               valueMs={state.data.listenerDelayMs}
               label={t("settings.studio.delay.label")}
               save={(delayMs) => studioPlaybackApi.setDelay(studio.id, delayMs)}
+              showStatus={false}
               onSaved={delaySaved}
             />
           </>
