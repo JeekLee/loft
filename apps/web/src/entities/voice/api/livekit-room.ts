@@ -11,6 +11,8 @@ import {
   type TrackPublication,
 } from "livekit-client";
 
+import { IS_PRODUCTION_BUILD } from "@/shared/config/client-env";
+
 import type { CreateVoiceRoom, MicResult, VoiceDisconnectReason, VoiceRoom, VoiceRoomEvents } from "../model/ports";
 import type { RemotePublication } from "../model/subscriptions";
 
@@ -177,15 +179,21 @@ export const createLiveKitRoom: CreateVoiceRoom = (events: VoiceRoomEvents): Voi
       }
     },
     startAudio: () => room.startAudio(),
-    debug: {
-      forceSubscribe(identity) {
-        forced.add(identity);
-        applyForced();
-      },
-      publicationStatus(identity) {
-        const publication = audioOf(identity);
-        return publication ? { subscription: publication.subscriptionStatus, permission: publication.permissionStatus ?? null } : null;
-      },
-    },
+    // The e2e lever (V9 adversarial subscriber) is never in the production bundle: the constant folds and the bundler
+    // drops this object (M3 final review M8; checked by grepping the built livekit-room chunk for forceSubscribe).
+    debug: IS_PRODUCTION_BUILD
+      ? undefined
+      : {
+          forceSubscribe(identity) {
+            forced.add(identity);
+            applyForced();
+          },
+          publicationStatus(identity) {
+            const publication = audioOf(identity);
+            return publication
+              ? { subscription: publication.subscriptionStatus, permission: publication.permissionStatus ?? null }
+              : null;
+          },
+        },
   };
 };
