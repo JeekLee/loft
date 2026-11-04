@@ -98,6 +98,10 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
   };
 
   const handlePong = (clientSentAtMs: bigint, serverNowMs: bigint) => {
+    // A Pong proves the server accepted and serves this connection; only now is the backoff reset.
+    // Resetting on open would let an accept-then-close server (e.g. auth after the upgrade) make
+    // the client reconnect every <= 500 ms forever.
+    attempt = 0;
     samples = [
       ...samples,
       { clientSentAt: Number(clientSentAtMs), serverNow: Number(serverNowMs), clientReceivedAt: now() },
@@ -141,7 +145,6 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
 
     ws.onopen = () => {
       if (socket !== ws) return;
-      attempt = 0;
       samples = [];
       recordClientEvent("socket_open");
       statusListeners.emit("open");

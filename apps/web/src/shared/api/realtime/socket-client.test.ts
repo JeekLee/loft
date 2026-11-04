@@ -185,7 +185,7 @@ describe("createSocketClient", () => {
     expect(statuses.at(-1)).toBe("connecting");
   });
 
-  it("backs off exponentially and resets the attempt to 0 after a successful open (Review Focus 5)", () => {
+  it("backs off exponentially and resets the attempt to 0 after the first Pong (Review Focus 5)", () => {
     const { client } = setup(() => 1);
     client.connect();
 
@@ -200,11 +200,28 @@ describe("createSocketClient", () => {
     vi.advanceTimersByTime(1);
     expect(FakeWebSocket.instances).toHaveLength(3);
 
-    // success resets the attempt: the next drop waits only the attempt-0 delay again
+    // a Pong proves the connection works: the next drop waits only the attempt-0 delay again
     latest().open();
+    latest().receive(pong(1_000, 1_000));
     latest().fail();
     vi.advanceTimersByTime(nextReconnectDelay(0, () => 1));
     expect(FakeWebSocket.instances).toHaveLength(4);
+  });
+
+  it("keeps backing off when the server accepts and then closes before any Pong", () => {
+    const { client } = setup(() => 1);
+    client.connect();
+
+    // attempt 0 → 500ms, attempt 1 → 1000ms, attempt 2 → 2000ms: open alone does not reset
+    for (let attempt = 0; attempt < 3; attempt++) {
+      latest().open();
+      latest().fail();
+      const before = FakeWebSocket.instances.length;
+      vi.advanceTimersByTime(nextReconnectDelay(attempt, () => 1) - 1);
+      expect(FakeWebSocket.instances).toHaveLength(before);
+      vi.advanceTimersByTime(1);
+      expect(FakeWebSocket.instances).toHaveLength(before + 1);
+    }
   });
 
   it("caps the reconnect delay at 30s after many failures (Review Focus 5)", () => {
