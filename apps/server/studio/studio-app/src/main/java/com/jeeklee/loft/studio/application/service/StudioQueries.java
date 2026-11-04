@@ -1,0 +1,59 @@
+package com.jeeklee.loft.studio.application.service;
+
+import com.jeeklee.loft.studio.application.repository.StudioApplicationRepository;
+import com.jeeklee.loft.studio.application.repository.StudioFloorRepository;
+import com.jeeklee.loft.studio.application.repository.StudioRepository;
+import com.jeeklee.loft.studio.domain.model.FloorNumber;
+import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.StudioApplication;
+import com.jeeklee.loft.studio.domain.model.StudioKind;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Read-only studio views: the world's directory, the floors, a user's own state, the admin lists. */
+@Service
+@Transactional(readOnly = true)
+public class StudioQueries {
+
+    private final StudioRepository studios;
+    private final StudioApplicationRepository applications;
+    private final StudioFloorRepository floors;
+
+    public StudioQueries(
+            StudioRepository studios, StudioApplicationRepository applications, StudioFloorRepository floors) {
+        this.studios = studios;
+        this.applications = applications;
+        this.floors = floors;
+    }
+
+    /** Every active studio (the two public ones and every allocated one), by floor then slot. */
+    public List<StudioView> directory() {
+        return studios.findActive().stream().map(StudioView::of).toList();
+    }
+
+    /** The allocation floors (2 and up), lowest first. Floor 1 is static and not listed. */
+    public List<FloorNumber> floors() {
+        return floors.findAll();
+    }
+
+    /** {@code member}'s active studio or pending application. */
+    public MyStudio mine(MemberId member) {
+        return new MyStudio(
+                studios.findActiveByOwner(member).map(StudioView::of).orElse(null),
+                applications.findPendingByApplicant(member).orElse(null));
+    }
+
+    /** Pending applications, oldest first (the admin's queue). */
+    public List<StudioApplication> pendingApplications() {
+        return applications.findPending();
+    }
+
+    /** Active allocated studios (not the public ones), by floor then slot. */
+    public List<StudioView> allocated() {
+        return studios.findActive().stream()
+                .filter(studio -> studio.kind() == StudioKind.ALLOCATED)
+                .map(StudioView::of)
+                .toList();
+    }
+}

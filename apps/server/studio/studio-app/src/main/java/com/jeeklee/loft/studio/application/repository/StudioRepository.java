@@ -1,0 +1,28 @@
+package com.jeeklee.loft.studio.application.repository;
+
+import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.Studio;
+import com.jeeklee.loft.studio.domain.model.StudioId;
+import java.util.List;
+import java.util.Optional;
+
+/** Port for the {@link Studio} aggregate (public and allocated studios, active and ended). */
+public interface StudioRepository {
+
+    Optional<Studio> findById(StudioId id);
+
+    /** The active allocated studio {@code owner} holds (at most one: partial unique index). */
+    Optional<Studio> findActiveByOwner(MemberId owner);
+
+    /** Every active studio, public and allocated, ordered by floor then slot. */
+    List<Studio> findActive();
+
+    /**
+     * Inserts or updates {@code studio} and flushes, so constraint violations surface here. Updates are
+     * optimistic-locked on {@link Studio#version()}: keep using the returned studio.
+     *
+     * @throws com.jeeklee.loft.shared.exception.ConflictException {@code STU-008} when the owner already holds an
+     *     active studio; {@code COM-409} for a stale copy or a slot already held by another active studio
+     */
+    Studio save(Studio studio);
+}
