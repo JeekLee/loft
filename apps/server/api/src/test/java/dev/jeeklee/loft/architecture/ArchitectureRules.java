@@ -24,9 +24,15 @@ import com.tngtech.archunit.library.dependencies.Slice;
 import com.tngtech.archunit.library.dependencies.SliceAssignment;
 import com.tngtech.archunit.library.dependencies.SliceIdentifier;
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Architecture rules for the server. {@link ArchitectureTest} checks them against production classes and
@@ -55,6 +61,11 @@ public final class ArchitectureRules {
     private static final String ENTITY = "jakarta.persistence.Entity";
     private static final String EMBEDDABLE = "jakarta.persistence.Embeddable";
     private static final String MAPPED_SUPERCLASS = "jakarta.persistence.MappedSuperclass";
+    private static final String CONFIGURATION = "org.springframework.context.annotation.Configuration";
+    private static final String ENTITY_SCAN = "org.springframework.boot.autoconfigure.domain.EntityScan";
+    private static final String ENABLE_JPA_REPOSITORIES =
+            "org.springframework.data.jpa.repository.config.EnableJpaRepositories";
+    private static final String SPRING_DATA_REPOSITORY = "org.springframework.data.repository.Repository";
     private static final DescribedPredicate<JavaClass> ENUM_TYPE =
             DescribedPredicate.describe("an enum", JavaClass::isEnum);
 
@@ -110,6 +121,9 @@ public final class ArchitectureRules {
      */
     public static final ArchRule SHARED_KERNEL_IS_INDEPENDENT = PRODUCTION.sharedKernelIsIndependent();
 
+    /** Each BC with JPA code registers it in its own {@code <Bc>PersistenceConfig} (M1 review m14). */
+    public static final ArchRule PERSISTENCE_CONFIG_PER_BC = PRODUCTION.persistenceConfigPerBoundedContext();
+
     private ArchitectureRules() {}
 
     public record RuleSet(
@@ -118,7 +132,8 @@ public final class ArchitectureRules {
             ArchRule domainIsFrameworkFree,
             ArchRule enumsPersistedAsString,
             ArchRule applicationDoesNotDependOnInfrastructure,
-            ArchRule topLevelPackagesAreKnown) {}
+            ArchRule topLevelPackagesAreKnown,
+            ArchRule persistenceConfigPerBoundedContext) {}
 
     public static RuleSet forRoot(String rootPackage) {
         return new RuleSet(
@@ -127,7 +142,8 @@ public final class ArchitectureRules {
                 domainIsFrameworkFree(rootPackage),
                 enumsPersistedAsString(rootPackage),
                 applicationDoesNotDependOnInfrastructure(rootPackage),
-                topLevelPackagesAreKnown(rootPackage));
+                topLevelPackagesAreKnown(rootPackage),
+                persistenceConfigPerBoundedContext(rootPackage));
     }
 
     private static ArchRule bcSlicesRespectContextMap(String root) {
@@ -250,6 +266,30 @@ public final class ArchitectureRules {
                 .because("use cases talk to adapters through ports they own");
     }
 
+    /**
+     * The per-BC persistence convention ({@code IdentityPersistenceConfig} is the reference). Boot's default scan
+     * starts at {@code dev.jeeklee.loft.api} and finds no persistence code, so every BC with JPA entities or Spring
+     * Data repositories must
+     *
+     * <ul>
+     *   <li>keep them under {@code <root>.<bc>.infrastructure.persistence};
+     *   <li>declare exactly there a {@code <Bc>PersistenceConfig} with {@code @Configuration}, {@code @EntityScan}
+     *       and {@code @EnableJpaRepositories}, both scanning that package and nothing else (no other BC's tables,
+     *       no half-scanned BC).
+     * </ul>
+     *
+     * Any class with {@code @EntityScan}/{@code @EnableJpaRepositories}, or named {@code *PersistenceConfig}, is held
+     * to the second point.
+     */
+    private static ArchRule persistenceConfigPerBoundedContext(String root) {
+        return classes()
+                .that()
+                .resideInAPackage(root + "..")
+                .should(new PersistenceConfigConvention(root))
+                .allowEmptyShould(true)
+                .because("a BC's JPA code is only found through its own PersistenceConfig (M1 review m14)");
+    }
+
     // --- BC slicing ---
 
     /** The BC (or {@code shared}) a class belongs to, or empty for non-BC packages (api, protocol, ...). */
@@ -320,6 +360,134 @@ public final class ArchitectureRules {
         @Override
         public String getDescription() {
             return "bounded contexts and shared under " + root;
+        }
+    }
+
+    // --- persistence config ---
+
+    private static final class PersistenceConfigConvention extends ArchCondition<JavaClass> {
+        private final String root;
+        private Set<String> configuredBcs = Set.of();
+
+        PersistenceConfigConvention(String root) {
+            super("follow the per-BC PersistenceConfig convention");
+            this.root = root;
+        }
+
+        @Override
+        public void init(Collection<JavaClass> allObjectsToTest) {
+            configuredBcs = allObjectsToTest.stream()
+                    .flatMap(c -> boundedContextOf(c)
+                            .filter(bc -> c.getPackageName().equals(persistencePackage(bc))
+                                    && c.getSimpleName().equals(configName(bc)))
+                            .stream())
+                    .collect(Collectors.toUnmodifiableSet());
+        }
+
+        @Override
+        public void check(JavaClass javaClass, ConditionEvents events) {
+            if (isPersistenceConfigCandidate(javaClass)) {
+                checkConfig(javaClass, events);
+            }
+            if (isJpaManaged(javaClass)) {
+                checkJpaClass(javaClass, events);
+            }
+        }
+
+        private void checkConfig(JavaClass config, ConditionEvents events) {
+            Optional<String> bc = boundedContextOf(config);
+            if (bc.isEmpty()) {
+                events.add(SimpleConditionEvent.violated(
+                        config, config.getName() + " configures persistence outside a bounded context"));
+                return;
+            }
+            String expectedPackage = persistencePackage(bc.get());
+            String expectedName = configName(bc.get());
+            if (!config.getPackageName().equals(expectedPackage)
+                    || !config.getSimpleName().equals(expectedName)) {
+                events.add(SimpleConditionEvent.violated(
+                        config, config.getName() + " should be " + expectedPackage + "." + expectedName));
+            }
+            for (String annotation : List.of(CONFIGURATION, ENTITY_SCAN, ENABLE_JPA_REPOSITORIES)) {
+                if (!config.isAnnotatedWith(annotation)) {
+                    events.add(SimpleConditionEvent.violated(
+                            config,
+                            config.getName() + " lacks @" + annotation.substring(annotation.lastIndexOf('.') + 1)));
+                }
+            }
+            for (String annotation : List.of(ENTITY_SCAN, ENABLE_JPA_REPOSITORIES)) {
+                if (config.isAnnotatedWith(annotation)) {
+                    for (String scanned : scannedPackages(config, annotation)) {
+                        if (!scanned.equals(expectedPackage)) {
+                            events.add(SimpleConditionEvent.violated(
+                                    config,
+                                    config.getName() + ": @" + annotation.substring(annotation.lastIndexOf('.') + 1)
+                                            + " scans " + scanned + "; it should scan exactly " + expectedPackage));
+                        }
+                    }
+                }
+            }
+        }
+
+        private void checkJpaClass(JavaClass jpaClass, ConditionEvents events) {
+            Optional<String> bc = boundedContextOf(jpaClass);
+            if (bc.isEmpty()) {
+                events.add(SimpleConditionEvent.violated(
+                        jpaClass, jpaClass.getName() + " is JPA code outside a bounded context"));
+                return;
+            }
+            String expectedPackage = persistencePackage(bc.get());
+            String pkg = jpaClass.getPackageName();
+            if (!pkg.equals(expectedPackage) && !pkg.startsWith(expectedPackage + ".")) {
+                events.add(SimpleConditionEvent.violated(
+                        jpaClass, jpaClass.getName() + " should reside in " + expectedPackage + ".."));
+            }
+            if (!configuredBcs.contains(bc.get())) {
+                events.add(SimpleConditionEvent.violated(
+                        jpaClass,
+                        jpaClass.getName() + " has no " + expectedPackage + "." + configName(bc.get())
+                                + " registering it"));
+            }
+        }
+
+        private Optional<String> boundedContextOf(JavaClass javaClass) {
+            return topLevelPackage(root, javaClass).filter(ALLOWED_BC_DEPENDENCIES::containsKey);
+        }
+
+        private String persistencePackage(String bc) {
+            return root + "." + bc + ".infrastructure.persistence";
+        }
+
+        private static String configName(String bc) {
+            return Character.toUpperCase(bc.charAt(0)) + bc.substring(1) + "PersistenceConfig";
+        }
+
+        private static boolean isPersistenceConfigCandidate(JavaClass javaClass) {
+            return javaClass.isAnnotatedWith(ENTITY_SCAN)
+                    || javaClass.isAnnotatedWith(ENABLE_JPA_REPOSITORIES)
+                    || javaClass.getSimpleName().endsWith("PersistenceConfig");
+        }
+
+        private static boolean isJpaManaged(JavaClass javaClass) {
+            return javaClass.isAnnotatedWith(ENTITY)
+                    || javaClass.isAnnotatedWith(EMBEDDABLE)
+                    || javaClass.isAnnotatedWith(MAPPED_SUPERCLASS)
+                    || (javaClass.isInterface() && javaClass.isAssignableTo(SPRING_DATA_REPOSITORY));
+        }
+
+        /** {@code value}/{@code basePackages} plus the packages of {@code basePackageClasses}; none = own package. */
+        private static List<String> scannedPackages(JavaClass config, String annotationType) {
+            JavaAnnotation<JavaClass> annotation = config.getAnnotationOfType(annotationType);
+            List<String> packages = new ArrayList<>();
+            for (String attribute : List.of("value", "basePackages")) {
+                annotation.get(attribute).ifPresent(v -> packages.addAll(Arrays.asList((String[]) v)));
+            }
+            annotation
+                    .get("basePackageClasses")
+                    .ifPresent(v -> Arrays.stream((JavaClass[]) v)
+                            .map(JavaClass::getPackageName)
+                            .forEach(packages::add));
+            return packages.isEmpty() ? List.of(config.getPackageName()) : List.copyOf(new LinkedHashSet<>(packages));
         }
     }
 

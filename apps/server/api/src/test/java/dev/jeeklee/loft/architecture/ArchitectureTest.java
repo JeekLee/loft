@@ -95,6 +95,20 @@ class ArchitectureTest {
     }
 
     @Test
+    void persistenceConfigPerBoundedContext() {
+        ArchitectureRules.PERSISTENCE_CONFIG_PER_BC.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void importsTheIdentityPersistenceConfig() {
+        // Lives in the infra module (runtimeOnly for api); without it PERSISTENCE_CONFIG_PER_BC would flag
+        // identity's entities, or pass vacuously if the infra classes were missing altogether.
+        assertThat(PRODUCTION_CLASSES.contain(
+                        "dev.jeeklee.loft.identity.infrastructure.persistence.IdentityPersistenceConfig"))
+                .isTrue();
+    }
+
+    @Test
     void allowListMatchesContextMap() throws IOException {
         assertThat(ArchitectureRules.ALLOWED_BC_DEPENDENCIES).isEqualTo(readContextMapAllowList());
     }
