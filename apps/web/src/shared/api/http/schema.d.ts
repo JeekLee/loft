@@ -4,6 +4,75 @@
  */
 
 export interface paths {
+    "/api/admin/hall-playlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The hall's playback state (channelId hall) */
+        get: operations["getHallPlaylist"];
+        put?: never;
+        /** Append one of the admin's uploads to the hall playlist */
+        post: operations["addToHallPlaylist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/hall-playlist/delay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the hall's listener delay D (applies from the next item) */
+        put: operations["setHallDelay"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/hall-playlist/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an item; removing the playing one plays the next */
+        delete: operations["removeFromHallPlaylist"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/hall-playlist/{itemId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move an item to an index of the playlist (clamped) */
+        put: operations["moveInHallPlaylist"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/reports": {
         parameters: {
             query?: never;
@@ -331,6 +400,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/playback/items/{itemId}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An uploaded item's short-lived audio and cover URLs and lyrics: its channel's audience and admins only (never broadcast) */
+        get: operations["getItemMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports": {
         parameters: {
             query?: never;
@@ -359,6 +445,108 @@ export interface paths {
         put?: never;
         /** Apply for a studio (an admin approves or rejects it; there is no withdraw) */
         post: operations["applyForStudio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/playback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The studio's playback state: for people inside, admins and the owner of an allocated studio */
+        get: operations["getStudioPlayback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/playback/delay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the listener delay D (applies from the next item): the owner, or an admin for a public studio */
+        put: operations["setStudioDelay"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/playback/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip the playing item, which must still be itemId */
+        post: operations["skipPlaying"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue a YouTube link or one of the caller's uploads; it starts at once when nothing plays */
+        post: operations["addToQueue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/queue/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an item; removing the playing one skips it. Your own song even from outside */
+        delete: operations["removeFromQueue"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/queue/{itemId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move a waiting item to an index of the waiting list (clamped); the playing item cannot move */
+        put: operations["moveInQueue"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -586,6 +774,14 @@ export interface components {
             /** @description The blocked user's id (UUID string) */
             userId: string;
         };
+        DelayRequest: {
+            /**
+             * Format: int32
+             * @description 400-1500 ms in steps of 50 (PLY-009 otherwise)
+             * @example 500
+             */
+            delayMs: number;
+        };
         /** @description Every error body (ErrorResponse) */
         ErrorResponse: {
             /**
@@ -597,6 +793,15 @@ export interface components {
             message: string;
             /** Format: date-time */
             timestamp: string;
+        };
+        HallAddRequest: {
+            /**
+             * @description UPLOAD (default); anything else is refused with PLY-012
+             * @enum {string}
+             */
+            source?: "YOUTUBE" | "UPLOAD";
+            /** @description One of the caller's own uploads */
+            uploadId: string;
         };
         MyStudio: {
             /**
@@ -657,6 +862,96 @@ export interface components {
              */
             name: string;
         };
+        NowPlaying: {
+            /**
+             * Format: int32
+             * @description D fixed for this item at its start
+             */
+            delayMs: number;
+            item: components["schemas"]["PlaybackItem"];
+            /**
+             * Format: int64
+             * @description Server epoch ms the item starts at
+             */
+            startedAtServerMs: number;
+        };
+        Playback: {
+            /** @description studio:<studioId> or hall */
+            channelId: string;
+            /**
+             * Format: int32
+             * @description D setting, applies from the next item
+             */
+            listenerDelayMs: number;
+            /** @description null when nothing plays */
+            nowPlaying: components["schemas"]["NowPlaying"] | null;
+            /** @description A queue's waiting items; the hall's whole playlist */
+            upcoming: components["schemas"]["PlaybackItem"][];
+            /**
+             * Format: int64
+             * @description Strictly increasing per channel, also across restarts
+             */
+            version: number;
+        };
+        PlaybackAddedBy: {
+            /** @description Their nickname name (no #tag) when they added it */
+            name: string;
+            userId: string;
+        };
+        PlaybackItem: {
+            addedBy: components["schemas"]["PlaybackAddedBy"];
+            /** Format: int32 */
+            durationMs: number;
+            hasCover: boolean;
+            /** @description Item id (UUID v7) */
+            id: string;
+            /** @enum {string} */
+            lyricsKind: "NONE" | "TEXT" | "LRC";
+            perform: boolean;
+            /** @enum {string} */
+            source: "YOUTUBE" | "UPLOAD";
+            /** @description YouTube video id or upload id */
+            sourceRef: string;
+            /** @description YouTube only; null for an upload */
+            thumbnailUrl: string | null;
+            title: string;
+        };
+        PlaybackMedia: {
+            audioUrl: string;
+            coverUrl: string | null;
+            /**
+             * Format: date-time
+             * @description When the URLs stop working
+             */
+            expiresAt: string;
+            /** @description Plain text or LRC */
+            lyrics: string | null;
+            /** @enum {string} */
+            lyricsKind: "NONE" | "TEXT" | "LRC";
+        };
+        PositionRequest: {
+            /**
+             * Format: int32
+             * @description 0 = next; past the end = last
+             * @example 0
+             */
+            index: number;
+        };
+        QueueAddRequest: {
+            /**
+             * Format: int32
+             * @description YOUTUBE without a server API key: the length the adder's player measured, 1 s-20 min; ignored when the server knows it
+             */
+            durationMs?: number;
+            /** @description UPLOAD: an M6 perform song (needs LRC lyrics); default false */
+            perform?: boolean;
+            /** @enum {string} */
+            source: "YOUTUBE" | "UPLOAD";
+            /** @description UPLOAD: one of the caller's own uploads */
+            uploadId?: string;
+            /** @description YOUTUBE: the video link (watch, youtu.be, shorts, music, embed) */
+            url?: string;
+        };
         ReportContext: {
             /** Format: date-time */
             capturedAt: string;
@@ -692,6 +987,9 @@ export interface components {
             reason: "HARASSMENT" | "SEXUAL" | "SPAM" | "OTHER";
             /** @description The reported user's id (UUID string) */
             targetUserId: string;
+        };
+        SkipRequest: {
+            itemId: string;
         };
         StudioApplicationCreated: {
             /** @description Application id (UUID v7) */
@@ -913,6 +1211,313 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getHallPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Playback"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    addToHallPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HallAddRequest"];
+            };
+        };
+        responses: {
+            /** @description The new item */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackItem"];
+                };
+            };
+            /** @description PLY-012: not an uploaded mp3; COM-400: malformed body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: not an admin, or missing or wrong X-XSRF-TOKEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-013: no such upload of the caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-004: the playlist has 50 songs */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 10 calls in 60 s (budget 'playback-add', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setHallDelay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelayRequest"];
+            };
+        };
+        responses: {
+            /** @description Set */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PLY-009: outside 400-1500 ms in steps of 50; COM-400: malformed body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: not an admin, or missing or wrong X-XSRF-TOKEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 10 calls in 60 s (budget 'playback-delay', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeFromHallPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: not an admin, or missing or wrong X-XSRF-TOKEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-007: no such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'playback-modify', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    moveInHallPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionRequest"];
+            };
+        };
+        responses: {
+            /** @description Moved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COM-400: malformed body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: not an admin, or missing or wrong X-XSRF-TOKEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-007: no such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'playback-modify', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listReports: {
         parameters: {
             query?: {
@@ -2026,6 +2631,66 @@ export interface operations {
             };
         };
     };
+    getItemMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The media */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackMedia"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-005: not in the item's channel */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-007: no such item, a YouTube item, or the upload is gone */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 60 calls in 60 s (budget 'playback-media', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     reportUser: {
         parameters: {
             query?: never;
@@ -2156,6 +2821,419 @@ export interface operations {
                 };
             };
             /** @description COM-429: more than 5 calls in 600 s (budget 'studio-apply', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getStudioPlayback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Playback"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-005: not inside the studio */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-010: no such studio */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setStudioDelay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelayRequest"];
+            };
+        };
+        responses: {
+            /** @description Set */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PLY-009: outside 400-1500 ms in steps of 50; COM-400: malformed body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-006: not the owner (or an admin for a public studio); COM-403: CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-010: no such studio */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 10 calls in 60 s (budget 'playback-delay', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    skipPlaying: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipRequest"];
+            };
+        };
+        responses: {
+            /** @description Skipped: the next item starts */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COM-400: malformed body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-007: that item is no longer playing; PLY-010: no such studio */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'playback-modify', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    addToQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueAddRequest"];
+            };
+        };
+        responses: {
+            /** @description The new item */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackItem"];
+                };
+            };
+            /** @description PLY-001: not a YouTube video link; PLY-002: the video cannot be played; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs LRC lyrics; COM-400: malformed body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-005: not inside the studio; COM-403: missing or wrong X-XSRF-TOKEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-013: no such upload of the caller; PLY-010: no such studio */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-004: the queue has 50 songs or the caller already has 5 waiting */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 10 calls in 60 s (budget 'playback-add', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-011: YouTube could not be reached */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeFromQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-007: no such item; PLY-010: no such studio */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'playback-modify', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    moveInQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionRequest"];
+            };
+        };
+        responses: {
+            /** @description Moved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COM-400: malformed body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-007: no such waiting item; PLY-010: no such studio */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'playback-modify', per user); wait Retry-After seconds */
             429: {
                 headers: {
                     /** @description Seconds until a call is allowed again */

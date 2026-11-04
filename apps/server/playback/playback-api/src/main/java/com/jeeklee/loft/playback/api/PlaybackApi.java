@@ -29,7 +29,8 @@ import org.springframework.web.bind.annotation.RequestBody;
  * {@link PlaybackController} implements it. Adding needs the caller inside the studio; removing, moving and skipping
  * someone else's song in a public studio is the adder's and the admins' only, in an allocated studio anyone
  * inside's (§4.2.1, ruling R15); the delay is the owner's (allocated) or the admins' (public). Admins act on public
- * studios from outside. Rate limits (ruling R14): add 10/min, remove·move·skip 30/min together, delay 10/min. Behind
+ * studios from outside. Rate limits (ruling R14): add 10/min, remove·move·skip 30/min together, delay 10/min; media
+ * 60/min. Behind
  * {@code loft.features.playback} (off: 404).
  */
 @Tag(name = "playback", description = "Studio queues, synced playback and uploaded items' media")
@@ -191,6 +192,8 @@ public interface PlaybackApi {
     ResponseEntity<Void> setStudioDelay(@PathVariable String studioId, @Valid @RequestBody DelayRequest request);
 
     @GetMapping(path = "/api/playback/items/{itemId}/media", produces = MediaType.APPLICATION_JSON_VALUE)
+    // One per song and a refresh before expiry; the bound stops a looping client from minting read URLs (review P5 M3).
+    @RateLimited(key = "playback-media", permits = 60, windowSeconds = 60)
     @Operation(
             operationId = "getItemMedia",
             summary =

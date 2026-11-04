@@ -572,6 +572,17 @@ class PlaybackControllerWebTest {
             }
             expectError(send(put("/api/admin/hall-playlist/delay"), boss, "{\"delayMs\":600}"), 429, "COM-429");
         }
+
+        @Test
+        void theSixtyFirstMediaRequestInAMinuteIs429() throws Exception {
+            User luna = insidePublic1("루나");
+            String missing = "/api/playback/items/" + UUID.randomUUID() + "/media";
+            for (int i = 0; i < 60; i++) {
+                expectError(mvc.perform(get(missing).session(luna.session())), 404, "PLY-007");
+            }
+            expectError(mvc.perform(get(missing).session(luna.session())), 429, "COM-429")
+                    .andExpect(header().exists("Retry-After"));
+        }
     }
 
     // --- helpers
