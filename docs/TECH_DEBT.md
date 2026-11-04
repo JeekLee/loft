@@ -45,3 +45,12 @@
 - 내용: 픽셀 폰트 Galmuri11(약 505 kB)·Galmuri9(약 430 kB) woff2 를 npm 패키지에서 그대로 번들한다. 로그인 화면은 Galmuri11 을, 홈은 Galmuri9 를 처음 쓸 때 통째로 받는다(첫 로드에서 가장 큰 자산). Pretendard 는 패키지의 unicode-range 부분 집합을 쓰므로 해당 없음.
 - 이유: 패키지에 부분 집합 파일이 없고, M1 범위에서는 woff2 만 선언해 ttf/bdf 를 빌드에서 빼는 것으로 충분했다. 파일은 해시 이름이라 한 번 받으면 영구 캐시된다.
 - 갚는 시점: 첫 로드 크기가 문제가 되거나 맵(M2)에서 Galmuri 를 더 쓰게 될 때. 빌드 시점에 fonttools(`pyftsubset`)로 Latin + KS X 1001 한글(2,350자) 부분 집합을 만들고, 나머지 음절은 unicode-range 로 나눈 두 번째 파일로 둔다(`fonts.css` 와 `test/fonts.test.ts` 갱신).
+
+### TD-004: 아트 검사가 루트 스크립트와 CI 에 없음
+
+- 상태: Open
+- 영역: art
+- 위치: `packages/art/pyproject.toml`, 루트 `package.json`, `.github/workflows/ci.yml`
+- 내용: `packages/art` 는 `package.json` 이 없는 uv 프로젝트라 루트 `pnpm lint`·`test`·`build` 가 돌리지 않는다. 아트 검사(`uv run pytest`, `uv run ruff check`, `uv run ruff format --check`, `uv run loft-art build --check`, `uv run loft-art validate-maps`)는 `packages/art` 에서 손으로 돌린다. 맵이나 생성물이 어긋나도 루트 검사로는 막히지 않는다.
+- 이유: M2a 결정(R10). pnpm 작업 공간과 잠금 파일을 아트 트랙에서 건드리지 않고, CI 는 TD-002 로 꺼져 있다.
+- 갚는 시점: CI 를 다시 켤 때(TD-002). CI 에 `astral-sh/setup-uv` 아트 잡을 추가하고, 원하면 루트에 `test:art` 스크립트를 둔다. `--check` 는 Pillow 빌드가 같아야 하므로(R13) `uv.lock` 그대로 설치한다.
