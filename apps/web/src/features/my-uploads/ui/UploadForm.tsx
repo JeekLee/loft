@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
 import { myUploadsQueryKey, type Upload } from "@/entities/upload";
 import { type NewUpload, uploadsApi } from "@/shared/api/uploads";
@@ -41,6 +41,8 @@ export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
   const [problem, setProblem] = useState<UploadErrorKey | "upload.form.chooseFile" | null>(null);
   const [progress, setProgress] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
+  // Leaving the form (dialog closed, page left) stops an upload in flight.
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const upload = useMutation({
     mutationFn: (body: NewUpload) => {
