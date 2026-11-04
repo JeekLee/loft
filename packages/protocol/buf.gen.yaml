@@ -1,0 +1,9 @@
+version: v2
+inputs:
+  - directory: proto
+clean: true
+plugins:
+  - local: protoc-gen-es
+    out: gen/ts
+    opt:
+      - target=ts

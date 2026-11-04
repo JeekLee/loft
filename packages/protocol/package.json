@@ -1,0 +1,26 @@
+{
+  "name": "@loft/protocol",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "buf generate",
+    "prepare": "pnpm run generate",
+    "build": "pnpm run generate && tsc --noEmit",
+    "lint": "buf lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.16.0"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.75.0",
+    "@bufbuild/protoc-gen-es": "^2.16.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.0"
+  }
+}
