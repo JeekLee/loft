@@ -20,9 +20,10 @@
 ## 매일 백업
 
 - `loft-db-backup.timer`: 매일 `18:30 UTC`(한국 03:30) + 최대 30분 무작위 지연, `Persistent=true`(VM 이 꺼져 있었으면 켜진 뒤 따라잡는다).
+- 상태 한눈에: `bash infra/scripts/deploy.sh --status`(이 호스트에서, 읽기 전용). 실패 알림은 없다(TD-009).
 - `loft-db-backup.service`(oneshot, `ubuntu` + `docker` 그룹)가 `backup-db.sh` 를 돌린다:
   1. `loft` 프로젝트의 postgres 컨테이너에서 `docker exec … pg_dump -Fc`(컨테이너 안의 `POSTGRES_USER`/`POSTGRES_DB`, 비밀번호 불필요) → `zstd -10` → 숨은 `.partial` 파일.
-  2. `zstd -t` 와 `pg_restore --list`(항목 수 > 0)로 확인한 뒤에만 정식 이름으로 바꾼다. 실패하면 `.partial` 은 지워진다.
+  2. 정식 이름으로 바꾸기 전에 확인한다: `pg_dump` 가 0 으로 끝났는지(`pipefail`, 덤프가 끝까지 쓰였다는 근거는 이것이다), `zstd -t`(압축 무결성), `pg_restore --list` 가 목차를 읽는지(항목 수 > 0). 목차는 덤프 앞쪽에 있으므로 `--list` 는 데이터 부분까지 검사하지 않는다. 실제로 되살아나는지는 복원 훈련이 확인한다. 실패하면 `.partial` 은 지워지고, 중간에 죽어 남은 `.loft-*.partial` 은 다음 실행이 처음에 지운다.
   3. 더 오래된 로컬 덤프를 지운다.
   4. 한 번의 PUT 으로 올린다(`--no-multipart --no-overwrite`, 읽기 전용 마운트). 정책에 multipart 권한이 없어서 stdin 업로드(multipart)는 404 `BucketNotFound` 로 거절된다.
   5. `os object head` 로 올라간 크기가 로컬과 같은지 확인한다.
@@ -94,6 +95,30 @@ $dc start server                                 # 서버 healthy 확인: $dc ps
 훈련에서 배운 것: stdin(multipart) 업로드는 정책상 거절된다(위 4단계). 처음 정책을 만든 뒤 몇 분은 인스턴스 주체 요청이 404 일 수 있다(IAM 전파).
 
 다음 훈련: 분기마다, 또는 스키마가 크게 바뀐 뒤 `restore-db.sh --compare` 를 한 번 돌리고 결과를 여기에 덧붙인다.
+
+## 되돌리기 (VM 쪽 제거)
+
+백업만 끄기:
+
+```sh
+ssh prod-app-01 'sudo systemctl disable --now loft-db-backup.timer \
+  && sudo rm -f /etc/systemd/system/loft-db-backup.service /etc/systemd/system/loft-db-backup.timer \
+  && sudo systemctl daemon-reload && sudo systemctl reset-failed loft-db-backup.service 2>/dev/null; true'
+```
+
+다음 `deploy.sh` 는 유닛을 다시 설치하고 켠다. 영구히 끄려면 `deploy.sh` 의 타이머 단계도 지운다.
+
+Loft 를 VM 에서 통째로 지우기(pfplay 는 건드리지 않는다, **DB 볼륨이 사라진다** — 먼저 백업이 버킷에 있는지 확인):
+
+```sh
+ssh prod-app-01 'set -e
+  env -u COMPOSE_PROFILES docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod \
+    --profile tunnel --profile livekit down -v --remove-orphans
+  docker image ls --format "{{.Repository}}:{{.Tag}}" | grep -E "^loft-(server|web):" | xargs -r docker image rm
+  sudo rm -rf /opt/loft'
+```
+
+버킷의 덤프는 수명 규칙이 14일 뒤 지운다(VM 은 지울 권한이 없다).
 
 ## 참고
 
