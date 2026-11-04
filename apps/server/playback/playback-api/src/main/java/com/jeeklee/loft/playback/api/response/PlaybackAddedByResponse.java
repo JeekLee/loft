@@ -7,5 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record PlaybackAddedByResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String userId,
 
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "name#tag at the time of adding")
+        @Schema(
+                requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Their nickname name (no #tag) when they added it")
         String name) {}

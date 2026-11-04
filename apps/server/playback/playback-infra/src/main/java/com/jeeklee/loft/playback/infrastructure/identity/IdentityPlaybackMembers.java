@@ -9,8 +9,9 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link PlaybackMembers} from identity (CONTEXT_MAP {@code playback → identity}, M5 P5): the nickname as
- * {@code name#tag} and the stored role, read from {@link UserRepository} on every call (KI-005).
+ * {@link PlaybackMembers} from identity (CONTEXT_MAP {@code playback → identity}, M5 P5): the nickname's name (without
+ * the {@code #tag}: design spec §7 shows the tag on hover only) and the stored role, read from {@link UserRepository}
+ * on every call (KI-005).
  */
 @Component
 class IdentityPlaybackMembers implements PlaybackMembers {
@@ -25,7 +26,6 @@ class IdentityPlaybackMembers implements PlaybackMembers {
     public Optional<Member> find(MemberId id) {
         return users.findById(new UserId(id.value()))
                 .flatMap(user -> user.nickname()
-                        .map(nickname -> new Member(
-                                nickname.name().value() + "#" + nickname.tag().value(), user.role() == Role.ADMIN)));
+                        .map(nickname -> new Member(nickname.name().value(), user.role() == Role.ADMIN)));
     }
 }

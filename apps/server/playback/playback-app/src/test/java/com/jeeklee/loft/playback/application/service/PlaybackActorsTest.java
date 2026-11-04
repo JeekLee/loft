@@ -25,15 +25,15 @@ class PlaybackActorsTest {
 
     @Test
     void theNameIsTheStoredDisplayNameNow() {
-        stored.put(LUNA, new Member("루나#0001", false));
+        stored.put(LUNA, new Member("루나", false));
 
-        assertThat(actors.actor(LUNA, false)).isEqualTo(new Actor(LUNA, "루나#0001", false));
+        assertThat(actors.actor(LUNA, false)).isEqualTo(new Actor(LUNA, "루나", false));
     }
 
     @Test
     void anAdminNeedsTheSessionRoleAndTheStoredRole() {
-        stored.put(BOSS, new Member("보스#0000", true));
-        stored.put(LUNA, new Member("루나#0001", false));
+        stored.put(BOSS, new Member("보스", true));
+        stored.put(LUNA, new Member("루나", false));
 
         assertThat(actors.actor(BOSS, true).admin()).isTrue();
         // Demoted since login (KI-005): the session still says admin, the account does not.
