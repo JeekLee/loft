@@ -1,5 +1,6 @@
 package dev.jeeklee.loft.api.error;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -8,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import dev.jeeklee.loft.shared.exception.CommonErrorCode;
 import dev.jeeklee.loft.shared.exception.ErrorCode;
 import dev.jeeklee.loft.shared.exception.ErrorType;
@@ -18,12 +21,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,6 +43,9 @@ class GlobalExceptionHandlerTest {
 
     private static final String FIXED_TIME = "2026-01-01T00:00:00Z";
 
+    @RegisterExtension
+    final ErrorLogCapture logs = new ErrorLogCapture();
+
     @Autowired
     MockMvc mvc;
 
@@ -48,6 +57,7 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.code").value("COM-404"))
                 .andExpect(jsonPath("$.message").value(CommonErrorCode.NOT_FOUND.message()))
                 .andExpect(jsonPath("$.timestamp").value(FIXED_TIME));
+        assertWarnWithoutStackTrace("COM-404");
     }
 
     @Test
@@ -84,11 +94,33 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void authenticationExceptionIs401() throws Exception {
+        mvc.perform(get("/test/unauthenticated"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("COM-401"))
+                .andExpect(jsonPath("$.message").value(CommonErrorCode.UNAUTHENTICATED.message()))
+                .andExpect(jsonPath("$.timestamp").value(FIXED_TIME));
+        assertWarnWithoutStackTrace("COM-401");
+    }
+
+    @Test
+    void accessDeniedExceptionIs403() throws Exception {
+        mvc.perform(get("/test/denied"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COM-403"))
+                .andExpect(jsonPath("$.message").value(CommonErrorCode.FORBIDDEN.message()))
+                .andExpect(jsonPath("$.timestamp").value(FIXED_TIME));
+        assertWarnWithoutStackTrace("COM-403");
+    }
+
+    @Test
     void customInternalCodeStillHidesMessage() throws Exception {
         mvc.perform(get("/test/internal"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("TST-500"))
                 .andExpect(jsonPath("$.message").value("Unexpected server error"));
+        assertErrorWithStackTrace("TST-500");
     }
 
     @Test
@@ -100,6 +132,21 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.timestamp").value(FIXED_TIME))
                 .andExpect(content().string(not(containsString("secret"))))
                 .andExpect(content().string(not(containsString("at dev.jeeklee"))));
+        assertErrorWithStackTrace("COM-500");
+    }
+
+    private void assertWarnWithoutStackTrace(String code) {
+        ILoggingEvent event = logs.single();
+        assertThat(event.getLevel()).isEqualTo(Level.WARN);
+        assertThat(event.getFormattedMessage()).startsWith(code);
+        assertThat(ErrorLogCapture.hasStackTrace(event)).isFalse();
+    }
+
+    private void assertErrorWithStackTrace(String code) {
+        ILoggingEvent event = logs.single();
+        assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+        assertThat(event.getFormattedMessage()).startsWith(code);
+        assertThat(ErrorLogCapture.hasStackTrace(event)).isTrue();
     }
 
     enum TestErrorCode implements ErrorCode {
@@ -144,6 +191,16 @@ class GlobalExceptionHandlerTest {
         @PostMapping("/test/validated")
         String validated(@Valid @RequestBody NameRequest request) {
             return request.name();
+        }
+
+        @GetMapping("/test/unauthenticated")
+        String unauthenticated() {
+            throw new BadCredentialsException("no session");
+        }
+
+        @GetMapping("/test/denied")
+        String denied() {
+            throw new AccessDeniedException("not the studio owner");
         }
 
         @GetMapping("/test/internal")

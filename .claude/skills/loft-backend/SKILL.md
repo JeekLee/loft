@@ -70,6 +70,8 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - 새 BC 는 `enum XxxErrorCode implements ErrorCode` 를 만들고 `throw ExceptionCreator.create(XxxErrorCode.Y)` 로 던진다.
   - 에러 코드 형식 `<BC 3글자>-<3자리>`(예: `STU-001`). 공통은 `COM-`.
   - 응답 본문: `{"code": string, "message": string, "timestamp": ISO-8601 string}`. 5xx 응답 메시지는 일반 문구(`COM-500`, "Unexpected server error"), 스택트레이스·내부 메시지 노출 금지.
+  - MVC 밖(서블릿 필터, 보안 필터 체인)에서 난 에러는 `@RestControllerAdvice` 에 오지 않는다. 같은 본문은 `ErrorResponseWriter` 로 쓴다. 보안은 `ErrorResponseAuthenticationEntryPoint`(401 `COM-401`, 로그인 리다이렉트 없음)와 `ErrorResponseAccessDeniedHandler`(403 `COM-403`, CSRF 실패 포함)를 M1 의 `SecurityFilterChain` 에서 `exceptionHandling` 에 연결한다(`/api/**` 는 `defaultAuthenticationEntryPointFor`). MVC 안의 `AuthenticationException`/`AccessDeniedException` 은 핸들러가 401/403 으로 바꾼다. 지금 클래스패스에는 `spring-security-web` 만 있다(필터 체인 없음). `[M0 final review I1]`
+  - 인프라 실패를 감쌀 때는 `ExceptionCreator.create(code, cause)` 로 원인을 남긴다.
 - REST 는 OpenAPI 인터페이스를 컨트롤러가 구현한다. 이 문서에서 TS 클라이언트를 생성한다. `[playground]`
 - 시간은 모두 주입한 `java.time.Clock` 으로 다룬다(`dev.jeeklee.loft.api.config.ClockConfig` 의 빈). `Instant.now()`, `LocalDateTime.now()`, `System.currentTimeMillis()` 를 직접 부르지 않는다. 테스트는 `Clock.fixed(...)` 를 주입한다. `[pfplay-platform]`
 - Actuator(헬스, 메트릭)를 처음부터 켠다. 노출: `health,info,metrics`. `[pfplay-platform: 없음]`

@@ -16,6 +16,8 @@ dependencies {
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.spring.boot.starter.websocket)
+    // Security exception types and the ErrorResponse entry point/denied handler (I1). No filter chain until M1.
+    implementation(libs.spring.security.web)
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
