@@ -93,7 +93,7 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
   - 열린 포트(NSG + 호스트 iptables, O1): TCP 80/443/7881, UDP 3478/50000–50100. 7880·2019 는 루프백에만, 5349 는 모든 주소에서 듣지만 NSG·iptables 로 닫힘(열지 않는다). TURN 릴레이 범위(기본 30000–40000)는 열지 않는다(릴레이 상대가 같은 호스트의 SFU).
   - **TCP 80 은 ACME HTTP-01 풀이 전용이고 닫지 않는다.** 평소에는 아무것도 듣지 않고(바깥에서 `refused`) 리다이렉트도 없다(NSG·iptables 설명의 "+ redirect" 는 옛 표현). Caddy 가 발급·갱신할 때만 연다. 닫으면 약 60일 뒤 갱신이 조용히 실패하고 인증서가 만료되는 날 음성이 끊긴다. 만료일은 `deploy.sh --status` 의 `notAfter`.
   - **IPv6**: 지금은 VNIC·서브넷에 IPv6 가 없어서 닫혀 있을 뿐이다(`ip6tables INPUT` 은 ACCEPT, sshd·LiveKit 은 `[::]`/`*`). IPv6 를 켜기 전에 `ip6tables INPUT` 을 v4 와 같게 만들고 `deny_peer_cidrs` 에 `::/0` 을 더한다(`infra/oci/README.md`).
-  - IMDS: `infra/oci/imds.sh` 가 `prod-app-01` 을 IMDSv2 만 쓰게 한다(`areLegacyImdsEndpointsDisabled=true`, `apply.sh`·`status.sh` 에 있음). 적용 여부는 TD-008.
+  - IMDS: `infra/oci/imds.sh` 가 `prod-app-01` 을 IMDSv2 만 쓰게 한다(`areLegacyImdsEndpointsDisabled=true`, `apply.sh`·`status.sh` 에 있음). `--yes` 없이는 보고만 하고, `apply.sh` 는 `--with-imds --yes` 일 때만 넘긴다. 적용 여부는 TD-008(아직 적용하지 않음, 사용자 승인 필요).
   - 설정 반영: 배포가 `livekit.yaml`·`caddy.yaml` 의 sha256 을 `LOFT_{LIVEKIT,CADDY}_CONFIG_SHA` 로 VM env 에 쓰고 compose 라벨 `loft.config-sha` 로 붙인다(파일이 바뀌면 그 컨테이너만 다시 만든다, `livekit` 은 통화가 끊긴다). 마커가 있으면 배포가 `livekit`·`caddy` 헬스도 기다린다.
 - 키 `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` 는 `.env.prod`(값 출력 금지). compose 는 꺼진 프로필도 보간하므로 `${…:?}` 대신 컨테이너가 빈 값이면 멈춘다.
   - 외부 스모크(OCI 밖 호스트): `bash infra/scripts/livekit-smoke.sh` — HTTPS `OK`, `/rtc/validate`, 두 SNI 인증서, `lk load-test` 로 UDP 비릴레이 쌍(포트 50000–50100)과 UDP·7881 을 막은 컨테이너에서 TURN/TLS 릴레이. 근거는 서버 info 로그 `participant active` 의 `connectionType`·`[selected:1]` 후보.

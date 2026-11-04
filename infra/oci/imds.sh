@@ -4,12 +4,19 @@
 # web-facing process on the VM (loft, pfplay) could fetch the instance-principal certificate and read the backups
 # (TD-008). Current OCI SDKs and CLIs, including the pinned oci-cli image of backup-db.sh, use v2.
 # The change needs no reboot and is undone with the same call set to false (infra/oci/README.md).
+# It changes the VM that pfplay shares, so it needs --yes; without it the script only reports (as --dry-run).
+# apply.sh passes --yes only with `apply.sh --with-imds --yes`.
 #
-# usage: infra/oci/imds.sh [--dry-run]
+# usage: infra/oci/imds.sh [--dry-run] [--yes]
 set -euo pipefail
 # shellcheck source=infra/oci/lib.sh
 . "$(dirname "$0")/lib.sh"
 parse_common_args "$@"
+# shellcheck disable=SC2153 # ASSUME_YES is set by parse_common_args (lib.sh)
+if [ "$ASSUME_YES" != 1 ] && [ "$DRY_RUN" != 1 ]; then
+  log "no --yes: reporting only (changing the shared VM's instance options needs --yes)"
+  DRY_RUN=1
+fi
 
 inst=$(instance_id)
 current=$(ocx compute instance get --instance-id "$inst" \

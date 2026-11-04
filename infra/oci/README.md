@@ -16,7 +16,7 @@ M7(운영을 집 서버에서 OCI 로 이전)의 OCI 기반 작업. 무엇이 �
 | 수명 주기 서비스 정책 | `loft-objectstorage-lifecycle` | `prod` | `buckets.sh` |
 | 동적 그룹 | `loft-prod-app` (`instance.id = '<prod-app-01>'`) | Default 아이덴티티 도메인 | `identity.sh` |
 | VM 백업 정책 | `loft-prod-app-backups` | `prod` | `identity.sh` |
-| IMDSv2 만 | `prod-app-01` 인스턴스 옵션 `areLegacyImdsEndpointsDisabled=true`(레거시 `/opc/v1/` 끔). 헤더 없는 v1 은 GET 하나짜리 SSRF 로 인스턴스 주체를 내준다(M7 최종 리뷰 I1, TD-008). 재부팅 없음. pfplay 와 같은 VM 이라 사용자 승인 뒤에만 적용 | `prod` | `imds.sh` |
+| IMDSv2 만 | `prod-app-01` 인스턴스 옵션 `areLegacyImdsEndpointsDisabled=true`(레거시 `/opc/v1/` 끔). 헤더 없는 v1 은 GET 하나짜리 SSRF 로 인스턴스 주체를 내준다(M7 최종 리뷰 I1, TD-008). 재부팅 없음. pfplay 와 같은 VM 이라 사용자 승인 뒤 `apply.sh --with-imds --yes`(또는 `imds.sh --yes`)로만 적용. **아직 적용하지 않았다** | `prod` | `imds.sh` |
 
 정책 문장:
 
@@ -49,12 +49,13 @@ LiveKit 공식 자체 호스팅 구성(R5): `livekit-server` + `caddyl4`, 둘 �
 
 ```sh
 bash infra/oci/status.sh                       # 읽기 전용: 모든 스크립트를 --dry-run 으로
-bash infra/oci/apply.sh [--yes]                # 전부 순서대로 (public-ip → nsg → host-firewall → buckets → identity → imds)
+bash infra/oci/apply.sh [--yes] [--with-imds]  # 전부 순서대로 (public-ip → nsg → host-firewall → buckets → identity → imds)
 bash infra/oci/<script>.sh --dry-run           # 하나만, 바꾸지 않고 상태와 할 일만
 bash infra/oci/verify-instance-principal.sh    # VM 에서 인스턴스 주체 허용/거절 확인 (아래)
 ```
 
 - `public-ip.sh` 의 임시 IP → 고정 IP 교체는 **`--yes` 가 있어야** 한다. OCI 는 임시 IP 를 먼저 지워야 고정 IP 를 붙일 수 있어 VM 이 몇 초 공인 주소를 잃는다(2026-11-04 14:15:38Z → 14:15:39Z, pfplay 컨테이너·러너 영향 없음). 임시 IP 를 지운 뒤 붙이기가 실패하면 VM 은 공인 주소 없이 남는다(pfplay 러너·pytube 의 외부 통신도 끊긴다). 그때는 바로 `bash infra/oci/public-ip.sh --yes` 를 다시 돌린다: "no public IP" 경로로 고정 IP 를 붙인다. 바꾼 뒤 `~/.ssh/config` 의 `Host prod-app-01` `HostName` 을 새 IP 로 고치고, 호스트 키 지문이 같은지 보고 `known_hosts` 에 넣는다.
+- `imds.sh` 는 pfplay 와 같이 쓰는 VM 의 인스턴스 옵션을 바꾸므로 **`--yes` 가 있어야** 바꾼다. 없으면 `--dry-run` 처럼 상태와 할 일만 찍는다. `apply.sh` 는 운영자가 `apply.sh --with-imds --yes` 로 분명히 요청할 때만 `imds.sh` 에 `--yes` 를 넘긴다(`--yes` 만으로는 공인 IP 교체만 허용되고 IMDS 는 보고만 한다). 적용하기 전에 사용자 승인을 받는다(TD-008). 적용한 뒤 VM 에서 `curl -s -o /dev/null -w '%{http_code}' http://169.254.169.254/opc/v1/instance/` → 404, `/opc/v2/instance/` 에 `-H 'Authorization: Bearer Oracle'` → 200, pfplay 컨테이너의 `StartedAt` 이 그대로인지, `sudo systemctl start loft-db-backup.service` 가 올리는지 본다.
 - `buckets.sh` 는 서비스 정책을 만든 직후 수명 주기 put 이 `InsufficientServicePermissions` 로 한 번 실패할 수 있다(IAM 전파). 스크립트가 10초 간격으로 다시 시도한다.
 - `verify-instance-principal.sh` 는 VM 에서 고정한 `ghcr.io/oracle/oci-cli`(태그 20261021, 다이제스트 고정, host 네트워크, `OCI_CLI_AUTH=instance_principal`) 컨테이너로 시험 객체를 put/list/get/head 하고, 업로드 버킷 put/list 와 백업 버킷 delete 가 거절되는지 본 뒤, 시험 객체를 **이 호스트의 사용자 자격 증명으로** 지운다. VM 에 패키지를 설치하지 않는다. 이미지(약 1.36 GB)는 VM 의 Docker 이미지 캐시에 남고, O2 의 백업 스크립트가 같은 이미지를 쓴다.
 
