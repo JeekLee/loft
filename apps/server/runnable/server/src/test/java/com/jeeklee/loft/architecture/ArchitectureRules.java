@@ -89,7 +89,7 @@ public final class ArchitectureRules {
             "playback", Set.of("studio", "media"),
             "voice", Set.of("world", "studio"),
             "moderation", Set.of("identity"),
-            "world", Set.of("identity"),
+            "world", Set.of("identity", "studio"),
             "media", Set.of("identity"),
             "identity", Set.of());
 

@@ -15,7 +15,9 @@ class TiledFloorMapsTest {
 
         // R2: floor "1" = hall-1f; floors 2 and up are instances of floor-template (the actor relabels them).
         assertThat(maps.hall().info()).isEqualTo(new FloorInfo(new FloorId("1"), 1, "hall-1f"));
-        assertThat(maps.floorTemplate().info().mapId()).isEqualTo("floor-template");
+        // M4 S5: the template is no floor of its own; floors 2 and up come from the studio directory.
+        assertThat(maps.floorTemplate().info())
+                .isEqualTo(new FloorInfo(new FloorId("floor-template"), 0, "floor-template"));
         assertThat(maps.floorTemplate().studioSlots()).isEqualTo(4);
         assertThat(maps.studio().info().mapId()).isEqualTo("studio");
         assertThat(maps.studio().door("exit")).isPresent();

@@ -66,12 +66,26 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
     private final int resyncDepth;
     private final int closeDepth;
     private final Listener listener;
+    /** {@code loft.features.studios}: the FloorsChanged hint reaches clients only while it is on (rule 11). */
+    private final boolean studios;
+
     private final Map<ConnectionId, Outlet> outlets = new ConcurrentHashMap<>();
     /** Old connection → the one that took it over (a second tab, 4409); see {@link #replace}. */
     private final Map<ConnectionId, ConnectionId> successors = new ConcurrentHashMap<>();
 
     public WorldOutbound(
             WorldMessages messages, Sender sender, Executor io, int resyncDepth, int closeDepth, Listener listener) {
+        this(messages, sender, io, resyncDepth, closeDepth, listener, false);
+    }
+
+    public WorldOutbound(
+            WorldMessages messages,
+            Sender sender,
+            Executor io,
+            int resyncDepth,
+            int closeDepth,
+            Listener listener,
+            boolean studios) {
         if (resyncDepth < 1 || closeDepth <= resyncDepth) {
             throw new IllegalArgumentException("Need 1 <= resyncDepth < closeDepth");
         }
@@ -81,6 +95,7 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         this.resyncDepth = resyncDepth;
         this.closeDepth = closeDepth;
         this.listener = listener;
+        this.studios = studios;
     }
 
     /** Starts delivering to {@code socket} (an open, logged-in socket of {@code user}); returns its connection id. */
@@ -144,9 +159,8 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         if (outlet == null) {
             return; // closed meanwhile; the client recovers through a snapshot
         }
-        if (reply instanceof WorldReply.FloorsChanged) {
-            // Rule 11: nothing new reaches clients before the studio feature is wired (M4 S5 forwards this hint
-            // behind loft.features.studios); the actor already produces it, at most once a second.
+        if (reply instanceof WorldReply.FloorsChanged && !studios) {
+            // Rule 11: with loft.features.studios off nothing new reaches clients; the actor produces the hint anyway.
             return;
         }
         Kind kind;
@@ -183,6 +197,21 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         if (outlet != null) {
             outlet.offer(message, Kind.DIRECT);
         }
+    }
+
+    /**
+     * Sends a message produced outside the actor to every open socket of {@code user} (a live studio notice, M4 S5),
+     * whether or not it has joined the world; returns how many sockets it was queued for.
+     */
+    public int toUser(ParticipantId user, ServerMessage message) {
+        int queued = 0;
+        for (Outlet outlet : outlets.values()) {
+            if (outlet.user.equals(user)) {
+                outlet.offer(message, Kind.DIRECT);
+                queued++;
+            }
+        }
+        return queued;
     }
 
     private enum Mode {

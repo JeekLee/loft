@@ -1,0 +1,290 @@
+package com.jeeklee.loft.api.realtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jeeklee.loft.protocol.v1.FloorSummary;
+import com.jeeklee.loft.protocol.v1.PresenceLeftReason;
+import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.protocol.v1.StudioExitReason;
+import com.jeeklee.loft.protocol.v1.StudioKind;
+import com.jeeklee.loft.protocol.v1.StudioNoticeKind;
+import com.jeeklee.loft.protocol.v1.StudioSlot;
+import com.jeeklee.loft.protocol.v1.StudioSlotState;
+import com.jeeklee.loft.studio.application.service.AllocatedStudio;
+import com.jeeklee.loft.studio.application.service.StudioAllocationService;
+import com.jeeklee.loft.studio.application.service.StudioApplicationService;
+import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.support.IntegrationTest;
+import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.port.StudioDirectory;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+
+/**
+ * M4 S5 with {@code loft.features.studios} on ({@code e2e} profile): the studio BC drives the real world actor over
+ * real sockets. Allocations go through studio's use cases (as the admin endpoints do); their committed events reach
+ * the world through {@code world-infra}'s relay. Same context configuration as the studio API ITs (KI-008).
+ *
+ * <p>Floor 2 (floor-template): spawns (48,144) and (80,144), studio door {@code n} reachable from (144 + 96(n-1),
+ * 144). Studio map: spawn (208,112), within reach of its exit door.
+ */
+@IntegrationTest
+@ActiveProfiles("e2e")
+@TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
+@ExtendWith(OutputCaptureExtension.class)
+class StudioRealtimeIT {
+
+    /** A lock password that must never show up in the logs. */
+    private static final String SECRET = "쉿-비밀-7319";
+
+    private static final MemberId ADMIN = new MemberId(UUID.randomUUID().toString());
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    WorldRuntime world;
+
+    @Autowired
+    StudioDirectory directory;
+
+    @Autowired
+    StudioApplicationService applications;
+
+    @Autowired
+    StudioAllocationService allocation;
+
+    private final List<StudioTestClient> clients = new ArrayList<>();
+
+    /** The previous test's studios are gone from the database (DatabaseCleaner): the world follows. */
+    @BeforeEach
+    void worldFollowsTheCleanDirectory() {
+        StudioDirectory.Loaded loaded = directory.load();
+        world.tell(new WorldCommand.LoadDirectory(loaded.studios(), loaded.floors()));
+    }
+
+    @AfterEach
+    void leave() throws Exception {
+        for (StudioTestClient client : clients) {
+            client.close();
+            if (client.selfId != null) {
+                world.tell(new WorldCommand.Leave(new ParticipantId(client.selfId)));
+            }
+        }
+    }
+
+    @Test
+    void anApprovalOpensTheDoorAndOnlyTheRoomSeesAndHearsWhatHappensInside() throws Exception {
+        StudioTestClient luna = onFloorTwo("luna@example.com", "루나");
+        StudioTestClient sol = onFloorTwo("sol@example.com", "솔라");
+        luna.drain();
+        sol.drain();
+
+        AllocatedStudio studio = approve(member(luna), "루나의 방");
+        String studioId = studio.studioId().value();
+
+        // The applicant, connected, gets the notice live; everyone on floor 2 sees the door open.
+        ServerMessage notice = luna.next(ServerMessage::hasStudioNotice);
+        assertThat(notice.getSeq()).isZero();
+        assertThat(notice.getStudioNotice().getKind()).isEqualTo(StudioNoticeKind.STUDIO_NOTICE_KIND_APPROVED);
+        assertThat(notice.getStudioNotice().getNoticeId()).isNotBlank();
+        assertThat(notice.getStudioNotice().getStudioName()).isEqualTo("루나의 방");
+        assertThat(notice.getStudioNotice().getFloorNumber()).isEqualTo(2);
+        assertThat(notice.getStudioNotice().getSlot()).isEqualTo(1);
+        ServerMessage opened = sol.next(ServerMessage::hasStudioSlotUpdated);
+        assertThat(opened.getScope().getFloorId()).isEqualTo("2");
+        assertThat(opened.getSeq()).isPositive();
+        assertThat(opened.getStudioSlotUpdated().getSlot())
+                .extracting(StudioSlot::getState, StudioSlot::getName, StudioSlot::getSlot, StudioSlot::getStudioId)
+                .containsExactly(StudioSlotState.STUDIO_SLOT_STATE_OCCUPIED, "루나의 방", 1, studioId);
+
+        // Luna goes in: the corridor sees her leave, nothing more.
+        luna.walkToDoor(1);
+        ServerMessage entered = luna.entered(studioId, "");
+        assertThat(entered.getSeq()).isZero();
+        assertThat(entered.getScope().getStudioId()).isEqualTo(studioId);
+        assertThat(entered.getScope().getFloorId()).isEmpty();
+        assertThat(entered.getStudioEntered().getSnapshot().getFloor().getMapId())
+                .isEqualTo("studio");
+        assertThat(entered.getStudioEntered().getStudio().getKind()).isEqualTo(StudioKind.STUDIO_KIND_ALLOCATED);
+        assertThat(entered.getStudioEntered().getStudio().getOwnerUserId()).isEqualTo(luna.selfId);
+        ServerMessage left = sol.next(ServerMessage::hasPresenceLeft);
+        assertThat(left.getPresenceLeft().getUserId()).isEqualTo(luna.selfId);
+        assertThat(left.getPresenceLeft().getReason()).isEqualTo(PresenceLeftReason.PRESENCE_LEFT_REASON_FLOOR_CHANGED);
+
+        // FIFO barrier: Luna's bubble is processed (she hears it) before Sol's ListFloors reaches the actor, and Sol's
+        // replies are queued in order, so a bubble meant for Sol would arrive before the FloorList.
+        luna.chat("방 안에서만");
+        ServerMessage own = luna.next(ServerMessage::hasChatBubble);
+        assertThat(own.getScope().getStudioId()).isEqualTo(studioId);
+        sol.listFloors();
+        List<ServerMessage> toSol = sol.until(ServerMessage::hasFloorList);
+        assertThat(toSol).noneMatch(ServerMessage::hasChatBubble);
+        assertThat(toSol)
+                .noneMatch(m -> m.hasPositionsBatch()
+                        && m.getPositionsBatch().getPositionsList().stream()
+                                .anyMatch(p -> p.getUserId().equals(luna.selfId)));
+        FloorSummary floorTwo = floor(toSol.get(toSol.size() - 1), "2");
+        assertThat(floorTwo.getOnline()).isEqualTo(2); // the corridor and the studio on floor 2
+        assertThat(floorTwo.getSlots(0).getOnline()).isEqualTo(1);
+
+        // Sol goes in too: now they see and hear each other.
+        sol.walkToDoor(1);
+        ServerMessage solInside = sol.entered(studioId, "");
+        assertThat(solInside.getStudioEntered().getSnapshot().getPresencesList())
+                .extracting(p -> p.getUserId())
+                .contains(luna.selfId, sol.selfId);
+        ServerMessage joined = luna.next(ServerMessage::hasPresenceJoined);
+        assertThat(joined.getScope().getStudioId()).isEqualTo(studioId);
+        assertThat(joined.getPresenceJoined().getPresence().getUserId()).isEqualTo(sol.selfId);
+        sol.chat("안녕");
+        ServerMessage heard = luna.next(ServerMessage::hasChatBubble);
+        assertThat(heard.getChatBubble().getUserId()).isEqualTo(sol.selfId);
+
+        // And Sol leaves through the exit door to the corridor below the door.
+        sol.leave();
+        ServerMessage exited = sol.next(ServerMessage::hasStudioExited);
+        assertThat(exited.getStudioExited().getReason()).isEqualTo(StudioExitReason.STUDIO_EXIT_REASON_LEFT);
+        assertThat(exited.getScope().getFloorId()).isEqualTo("2");
+    }
+
+    @Test
+    void aLockedStudioNeedsTheRightPasswordExceptForItsOwner(CapturedOutput output) throws Exception {
+        StudioTestClient luna = onFloorTwo("luna@example.com", "루나");
+        StudioTestClient sol = onFloorTwo("sol@example.com", "솔라");
+        String studioId = approve(member(luna), "루나의 방").studioId().value();
+        allocation.lock(member(luna), SECRET);
+        ServerMessage locked = sol.next(m -> m.hasStudioSlotUpdated()
+                && m.getStudioSlotUpdated().getSlot().getState() == StudioSlotState.STUDIO_SLOT_STATE_LOCKED);
+        assertThat(locked.getStudioSlotUpdated().getSlot().getStudioId()).isEqualTo(studioId);
+
+        sol.walkToDoor(1);
+        sol.enter(studioId, "");
+        assertThat(sol.next(ServerMessage::hasError).getError().getCode()).isEqualTo("STU-002");
+        sol.enter(studioId, "wrong-" + SECRET);
+        assertThat(sol.next(ServerMessage::hasError).getError().getCode()).isEqualTo("STU-003");
+        assertThat(sol.entered(studioId, SECRET).getStudioEntered().getStudio().getLocked())
+                .isTrue();
+
+        luna.walkToDoor(1);
+        luna.entered(studioId, ""); // the owner needs no password
+        assertThat(output.getAll()).doesNotContain(SECRET); // never logged (Review Focus 2)
+    }
+
+    @Test
+    void aRevokeBringsEveryoneInsideOutAndTellsTheOwner() throws Exception {
+        StudioTestClient luna = onFloorTwo("luna@example.com", "루나");
+        StudioTestClient sol = onFloorTwo("sol@example.com", "솔라");
+        AllocatedStudio studio = approve(member(luna), "루나의 방");
+        String studioId = studio.studioId().value();
+        luna.walkToDoor(1);
+        luna.entered(studioId, "");
+        sol.walkToDoor(1);
+        sol.entered(studioId, "");
+        luna.drain();
+
+        allocation.revoke(studio.studioId(), ADMIN, "규칙 위반");
+
+        // The notice goes straight to the owner's socket, the exit comes from the actor: either may be first.
+        List<ServerMessage> toLuna = new ArrayList<>(luna.until(ServerMessage::hasStudioExited));
+        if (toLuna.stream().noneMatch(ServerMessage::hasStudioNotice)) {
+            toLuna.add(luna.next(ServerMessage::hasStudioNotice));
+        }
+        for (ServerMessage out : List.of(
+                toLuna.stream()
+                        .filter(ServerMessage::hasStudioExited)
+                        .findFirst()
+                        .orElseThrow(),
+                sol.next(ServerMessage::hasStudioExited))) {
+            assertThat(out.getStudioExited().getStudioId()).isEqualTo(studioId);
+            assertThat(out.getStudioExited().getReason()).isEqualTo(StudioExitReason.STUDIO_EXIT_REASON_CLOSED);
+            assertThat(out.getScope().getFloorId()).isEqualTo("2");
+            assertThat(out.getStudioExited().getSnapshot().getSlots(0).getState())
+                    .isEqualTo(StudioSlotState.STUDIO_SLOT_STATE_EMPTY);
+        }
+        ServerMessage notice = toLuna.stream()
+                .filter(ServerMessage::hasStudioNotice)
+                .findFirst()
+                .orElseThrow();
+        assertThat(notice.getStudioNotice().getKind()).isEqualTo(StudioNoticeKind.STUDIO_NOTICE_KIND_REVOKED);
+        assertThat(notice.getStudioNotice().getReason()).isEqualTo("규칙 위반");
+    }
+
+    @Test
+    void floorTwoIsStillTheSeededFloorWithTheFlagOn() throws Exception {
+        StudioTestClient luna = StudioTestClient.connect(port, http().devLogin("luna@example.com", "루나"));
+        clients.add(luna);
+        luna.join();
+
+        StudioRealtimeDisabledIT.assertFloorTwoAsBefore(
+                luna.rideTo("2").getFloorChanged().getSnapshot());
+    }
+
+    @Test
+    void theFifthApprovalAddsFloorThreeWithoutARestart() throws Exception {
+        StudioTestClient sol = StudioTestClient.connect(port, http().devLogin("sol@example.com", "솔라"));
+        clients.add(sol);
+        sol.join();
+        for (int i = 1; i <= 4; i++) {
+            approve(new MemberId(UUID.randomUUID().toString()), "작업실 " + i);
+        }
+        Thread.sleep(1500); // past the FloorsChanged hint period, so the next hint is about the fifth
+        sol.drain();
+
+        AllocatedStudio fifth = approve(new MemberId(UUID.randomUUID().toString()), "작업실 5");
+
+        assertThat(fifth.location().floor().value()).isEqualTo(3);
+        ServerMessage hint = sol.next(ServerMessage::hasFloorsChanged);
+        assertThat(hint.getSeq()).isZero();
+        sol.listFloors();
+        FloorSummary floorThree = floor(sol.next(ServerMessage::hasFloorList), "3");
+        assertThat(floorThree.getNumber()).isEqualTo(3);
+        assertThat(floorThree.getSlotsList())
+                .extracting(StudioSlot::getState)
+                .containsExactly(
+                        StudioSlotState.STUDIO_SLOT_STATE_OCCUPIED,
+                        StudioSlotState.STUDIO_SLOT_STATE_EMPTY,
+                        StudioSlotState.STUDIO_SLOT_STATE_EMPTY,
+                        StudioSlotState.STUDIO_SLOT_STATE_EMPTY);
+    }
+
+    private StudioTestClient onFloorTwo(String email, String name) throws Exception {
+        StudioTestClient client = StudioTestClient.connect(port, http().devLogin(email, name));
+        clients.add(client);
+        client.join();
+        client.rideTo("2");
+        return client;
+    }
+
+    private AllocatedStudio approve(MemberId applicant, String name) {
+        return allocation.approve(applications.submit(applicant, name, ""), ADMIN);
+    }
+
+    private static MemberId member(StudioTestClient client) {
+        return new MemberId(client.selfId);
+    }
+
+    private static FloorSummary floor(ServerMessage list, String id) {
+        return list.getFloorList().getFloorsList().stream()
+                .filter(f -> f.getFloorId().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("floor " + id + " not listed: " + list));
+    }
+
+    private LoftHttp http() {
+        return new LoftHttp(port);
+    }
+}

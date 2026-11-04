@@ -1,5 +1,6 @@
 package com.jeeklee.loft.api.realtime;
 
+import com.jeeklee.loft.api.config.FeatureProperties;
 import java.time.Clock;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,8 +41,9 @@ public class RealtimeWebSocketConfig implements WebSocketConfigurer {
             RealtimeHandshakeInterceptor handshakeInterceptor,
             RealtimeLoginCheck loginCheck,
             WorldGateway world,
+            FeatureProperties features,
             @Value("${loft.realtime.allowed-origins:}") String[] allowedOrigins) {
-        this.handler = new RealtimeWebSocketHandler(clock, connections, loginCheck, world);
+        this.handler = new RealtimeWebSocketHandler(clock, connections, loginCheck, world, features.studios());
         this.handshakeInterceptor = handshakeInterceptor;
         this.allowedOrigins = allowedOrigins;
     }

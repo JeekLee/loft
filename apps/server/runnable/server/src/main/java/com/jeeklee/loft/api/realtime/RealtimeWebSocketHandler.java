@@ -5,7 +5,6 @@ import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import java.time.Clock;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -23,13 +22,33 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
  * RealtimeConnections} while open; every reply goes through {@link RealtimeConnections#send} (serialized sends).
  */
 @Slf4j
-@RequiredArgsConstructor
 public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
 
     private final Clock clock;
     private final RealtimeConnections connections;
     private final RealtimeLoginCheck loginCheck;
     private final WorldGateway world;
+    /** {@code loft.features.studios} (rule 11): off, studio entry is refused as unknown input (COM-400). */
+    private final boolean studios;
+
+    /** With {@code loft.features.studios} off (tests). */
+    RealtimeWebSocketHandler(
+            Clock clock, RealtimeConnections connections, RealtimeLoginCheck loginCheck, WorldGateway world) {
+        this(clock, connections, loginCheck, world, false);
+    }
+
+    RealtimeWebSocketHandler(
+            Clock clock,
+            RealtimeConnections connections,
+            RealtimeLoginCheck loginCheck,
+            WorldGateway world,
+            boolean studios) {
+        this.clock = clock;
+        this.connections = connections;
+        this.loginCheck = loginCheck;
+        this.world = world;
+        this.studios = studios;
+    }
 
     /**
      * Registers first, then re-checks the login. A delete or logout that commits after the handshake check but
@@ -70,8 +89,13 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
             case BODY_NOT_SET -> rejectInvalid(session, "client message without a known body");
             case JOIN_WORLD, MOVE, USE_ELEVATOR, SEND_CHAT, SEND_EMOTE, SIT, STAND, REQUEST_SNAPSHOT, LIST_FLOORS ->
                 world.handle(session, clientMessage);
-            // Studio entry is wired to the world actor in M4 S4/S5; until then it is refused as unknown input.
-            case ENTER_STUDIO, LEAVE_STUDIO -> rejectInvalid(session, "studio messages are not served yet");
+            case ENTER_STUDIO, LEAVE_STUDIO -> {
+                if (studios) {
+                    world.handle(session, clientMessage);
+                } else {
+                    rejectInvalid(session, "studio messages are not served (loft.features.studios is off)");
+                }
+            }
         }
     }
 

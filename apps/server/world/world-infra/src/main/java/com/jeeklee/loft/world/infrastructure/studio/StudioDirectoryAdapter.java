@@ -1,0 +1,97 @@
+package com.jeeklee.loft.world.infrastructure.studio;
+
+import com.jeeklee.loft.studio.application.service.PasswordCheck;
+import com.jeeklee.loft.studio.application.service.StudioAccessService;
+import com.jeeklee.loft.studio.application.service.StudioQueries;
+import com.jeeklee.loft.studio.application.service.StudioView;
+import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.StudioId;
+import com.jeeklee.loft.world.application.command.EntryGrant;
+import com.jeeklee.loft.world.application.port.StudioDirectory;
+import com.jeeklee.loft.world.application.port.StudioPasswords;
+import com.jeeklee.loft.world.domain.model.FloorId;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
+import com.jeeklee.loft.world.domain.model.StudioEntry;
+import com.jeeklee.loft.world.domain.model.StudioInfo;
+import com.jeeklee.loft.world.domain.model.StudioKind;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
+
+/**
+ * The world's studio ports ({@link StudioDirectory}, {@link StudioPasswords}) on studio's application layer
+ * (CONTEXT_MAP: world → studio, M4 S5). Studio types never cross into the world model: ids and names go over as
+ * values. Both are blocking (database, BCrypt): callers keep them off the actor thread.
+ */
+@Component
+public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords {
+
+    private final StudioQueries queries;
+    private final StudioAccessService access;
+
+    public StudioDirectoryAdapter(StudioQueries queries, StudioAccessService access) {
+        this.queries = queries;
+        this.access = access;
+    }
+
+    @Override
+    public Loaded load() {
+        return new Loaded(
+                queries.directory().stream().map(StudioDirectoryAdapter::entry).toList(),
+                queries.floors().stream()
+                        .map(floor -> new FloorId(String.valueOf(floor.value())))
+                        .toList());
+    }
+
+    @Override
+    public Optional<StudioEntry> find(String studioId) {
+        return queries.directory().stream()
+                .filter(view -> view.studioId().value().equals(studioId))
+                .findFirst()
+                .map(StudioDirectoryAdapter::entry);
+    }
+
+    @Override
+    public EntryGrant check(String studioId, ParticipantId participant, String password) {
+        StudioId id;
+        try {
+            id = new StudioId(studioId);
+        } catch (IllegalArgumentException e) {
+            return EntryGrant.NONE; // no such studio: the actor answers STU-005
+        }
+        return grant(access.checkPassword(id, new MemberId(participant.value()), password));
+    }
+
+    /** A studio as the world shows it; a public studio's door is on the hall (floor 1). */
+    static StudioEntry entry(StudioView view) {
+        MemberId owner = view.ownerId();
+        return new StudioEntry(
+                new StudioInfo(
+                        view.studioId().value(),
+                        view.name().value(),
+                        owner(owner),
+                        view.locked(),
+                        new FloorId(String.valueOf(view.location().floor().value())),
+                        view.location().slot().value(),
+                        switch (view.kind()) {
+                            case PUBLIC -> StudioKind.PUBLIC;
+                            case ALLOCATED -> StudioKind.ALLOCATED;
+                        }),
+                view.lockVersion());
+    }
+
+    /** No password needed, or no such studio: {@code NONE}, and the actor gives the answer (in, or STU-005). */
+    static EntryGrant grant(PasswordCheck check) {
+        return switch (check) {
+            case PasswordCheck.Ok ok -> new EntryGrant.PasswordOk(ok.lockVersion());
+            case PasswordCheck.Wrong wrong -> EntryGrant.PASSWORD_WRONG;
+            case PasswordCheck.RateLimited limited -> EntryGrant.RATE_LIMITED;
+            case PasswordCheck.NotLocked open -> EntryGrant.NONE;
+            case PasswordCheck.NotFound missing -> EntryGrant.NONE;
+        };
+    }
+
+    private static @Nullable ParticipantId owner(@Nullable MemberId owner) {
+        return owner == null ? null : new ParticipantId(owner.value());
+    }
+}

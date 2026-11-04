@@ -32,7 +32,7 @@ BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 | `playback` | `studio`, `media` |
 | `voice` | `world`, `studio` |
 | `moderation` | `identity` |
-| `world` | `identity` |
+| `world` | `identity`, `studio` |
 | `media` | `identity` |
 | `identity` | (없음) |
 
@@ -143,5 +143,6 @@ graph LR
   voice --> studio
   moderation --> identity
   world --> identity
+  world --> studio
   media --> identity
 ```
