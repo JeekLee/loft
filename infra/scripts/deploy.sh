@@ -131,7 +131,7 @@ tar -C infra -cf - compose.prod.yml cloudflared/loft.yml scripts/backup-db.sh sc
 
 # Tunnel credentials: 0400, owned by the uid cloudflared runs as. Copied only when they changed.
 if [ "$(sha256sum <"$creds" | cut -d' ' -f1)" != \
-  "$(remote "sha256sum <$remote_dir/secrets/cloudflared-loft.json 2>/dev/null | cut -d' ' -f1" || true)" ]; then
+  "$(remote "sha256sum $remote_dir/secrets/cloudflared-loft.json 2>/dev/null | cut -d' ' -f1" || true)" ]; then
   remote "umask 077; f=$remote_dir/secrets/cloudflared-loft.json; cat >\$f.tmp && chmod 0400 \$f.tmp && mv -f \$f.tmp \$f" <"$creds"
   note "tunnel credentials copied to $host:$remote_dir/secrets/ (0400)"
 fi
@@ -170,7 +170,7 @@ remote "test -e $remote_dir/state/livekit-enabled" && profiles+=(--profile livek
 compose="docker compose -p loft -f $remote_dir/compose.prod.yml --env-file $remote_dir/.env.prod"
 
 note "starting on $host: $compose ${profiles[*]} up -d --no-build"
-remote "$compose ${profiles[*]} up -d --no-build --pull never --remove-orphans"
+remote "$compose ${profiles[*]} up -d --no-build --remove-orphans"
 if [ "$armed" != 1 ]; then
   if [ -n "$(remote "$compose --profile tunnel ps -q cloudflared")" ]; then
     remote "$compose --profile tunnel rm -sf cloudflared"
