@@ -47,6 +47,8 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
  *       (R6) and the SPA's first POST works.
  *   <li>{@code POST /api/logout} → 204 through {@link SessionLogout} (R2), the same steps {@code DELETE /api/me}
  *       runs.
+ *   <li>{@code /api/admin/**}: the session's {@code ROLE_ADMIN} and the stored role must both say admin
+ *       ({@link CurrentAdminAuthorizationManager}, KI-005); otherwise 403 {@code COM-403}.
  *   <li>{@link OnboardingGuardFilter} after authorization: account must still exist; onboarding gate (IDN-004).
  * </ul>
  *
@@ -105,6 +107,8 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.POST, "/api/dev/login")
                                 .permitAll();
                     }
+                    // Admin screens (M4 studio-api, M3 moderation): session ROLE_ADMIN and the stored role (KI-005).
+                    authorize.requestMatchers("/api/admin/**").access(new CurrentAdminAuthorizationManager(users));
                     authorize.anyRequest().authenticated();
                 })
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(csrfHandler))

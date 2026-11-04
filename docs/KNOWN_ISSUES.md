@@ -63,6 +63,7 @@
 - 증상: 관리자 권한을 주거나 뺏어도 그 사용자의 세션 권한(`ROLE_ADMIN`)은 다음 로그인 때까지 그대로다.
 - 원인: 권한은 로그인할 때 `LoftOidcUser` 에 담겨 세션에 저장된다. 온보딩 가드는 매 요청 사용자 존재와 온보딩만 DB 에서 다시 읽는다(R5).
 - 피하는 법: 관리자 기능(M5 `admin`)의 권한 검사는 `@PreAuthorize("hasRole('ADMIN')")` 만 믿지 말고 유스케이스에서 `UserRepository` 로 현재 역할을 읽는다. 강등을 즉시 반영하려면 그 사용자의 세션을 지운다(`FindByIndexNameSessionRepository.findByPrincipalName`, `AccountSessionsRevoker` 참고).
+- M4 S3: `/api/admin/**` 는 필터 체인(`identity.api.security.CurrentAdminAuthorizationManager`)이 매 요청 저장된 역할도 읽는다. 강등은 그 경로에서 바로 403 이고, 새로 승격된 사용자는 다시 로그인해야 한다(세션에 `ROLE_ADMIN` 이 없으므로).
 
 ### KI-006: 세션이 만료돼도 열린 소켓은 닫히지 않는다 (M1)
 
