@@ -43,7 +43,8 @@ const DEFAULT_PING_INTERVAL_MS = 5000;
 const MAX_CLOCK_SAMPLES = 8;
 const WS_OPEN = 1;
 
-function listeners<T>() {
+/** A throwing listener is recorded and skipped, so it can't starve the others or escape a socket handler. */
+function listeners<T>(channel: string) {
   const set = new Set<(value: T) => void>();
   return {
     add(handler: (value: T) => void) {
@@ -53,7 +54,13 @@ function listeners<T>() {
       };
     },
     emit(value: T) {
-      for (const handler of set) handler(value);
+      for (const handler of set) {
+        try {
+          handler(value);
+        } catch (error) {
+          recordClientEvent("listener_failed", { channel, reason: String(error) });
+        }
+      }
     },
   };
 }
@@ -62,9 +69,9 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
   const { url, now, random, pingIntervalMs = DEFAULT_PING_INTERVAL_MS } = options;
   const WebSocketImpl = options.WebSocketImpl ?? WebSocket;
 
-  const messageListeners = listeners<ServerMessage>();
-  const statusListeners = listeners<SocketStatus>();
-  const offsetListeners = listeners<number>();
+  const messageListeners = listeners<ServerMessage>("message");
+  const statusListeners = listeners<SocketStatus>("status");
+  const offsetListeners = listeners<number>("clockOffset");
 
   let socket: WebSocket | null = null;
   let wanted = false;

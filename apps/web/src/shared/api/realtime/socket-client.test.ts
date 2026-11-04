@@ -254,6 +254,27 @@ describe("createSocketClient", () => {
     expect(received).toEqual([]);
   });
 
+  it("keeps notifying other listeners when one throws, and records listener_failed", () => {
+    const { client, statuses } = setup();
+    const received: ServerMessage[] = [];
+    client.onMessage(() => {
+      throw new Error("bad subscriber");
+    });
+    client.onMessage((m) => received.push(m));
+    client.onStatus(() => {
+      throw new Error("bad status subscriber");
+    });
+    client.connect();
+
+    expect(() => latest().open()).not.toThrow();
+    expect(() => latest().receive(pong(1_000, 2_000))).not.toThrow();
+
+    expect(statuses).toEqual(["connecting", "open"]);
+    expect(received).toHaveLength(1);
+    expect(recordClientEvent).toHaveBeenCalledWith("listener_failed", expect.objectContaining({ channel: "message" }));
+    expect(recordClientEvent).toHaveBeenCalledWith("listener_failed", expect.objectContaining({ channel: "status" }));
+  });
+
   it("stops pinging and does not reconnect after disconnect()", () => {
     const { client, statuses } = setup();
     client.connect();
