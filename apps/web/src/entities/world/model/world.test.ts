@@ -386,3 +386,19 @@ describe("errors", () => {
     expect(state().notice).toBeNull();
   });
 });
+
+describe("sitting (W7)", () => {
+  it("sends Sit with the seat id and Stand; nothing while offline", () => {
+    const { world, sent } = joined();
+    expect(world.sendSit("52")).toBe(true);
+    expect(world.sendStand()).toBe(true);
+    expect(sent.slice(-2).map((s) => s.body)).toEqual([
+      expect.objectContaining({ case: "sit", value: expect.objectContaining({ seatId: "52" }) }),
+      expect.objectContaining({ case: "stand" }),
+    ]);
+
+    world.disconnected();
+    expect(world.sendSit("52")).toBe(false);
+    expect(world.sendStand()).toBe(false);
+  });
+});
