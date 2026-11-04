@@ -52,28 +52,31 @@ class StorageConfig {
 
     @Bean
     @ConditionalOnProperty(name = KIND, havingValue = "oci")
-    SdkOciStorageClient sdkOciStorageClient(StorageProperties properties) {
+    SdkOciStorageClient sdkOciStorageClient(StorageProperties properties, Clock clock) {
         StorageProperties.Oci oci = requireOci(properties.oci());
-        return new SdkOciStorageClient(oci.namespace(), oci.bucket(), oci.region());
+        return new SdkOciStorageClient(
+                oci.namespace(), oci.bucket(), clock, SdkOciStorageClient.instancePrincipal(oci.region()));
     }
 
     @Bean
     @ConditionalOnProperty(name = KIND, havingValue = "oci")
     OciObjectStore ociObjectStore(SdkOciStorageClient client, StorageProperties properties, Clock clock) {
         StorageProperties.Oci oci = properties.oci();
-        URI endpoint = URI.create(
-                oci.endpoint().isBlank()
-                        ? "https://" + oci.namespace() + ".objectstorage." + oci.region() + ".oci.customer-oci.com"
-                        : oci.endpoint().replaceAll("/+$", ""));
+        // The web CSP (apps/web/nginx/security-headers.conf) names exactly this origin, so it is not configurable.
+        URI endpoint =
+                URI.create("https://" + oci.namespace() + ".objectstorage." + oci.region() + ".oci.customer-oci.com");
         log.info("Uploads are stored in OCI bucket {} ({}), read URLs on {}", oci.bucket(), oci.region(), endpoint);
         return new OciObjectStore(client, endpoint, clock);
     }
 
     @Bean
     @ConditionalOnProperty(name = KIND, havingValue = "oci")
-    OciParCleanup ociParCleanup(OciObjectStore store, StorageProperties properties) {
+    OciParCleanup ociParCleanup(OciObjectStore store, SdkOciStorageClient client, StorageProperties properties) {
         return new OciParCleanup(
-                store, properties.oci().parCleanupFirstDelay(), properties.oci().parCleanupInterval());
+                store,
+                client::started,
+                properties.oci().parCleanupFirstDelay(),
+                properties.oci().parCleanupInterval());
     }
 
     private static StorageProperties.Oci requireOci(StorageProperties.Oci oci) {
