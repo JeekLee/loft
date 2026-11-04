@@ -46,7 +46,7 @@ description: Use when writing or reviewing code under apps/web
 - 실시간 상태(위치, 출입, 주인, 잠금, 재생 시계, 말하는 중)는 **Zustand** 가 소유. 같은 데이터를 두 곳에 두지 않는다. `[pfplay-web: 큐/DJ 중복 보관]`
 - 공간 단위 store 는 Provider 와 함께 생성·파괴. 셀렉터 훅 + `useShallow` 가 기본. `[pfplay-web ADR-001, TD-009/013]`
 - 이벤트 처리기는 `Record<EventCase, Handler>` 로 만들어 누락을 컴파일 에러로. 처리기 안에서는 `store.getState()` 로 그 시점 상태를 읽는다. 처리기마다 단위 테스트. `[pfplay-web ADR-002, TD-011]`
-- 소켓 클라이언트는 "원하는 구독 집합"을 단일 출처로 두고, 재연결 시 그것으로 맞춘 뒤 스냅샷을 받는다. 재연결은 지수 백오프 + jitter(상한 30초, 연결 성공 시 시도 횟수 0). `[pfplay-web, TD-001]`
+- 소켓 클라이언트는 "원하는 구독 집합"을 단일 출처로 두고, 재연결 시 그것으로 맞춘 뒤 스냅샷을 받는다. 재연결은 지수 백오프 + jitter(상한 30초, 연결 뒤 첫 Pong 에서 시도 횟수 0). `[pfplay-web, TD-001]`
 - 시간은 주입한 `now: () => number` 로 다룬다(직접 `Date.now()` 금지 — 테스트 가능성).
 
 ## Phaser
