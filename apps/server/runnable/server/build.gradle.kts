@@ -18,6 +18,8 @@ dependencies {
     implementation(project(":world:world-api"))
     // Studios and allocation (M4); studio-api brings studio-infra at runtime only (ADR-0011).
     implementation(project(":studio:studio-api"))
+    // Blocks, reports and the admin report list (M3 V3); brings moderation-infra at runtime only.
+    implementation(project(":moderation:moderation-api"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":protocol"))
 
@@ -35,6 +37,8 @@ dependencies {
     testImplementation(testFixtures(project(":identity:identity-api")))
     // Studio use-case ITs (StudioAllocationServiceIT) call studio-app services directly.
     testImplementation(project(":studio:studio-app"))
+    // Moderation ITs call BlockService and check domain values directly.
+    testImplementation(project(":moderation:moderation-app"))
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.security.test)
     testImplementation(libs.spring.boot.testcontainers)

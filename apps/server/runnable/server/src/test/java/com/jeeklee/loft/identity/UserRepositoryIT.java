@@ -134,6 +134,18 @@ class UserRepositoryIT {
     }
 
     @Test
+    void findsManyByIdSkippingMissingOnes() {
+        User a = users.save(user("many-a"));
+        User b = users.save(user("many-b"));
+        UserId missing = new UserId(UUID.randomUUID().toString());
+
+        assertThat(users.findAllById(java.util.List.of(a.id(), missing, b.id(), a.id())))
+                .extracting(User::id)
+                .containsExactlyInAnyOrder(a.id(), b.id());
+        assertThat(users.findAllById(java.util.List.of())).isEmpty();
+    }
+
+    @Test
     void findsTakenTagsByNameKeyAcrossCase() {
         users.save(userWithNickname("a", "Luna", 1));
         users.save(userWithNickname("b", "luna", 2));

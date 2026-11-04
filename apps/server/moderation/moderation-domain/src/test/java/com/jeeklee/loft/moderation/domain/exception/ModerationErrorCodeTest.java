@@ -1,0 +1,16 @@
+package com.jeeklee.loft.moderation.domain.exception;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Arrays;
+import org.junit.jupiter.api.Test;
+
+class ModerationErrorCodeTest {
+
+    @Test
+    void codesAreModPrefixedAndUnique() {
+        assertThat(Arrays.stream(ModerationErrorCode.values()).map(ModerationErrorCode::code))
+                .allMatch(code -> code.matches("^MOD-\\d{3}$"))
+                .doesNotHaveDuplicates();
+    }
+}

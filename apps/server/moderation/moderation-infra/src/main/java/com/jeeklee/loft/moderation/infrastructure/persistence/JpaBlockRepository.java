@@ -1,0 +1,28 @@
+package com.jeeklee.loft.moderation.infrastructure.persistence;
+
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+interface JpaBlockRepository extends JpaRepository<BlockJpaEntity, BlockJpaKey> {
+
+    @Query("select count(b) from BlockJpaEntity b where b.id.blockerId = :blocker")
+    int countByBlocker(@Param("blocker") UUID blocker);
+
+    @Query("select b from BlockJpaEntity b where b.id.blockerId = :blocker order by b.createdAt desc, b.id.blockedId")
+    List<BlockJpaEntity> findByBlockerNewestFirst(@Param("blocker") UUID blocker);
+
+    @Query("select b from BlockJpaEntity b where b.id.blockerId = :member or b.id.blockedId = :member")
+    List<BlockJpaEntity> findInvolving(@Param("member") UUID member);
+
+    @Modifying
+    @Query("delete from BlockJpaEntity b where b.id.blockerId = :blocker and b.id.blockedId = :blocked")
+    int deletePair(@Param("blocker") UUID blocker, @Param("blocked") UUID blocked);
+
+    @Modifying
+    @Query("delete from BlockJpaEntity b where b.id.blockerId = :member or b.id.blockedId = :member")
+    int deleteInvolving(@Param("member") UUID member);
+}

@@ -3,6 +3,8 @@ package com.jeeklee.loft.identity.application.repository;
 import com.jeeklee.loft.identity.domain.model.NicknameTag;
 import com.jeeklee.loft.identity.domain.model.User;
 import com.jeeklee.loft.identity.domain.model.UserId;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -10,6 +12,15 @@ import java.util.Set;
 public interface UserRepository {
 
     Optional<User> findById(UserId id);
+
+    /** The users that exist among {@code ids}, in no particular order (deleted or unknown ids are skipped). */
+    default List<User> findAllById(Collection<UserId> ids) {
+        return ids.stream()
+                .distinct()
+                .map(this::findById)
+                .flatMap(Optional::stream)
+                .toList();
+    }
 
     Optional<User> findByGoogleSubject(String googleSubject);
 

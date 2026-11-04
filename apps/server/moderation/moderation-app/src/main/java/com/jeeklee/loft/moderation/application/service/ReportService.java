@@ -1,0 +1,60 @@
+package com.jeeklee.loft.moderation.application.service;
+
+import com.jeeklee.loft.moderation.application.port.Member;
+import com.jeeklee.loft.moderation.application.port.Members;
+import com.jeeklee.loft.moderation.application.port.ReportContextSource;
+import com.jeeklee.loft.moderation.application.repository.ReportRepository;
+import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
+import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.Report;
+import com.jeeklee.loft.moderation.domain.model.ReportId;
+import com.jeeklee.loft.moderation.domain.model.ReportReason;
+import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import java.time.Clock;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Filing a report (ruling R12): stored with a server-side context, handled by hand. */
+@Service
+public class ReportService {
+
+    private final ReportRepository reports;
+    private final Members members;
+    private final ReportContextSource contexts;
+    private final ReportIdGenerator ids;
+    private final Clock clock;
+
+    public ReportService(
+            ReportRepository reports,
+            Members members,
+            ReportContextSource contexts,
+            ReportIdGenerator ids,
+            Clock clock) {
+        this.reports = reports;
+        this.members = members;
+        this.contexts = contexts;
+        this.ids = ids;
+        this.clock = clock;
+    }
+
+    /**
+     * {@code reporter} reports {@code target}.
+     *
+     * @throws com.jeeklee.loft.shared.exception.BadRequestException {@code MOD-004} self-report, {@code MOD-005}
+     *     {@code OTHER} without detail, {@code MOD-006} detail too long
+     * @throws com.jeeklee.loft.shared.exception.NotFoundException {@code MOD-002} unknown or deleted target
+     */
+    @Transactional
+    public ReportId file(MemberId reporter, MemberId target, ReportReason reason, @Nullable String detail) {
+        if (reporter.equals(target)) {
+            throw ExceptionCreator.create(ModerationErrorCode.CANNOT_REPORT_SELF);
+        }
+        Member found =
+                members.find(target).orElseThrow(() -> ExceptionCreator.create(ModerationErrorCode.USER_NOT_FOUND));
+        Report report = Report.file(
+                ids.next(), reporter, target, reason, detail, contexts.capture(reporter, found), clock.instant());
+        reports.add(report);
+        return report.id();
+    }
+}
