@@ -58,7 +58,7 @@ M3 의 F1(#160, 판정 R24)이 플래그를 켰다. M4 가 작업실을 켠 방�
    `/api/voice/token` 만으로는 부족하다: `features.voice` 는 실행 시점 분기라 꺼진 빌드에도 이 문자열이 있다. 판정은 첫 줄(Vite 가 진입 청크에 넣는 `import.meta.env` 의 `VITE_FEATURE_VOICE`)이다.
 4. 서버 → LiveKit API 경로(KI-026, 헤어핀): `ssh prod-app-01 'docker exec loft-server-1 curl -sS -o /dev/null -w "%{http_code}\n" https://lk.loft.jeeklee.com/'` 이 200. 아니면 KI-026 의 대안(`LOFT_VOICE_LIVEKIT_API_URL` + `extra_hosts: lk.loft.jeeklee.com:host-gateway`)을 적용한다. 이 경로는 계정 삭제 때 `RemoveParticipant` 에만 쓰인다.
 5. 두 브라우저(서로 다른 Google 계정, 가능하면 한쪽은 다른 네트워크)로 `https://loft.jeeklee.com` 에 들어가 같은 층에서 마이크를 켜고: 가까우면 서로 들리고, 6타일 밖으로 가면 끊기고, 다른 층에서는 안 들리는지. 브라우저 콘솔에 CSP 위반(`connect-src`)이 없는지.
-6. 결과(1–5)를 M3 최종 리포트에 남긴다. 4 가 200 이면 KI-026 을 Resolved 로 바꾼다.
+6. 결과(1–5)를 M3 최종 리포트에 남긴다. 4 가 200 이면 KI-026 을 Resolved 로 바꾼다.  첫 배포(`dc095cd3`, 2026-11-05)에서 4 는 200, KI-026 Resolved.
 
 ## 판단 기록
 
