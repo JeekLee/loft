@@ -27,7 +27,7 @@ assertj-core = { module = "org.assertj:assertj-core" }
 # app layer: events (ApplicationEventPublisher) and @Transactional; versions from the Spring Boot BOM.
 spring-context = { module = "org.springframework:spring-context" }
 spring-tx = { module = "org.springframework:spring-tx" }
-# identity-infra reads the avatar manifest (JSON); version from the Spring Boot BOM.
+# identity-infra reads the avatar manifest, world-infra the Tiled maps (.tmj); version from the Spring Boot BOM.
 jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind" }
 protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
 protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
