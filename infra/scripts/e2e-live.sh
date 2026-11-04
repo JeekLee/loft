@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Live end-to-end run (Playwright against the real server). From the repo root:
 #   corepack pnpm e2e:live [playwright args...]      (e.g. --headed, --debug, a spec path)
-# Starts a throwaway PostgreSQL container (random 127.0.0.1 port, removed on exit), builds the server
+# Starts a throwaway PostgreSQL container (random 127.0.0.1 port, removed on exit) and a throwaway LiveKit
+# (livekit-server v1.13.11 --dev on host networking, bound to 127.0.0.1 on free ports, an API key/secret generated
+# for this run and never printed, removed on exit), builds the server
 # jar, then runs apps/web/playwright.live.config.ts, which starts the server under the `e2e` Spring profile
 # (POST /api/dev/login instead of Google) and Vite, each on a free 127.0.0.1 port (override with
 # LOFT_E2E_SERVER_PORT / LOFT_E2E_WEB_PORT). LOFT_E2E_SERVER_LOGS=1 shows the server log. Needs Docker, Java 21,
@@ -11,8 +13,13 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 container="loft-e2e-db-$$"
+livekit="loft-e2e-livekit-$$"
+livekit_dir="$(mktemp -d)"
 
-cleanup() { docker rm -f "$container" >/dev/null 2>&1 || true; }
+cleanup() {
+  docker rm -f "$container" "$livekit" >/dev/null 2>&1 || true
+  rm -rf "$livekit_dir"
+}
 trap cleanup EXIT
 
 echo "e2e-live: starting PostgreSQL ($container)..."
@@ -27,16 +34,48 @@ done
 docker exec "$container" pg_isready -h 127.0.0.1 -U loft -d loft -q || { echo "e2e-live: PostgreSQL did not start" >&2; exit 1; }
 db_port="$(docker port "$container" 5432/tcp | head -n 1 | sed 's/.*://')"
 
+free_port() { node -e 'const s=require("node:net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
+free_udp_port() { node -e 'const s=require("node:dgram").createSocket("udp4");s.bind(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
+
+# LiveKit (M3 V9). Host networking so the ICE candidate it advertises (127.0.0.1:<udp>) is the port the browser
+# reaches: a -p mapping would advertise the container port instead. Every port is bound to 127.0.0.1 only.
+lk_port="$(free_port)"; lk_tcp_port="$(free_port)"; lk_udp_port="$(free_udp_port)"
+cat >"$livekit_dir/livekit.yaml" <<YAML
+port: $lk_port
+bind_addresses: ["127.0.0.1"]
+rtc:
+  tcp_port: $lk_tcp_port
+  udp_port: $lk_udp_port
+  node_ip: 127.0.0.1
+  use_external_ip: false
+YAML
+chmod 0644 "$livekit_dir/livekit.yaml"
+# Per-run credentials: exported (never echoed) and handed to docker by name only, so they are not on any command line.
+LOFT_VOICE_LIVEKIT_API_KEY="e2e$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+LOFT_VOICE_LIVEKIT_API_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+export LOFT_VOICE_LIVEKIT_API_KEY LOFT_VOICE_LIVEKIT_API_SECRET
+export LOFT_VOICE_LIVEKIT_URL="ws://127.0.0.1:$lk_port"
+export LIVEKIT_KEYS="$LOFT_VOICE_LIVEKIT_API_KEY: $LOFT_VOICE_LIVEKIT_API_SECRET"
+echo "e2e-live: starting LiveKit ($livekit)..."
+docker run -d --rm --name "$livekit" --network host -e LIVEKIT_KEYS \
+  -v "$livekit_dir/livekit.yaml:/etc/livekit.yaml:ro" \
+  livekit/livekit-server:v1.13.11 --dev --config /etc/livekit.yaml >/dev/null
+unset LIVEKIT_KEYS
+for _ in $(seq 1 60); do
+  curl -fsS "http://127.0.0.1:$lk_port/" >/dev/null 2>&1 && break
+  sleep 0.5
+done
+curl -fsS "http://127.0.0.1:$lk_port/" >/dev/null 2>&1 || { echo "e2e-live: LiveKit did not start" >&2; docker logs "$livekit" 2>&1 | tail -n 20 >&2; exit 1; }
+
 echo "e2e-live: building the server jar..."
 (cd "$root/apps/server" && ./gradlew --console=plain -q :runnable:server:bootJar)
 # The jar bootJar just wrote (newest), never a leftover from an older version name.
 jar="$(ls -t "$root"/apps/server/runnable/server/build/libs/loft-server*.jar 2>/dev/null | grep -v -- '-plain\.jar$' | head -n 1 || true)"
 [ -n "$jar" ] || { echo "e2e-live: server jar not found under apps/server/runnable/server/build/libs" >&2; exit 1; }
 
-free_port() { node -e 'const s=require("node:net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
 export LOFT_E2E_SERVER_PORT="${LOFT_E2E_SERVER_PORT:-$(free_port)}"
 export LOFT_E2E_WEB_PORT="${LOFT_E2E_WEB_PORT:-$(free_port)}"
-echo "e2e-live: server :$LOFT_E2E_SERVER_PORT, web :$LOFT_E2E_WEB_PORT, database :$db_port"
+echo "e2e-live: server :$LOFT_E2E_SERVER_PORT, web :$LOFT_E2E_WEB_PORT, database :$db_port, livekit :$lk_port (tcp $lk_tcp_port, udp $lk_udp_port)"
 
 export LOFT_E2E_DB_URL="jdbc:postgresql://127.0.0.1:$db_port/loft"
 export LOFT_E2E_SERVER_JAR="$jar"

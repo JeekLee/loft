@@ -29,7 +29,24 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL, trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        // M3 V9 voice: a fake microphone (Chromium's beep, or a tone file via LOFT_E2E_FAKE_AUDIO), no permission
+        // prompt, and audio that plays without a user gesture (the received RMS is read through Web Audio).
+        launchOptions: {
+          args: [
+            "--use-fake-ui-for-media-stream",
+            "--use-fake-device-for-media-stream",
+            "--autoplay-policy=no-user-gesture-required",
+            ...(process.env.LOFT_E2E_FAKE_AUDIO ? [`--use-file-for-fake-audio-capture=${process.env.LOFT_E2E_FAKE_AUDIO}`] : []),
+          ],
+        },
+      },
+    },
+  ],
   webServer: [
     {
       command: `java -jar ${required("LOFT_E2E_SERVER_JAR")}`,
@@ -52,6 +69,10 @@ export default defineConfig({
         LOFT_WS_ALLOWED_ORIGINS: baseURL,
         // The admin of the studio scenarios (M4 S8): dev login with this email becomes ADMIN, as in production.
         LOFT_ADMIN_BOOTSTRAP_EMAIL: E2E_ADMIN_EMAIL,
+        // M3 V9: the run's throwaway LiveKit (e2e-live.sh). The e2e profile turns loft.features.voice on.
+        LOFT_VOICE_LIVEKIT_URL: required("LOFT_VOICE_LIVEKIT_URL"),
+        LOFT_VOICE_LIVEKIT_API_KEY: required("LOFT_VOICE_LIVEKIT_API_KEY"),
+        LOFT_VOICE_LIVEKIT_API_SECRET: required("LOFT_VOICE_LIVEKIT_API_SECRET"),
       },
     },
     {
@@ -60,7 +81,7 @@ export default defineConfig({
       url: baseURL,
       reuseExistingServer: false,
       // Rule 11 / Ruling R18: unfinished features are on in e2e:live.
-      env: { LOFT_DEV_BACKEND_URL: backendURL, VITE_FEATURE_STUDIOS: "true" },
+      env: { LOFT_DEV_BACKEND_URL: backendURL, VITE_FEATURE_STUDIOS: "true", VITE_FEATURE_VOICE: "true" },
     },
   ],
 });
