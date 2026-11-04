@@ -11,9 +11,14 @@ import { avatarOf, clickMap, mapView, pageApi, peopleList, rideTo, TILE, TOLERAN
 // (playwright.live.config.ts). What a page hears is judged on the audio it actually receives, never on what it asked
 // for (`subscribedIds()` reports desire, not delivery — V6 review):
 //   - `window.__loftVoice.rms(id)`: RMS of the received track before the distance gain (null = no track);
-//   - every RTCPeerConnection's inbound audio `bytesReceived`, sampled in the page every 100 ms and kept per
-//     (connection, SSRC) at its maximum, so bytes of a receiver that went away still count (V1 spike E5r).
-// The SFU enforces the speaker's allow list (ADR-0013): a far listener must get 0 bytes, not just silence.
+//   - every RTCPeerConnection's inbound audio `bytesReceived`, sampled in the page every 100 ms and summed as growth
+//     per (connection, stat id), so bytes of a receiver that went away still count (V1 spike E5r) and a counter
+//     that restarts is never hidden behind its old maximum.
+// The SFU enforces the speaker's allow list (ADR-0014): a far listener must get 0 bytes, not just silence. To prove
+// that the allow list alone does it, every listener here behaves like a modified client: it force-subscribes to the
+// speakers it is tested against (`__loftVoice.forceSubscribe`, ignoring its own session's unsubscribes), so only
+// the speaker's publisher-side permission (ruling R18) can keep the bytes away. LiveKit then reports the
+// publication `not_allowed` to that listener.
 // hall-1f is 14 × 8 tiles; its walkable cells (maps/conformance/hall-1f.walk.json): row 3 x 1–5, row 4 x 1–7,
 // row 5 x 7–12, row 6 x 2–6; spawns (4,4) and (5,4). Hearing: enter 5 tiles, leave 6 tiles (192 px).
 
@@ -25,6 +30,8 @@ type VoiceHook = {
     allowedIds(): string[];
     version(): string;
     rms(id: string): number | null;
+    forceSubscribe(id: string): void;
+    publicationStatus(id: string): { subscription: string; permission: string | null } | null;
   };
   __loftAudioBytes?: () => number;
 };
@@ -36,7 +43,7 @@ const SILENT = 0.005;
 const cell = (x: number, y: number) => ({ x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 });
 
 // The few browser types the byte counter touches (the e2e tsconfig has no DOM lib).
-type InboundStat = { type: string; kind?: string; ssrc?: number; bytesReceived?: number };
+type InboundStat = { id: string; type: string; kind?: string; bytesReceived?: number };
 type PeerConnection = { connectionState: string; getStats(): Promise<{ forEach(fn: (stat: InboundStat) => void): void }> };
 type PeerConnectionClass = new (...args: unknown[]) => PeerConnection;
 
@@ -45,7 +52,8 @@ function installByteCounter() {
   const g = globalThis as unknown as { RTCPeerConnection: PeerConnectionClass; __loftAudioBytes?: () => number };
   const Native = g.RTCPeerConnection;
   const connections: PeerConnection[] = [];
-  const maxBytes = new Map<string, number>();
+  const last = new Map<string, number>();
+  let total = 0;
   g.RTCPeerConnection = class extends Native {
     constructor(...args: unknown[]) {
       super(...args);
@@ -59,14 +67,18 @@ function installByteCounter() {
         .then((report) => {
           report.forEach((stat) => {
             if (stat.type !== "inbound-rtp" || stat.kind !== "audio") return;
-            const key = `${index}:${stat.ssrc ?? 0}`;
-            maxBytes.set(key, Math.max(maxBytes.get(key) ?? 0, stat.bytesReceived ?? 0));
+            const key = `${index}:${stat.id}`;
+            const bytes = stat.bytesReceived ?? 0;
+            const before = last.get(key) ?? 0;
+            // Growth since the last read; a smaller value is a restarted counter, all of it new.
+            total += bytes >= before ? bytes - before : bytes;
+            last.set(key, bytes);
           });
         })
         .catch(() => {});
     });
   }, 100);
-  g.__loftAudioBytes = () => [...maxBytes.values()].reduce((sum, bytes) => sum + bytes, 0);
+  g.__loftAudioBytes = () => total;
 }
 
 async function joinWithVoice(browser: Browser, baseURL: string | undefined, name: string) {
@@ -131,6 +143,15 @@ async function walkTo(page: Page, id: string, target: { x: number; y: number }) 
     .toBe(true);
 }
 
+/** `listener` behaves like a modified client towards `speakerId`: subscribes and never lets go. */
+const forceSubscribe = (listener: Page, speakerId: string) =>
+  listener.evaluate((id) => (globalThis as unknown as VoiceHook).__loftVoice?.forceSubscribe(id), speakerId);
+const publicationStatus = (listener: Page, speakerId: string) =>
+  listener.evaluate((id) => (globalThis as unknown as VoiceHook).__loftVoice?.publicationStatus(id) ?? null, speakerId);
+/** The SFU refuses `listener` the speaker's track: the publisher-side permission, not the listener, decides. */
+const notAllowed = (listener: Page, speakerId: string, message: string) =>
+  expect.poll(async () => (await publicationStatus(listener, speakerId))?.permission ?? null, { message, timeout: 15_000 }).toBe("not_allowed");
+
 const micButton = (page: Page) => page.getByRole("button", { name: ko.voice.mic.label, exact: true });
 
 async function setMic(page: Page, on: boolean) {
@@ -150,6 +171,10 @@ test("voice follows distance, blocks, floors and the mic; a far listener never r
   await walkTo(b.page, b.id, cell(5, 4));
   await expect.poll(() => allowedOf(a.page), { message: "A allows B" }).toContain(b.id);
   await expect.poll(() => allowedOf(b.page), { message: "B allows A" }).toContain(a.id);
+  // From here on both are hostile listeners towards each other: their own sessions can no longer unsubscribe, so
+  // every "no bytes" below is the speaker's allow list at work.
+  await forceSubscribe(a.page, b.id);
+  await forceSubscribe(b.page, a.id);
 
   // A turns the mic on: B receives A's tone.
   await setMic(a.page, true);
@@ -160,6 +185,7 @@ test("voice follows distance, blocks, floors and the mic; a far listener never r
   await walkTo(b.page, b.id, cell(12, 5));
   expect(Math.hypot(12 - 3, 5 - 4)).toBeGreaterThan(6);
   await expect.poll(() => allowedOf(a.page), { message: "A's allow list excludes far B" }).not.toContain(b.id);
+  await notAllowed(b.page, a.id, "LiveKit refuses far B A's track");
   await silent(b.page, a.id, "B no longer hears far A");
   await bytesStopped(b.page, "no audio bytes reach far B");
 
@@ -169,8 +195,9 @@ test("voice follows distance, blocks, floors and the mic; a far listener never r
   await hears(b.page, a.id, "B hears A again after coming back");
 
   // Privacy (R18): A and B move to the east end; C arrives at a spawn (4,4)/(5,4), more than 6 tiles from A, and
-  // stays there while A talks and B keeps hearing A. C receives no audio byte at all — the barrier is B's own
-  // received bytes growing by a few seconds of audio meanwhile.
+  // stays there while A talks and B keeps hearing A. C is hostile: it force-subscribes to A's track. LiveKit marks it
+  // not_allowed and C receives no audio byte at all — the barrier is B's own received bytes growing by a few
+  // seconds of audio meanwhile.
   await walkTo(a.page, a.id, cell(12, 5));
   await walkTo(b.page, b.id, cell(11, 5));
   await hears(b.page, a.id, "B hears A at the east end");
@@ -178,12 +205,17 @@ test("voice follows distance, blocks, floors and the mic; a far listener never r
   const cAt = await avatarOf(c.page, c.id);
   expect(Math.hypot((cAt?.x ?? 0) - cell(12, 5).x, (cAt?.y ?? 0) - cell(12, 5).y) / TILE, "C stands > 6 tiles from A").toBeGreaterThan(6);
   await expect.poll(() => voice(c.page, "version"), { message: "C applied its first set" }).not.toBe("0");
+  await expect.poll(async () => (await publicationStatus(c.page, a.id)) !== null, { message: "C sees A's track" }).toBe(true);
+  await forceSubscribe(c.page, a.id);
+  // LiveKit's own view (the session's store is bypassed): C wants the track ("desired") but never gets it.
+  await expect.poll(async () => (await publicationStatus(c.page, a.id))?.subscription, { message: "C wants A's track" }).toBe("desired");
+  await notAllowed(c.page, a.id, "LiveKit refuses hostile C A's track");
   const bBefore = await audioBytes(b.page);
   await expect.poll(() => audioBytes(b.page), { message: "B keeps receiving A", timeout: 15_000 }).toBeGreaterThan(bBefore + 20_000);
   expect(await audioBytes(c.page), "far C received no audio byte").toBe(0);
   expect(await rmsOf(c.page, a.id)).toBe(0);
   expect(await allowedOf(a.page), "A never allowed C").not.toContain(c.id);
-  expect(await voice(c.page, "subscribedIds")).not.toContain(a.id);
+  expect((await publicationStatus(c.page, a.id))?.subscription, "C never got A's track").not.toBe("subscribed");
   await c.page.context().close();
 
   // Block (mutual, R8): B turns the mic on too, they hear each other; A blocks B from the people tab. Neither hears
@@ -197,6 +229,8 @@ test("voice follows distance, blocks, floors and the mic; a far listener never r
   await expect(peopleList(a.page).getByText(ko.world.people.blocked)).toBeVisible();
   await expect.poll(() => allowedOf(a.page), { message: "A's allow list drops blocked B" }).not.toContain(b.id);
   await expect.poll(() => allowedOf(b.page), { message: "B's allow list drops A who blocked B" }).not.toContain(a.id);
+  await notAllowed(a.page, b.id, "LiveKit refuses A blocked B's track");
+  await notAllowed(b.page, a.id, "LiveKit refuses B the track of A who blocked B");
   await silent(a.page, b.id, "A does not hear blocked B");
   await silent(b.page, a.id, "B does not hear A who blocked B");
   await bytesStopped(a.page, "no audio bytes reach A after the block");
@@ -218,6 +252,8 @@ test("voice follows distance, blocks, floors and the mic; a far listener never r
   await rideTo(b.page, 2);
   await expect.poll(() => allowedOf(a.page), { message: "A's allow list drops B upstairs" }).not.toContain(b.id);
   await expect.poll(() => allowedOf(b.page), { message: "B allows nobody upstairs" }).toEqual([]);
+  await notAllowed(b.page, a.id, "LiveKit refuses B upstairs A's track");
+  await notAllowed(a.page, b.id, "LiveKit refuses A the track of B upstairs");
   await silent(b.page, a.id, "B upstairs does not hear A");
   await silent(a.page, b.id, "A does not hear B upstairs");
   await bytesStopped(a.page, "no audio bytes reach A from B upstairs");

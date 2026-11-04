@@ -54,6 +54,21 @@ export type VoiceRoom = {
   switchInputDevice(deviceId: string | null): Promise<void>;
   /** LiveKit `startAudio()` (inside a user gesture). */
   startAudio(): Promise<void>;
+  /** Test-only levers for `window.__loftVoice` (installed outside production builds only); fakes may omit them. */
+  debug?: VoiceRoomDebug;
+};
+
+/** The SFU's view of a remote publication (LiveKit `subscriptionStatus` / `permissionStatus`). */
+export type PublicationStatus = { subscription: string; permission: string | null };
+
+export type VoiceRoomDebug = {
+  /**
+   * Behave like a modified client towards `identity`: subscribe to its audio and keep wanting it, ignoring the
+   * session's unsubscribes. Only the speaker's allow list (SFU-enforced, ruling R18) can then keep the bytes away.
+   */
+  forceSubscribe(identity: string): void;
+  /** Status of `identity`'s audio publication, `null` if it has none. */
+  publicationStatus(identity: string): PublicationStatus | null;
 };
 
 /** May be async: the browser adapter loads `livekit-client` lazily (its own chunk, fetched on the first join). */

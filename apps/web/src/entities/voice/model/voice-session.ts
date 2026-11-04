@@ -15,6 +15,7 @@ import type {
   KeyValueStorage,
   MicPermissionResult,
   PositionSource,
+  PublicationStatus,
   VoiceDisconnectReason,
   VoiceRoom,
   VoiceToken,
@@ -54,6 +55,10 @@ export type VoiceDebugView = {
   rms(identity: string): number | null;
   rmsAll(): Record<string, number>;
   gains(): Record<string, number>;
+  /** Hostile-client lever (e2e only): subscribe to `identity` and ignore the session's unsubscribes. */
+  forceSubscribe(identity: string): void;
+  /** LiveKit's `subscriptionStatus` / `permissionStatus` of `identity`'s audio (`null` = no publication). */
+  publicationStatus(identity: string): PublicationStatus | null;
 };
 
 export type Voice = {
@@ -571,6 +576,8 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
           return all;
         },
         gains: () => Object.fromEntries(gains),
+        forceSubscribe: (identity) => room?.debug?.forceSubscribe(identity),
+        publicationStatus: (identity) => room?.debug?.publicationStatus(identity) ?? null,
       };
     },
     dispose() {

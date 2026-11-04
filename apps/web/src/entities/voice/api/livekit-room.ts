@@ -67,20 +67,35 @@ export const createLiveKitRoom: CreateVoiceRoom = (events: VoiceRoomEvents): Voi
   });
 
   const micChanged = (participant: Participant) => events.micChanged(participant.identity, isMicOn(participant));
+
+  /** Identities a test made this client subscribe to regardless of the session (`debug.forceSubscribe`). */
+  const forced = new Set<string>();
+  const audioOf = (identity: string) =>
+    [...(room.remoteParticipants.get(identity)?.trackPublications.values() ?? [])].find((p) => p.kind === Track.Kind.Audio);
+  const applyForced = () => {
+    for (const identity of forced) {
+      const publication = audioOf(identity);
+      if (publication && !publication.isDesired) publication.setSubscribed(true);
+    }
+  };
+  const publicationsChanged = () => {
+    events.publicationsChanged();
+    applyForced();
+  };
   const remoteSnapshot = () => {
     for (const participant of room.remoteParticipants.values()) micChanged(participant);
-    events.publicationsChanged();
+    publicationsChanged();
   };
 
   room
     .on(RoomEvent.ParticipantConnected, (participant) => {
       micChanged(participant);
-      events.publicationsChanged();
+      publicationsChanged();
     })
     .on(RoomEvent.ParticipantDisconnected, (participant) => events.participantLeft(participant.identity))
     .on(RoomEvent.TrackPublished, (_publication, participant) => {
       micChanged(participant);
-      events.publicationsChanged();
+      publicationsChanged();
     })
     .on(RoomEvent.TrackUnpublished, (_publication, participant) => micChanged(participant))
     .on(RoomEvent.TrackMuted, (_publication, participant) => micChanged(participant))
@@ -140,6 +155,7 @@ export const createLiveKitRoom: CreateVoiceRoom = (events: VoiceRoomEvents): Voi
       for (const participant of room.remoteParticipants.values()) {
         const publication = participant.trackPublications.get(sid);
         if (publication) {
+          if (!subscribed && forced.has(participant.identity)) return;
           publication.setSubscribed(subscribed);
           return;
         }
@@ -161,5 +177,15 @@ export const createLiveKitRoom: CreateVoiceRoom = (events: VoiceRoomEvents): Voi
       }
     },
     startAudio: () => room.startAudio(),
+    debug: {
+      forceSubscribe(identity) {
+        forced.add(identity);
+        applyForced();
+      },
+      publicationStatus(identity) {
+        const publication = audioOf(identity);
+        return publication ? { subscription: publication.subscriptionStatus, permission: publication.permissionStatus ?? null } : null;
+      },
+    },
   };
 };
