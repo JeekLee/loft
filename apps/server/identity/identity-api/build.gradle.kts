@@ -4,9 +4,8 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":shared-kernel"))
+    // identity-app exports identity-domain and shared-kernel (api scope).
     implementation(project(":identity:identity-app"))
-    implementation(project(":identity:identity-domain"))
     runtimeOnly(project(":identity:identity-infra"))
 
     implementation(libs.spring.boot.starter.web)

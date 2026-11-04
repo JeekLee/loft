@@ -50,8 +50,8 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `<bc>-domain` | `shared-kernel` |
 | `<bc>-app` | `shared-kernel`, 자기 `-domain` |
 | `<bc>-infra` | `shared-kernel`, 자기 `-app`·`-domain`, `setting:*`, 위 표가 허용한 BC 의 `-app` |
-| `<bc>-api` | `shared-kernel`, 자기 `-app`·`-domain`, 자기 `-infra`(`runtimeOnly`) |
-| `runnable:server` | `shared-kernel`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터) |
+| `<bc>-api` | `shared-kernel`, 자기 `-app`·`-domain`, 자기 `-infra`(`runtimeOnly`/`testRuntimeOnly` 만) |
+| `runnable:server` | `shared-kernel`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `setting:*`, `protocol` | 없음 |
 
 ## identity (M1 에서 구현)

@@ -150,6 +150,11 @@ class ArchitectureTest {
     }
 
     @Test
+    void compositionRootUsesBcInternalsOnlyInRealtime() {
+        ArchitectureRules.COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
     void domainIsFrameworkFree() {
         ArchitectureRules.DOMAIN_IS_FRAMEWORK_FREE.check(PRODUCTION_CLASSES);
     }

@@ -60,6 +60,9 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.add("-parameters")
     options.errorprone {
         check("NullAway", CheckSeverity.ERROR)
+        // Immutable domain records carry @CheckReturnValue (shared-kernel): dropping the new instance a state change
+        // returns must stay a compile error, so the severity is pinned instead of relying on Error Prone's default.
+        check("CheckReturnValue", CheckSeverity.ERROR)
         option("NullAway:AnnotatedPackages", "com.jeeklee.loft")
         // Generated protobuf classes (com.jeeklee.loft.protocol.v1) carry no nullness annotations;
         // treat them as unannotated instead of trusting their returns as @NonNull-checked code.

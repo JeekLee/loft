@@ -82,4 +82,10 @@ public record User(
     public boolean onboarded() {
         return nickname.isPresent();
     }
+
+    /** Id, role and onboarding only: never the email or Google subject (personal data must not reach logs). */
+    @Override
+    public String toString() {
+        return "User[id=" + id.value() + ", role=" + role + ", onboarded=" + onboarded() + ", version=" + version + "]";
+    }
 }

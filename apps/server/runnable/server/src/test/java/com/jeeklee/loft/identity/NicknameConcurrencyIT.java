@@ -1,6 +1,6 @@
 package com.jeeklee.loft.identity;
 
-import static com.jeeklee.loft.identity.IdentityFixtures.user;
+import static com.jeeklee.loft.identity.StoredUserFixtures.user;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.identity.application.repository.UserRepository;

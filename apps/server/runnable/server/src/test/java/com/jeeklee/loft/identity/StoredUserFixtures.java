@@ -10,12 +10,12 @@ import java.time.Instant;
 import java.util.UUID;
 
 /** Users for identity integration tests. */
-final class IdentityFixtures {
+final class StoredUserFixtures {
 
     /** Microsecond precision, like {@code timestamptz}, so round trips compare equal. */
     static final Instant NOW = Instant.parse("2026-11-04T09:15:30.123456Z");
 
-    private IdentityFixtures() {}
+    private StoredUserFixtures() {}
 
     static User user(String subject) {
         return User.register(

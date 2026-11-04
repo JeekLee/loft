@@ -124,6 +124,14 @@ public final class ArchitectureRules {
     /** Each BC with JPA code registers it in its own {@code <Bc>JpaConfig} (M1 review m14, ADR-0011 naming). */
     public static final ArchRule JPA_CONFIG_PER_BC = PRODUCTION.jpaConfigPerBoundedContext();
 
+    /**
+     * runnable:server may depend on {@code <bc>-app} (Gradle) only for the realtime adapter: composition-root code
+     * outside {@code api.realtime} uses a BC through its {@code <bc>.api} types only, never its application, domain
+     * or infrastructure (ADR-0011, CONTEXT_MAP "BC 가 아닌 최상위 패키지").
+     */
+    public static final ArchRule COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME =
+            PRODUCTION.compositionRootUsesBcInternalsOnlyInRealtime();
+
     private ArchitectureRules() {}
 
     public record RuleSet(
@@ -133,7 +141,8 @@ public final class ArchitectureRules {
             ArchRule enumsPersistedAsString,
             ArchRule applicationDoesNotDependOnInfrastructure,
             ArchRule topLevelPackagesAreKnown,
-            ArchRule jpaConfigPerBoundedContext) {}
+            ArchRule jpaConfigPerBoundedContext,
+            ArchRule compositionRootUsesBcInternalsOnlyInRealtime) {}
 
     public static RuleSet forRoot(String rootPackage) {
         return new RuleSet(
@@ -143,7 +152,21 @@ public final class ArchitectureRules {
                 enumsPersistedAsString(rootPackage),
                 applicationDoesNotDependOnInfrastructure(rootPackage),
                 topLevelPackagesAreKnown(rootPackage),
-                jpaConfigPerBoundedContext(rootPackage));
+                jpaConfigPerBoundedContext(rootPackage),
+                compositionRootUsesBcInternalsOnlyInRealtime(rootPackage));
+    }
+
+    private static ArchRule compositionRootUsesBcInternalsOnlyInRealtime(String root) {
+        return noClasses()
+                .that()
+                .resideInAPackage(root + ".api..")
+                .and()
+                .resideOutsideOfPackage(root + ".api.realtime..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(root + ".*.application..", root + ".*.domain..", root + ".*.infrastructure..")
+                .allowEmptyShould(true)
+                .because("only the realtime adapter uses BC application/domain types from runnable:server (ADR-0011)");
     }
 
     private static ArchRule bcSlicesRespectContextMap(String root) {

@@ -39,6 +39,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - `shared-kernel` 허용 의존성: JDK, Lombok, JSpecify. Spring(`spring-context` 포함), `jakarta.*`, Jackson, 다른 loft 모듈 금지.
   - `<bc>-domain` 허용 의존성: `shared-kernel`, JDK, Lombok, `spring-context`(도메인 서비스 `@Service` 전용). `spring-boot*`, `spring-web*`, `spring-data-*`, `jakarta.persistence`, `com.fasterxml.jackson.*` 금지.
   - `<bc>-app` 허용: 자기 domain, `shared-kernel`, `spring-context`, `spring-tx`, Lombok. 웹, JPA, 데이터 금지.
+  - `runnable:server` 에서 BC 의 application·domain 타입을 쓰는 것은 실시간 어댑터 `api.realtime` 뿐이다(ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`). `<bc>-api` 는 자기 infra 를 `runtimeOnly` 로만 둔다(Gradle).
   - 패키지와 모듈은 1:1 이다(`<bc>.domain..` → `<bc>-domain` …, `api..` → `runnable:server`). `ArchitectureTest.everyClassLivesInTheModuleItsPackageNames` 가 강제한다.
   - Flyway 마이그레이션은 BC 모듈이 아니라 `setting/database` 한 곳(전역 버전 순서).
   - 이유: 문서로만 둔 레이어 규칙은 지켜지지 않았다. 의존성을 Gradle 에서 막으면 위반이 빌드 오류가 된다. (`docs/adr/0011-per-bc-modules-connectors-pattern.md`, ADR-0001 대체)
@@ -89,7 +90,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - 새 `/api/**` 는 기본으로 로그인 + 온보딩(닉네임)이 필요하다. 온보딩 전 허용 목록은 `OnboardingGuardFilter` 에만 있다(`GET /api/me`, `PUT /api/me/nickname`, `DELETE /api/me`, `POST /api/logout`). 넓히려면 ADR-0009 를 고친다.
   - 현재 사용자는 주체 이름을 `UserId` 로 읽고, 역할·존재·닉네임은 **`UserRepository` 에서 다시 읽는다**. 세션의 권한(`ROLE_ADMIN`)은 로그인 시점 스냅샷이다(KI-005).
   - 개발용 로그인 `POST /api/dev/login` 은 `@Profile({"dev","e2e"})` 빈과 그 프로필에서만 붙는 `permitAll` 로만 존재한다. 개발 전용 엔드포인트를 새로 만들면 같은 두 겹 + 운영 프로필 IT(`DevLoginProfileIT` 처럼)를 둔다. 운영에는 Spring 프로필이 없다: 안전한 값을 `application.yml` 기본으로, 완화는 `application-dev.yml`/`application-e2e.yml` 에.
-  - 세션 주체 클래스(`LoftOidcUser`)나 Spring Security/Session 버전을 바꾸면 배포 뒤 세션을 비운다(KI-004).
+  - 세션 주체 클래스(`LoftOidcUser`, 패키지 포함)나 Spring Security/Session 버전을 바꾸면 같은 PR 에 `DELETE FROM spring_session;` Flyway 마이그레이션을 넣는다(KI-004, 예: `V4__clear_sessions_after_package_rename.sql`). 배포 때 손으로 비우지 않는다.
   - 닉네임이 바뀌면(첫 설정 포함, 같은 값 재설정·실패 제외) `NicknameService.set` 이 저장 커밋 뒤 `NicknameChangedEvent(userId, displayName, tag)` 를 한 번 낸다(M1 review m6). 서비스에 바깥 트랜잭션이 없으므로 받는 쪽은 `@TransactionalEventListener(phase = AFTER_COMMIT, fallbackExecution = true)` 로 받는다(월드 연결은 M2 W5).
   - 계정 삭제 같은 "사용자 전체" 정리는 `UserDeletedEvent` 를 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(세션 행 삭제 `AccountSessionsRevoker`, 소켓 4401 닫기 `api.realtime.RealtimeLoginRevocation`).
   - 통합 테스트 PostgreSQL 은 `max_connections=300`(`support/TestContainersConfig`). 캐시된 Spring 테스트 컨텍스트마다 Hikari 풀(10)을 잡기 때문이다. `@MockitoBean`·프로필·속성이 다른 IT 를 늘리면 컨텍스트가 늘어난다. 가능하면 기존 구성을 재사용한다(KI-008).

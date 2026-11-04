@@ -26,8 +26,9 @@ ADR-0001 은 레이어 모듈 4개(`domain`, `app`, `api`, `infra`) 안에 BC �
   - `<bc>-domain → shared-kernel`(+ `spring-context` 는 상태 없는 도메인 서비스 전용)
   - `<bc>-app → api(<bc>-domain)`, `shared-kernel`, `spring-tx`
   - `<bc>-infra → <bc>-app, <bc>-domain, setting:*, shared-kernel`, 그리고 `docs/CONTEXT_MAP.md` 가 허용한 **다른 BC 의 `-app`** 만
-  - `<bc>-api → implementation(<bc>-app), runtimeOnly(<bc>-infra)`, 웹·보안
-  - `runnable:server → 모든 <bc>-api, protocol, shared-kernel`. 실시간 어댑터가 BC 의 앱 포트·이벤트를 직접 쓰므로 `<bc>-app` 도 허용한다(조립 루트, CONTEXT_MAP "BC 가 아닌 최상위 패키지").
+  - `<bc>-api → implementation(<bc>-app), runtimeOnly(<bc>-infra)`, 웹·보안. infra 는 `runtimeOnly`/`testRuntimeOnly` 로만 허용한다(컨트롤러가 JPA 어댑터를 컴파일 시점에 보지 못하게).
+  - `runnable:server → 모든 <bc>-api, protocol, shared-kernel`. 실시간 어댑터가 BC 의 앱 포트·이벤트를 직접 쓰므로 `<bc>-app` 도 허용한다(조립 루트, CONTEXT_MAP "BC 가 아닌 최상위 패키지"). 단, BC 의 application·domain·infrastructure 타입을 쓸 수 있는 것은 `com.jeeklee.loft.api.realtime..` 뿐이고, 나머지 조립 루트 코드는 `<bc>.api` 타입만 쓴다(ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`).
+  - cross-BC 간선 검사는 `docs/CONTEXT_MAP.md` 를 읽는다. 파일이 없으면 빌드가 실패하고, 일부러 `docs/` 가 없는 곳(Docker 빌드 컨텍스트)만 `-Ploft.skipContextMapCheck=true` 로 건너뛴다(`apps/server/Dockerfile`).
   - `shared-kernel`, `setting:*`, `protocol` 은 loft 모듈에 의존하지 않는다. `protocol` 에 의존하는 것은 `runnable:server` 뿐이다.
   - 기존 클래스패스 제외(`loft.layer-exclusions`: domain·app 에 웹·JPA·Jackson 금지, `loft.shared-kernel`)는 그대로다.
 - BC 간 호출은 그대로: 호출하는 BC 가 자기 app 에 포트를 정의하고, 자기 infra 에서 상대 BC 의 app 을 불러 구현한다. 허용 방향의 출처는 `docs/CONTEXT_MAP.md` 하나이고, Gradle(infra → 상대 app)과 ArchUnit(`BC_SLICES_RESPECT_CONTEXT_MAP`)이 함께 읽는다.
@@ -43,5 +44,5 @@ ADR-0001 은 레이어 모듈 4개(`domain`, `app`, `api`, `infra`) 안에 BC �
 - BC 경계가 Gradle 모듈 경계가 된다. 다른 BC 의 domain·infra 를 import 하면 컴파일 단계 이전(설정 단계)에 빌드가 실패한다. 새 BC 는 `:<bc>:<bc>-{domain,app,infra,api}` 4개 모듈과 `settings.gradle.kts` 한 줄, `runnable:server` 의 `implementation(project(":<bc>:<bc>-api"))` 로 붙는다.
 - 모듈 수가 늘어 Gradle 설정·빌드 시간이 조금 늘어난다.
 - 마이그레이션이 BC 모듈이 아니라 `setting/database` 한 곳에 있어 전역 버전 순서가 유지된다(BC 마다 두면 버전 충돌을 막기 어렵다).
-- 패키지 루트 변경으로 세션에 JDK 직렬화된 `LoftOidcUser` 의 클래스 이름이 바뀌었다. 이 변경을 배포한 직후 세션을 비운다(KI-004).
+- 패키지 루트 변경으로 세션에 JDK 직렬화된 `LoftOidcUser` 의 클래스 이름이 바뀌었다. 옛 세션은 역직렬화가 실패해 500(로그아웃 포함)이 나므로, Flyway `V4__clear_sessions_after_package_rename.sql` 이 서버가 요청을 받기 전에 모든 세션을 지운다(KI-004). 배포 때 손으로 할 일은 없고, 사용자는 한 번 다시 로그인한다(`SessionWipeMigrationIT`).
 - 산출 jar: `apps/server/runnable/server/build/libs/loft-server-<version>.jar`(`:runnable:server:bootJar`). Docker 이미지와 `e2e:live` 가 이 경로를 쓴다.
