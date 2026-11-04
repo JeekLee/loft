@@ -23,5 +23,6 @@ RUN corepack pnpm --filter @loft/protocol run generate \
 
 FROM nginx:alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/nginx/ /etc/nginx/loft/
 COPY --from=build /src/apps/web/dist /usr/share/nginx/html
 EXPOSE 80
