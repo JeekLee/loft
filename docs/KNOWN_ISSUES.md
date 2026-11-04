@@ -66,12 +66,12 @@
 
 ### KI-006: 세션이 만료돼도 열린 소켓은 닫히지 않는다 (M1)
 
-- 상태: Open
+- 상태: Resolved (M2 W3)
 - 영역: realtime
-- 근거 파일: `apps/server/api/src/main/java/dev/jeeklee/loft/api/realtime/`(`RealtimeConnections`, `RealtimeLoginRevocation`), `apps/web/src/app/realtime-connection.ts`
-- 증상: HTTP 세션이 비활동 30일로 만료돼도, 그때 열려 있던 WebSocket 은 끊길 때까지 계속 메시지를 주고받는다.
+- 근거 파일: `apps/server/api/src/main/java/dev/jeeklee/loft/api/realtime/`(`RealtimeSessionSweep`, `RealtimeLoginCheck`, `RealtimeConnections`), `apps/web/src/app/realtime-connection.ts`
+- 증상: HTTP 세션이 비활동 30일로 만료돼도, 그때 열려 있던 WebSocket 은 끊길 때까지 계속 메시지를 주고받았다.
 - 원인: 소켓은 핸드셰이크 때만 인증한다. 로그아웃(그 세션의 소켓)과 탈퇴(그 사용자의 모든 소켓)는 4401 로 닫지만, Spring Session JDBC 는 만료 이벤트를 내지 않는다.
-- 피하는 법: 지금은 다음 재연결의 핸드셰이크가 401 이 되고, 클라이언트가 viewer 를 다시 확인해 `/login` 으로 보낸다. M2 월드 액터의 주기 점검(loft-realtime "정확성은 주기 점검으로")에 "소켓의 HTTP 세션이 아직 있는가"를 넣는다.
+- 해결: `RealtimeSessionSweep` 이 `loft.realtime.session-check-interval`(기본 60초)마다 열린 소켓 전부를 `RealtimeLoginCheck` 로 다시 확인한다. HTTP 세션 행이 없거나 주입한 `Clock` 기준으로 비활동 시간이 지났거나, 계정이 없으면 4401 로 닫는다. 조회가 실패하면(DB 장애) 닫지 않는다. 그러므로 만료 뒤 소켓이 닫히기까지 최대 한 주기(60초)가 걸린다. 소켓 활동은 HTTP 세션의 마지막 접근 시각을 갱신하지 않는다: 30일 동안 HTTP 요청 없이 소켓만 열려 있으면 그 세션도 만료된다.
 
 ### KI-007: 같은 계정의 동시 로그인·동시 저장은 드물게 로그인을 실패시킨다
 

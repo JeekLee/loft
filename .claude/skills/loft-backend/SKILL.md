@@ -50,6 +50,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
 - 도메인 모델은 순수 Java(record 또는 불변 클래스). Spring, JPA, Jackson 어노테이션 금지. 상태가 없는 도메인 서비스에만 `@Service` 허용. `[playground ADR-02]`
 - JPA 엔티티는 `infra` 에 따로 두고, 손으로 쓴 매퍼로 변환한다. 도메인 = JPA 엔티티 구조는 쓰지 않는다. `[pfplay-platform: *Data 이중 ID 문제]`
+  - BC 마다 JPA 엔티티·Spring Data 리포지토리는 `<bc>.infrastructure.persistence..` 에 두고, 바로 그 패키지에 `<Bc>PersistenceConfig`(`@Configuration` + `@EntityScan` + `@EnableJpaRepositories`, 둘 다 그 패키지만 스캔)를 둔다. 기준은 `IdentityPersistenceConfig`. Boot 기본 스캔은 `dev.jeeklee.loft.api` 에서 시작해 영속성 코드를 찾지 못한다. ArchUnit `PERSISTENCE_CONFIG_PER_BC` 가 강제한다(M1 review m14). 그 규칙의 픽스처는 앱 컴포넌트 스캔 밖인 `dev.jeeklee.archfixture` 에 둔다(설정 클래스가 IT 컨텍스트에 끼면 스키마 검증이 깨진다).
 - **애그리거트당 포트 하나**. 유스케이스가 리포지토리 여러 개를 직접 주입받지 않는다(ArchUnit 강제). `[pfplay-platform ADR-002]`
 - 불변식의 진실은 **한 곳에만** 둔다. 예: 작업실 주인은 `Studio` 의 단일 필드(분양 애그리거트가 DB 에 저장)이고, 화면의 주인 표시와 잠금 권한은 거기서 파생한다. "1인 1작업실"은 DB 유니크 제약으로 최종 방어한다. `[pfplay-platform: host 이중 진실 버그]`
 - enum 은 `STRING` 으로 저장한다(`@Enumerated(EnumType.STRING)`). ORDINAL 금지(ArchUnit). `[pfplay-platform]`
@@ -83,6 +84,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - 현재 사용자는 주체 이름을 `UserId` 로 읽고, 역할·존재·닉네임은 **`UserRepository` 에서 다시 읽는다**. 세션의 권한(`ROLE_ADMIN`)은 로그인 시점 스냅샷이다(KI-005).
   - 개발용 로그인 `POST /api/dev/login` 은 `@Profile({"dev","e2e"})` 빈과 그 프로필에서만 붙는 `permitAll` 로만 존재한다. 개발 전용 엔드포인트를 새로 만들면 같은 두 겹 + 운영 프로필 IT(`DevLoginProfileIT` 처럼)를 둔다. 운영에는 Spring 프로필이 없다: 안전한 값을 `application.yml` 기본으로, 완화는 `application-dev.yml`/`application-e2e.yml` 에.
   - 세션 주체 클래스(`LoftOidcUser`)나 Spring Security/Session 버전을 바꾸면 배포 뒤 세션을 비운다(KI-004).
+  - 닉네임이 바뀌면(첫 설정 포함, 같은 값 재설정·실패 제외) `NicknameService.set` 이 저장 커밋 뒤 `NicknameChangedEvent(userId, displayName, tag)` 를 한 번 낸다(M1 review m6). 서비스에 바깥 트랜잭션이 없으므로 받는 쪽은 `@TransactionalEventListener(phase = AFTER_COMMIT, fallbackExecution = true)` 로 받는다(월드 연결은 M2 W5).
   - 계정 삭제 같은 "사용자 전체" 정리는 `UserDeletedEvent` 를 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(세션 행 삭제 `AccountSessionsRevoker`, 소켓 4401 닫기 `api.realtime.RealtimeLoginRevocation`).
   - 통합 테스트 PostgreSQL 은 `max_connections=300`(`support/TestContainersConfig`). 캐시된 Spring 테스트 컨텍스트마다 Hikari 풀(10)을 잡기 때문이다. `@MockitoBean`·프로필·속성이 다른 IT 를 늘리면 컨텍스트가 늘어난다. 가능하면 기존 구성을 재사용한다(KI-008).
 - 시간은 모두 주입한 `java.time.Clock` 으로 다룬다(`dev.jeeklee.loft.api.config.ClockConfig` 의 빈). `Instant.now()`, `LocalDateTime.now()`, `System.currentTimeMillis()` 를 직접 부르지 않는다. 테스트는 `Clock.fixed(...)` 를 주입한다. `[pfplay-platform]`
