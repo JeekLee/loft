@@ -10,6 +10,7 @@
     "vite.config.ts",
     "playwright.config.ts",
     "playwright.live.config.ts",
+    "playwright.load.config.ts",
     "tailwind.config.ts",
     "postcss.config.js",
     "src/shared/ui/tokens",
