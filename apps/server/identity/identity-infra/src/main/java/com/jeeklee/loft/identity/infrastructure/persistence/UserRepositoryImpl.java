@@ -7,6 +7,8 @@ import com.jeeklee.loft.identity.domain.model.User;
 import com.jeeklee.loft.identity.domain.model.UserId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -36,6 +38,17 @@ class UserRepositoryImpl implements UserRepository {
     @Override
     public Optional<User> findById(UserId id) {
         return jpa.findById(id.value()).map(UserEntityMapper::toDomain);
+    }
+
+    /** One query for many users (moderation's block and report lists). */
+    @Override
+    public List<User> findAllById(Collection<UserId> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jpa.findAllById(ids.stream().map(UserId::value).distinct().toList()).stream()
+                .map(UserEntityMapper::toDomain)
+                .toList();
     }
 
     @Override

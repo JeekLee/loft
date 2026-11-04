@@ -16,5 +16,9 @@ include(
     "studio:studio-app",
     "studio:studio-infra",
     "studio:studio-api",
+    "moderation:moderation-domain",
+    "moderation:moderation-app",
+    "moderation:moderation-infra",
+    "moderation:moderation-api",
     "runnable:server",
 )

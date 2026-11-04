@@ -1,0 +1,141 @@
+package com.jeeklee.loft.moderation.application.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.jeeklee.loft.moderation.application.dao.ReportCursor;
+import com.jeeklee.loft.moderation.application.support.FakeMembers;
+import com.jeeklee.loft.moderation.application.support.InMemoryModeration;
+import com.jeeklee.loft.moderation.application.support.MutableClock;
+import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
+import com.jeeklee.loft.moderation.domain.model.MemberId;
+import com.jeeklee.loft.moderation.domain.model.ReportContext;
+import com.jeeklee.loft.moderation.domain.model.ReportId;
+import com.jeeklee.loft.moderation.domain.model.ReportReason;
+import com.jeeklee.loft.shared.exception.AbstractException;
+import com.jeeklee.loft.shared.exception.CommonErrorCode;
+import com.jeeklee.loft.shared.exception.ErrorCode;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+
+class ReportAdminServiceTest {
+
+    private final InMemoryModeration store = new InMemoryModeration();
+    private final FakeMembers members = new FakeMembers();
+    private final MutableClock clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z"));
+    private final ReportService filing = new ReportService(
+            store,
+            members,
+            (reporter, target) -> ReportContext.snapshot(
+                    target.nicknameIfSet().map(n -> n.display()).orElse(null), clock.instant()),
+            new ReportIdGenerator(clock),
+            clock);
+    private final ReportAdminService service = new ReportAdminService(store, members);
+
+    private final MemberId admin = members.addAdmin("관리인", "0000");
+    private final MemberId alice = members.add("앨리스", "0001");
+    private final MemberId bob = members.add("밥", "0002");
+
+    @Test
+    void onlyCurrentAdminsMayList() {
+        assertCode(() -> service.page(alice, null, null), CommonErrorCode.FORBIDDEN);
+        members.delete(admin);
+        assertCode(() -> service.page(admin, null, null), CommonErrorCode.FORBIDDEN);
+    }
+
+    @Test
+    void newestFirstWithNamesThatGoNullOnceDeleted() {
+        ReportId older = filing.file(alice, bob, ReportReason.HARASSMENT, null);
+        clock.advance(Duration.ofSeconds(1));
+        ReportId newer = filing.file(bob, alice, ReportReason.OTHER, "설명");
+        members.delete(bob);
+
+        ReportPage page = service.page(admin, null, null);
+
+        assertThat(page.nextCursor()).isNull();
+        assertThat(page.items()).extracting(ReportView::id).containsExactly(newer, older);
+        ReportView first = page.items().get(0);
+        assertThat(first.reporterId()).isEqualTo(bob);
+        assertThat(first.reporterName()).isNull();
+        assertThat(first.targetName()).isEqualTo("앨리스#0001");
+        assertThat(first.detail()).isEqualTo("설명");
+        // The context keeps the name the target had when reported.
+        assertThat(page.items().get(1).targetName()).isNull();
+        assertThat(page.items().get(1).context().targetNickname()).isEqualTo("밥#0002");
+    }
+
+    @Test
+    void keysetPagesWalkEveryReportOnceEvenWithEqualTimestamps() {
+        List<ReportId> filed = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            filed.add(filing.file(alice, bob, ReportReason.SPAM, null));
+            if (i % 2 == 1) {
+                clock.advance(Duration.ofMillis(1)); // pairs share a timestamp: the id breaks the tie
+            }
+        }
+        List<ReportId> seen = new ArrayList<>();
+        @Nullable String cursor = null;
+        int pages = 0;
+        do {
+            ReportPage page = service.page(admin, cursor, 3);
+            page.items().forEach(item -> seen.add(item.id()));
+            cursor = page.nextCursor();
+            pages++;
+        } while (cursor != null);
+
+        assertThat(pages).isEqualTo(3);
+        assertThat(seen).containsExactlyInAnyOrderElementsOf(filed).doesNotHaveDuplicates();
+        assertThat(seen)
+                .isEqualTo(
+                        store.newestFirst(null, 100).stream().map(r -> r.id()).toList());
+    }
+
+    @Test
+    void exactlyFullLastPageHasNoNextCursor() {
+        for (int i = 0; i < 3; i++) {
+            filing.file(alice, bob, ReportReason.SPAM, null);
+        }
+
+        assertThat(service.page(admin, null, 3).nextCursor()).isNull();
+        assertThat(service.page(admin, null, 2).nextCursor()).isNotNull();
+    }
+
+    @Test
+    void limitDefaultsTo20AndStaysWithin1To100() {
+        for (int i = 0; i < 25; i++) {
+            filing.file(alice, bob, ReportReason.SPAM, null);
+        }
+
+        assertThat(service.page(admin, null, null).items()).hasSize(20);
+        assertThat(service.page(admin, null, 100).items()).hasSize(25);
+        assertCode(() -> service.page(admin, null, 0), CommonErrorCode.INVALID_REQUEST);
+        assertCode(() -> service.page(admin, null, 101), CommonErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
+    void malformedCursorsAreRefused() {
+        assertCode(() -> service.page(admin, "not base64!", null), ModerationErrorCode.INVALID_CURSOR);
+        assertCode(() -> service.page(admin, "bm9iYXI", null), ModerationErrorCode.INVALID_CURSOR); // "nobar"
+        assertCode(() -> service.page(admin, "eHx5", null), ModerationErrorCode.INVALID_CURSOR); // "x|y"
+    }
+
+    @Test
+    void cursorRoundTrips() {
+        ReportCursor cursor = new ReportCursor(
+                Instant.parse("2026-11-05T10:00:00.123456Z"), new ReportId("0190f5a0-0000-7000-8000-0000000000ff"));
+
+        assertThat(ReportCursor.decode(cursor.encode())).isEqualTo(cursor);
+    }
+
+    private static void assertCode(ThrowingCallable call, ErrorCode code) {
+        assertThatThrownBy(call)
+                .isInstanceOf(AbstractException.class)
+                .extracting(e -> ((AbstractException) e).errorCode())
+                .isEqualTo(code);
+    }
+}
