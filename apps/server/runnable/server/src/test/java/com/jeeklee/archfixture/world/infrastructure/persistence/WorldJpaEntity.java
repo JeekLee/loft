@@ -3,7 +3,7 @@ package com.jeeklee.archfixture.world.infrastructure.persistence;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 
-/** Violation: world has a JPA entity but no WorldPersistenceConfig, so Boot's default scan never finds it. */
+/** Violation: world has a JPA entity but no WorldJpaConfig, so Boot's default scan never finds it. */
 @Entity
 public class WorldJpaEntity {
     @Id

@@ -11,5 +11,5 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
  */
 @Configuration(proxyBeanMethods = false)
 @EntityScan(basePackageClasses = UserJpaEntity.class)
-@EnableJpaRepositories(basePackageClasses = UserJpaRepository.class)
-class IdentityPersistenceConfig {}
+@EnableJpaRepositories(basePackageClasses = JpaUserRepository.class)
+class IdentityJpaConfig {}

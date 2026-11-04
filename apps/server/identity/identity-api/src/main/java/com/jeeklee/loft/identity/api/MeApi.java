@@ -26,13 +26,13 @@ import org.springframework.web.bind.annotation.RequestBody;
  * {@code ErrorResponse} ({@code com.jeeklee.loft.api.config.OpenApiConfig} registers the schema).
  *
  * <p>Every call needs the {@code LOFT_SESSION} cookie; {@code PUT}/{@code DELETE} also need the {@code
- * X-XSRF-TOKEN} header equal to the {@code XSRF-TOKEN} cookie (both at once: {@code IdentityOpenApiConfig}
+ * X-XSRF-TOKEN} header equal to the {@code XSRF-TOKEN} cookie (both at once: {@code IdentityApiGroupConfig}
  * documents that requirement, which the annotations can only express as "either"). Before onboarding these are the only {@code
  * /api/**} calls allowed (others: 403 {@code IDN-004}).
  */
 @Tag(name = "me", description = "The logged-in user's own account")
 @SecurityRequirement(name = "session")
-public interface MeOpenApi {
+public interface MeApi {
 
     String ERROR = "#/components/schemas/ErrorResponse";
 

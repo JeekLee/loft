@@ -19,9 +19,12 @@ import org.springframework.context.annotation.Configuration;
  * them): {@code POST /api/logout} (U3, R2) and {@code GET /oauth2/authorization/google}. Also states that
  * {@code Viewer.nickname} may be null, which springdoc cannot express for a referenced schema, and that unsafe
  * calls need the session cookie and the CSRF header together.
+ *
+ * <p>Identity's per-BC OpenAPI config ({@code <Bc>ApiGroupConfig}, ADR-0011). The API is still one document
+ * (no {@code GroupedOpenApi}): this class only customizes it.
  */
 @Configuration(proxyBeanMethods = false)
-public class IdentityOpenApiConfig {
+public class IdentityApiGroupConfig {
 
     private static final SecurityRequirement SESSION_AND_XSRF =
             new SecurityRequirement().addList("session").addList("xsrf");

@@ -35,15 +35,22 @@ class UserTest {
     }
 
     @Test
-    void recordLoginUpdatesEmailAndTime() {
+    void recordLoginReturnsACopyWithNewEmailAndTime() {
         User user = User.register(ID, new GoogleAccount("sub-1", "a@example.com", true), T0);
         Instant later = T0.plusSeconds(60);
 
-        user.recordLogin(new GoogleAccount("sub-1", "b@example.com", true), later);
+        User loggedIn = user.recordLogin(new GoogleAccount("sub-1", "b@example.com", true), later);
 
-        assertThat(user.email()).isEqualTo("b@example.com");
-        assertThat(user.lastLoginAt()).isEqualTo(later);
-        assertThat(user.createdAt()).isEqualTo(T0);
+        assertThat(loggedIn.email()).isEqualTo("b@example.com");
+        assertThat(loggedIn.lastLoginAt()).isEqualTo(later);
+        assertThat(loggedIn.createdAt()).isEqualTo(T0);
+        assertThat(loggedIn.id()).isEqualTo(ID);
+        assertThat(loggedIn.googleSubject()).isEqualTo("sub-1");
+        assertThat(loggedIn.role()).isEqualTo(Role.USER);
+        assertThat(loggedIn.nickname()).isEmpty();
+        // Immutable: the original is untouched.
+        assertThat(user.email()).isEqualTo("a@example.com");
+        assertThat(user.lastLoginAt()).isEqualTo(T0);
     }
 
     @Test
@@ -55,24 +62,46 @@ class UserTest {
     }
 
     @Test
-    void promoteToAdminIsIdempotent() {
+    void promoteToAdminIsIdempotentAndLeavesTheOriginal() {
         User user = User.register(ID, new GoogleAccount("sub-1", "a@example.com", true), T0);
 
-        user.promoteToAdmin();
-        user.promoteToAdmin();
+        User admin = user.promoteToAdmin().promoteToAdmin();
 
-        assertThat(user.role()).isEqualTo(Role.ADMIN);
+        assertThat(admin.role()).isEqualTo(Role.ADMIN);
+        assertThat(admin.email()).isEqualTo("a@example.com");
+        assertThat(user.role()).isEqualTo(Role.USER);
     }
 
     @Test
-    void setNicknameOnboards() {
+    void changeNicknameOnboardsACopy() {
         User user = User.register(ID, new GoogleAccount("sub-1", "a@example.com", true), T0);
         Nickname nickname = new Nickname(NicknameName.of("루나"), NicknameTag.of(7));
 
-        user.setNickname(nickname);
+        User onboarded = user.changeNickname(nickname);
 
-        assertThat(user.nickname()).contains(nickname);
-        assertThat(user.onboarded()).isTrue();
+        assertThat(onboarded.nickname()).contains(nickname);
+        assertThat(onboarded.onboarded()).isTrue();
+        assertThat(user.nickname()).isEmpty();
+        assertThat(user.onboarded()).isFalse();
+    }
+
+    @Test
+    void stateChangesKeepTheLoadedVersion() {
+        // A copy still carries the version it was loaded from, so saving it from a stale load is rejected.
+        User stored = User.restore(ID, "sub-1", "a@example.com", Role.USER, null, T0, T0, 3L);
+
+        assertThat(stored.recordLogin(new GoogleAccount("sub-1", "b@example.com", true), T0.plusSeconds(1))
+                        .version())
+                .isEqualTo(3L);
+        assertThat(stored.promoteToAdmin().version()).isEqualTo(3L);
+        assertThat(stored.changeNickname(new Nickname(NicknameName.of("Luna"), NicknameTag.of(1)))
+                        .version())
+                .isEqualTo(3L);
+    }
+
+    @Test
+    void registerRequiresEveryField() {
+        assertThatThrownBy(() -> User.register(ID, null, T0)).isInstanceOf(NullPointerException.class);
     }
 
     @Test

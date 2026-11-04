@@ -8,9 +8,9 @@ import com.jeeklee.loft.identity.domain.model.UserId;
 import org.jspecify.annotations.Nullable;
 
 /** Hand-written conversion between the domain {@link User} and {@link UserJpaEntity}. */
-final class UserJpaMapper {
+final class UserEntityMapper {
 
-    private UserJpaMapper() {}
+    private UserEntityMapper() {}
 
     static UserJpaEntity toEntity(User user) {
         @Nullable Nickname nickname = user.nickname().orElse(null);

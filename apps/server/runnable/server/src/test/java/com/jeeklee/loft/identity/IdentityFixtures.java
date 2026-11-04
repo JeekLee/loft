@@ -25,8 +25,6 @@ final class IdentityFixtures {
     }
 
     static User userWithNickname(String subject, String name, int tag) {
-        User user = user(subject);
-        user.setNickname(new Nickname(NicknameName.of(name), NicknameTag.of(tag)));
-        return user;
+        return user(subject).changeNickname(new Nickname(NicknameName.of(name), NicknameTag.of(tag)));
     }
 }

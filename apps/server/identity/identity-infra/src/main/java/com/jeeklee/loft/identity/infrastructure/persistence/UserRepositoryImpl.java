@@ -27,20 +27,20 @@ class UserRepositoryImpl implements UserRepository {
     /** Unique google_subject constraint from V2: two concurrent first logins of one Google account (KI-007). */
     static final String GOOGLE_SUBJECT_UNIQUE_CONSTRAINT = "users_google_subject_uk";
 
-    private final UserJpaRepository jpa;
+    private final JpaUserRepository jpa;
 
-    UserRepositoryImpl(UserJpaRepository jpa) {
+    UserRepositoryImpl(JpaUserRepository jpa) {
         this.jpa = jpa;
     }
 
     @Override
     public Optional<User> findById(UserId id) {
-        return jpa.findById(id.value()).map(UserJpaMapper::toDomain);
+        return jpa.findById(id.value()).map(UserEntityMapper::toDomain);
     }
 
     @Override
     public Optional<User> findByGoogleSubject(String googleSubject) {
-        return jpa.findByGoogleSubject(googleSubject).map(UserJpaMapper::toDomain);
+        return jpa.findByGoogleSubject(googleSubject).map(UserEntityMapper::toDomain);
     }
 
     @Override
@@ -62,7 +62,7 @@ class UserRepositoryImpl implements UserRepository {
     @Override
     public User save(User user) {
         try {
-            return UserJpaMapper.toDomain(jpa.saveAndFlush(UserJpaMapper.toEntity(user)));
+            return UserEntityMapper.toDomain(jpa.saveAndFlush(UserEntityMapper.toEntity(user)));
         } catch (DataIntegrityViolationException e) {
             if (violates(e, NICKNAME_UNIQUE_CONSTRAINT)) {
                 throw new NicknameAlreadyTakenException(e);

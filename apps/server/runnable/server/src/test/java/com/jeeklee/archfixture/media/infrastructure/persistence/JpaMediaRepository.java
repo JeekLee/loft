@@ -2,4 +2,4 @@ package com.jeeklee.archfixture.media.infrastructure.persistence;
 
 import org.springframework.data.repository.Repository;
 
-public interface MediaJpaRepository extends Repository<MediaJpaEntity, Long> {}
+public interface JpaMediaRepository extends Repository<MediaJpaEntity, Long> {}

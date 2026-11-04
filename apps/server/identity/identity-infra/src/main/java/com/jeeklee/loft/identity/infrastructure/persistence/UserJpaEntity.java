@@ -13,7 +13,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
-/** Row of {@code loft.users} (Flyway V2). Converted to and from the domain {@code User} by {@link UserJpaMapper}. */
+/** Row of {@code loft.users} (Flyway V2). Converted to and from the domain {@code User} by {@link UserEntityMapper}. */
 @Entity
 @Table(name = "users")
 class UserJpaEntity {

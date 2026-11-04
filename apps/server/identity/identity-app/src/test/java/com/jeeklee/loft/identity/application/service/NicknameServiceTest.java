@@ -48,8 +48,7 @@ class NicknameServiceTest {
 
     @Test
     void sameNameAvoidsTagsTakenByOthers() {
-        User other = user("other");
-        other.setNickname(nickname("Luna", 1234));
+        User other = user("other").changeNickname(nickname("Luna", 1234));
         users.put(other);
         User me = user("me");
         users.put(me);
@@ -62,8 +61,7 @@ class NicknameServiceTest {
 
     @Test
     void renameKeepsTheTagWhenFree() {
-        User me = user("me");
-        me.setNickname(nickname("루나", 42));
+        User me = user("me").changeNickname(nickname("루나", 42));
         users.put(me);
 
         User saved = service(9999).set(me.id(), "별빛");
@@ -74,8 +72,7 @@ class NicknameServiceTest {
 
     @Test
     void renameToTheSameKeyKeepsTheOwnTag() {
-        User me = user("me");
-        me.setNickname(nickname("luna", 42));
+        User me = user("me").changeNickname(nickname("luna", 42));
         users.put(me);
 
         User saved = service(9999).set(me.id(), "LUNA");
@@ -88,8 +85,7 @@ class NicknameServiceTest {
     /** M1 review m6: setting the very same name (and so the same tag) changes nothing others see. */
     @Test
     void settingTheSameNicknameAgainPublishesNothing() {
-        User me = user("me");
-        me.setNickname(nickname("루나", 42));
+        User me = user("me").changeNickname(nickname("루나", 42));
         users.put(me);
 
         User saved = service(9999).set(me.id(), " 루나 ");
@@ -100,11 +96,9 @@ class NicknameServiceTest {
 
     @Test
     void renameGetsANewTagWhenTheOldOneIsTakenForTheNewName() {
-        User other = user("other");
-        other.setNickname(nickname("별빛", 42));
+        User other = user("other").changeNickname(nickname("별빛", 42));
         users.put(other);
-        User me = user("me");
-        me.setNickname(nickname("루나", 42));
+        User me = user("me").changeNickname(nickname("루나", 42));
         users.put(me);
 
         User saved = service(42, 500).set(me.id(), "별빛");
@@ -118,8 +112,7 @@ class NicknameServiceTest {
         users.put(me);
         // A concurrent writer grabs 1234 between our read of the taken tags and our save.
         users.beforeNextSave(repo -> {
-            User racer = user("racer");
-            racer.setNickname(nickname("루나", 1234));
+            User racer = user("racer").changeNickname(nickname("루나", 1234));
             repo.put(racer);
         });
 
@@ -135,12 +128,10 @@ class NicknameServiceTest {
         User me = user("me");
         users.put(me);
         users.beforeNextSave(repo -> {
-            User racer = user("racer1");
-            racer.setNickname(nickname("루나", 1234));
+            User racer = user("racer1").changeNickname(nickname("루나", 1234));
             repo.put(racer);
             repo.beforeNextSave(again -> {
-                User racer2 = user("racer2");
-                racer2.setNickname(nickname("루나", 555));
+                User racer2 = user("racer2").changeNickname(nickname("루나", 555));
                 again.put(racer2);
             });
         });
