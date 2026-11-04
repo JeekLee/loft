@@ -1,5 +1,6 @@
 package dev.jeeklee.loft.identity.application.service;
 
+import dev.jeeklee.loft.identity.application.event.NicknameChangedEvent;
 import dev.jeeklee.loft.identity.application.port.RandomPort;
 import dev.jeeklee.loft.identity.application.repository.NicknameAlreadyTakenException;
 import dev.jeeklee.loft.identity.application.repository.UserRepository;
@@ -15,6 +16,7 @@ import dev.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 /**
@@ -31,15 +33,18 @@ public class NicknameService {
 
     private final UserRepository users;
     private final RandomPort random;
+    private final ApplicationEventPublisher events;
     private final NicknameTagAllocator allocator = new NicknameTagAllocator();
 
-    public NicknameService(UserRepository users, RandomPort random) {
+    public NicknameService(UserRepository users, RandomPort random, ApplicationEventPublisher events) {
         this.users = users;
         this.random = random;
+        this.events = events;
     }
 
     /**
-     * Normalizes and validates {@code rawName}, assigns a tag and saves.
+     * Normalizes and validates {@code rawName}, assigns a tag and saves. When the nickname others see changed,
+     * publishes {@link NicknameChangedEvent} once, after the save committed (M1 review m6).
      *
      * @throws dev.jeeklee.loft.shared.exception.AbstractException {@code IDN-001}/{@code IDN-002} for a bad
      *     name, {@code IDN-003} when all tags are taken, {@code IDN-005} for an unknown user, {@code COM-409}
@@ -50,9 +55,17 @@ public class NicknameService {
         for (int attempt = 1; ; attempt++) {
             User user =
                     users.findById(userId).orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
-            user.setNickname(new Nickname(name, chooseTag(user, name)));
+            Optional<Nickname> before = user.nickname();
+            Nickname after = new Nickname(name, chooseTag(user, name));
+            user.setNickname(after);
             try {
-                return users.save(user);
+                User saved = users.save(user);
+                if (!before.equals(Optional.of(after))) {
+                    // The save above committed its own transaction (no surrounding one), so this is after commit.
+                    events.publishEvent(new NicknameChangedEvent(
+                            userId, after.name().value(), after.tag().value()));
+                }
+                return saved;
             } catch (NicknameAlreadyTakenException e) {
                 if (attempt >= ATTEMPTS) {
                     throw ExceptionCreator.create(CommonErrorCode.CONFLICT, e);

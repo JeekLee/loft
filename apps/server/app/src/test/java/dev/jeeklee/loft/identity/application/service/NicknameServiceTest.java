@@ -4,6 +4,7 @@ import static dev.jeeklee.loft.identity.application.support.IdentityTestUsers.us
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.jeeklee.loft.identity.application.event.NicknameChangedEvent;
 import dev.jeeklee.loft.identity.application.repository.NicknameAlreadyTakenException;
 import dev.jeeklee.loft.identity.application.support.FixedRandom;
 import dev.jeeklee.loft.identity.application.support.InMemoryUserRepository;
@@ -15,14 +16,17 @@ import dev.jeeklee.loft.identity.domain.model.User;
 import dev.jeeklee.loft.identity.domain.model.UserId;
 import dev.jeeklee.loft.shared.exception.AbstractException;
 import dev.jeeklee.loft.shared.exception.CommonErrorCode;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class NicknameServiceTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
+    private final List<Object> published = new ArrayList<>();
 
     private NicknameService service(int... randomTags) {
-        return new NicknameService(users, new FixedRandom(randomTags));
+        return new NicknameService(users, new FixedRandom(randomTags), published::add);
     }
 
     private static Nickname nickname(String name, int tag) {
@@ -39,6 +43,7 @@ class NicknameServiceTest {
         assertThat(saved.nickname()).contains(nickname("루 나", 1234));
         assertThat(saved.onboarded()).isTrue();
         assertThat(users.findById(me.id()).orElseThrow().nickname()).contains(nickname("루 나", 1234));
+        assertThat(published).containsExactly(new NicknameChangedEvent(me.id(), "루 나", "1234"));
     }
 
     @Test
@@ -64,6 +69,7 @@ class NicknameServiceTest {
         User saved = service(9999).set(me.id(), "별빛");
 
         assertThat(saved.nickname()).contains(nickname("별빛", 42));
+        assertThat(published).containsExactly(new NicknameChangedEvent(me.id(), "별빛", "0042"));
     }
 
     @Test
@@ -75,6 +81,21 @@ class NicknameServiceTest {
         User saved = service(9999).set(me.id(), "LUNA");
 
         assertThat(saved.nickname()).contains(nickname("LUNA", 42));
+        // The key is the same but the shown name is not: other people must see the new spelling.
+        assertThat(published).containsExactly(new NicknameChangedEvent(me.id(), "LUNA", "0042"));
+    }
+
+    /** M1 review m6: setting the very same name (and so the same tag) changes nothing others see. */
+    @Test
+    void settingTheSameNicknameAgainPublishesNothing() {
+        User me = user("me");
+        me.setNickname(nickname("루나", 42));
+        users.put(me);
+
+        User saved = service(9999).set(me.id(), " 루나 ");
+
+        assertThat(saved.nickname()).contains(nickname("루나", 42));
+        assertThat(published).isEmpty();
     }
 
     @Test
@@ -106,6 +127,7 @@ class NicknameServiceTest {
 
         assertThat(saved.nickname()).contains(nickname("루나", 555));
         assertThat(users.saves()).isEqualTo(2);
+        assertThat(published).containsExactly(new NicknameChangedEvent(me.id(), "루나", "0555"));
     }
 
     @Test
@@ -129,6 +151,7 @@ class NicknameServiceTest {
                 .extracting(e -> ((AbstractException) e).errorCode())
                 .isEqualTo(CommonErrorCode.CONFLICT);
         assertThat(users.findById(me.id()).orElseThrow().onboarded()).isFalse();
+        assertThat(published).isEmpty();
     }
 
     @Test
@@ -141,6 +164,7 @@ class NicknameServiceTest {
                 .extracting(e -> ((AbstractException) e).errorCode())
                 .isEqualTo(IdentityErrorCode.INVALID_NICKNAME);
         assertThat(users.saves()).isZero();
+        assertThat(published).isEmpty();
     }
 
     @Test
@@ -149,5 +173,6 @@ class NicknameServiceTest {
                 .isInstanceOf(AbstractException.class)
                 .extracting(e -> ((AbstractException) e).errorCode())
                 .isEqualTo(IdentityErrorCode.USER_NOT_FOUND);
+        assertThat(published).isEmpty();
     }
 }
