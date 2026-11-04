@@ -77,6 +77,22 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void queryParameterOfTheWrongTypeIs400() throws Exception {
+        mvc.perform(get("/test/typed").param("limit", "x"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COM-400"));
+    }
+
+    @Test
+    void tooManyRequestsCarriesRetryAfterRoundedUp() throws Exception {
+        mvc.perform(get("/test/too-many"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Retry-After", "2"))
+                .andExpect(jsonPath("$.code").value("COM-429"));
+    }
+
+    @Test
     void unreadableBody() throws Exception {
         mvc.perform(post("/test/validated")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -208,6 +224,17 @@ class GlobalExceptionHandlerTest {
 
     @RestController
     static class ThrowingController {
+
+        @GetMapping("/test/typed")
+        String typed(@org.springframework.web.bind.annotation.RequestParam("limit") int limit) {
+            return "limit " + limit;
+        }
+
+        @GetMapping("/test/too-many")
+        String tooMany() {
+            throw ExceptionCreator.tooManyRequests(
+                    CommonErrorCode.TOO_MANY_REQUESTS, java.time.Duration.ofMillis(1_001));
+        }
 
         @GetMapping("/test/not-found")
         String notFound() {

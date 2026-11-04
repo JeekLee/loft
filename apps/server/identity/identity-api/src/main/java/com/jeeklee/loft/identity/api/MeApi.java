@@ -3,6 +3,7 @@ package com.jeeklee.loft.identity.api;
 import com.jeeklee.loft.identity.api.request.AvatarRequest;
 import com.jeeklee.loft.identity.api.request.NicknameRequest;
 import com.jeeklee.loft.identity.api.response.ViewerResponse;
+import com.jeeklee.loft.shared.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -47,6 +48,7 @@ public interface MeApi {
     ViewerResponse getMe(@Parameter(hidden = true) Principal principal);
 
     @PutMapping(path = "/api/me/nickname", produces = MediaType.APPLICATION_JSON_VALUE)
+    @RateLimited(key = "nickname", permits = 5, windowSeconds = 60)
     @Operation(
             operationId = "setNickname",
             summary = "Set (onboarding) or change the nickname",
@@ -76,6 +78,7 @@ public interface MeApi {
             @Parameter(hidden = true) Principal principal, @Valid @RequestBody NicknameRequest request);
 
     @PutMapping(path = "/api/me/avatar", produces = MediaType.APPLICATION_JSON_VALUE)
+    @RateLimited(key = "avatar", permits = 20, windowSeconds = 60)
     @Operation(
             operationId = "setAvatar",
             summary = "Set (onboarding step 2) or change the avatar look",

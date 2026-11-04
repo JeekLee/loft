@@ -1,14 +1,22 @@
 package com.jeeklee.loft.api.config;
 
 import com.jeeklee.loft.api.error.ErrorResponse;
+import com.jeeklee.loft.shared.ratelimit.RateLimited;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
+import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import java.util.List;
+import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -23,6 +31,40 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration(proxyBeanMethods = false)
 public class OpenApiConfig {
+
+    /**
+     * Every {@link RateLimited} operation documents its {@code 429 COM-429} answer and the {@code Retry-After} header
+     * (ruling R11), so the limit cannot be added without showing up in the API description.
+     */
+    @Bean
+    OperationCustomizer rateLimitedResponses() {
+        return (operation, handlerMethod) -> {
+            RateLimited limit = handlerMethod.getMethodAnnotation(RateLimited.class);
+            if (limit != null) {
+                operation
+                        .getResponses()
+                        .addApiResponse(
+                                "429",
+                                new ApiResponse()
+                                        .description("COM-429: more than " + limit.permits() + " calls in "
+                                                + limit.windowSeconds() + " s (budget '" + limit.key()
+                                                + "', per user); wait Retry-After seconds")
+                                        .addHeaderObject(
+                                                "Retry-After",
+                                                new Header()
+                                                        .description("Seconds until a call is allowed again")
+                                                        .required(true)
+                                                        .schema(new IntegerSchema()))
+                                        .content(new Content()
+                                                .addMediaType(
+                                                        "application/json",
+                                                        new MediaType()
+                                                                .schema(new Schema<>()
+                                                                        .$ref("#/components/schemas/ErrorResponse")))));
+            }
+            return operation;
+        };
+    }
 
     @Bean
     OpenAPI loftOpenApi() {

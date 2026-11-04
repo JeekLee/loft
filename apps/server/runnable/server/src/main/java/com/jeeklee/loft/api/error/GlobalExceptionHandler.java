@@ -3,8 +3,12 @@ package com.jeeklee.loft.api.error;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorCode;
+import com.jeeklee.loft.shared.exception.TooManyRequestsException;
 import java.time.Clock;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -38,8 +42,30 @@ public class GlobalExceptionHandler {
         return respond(errorCode.type().status(), errorCode, e);
     }
 
+    /** {@code 429} with {@code Retry-After} in whole seconds, rounded up (at least 1) when the wait is known. */
+    @ExceptionHandler(TooManyRequestsException.class)
+    ResponseEntity<ErrorResponse> handleTooManyRequests(TooManyRequestsException e) {
+        ErrorCode errorCode = e.errorCode();
+        ResponseEntity.BodyBuilder response =
+                ResponseEntity.status(errorCode.type().status());
+        e.retryAfter()
+                .ifPresent(wait -> response.header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds(wait))));
+        return response.body(ErrorResponses.logAndBuild(clock, errorCode.type().status(), errorCode, e));
+    }
+
+    static long retryAfterSeconds(Duration wait) {
+        long millis = Math.max(wait.toMillis(), 1);
+        return (millis + 999) / 1000;
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException e) {
+        return respond(400, CommonErrorCode.INVALID_REQUEST, e);
+    }
+
+    /** A query or path value that does not convert to the parameter's type (e.g. {@code ?limit=x}). */
+    @ExceptionHandler(TypeMismatchException.class)
+    ResponseEntity<ErrorResponse> handleTypeMismatch(TypeMismatchException e) {
         return respond(400, CommonErrorCode.INVALID_REQUEST, e);
     }
 
@@ -91,6 +117,7 @@ public class GlobalExceptionHandler {
             case 403 -> CommonErrorCode.FORBIDDEN;
             case 404 -> CommonErrorCode.NOT_FOUND;
             case 409 -> CommonErrorCode.CONFLICT;
+            case 429 -> CommonErrorCode.TOO_MANY_REQUESTS;
             default -> status >= 500 ? CommonErrorCode.INTERNAL : CommonErrorCode.INVALID_REQUEST;
         };
     }

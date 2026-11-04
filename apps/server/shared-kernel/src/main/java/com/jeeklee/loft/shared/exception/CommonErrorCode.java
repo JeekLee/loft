@@ -7,6 +7,7 @@ public enum CommonErrorCode implements ErrorCode {
     FORBIDDEN("COM-403", "Access denied", ErrorType.FORBIDDEN),
     NOT_FOUND("COM-404", "Resource not found", ErrorType.NOT_FOUND),
     CONFLICT("COM-409", "Request conflicts with current state", ErrorType.CONFLICT),
+    TOO_MANY_REQUESTS("COM-429", "Too many requests, try again later", ErrorType.TOO_MANY_REQUESTS),
     INTERNAL("COM-500", "Unexpected server error", ErrorType.INTERNAL);
 
     private final String code;

@@ -1,5 +1,7 @@
 package com.jeeklee.loft.shared.exception;
 
+import java.time.Duration;
+
 /** Builds the exception subclass that matches an error code's {@link ErrorType}. */
 public final class ExceptionCreator {
 
@@ -15,6 +17,17 @@ public final class ExceptionCreator {
             case TOO_MANY_REQUESTS -> new TooManyRequestsException(code);
             case INTERNAL -> new InternalServerException(code);
         };
+    }
+
+    /**
+     * A {@link ErrorType#TOO_MANY_REQUESTS} error telling the client when to try again (the {@code Retry-After}
+     * response header).
+     */
+    public static TooManyRequestsException tooManyRequests(ErrorCode code, Duration retryAfter) {
+        if (code.type() != ErrorType.TOO_MANY_REQUESTS) {
+            throw new IllegalArgumentException(code.code() + " is not a TOO_MANY_REQUESTS code");
+        }
+        return new TooManyRequestsException(code, retryAfter);
     }
 
     /** Same as {@link #create(ErrorCode)}, keeping {@code cause} (wrapping an infra failure). */
