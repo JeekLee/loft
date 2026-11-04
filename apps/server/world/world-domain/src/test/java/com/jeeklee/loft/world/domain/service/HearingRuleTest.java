@@ -195,7 +195,7 @@ class HearingRuleTest {
     }
 
     @Test
-    void rangeDefaultsAreFiveTilesToEnterAndSixToLeave() {
-        assertThat(HearingRange.defaults()).isEqualTo(new HearingRange(5.0 * TILE, 6.0 * TILE));
+    void rangeDefaultsAreTwoTilesFullGainFiveToEnterAndSixToLeave() {
+        assertThat(HearingRange.defaults()).isEqualTo(new HearingRange(2.0 * TILE, 5.0 * TILE, 6.0 * TILE));
     }
 }

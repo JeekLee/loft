@@ -1,5 +1,6 @@
 package com.jeeklee.loft.world.application.command;
 
+import com.jeeklee.loft.world.application.port.Whereabouts;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
 import com.jeeklee.loft.world.domain.model.EmoteKind;
 import com.jeeklee.loft.world.domain.model.Facing;
@@ -9,7 +10,9 @@ import com.jeeklee.loft.world.domain.model.Profile;
 import com.jeeklee.loft.world.domain.model.StudioEntry;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -75,6 +78,18 @@ public sealed interface WorldCommand {
 
     /** {@code blocker} unblocked {@code blocked} (moderation, after commit). Idempotent. */
     record RemoveBlock(ParticipantId blocker, ParticipantId blocked) implements WorldCommand {}
+
+    /**
+     * A read (M3 V5, the context of a report): where each of {@code participants} is, completed on the actor thread
+     * by this command; whoever is not in the world is missing from the map. The asker waits with a timeout on its own
+     * thread and must not chain non-async stages onto {@code answer} (they would run on the actor thread).
+     */
+    record Locate(Set<ParticipantId> participants, CompletableFuture<Map<ParticipantId, Whereabouts>> answer)
+            implements WorldCommand {
+        public Locate {
+            participants = Set.copyOf(participants);
+        }
+    }
 
     // --- studios (M4): the directory comes from the studio BC (world-infra adapter), entry from the client.
 

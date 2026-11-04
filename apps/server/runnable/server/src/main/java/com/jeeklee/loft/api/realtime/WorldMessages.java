@@ -26,8 +26,10 @@ import com.jeeklee.loft.protocol.v1.StudioNoticeKind;
 import com.jeeklee.loft.protocol.v1.StudioSlotState;
 import com.jeeklee.loft.protocol.v1.StudioSlotUpdated;
 import com.jeeklee.loft.protocol.v1.StudioUpdated;
+import com.jeeklee.loft.protocol.v1.VoiceAudibleSet;
 import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.port.AudibleSet;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.application.port.StudioNotice;
@@ -43,6 +45,7 @@ import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.FloorInfo;
 import com.jeeklee.loft.world.domain.model.FloorSnapshot;
 import com.jeeklee.loft.world.domain.model.FloorSummary;
+import com.jeeklee.loft.world.domain.model.HearingRange;
 import com.jeeklee.loft.world.domain.model.LeaveReason;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.PositionUpdate;
@@ -51,7 +54,10 @@ import com.jeeklee.loft.world.domain.model.Profile;
 import com.jeeklee.loft.world.domain.model.StudioInfo;
 import com.jeeklee.loft.world.domain.model.StudioSlot;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -66,9 +72,45 @@ import org.jspecify.annotations.Nullable;
 public final class WorldMessages {
 
     private final String worldId;
+    private final HearingRange hearing;
 
+    /** With the default hearing range (Ruling R1). */
     public WorldMessages(String worldId) {
+        this(worldId, HearingRange.defaults());
+    }
+
+    /** {@code hearing} is the actor's ({@code WorldSettings.hearing}): its radii go out with every audible set. */
+    public WorldMessages(String worldId, HearingRange hearing) {
         this.worldId = worldId;
+        this.hearing = hearing;
+    }
+
+    /**
+     * M3 V5: a listener's {@code VoiceAudibleSet}, a direct message ({@code seq = 0}) with the listener's floor scope
+     * (or room scope in a studio, like every room message), the full set, the same-room subset and the radii.
+     */
+    public ServerMessage audibleSet(AudibleSet set) {
+        RoomId room = set.room();
+        return ServerMessage.newBuilder()
+                .setSeq(0)
+                .setScope(room == null ? scope(set.floor()) : studioScope(room.studioId()))
+                .setVoiceAudibleSet(VoiceAudibleSet.newBuilder()
+                        .setVersion(set.version())
+                        .addAllAudibleParticipantIds(ids(set.audible()))
+                        .addAllSameRoomParticipantIds(ids(set.sameRoom()))
+                        .setFullGainRadiusPx(px(hearing.fullGainPx()))
+                        .setEnterRadiusPx(px(hearing.enterPx()))
+                        .setLeaveRadiusPx(px(hearing.leavePx())))
+                .build();
+    }
+
+    /** Sorted, so equal sets encode to equal frames (tests and logs). */
+    private static List<String> ids(Set<ParticipantId> participants) {
+        return participants.stream().map(ParticipantId::value).sorted().collect(Collectors.toList());
+    }
+
+    private static int px(double radius) {
+        return (int) Math.round(radius);
     }
 
     // --- outbound

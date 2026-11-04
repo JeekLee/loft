@@ -20,6 +20,9 @@ dependencies {
     implementation(project(":studio:studio-api"))
     // Blocks, reports and the admin report list (M3 V3); brings moderation-infra at runtime only.
     implementation(project(":moderation:moderation-api"))
+    // The realtime adapter loads blocks into the world actor, listens to block events and adds the world location to
+    // report contexts (M3 V5).
+    implementation(project(":moderation:moderation-app"))
     // Voice (M3): POST /api/voice/token; brings voice-infra (LiveKit adapters) at runtime only.
     implementation(project(":voice:voice-api"))
     // The account-delete listener (api.realtime.VoiceAccountRemoval) calls voice's use case.
@@ -41,8 +44,6 @@ dependencies {
     testImplementation(testFixtures(project(":identity:identity-api")))
     // Studio use-case ITs (StudioAllocationServiceIT) call studio-app services directly.
     testImplementation(project(":studio:studio-app"))
-    // Moderation ITs call BlockService and check domain values directly.
-    testImplementation(project(":moderation:moderation-app"))
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.security.test)
     testImplementation(libs.spring.boot.testcontainers)

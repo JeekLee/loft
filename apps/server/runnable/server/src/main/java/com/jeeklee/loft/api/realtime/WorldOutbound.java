@@ -1,6 +1,7 @@
 package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.world.application.port.AudibleSet;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.WorldConnections;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
@@ -38,6 +39,16 @@ import org.springframework.web.socket.WebSocketSession;
  * resyncDepth} of dropped floor events. Direct replies
  * are never dropped; a socket whose queue still exceeds {@code closeDepth} (a client that stays stalled while its
  * replies pile up) is handed to {@link Listener#overflow} once (close 4500).
+ *
+ * <p><b>Bubbles and emotes (Ruling R3)</b> are broadcasts with {@code seq = 0}: the actor already left everyone in a
+ * blocked pair with the sender out of {@code recipients} (the only source of truth; not filtered again here), and the
+ * frame is built once for all of them like any broadcast.
+ *
+ * <p><b>Audible sets (M3 V5)</b> go to the listener's own connection only, as a direct message ({@code seq = 0},
+ * never dropped by a resync), and only while voice is on ({@code loft.features.voice}, Ruling R17); off, nothing
+ * reaches the wire. The actor produces a set only in a tick after the command that sent the listener's
+ * Snapshot/FloorChanged/StudioEntered, and each socket's queue is FIFO, so the set always follows the baseline it
+ * belongs to on the wire (the client resets its set version on those, V6).
  */
 @Slf4j
 public final class WorldOutbound implements WorldOutbox, WorldConnections {
@@ -68,6 +79,8 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
     private final Listener listener;
     /** {@code loft.features.studios}: the FloorsChanged hint reaches clients only while it is on (rule 11). */
     private final boolean studios;
+    /** {@code loft.features.voice}: audible sets reach clients only while it is on (Ruling R17). */
+    private final boolean voice;
 
     private final Map<ConnectionId, Outlet> outlets = new ConcurrentHashMap<>();
     /** Old connection → the one that took it over (a second tab, 4409); see {@link #replace}. */
@@ -86,6 +99,19 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
             int closeDepth,
             Listener listener,
             boolean studios) {
+        this(messages, sender, io, resyncDepth, closeDepth, listener, studios, false);
+    }
+
+    /** {@code studios} and {@code voice}: {@code loft.features.studios} and {@code loft.features.voice}. */
+    public WorldOutbound(
+            WorldMessages messages,
+            Sender sender,
+            Executor io,
+            int resyncDepth,
+            int closeDepth,
+            Listener listener,
+            boolean studios,
+            boolean voice) {
         if (resyncDepth < 1 || closeDepth <= resyncDepth) {
             throw new IllegalArgumentException("Need 1 <= resyncDepth < closeDepth");
         }
@@ -96,6 +122,7 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         this.closeDepth = closeDepth;
         this.listener = listener;
         this.studios = studios;
+        this.voice = voice;
     }
 
     /** Starts delivering to {@code socket} (an open, logged-in socket of {@code user}); returns its connection id. */
@@ -188,6 +215,17 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
             if (outlet != null) {
                 outlet.offer(message, Kind.FLOOR_EVENT);
             }
+        }
+    }
+
+    @Override
+    public void audibleSet(AudibleSet update) {
+        if (!voice) {
+            return; // R17: voice is dark, nothing on the wire
+        }
+        Outlet outlet = outlets.get(update.connection());
+        if (outlet != null) {
+            outlet.offer(messages.audibleSet(update), Kind.DIRECT);
         }
     }
 

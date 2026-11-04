@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.world.application.port.AudibleSet;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
@@ -90,7 +91,9 @@ class WorldOutboundTest {
                 public void joinRefused(ParticipantId user, ConnectionId connection) {
                     joinRefusals.add(connection);
                 }
-            });
+            },
+            false,
+            true);
 
     @AfterEach
     void stop() {
@@ -104,8 +107,9 @@ class WorldOutboundTest {
         return socket;
     }
 
-    private static FloorEvent emote(ParticipantId user) {
-        return new FloorEvent.EmoteShown(user, EmoteKind.CLAP);
+    /** A sequenced floor event (seq >= 1): what the resync machinery drops and the snapshot replaces. */
+    private static FloorEvent stateEvent(ParticipantId user) {
+        return new FloorEvent.SitState(user, null);
     }
 
     /**
@@ -127,9 +131,9 @@ class WorldOutboundTest {
         ConnectionId a = outbound.open(socket("a"), SLOW_USER);
         ConnectionId b = outbound.open(socket("b"), FAST_USER);
 
-        outbound.broadcast(new FloorBroadcast(FLOOR, 1, emote(SLOW_USER), List.of(a, b)));
+        outbound.broadcast(new FloorBroadcast(FLOOR, 1, stateEvent(SLOW_USER), List.of(a, b)));
         outbound.reply(a, new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
-        outbound.broadcast(new FloorBroadcast(FLOOR, 2, emote(FAST_USER), List.of(a, b)));
+        outbound.broadcast(new FloorBroadcast(FLOOR, 2, stateEvent(FAST_USER), List.of(a, b)));
 
         await().atMost(Duration.ofSeconds(10)).until(() -> to(a).size() == 3 && to(b).size() == 2);
         assertThat(to(a)).extracting(ServerMessage::getSeq).containsExactly(1L, 0L, 2L);
@@ -151,7 +155,7 @@ class WorldOutboundTest {
 
         // The actor broadcasts at its tick pace (here: bursts of 10, then the healthy socket catches up).
         for (int seq = 1; seq <= 1000; seq++) {
-            outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(FAST_USER), List.of(slow, fast)));
+            outbound.broadcast(new FloorBroadcast(FLOOR, seq, stateEvent(FAST_USER), List.of(slow, fast)));
             if (seq == 1) {
                 awaitBlocked("slow");
             }
@@ -177,7 +181,7 @@ class WorldOutboundTest {
         CountDownLatch stall = new CountDownLatch(1);
         stalls.put("slow", stall);
         for (int seq = 1; seq <= 200; seq++) {
-            outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(SLOW_USER), List.of(slow)));
+            outbound.broadcast(new FloorBroadcast(FLOOR, seq, stateEvent(SLOW_USER), List.of(slow)));
             if (seq == 1) {
                 awaitBlocked(slow.value());
             }
@@ -190,12 +194,12 @@ class WorldOutboundTest {
         assertThat(beforeSnapshot).isLessThan(200); // the backlog was dropped, not delivered
 
         // Still waiting for the snapshot: floor events sequenced before it are covered by it, so they are dropped.
-        outbound.broadcast(new FloorBroadcast(FLOOR, 201, emote(SLOW_USER), List.of(slow)));
+        outbound.broadcast(new FloorBroadcast(FLOOR, 201, stateEvent(SLOW_USER), List.of(slow)));
         outbound.reply(
                 slow,
                 new WorldReply.Snapshot(
                         new FloorSnapshot(201, SLOW_USER, new FloorInfo(FLOOR, 1, "hall-1f"), List.of())));
-        outbound.broadcast(new FloorBroadcast(FLOOR, 202, emote(SLOW_USER), List.of(slow)));
+        outbound.broadcast(new FloorBroadcast(FLOOR, 202, stateEvent(SLOW_USER), List.of(slow)));
 
         await().atMost(Duration.ofSeconds(10)).until(() -> to(slow).size() == beforeSnapshot + 2);
         List<ServerMessage> tail = to(slow).subList(beforeSnapshot, beforeSnapshot + 2);
@@ -209,7 +213,7 @@ class WorldOutboundTest {
         CountDownLatch stall = new CountDownLatch(1);
         stalls.put(slow.value(), stall);
         for (int seq = 1; seq <= 200; seq++) {
-            outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(SLOW_USER), List.of(slow)));
+            outbound.broadcast(new FloorBroadcast(FLOOR, seq, stateEvent(SLOW_USER), List.of(slow)));
             if (seq == 1) {
                 awaitBlocked(slow.value());
             }
@@ -226,7 +230,7 @@ class WorldOutboundTest {
 
         // The actor no longer knows this connection as the user's (e.g. replaced): nothing to wait for.
         outbound.reply(slow, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
-        outbound.broadcast(new FloorBroadcast(FLOOR, 300, emote(SLOW_USER), List.of(slow)));
+        outbound.broadcast(new FloorBroadcast(FLOOR, 300, stateEvent(SLOW_USER), List.of(slow)));
 
         await().atMost(Duration.ofSeconds(10)).until(() -> to(slow).size() == before + 2);
         assertThat(to(slow).get(before + 1).getSeq()).isEqualTo(300);
@@ -239,10 +243,10 @@ class WorldOutboundTest {
 
         // No snapshot comes (the request was lost): after resyncDepth more dropped floor events it asks again.
         for (int seq = 201; seq <= 200 + RESYNC_DEPTH; seq++) {
-            outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(SLOW_USER), List.of(slow)));
+            outbound.broadcast(new FloorBroadcast(FLOOR, seq, stateEvent(SLOW_USER), List.of(slow)));
         }
         assertThat(resyncs).hasSize(1);
-        outbound.broadcast(new FloorBroadcast(FLOOR, 201 + RESYNC_DEPTH, emote(SLOW_USER), List.of(slow)));
+        outbound.broadcast(new FloorBroadcast(FLOOR, 201 + RESYNC_DEPTH, stateEvent(SLOW_USER), List.of(slow)));
 
         await().atMost(Duration.ofSeconds(10)).until(() -> resyncs.size() == 2);
     }
@@ -373,6 +377,119 @@ class WorldOutboundTest {
         assertThat(to(slow).get(before).hasStudioEntered()).isTrue();
         assertThat(to(slow).get(before + 1).getSeq()).isEqualTo(10);
     }
+
+    // --- M3 V5: bubbles/emotes (R3) and audible sets
+
+    @Test
+    void aBubbleGoesWithSeqZeroOnlyToTheActorsRecipientsAsOneSharedMessage() {
+        ConnectionId a = outbound.open(socket("a"), SLOW_USER);
+        ConnectionId b = outbound.open(socket("b"), FAST_USER);
+        outbound.open(socket("blocked"), BLOCKED_USER);
+
+        outbound.broadcast(new FloorBroadcast(
+                FLOOR, 0, new FloorEvent.EmoteShown(SLOW_USER, EmoteKind.CLAP), List.of(a, b), Set.of(BLOCKED_USER)));
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(a).size() == 1 && to(b).size() == 1);
+        assertThat(to(a).get(0).getSeq()).isZero();
+        assertThat(to(a).get(0)).as("built once for every recipient").isSameAs(to(b).get(0));
+        assertThat(delivered).doesNotContainKey("blocked");
+    }
+
+    @Test
+    void anAudibleSetGoesOnlyToItsListenersConnectionWithTheFloorScopeAndTheRadii() {
+        ConnectionId listener = outbound.open(socket("listener"), SLOW_USER);
+        outbound.open(socket("other"), FAST_USER);
+
+        outbound.audibleSet(new AudibleSet(
+                SLOW_USER, listener, Set.of(FAST_USER, BLOCKED_USER), Set.of(), 7, new FloorId("2"), null));
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(listener).size() == 1);
+        ServerMessage set = to(listener).get(0);
+        assertThat(set.getSeq()).isZero();
+        assertThat(set.getScope().getWorldId()).isEqualTo("loft");
+        assertThat(set.getScope().getFloorId()).isEqualTo("2");
+        assertThat(set.getScope().getStudioId()).isEmpty();
+        assertThat(set.getVoiceAudibleSet().getVersion()).isEqualTo(7);
+        assertThat(set.getVoiceAudibleSet().getAudibleParticipantIdsList())
+                .containsExactly(FAST_USER.value(), BLOCKED_USER.value());
+        assertThat(set.getVoiceAudibleSet().getSameRoomParticipantIdsList()).isEmpty();
+        assertThat(set.getVoiceAudibleSet().getFullGainRadiusPx()).isEqualTo(64);
+        assertThat(set.getVoiceAudibleSet().getEnterRadiusPx()).isEqualTo(160);
+        assertThat(set.getVoiceAudibleSet().getLeaveRadiusPx()).isEqualTo(192);
+        assertThat(delivered).doesNotContainKey("other");
+    }
+
+    @Test
+    void anAudibleSetInAStudioRoomHasTheRoomScopeAndItsSameRoomIds() {
+        ConnectionId listener = outbound.open(socket("listener"), SLOW_USER);
+
+        outbound.audibleSet(new AudibleSet(
+                SLOW_USER,
+                listener,
+                Set.of(FAST_USER),
+                Set.of(FAST_USER),
+                3,
+                FLOOR,
+                new com.jeeklee.loft.world.application.port.RoomId("public-1")));
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(listener).size() == 1);
+        ServerMessage set = to(listener).get(0);
+        assertThat(set.getScope().getStudioId()).isEqualTo("public-1");
+        assertThat(set.getScope().getFloorId()).isEmpty();
+        assertThat(set.getVoiceAudibleSet().getSameRoomParticipantIdsList()).containsExactly(FAST_USER.value());
+    }
+
+    @Test
+    void anAudibleSetFollowsTheSnapshotQueuedBeforeItAndIsNotDroppedWhileWaitingForOne() {
+        ConnectionId slow = outbound.open(socket("slow"), SLOW_USER);
+        int before = behindAndAwaitingSnapshot(slow);
+
+        outbound.audibleSet(new AudibleSet(SLOW_USER, slow, Set.of(), Set.of(), 1, FLOOR, null));
+        outbound.reply(
+                slow,
+                new WorldReply.Snapshot(
+                        new FloorSnapshot(9, SLOW_USER, new FloorInfo(FLOOR, 1, "hall"), List.of(), List.of(), null)));
+        outbound.audibleSet(new AudibleSet(SLOW_USER, slow, Set.of(FAST_USER), Set.of(), 2, FLOOR, null));
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(slow).size() == before + 3);
+        assertThat(to(slow).subList(before, before + 3))
+                .extracting(ServerMessage::getBodyCase)
+                .containsExactly(
+                        ServerMessage.BodyCase.VOICE_AUDIBLE_SET,
+                        ServerMessage.BodyCase.SNAPSHOT,
+                        ServerMessage.BodyCase.VOICE_AUDIBLE_SET);
+    }
+
+    @Test
+    void withVoiceOffNoAudibleSetReachesTheWire() throws Exception {
+        WorldOutbound dark = new WorldOutbound(
+                new WorldMessages("loft"),
+                (socket, message) -> delivered
+                        .computeIfAbsent(socket.getId(), k -> new CopyOnWriteArrayList<>())
+                        .add(message),
+                io,
+                RESYNC_DEPTH,
+                CLOSE_DEPTH,
+                new WorldOutbound.Listener() {
+                    @Override
+                    public void resync(ParticipantId user, ConnectionId connection) {}
+
+                    @Override
+                    public void overflow(WebSocketSession socket) {}
+                },
+                false,
+                false);
+        ConnectionId listener = dark.open(socket("listener"), SLOW_USER);
+
+        dark.audibleSet(new AudibleSet(SLOW_USER, listener, Set.of(FAST_USER), Set.of(), 1, FLOOR, null));
+        dark.reply(listener, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(listener).size() == 1);
+        Thread.sleep(100);
+        assertThat(to(listener)).extracting(ServerMessage::getBodyCase).containsExactly(ServerMessage.BodyCase.ERROR);
+    }
+
+    static final ParticipantId BLOCKED_USER = new ParticipantId("0190f0f0-0000-7000-8000-000000000003");
 
     private static final com.jeeklee.loft.world.domain.model.StudioInfo STUDIO =
             new com.jeeklee.loft.world.domain.model.StudioInfo(

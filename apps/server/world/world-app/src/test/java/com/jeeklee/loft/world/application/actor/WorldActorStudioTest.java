@@ -701,6 +701,9 @@ class WorldActorStudioTest extends WorldActorTestBase {
 
                     @Override
                     public void broadcast(FloorBroadcast broadcast) {}
+
+                    @Override
+                    public void audibleSet(com.jeeklee.loft.world.application.port.AudibleSet update) {}
                 },
                 connections,
                 scheduler,

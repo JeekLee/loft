@@ -56,6 +56,11 @@ class WorldActorMetricsTest extends WorldActorTestBase {
             public void broadcast(FloorBroadcast broadcast) {
                 throw new IllegalStateException("broken outbox");
             }
+
+            @Override
+            public void audibleSet(com.jeeklee.loft.world.application.port.AudibleSet update) {
+                throw new IllegalStateException("broken outbox");
+            }
         };
         WorldActor failing = new WorldActor(
                 settings, WorldFixtures.maps(), broken, connections, scheduler, clock, Runnable::run, metrics);

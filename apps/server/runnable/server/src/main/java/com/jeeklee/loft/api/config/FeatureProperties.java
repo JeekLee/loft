@@ -9,6 +9,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param studios M4 studios: studio entry over the socket, live notices, the FloorsChanged hint and studio doors on
  *     the floors (the realtime adapter); the studio HTTP endpoints read the same property
+ * @param voice M3 voice (Ruling R17): VoiceAudibleSet frames on world sockets (the realtime adapter); the voice and
+ *     moderation endpoints read the same property ({@code VoiceFeature}, {@code ModerationFeature})
  */
 @ConfigurationProperties("loft.features")
-public record FeatureProperties(@DefaultValue("false") boolean studios) {}
+public record FeatureProperties(
+        @DefaultValue("false") boolean studios,
+        @DefaultValue("false") boolean voice) {}

@@ -100,6 +100,11 @@ public final class RecordingOutbox implements WorldOutbox {
         return replies.get(replies.size() - 1);
     }
 
+    /** Everything sent since the last {@link #clear}, of any kind. */
+    public List<Object> all() {
+        return List.copyOf(log);
+    }
+
     public void clear() {
         log.clear();
     }

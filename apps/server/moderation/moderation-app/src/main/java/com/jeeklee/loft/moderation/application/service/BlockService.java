@@ -102,6 +102,20 @@ public class BlockService {
     }
 
     /**
+     * Whom {@code blocker} blocks, ids only (one direction, no nickname lookup). Loaded by the world when {@code
+     * blocker} joins (M3 V5): the world holds blocks directed, so an unblock by one side of a mutual block keeps the
+     * pair apart; the other direction is held for whoever made it, from their own join and the block events.
+     */
+    @Transactional(readOnly = true)
+    public Set<MemberId> blockedIdsOf(MemberId blocker) {
+        Set<MemberId> ids = new LinkedHashSet<>();
+        for (Block block : blockReads.blocksBy(blocker)) {
+            ids.add(block.blocked());
+        }
+        return Set.copyOf(ids);
+    }
+
+    /**
      * Every pair that keeps {@code member} apart from someone, whichever side blocked (ruling R8: both directions).
      * Loaded by the world when {@code member} joins (M3 V5).
      */

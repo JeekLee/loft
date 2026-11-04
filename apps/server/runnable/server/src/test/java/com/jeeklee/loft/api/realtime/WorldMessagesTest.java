@@ -91,12 +91,13 @@ class WorldMessagesTest {
         assertThat(batch.getPositionsBatch().getPositions(0).getMoving()).isTrue();
 
         ServerMessage chat = messages.broadcast(
-                new FloorBroadcast(floor, 3, new FloorEvent.ChatBubble(LUNA, new ChatText("안녕"), at), List.of()));
+                new FloorBroadcast(floor, 0, new FloorEvent.ChatBubble(LUNA, new ChatText("안녕"), at), List.of()));
+        assertThat(chat.getSeq()).as("R3: a bubble is not sequenced").isZero();
         assertThat(chat.getChatBubble().getText()).isEqualTo("안녕");
         assertThat(chat.getChatBubble().getSentAtMs()).isEqualTo(1_700_000_000_123L);
 
         assertThat(messages.broadcast(new FloorBroadcast(
-                                floor, 4, new FloorEvent.EmoteShown(LUNA, EmoteKind.MUSIC), List.of()))
+                                floor, 0, new FloorEvent.EmoteShown(LUNA, EmoteKind.MUSIC), List.of()))
                         .getEmote()
                         .getKind())
                 .isEqualTo(com.jeeklee.loft.protocol.v1.EmoteKind.EMOTE_KIND_MUSIC);

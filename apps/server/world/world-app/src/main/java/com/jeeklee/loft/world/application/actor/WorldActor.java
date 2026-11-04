@@ -5,6 +5,7 @@ import com.jeeklee.loft.world.application.port.AudibleSet;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.application.port.RoomMembership;
+import com.jeeklee.loft.world.application.port.Whereabouts;
 import com.jeeklee.loft.world.application.port.WorldConnections;
 import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
@@ -251,6 +252,7 @@ public final class WorldActor {
             case WorldCommand.SetBlocks c -> setBlocks(c);
             case WorldCommand.AddBlock c -> addBlock(c);
             case WorldCommand.RemoveBlock c -> removeBlock(c);
+            case WorldCommand.Locate c -> locate(c);
             case WorldCommand.LoadDirectory c -> loadDirectory(c, now);
             case WorldCommand.StudioChanged c -> studioChanged(c.studio(), now);
             case WorldCommand.StudioClosed c -> closeStudio(c.studioId(), now);
@@ -556,8 +558,14 @@ public final class WorldActor {
                         }
                     }
                 }
-                pending.add(
-                        new AudibleSet(member.presence.userId(), connections.get(i), next, sameRoom, ++audibleVersion));
+                pending.add(new AudibleSet(
+                        member.presence.userId(),
+                        connections.get(i),
+                        next,
+                        sameRoom,
+                        ++audibleVersion,
+                        floor.map.id(),
+                        floor.room));
             }
         }
     }
@@ -589,6 +597,18 @@ public final class WorldActor {
     private void needsFreshAudibleSet(Member member) {
         member.freshAudibleSet = true;
         member.floor.hearingChanged = true;
+    }
+
+    /** M3 V5: answers where the asked-for people are; sends nothing. */
+    private void locate(WorldCommand.Locate c) {
+        Map<ParticipantId, Whereabouts> found = new HashMap<>();
+        for (ParticipantId id : c.participants()) {
+            Member member = members.get(id);
+            if (member != null) {
+                found.put(id, new Whereabouts(member.floor.map.id(), member.floor.room, member.presence.position()));
+            }
+        }
+        c.answer().complete(Map.copyOf(found));
     }
 
     // --- blocks (Ruling R4)
