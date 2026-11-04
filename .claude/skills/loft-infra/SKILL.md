@@ -57,7 +57,11 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
 
 - 기존 OCI 환경: `prod-app-01`(2 OCPU / 16GB), Ubuntu 24.04 ARM64, Docker Compose. 무료 한도(Always Free) 안에서 운영한다. `dev-app-01` 은 쓰지 않는다(환경은 하나).
 - `prod-app-01` 에는 pfplay 운영 서버가 같이 돈다. 처음에는 같이 두고 모니터링한다.
-- 업로드 버킷: `loft-uploads-prod` 하나. 브라우저가 서명된 URL 로 OCI Object Storage(S3 호환)에 직접 올린다.
+- 업로드 버킷: `loft-uploads-prod` 하나. 브라우저가 서명된 URL 로 OCI Object Storage(S3 호환)에 직접 올린다. 버킷은 있고(비공개, Standard) 접근 권한은 아직 없다(M5 진입 항목, R7).
+- OCI 기반 자원은 `infra/oci/`(README 에 목록·포트 이유·되돌리기·Always Free 근거). 이 호스트에서 `bash infra/oci/status.sh`(읽기 전용), `bash infra/oci/apply.sh`(멱등, 이름으로 OCID 를 찾는다). 테넌시 `j3kkun`, 리전 `ap-chuncheon-1`, 구획 `prod`(VM·버킷·IP)·`shared`(VCN·NSG), 네임스페이스 `ax4yxkqaarae`.
+  - 고정 공인 IP `prod-app-ip-01` = `140.245.68.250`(`~/.ssh/config` 의 `prod-app-01`). LiveKit DNS(`lk.`, `turn.loft.jeeklee.com`, DNS only)는 이 IP 로.
+  - `nsg-prod-app` + 호스트 `INPUT`: TCP 80·443·7881, UDP 3478·50000–50100(0.0.0.0/0), SSH 22 는 집 서버 IP 만. 호스트 방화벽은 `/etc/iptables/rules.v4` 의 REJECT 앞에 줄을 끼워 넣어 영구화한다. **`netfilter-persistent save` 금지**(KI-014).
+  - 백업 버킷 `loft-backups-prod`: 14일 수명 주기. VM 은 인스턴스 주체(동적 그룹 `'Default'/'loft-prod-app'`, 정책 `loft-prod-app-backups`)로 이 버킷에 put·list·get·head 만 된다. 덮어쓰기·삭제는 안 되므로 객체 이름은 매번 새로(KI-015). 같은 VM 의 pfplay 도 같은 자격을 얻는다(TD-008). 확인: `bash infra/oci/verify-instance-principal.sh`.
 - 도메인: 웹 `loft.jeeklee.com`. Google OAuth 리디렉션과 세션 쿠키 도메인은 이 도메인 기준.
 - 서버 인스턴스는 하나(실시간 상태 메모리 권위). 복제본을 늘리지 않는다 — `loft-realtime` 참고.
 

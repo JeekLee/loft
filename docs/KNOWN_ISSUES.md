@@ -135,3 +135,21 @@
 - 증상: 라이브 e2e 로그(Vite)에 `[Unhandled error] Error: Framebuffer status: Incomplete Attachment`(Phaser `WebGLRenderer.boot`)가 한 번 찍혔다. 테스트는 모두 통과했고 화면에 보이는 영향은 없었다. 같은 실행을 다시 돌렸을 때는 나오지 않았다.
 - 원인: 확인하지 않았다. 홈에서 맵이 뜨자마자 설정으로 이동하는 시나리오(identity 라이브 e2e)에서 Phaser 가 텍스처 준비 중에 파괴되거나 크기 0 인 캔버스로 부팅하는 경우로 보인다.
 - 피하는 법: 재현되면 `startMapEngine` 이 부팅 완료 전 `destroy` 를 받는 경로와 컨테이너 크기 0 을 먼저 본다. 사용자 화면에서 맵이 비면 `world_map_load_failed` 와 콘솔을 확인한다.
+
+### KI-014: prod-app-01 의 호스트 방화벽은 rules.v4 를 손으로 고친다 (`netfilter-persistent save` 금지) (M7)
+
+- 상태: Open
+- 영역: infra
+- 근거 파일: `infra/oci/host-firewall.sh`, `infra/oci/README.md`
+- 증상: NSG 를 열어도 `prod-app-01` 에 닿지 않는다(`No route to host` = `icmp-host-prohibited`). OCI 클라우드 이미지의 `INPUT` 이 마지막에 REJECT 한다.
+- 원인: `/etc/iptables/rules.v4`(iptables-persistent)가 22 만 허용한다. `netfilter-persistent save` 로 저장하면 그 순간의 Docker(pfplay 포함) 동적 규칙까지 파일에 얼어붙는다.
+- 피하는 법: 포트를 바꿀 때는 `host-firewall.sh` 의 `RULES` 를 고쳐 다시 돌린다(실행 중 `iptables -I` + 파일의 REJECT 앞 줄 삽입, 백업, 일치 확인). LiveKit·Caddy 는 host 네트워크라 `INPUT` 만 본다. Docker 로 포트를 게시하는 컨테이너는 `FORWARD` 를 거치므로 이 규칙과 상관없다.
+
+### KI-015: OCI 권한 거절은 `404 BucketNotFound` 로 보인다 (M7)
+
+- 상태: Open
+- 영역: infra
+- 근거 파일: `infra/oci/verify-instance-principal.sh`, `infra/oci/identity.sh`
+- 증상: VM 의 인스턴스 주체로 `loft-backups-prod` 에 같은 이름을 두 번 put 하거나 delete 하면 `BucketNotFound` 가 난다. 버킷은 있다.
+- 원인: 정책이 `OBJECT_CREATE`·`OBJECT_INSPECT`·`OBJECT_READ` 만 준다(R7). 덮어쓰기(`OBJECT_OVERWRITE`)와 삭제는 없다. OCI 는 권한 없음을 404 로 숨긴다.
+- 피하는 법: 백업 객체 이름은 매번 새로(타임스탬프) 짓고, 지우는 것은 14일 수명 주기에 맡긴다. 진짜로 버킷이 없는지는 사용자 자격 증명(`oci os bucket get`)으로 확인한다.
