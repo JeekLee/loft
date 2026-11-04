@@ -12,7 +12,7 @@ public record ReportContextResponse(
                 requiredMode = Schema.RequiredMode.REQUIRED,
                 types = {"string", "null"},
                 description = "The target's nickname then (name#tag); null if they had none",
-                example = "밥#0427")
+                example = "루나#0427")
         @Nullable
         String targetNickname,
 

@@ -30,8 +30,10 @@ class AccountDeletionCleanup {
             log.info("Account deleted, {} block(s) involving it removed", removed);
         } catch (RuntimeException e) {
             // The delete has committed and the client got its answer. Leftover rows only name an id nobody uses again;
-            // they are dropped from lists (no member) and cost a row each.
-            log.warn("Account deleted but its blocks could not be removed", e);
+            // they show as null names in the other user's list and still count toward their cap. An unexpected infra
+            // failure,
+            // so error (5xx-like), not warn.
+            log.error("Account deleted but its blocks could not be removed", e);
         }
     }
 }

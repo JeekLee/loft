@@ -58,6 +58,8 @@ public class BlockService {
     @Transactional
     public void block(MemberId blocker, MemberId blocked) {
         requireOther(blocker, blocked);
+        // Not coordinated with account deletion: if the target is deleted (and its blocks forgotten) between this check
+        // and the insert, the row names a dead id. Harmless (ids are never reused, DELETE still removes it); accepted.
         if (members.find(blocked).isEmpty()) {
             throw ExceptionCreator.create(ModerationErrorCode.USER_NOT_FOUND);
         }

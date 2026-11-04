@@ -73,7 +73,7 @@
   | `IDN-005` | 404 | 사용자 없음 | `AccountService.get`(세션은 있는데 계정이 지워진 경우는 가드가 먼저 401) |
   | `IDN-006` | 400 | 아바타 외형 id 가 매니페스트(`avatar-manifest.json`)의 그 축 옵션에 없음 | `PUT /api/me/avatar` |
   | `MOD-001` | 400 | 자기 자신을 차단·해제하려 함 | `PUT`·`DELETE /api/me/blocks/{userId}` |
-  | `MOD-002` | 404 | 대상 사용자 없음(없는 id 또는 탈퇴) | `PUT /api/me/blocks/{userId}`, `POST /api/reports` |
+  | `MOD-002` | 404 | 대상 사용자 없음(없는 id 또는 탈퇴) | `PUT /api/me/blocks/{userId}`, `POST /api/reports`. `DELETE /api/me/blocks/{userId}` 는 없는 대상에도 204(멱등, 404 없음) |
   | `MOD-003` | 409 | 이미 200명을 차단 중(같은 사람을 다시 차단하는 것은 성공) | `PUT /api/me/blocks/{userId}` |
   | `MOD-004` | 400 | 자기 자신을 신고 | `POST /api/reports` |
   | `MOD-005` | 400 | 사유가 `OTHER` 인데 설명이 없음(공백만 포함) | `POST /api/reports` |

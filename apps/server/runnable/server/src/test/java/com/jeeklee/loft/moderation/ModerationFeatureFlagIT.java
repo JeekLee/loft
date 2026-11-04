@@ -17,6 +17,9 @@ import org.springframework.test.context.TestPropertySource;
 /**
  * With the M3 flag off (ruling R17, the production default) the moderation endpoints do not exist: 404 for a
  * logged-in, onboarded user, even for an admin. Rate limits elsewhere stay on (not tested here).
+ *
+ * <p>Flag off means its own cached Spring context and Hikari pool (KI-008): put later flag-off checks (V4's
+ * {@code /api/voice/token}) in this class, with exactly these properties, instead of adding contexts.
  */
 @IntegrationTest
 @ActiveProfiles("e2e")

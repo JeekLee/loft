@@ -77,7 +77,8 @@ public interface BlockApi {
     @Operation(
             operationId = "unblockUser",
             summary = "Unblock a user (idempotent)",
-            description = "Unblocking someone not blocked (or an unknown id) changes nothing.",
+            description =
+                    "Unblocking someone not blocked (or an unknown or deleted id) changes nothing: 204, never 404.",
             security = @SecurityRequirement(name = "session"))
     @ApiResponse(responseCode = "204", description = "Not blocked (any more)")
     @ApiResponse(

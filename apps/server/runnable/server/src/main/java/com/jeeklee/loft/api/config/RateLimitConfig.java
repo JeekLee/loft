@@ -15,10 +15,20 @@ public class RateLimitConfig implements WebMvcConfigurer {
     /** At most this many (user, budget) windows are held; far above 50 users times a handful of budgets. */
     static final int MAX_TRACKED_KEYS = 10_000;
 
+    private final HttpRateLimiter limiter;
     private final RateLimitInterceptor interceptor;
 
     public RateLimitConfig(Clock clock) {
-        this.interceptor = new RateLimitInterceptor(new HttpRateLimiter(clock, MAX_TRACKED_KEYS));
+        this.limiter = new HttpRateLimiter(clock, MAX_TRACKED_KEYS);
+        this.interceptor = new RateLimitInterceptor(limiter);
+    }
+
+    /**
+     * Forgets every user's budgets. For tests only: the integration test harness calls it after each test
+     * ({@code DatabaseCleaner}), so calls of one test never count against the next (KI-024).
+     */
+    public void resetBudgets() {
+        limiter.clear();
     }
 
     @Override
