@@ -48,4 +48,20 @@ class AccountServiceTest {
                 .isEqualTo(IdentityErrorCode.USER_NOT_FOUND);
         assertThat(published).isEmpty();
     }
+
+    @Test
+    void getReturnsTheStoredUser() {
+        User me = user("me");
+        users.put(me);
+
+        assertThat(service.get(me.id()).id()).isEqualTo(me.id());
+    }
+
+    @Test
+    void getOfAnUnknownUserIsNotFound() {
+        assertThatThrownBy(() -> service.get(new UserId("01890a5d-ac96-774b-bcce-b302099a8057")))
+                .isInstanceOf(AbstractException.class)
+                .extracting(e -> ((AbstractException) e).errorCode())
+                .isEqualTo(IdentityErrorCode.USER_NOT_FOUND);
+    }
 }

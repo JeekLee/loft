@@ -2,19 +2,16 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 
 import { checkNickname } from "@/shared/lib/nickname";
 
+import type { components } from "@/shared/api/http";
+
 /**
  * Test-only MSW handlers for the M1 identity REST contract
  * (docs/superpowers/plans/2026-11-04-m1-identity.md "REST 계약"). Never imported by app code,
  * so MSW stays out of the production bundle (lint forbids `msw` outside tests and this folder).
  */
 
-/** Same shape as `Viewer` (`@/entities/viewer`); shared can't import entities, a type test keeps them equal. */
-export type MockViewer = {
-  id: string;
-  email: string;
-  role: "USER" | "ADMIN";
-  nickname: { name: string; tag: string; display: string } | null;
-};
+/** The generated `Viewer` of the OpenAPI document, the same type as `Viewer` (`@/entities/viewer`). */
+export type MockViewer = components["schemas"]["Viewer"];
 
 const nickname = (name: string, tag: string) => ({ name, tag, display: `${name}#${tag}` });
 
@@ -50,8 +47,12 @@ export function mockErrorResponse(method: Method, path: string, status: number, 
   return http[method](`*${path}`, () => HttpResponse.json(errorBody(code), { status }));
 }
 
-/** Nickname rules of the plan ("닉네임 규칙"), via the client mirror the forms use; the server is the authority. */
-export function validateNickname(raw: unknown): { name: string } | { code: "IDN-001" | "IDN-002" } {
+/**
+ * Nickname rules of the plan ("닉네임 규칙"), via the client mirror the forms use; the server is the authority.
+ * No name at all is a malformed body (`COM-400`), like the server's `@NotNull`.
+ */
+export function validateNickname(raw: unknown): { name: string } | { code: "COM-400" | "IDN-001" | "IDN-002" } {
+  if (raw === undefined || raw === null) return { code: "COM-400" };
   if (typeof raw !== "string") return { code: "IDN-001" };
   const result = checkNickname(raw);
   if (result.ok) return { name: result.name };

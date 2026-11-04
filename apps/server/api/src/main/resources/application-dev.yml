@@ -6,6 +6,13 @@ management:
       exposure:
         include: health,info,metrics
 
+springdoc:
+  # /v3/api-docs and /swagger-ui.html (production keeps them off, application.yml).
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
 loft:
   realtime:
     # The Vite dev server (http://localhost:5173) proxies /ws with its own Origin.

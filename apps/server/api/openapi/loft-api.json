@@ -1,0 +1,309 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "REST API of Loft. Errors: {code, message, timestamp}; ids are strings.",
+    "title" : "Loft API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "tags" : [ {
+    "description" : "The logged-in user's own account",
+    "name" : "me"
+  } ],
+  "paths" : {
+    "/api/logout" : {
+      "post" : {
+        "operationId" : "logout",
+        "responses" : {
+          "204" : {
+            "description" : "Logged out (also when not logged in)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing or wrong X-XSRF-TOKEN"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Log out: ends this session and clears the session cookie",
+        "tags" : [ "me" ]
+      }
+    },
+    "/api/me" : {
+      "delete" : {
+        "description" : "Irreversible. Ends this session (session cookie cleared) and every other session of the account (other tabs and browsers get 401 at once).",
+        "operationId" : "deleteMe",
+        "responses" : {
+          "204" : {
+            "description" : "Deleted, logged out"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing or wrong X-XSRF-TOKEN"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        }, {
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Delete the account",
+        "tags" : [ "me" ]
+      },
+      "get" : {
+        "operationId" : "getMe",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Viewer"
+                }
+              }
+            },
+            "description" : "The viewer"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in, or the account no longer exists"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "The logged-in user (nickname null = not onboarded yet)",
+        "tags" : [ "me" ]
+      }
+    },
+    "/api/me/nickname" : {
+      "put" : {
+        "description" : "A change keeps the current tag when the new name with that tag is free; otherwise the server assigns a random free tag.",
+        "operationId" : "setNickname",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NicknameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Viewer"
+                }
+              }
+            },
+            "description" : "The viewer with the new nickname"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "IDN-001: name format (length, characters); IDN-002: reserved name; COM-400: malformed body (no name)"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing or wrong X-XSRF-TOKEN"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "IDN-003: all 10,000 tags of this name are taken; COM-409: concurrent change of the same account (or a repeated tag clash), try again"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        }, {
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Set (onboarding) or change the nickname",
+        "tags" : [ "me" ]
+      }
+    },
+    "/oauth2/authorization/google" : {
+      "get" : {
+        "description" : "Redirects to Google. Google returns to /login/oauth2/code/google; then 302 to /onboarding (no nickname yet) or /, or to /login?error[=code] on failure.",
+        "operationId" : "loginWithGoogle",
+        "responses" : {
+          "302" : {
+            "description" : "Redirect to Google"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Start the Google login (a browser navigation, not a fetch)",
+        "tags" : [ "login" ]
+      }
+    }
+  },
+  "components" : {
+    "responses" : {
+      "OnboardingRequired" : {
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description" : "IDN-004: the account has no nickname yet; only GET /api/me, PUT /api/me/nickname, DELETE /api/me and POST /api/logout are allowed"
+      }
+    },
+    "schemas" : {
+      "ErrorResponse" : {
+        "type" : "object",
+        "description" : "Every error body (ErrorResponse)",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "e.g. COM-401, IDN-001",
+            "example" : "IDN-001"
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "Human-readable, English"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "code", "message", "timestamp" ]
+      },
+      "NicknameRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "Wanted name, 2-12 characters (Hangul syllables, Latin letters, digits, '_', inner spaces). Normalized by the server (NFC, trimmed, runs of spaces collapsed).",
+            "example" : "루나"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "Viewer" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "description" : "Google account email"
+          },
+          "id" : {
+            "type" : "string",
+            "description" : "User id (UUID v7)"
+          },
+          "nickname" : {
+            "description" : "null until onboarding (no nickname yet)",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ViewerNickname"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "USER", "ADMIN" ]
+          }
+        },
+        "required" : [ "email", "id", "nickname", "role" ]
+      },
+      "ViewerNickname" : {
+        "type" : "object",
+        "properties" : {
+          "display" : {
+            "type" : "string",
+            "description" : "name#tag",
+            "example" : "루나#0427"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Normalized name",
+            "example" : "루나"
+          },
+          "tag" : {
+            "type" : "string",
+            "description" : "4 digits, 0000-9999",
+            "example" : "0427",
+            "pattern" : "^[0-9]{4}$"
+          }
+        },
+        "required" : [ "display", "name", "tag" ]
+      }
+    },
+    "securitySchemes" : {
+      "session" : {
+        "description" : "Login session cookie (HttpOnly), set by the Google login",
+        "in" : "cookie",
+        "name" : "LOFT_SESSION",
+        "type" : "apiKey"
+      },
+      "xsrf" : {
+        "description" : "Required on every unsafe method: the value of the XSRF-TOKEN cookie",
+        "in" : "header",
+        "name" : "X-XSRF-TOKEN",
+        "type" : "apiKey"
+      }
+    }
+  }
+}

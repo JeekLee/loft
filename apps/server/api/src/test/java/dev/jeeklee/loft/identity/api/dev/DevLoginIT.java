@@ -58,7 +58,7 @@ class DevLoginIT {
         assertThat(other.statusCode()).isEqualTo(403);
         assertThat(other.body()).contains("\"code\":\"IDN-004\"");
         assertThat(http.get("/ws", session).statusCode()).isEqualTo(403);
-        // Allowed: passes the guard and reaches MVC (U4 adds the handler; until then 404, never 401/403).
+        // Allowed: passes the guard and reaches MeController.
         assertThat(http.get("/api/me", session).statusCode()).isNotIn(401, 403);
     }
 

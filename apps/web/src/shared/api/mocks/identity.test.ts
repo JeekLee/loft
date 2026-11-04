@@ -55,6 +55,12 @@ describe("identity MSW handlers (REST contract)", () => {
     await expect(http.put("/api/me/nickname", { name })).rejects.toMatchObject({ status: 400, code: "IDN-001" });
   });
 
+  it("PUT /api/me/nickname without a name → 400 COM-400 (the server's @NotNull)", async () => {
+    use({ viewer: mockViewers.pendingOnboarding() });
+
+    await expect(http.put("/api/me/nickname", {})).rejects.toMatchObject({ status: 400, code: "COM-400" });
+  });
+
   it.each(["Admin", "관 리 자", "LOFT"])("PUT /api/me/nickname %j → 400 IDN-002", async (name) => {
     use({ viewer: mockViewers.pendingOnboarding() });
 

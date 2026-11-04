@@ -66,6 +66,18 @@ management:
         # The `dev` profile (application-dev.yml) adds info and metrics.
         include: health
 
+springdoc:
+  # The API description and Swagger UI exist only under the dev profile (application-dev.yml). Production: 404.
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+  # The public REST contract; the dev-only POST /api/dev/login is not part of it.
+  paths-to-match: /api/**
+  paths-to-exclude: /api/dev/**
+  # Stable document order, so the committed copy (api/openapi/loft-api.json) only changes when the API does.
+  writer-with-order-by-keys: true
+
 loft:
   realtime:
     # Cross-origin WebSocket handshakes to accept (comma-separated). Same-origin is always allowed.
