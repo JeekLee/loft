@@ -28,6 +28,15 @@ creds="$(sed -n 's/^LOFT_CLOUDFLARED_CREDENTIALS=//p' "$env_file" | tail -n 1)"
 [ -n "$creds" ] || die "LOFT_CLOUDFLARED_CREDENTIALS is not set in $env_file"
 [ -r "$creds" ] || die "tunnel credentials file is missing or unreadable: $creds"
 
+# Google login is required in production (ADR-0009): the server does not start without the client. Check
+# presence only; never print the values.
+for key in LOFT_GOOGLE_CLIENT_ID LOFT_GOOGLE_CLIENT_SECRET; do
+  [ -n "$(sed -n "s/^$key=//p" "$env_file" | tail -n 1)" ] \
+    || die "$key is not set in $env_file (Google OAuth client; see infra/.env.prod.example)"
+done
+[ -n "$(sed -n 's/^LOFT_ADMIN_BOOTSTRAP_EMAIL=//p' "$env_file" | tail -n 1)" ] \
+  || echo "deploy: note: LOFT_ADMIN_BOOTSTRAP_EMAIL is empty, so no account becomes ADMIN" >&2
+
 git pull --ff-only
 
 commit="$(git rev-parse --short HEAD)"

@@ -1,6 +1,8 @@
 # Local development infrastructure.
 # Usage: cp infra/.env.example infra/.env
 #        docker compose -f infra/compose.dev.yml --env-file infra/.env up -d
+# The server is not in this file: `pnpm dev:server` runs it with infra/.env sourced, so LOFT_GOOGLE_CLIENT_ID /
+# LOFT_GOOGLE_CLIENT_SECRET / LOFT_ADMIN_BOOTSTRAP_EMAIL are set there (optional locally, see .env.example).
 # Every port binds to 127.0.0.1: this host also runs production (ADR-0008), and the dev
 # password is a placeholder.
 name: loft-dev
