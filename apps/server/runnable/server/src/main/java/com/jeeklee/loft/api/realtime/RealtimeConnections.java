@@ -75,6 +75,18 @@ public class RealtimeConnections implements DisposableBean {
     public static final CloseStatus REPLACED = new CloseStatus(4409, "replaced");
 
     /**
+     * Close code for "this socket kept sending more frames than its budget" (Ruling R34): the standard 1008 policy
+     * violation. The client treats it as a normal close and reconnects with its backoff.
+     */
+    public static final CloseStatus FLOODING = CloseStatus.POLICY_VIOLATION;
+
+    /**
+     * Close code for "the world's mailbox is full, this socket's command was refused" (Ruling R34): the standard 1013
+     * try again later. The client treats it as a normal close and reconnects with its backoff.
+     */
+    public static final CloseStatus OVERLOADED = CloseStatus.SERVICE_OVERLOAD;
+
+    /**
      * Tomcat's per-session blocking-send timeout (milliseconds, a {@code Long} in the native session's user
      * properties; default 20s). Read by the container on every blocking write, including the close frame.
      */

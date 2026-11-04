@@ -72,3 +72,12 @@
 - 내용: 가짜 클라이언트 50명 스모크(틱 시간, PositionsBatch 지연, 교정·오류·seq 빈 번호)는 `corepack pnpm load:smoke` 로 손으로 돌린다. `pnpm test`, `e2e:live`, CI 어디에도 없다. 한 기계에서 클라이언트와 서버를 함께 돌리므로 네트워크 지연이 없고, 문턱(p95 < 250ms, 틱 p99 < 20ms)은 넉넉한 회귀 경보일 뿐이다.
 - 이유: 1분 이상 걸리고 Docker·jar 빌드가 필요해 merge 마다 돌리기 무겁다. CI 는 TD-002 로 꺼져 있다.
 - 갚는 시점: CI 를 다시 켤 때(TD-002) 야간 잡으로 넣고 결과 JSON(`LOFT_LOAD_REPORT`)을 남긴다. 또는 운영 서버에서 `loft.world.command` 를 관측하게 되면(현재 actuator 노출은 `dev` 만) 그 값으로 대신한다.
+
+### TD-007: 들어오는 흐름 제어는 소켓 단위뿐이다 (사용자당 소켓 수, HTTP 속도 제한 없음)
+
+- 상태: Open
+- 영역: realtime
+- 위치: `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/{WorldGateway,InboundBudget,WorldRuntime}.java`, identity-api `MeController`
+- 내용: M2 최종 리뷰 I1(Ruling R34)로 소켓마다 프레임 예산(60/s, 버스트 30, 계속 넘으면 1008), `JoinWorld` 1/s, 입장 전 명령 차단, 액터 메일박스 상한(10 000, 넘치면 1013)을 넣었다. 남은 것: (1) 한 계정이 열 수 있는 소켓 수에 상한이 없다. 소켓 N 개면 액터에 닿는 양도 N 배다(입장한 소켓은 계정당 하나지만, 입장하지 않은 소켓도 Ping·`JoinWorld`·`WLD-002` 응답을 만든다). (2) 메일박스 상한은 전체 한도라, 넘치면 그때 보낸 소켓을 닫을 뿐 누가 채웠는지 가리지 않는다. (3) `PUT /api/me/avatar`·`/nickname` 같은 HTTP 에는 앱 수준 속도 제한이 없다(최종 리뷰 Minor 8). Cloudflare·nginx 만 막는다.
+- 이유: 소켓 예산만으로 한 소켓이 액터를 무한히 채우는 길(I1)은 막혔고, 50명 규모에서 나머지는 Google 로그인 + Cloudflare 로 충분하다고 판단했다.
+- 갚는 시점: 더 넓게 열기 전(M7) 또는 남용이 관측되면. 사용자당 열린 소켓 수 상한(`RealtimeConnections` 에서 세어 핸드셰이크에서 거절), HTTP 속도 제한(nginx `limit_req` 또는 앱 필터).

@@ -49,7 +49,7 @@ class WorldResyncWiringTest {
     private final Map<String, CountDownLatch> stalls = new ConcurrentHashMap<>();
     private final WorldRuntime runtime = new WorldRuntime(
             List.of(openFloor()),
-            new WorldProperties(50, Duration.ofSeconds(10), RESYNC_DEPTH, 1000),
+            new WorldProperties(50, Duration.ofSeconds(10), RESYNC_DEPTH, 1000, 10_000),
             (socket, message) -> {
                 CountDownLatch stall = stalls.get(socket.getId());
                 if (stall != null) {
@@ -71,6 +71,7 @@ class WorldResyncWiringTest {
             user -> Optional.of(
                     new Profile("p" + user.value().substring(35), "0001", new Appearance("a", "b", "c", "d", "e"))),
             RealtimeTestConnections.inline(),
+            RealtimeProperties.defaults(),
             Clock.systemUTC());
 
     @AfterEach

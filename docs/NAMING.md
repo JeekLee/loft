@@ -74,7 +74,7 @@
   | `WLD-001` | 409 | 건물 정원(50명, 유예 중인 사람 포함)이 찼다 | `JoinWorld` (소켓은 열린 채 입장 안 됨, R9) |
   | `WLD-002` | 400 | 월드에 입장하지 않았거나 이 연결이 그 사용자의 현재 연결이 아니다 | 입장 전·교체된 탭의 월드 명령 |
   | `WLD-003` | 400 | 말풍선이 공백 제거 후 1–80 코드 포인트가 아니다 | `SendChat` |
-  | `WLD-004` | 400 | 속도 제한(말풍선 초당 2회, 이모지 초당 3회, 앉기·일어서기 합쳐 초당 2회, 엘리베이터 초당 1회, 1초 슬라이딩 윈도; 실시간 어댑터가 소켓마다 `RequestSnapshot`·`ListFloors` 초당 2회). 명령은 버린다 | `SendChat`, `SendEmote`, `Sit`, `Stand`, `UseElevator`, `RequestSnapshot`, `ListFloors` |
+  | `WLD-004` | 400 | 속도 제한(말풍선 초당 2회, 이모지 초당 3회, 앉기·일어서기 합쳐 초당 2회, 엘리베이터 초당 1회, 1초 슬라이딩 윈도; 실시간 어댑터가 소켓마다 `RequestSnapshot`·`ListFloors` 초당 2회, `JoinWorld` 초당 1회, 그리고 모든 프레임 합쳐 초당 60개·한 번에 30개(토큰 버킷 `loft.realtime.inbound-*`, R34)). 명령·프레임은 버린다. 프레임 예산을 넘으면 `WLD-004` 는 초당 한 번만 간다 | `SendChat`, `SendEmote`, `Sit`, `Stand`, `UseElevator`, `RequestSnapshot`, `ListFloors`, `JoinWorld`, 모든 프레임 |
   | `WLD-005` | 400 | 알 수 없는 이모지(`EMOTE_KIND_UNSPECIFIED`) | `SendEmote`(실시간 어댑터가 판정) |
   | `WLD-006` | 404 | 없는 층 | `UseElevator` |
   | `WLD-007` | 400 | 이미 그 층에 있다 | `UseElevator` |
@@ -90,7 +90,7 @@
 - Protobuf 패키지 `loft.v1`. 봉투 `ClientMessage`(클라이언트→서버), `ServerMessage`(서버→클라이언트).
 - 직접 응답(`Pong`, `Error`, `Snapshot`, `FloorChanged`, `FloorList`, `PositionCorrection`)은 `seq = 0`, 브로드캐스트(층) 이벤트는 층별 `seq ≥ 1`(ADR-0010).
 - world 용어: 건물 하나 = 월드 `"loft"`, 층 `FloorId`(`"1"`, `"2"`), 사람 `Presence`(월드 쪽 사용자 id `ParticipantId`), 연결 `ConnectionId`, 말풍선 `ChatBubble`(코드: `SendChat`·`ChatText`, 화면: "말풍선"; 채팅창은 없다), 이모지 `Emote`/`EmoteKind`, 좌석 id = Tiled 오브젝트 id, 작업실 칸 `StudioSlot`(M2 는 `EMPTY` 만). 메트릭 이름은 점 구분 소문자(`loft.world.command`).
-- WebSocket 종료 코드: 응용 범위 4000–4999 를 HTTP 상태에 맞춰 `4xxx` 로 쓴다. `4401 unauthenticated`(로그아웃·탈퇴로 로그인이 사라짐; 서버 `RealtimeConnections.UNAUTHENTICATED`, 클라이언트 `UNAUTHENTICATED_CLOSE_CODE`), `4409 replaced`(같은 계정의 다른 탭이 월드에 들어옴; `RealtimeConnections.REPLACED`, `REPLACED_CLOSE_CODE`). Spring 이 정한 `4500 SESSION_NOT_RELIABLE`(느린 소켓)도 쓴다. 표는 ADR-0004.
+- WebSocket 종료 코드: 응용 범위 4000–4999 를 HTTP 상태에 맞춰 `4xxx` 로 쓴다. `4401 unauthenticated`(로그아웃·탈퇴로 로그인이 사라짐; 서버 `RealtimeConnections.UNAUTHENTICATED`, 클라이언트 `UNAUTHENTICATED_CLOSE_CODE`), `4409 replaced`(같은 계정의 다른 탭이 월드에 들어옴; `RealtimeConnections.REPLACED`, `REPLACED_CLOSE_CODE`). Spring 이 정한 `4500 SESSION_NOT_RELIABLE`(느린 소켓)과 표준 `1008` 정책 위반(프레임 예산을 계속 넘음; `RealtimeConnections.FLOODING`), `1013` 나중에 다시(월드 메일박스가 가득 참; `RealtimeConnections.OVERLOADED`)도 쓴다(R34). 표는 ADR-0004.
 
 **프론트엔드**
 - FSD 레이어 `app / pages / widgets / features / entities / shared`. 슬라이스 디렉터리는 kebab-case(예: `widgets/connection-indicator`).

@@ -180,6 +180,50 @@ describe("createSocketClient", () => {
     expect(received[0]?.body.case).toBe("error");
   });
 
+  it.each([1008, 1013])(
+    "keeps backing off when the server keeps closing with %i, even though each socket got a Pong (R34)",
+    (code) => {
+      const { client } = setup(() => 0);
+      client.connect();
+      const delays: number[] = [];
+      for (let round = 0; round < 4; round += 1) {
+        latest().open();
+        clock += 100;
+        latest().receive(pong(clock - 100, clock));
+        clock += 3_000; // flooding until the server closes the socket
+        const before = FakeWebSocket.instances.length;
+        latest().serverClose(code);
+        let waited = 0;
+        while (FakeWebSocket.instances.length === before) {
+          vi.advanceTimersByTime(1);
+          waited += 1;
+        }
+        clock += waited;
+        delays.push(waited);
+      }
+
+      expect(delays).toEqual([0, 1, 2, 3].map((attempt) => nextReconnectDelay(attempt, () => 0)));
+      expect(recordClientEvent).toHaveBeenCalledWith("socket_policy_closed", { code });
+    },
+  );
+
+  it("lets a Pong reset the backoff again once the hold after a policy close has passed", () => {
+    const { client } = setup(() => 0);
+    client.connect();
+    latest().open();
+    latest().serverClose(1008);
+    vi.advanceTimersByTime(nextReconnectDelay(0, () => 0));
+    latest().open();
+    clock += 61_000;
+    latest().receive(pong(clock, clock));
+    const before = FakeWebSocket.instances.length;
+
+    latest().fail();
+    vi.advanceTimersByTime(nextReconnectDelay(0, () => 0));
+
+    expect(FakeWebSocket.instances.length).toBe(before + 1);
+  });
+
   it("reconnects after nextReconnectDelay(0) when the socket closes", () => {
     const { client, statuses } = setup(() => 0);
     client.connect();

@@ -16,7 +16,8 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
 /**
  * Decodes {@code loft.v1.ClientMessage} binary frames. A frame that cannot be decoded, has no body,
  * or is a text frame gets {@code Error{code="COM-400"}} with {@code seq = 0}; the connection stays
- * open. {@code Ping} is answered here; every world command goes to {@link WorldGateway} (M2), which hands it to the
+ * open. Every frame first spends from the socket's inbound budget ({@link WorldGateway#admit}, Ruling R34); a frame over
+ * it is dropped undecoded. {@code Ping} is answered here; every world command goes to {@link WorldGateway} (M2), which hands it to the
  * world actor. Every session is bound to
  * an onboarded account at the handshake ({@link RealtimeSessionAttributes}) and tracked in {@link
  * RealtimeConnections} while open; every reply goes through {@link RealtimeConnections#send} (serialized sends).
@@ -54,6 +55,9 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
 
     @Override
     protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
+        if (!world.admit(session)) {
+            return; // over the socket's inbound budget (R34): dropped before decoding
+        }
         ClientMessage clientMessage;
         try {
             clientMessage = ClientMessage.parseFrom(message.getPayload());
@@ -72,6 +76,9 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
     /** Overrides the base class, which would close the session on a text frame. */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+        if (!world.admit(session)) {
+            return;
+        }
         rejectInvalid(session, "text frame");
     }
 
