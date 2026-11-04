@@ -3,8 +3,8 @@ import { routePaths } from "@/shared/config/routes";
 
 /**
  * - `guest`: `/login`, only for logged-out visitors.
- * - `onboarding`: `/onboarding`, only for a logged-in viewer without a nickname.
- * - `member`: everything else, only for an onboarded viewer.
+ * - `onboarding`: `/onboarding`, only for a logged-in viewer still on the nickname or avatar step.
+ * - `member`: everything else, only for an onboarded viewer (nickname and avatar set).
  */
 export type GuardAccess = "guest" | "onboarding" | "member";
 

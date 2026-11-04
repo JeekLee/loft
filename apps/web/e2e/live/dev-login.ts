@@ -18,10 +18,17 @@ export async function devLogin(page: Page, email: string): Promise<void> {
 }
 
 /** The viewer as the server sees it (`GET /api/me`) with the browser context's session. */
-export async function fetchViewer(page: Page): Promise<{ id: string; nickname: { tag: string } | null }> {
+export type LiveViewer = {
+  id: string;
+  nickname: { tag: string } | null;
+  avatar: Record<string, string> | null;
+  onboarding: "NICKNAME" | "AVATAR" | "COMPLETE";
+};
+
+export async function fetchViewer(page: Page): Promise<LiveViewer> {
   const response = await page.request.get("/api/me");
   expect(response.status(), "GET /api/me").toBe(200);
-  return (await response.json()) as { id: string; nickname: { tag: string } | null };
+  return (await response.json()) as LiveViewer;
 }
 
 /** A unique dev-login email per test run, so reruns against the same database never meet an old account. */

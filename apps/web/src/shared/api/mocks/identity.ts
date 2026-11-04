@@ -15,8 +15,40 @@ export type MockViewer = components["schemas"]["Viewer"];
 
 const nickname = (name: string, tag: string) => ({ name, tag, display: `${name}#${tag}` });
 
-/** The avatar manifest's default look (`assets/art/avatar/avatar-manifest.json` `default`). */
-const defaultAvatar = () => ({ skin: "tone-2", hairStyle: "short", hairColor: "brown", outfit: "tee", accessory: "none" });
+/** The art track's avatar manifest, read from the file the app serves (never hand-copied, W4 review). */
+const manifestRaw = Object.values(
+  import.meta.glob<string>("../../../../public/assets/art/avatar/avatar-manifest.json", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
+)[0];
+if (manifestRaw === undefined) throw new Error("avatar-manifest.json not found");
+export const mockAvatarManifestJson = JSON.parse(manifestRaw) as Record<string, unknown>;
+const manifest = mockAvatarManifestJson as unknown as {
+  default: MockViewerAvatar;
+  axes: { id: keyof MockViewerAvatar; options: { id: string }[] }[];
+};
+
+type MockViewerAvatar = components["schemas"]["ViewerAvatar"];
+
+/** The manifest's `default` look. */
+export const defaultMockAvatar = (): MockViewerAvatar => ({ ...manifest.default });
+const defaultAvatar = defaultMockAvatar;
+
+/** Like the server's `AvatarService`: every axis present (`COM-400`) and an option of that axis (`IDN-006`). */
+export function validateAvatar(raw: unknown): { avatar: MockViewerAvatar } | { code: "COM-400" | "IDN-006" } {
+  if (typeof raw !== "object" || raw === null) return { code: "COM-400" };
+  const body = raw as Record<string, unknown>;
+  const avatar: Record<string, string> = {};
+  for (const axis of manifest.axes) {
+    const id = body[axis.id];
+    if (id === undefined || id === null) return { code: "COM-400" };
+    if (typeof id !== "string" || !axis.options.some((o) => o.id === id)) return { code: "IDN-006" };
+    avatar[axis.id] = id;
+  }
+  return { avatar: avatar as MockViewerAvatar };
+}
 
 export const mockViewers = {
   onboarded: ({ name = "루나", tag = "1234" }: { name?: string; tag?: string } = {}): MockViewer => ({
@@ -34,6 +66,15 @@ export const mockViewers = {
     nickname: null,
     avatar: null,
     onboarding: "NICKNAME",
+  }),
+  /** Nickname set, avatar not yet (also every M1 user after W4: P10). */
+  pendingAvatar: ({ name = "루나", tag = "1234" }: { name?: string; tag?: string } = {}): MockViewer => ({
+    id: "0190f5a2-7b3c-7def-8000-000000000004",
+    email: "avatar@example.com",
+    role: "USER",
+    nickname: nickname(name, tag),
+    avatar: null,
+    onboarding: "AVATAR",
   }),
   admin: (): MockViewer => ({
     id: "0190f5a2-7b3c-7def-8000-000000000003",
@@ -119,6 +160,19 @@ export function createIdentityMock(options: IdentityMockOptions = {}): IdentityM
       };
       return HttpResponse.json(viewer);
     }),
+
+    http.put("*/api/me/avatar", async ({ request }) => {
+      const rejected = csrfRejected(request);
+      if (rejected) return rejected;
+      if (!viewer) return unauthenticated();
+      const result = validateAvatar(await request.json().catch(() => null));
+      if ("code" in result) return HttpResponse.json(errorBody(result.code), { status: 400 });
+      viewer = { ...viewer, avatar: result.avatar, onboarding: viewer.nickname ? "COMPLETE" : "NICKNAME" };
+      return HttpResponse.json(viewer);
+    }),
+
+    // Tests have no static file server; the browser (dev mocks) gets the same file from Vite.
+    http.get("*/assets/art/avatar/avatar-manifest.json", () => HttpResponse.json(mockAvatarManifestJson)),
 
     http.delete("*/api/me", ({ request }) => {
       const rejected = csrfRejected(request);

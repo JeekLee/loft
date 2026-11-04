@@ -119,3 +119,73 @@ describe("identity MSW handlers (REST contract)", () => {
     document.cookie = "XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
   });
 });
+
+describe("identity MSW handlers: avatar (M2 W4 contract)", () => {
+  const manifest = JSON.parse(
+    Object.values(
+      import.meta.glob<string>("../../../../public/assets/art/avatar/avatar-manifest.json", {
+        query: "?raw",
+        import: "default",
+        eager: true,
+      }),
+    )[0]!,
+  ) as { default: Record<string, string>; axes: { id: string; options: { id: string }[] }[] };
+
+  it("mock viewers wear the manifest's default look", () => {
+    expect(mockViewers.onboarded().avatar).toEqual(manifest.default);
+    expect(mockViewers.admin().avatar).toEqual(manifest.default);
+    expect(mockViewers.pendingAvatar()).toMatchObject({ avatar: null, onboarding: "AVATAR" });
+    expect(mockViewers.pendingAvatar().nickname).not.toBeNull();
+  });
+
+  it("PUT /api/me/avatar completes onboarding after the nickname", async () => {
+    const mock = use({ viewer: mockViewers.pendingAvatar() });
+    const look = Object.fromEntries(manifest.axes.map((axis) => [axis.id, axis.options.at(-1)!.id]));
+
+    const viewer = await http.put("/api/me/avatar", look);
+
+    expect(viewer).toMatchObject({ avatar: look, onboarding: "COMPLETE" });
+    expect(mock.viewer).toEqual(viewer);
+  });
+
+  it("PUT /api/me/avatar before the nickname keeps onboarding at NICKNAME (like the server)", async () => {
+    use({ viewer: mockViewers.pendingOnboarding() });
+
+    await expect(http.put("/api/me/avatar", manifest.default)).resolves.toMatchObject({ onboarding: "NICKNAME" });
+  });
+
+  it("PUT /api/me/avatar with an id the manifest doesn't have → 400 IDN-006", async () => {
+    use({ viewer: mockViewers.onboarded() });
+
+    await expect(http.put("/api/me/avatar", { ...manifest.default, outfit: "tuxedo" })).rejects.toMatchObject({
+      status: 400,
+      code: "IDN-006",
+    });
+  });
+
+  it("PUT /api/me/avatar with an axis missing → 400 COM-400", async () => {
+    use({ viewer: mockViewers.onboarded() });
+    const rest: Record<string, string> = { ...manifest.default };
+    delete rest.skin;
+
+    await expect(http.put("/api/me/avatar", rest)).rejects.toMatchObject({ status: 400, code: "COM-400" });
+  });
+
+  it("PUT /api/me/avatar checks CSRF like the other mutations", async () => {
+    use({ viewer: mockViewers.onboarded(), csrfToken: "t" });
+
+    await expect(http.put("/api/me/avatar", manifest.default)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("PUT /api/me/nickname on the NICKNAME step moves to AVATAR", async () => {
+    use({ viewer: mockViewers.pendingOnboarding() });
+
+    await expect(http.put("/api/me/nickname", { name: "루나" })).resolves.toMatchObject({ onboarding: "AVATAR" });
+  });
+
+  it("serves the avatar manifest (tests have no static file server)", async () => {
+    use({ viewer: null });
+
+    await expect(http.get("/assets/art/avatar/avatar-manifest.json")).resolves.toMatchObject({ default: manifest.default });
+  });
+});

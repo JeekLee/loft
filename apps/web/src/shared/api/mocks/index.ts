@@ -1,11 +1,14 @@
 export {
   createIdentityMock,
+  defaultMockAvatar,
   errorBody,
   type IdentityMock,
   type IdentityMockOptions,
   mockErrorResponse,
   type MockViewer,
   mockViewers,
+  mockAvatarManifestJson,
+  validateAvatar,
   validateNickname,
 } from "./identity";
 export {

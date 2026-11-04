@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createIdentityMock,
@@ -25,10 +25,15 @@ beforeAll(() => {
     requests.push(`${request.method} ${new URL(request.url).pathname}`);
   });
 });
+beforeEach(() => {
+  // jsdom has no 2d canvas; the avatar preview just draws nothing.
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+});
 afterEach(() => {
   cleanup();
   server.resetHandlers();
   requests.length = 0;
+  vi.restoreAllMocks();
 });
 afterAll(() => server.close());
 
@@ -46,6 +51,7 @@ function renderApp(path: string, options: IdentityMockOptions) {
 }
 
 const home = () => screen.findByRole("region", { name: t("world.map.region") });
+const avatarStep = () => screen.findByRole("heading", { level: 1, name: t("onboarding.avatar.title") });
 const loginTitle = () => screen.findByRole("heading", { level: 1, name: t("app.name") });
 
 async function nicknameInput(label: string = t("nickname.label")) {
@@ -124,7 +130,7 @@ describe("onboarding", () => {
     expect(await screen.findByText(t("nickname.error.tagsExhausted"))).toBeTruthy();
   });
 
-  it("shows the server's name#tag after saving, then goes home", async () => {
+  it("shows the server's name#tag after saving, then the avatar step, then goes home", async () => {
     const { mock, router } = renderApp("/onboarding", pending);
     type(await nicknameInput(), "  루  나 ");
     fireEvent.click(screen.getByRole("button", { name: t("onboarding.submit") }));
@@ -132,11 +138,53 @@ describe("onboarding", () => {
     expect(await screen.findByText(t("onboarding.saved.lead"))).toBeTruthy();
     expect(displayNames()).toEqual(["루 나#0427"]);
     expect(mock.viewer?.nickname?.display).toBe("루 나#0427");
+    expect(mock.viewer?.onboarding).toBe("AVATAR");
     expect(router.state.location.pathname).toBe("/onboarding");
 
-    fireEvent.click(screen.getByRole("button", { name: t("onboarding.saved.enter") }));
+    fireEvent.click(screen.getByRole("button", { name: t("onboarding.saved.next") }));
+    expect(await avatarStep()).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/onboarding");
+
+    fireEvent.click(await screen.findByRole("radio", { name: t("avatar.accessory.beanie") }));
+    fireEvent.click(screen.getByRole("button", { name: t("onboarding.avatar.submit") }));
     expect(await home()).toBeTruthy();
     expect(router.state.location.pathname).toBe("/");
+    expect(mock.viewer).toMatchObject({ onboarding: "COMPLETE", avatar: { accessory: "beanie" } });
+    expect(requests).toContain("PUT /api/me/avatar");
+  });
+});
+
+describe("onboarding: avatar step", () => {
+  const avatarPending = { viewer: mockViewers.pendingAvatar({ name: "루나", tag: "1234" }) };
+
+  it.each(["/", "/settings", "/onboarding", "/login"])(
+    "a viewer with a nickname but no avatar (e.g. an M1 user) lands on the avatar step from %s",
+    async (path) => {
+      const { router } = renderApp(path, avatarPending);
+
+      expect(await avatarStep()).toBeTruthy();
+      expect(router.state.location.pathname).toBe("/onboarding");
+      expect(screen.queryByRole("textbox", { name: t("nickname.label") })).toBeNull();
+      expect(displayNames()).toEqual(["루나#1234"]);
+    },
+  );
+
+  it("a fully onboarded viewer is sent home from /onboarding", async () => {
+    const { router } = renderApp("/onboarding", { viewer: mockViewers.onboarded() });
+
+    expect(await home()).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/");
+  });
+
+  it("starts from the manifest default and stays on the step with a message when saving fails", async () => {
+    const { router } = renderApp("/onboarding", avatarPending);
+    await avatarStep();
+    expect(((await screen.findByRole("radio", { name: t("avatar.hair.style.short") })) as HTMLInputElement).checked).toBe(true);
+    server.use(mockErrorResponse("put", "/api/me/avatar", 400, "IDN-006"));
+    fireEvent.click(screen.getByRole("button", { name: t("onboarding.avatar.submit") }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(t("avatar.error.unknownOption"));
+    expect(router.state.location.pathname).toBe("/onboarding");
   });
 });
 
@@ -160,6 +208,32 @@ describe("settings", () => {
     expect(await screen.findByText(t("settings.nickname.renamed", { display: "별빛#1234" }))).toBeTruthy();
     expect(displayNames()).toEqual(["별빛#1234"]);
     expect(mock.viewer?.nickname?.display).toBe("별빛#1234");
+  });
+
+  it("changes the avatar any time: starts from the current look, saves, says so", async () => {
+    const { mock } = renderApp("/settings", {
+      viewer: { ...mockViewers.onboarded(), avatar: { ...mockViewers.onboarded().avatar!, outfit: "hoodie" } },
+    });
+    const section = await screen.findByRole("region", { name: t("settings.avatar.heading") });
+    expect(((await within(section).findByRole("radio", { name: t("avatar.outfit.hoodie") })) as HTMLInputElement).checked).toBe(
+      true,
+    );
+
+    fireEvent.click(within(section).getByRole("radio", { name: t("avatar.outfit.puffer") }));
+    fireEvent.click(within(section).getByRole("button", { name: t("settings.avatar.submit") }));
+
+    expect(await within(section).findByText(t("settings.avatar.saved"))).toBeTruthy();
+    expect(mock.viewer?.avatar?.outfit).toBe("puffer");
+    expect(mock.viewer?.onboarding).toBe("COMPLETE");
+  });
+
+  it("shows avatar save errors in the settings section", async () => {
+    renderApp("/settings", onboarded);
+    const section = await screen.findByRole("region", { name: t("settings.avatar.heading") });
+    server.use(mockErrorResponse("put", "/api/me/avatar", 500, "COM-500"));
+    fireEvent.click(await within(section).findByRole("button", { name: t("settings.avatar.submit") }));
+
+    expect((await within(section).findByRole("alert")).textContent).toBe(t("avatar.error.failed"));
   });
 
   it("shows rename errors in the same form", async () => {
