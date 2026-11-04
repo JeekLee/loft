@@ -13,10 +13,10 @@ M0 부터 M2b 까지 운영은 집 서버(aarch64, Docker)에서 Cloudflare 터�
 ## Decision
 
 - **서비스 전체**(postgres, server, web(nginx), cloudflared, LiveKit)를 OCI `prod-app-01` 의 `/opt/loft`(compose 프로젝트 `loft`)에서 돌린다. pfplay 와 VM 을 같이 쓰고, `/opt/pfplay`·`pfplay-prod` 는 건드리지 않는다.
-- **웹·WebSocket 은 계속 터널 `loft`** 다(같은 터널, 같은 자격 증명). 호스트 포트는 `127.0.0.1` 에만 바인드한다. VM 의 cloudflared 는 `/opt/loft/state/tunnel-armed` 마커가 있을 때만 뜬다. 마커는 컷오버 런북만 만든다. 한 터널에 커넥터 둘이 서로 다른 DB 앞에 서면 쓰기가 갈리기 때문이다(KI-021).
+- **웹·WebSocket 은 계속 터널 `loft`** 다(같은 터널, 같은 자격 증명). 호스트 포트는 `127.0.0.1` 에만 바인드한다. VM 의 cloudflared 는 `/opt/loft/state/tunnel-armed` 마커가 있을 때만 뜬다. 마커는 컷오버 런북만 만든다. 한 터널에 커넥터 둘이 서로 다른 DB 앞에 서면 쓰기가 갈리기 때문이다(KI-023).
 - **LiveKit 만 공인 IP 로 직접 노출**한다:
   - 주소: 고정 공인 IP `prod-app-ip-01` = `140.245.68.250`.
-  - 구성: `livekit/livekit-server` + `livekit/caddyl4` 를 host 네트워크로 띄운다. Caddy L4 가 443 을 SNI 로 나눈다. `lk.loft.jeeklee.com` 은 시그널링이고 TLS 를 Caddy 가 끝낸다. `turn.loft.jeeklee.com` 은 TURN/TLS 다. 두 이름 모두 DNS only 다.
+  - 구성: `livekit/livekit-server` + `livekit/caddyl4` 를 host 네트워크로 띄운다. Caddy L4 가 443 을 SNI 로 나눈다. `lk.loft.jeeklee.com` 은 시그널링이고 TLS 를 Caddy 가 끝낸다. `turn.loft.jeeklee.com` 은 TURN/TLS 다. 이것도 TLS 를 Caddy 가 끝내고 LiveKit 의 TURN/TCP(`127.0.0.1:5349`)로 넘긴다. LiveKit 은 인증서 파일을 다시 읽지 않기 때문이다. 두 이름 모두 DNS only 다.
   - 포트(NSG + 호스트 `INPUT`, KI-014): TCP 80·443·7881, UDP 3478·50000–50100.
   - 켜는 법: compose 프로필 `livekit`, 마커 `/opt/loft/state/livekit-enabled`.
 - **이미지는 집 서버에서 빌드해 ssh 로 보낸다**:

@@ -12,7 +12,7 @@
 #
 # Needs ~/.cloudflared/cert.pem (the tunnel login cert; TUNNEL_ORIGIN_CERT overrides). Runs
 # `cloudflared --config /dev/null tunnel info <id>`: without `--config /dev/null` a ~/.cloudflared/config.yml
-# with another `tunnel:` wins over the argument and you see the wrong tunnel (KI-020).
+# with another `tunnel:` wins over the argument and you see the wrong tunnel (KI-022).
 # Run it on the home host. Environment: LOFT_HOME_EGRESS_IP (default: this host's public IPv4, asked from
 # https://1.1.1.1/cdn-cgi/trace at start; the home IP is not kept in the repo), LOFT_OCI_IP (default
 # 140.245.68.250, the VM's reserved IP).

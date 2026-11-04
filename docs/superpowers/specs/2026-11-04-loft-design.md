@@ -274,7 +274,7 @@ loft/
   - 서비스: `livekit/livekit-server` 와 `livekit/caddyl4`(Caddy + layer4). 둘 다 host 네트워크이고, compose 프로필 `livekit`(마커 `/opt/loft/state/livekit-enabled`)으로 켠다.
   - 이름(DNS only A → 고정 IP):
     - `lk.loft.jeeklee.com`: 시그널링. TLS 는 Caddy 가 끝낸다.
-    - `turn.loft.jeeklee.com`: TURN/TLS. 443 에서 SNI 로 나눈다.
+    - `turn.loft.jeeklee.com`: TURN/TLS. Caddy 가 443 에서 SNI 로 나눠 TLS 를 끝내고 LiveKit 의 TURN/TCP 로 넘긴다.
     - 인증서는 Caddy 가 ACME(HTTP-01, 포트 80)로 받는다.
   - 포트(OCI NSG `nsg-prod-app` + 호스트 `INPUT`): TCP 80·443·7881(ICE/TCP), UDP 3478(TURN)·50000–50100(미디어).
 
@@ -283,7 +283,7 @@ loft/
 - **환경은 하나다.** (결정, ADR-0008) `main` 이 곧 운영이고 `https://loft.jeeklee.com` 에 **공개**로 서비스한다(Cloudflare Access 없음). dev/staging 환경을 따로 두지 않는다. 변경은 PR 로 `main` 에 들어간 뒤 배포한다. merge 조건은 빌드, 테스트, 린트, ArchUnit 통과다. CI 는 모든 마일스톤(M6) 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 그동안은 로컬 검증과 리뷰로 막는다. (갱신: ADR-0008, TD-002)
 - 운영은 OCI `prod-app-01`(Always Free A1 2 OCPU / 16GB, Ubuntu 24.04 ARM64, Docker Compose)의 `/opt/loft`, compose 프로젝트 `loft` 에서 돈다. (결정, ADR-0012, M7) pfplay 운영 서버가 같은 VM 에 있다. 처음에는 같이 두고 모니터링하고, VM 은 한 신뢰 경계로 본다(TD-008).
   - 웹과 WebSocket 은 전용 Cloudflare 터널 `loft` 로 노출한다. 호스트 포트는 `127.0.0.1` 에만 바인드한다.
-  - VM 의 cloudflared 는 `/opt/loft/state/tunnel-armed` 마커가 있을 때만 뜬다. 커넥터 둘이 두 DB 앞에 서지 않게 하려는 것이다(KI-021). 컷오버·롤백은 `docs/runbooks/cutover-oci.md`.
+  - VM 의 cloudflared 는 `/opt/loft/state/tunnel-armed` 마커가 있을 때만 뜬다. 커넥터 둘이 두 DB 앞에 서지 않게 하려는 것이다(KI-023). 컷오버·롤백은 `docs/runbooks/cutover-oci.md`.
   - 구성: `infra/compose.prod.yml`(postgres, server, web(nginx), 프로필 `tunnel` 의 cloudflared, 프로필 `livekit` 의 livekit·caddy).
 - nginx(web 컨테이너)가 SPA 를 서빙하고 `/api/`, `/oauth2/`, `/login/`, `/ws` 를 서버로 넘긴다. Actuator 는 `/actuator/health` 만 공개한다(서버도 운영 설정에서 `health` 만 노출).
 - 서버는 nginx 가 보낸 `X-Forwarded-*` 를 믿으므로 nginx 가 전달 헤더를 직접 정한다: 클라이언트 IP 는 `CF-Connecting-IP`, scheme 은 터널 요청일 때만 Cloudflare 의 `X-Forwarded-Proto`, 클라이언트가 보낸 `Forwarded`·`X-Forwarded-Prefix`·`X-Forwarded-Port` 는 버린다. 보안 응답 헤더(HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, CSP)도 nginx 가 붙인다. 세부는 `loft-infra` 스킬. (갱신: M0 최종 리뷰 I3, I4)

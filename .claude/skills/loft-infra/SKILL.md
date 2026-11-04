@@ -26,7 +26,7 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
 - `main` = 운영 = `https://loft.jeeklee.com`, 공개(Cloudflare Access 없음). dev/staging 환경은 없다. 만들지 않는다.
 - 지금 위치: 운영은 OCI VM `prod-app-01` 이다(ADR-0012, ssh 별칭, aarch64, `/opt/loft`, compose 프로젝트 `loft`). pfplay 운영과 같은 VM 이고 `/opt/pfplay`·`pfplay-prod` 는 건드리지 않는다.
   - 공개 경로(터널)는 `/opt/loft/state/tunnel-armed` 가 있을 때만 VM 에서 뜬다. 이 마커는 컷오버 런북 `docs/runbooks/cutover-oci.md` 만 만든다. `deploy.sh --status` 의 `marker tunnel-armed: SET` 이면 컷오버가 끝난 것이다.
-  - 집 서버는 빌드·배포 머신이다. 옛 운영 스택(프로젝트 `loft`)은 컷오버 뒤 7일 동안 롤백용으로 멈춘 채 남는다(TD-012). 켜지 않는다: 커넥터와 DB 가 둘이 된다(KI-021).
+  - 집 서버는 빌드·배포 머신이다. 옛 운영 스택(프로젝트 `loft`)은 컷오버 뒤 7일 동안 롤백용으로 멈춘 채 남는다(TD-012). 켜지 않는다: 커넥터와 DB 가 둘이 된다(KI-023).
 - 파일:
   - `infra/compose.prod.yml` — compose 프로젝트 `loft`: `postgres`(볼륨 `postgres-data`, 비공개), `server`(`apps/server/Dockerfile`, 비공개, 헬스 `/actuator/health`), `web`(`apps/web/Dockerfile` = nginx, `127.0.0.1:8088:80` 만), `cloudflared`(프로필 `tunnel`).
   - `apps/web/nginx.conf` — SPA 폴백, `/api/` `/oauth2/` `/login/oauth2/` `/ws`(업그레이드, 1h 타임아웃) → `server:8080`, Actuator 는 `/actuator/health` 만 공개. `/login` 자체는 SPA 화면이라 `location /login/` 를 두지 않는다(nginx 가 `/login?error` 를 `/login/` 로 301 해 서버로 보낸다). 캐시: `/assets/` 는 Vite 해시 이름이라 `immutable` 1년, **`/assets/art/`(아트·맵·아바타 매니페스트, 이름이 고정이고 내용은 바뀐다)는 `no-cache`**(ETag 재검증, 최종 리뷰 I2, R35). 고정 이름 파일을 `/assets/` 아래 새로 두면 `immutable` 을 받지 않게 같은 처리를 한다. `site.webmanifest` 는 MIME 이 없어 전용 location 에서 `application/manifest+json`. 조각 파일 `apps/web/nginx/{proxy,security-headers}.conf` 는 이미지의 `/etc/nginx/loft/` 로 들어간다.
@@ -57,7 +57,7 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
 - 상태/로그(VM): `bash infra/scripts/deploy.sh --status`, `ssh prod-app-01 'env -u COMPOSE_PROFILES docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod ps'` / `… logs -f server`, 백업 `systemctl list-timers loft-db-backup.timer`·`journalctl -u loft-db-backup`.
 - 런북:
   - 컷오버·호스트 롤백(집 ↔ OCI): `docs/runbooks/cutover-oci.md`. 도구는 `bash infra/scripts/cutover-db.sh plan|drill|compare|wipe-vm|run` 이다. 기본은 읽기 전용이고, 터널이 장착되면 `wipe-vm`·`run` 을 거절한다.
-  - 커넥터 확인: `bash infra/scripts/tunnel-connectors.sh [--expect home|oci|both|none]`. 맨 `cloudflared tunnel info loft` 는 이 호스트에서 다른 터널을 보여 준다(KI-020).
+  - 커넥터 확인: `bash infra/scripts/tunnel-connectors.sh [--expect home|oci|both|none]`. 맨 `cloudflared tunnel info loft` 는 이 호스트에서 다른 터널을 보여 준다(KI-022).
   - DB 백업·복원: `docs/runbooks/db-backup-restore.md`.
 
 ## 규칙
