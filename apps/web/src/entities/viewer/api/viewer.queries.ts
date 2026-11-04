@@ -1,0 +1,34 @@
+import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
+
+import { http, isApiError } from "@/shared/api/http";
+
+import type { Viewer } from "../model/viewer";
+
+export const viewerQueryKey = ["viewer"] as const;
+
+/** `GET /api/me`; a 401 is not an error here but the answer "logged out" (`null`). */
+export async function fetchViewer(signal?: AbortSignal): Promise<Viewer | null> {
+  try {
+    return await http.get<Viewer>("/api/me", { signal });
+  } catch (error) {
+    if (isApiError(error, 401)) return null;
+    throw error;
+  }
+}
+
+export const viewerQueryOptions = () =>
+  queryOptions({
+    queryKey: viewerQueryKey,
+    queryFn: ({ signal }) => fetchViewer(signal),
+    staleTime: 60_000,
+  });
+
+/** The session's user: `data` is `Viewer`, `null` when logged out, `undefined` while loading. */
+export function useViewer() {
+  return useQuery(viewerQueryOptions());
+}
+
+/** Writes the viewer cache, e.g. the `Viewer` a nickname `PUT` returned, or `null` after logout/delete. */
+export function setViewer(queryClient: QueryClient, viewer: Viewer | null): void {
+  queryClient.setQueryData(viewerQueryKey, viewer);
+}

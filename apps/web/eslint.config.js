@@ -33,6 +33,29 @@ const layerRules = [
   { from: ["shared"], allow: ["shared"] },
 ];
 
+/** Test files and the MSW mocks (only tests import them): the only code allowed to import `msw`. */
+const testOnlyFiles = ["src/**/*.test.{ts,tsx}", "src/shared/api/mocks/**"];
+
+const phaserRestriction = {
+  names: ["phaser"],
+  message: "Import phaser only inside src/widgets/world-map.",
+};
+const mswRestriction = {
+  names: ["msw", "@/shared/api/mocks"],
+  message: "MSW is test-only: import it (and @/shared/api/mocks) only from *.test.ts(x) so it stays out of the bundle.",
+};
+
+/**
+ * `no-restricted-imports` options for the given restrictions (bare name and sub-paths).
+ * @param {{ names: string[], message: string }[]} restrictions
+ */
+function restrictedImports(restrictions) {
+  return {
+    paths: restrictions.flatMap(({ names, message }) => names.map((name) => ({ name, message }))),
+    patterns: restrictions.map(({ names, message }) => ({ group: names.map((name) => `${name}/*`), message })),
+  };
+}
+
 export default defineConfig(
   { ignores: ["dist", "coverage", "playwright-report", "test-results", "test/fixtures"] },
   js.configs.recommended,
@@ -117,19 +140,22 @@ export default defineConfig(
     },
   },
 
-  // Phaser lives only in the world-map widget. Same as above: extend, don't redeclare.
+  // Phaser lives only in the world-map widget; MSW only in tests and `shared/api/mocks` (never bundled).
+  // Same as above: extend these lists, don't redeclare `no-restricted-imports` in another block.
   {
     files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/widgets/world-map/**", ...testOnlyFiles],
+    rules: { "no-restricted-imports": ["error", restrictedImports([phaserRestriction, mswRestriction])] },
+  },
+  {
+    files: ["src/widgets/world-map/**/*.{ts,tsx}"],
+    ignores: testOnlyFiles,
+    rules: { "no-restricted-imports": ["error", restrictedImports([mswRestriction])] },
+  },
+  {
+    files: testOnlyFiles,
     ignores: ["src/widgets/world-map/**"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: [{ name: "phaser", message: "Import phaser only inside src/widgets/world-map." }],
-          patterns: [{ group: ["phaser/*"], message: "Import phaser only inside src/widgets/world-map." }],
-        },
-      ],
-    },
+    rules: { "no-restricted-imports": ["error", restrictedImports([phaserRestriction])] },
   },
 
   // Design tokens only: no Tailwind arbitrary values (className and clsx/cva-style calls).

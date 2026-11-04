@@ -1,7 +1,22 @@
 {
+  "app": {
+    "name": "JeekLee's Loft",
+    "shortName": "Loft"
+  },
   "home": {
-    "title": "Loft",
     "subtitle": "함께 떠들고, 곡을 틀고, 노래하는 작은 다락방"
+  },
+  "login": {
+    "title": "로그인"
+  },
+  "onboarding": {
+    "title": "닉네임 정하기"
+  },
+  "settings": {
+    "title": "설정"
+  },
+  "authGuard": {
+    "loadFailed": "계정 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
   },
   "connection": {
     "status": {

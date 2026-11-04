@@ -10,6 +10,6 @@ describe("i18n", () => {
   });
 
   it("translates keys from ko.json", () => {
-    expect(t("home.title")).toBe(ko.home.title);
+    expect(t("app.shortName")).toBe(ko.app.shortName);
   });
 });
