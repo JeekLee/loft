@@ -5,9 +5,10 @@ import dev.jeeklee.loft.shared.exception.CommonErrorCode;
 import dev.jeeklee.loft.shared.exception.ErrorCode;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -16,8 +17,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * Maps every exception escaping a controller to an {@link ErrorResponse}. 4xx are logged at warn,
  * 5xx at error. A 5xx body always carries the generic {@code COM-500} message and never the
  * exception's own message or stack trace.
+ *
+ * <p>Only covers MVC dispatch. Errors raised in the security filter chain go through {@link
+ * ErrorResponseAuthenticationEntryPoint} and {@link ErrorResponseAccessDeniedHandler} instead.
  */
-@Slf4j
 @RestControllerAdvice
 @RequiredArgsConstructor
 public class GlobalExceptionHandler {
@@ -40,6 +43,17 @@ public class GlobalExceptionHandler {
         return respond(400, CommonErrorCode.INVALID_REQUEST, e);
     }
 
+    /** Method security ({@code @PreAuthorize}) or a controller rejecting an unauthenticated caller. */
+    @ExceptionHandler(AuthenticationException.class)
+    ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException e) {
+        return respond(401, CommonErrorCode.UNAUTHENTICATED, e);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException e) {
+        return respond(403, CommonErrorCode.FORBIDDEN, e);
+    }
+
     /**
      * Catch-all. Spring MVC's own exceptions (no handler 404, 405, 415, missing parameter...)
      * implement {@link org.springframework.web.ErrorResponse} and already know their status; keep it
@@ -55,17 +69,7 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ErrorResponse> respond(int status, ErrorCode errorCode, Exception e) {
-        String message;
-        if (status >= 500) {
-            log.error("{} {}", errorCode.code(), e.getMessage(), e);
-            message = CommonErrorCode.INTERNAL.message();
-        } else {
-            log.warn("{} {}", errorCode.code(), e.getMessage());
-            message = errorCode.message();
-        }
-        return ResponseEntity.status(status)
-                .body(new ErrorResponse(
-                        errorCode.code(), message, clock.instant().toString()));
+        return ResponseEntity.status(status).body(ErrorResponses.logAndBuild(clock, status, errorCode, e));
     }
 
     private static ErrorCode commonCodeFor(int status) {
