@@ -1,11 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// `client-env` reads `location` at load time; the node test env has none.
-vi.hoisted(() => {
-  vi.stubGlobal("location", { origin: "http://localhost:5173" });
-});
-
-const { resolveClientEnv } = await import("./client-env");
+import { clientEnv, resolveClientEnv } from "./client-env";
 
 describe("resolveClientEnv", () => {
   it("uses VITE_WS_URL when it is set", () => {
@@ -30,22 +25,33 @@ describe("resolveClientEnv", () => {
 describe("clientEnv", () => {
   beforeEach(() => {
     vi.resetModules();
-    vi.stubGlobal("location", { origin: "http://localhost:5173" });
   });
 
-  it("falls back to the page origin when VITE_WS_URL is not set", async () => {
+  it("can be imported where there is no location (node tests)", async () => {
+    expect(typeof location).toBe("undefined");
+
+    await expect(import("./client-env")).resolves.toHaveProperty("clientEnv");
+  });
+
+  it("falls back to the page origin when VITE_WS_URL is empty", () => {
     vi.stubEnv("VITE_WS_URL", "");
+    vi.stubGlobal("location", { origin: "http://localhost:5173" });
 
-    const { clientEnv } = await import("./client-env");
-
-    expect(clientEnv).toEqual({ wsUrl: "ws://localhost:5173/ws" });
+    expect(clientEnv.wsUrl).toBe("ws://localhost:5173/ws");
   });
 
-  it("uses VITE_WS_URL from import.meta.env", async () => {
+  it("uses VITE_WS_URL from import.meta.env without touching location", () => {
     vi.stubEnv("VITE_WS_URL", "ws://localhost:8080/ws");
 
-    const { clientEnv } = await import("./client-env");
+    expect(clientEnv.wsUrl).toBe("ws://localhost:8080/ws");
+  });
 
-    expect(clientEnv).toEqual({ wsUrl: "ws://localhost:8080/ws" });
+  it("reads location lazily, on access", () => {
+    vi.stubEnv("VITE_WS_URL", "");
+    vi.stubGlobal("location", { origin: "http://a.test" });
+    expect(clientEnv.wsUrl).toBe("ws://a.test/ws");
+
+    vi.stubGlobal("location", { origin: "https://b.test" });
+    expect(clientEnv.wsUrl).toBe("wss://b.test/ws");
   });
 });
