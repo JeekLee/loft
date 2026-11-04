@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -323,6 +324,24 @@ describe("/admin", () => {
 
     expect(await within(panel).findByText(t("admin.studios.revoked", { name: "솔의 방" }))).toBeTruthy();
     expect(within(panel).getByText(t("admin.studios.empty"))).toBeTruthy();
+  });
+
+  it("an applicant or owner whose account was deleted (name/tag null) shows as 탈퇴한 사용자", async () => {
+    const gone = { userId: "u9", name: null, tag: null };
+    renderApp("/admin", { viewer: admin, otherStudios: [{ name: "빈 방", floor: 2, slot: 1, owner: gone }] });
+    server.use(
+      http.get("*/api/admin/studio-applications", () =>
+        HttpResponse.json([{ id: "a9", applicant: gone, name: "남은 신청", intro: "", submittedAt: "2026-11-05T09:00:00Z" }]),
+      ),
+    );
+    const applications = await screen.findByRole("tabpanel");
+    expect(await within(applications).findByText("남은 신청")).toBeTruthy();
+    expect(within(applications).getByText(t("admin.applications.applicant", { display: t("admin.deletedUser") }))).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: t("admin.tabs.studios") }));
+    const studios = await screen.findByRole("tabpanel");
+    expect(await within(studios).findByText("빈 방")).toBeTruthy();
+    expect(within(studios).getByText(t("admin.studios.owner", { display: t("admin.deletedUser") }))).toBeTruthy();
   });
 
   it("public studios tab is a placeholder (M5)", async () => {
