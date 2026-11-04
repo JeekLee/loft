@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: loft
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${LOFT_DB_URL}
+    username: ${LOFT_DB_USER}
+    password: ${LOFT_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: loft
+  flyway:
+    # Flyway is the only source of the schema (V1__baseline.sql creates `loft`).
+    schemas: loft
+    default-schema: loft
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics

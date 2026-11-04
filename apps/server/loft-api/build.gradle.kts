@@ -9,6 +9,14 @@ dependencies {
     implementation(project(":loft-app"))
     implementation(project(":loft-domain"))
     runtimeOnly(project(":loft-infra"))
+
+    // Boot, actuator and the integration test harness (Testcontainers PostgreSQL).
+    implementation(libs.spring.boot.starter.web)
+    implementation(libs.spring.boot.starter.actuator)
+    testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.boot.testcontainers)
+    testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.testcontainers.junit.jupiter)
 }
 
 // --- Protobuf (loft.v1 wire protocol) ---

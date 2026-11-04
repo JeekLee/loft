@@ -1,0 +1,28 @@
+package dev.jeeklee.loft.support;
+
+import dev.jeeklee.loft.api.LoftApplication;
+import java.lang.annotation.Documented;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+
+/**
+ * Boots the full application on a random port against the shared PostgreSQL container, with the
+ * same Flyway migrations as production. Tables in the {@code loft} schema are truncated after each
+ * test. Runs only under {@code ./gradlew integrationTest}.
+ */
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@Documented
+// classes is explicit: LoftApplication lives in dev.jeeklee.loft.api, so tests in other packages
+// (e.g. dev.jeeklee.loft.<bc>) would not find it by the upward package search.
+@SpringBootTest(classes = LoftApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Tag("integration")
+@Import({TestContainersConfig.class, DatabaseCleaner.class})
+@ExtendWith(DatabaseCleaner.AfterEachExtension.class)
+public @interface IntegrationTest {}

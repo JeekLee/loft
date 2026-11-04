@@ -1,0 +1,49 @@
+package dev.jeeklee.loft.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import dev.jeeklee.loft.support.IntegrationTest;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.Map;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+@IntegrationTest
+class HealthIT {
+
+    @Autowired
+    TestRestTemplate rest;
+
+    @Autowired
+    DataSource dataSource;
+
+    @Test
+    void healthIsUp() {
+        ResponseEntity<Map<String, Object>> response =
+                rest.exchange("/actuator/health", HttpMethod.GET, null, new ParameterizedTypeReference<>() {});
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).containsEntry("status", "UP");
+    }
+
+    @Test
+    void flywayApplied() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(
+                        "select count(*) from loft.flyway_schema_history where version = ? and success")) {
+            statement.setString(1, "1");
+            try (ResultSet rs = statement.executeQuery()) {
+                rs.next();
+                assertThat(rs.getInt(1)).isEqualTo(1);
+            }
+        }
+    }
+}
