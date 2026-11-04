@@ -1,0 +1,372 @@
+package com.jeeklee.loft.api.realtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import com.jeeklee.loft.playback.application.service.Actor;
+import com.jeeklee.loft.playback.application.service.HallPlaylistService;
+import com.jeeklee.loft.playback.application.service.ItemView;
+import com.jeeklee.loft.playback.application.service.PlaybackEngine;
+import com.jeeklee.loft.playback.application.service.QueueService;
+import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.protocol.v1.PlaybackState;
+import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.studio.application.service.AllocatedStudio;
+import com.jeeklee.loft.studio.application.service.StudioAllocationService;
+import com.jeeklee.loft.studio.application.service.StudioApplicationService;
+import com.jeeklee.loft.support.IntegrationTest;
+import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.upload.application.service.UploadMeta;
+import com.jeeklee.loft.upload.application.service.UploadService;
+import com.jeeklee.loft.upload.application.service.UploadView;
+import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
+import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.port.StudioDirectory;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
+import java.io.ByteArrayInputStream;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+
+/**
+ * M5 P6 end to end over real sockets: the playback engine, the world actor's audience copy and occupancy feed, the
+ * realtime pushes and RequestPlayback, the upload and studio events. Items are added through playback's use cases
+ * (the HTTP layer has its own ITs) with uploads made from generated mp3s; the media endpoint is called over HTTP.
+ * Same context configuration as {@link StudioRealtimeIT} (KI-008).
+ *
+ * <p>Hall (floor 1): public studio door {@code n} is reachable from (112 + 32(n-1), 144).
+ */
+@IntegrationTest
+@ActiveProfiles("e2e")
+@TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
+class PlaybackRealtimeIT {
+
+    private static final ChannelId PUBLIC_1 = ChannelId.studio("public-1");
+    /** One minute of mp3: nothing ends by itself while a test runs. */
+    private static final int MINUTE_FRAMES = 2_300;
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    WorldRuntime world;
+
+    @Autowired
+    StudioDirectory directory;
+
+    @Autowired
+    QueueService queue;
+
+    @Autowired
+    HallPlaylistService hall;
+
+    @Autowired
+    PlaybackEngine engine;
+
+    @Autowired
+    UploadService uploads;
+
+    @Autowired
+    StudioApplicationService applications;
+
+    @Autowired
+    StudioAllocationService allocation;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    private final List<StudioTestClient> clients = new ArrayList<>();
+
+    @BeforeEach
+    void worldFollowsTheCleanDirectory() {
+        StudioDirectory.Loaded loaded = directory.load();
+        world.tell(new WorldCommand.LoadDirectory(loaded.studios(), loaded.floors()));
+    }
+
+    /** Everyone leaves: the channels empty, so no timeline outlives the test's (cleaned) rows. */
+    @AfterEach
+    void leave() throws Exception {
+        for (StudioTestClient client : clients) {
+            client.close();
+            if (client.selfId != null) {
+                world.tell(new WorldCommand.Leave(new ParticipantId(client.selfId)));
+            }
+        }
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> world.audience()
+                        .spaceOf(new ParticipantId(clients.get(0).selfId))
+                        .isEmpty());
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> engine.stateOf(PUBLIC_1).nowPlaying() == null
+                        && engine.stateOf(ChannelId.HALL).nowPlaying() == null);
+    }
+
+    @Test
+    void everyoneInsideHearsTheSameStateAndALateComerGetsItRightAfterEntering() throws Exception {
+        StudioTestClient luna = inHall("luna@example.com", "루나");
+        StudioTestClient sol = inHall("sol@example.com", "솔라");
+        enterPublic(luna, 1);
+        enterPublic(sol, 1);
+
+        ItemView first = add(luna, PUBLIC_1, "첫 곡");
+        ItemView second = add(luna, PUBLIC_1, "둘째 곡");
+
+        PlaybackState toLuna = latestUntil(luna, s -> s.getUpcomingCount() == 1);
+        PlaybackState toSol = latestUntil(sol, s -> s.getUpcomingCount() == 1);
+        assertThat(toLuna).isEqualTo(toSol);
+        assertThat(toLuna.getChannelId()).isEqualTo("studio:public-1");
+        assertThat(toLuna.getNowPlaying().getItem().getItemId())
+                .isEqualTo(first.id().value());
+        assertThat(toLuna.getUpcoming(0).getItemId()).isEqualTo(second.id().value());
+
+        // Mid-song, a third person comes in: the studio state follows StudioEntered on the same socket.
+        StudioTestClient mir = inHall("mir@example.com", "미르");
+        // Joining on floor 1 brought the hall's state first (R23).
+        assertThat(mir.next(ServerMessage::hasPlaybackState).getPlaybackState().getChannelId())
+                .isEqualTo("hall");
+        mir.walkTo(112, 144);
+        mir.enter("public-1", "");
+        List<ServerMessage> seen = mir.until(
+                m -> m.hasPlaybackState() && m.getPlaybackState().getChannelId().equals("studio:public-1"));
+        assertThat(seen).anyMatch(ServerMessage::hasStudioEntered);
+        assertThat(seen.get(seen.size() - 1).getPlaybackState()).isEqualTo(toLuna);
+        assertThat(seen.get(seen.size() - 1).getSeq()).isZero();
+        assertThat(seen.get(seen.size() - 1).getScope().getStudioId()).isEqualTo("public-1");
+
+        // RequestPlayback answers with the same state.
+        mir.requestPlayback();
+        assertThat(mir.next(ServerMessage::hasPlaybackState).getPlaybackState()).isEqualTo(toLuna);
+
+        // A skip moves everyone on to the next item, in one state.
+        queue.skip(actor(luna, "루나"), PUBLIC_1, first.id());
+        for (StudioTestClient client : List.of(luna, sol, mir)) {
+            PlaybackState next = latestUntil(
+                    client,
+                    s -> s.hasNowPlaying()
+                            && s.getNowPlaying()
+                                    .getItem()
+                                    .getItemId()
+                                    .equals(second.id().value()));
+            assertThat(next.getUpcomingCount()).isZero();
+            assertThat(next.getVersion()).isGreaterThan(toLuna.getVersion());
+        }
+    }
+
+    @Test
+    void anAudienceMemberGetsTheMediaAndSomeoneOutsideDoesNot() throws Exception {
+        StudioTestClient luna = inHall("luna@example.com", "루나");
+        StudioTestClient sol = inHall("sol@example.com", "솔라");
+        enterPublic(luna, 1);
+        ItemView song = add(luna, PUBLIC_1, "곡");
+
+        HttpResponse<String> inside =
+                http().get("/api/playback/items/" + song.id().value() + "/media", luna.cookie);
+        HttpResponse<String> outside =
+                http().get("/api/playback/items/" + song.id().value() + "/media", sol.cookie);
+
+        assertThat(inside.statusCode()).isEqualTo(200);
+        assertThat(inside.body()).contains("\"audioUrl\":\"").contains("/api/storage/local/uploads/");
+        assertThat(outside.statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void whenEveryoneHasLeftTheNextEntryStartsTheNextItemFromTheTop() throws Exception {
+        StudioTestClient luna = inHall("luna@example.com", "루나");
+        enterPublic(luna, 1);
+        ItemView first = add(luna, PUBLIC_1, "첫 곡");
+        ItemView second = add(luna, PUBLIC_1, "둘째 곡");
+        latestUntil(luna, s -> s.getUpcomingCount() == 1);
+
+        luna.leave();
+        luna.next(ServerMessage::hasStudioExited);
+        await().atMost(Duration.ofSeconds(5))
+                .until(() -> engine.stateOf(PUBLIC_1).nowPlaying() == null);
+        assertThat(engine.stateOf(PUBLIC_1).upcoming()).extracting(ItemView::id).containsExactly(second.id());
+
+        long before = System.currentTimeMillis();
+        luna.walkTo(112, 144);
+        luna.entered("public-1", "");
+        PlaybackState again = latestUntil(luna, s -> s.hasNowPlaying());
+        assertThat(again.getNowPlaying().getItem().getItemId())
+                .isEqualTo(second.id().value());
+        assertThat(again.getNowPlaying().getItem().getItemId())
+                .isNotEqualTo(first.id().value());
+        assertThat(again.getNowPlaying().getStartedAtServerMs()).isGreaterThanOrEqualTo(before + 1_500);
+    }
+
+    @Test
+    void aChangeInTheSameMomentAsTheEntryStillReachesTheEntrant() throws Exception {
+        StudioTestClient luna = inHall("luna@example.com", "루나");
+        StudioTestClient sol = inHall("sol@example.com", "솔라");
+        enterPublic(luna, 1);
+        sol.walkTo(112, 144);
+        UploadView upload = upload(luna, "동시");
+
+        // The entry and an add race: whichever the audience copy sees first, Sol ends up with the latest state.
+        sol.enter("public-1", "");
+        ItemView added = queue.addUpload(actor(luna, "루나"), PUBLIC_1, uploadId(upload), false);
+        sol.next(ServerMessage::hasStudioEntered);
+
+        long current = engine.stateOf(PUBLIC_1).version();
+        PlaybackState latest = latestUntil(sol, s -> s.getVersion() == current);
+        assertThat(latest.getNowPlaying().getItem().getItemId())
+                .isEqualTo(added.id().value());
+    }
+
+    @Test
+    void deletingThePlayingUploadMovesOn() throws Exception {
+        StudioTestClient luna = inHall("luna@example.com", "루나");
+        enterPublic(luna, 1);
+        UploadView doomed = upload(luna, "지울 곡");
+        ItemView playing = queue.addUpload(actor(luna, "루나"), PUBLIC_1, uploadId(doomed), false);
+        ItemView next = add(luna, PUBLIC_1, "다음 곡");
+        latestUntil(luna, s -> s.getUpcomingCount() == 1);
+
+        uploads.delete(new com.jeeklee.loft.upload.domain.model.MemberId(luna.selfId), doomed.uploadId());
+
+        PlaybackState after = latestUntil(
+                luna,
+                s -> s.hasNowPlaying()
+                        && !s.getNowPlaying()
+                                .getItem()
+                                .getItemId()
+                                .equals(playing.id().value()));
+        assertThat(after.getNowPlaying().getItem().getItemId())
+                .isEqualTo(next.id().value());
+    }
+
+    @Test
+    void aRevokedStudioLosesItsQueue() throws Exception {
+        StudioTestClient luna = inHall("luna@example.com", "루나");
+        luna.rideTo("2");
+        Thread.sleep(300);
+        com.jeeklee.loft.studio.domain.model.MemberId owner =
+                new com.jeeklee.loft.studio.domain.model.MemberId(luna.selfId);
+        AllocatedStudio studio = allocation.approve(applications.submit(owner, "루나의 방", ""), ADMIN);
+        String studioId = studio.studioId().value();
+        ChannelId channel = ChannelId.studio(studioId);
+        luna.walkToDoor(1);
+        luna.entered(studioId, "");
+        add(luna, channel, "곡");
+        add(luna, channel, "곡 2");
+        latestUntil(luna, s -> s.getUpcomingCount() == 1);
+
+        allocation.revoke(studio.studioId(), ADMIN, "테스트");
+
+        luna.next(ServerMessage::hasStudioExited);
+        await().atMost(Duration.ofSeconds(5))
+                .until(() -> jdbc.queryForObject(
+                                "select count(*) from loft.playback_item where channel_id = ?",
+                                Integer.class,
+                                channel.value())
+                        == 0);
+        // Out on floor 2 there is no channel: nothing plays for her.
+        luna.requestPlayback();
+        assertThat(luna.next(ServerMessage::hasPlaybackState).getPlaybackState())
+                .isEqualTo(PlaybackState.getDefaultInstance());
+    }
+
+    @Test
+    void theHallIsHeardOnFloorOneOutsideTheStudiosOnly() throws Exception {
+        StudioTestClient owner = inHall("owner@example.com", "사장님");
+        StudioTestClient guest = inHall("guest@example.com", "손님");
+        StudioTestClient inside = inHall("inside@example.com", "안쪽");
+        StudioTestClient upstairs = inHall("up@example.com", "위층");
+        enterPublic(inside, 1);
+        upstairs.rideTo("2");
+        Thread.sleep(300);
+        guest.drain();
+        inside.drain();
+        upstairs.drain();
+
+        UploadView track = upload(owner, "홀 음악");
+        hall.add(new Actor(member(owner), "사장님", true), uploadId(track));
+
+        PlaybackState toGuest = latestUntil(guest, PlaybackState::hasNowPlaying);
+        assertThat(toGuest.getChannelId()).isEqualTo("hall");
+        assertThat(latestUntil(owner, PlaybackState::hasNowPlaying)).isEqualTo(toGuest);
+        inside.assertNothing(
+                m -> m.hasPlaybackState() && m.getPlaybackState().getChannelId().equals("hall"), 500);
+        upstairs.assertNothing(ServerMessage::hasPlaybackState, 300);
+
+        // Coming out of the studio onto floor 1 (R23) brings the hall state with it.
+        inside.leave();
+        List<ServerMessage> out = inside.until(
+                m -> m.hasPlaybackState() && m.getPlaybackState().getChannelId().equals("hall"));
+        assertThat(out).anyMatch(ServerMessage::hasStudioExited);
+        assertThat(out.get(out.size() - 1).getPlaybackState()).isEqualTo(toGuest);
+        assertThat(out.get(out.size() - 1).getScope().getFloorId()).isEqualTo("1");
+    }
+
+    private static final com.jeeklee.loft.studio.domain.model.MemberId ADMIN =
+            new com.jeeklee.loft.studio.domain.model.MemberId(UUID.randomUUID().toString());
+
+    // --- helpers
+
+    private StudioTestClient inHall(String email, String name) throws Exception {
+        String cookie = http().devLogin(email, name);
+        StudioTestClient client = StudioTestClient.connect(port, cookie);
+        client.cookie = cookie;
+        clients.add(client);
+        client.join();
+        Thread.sleep(300); // a fresh movement budget (R28) before the first step
+        return client;
+    }
+
+    private static void enterPublic(StudioTestClient client, int n) throws Exception {
+        client.walkTo(112 + 32 * (n - 1), 144);
+        client.entered("public-" + n, "");
+    }
+
+    /** The last PlaybackState received once one matches {@code done} (within 5 s), skipping older ones. */
+    private static PlaybackState latestUntil(StudioTestClient client, java.util.function.Predicate<PlaybackState> done)
+            throws InterruptedException {
+        while (true) {
+            PlaybackState state = client.next(ServerMessage::hasPlaybackState).getPlaybackState();
+            if (done.test(state)) {
+                return state;
+            }
+        }
+    }
+
+    private ItemView add(StudioTestClient client, ChannelId channel, String title) {
+        UploadView upload = upload(client, title);
+        return queue.addUpload(actor(client, "x"), channel, uploadId(upload), false);
+    }
+
+    private UploadView upload(StudioTestClient client, String title) {
+        return uploads.upload(
+                new com.jeeklee.loft.upload.domain.model.MemberId(client.selfId),
+                new ByteArrayInputStream(Mp3Fixtures.cbr(MINUTE_FRAMES)),
+                title + ".mp3",
+                new UploadMeta(title, null, null),
+                null);
+    }
+
+    private static com.jeeklee.loft.playback.domain.model.UploadId uploadId(UploadView upload) {
+        return new com.jeeklee.loft.playback.domain.model.UploadId(
+                upload.uploadId().value());
+    }
+
+    private static com.jeeklee.loft.playback.domain.model.MemberId member(StudioTestClient client) {
+        return new com.jeeklee.loft.playback.domain.model.MemberId(client.selfId);
+    }
+
+    private static Actor actor(StudioTestClient client, String name) {
+        return new Actor(member(client), name, false);
+    }
+
+    private LoftHttp http() {
+        return new LoftHttp(port);
+    }
+}

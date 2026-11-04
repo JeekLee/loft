@@ -29,6 +29,8 @@ dependencies {
     implementation(project(":voice:voice-app"))
     // Playback (M5): queues, the hall playlist and the timeline; brings playback-infra at runtime only (ADR-0011).
     implementation(project(":playback:playback-api"))
+    // The realtime adapter (api.realtime) publishes PlaybackState and answers RequestPlayback over playback-app (M5 P6).
+    implementation(project(":playback:playback-app"))
     // mp3 uploads (M5 P2): /api/uploads, /api/me/uploads, the local store's signed reads; brings upload-infra at
     // runtime only.
     implementation(project(":upload:upload-api"))
@@ -49,8 +51,6 @@ dependencies {
     testImplementation(testFixtures(project(":identity:identity-api")))
     // Studio use-case ITs (StudioAllocationServiceIT) call studio-app services directly.
     testImplementation(project(":studio:studio-app"))
-    // Playback ITs (PlaybackChannelRepositoryIT, QueueServiceIT) drive the engine and services directly.
-    testImplementation(project(":playback:playback-app"))
     // Upload ITs seed rows and race uploads through upload-app's service, with generated mp3s (no binaries).
     testImplementation(project(":upload:upload-app"))
     testImplementation(testFixtures(project(":upload:upload-app")))

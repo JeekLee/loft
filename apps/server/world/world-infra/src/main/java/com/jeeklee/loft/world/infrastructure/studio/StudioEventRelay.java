@@ -135,7 +135,6 @@ public class StudioEventRelay implements DisposableBean {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRevoked(StudioRevoked event) {
-        // M5: clear the studio's play queue here as well (revoke).
         run("revoked", () -> feed.closed(event.studioId().value()));
         notice(
                 event.ownerId(),
@@ -150,7 +149,6 @@ public class StudioEventRelay implements DisposableBean {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onReturned(StudioReturned event) {
-        // M5: clear the studio's play queue here as well (return).
         run("returned", () -> feed.closed(event.studioId().value()));
     }
 

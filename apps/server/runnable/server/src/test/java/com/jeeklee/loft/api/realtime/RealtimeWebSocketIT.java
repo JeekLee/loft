@@ -139,11 +139,12 @@ class RealtimeWebSocketIT {
     }
 
     /**
-     * M5 Ruling R19: a RequestPlayback the server cannot serve (playback not wired yet, flag off) gets the direct
-     * EMPTY PlaybackState, never an Error (an Error would be read as the answer to another pending request).
+     * M5 Ruling R19: a RequestPlayback the server cannot serve (here: the socket never joined, so it is in no channel;
+     * flag off: {@code PlaybackRealtimeDisabledIT}) gets the direct EMPTY PlaybackState, never an Error (an Error would
+     * be read as the answer to another pending request).
      */
     @Test
-    void unservedRequestPlaybackGetsTheEmptyPlaybackState() throws Exception {
+    void requestPlaybackOutsideEveryChannelGetsTheEmptyPlaybackState() throws Exception {
         session.sendMessage(new BinaryMessage(ClientMessage.newBuilder()
                 .setRequestPlayback(RequestPlayback.getDefaultInstance())
                 .build()

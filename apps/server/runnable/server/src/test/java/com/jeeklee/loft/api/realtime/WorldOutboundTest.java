@@ -54,6 +54,8 @@ class WorldOutboundTest {
     private final List<ConnectionId> resyncs = new CopyOnWriteArrayList<>();
     private final List<WebSocketSession> overflows = new CopyOnWriteArrayList<>();
     private final List<ConnectionId> joinRefusals = new CopyOnWriteArrayList<>();
+    /** Each baseline as the listener saw it: its connection and that socket's queue depth at that moment. */
+    private final List<String> baselines = new CopyOnWriteArrayList<>();
 
     private final WorldOutbound outbound = new WorldOutbound(
             new WorldMessages("loft"),
@@ -90,6 +92,11 @@ class WorldOutboundTest {
                 @Override
                 public void joinRefused(ParticipantId user, ConnectionId connection) {
                     joinRefusals.add(connection);
+                }
+
+                @Override
+                public void baseline(ParticipantId user, ConnectionId connection) {
+                    baselines.add(user + "@" + connection);
                 }
             },
             false,
@@ -249,6 +256,22 @@ class WorldOutboundTest {
         outbound.broadcast(new FloorBroadcast(FLOOR, 201 + RESYNC_DEPTH, stateEvent(SLOW_USER), List.of(slow)));
 
         await().atMost(Duration.ofSeconds(10)).until(() -> resyncs.size() == 2);
+    }
+
+    @Test
+    void everyBaselineIsReportedAfterItIsQueuedAndNothingElseIs() {
+        ConnectionId a = outbound.open(socket("a"), SLOW_USER);
+        FloorSnapshot snapshot = new FloorSnapshot(1, SLOW_USER, new FloorInfo(FLOOR, 1, "hall-1f"), List.of());
+
+        outbound.reply(a, new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
+        outbound.broadcast(new FloorBroadcast(FLOOR, 1, stateEvent(SLOW_USER), List.of(a)));
+        outbound.reply(a, new WorldReply.Snapshot(snapshot));
+
+        // M5 P6: playback pushes the channel state right after a baseline (Ruling R3); it reacts to this call by
+        // queueing on the same socket, so the state follows the baseline on the wire.
+        assertThat(baselines).containsExactly(SLOW_USER + "@" + a);
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(a).size() == 3);
+        assertThat(to(a).get(2).hasSnapshot()).isTrue();
     }
 
     @Test

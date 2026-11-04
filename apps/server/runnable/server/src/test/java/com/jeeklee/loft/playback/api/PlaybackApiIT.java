@@ -14,8 +14,8 @@ import org.springframework.test.context.TestPropertySource;
 
 /**
  * The playback HTTP endpoints on the real app (M5 P5): real sessions and security chain, PostgreSQL, the identity
- * adapter for the caller's name and role, and P4's fallback ports until P6 wires the world and upload BCs (nobody is
- * inside any channel, no upload exists, no media). The full contract over fakes: {@link PlaybackControllerWebTest}.
+ * adapter for the caller's name and role, and the world and upload adapters (M5 P6; no test client joins the world
+ * here, so nobody is inside any channel; the audience and media paths are in {@code PlaybackRealtimeIT}). The full contract over fakes: {@link PlaybackControllerWebTest}.
  * Same context configuration as {@code StudioApiIT}, so the context is shared (KI-008).
  */
 @IntegrationTest

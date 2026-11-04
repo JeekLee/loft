@@ -222,9 +222,9 @@ class QueueServiceIT {
     }
 
     @Test
-    void theContextBootsWithInvisibleFallbacks() {
+    void theContextBootsWithNobodyInAnyChannel() {
         Actor admin = admin();
-        // The fallback audience has nobody inside: adding is refused, the admin may look.
+        // Nobody is in the world, so nobody is in an audience: adding is refused, the admin may look.
         assertThat(contextQueue.state(admin, PUBLIC_1).nowPlaying()).isNull();
         assertThat(contextHall.state(admin).upcoming()).isEmpty();
     }

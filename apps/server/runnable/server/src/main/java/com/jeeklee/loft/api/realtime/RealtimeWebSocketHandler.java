@@ -5,6 +5,7 @@ import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import java.time.Clock;
+import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -30,6 +31,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
     private final WorldGateway world;
     /** {@code loft.features.studios} (rule 11): off, studio entry is refused as unknown input (COM-400). */
     private final boolean studios;
+    /** M5 P6: answers RequestPlayback (the EMPTY state when playback is not served, Ruling R19). */
+    private final Consumer<WebSocketSession> playback;
 
     /** With {@code loft.features.studios} off (tests). */
     RealtimeWebSocketHandler(
@@ -43,6 +46,23 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
             RealtimeLoginCheck loginCheck,
             WorldGateway world,
             boolean studios) {
+        this(
+                clock,
+                connections,
+                loginCheck,
+                world,
+                studios,
+                session -> connections.send(session, ServerMessages.emptyPlayback()));
+    }
+
+    RealtimeWebSocketHandler(
+            Clock clock,
+            RealtimeConnections connections,
+            RealtimeLoginCheck loginCheck,
+            WorldGateway world,
+            boolean studios,
+            Consumer<WebSocketSession> playback) {
+        this.playback = playback;
         this.clock = clock;
         this.connections = connections;
         this.loginCheck = loginCheck;
@@ -96,12 +116,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
                     rejectInvalid(session, "studio messages are not served (loft.features.studios is off)");
                 }
             }
-            case REQUEST_PLAYBACK -> {
-                // M5 Ruling R19: not served until the playback adapter is wired (P6) → the EMPTY state, not an Error.
-                // DEBUG: clients send this on reconnect / tab wake / song end, so it is routine, not a fault.
-                log.debug("RequestPlayback from session {} not served; replying with the empty state", session.getId());
-                send(session, ServerMessages.emptyPlayback());
-            }
+            // M5 P6: the sender's channel state, or the EMPTY state (flag off, nowhere with music; Ruling R19).
+            case REQUEST_PLAYBACK -> playback.accept(session);
         }
     }
 
