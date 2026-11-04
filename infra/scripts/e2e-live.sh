@@ -38,16 +38,23 @@ free_port() { node -e 'const s=require("node:net").createServer().listen(0,"127.
 free_udp_port() { node -e 'const s=require("node:dgram").createSocket("udp4");s.bind(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
 
 # LiveKit (M3 V9). Host networking so the ICE candidate it advertises (127.0.0.1:<udp>) is the port the browser
-# reaches: a -p mapping would advertise the container port instead. Every port is bound to 127.0.0.1 only.
-lk_port="$(free_port)"; lk_tcp_port="$(free_port)"; lk_udp_port="$(free_udp_port)"
+# reaches: a -p mapping would advertise the container port instead. Signal and UDP are bound to 127.0.0.1 only and
+# ICE/TCP is off (see the config comments).
+lk_port="$(free_port)"; lk_udp_port="$(free_udp_port)"
 cat >"$livekit_dir/livekit.yaml" <<YAML
 port: $lk_port
 bind_addresses: ["127.0.0.1"]
 rtc:
-  tcp_port: $lk_tcp_port
+  # ICE/TCP off: LiveKit binds it on every address (rtc.interfaces does not apply to it).
+  tcp_port: 0
   udp_port: $lk_udp_port
   node_ip: 127.0.0.1
   use_external_ip: false
+  # UDP mux on the loopback interface only (without these it binds every non-loopback interface: LAN, docker
+  # bridges). Checked with ss -lnu / ss -lnt: signal 127.0.0.1:<port>, UDP 127.0.0.1:<udp>, no TCP.
+  enable_loopback_candidate: true
+  interfaces:
+    includes: [lo]
 YAML
 chmod 0644 "$livekit_dir/livekit.yaml"
 # Per-run credentials: exported (never echoed) and handed to docker by name only, so they are not on any command line.
@@ -75,7 +82,7 @@ jar="$(ls -t "$root"/apps/server/runnable/server/build/libs/loft-server*.jar 2>/
 
 export LOFT_E2E_SERVER_PORT="${LOFT_E2E_SERVER_PORT:-$(free_port)}"
 export LOFT_E2E_WEB_PORT="${LOFT_E2E_WEB_PORT:-$(free_port)}"
-echo "e2e-live: server :$LOFT_E2E_SERVER_PORT, web :$LOFT_E2E_WEB_PORT, database :$db_port, livekit :$lk_port (tcp $lk_tcp_port, udp $lk_udp_port)"
+echo "e2e-live: server :$LOFT_E2E_SERVER_PORT, web :$LOFT_E2E_WEB_PORT, database :$db_port, livekit :$lk_port (udp $lk_udp_port)"
 
 export LOFT_E2E_DB_URL="jdbc:postgresql://127.0.0.1:$db_port/loft"
 export LOFT_E2E_SERVER_JAR="$jar"
