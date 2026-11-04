@@ -12,8 +12,9 @@ option java_package = "com.jeeklee.loft.protocol.v1";
 // Scopes: a studio interior is a "room" of the world. Room-scoped messages carry
 // Scope{world_id, studio_id} with floor_id empty, and their `ServerMessage.seq` counts per room
 // (monotonic per studio id, also across the room being emptied and reopened). Inside a room the floor
-// broadcasts (PositionsBatch, PresenceJoined/Left/Updated, SitState, …) are room-scoped too and go to
-// everyone in that room only. Room snapshots have `FloorInfo.map_id = "studio"` and `Snapshot.studio`
+// broadcasts (PositionsBatch, PresenceJoined/Left/Updated, SitState) are room-scoped too and go to
+// everyone in that room only. Speech bubbles and emotes also reach only that room but never consume
+// the room seq (unsequenced direct sends, seq 0). Room snapshots have `FloorInfo.map_id = "studio"` and `Snapshot.studio`
 // set. Studio ids: allocated studios get a new UUID v7 string per allocation; public studios are
 // "public-1" and "public-2".
 

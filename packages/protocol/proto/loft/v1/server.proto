@@ -25,8 +25,10 @@ option java_package = "com.jeeklee.loft.protocol.v1";
 // its Snapshot.seq baseline.
 //
 // Studios (M4): StudioEntered, StudioExited, FloorsChanged and StudioNotice are direct (seq 0);
-// StudioSlotUpdated is a floor-scoped broadcast (floor seq); StudioUpdated and every broadcast inside a
-// studio are room-scoped (scope.studio_id, floor_id empty) and count per room.
+// StudioSlotUpdated is a floor-scoped broadcast (floor seq). StudioUpdated and every sequenced broadcast
+// inside a studio (PositionsBatch, PresenceJoined/Left/Updated, SitState) are room-scoped
+// (scope.studio_id, floor_id empty) and count per room. Speech bubbles and emotes never consume a room
+// seq (M3 makes ChatBubble/Emote unsequenced direct sends, seq 0, on floors and in rooms alike).
 message ServerMessage {
   // 0 = direct reply, >= 1 = per-scope broadcast sequence number.
   uint64 seq = 1;
@@ -61,11 +63,12 @@ message Pong {
   int64 server_now_ms = 2;
 }
 
-// Full state of one floor, sent as a direct reply (envelope seq 0, scope = that floor) to JoinWorld and
-// RequestSnapshot, and embedded in FloorChanged. The client replaces its floor state with it.
+// Full state of one floor or studio room, sent as a direct reply (envelope seq 0, scope = that floor or
+// room) to JoinWorld and RequestSnapshot, and embedded in FloorChanged, StudioEntered and StudioExited.
+// The client replaces its floor (or room) state with it.
 message Snapshot {
-  // The floor's broadcast seq at the moment the snapshot was taken (0 if nothing was broadcast yet).
-  // The client applies only floor events with seq > this value.
+  // The floor's (or room's) broadcast seq at the moment the snapshot was taken (0 if nothing was
+  // broadcast yet). The client applies only events of that scope with seq > this value.
   uint64 seq = 1;
   // The receiving user's own id, so the client can tell its avatar apart in `presences`.
   string self_user_id = 2;
@@ -171,14 +174,15 @@ message FloorSummary {
   int32 number = 2;
   // People currently on that floor.
   uint32 online = 3;
-  // The floor's studio doors, in door order (index 0 = door 1); empty for the hall (floor 1).
+  // The floor's studio doors, in door order; empty for the hall (floor 1). StudioSlot.slot is the door's
+  // identity (match by it, not by list index).
   repeated StudioSlot slots = 4;
 }
 
 // State of a studio slot on a floor.
 enum StudioSlotState {
   STUDIO_SLOT_STATE_UNSPECIFIED = 0;
-  // Nobody owns the slot ("빈 칸"). Every slot is EMPTY in M2; owned studios come in M4.
+  // Nobody owns the slot ("빈 칸"); the door cannot be entered.
   STUDIO_SLOT_STATE_EMPTY = 1;
   // Allocated and open.
   STUDIO_SLOT_STATE_OCCUPIED = 2;

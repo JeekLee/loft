@@ -13,6 +13,7 @@ import {
 } from "../src/index";
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+const unhex = (text: string) => Uint8Array.from(text.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
 
 type ClientInit = MessageInitShape<typeof ClientMessageSchema>;
 type ServerInit = MessageInitShape<typeof ServerMessageSchema>;
@@ -144,10 +145,20 @@ describe("studio server messages round-trip", () => {
   });
 
   it("keeps the new enum numbers", () => {
-    expect([StudioSlotState.EMPTY, StudioSlotState.OCCUPIED, StudioSlotState.LOCKED]).toEqual([1, 2, 3]);
+    expect([
+      StudioSlotState.UNSPECIFIED,
+      StudioSlotState.EMPTY,
+      StudioSlotState.OCCUPIED,
+      StudioSlotState.LOCKED,
+    ]).toEqual([0, 1, 2, 3]);
     expect([StudioKind.UNSPECIFIED, StudioKind.PUBLIC, StudioKind.ALLOCATED]).toEqual([0, 1, 2]);
     expect([StudioExitReason.UNSPECIFIED, StudioExitReason.LEFT, StudioExitReason.CLOSED]).toEqual([0, 1, 2]);
-    expect([StudioNoticeKind.APPROVED, StudioNoticeKind.REJECTED, StudioNoticeKind.REVOKED]).toEqual([1, 2, 3]);
+    expect([
+      StudioNoticeKind.UNSPECIFIED,
+      StudioNoticeKind.APPROVED,
+      StudioNoticeKind.REJECTED,
+      StudioNoticeKind.REVOKED,
+    ]).toEqual([0, 1, 2, 3]);
   });
 });
 
@@ -158,7 +169,9 @@ describe("studio wire bytes (pinned with the Java StudioProtocolRoundTripTest)",
     });
 
     // enter_studio=60 (tag e203) {studio_id=1 "public-1", password=2 "abcd"}
-    expect(hex(toBinary(ClientMessageSchema, message))).toBe("e20310" + "0a087075626c69632d31" + "120461626364");
+    const golden = "e20310" + "0a087075626c69632d31" + "120461626364";
+    expect(hex(toBinary(ClientMessageSchema, message))).toBe(golden);
+    expect(fromBinary(ClientMessageSchema, unhex(golden))).toEqual(message);
   });
 
   it("encodes a room-scoped StudioUpdated to the golden bytes", () => {
@@ -170,8 +183,9 @@ describe("studio wire bytes (pinned with the Java StudioProtocolRoundTripTest)",
 
     // seq=1 3 | scope=2 {world_id=1 "loft", studio_id=2 "s1"} |
     // studio_updated=63 (tag fa03) {studio=1 {studio_id=1 "s1", name=2 "A", locked=4 true}}
-    expect(hex(toBinary(ServerMessageSchema, message))).toBe(
-      "0803" + "120a" + "0a046c6f6674" + "12027331" + "fa030b" + "0a09" + "0a027331" + "120141" + "2001",
-    );
+    const golden =
+      "0803" + "120a" + "0a046c6f6674" + "12027331" + "fa030b" + "0a09" + "0a027331" + "120141" + "2001";
+    expect(hex(toBinary(ServerMessageSchema, message))).toBe(golden);
+    expect(fromBinary(ServerMessageSchema, unhex(golden))).toEqual(message);
   });
 });
