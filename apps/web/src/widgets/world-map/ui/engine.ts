@@ -17,6 +17,7 @@ import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model
 import type { Interaction } from "../model/interaction";
 import type { MapModel, TileImage } from "../model/map-format";
 import { createMapSession, type MapRenderer, type MapSession, type MapStatus } from "../model/map-session";
+import { startLoading } from "../model/texture-load";
 
 /**
  * The Phaser side of the world map (the only module that imports Phaser, lazily loaded as its own chunk).
@@ -246,9 +247,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       queued++;
     }
     if (queued === 0) return Promise.resolve();
-    return new Promise((resolve) => {
-      this.load.once(Phaser.Loader.Events.COMPLETE, () => resolve());
-      this.load.start();
+    // A tileset/prop 404 rejects → the session's map-load failure path (notice, retry, record; KI-010).
+    return startLoading(this.load, {
+      complete: Phaser.Loader.Events.COMPLETE,
+      fileError: Phaser.Loader.Events.FILE_LOAD_ERROR,
     });
   }
 

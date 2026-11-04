@@ -102,12 +102,12 @@
 
 ### KI-010: 타일 텍스처 404 는 맵 오류 화면으로 가지 않는다 (M2)
 
-- 상태: Open
+- 상태: Resolved (M3 V8)
 - 영역: frontend
-- 근거 파일: `apps/web/src/widgets/world-map/ui/engine.ts`(`loadTileTextures`), `apps/web/src/widgets/world-map/model/map-session.ts`
-- 증상: 타일셋·소품 PNG 하나가 404 면 맵이 빈 텍스처(Phaser 의 missing)로 그려지고, "맵을 불러오지 못했어요" 알림도 `world_map_load_failed` 기록도 없다. 맵 JSON 이나 아바타 매니페스트 실패는 오류 화면으로 간다.
-- 원인: Phaser 로더의 `COMPLETE` 는 `FILE_LOAD_ERROR` 뒤에도 온다. `loadTileTextures` 는 `COMPLETE` 만 기다린다(W7 재리뷰 N1).
-- 피하는 법: 고칠 때는 `Phaser.Loader.Events.FILE_LOAD_ERROR` 를 듣고 reject 해서 세션의 실패 경로(재시도 버튼, 기록)를 타게 한다. 그 전까지 아트 경로를 바꾸면 화면에서 직접 확인한다(단위 테스트는 렌더러가 reject 하는 경우만 본다).
+- 근거 파일: `apps/web/src/widgets/world-map/ui/engine.ts`(`loadTileTextures`), `apps/web/src/widgets/world-map/model/texture-load.ts`, `apps/web/src/widgets/world-map/model/map-session.ts`
+- 증상: 타일셋·소품 PNG 하나가 404 면 맵이 빈 텍스처(Phaser 의 missing)로 그려지고, "맵을 불러오지 못했어요" 알림도 `world_map_load_failed` 기록도 없었다.
+- 원인: Phaser 로더의 `COMPLETE` 는 `FILE_LOAD_ERROR` 뒤에도 온다. `loadTileTextures` 는 `COMPLETE` 만 기다렸다(W7 재리뷰 N1).
+- 해결: `loadTileTextures` 는 `startLoading`(`model/texture-load.ts`)으로 `FILE_LOAD_ERROR` 를 함께 듣고, 실패한 파일이 있으면 `COMPLETE` 에서 reject 한다. 세션이 맵 JSON 실패와 같은 길(오류 상태 + 재시도, `world_map_load_failed`)로 보낸다. 실패한 텍스처는 등록되지 않으므로 재시도가 다시 받는다. `texture-load.test.ts` 가 FILE_LOAD_ERROR → COMPLETE 순서의 가짜 로더로 지킨다.
 
 ### KI-011: 키보드로 볼록한 모서리를 돌 때의 선분(chord)은 서버가 교정할 수 있다 (M2)
 
