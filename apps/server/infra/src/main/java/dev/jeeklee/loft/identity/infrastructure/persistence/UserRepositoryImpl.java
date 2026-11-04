@@ -24,6 +24,9 @@ class UserRepositoryImpl implements UserRepository {
     /** Unique (nickname_key, nickname_tag) constraint from V2. */
     static final String NICKNAME_UNIQUE_CONSTRAINT = "users_nickname_uk";
 
+    /** Unique google_subject constraint from V2: two concurrent first logins of one Google account (KI-007). */
+    static final String GOOGLE_SUBJECT_UNIQUE_CONSTRAINT = "users_google_subject_uk";
+
     private final UserJpaRepository jpa;
 
     UserRepositoryImpl(UserJpaRepository jpa) {
@@ -53,7 +56,8 @@ class UserRepositoryImpl implements UserRepository {
      *
      * @throws NicknameAlreadyTakenException the (nickname key, tag) is held by another user
      * @throws dev.jeeklee.loft.shared.exception.ConflictException {@code COM-409} when {@code user} was loaded
-     *     before another save of the same user (stale version)
+     *     before another save of the same user (stale version), or when another user with the same Google subject
+     *     was inserted first (concurrent first login)
      */
     @Override
     public User save(User user) {
@@ -62,6 +66,9 @@ class UserRepositoryImpl implements UserRepository {
         } catch (DataIntegrityViolationException e) {
             if (violates(e, NICKNAME_UNIQUE_CONSTRAINT)) {
                 throw new NicknameAlreadyTakenException(e);
+            }
+            if (violates(e, GOOGLE_SUBJECT_UNIQUE_CONSTRAINT)) {
+                throw ExceptionCreator.create(CommonErrorCode.CONFLICT, e);
             }
             throw e;
         } catch (OptimisticLockingFailureException e) {
