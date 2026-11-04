@@ -1,5 +1,5 @@
 -- upload (M5 P2): each person's mp3 library and the queue of stored objects to remove. Runs with search_path = loft.
--- Temporary version V901 while M5 is in progress; renumbered to the next free version at merge (parallel rule 2).
+-- Took V9, the next free version at rebase (parallel rule 2; was the temporary V901 while M5 P2 was in progress).
 -- Owners are referenced by id only (identity's users.id value; no foreign key across BCs).
 
 create table uploads (
