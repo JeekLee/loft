@@ -134,6 +134,8 @@ export const MAX_BUBBLE_LENGTH = 80;
 export const EMOTE_DURATION_MS = 2000;
 /** A requested Snapshot that hasn't come by then is requested again. */
 export const RESYNC_RETRY_MS = 3000;
+/** An EnterStudio without a reply by then is given up (the door can be used again). */
+export const ENTRY_TIMEOUT_MS = 10_000;
 const BUBBLE_BASE_MS = 4000;
 const BUBBLE_PER_CHAR_MS = 50;
 const BUBBLE_MAX_MS = 8000;
@@ -393,10 +395,13 @@ export function createWorld(options: WorldOptions): World {
       if (s.entry?.pending) {
         // The only replies an EnterStudio gets are StudioEntered or an Error (client.proto).
         const outcome = entryOutcome(error.code, s.entry);
-        recordClientEvent("world_studio_entry_refused", { code: error.code, studioId: s.entry.studioId });
+        if (outcome !== "ignore") {
+          cancelEntryTimeout();
+          recordClientEvent("world_studio_entry_refused", { code: error.code, studioId: s.entry.studioId });
+        }
         if (outcome === "ask") return setState({ entry: { ...s.entry, pending: false, askPassword: true, error: null } });
         if (outcome === "dialog") return setState({ entry: { ...s.entry, pending: false, error: error.code } });
-        setState({ entry: null });
+        if (outcome === "end") setState({ entry: null });
       }
       if (s.status === "joining" && isJoinRejection(error.code)) setState({ status: "rejected" });
       // Any error ends a pending ride (the elevator errors are the only replies a UseElevator can get
@@ -498,10 +503,12 @@ export function createWorld(options: WorldOptions): World {
       );
     },
     studioEntered: (entered, message) => {
+      cancelEntryTimeout();
       setState({ entry: null });
       applySnapshot(entered.snapshot, message, true, entered.studio);
     },
     studioExited: (exited, message) => {
+      cancelEntryTimeout();
       setState({ entry: null });
       applySnapshot(exited.snapshot, message, true);
       if (exited.reason === StudioExitReason.CLOSED) notify(STUDIO_CLOSED_NOTICE);
@@ -536,10 +543,24 @@ export function createWorld(options: WorldOptions): World {
   /** The password is sent only to the server, never recorded. */
   const sendEnter = (studioId: string, password: string) => sendBody({ case: "enterStudio", value: { studioId, password } });
 
+  let cancelEntryTimer: (() => void) | null = null;
+  function cancelEntryTimeout() {
+    cancelEntryTimer?.();
+    cancelEntryTimer = null;
+  }
   const enterStudio = (studioId: string, password: string): boolean => {
     if (!sendEnter(studioId, password)) return false;
     const previous = getState().entry;
     setState({ entry: previous?.studioId === studioId ? { ...previous, pending: true, error: null } : newEntry(studioId) });
+    cancelEntryTimeout();
+    // A reply that never comes (lost on a half-open socket) must not leave the doors dead.
+    cancelEntryTimer = schedule(() => {
+      cancelEntryTimer = null;
+      const entry = getState().entry;
+      if (entry?.studioId !== studioId || !entry.pending) return;
+      recordClientEvent("world_studio_entry_timeout", { studioId });
+      setState({ entry: entry.askPassword ? { ...entry, pending: false } : null });
+    }, ENTRY_TIMEOUT_MS);
     return true;
   };
   const leaveStudio = () => sendBody({ case: "leaveStudio", value: {} });
@@ -572,7 +593,17 @@ export function createWorld(options: WorldOptions): World {
       // before StudioEntered, and the floor's (the studio's door floor) before StudioExited.
       if (scope?.worldId === s.worldId && scope?.floorId === s.elevator.riding && !scope.studioId) return false;
       if (scope?.worldId === s.worldId && scope.studioId !== "" && scope.studioId === s.entry?.studioId) return false;
-      if (scope?.worldId === s.worldId && s.studio && !scope.studioId && scope.floorId === s.studio.floorId) return false;
+      // Only our own arrival on the door floor (just before StudioExited); anything else of that floor reaching a
+      // room is a leak and is recorded below (review S6 I1). The exit snapshot replaces the floor state anyway.
+      if (
+        scope?.worldId === s.worldId &&
+        s.studio &&
+        !scope.studioId &&
+        scope.floorId === s.studio.floorId &&
+        message.body.case === "presenceJoined" &&
+        message.body.value.presence?.userId === s.selfUserId
+      )
+        return false;
       recordClientEvent("world_event_out_of_scope", {
         case: message.body.case,
         worldId: scope?.worldId,
@@ -629,6 +660,7 @@ export function createWorld(options: WorldOptions): World {
     disconnected() {
       send = null;
       cancelResync();
+      cancelEntryTimeout();
       setState({ status: "offline", elevator: { open: false, floors: null, riding: null }, entry: null });
     },
     receive,
@@ -671,7 +703,7 @@ export function createWorld(options: WorldOptions): World {
       const s = getState();
       if (!door || s.entry?.pending) return;
       if (door.kind === "exit") {
-        leaveStudio();
+        if (s.studio) leaveStudio();
         return;
       }
       if (door.kind === "public") {
@@ -683,10 +715,14 @@ export function createWorld(options: WorldOptions): World {
         notify("STU-005");
         return;
       }
-      if (sendEnter(slot.studioId, "")) setState({ entry: { ...newEntry(slot.studioId), name: slot.name } });
+      if (enterStudio(slot.studioId, "")) setState({ entry: { ...newEntry(slot.studioId), name: slot.name } });
     },
     enterStudio: (studioId, password = "") => enterStudio(studioId, password),
     cancelStudioEntry() {
+      // While EnterStudio is in flight its reply still decides (review S6 M1): a cancel then would let
+      // StudioEntered take the user in after all.
+      if (getState().entry?.pending) return;
+      cancelEntryTimeout();
       setState({ entry: null });
     },
     leaveStudio: () => leaveStudio(),
@@ -699,6 +735,7 @@ export function createWorld(options: WorldOptions): World {
     },
     dispose() {
       noticeListeners.clear();
+      cancelEntryTimeout();
       clearTimers();
       cancelResync();
       send = null;

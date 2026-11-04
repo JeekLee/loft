@@ -83,9 +83,12 @@ const dialogErrors: ReadonlySet<string> = new Set(["STU-002", "STU-003", "STU-00
 
 /**
  * What an Error reply does to a pending entry: `"ask"` opens the password dialog (STU-002 before it was open),
- * `"dialog"` shows the code in the open dialog, `"end"` drops the entry (the code becomes a world notice).
+ * `"dialog"` shows the code in the open dialog, `"end"` drops the entry (the code becomes a world notice),
+ * `"ignore"` = not an EnterStudio reply (another command's error, e.g. a chat WLD-004): the entry stays. Only
+ * STU codes and COM codes (e.g. COM-400 from a server without studios) answer EnterStudio.
  */
-export function entryOutcome(code: string, entry: StudioEntry): "ask" | "dialog" | "end" {
+export function entryOutcome(code: string, entry: StudioEntry): "ask" | "dialog" | "end" | "ignore" {
+  if (!code.startsWith("STU-") && !code.startsWith("COM-")) return "ignore";
   if (entry.askPassword) return dialogErrors.has(code) ? "dialog" : "end";
   return code === "STU-002" ? "ask" : "end";
 }

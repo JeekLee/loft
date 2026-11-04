@@ -23,12 +23,21 @@ describe("studio door sprites (Ruling R3)", () => {
     const doors = doorSprites(map);
     expect(doors.map((d) => d.slot)).toEqual([1, 2, 3, 4]);
     const second = doors[1]!;
-    expect(map.tileImages.get(second.gidOf(StudioSlotState.LOCKED))?.url).toBe(
+    expect(map.tileImages.get(second.gidOf(StudioSlotState.LOCKED)!)?.url).toBe(
       "/assets/art/fixtures/studio-door-locked-mint.png",
     );
-    expect(map.tileImages.get(second.gidOf(StudioSlotState.EMPTY))?.url).toBe("/assets/art/fixtures/studio-door-empty.png");
+    expect(map.tileImages.get(second.gidOf(StudioSlotState.EMPTY)!)?.url).toBe("/assets/art/fixtures/studio-door-empty.png");
     expect(second.plate).toEqual({ x: 229, y: 38, width: 22, height: 8 });
     expect(second.prop.slot).toBe(2);
+  });
+
+  it("a state sprite missing from the tileset resolves to null, not silently to the placed sprite (review S6 M3)", async () => {
+    const map = await loadTestMap("floor-template");
+    const tileGids = new Map(map.tileGids);
+    tileGids.delete("fixtures/studio-door-locked-mint");
+    const [, second] = doorSprites({ ...map, tileGids });
+    expect(second!.gidOf(StudioSlotState.LOCKED)).toBeNull();
+    expect(second!.gidOf(StudioSlotState.OCCUPIED)).not.toBeNull();
   });
 
   it("has no slotted doors on the hall or the studio", async () => {
