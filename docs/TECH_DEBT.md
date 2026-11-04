@@ -36,3 +36,12 @@
 - 내용: `pull_request`·`push` 트리거의 브랜치 필터를 존재하지 않는 `mainn`(의도한 오타)으로 바꿔 CI 가 돌지 않는다. 잡 정의(server, web, protocol, commitlint)는 현재 모듈 구조(`:api` 등)에 맞춰 유지한다. 그동안 merge 전 검사는 로컬 `./gradlew build integrationTest` 와 `pnpm lint/typecheck/test`, 커밋 훅(commitlint, lint-staged)에 기댄다.
 - 이유: 사용자 결정(2026-11-04). M7(OCI 이전, GitHub Actions 이미지 빌드) 전까지는 CI 실행 비용과 대기 시간이 얻는 것보다 크다.
 - 갚는 시점: M7 이후. 두 트리거의 `branches: [mainn]` 을 `[main]` 으로 되돌린다. 그때 `gradle/actions/setup-gradle` 빌드 캐시와 Playwright 브라우저 캐시도 함께 검토한다.
+
+### TD-003: Galmuri 를 통째로 번들(부분 집합 없음)
+
+- 상태: Open
+- 영역: frontend
+- 위치: `apps/web/src/app/fonts.css`, `apps/web/package.json`(`galmuri`)
+- 내용: 픽셀 폰트 Galmuri11(약 505 kB)·Galmuri9(약 430 kB) woff2 를 npm 패키지에서 그대로 번들한다. 로그인 화면은 Galmuri11 을, 홈은 Galmuri9 를 처음 쓸 때 통째로 받는다(첫 로드에서 가장 큰 자산). Pretendard 는 패키지의 unicode-range 부분 집합을 쓰므로 해당 없음.
+- 이유: 패키지에 부분 집합 파일이 없고, M1 범위에서는 woff2 만 선언해 ttf/bdf 를 빌드에서 빼는 것으로 충분했다. 파일은 해시 이름이라 한 번 받으면 영구 캐시된다.
+- 갚는 시점: 첫 로드 크기가 문제가 되거나 맵(M2)에서 Galmuri 를 더 쓰게 될 때. 빌드 시점에 fonttools(`pyftsubset`)로 Latin + KS X 1001 한글(2,350자) 부분 집합을 만들고, 나머지 음절은 unicode-range 로 나눈 두 번째 파일로 둔다(`fonts.css` 와 `test/fonts.test.ts` 갱신).

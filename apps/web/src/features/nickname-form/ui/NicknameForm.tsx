@@ -97,8 +97,8 @@ export function NicknameForm({ initialName = "", label, submitLabel, onSaved }: 
         }}
         aria-invalid={invalid}
         aria-describedby={`${hintId} ${messageId}`}
-        className={`rounded-lg border bg-bg px-4 py-3 text-base text-text outline-none transition-colors ${
-          invalid ? "border-danger" : "border-border focus:border-primary"
+        className={`rounded-lg border bg-bg px-4 py-3 text-base text-text transition-colors ${
+          invalid ? "border-danger focus-visible:outline-danger" : "border-border focus:border-primary"
         }`}
       />
       <p id={hintId} className="text-xs text-text-muted">

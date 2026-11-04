@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 
 import { clearViewerSession, type ViewerNickname } from "@/entities/viewer";
 import { isApiError } from "@/shared/api/http";
-import { routePaths } from "@/shared/config/routes";
+import { loginNoticePath, routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 
@@ -50,9 +50,12 @@ function ConfirmDeleteDialog({ nickname, onCancel }: { nickname: ViewerNickname;
   const mutation = useMutation({
     mutationFn: deleteAccount,
     onSuccess: deleted,
-    // 401: the account's session is already gone; nothing is left to delete from here.
+    // 401: the session ended (expired, or logged out in another tab) and the account was NOT
+    // deleted. Don't let that look like success: /login says so and asks to log in and retry.
     onError: (error) => {
-      if (isApiError(error, 401)) deleted();
+      if (!isApiError(error, 401)) return;
+      clearViewerSession(queryClient);
+      void navigate(loginNoticePath("delete-session-expired"), { replace: true });
     },
   });
 

@@ -18,8 +18,10 @@ export const font = {
     sm: ["14px", { lineHeight: "20px" }],
     base: ["16px", { lineHeight: "24px" }],
     lg: ["18px", { lineHeight: "28px" }],
-    /** Galmuri9 name tag, 2× its grid. */
+    /** Galmuri9 (display names) at 2× its 10px grid. Galmuri9 uses only `tag*` sizes. */
     tag: ["20px", { lineHeight: "28px" }],
+    /** Galmuri9 at 3× its grid. */
+    "tag-lg": ["30px", { lineHeight: "36px" }],
     xl: ["24px", { lineHeight: "32px" }],
     "2xl": ["32px", { lineHeight: "40px" }],
     "3xl": ["48px", { lineHeight: "56px" }],
