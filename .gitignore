@@ -11,3 +11,4 @@ apps/web/dist/
 apps/web/test-results/
 packages/protocol/gen/
 infra/.env
+infra/.env.prod

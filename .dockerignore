@@ -1,0 +1,19 @@
+# Build context for apps/server/Dockerfile and apps/web/Dockerfile is the repo root.
+# Keep it small and never ship secrets or local build output into an image.
+.git
+.github
+.husky
+.claude
+.superpowers
+**/node_modules
+**/dist
+**/build
+**/.gradle
+**/test-results
+**/playwright-report
+packages/protocol/gen
+docs
+infra
+maps
+**/.env
+**/.env.*
