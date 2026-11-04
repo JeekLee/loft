@@ -38,6 +38,6 @@ public final class IdentityFixtures {
     }
 
     public static NicknameService nicknames(UserRepository users) {
-        return new NicknameService(users, seededRandom());
+        return new NicknameService(users, seededRandom(), event -> {});
     }
 }
