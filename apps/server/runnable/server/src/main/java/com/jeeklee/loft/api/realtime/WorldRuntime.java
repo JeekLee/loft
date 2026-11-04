@@ -1,5 +1,6 @@
 package com.jeeklee.loft.api.realtime;
 
+import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.world.application.actor.WorldActor;
 import com.jeeklee.loft.world.application.actor.WorldSettings;
 import com.jeeklee.loft.world.application.command.WorldCommand;
@@ -9,12 +10,10 @@ import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.port.WorldScheduler;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
-import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -51,7 +50,7 @@ import org.springframework.web.socket.WebSocketSession;
  */
 @Slf4j
 @Component
-@EnableConfigurationProperties(WorldProperties.class)
+@EnableConfigurationProperties({WorldProperties.class, FeatureProperties.class})
 public class WorldRuntime implements SmartLifecycle {
 
     /** The actor's queue: unbounded for the actor's own tick and check, bounded for client commands by {@link #offer}. */
@@ -74,14 +73,16 @@ public class WorldRuntime implements SmartLifecycle {
             WorldProperties properties,
             RealtimeConnections connections,
             Clock clock,
-            MeterRegistry meters) {
+            MeterRegistry meters,
+            FeatureProperties features) {
         this(
                 floorMaps.load(),
                 properties,
                 connections::send,
                 socket -> connections.close(socket, CloseStatus.SESSION_NOT_RELIABLE),
                 clock,
-                new MicrometerWorldMetrics(meters));
+                new MicrometerWorldMetrics(meters),
+                features.studios());
     }
 
     /** The same wiring without metrics (tests). */
@@ -105,6 +106,18 @@ public class WorldRuntime implements SmartLifecycle {
             Consumer<WebSocketSession> closeSlow,
             Clock clock,
             WorldMetrics metrics) {
+        this(maps, properties, sender, closeSlow, clock, metrics, false);
+    }
+
+    /** {@code studios}: {@code loft.features.studios}, whether the FloorsChanged hint reaches clients (rule 11). */
+    WorldRuntime(
+            WorldMaps maps,
+            WorldProperties properties,
+            WorldOutbound.Sender sender,
+            Consumer<WebSocketSession> closeSlow,
+            Clock clock,
+            WorldMetrics metrics,
+            boolean studios) {
         this.mailboxCapacity = properties.mailboxCapacity();
         WorldSettings defaults = WorldSettings.defaults();
         WorldSettings settings = new WorldSettings(
@@ -123,7 +136,12 @@ public class WorldRuntime implements SmartLifecycle {
                 defaults.elevatorMarginPx());
         this.messages = new WorldMessages(settings.worldId());
         this.outbound = new WorldOutbound(
-                messages, sender, io, properties.resyncDepth(), properties.closeDepth(), new WorldOutbound.Listener() {
+                messages,
+                sender,
+                io,
+                properties.resyncDepth(),
+                properties.closeDepth(),
+                new WorldOutbound.Listener() {
                     @Override
                     public void resync(ParticipantId user, ConnectionId connection) {
                         tell(new WorldCommand.RequestSnapshot(user, connection));
@@ -138,11 +156,11 @@ public class WorldRuntime implements SmartLifecycle {
                     public void joinRefused(ParticipantId user, ConnectionId connection) {
                         joinRefusals.accept(user, connection);
                     }
-                });
+                },
+                studios);
+        // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
+        // migration seeds floor 2, so it always exists).
         this.actor = new WorldActor(settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics);
-        // R2: floor 2 always exists. Until the studio adapter (M4 S5) loads the real directory, the world starts
-        // with floors 1 and 2 and no studios, exactly as before M4.
-        actor.tell(new WorldCommand.LoadDirectory(List.of(), List.of(new FloorId("2"))));
     }
 
     /**

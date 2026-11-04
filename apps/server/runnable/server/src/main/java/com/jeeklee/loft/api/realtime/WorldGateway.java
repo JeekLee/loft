@@ -5,8 +5,10 @@ import com.jeeklee.loft.identity.application.event.NicknameChangedEvent;
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import com.jeeklee.loft.identity.domain.model.UserId;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
+import com.jeeklee.loft.world.application.command.EntryGrant;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
+import com.jeeklee.loft.world.application.port.StudioPasswords;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
@@ -18,6 +20,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -64,6 +67,7 @@ public class WorldGateway {
     private final SocketCommandThrottle queries;
     private final SocketCommandThrottle joins;
     private final InboundBudget inbound;
+    private final StudioEntryRequests studioEntries;
     /**
      * The connection each user joined with (or is joining with). A join the actor refuses for capacity is removed
      * again ({@link #joinRefused}), so a refused tab is never "the user's tab" for a later 4409.
@@ -72,12 +76,25 @@ public class WorldGateway {
     /** Users whose profile changed after a join read it (see {@link #join}). */
     private final Set<ParticipantId> profileChanged = ConcurrentHashMap.newKeySet();
 
-    public WorldGateway(
+    /** Without studio passwords (tests): every password check grants nothing. */
+    WorldGateway(
             WorldRuntime world,
             ParticipantProfiles profiles,
             RealtimeConnections connections,
             RealtimeProperties properties,
             Clock clock) {
+        this(world, profiles, (studio, user, password) -> EntryGrant.NONE, connections, properties, clock);
+    }
+
+    @Autowired
+    public WorldGateway(
+            WorldRuntime world,
+            ParticipantProfiles profiles,
+            StudioPasswords passwords,
+            RealtimeConnections connections,
+            RealtimeProperties properties,
+            Clock clock) {
+        this.studioEntries = new StudioEntryRequests(passwords);
         this.world = world;
         this.outbound = world.outbound();
         this.messages = world.messages();
@@ -108,6 +125,7 @@ public class WorldGateway {
         queries.forget(socket.getId());
         joins.forget(socket.getId());
         inbound.forget(socket.getId());
+        studioEntries.forget(connection);
         ParticipantId user = participant(socket);
         if (user == null) {
             return;
@@ -171,6 +189,16 @@ public class WorldGateway {
         if ((kind == ClientMessage.BodyCase.REQUEST_SNAPSHOT || kind == ClientMessage.BodyCase.LIST_FLOORS)
                 && !queries.tryAcquire(socket.getId(), kind)) {
             outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED));
+            return;
+        }
+        if (kind == ClientMessage.BodyCase.ENTER_STUDIO) {
+            // M4 S5: a password is checked off the actor first (only reaches here with loft.features.studios on).
+            studioEntries.enter(
+                    user,
+                    connection,
+                    message.getEnterStudio(),
+                    command -> send(socket, command),
+                    () -> outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED)));
             return;
         }
         WorldMessages.Decoded decoded = WorldMessages.decode(message, user, connection);

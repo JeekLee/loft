@@ -6,7 +6,12 @@ dependencies {
     implementation(project(":world:world-domain"))
     // ParticipantProfiles reads names and tags through identity's application layer (CONTEXT_MAP: world -> identity).
     implementation(project(":identity:identity-app"))
+    // The studio directory, studio events and password checks come from studio's application layer
+    // (CONTEXT_MAP: world -> studio, M4 S5).
+    implementation(project(":studio:studio-app"))
     implementation(libs.spring.context)
+    // @TransactionalEventListener for the studio events (AFTER_COMMIT).
+    implementation(libs.spring.tx)
     implementation(libs.jackson.databind)
 }
 

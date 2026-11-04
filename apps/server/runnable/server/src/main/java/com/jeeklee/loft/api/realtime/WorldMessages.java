@@ -22,6 +22,7 @@ import com.jeeklee.loft.protocol.v1.StudioEntered;
 import com.jeeklee.loft.protocol.v1.StudioExitReason;
 import com.jeeklee.loft.protocol.v1.StudioExited;
 import com.jeeklee.loft.protocol.v1.StudioKind;
+import com.jeeklee.loft.protocol.v1.StudioNoticeKind;
 import com.jeeklee.loft.protocol.v1.StudioSlotState;
 import com.jeeklee.loft.protocol.v1.StudioSlotUpdated;
 import com.jeeklee.loft.protocol.v1.StudioUpdated;
@@ -29,6 +30,7 @@ import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.RoomId;
+import com.jeeklee.loft.world.application.port.StudioNotice;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
@@ -151,6 +153,26 @@ public final class WorldMessages {
                 message.setScope(worldScope()).setFloorsChanged(FloorsChanged.getDefaultInstance());
         }
         return message.build();
+    }
+
+    /** A live studio notice for its user (M4 S5): direct, seq 0, world scope. */
+    public ServerMessage notice(StudioNotice notice) {
+        return ServerMessage.newBuilder()
+                .setSeq(0)
+                .setScope(worldScope())
+                .setStudioNotice(com.jeeklee.loft.protocol.v1.StudioNotice.newBuilder()
+                        .setNoticeId(notice.noticeId())
+                        .setKind(
+                                switch (notice.kind()) {
+                                    case APPROVED -> StudioNoticeKind.STUDIO_NOTICE_KIND_APPROVED;
+                                    case REJECTED -> StudioNoticeKind.STUDIO_NOTICE_KIND_REJECTED;
+                                    case REVOKED -> StudioNoticeKind.STUDIO_NOTICE_KIND_REVOKED;
+                                })
+                        .setStudioName(notice.studioName())
+                        .setReason(Objects.requireNonNullElse(notice.reason(), ""))
+                        .setFloorNumber(notice.floorNumber())
+                        .setSlot(notice.slot()))
+                .build();
     }
 
     /** A WLD error found by the adapter itself (seq 0, world scope). */
@@ -340,8 +362,9 @@ public final class WorldMessages {
     }
 
     /**
-     * The world command for a client message other than {@code Ping} and {@code JoinWorld} (the join needs the
-     * profile, which the gateway reads). Throws {@link IllegalArgumentException} for any other body.
+     * The world command for a client message other than {@code Ping}, {@code JoinWorld} (the join needs the
+     * profile, which the gateway reads) and {@code EnterStudio} (it may need a password check first). Throws {@link
+     * IllegalArgumentException} for any other body.
      */
     public static Decoded decode(ClientMessage message, ParticipantId user, ConnectionId connection) {
         return switch (message.getBodyCase()) {
@@ -383,7 +406,9 @@ public final class WorldMessages {
             case STAND -> Decoded.of(new WorldCommand.Stand(user, connection));
             case REQUEST_SNAPSHOT -> Decoded.of(new WorldCommand.RequestSnapshot(user, connection));
             case LIST_FLOORS -> Decoded.of(new WorldCommand.ListFloors(connection));
-            case PING, JOIN_WORLD, ENTER_STUDIO, LEAVE_STUDIO, BODY_NOT_SET ->
+            case LEAVE_STUDIO -> Decoded.of(new WorldCommand.LeaveStudio(user, connection));
+            // EnterStudio may need a password check off the actor first (StudioEntry).
+            case PING, JOIN_WORLD, ENTER_STUDIO, BODY_NOT_SET ->
                 throw new IllegalArgumentException("Not a decodable world command: " + message.getBodyCase());
         };
     }

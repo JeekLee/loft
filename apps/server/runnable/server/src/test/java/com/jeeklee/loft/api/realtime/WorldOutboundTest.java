@@ -291,14 +291,63 @@ class WorldOutboundTest {
     }
 
     @Test
-    void theFloorsChangedHintIsHeldBackUntilStudiosAreWired() {
+    void theFloorsChangedHintIsHeldBackWhileStudiosAreOff() {
         ConnectionId a = outbound.open(socket("a"), SLOW_USER);
 
-        outbound.reply(a, new WorldReply.FloorsChanged()); // Rule 11: M4 S5 forwards it behind the feature flag
+        outbound.reply(a, new WorldReply.FloorsChanged()); // Rule 11: loft.features.studios is off here
         outbound.reply(a, new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
 
         await().atMost(Duration.ofSeconds(10)).until(() -> to(a).size() == 1);
         assertThat(to(a).get(0).hasError()).isTrue();
+    }
+
+    @Test
+    void withStudiosOnTheFloorsChangedHintReachesTheClient() {
+        WorldOutbound on = new WorldOutbound(
+                new WorldMessages("loft"),
+                (socket, message) -> delivered
+                        .computeIfAbsent(socket.getId(), k -> new CopyOnWriteArrayList<>())
+                        .add(message),
+                io,
+                RESYNC_DEPTH,
+                CLOSE_DEPTH,
+                new WorldOutbound.Listener() {
+                    @Override
+                    public void resync(ParticipantId user, ConnectionId connection) {}
+
+                    @Override
+                    public void overflow(WebSocketSession socket) {}
+                },
+                true);
+        ConnectionId a = on.open(socket("a"), SLOW_USER);
+
+        on.reply(a, new WorldReply.FloorsChanged());
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(a).size() == 1);
+        assertThat(to(a).get(0).hasFloorsChanged()).isTrue();
+        assertThat(to(a).get(0).getSeq()).isZero();
+    }
+
+    @Test
+    void aMessageForAUserReachesEveryOpenSocketOfThatUserOnly() {
+        ParticipantId other = new ParticipantId("0190a3b2-0000-7000-8000-00000000ffff");
+        ConnectionId first = outbound.open(socket("first"), SLOW_USER);
+        ConnectionId second = outbound.open(socket("second"), SLOW_USER);
+        ConnectionId stranger = outbound.open(socket("stranger"), other);
+        ServerMessage notice = ServerMessage.newBuilder()
+                .setStudioNotice(
+                        com.jeeklee.loft.protocol.v1.StudioNotice.newBuilder().setNoticeId("n"))
+                .build();
+
+        assertThat(outbound.toUser(SLOW_USER, notice)).isEqualTo(2);
+
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> to(first).size() == 1 && to(second).size() == 1);
+        assertThat(to(first)).containsExactly(notice);
+        assertThat(to(stranger)).isEmpty();
+        outbound.closed(first);
+        outbound.closed(second);
+        assertThat(outbound.toUser(SLOW_USER, notice)).isZero();
     }
 
     @Test

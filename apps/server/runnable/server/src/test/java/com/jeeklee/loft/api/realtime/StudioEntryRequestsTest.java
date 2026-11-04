@@ -1,0 +1,124 @@
+package com.jeeklee.loft.api.realtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jeeklee.loft.protocol.v1.EnterStudio;
+import com.jeeklee.loft.world.application.command.EntryGrant;
+import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import org.junit.jupiter.api.Test;
+
+/**
+ * EnterStudio (M4 S5, Ruling R4): a password is checked off the actor on a bounded executor and only its result
+ * ({@link EntryGrant}) reaches the actor; without a password the command goes straight on with {@code NONE}.
+ */
+class StudioEntryRequestsTest {
+
+    private static final ParticipantId LUNA = new ParticipantId("0190f0f0-0000-7000-8000-000000000001");
+    private static final ConnectionId CONN = new ConnectionId("c1");
+
+    private final List<Runnable> pending = new ArrayList<>();
+    private final List<String> checked = new ArrayList<>();
+    private final List<WorldCommand> sent = new ArrayList<>();
+    private int busy;
+
+    private final StudioEntryRequests requests = new StudioEntryRequests(
+            (studioId, participant, password) -> {
+                checked.add(studioId + "/" + participant.value() + "/" + password);
+                return password.equals("1234") ? new EntryGrant.PasswordOk(3) : EntryGrant.PASSWORD_WRONG;
+            },
+            pending::add);
+
+    private void enter(String studioId, String password) {
+        requests.enter(
+                LUNA,
+                CONN,
+                EnterStudio.newBuilder()
+                        .setStudioId(studioId)
+                        .setPassword(password)
+                        .build(),
+                sent::add,
+                () -> busy++);
+    }
+
+    @Test
+    void withoutAPasswordTheCommandGoesStraightToTheActor() {
+        enter("s-1", "");
+
+        assertThat(pending).isEmpty();
+        assertThat(checked).isEmpty();
+        assertThat(sent).containsExactly(new WorldCommand.EnterStudio(LUNA, CONN, "s-1", EntryGrant.NONE));
+    }
+
+    @Test
+    void aPasswordIsCheckedOffTheCallerAndOnlyTheGrantReachesTheActor() {
+        enter("s-1", "1234");
+        assertThat(sent).isEmpty(); // nothing on the socket thread
+
+        pending.remove(0).run();
+
+        assertThat(checked).containsExactly("s-1/" + LUNA.value() + "/1234");
+        assertThat(sent).containsExactly(new WorldCommand.EnterStudio(LUNA, CONN, "s-1", new EntryGrant.PasswordOk(3)));
+    }
+
+    @Test
+    void oneCheckPerSocketAtATime() {
+        enter("s-1", "0000");
+        enter("s-1", "1111"); // still checking the first
+
+        assertThat(busy).isEqualTo(1);
+        assertThat(pending).hasSize(1);
+        pending.remove(0).run();
+        assertThat(sent).containsExactly(new WorldCommand.EnterStudio(LUNA, CONN, "s-1", EntryGrant.PASSWORD_WRONG));
+
+        enter("s-1", "1234"); // done: the next one is accepted
+        assertThat(pending).hasSize(1);
+    }
+
+    @Test
+    void aFullExecutorRefusesTheRequestAndFreesTheSocket() {
+        Executor full = task -> {
+            throw new RejectedExecutionException("full");
+        };
+        StudioEntryRequests saturated = new StudioEntryRequests((s, p, w) -> EntryGrant.NONE, full);
+        int[] refused = {0};
+
+        for (int i = 0; i < 2; i++) {
+            saturated.enter(
+                    LUNA,
+                    CONN,
+                    EnterStudio.newBuilder()
+                            .setStudioId("s-1")
+                            .setPassword("1234")
+                            .build(),
+                    sent::add,
+                    () -> refused[0]++);
+        }
+
+        assertThat(refused[0]).isEqualTo(2); // the first refusal did not leave the socket marked busy
+        assertThat(sent).isEmpty();
+    }
+
+    @Test
+    void aFailedCheckEntersWithoutAGrantSoALockedDoorStaysShut() {
+        StudioEntryRequests failing = new StudioEntryRequests(
+                (s, p, w) -> {
+                    throw new IllegalStateException("database down");
+                },
+                Runnable::run);
+
+        failing.enter(
+                LUNA,
+                CONN,
+                EnterStudio.newBuilder().setStudioId("s-1").setPassword("1234").build(),
+                sent::add,
+                () -> busy++);
+
+        assertThat(sent).containsExactly(new WorldCommand.EnterStudio(LUNA, CONN, "s-1", EntryGrant.NONE));
+    }
+}

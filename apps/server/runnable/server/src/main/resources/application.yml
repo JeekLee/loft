@@ -86,6 +86,7 @@ loft:
     voice: ${LOFT_FEATURES_VOICE:false}
     # M4 studios and allocation (ruling R18): off in production until the milestone ships. Gates the studio-api
     # endpoints (not mapped while off: 404; /api/admin/** still checks the admin role first). dev and e2e turn it on.
+    # Also gates studio entry, live studio notices and the FloorsChanged hint on the socket (M4 S5).
     studios: false
   realtime:
     # Cross-origin WebSocket handshakes to accept (comma-separated). Same-origin is always allowed.
