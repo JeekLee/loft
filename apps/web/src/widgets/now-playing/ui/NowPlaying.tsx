@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ChangeEvent, useEffect, useState } from "react";
+import { type ChangeEvent, useCallback, useEffect, useState } from "react";
 
+import { useClockOffset } from "@/entities/connection";
 import {
   canModifyItem,
   type NowPlaying as NowPlayingState,
@@ -136,8 +137,11 @@ function UploadStage({
   const { t } = useTranslation();
   const playback = usePlayback();
   const wantsMedia = item.hasCover || item.lyrics !== "NONE";
-  // The engine already asked for this item's media (audio URL): the shared cache answers (review M4).
-  const media = useQuery({ ...playbackMediaQueryOptions(item.itemId, now), enabled: wantsMedia });
+  // The engine already asked for this item's media (audio URL): the shared cache answers (review M4). Freshness is
+  // judged on the server clock, like the engine's (re-review N1).
+  const offset = useClockOffset();
+  const serverNow = useCallback(() => now() + (offset ?? 0), [now, offset]);
+  const media = useQuery({ ...playbackMediaQueryOptions(item.itemId, serverNow), enabled: wantsMedia });
   const coverUrl = media.data?.coverUrl ?? null;
   const lyrics = media.data?.lyrics ?? null;
   const kind = media.data?.lyricsKind ?? "NONE";

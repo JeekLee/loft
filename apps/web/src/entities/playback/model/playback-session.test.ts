@@ -1,7 +1,9 @@
+import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
+import { createCachedFetchMedia } from "../api/playback-media";
 import { HALL_CHANNEL } from "./channel";
 import { createPlaybackSession, type PlaybackSession, type PlaybackSessionOptions } from "./playback-session";
 import type { AudioTrackPlayer, PlayerEvent, VideoPlayer } from "./ports";
@@ -597,6 +599,51 @@ describe("PlaybackSession: media URL refresh", () => {
     await t.advance(2000);
     expect(t.fetchMedia).toHaveBeenCalledTimes(4);
     expect(t.audio.calls.at(-2)).toBe(`load https://media.test/item-1.mp3?v=2 ${9 * 60_000 + 3000}`);
+  });
+
+  it("refreshes through the shared media cache with a client clock 5 s behind the server: one new URL, no reload loop (P8 re-review N1)", async () => {
+    const queryClient = new QueryClient();
+    let served = 0;
+    const server = vi.fn(async (itemId: string): Promise<PlaybackMedia> => {
+      served += 1;
+      // expiresAt is a server time: 10 min after the server's now.
+      return { audioUrl: `https://media.test/${itemId}.mp3?v=${served}`, coverUrl: null, lyrics: null, lyricsKind: "NONE", expiresAt: t.now() + 5000 + 10 * 60_000 };
+    });
+    // Worst case: the cache judges freshness on the plain client clock (5 s behind the server).
+    t = setup({ fetchMedia: createCachedFetchMedia(queryClient, () => t.now(), server) });
+    session = t.session;
+    t.setOffset(5000);
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(-5000, { source: "UPLOAD", durationMs: 20 * 60_000 }));
+    await t.advance(0);
+    expect(server).toHaveBeenCalledTimes(1);
+    const loads = () => t.audio.calls.filter((c) => c.startsWith("load"));
+    // The engine refreshes 1 min before expiry on the server clock: 9 min from now.
+    await t.advance(9 * 60_000);
+    expect(server).toHaveBeenCalledTimes(2);
+    expect(loads()).toHaveLength(2);
+    expect(loads().at(-1)).toMatch(/\?v=2 /u);
+    // No tight reload loop: nothing more until the next refresh, 9 min later.
+    await t.advance(30_000);
+    expect(server).toHaveBeenCalledTimes(2);
+    expect(loads()).toHaveLength(2);
+  });
+
+  it("never reloads a refresh answer that is not newer than the URL it replaces; it retries with backoff", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(0, { source: "UPLOAD", durationMs: 20 * 60_000 }));
+    await t.advance(0);
+    const first = await t.fetchMedia.mock.results[0]!.value;
+    t.fetchMedia.mockResolvedValueOnce(first);
+    await t.advance(9 * 60_000);
+    expect(t.fetchMedia).toHaveBeenCalledTimes(2);
+    expect(t.fetchMedia).toHaveBeenLastCalledWith("item-1", { fresh: true });
+    expect(t.audio.calls.filter((c) => c.startsWith("load"))).toHaveLength(1);
+    await t.advance(1000);
+    expect(t.fetchMedia).toHaveBeenCalledTimes(3);
+    expect(t.audio.calls.filter((c) => c.startsWith("load")).at(-1)).toMatch(/\?v=2 /u);
   });
 
   it("does not refresh for a song that is over", async () => {

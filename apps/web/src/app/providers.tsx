@@ -47,11 +47,13 @@ const createDefaultVoice: CreateVoice = (world, queryClient) =>
 const createDefaultPlayback = (queryClient: QueryClient): AppPlayback | null => {
   if (!features.playback) return null;
   const now = () => Date.now();
+  const clockOffset = () => useConnectionStore.getState().clockOffsetMs;
   return createBrowserPlayback({
     now,
-    clockOffset: () => useConnectionStore.getState().clockOffsetMs,
-    // One GET …/media per item, shared with the now-playing panel's cover and lyrics (P8 review M4).
-    fetchMedia: createCachedFetchMedia(queryClient, now),
+    clockOffset,
+    // One GET …/media per item, shared with the now-playing panel's cover and lyrics (P8 review M4), fresh on the
+    // server clock like the engine's refresh (re-review N1).
+    fetchMedia: createCachedFetchMedia(queryClient, () => now() + (clockOffset() ?? 0)),
   });
 };
 
