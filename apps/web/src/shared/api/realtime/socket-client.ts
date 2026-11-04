@@ -22,13 +22,21 @@ export type SocketStatus = "connecting" | "open" | "closed";
 export const UNAUTHENTICATED_CLOSE_CODE = 4401;
 
 /**
+ * Close code the server uses when the same account joined the world from another socket (a second tab or
+ * device). Mirrors HTTP 409; see `RealtimeConnections.REPLACED` on the server. Reconnecting would replace the
+ * other tab in turn, so the client stops.
+ */
+export const REPLACED_CLOSE_CODE = 4409;
+
+/**
  * Why the server would not (or no longer) serve this socket:
  * - `unauthenticated`: closed with 4401. The client stops reconnecting.
+ * - `replaced`: closed with 4409, another tab of the same account took over. The client stops reconnecting.
  * - `handshake_failed`: closed before it ever opened. The browser hides the HTTP status, so this
  *   may be a 401/403 handshake or just the network; the client keeps backing off.
  * Either way the session should be re-checked (`GET /api/me`).
  */
-export type SocketRejection = "unauthenticated" | "handshake_failed";
+export type SocketRejection = "unauthenticated" | "replaced" | "handshake_failed";
 
 export type SocketClient = {
   /** Starts connecting and keeps reconnecting (exponential backoff) until `disconnect()`. */
@@ -192,6 +200,14 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
         recordClientEvent("socket_unauthenticated", { code: event.code });
         statusListeners.emit("closed");
         rejectedListeners.emit("unauthenticated");
+        return;
+      }
+      if (event.code === REPLACED_CLOSE_CODE) {
+        // Another tab of this account is in the world now; coming back would push it out in turn.
+        wanted = false;
+        recordClientEvent("socket_replaced", { code: event.code });
+        statusListeners.emit("closed");
+        rejectedListeners.emit("replaced");
         return;
       }
       statusListeners.emit("closed");

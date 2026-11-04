@@ -11,7 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import { nextReconnectDelay } from "./backoff";
-import { createSocketClient, type SocketRejection, type SocketStatus, UNAUTHENTICATED_CLOSE_CODE } from "./socket-client";
+import {
+  createSocketClient,
+  REPLACED_CLOSE_CODE,
+  type SocketRejection,
+  type SocketStatus,
+  UNAUTHENTICATED_CLOSE_CODE,
+} from "./socket-client";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
@@ -261,6 +267,25 @@ describe("createSocketClient", () => {
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(statuses.at(-1)).toBe("closed");
     expect(recordClientEvent).toHaveBeenCalledWith("socket_unauthenticated", { code: 4401 });
+  });
+
+  it("does not reconnect after the server closes with 4409 (another tab took over) and reports replaced", () => {
+    const { client, statuses } = setup(() => 0);
+    const rejections: SocketRejection[] = [];
+    client.onRejected((r) => rejections.push(r));
+    client.connect();
+    latest().open();
+    latest().receive(pong(1_000, 1_000));
+
+    latest().serverClose(REPLACED_CLOSE_CODE);
+    vi.advanceTimersByTime(60_000);
+
+    // Reconnecting would close the other tab with 4409 in turn, forever.
+    expect(REPLACED_CLOSE_CODE).toBe(4409);
+    expect(rejections).toEqual(["replaced"]);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(statuses.at(-1)).toBe("closed");
+    expect(recordClientEvent).toHaveBeenCalledWith("socket_replaced", { code: 4409 });
   });
 
   it("can connect again after an unauthenticated close", () => {
