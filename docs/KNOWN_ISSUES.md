@@ -189,3 +189,21 @@
 - 증상: Chromium 156 에서 이미 보내고 있는 송신기에 `RTCRtpScriptTransform` 을 걸면 프레임이 하나도 오지 않는다(`replaceTrack`, `active` 토글도 소용없음). 대신 `rtcConfig.encodedInsertableStreams: true` 를 켜면, 같은 PeerConnection 에서 `createEncodedStreams` 를 부르지 않은 송신기는 패킷을 0개 보낸다.
 - 원인: livekit-client 는 발행한 뒤에야 송신기를 내준다. Chromium 은 늦게 건 script transform 을 적용하지 않는다. 플래그는 PC 단위로 모든 송수신기에 변환을 요구한다.
 - 피하는 법: perform 위치를 송수신 변환으로 다룰 때, Chromium 에서는 `createEncodedStreams` 를 쓰고 같은 PC 의 다른 트랙(음성 채팅)에도 통과 변환을 건다. Firefox 는 `RTCRtpScriptTransform` 을 늦게 걸어도 된다. LiveKit E2EE 와는 같은 자리를 다투므로 함께 쓰지 않거나 직접 만든 E2EE 워커에서 다룬다.
+
+### KI-020: 프로필이 꺼진 compose 서비스도 `${…:?}` 보간을 받는다 (M7)
+
+- 상태: Open
+- 영역: infra
+- 근거 파일: `infra/compose.prod.yml`(`livekit` 서비스의 `environment`·`command`)
+- 증상: 프로필 `livekit` 서비스에 `LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?…}` 를 쓰면, 그 프로필을 켜지 않은 `docker compose … up`(기본 스택, `tunnel`, 머지 전 검증의 임시 env)까지 `required variable … is missing a value` 로 멈춘다.
+- 원인: Compose 는 프로필로 서비스를 고르기 전에 파일 전체를 보간한다(Compose v5 에서 확인).
+- 피하는 법: 프로필 서비스의 필수 값은 `${VAR:-}` 로 받고 컨테이너 시작 명령에서 비었는지 확인해 메시지와 함께 멈춘다(`livekit` 이 그렇게 한다). 기본 스택 서비스만 `${VAR:?}` 를 쓴다.
+
+### KI-021: LiveKit 은 VM NIC 이름 `enp0s6` 에서만 ICE 후보를 모은다 (M7)
+
+- 상태: Open
+- 영역: infra
+- 근거 파일: `infra/livekit/livekit.yaml`(`rtc.interfaces.includes`), `infra/livekit/README.md`
+- 증상: VM 을 다시 만들거나 shape 를 바꿔 NIC 이름이 달라지면 LiveKit 이 후보를 하나도 못 모아, 시그널링(`https://lk.loft.jeeklee.com/` = `OK`)은 되는데 미디어가 붙지 않는다.
+- 원인: `network_mode: host` 라 LiveKit 이 Docker 브리지(pfplay 네트워크 포함)까지 보므로, 후보를 실제 NIC 하나로 좁혔다. TURN 릴레이 포트(기본 30000–40000)도 일부러 열지 않았다: 릴레이 상대가 같은 호스트의 SFU 라서다. LiveKit 을 다른 호스트로 떼어 내면 이 전제가 깨진다.
+- 피하는 법: VM 이 바뀌면 `ip -br link` 로 NIC 이름을 확인해 `includes` 를 고치고 `bash infra/scripts/livekit-smoke.sh` 로 UDP·TURN 을 다시 확인한다. SFU 와 TURN 을 다른 호스트로 나누면 릴레이 범위를 NSG 에 연다.
