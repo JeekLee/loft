@@ -1,23 +1,32 @@
 #!/usr/bin/env bash
 # Deploy main to production (https://loft.jeeklee.com) on the OCI VM `prod-app-01`. ADR-0008, M7.
-# Run from the main checkout (not a worktree), on a clean `main`:
-#   corepack pnpm run deploy        (or: bash infra/scripts/deploy.sh)
+#   corepack pnpm run deploy                    deploy main (from the main checkout, on a clean `main`)
+#   bash infra/scripts/deploy.sh --rollback SHA  run an earlier deployed tag again (no build, no ship)
+#   bash infra/scripts/deploy.sh --status        read-only: what runs, markers, rollback tags, last backup
 #
-# What it does: checks the checkout and infra/.env.prod -> git pull --ff-only -> builds loft-server:<sha> and
+# Deploy: checks the checkout and infra/.env.prod -> git pull --ff-only -> builds loft-server:<sha> and
 # loft-web:<sha> here (aarch64, same as the VM) -> ships them with `docker save | zstd | ssh … docker load` ->
 # copies the compose file, cloudflared config, backup scripts, systemd units, tunnel credentials and a VM-side
 # .env.prod to /opt/loft -> `docker compose -p loft up -d --no-build` on the VM -> waits for the server ->
 # smoke tests through an ssh port-forward -> prints commit, images and ps -> prunes old image tags (keeps 3).
 #
-# The cloudflared connector (`tunnel` profile) starts only when the VM has /opt/loft/state/tunnel-armed
-# (Ruling R2): two live connectors in front of two databases would split writes. This script never creates
-# that marker; the cutover runbook does. /opt/loft/state/livekit-enabled likewise adds `--profile livekit`.
+# Profiles come only from markers on the VM (Rulings R2, R10): `tunnel` (cloudflared) only with
+# /opt/loft/state/tunnel-armed, `livekit` only with /opt/loft/state/livekit-enabled. Services of a profile whose
+# marker is absent are stopped and removed. Two live connectors in front of two databases would split writes, so
+# this script never creates tunnel-armed; the cutover runbook does. COMPOSE_* keys are refused in the env file and
+# COMPOSE_PROFILES is cleared for every remote compose, so nothing else can turn a profile on.
+#
+# Rollback (Ruling R9): SHA must be listed in /opt/loft/state/deployed-tags (the last 3 deployed SHAs). It only
+# changes LOFT_IMAGE_TAG in the VM env and runs up/health/smoke. Flyway migrations are forward-only: if a newer
+# release changed the schema, the old server may not start; then restore a dump (docs/runbooks/db-backup-restore.md).
+# The next normal deploy goes back to main's SHA.
 #
 # Environment:
 #   LOFT_DEPLOY_HOST            ssh host (default prod-app-01; always an ssh alias, never an IP)
 #   LOFT_DEPLOY_ENV_FILE        local env file (default infra/.env.prod)
-#   LOFT_DEPLOY_ALLOW_WORKTREE  =1 for testing the pipeline from a worktree branch: skips only the
-#                               main-checkout/branch checks and `git pull`. All env and secret checks still run.
+#   LOFT_DEPLOY_ALLOW_WORKTREE  =1 for testing the pipeline from a worktree branch before the cutover: skips only
+#                               the main-checkout/branch checks and `git pull`; all env and secret checks still run,
+#                               and it refuses once the VM's tunnel is armed.
 set -euo pipefail
 
 die() {
@@ -29,11 +38,198 @@ note() { echo "deploy: $*"; }
 host="${LOFT_DEPLOY_HOST:-prod-app-01}"
 remote_dir=/opt/loft
 keep_tags=3
+# Optional profiles and their markers in $remote_dir/state.
+declare -A profile_marker=([tunnel]=tunnel-armed [livekit]=livekit-enabled)
+
+mode=deploy rollback_tag=""
+case "${1:-}" in
+  "") ;;
+  --rollback) mode=rollback; rollback_tag="${2:-}"; [ -n "$rollback_tag" ] || die "--rollback needs a SHA" ;;
+  --status) mode=status ;;
+  -h | --help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) die "unknown argument: $1 (see --help)" ;;
+esac
 
 root="$(git rev-parse --show-toplevel)" || die "not inside a git repository"
 cd "$root"
 
-if [ "${LOFT_DEPLOY_ALLOW_WORKTREE:-0}" = 1 ]; then
+ssh_opts=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15)
+# Remote commands are built here on purpose (paths and the tag are expanded locally).
+# shellcheck disable=SC2029
+remote() { ssh "${ssh_opts[@]}" "$host" "$@"; }
+# Every remote compose runs without COMPOSE_PROFILES: profiles come only from markers.
+compose="env -u COMPOSE_PROFILES docker compose -p loft -f $remote_dir/compose.prod.yml --env-file $remote_dir/.env.prod"
+
+archive="" forward_pid=""
+# shellcheck disable=SC2317 # called from the EXIT trap
+cleanup() {
+  [ -z "$archive" ] || rm -f "$archive"
+  [ -z "$forward_pid" ] || kill "$forward_pid" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+# Sets REPLY to 1 (marker present) or 0 (absent). Anything but test's 0/1 (ssh failure: 255) stops the deploy,
+# so a dropped connection never reads as "not armed" and takes the live tunnel down.
+marker() {
+  local rc=0
+  remote "test -e $remote_dir/state/$1" || rc=$?
+  case "$rc" in
+    0) REPLY=1 ;;
+    1) REPLY=0 ;;
+    *) die "cannot check $remote_dir/state/$1 on $host (exit $rc); stopping before compose" ;;
+  esac
+}
+
+# Fills `profiles` (compose args), `absent_profiles` and `armed` from the markers.
+read_markers() {
+  profiles=() absent_profiles=() armed=0
+  local p
+  for p in "${!profile_marker[@]}"; do
+    marker "${profile_marker[$p]}"
+    if [ "$REPLY" = 1 ]; then profiles+=(--profile "$p"); else absent_profiles+=("$p"); fi
+    [ "$p" != tunnel ] || armed="$REPLY"
+  done
+}
+
+refuse_compose_keys_on_vm() {
+  local keys
+  keys="$(remote "grep -oE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_[A-Z0-9_]*' $remote_dir/.env.prod || true" | sort -u | tr '\n' ' ')"
+  [ -z "$keys" ] || die "$host:$remote_dir/.env.prod sets $keys; profiles must come only from markers"
+}
+
+tunnel_banner() {
+  echo "deploy: ==========================================================================" >&2
+  echo "deploy: TUNNEL NOT ARMED: cloudflared was NOT started on $host." >&2
+  echo "deploy: $remote_dir/state/tunnel-armed does not exist, so https://loft.jeeklee.com is not served" >&2
+  echo "deploy: from this stack (Ruling R2: never two connectors in front of two databases). Only the" >&2
+  echo "deploy: cutover runbook creates that marker. Public smoke checks are skipped." >&2
+  echo "deploy: ==========================================================================" >&2
+}
+
+# up -d with the marker profiles, then stop services of the profiles whose marker is absent (R10).
+up_stack() {
+  note "starting on $host: docker compose -p loft ${profiles[*]} up -d --no-build"
+  remote "$compose ${profiles[*]} up -d --no-build --remove-orphans"
+  local p base only svc
+  base="$(remote "$compose config --services" | sort)"
+  for p in "${absent_profiles[@]}"; do
+    only="$(comm -13 <(echo "$base") <(remote "$compose --profile $p config --services" | sort))"
+    for svc in $only; do
+      if [ -n "$(remote "$compose --profile $p ps -q $svc")" ]; then
+        remote "$compose --profile $p rm -sf $svc"
+        note "stopped $svc: profile '$p' has no marker ($remote_dir/state/${profile_marker[$p]})"
+      fi
+    done
+  done
+  [ "$armed" = 1 ] || tunnel_banner
+}
+
+wait_healthy() {
+  note "waiting for server health..."
+  local server_id status=starting
+  server_id="$(remote "$compose ps -q server")"
+  [ -n "$server_id" ] || die "server container not found on $host"
+  for _ in $(seq 1 60); do
+    status="$(remote docker inspect -f '{{.State.Health.Status}}' "$server_id")"
+    case "$status" in
+      healthy) break ;;
+      unhealthy) remote "$compose logs --tail 100 server" >&2; die "server is unhealthy" ;;
+    esac
+    sleep 5
+  done
+  [ "$status" = "healthy" ] || { remote "$compose logs --tail 100 server" >&2; die "server not healthy after 5 minutes"; }
+  note "server healthy"
+}
+
+# smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
+# when the tunnel is armed.
+smoke() {
+  local tag="$1" what="$2" port ws_origin
+  port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+  ssh "${ssh_opts[@]}" -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$port:127.0.0.1:8088" "$host" &
+  forward_pid=$!
+  for _ in $(seq 1 30); do
+    curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/" && break
+    sleep 1
+  done
+  note "smoke test via ssh forward 127.0.0.1:$port -> $host:127.0.0.1:8088..."
+  ws_origin="$(remote "sed -n 's/^LOFT_WS_ALLOWED_ORIGINS=//p' $remote_dir/.env.prod" | tail -n 1 | cut -d, -f1)"
+  bash infra/scripts/smoke.sh "http://127.0.0.1:$port" "${ws_origin:-https://loft.jeeklee.com}" \
+    || die "smoke test failed ($what is running on $host; check it or roll back)"
+  kill "$forward_pid" 2>/dev/null || true
+  forward_pid=""
+  # The smoke cannot open /ws without a session; prove the deployed web image (the same image, built here) still
+  # proxies the WebSocket upgrade and the forwarding headers against a throwaway upstream.
+  if docker image inspect "loft-web:$tag" >/dev/null 2>&1; then
+    bash infra/scripts/check-forwarded-headers.sh "loft-web:$tag" \
+      || die "web image check failed ($what is running on $host; check it or roll back)"
+  else
+    note "loft-web:$tag is not on this host; check-forwarded-headers skipped (it ran when $tag was deployed)"
+  fi
+  if [ "$armed" = 1 ]; then
+    note "public smoke test..."
+    bash infra/scripts/smoke.sh https://loft.jeeklee.com \
+      || die "public smoke test failed ($what is running on $host; check it or roll back)"
+  fi
+}
+
+report() {
+  remote "$compose ${profiles[*]} images"
+  remote "$compose ${profiles[*]} ps"
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+if [ "$mode" = status ]; then
+  remote bash -s <<EOF
+set -uo pipefail
+echo "== $host:$remote_dir"
+echo "running tag: \$(sed -n 's/^LOFT_IMAGE_TAG=//p' $remote_dir/.env.prod 2>/dev/null)"
+echo "rollback tags (oldest first): \$(tr '\n' ' ' <$remote_dir/state/deployed-tags 2>/dev/null)"
+for m in tunnel-armed livekit-enabled; do
+  if [ -e $remote_dir/state/\$m ]; then echo "marker \$m: SET"; else echo "marker \$m: absent"; fi
+done
+echo "== containers (project loft)"
+docker ps -a --filter label=com.docker.compose.project=loft --format '{{.Names}}  {{.Image}}  {{.Status}}'
+echo "== backup"
+systemctl list-timers loft-db-backup.timer --no-pager | head -n 2
+systemctl show loft-db-backup.service -p Result -p ExecMainStatus -p ExecMainExitTimestamp --no-pager
+journalctl -u loft-db-backup.service -n 50 -o short-iso --no-pager | grep -E 'backup-db:|Failed' | tail -n 3
+echo "newest objects in loft-backups-prod:"
+docker run --rm ghcr.io/oracle/oci-cli:20261021@sha256:36e59064541e0caefc5ede31f487868e103a2937a03f49aa6bc2b114ac29074c \
+  os object list --auth instance_principal --region ap-chuncheon-1 --namespace ax4yxkqaarae \
+  --bucket-name loft-backups-prod --prefix postgres/loft- --all --fields name,size \
+  --query 'data[].[name, size]' --output table 2>&1 | tail -n 5
+EOF
+  exit 0
+fi
+
+if [ "$mode" = rollback ]; then
+  [[ "$rollback_tag" =~ ^[0-9a-f]{7,40}$ ]] || die "not a commit SHA: $rollback_tag"
+  tags="$(remote "cat $remote_dir/state/deployed-tags")" || die "cannot read $host:$remote_dir/state/deployed-tags"
+  grep -qx "$rollback_tag" <<<"$tags" \
+    || die "$rollback_tag is not a deployed tag on $host (deployed-tags: $(echo "$tags" | tr '\n' ' '))"
+  for image in "loft-server:$rollback_tag" "loft-web:$rollback_tag"; do
+    remote docker image inspect "$image" >/dev/null 2>&1 || die "$image is not on $host"
+  done
+  refuse_compose_keys_on_vm
+  read_markers
+  current="$(remote "sed -n 's/^LOFT_IMAGE_TAG=//p' $remote_dir/.env.prod" | tail -n 1)"
+  note "ROLLBACK on $host: $current -> $rollback_tag (no build, no ship). Flyway is forward-only: if $current" \
+    "migrated the schema, $rollback_tag may not start; then restore a dump (docs/runbooks/db-backup-restore.md)."
+  # Only LOFT_IMAGE_TAG changes; values are never printed.
+  remote "set -e; umask 077; f=$remote_dir/.env.prod; { grep -v '^LOFT_IMAGE_TAG=' \$f; echo LOFT_IMAGE_TAG=$rollback_tag; } >\$f.tmp && chmod 0600 \$f.tmp && mv -f \$f.tmp \$f"
+  up_stack
+  wait_healthy
+  smoke "$rollback_tag" "rolled-back $rollback_tag"
+  report
+  note "rolled back to $rollback_tag. The next normal deploy runs main's SHA again."
+  exit 0
+fi
+
+# --- deploy ---------------------------------------------------------------------------------------------------
+testing=0
+[ "${LOFT_DEPLOY_ALLOW_WORKTREE:-0}" = 1 ] && testing=1
+if [ "$testing" = 1 ]; then
   echo "deploy: ########################################################################" >&2
   echo "deploy: # TESTING MODE (LOFT_DEPLOY_ALLOW_WORKTREE=1): deploying $(git rev-parse --abbrev-ref HEAD)" >&2
   echo "deploy: # from $root without the main-checkout/branch checks and without git pull." >&2
@@ -51,6 +247,10 @@ fi
 env_file="${LOFT_DEPLOY_ENV_FILE:-infra/.env.prod}"
 [ -f "$env_file" ] || die "$env_file not found: cp infra/.env.prod.example infra/.env.prod and fill it in"
 env_value() { sed -n "s/^$1=//p" "$env_file" | tail -n 1; }
+
+# Compose reads COMPOSE_* (e.g. COMPOSE_PROFILES=tunnel) from --env-file; that would bypass the markers (R2).
+compose_keys="$(grep -oE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_[A-Z0-9_]*' "$env_file" | sort -u | tr '\n' ' ' || true)"
+[ -z "$compose_keys" ] || die "$env_file sets $compose_keys; remove them (profiles come only from the VM markers)"
 
 for key in LOFT_DB_USER LOFT_DB_PASSWORD LOFT_WS_ALLOWED_ORIGINS; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file"
@@ -74,15 +274,13 @@ placeholders="$(grep -E '^[A-Z0-9_]+=.*change-me' "$env_file" | cut -d= -f1 | so
 [ "$(uname -m)" = aarch64 ] || die "this host is $(uname -m); images must be built on aarch64 (the VM's arch)"
 command -v zstd >/dev/null || die "zstd is not installed here"
 
-ssh_opts=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15)
-# Remote commands are built here on purpose (paths and the tag are expanded locally).
-# shellcheck disable=SC2029
-remote() { ssh "${ssh_opts[@]}" "$host" "$@"; }
-
 remote_arch="$(remote uname -m)" || die "cannot ssh to $host"
 [ "$remote_arch" = aarch64 ] || die "$host is $remote_arch, not aarch64"
 
-if [ "${LOFT_DEPLOY_ALLOW_WORKTREE:-0}" != 1 ]; then
+if [ "$testing" = 1 ]; then
+  marker tunnel-armed
+  [ "$REPLY" = 0 ] || die "testing mode refused: $host:$remote_dir/state/tunnel-armed exists (the VM is public prod)"
+else
   git pull --ff-only
 fi
 
@@ -92,7 +290,7 @@ images=("loft-server:$commit" "loft-web:$commit")
 
 # --- Build here (never on the shared VM) ---
 note "building ${images[*]}..."
-docker compose -p loft-build -f infra/compose.prod.yml --env-file "$env_file" build server web
+env -u COMPOSE_PROFILES docker compose -p loft-build -f infra/compose.prod.yml --env-file "$env_file" build server web
 
 # --- Prepare /opt/loft on the VM ---
 remote_uid="$(remote id -u)"
@@ -114,13 +312,14 @@ for image in "${images[@]}"; do
     note "$image already on $host, not shipping"
     continue
   fi
-  archive="$(mktemp --suffix .tar.zst)"
+  archive="$(mktemp --suffix .tar.zst)" # also removed by the EXIT trap
   start=$SECONDS
   docker save "$image" | zstd -q -T0 -3 -f -o "$archive"
-  remote 'zstd -q -d | docker load -q' <"$archive" >/dev/null || { rm -f "$archive"; die "shipping $image failed"; }
+  remote 'zstd -q -d | docker load -q' <"$archive" >/dev/null || die "shipping $image failed"
   note "shipped $image: $(numfmt --to=iec "$(docker image inspect -f '{{.Size}}' "$image")") image," \
     "$(numfmt --to=iec "$(stat -c %s "$archive")") zstd over ssh, $((SECONDS - start))s"
   rm -f "$archive"
+  archive=""
   remote docker image inspect "$image" >/dev/null || die "$image did not arrive on $host"
 done
 
@@ -161,73 +360,15 @@ done
 sudo systemctl enable --now loft-db-backup.timer >/dev/null
 EOF
 
-# --- Up ---
-armed=0
-remote "test -e $remote_dir/state/tunnel-armed" && armed=1
-profiles=()
-[ "$armed" = 1 ] && profiles+=(--profile tunnel)
-remote "test -e $remote_dir/state/livekit-enabled" && profiles+=(--profile livekit)
-compose="docker compose -p loft -f $remote_dir/compose.prod.yml --env-file $remote_dir/.env.prod"
-
-note "starting on $host: $compose ${profiles[*]} up -d --no-build"
-remote "$compose ${profiles[*]} up -d --no-build --remove-orphans"
-if [ "$armed" != 1 ]; then
-  if [ -n "$(remote "$compose --profile tunnel ps -q cloudflared")" ]; then
-    remote "$compose --profile tunnel rm -sf cloudflared"
-    note "stopped a cloudflared container that was running without the tunnel-armed marker"
-  fi
-  echo "deploy: ==========================================================================" >&2
-  echo "deploy: TUNNEL NOT ARMED: cloudflared was NOT started on $host." >&2
-  echo "deploy: $remote_dir/state/tunnel-armed does not exist, so https://loft.jeeklee.com is not served" >&2
-  echo "deploy: from this stack (Ruling R2: never two connectors in front of two databases). Only the" >&2
-  echo "deploy: cutover runbook creates that marker. Public smoke checks are skipped." >&2
-  echo "deploy: ==========================================================================" >&2
-fi
-
-note "waiting for server health..."
-server_id="$(remote "$compose ps -q server")"
-[ -n "$server_id" ] || die "server container not found on $host"
-status=starting
-for _ in $(seq 1 60); do
-  status="$(remote docker inspect -f '{{.State.Health.Status}}' "$server_id")"
-  case "$status" in
-    healthy) break ;;
-    unhealthy) remote "$compose logs --tail 100 server" >&2; die "server is unhealthy" ;;
-  esac
-  sleep 5
-done
-[ "$status" = "healthy" ] || { remote "$compose logs --tail 100 server" >&2; die "server not healthy after 5 minutes"; }
-note "server healthy"
-
-# --- Smoke through an ssh port-forward to the VM's 127.0.0.1:8088 ---
-port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-ssh "${ssh_opts[@]}" -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$port:127.0.0.1:8088" "$host" &
-forward_pid=$!
-trap 'kill "$forward_pid" 2>/dev/null || true' EXIT
-for _ in $(seq 1 30); do
-  curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/" && break
-  sleep 1
-done
-note "smoke test via ssh forward 127.0.0.1:$port -> $host:127.0.0.1:8088..."
-ws_origin="$(env_value LOFT_WS_ALLOWED_ORIGINS | cut -d, -f1)"
-bash infra/scripts/smoke.sh "http://127.0.0.1:$port" "${ws_origin:-https://loft.jeeklee.com}" \
-  || die "smoke test failed (the new version is running on $host; check it or roll back)"
-kill "$forward_pid" 2>/dev/null || true
-trap - EXIT
-# The smoke cannot open /ws without a session; prove the deployed web image (the same image, built here) still
-# proxies the WebSocket upgrade and the forwarding headers against a throwaway upstream.
-bash infra/scripts/check-forwarded-headers.sh "loft-web:$commit" \
-  || die "web image check failed (the new version is running on $host; check it or roll back)"
-if [ "$armed" = 1 ]; then
-  note "public smoke test..."
-  bash infra/scripts/smoke.sh https://loft.jeeklee.com \
-    || die "public smoke test failed (the new version is running on $host; check it or roll back)"
-fi
+# --- Up, health, smoke ---
+read_markers
+up_stack
+wait_healthy
+smoke "$commit" "the new version"
 
 # --- Report ---
 note "commit $commit ($(git log -1 --format=%s))"
-remote "$compose ${profiles[*]} images"
-remote "$compose ${profiles[*]} ps"
+report
 
 # --- Keep the last $keep_tags deployed SHAs for rollback; prune older loft-server/loft-web tags only ---
 remote bash -s <<EOF

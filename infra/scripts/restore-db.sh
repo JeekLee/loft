@@ -82,7 +82,7 @@ zstd -q -t "$file" || die "$file does not verify (zstd -t)"
 if [ "$target" = throwaway ]; then
   name="loft-restore-$(date -u +%Y%m%dT%H%M%SZ)"
   docker run -d --name "$name" --network none -e POSTGRES_USER=loft -e POSTGRES_DB=loft \
-    -e POSTGRES_PASSWORD="$(head -c 18 /dev/urandom | base64)" "$pg_image" >/dev/null
+    -e POSTGRES_HOST_AUTH_METHOD=trust "$pg_image" >/dev/null
   [ "$keep" = 1 ] || cleanup_container="$name"
   container="$name"
   for _ in $(seq 1 60); do
