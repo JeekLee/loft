@@ -5,7 +5,8 @@
     "owner": "JeekLee's"
   },
   "common": {
-    "close": "닫기"
+    "close": "닫기",
+    "dismiss": "알림 닫기"
   },
   "home": {
     "openSettings": "설정 열기: {{display}}",
@@ -88,6 +89,29 @@
     },
     "studio": {
       "heading": "작업실"
+    },
+    "mic": {
+      "heading": "마이크",
+      "device": "입력 장치",
+      "default": "기본 장치",
+      "unnamed": "마이크 {{number}}",
+      "labelsHint": "기기 이름은 마이크 권한을 허용한 뒤에 보여요.",
+      "grant": "권한 허용",
+      "granting": "권한을 묻는 중…",
+      "denied": "마이크 권한이 거부됐어요. 브라우저 주소창의 마이크 권한을 허용해 주세요.",
+      "unavailable": "이 브라우저에서는 마이크를 쓸 수 없어요."
+    },
+    "blocks": {
+      "heading": "차단 목록",
+      "description": "차단한 사람과는 서로 목소리·말풍선·이모지가 오가지 않아요. 맵에서 모습은 보여요.",
+      "empty": "차단한 사람이 없어요.",
+      "loading": "차단 목록을 불러오는 중이에요.",
+      "loadFailed": "차단 목록을 불러오지 못했어요.",
+      "retry": "다시 불러오기",
+      "unblock": "해제",
+      "unblockLabel": "{{display}} 차단 해제",
+      "deleted": "탈퇴한 사용자",
+      "list": "차단한 사람"
     }
   },
   "logout": {
@@ -157,7 +181,22 @@
       "self": "나",
       "empty": "이 층에는 아직 아무도 없어요.",
       "listLabelStudio": "이 작업실에 있는 사람",
-      "emptyStudio": "이 작업실에는 아직 아무도 없어요."
+      "emptyStudio": "이 작업실에는 아직 아무도 없어요.",
+      "mic": {
+        "off": "마이크 꺼짐",
+        "on": "마이크 켜짐",
+        "speaking": "말하는 중"
+      },
+      "blocked": "차단됨",
+      "menu": {
+        "open": "{{name}} 메뉴",
+        "label": "{{name}} 에게 할 수 있는 일",
+        "mute": "음소거",
+        "unmute": "음소거 해제",
+        "block": "차단",
+        "unblock": "차단 해제",
+        "report": "신고"
+      }
     },
     "bubble": {
       "open": "말하기",
@@ -451,5 +490,55 @@
       "reason": "사유 {{reason}}",
       "more": "더 보기"
     }
+  },
+  "voice": {
+    "mic": {
+      "label": "마이크",
+      "shortcut": "M",
+      "state": {
+        "off": "마이크 꺼짐 · M 으로 켜기",
+        "on": "마이크 켜짐 · M 으로 끄기",
+        "speaking": "말하는 중 · M 으로 끄기",
+        "pending": "마이크를 켜는 중이에요",
+        "denied": "마이크 권한이 없어요. 브라우저 주소창의 마이크 권한을 허용해 주세요.",
+        "unavailable": "이 기기에서는 마이크를 쓸 수 없어요.",
+        "connecting": "음성에 연결하는 중이에요",
+        "voiceUnavailable": "지금은 음성을 쓸 수 없어요"
+      },
+      "toast": {
+        "denied": "마이크 권한이 없어요. 브라우저 주소창의 마이크 권한을 허용해 주세요.",
+        "unavailable": "쓸 수 있는 마이크가 없어요.",
+        "error": "마이크를 켜지 못했어요. 다시 시도해 주세요."
+      }
+    },
+    "startAudio": "소리 켜기"
+  },
+  "moderation": {
+    "error": {
+      "tooMany": "잠시 후 다시 시도해 주세요.",
+      "gone": "그 사람을 찾을 수 없어요. 이미 탈퇴했을 수 있어요.",
+      "blockLimit": "최대 200명까지 차단할 수 있어요.",
+      "generic": "요청을 처리하지 못했어요. 다시 시도해 주세요."
+    }
+  },
+  "report": {
+    "title": "{{name}} 신고",
+    "reason": "신고 사유",
+    "reasons": {
+      "HARASSMENT": "괴롭힘·욕설",
+      "SEXUAL": "성적인 내용",
+      "SPAM": "스팸·광고",
+      "OTHER": "기타"
+    },
+    "detail": "설명 (선택)",
+    "detailRequired": "설명 (필수)",
+    "placeholder": "무슨 일이 있었는지 적어 주세요.",
+    "counter": "{{count}}/{{max}}",
+    "needDetail": "기타를 고르면 설명을 적어 주세요.",
+    "needReason": "신고 사유를 골라 주세요.",
+    "submit": "신고하기",
+    "pending": "보내는 중…",
+    "cancel": "취소",
+    "done": "신고했어요. 운영자가 확인할게요"
   }
 }

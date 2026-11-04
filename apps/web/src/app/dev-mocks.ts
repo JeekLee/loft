@@ -1,7 +1,14 @@
 import { setupWorker } from "msw/browser";
 
 import { loadAvatarManifest } from "@/entities/avatar";
-import { createIdentityMock, createStudioMock, createVoiceTokenMock, mockViewers, worldWsHandler } from "@/shared/api/mocks";
+import {
+  createIdentityMock,
+  createModerationMock,
+  createStudioMock,
+  createVoiceTokenMock,
+  mockViewers,
+  worldWsHandler,
+} from "@/shared/api/mocks";
 
 /** Walkable hall-1f cells (maps/conformance/hall-1f.walk.json) where extra bots start. */
 const HALL_START_CELLS = [
@@ -38,7 +45,7 @@ async function extraBots(count: number) {
  * world (a few people walking, talking and emoting; the elevator goes to floor 2) and the studio REST API
  * (M4 S3 contract, two pending applications; `?admin=1` signs in as an ADMIN to try `/admin`, approving
  * your own application gives you a studio and a notice) and `POST /api/voice/token` with 404 (voice
- * unavailable: there is no LiveKit to connect to). Loaded only through
+ * unavailable: there is no LiveKit to connect to) and the block list / reports (M3 V3, in memory). Loaded only through
  * the `__LOFT_DEV_MOCKS__` branch in `main.tsx`, which a build removes; the service worker
  * script is served by the dev server only (vite.config.ts), never from `public/`.
  */
@@ -58,6 +65,7 @@ export async function startDevMocks(): Promise<void> {
     ...studio.handlers,
     // No LiveKit behind the mocks: the token endpoint answers 404, so voice stays "unavailable" (M3 V6).
     ...createVoiceTokenMock({ unavailable: true }).handlers,
+    ...createModerationMock({ selfUserId: viewer.id }).handlers,
     worldWsHandler({
       self: { userId: viewer.id, displayName: nickname?.name ?? "", tag: nickname?.tag ?? "" },
       ...(botCount > 0 ? { bots: await extraBots(Math.min(botCount, 200)) } : {}),
