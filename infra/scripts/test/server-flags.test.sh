@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Tests infra/scripts/lib/server-flags.sh against the exact ssh argv it builds (re-review N1).
+# A fake `ssh` does what sshd does: it joins the command words with spaces and runs them with `sh -c`. A fake `docker`
+# accepts only `docker inspect --format '{{json .Config.Env}}' <id>` as separate words, so a template split by the
+# remote shell fails like the real docker ("unclosed action").
+#   bash infra/scripts/test/server-flags.test.sh
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin"
+
+cat >"$work/bin/ssh" <<'FAKE'
+#!/usr/bin/env bash
+# Fake ssh: skip options, take the host, run the rest as a remote shell would.
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o | -L | -p | -i) shift 2 ;;
+    -N | -T | -q) shift ;;
+    *) break ;;
+  esac
+done
+host="$1"; shift
+[ "$host" = fake-vm ] || { echo "fake ssh: unexpected host $host" >&2; exit 255; }
+exec sh -c "$*"
+FAKE
+
+cat >"$work/bin/docker" <<'FAKE'
+#!/usr/bin/env bash
+# Fake docker: inspect with the exact template, otherwise fail like the real template parser.
+if [ "$#" = 4 ] && [ "$1" = inspect ] && [ "$2" = --format ] && [ "$3" = '{{json .Config.Env}}' ]; then
+  [ "$4" = "$FAKE_CONTAINER" ] || { echo "Error: No such object: $4" >&2; exit 1; }
+  printf '%s\n' "$FAKE_ENV_JSON"
+  exit 0
+fi
+echo "template parsing error: template: :1: unclosed action (argv: $*)" >&2
+exit 64
+FAKE
+chmod +x "$work/bin/ssh" "$work/bin/docker"
+export PATH="$work/bin:$PATH"
+export FAKE_CONTAINER=0123abcdef
+
+# shellcheck source=SCRIPTDIR/../lib/server-flags.sh
+. "$here/../lib/server-flags.sh"
+# shellcheck disable=SC2034 # read by the sourced functions
+ssh_opts=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15)
+
+failures=0
+check() { # check NAME EXPECTED_STATUS EXPECTED_OUTPUT_REGEX -- command...
+  local name="$1" want="$2" pattern="$3" out status
+  shift 4
+  set +e
+  out="$("$@" 2>&1)"
+  status=$?
+  set -e
+  if [ "$status" = "$want" ] && grep -Eq -- "$pattern" <<<"$out"; then echo "ok   $name"
+  else echo "FAIL $name (status $status, want $want): $out" >&2; failures=$((failures + 1)); fi
+}
+
+# The fake is strict: the pre-fix argv (template as separate ssh words) fails exactly like production would.
+check "the fake reproduces N1 for the old argv" 64 "unclosed action" -- \
+  ssh "${ssh_opts[@]}" fake-vm docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$FAKE_CONTAINER"
+
+export FAKE_ENV_JSON='["PATH=/usr/bin","LOFT_FEATURES_STUDIOS=true","LOFT_FEATURES_VOICE=false","LOFT_DB_PASSWORD=x y"]'
+check "reads the env through ssh as KEY=VALUE lines" 0 "^LOFT_FEATURES_STUDIOS=true$" -- read_server_env fake-vm "$FAKE_CONTAINER"
+check "values with spaces survive" 0 "^LOFT_DB_PASSWORD=x y$" -- read_server_env fake-vm "$FAKE_CONTAINER"
+check "studios on: prints both flags, status 0" 0 "server LOFT_FEATURES_VOICE=false" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+
+export FAKE_ENV_JSON='["LOFT_FEATURES_VOICE=false"]'
+check "studios unset = the default (on)" 0 "server LOFT_FEATURES_STUDIOS=unset" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIOS=False","LOFT_FEATURES_VOICE=false"]'
+check "studios false: status 2 (the deploy fails)" 2 "studios off" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIOS=yes"]'
+check "studios invalid: status 2" 2 "studios off" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+
+check "an unreadable env is only a warning (status 1)" 1 "WARNING: could not read" -- server_flags_report fake-vm ffff0000
+check "no container id is only a warning (status 1)" 1 "WARNING: could not read" -- server_flags_report fake-vm ""
+
+check "studios_state quoted TRUE" 0 "^on$" -- studios_state '"TRUE"'
+check "studios_state 'false'" 0 "^off$" -- studios_state "'false'"
+
+if [ "$failures" -gt 0 ]; then
+  echo "server-flags: $failures check(s) failed" >&2
+  exit 1
+fi
+echo "server-flags: all checks passed"

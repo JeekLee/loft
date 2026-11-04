@@ -146,10 +146,10 @@ else fail "GET /api/me/studio anonymous -> $studio (want 401 COM-401)"; fi
 # .env.production, which .dockerignore drops); the admin route ships in the same chunk. Voice is reported, not judged.
 if [ -n "$asset" ]; then
   entry="$(curl -s --max-time 10 "$base$asset")"
-  grep -Eq 'VITE_FEATURE_STUDIOS:[`"'"'"']true[`"'"'"']' <<<"$entry" \
-    && pass "$asset is built with VITE_FEATURE_STUDIOS=true" || fail "$asset is built with studios off (want VITE_FEATURE_STUDIOS=true)"
-  grep -q '/api/admin/studio-applications' <<<"$entry" \
-    && pass "$asset has the admin studio screens" || fail "$asset lacks the admin studio screens"
+  if grep -Eq 'VITE_FEATURE_STUDIOS:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_STUDIOS=true"
+  else fail "$asset is built with studios off (want VITE_FEATURE_STUDIOS=true)"; fi
+  if grep -q '/api/admin/studio-applications' <<<"$entry"; then pass "$asset has the admin studio screens"
+  else fail "$asset lacks the admin studio screens"; fi
   if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "web voice flag: on"; else pass "web voice flag: off"; fi
 fi
 

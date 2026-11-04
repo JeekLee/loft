@@ -54,6 +54,8 @@ esac
 
 root="$(git rev-parse --show-toplevel)" || die "not inside a git repository"
 cd "$root"
+# shellcheck source=SCRIPTDIR/lib/server-flags.sh
+. infra/scripts/lib/server-flags.sh
 
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15)
 # Remote commands are built here on purpose (paths and the tag are expanded locally).
@@ -164,18 +166,14 @@ wait_stack_healthy() {
 }
 
 # Prints the running server's feature flags (compose always passes them; application.yml binds the same names). The
-# smoke cannot see them without a session (the security chain answers before routing). Studios off is a deliberate
-# escape hatch (LOFT_FEATURES_STUDIOS=false in .env.prod), so it is reported loudly, not refused.
+# smoke cannot see them without a session (the security chain answers before routing). Reading them is cosmetic: a
+# failure is only a warning (re-review N1). Studios resolving off fails the deploy (M4 shipped them; the env file was
+# already checked before shipping, so this only catches a VM that differs). Tested: infra/scripts/test/server-flags.test.sh.
 server_flags() {
-  local id env flag value
-  id="$(remote "$compose ${profiles[*]} ps -q server")"
-  env="$(remote docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id")" || die "cannot read the server env on $host"
-  for flag in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE; do
-    value="$(sed -n "s/^$flag=//p" <<<"$env" | tail -n 1)"
-    note "server $flag=${value:-unset}"
-  done
-  [ "$(sed -n 's/^LOFT_FEATURES_STUDIOS=//p' <<<"$env" | tail -n 1)" = true ] \
-    || echo "deploy: WARNING: studios are OFF on the server (LOFT_FEATURES_STUDIOS in $remote_dir/.env.prod) while the web build has them on" >&2
+  local id status=0
+  id="$(remote "$compose ${profiles[*]} ps -q server" 2>/dev/null)" || id=""
+  server_flags_report "$host" "$id" || status=$?
+  [ "$status" != 2 ] || die "studios are off on the server; LOFT_FEATURES_STUDIOS must be true or unset (check $remote_dir/.env.prod)"
 }
 
 # smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
@@ -331,6 +329,10 @@ for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
 done
 # An explicit flag must be true/false: Spring turns voice on only for `true` (case-insensitive), so a typo would
 # silently leave it off. Compose strips surrounding quotes, so accept them here too.
+# M4 studios: on by default (compose.prod.yml, application.yml) and in the web image. A false here would ship a server
+# with studios off behind a web build that shows them, so it is refused before anything is built or shipped.
+[ "$(studios_state "$(env_value LOFT_FEATURES_STUDIOS)")" = on ] \
+  || die "LOFT_FEATURES_STUDIOS in $env_file must be true or unset (studios shipped in M4; the web image has them on)"
 voice_flag="$(env_value LOFT_FEATURES_VOICE | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" | tr '[:upper:]' '[:lower:]')"
 case "$voice_flag" in
   "" | true | false) ;;

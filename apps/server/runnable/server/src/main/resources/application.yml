@@ -84,10 +84,10 @@ loft:
     # /api/reports, /api/admin/reports and /api/voice/token (404 while off) and every LiveKit call. dev and e2e turn
     # it on. HTTP rate limits are not gated.
     voice: ${LOFT_FEATURES_VOICE:false}
-    # M4 studios and allocation (ruling R18): on since M4 shipped (final fix wave); LOFT_FEATURES_STUDIOS=false turns
-    # it off again without a rebuild. Gates the studio-api endpoints (not mapped while off: 404; /api/admin/** still
-    # checks the admin role first), studio entry, live studio notices and the FloorsChanged hint on the socket (M4 S5).
-    # The web build has its own VITE_FEATURE_STUDIOS (apps/web/Dockerfile).
+    # M4 studios and allocation (ruling R18): on since M4 shipped (final fix wave). LOFT_FEATURES_STUDIOS overrides it
+    # outside production; deploy.sh refuses false (the web image has studios on at build time, VITE_FEATURE_STUDIOS in
+    # apps/web/Dockerfile). Gates the studio-api endpoints (not mapped while off: 404; /api/admin/** still checks the
+    # admin role first), studio entry, live studio notices and the FloorsChanged hint on the socket (M4 S5).
     studios: ${LOFT_FEATURES_STUDIOS:true}
   realtime:
     # Cross-origin WebSocket handshakes to accept (comma-separated). Same-origin is always allowed.

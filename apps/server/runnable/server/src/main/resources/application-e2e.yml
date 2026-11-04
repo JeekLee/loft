@@ -20,7 +20,7 @@ loft:
   features:
     # M3 voice and safety endpoints (ruling R17).
     voice: true
-    # M4 studios (production keeps it off, application.yml).
+    # M4 studios (on in production too since the M4 final fix wave, application.yml).
     studios: true
   voice:
     livekit:
