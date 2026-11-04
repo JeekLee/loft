@@ -10,6 +10,7 @@ import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.socket.BinaryMessage;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.BinaryWebSocketHandler;
@@ -17,13 +18,26 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
 /**
  * Decodes {@code loft.v1.ClientMessage} binary frames. A frame that cannot be decoded, has no body,
  * or is a text frame gets {@code Error{code="COM-400"}} with {@code seq = 0}; the connection stays
- * open. In M0 only {@code Ping} is handled; M2 hands decoded commands to the world actor.
+ * open. In M0 only {@code Ping} is handled; M2 hands decoded commands to the world actor. Every session is bound to
+ * an onboarded account at the handshake ({@link RealtimeSessionAttributes}) and tracked in {@link
+ * RealtimeConnections} while open.
  */
 @Slf4j
 @RequiredArgsConstructor
 public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
 
     private final Clock clock;
+    private final RealtimeConnections connections;
+
+    @Override
+    public void afterConnectionEstablished(WebSocketSession session) {
+        connections.add(session);
+    }
+
+    @Override
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        connections.remove(session);
+    }
 
     @Override
     protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) throws IOException {
