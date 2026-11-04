@@ -486,7 +486,7 @@
      "type": "",
      "visible": true,
      "x": 0,
-     "y": 160,
+     "y": 192,
      "width": 32,
      "height": 32,
      "gid": 75
@@ -498,7 +498,7 @@
      "type": "",
      "visible": true,
      "x": 32,
-     "y": 160,
+     "y": 192,
      "width": 32,
      "height": 32,
      "gid": 74
@@ -510,7 +510,7 @@
      "type": "",
      "visible": true,
      "x": 64,
-     "y": 160,
+     "y": 192,
      "width": 32,
      "height": 32,
      "gid": 76
@@ -565,27 +565,27 @@
     },
     {
      "id": 31,
-     "name": "record-crate",
-     "rotation": 0,
-     "type": "",
-     "visible": true,
-     "x": 32,
-     "y": 224,
-     "width": 32,
-     "height": 32,
-     "gid": 78
-    },
-    {
-     "id": 32,
      "name": "booth-sofa",
      "rotation": 0,
      "type": "",
      "visible": true,
-     "x": 224,
+     "x": 192,
      "y": 224,
      "width": 96,
      "height": 64,
      "gid": 72
+    },
+    {
+     "id": 32,
+     "name": "record-crate",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 288,
+     "y": 224,
+     "width": 32,
+     "height": 32,
+     "gid": 78
     },
     {
      "id": 33,
@@ -674,7 +674,7 @@
      "type": "collision",
      "visible": true,
      "x": 0,
-     "y": 128,
+     "y": 160,
      "width": 96,
      "height": 32
     },
@@ -702,39 +702,28 @@
     },
     {
      "id": 42,
-     "name": "record crate",
-     "rotation": 0,
-     "type": "collision",
-     "visible": true,
-     "x": 32,
-     "y": 192,
-     "width": 32,
-     "height": 32
-    },
-    {
-     "id": 43,
      "name": "booth sofa",
      "rotation": 0,
      "type": "collision",
      "visible": true,
-     "x": 224,
+     "x": 192,
      "y": 192,
      "width": 96,
      "height": 32
     },
     {
-     "id": 44,
-     "name": "record crate",
+     "id": 43,
+     "name": "record crates",
      "rotation": 0,
      "type": "collision",
      "visible": true,
-     "x": 320,
+     "x": 288,
      "y": 192,
-     "width": 32,
+     "width": 64,
      "height": 32
     },
     {
-     "id": 45,
+     "id": 44,
      "name": "plant",
      "rotation": 0,
      "type": "collision",
@@ -757,7 +746,7 @@
    "name": "spawn",
    "objects": [
     {
-     "id": 46,
+     "id": 45,
      "name": "",
      "rotation": 0,
      "type": "spawn",
@@ -780,7 +769,7 @@
    "name": "door",
    "objects": [
     {
-     "id": 47,
+     "id": 46,
      "name": "elevator",
      "rotation": 0,
      "type": "door",
@@ -798,7 +787,7 @@
      ]
     },
     {
-     "id": 48,
+     "id": 47,
      "name": "public-studio:1",
      "rotation": 0,
      "type": "door",
@@ -816,7 +805,7 @@
      ]
     },
     {
-     "id": 49,
+     "id": 48,
      "name": "public-studio:2",
      "rotation": 0,
      "type": "door",
@@ -846,7 +835,7 @@
    "name": "elevator",
    "objects": [
     {
-     "id": 50,
+     "id": 49,
      "name": "",
      "rotation": 0,
      "type": "elevator",
@@ -869,7 +858,7 @@
    "name": "board",
    "objects": [
     {
-     "id": 51,
+     "id": 50,
      "name": "",
      "rotation": 0,
      "type": "board",
@@ -892,7 +881,7 @@
    "name": "nowPlaying",
    "objects": [
     {
-     "id": 52,
+     "id": 51,
      "name": "",
      "rotation": 0,
      "type": "nowPlaying",
@@ -915,7 +904,7 @@
    "name": "seat",
    "objects": [
     {
-     "id": 53,
+     "id": 52,
      "name": "",
      "rotation": 0,
      "type": "seat",
@@ -939,7 +928,7 @@
      ]
     },
     {
-     "id": 54,
+     "id": 53,
      "name": "",
      "rotation": 0,
      "type": "seat",
@@ -963,7 +952,7 @@
      ]
     },
     {
-     "id": 55,
+     "id": 54,
      "name": "",
      "rotation": 0,
      "type": "seat",
@@ -987,7 +976,7 @@
      ]
     },
     {
-     "id": 56,
+     "id": 55,
      "name": "",
      "rotation": 0,
      "type": "seat",
@@ -1011,7 +1000,7 @@
      ]
     },
     {
-     "id": 57,
+     "id": 56,
      "name": "",
      "rotation": 0,
      "type": "seat",
@@ -1031,6 +1020,30 @@
        "name": "group",
        "type": "string",
        "value": "bar"
+      }
+     ]
+    },
+    {
+     "id": 57,
+     "name": "",
+     "rotation": 0,
+     "type": "seat",
+     "visible": true,
+     "x": 208,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "properties": [
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "down"
+      },
+      {
+       "name": "group",
+       "type": "string",
+       "value": "booth"
       }
      ]
     },
@@ -1088,32 +1101,8 @@
      "rotation": 0,
      "type": "seat",
      "visible": true,
-     "x": 304,
-     "y": 208,
-     "width": 0,
-     "height": 0,
-     "point": true,
-     "properties": [
-      {
-       "name": "facing",
-       "type": "string",
-       "value": "down"
-      },
-      {
-       "name": "group",
-       "type": "string",
-       "value": "booth"
-      }
-     ]
-    },
-    {
-     "id": 61,
-     "name": "",
-     "rotation": 0,
-     "type": "seat",
-     "visible": true,
      "x": 16,
-     "y": 144,
+     "y": 176,
      "width": 0,
      "height": 0,
      "point": true,
@@ -1131,13 +1120,13 @@
      ]
     },
     {
-     "id": 62,
+     "id": 61,
      "name": "",
      "rotation": 0,
      "type": "seat",
      "visible": true,
      "x": 80,
-     "y": 144,
+     "y": 176,
      "width": 0,
      "height": 0,
      "point": true,
@@ -1155,7 +1144,7 @@
      ]
     },
     {
-     "id": 63,
+     "id": 62,
      "name": "",
      "rotation": 0,
      "type": "seat",
@@ -1179,7 +1168,7 @@
      ]
     },
     {
-     "id": 64,
+     "id": 63,
      "name": "",
      "rotation": 0,
      "type": "seat",
@@ -1215,7 +1204,7 @@
    "name": "light",
    "objects": [
     {
-     "id": 65,
+     "id": 64,
      "name": "pendant-flower",
      "rotation": 0,
      "type": "light",
@@ -1244,7 +1233,7 @@
      ]
     },
     {
-     "id": 66,
+     "id": 65,
      "name": "pendant-dome",
      "rotation": 0,
      "type": "light",
@@ -1273,7 +1262,7 @@
      ]
     },
     {
-     "id": 67,
+     "id": 66,
      "name": "bar",
      "rotation": 0,
      "type": "light",
@@ -1302,7 +1291,7 @@
      ]
     },
     {
-     "id": 68,
+     "id": 67,
      "name": "lp-shelf",
      "rotation": 0,
      "type": "light",
@@ -1331,13 +1320,13 @@
      ]
     },
     {
-     "id": 69,
+     "id": 68,
      "name": "cafe-1",
      "rotation": 0,
      "type": "light",
      "visible": true,
      "x": 48,
-     "y": 144,
+     "y": 176,
      "width": 0,
      "height": 0,
      "point": true,
@@ -1360,7 +1349,7 @@
      ]
     },
     {
-     "id": 70,
+     "id": 69,
      "name": "cafe-2",
      "rotation": 0,
      "type": "light",
@@ -1397,7 +1386,7 @@
   }
  ],
  "nextlayerid": 12,
- "nextobjectid": 71,
+ "nextobjectid": 70,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.11.2",
