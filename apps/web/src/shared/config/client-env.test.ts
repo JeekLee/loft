@@ -86,4 +86,24 @@ describe("resolveFeatures (rule 11: unfinished features stay dark)", () => {
     vi.stubEnv("VITE_FEATURE_STUDIOS", "true");
     expect(clientEnv.features.studios).toBe(true);
   });
+
+  it("voice (M3, ruling R17) is its own flag, off unless exactly \"true\"", () => {
+    expect(resolveFeatures({}).voice).toBe(false);
+    expect(resolveFeatures({ VITE_FEATURE_VOICE: "yes" }).voice).toBe(false);
+    expect(resolveFeatures({ VITE_FEATURE_VOICE: "true" }).voice).toBe(true);
+    expect(resolveFeatures({ VITE_FEATURE_STUDIOS: "true" }).voice).toBe(false);
+    vi.stubEnv("VITE_FEATURE_VOICE", "true");
+    expect(clientEnv.features.voice).toBe(true);
+    vi.stubEnv("VITE_FEATURE_VOICE", "");
+    expect(clientEnv.features.voice).toBe(false);
+  });
+});
+
+describe("clientEnv.isProduction", () => {
+  it("is true only in the production mode", () => {
+    vi.stubEnv("MODE", "production");
+    expect(clientEnv.isProduction).toBe(true);
+    vi.stubEnv("MODE", "development");
+    expect(clientEnv.isProduction).toBe(false);
+  });
 });

@@ -43,6 +43,12 @@ const phaserRestriction = {
   names: ["phaser"],
   message: "Import phaser only inside src/widgets/world-map.",
 };
+const livekitRestriction = {
+  names: ["livekit-client"],
+  message: "Import livekit-client only inside src/entities/voice (M3 V6: one thin adapter behind the VoiceRoom port).",
+};
+/** The voice entity: the only slice that may import livekit-client. */
+const voiceSlice = "src/entities/voice/**";
 const mswRestriction = {
   names: ["msw", "@/shared/api/mocks"],
   message: "MSW is test-only: import it (and @/shared/api/mocks) only from *.test.ts(x) so it stays out of the bundle.",
@@ -143,21 +149,33 @@ export default defineConfig(
     },
   },
 
-  // Phaser lives only in the world-map widget; MSW only in tests and `shared/api/mocks` (never bundled).
-  // Same as above: extend these lists, don't redeclare `no-restricted-imports` in another block.
+  // Phaser lives only in the world-map widget, livekit-client only in the voice entity; MSW only in tests and
+  // `shared/api/mocks` (never bundled). Same as above: extend these lists, don't redeclare `no-restricted-imports`
+  // in another block (flat config replaces a rule's options, so each file must match exactly one block).
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/widgets/world-map/**", ...testOnlyFiles],
-    rules: { "no-restricted-imports": ["error", restrictedImports([phaserRestriction, mswRestriction])] },
+    ignores: ["src/widgets/world-map/**", voiceSlice, ...testOnlyFiles],
+    rules: {
+      "no-restricted-imports": ["error", restrictedImports([phaserRestriction, livekitRestriction, mswRestriction])],
+    },
   },
   {
     files: ["src/widgets/world-map/**/*.{ts,tsx}"],
     ignores: testOnlyFiles,
-    rules: { "no-restricted-imports": ["error", restrictedImports([mswRestriction])] },
+    rules: { "no-restricted-imports": ["error", restrictedImports([livekitRestriction, mswRestriction])] },
+  },
+  {
+    files: [`${voiceSlice}/*.{ts,tsx}`],
+    ignores: testOnlyFiles,
+    rules: { "no-restricted-imports": ["error", restrictedImports([phaserRestriction, mswRestriction])] },
   },
   {
     files: testOnlyFiles,
-    ignores: ["src/widgets/world-map/**"],
+    ignores: ["src/widgets/world-map/**", voiceSlice],
+    rules: { "no-restricted-imports": ["error", restrictedImports([phaserRestriction, livekitRestriction])] },
+  },
+  {
+    files: [`${voiceSlice}/*.test.{ts,tsx}`],
     rules: { "no-restricted-imports": ["error", restrictedImports([phaserRestriction])] },
   },
 

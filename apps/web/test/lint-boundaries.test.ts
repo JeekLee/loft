@@ -144,6 +144,30 @@ describe("web lint boundaries", () => {
     expect(ids).toContain("no-restricted-imports");
   });
 
+  it.each([
+    "src/pages/home/ui/H.tsx",
+    "src/widgets/world-map/ui/Map.ts",
+    "src/features/foo/model/x.ts",
+    "src/app/x.test.ts",
+  ])("forbids livekit-client outside the voice entity (%s)", async (file) => {
+    const ids = await ruleIdsFor(file, 'import { Room } from "livekit-client";\nexport const r = Room;\n');
+    expect(ids).toContain("no-restricted-imports");
+  });
+
+  it("allows livekit-client inside the voice entity and still forbids phaser and msw there", async () => {
+    const livekit = 'import { Room } from "livekit-client";\nexport const r = Room;\n';
+    expect(await ruleIdsFor("src/entities/voice/api/room.ts", livekit)).not.toContain("no-restricted-imports");
+    expect(
+      await ruleIdsFor("src/entities/voice/api/room.ts", 'import Phaser from "phaser";\nexport const g = Phaser;\n'),
+    ).toContain("no-restricted-imports");
+    expect(
+      await ruleIdsFor("src/entities/voice/api/room.ts", 'import { http } from "msw";\nexport const h = http;\n'),
+    ).toContain("no-restricted-imports");
+    expect(
+      await ruleIdsFor("src/entities/voice/model/x.test.ts", 'import { http } from "msw";\nexport const h = http;\n'),
+    ).not.toContain("no-restricted-imports");
+  });
+
   it("allows a higher layer importing a slice through its index", async () => {
     const ids = await ruleIdsFor(
       "src/pages/home/ui/H.tsx",

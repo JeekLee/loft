@@ -5,6 +5,11 @@ export interface ClientEnv {
   readonly isDev: boolean;
   /** True under Vitest (`import.meta.env.MODE === "test"`). */
   readonly isTest: boolean;
+  /**
+   * True in the production build (`import.meta.env.MODE === "production"`). Test hooks that must never ship
+   * (`window.__loftVoice`, M3 V6) install only when this is false: dev server, hermetic and live e2e.
+   */
+  readonly isProduction: boolean;
   /** Build-time feature flags (see `ClientFeatures`). */
   readonly features: ClientFeatures;
 }
@@ -17,15 +22,21 @@ export interface ClientEnv {
 export interface ClientFeatures {
   /** M4 studio screens: settings 작업실, home notice cards, `/admin`. */
   readonly studios: boolean;
+  /**
+   * M3 voice and safety (ruling R17): the LiveKit connection and token fetch (`entities/voice`), and V7's mic
+   * button, speaking ring, people-tab menu and settings sections. Off: no voice code runs at all.
+   */
+  readonly voice: boolean;
 }
 
 export interface RawClientEnv {
   readonly VITE_WS_URL?: string;
   readonly VITE_FEATURE_STUDIOS?: string;
+  readonly VITE_FEATURE_VOICE?: string;
 }
 
 export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
-  return { studios: raw.VITE_FEATURE_STUDIOS === "true" };
+  return { studios: raw.VITE_FEATURE_STUDIOS === "true", voice: raw.VITE_FEATURE_VOICE === "true" };
 }
 
 /**
@@ -54,6 +65,9 @@ export const clientEnv: ClientEnv = {
   },
   get isTest() {
     return import.meta.env.MODE === "test";
+  },
+  get isProduction() {
+    return import.meta.env.MODE === "production";
   },
   get features() {
     return resolveFeatures(import.meta.env);
