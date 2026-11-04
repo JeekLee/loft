@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.Ping;
+import com.jeeklee.loft.protocol.v1.PlaybackState;
 import com.jeeklee.loft.protocol.v1.RequestPlayback;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.support.IntegrationTest;
@@ -137,9 +138,12 @@ class RealtimeWebSocketIT {
         assertConnectionOpen();
     }
 
-    /** M5 P1: RequestPlayback is not served before the playback adapter (P6); like flag-off, COM-400 and stay open. */
+    /**
+     * M5 Ruling R19: a RequestPlayback the server cannot serve (playback not wired yet, flag off) gets the direct
+     * EMPTY PlaybackState, never an Error (an Error would be read as the answer to another pending request).
+     */
     @Test
-    void requestPlaybackIsRejectedUntilPlaybackIsWired() throws Exception {
+    void unservedRequestPlaybackGetsTheEmptyPlaybackState() throws Exception {
         session.sendMessage(new BinaryMessage(ClientMessage.newBuilder()
                 .setRequestPlayback(RequestPlayback.getDefaultInstance())
                 .build()
@@ -147,7 +151,8 @@ class RealtimeWebSocketIT {
 
         ServerMessage reply = nextMessage();
         assertThat(reply.getSeq()).isZero();
-        assertThat(reply.getError().getCode()).isEqualTo("COM-400");
+        assertThat(reply.getBodyCase()).isEqualTo(ServerMessage.BodyCase.PLAYBACK_STATE);
+        assertThat(reply.getPlaybackState()).isEqualTo(PlaybackState.getDefaultInstance());
         assertConnectionOpen();
     }
 
