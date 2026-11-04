@@ -89,7 +89,7 @@
 **프로토콜**
 - Protobuf 패키지 `loft.v1`. 봉투 `ClientMessage`(클라이언트→서버), `ServerMessage`(서버→클라이언트).
 - 직접 응답(`Pong`, `Error`)은 `seq = 0`, 브로드캐스트 이벤트는 `seq ≥ 1`.
-- WebSocket 종료 코드: 응용 범위 4000–4999 를 HTTP 상태에 맞춰 `4xxx` 로 쓴다. 지금은 `4401 unauthenticated`(로그아웃·탈퇴로 로그인이 사라짐) 하나. 서버 `RealtimeConnections.UNAUTHENTICATED`, 클라이언트 `UNAUTHENTICATED_CLOSE_CODE`(ADR-0004).
+- WebSocket 종료 코드: 응용 범위 4000–4999 를 HTTP 상태에 맞춰 `4xxx` 로 쓴다. `4401 unauthenticated`(로그아웃·탈퇴로 로그인이 사라짐; 서버 `RealtimeConnections.UNAUTHENTICATED`, 클라이언트 `UNAUTHENTICATED_CLOSE_CODE`), `4409 replaced`(같은 계정의 다른 탭이 월드에 들어옴; `RealtimeConnections.REPLACED`, `REPLACED_CLOSE_CODE`). Spring 이 정한 `4500 SESSION_NOT_RELIABLE`(느린 소켓)도 쓴다. 표는 ADR-0004.
 
 **프론트엔드**
 - FSD 레이어 `app / pages / widgets / features / entities / shared`. 슬라이스 디렉터리는 kebab-case(예: `widgets/connection-indicator`).
