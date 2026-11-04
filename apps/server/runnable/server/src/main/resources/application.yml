@@ -159,6 +159,15 @@ loft:
       dir: ${LOFT_STORAGE_LOCAL_DIR:}
       # HMAC key of the local store's signed read URLs. Empty = random per boot (URLs die with the process).
       secret: ${LOFT_STORAGE_LOCAL_SECRET:}
+    oci:
+      # Read only when kind=oci (then an empty namespace, bucket or region stops the startup). Authenticated as the VM's
+      # instance principal (policy loft-prod-app-uploads, infra/oci/identity.sh): no keys, nothing secret here. Read
+      # URLs are object-scoped ObjectRead PARs (1 h) on https://<namespace>.objectstorage.<region>.oci.customer-oci.com
+      # (LOFT_STORAGE_OCI_ENDPOINT overrides it; the web CSP names that origin).
+      namespace: ${LOFT_STORAGE_OCI_NAMESPACE:}
+      bucket: ${LOFT_STORAGE_OCI_BUCKET:}
+      region: ${LOFT_STORAGE_OCI_REGION:}
+      endpoint: ${LOFT_STORAGE_OCI_ENDPOINT:}
   identity:
     admin-bootstrap:
       # The Google email (verified) that becomes the first ADMIN. Empty = nobody. Set only in infra/.env.prod.

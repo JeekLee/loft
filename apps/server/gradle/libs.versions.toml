@@ -21,6 +21,10 @@ kotlin = "2.3.0"
 # upload-infra reads ID3v2 tags (title, artist, cover) of uploaded mp3s. The most widely used pure-Java tag library
 # (ID3v2.2-2.4, unsynchronisation, every text encoding, APIC), no transitive dependencies. 3.0.1 is the newest release.
 jaudiotagger = "3.0.1"
+# upload-infra: OCI Object Storage (put/delete objects, object-scoped read PARs) with the VM's instance principal (M5 P3).
+# 3.97.2 (2026-10-06): 3.98.0 and 3.99.0 have no oci-java-sdk-common on Maven Central (404), 3.100.0 is 2 days old.
+# The SDK needs an HTTP client module; jersey3 is Oracle's default.
+oci-sdk = "3.97.2"
 
 [libraries]
 # Versions for Spring, JUnit, AssertJ and Lombok come from the Spring Boot BOM
@@ -78,6 +82,8 @@ spring-boot-autoconfigure = { module = "org.springframework.boot:spring-boot-aut
 testcontainers = { module = "org.testcontainers:testcontainers" }
 # upload-infra: ID3 tags of uploaded mp3s (frames, duration and the LAME tag are parsed by Loft's own scanner).
 jaudiotagger = { module = "net.jthink:jaudiotagger", version.ref = "jaudiotagger" }
+oci-sdk-objectstorage = { module = "com.oracle.oci.sdk:oci-java-sdk-objectstorage", version.ref = "oci-sdk" }
+oci-sdk-httpclient-jersey3 = { module = "com.oracle.oci.sdk:oci-java-sdk-common-httpclient-jersey3", version.ref = "oci-sdk" }
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 
 # Gradle plugins as buildSrc dependencies (applied by id inside the convention plugins).

@@ -1,23 +1,39 @@
 package com.jeeklee.loft.upload.infrastructure.storage;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** The object store behind uploads: the local one unless {@code loft.storage.kind} says otherwise (P3: {@code oci}). */
+/**
+ * The object store behind uploads, chosen by {@code loft.storage.kind}: {@code local} (default; never touches OCI) or
+ * {@code oci} (production). Any other kind, or {@code oci} without its settings, stops the startup with a message
+ * naming what is missing.
+ */
 @Slf4j
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(StorageProperties.class)
 class StorageConfig {
 
+    private static final String KIND = "loft.storage.kind";
+
+    StorageConfig(StorageProperties properties) {
+        if (!properties.kind().equals("local") && !properties.kind().equals("oci")) {
+            throw new IllegalStateException(
+                    KIND + " must be 'local' or 'oci' (LOFT_STORAGE_KIND), not '" + properties.kind() + "'");
+        }
+    }
+
     @Bean
-    @ConditionalOnProperty(name = "loft.storage.kind", havingValue = "local", matchIfMissing = true)
+    @ConditionalOnProperty(name = KIND, havingValue = "local", matchIfMissing = true)
     LocalObjectStore localObjectStore(StorageProperties properties, Clock clock) {
         StorageProperties.Local local = properties.local();
         Path dir = local.dir().isBlank()
@@ -32,5 +48,48 @@ class StorageConfig {
         }
         log.info("Uploads are stored locally in {}", dir.toAbsolutePath());
         return new LocalObjectStore(dir, secret, clock);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = KIND, havingValue = "oci")
+    SdkOciStorageClient sdkOciStorageClient(StorageProperties properties) {
+        StorageProperties.Oci oci = requireOci(properties.oci());
+        return new SdkOciStorageClient(oci.namespace(), oci.bucket(), oci.region());
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = KIND, havingValue = "oci")
+    OciObjectStore ociObjectStore(SdkOciStorageClient client, StorageProperties properties, Clock clock) {
+        StorageProperties.Oci oci = properties.oci();
+        URI endpoint = URI.create(
+                oci.endpoint().isBlank()
+                        ? "https://" + oci.namespace() + ".objectstorage." + oci.region() + ".oci.customer-oci.com"
+                        : oci.endpoint().replaceAll("/+$", ""));
+        log.info("Uploads are stored in OCI bucket {} ({}), read URLs on {}", oci.bucket(), oci.region(), endpoint);
+        return new OciObjectStore(client, endpoint, clock);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = KIND, havingValue = "oci")
+    OciParCleanup ociParCleanup(OciObjectStore store, StorageProperties properties) {
+        return new OciParCleanup(
+                store, properties.oci().parCleanupFirstDelay(), properties.oci().parCleanupInterval());
+    }
+
+    private static StorageProperties.Oci requireOci(StorageProperties.Oci oci) {
+        List<String> missing = new ArrayList<>();
+        if (oci.namespace().isBlank()) {
+            missing.add("loft.storage.oci.namespace (LOFT_STORAGE_OCI_NAMESPACE)");
+        }
+        if (oci.bucket().isBlank()) {
+            missing.add("loft.storage.oci.bucket (LOFT_STORAGE_OCI_BUCKET)");
+        }
+        if (oci.region().isBlank()) {
+            missing.add("loft.storage.oci.region (LOFT_STORAGE_OCI_REGION)");
+        }
+        if (!missing.isEmpty()) {
+            throw new IllegalStateException(KIND + "=oci needs " + String.join(", ", missing));
+        }
+        return oci;
     }
 }

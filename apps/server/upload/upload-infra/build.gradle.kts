@@ -9,6 +9,11 @@ dependencies {
     implementation(project(":identity:identity-app"))
     // ID3v2 tags (title, artist, cover).
     implementation(libs.jaudiotagger)
+    // OCI Object Storage (loft.storage.kind=oci, production): objects and read PARs, instance principal.
+    implementation(libs.oci.sdk.objectstorage)
+    runtimeOnly(libs.oci.sdk.httpclient.jersey3)
 
     testImplementation(testFixtures(project(":upload:upload-app")))
+    // StorageConfigTest (ApplicationContextRunner).
+    testImplementation(libs.spring.boot.starter.test)
 }
