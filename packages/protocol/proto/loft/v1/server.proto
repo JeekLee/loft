@@ -15,6 +15,13 @@ option java_package = "dev.jeeklee.loft.protocol.v1";
 // `seq >= 1`, monotonic per scope; floor-scoped events count per floor (scope.floor_id). After a
 // Snapshot/FloorChanged the client applies only events with `seq > Snapshot.seq` of that floor and asks
 // for a new Snapshot (RequestSnapshot) on a gap or reversal.
+//
+// Floor seq continuity: every floor broadcast (PositionsBatch, PresenceJoined/Left/Updated,
+// ChatBubble, Emote, SitState) goes to **every joined connection on that floor, the sender
+// included** (clients ignore their own echo where it doesn't apply); no floor seq is ever skipped
+// for one connection. A connection entering a floor (JoinWorld, UseElevator) gets its Snapshot taken
+// after its own PresenceJoined was sequenced, so every floor seq either reaches it or is covered by
+// its Snapshot.seq baseline.
 message ServerMessage {
   // 0 = direct reply, >= 1 = per-scope broadcast sequence number.
   uint64 seq = 1;
@@ -72,7 +79,9 @@ message PositionUpdate {
 }
 
 // Someone appeared on the floor (joined the world, came by elevator, or came back after the grace
-// period expired). Floor-scoped broadcast. Not sent to the person who joined (they get a Snapshot).
+// period expired). Floor-scoped broadcast to every joined connection on the floor, the newcomer
+// included (they ignore it: it is sequenced before their Snapshot, so seq <= Snapshot.seq and the
+// Snapshot already contains them). A reconnect within the grace period sends no PresenceJoined.
 message PresenceJoined {
   Presence presence = 1;
 }
@@ -164,11 +173,15 @@ message StudioSlot {
   string name = 2;
 }
 
-// Direct reply to a rejected Move (envelope seq 0): the server's authoritative position. The client
-// snaps its own avatar there. Rejected moves are never broadcast.
+// Direct reply to a rejected Move (envelope seq 0): the server's authoritative position. Rejected
+// moves are never broadcast. The client snaps its own avatar here, ignores the correction if its
+// last_input_seq is older than the last correction it snapped to, and re-predicts from its inputs
+// sent after last_input_seq (see Move).
 message PositionCorrection {
   // Feet position in world pixels (see world.proto).
   sint32 x = 1;
   sint32 y = 2;
   Facing facing = 3;
+  // Move.input_seq of the rejected Move this corrects.
+  uint32 last_input_seq = 4;
 }

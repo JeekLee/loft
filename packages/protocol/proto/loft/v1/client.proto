@@ -30,26 +30,46 @@ message Ping {
 }
 
 // Enter the world (M2: the single world "loft"). The server places the user on floor 1 at a spawn
-// point and replies with a direct Snapshot; the floor gets a PresenceJoined. Joining while already
-// joined just re-sends the Snapshot. A full building (capacity) gets a direct Error instead.
+// point and replies with a direct Snapshot. Ordering: the actor first sequences the floor's
+// PresenceJoined (sent to every joined connection on the floor, the joiner included) and only then
+// takes the Snapshot, so Snapshot.seq >= that event's seq and the Snapshot already contains the
+// joiner; the joiner's next floor event is exactly Snapshot.seq + 1.
+// A JoinWorld within the 10 s disconnect grace period (reconnect) resumes the same presence: same
+// floor, position and seat, no PresenceJoined/Left, answered with a direct Snapshot of that floor.
+// Joining while already joined just re-sends the Snapshot. A full building (capacity) gets a direct
+// Error instead and the socket stays open but not joined.
 message JoinWorld {}
 
 // Movement intent: where the avatar's feet are now, as the client predicts it. Sent while moving
-// (at most at the tick rate) and once when stopping (`moving = false`). The server checks speed
-// (elapsed time × speed + margin) and collision; a rejected move is not broadcast and the mover gets
-// a direct PositionCorrection. Moving while seated stands up first.
+// (at most at the tick rate) and once when stopping (`moving = false`). Moving while seated stands
+// up first.
+//
+// Reconciliation: the server judges each Move against its own authoritative position (speed =
+// elapsed time × speed + margin, and collision), never against the client's earlier claims. An
+// accepted Move becomes the authoritative position; a rejected one is not broadcast and the mover
+// gets a direct PositionCorrection naming it (`last_input_seq = input_seq`). The client snaps to the
+// correction, drops any correction whose last_input_seq is older than the one it last snapped to,
+// and re-predicts from its own inputs sent after last_input_seq.
 message Move {
   // Feet position in world pixels (see world.proto).
   sint32 x = 1;
   sint32 y = 2;
+  // FACING_UNSPECIFIED keeps the previous facing.
   Facing facing = 3;
   // False on the final message of a walk.
   bool moving = 4;
+  // Client input counter: starts at 1 per connection and grows by 1 for every Move sent (wraps
+  // after 2^32 - 1, which a connection never reaches). Echoed in PositionCorrection.last_input_seq.
+  uint32 input_seq = 5;
 }
 
 // Ride the elevator to `floor_id` (a FloorSummary.floor_id from FloorList). The server answers with a
 // direct FloorChanged that embeds the new floor's Snapshot; the old floor gets
-// PresenceLeft(FLOOR_CHANGED) and the new floor a PresenceJoined.
+// PresenceLeft(FLOOR_CHANGED) and the new floor a PresenceJoined (sent to every joined connection on
+// the new floor, the mover included). Ordering: the actor sequences that PresenceJoined first and
+// then takes the embedded Snapshot, so Snapshot.seq >= its seq and the Snapshot already contains the
+// mover. Not near an `elevator` map object, an unknown floor or the current floor → direct Error
+// (WLD-…), nothing moves.
 message UseElevator {
   string floor_id = 1;
 }
@@ -66,7 +86,8 @@ message SendEmote {
   EmoteKind kind = 1;
 }
 
-// Sit on a map `seat` object (must be near and free). Broadcast as SitState.
+// Sit on a map `seat` object (must be near and free). Broadcast as SitState. An unknown, occupied or
+// distant seat → direct Error (WLD-…), nothing changes.
 message Sit {
   string seat_id = 1;
 }
