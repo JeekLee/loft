@@ -1,4 +1,11 @@
-<!doctype html><html><body><script src="/lk.js"></script><script>
+<!doctype html><html><body><script>
+// Every RTCPeerConnection the page creates, so inbound audio can be counted without going through the SDK.
+window.__pcs = [];
+const NativePC = window.RTCPeerConnection;
+window.RTCPeerConnection = function (...a) { const pc = new NativePC(...a); window.__pcs.push(pc); return pc; };
+window.RTCPeerConnection.prototype = NativePC.prototype;
+Object.setPrototypeOf(window.RTCPeerConnection, NativePC);
+</script><script src="/lk.js"></script><script>
 const L = LivekitClient;
 window.state = { events: [], speakers: [], disconnected: null, tokenRefreshed: 0, perm: [] };
 const log = (e) => window.state.events.push(Date.now() + " " + e);
@@ -30,5 +37,15 @@ window.trackSid = (identity) => { const pub = pubOf(identity); return pub ? pub.
 window.subs = () => [...room.remoteParticipants.values()].map((p) => { const pub = [...p.audioTrackPublications.values()][0]; return { id: p.identity, isSubscribed: pub ? pub.isSubscribed : null, allowed: pub ? pub.isAllowed : null, status: pub ? pub.subscriptionStatus : null, perm: pub ? pub.permissionStatus : null, level: p.audioLevel, speaking: p.isSpeaking }; });
 window.bytes = async (identity) => { const pub = pubOf(identity); if (!pub || !pub.track) return 0; const r = await pub.track.receiver.getStats(); let b = 0; r.forEach((s) => { if (s.type === "inbound-rtp") b = s.bytesReceived; }); return b; };
 window.perms = async (all, list) => { room.localParticipant.setTrackSubscriptionPermissions(all, list); log("setperms " + all + " " + JSON.stringify(list)); };
+// Sum of inbound-rtp audio bytesReceived over all peer connections (max per pc+ssrc, so closed receivers still count).
+window.__rx = {};
+window.pcBytes = async () => {
+  for (const [i, pc] of window.__pcs.entries()) {
+    if (pc.connectionState === "closed") continue;
+    const r = await pc.getStats();
+    r.forEach((s) => { if (s.type === "inbound-rtp" && s.kind === "audio") { const k = i + ":" + s.ssrc; window.__rx[k] = Math.max(window.__rx[k] || 0, s.bytesReceived); } });
+  }
+  return Object.values(window.__rx).reduce((a, b) => a + b, 0);
+};
 window.scenario = async (s) => { await room.simulateScenario(s); };
 </script></body></html>
