@@ -35,7 +35,9 @@ import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.BinaryWebSocketHandler;
+import org.springframework.web.socket.handler.WebSocketSessionDecorator;
 
 /**
  * M1 U5: {@code /ws} needs an onboarded session at the handshake, and a socket dies with its session (logout) or
@@ -205,10 +207,11 @@ class RealtimeAuthIT {
 
     /**
      * KI-006 / m7: Spring Session JDBC announces no expiry. Once the session row is gone (expired and cleaned up),
-     * the periodic sweep closes its socket with 4401; other sockets stay.
+     * the periodic sweep closes its socket with 4401; other sockets stay. "Row present but stale by the clock" is
+     * covered by RealtimeSessionSweepTest (fixed clock); the IT clock is the system clock.
      */
     @Test
-    void sweepClosesTheSocketOfAnExpiredHttpSession() throws Exception {
+    void sweepClosesTheSocketWhoseHttpSessionRowIsGone() throws Exception {
         String expiring = http().devLogin("luna@example.com", "루나");
         String live = http().devLogin("sol@example.com", "솔라");
         Client tab = connect(expiring);
@@ -220,6 +223,23 @@ class RealtimeAuthIT {
         assertThat(tab.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
         other.ping(3);
         assertThat(other.nextMessage().getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
+    }
+
+    /** R19: on the real container, every write on the socket is capped at the send time limit (default 5s). */
+    @Test
+    void containerBlockingSendTimeoutIsTheSendTimeLimit() throws Exception {
+        connect(http().devLogin("luna@example.com", "루나"));
+
+        UserId luna = userId("luna@example.com");
+        WebSocketSession server = WebSocketSessionDecorator.unwrap(connections.open().stream()
+                .filter(socket -> luna.equals(RealtimeSessionAttributes.userId(socket)))
+                .findFirst()
+                .orElseThrow());
+        jakarta.websocket.Session container =
+                ((NativeWebSocketSession) server).getNativeSession(jakarta.websocket.Session.class);
+        assertThat(container).isNotNull();
+        assertThat(container.getUserProperties())
+                .containsEntry(RealtimeConnections.TOMCAT_BLOCKING_SEND_TIMEOUT, 5_000L);
     }
 
     /** m5: Pongs being written while the logout closes the socket (another thread) still end in a clean 4401. */

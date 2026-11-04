@@ -9,8 +9,10 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +24,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.SessionLimitExceededException;
 import org.springframework.web.socket.handler.WebSocketSessionDecorator;
@@ -31,11 +34,19 @@ import org.springframework.web.socket.handler.WebSocketSessionDecorator;
  *
  * <p><b>Serialized, time-limited sends (M1 review m5).</b> A socket allows one send at a time; a second concurrent
  * send (a Pong on the handler thread while the world actor broadcasts) would fail with {@code
- * IllegalStateException}. {@link #register} wraps each socket in a {@link ConcurrentWebSocketSessionDecorator}: one
- * thread writes, others queue behind it and return at once. Every writer goes through it — {@link #send} and every
- * close. A socket whose send blocks longer than {@link RealtimeProperties#sendTimeLimit()}, or whose queue grows past
- * {@link RealtimeProperties#sendBufferSizeLimit()}, is handed to {@link RealtimeSendOverflow} (default: close 4500,
- * the client reconnects and rehydrates from a snapshot) and gets no further messages.
+ * IllegalStateException}. {@link #register} wraps each socket in a {@link ConcurrentWebSocketSessionDecorator}: the
+ * caller that finds the socket idle performs the write itself (and flushes what queued meanwhile); callers arriving
+ * during a write queue their message and return at once. Every writer goes through it — {@link #send} and every
+ * close. While a write is in progress, a socket whose write has taken longer than {@link
+ * RealtimeProperties#sendTimeLimit()}, or whose queue grows past {@link RealtimeProperties#sendBufferSizeLimit()}, is
+ * handed to {@link RealtimeSendOverflow} (default: close 4500, the client reconnects and rehydrates from a snapshot)
+ * and gets no further messages. Overflow is terminal.
+ *
+ * <p><b>The writing caller blocks, bounded by the send time limit (Ruling R19).</b> The decorator does not interrupt
+ * the thread doing the write; only the container's blocking-send timeout does. {@link #register} sets it per socket
+ * (Tomcat user property {@value #TOMCAT_BLOCKING_SEND_TIMEOUT}) to {@link RealtimeProperties#sendTimeLimit()}, so no
+ * write — data or close frame — blocks longer than that. Never call {@link #send} from the world actor or tick
+ * thread: it may be the writing caller and block up to the limit. W5 hands broadcasts to an I/O executor.
  *
  * <p><b>Closes run off the caller's thread.</b> Closing writes a close frame, which a stalled client can hold up;
  * logout and account deletion call this from the HTTP request thread, so closes go to a dedicated executor and the
@@ -56,7 +67,22 @@ public class RealtimeConnections implements DisposableBean {
      */
     public static final CloseStatus UNAUTHENTICATED = new CloseStatus(4401, "unauthenticated");
 
-    private static final int CLOSE_ATTEMPTS = 1_000;
+    /**
+     * Tomcat's per-session blocking-send timeout (milliseconds, a {@code Long} in the native session's user
+     * properties; default 20s). Read by the container on every blocking write, including the close frame.
+     */
+    static final String TOMCAT_BLOCKING_SEND_TIMEOUT = "org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT";
+
+    /**
+     * Threads that run closes. A close stalled on a dead client holds one for at most the send time limit (the
+     * blocking-send timeout above); more closes queue. 16 threads vs the building's capacity of 50: closing every
+     * socket of a full building with all clients stalled takes about 4 × send-time-limit (20s at the default).
+     */
+    static final int CLOSE_THREADS = 16;
+
+    /** The decorator's close is skipped while a sender holds its close lock (briefly); then the fallback closes. */
+    private static final int CLOSE_ATTEMPTS = 30;
+
     private static final long CLOSE_RETRY_NANOS = 100_000;
 
     private final Map<String, Socket> sockets = new ConcurrentHashMap<>();
@@ -87,11 +113,14 @@ public class RealtimeConnections implements DisposableBean {
      */
     private static ExecutorService newCloseExecutor() {
         AtomicInteger counter = new AtomicInteger();
-        return Executors.newCachedThreadPool(runnable -> {
-            Thread thread = new Thread(runnable, "realtime-close-" + counter.incrementAndGet());
-            thread.setDaemon(true);
-            return thread;
-        });
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(
+                CLOSE_THREADS, CLOSE_THREADS, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), runnable -> {
+                    Thread thread = new Thread(runnable, "realtime-close-" + counter.incrementAndGet());
+                    thread.setDaemon(true);
+                    return thread;
+                });
+        executor.allowCoreThreadTimeOut(true);
+        return executor;
     }
 
     /**
@@ -99,6 +128,7 @@ public class RealtimeConnections implements DisposableBean {
      * handler's callbacks keep receiving the raw session; {@link #send} looks the decorated one up by id.
      */
     public WebSocketSession register(WebSocketSession session) {
+        boundBlockingSends(session);
         CloseTracking tracked = new CloseTracking(session);
         Socket socket = new Socket(
                 session,
@@ -110,6 +140,19 @@ public class RealtimeConnections implements DisposableBean {
                         ConcurrentWebSocketSessionDecorator.OverflowStrategy.TERMINATE));
         sockets.put(session.getId(), socket);
         return socket.decorated;
+    }
+
+    /**
+     * Caps every container write on this socket at the send time limit (R19). Only Tomcat's native session has the
+     * property; other sessions (tests, another container) keep their own timeout.
+     */
+    private void boundBlockingSends(WebSocketSession session) {
+        if (session instanceof NativeWebSocketSession nativeSession) {
+            jakarta.websocket.Session container = nativeSession.getNativeSession(jakarta.websocket.Session.class);
+            if (container != null) {
+                container.getUserProperties().put(TOMCAT_BLOCKING_SEND_TIMEOUT, (long) sendTimeLimitMillis);
+            }
+        }
     }
 
     public void remove(WebSocketSession session) {
@@ -131,9 +174,12 @@ public class RealtimeConnections implements DisposableBean {
     }
 
     /**
-     * Sends {@code message} to the socket. Never blocks behind another sender and never throws: a socket that is
+     * Sends {@code message} to the socket. Never throws, and never waits for another sender's write: if a write is in
+     * progress the message is queued and this returns at once. If the socket is idle, <b>this caller performs the
+     * write and blocks until it completes, at most {@link RealtimeProperties#sendTimeLimit()}</b> (the container
+     * timeout set in {@link #register}) — so do not call it from the world actor or tick thread. A socket that is
      * gone, closing or failing drops the message (the client recovers through {@code seq} gaps and snapshots); one
-     * over its limits goes to {@link RealtimeSendOverflow} once.
+     * over its limits goes to {@link RealtimeSendOverflow} once, and is dropped from then on (overflow is terminal).
      */
     public void send(WebSocketSession session, ServerMessage message) {
         Socket socket = sockets.get(session.getId());
