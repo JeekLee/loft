@@ -23,7 +23,7 @@ class OciObjectStoreTest {
 
     static final URI ENDPOINT = URI.create("https://ns.objectstorage.ap-chuncheon-1.oci.customer-oci.com");
     static final String MP3 = "uploads/0190f0a0-0000-7000-8000-000000000001/0190f0a0-0000-7000-8000-000000000002.mp3";
-    static final String COVER = "covers/0190f0a0-0000-7000-8000-000000000002.png";
+    static final String COVER = "covers/0190f0a0-0000-7000-8000-000000000002-0123456789abcdef.png";
     static final Duration HOUR = Duration.ofHours(1);
 
     final MutableClock clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z"));
@@ -98,6 +98,19 @@ class OciObjectStoreTest {
         store.put(MP3, Path.of("/tmp/x.mp3"), "audio/mpeg");
 
         assertThat(oci.puts).containsExactly(MP3 + " audio/mpeg /tmp/x.mp3");
+    }
+
+    @Test
+    void onlyUploadKeysAreAccepted() {
+        for (String key : new String[] {"postgres/loft-20261105.dump.zst", "covers/x.png", "../uploads/a.mp3", ""}) {
+            assertThatThrownBy(() -> store.put(key, Path.of("/tmp/x"), "audio/mpeg"))
+                    .isInstanceOf(ObjectStoreException.class);
+            assertThatThrownBy(() -> store.delete(key)).isInstanceOf(ObjectStoreException.class);
+            assertThatThrownBy(() -> store.readUrl(key, HOUR)).isInstanceOf(ObjectStoreException.class);
+        }
+        assertThat(oci.puts).isEmpty();
+        assertThat(oci.deletedObjects).isEmpty();
+        assertThat(oci.created).isEmpty();
     }
 
     @Test

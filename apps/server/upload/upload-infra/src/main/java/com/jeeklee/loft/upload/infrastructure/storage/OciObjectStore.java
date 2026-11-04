@@ -3,6 +3,7 @@ package com.jeeklee.loft.upload.infrastructure.storage;
 import com.jeeklee.loft.upload.application.port.ObjectStore;
 import com.jeeklee.loft.upload.application.port.ObjectStoreException;
 import com.jeeklee.loft.upload.application.port.ReadUrl;
+import com.jeeklee.loft.upload.domain.model.Upload;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -53,6 +54,7 @@ public class OciObjectStore implements ObjectStore {
 
     @Override
     public void put(String key, Path file, String contentType) {
+        requireUploadKey(key);
         try {
             client.putObject(key, file, contentType);
         } catch (RuntimeException e) {
@@ -62,6 +64,7 @@ public class OciObjectStore implements ObjectStore {
 
     @Override
     public void delete(String key) {
+        requireUploadKey(key);
         try {
             client.deleteObject(key);
         } catch (RuntimeException e) {
@@ -80,6 +83,7 @@ public class OciObjectStore implements ObjectStore {
 
     @Override
     public ReadUrl readUrl(String key, Duration ttl) {
+        requireUploadKey(key);
         Instant now = clock.instant();
         Cached cached = cache.get(key);
         if (cached != null && !cached.url().expiresAt().isBefore(now.plus(REUSE_MIN_LEFT))) {
@@ -115,6 +119,16 @@ public class OciObjectStore implements ObjectStore {
             }
         }
         return deleted;
+    }
+
+    /**
+     * Only the shapes upload writes ({@code uploads/<owner>/<id>.mp3}, {@code covers/<id>-<token>.<ext>}), like the
+     * local store: a bug elsewhere can never write, delete or expose another object in the bucket.
+     */
+    private static void requireUploadKey(String key) {
+        if (Upload.uploadOf(key).isEmpty()) {
+            throw new ObjectStoreException("Not an upload object key: " + key);
+        }
     }
 
     private static String parName(Instant now) {
