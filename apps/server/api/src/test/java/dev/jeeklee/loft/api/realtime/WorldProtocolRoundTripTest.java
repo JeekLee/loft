@@ -65,7 +65,8 @@ class WorldProtocolRoundTripTest {
                                 .setX(320)
                                 .setY(-48)
                                 .setFacing(Facing.FACING_LEFT)
-                                .setMoving(true))
+                                .setMoving(true)
+                                .setInputSeq(9))
                         .build(),
                 ClientMessage.newBuilder()
                         .setUseElevator(UseElevator.newBuilder().setFloorId("2"))
@@ -112,7 +113,6 @@ class WorldProtocolRoundTripTest {
                                 .setDisplayName("루나")
                                 .setTag("1234")
                                 .setAppearance(APPEARANCE)
-                                .setFloorId("1")
                                 .setX(100)
                                 .setY(200)
                                 .setFacing(Facing.FACING_DOWN)
@@ -130,7 +130,8 @@ class WorldProtocolRoundTripTest {
 
     @Test
     void everyWorldServerBodySurvivesBinaryRoundTrip() throws Exception {
-        List<ServerMessage.Builder> bodies = List.of(
+        // Floor broadcasts: seq >= 1.
+        List<ServerMessage.Builder> broadcasts = List.of(
                 ServerMessage.newBuilder()
                         .setPositionsBatch(PositionsBatch.newBuilder()
                                 .addPositions(PositionUpdate.newBuilder()
@@ -150,8 +151,7 @@ class WorldProtocolRoundTripTest {
                                         .setUserId("u-2")
                                         .setDisplayName("솔")
                                         .setTag("0007")
-                                        .setAppearance(APPEARANCE)
-                                        .setFloorId("1"))),
+                                        .setAppearance(APPEARANCE))),
                 ServerMessage.newBuilder()
                         .setPresenceLeft(PresenceLeft.newBuilder()
                                 .setUserId("u-2")
@@ -170,7 +170,9 @@ class WorldProtocolRoundTripTest {
                 ServerMessage.newBuilder()
                         .setEmote(Emote.newBuilder().setUserId("u-2").setKind(EmoteKind.EMOTE_KIND_CLAP)),
                 ServerMessage.newBuilder()
-                        .setSitState(SitState.newBuilder().setUserId("u-2").setSeatId("")),
+                        .setSitState(SitState.newBuilder().setUserId("u-2").setSeatId("stool-3")));
+        // Direct replies: seq 0.
+        List<ServerMessage.Builder> directs = List.of(
                 ServerMessage.newBuilder()
                         .setFloorList(FloorList.newBuilder()
                                 .addFloors(FloorSummary.newBuilder()
@@ -183,7 +185,8 @@ class WorldProtocolRoundTripTest {
                         .setPositionCorrection(PositionCorrection.newBuilder()
                                 .setX(64)
                                 .setY(96)
-                                .setFacing(Facing.FACING_DOWN)),
+                                .setFacing(Facing.FACING_DOWN)
+                                .setLastInputSeq(9)),
                 ServerMessage.newBuilder()
                         .setFloorChanged(FloorChanged.newBuilder()
                                 .setFromFloorId("1")
@@ -196,12 +199,19 @@ class WorldProtocolRoundTripTest {
                                                 .setNumber(2)
                                                 .setMapId("floor-template")))));
 
-        for (ServerMessage.Builder body : bodies) {
-            ServerMessage original = body.setSeq(5).setScope(FLOOR_1).build();
-            ServerMessage decoded = ServerMessage.parseFrom(original.toByteArray());
-            assertThat(decoded).isEqualTo(original);
-            assertThat(decoded.getBodyCase()).isEqualTo(original.getBodyCase());
+        for (ServerMessage.Builder body : broadcasts) {
+            assertRoundTrip(body.setSeq(5).setScope(FLOOR_1).build());
         }
+        for (ServerMessage.Builder body : directs) {
+            assertRoundTrip(body.setSeq(0).setScope(FLOOR_1).build());
+        }
+    }
+
+    private static void assertRoundTrip(ServerMessage original) throws Exception {
+        ServerMessage decoded = ServerMessage.parseFrom(original.toByteArray());
+        assertThat(decoded).isEqualTo(original);
+        assertThat(decoded.getBodyCase()).isEqualTo(original.getBodyCase());
+        assertThat(decoded.getSeq()).isEqualTo(original.getSeq());
     }
 
     @Test
@@ -244,16 +254,35 @@ class WorldProtocolRoundTripTest {
     /** Same message and bytes as packages/protocol/test/world.test.ts. */
     @Test
     void moveMatchesTheGoldenBytesSharedWithTs() throws Exception {
-        String golden = "1a09" + "088005" + "105f" + "1803" + "2001";
+        String golden = "1a0b" + "088005" + "105f" + "1803" + "2001" + "2809";
         ClientMessage message = ClientMessage.newBuilder()
                 .setMove(Move.newBuilder()
                         .setX(320)
                         .setY(-48)
                         .setFacing(Facing.FACING_LEFT)
-                        .setMoving(true))
+                        .setMoving(true)
+                        .setInputSeq(9))
                 .build();
 
         assertThat(HexFormat.of().formatHex(message.toByteArray())).isEqualTo(golden);
         assertThat(ClientMessage.parseFrom(HexFormat.of().parseHex(golden))).isEqualTo(message);
+    }
+
+    /** Same message and bytes as packages/protocol/test/world.test.ts. */
+    @Test
+    void positionCorrectionMatchesTheGoldenBytesSharedWithTs() throws Exception {
+        String golden = "1209" + "0a046c6f6674" + "1a0131" + "b2010a" + "088001" + "10c001" + "1801" + "2009";
+        ServerMessage message = ServerMessage.newBuilder()
+                .setSeq(0)
+                .setScope(FLOOR_1)
+                .setPositionCorrection(PositionCorrection.newBuilder()
+                        .setX(64)
+                        .setY(96)
+                        .setFacing(Facing.FACING_DOWN)
+                        .setLastInputSeq(9))
+                .build();
+
+        assertThat(HexFormat.of().formatHex(message.toByteArray())).isEqualTo(golden);
+        assertThat(ServerMessage.parseFrom(HexFormat.of().parseHex(golden))).isEqualTo(message);
     }
 }

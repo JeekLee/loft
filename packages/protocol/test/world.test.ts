@@ -1,3 +1,4 @@
+import type { MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import {
   ClientMessageSchema,
@@ -13,12 +14,18 @@ import {
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
-const roundTripClient = (message: Parameters<typeof create<typeof ClientMessageSchema>>[1]) => {
+type ClientInit = MessageInitShape<typeof ClientMessageSchema>;
+type ServerInit = MessageInitShape<typeof ServerMessageSchema>;
+// Typed bodies: a misspelled field in a row is a compile error (create() would silently drop it).
+type ClientBody = NonNullable<ClientInit["body"]>;
+type ServerBody = NonNullable<ServerInit["body"]>;
+
+const roundTripClient = (message: ClientInit) => {
   const original = create(ClientMessageSchema, message);
   return { original, decoded: fromBinary(ClientMessageSchema, toBinary(ClientMessageSchema, original)) };
 };
 
-const roundTripServer = (message: Parameters<typeof create<typeof ServerMessageSchema>>[1]) => {
+const roundTripServer = (message: ServerInit) => {
   const original = create(ServerMessageSchema, message);
   return { original, decoded: fromBinary(ServerMessageSchema, toBinary(ServerMessageSchema, original)) };
 };
@@ -26,18 +33,20 @@ const roundTripServer = (message: Parameters<typeof create<typeof ServerMessageS
 const appearance = { skin: "skin-2", hairStyle: "bob", hairColor: "black", outfit: "hoodie", accessory: "none" };
 
 describe("world client messages round-trip", () => {
-  it.each([
-    ["joinWorld", {}],
-    ["move", { x: 320, y: -48, facing: Facing.LEFT, moving: true }],
-    ["useElevator", { floorId: "2" }],
-    ["sendChat", { text: "안녕 👋" }],
-    ["sendEmote", { kind: EmoteKind.MUSIC }],
-    ["sit", { seatId: "stool-3" }],
-    ["stand", {}],
-    ["requestSnapshot", {}],
-    ["listFloors", {}],
-  ] as const)("keeps a %s body", (bodyCase, value) => {
-    const { original, decoded } = roundTripClient({ body: { case: bodyCase, value } } as never);
+  const bodies: ClientBody[] = [
+    { case: "joinWorld", value: {} },
+    { case: "move", value: { x: 320, y: -48, facing: Facing.LEFT, moving: true, inputSeq: 9 } },
+    { case: "useElevator", value: { floorId: "2" } },
+    { case: "sendChat", value: { text: "안녕 👋" } },
+    { case: "sendEmote", value: { kind: EmoteKind.MUSIC } },
+    { case: "sit", value: { seatId: "stool-3" } },
+    { case: "stand", value: {} },
+    { case: "requestSnapshot", value: {} },
+    { case: "listFloors", value: {} },
+  ];
+
+  it.each(bodies.map((body) => [body.case, body] as const))("keeps a %s body", (bodyCase, body) => {
+    const { original, decoded } = roundTripClient({ body });
 
     expect(decoded.body.case).toBe(bodyCase);
     expect(decoded).toEqual(original);
@@ -61,7 +70,6 @@ describe("world server messages round-trip", () => {
               displayName: "루나",
               tag: "1234",
               appearance,
-              floorId: "1",
               x: 100,
               y: 200,
               facing: Facing.DOWN,
@@ -81,44 +89,42 @@ describe("world server messages round-trip", () => {
     expect(decoded.body.value.presences[0]?.seatId).toBe("sofa-1");
   });
 
-  it.each([
-    [
-      "positionsBatch",
-      {
+  // Floor broadcasts: seq >= 1.
+  const broadcasts: ServerBody[] = [
+    {
+      case: "positionsBatch",
+      value: {
         positions: [
           { userId: "u-1", x: 1, y: 2, facing: Facing.UP, moving: true },
           { userId: "u-2", x: 3, y: 4, facing: Facing.RIGHT, moving: false },
         ],
       },
-    ],
-    ["presenceJoined", { presence: { userId: "u-2", displayName: "솔", tag: "0007", appearance, floorId: "1" } }],
-    ["presenceLeft", { userId: "u-2", reason: PresenceLeftReason.FLOOR_CHANGED }],
-    ["presenceUpdated", { userId: "u-2", displayName: "솔라", tag: "0007", appearance }],
-    ["chatBubble", { userId: "u-2", text: "hi", sentAtMs: 1_762_000_000_000n }],
-    ["emote", { userId: "u-2", kind: EmoteKind.CLAP }],
-    ["sitState", { userId: "u-2", seatId: "" }],
-    [
-      "floorList",
-      {
-        floors: [
-          {
-            floorId: "2",
-            number: 2,
-            online: 3,
-            slots: [{ state: StudioSlotState.EMPTY, name: "" }],
-          },
-        ],
-      },
-    ],
-    ["positionCorrection", { x: 64, y: 96, facing: Facing.DOWN }],
-  ] as const)("keeps a %s body", (bodyCase, value) => {
-    const { original, decoded } = roundTripServer({
-      seq: 5n,
-      scope: { worldId: "loft", floorId: "1" },
-      body: { case: bodyCase, value },
-    } as never);
+    },
+    { case: "presenceJoined", value: { presence: { userId: "u-2", displayName: "솔", tag: "0007", appearance } } },
+    { case: "presenceLeft", value: { userId: "u-2", reason: PresenceLeftReason.FLOOR_CHANGED } },
+    { case: "presenceUpdated", value: { userId: "u-2", displayName: "솔라", tag: "0007", appearance } },
+    { case: "chatBubble", value: { userId: "u-2", text: "hi", sentAtMs: 1_762_000_000_000n } },
+    { case: "emote", value: { userId: "u-2", kind: EmoteKind.CLAP } },
+    { case: "sitState", value: { userId: "u-2", seatId: "stool-3" } },
+  ];
+
+  // Direct replies: seq 0.
+  const directs: ServerBody[] = [
+    {
+      case: "floorList",
+      value: { floors: [{ floorId: "2", number: 2, online: 3, slots: [{ state: StudioSlotState.EMPTY, name: "" }] }] },
+    },
+    { case: "positionCorrection", value: { x: 64, y: 96, facing: Facing.DOWN, lastInputSeq: 9 } },
+  ];
+
+  it.each([
+    ...broadcasts.map((body) => [body.case, 5n, body] as const),
+    ...directs.map((body) => [body.case, 0n, body] as const),
+  ])("keeps a %s body (seq %s)", (bodyCase, seq, body) => {
+    const { original, decoded } = roundTripServer({ seq, scope: { worldId: "loft", floorId: "1" }, body });
 
     expect(decoded.body.case).toBe(bodyCase);
+    expect(decoded.seq).toBe(seq);
     expect(decoded).toEqual(original);
   });
 
@@ -168,10 +174,24 @@ describe("world wire bytes (pinned with the Java ProtocolRoundTripTest)", () => 
 
   it("encodes a Move to the golden bytes", () => {
     const message = create(ClientMessageSchema, {
-      body: { case: "move", value: { x: 320, y: -48, facing: Facing.LEFT, moving: true } },
+      body: { case: "move", value: { x: 320, y: -48, facing: Facing.LEFT, moving: true, inputSeq: 9 } },
     });
 
-    // move=3 {x=1 sint32 320, y=2 sint32 -48, facing=3 LEFT(3), moving=4 true}
-    expect(hex(toBinary(ClientMessageSchema, message))).toBe("1a09" + "088005" + "105f" + "1803" + "2001");
+    // move=3 {x=1 sint32 320, y=2 sint32 -48, facing=3 LEFT(3), moving=4 true, input_seq=5 9}
+    expect(hex(toBinary(ClientMessageSchema, message))).toBe("1a0b" + "088005" + "105f" + "1803" + "2001" + "2809");
+  });
+
+  it("encodes a direct PositionCorrection to the golden bytes", () => {
+    const message = create(ServerMessageSchema, {
+      seq: 0n,
+      scope: { worldId: "loft", floorId: "1" },
+      body: { case: "positionCorrection", value: { x: 64, y: 96, facing: Facing.DOWN, lastInputSeq: 9 } },
+    });
+
+    // seq 0 omitted | scope=2 {world_id=1 "loft", floor_id=3 "1"} |
+    // position_correction=22 (tag b201) {x=1 sint32 64, y=2 sint32 96, facing=3 DOWN(1), last_input_seq=4 9}
+    expect(hex(toBinary(ServerMessageSchema, message))).toBe(
+      "1209" + "0a046c6f6674" + "1a0131" + "b2010a" + "088001" + "10c001" + "1801" + "2009",
+    );
   });
 });

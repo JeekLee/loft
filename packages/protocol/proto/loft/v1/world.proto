@@ -13,6 +13,7 @@ option java_package = "dev.jeeklee.loft.protocol.v1";
 // sprite), which is also the point the server checks against the collision grid and sorts depth by.
 
 // Direction an avatar faces. Four directions; diagonal movement faces the horizontal direction.
+// FACING_UNSPECIFIED in a Move keeps the previous facing.
 enum Facing {
   FACING_UNSPECIFIED = 0;
   FACING_DOWN = 1;
@@ -64,8 +65,9 @@ message Presence {
   // 4-digit nickname tag without '#' (e.g. "1234"); lists show it on hover as `name#tag`.
   string tag = 3;
   AvatarAppearance appearance = 4;
-  // Floor the person is on (same as the enclosing scope's floor_id).
-  string floor_id = 5;
+  // Was floor_id: dropped before use, the floor is the enclosing Scope.floor_id / Snapshot.floor.
+  reserved 5;
+  reserved "floor_id";
   // Feet position in world pixels (see the file comment).
   sint32 x = 6;
   sint32 y = 7;
