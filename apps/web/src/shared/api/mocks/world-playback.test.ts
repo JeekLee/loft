@@ -40,6 +40,15 @@ describe("mock world playback push (M5, P1 PlaybackState)", () => {
     expect(states()).toHaveLength(1);
   });
 
+  it("dispose() drops the playback subscription (review M4)", () => {
+    const { playback, world, send, out, states } = setup();
+    send({ body: { case: "joinWorld", value: {} } });
+    world.dispose();
+    out.length = 0;
+    playback.seed("hall", [{}]);
+    expect(states()).toHaveLength(0);
+  });
+
   it("RequestPlayback: my channel's state, or the EMPTY state on floor 2 (Ruling R19)", () => {
     const { send, out, states } = setup();
     send({ body: { case: "joinWorld", value: {} } });
