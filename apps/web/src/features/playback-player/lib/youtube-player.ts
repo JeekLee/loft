@@ -84,6 +84,8 @@ export function createYouTubePlayer(options: YouTubePlayerOptions = {}): VideoPl
             onStateChange: ({ data }) => {
               if (data === PLAYING) {
                 clearBlocked();
+                // It plays (also after a false "blocked" while buffering): keep it playing (review M6).
+                wantPlay = true;
                 emit("playing");
               } else if (data === PAUSED && wantPlay && blockedTimer === null) {
                 // Paused from outside (a click on the video): the room keeps playing, so does this player.

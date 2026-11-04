@@ -196,6 +196,19 @@ describe("YouTube player adapter (plan P7)", () => {
     expect(yt.calls).toEqual(["play"]);
   });
 
+  it("after a false blocked (slow buffering) it plays by itself and still resumes an outside pause (review M6)", async () => {
+    const { player, yt, events } = await mounted();
+    yt.ready();
+    player.load("abcdefghijk", 0);
+    player.play();
+    await vi.advanceTimersByTimeAsync(BLOCKED_AFTER_MS);
+    expect(events).toEqual(["blocked"]);
+    yt.change(1);
+    yt.calls = [];
+    yt.change(2);
+    expect(yt.calls).toEqual(["play"]);
+  });
+
   it.each([2, 5, 100, 101, 150])("error %i → unplayable (no client-side skip)", async (code) => {
     const { player, yt, events } = await mounted();
     yt.ready();

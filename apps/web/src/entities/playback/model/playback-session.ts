@@ -12,6 +12,9 @@ import type { ChannelId, NowPlaying, PlaybackState } from "./types";
 export const ENDED_REQUEST_AFTER_MS = 3000;
 /** Plan P7: a media URL is refreshed this long before it expires. */
 export const MEDIA_REFRESH_BEFORE_MS = 60_000;
+/** A failed refresh is retried after 1 s, 2 s, 4 s … (capped), until the URL expires (review M1). */
+const REFRESH_RETRY_FIRST_MS = 1000;
+const REFRESH_RETRY_MAX_MS = 15_000;
 
 /**
  * - `idle`: nothing to play here (no channel, empty queue, the song is over);
@@ -112,6 +115,8 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
 
   const nowPlaying = () => getState().state?.nowPlaying ?? null;
   const expected = (np: NowPlaying) => expectedPositionMs(np, now(), clockOffset());
+  /** Server-issued instants (`expiresAt`) are compared with the server clock, not the client's. */
+  const serverNow = () => now() + (clockOffset() ?? 0);
   const setPlayer = (player: PlayerStatus) => setState({ player });
 
   const clearTimer = (timer: ReturnType<typeof setTimeout> | null) => {
@@ -169,8 +174,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     setPlayer("loading");
   };
 
-  const scheduleRefresh = (np: NowPlaying, expiresAt: number, mine: number) => {
-    const delay = Math.max(0, expiresAt - MEDIA_REFRESH_BEFORE_MS - now());
+  /** Refreshes the media URL 1 min before it expires (server clock); a failure is retried with backoff until expiry. */
+  const scheduleRefresh = (np: NowPlaying, expiresAt: number, mine: number, delayMs?: number, retry = REFRESH_RETRY_FIRST_MS) => {
+    const delay = delayMs ?? Math.max(0, expiresAt - MEDIA_REFRESH_BEFORE_MS - serverNow());
     refreshTimer = setTimeout(() => {
       refreshTimer = null;
       if (mine !== generation) return;
@@ -184,7 +190,12 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
           if (getState().player !== "waiting") audio.play();
           scheduleRefresh(np, media.expiresAt, mine);
         },
-        (error: unknown) => recordClientEvent("playback_media_refresh_failed", { reason: String(error) }),
+        (error: unknown) => {
+          if (mine !== generation) return;
+          recordClientEvent("playback_media_refresh_failed", { reason: String(error), retryMs: retry });
+          if (serverNow() + retry >= expiresAt) return;
+          scheduleRefresh(np, expiresAt, mine, retry, Math.min(retry * 2, REFRESH_RETRY_MAX_MS));
+        },
       );
     }, delay);
   };
@@ -272,7 +283,8 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   };
   const offVideo = video.onEvent(onPlayerEvent(video));
   const offAudio = audio.onEvent(onPlayerEvent(audio));
-  corrector.start();
+  // The 1 s drift check starts with the first channel, not at creation: a session StrictMode creates and drops
+  // (useState initialiser run twice) never leaves an interval behind (review M5).
 
   return {
     store,
@@ -281,6 +293,11 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       stopActive();
       setState({ channelId, state: null, player: "idle" });
       applyVolume();
+      if (channelId !== null) {
+        corrector.start();
+        // Don't rely on the server pushing on every way in (e.g. StudioExited onto floor 1): ask once (review I3).
+        requestPlayback();
+      }
     },
     receive(state) {
       const channelId = getState().channelId;
@@ -295,9 +312,17 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         recordClientEvent("playback_state_out_of_scope", { channelId: state.channelId, current: channelId });
         return;
       }
+      // Review C1/I1: the server re-sends the unchanged state (same version) on every way back in and on every
+      // RequestPlayback. Against the state held, an equal version is a duplicate (ignored quietly); with no state
+      // held (just came back, or after the EMPTY state) the equal version is the current state and is applied.
+      // Only an older version is stale: a late, older state never wins.
+      const held = getState().state;
       const last = versions.get(channelId);
-      if (last !== undefined && state.version <= last) {
-        recordClientEvent("playback_state_stale", { channelId, version: String(state.version), last: String(last) });
+      const floor = held?.version ?? last;
+      if (floor !== undefined && (state.version < floor || (held !== null && state.version === floor))) {
+        if (state.version < floor) {
+          recordClientEvent("playback_state_stale", { channelId, version: String(state.version), last: String(floor) });
+        }
         return;
       }
       versions.set(channelId, state.version);

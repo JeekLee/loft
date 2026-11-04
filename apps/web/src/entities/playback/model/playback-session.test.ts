@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { recordClientEvent } from "@/shared/lib/telemetry";
+
 import { HALL_CHANNEL } from "./channel";
 import { createPlaybackSession, type PlaybackSession, type PlaybackSessionOptions } from "./playback-session";
 import type { AudioTrackPlayer, PlayerEvent, VideoPlayer } from "./ports";
 import type { PlaybackItem, PlaybackMedia, PlaybackState } from "./types";
+
+vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 const STUDIO = "studio:public-1";
 
@@ -213,6 +217,45 @@ describe("PlaybackSession: state and versions (ruling R3)", () => {
     expect(session.store.getState().state?.nowPlaying?.item.itemId).toBe("item-2");
   });
 
+  it("coming back to a channel whose state did not change plays it again at the right position (review C1)", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    const v7 = t.playingAt(5000, {}, 7n);
+    session.receive(v7);
+    session.setChannel(null);
+    await t.advance(10_000);
+    session.setChannel(STUDIO);
+    session.receive(v7);
+    expect(session.store.getState().state?.version).toBe(7n);
+    expect(t.video.calls.at(-2)).toBe("load dQw4w9WgXcQ 15000");
+  });
+
+  it("after the EMPTY state, the same version plays again (review C1)", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    const v7 = t.playingAt(5000, {}, 7n);
+    session.receive(v7);
+    session.receive(state({ channelId: "", version: 0n }));
+    session.receive(v7);
+    expect(session.store.getState().state?.version).toBe(7n);
+    expect(t.video.calls.slice(-2)).toEqual(["load dQw4w9WgXcQ 5000", "play"]);
+  });
+
+  it("an equal version is an idempotent duplicate (no reload, not recorded); only an older one is stale (review I1)", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000, {}, 7n));
+    vi.mocked(recordClientEvent).mockClear();
+    session.receive(t.playingAt(5000, {}, 7n));
+    expect(t.video.calls).toEqual(["load dQw4w9WgXcQ 5000", "play"]);
+    expect(recordClientEvent).not.toHaveBeenCalledWith("playback_state_stale", expect.anything());
+    session.receive(t.playingAt(5000, {}, 6n));
+    expect(recordClientEvent).toHaveBeenCalledWith("playback_state_stale", expect.anything());
+  });
+
   it("keeps the version floor across leaving and coming back to a channel", () => {
     t = setup();
     session = t.session;
@@ -337,7 +380,7 @@ describe("PlaybackSession: playing in sync", () => {
     t.video.drift = 4000;
     session.visibilityChanged(true);
     expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 5000"]);
-    expect(t.requests).toHaveLength(1);
+    expect(t.requests).toHaveLength(2);
   });
 });
 
@@ -403,6 +446,19 @@ describe("PlaybackSession: places (plan P7 scope)", () => {
 });
 
 describe("PlaybackSession: asking for the state again (ruling R3)", () => {
+  it("asks once whenever it moves to a channel, not when it leaves one (review I3)", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(HALL_CHANNEL);
+    expect(t.requests).toHaveLength(1);
+    session.setChannel(HALL_CHANNEL);
+    expect(t.requests).toHaveLength(1);
+    session.setChannel(STUDIO);
+    expect(t.requests).toHaveLength(2);
+    session.setChannel(null);
+    expect(t.requests).toHaveLength(2);
+  });
+
   it("asks after a (re)join while in a channel, not outside one", () => {
     t = setup();
     session = t.session;
@@ -410,7 +466,7 @@ describe("PlaybackSession: asking for the state again (ruling R3)", () => {
     expect(t.requests).toHaveLength(0);
     session.setChannel(STUDIO);
     session.worldJoined();
-    expect(t.requests).toHaveLength(1);
+    expect(t.requests).toHaveLength(2);
   });
 
   it("asks when the song ended here and no new state came within 3 s", async () => {
@@ -419,9 +475,9 @@ describe("PlaybackSession: asking for the state again (ruling R3)", () => {
     session.setChannel(STUDIO);
     session.receive(t.playingAt(170_000)); // 10 s left
     await t.advance(10_000 + 2999);
-    expect(t.requests).toHaveLength(0);
-    await t.advance(1);
     expect(t.requests).toHaveLength(1);
+    await t.advance(1);
+    expect(t.requests).toHaveLength(2);
   });
 
   it("does not ask when the next state came in time", async () => {
@@ -432,7 +488,7 @@ describe("PlaybackSession: asking for the state again (ruling R3)", () => {
     await t.advance(10_500);
     session.receive(t.playingAt(0, { itemId: "item-2" }, 2n));
     await t.advance(5000);
-    expect(t.requests).toHaveLength(0);
+    expect(t.requests).toHaveLength(1);
   });
 
   it("a state for a song that already ended here is not played, and the state is asked for after 3 s", async () => {
@@ -442,7 +498,7 @@ describe("PlaybackSession: asking for the state again (ruling R3)", () => {
     session.receive(t.playingAt(181_000));
     expect(t.video.calls).toEqual([]);
     await t.advance(3000);
-    expect(t.requests).toHaveLength(1);
+    expect(t.requests).toHaveLength(2);
   });
 });
 
@@ -471,7 +527,7 @@ describe("PlaybackSession: autoplay blocked and unplayable", () => {
     t.video.emit("unplayable");
     expect(session.store.getState().player).toBe("unplayable");
     await t.advance(5000);
-    expect(t.requests).toHaveLength(0);
+    expect(t.requests).toHaveLength(1);
     session.receive(t.playingAt(-1500, { itemId: "item-2" }, 2n));
     expect(session.store.getState().player).toBe("waiting");
   });
@@ -513,6 +569,36 @@ describe("PlaybackSession: media URL refresh", () => {
     expect(t.audio.calls.slice(-2)).toEqual([`load https://media.test/item-1.mp3?v=2 ${9 * 60_000}`, "play"]);
   });
 
+  it("times the refresh on the server clock (client clock 2 min slow, review M1)", async () => {
+    t = setup();
+    session = t.session;
+    t.setOffset(120_000);
+    session.setChannel(STUDIO);
+    // The fake media expires 10 min after the client's clock = 8 min after the server's.
+    session.receive(t.playingAt(-120_000, { source: "UPLOAD", durationMs: 20 * 60_000 }));
+    await t.advance(0);
+    await t.advance(7 * 60_000 - 1);
+    expect(t.fetchMedia).toHaveBeenCalledTimes(1);
+    await t.advance(1);
+    expect(t.fetchMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a failed refresh with a backoff until the URL expires (review M1)", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(0, { source: "UPLOAD", durationMs: 20 * 60_000 }));
+    await t.advance(0);
+    t.fetchMedia.mockRejectedValueOnce(new Error("503")).mockRejectedValueOnce(new Error("503"));
+    await t.advance(9 * 60_000);
+    expect(t.fetchMedia).toHaveBeenCalledTimes(2);
+    await t.advance(1000);
+    expect(t.fetchMedia).toHaveBeenCalledTimes(3);
+    await t.advance(2000);
+    expect(t.fetchMedia).toHaveBeenCalledTimes(4);
+    expect(t.audio.calls.at(-2)).toBe(`load https://media.test/item-1.mp3?v=2 ${9 * 60_000 + 3000}`);
+  });
+
   it("does not refresh for a song that is over", async () => {
     t = setup();
     session = t.session;
@@ -522,6 +608,16 @@ describe("PlaybackSession: media URL refresh", () => {
     session.receive(state({ version: 2n }));
     await t.advance(60 * 60_000);
     expect(t.fetchMedia).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("PlaybackSession: lifecycle", () => {
+  it("starts no timer until it is given a channel (StrictMode-safe, review M5)", () => {
+    t = setup();
+    session = t.session;
+    expect(vi.getTimerCount()).toBe(0);
+    session.setChannel(STUDIO);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
   });
 });
 
