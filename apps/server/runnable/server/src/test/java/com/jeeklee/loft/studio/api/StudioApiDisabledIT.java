@@ -11,7 +11,8 @@ import org.springframework.test.context.TestPropertySource;
 
 /**
  * With {@code loft.features.studios=false} (the production default, parallel rule 11 / ruling R18) every studio
- * endpoint answers as if it did not exist: 404 {@code COM-404}, for users and admins alike.
+ * endpoint answers as if it did not exist: 404 {@code COM-404} to users on their own paths and to admins on
+ * {@code /api/admin/**}; non-admins still get 403 there (ruling R27).
  */
 @IntegrationTest
 @ActiveProfiles("e2e")
@@ -55,5 +56,16 @@ class StudioApiDisabledIT {
                 http.send("POST", "/api/admin/studios/public-1/revoke", admin, "{\"reason\":\"x\"}", true),
                 404,
                 "COM-404");
+    }
+
+    @Test
+    void adminPathsStillAnswer403ToNonAdminsWhileOff() {
+        // Ruling R27: the security chain checks the admin role before any handler mapping, so with the flag off a
+        // non-admin still gets 403 on /api/admin/** (admins get 404, above). Nothing about studios leaks.
+        LoftHttp http = new LoftHttp(port);
+        String luna = http.devLogin("luna@example.com", "루나");
+
+        assertCode(http.get("/api/admin/studios", luna), 403, "COM-403");
+        assertCode(http.get("/api/admin/studio-applications", luna), 403, "COM-403");
     }
 }

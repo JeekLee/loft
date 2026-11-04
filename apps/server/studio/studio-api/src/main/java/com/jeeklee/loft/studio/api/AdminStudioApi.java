@@ -1,5 +1,6 @@
 package com.jeeklee.loft.studio.api;
 
+import com.jeeklee.loft.shared.ratelimit.RateLimited;
 import com.jeeklee.loft.studio.api.request.ReasonRequest;
 import com.jeeklee.loft.studio.api.response.AdminStudioApplicationResponse;
 import com.jeeklee.loft.studio.api.response.AdminStudioResponse;
@@ -46,6 +47,7 @@ public interface AdminStudioApi {
     List<AdminStudioApplicationResponse> listStudioApplications();
 
     @PostMapping(path = "/api/admin/studio-applications/{id}/approve", produces = MediaType.APPLICATION_JSON_VALUE)
+    @RateLimited(key = "studio-admin", permits = 60, windowSeconds = 60)
     @Operation(
             operationId = "approveStudioApplication",
             summary = "Approve: the studio gets the lowest free slot of the lowest floor (a new floor when all are"
@@ -71,6 +73,7 @@ public interface AdminStudioApi {
     ApproveResponse approveStudioApplication(@Parameter(hidden = true) Principal principal, @PathVariable String id);
 
     @PostMapping("/api/admin/studio-applications/{id}/reject")
+    @RateLimited(key = "studio-admin", permits = 60, windowSeconds = 60)
     @Operation(
             operationId = "rejectStudioApplication",
             summary = "Reject with a reason shown to the applicant",
@@ -117,6 +120,7 @@ public interface AdminStudioApi {
     List<AdminStudioResponse> listAdminStudios();
 
     @PostMapping("/api/admin/studios/{id}/revoke")
+    @RateLimited(key = "studio-admin", permits = 60, windowSeconds = 60)
     @Operation(
             operationId = "revokeStudio",
             summary = "Take an allocated studio back with a reason shown to the owner (everyone inside is sent out)",

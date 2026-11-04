@@ -1,5 +1,6 @@
 package com.jeeklee.loft.studio.api;
 
+import com.jeeklee.loft.shared.ratelimit.RateLimited;
 import com.jeeklee.loft.studio.api.request.StudioApplicationRequest;
 import com.jeeklee.loft.studio.api.request.StudioLockRequest;
 import com.jeeklee.loft.studio.api.request.StudioNameRequest;
@@ -48,6 +49,7 @@ public interface MyStudioApi {
     MyStudioStateResponse getMyStudio(@Parameter(hidden = true) Principal principal);
 
     @PostMapping(path = "/api/studio-applications", produces = MediaType.APPLICATION_JSON_VALUE)
+    @RateLimited(key = "studio-apply", permits = 5, windowSeconds = 600)
     @Operation(
             operationId = "applyForStudio",
             summary = "Apply for a studio (an admin approves or rejects it; there is no withdraw)",
@@ -73,6 +75,7 @@ public interface MyStudioApi {
             @Parameter(hidden = true) Principal principal, @Valid @RequestBody StudioApplicationRequest request);
 
     @PostMapping("/api/me/studio/notices/{id}/ack")
+    @RateLimited(key = "studio-notice-ack", permits = 30, windowSeconds = 60)
     @Operation(
             operationId = "ackStudioNotice",
             summary = "Acknowledge a notice so it is not shown again (repeating it is fine)",
@@ -93,6 +96,7 @@ public interface MyStudioApi {
     ResponseEntity<Void> ackStudioNotice(@Parameter(hidden = true) Principal principal, @PathVariable String id);
 
     @PutMapping(path = "/api/me/studio/name", produces = MediaType.APPLICATION_JSON_VALUE)
+    @RateLimited(key = "studio-rename", permits = 10, windowSeconds = 60)
     @Operation(
             operationId = "renameMyStudio",
             summary = "Rename the viewer's studio",
@@ -114,6 +118,7 @@ public interface MyStudioApi {
             @Parameter(hidden = true) Principal principal, @Valid @RequestBody StudioNameRequest request);
 
     @PutMapping("/api/me/studio/lock")
+    @RateLimited(key = "studio-lock", permits = 10, windowSeconds = 60)
     @Operation(
             operationId = "lockMyStudio",
             summary = "Lock the viewer's studio with a password, or change the password",
@@ -136,6 +141,7 @@ public interface MyStudioApi {
             @Parameter(hidden = true) Principal principal, @Valid @RequestBody StudioLockRequest request);
 
     @DeleteMapping("/api/me/studio/lock")
+    @RateLimited(key = "studio-lock", permits = 10, windowSeconds = 60)
     @Operation(
             operationId = "unlockMyStudio",
             summary = "Remove the password (unlocking an open studio does nothing)",
@@ -152,6 +158,7 @@ public interface MyStudioApi {
     ResponseEntity<Void> unlockMyStudio(@Parameter(hidden = true) Principal principal);
 
     @PostMapping("/api/me/studio/return")
+    @RateLimited(key = "studio-return", permits = 5, windowSeconds = 60)
     @Operation(
             operationId = "returnMyStudio",
             summary = "Give the viewer's studio back (everyone inside is sent out, the slot is free again)",
