@@ -81,7 +81,8 @@ springdoc:
 loft:
   features:
     # M3 voice and safety (ruling R17): off in production until the milestone ships. Gates /api/me/blocks/**,
-    # /api/reports and /api/admin/reports (404 while off). dev and e2e turn it on. HTTP rate limits are not gated.
+    # /api/reports, /api/admin/reports and /api/voice/token (404 while off) and every LiveKit call. dev and e2e turn
+    # it on. HTTP rate limits are not gated.
     voice: ${LOFT_FEATURES_VOICE:false}
     # M4 studios and allocation (ruling R18): off in production until the milestone ships. Gates the studio-api
     # endpoints (not mapped while off: 404; /api/admin/** still checks the admin role first). dev and e2e turn it on.
@@ -120,6 +121,18 @@ loft:
     # Client commands waiting for the actor above which a new one is refused and its socket closed with 1013
     # (WorldRuntime.offer, Ruling R34). The actor's own tick and periodic check are never refused.
     mailbox-capacity: 10000
+  voice:
+    livekit:
+      # Read and checked only when loft.features.voice=true (then a missing value stops the startup). Never commit or
+      # print the key and secret; production values live in infra/.env.prod.
+      # url: what browsers connect to (wss://lk.loft.jeeklee.com); returned with each token, not built into the web.
+      url: ${LOFT_VOICE_LIVEKIT_URL:}
+      # Where the server calls LiveKit's API (http(s)://). Empty = url with ws -> http.
+      api-url: ${LOFT_VOICE_LIVEKIT_API_URL:}
+      api-key: ${LOFT_VOICE_LIVEKIT_API_KEY:}
+      api-secret: ${LOFT_VOICE_LIVEKIT_API_SECRET:}
+      # Join token lifetime (LiveKit refreshes the token of a live connection every 5 min, V1 spike).
+      token-ttl: 10m
   identity:
     admin-bootstrap:
       # The Google email (verified) that becomes the first ADMIN. Empty = nobody. Set only in infra/.env.prod.

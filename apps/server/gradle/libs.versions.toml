@@ -12,6 +12,8 @@ protobuf-plugin = "0.10.0"
 archunit = "1.5.1"
 # springdoc 2.8.x is the line for Spring Boot 3.5.
 springdoc = "2.8.17"
+# LiveKit JVM server SDK (voice BC): join tokens and the RoomService API. 0.16.0 (2026-09-15), not the 3-day-old 0.17.0.
+livekit-server = "0.16.0"
 
 [libraries]
 # Versions for Spring, JUnit, AssertJ and Lombok come from the Spring Boot BOM
@@ -58,6 +60,15 @@ testcontainers-postgresql = { module = "org.testcontainers:postgresql" }
 jakarta-persistence-api = { module = "jakarta.persistence:jakarta.persistence-api" }
 # ArchUnit PersistenceConfig fixtures: @EnableJpaRepositories and Repository at test compile time only.
 spring-data-jpa = { module = "org.springframework.data:spring-data-jpa" }
+# voice-infra: LiveKit join tokens (AccessToken) and RoomService (removeParticipant).
+livekit-server = { module = "io.livekit:livekit-server", version.ref = "livekit-server" }
+# voice-infra counts LiveKit call outcomes; version from the Spring Boot BOM.
+# Logging API for adapters outside a starter (voice-infra); version from the Spring Boot BOM.
+slf4j-api = { module = "org.slf4j:slf4j-api" }
+micrometer-core = { module = "io.micrometer:micrometer-core" }
+spring-boot-autoconfigure = { module = "org.springframework.boot:spring-boot-autoconfigure" }
+# VoiceLiveKitIT runs livekit/livekit-server in a GenericContainer; version from the Spring Boot BOM.
+testcontainers = { module = "org.testcontainers:testcontainers" }
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 
 # Gradle plugins as buildSrc dependencies (applied by id inside the convention plugins).

@@ -22,3 +22,10 @@ loft:
     voice: true
     # M4 studios (production keeps it off, application.yml).
     studios: true
+  voice:
+    livekit:
+      # Placeholders until e2e:live starts a LiveKit container (M3 V9 sets LOFT_VOICE_LIVEKIT_*). Tokens are only
+      # signed locally, so the server starts without a LiveKit.
+      url: ${LOFT_VOICE_LIVEKIT_URL:ws://127.0.0.1:7880}
+      api-key: ${LOFT_VOICE_LIVEKIT_API_KEY:e2e-placeholder-key}
+      api-secret: ${LOFT_VOICE_LIVEKIT_API_SECRET:e2e-placeholder-secret-not-a-real-one}

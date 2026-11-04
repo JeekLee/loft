@@ -22,12 +22,20 @@ import org.springframework.context.annotation.Import;
 // classes is explicit: LoftApplication lives in com.jeeklee.loft.api, so tests in other packages
 // (e.g. com.jeeklee.loft.<bc>) would not find it by the upward package search.
 // Google client placeholders: production has no defaults (fails fast), tests never talk to Google.
+// LiveKit placeholders likewise (the dev profile's defaults read infra/.env, which tests do not load).
 @SpringBootTest(
         classes = LoftApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "spring.security.oauth2.client.registration.google.client-id=test-client-id",
-            "spring.security.oauth2.client.registration.google.client-secret=test-client-secret"
+            "spring.security.oauth2.client.registration.google.client-secret=test-client-secret",
+            // Voice on (Ruling R17: on in tests). No LiveKit by default: tokens are signed locally and the removal
+            // on account delete fails fast against the closed port (counted, logged). VoiceLiveKitIT overrides the
+            // URL with a real LiveKit container.
+            "loft.features.voice=true",
+            "loft.voice.livekit.url=ws://127.0.0.1:9",
+            "loft.voice.livekit.api-key=test-livekit-key",
+            "loft.voice.livekit.api-secret=test-livekit-secret-for-integration-tests"
         })
 @Tag("integration")
 @Import({TestContainersConfig.class, DatabaseCleaner.class, CommittedEventRecorder.class})

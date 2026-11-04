@@ -17,6 +17,12 @@ loft:
   features:
     voice: true
     studios: true
+  voice:
+    livekit:
+      # infra/compose.dev.yml's LiveKit; key and secret are infra/.env's (pnpm dev:server exports them).
+      url: ${LOFT_VOICE_LIVEKIT_URL:ws://localhost:7880}
+      api-key: ${LOFT_VOICE_LIVEKIT_API_KEY:${LIVEKIT_API_KEY:}}
+      api-secret: ${LOFT_VOICE_LIVEKIT_API_SECRET:${LIVEKIT_API_SECRET:}}
   realtime:
     # The Vite dev server (http://localhost:5173) proxies /ws with its own Origin.
     allowed-origins: ${LOFT_WS_ALLOWED_ORIGINS:http://localhost:5173}
