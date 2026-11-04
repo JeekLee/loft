@@ -11,11 +11,12 @@ M7(운영을 집 서버에서 OCI 로 이전)의 OCI 기반 작업. 무엇이 �
 | 고정 공인 IP | `prod-app-ip-01` = **140.245.68.250** | `prod`, `prod-app-01` 주 VNIC 의 주 사설 IP(10.10.10.11) | `public-ip.sh` |
 | NSG 인그레스 5개 | `loft: …` 설명 | `nsg-prod-app`(`shared`) | `nsg.sh` |
 | 호스트 방화벽 5줄 | `-m comment "loft: …"` | `prod-app-01` iptables `INPUT` + `/etc/iptables/rules.v4` | `host-firewall.sh` |
-| 업로드 버킷 | `loft-uploads-prod` | `prod`, 비공개, Standard, 버전 관리 끔. 접근 권한 없음(M5 진입 항목, R7) | `buckets.sh` |
+| 업로드 버킷 | `loft-uploads-prod` | `prod`, 비공개(`NoPublicAccess`), Standard, 버전 관리 끔. VM 만 정책 `loft-prod-app-uploads` 로 접근(M5 P3) | `buckets.sh` |
 | 백업 버킷 | `loft-backups-prod` | `prod`, 비공개, Standard, 버전 관리 끔, 수명 주기: 14일 지난 객체 삭제 + 1일 지난 멀티파트 중단 | `buckets.sh` |
 | 수명 주기 서비스 정책 | `loft-objectstorage-lifecycle` | `prod` | `buckets.sh` |
 | 동적 그룹 | `loft-prod-app` (`instance.id = '<prod-app-01>'`) | Default 아이덴티티 도메인 | `identity.sh` |
 | VM 백업 정책 | `loft-prod-app-backups` | `prod` | `identity.sh` |
+| VM 업로드 정책 | `loft-prod-app-uploads`(M5 P3, 2026-11-04 22:26Z 생성) | `prod` | `identity.sh` |
 | IMDSv2 만 | `prod-app-01` 인스턴스 옵션 `areLegacyImdsEndpointsDisabled=true`(레거시 `/opc/v1/` 끔). 헤더 없는 v1 은 GET 하나짜리 SSRF 로 인스턴스 주체를 내준다(M7 최종 리뷰 I1, TD-008). 재부팅 없음. pfplay 와 같은 VM 이라 사용자 승인 뒤 `apply.sh --with-imds --yes`(또는 `imds.sh --yes`)로만 적용. **아직 적용하지 않았다** | `prod` | `imds.sh` |
 
 정책 문장:
@@ -23,9 +24,14 @@ M7(운영을 집 서버에서 OCI 로 이전)의 OCI 기반 작업. 무엇이 �
 ```
 Allow service objectstorage-ap-chuncheon-1 to manage object-family in compartment prod where target.bucket.name='loft-backups-prod'
 Allow dynamic-group 'Default'/'loft-prod-app' to manage objects in compartment prod where all {target.bucket.name='loft-backups-prod', any {request.permission='OBJECT_CREATE', request.permission='OBJECT_INSPECT', request.permission='OBJECT_READ'}}
+# loft-prod-app-uploads (M5 P3)
+Allow dynamic-group 'Default'/'loft-prod-app' to manage objects in compartment prod where all {target.bucket.name='loft-uploads-prod', any {request.permission='OBJECT_CREATE', request.permission='OBJECT_OVERWRITE', request.permission='OBJECT_READ', request.permission='OBJECT_INSPECT', request.permission='OBJECT_DELETE'}}
+Allow dynamic-group 'Default'/'loft-prod-app' to manage buckets in compartment prod where all {target.bucket.name='loft-uploads-prod', request.permission='PAR_MANAGE'}
 ```
 
-VM(인스턴스 주체)은 `loft-backups-prod` 에 put·list·get·head 만 된다. 덮어쓰기(`OBJECT_OVERWRITE`)와 삭제는 안 된다: 백업 객체 이름은 매번 새로(타임스탬프) 짓고, 지우는 일은 수명 주기가 한다. `loft-uploads-prod` 는 전부 거절된다. 거절은 `404 BucketNotFound` 로 보인다(OCI 가 권한 없음을 숨긴다).
+VM(인스턴스 주체)은 `loft-backups-prod` 에 put·list·get·head 만 된다. 덮어쓰기(`OBJECT_OVERWRITE`)와 삭제는 안 된다: 백업 객체 이름은 매번 새로(타임스탬프) 짓고, 지우는 일은 수명 주기가 한다. 거절은 `404 BucketNotFound` 로 보인다(OCI 가 권한 없음을 숨긴다).
+
+`loft-uploads-prod`(M5 P3): 서버(`upload-infra` 의 `OciObjectStore`, `loft.storage.kind=oci`)가 mp3·커버를 단일 PUT(멀티파트 권한 없음)으로 쓰고·덮어쓰고·지우며, 재생용으로 **객체 하나에 한정한 ObjectRead PAR**(이름 `loft-media-…`, 1시간, 목록 금지)을 만든다. 남은 시간이 15분 이상이면 메모리에서 재사용하고, 만료된 `loft-media-` PAR 은 시작 10분 뒤·이후 하루마다 지운다. 버킷 자체는 비공개 그대로다(PAR 을 가진 사람만 그 객체 하나를 읽는다). `PAR_MANAGE` 는 접근 종류로 조건을 걸 수 없어서 VM 은 원리상 쓰기 PAR 도 만들 수 있다 — VM 은 이미 그 버킷에 쓸 수 있으므로 새 권한은 아니지만, 코드는 ObjectRead 만 만든다. PAR 응답(네임스페이스 호스트 `https://ax4yxkqaarae.objectstorage.ap-chuncheon-1.oci.customer-oci.com`)은 GET·Range·preflight 모두 `Access-Control-Allow-Origin: *` 를 준다(P3 실측) — 웹은 `crossorigin="anonymous"` 로 직접 재생하고 CSP 는 그 출처만 연다. 서버 컨테이너(bridge 네트워크)에서도 인스턴스 주체가 된다(확인함).
 
 ## 열린 포트 (NSG = 호스트 방화벽, 출처 0.0.0.0/0)
 
@@ -57,7 +63,7 @@ bash infra/oci/verify-instance-principal.sh    # VM 에서 인스턴스 주체 �
 - `public-ip.sh` 의 임시 IP → 고정 IP 교체는 **`--yes` 가 있어야** 한다. OCI 는 임시 IP 를 먼저 지워야 고정 IP 를 붙일 수 있어 VM 이 몇 초 공인 주소를 잃는다(2026-11-04 14:15:38Z → 14:15:39Z, pfplay 컨테이너·러너 영향 없음). 임시 IP 를 지운 뒤 붙이기가 실패하면 VM 은 공인 주소 없이 남는다(pfplay 러너·pytube 의 외부 통신도 끊긴다). 그때는 바로 `bash infra/oci/public-ip.sh --yes` 를 다시 돌린다: "no public IP" 경로로 고정 IP 를 붙인다. 바꾼 뒤 `~/.ssh/config` 의 `Host prod-app-01` `HostName` 을 새 IP 로 고치고, 호스트 키 지문이 같은지 보고 `known_hosts` 에 넣는다.
 - `imds.sh` 는 pfplay 와 같이 쓰는 VM 의 인스턴스 옵션을 바꾸므로 **`--yes` 가 있어야** 바꾼다. 없으면 `--dry-run` 처럼 상태와 할 일만 찍는다. `apply.sh` 는 운영자가 `apply.sh --with-imds --yes` 로 분명히 요청할 때만 `imds.sh` 에 `--yes` 를 넘긴다(`--yes` 만으로는 공인 IP 교체만 허용되고 IMDS 는 보고만 한다). 적용하기 전에 사용자 승인을 받는다(TD-008). 적용한 뒤 VM 에서 `curl -s -o /dev/null -w '%{http_code}' http://169.254.169.254/opc/v1/instance/` → 404, `/opc/v2/instance/` 에 `-H 'Authorization: Bearer Oracle'` → 200, pfplay 컨테이너의 `StartedAt` 이 그대로인지, `sudo systemctl start loft-db-backup.service` 가 올리는지 본다.
 - `buckets.sh` 는 서비스 정책을 만든 직후 수명 주기 put 이 `InsufficientServicePermissions` 로 한 번 실패할 수 있다(IAM 전파). 스크립트가 10초 간격으로 다시 시도한다.
-- `verify-instance-principal.sh` 는 VM 에서 고정한 `ghcr.io/oracle/oci-cli`(태그 20261021, 다이제스트 고정, host 네트워크, `OCI_CLI_AUTH=instance_principal`) 컨테이너로 시험 객체를 put/list/get/head 하고, 업로드 버킷 put/list 와 백업 버킷 delete 가 거절되는지 본 뒤, 시험 객체를 **이 호스트의 사용자 자격 증명으로** 지운다. VM 에 패키지를 설치하지 않는다. 이미지(약 1.36 GB)는 VM 의 Docker 이미지 캐시에 남고, O2 의 백업 스크립트가 같은 이미지를 쓴다.
+- `verify-instance-principal.sh` 는 VM 에서 고정한 `ghcr.io/oracle/oci-cli`(태그 20261021, 다이제스트 고정, host 네트워크, `OCI_CLI_AUTH=instance_principal`) 컨테이너로 백업 버킷에 시험 객체를 put/list/get/head 하고 delete 가 거절되는지 보고, 업로드 버킷에 put·덮어쓰기·head·ObjectRead PAR 생성·PAR 목록·PAR 삭제·객체 삭제가 되는지 본 뒤(모두 12개), 백업 시험 객체를 **이 호스트의 사용자 자격 증명으로** 지운다. 정책을 막 만든 직후에는 IAM 전파 때문에 업로드 delete 가 한 번 거절될 수 있다(30초 뒤 통과, P3). VM 에 패키지를 설치하지 않는다. 이미지(약 1.36 GB)는 VM 의 Docker 이미지 캐시에 남고, O2 의 백업 스크립트가 같은 이미지를 쓴다.
 
 ## 호스트 방화벽 영구화 규칙
 
@@ -76,7 +82,7 @@ bash infra/oci/verify-instance-principal.sh    # VM 에서 인스턴스 주체 �
 | 버킷 | 비운 뒤 `oci os bucket delete --bucket-name <name>`(수명 주기는 버킷과 함께 사라진다) |
 | oci-cli 이미지 | O2 백업이 쓰지 않게 된 뒤에만: VM 에서 `docker rmi ghcr.io/oracle/oci-cli@sha256:36e59064541e0caefc5ede31f487868e103a2937a03f49aa6bc2b114ac29074c` |
 | IMDSv2 만 | `oci compute instance update --instance-id <prod-app-01> --instance-options '{"areLegacyImdsEndpointsDisabled": false}' --force`(재부팅 없음). 확인: VM 에서 `curl -s -o /dev/null -w '%{http_code}' http://169.254.169.254/opc/v1/instance/` 가 다시 200 |
-| 정책·동적 그룹 | `oci iam policy delete --policy-id …`(`loft-prod-app-backups`, `loft-objectstorage-lifecycle`), `oci iam dynamic-group delete --dynamic-group-id …`(`loft-prod-app`) |
+| 정책·동적 그룹 | `oci iam policy delete --policy-id …`(`loft-prod-app-backups`, `loft-prod-app-uploads`, `loft-objectstorage-lifecycle`), `oci iam dynamic-group delete --dynamic-group-id …`(`loft-prod-app`) |
 
 ## Always Free 확인 (2026-11-04)
 

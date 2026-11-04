@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Prove the VM's instance principal can put/list/get/head in loft-backups-prod and is denied on
-# loft-uploads-prod (M7 R7). Runs a pinned oci-cli container on the VM (host network, for the
-# instance metadata endpoint; nothing installed on the host), then deletes the test object
-# with the caller's own credentials (the VM is not allowed to delete).
+# Prove the VM's instance principal can put/list/get/head in loft-backups-prod but not delete
+# there (M7 R7), and can put/overwrite/get/head/delete objects and create/list/delete an
+# object-scoped ObjectRead PAR in loft-uploads-prod (M5 P3). Runs a pinned oci-cli container on
+# the VM (host network, for the instance metadata endpoint; nothing installed on the host),
+# then deletes the backups test object with the caller's own credentials (the VM is not
+# allowed to delete there).
 #
 # usage: infra/oci/verify-instance-principal.sh
 set -euo pipefail
@@ -34,10 +36,19 @@ expect ok     "put  $B/$OBJ"  oi os object put -bn "$B" --name "$OBJ" --file /de
 expect ok     "list $B"       o os object list -bn "$B" --prefix verify/ --query "data[].name"
 expect ok     "get  $B/$OBJ"  o os object get -bn "$B" --name "$OBJ" --file -
 expect ok     "head $B/$OBJ"  o os object head -bn "$B" --name "$OBJ"
-expect denied "put  $U/$OBJ"  oi os object put -bn "$U" --name "$OBJ" --file /dev/stdin --force <<<"must be denied"
-expect denied "list $U"       o os object list -bn "$U"
 expect denied "delete $B/$OBJ (no delete grant)" o os object delete -bn "$B" --name "$OBJ" --force
-echo "checks done: 7"
+# uploads bucket (M5 P3): what OciObjectStore does
+expect ok     "put  $U/$OBJ"  oi os object put -bn "$U" --name "$OBJ" --file /dev/stdin --no-multipart --force <<<"loft uploads check"
+expect ok     "overwrite $U/$OBJ" oi os object put -bn "$U" --name "$OBJ" --file /dev/stdin --no-multipart --force <<<"loft uploads check 2"
+expect ok     "head $U/$OBJ"  o os object head -bn "$U" --name "$OBJ"
+exp=$(date -u -d "+10 min" +%Y-%m-%dT%H:%M:%SZ)
+par=$(o os preauth-request create -bn "$U" --name loft-media-verify --access-type ObjectRead --object-name "$OBJ" --time-expires "$exp" 2>&1); rc=$?
+if [ $rc = 0 ]; then echo "PASS allowed: create ObjectRead PAR on $U/$OBJ"; else echo "FAIL (ok expected, rc=$rc): create PAR"; echo "$par" | tail -5; fail=1; fi
+par_id=$(sed -n "s/^ *\"id\": \"\(.*\)\",\{0,1\}$/\1/p" <<<"$par" | head -1)
+expect ok     "list PARs $U"  o os preauth-request list -bn "$U" --query "data[].name"
+[ -n "$par_id" ] && expect ok "delete PAR on $U" o os preauth-request delete -bn "$U" --par-id "$par_id" --force
+expect ok     "delete $U/$OBJ" o os object delete -bn "$U" --name "$OBJ" --force
+echo "checks done: 12"
 exit $fail
 '
 
@@ -48,7 +59,7 @@ rc=0
 out=$(ssh -o BatchMode=yes "$LOFT_OCI_SSH_HOST" \
   "bash -c $(printf %q "$remote") verify '$IMAGE' '$obj' '$LOFT_OCI_BACKUPS_BUCKET' '$LOFT_OCI_UPLOADS_BUCKET'") || rc=$?
 printf '%s\n' "$out"
-grep -qx 'checks done: 7' <<<"$out" || { log "the remote checks did not all run"; rc=1; }
+grep -qx 'checks done: 12' <<<"$out" || { log "the remote checks did not all run"; rc=1; }
 
 if [ -n "$(ocq os object head -bn "$LOFT_OCI_BACKUPS_BUCKET" --name "$obj")" ]; then
   ocx os object delete -bn "$LOFT_OCI_BACKUPS_BUCKET" --name "$obj" --force
@@ -56,7 +67,12 @@ if [ -n "$(ocq os object head -bn "$LOFT_OCI_BACKUPS_BUCKET" --name "$obj")" ]; 
 fi
 if [ -n "$(ocq os object head -bn "$LOFT_OCI_UPLOADS_BUCKET" --name "$obj")" ]; then
   ocx os object delete -bn "$LOFT_OCI_UPLOADS_BUCKET" --name "$obj" --force
-  die "test object reached $LOFT_OCI_UPLOADS_BUCKET (deleted it); the deny check failed"
+  die "the VM did not delete its test object in $LOFT_OCI_UPLOADS_BUCKET (deleted it with the caller's credentials)"
 fi
+left=$(ocx os preauth-request list -bn "$LOFT_OCI_UPLOADS_BUCKET" --all --query "data[?name=='loft-media-verify'].id" | jq -r '.[]?' || true)
+for id in $left; do
+  ocx os preauth-request delete -bn "$LOFT_OCI_UPLOADS_BUCKET" --par-id "$id" --force
+  log "deleted leftover verify PAR with the caller's credentials"; rc=1
+done
 [ "$rc" = 0 ] || die "instance-principal verification failed"
 log "ok"

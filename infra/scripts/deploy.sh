@@ -338,6 +338,18 @@ case "$voice_flag" in
   "" | true | false) ;;
   *) die "LOFT_FEATURES_VOICE in $env_file must be true or false (case-insensitive, optionally quoted), or unset for the compose default" ;;
 esac
+# M5 playback and uploads (Ruling R16): same rule as voice. Uploads must go to the OCI bucket in production: `local`
+# would keep them in the server container's tmp dir (lost on every deploy), so only `oci` or unset (compose default oci).
+playback_flag="$(env_value LOFT_FEATURES_PLAYBACK | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" | tr '[:upper:]' '[:lower:]')"
+case "$playback_flag" in
+  "" | true | false) ;;
+  *) die "LOFT_FEATURES_PLAYBACK in $env_file must be true or false (case-insensitive, optionally quoted), or unset for the compose default" ;;
+esac
+storage_kind="$(env_value LOFT_STORAGE_KIND | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/")"
+case "$storage_kind" in
+  "" | oci) ;;
+  *) die "LOFT_STORAGE_KIND in $env_file must be oci or unset (production uploads live in the OCI bucket)" ;;
+esac
 # Values copied unchanged from .env.prod.example (`change-me…`) pass the presence checks and even start the
 # server, but Google login is then broken. Report only the key names.
 placeholders="$(grep -E '^[A-Z0-9_]+=.*change-me' "$env_file" | cut -d= -f1 | sort -u | tr '\n' ' ' || true)"

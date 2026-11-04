@@ -28,7 +28,7 @@ for entry in json.loads(sys.stdin.read()):
     print(entry)' <<<"$json"
 }
 
-# server_flags_report HOST CONTAINER_ID: prints the server's LOFT_FEATURES_* and decides.
+# server_flags_report HOST CONTAINER_ID: prints the server's LOFT_FEATURES_* (and LOFT_STORAGE_KIND, M5) and decides.
 #   0 = studios on; 1 = could not read the env (cosmetic: a warning, the deploy goes on); 2 = studios resolve off or
 #   to an invalid value (the caller fails the deploy).
 server_flags_report() {
@@ -37,7 +37,7 @@ server_flags_report() {
     echo "deploy: WARNING: could not read the server's feature flags on $host (container ${id:-none}); the env file check before shipping still applies" >&2
     return 1
   fi
-  for flag in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE; do
+  for flag in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_STORAGE_KIND; do
     value="$(sed -n "s/^$flag=//p" <<<"$env" | tail -n 1)"
     echo "deploy: server $flag=${value:-unset}"
   done

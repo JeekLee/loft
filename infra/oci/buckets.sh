@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ensure the two Object Storage buckets in compartment prod (M7 O1):
-#   loft-uploads-prod  private, Standard, versioning off. For M5; no access granted yet (R7).
+#   loft-uploads-prod  private, Standard, versioning off. M5 uploads; the VM's access is identity.sh.
 #   loft-backups-prod  private, Standard, versioning off, lifecycle: delete objects older
 #                      than LOFT_OCI_BACKUP_RETENTION_DAYS (14), abort multipart uploads > 1 day.
 # The lifecycle feature needs the Object Storage service itself to be allowed to delete
