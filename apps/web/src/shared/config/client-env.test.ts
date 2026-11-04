@@ -54,4 +54,12 @@ describe("clientEnv", () => {
     vi.stubGlobal("location", { origin: "https://b.test" });
     expect(clientEnv.wsUrl).toBe("wss://b.test/ws");
   });
+
+  it("exposes the Vite dev flag as isDev", () => {
+    vi.stubEnv("DEV", true);
+    expect(clientEnv.isDev).toBe(true);
+
+    vi.stubEnv("DEV", false);
+    expect(clientEnv.isDev).toBe(false);
+  });
 });
