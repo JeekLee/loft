@@ -59,4 +59,18 @@ describe("LoginPage", () => {
       expect(within(alert).getByText(t("login.error.failed.body"))).toBeTruthy();
     },
   );
+
+  it("explains that an account deletion did not happen because the session had ended", () => {
+    renderAt("/login?notice=delete-session-expired");
+
+    const alert = screen.getByRole("alert");
+    expect(within(alert).getByText(t("login.notice.deleteSessionExpired.title"))).toBeTruthy();
+    expect(within(alert).getByText(t("login.notice.deleteSessionExpired.body"))).toBeTruthy();
+  });
+
+  it("ignores unknown notices", () => {
+    renderAt("/login?notice=whatever");
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

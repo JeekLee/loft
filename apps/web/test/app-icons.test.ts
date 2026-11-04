@@ -33,14 +33,15 @@ describe("favicon and web app manifest", () => {
     expect(indexHtml).toContain(`<meta name="theme-color" content="${color.bg}" />`);
   });
 
+  // The art is a circle on a transparent canvas (not full-bleed with a safe zone): an "any" icon.
   it("names the app and uses the background token in the manifest", () => {
     const manifest = JSON.parse(readFileSync(file("public/site.webmanifest"), "utf8")) as Record<string, unknown>;
     expect(manifest).toEqual({
       name: ko.app.name,
       short_name: ko.app.shortName,
       icons: [
-        { src: "/web-app-manifest-192x192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
-        { src: "/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        { src: "/web-app-manifest-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+        { src: "/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       ],
       theme_color: color.bg,
       background_color: color.bg,

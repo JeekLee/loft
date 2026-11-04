@@ -28,3 +28,22 @@ describe("self-hosted fonts", () => {
     expect(font.family.tag[0]).toBe("Galmuri9");
   });
 });
+
+describe("Galmuri9 sizes", () => {
+  // Galmuri9 is drawn on a 10px grid: any other size blurs it.
+  it("has only multiples of 10px as tag sizes", () => {
+    const tagSizes = Object.entries(font.size).filter(([key]) => key.startsWith("tag"));
+    expect(tagSizes.map(([key]) => key).sort()).toEqual(["tag", "tag-lg"]);
+    for (const [, [size]] of tagSizes) expect(Number.parseInt(size, 10) % 10).toBe(0);
+  });
+
+  it("DisplayName (the only Galmuri9 user) uses only the tag sizes", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("../src/entities/viewer/ui/DisplayName.tsx", import.meta.url)),
+      "utf8",
+    );
+    const sizes = [...source.matchAll(/\btext-(xs|sm|base|lg|xl|[234]xl|tag(?:-lg)?)\b/gu)].map((m) => m[1]);
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(sizes.every((size) => size === "tag" || size === "tag-lg")).toBe(true);
+  });
+});

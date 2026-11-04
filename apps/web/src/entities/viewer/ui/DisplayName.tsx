@@ -23,7 +23,7 @@ export function DisplayName({ nickname, variant = "plain", size = "md" }: Displa
   return (
     <span
       data-display-name
-      className={`inline-flex items-baseline font-tag ${size === "lg" ? "text-tag" : "text-base"} ${box}`}
+      className={`inline-flex items-baseline font-tag ${size === "lg" ? "text-tag-lg" : "text-tag"} ${box}`}
     >
       <span className="text-text">{name}</span>
       <span className="text-primary">{tag}</span>

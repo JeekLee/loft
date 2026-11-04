@@ -90,7 +90,12 @@ describe("onboarding", () => {
     expect(input.getAttribute("aria-invalid")).toBe("true");
 
     fireEvent.click(screen.getByRole("button", { name: t("onboarding.submit") }));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Positive signals of a blocked submit: focus back on the input, the message still shown,
+    // the button not saving.
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(screen.getByText(t(`nickname.issue.${issue}`, limits))).toBeTruthy();
+    expect(screen.getByRole("button", { name: t("onboarding.submit") })).toBeTruthy();
+    expect(screen.queryByText(t("nickname.saving"))).toBeNull();
     expect(requests).not.toContain("PUT /api/me/nickname");
   });
 
@@ -211,6 +216,23 @@ describe("settings", () => {
     expect(router.state.location.pathname).toBe("/login");
     expect(requests).toContain("DELETE /api/me");
     expect(mock.viewer).toBeNull();
+  });
+
+  it("does not pass off an expired session as a deletion: /login says nothing was deleted", async () => {
+    const { mock, router } = renderApp("/settings", onboarded);
+    server.use(mockErrorResponse("delete", "/api/me", 401, "COM-401"));
+    fireEvent.click(await screen.findByRole("button", { name: t("deleteAccount.button") }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: t("deleteAccount.dialog.confirm") }),
+    );
+
+    expect(await loginTitle()).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/login");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(t("login.notice.deleteSessionExpired.title"));
+    expect(alert.textContent).toContain(t("login.notice.deleteSessionExpired.body"));
+    // The account still exists on the server.
+    expect(mock.viewer).not.toBeNull();
   });
 
   it("keeps the dialog open with an error when deleting fails", async () => {

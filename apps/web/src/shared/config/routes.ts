@@ -8,3 +8,11 @@ export const routePaths = {
 
 /** Server-side Google sign-in entry (Spring Security OAuth2 Login). A full-page navigation, not a fetch. */
 export const googleSignInPath = "/oauth2/authorization/google";
+
+/** Notices `/login?notice=...` can show (besides Spring's `?error`). */
+export const loginNotices = ["delete-session-expired"] as const;
+export type LoginNotice = (typeof loginNotices)[number];
+
+export function loginNoticePath(notice: LoginNotice): string {
+  return `${routePaths.login}?notice=${notice}`;
+}
