@@ -18,10 +18,11 @@ option java_package = "com.jeeklee.loft.protocol.v1";
 // Snapshot/FloorChanged the client applies only events with `seq > Snapshot.seq` of that floor and asks
 // for a new Snapshot (RequestSnapshot) on a gap or reversal.
 //
-// Floor seq continuity: every floor broadcast (PositionsBatch, PresenceJoined/Left/Updated,
-// ChatBubble, Emote, SitState) goes to **every joined connection on that floor, the sender
-// included** (clients ignore their own echo where it doesn't apply); no floor seq is ever skipped
-// for one connection. A connection entering a floor (JoinWorld, UseElevator) gets its Snapshot taken
+// Floor seq continuity: every sequenced floor broadcast (PositionsBatch, PresenceJoined/Left/Updated,
+// SitState) goes to **every joined connection on that floor, the sender included** (clients ignore
+// their own echo where it doesn't apply); no floor seq is ever skipped for one connection. ChatBubble
+// and Emote are floor-wide too but unsequenced (seq 0, M3 Ruling R3): they skip the sender's blocked
+// pairs, so they never take a floor seq. A connection entering a floor (JoinWorld, UseElevator) gets its Snapshot taken
 // after its own PresenceJoined was sequenced, so every floor seq either reaches it or is covered by
 // its Snapshot.seq baseline.
 //

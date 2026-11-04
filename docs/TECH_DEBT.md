@@ -155,3 +155,74 @@
 - 이유: VM 에는 pfplay 운영이 같이 돌고, 음성 플래그를 켜기 전 M3 범위에서는 집 기계의 상대 비교로 충분하다고 봤다. 실제 사용자 대부분은 무리로 나뉘고 일부만 말한다.
 - 갚는 시점: 음성 플래그를 켠 첫 배포 뒤 사람이 적은 시간에 `voice-smoke.sh` 를 VM 에서 20명으로 돌려(스크립트와 Docker 만 필요) `docs/load-smoke.md` 에 A1 수치를 적는다. 상한에 가까우면 LiveKit 상한을 1.5코어로 올리거나(pfplay 여유 확인), 건물 정원·듣기 반경을 줄인다.
 
+### TD-015: 계정 삭제가 작업실과 대기 중인 신청을 정리하지 않는다 (M4)
+
+- 상태: Open
+- 영역: backend
+- 위치: `apps/server/studio/studio-infra`(리스너 없음), KI-029
+- 내용: `UserDeletedEvent` 를 받는 studio 쪽 리스너가 없어 탈퇴한 주인의 작업실이 ALLOCATED 로 남고, PENDING 신청도 남는다(M4 최종 리뷰 M2).
+- 이유: M4 범위 밖. 관리자가 "탈퇴한 사용자"를 보고 회수·거절한다(KI-029).
+- 갚는 시점: M5 또는 다음 studio 작업. `AFTER_COMMIT` 리스너(`REQUIRES_NEW`)로 작업실을 반납 처리(문 안의 사람은 `StudioClosed`)하고 대기 중인 신청을 거절(또는 삭제)한다. IT 로 고정한다.
+
+### TD-016: 스튜디오 릴레이가 이벤트마다 목록 전체를 읽는다 (M4)
+
+- 상태: Open
+- 영역: backend
+- 위치: `apps/server/world/world-infra/.../studio/StudioDirectoryAdapter.java`(`find`)
+- 내용: `find(id)` 가 `queries.directory()` 로 모든 작업실을 읽고 메모리에서 거른다. 이벤트마다 O(작업실 수)(S5 리뷰 M5, 최종 리뷰 M8).
+- 이유: M4 규모(작업실 몇 개)에서는 문제없다.
+- 갚는 시점: 작업실이 수십 개를 넘거나 릴레이 지연이 보일 때. `StudioQueries.find(id)` 를 더한다.
+
+### TD-017: 거절 알림(REJECTED)의 통합 테스트가 없다 (M4)
+
+- 상태: Open
+- 영역: backend
+- 위치: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/api/realtime/StudioRealtimeIT.java`
+- 내용: REJECTED 알림은 `StudioEventRelayTest`·`WorldMessagesTest` 로만 확인한다(S5 리뷰 M7, 최종 리뷰 M10).
+- 이유: 계획의 IT 목록은 승인만 요구했다.
+- 갚는 시점: 다음에 `StudioRealtimeIT` 를 고칠 때. 승인 IT 에 거절 하나를 더한다.
+
+### TD-018: 테스트 전용 생성자 오버로드가 `studios=false` 를 기본으로 둔다 (M4)
+
+- 상태: Open
+- 영역: backend
+- 위치: `RealtimeWebSocketHandler`(4인자), `WorldGateway`(5인자), `WorldOutbound`(6인자), `WorldRuntime`(6인자) — 모두 `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/`
+- 내용: 테스트만 쓰는 오버로드가 늘었고, 플래그를 조용히 꺼 두어 테스트가 틀린 모드를 볼 수 있다(S5 리뷰 M8, 최종 리뷰 M11). 운영 기본은 이제 켜짐이다.
+- 이유: 단위 테스트를 짧게 쓰려고.
+- 갚는 시점: 다음에 이 클래스들을 고칠 때. 작은 빌더나 `FeatureProperties` 를 그대로 넘기는 쪽으로 줄인다.
+
+### TD-019: M2 회귀 테스트가 고치기 전 코드에서도 통과한다 (M4)
+
+- 상태: Open
+- 영역: backend
+- 위치: `apps/server/world/world-app/src/test/java/com/jeeklee/loft/world/application/actor/`(S4 의 M2 회귀 테스트)
+- 내용: 구현자가 밝힌 대로 그 테스트는 고치기 전 코드에서도 실패하지 않는다. 동작을 적어 둘 뿐 지키지 못한다(S4 재리뷰 N2, 최종 리뷰 M13).
+- 이유: 회귀를 재현하는 순서를 단위 테스트로 만들기 어려웠다.
+- 갚는 시점: 그 경로를 다시 고칠 때. 고치기 전 코드에서 실패하는 테스트로 다시 쓰거나, 이름에서 "회귀"라는 주장을 뺀다.
+
+### TD-020: 라이브·부하 하네스가 쿠키·XSRF·개발용 로그인 코드를 따로 가진다 (M4)
+
+- 상태: Open
+- 영역: frontend
+- 위치: `apps/web/e2e/live/live-client.ts`, `apps/web/e2e/load/harness.ts`; `ClientBodyInit` 은 세 곳(`live-client.ts`, `studio-load.smoke.ts`, `world-load.smoke.ts`)
+- 내용: 같은 HTTP 세션 코드가 두 벌이다(S8 리뷰 M4, 최종 리뷰 M25).
+- 이유: 두 Playwright 설정이 서로 다른 디렉터리를 본다.
+- 갚는 시점: 다음에 하네스를 고칠 때. 공용 e2e 헬퍼 모듈 하나로 모은다.
+
+### TD-021: 정원 시나리오가 실패하면 봇을 정리하지 않는다 (M4)
+
+- 상태: Open
+- 영역: frontend
+- 위치: `apps/web/e2e/live/studio.spec.ts`(정원 시나리오)
+- 내용: 성공했을 때만 public-1 의 봇을 내보낸다. 중간에 실패하면 봇이 10초 유예 동안 방에 남아 같은 서버에서의 재시도(`--repeat-each`, `--retries`)가 STU-001 로 실패할 수 있다. 새로 띄운 서버에서는 영향 없다(S8 리뷰 M5, 최종 리뷰 M26).
+- 이유: 정상 경로만 정리했다.
+- 갚는 시점: 그 spec 을 다시 고칠 때. `afterEach`/`finally` 에서 봇을 내보내고(LeaveStudio) 닫는다.
+
+### TD-022: APPROVED 알림 문장이 층·칸이 없으면 깨진다 (M4)
+
+- 상태: Open
+- 영역: frontend
+- 위치: `apps/web/src/widgets/studio-notice/ui/StudioNoticeCards.tsx:82`
+- 내용: 층이나 칸이 null 이면 문장이 어색해진다. 서버가 APPROVED 에는 늘 위치를 넣으므로 지금은 일어나지 않는다(S7 리뷰 M6, 최종 리뷰 M19).
+- 이유: 생성 타입이 nullable 이지만 서버 계약상 채워진다.
+- 갚는 시점: 알림 카드를 다시 고칠 때. 위치가 없으면 위치 없는 문장을 쓴다.
