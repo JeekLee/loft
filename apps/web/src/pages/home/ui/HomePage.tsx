@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { DisplayName, isOnboarded, useViewer } from "@/entities/viewer";
+import { useWorldState } from "@/entities/world";
 import { BubbleInput } from "@/features/bubble-input";
 import { ElevatorDialog } from "@/features/elevator";
 import { EmoteBar } from "@/features/emote-bar";
@@ -19,15 +20,19 @@ import { WorldLayout } from "@/widgets/world-layout";
 import { WorldMap } from "@/widgets/world-map";
 import { WorldNotice } from "@/widgets/world-notice";
 
+import { StudioPanel } from "./StudioPanel";
+
 /**
  * The world screen (spec §8 B안): map on the left with the bubble input and emote bar under it, the 사람
  * panel on the right (a drawer below 900px), the viewer's `name#tag` top right linking to settings. With voice on
  * (M3 V7, `VITE_FEATURE_VOICE`): the mic toggle left of the emote bar, "소리 켜기" over the map while the browser
- * blocks playback, and the toasts (mic permission guidance, report filed).
+ * blocks playback, and the toasts (mic permission guidance, report filed). With playback on (M5 P8,
+ * `VITE_FEATURE_PLAYBACK`) the panel inside a studio is 지금 재생 + the 큐 / 사람 tabs.
  */
 export function HomePage() {
   const { t } = useTranslation();
   const { data: viewer } = useViewer();
+  const inStudio = useWorldState((s) => s.studio !== null);
 
   return (
     <>
@@ -81,7 +86,7 @@ export function HomePage() {
             <BubbleInput />
           </>
         }
-        panel={<PeoplePanel />}
+        panel={features.playback && inStudio ? <StudioPanel /> : <PeoplePanel />}
       />
       <ElevatorDialog />
       {features.studios ? <StudioPasswordDialog /> : null}
