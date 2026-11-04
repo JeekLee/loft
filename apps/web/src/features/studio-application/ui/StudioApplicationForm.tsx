@@ -28,8 +28,11 @@ const fieldClass = (invalid: boolean) =>
  * "작업실 신청": name (1–20 code points, one line) and an optional intro (0–200). The client check mirrors
  * the server for feedback; the server's STU-008/009/010 is shown as is. On success the viewer's studio
  * state is refetched (it now has a pending application, so the caller shows "검토 중").
+ *
+ * A stale-state error (STU-008: a studio arrived meanwhile) refetches, which may replace this form: its message goes
+ * to `onStale`, which the caller shows outside the form (final review M16), and `onStale(null)` on a new attempt.
  */
-export function StudioApplicationForm() {
+export function StudioApplicationForm({ onStale }: { onStale: (message: string | null) => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const nameId = useId();
@@ -49,7 +52,9 @@ export function StudioApplicationForm() {
     mutationFn: studioApi.apply,
     onSuccess: () => refetchMyStudio(queryClient),
     onError: (error) => {
-      if (isStaleStudioError(error)) void refetchMyStudio(queryClient);
+      if (!isStaleStudioError(error)) return;
+      onStale(studioErrorMessage(error));
+      void refetchMyStudio(queryClient);
     },
   });
 
@@ -77,6 +82,7 @@ export function StudioApplicationForm() {
       introRef.current?.focus();
       return;
     }
+    onStale(null);
     mutation.mutate({ name: nameCheck.value, intro: introCheck.value });
   };
 
@@ -127,7 +133,7 @@ export function StudioApplicationForm() {
         {t("studio.apply.introHint", { max: STUDIO_INTRO_MAX_LENGTH })}
       </p>
       <div id={introMessageId} className="min-h-5 text-sm text-danger">
-        {mutation.isError ? (
+        {mutation.isError && !isStaleStudioError(mutation.error) ? (
           <p role="alert">{studioErrorMessage(mutation.error)}</p>
         ) : (
           <p aria-live="polite">{introIssue !== null ? studioIssueMessages.intro() : null}</p>

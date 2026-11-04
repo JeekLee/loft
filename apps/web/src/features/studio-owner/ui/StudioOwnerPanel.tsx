@@ -26,6 +26,11 @@ type StudioOwnerPanelProps = {
   studio: MyStudio;
   /** After the studio was returned (the cache already says "no studio"). */
   onReturned: () => void;
+  /**
+   * A stale-state error's message (STU-012: no studio any more), or null on a new attempt. Its refetch may remove this
+   * panel, so the caller shows it outside the panel (final review M16).
+   */
+  onStale: (message: string | null) => void;
 };
 
 const inputClass = (invalid: boolean) =>
@@ -34,7 +39,7 @@ const inputClass = (invalid: boolean) =>
   }`;
 
 /** The owner's studio: name and 위치, rename, lock (set / change password, unlock) and return. */
-export function StudioOwnerPanel({ studio, onReturned }: StudioOwnerPanelProps) {
+export function StudioOwnerPanel({ studio, onReturned, onStale }: StudioOwnerPanelProps) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-6">
@@ -49,9 +54,9 @@ export function StudioOwnerPanel({ studio, onReturned }: StudioOwnerPanelProps) 
           </span>
         </Row>
       </dl>
-      <RenameForm studio={studio} />
-      <LockForm studio={studio} />
-      <GiveBack studio={studio} onReturned={onReturned} />
+      <RenameForm studio={studio} onStale={onStale} />
+      <LockForm studio={studio} onStale={onStale} />
+      <GiveBack studio={studio} onReturned={onReturned} onStale={onStale} />
     </div>
   );
 }
@@ -65,20 +70,32 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** One owner request: on STU-012 (no studio any more) the cached state is refetched. */
-function useOwnerMutation<TArg, TResult>(mutationFn: (arg: TArg) => Promise<TResult>, onSuccess: (result: TResult, arg: TArg) => void) {
+type OnStale = StudioOwnerPanelProps["onStale"];
+
+/** One owner request: on STU-012 (no studio any more) the message goes to `onStale` and the state is refetched. */
+function useOwnerMutation<TArg, TResult>(
+  mutationFn: (arg: TArg) => Promise<TResult>,
+  onSuccess: (result: TResult, arg: TArg) => void,
+  onStale: OnStale,
+  { gcTime }: { gcTime?: number } = {},
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
+    ...(gcTime === undefined ? {} : { gcTime }),
+    onMutate: () => onStale(null),
     onSuccess,
     onError: (error) => {
-      if (isStaleStudioError(error)) void refetchMyStudio(queryClient);
+      if (!isStaleStudioError(error)) return;
+      onStale(studioErrorMessage(error));
+      void refetchMyStudio(queryClient);
     },
   });
 }
 
+/** A stale-state error is shown by the caller (`onStale`), not here. */
 function Feedback({ error, done }: { error: unknown; done: ReactNode }) {
-  return error ? (
+  return error && !isStaleStudioError(error) ? (
     <p role="alert" className="min-h-5 text-sm text-danger">
       {studioErrorMessage(error)}
     </p>
@@ -89,7 +106,7 @@ function Feedback({ error, done }: { error: unknown; done: ReactNode }) {
   );
 }
 
-function RenameForm({ studio }: { studio: MyStudio }) {
+function RenameForm({ studio, onStale }: { studio: MyStudio; onStale: OnStale }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const inputId = useId();
@@ -100,7 +117,7 @@ function RenameForm({ studio }: { studio: MyStudio }) {
   const mutation = useOwnerMutation(studioApi.rename, (next) => {
     updateMyStudio(queryClient, (state) => ({ ...state, studio: next }));
     setDone(t("studio.owner.rename.done", { name: next.name }));
-  });
+  }, onStale);
 
   const check = checkStudioName(value);
   const issue = touched && !check.ok ? check.issue : null;
@@ -154,7 +171,7 @@ function RenameForm({ studio }: { studio: MyStudio }) {
   );
 }
 
-function LockForm({ studio }: { studio: MyStudio }) {
+function LockForm({ studio, onStale }: { studio: MyStudio; onStale: OnStale }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const headingId = useId();
@@ -173,13 +190,13 @@ function LockForm({ studio }: { studio: MyStudio }) {
     setPassword("");
     setTouched(false);
     setLocked(true);
-  });
+  }, onStale, { gcTime: 0 }); // with lock.reset() after success: the plaintext leaves the cache at once (M20)
   const unlock = useOwnerMutation(studioApi.unlock, () => {
     setDone(t("studio.owner.lock.unlockedDone"));
     setPassword("");
     setTouched(false);
     setLocked(false);
-  });
+  }, onStale);
   const pending = lock.isPending || unlock.isPending;
 
   const check = checkPassword(password);
@@ -191,7 +208,9 @@ function LockForm({ studio }: { studio: MyStudio }) {
     if (!check.ok) return;
     setDone(null);
     unlock.reset();
-    lock.mutate(check.value);
+    // The mutation's variables are the plaintext password: drop them once saved (final review M20). On an error they
+    // stay until the next edit resets the mutation, so its message can show.
+    lock.mutate(check.value, { onSuccess: () => lock.reset() });
   };
 
   return (
@@ -264,7 +283,7 @@ function LockForm({ studio }: { studio: MyStudio }) {
   );
 }
 
-function GiveBack({ studio, onReturned }: { studio: MyStudio; onReturned: () => void }) {
+function GiveBack({ studio, onReturned, onStale }: { studio: MyStudio; onReturned: () => void; onStale: OnStale }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -273,7 +292,7 @@ function GiveBack({ studio, onReturned }: { studio: MyStudio; onReturned: () => 
     updateMyStudio(queryClient, (state) => ({ ...state, studio: null }));
     void refetchMyStudio(queryClient);
     onReturned();
-  });
+  }, onStale);
   const location = studioLocation(studio.floor, studio.slot);
 
   return (
@@ -291,7 +310,7 @@ function GiveBack({ studio, onReturned }: { studio: MyStudio; onReturned: () => 
           }}
         >
           <p className="text-sm text-text-muted">{t("studio.owner.giveBack.body", { name: studio.name, location })}</p>
-          {mutation.isError ? (
+          {mutation.isError && !isStaleStudioError(mutation.error) ? (
             <p role="alert" className="text-sm text-danger">
               {studioErrorMessage(mutation.error)}
             </p>

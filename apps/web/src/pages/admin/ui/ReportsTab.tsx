@@ -9,7 +9,8 @@ import { reportsQuery } from "../api/admin.queries";
 
 /**
  * M3 reports (ruling R7): the list from `GET /api/admin/reports`. The first page is `null` only when the endpoint
- * answers 404 (moderation off on the server); then the tab is a placeholder.
+ * answers 404 (moderation off on the server); then the tab is a placeholder. A failed "더 보기" says so under the list
+ * and keeps the button to try again (final review M17). Reason labels are the report dialog's (`report.reasons`).
  */
 export function ReportsTab() {
   const { t } = useTranslation();
@@ -40,13 +41,18 @@ export function ReportsTab() {
               {t("admin.reports.item", { reporter: reporterOf(report, deleted), target: targetOf(report, deleted) })}
             </p>
             <p className="text-sm text-warm">
-              {t("admin.reports.reason", { reason: t(`admin.reports.reasons.${report.reason}`) })}
+              {t("admin.reports.reason", { reason: t(`report.reasons.${report.reason}`) })}
             </p>
             {report.detail ? <p className="break-words text-sm text-text">{report.detail}</p> : null}
             <p className="text-xs text-text-muted">{formatStudioTime(report.createdAt)}</p>
           </li>
         ))}
       </ul>
+      {query.isFetchNextPageError ? (
+        <p role="alert" className="text-sm text-danger">
+          {t("admin.loadFailed")}
+        </p>
+      ) : null}
       {query.hasNextPage ? (
         <button
           type="button"
