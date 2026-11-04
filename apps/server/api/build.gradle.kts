@@ -31,6 +31,7 @@ dependencies {
     // Architecture rules (ArchUnit) and the JPA annotations their violation fixtures use.
     testImplementation(libs.archunit)
     testImplementation(libs.jakarta.persistence.api)
+    testCompileOnly(libs.spring.data.jpa)
 }
 
 // --- Protobuf (loft.v1 wire protocol) ---

@@ -52,6 +52,8 @@ postgresql = { module = "org.postgresql:postgresql" }
 testcontainers-postgresql = { module = "org.testcontainers:postgresql" }
 # ArchUnit fixtures need JPA annotations at test compile time only; version from the Spring Boot BOM.
 jakarta-persistence-api = { module = "jakarta.persistence:jakarta.persistence-api" }
+# ArchUnit PersistenceConfig fixtures: @EnableJpaRepositories and Repository at test compile time only.
+spring-data-jpa = { module = "org.springframework.data:spring-data-jpa" }
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 
 # Gradle plugins as buildSrc dependencies (applied by id inside the convention plugins).

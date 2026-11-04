@@ -6,6 +6,15 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.EvaluationResult;
+import dev.jeeklee.archfixture.admin.infrastructure.persistence.AdminPersistenceConfig;
+import dev.jeeklee.archfixture.media.infrastructure.persistence.MediaJpaEntity;
+import dev.jeeklee.archfixture.media.infrastructure.persistence.MediaJpaRepository;
+import dev.jeeklee.archfixture.media.infrastructure.persistence.MediaPersistenceConfig;
+import dev.jeeklee.archfixture.moderation.infrastructure.ModerationPersistenceConfig;
+import dev.jeeklee.archfixture.playback.infrastructure.QueueJpaRow;
+import dev.jeeklee.archfixture.playback.infrastructure.persistence.PlaybackPersistenceConfig;
+import dev.jeeklee.archfixture.voice.infrastructure.persistence.VoiceJpaSetup;
+import dev.jeeklee.archfixture.world.infrastructure.persistence.WorldJpaEntity;
 import dev.jeeklee.loft.archfixture.FixtureRootThing;
 import dev.jeeklee.loft.archfixture.admin.application.AdminReport;
 import dev.jeeklee.loft.archfixture.api.FixtureWiring;
@@ -49,6 +58,10 @@ import org.junit.jupiter.api.Test;
 class ArchitectureRulesSelfTest {
 
     private static final ArchitectureRules.RuleSet RULES = ArchitectureRules.forRoot("dev.jeeklee.loft.archfixture");
+
+    /** Persistence fixtures live outside the application's component scan (see their package-info). */
+    private static final ArchitectureRules.RuleSet PERSISTENCE_RULES =
+            ArchitectureRules.forRoot("dev.jeeklee.archfixture");
 
     private static JavaClasses classes(Class<?>... types) {
         return new ClassFileImporter().importClasses(types);
@@ -334,6 +347,95 @@ class ArchitectureRulesSelfTest {
                     FixtureMessage.class);
 
             assertThat(result.hasViolation()).isFalse();
+        }
+    }
+
+    @Nested
+    class PersistenceConfigPerBoundedContext {
+
+        @Test
+        void allowsAConfigScanningExactlyItsOwnPersistencePackage() {
+            EvaluationResult result = evaluate(
+                    PERSISTENCE_RULES.persistenceConfigPerBoundedContext(),
+                    MediaPersistenceConfig.class,
+                    MediaJpaEntity.class,
+                    MediaJpaRepository.class);
+
+            assertThat(result.hasViolation()).isFalse();
+        }
+
+        @Test
+        void flagsAnEntityInABoundedContextWithoutConfig() {
+            EvaluationResult result =
+                    evaluate(PERSISTENCE_RULES.persistenceConfigPerBoundedContext(), WorldJpaEntity.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("WorldPersistenceConfig");
+        }
+
+        @Test
+        void flagsARepositoryInABoundedContextWithoutConfig() {
+            // MediaJpaRepository alone: its BC's config is not among the classes.
+            EvaluationResult result =
+                    evaluate(PERSISTENCE_RULES.persistenceConfigPerBoundedContext(), MediaJpaRepository.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("MediaPersistenceConfig");
+        }
+
+        @Test
+        void flagsAMisnamedConfig() {
+            EvaluationResult result =
+                    evaluate(PERSISTENCE_RULES.persistenceConfigPerBoundedContext(), VoiceJpaSetup.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("VoicePersistenceConfig");
+        }
+
+        @Test
+        void flagsAConfigOutsideThePersistencePackage() {
+            EvaluationResult result =
+                    evaluate(PERSISTENCE_RULES.persistenceConfigPerBoundedContext(), ModerationPersistenceConfig.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString())
+                    .contains("dev.jeeklee.archfixture.moderation.infrastructure.persistence");
+        }
+
+        @Test
+        void flagsAConfigScanningOutsideItsOwnPersistencePackage() {
+            EvaluationResult result = evaluate(
+                    PERSISTENCE_RULES.persistenceConfigPerBoundedContext(),
+                    AdminPersistenceConfig.class,
+                    MediaJpaEntity.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString())
+                    .contains("EntityScan scans dev.jeeklee.archfixture.media.infrastructure.persistence")
+                    .contains("EnableJpaRepositories scans dev.jeeklee.archfixture.admin.infrastructure");
+        }
+
+        @Test
+        void flagsAConfigMissingConfigurationOrRepositories() {
+            EvaluationResult result =
+                    evaluate(PERSISTENCE_RULES.persistenceConfigPerBoundedContext(), PlaybackPersistenceConfig.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString())
+                    .contains("@Configuration")
+                    .contains("@EnableJpaRepositories");
+        }
+
+        @Test
+        void flagsAnEntityOutsideThePersistencePackage() {
+            EvaluationResult result = evaluate(
+                    PERSISTENCE_RULES.persistenceConfigPerBoundedContext(),
+                    QueueJpaRow.class,
+                    PlaybackPersistenceConfig.class);
+
+            assertThat(result.getFailureReport().toString())
+                    .contains("QueueJpaRow")
+                    .contains("dev.jeeklee.archfixture.playback.infrastructure.persistence");
         }
     }
 }
