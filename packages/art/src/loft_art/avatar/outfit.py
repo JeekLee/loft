@@ -98,6 +98,14 @@ def _outfit(
 # -- details -----------------------------------------------------------------
 
 
+def _cuffs(c: FrameCanvas, p: Pose, ramp: Ramp) -> None:
+    """Shade the wrist end of each long sleeve (the last arm segment's
+    bottom row; a bent arm has no cuff at the elbow)."""
+    for arm in p.arms:
+        sx0, _, sx1, sy1 = arm[-1]
+        c.rect(sx0, sy1, sx1, sy1, ramp.shade)
+
+
 def _stripes(c: FrameCanvas, p: Pose, ramp: Ramp, t: Top, sleeves: list[Rect]) -> None:
     for y in range(t.y0 + 1, t.y1 - 1, 2):
         c.rect(t.x0, y, t.x1, y, WHITE)
@@ -121,8 +129,7 @@ def _hoodie(c: FrameCanvas, p: Pose, ramp: Ramp, t: Top, sleeves: list[Rect]) ->
         c.rect(t.x0, t.y0, t.x0 + 2, t.y0 + 2, ramp.shade, cut=1)  # hood behind
         c.px(t.x1 - 1, t.y0 + 1, WHITE)
         c.px(t.x1 - 1, t.y0 + 2, WHITE)
-    for sx0, _, sx1, sy1 in sleeves:
-        c.rect(sx0, sy1, sx1, sy1, ramp.shade)  # cuffs
+    _cuffs(c, p, ramp)
 
 
 def _jacket(c: FrameCanvas, p: Pose, ramp: Ramp, t: Top, sleeves: list[Rect]) -> None:
@@ -167,8 +174,7 @@ def _sweater(c: FrameCanvas, p: Pose, ramp: Ramp, t: Top, sleeves: list[Rect]) -
     y = t.y0 + 3
     for x in range(t.x0, t.x1 + 1):  # knit zigzag band
         c.px(x, y - ((x - t.x0) % 2), ramp.light)
-    for sx0, _, sx1, sy1 in sleeves:
-        c.rect(sx0, sy1, sx1, sy1, ramp.shade)
+    _cuffs(c, p, ramp)
 
 
 def _track(c: FrameCanvas, p: Pose, ramp: Ramp, t: Top, sleeves: list[Rect]) -> None:

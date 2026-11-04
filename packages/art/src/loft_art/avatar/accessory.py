@@ -12,6 +12,7 @@ from .canvas import HeadPen
 
 FRAME = "GREY_2"
 LENS = "GLASS_3"
+HEADPHONE_BAND = "GREY_7"  # light enough to show on black hair
 
 
 def _glasses(h: HeadPen, facing: str) -> None:
@@ -31,14 +32,16 @@ def _glasses(h: HeadPen, facing: str) -> None:
 
 
 def _headphones(h: HeadPen, facing: str) -> None:
-    band, hi, cup, cup_shade = "GREY_2", "GREY_5", "PINK", "OUTFIT_PINK_SHADE"
+    band, hi, cup, cup_shade = HEADPHONE_BAND, "GREY_9", "PINK", "OUTFIT_PINK_SHADE"
     if facing in ("down", "up"):
         h.rect(9, -1, 22, -1, band)
         h.rect(11, -1, 14, -1, hi)
         h.rect(8, 0, 8, 5, band)
         h.rect(23, 0, 23, 5, band)
-        h.rect(6, 5, 8, 11, cup, cut=1)
-        h.rect(23, 5, 25, 11, cup, cut=1)
+        # follow the skull's rounded top so no gap is trapped under the band
+        h.points(((9, 0), (10, 0), (9, 1), (21, 0), (22, 0), (22, 1)), band)
+        h.rect(6, 5, 8, 11, cup)  # square cups: a notched corner traps an
+        h.rect(23, 5, 25, 11, cup)  # outline pixel against hair
         h.rect(8, 6, 8, 10, cup_shade)
         h.rect(23, 6, 23, 10, cup_shade)
     else:

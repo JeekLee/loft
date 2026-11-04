@@ -58,6 +58,11 @@ def _front(h: HeadPen, style: str) -> None:
         h.rect(22, 5, 23, 10, B)
         for x in (11, 14, 17, 20):  # fringe tips
             h.px(x, 6, B)
+    if style in ("bob", "long"):
+        # the curtains meet the skull's cut chin corners: fill them, or a
+        # swinging arm closes the gap into a trapped outline pixel
+        h.px(10, 13, S)
+        h.px(21, 13, S)
     if style == "bob":
         h.rect(7, 3, 9, 13, B, cut=1)
         h.rect(22, 3, 24, 13, B, cut=1)
@@ -67,6 +72,8 @@ def _front(h: HeadPen, style: str) -> None:
     if style == "long":
         h.rect(7, 4, 9, 17, B)
         h.rect(22, 4, 24, 17, B)
+        h.rect(10, 13, 10, 17, B)  # over the shoulders, closing the
+        h.rect(21, 13, 21, 17, B)  # shoulder notch between torso and arm
         h.rect(8, 18, 9, 18, B)  # tapered ends
         h.rect(22, 18, 23, 18, B)
         h.rect(9, 8, 9, 17, S)
@@ -74,9 +81,10 @@ def _front(h: HeadPen, style: str) -> None:
         for x in (11, 14, 17, 20):
             h.px(x, 6, B)
     if style == "ponytail":
-        h.rect(24, 2, 26, 10, B, cut=1)  # tail peeking out behind the head
-        h.rect(24, 3, 24, 4, S)  # tie
-        h.rect(25, 8, 25, 9, S)
+        # tail hanging behind the neck, peeking out below the hats
+        h.rect(24, 8, 26, 14, B, cut=1)
+        h.rect(24, 8, 24, 9, S)  # tie
+        h.rect(25, 12, 25, 13, S)
     if style == "curly":
         _bumps(h, range(9, 23, 3), -1)
         for y in (2, 3, 5, 6, 8, 9):
@@ -100,6 +108,7 @@ def _side(h: HeadPen, style: str) -> None:
         h.rect(11, 13, 15, 13, S)  # short nape
     else:  # bob, long: fuller, one pixel out from the skull
         h.rect(7, 3, 7, 13, B)
+        h.rect(8, 10, 10, 13, B)  # fill the skull's cut corner (no trapped outline)
     h.rect(11, 1, 14, 1, L)
     h.px(18, 6, B)  # fringe tips, well above the eye
     h.px(21, 6, B)
@@ -131,6 +140,8 @@ def _side(h: HeadPen, style: str) -> None:
 
 
 def _back(h: HeadPen, style: str) -> None:
+    """From behind. Hair below the skull stays inside x 10..21 (torso plus the
+    inner arm column) and ends at row 17, above the hem in every pose."""
     if style == "buzz":
         _skull_where(h, lambda x, y: y <= 10)
         h.rect(11, 1, 15, 1, L)
@@ -139,26 +150,30 @@ def _back(h: HeadPen, style: str) -> None:
     h.rect(11, 1, 15, 1, L)
     if style == "short":
         h.rect(10, 12, 21, 12, S)
+    if style in ("bob", "long"):
+        h.rect(7, 3, 7, 13, B)
+        h.rect(24, 3, 24, 13, B)
+        h.rect(8, 10, 23, 13, B)  # square off the skull's cut corners
     if style == "bob":
-        h.rect(7, 3, 7, 14, B)
-        h.rect(24, 3, 24, 14, B)
-        h.rect(8, 14, 23, 14, B)
-        h.rect(8, 13, 23, 13, S)
+        h.rect(8, 13, 23, 13, S)  # blunt chin-length ends
+        h.rect(7, 12, 7, 13, S)
+        h.rect(24, 12, 24, 13, S)
     if style == "long":
-        h.rect(7, 4, 7, 18, B)
-        h.rect(24, 4, 24, 18, B)
-        h.rect(8, 14, 23, 19, B)
-        h.rect(9, 20, 22, 20, B)
-        for x in (11, 15, 20):  # strands
-            h.rect(x, 9, x, 19, S)
+        h.rect(10, 14, 21, 16, B)  # falls down the back, between the arms
+        h.rect(11, 17, 20, 17, B)
+        h.rect(7, 11, 7, 13, S)
+        h.rect(24, 11, 24, 13, S)
+        for x in (12, 16, 19):  # strands
+            h.rect(x, 8, x, 16, S)
     if style == "ponytail":
-        # gathered at the back of the head, tail down the back
-        for x, y in ((12, 6), (13, 8), (19, 6), (18, 8)):
-            h.px(x, y, S)  # strands converging on the tie
-        h.rect(14, 10, 17, 11, S)  # tie
-        h.rect(14, 12, 17, 17, B, cut=1)
-        h.rect(15, 18, 16, 19, B)
-        h.rect(15, 13, 15, 16, L)
+        # strands drawn back from the temples to the tie, tail down the back
+        for x, y in ((11, 2), (11, 3), (12, 4), (12, 5), (13, 6), (13, 7), (14, 8), (14, 9)):
+            h.px(x, y, S)
+            h.px(31 - x, y, S)
+        h.rect(14, 10, 17, 10, S)  # tie
+        h.rect(14, 11, 17, 16, B, cut=1)
+        h.rect(15, 17, 16, 17, B)
+        h.rect(15, 11, 16, 15, L)
     if style == "curly":
         _bumps(h, range(9, 23, 3), -1)
         for y in (2, 3, 5, 6, 8, 9, 11, 12):

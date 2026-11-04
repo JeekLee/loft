@@ -99,7 +99,11 @@ option, and one hair sheet per style × color. The engine stacks the sheets in
 - **Clipping rule:** in every composited frame, each pixel on the 1-px border
   ring is transparent or `OUTLINE`. A fill there would have its outline cut.
   `FrameCanvas` raises `ClipError` at build time for any pixel drawn outside the
-  frame or any fill on the ring. The tests check every combination.
+  frame or any fill on the ring. The tests check every layer sheet, which covers
+  every combination: a composited pixel is always some layer's pixel.
+- **Outer edge only:** no `OUTLINE` pixel may be enclosed by fill. A flood fill
+  from the frame border over transparent and `OUTLINE` pixels must reach all of
+  them. This catches stray dark notches inside the hair.
 - **Eyes:**
   - Hair, outfits and accessories never cover the eye pixels (`Pose.eyes`).
   - Glasses are the only accessory allowed near them; even they leave the eye
@@ -131,33 +135,54 @@ the order shown.
   "frames":  { "<direction>": { "<frame>": { "x": 0, "y": 0, "w": 32, "h": 32 } } },
   "anchors": { "<direction>": { "<frame>": { "head": { "x": 16, "y": 5 },
                                              "feet": { "x": 16, "y": 31 } } } },
-  "layers": [
-    { "id": "body", "nameKey": "avatar.layer.body", "optional": false,
-      "options": [ { "id": "tone-1", "nameKey": "avatar.skin.tone-1",
-                     "sheet": "avatar/body/tone-1.png" } ] },
-    { "id": "outfit", ... "options": [ { "id": "tee", "nameKey": "avatar.outfit.tee", "sheet": "avatar/outfit/tee.png" } ] },
-    { "id": "hair", ... "options": [ { "id": "bob-plum", "style": "bob", "color": "plum",
-                                       "nameKey": "avatar.hair.style.bob",
-                                       "sheet": "avatar/hair/bob-plum.png" } ] },
-    { "id": "accessory", "optional": true,
-      "options": [ { "id": "none", "nameKey": "avatar.accessory.none", "sheet": null }, ... ] }
+  "axes": [
+    { "id": "skin", "nameKey": "avatar.axis.skin",
+      "options": [ { "id": "tone-1", "nameKey": "avatar.skin.tone-1" } ] },
+    { "id": "hairStyle", ... "options": [ { "id": "bob", "nameKey": "avatar.hair.style.bob" } ] },
+    { "id": "hairColor", ... "options": [ { "id": "plum", "nameKey": "avatar.hair.color.plum" } ] },
+    { "id": "outfit", ... }, { "id": "accessory", ... }
   ],
-  "hairStyles": [ { "id": "bob", "nameKey": "avatar.hair.style.bob" } ],
-  "hairColors": [ { "id": "plum", "nameKey": "avatar.hair.color.plum" } ],
+  "layers": [
+    { "id": "body", "nameKey": "avatar.layer.body", "optional": false, "axes": ["skin"],
+      "options": [ { "id": "tone-1", "nameKey": "avatar.skin.tone-1",
+                     "select": { "skin": "tone-1" },
+                     "sheet": "avatar/body/tone-1.png" } ] },
+    { "id": "outfit", "axes": ["outfit"], ... },
+    { "id": "hair", "axes": ["hairStyle", "hairColor"],
+      "options": [ { "id": "bob-plum", "nameKey": "avatar.hair.bob-plum",
+                     "select": { "hairStyle": "bob", "hairColor": "plum" },
+                     "sheet": "avatar/hair/bob-plum.png" } ] },
+    { "id": "accessory", "optional": true, "axes": ["accessory"],
+      "options": [ { "id": "none", "nameKey": "avatar.accessory.none",
+                     "select": { "accessory": "none" }, "sheet": null }, ... ] }
+  ],
   "default": { "skin": "tone-2", "hairStyle": "short", "hairColor": "brown",
                "outfit": "tee", "accessory": "none" }
 }
 ```
 
-**Ids are the contract.** The server stores them and checks stored appearances
-against this manifest, falling back to `default` when an id is gone.
+**An appearance** is one id per **axis**, keyed by axis id: `skin`, `hairStyle`,
+`hairColor`, `outfit`, `accessory`. `default` has the same shape. Consumers
+need no special cases:
+- **Validate (server):** every axis in `axes` is present, and its value is one of
+  that axis's `options[].id`. If one is missing or unknown, use that axis's value
+  from `default`.
+- **Resolve sheets (web):**
+  1. For each layer in `layerOrder`, pick the option whose `select` equals the
+     appearance restricted to that layer's `axes`.
+  2. Draw its `sheet`; skip it when `sheet` is `null`.
+- Every axis feeds exactly one layer. Every appearance matches exactly one option
+  per layer (tested over all 9 600).
+
+**Ids are the contract.** The server stores the axis values.
 - Ids are stable, readable kebab-case strings, never indexes.
 - New options are appended. Ids are never renamed or reused.
 
-An appearance has five axes: `skin` (a `body` option id), `hairStyle`,
-`hairColor`, `outfit` and `accessory`. The hair sheet is the `hair` option with
-that `style` and `color` (its id is `<style>-<color>`). `nameKey`s are i18n keys
-for the web.
+**Labels:**
+- Every axis option and every layer option has its own i18n `nameKey`. A hair
+  option's key is `avatar.hair.<style>-<color>`.
+- Pickers normally label the axis options (`avatar.hair.style.*`,
+  `avatar.hair.color.*`).
 
 Current ids:
 - **skin:** `tone-1`…`tone-5`, light to deep.
@@ -165,6 +190,9 @@ Current ids:
 - **hairColor:** `plum`, `black`, `brown`, `blonde`, `rose`, `blue`, `silver`, `mint`.
 - **outfit:** `tee`, `stripe`, `hoodie`, `jacket`, `overalls`, `sweater`, `track`, `puffer`.
 - **accessory:** `none`, `glasses`, `headphones`, `beanie`, `cap`.
+
+**Ground shadow:** the sprites have none. The engine draws a translucent ellipse
+under the `feet` anchor (alpha is not allowed in sprites).
 
 **Anchors** are in frame pixels, measured on pixel edges. The centre line is
 x 16, and left frames are already mirrored.

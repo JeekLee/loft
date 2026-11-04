@@ -28,6 +28,12 @@ DIR = "avatar/"
 MANIFEST = ART + DIR + "avatar-manifest.json"
 OUTLINE = "OUTLINE"
 LAYERS = ("body", "outfit", "hair", "accessory")
+LAYER_AXES = {
+    "body": ("skin",),
+    "outfit": ("outfit",),
+    "hair": ("hairStyle", "hairColor"),
+    "accessory": ("accessory",),
+}
 
 # Stable ids (the server stores them): append only, never rename.
 SKINS: tuple[str, ...] = tuple(f"tone-{i}" for i in range(1, len(SKIN_TONES) + 1))
@@ -80,13 +86,13 @@ def sheets() -> dict[str, list[tuple[dict, Canvas | None]]]:
 
         out["body"].append(
             (
-                _option(sid, f"avatar.skin.{sid}", f"body/{sid}"),
+                _option(sid, f"avatar.skin.{sid}", f"body/{sid}", skin=sid),
                 render_sheet(paint_body, is_body=True),
             )
         )
     for oid, paint in OUTFITS:
         out["outfit"].append(
-            (_option(oid, f"avatar.outfit.{oid}", f"outfit/{oid}"), render_sheet(paint))
+            (_option(oid, f"avatar.outfit.{oid}", f"outfit/{oid}", outfit=oid), render_sheet(paint))
         )
     for style in HAIR_STYLES:
         master = render_sheet(
@@ -94,19 +100,43 @@ def sheets() -> dict[str, list[tuple[dict, Canvas | None]]]:
         )
         for color in HAIR_COLOR_IDS:
             sheet = recolor(master, ramp_map(MASTER, HAIR_COLORS[color]))
-            opt = _option(f"{style}-{color}", f"avatar.hair.style.{style}", f"hair/{style}-{color}")
-            out["hair"].append(({**opt, "style": style, "color": color}, sheet))
+            hid = f"{style}-{color}"
+            opt = _option(
+                hid, f"avatar.hair.{hid}", f"hair/{hid}", hairStyle=style, hairColor=color
+            )
+            out["hair"].append((opt, sheet))
     out["accessory"].append(
-        ({"id": "none", "nameKey": "avatar.accessory.none", "sheet": None}, None)
+        ({**_option("none", "avatar.accessory.none", None, accessory="none")}, None)
     )
     for aid, draw in ACCESSORIES:
-        opt = _option(aid, f"avatar.accessory.{aid}", f"accessory/{aid}")
+        opt = _option(aid, f"avatar.accessory.{aid}", f"accessory/{aid}", accessory=aid)
         out["accessory"].append((opt, render_sheet(_head_layer(draw))))
     return out
 
 
-def _option(oid: str, key: str, stem: str) -> dict:
-    return {"id": oid, "nameKey": key, "sheet": f"{DIR}{stem}.png"}
+def _option(oid: str, key: str, stem: str | None, **select: str) -> dict:
+    """A layer option; ``select`` is the appearance (axis -> id) it renders."""
+    sheet = None if stem is None else f"{DIR}{stem}.png"
+    return {"id": oid, "nameKey": key, "sheet": sheet, "select": select}
+
+
+def axes() -> list[dict]:
+    """The appearance axes a user picks (and the server stores/validates)."""
+
+    def axis(aid: str, ids: tuple[str, ...], key: str) -> dict:
+        return {
+            "id": aid,
+            "nameKey": f"avatar.axis.{aid}",
+            "options": [{"id": i, "nameKey": f"{key}.{i}"} for i in ids],
+        }
+
+    return [
+        axis("skin", SKINS, "avatar.skin"),
+        axis("hairStyle", HAIR_STYLES, "avatar.hair.style"),
+        axis("hairColor", HAIR_COLOR_IDS, "avatar.hair.color"),
+        axis("outfit", tuple(o for o, _ in OUTFITS), "avatar.outfit"),
+        axis("accessory", ("none", *(a for a, _ in ACCESSORIES)), "avatar.accessory"),
+    ]
 
 
 def manifest(layers: dict[str, list[tuple[dict, Canvas | None]]]) -> dict:
@@ -141,12 +171,12 @@ def manifest(layers: dict[str, list[tuple[dict, Canvas | None]]]) -> dict:
                 "id": layer,
                 "nameKey": f"avatar.layer.{layer}",
                 "optional": layer == "accessory",
+                "axes": list(LAYER_AXES[layer]),
                 "options": [opt for opt, _ in layers[layer]],
             }
             for layer in LAYERS
         ],
-        "hairStyles": [{"id": s, "nameKey": f"avatar.hair.style.{s}"} for s in HAIR_STYLES],
-        "hairColors": [{"id": c, "nameKey": f"avatar.hair.color.{c}"} for c in HAIR_COLOR_IDS],
+        "axes": axes(),
         "default": dict(DEFAULT),
     }
 
