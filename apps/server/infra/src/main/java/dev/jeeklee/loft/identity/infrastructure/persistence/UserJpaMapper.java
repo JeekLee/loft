@@ -47,7 +47,10 @@ final class UserJpaMapper {
         if (name == null || tag == null) {
             return null; // V2's all-or-none check keeps name and tag together
         }
-        // Stored names were normalized and validated on save, so NicknameName.of returns the same value.
+        // Stored names were normalized and validated on save, so NicknameName.of returns the same value. Kept on
+        // purpose: a corrupt row fails loudly instead of entering the domain unchecked. RISK: tightening the
+        // nickname rules makes users with now-invalid stored names unloadable (login, /api/me break) — ship such a
+        // change with a data migration, or add a non-validating NicknameName restore path first.
         return new Nickname(NicknameName.of(name), NicknameTag.parse(tag));
     }
 }
