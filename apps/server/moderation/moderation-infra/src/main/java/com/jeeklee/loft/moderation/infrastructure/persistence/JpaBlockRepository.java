@@ -15,9 +15,6 @@ interface JpaBlockRepository extends JpaRepository<BlockJpaEntity, BlockJpaKey> 
     @Query("select b from BlockJpaEntity b where b.id.blockerId = :blocker order by b.createdAt desc, b.id.blockedId")
     List<BlockJpaEntity> findByBlockerNewestFirst(@Param("blocker") UUID blocker);
 
-    @Query("select b from BlockJpaEntity b where b.id.blockerId = :member or b.id.blockedId = :member")
-    List<BlockJpaEntity> findInvolving(@Param("member") UUID member);
-
     @Modifying
     @Query("delete from BlockJpaEntity b where b.id.blockerId = :blocker and b.id.blockedId = :blocked")
     int deletePair(@Param("blocker") UUID blocker, @Param("blocked") UUID blocked);

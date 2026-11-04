@@ -9,8 +9,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.moderation.ModerationItSupport.Login;
 import com.jeeklee.loft.moderation.application.service.BlockService;
-import com.jeeklee.loft.moderation.domain.model.BlockedPair;
-import com.jeeklee.loft.moderation.domain.model.MemberId;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import java.net.http.HttpResponse;
@@ -183,22 +181,6 @@ class BlockApiIT {
         // Reading the list is not limited, and another user has their own budget.
         assertThat(http.get("/api/me/blocks", alice.session()).statusCode()).isEqualTo(200);
         assertThat(put(bob, alice.id()).statusCode()).isEqualTo(204);
-    }
-
-    @Test
-    void pairsInvolvingAUserCoverBothDirections() {
-        Login alice = support.login("alice@example.com", "Alice");
-        Login bob = support.login("bob@example.com", "Bobby");
-        Login carol = support.login("carol@example.com", "Carol");
-        put(alice, bob.id());
-        put(carol, alice.id());
-        put(bob, carol.id());
-        put(bob, alice.id());
-
-        assertThat(blocks.pairsInvolving(new MemberId(alice.id())))
-                .containsExactlyInAnyOrder(
-                        BlockedPair.of(new MemberId(alice.id()), new MemberId(bob.id())),
-                        BlockedPair.of(new MemberId(alice.id()), new MemberId(carol.id())));
     }
 
     @Test

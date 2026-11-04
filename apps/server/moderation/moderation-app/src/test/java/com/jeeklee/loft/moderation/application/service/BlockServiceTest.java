@@ -12,7 +12,6 @@ import com.jeeklee.loft.moderation.application.support.MutableClock;
 import com.jeeklee.loft.moderation.application.support.RecordingEvents;
 import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
 import com.jeeklee.loft.moderation.domain.model.Block;
-import com.jeeklee.loft.moderation.domain.model.BlockedPair;
 import com.jeeklee.loft.moderation.domain.model.MemberId;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.ErrorCode;
@@ -104,16 +103,6 @@ class BlockServiceTest {
     }
 
     @Test
-    void pairsInvolvingCoverBothDirections() {
-        service.block(alice, bob);
-        service.block(carol, alice);
-        service.block(bob, carol);
-
-        assertThat(service.pairsInvolving(alice))
-                .containsExactlyInAnyOrder(BlockedPair.of(alice, bob), BlockedPair.of(alice, carol));
-    }
-
-    @Test
     void blockedIdsOfAreOnlyTheBlocksTheMemberMade() {
         service.block(alice, bob);
         service.block(carol, alice);
@@ -121,14 +110,6 @@ class BlockServiceTest {
 
         assertThat(service.blockedIdsOf(alice)).containsExactly(bob);
         assertThat(service.blockedIdsOf(carol)).containsExactly(alice);
-    }
-
-    @Test
-    void mutualBlocksAreOnePair() {
-        service.block(alice, bob);
-        service.block(bob, alice);
-
-        assertThat(service.pairsInvolving(alice)).containsExactly(BlockedPair.of(alice, bob));
     }
 
     @Test

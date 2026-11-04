@@ -69,11 +69,4 @@ class BlockRepositoryImpl implements BlockRepository, BlockDao {
                 .map(BlockJpaEntity::toDomain)
                 .toList();
     }
-
-    @Override
-    public List<Block> blocksInvolving(MemberId member) {
-        return jpa.findInvolving(member.uuid()).stream()
-                .map(BlockJpaEntity::toDomain)
-                .toList();
-    }
 }

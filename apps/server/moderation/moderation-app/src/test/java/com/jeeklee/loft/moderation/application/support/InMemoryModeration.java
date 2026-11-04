@@ -72,11 +72,6 @@ public final class InMemoryModeration implements BlockRepository, BlockDao, Repo
                 .toList();
     }
 
-    @Override
-    public List<Block> blocksInvolving(MemberId member) {
-        return blocks.stream().filter(b -> b.involves(member)).toList();
-    }
-
     public List<Block> blocks() {
         return List.copyOf(blocks);
     }
