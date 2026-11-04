@@ -1,0 +1,57 @@
+import { http, isApiError } from "../http";
+
+import type {
+  AdminReportPage,
+  AdminStudio,
+  AdminStudioApplication,
+  ApproveResult,
+  MyStudio,
+  MyStudioState,
+} from "./types";
+
+type Signal = { signal?: AbortSignal };
+
+export const studioApi = {
+  /** `GET /api/me/studio`. */
+  me: ({ signal }: Signal = {}) => http.get<MyStudioState>("/api/me/studio", { signal }),
+  /** `POST /api/studio-applications` → 201 `{id}`. */
+  apply: (body: { name: string; intro: string }) => http.post<{ id: string }>("/api/studio-applications", body),
+  /** `POST /api/me/studio/notices/{id}/ack` → 204. */
+  ackNotice: (id: string) => http.post(`/api/me/studio/notices/${encodeURIComponent(id)}/ack`),
+  /** `PUT /api/me/studio/name` → the studio. */
+  rename: (name: string) => http.put<MyStudio>("/api/me/studio/name", { name }),
+  /** `PUT /api/me/studio/lock` → 204 (sets or changes the password). */
+  lock: (password: string) => http.put<void>("/api/me/studio/lock", { password }),
+  /** `DELETE /api/me/studio/lock` → 204. */
+  unlock: () => http.delete("/api/me/studio/lock"),
+  /** `POST /api/me/studio/return` → 204. */
+  giveBack: () => http.post("/api/me/studio/return"),
+};
+
+export const adminStudioApi = {
+  /** `GET /api/admin/studio-applications`: pending, oldest first. */
+  applications: ({ signal }: Signal = {}) =>
+    http.get<AdminStudioApplication[]>("/api/admin/studio-applications", { signal }),
+  approve: (id: string) =>
+    http.post<ApproveResult>(`/api/admin/studio-applications/${encodeURIComponent(id)}/approve`),
+  reject: (id: string, reason: string) =>
+    http.post(`/api/admin/studio-applications/${encodeURIComponent(id)}/reject`, { reason }),
+  /** `GET /api/admin/studios`: allocated and public studios. */
+  studios: ({ signal }: Signal = {}) => http.get<AdminStudio[]>("/api/admin/studios", { signal }),
+  revoke: (id: string, reason: string) =>
+    http.post(`/api/admin/studios/${encodeURIComponent(id)}/revoke`, { reason }),
+  /**
+   * M3 `GET /api/admin/reports?cursor=&limit=`. `null` while the endpoint does not exist yet (404: M3 not
+   * merged), so the reports tab shows a placeholder until then.
+   */
+  reports: async ({ cursor, limit = 20, signal }: Signal & { cursor?: string | null; limit?: number } = {}) => {
+    const query = new URLSearchParams({ limit: String(limit) });
+    if (cursor) query.set("cursor", cursor);
+    try {
+      return await http.get<AdminReportPage>(`/api/admin/reports?${query.toString()}`, { signal });
+    } catch (error) {
+      if (isApiError(error, 404)) return null;
+      throw error;
+    }
+  },
+};

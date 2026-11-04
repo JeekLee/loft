@@ -1,0 +1,342 @@
+import { http, HttpResponse, type HttpHandler } from "msw";
+
+import type {
+  AdminReport,
+  AdminStudio,
+  MyStudioApplication,
+  StudioNotice,
+  StudioUserRef,
+} from "@/shared/api/studio";
+import { checkIntro, checkPassword, checkReason, checkStudioName } from "@/shared/lib/studio";
+
+import { errorBody } from "./identity";
+
+/**
+ * Stateful fake of the M4 studio REST contract (plan unit S3) for tests and the dev mocks: the viewer's
+ * studio/application/notices plus the admin endpoints, sharing one state, so an admin approving the
+ * viewer's own application shows up as the viewer's studio and an APPROVED notice. Allocation follows the
+ * plan: lowest floor (from 2), smallest free slot 1–4, a full floor adds the next one.
+ */
+
+export type StudioMockOptions = {
+  /** The viewer (applicant/owner "self"). Default 루나#1234. */
+  self?: StudioUserRef;
+  /** The viewer already owns this studio. */
+  studio?: { name: string; floor: number; slot: number; intro?: string; locked?: boolean };
+  /** The viewer has a pending application with this name. */
+  application?: { name: string; intro?: string };
+  /** Unacknowledged notices of the viewer. */
+  notices?: StudioNotice[];
+  /** Number of other people's pending applications. */
+  pendingApplications?: number;
+  /** Other people's allocated studios. */
+  otherStudios?: { name: string; floor: number; slot: number; owner: StudioUserRef; locked?: boolean }[];
+  /** M3 reports; `undefined` = the endpoint does not exist yet (404). */
+  reports?: AdminReport[];
+  /** Admin endpoints answer 403 `COM-403` when this says no. Default: yes. */
+  isAdmin?: () => boolean;
+};
+
+export type StudioMock = {
+  handlers: HttpHandler[];
+  /** Ids of the requests the mock answered, e.g. `ack n1`. */
+  readonly calls: readonly string[];
+};
+
+type Allocated = {
+  id: string;
+  name: string;
+  intro: string;
+  floor: number;
+  slot: number;
+  owner: StudioUserRef;
+  locked: boolean;
+  allocatedAt: string;
+};
+
+type Application = MyStudioApplication & { applicant: StudioUserRef };
+
+const SLOTS_PER_FLOOR = 4;
+const FIRST_STUDIO_FLOOR = 2;
+
+const PUBLIC_STUDIOS: AdminStudio[] = [1, 2].map((n) => ({
+  id: `public-${n}`,
+  kind: "PUBLIC",
+  floor: 1,
+  slot: n,
+  name: `공개 작업실 ${n}`,
+  owner: null,
+  locked: false,
+  allocatedAt: null,
+}));
+
+const fail = (status: number, code: string) => HttpResponse.json(errorBody(code), { status });
+const noContent = () => new HttpResponse(null, { status: 204 });
+
+async function jsonBody(request: Request): Promise<Record<string, unknown>> {
+  const body: unknown = await request.json().catch(() => null);
+  return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+}
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+
+export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
+  const self: StudioUserRef = options.self ?? { userId: "0190f5a2-7b3c-7def-8000-000000000001", name: "루나", tag: "1234" };
+  const isAdmin = options.isAdmin ?? (() => true);
+  const calls: string[] = [];
+  let sequence = 0;
+  const nextId = (prefix: string) => `${prefix}-${++sequence}`;
+  // Fixed, increasing timestamps: the mock never reads the real clock.
+  const stamp = () => new Date(Date.UTC(2026, 10, 5, 9, 0, sequence)).toISOString();
+
+  const studios: Allocated[] = [];
+  const applications: Application[] = [];
+  let notices: StudioNotice[] = [...(options.notices ?? [])];
+  let floors = FIRST_STUDIO_FLOOR;
+
+  if (options.studio) {
+    studios.push({
+      id: nextId("studio"),
+      intro: "",
+      locked: false,
+      ...options.studio,
+      owner: self,
+      allocatedAt: stamp(),
+    });
+  }
+  for (const other of options.otherStudios ?? []) {
+    studios.push({ id: nextId("studio"), intro: "", locked: false, ...other, allocatedAt: stamp() });
+  }
+  floors = Math.max(floors, ...studios.map((s) => s.floor));
+  for (let i = 0; i < (options.pendingApplications ?? 0); i++) {
+    applications.push({
+      id: nextId("application"),
+      applicant: { userId: `applicant-${i + 1}`, name: `신청자${i + 1}`, tag: String(1000 + i) },
+      name: `작업실 ${i + 1}`,
+      intro: i === 0 ? "같이 곡 들어요" : "",
+      status: "PENDING",
+      submittedAt: stamp(),
+    });
+  }
+  if (options.application) {
+    applications.push({
+      id: nextId("application"),
+      applicant: self,
+      intro: "",
+      ...options.application,
+      status: "PENDING",
+      submittedAt: stamp(),
+    });
+  }
+
+  const myStudio = () => studios.find((s) => s.owner.userId === self.userId) ?? null;
+  const myApplication = () => applications.find((a) => a.applicant.userId === self.userId) ?? null;
+  const notify = (owner: StudioUserRef, notice: Omit<StudioNotice, "id" | "createdAt">) => {
+    if (owner.userId !== self.userId) return;
+    notices.push({ ...notice, id: nextId("notice"), createdAt: stamp() });
+  };
+
+  /** Lowest floor, smallest free slot; a full building gets the next floor. */
+  const freeSlot = () => {
+    for (let floor = FIRST_STUDIO_FLOOR; floor <= floors; floor++) {
+      for (let slot = 1; slot <= SLOTS_PER_FLOOR; slot++) {
+        if (!studios.some((s) => s.floor === floor && s.slot === slot)) return { floor, slot };
+      }
+    }
+    floors += 1;
+    return { floor: floors, slot: 1 };
+  };
+
+  const asAdmin = (resolver: Parameters<typeof http.get>[1]): Parameters<typeof http.get>[1] =>
+    (info) => (isAdmin() ? resolver(info) : fail(403, "COM-403"));
+
+  const handlers: HttpHandler[] = [
+    http.get("*/api/me/studio", () => {
+      const studio = myStudio();
+      const application = myApplication();
+      return HttpResponse.json({
+        studio: studio && {
+          id: studio.id,
+          name: studio.name,
+          intro: studio.intro,
+          floor: studio.floor,
+          slot: studio.slot,
+          locked: studio.locked,
+        },
+        application: application && {
+          id: application.id,
+          name: application.name,
+          intro: application.intro,
+          status: application.status,
+          submittedAt: application.submittedAt,
+        },
+        notices,
+      });
+    }),
+
+    http.post("*/api/studio-applications", async ({ request }) => {
+      const body = await jsonBody(request);
+      const name = checkStudioName(text(body.name));
+      if (!name.ok) return fail(400, "STU-009");
+      const intro = checkIntro(text(body.intro));
+      if (!intro.ok) return fail(400, "STU-010");
+      if (myStudio() || myApplication()) return fail(409, "STU-008");
+      const application: Application = {
+        id: nextId("application"),
+        applicant: self,
+        name: name.value,
+        intro: intro.value,
+        status: "PENDING",
+        submittedAt: stamp(),
+      };
+      applications.push(application);
+      return HttpResponse.json({ id: application.id }, { status: 201 });
+    }),
+
+    http.post("*/api/me/studio/notices/:id/ack", ({ params }) => {
+      calls.push(`ack ${String(params.id)}`);
+      notices = notices.filter((n) => n.id !== params.id);
+      return noContent();
+    }),
+
+    http.put("*/api/me/studio/name", async ({ request }) => {
+      const studio = myStudio();
+      if (!studio) return fail(403, "STU-012");
+      const name = checkStudioName(text((await jsonBody(request)).name));
+      if (!name.ok) return fail(400, "STU-009");
+      studio.name = name.value;
+      const { id, intro, floor, slot, locked } = studio;
+      return HttpResponse.json({ id, name: studio.name, intro, floor, slot, locked });
+    }),
+
+    http.put("*/api/me/studio/lock", async ({ request }) => {
+      const studio = myStudio();
+      if (!studio) return fail(403, "STU-012");
+      if (!checkPassword(text((await jsonBody(request)).password)).ok) return fail(400, "STU-011");
+      studio.locked = true;
+      return noContent();
+    }),
+
+    http.delete("*/api/me/studio/lock", () => {
+      const studio = myStudio();
+      if (!studio) return fail(403, "STU-012");
+      studio.locked = false;
+      return noContent();
+    }),
+
+    http.post("*/api/me/studio/return", () => {
+      const studio = myStudio();
+      if (!studio) return fail(403, "STU-012");
+      studios.splice(studios.indexOf(studio), 1);
+      return noContent();
+    }),
+
+    http.get(
+      "*/api/admin/studio-applications",
+      asAdmin(() =>
+        HttpResponse.json(applications.map(({ id, applicant, name, intro, submittedAt }) => ({ id, applicant, name, intro, submittedAt }))),
+      ),
+    ),
+
+    http.post(
+      "*/api/admin/studio-applications/:id/approve",
+      asAdmin(({ params }) => {
+        const application = applications.find((a) => a.id === params.id);
+        if (!application) return fail(409, "STU-013");
+        applications.splice(applications.indexOf(application), 1);
+        const { floor, slot } = freeSlot();
+        const studio: Allocated = {
+          id: nextId("studio"),
+          name: application.name,
+          intro: application.intro,
+          floor,
+          slot,
+          owner: application.applicant,
+          locked: false,
+          allocatedAt: stamp(),
+        };
+        studios.push(studio);
+        notify(studio.owner, { kind: "APPROVED", studioName: studio.name, reason: null, floor, slot });
+        return HttpResponse.json({ studioId: studio.id, floor, slot });
+      }),
+    ),
+
+    http.post(
+      "*/api/admin/studio-applications/:id/reject",
+      asAdmin(async ({ params, request }) => {
+        const reason = checkReason(text((await jsonBody(request)).reason));
+        if (!reason.ok) return fail(400, "STU-014");
+        const application = applications.find((a) => a.id === params.id);
+        if (!application) return fail(409, "STU-013");
+        applications.splice(applications.indexOf(application), 1);
+        notify(application.applicant, {
+          kind: "REJECTED",
+          studioName: application.name,
+          reason: reason.value,
+          floor: null,
+          slot: null,
+        });
+        return noContent();
+      }),
+    ),
+
+    http.get(
+      "*/api/admin/studios",
+      asAdmin(() =>
+        HttpResponse.json([
+          ...PUBLIC_STUDIOS,
+          ...[...studios]
+            .sort((a, b) => a.floor - b.floor || a.slot - b.slot)
+            .map(({ id, floor, slot, name, owner, locked, allocatedAt }) => ({
+              id,
+              kind: "ALLOCATED",
+              floor,
+              slot,
+              name,
+              owner,
+              locked,
+              allocatedAt,
+            })),
+        ]),
+      ),
+    ),
+
+    http.post(
+      "*/api/admin/studios/:id/revoke",
+      asAdmin(async ({ params, request }) => {
+        const reason = checkReason(text((await jsonBody(request)).reason));
+        if (!reason.ok) return fail(400, "STU-014");
+        const studio = studios.find((s) => s.id === params.id);
+        if (!studio) return fail(409, "STU-013");
+        studios.splice(studios.indexOf(studio), 1);
+        notify(studio.owner, {
+          kind: "REVOKED",
+          studioName: studio.name,
+          reason: reason.value,
+          floor: studio.floor,
+          slot: studio.slot,
+        });
+        return noContent();
+      }),
+    ),
+
+    http.get(
+      "*/api/admin/reports",
+      asAdmin(({ request }) => {
+        if (options.reports === undefined) return fail(404, "COM-404");
+        const url = new URL(request.url);
+        const limit = Number(url.searchParams.get("limit") ?? 20);
+        const start = Number(url.searchParams.get("cursor") ?? 0);
+        const items = options.reports.slice(start, start + limit);
+        const next = start + limit < options.reports.length ? String(start + limit) : null;
+        return HttpResponse.json({ items, nextCursor: next });
+      }),
+    ),
+  ];
+
+  return {
+    handlers,
+    get calls() {
+      return calls;
+    },
+  };
+}
