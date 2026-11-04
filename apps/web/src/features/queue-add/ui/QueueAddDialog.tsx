@@ -1,0 +1,229 @@
+import { useMutation } from "@tanstack/react-query";
+import { type FormEvent, useId, useState } from "react";
+import { Link } from "react-router";
+
+import { playbackErrorKey, type PlaybackErrorKey } from "@/entities/playback";
+import { type Upload, useMyUploads } from "@/entities/upload";
+import { type AddToQueueRequest, queueApi } from "@/shared/api/playback";
+import { features } from "@/shared/config/features";
+import { routePaths } from "@/shared/config/routes";
+import { useTranslation } from "@/shared/lib/i18n";
+import { formatSongTime } from "@/shared/lib/playback";
+import { buttonClass } from "@/shared/ui/button";
+import { Modal } from "@/shared/ui/modal";
+
+import { type LoadPreviewApi, useYouTubePreview } from "../model/youtube-preview";
+import { youTubeVideoId } from "../model/youtube-url";
+
+const TABS = ["youtube", "uploads"] as const;
+type Tab = (typeof TABS)[number];
+
+/** Where settings "내 업로드" will live (P9 builds the section; this is the dialog's way there). */
+export const MY_UPLOADS_PATH = `${routePaths.settings}#my-uploads`;
+
+/**
+ * "곡 추가 (YouTube 링크 · mp3)" (plan P8 default): two tabs. YouTube 링크 — paste a link, check the video in a visible
+ * preview (which also measures its length for servers without a Data API key, ruling R10), 추가. 내 업로드 — pick one of
+ * my mp3s (P2 library), or go to settings to upload a new one. The perform checkbox stays hidden behind
+ * `VITE_FEATURE_PERFORM` (ruling R12). Errors stay in the dialog; a successful add closes it (the queue updates through
+ * the `PlaybackState` push).
+ */
+export function QueueAddDialog({
+  studioId,
+  onClose,
+  loadYouTubeApi,
+}: {
+  studioId: string;
+  onClose: () => void;
+  loadYouTubeApi: LoadPreviewApi;
+}) {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<Tab>("youtube");
+  const [problem, setProblem] = useState<PlaybackErrorKey | null>(null);
+  const baseId = useId();
+  const add = useMutation({
+    mutationFn: (body: AddToQueueRequest) => queueApi.add(studioId, body),
+    onMutate: () => setProblem(null),
+    onSuccess: () => onClose(),
+    onError: (error) => setProblem(playbackErrorKey(error)),
+  });
+  const tabId = (key: Tab) => `${baseId}-tab-${key}`;
+  const panelId = (key: Tab) => `${baseId}-panel-${key}`;
+  const select = (key: Tab) => {
+    setTab(key);
+    setProblem(null);
+  };
+
+  return (
+    <Modal title={t("playback.add.title")} onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <div role="tablist" aria-label={t("playback.add.tabs")} className="flex border-b border-border">
+          {TABS.map((key) => (
+            <button
+              key={key}
+              id={tabId(key)}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              aria-controls={panelId(key)}
+              onClick={() => select(key)}
+              className={`min-h-10 border-b-2 px-3 text-sm ${
+                tab === key ? "border-primary font-semibold text-text" : "border-transparent text-text-muted hover:text-text"
+              }`}
+            >
+              {t(key === "youtube" ? "playback.add.youtubeTab" : "playback.add.uploadsTab")}
+            </button>
+          ))}
+        </div>
+        <div id={panelId(tab)} role="tabpanel" aria-labelledby={tabId(tab)}>
+          {tab === "youtube" ? (
+            <YouTubeTab loadApi={loadYouTubeApi} pending={add.isPending} problem={problem} onAdd={(body) => add.mutate(body)} />
+          ) : (
+            <UploadsTab pending={add.isPending} problem={problem} onAdd={(body) => add.mutate(body)} />
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+type TabProps = { pending: boolean; problem: PlaybackErrorKey | null; onAdd: (body: AddToQueueRequest) => void };
+
+function Problem({ problem }: { problem: PlaybackErrorKey | null }) {
+  const { t } = useTranslation();
+  return problem !== null ? (
+    <p role="alert" className="text-sm text-danger">
+      {t(problem)}
+    </p>
+  ) : null;
+}
+
+function YouTubeTab({ loadApi, pending, problem, onAdd }: TabProps & { loadApi: LoadPreviewApi }) {
+  const { t } = useTranslation();
+  const inputId = useId();
+  const hintId = useId();
+  const [url, setUrl] = useState("");
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const videoId = youTubeVideoId(url);
+  const preview = useYouTubePreview(videoId, stage, loadApi);
+  const notYouTube = url.trim() !== "" && videoId === null;
+  const shown: PlaybackErrorKey | null = notYouTube
+    ? "playback.error.notYouTube"
+    : preview.kind === "unplayable"
+      ? "playback.error.unplayableVideo"
+      : problem;
+  const ready = preview.kind === "ready" && !pending;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!ready || preview.kind !== "ready") return;
+    onAdd({
+      source: "YOUTUBE",
+      url: url.trim(),
+      ...(preview.durationMs !== null ? { durationMs: preview.durationMs } : {}),
+    });
+  };
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <label htmlFor={inputId} className="text-sm font-semibold text-text">
+          {t("playback.add.urlLabel")}
+        </label>
+        <input
+          id={inputId}
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          value={url}
+          placeholder={t("playback.add.urlPlaceholder")}
+          aria-describedby={hintId}
+          aria-invalid={notYouTube}
+          onChange={(event) => setUrl(event.target.value)}
+          className="min-h-10 rounded-lg border border-border bg-bg px-3 text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
+        />
+        <p id={hintId} className="text-xs text-text-muted">
+          {t("playback.add.urlHint")}
+        </p>
+      </div>
+      {videoId !== null ? (
+        <div className="flex flex-col gap-1">
+          <div
+            ref={setStage}
+            role="region"
+            aria-label={t("playback.add.preview")}
+            className="aspect-video min-h-video w-full overflow-hidden rounded-lg bg-bg"
+          />
+          <p className="text-xs text-text-muted" aria-live="polite">
+            {preview.kind === "measuring"
+              ? t("playback.add.measuring")
+              : preview.kind === "ready" && preview.durationMs !== null
+                ? t("playback.add.duration", { duration: formatSongTime(preview.durationMs) })
+                : null}
+          </p>
+        </div>
+      ) : null}
+      <Problem problem={shown} />
+      <button type="submit" disabled={!ready || shown === "playback.error.notYouTube"} className={buttonClass("primary")}>
+        {t(pending ? "playback.add.pending" : "playback.add.submit")}
+      </button>
+    </form>
+  );
+}
+
+function UploadsTab({ pending, problem, onAdd }: TabProps) {
+  const { t } = useTranslation();
+  const uploads = useMyUploads();
+  const [perform, setPerform] = useState(false);
+  const items = uploads.data?.items ?? [];
+
+  const addUpload = (upload: Upload) =>
+    onAdd({ source: "UPLOAD", uploadId: upload.id, ...(features.perform && perform ? { perform: true } : {}) });
+
+  return (
+    <div className="flex flex-col gap-3">
+      {features.perform ? (
+        <label className="flex min-h-10 items-center gap-3 text-sm text-text">
+          <input
+            type="checkbox"
+            checked={perform}
+            onChange={(event) => setPerform(event.target.checked)}
+            className="size-4 accent-primary"
+          />
+          {t("playback.add.perform")}
+        </label>
+      ) : null}
+      {uploads.isPending ? (
+        <p className="text-sm text-text-muted">{t("playback.add.uploadsLoading")}</p>
+      ) : uploads.isError ? (
+        <p className="text-sm text-danger">{t("playback.add.uploadsFailed")}</p>
+      ) : items.length === 0 ? (
+        <p className="text-sm text-text-muted">{t("playback.add.uploadsEmpty")}</p>
+      ) : (
+        <ul aria-label={t("playback.add.uploadsLabel")} className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+          {items.map((upload) => (
+            <li key={upload.id} className="flex items-center gap-3 rounded-lg px-2 hover:bg-surface">
+              <div className="flex min-w-0 flex-1 flex-col py-1">
+                <span className="truncate text-sm text-text">{upload.title}</span>
+                <span className="text-xs tabular-nums text-text-muted">{formatSongTime(upload.durationMs)}</span>
+              </div>
+              <button
+                type="button"
+                disabled={pending}
+                aria-label={t("playback.add.addUpload", { title: upload.title })}
+                onClick={() => addUpload(upload)}
+                className="min-h-10 shrink-0 rounded-lg border border-border bg-surface-raised px-4 text-sm text-text hover:border-primary disabled:opacity-60"
+              >
+                {t("playback.add.submit")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Problem problem={problem} />
+      <Link to={MY_UPLOADS_PATH} className="self-start text-sm text-primary underline-offset-4 hover:underline">
+        {t("playback.add.newUpload")}
+      </Link>
+    </div>
+  );
+}
