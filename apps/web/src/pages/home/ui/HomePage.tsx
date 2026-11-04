@@ -4,10 +4,12 @@ import { DisplayName, isOnboarded, useViewer } from "@/entities/viewer";
 import { BubbleInput } from "@/features/bubble-input";
 import { ElevatorDialog } from "@/features/elevator";
 import { EmoteBar } from "@/features/emote-bar";
+import { MicButton, StartAudioPill } from "@/features/mic-toggle";
 import { StudioPasswordDialog } from "@/features/studio-entry";
 import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
+import { Toaster } from "@/shared/ui/toast";
 import { Wordmark } from "@/shared/ui/wordmark";
 import { ConnectionIndicator } from "@/widgets/connection-indicator";
 import { PeoplePanel } from "@/widgets/people-panel";
@@ -18,7 +20,9 @@ import { WorldNotice } from "@/widgets/world-notice";
 
 /**
  * The world screen (spec §8 B안): map on the left with the bubble input and emote bar under it, the 사람
- * panel on the right (a drawer below 900px), the viewer's `name#tag` top right linking to settings.
+ * panel on the right (a drawer below 900px), the viewer's `name#tag` top right linking to settings. With voice on
+ * (M3 V7, `VITE_FEATURE_VOICE`): the mic toggle left of the emote bar, "소리 켜기" over the map while the browser
+ * blocks playback, and the toasts (mic permission guidance, report filed).
  */
 export function HomePage() {
   const { t } = useTranslation();
@@ -58,13 +62,21 @@ export function HomePage() {
         map={<WorldMap />}
         overlay={
           <div className="flex flex-col items-center gap-2">
+            {features.voice ? <StartAudioPill /> : null}
             {features.studios ? <StudioNoticeCards /> : null}
             <WorldNotice />
           </div>
         }
         controls={
           <>
-            <EmoteBar />
+            {features.voice ? (
+              <div className="flex items-start justify-center gap-2">
+                <MicButton />
+                <EmoteBar />
+              </div>
+            ) : (
+              <EmoteBar />
+            )}
             <BubbleInput />
           </>
         }
@@ -72,6 +84,7 @@ export function HomePage() {
       />
       <ElevatorDialog />
       {features.studios ? <StudioPasswordDialog /> : null}
+      {features.voice ? <Toaster /> : null}
     </>
   );
 }

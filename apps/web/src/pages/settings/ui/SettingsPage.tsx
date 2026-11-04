@@ -12,9 +12,14 @@ import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { Wordmark } from "@/shared/ui/wordmark";
 
+import { BlockListSection } from "./BlockListSection";
+import { MicSection } from "./MicSection";
 import { StudioSection } from "./StudioSection";
 
-/** Current `이름#1234`, rename, avatar, logout and account deletion. Behind the member guard. */
+/**
+ * Current `이름#1234`, rename, avatar, (voice on: 마이크, 차단 목록), (studios on: 작업실), logout and account deletion.
+ * Behind the member guard.
+ */
 export function SettingsPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -78,6 +83,22 @@ export function SettingsPage() {
               {avatarSaved ? t("settings.avatar.saved") : null}
             </p>
           </section>
+          {features.voice ? (
+            <>
+              <section aria-labelledby="settings-mic" className="flex flex-col gap-4 p-6">
+                <h2 id="settings-mic" className="text-base font-semibold text-text">
+                  {t("settings.mic.heading")}
+                </h2>
+                <MicSection />
+              </section>
+              <section aria-labelledby="settings-blocks" className="flex flex-col gap-4 p-6">
+                <h2 id="settings-blocks" className="text-base font-semibold text-text">
+                  {t("settings.blocks.heading")}
+                </h2>
+                <BlockListSection />
+              </section>
+            </>
+          ) : null}
           {features.studios ? (
             <section aria-labelledby="settings-studio" className="flex flex-col gap-4 p-6">
               <h2 id="settings-studio" className="text-base font-semibold text-text">

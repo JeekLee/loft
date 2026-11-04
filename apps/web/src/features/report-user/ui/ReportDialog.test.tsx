@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { createModerationMock, type ModerationMockOptions } from "@/shared/api/mocks";
+import { t } from "@/shared/lib/i18n";
+import { clearToasts, toastStore } from "@/shared/ui/toast";
+
+import { ReportDialog } from "./ReportDialog";
+
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterEach(() => {
+  cleanup();
+  clearToasts();
+  server.resetHandlers();
+});
+afterAll(() => server.close());
+
+function setup(options: ModerationMockOptions = {}) {
+  const mock = createModerationMock({ selfUserId: "me", people: { sol: { name: "솔", tag: "1111" } }, ...options });
+  server.use(...mock.handlers);
+  const onClose = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
+      <ReportDialog target={{ userId: "sol", name: "솔" }} onClose={onClose} />
+    </QueryClientProvider>,
+  );
+  return { mock, onClose };
+}
+
+const dialog = () => screen.getByRole("dialog", { name: t("report.title", { name: "솔" }) });
+const submit = () => screen.getByRole("button", { name: t("report.submit") });
+const reason = (key: "HARASSMENT" | "SEXUAL" | "SPAM" | "OTHER") => screen.getByRole("radio", { name: t(`report.reasons.${key}`) });
+
+describe("ReportDialog", () => {
+  it("offers the four reasons and an optional detail of at most 500 characters", () => {
+    setup();
+    expect(dialog()).toBeTruthy();
+    expect(screen.getAllByRole("radio").map((r) => r.getAttribute("value"))).toEqual(["HARASSMENT", "SEXUAL", "SPAM", "OTHER"]);
+    const detail = screen.getByRole("textbox", { name: t("report.detail") });
+    expect(detail.getAttribute("maxlength")).toBe("500");
+    expect(detail.hasAttribute("required")).toBe(false);
+  });
+
+  it("asks for a reason first", async () => {
+    const { mock } = setup();
+    await act(async () => fireEvent.click(submit()));
+    expect(screen.getByRole("alert").textContent).toBe(t("report.needReason"));
+    expect(mock.calls).toEqual([]);
+  });
+
+  it("기타 needs a detail", async () => {
+    const { mock } = setup();
+    fireEvent.click(reason("OTHER"));
+    const detail = screen.getByRole("textbox", { name: t("report.detailRequired") });
+    expect(detail.getAttribute("aria-required")).toBe("true");
+    fireEvent.change(detail, { target: { value: "   " } });
+    await act(async () => fireEvent.click(submit()));
+    expect(screen.getByRole("alert").textContent).toBe(t("report.needDetail"));
+    expect(mock.calls).toEqual([]);
+  });
+
+  it("files the report, closes and says so in a toast", async () => {
+    const { mock, onClose } = setup();
+    fireEvent.click(reason("SPAM"));
+    fireEvent.change(screen.getByRole("textbox", { name: t("report.detail") }), { target: { value: " 광고만 해요 " } });
+    expect(screen.getByText(t("report.counter", { count: 8, max: 500 }))).toBeTruthy();
+    await act(async () => fireEvent.click(submit()));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mock.reports).toEqual([{ targetUserId: "sol", reason: "SPAM", detail: "광고만 해요" }]);
+    expect(toastStore.getState().toasts.map((x) => x.message)).toEqual([t("report.done")]);
+  });
+
+  it("shows 429 and a gone target inline and stays open", async () => {
+    const { onClose } = setup({
+      failures: { report: [{ status: 429, code: "COM-429", retryAfterSeconds: 60 }, { status: 404, code: "MOD-002" }] },
+    });
+    fireEvent.click(reason("HARASSMENT"));
+    await act(async () => fireEvent.click(submit()));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("moderation.error.tooMany"));
+    await act(async () => fireEvent.click(submit()));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(t("moderation.error.gone")));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

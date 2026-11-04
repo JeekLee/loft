@@ -1,0 +1,152 @@
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+
+import { moderationErrorKey, useBlockUser, useIsBlocked, useUnblockUser } from "@/entities/block";
+import { useIsMuted, useVoice } from "@/entities/voice";
+import { useWorld, type WorldPerson } from "@/entities/world";
+import { ReportDialog } from "@/features/report-user";
+import { useTranslation } from "@/shared/lib/i18n";
+import { showToast } from "@/shared/ui/toast";
+
+type Action = "mute" | "unmute" | "block" | "unblock" | "report";
+
+/**
+ * A row's `⋯` menu (plan default): 음소거 / 음소거 해제 (this browser only), 차단 / 차단 해제 (server, mutual) and
+ * 신고. A menu button (WAI-ARIA menu pattern): Enter, Space or ArrowDown opens it on the first item, ArrowUp on
+ * the last; arrows, Home and End move; Escape or Tab closes it; a click outside closes it. Focus goes back to
+ * the button after an action (the report dialog returns it there too).
+ */
+export function PersonMenu({ person }: { person: WorldPerson }) {
+  const { t } = useTranslation();
+  const world = useWorld();
+  const voice = useVoice();
+  const muted = useIsMuted(person.userId);
+  const blocked = useIsBlocked(person.userId);
+  const block = useBlockUser(world.now);
+  const unblock = useUnblockUser();
+  const [open, setOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const menuId = useId();
+  const container = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const items = useRef<(HTMLButtonElement | null)[]>([]);
+  const firstFocus = useRef<"first" | "last">("first");
+
+  const actions: Action[] = [...(voice ? [muted ? "unmute" : "mute"] as const : []), blocked ? "unblock" : "block", "report"];
+
+  useEffect(() => {
+    if (!open) return;
+    const list = items.current.filter((el): el is HTMLButtonElement => el !== null);
+    (firstFocus.current === "last" ? list.at(-1) : list[0])?.focus();
+    const onPointerDown = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+
+  const run = (action: Action) => {
+    close();
+    const onError = (error: unknown) => showToast(t(moderationErrorKey(error)), "error");
+    if (action === "mute" || action === "unmute") voice?.setMuted(person.userId, action === "mute");
+    else if (action === "block") block.mutate({ userId: person.userId, name: person.name, tag: person.tag }, { onError });
+    else if (action === "unblock") unblock.mutate(person.userId, { onError });
+    else setReporting(true);
+  };
+
+  const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    firstFocus.current = event.key === "ArrowUp" ? "last" : "first";
+    setOpen(true);
+  };
+
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    const list = items.current.filter((el): el is HTMLButtonElement => el !== null);
+    const index = list.indexOf(document.activeElement as HTMLButtonElement);
+    const focus = (i: number) => list[(i + list.length) % list.length]?.focus();
+    switch (event.key) {
+      case "ArrowDown":
+        focus(index + 1);
+        break;
+      case "ArrowUp":
+        focus(index - 1);
+        break;
+      case "Home":
+        focus(0);
+        break;
+      case "End":
+        focus(list.length - 1);
+        break;
+      case "Escape":
+        // Not the drawer's Escape (it closes the whole panel).
+        event.stopPropagation();
+        close();
+        break;
+      case "Tab":
+        setOpen(false);
+        return;
+      default:
+        return;
+    }
+    event.preventDefault();
+  };
+
+  return (
+    <div ref={container} className="relative shrink-0">
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        aria-label={t("world.people.menu.open", { name: person.name })}
+        onClick={() => {
+          firstFocus.current = "first";
+          setOpen((o) => !o);
+        }}
+        onKeyDown={onTriggerKeyDown}
+        className="flex size-10 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-raised hover:text-text aria-expanded:bg-surface-raised aria-expanded:text-text"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5">
+          <rect x="4" y="11" width="3" height="3" />
+          <rect x="10.5" y="11" width="3" height="3" />
+          <rect x="17" y="11" width="3" height="3" />
+        </svg>
+      </button>
+      {open ? (
+        <ul
+          id={menuId}
+          role="menu"
+          aria-label={t("world.people.menu.label", { name: person.name })}
+          onKeyDown={onMenuKeyDown}
+          className="absolute right-0 top-full z-10 mt-1 flex min-w-32 flex-col rounded-lg border border-border bg-surface-raised p-1 shadow-lg"
+        >
+          {actions.map((action, i) => (
+            <li key={action} role="none">
+              <button
+                ref={(el) => {
+                  items.current[i] = el;
+                }}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                onClick={() => run(action)}
+                className={`flex min-h-10 w-full items-center whitespace-nowrap rounded-md px-3 text-left text-sm transition-colors hover:bg-surface focus:bg-surface focus:outline-none ${
+                  action === "block" || action === "report" ? "text-danger" : "text-text"
+                }`}
+              >
+                {t(`world.people.menu.${action}`)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {reporting ? <ReportDialog target={{ userId: person.userId, name: person.name }} onClose={() => setReporting(false)} /> : null}
+    </div>
+  );
+}

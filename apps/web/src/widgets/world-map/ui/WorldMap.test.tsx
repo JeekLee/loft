@@ -3,6 +3,7 @@ import { StudioSlotState } from "@loft/protocol";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { type Voice, VoiceProvider } from "@/entities/voice";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { worldMessages as m } from "@/shared/api/mocks";
 import { i18n, t } from "@/shared/lib/i18n";
@@ -20,7 +21,7 @@ afterEach(() => {
   flags.studios = true;
 });
 
-function renderMap(snapshot = m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] })) {
+function renderMap(snapshot = m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] }), voice: Voice | null = null) {
   const world = createWorld({ now: () => 0, schedule: () => () => {} });
   world.connected(() => {});
   world.receive(snapshot);
@@ -42,13 +43,26 @@ function renderMap(snapshot = m.snapshot({ seq: 1, selfUserId: "me", presences: 
   }));
   const view = render(
     <WorldProvider world={world}>
-      <WorldMap loadEngine={loadEngine} />
+      <VoiceProvider voice={voice}>
+        <WorldMap loadEngine={loadEngine} />
+      </VoiceProvider>
     </WorldProvider>,
   );
   return { engine, options: () => options!, view, loadEngine, world };
 }
 
 describe("WorldMap", () => {
+  it("hands the engine the voice store for the speaking ring (M3 V7), or null without voice", async () => {
+    const store = { getState: vi.fn(), subscribe: vi.fn() };
+    const { options } = renderMap(undefined, { store } as unknown as Voice);
+    await act(async () => {});
+    expect(options().voice).toBe(store);
+    cleanup();
+    const none = renderMap();
+    await act(async () => {});
+    expect(none.options().voice).toBeNull();
+  });
+
   it("is the map region with the floor number, loading until the floor is drawn (M5)", async () => {
     const { options } = renderMap();
     expect(screen.getByRole("region", { name: t("world.map.region") }).hasAttribute("data-world-map-slot")).toBe(true);

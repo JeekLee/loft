@@ -19,6 +19,7 @@ import { type DoorSprite, doorSpriteName, doorSprites, fitText } from "../model/
 import type { Interaction } from "../model/interaction";
 import type { MapModel, TileImage } from "../model/map-format";
 import { createMapSession, type MapRenderer, type MapSession, type MapStatus } from "../model/map-session";
+import { createSpeakingRings, type SpeakingRings, type SpeakingSource } from "../model/speaking-rings";
 import { startLoading } from "../model/texture-load";
 
 /**
@@ -38,6 +39,8 @@ export type MapEngineOptions = {
   openPrompt: string;
   /** Rule 11 (M4 studios flag): door sprites and name plates follow the floor's slots. Off = M2 (all doors as placed). */
   studios?: boolean;
+  /** M3 V7: the voice store, for the `live` speaking ring (me and people I hear); null/absent = voice off. */
+  voice?: SpeakingSource | null;
 };
 
 export type MapEngine = {
@@ -63,7 +66,8 @@ export type MapView = {
   camera: { zoom: number; viewport: { x: number; y: number; width: number; height: number } } | null;
   /** Where the "E or tap to open" prompt is drawn (map pixels), null while hidden. */
   prompt: { x: number; y: number } | null;
-  avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null }[];
+  /** `speaking`: the `live` ring is drawn around the avatar (M3 V7). */
+  avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null; speaking: boolean }[];
   elevators: { x: number; y: number; width: number; height: number }[];
   doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
   /** M4: each slotted studio door as drawn: sprite name and the name plate text (empty when none). */
@@ -106,6 +110,8 @@ const hex = (value: string) => Number.parseInt(value.replace("#", ""), 16);
 type AvatarObjects = {
   sprite: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Ellipse;
+  /** The `live` speaking ring at the feet (M3 V7), scaled by the level. */
+  ring: Phaser.GameObjects.Ellipse;
   label: Phaser.GameObjects.Text;
   bubble: Phaser.GameObjects.Text;
   bubbleId: number;
@@ -119,6 +125,7 @@ const tileKey = (image: TileImage) => `tile:${image.url}`;
 class WorldScene extends Phaser.Scene implements MapRenderer {
   private readonly options: MapEngineOptions;
   private session: MapSession | null = null;
+  private rings: SpeakingRings | null = null;
   private map: MapModel | null = null;
   private mapObjects: Phaser.GameObjects.GameObject[] = [];
   private readonly avatars = new Map<string, AvatarObjects>();
@@ -162,6 +169,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     // Game.destroy emits DESTROY (not SHUTDOWN); listen to both, and startMapEngine().destroy disposes first.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.dispose());
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.dispose());
+    this.rings = createSpeakingRings(this.options.voice ?? null, () => this.options.world.store.getState().selfUserId);
     this.session = createMapSession({
       world: this.options.world,
       renderer: this,
@@ -183,6 +191,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   dispose() {
     this.session?.dispose();
     this.session = null;
+    this.rings?.dispose();
+    this.rings = null;
   }
 
   // MapRenderer
@@ -429,6 +439,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   private createAvatar(userId: string): AvatarObjects {
     const shadow = this.add.ellipse(0, 0, 18, 6, 0x000000, 0.35).setDepth(DEPTH.shadow);
+    const ring = this.add.ellipse(0, 0, 24, 10).setStrokeStyle(1.5, hex(color.live)).setVisible(false);
     const sprite = this.add.image(0, 0, "__MISSING").setVisible(false);
     const label = this.makeText(10, { stroke: color.bg, strokeThickness: 3 });
     const bubble = this.makeText(12, {
@@ -441,11 +452,11 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const emote = this.makeText(20).setVisible(false);
     let phase = 0;
     for (const ch of userId) phase = (phase * 31 + ch.charCodeAt(0)) % 997;
-    return { sprite, shadow, label, bubble, bubbleId: 0, emote, emoteId: 0, phase };
+    return { sprite, shadow, ring, label, bubble, bubbleId: 0, emote, emoteId: 0, phase };
   }
 
   private destroyAvatar(a: AvatarObjects) {
-    for (const object of [a.sprite, a.shadow, a.label, a.bubble, a.emote]) object.destroy();
+    for (const object of [a.sprite, a.shadow, a.ring, a.label, a.bubble, a.emote]) object.destroy();
   }
 
   override update(time: number, delta: number) {
@@ -488,6 +499,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       }
       if (!view || !manifest) {
         avatar.sprite.setVisible(false);
+        avatar.ring.setVisible(false);
         continue;
       }
       if (isSelf) {
@@ -520,6 +532,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         avatar.sprite.setVisible(false);
       }
       avatar.shadow.setPosition(x, y - 1).setVisible(!seat).setDepth(depth - 0.01);
+      // Above the night tint like the name tag (a dimmed ring would not read as `live`), under the tag itself.
+      const ring = this.rings?.ring(person.userId) ?? null;
+      if (ring) avatar.ring.setPosition(x, y - 1).setScale(ring.scale).setAlpha(ring.alpha).setDepth(labelDepth(y) - 0.1).setVisible(true);
+      else avatar.ring.setVisible(false);
 
       // Name tag (name only, no #tag), then the bubble and the emote above the head.
       let top = y - (anchor.feet.y - anchor.head.y) - 4;
@@ -607,6 +623,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         y: a.sprite.y,
         bubble: a.bubble.visible ? a.bubble.text : null,
         emote: a.emote.visible ? a.emote.text : null,
+        speaking: a.ring.visible,
       })),
       elevators: map ? map.elevators.map((r) => ({ ...r })) : [],
       doors: map ? map.doors.map((d) => ({ target: d.target, slot: d.slot, ...d.rect })) : [],
