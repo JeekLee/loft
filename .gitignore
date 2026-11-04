@@ -4,3 +4,10 @@ build/
 .gradle/
 dist/
 .env
+
+.claude/worktrees/
+apps/server/**/build/
+apps/web/dist/
+apps/web/test-results/
+packages/protocol/gen/
+infra/.env
