@@ -3,7 +3,6 @@ package com.jeeklee.loft.world.application.port;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.Set;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The full set of people {@code listener} can hear now (Ruling R2): sent only when it changed, or fresh after the
@@ -12,15 +11,14 @@ import org.jspecify.annotations.Nullable;
  * it is monotonic per listener even across a leave and re-join; a consumer keeps only the highest it has seen.
  *
  * @param listener whose set this is
- * @param connection the listener's current connection (nullable in the type, but since Ruling R19 nobody in the
- *     disconnect grace is sent a set)
+ * @param connection the listener's current connection (Ruling R19: nobody in the disconnect grace is sent a set)
  * @param audible who the listener hears, never the listener
  * @param sameRoom the members of {@code audible} in the listener's room (heard at full gain); empty in the open
  * @param version monotonic, >= 1
  */
 public record AudibleSet(
         ParticipantId listener,
-        @Nullable ConnectionId connection,
+        ConnectionId connection,
         Set<ParticipantId> audible,
         Set<ParticipantId> sameRoom,
         long version) {

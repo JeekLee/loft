@@ -470,16 +470,20 @@ public final class WorldActor {
             floor.hearingChanged = false;
             // R19: someone in the disconnect grace is in no pair (leaveHearing dropped them) and gets no set.
             List<Member> connected = new ArrayList<>(floor.members.size());
+            List<ConnectionId> connections = new ArrayList<>(floor.members.size());
             List<Hearer> hearers = new ArrayList<>(floor.members.size());
             for (Member member : floor.members.values()) {
-                if (member.connection != null) {
+                ConnectionId connection = member.connection;
+                if (connection != null) {
                     connected.add(member);
+                    connections.add(connection);
                     hearers.add(hearer(member));
                 }
             }
             floor.pairs = hearing.pairs(hearers, blockedPairs, floor.pairs);
-            for (Member member : connected) {
-                Hearer listener = hearer(member);
+            for (int i = 0; i < connected.size(); i++) {
+                Member member = connected.get(i);
+                Hearer listener = hearers.get(i);
                 Set<ParticipantId> next = HearingRule.audibleOf(listener.id(), floor.pairs);
                 if (!member.freshAudibleSet && next.equals(member.audible)) {
                     continue;
@@ -495,7 +499,7 @@ public final class WorldActor {
                     }
                 }
                 pending.add(
-                        new AudibleSet(member.presence.userId(), member.connection, next, sameRoom, ++audibleVersion));
+                        new AudibleSet(member.presence.userId(), connections.get(i), next, sameRoom, ++audibleVersion));
             }
         }
     }

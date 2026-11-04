@@ -203,6 +203,24 @@ class WorldActorHearingTest extends WorldActorTestBase {
     }
 
     @Test
+    void a_second_tab_replacing_a_live_one_starts_the_pair_fresh() {
+        join(1, "a");
+        join(2, "b");
+        cycle();
+        walk(1, "a", 48, 218); // 173 px from 2: connected only through the hysteresis
+        cycle();
+        assertThat(latest(1)).isEqualTo(users(2));
+
+        join(2, "b2"); // no Disconnect: "b" is still open, the new tab takes the person over (R27)
+        cycle();
+
+        // R19: a new voice client starts with no pair state, so at 173 px the pair does not re-enter.
+        assertThat(latest(1)).isEmpty();
+        assertThat(latest(2)).isEmpty();
+        assertThat(setsOf(2).get(setsOf(2).size() - 1).connection()).isEqualTo(conn("b2"));
+    }
+
+    @Test
     void a_reconnect_within_the_enter_radius_is_sent_again_to_the_other_side() {
         join(1, "a");
         join(2, "b");

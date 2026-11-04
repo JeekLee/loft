@@ -179,6 +179,7 @@ class HearingRuleTest {
             Set<HearingPair> pairs = rule.pairs(floor, blocks, before);
 
             for (Hearer a : floor) {
+                assertThat(HearingRule.audibleOf(a.id(), pairs)).doesNotContain(a.id());
                 for (Hearer b : floor) {
                     boolean aHearsB = HearingRule.audibleOf(a.id(), pairs).contains(b.id());
                     assertThat(HearingRule.audibleOf(b.id(), pairs).contains(a.id()))
