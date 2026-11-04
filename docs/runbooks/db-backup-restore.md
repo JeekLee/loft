@@ -1,0 +1,101 @@
+# 런북: DB 백업과 복원
+
+운영 DB(OCI VM `prod-app-01` 의 compose 프로젝트 `loft`, `postgres:17`, 볼륨 `loft_postgres-data`)를 매일 Object Storage 에 백업하고, 필요할 때 되살린다. 근거: M7 O2, Ruling R7(인스턴스 주체, 키 없음).
+
+## 구성
+
+| 무엇 | 어디 |
+|---|---|
+| 백업 스크립트 | `infra/scripts/backup-db.sh` → VM `/opt/loft/scripts/backup-db.sh` |
+| 복원 스크립트 | `infra/scripts/restore-db.sh` → VM `/opt/loft/scripts/restore-db.sh` |
+| systemd | `infra/systemd/loft-db-backup.{service,timer}` → VM `/etc/systemd/system/` |
+| 버킷 | `loft-backups-prod`(compartment `prod`, 비공개, 14일 뒤 삭제 수명 규칙), 네임스페이스 `ax4yxkqaarae`, 리전 `ap-chuncheon-1` |
+| 객체 이름 | `postgres/loft-<UTC 시각 YYYYMMDDTHHMMSSZ>.dump.zst` (`pg_dump -Fc` 를 zstd 로 압축) |
+| 로컬 사본 | VM `/opt/loft/backups/`(0700)에 최신 덤프 하나만(0600) |
+| 인증 | 인스턴스 주체. 동적 그룹 `loft-prod-app`(이 VM 의 OCID), 정책 `loft-prod-app-backups`(그 버킷의 객체 CREATE·INSPECT·READ 만) |
+| OCI CLI | `ghcr.io/oracle/oci-cli:20261021@sha256:36e5…074c`(태그 + digest 고정, arm64 포함) |
+
+`deploy.sh` 가 배포할 때마다 스크립트와 유닛을 VM 에 보내고, 유닛이 바뀌었으면 설치하고 타이머를 켠다(`enable --now`). 따로 설치할 것은 없다.
+
+## 매일 백업
+
+- `loft-db-backup.timer`: 매일 `18:30 UTC`(한국 03:30) + 최대 30분 무작위 지연, `Persistent=true`(VM 이 꺼져 있었으면 켜진 뒤 따라잡는다).
+- `loft-db-backup.service`(oneshot, `ubuntu` + `docker` 그룹)가 `backup-db.sh` 를 돌린다:
+  1. `loft` 프로젝트의 postgres 컨테이너에서 `docker exec … pg_dump -Fc`(컨테이너 안의 `POSTGRES_USER`/`POSTGRES_DB`, 비밀번호 불필요) → `zstd -10` → 숨은 `.partial` 파일.
+  2. `zstd -t` 와 `pg_restore --list`(항목 수 > 0)로 확인한 뒤에만 정식 이름으로 바꾼다. 실패하면 `.partial` 은 지워진다.
+  3. 더 오래된 로컬 덤프를 지운다.
+  4. 한 번의 PUT 으로 올린다(`--no-multipart --no-overwrite`, 읽기 전용 마운트). 정책에 multipart 권한이 없어서 stdin 업로드(multipart)는 404 `BucketNotFound` 로 거절된다.
+  5. `os object head` 로 올라간 크기가 로컬과 같은지 확인한다.
+- 어느 단계든 실패하면 0 이 아닌 값으로 끝나고 유닛이 `failed` 가 된다.
+
+확인:
+
+```sh
+ssh prod-app-01 'systemctl list-timers loft-db-backup.timer --no-pager'
+ssh prod-app-01 'systemctl status loft-db-backup.service --no-pager; journalctl -u loft-db-backup -n 20 --no-pager -o cat'
+oci os object list -ns ax4yxkqaarae -bn loft-backups-prod --prefix postgres/ --query 'data[].{n:name,s:size}' --output table
+```
+
+지금 바로 백업: `ssh prod-app-01 'sudo systemctl start loft-db-backup.service'`. 올리지 않고 로컬 덤프만: `ssh prod-app-01 'LOFT_BACKUP_SKIP_UPLOAD=1 bash /opt/loft/scripts/backup-db.sh'`.
+
+## 복원
+
+```sh
+/opt/loft/scripts/restore-db.sh [--object postgres/loft-….dump.zst | --file PATH] [--target throwaway|loft] [--keep] [--compare]
+```
+
+- 원본: 기본은 버킷에서 이름순(=시각순) 가장 최신 `postgres/loft-*`. `--object` 로 특정 객체, `--file` 로 VM 의 로컬 덤프.
+- 대상:
+  - `throwaway`(기본): 네트워크 없고 포트 없는 새 `postgres:17` 컨테이너 `loft-restore-<시각>`. 끝나면 지운다(`--keep` 이면 남기고 지우는 명령을 출력).
+  - `loft`: 운영 `loft` postgres. **서버 컨테이너가 떠 있으면 거절한다.** `pg_restore --clean --if-exists --no-owner --no-acl --single-transaction --exit-on-error` 로 한 트랜잭션에 덮어쓴다.
+- 끝에 모든 테이블의 행 수(`count(*)`)를 출력한다. `--compare` 는 같은 수를 운영 DB 에서도 세어 다르면 실패한다(throwaway 대상에서만).
+- 내려받은 파일은 `/opt/loft/backups/restore/`(0700)에 두었다가 끝나면 지운다.
+
+### 운영 DB 로 되살리기 (사고 복구, 컷오버)
+
+```sh
+ssh prod-app-01
+dc="docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod"
+$dc stop server                                  # 쓰기를 멈춘다(복원 스크립트가 확인한다)
+bash /opt/loft/scripts/restore-db.sh --target loft [--object postgres/loft-….dump.zst]
+$dc start server                                 # 서버 healthy 확인: $dc ps
+```
+
+빈 볼륨에서 시작하려면(컷오버처럼 다른 DB 를 옮겨 올 때) `stop server` 다음 `$dc rm -sf postgres && docker volume rm loft_postgres-data && $dc up -d --no-build postgres` 로 새 DB 를 띄운 뒤 복원한다. 서버를 먼저 띄우면 Flyway 가 테이블을 만들어 둔다(그래도 `--clean` 이 덮어쓴다).
+
+## 복원 훈련 (2026-11-04, M7 O2)
+
+터널 없이 VM 에 테스트 스택을 띄운 상태에서(운영 데이터 아님) 한 번 끝까지 돌렸다.
+
+1. `deploy.sh` 로 VM 에 배포(커밋 `b36b736`, 터널 미장착). Flyway 테이블에 더해 훈련용 테이블 `loft.o2_drill_seed` 에 3행을 넣었다.
+2. 백업: `sudo systemctl start loft-db-backup.service` →
+   ```
+   backup-db: /opt/loft/backups/loft-20261104T142704Z.dump.zst (5563 bytes, 27 TOC entries)
+   backup-db: uploaded oci://loft-backups-prod@ax4yxkqaarae/postgres/loft-20261104T142704Z.dump.zst
+   ```
+3. 복원 + 비교: `bash /opt/loft/scripts/restore-db.sh --compare` →
+   ```
+   restore-db: newest object: postgres/loft-20261104T142704Z.dump.zst
+   restore-db: downloaded postgres/loft-20261104T142704Z.dump.zst (5563 bytes)
+   restore-db: restoring into throwaway container loft-restore-20261104T142730Z
+   restore-db: restore finished
+   restore-db: row counts in the restored database:
+     loft.flyway_schema_history 6
+     loft.o2_drill_seed 3
+     loft.spring_session 4
+     loft.spring_session_attributes 4
+     loft.users 0
+   restore-db: compare: all 5 tables match the live database
+   ```
+   임시 컨테이너와 내려받은 파일은 남지 않았다.
+4. 운영 대상 경로: 서버가 떠 있을 때 `--target loft` 는 거절(`the loft server is running; stop it first`). `stop server` → `--target loft --file …` → 같은 행 수 → `start server` → healthy, `/actuator/health` UP.
+5. 훈련용 테이블은 지웠다.
+
+훈련에서 배운 것: stdin(multipart) 업로드는 정책상 거절된다(위 4단계). 처음 정책을 만든 뒤 몇 분은 인스턴스 주체 요청이 404 일 수 있다(IAM 전파).
+
+다음 훈련: 분기마다, 또는 스키마가 크게 바뀐 뒤 `restore-db.sh --compare` 를 한 번 돌리고 결과를 여기에 덧붙인다.
+
+## 참고
+
+- 버킷에서 객체를 지울 권한은 VM 에 없다(수명 규칙이 14일 뒤 지운다). 2026-11-04 훈련 중 넣은 시험 객체 `postgres/o2-probe-loft-20261104T142639Z.dump.zst` 도 그렇게 사라진다. `restore-db.sh` 는 `postgres/loft-` 접두사만 보므로 영향이 없다.
+- 같은 VM 의 다른 프로세스(pfplay)도 같은 인스턴스 주체를 쓴다(R7 의 알려진 대가).
