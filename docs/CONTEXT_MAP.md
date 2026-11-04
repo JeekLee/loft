@@ -8,7 +8,7 @@
 
 ## BC 목록
 
-BC 는 정확히 8개다. 패키지 규약: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
+BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
 
 | BC | 담당 |
 |---|---|
@@ -40,6 +40,19 @@ BC 는 정확히 8개다. 패키지 규약: `dev.jeeklee.loft.<bc>.(domain|appli
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
 - `dev.jeeklee.loft.shared..` 는 BC 가 아니며 모든 BC 가 의존할 수 있다. `shared` 는 어떤 BC 에도 의존하지 않는다.
 - BC 간 호출은 호출하는 쪽 BC 가 자기 용어로 정의한 포트를 통한다. 애그리거트 간 참조는 ID 값 객체로만 한다(BC 를 넘는 FK 없음).
+
+## BC 가 아닌 최상위 패키지
+
+BC 슬라이스는 위 **8개 BC 패키지 + `shared`** 만 대상으로 한다. `dev.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
+아래 두 패키지는 BC 가 아니며 BC 슬라이스 규칙(`BC_SLICES_RESPECT_CONTEXT_MAP`) 밖에 있다. 여기에 BC 코드를 두지 않는다.
+
+| 패키지 | 무엇 | 이 패키지가 의존할 수 있는 것 | 이 패키지를 의존할 수 있는 것 |
+|---|---|---|---|
+| `dev.jeeklee.loft.api..` | 조립 루트(composition root): 부팅(`LoftApplication`), 설정(`config`), 전역 예외 처리(`error`), WebSocket 실시간 어댑터(`realtime`) | 모든 BC, `shared`, `protocol` | 없음(어떤 BC 도, `shared` 도 의존하지 않는다) |
+| `dev.jeeklee.loft.protocol..` | `packages/protocol` 에서 생성한 Protobuf Java 코드(`protocol.v1`). 손으로 고치지 않는다 | (생성 코드, protobuf 런타임만) | `dev.jeeklee.loft.api..` 만(실제로는 `api.realtime` 어댑터). BC 는 생성 타입을 직접 쓰지 않는다 |
+
+- 실시간 어댑터(`api.realtime`)는 BC 규칙을 거치지 않고 여러 BC 를 부를 수 있다. 이 예외는 M2(월드 액터·실시간 BC 구현) 때 다시 검토한다.
+- 최상위 패키지를 새로 만들려면 BC 로 추가(위 표 갱신)하거나 이 표에 넣는다. 어느 쪽에도 없는 최상위 패키지는 두지 않는다.
 
 ```mermaid
 graph LR
