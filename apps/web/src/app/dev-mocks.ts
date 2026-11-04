@@ -64,9 +64,19 @@ export async function startDevMocks(): Promise<void> {
   });
   // M5 (P5 contract): queue, skip, D, media URLs, the hall playlist. `?music=1` seeds the hall and public studio 1
   // with a song each (the push reaches the browser once P1's playback_state case exists).
+  // M5 P9: my library (upload, edit, delete); deleting an upload takes its queue and hall items too.
+  const uploads = createUploadMock({
+    uploads: [
+      { id: "demo-upload-1", title: "데모 mp3", durationMs: 95_000, lyricsKind: "LRC" },
+      { id: "demo-upload-2", title: "가사 없는 데모", durationMs: 140_000 },
+    ],
+    lyrics: { "demo-upload-1": "[00:00.00]데모 첫 줄\n[00:05.00]데모 둘째 줄" },
+    onDeleted: (id) => playback.removeUpload(id),
+  });
   const playback = createPlaybackMock({
     self: { userId: viewer.id, name: nickname?.name ?? "" },
     isAdmin: () => identity.viewer?.role === "ADMIN",
+    upload: (id) => uploads.items().find((u) => u.id === id),
   });
   if (params.has("music")) {
     playback.seed("hall", [{ source: "UPLOAD", sourceRef: "hall-demo", title: "홀 데모", durationMs: 30_000 }]);
@@ -79,13 +89,7 @@ export async function startDevMocks(): Promise<void> {
     ...createVoiceTokenMock({ unavailable: true }).handlers,
     ...createModerationMock({ selfUserId: viewer.id }).handlers,
     ...playback.handlers,
-    // M5 P8: the add dialog's "내 업로드" tab (P2 contract, list only until P9).
-    ...createUploadMock({
-      uploads: [
-        { id: "demo-upload-1", title: "데모 mp3", durationMs: 95_000, lyricsKind: "LRC" },
-        { id: "demo-upload-2", title: "가사 없는 데모", durationMs: 140_000 },
-      ],
-    }).handlers,
+    ...uploads.handlers,
     worldWsHandler({
       self: { userId: viewer.id, displayName: nickname?.name ?? "", tag: nickname?.tag ?? "" },
       ...(botCount > 0 ? { bots: await extraBots(Math.min(botCount, 200)) } : {}),

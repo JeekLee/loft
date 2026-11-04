@@ -68,6 +68,25 @@ function fakePlayback() {
   return { session: { store, mountVideo, analyser: () => null } as unknown as PlaybackSession, mountVideo };
 }
 
+/** A session on floor 1 outside the rooms with a hall song playing. */
+function hallPlayback() {
+  const store = createStore<PlaybackStoreState>()(() => ({
+    channelId: "hall",
+    state: {
+      channelId: "hall",
+      version: 1n,
+      nowPlaying: { item: { ...youTube, itemId: "h1", source: "UPLOAD", title: "홀 곡" }, startedAtServerMs: 0, delayMs: 500 },
+      upcoming: [],
+      listenerDelayMs: 500,
+    },
+    player: "playing",
+    volume: 0.8,
+    hallVolume: 0.3,
+    hallMuted: false,
+  }));
+  return { store, setHallMuted: vi.fn(), setHallVolume: vi.fn() } as unknown as PlaybackSession;
+}
+
 /** Below 900px (the drawer layout) or wide. */
 function stubViewport(wide: boolean) {
   vi.stubGlobal("matchMedia", () => ({ matches: wide, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -119,6 +138,15 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     expect(screen.queryByRole("region", { name: t("playback.nowPlaying.region") })).toBeNull();
   });
 
+  it("floor 1 outside a studio: the ♪ 1층 음악 strip on top of the panel, above the 사람 tab (P9)", () => {
+    renderHome({ playback: hallPlayback() });
+    const strip = screen.getByRole("region", { name: t("playback.hall.region") });
+    expect(panel().contains(strip)).toBe(true);
+    expect(strip.textContent).toContain(t("playback.hall.label", { title: "홀 곡" }));
+    const tab = screen.getByRole("tab");
+    expect(strip.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("inside a studio: now playing on top and the 큐 / 사람 tabs", () => {
     const { enterStudio } = renderHome();
     enterStudio();
@@ -159,5 +187,11 @@ describe("HomePage right panel with playback off (the production build, ruling R
     expect(screen.queryByRole("region", { name: t("playback.nowPlaying.region") })).toBeNull();
     expect(screen.queryByRole("button", { name: t("playback.queue.add") })).toBeNull();
     expect(panel().textContent).not.toContain(t("playback.queue.tab"));
+  });
+
+  it("floor 1 outside a studio: no hall strip", () => {
+    flags.playback = false;
+    renderHome({ playback: hallPlayback() });
+    expect(screen.queryByRole("region", { name: t("playback.hall.region") })).toBeNull();
   });
 });
