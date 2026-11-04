@@ -43,6 +43,11 @@ spring:
       table-name: loft.spring_session
 
 server:
+  tomcat:
+    # Redirects (post-login /, /onboarding, /login?error) stay relative. Under production's
+    # forward-headers-strategy=framework, ForwardedHeaderFilter would otherwise make them absolute from
+    # X-Forwarded-Host, leaving nginx as the only guard against an open redirect (ForwardedHeadersIT).
+    use-relative-redirects: true
   servlet:
     session:
       cookie:

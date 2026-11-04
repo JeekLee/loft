@@ -63,7 +63,14 @@ class OnboardingGuardFilterTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"GET, /api/me", "PUT, /api/me/nickname", "DELETE, /api/me", "POST, /api/logout"})
+    @CsvSource({
+        "GET, /api/me",
+        "PUT, /api/me/nickname",
+        "DELETE, /api/me",
+        "POST, /api/logout",
+        // M4: switching to another dev account while holding a not-onboarded session (e2e).
+        "POST, /api/dev/login"
+    })
     void userWithoutNicknameMayUseTheAllowList(String method, String path) throws Exception {
         authenticate(login());
 

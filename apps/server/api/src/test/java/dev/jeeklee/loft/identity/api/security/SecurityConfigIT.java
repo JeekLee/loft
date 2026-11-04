@@ -5,8 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.jeeklee.loft.support.IntegrationTest;
 import dev.jeeklee.loft.support.LoftHttp;
 import java.net.http.HttpResponse;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 /** The security chain in the production configuration (no profile), against the real container. */
@@ -15,6 +20,9 @@ class SecurityConfigIT {
 
     @LocalServerPort
     int port;
+
+    @Autowired
+    DataSource dataSource;
 
     LoftHttp http;
 
@@ -61,7 +69,10 @@ class SecurityConfigIT {
 
     @Test
     void healthIsPublic() {
-        assertThat(http.get("/actuator/health", null).statusCode()).isEqualTo(200);
+        HttpResponse<String> response = http.get("/actuator/health", null);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("\"status\":\"UP\"");
     }
 
     /** The production session cookie: LOFT_SESSION, HttpOnly, SameSite=Lax, Secure. */
@@ -80,6 +91,21 @@ class SecurityConfigIT {
                         .containsIgnoringCase("HttpOnly")
                         .containsIgnoringCase("SameSite=Lax")
                         .containsIgnoringCase("Secure"));
+    }
+
+    /** M2: an anonymous caller's OAuth2 state session lives 10 minutes, not the 30-day login lifetime. */
+    @Test
+    void preLoginSessionIsShortLived() throws Exception {
+        HttpResponse<String> start = http.get("/oauth2/authorization/google", null);
+        assertThat(LoftHttp.setCookie(start, LoftHttp.SESSION_COOKIE)).isPresent();
+
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rows = statement.executeQuery("select max_inactive_interval from loft.spring_session")) {
+            assertThat(rows.next()).isTrue();
+            assertThat(rows.getInt(1)).isEqualTo(600);
+            assertThat(rows.next()).isFalse();
+        }
     }
 
     @Test

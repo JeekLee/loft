@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.Duration;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.DefaultRedirectStrategy;
 import org.springframework.security.web.RedirectStrategy;
@@ -24,10 +25,12 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
     static final String HOME = "/";
 
     private final UserRepository users;
+    private final Duration sessionTimeout;
     private final RedirectStrategy redirects = new DefaultRedirectStrategy();
 
-    public LoginSuccessHandler(UserRepository users) {
+    public LoginSuccessHandler(UserRepository users, Duration sessionTimeout) {
         this.users = users;
+        this.sessionTimeout = sessionTimeout;
     }
 
     @Override
@@ -40,6 +43,9 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
         HttpSession session = request.getSession(false);
         if (session != null) {
             session.removeAttribute(WebAttributes.AUTHENTICATION_EXCEPTION);
+            // The pre-login session was short-lived (ShortLivedAuthorizationRequestRepository); the session id
+            // changes on login but keeps that interval, so give it the login lifetime back.
+            session.setMaxInactiveInterval((int) sessionTimeout.toSeconds());
         }
         redirects.sendRedirect(request, response, onboarded ? HOME : ONBOARDING);
     }
