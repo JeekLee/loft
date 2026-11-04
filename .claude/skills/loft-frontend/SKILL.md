@@ -59,6 +59,9 @@ description: Use when writing or reviewing code under apps/web
 - `phaser` 는 맵 위젯(`src/widgets/world-map/**`) 안에서만 import(lint `no-restricted-imports`). React 와는 Zustand store 와 이벤트로만 통신한다.
 - 위치처럼 자주 바뀌는 상태는 React 렌더를 거치지 않고 Zustand `subscribe` 로 Phaser 에 직접 반영. `[pfplay-web TD-013]` 월드 store 는 `people`(이름·태그·외형·좌석)과 `positions`(20Hz)를 나눠 두므로, React 는 `positions` 를 고르지 않는다(맵은 `useWorld().store.subscribe`). 이동은 `world.sendMove` 가 `input_seq` 를 붙이고, 교정 장벽은 `state.input.barrier`(장벽 이하 입력은 다시 보내지 않음).
 - 무드등·조명은 엔진 빛 레이어(반투명 원형 그라디언트)로 얹는다(§9, `loft-art`).
+- 맵 위젯 구조(W7): 동작은 전부 `widgets/world-map/model/`(Phaser 없음, 단위 테스트) — `map-format.ts`(Tiled JSON 을 아는 유일한 곳, 웹용 맵 `public/assets/art/maps/<map_id>.json` 을 `map-source.ts` 가 fetch), `walk.ts`(R22 걷기 모델 + 서버 `MovementValidator` 와 같은 이동 검사, `maps/conformance/*.walk.json` v2 로 테스트), `pathfinder.ts`(A*, 대각선은 양쪽 직교 칸·네 스텝이 모두 비고 대각 선분도 통과할 때만), `map-controller.ts`(자기 아바타 예측·20Hz Move·교정/스냅샷 시 재배치, 원격 100ms 보간, 문 밟기 트리거, E/클릭 상호작용). Phaser 는 `ui/engine.ts` 한 곳(지연 로드 청크)이 그리기만 한다. 좌석 id = Tiled 오브젝트 id 문자열(R25), 앉기 48px, 엘리베이터 영역 +32px.
+- 아바타 합성은 `entities/avatar`(매니페스트 해석·기본값 대체 R11·`composeAvatarSheet` 캔버스 합성, 엔진 무관)를 쓴다. 꾸미기 미리보기(W8)도 같은 모듈.
+- 프레임 측정: `VITE_LOFT_MOCKS=true` 개발 서버에서 `/?bots=50` → `window.__LOFT_E2E__.mapStats()`(프레임 간격 avg/p95, 장면 작업 시간).
 
 ## 플레이어
 
