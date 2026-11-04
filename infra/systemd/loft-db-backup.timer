@@ -1,0 +1,12 @@
+# Runs loft-db-backup.service once a day (catching up after downtime). Installed by infra/scripts/deploy.sh.
+# Status: systemctl list-timers loft-db-backup.timer
+[Unit]
+Description=Daily Loft database backup
+
+[Timer]
+OnCalendar=*-*-* 18:30:00 UTC
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

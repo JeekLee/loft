@@ -1,0 +1,18 @@
+# Daily Loft database backup to Object Storage (infra/scripts/backup-db.sh). Installed by infra/scripts/deploy.sh.
+# Logs: journalctl -u loft-db-backup   Run now: sudo systemctl start loft-db-backup
+[Unit]
+Description=Loft database backup to OCI Object Storage
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+SupplementaryGroups=docker
+WorkingDirectory=/opt/loft
+ExecStart=/usr/bin/bash /opt/loft/scripts/backup-db.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min
