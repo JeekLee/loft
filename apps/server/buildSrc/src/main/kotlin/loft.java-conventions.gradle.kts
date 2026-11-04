@@ -6,6 +6,7 @@ plugins {
     id("io.spring.dependency-management")
     id("com.diffplug.spotless")
     id("net.ltgt.errorprone")
+    id("loft.module-boundaries")
 }
 
 group = "com.jeeklee.loft"
