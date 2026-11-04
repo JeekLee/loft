@@ -167,4 +167,15 @@ describe("BubbleInput", () => {
     expect(chats()).toEqual([]);
     expect(input()).toBeNull();
   });
+
+  it("closes without sending on a whitespace-only Enter, and opens empty next time (M2b U2: Enter toggles)", () => {
+    const { chats } = setup();
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    fireEvent.change(input()!, { target: { value: "   " } });
+    fireEvent.keyDown(input()!, { key: "Enter" });
+    expect(chats()).toEqual([]);
+    expect(input()).toBeNull();
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    expect(input()).toHaveProperty("value", "");
+  });
 });
