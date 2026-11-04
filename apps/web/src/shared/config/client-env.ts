@@ -12,8 +12,20 @@ export interface RawClientEnv {
  * Everything else imports `clientEnv` instead of touching `import.meta.env`.
  */
 export function resolveClientEnv(raw: RawClientEnv, origin: string): ClientEnv {
-  const wsUrl = raw.VITE_WS_URL ? raw.VITE_WS_URL : `${origin.replace(/^http/, "ws")}/ws`;
+  const wsUrl = raw.VITE_WS_URL || `${origin.replace(/^http/, "ws")}/ws`;
   return { wsUrl };
 }
 
-export const clientEnv: ClientEnv = resolveClientEnv(import.meta.env, location.origin);
+/**
+ * Values are resolved on access, so importing this module never touches
+ * `location` (safe in node-env tests that don't stub it).
+ */
+export const clientEnv: ClientEnv = {
+  get wsUrl() {
+    const raw: RawClientEnv = import.meta.env;
+    if (raw.VITE_WS_URL) {
+      return raw.VITE_WS_URL;
+    }
+    return resolveClientEnv(raw, location.origin).wsUrl;
+  },
+};
