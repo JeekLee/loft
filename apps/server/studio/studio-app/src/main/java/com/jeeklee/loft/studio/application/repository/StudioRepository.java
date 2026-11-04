@@ -22,7 +22,8 @@ public interface StudioRepository {
      * optimistic-locked on {@link Studio#version()}: keep using the returned studio.
      *
      * @throws com.jeeklee.loft.shared.exception.ConflictException {@code STU-008} when the owner already holds an
-     *     active studio; {@code COM-409} for a stale copy or a slot already held by another active studio
+     *     active studio; {@code COM-409} for a stale copy or a slot already held by another active studio. Any other
+     *     constraint violation is a bug and propagates untranslated (500)
      */
     Studio save(Studio studio);
 }
