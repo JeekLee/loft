@@ -303,7 +303,7 @@ public final class WorldMessages {
             case STAND -> Decoded.of(new WorldCommand.Stand(user, connection));
             case REQUEST_SNAPSHOT -> Decoded.of(new WorldCommand.RequestSnapshot(user, connection));
             case LIST_FLOORS -> Decoded.of(new WorldCommand.ListFloors(connection));
-            case PING, JOIN_WORLD, BODY_NOT_SET ->
+            case PING, JOIN_WORLD, ENTER_STUDIO, LEAVE_STUDIO, BODY_NOT_SET ->
                 throw new IllegalArgumentException("Not a decodable world command: " + message.getBodyCase());
         };
     }

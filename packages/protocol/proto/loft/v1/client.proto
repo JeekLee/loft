@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package loft.v1;
 
+import "loft/v1/studio.proto";
 import "loft/v1/world.proto";
 
 option java_multiple_files = true;
@@ -21,6 +22,9 @@ message ClientMessage {
     Stand stand = 8;
     RequestSnapshot request_snapshot = 9;
     ListFloors list_floors = 10;
+    // M4 studios (60–89).
+    EnterStudio enter_studio = 60;
+    LeaveStudio leave_studio = 61;
   }
 }
 

@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package loft.v1;
+
+option java_multiple_files = true;
+option java_package = "com.jeeklee.loft.protocol.v1";
+
+// Studio messages (M4): entering and leaving a studio, door state on floors, and allocation notices.
+// StudioEntered, StudioExited and StudioSlotUpdated embed Snapshot / StudioSlot and so live in
+// server.proto (server.proto imports this file; protobuf forbids the import cycle).
+//
+// Scopes: a studio interior is a "room" of the world. Room-scoped messages carry
+// Scope{world_id, studio_id} with floor_id empty, and their `ServerMessage.seq` counts per room
+// (monotonic per studio id, also across the room being emptied and reopened). Inside a room the floor
+// broadcasts (PositionsBatch, PresenceJoined/Left/Updated, SitState, …) are room-scoped too and go to
+// everyone in that room only. Room snapshots have `FloorInfo.map_id = "studio"` and `Snapshot.studio`
+// set. Studio ids: allocated studios get a new UUID v7 string per allocation; public studios are
+// "public-1" and "public-2".
+
+// Kind of studio.
+enum StudioKind {
+  STUDIO_KIND_UNSPECIFIED = 0;
+  // One of the two fixed public studios on floor 1 (fixed name, never locked).
+  STUDIO_KIND_PUBLIC = 1;
+  // An allocated studio on floor 2 or above, owned by one user.
+  STUDIO_KIND_ALLOCATED = 2;
+}
+
+// Why the receiver left a studio.
+enum StudioExitReason {
+  STUDIO_EXIT_REASON_UNSPECIFIED = 0;
+  // The receiver left through the exit door (LeaveStudio).
+  STUDIO_EXIT_REASON_LEFT = 1;
+  // The studio was closed (revoked or returned) or the server moved the receiver out.
+  STUDIO_EXIT_REASON_CLOSED = 2;
+}
+
+// Kind of allocation result notice.
+enum StudioNoticeKind {
+  STUDIO_NOTICE_KIND_UNSPECIFIED = 0;
+  // The application was approved and a studio allocated.
+  STUDIO_NOTICE_KIND_APPROVED = 1;
+  // The application was rejected (reason set).
+  STUDIO_NOTICE_KIND_REJECTED = 2;
+  // The receiver's studio was revoked (reason set).
+  STUDIO_NOTICE_KIND_REVOKED = 3;
+}
+
+// Static description of one studio.
+message StudioInfo {
+  string studio_id = 1;
+  // Display name, 1..20 code points; fixed for public studios.
+  string name = 2;
+  // Owner user id; empty for public studios.
+  string owner_user_id = 3;
+  // True while the owner has set a password.
+  bool locked = 4;
+  // Floor the studio's door is on (FloorInfo.floor_id).
+  string floor_id = 5;
+  // Door slot on that floor: 1..4 on allocated floors (the map's door `slot`), 1..2 for public studios.
+  uint32 slot = 6;
+  StudioKind kind = 7;
+}
+
+// Client → server: enter a studio through its door. The sender must stand near that door. The server
+// answers with a direct StudioEntered, or a direct Error (STU-001 full, STU-002 locked and password
+// needed, STU-003 wrong password, STU-004 too many attempts, STU-005 unknown or empty slot, STU-006 too
+// far from the door, STU-007 already inside); on error nothing moves and the socket stays open.
+message EnterStudio {
+  string studio_id = 1;
+  // Only for a locked studio the sender does not own; empty otherwise. Never logged or echoed.
+  string password = 2;
+}
+
+// Client → server: leave the current studio through its exit door (must stand near it). Answered with a
+// direct StudioExited(LEFT), or a direct Error (STU-006 too far, STU-007 not inside a studio).
+message LeaveStudio {}
+
+// Server → client, room-scoped broadcast (seq >= 1, counts per room): the studio's name or lock
+// changed. Replaces the client's StudioInfo.
+message StudioUpdated {
+  StudioInfo studio = 1;
+}
+
+// Server → client, world hint, direct (seq 0), scope = world only: the floor list changed (a floor was
+// added). A client with the elevator list open asks again with ListFloors.
+message FloorsChanged {}
+
+// Server → client, direct (seq 0), scope = world only: an allocation result for the receiver, sent live
+// while connected (the same notice is also shown from storage on the next visit until acknowledged).
+message StudioNotice {
+  // Stored notice id, used to acknowledge it over HTTP.
+  string notice_id = 1;
+  StudioNoticeKind kind = 2;
+  string studio_name = 3;
+  // Rejection or revocation reason; empty for APPROVED.
+  string reason = 4;
+  // Location of the allocated studio (APPROVED), 0 otherwise.
+  int32 floor_number = 5;
+  uint32 slot = 6;
+}

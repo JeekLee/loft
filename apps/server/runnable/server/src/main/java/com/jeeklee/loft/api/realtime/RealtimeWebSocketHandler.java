@@ -70,6 +70,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
             case BODY_NOT_SET -> rejectInvalid(session, "client message without a known body");
             case JOIN_WORLD, MOVE, USE_ELEVATOR, SEND_CHAT, SEND_EMOTE, SIT, STAND, REQUEST_SNAPSHOT, LIST_FLOORS ->
                 world.handle(session, clientMessage);
+            // Studio entry is wired to the world actor in M4 S4/S5; until then it is refused as unknown input.
+            case ENTER_STUDIO, LEAVE_STUDIO -> rejectInvalid(session, "studio messages are not served yet");
         }
     }
 
