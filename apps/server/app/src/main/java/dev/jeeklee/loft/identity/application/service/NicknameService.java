@@ -1,0 +1,71 @@
+package dev.jeeklee.loft.identity.application.service;
+
+import dev.jeeklee.loft.identity.application.port.RandomPort;
+import dev.jeeklee.loft.identity.application.repository.NicknameAlreadyTakenException;
+import dev.jeeklee.loft.identity.application.repository.UserRepository;
+import dev.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
+import dev.jeeklee.loft.identity.domain.model.Nickname;
+import dev.jeeklee.loft.identity.domain.model.NicknameName;
+import dev.jeeklee.loft.identity.domain.model.NicknameTag;
+import dev.jeeklee.loft.identity.domain.model.User;
+import dev.jeeklee.loft.identity.domain.model.UserId;
+import dev.jeeklee.loft.identity.domain.service.NicknameTagAllocator;
+import dev.jeeklee.loft.shared.exception.CommonErrorCode;
+import dev.jeeklee.loft.shared.exception.ExceptionCreator;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Sets a user's nickname (first time and later changes). Keeps the current tag when the new name with that tag is
+ * free, else allocates one. A concurrent (key, tag) clash at save is retried once with fresh taken tags.
+ *
+ * <p>Deliberately not {@code @Transactional}: each attempt's save must run in its own transaction, because a
+ * unique violation aborts the surrounding PostgreSQL transaction and a retry inside it would fail.
+ */
+public class NicknameService {
+
+    static final int ATTEMPTS = 2;
+
+    private final UserRepository users;
+    private final RandomPort random;
+    private final NicknameTagAllocator allocator = new NicknameTagAllocator();
+
+    public NicknameService(UserRepository users, RandomPort random) {
+        this.users = users;
+        this.random = random;
+    }
+
+    /**
+     * Normalizes and validates {@code rawName}, assigns a tag and saves.
+     *
+     * @throws dev.jeeklee.loft.shared.exception.AbstractException {@code IDN-001}/{@code IDN-002} for a bad
+     *     name, {@code IDN-003} when all tags are taken, {@code IDN-005} for an unknown user, {@code COM-409}
+     *     when the retry clashes again
+     */
+    public User set(UserId userId, String rawName) {
+        NicknameName name = NicknameName.of(rawName);
+        for (int attempt = 1; ; attempt++) {
+            User user =
+                    users.findById(userId).orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
+            user.setNickname(new Nickname(name, chooseTag(user, name)));
+            try {
+                return users.save(user);
+            } catch (NicknameAlreadyTakenException e) {
+                if (attempt >= ATTEMPTS) {
+                    throw ExceptionCreator.create(CommonErrorCode.CONFLICT, e);
+                }
+            }
+        }
+    }
+
+    private NicknameTag chooseTag(User user, NicknameName name) {
+        Set<NicknameTag> taken = new HashSet<>(users.findTakenTags(name.key()));
+        Optional<Nickname> current = user.nickname();
+        // The user's own row is among the taken tags when the key does not change; it is not a clash.
+        current.filter(n -> n.name().key().equals(name.key())).ifPresent(n -> taken.remove(n.tag()));
+        return current.map(Nickname::tag)
+                .filter(tag -> !taken.contains(tag))
+                .orElseGet(() -> allocator.allocate(taken, random::nextInt));
+    }
+}
