@@ -54,7 +54,7 @@ class VoiceProtocolRoundTripTest {
     /** Same message and bytes as packages/protocol/test/voice.test.ts. */
     @Test
     void voiceAudibleSetMatchesTheGoldenBytesSharedWithTs() throws Exception {
-        String golden = "1209" + "0a046c6f6674" + "1a0131" + "c20212" + "0803" + "12027532" + "1a027533" + "2040"
+        String golden = "1209" + "0a046c6f6674" + "1a0131" + "c20212" + "0803" + "12027532" + "1a027532" + "2040"
                 + "28a001" + "30c001";
         ServerMessage message = ServerMessage.newBuilder()
                 .setSeq(0)
@@ -62,7 +62,7 @@ class VoiceProtocolRoundTripTest {
                 .setVoiceAudibleSet(VoiceAudibleSet.newBuilder()
                         .setVersion(3)
                         .addAudibleParticipantIds("u2")
-                        .addSameRoomParticipantIds("u3")
+                        .addSameRoomParticipantIds("u2")
                         .setFullGainRadiusPx(64)
                         .setEnterRadiusPx(160)
                         .setLeaveRadiusPx(192))

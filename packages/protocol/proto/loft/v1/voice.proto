@@ -22,8 +22,11 @@ option java_package = "com.jeeklee.loft.protocol.v1";
 // Membership uses hysteresis (server side): a participant enters the set within `enter_radius_px`
 // and leaves it beyond `leave_radius_px`.
 message VoiceAudibleSet {
-  // Per-listener, strictly increasing over the life of the listener's connection to the world
-  // (starts at 1). The client drops any message whose version is <= the last applied one.
+  // >= 1. The server takes it from one world-wide counter (in memory) that grows with every audible set
+  // it sends, so the versions one listener sees only go up, also across re-joins and floor changes,
+  // but are not consecutive. The counter restarts with the server; a restart closes every socket.
+  // Client rule: reset the last applied version to 0 on every new world connection / JoinWorld and on
+  // every floor change (FloorChanged), then apply a set only if version > last applied (drop the rest).
   uint64 version = 1;
   // World ParticipantIds (= UserId strings) the listener may hear. Full set; never contains the
   // listener. Empty = hears nobody.
