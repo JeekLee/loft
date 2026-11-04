@@ -21,20 +21,9 @@ export type AdminStudioKind = AdminStudio["kind"];
 export type ApproveResult = Schemas["StudioApproveResult"];
 
 /**
- * M3 moderation `GET /api/admin/reports` (M4 ruling R7), written by hand from the planner's contract. M3 has since
- * merged its own generated `AdminReport` (`context` an object, names nullable): switching the reports tab to it is
- * M4 S8's (plan S7 "그 뒤 연결은 S8").
+ * M3 moderation `GET /api/admin/reports?cursor=&limit=` (M4 ruling R7): the generated types. `reporterName` and
+ * `targetName` are null once that account is deleted; `context` is what the server captured at report time.
  */
-export type AdminReport = {
-  id: string;
-  reporterId: string;
-  reporterName: string;
-  targetId: string;
-  targetName: string;
-  reason: string;
-  detail: string | null;
-  context: string | null;
-  createdAt: string;
-};
-
-export type AdminReportPage = { items: AdminReport[]; nextCursor: string | null };
+export type AdminReport = Schemas["AdminReport"];
+export type AdminReportReason = AdminReport["reason"];
+export type AdminReportPage = Schemas["AdminReportPage"];

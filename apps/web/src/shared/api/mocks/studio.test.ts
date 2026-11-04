@@ -122,11 +122,11 @@ describe("studio MSW handlers (S3 contract)", () => {
     expect(await codeOf(adminStudioApi.studios())).toBe("403 COM-403");
   });
 
-  it("reports: 404 (M3 not merged) reads as null; a page when given", async () => {
+  it("reports: 404 (moderation off) reads as null; a page when given", async () => {
     use();
     await expect(adminStudioApi.reports()).resolves.toBeNull();
     server.resetHandlers();
-    use({ reports: [{ id: "r1", reporterId: "a", reporterName: "솔", targetId: "b", targetName: "별", reason: "SPAM", detail: null, context: null, createdAt: "2026-11-05T00:00:00Z" }] });
+    use({ reports: [{ id: "r1", reporterId: "a", reporterName: "솔", targetId: "b", targetName: "별", reason: "SPAM", detail: null, context: { capturedAt: "2026-11-05T00:00:00Z", floorId: null, reporterPosition: null, targetNickname: null, targetPosition: null }, createdAt: "2026-11-05T00:00:00Z" }] });
     await expect(adminStudioApi.reports()).resolves.toMatchObject({ items: [{ id: "r1" }], nextCursor: null });
   });
 });

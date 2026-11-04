@@ -350,7 +350,7 @@ describe("/admin", () => {
     expect(within(await screen.findByRole("tabpanel")).getByText(t("admin.public.placeholder"))).toBeTruthy();
   });
 
-  it("reports tab: placeholder while the endpoint is 404 (M3 not merged)", async () => {
+  it("reports tab: placeholder only while the endpoint is 404 (moderation off)", async () => {
     renderApp("/admin", { viewer: admin });
     fireEvent.click(await screen.findByRole("tab", { name: t("admin.tabs.reports") }));
     const panel = await screen.findByRole("tabpanel");
@@ -361,13 +361,41 @@ describe("/admin", () => {
     renderApp("/admin", {
       viewer: admin,
       reports: [
-        { id: "r1", reporterId: "a", reporterName: "솔", targetId: "b", targetName: "별", reason: "SPAM", detail: "도배해요", context: null, createdAt: "2026-11-05T00:00:00Z" },
+        {
+          id: "r1",
+          reporterId: "a",
+          reporterName: "솔#0001",
+          targetId: "b",
+          targetName: "별#0002",
+          reason: "SPAM",
+          detail: "도배해요",
+          context: { capturedAt: "2026-11-05T00:00:00Z", floorId: "2", reporterPosition: null, targetNickname: "별#0002", targetPosition: null },
+          createdAt: "2026-11-05T00:00:00Z",
+        },
+        {
+          id: "r2",
+          reporterId: "c",
+          reporterName: null,
+          targetId: "d",
+          targetName: null,
+          reason: "HARASSMENT",
+          detail: null,
+          context: { capturedAt: "2026-11-05T00:00:00Z", floorId: null, reporterPosition: null, targetNickname: "옛이름#0003", targetPosition: null },
+          createdAt: "2026-11-05T00:00:00Z",
+        },
       ],
     });
     fireEvent.click(await screen.findByRole("tab", { name: t("admin.tabs.reports") }));
     const panel = await screen.findByRole("tabpanel");
-    expect(await within(panel).findByText(t("admin.reports.item", { reporter: "솔", target: "별" }))).toBeTruthy();
+    expect(await within(panel).findByText(t("admin.reports.item", { reporter: "솔#0001", target: "별#0002" }))).toBeTruthy();
     expect(within(panel).getByText("도배해요")).toBeTruthy();
+    expect(within(panel).getByText(t("admin.reports.reason", { reason: t("admin.reports.reasons.SPAM") }))).toBeTruthy();
+    expect(within(panel).queryByText(t("admin.reports.placeholder"))).toBeNull();
+    // Deleted accounts (generated type: names nullable): the target falls back to the nickname captured at report time.
+    expect(
+      within(panel).getByText(t("admin.reports.item", { reporter: t("admin.deletedUser"), target: `${t("admin.deletedUser")} (옛이름#0003)` })),
+    ).toBeTruthy();
+    expect(within(panel).getByText(t("admin.reports.reason", { reason: t("admin.reports.reasons.HARASSMENT") }))).toBeTruthy();
   });
 
   it("tabs move with the arrow keys", async () => {
