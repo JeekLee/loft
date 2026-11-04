@@ -71,6 +71,41 @@ class RealtimeAdmissionTest {
     }
 
     /**
+     * Review U5 r1: a handshake on the same cookie registers and passes its re-check while the logout is still
+     * running (session row present). The logout notifies only after deleting the row, so it finds the registered
+     * socket and closes it.
+     */
+    @Test
+    void handshakeRacingALogoutIsClosedByTheLogoutThatFollows() throws Exception {
+        User user = onboarded();
+        String httpSession = liveHttpSession();
+        WebSocketSession socket = socket(user, httpSession);
+
+        handler(users).afterConnectionEstablished(socket);
+        verify(socket, never()).close(any());
+        httpSessions.deleteById(httpSession);
+        revocation.onLogout(httpSession);
+
+        verify(socket).close(RealtimeConnections.UNAUTHENTICATED);
+    }
+
+    /** Logout notified twice (e.g. a delete that also runs the logout): harmless. */
+    @Test
+    void repeatedLogoutNotificationIsHarmless() throws Exception {
+        User user = onboarded();
+        String httpSession = liveHttpSession();
+        WebSocketSession socket = socket(user, httpSession);
+        handler(users).afterConnectionEstablished(socket);
+        httpSessions.deleteById(httpSession);
+
+        revocation.onLogout(httpSession);
+        revocation.onLogout(httpSession);
+        revocation.onUserDeleted(new UserDeletedEvent(user.id()));
+
+        verify(socket, org.mockito.Mockito.atLeastOnce()).close(RealtimeConnections.UNAUTHENTICATED);
+    }
+
+    /**
      * Delete commits while the re-check is reading the account (the re-check still sees it): the revocation must
      * find the socket already registered.
      */
