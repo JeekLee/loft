@@ -159,7 +159,7 @@ class VoiceRealtimeIT {
     }
 
     @Test
-    void aBlockMadeInTheWorldDropsThePairAndAnUnblockBringsItBack() throws Exception {
+    void aBlockMadeInTheWorldDropsThePairAndItsBubblesAndAnUnblockBringsItBack() throws Exception {
         String lunaSession = http().devLogin("luna@example.com", "루나");
         WorldSocketTestClient luna = joined(lunaSession);
         WorldSocketTestClient sol = joined("sol@example.com", "솔라");
@@ -173,6 +173,19 @@ class VoiceRealtimeIT {
                 .isEqualTo(204);
         luna.next(VoiceRealtimeIT::isEmptySet);
         sol.next(VoiceRealtimeIT::isEmptySet);
+
+        // The live block also reaches bubbles and emotes (AddBlock → the actor leaves luna out of the recipients):
+        // sol still gets their own, luna gets neither, and luna's floor seq has no gap and no resync.
+        sol.send(ClientMessage.newBuilder()
+                .setSendChat(SendChat.newBuilder().setText("안녕"))
+                .build());
+        sol.send(ClientMessage.newBuilder()
+                .setSendEmote(SendEmote.newBuilder().setKind(EmoteKind.EMOTE_KIND_HEART))
+                .build());
+        assertThat(sol.next(ServerMessage::hasChatBubble).getSeq()).isZero();
+        sol.next(ServerMessage::hasEmote);
+        luna.assertNothing(m -> m.hasChatBubble() || m.hasEmote(), 700);
+        assertGapFreeWithOneSnapshot(luna);
 
         assertThat(http().send("DELETE", "/api/me/blocks/" + solId, lunaSession, null, true)
                         .statusCode())

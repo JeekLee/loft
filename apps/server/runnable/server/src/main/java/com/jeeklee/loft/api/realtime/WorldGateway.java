@@ -237,8 +237,8 @@ public class WorldGateway {
 
     /**
      * Joins with the profile and the blocks read here (database reads: on the socket's thread, never on the actor).
-     * The blocks go in as {@code SetBlocks} right before the {@code Join} ({@link WorldBlocks}, M3 V5); if they cannot
-     * be read the socket is closed rather than joined without them (the client reconnects). A nickname or
+     * The blocks go inside the {@code Join} ({@link WorldBlocks}, M3 V5); if they cannot be read the socket is closed
+     * rather than joined without them (the client reconnects). A nickname or
      * avatar change that commits after that read would reach the actor as an {@code UpdateProfile} while the user is
      * not in the world yet, and be ignored (M5): {@link #updateProfile} marks the user first, and a mark seen after
      * the {@code Join} was told sends the fresh profile behind it. Marks set later are followed by their own {@code
@@ -252,7 +252,7 @@ public class WorldGateway {
             connections.close(socket);
             return;
         }
-        WorldCommand.SetBlocks blocked;
+        WorldBlocks.Read blocked;
         try {
             blocked = blocks.read(user);
         } catch (RuntimeException e) {
@@ -268,13 +268,21 @@ public class WorldGateway {
                     connections.close(old, RealtimeConnections.REPLACED);
                 }
             }
-            world.tell(blocked); // before the Join: no bubble from someone they blocked reaches them (R8)
-            if (!world.offer(new WorldCommand.Join(id, profile, connection))) {
+            // The blocks travel in the Join (one mailbox entry, review V5 I1): no bubble from someone they blocked
+            // reaches them, and no grace expiry can come between (R8).
+            if (!world.offer(new WorldCommand.Join(id, profile, connection, blocked.blocked()))) {
                 overloaded(socket);
             }
             return connection;
         });
-        blocks.afterJoin(user);
+        try {
+            blocks.afterJoin(user, blocked);
+        } catch (RuntimeException e) {
+            // Joined with a read a block event overtook: without the re-read the stale set would stay. Fail closed.
+            log.warn("Realtime session {} could not re-read its blocks; closed", socket.getId(), e);
+            connections.close(socket, CloseStatus.SERVER_ERROR);
+            return;
+        }
         if (profileChanged.remove(user)) {
             profiles.find(user).ifPresent(fresh -> world.tell(new WorldCommand.UpdateProfile(user, fresh)));
         }
