@@ -1,14 +1,16 @@
 import { useState } from "react";
 
 import { useMyStudio } from "@/entities/studio";
+import { StudioDelaySetting } from "@/features/playback-delay";
 import { StudioApplicationForm } from "@/features/studio-application";
 import { StudioOwnerPanel } from "@/features/studio-owner";
+import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { formatStudioTime } from "@/shared/lib/studio";
 
 /**
  * Settings "작업실" (M4 user-visible defaults): no studio → the application form, a pending application →
- * "검토 중", an allocated studio → its name, 위치, rename, lock and return. No application withdrawal (R8).
+ * "검토 중", an allocated studio → its name, 위치, rename, lock and return (playback on, M5 P9: and "재생 지연" D). No application withdrawal (R8).
  * A stale-state message (the studio went or came meanwhile) is held here, because the refetch it triggers may
  * replace the panel or form that got it (final review M16).
  */
@@ -39,6 +41,7 @@ export function StudioSection() {
       <div className="flex flex-col gap-4">
         {staleMessage}
         <StudioOwnerPanel studio={data.studio} onReturned={() => setReturned(true)} onStale={setStale} />
+        {features.playback ? <StudioDelaySetting studioId={data.studio.id} /> : null}
       </div>
     );
   }
