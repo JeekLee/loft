@@ -1,6 +1,8 @@
 export interface ClientEnv {
   /** WebSocket endpoint of the Loft server (`/ws`). */
   readonly wsUrl: string;
+  /** True in the Vite dev server (`import.meta.env.DEV`). */
+  readonly isDev: boolean;
 }
 
 export interface RawClientEnv {
@@ -11,7 +13,7 @@ export interface RawClientEnv {
  * The only place that turns build-time env values into app config.
  * Everything else imports `clientEnv` instead of touching `import.meta.env`.
  */
-export function resolveClientEnv(raw: RawClientEnv, origin: string): ClientEnv {
+export function resolveClientEnv(raw: RawClientEnv, origin: string): Pick<ClientEnv, "wsUrl"> {
   const wsUrl = raw.VITE_WS_URL || `${origin.replace(/^http/, "ws")}/ws`;
   return { wsUrl };
 }
@@ -27,5 +29,8 @@ export const clientEnv: ClientEnv = {
       return raw.VITE_WS_URL;
     }
     return resolveClientEnv(raw, location.origin).wsUrl;
+  },
+  get isDev() {
+    return import.meta.env.DEV;
   },
 };
