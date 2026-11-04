@@ -2,10 +2,13 @@ package com.jeeklee.loft.playback.application.support;
 
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.ItemId;
 import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
+import com.jeeklee.loft.playback.domain.model.QueueItem;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -57,6 +60,14 @@ public final class InMemoryChannels implements PlaybackChannelRepository {
                 .map(PlaybackChannel::id)
                 .sorted(java.util.Comparator.comparing(ChannelId::value))
                 .toList();
+    }
+
+    @Override
+    public Optional<QueueItem> findItem(ItemId item) {
+        return channels.values().stream()
+                .flatMap(c -> c.items().stream())
+                .filter(i -> i.id().equals(item))
+                .findFirst();
     }
 
     public PlaybackChannel stored(ChannelId channel) {

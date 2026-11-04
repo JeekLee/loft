@@ -29,7 +29,7 @@ BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 |---|---|
 | `admin` | `studio`, `identity`, `playback` |
 | `studio` | `identity` |
-| `playback` | `studio`, `upload` |
+| `playback` | `studio`, `upload`, `identity` |
 | `voice` | `world`, `studio` |
 | `moderation` | `identity` |
 | `world` | `identity`, `studio` |
@@ -112,11 +112,11 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 
 ## playback (M5 P4 에서 구현)
 
-허용 방향 `playback → studio`(표). 작업실 종류·주인은 `playback-app` 의 포트 `port.StudioDirectoryView` 를 `playback-infra` 의 `studio.PlaybackStudioDirectory` 가 studio-app(`StudioQueries.active(StudioId)`)으로 구현하고, 회수·반납(`StudioRevoked`·`StudioReturned`, AFTER_COMMIT)은 `studio.StudioQueueCleanup` 이 받아 `QueueService.clear` 를 부른다(엔진은 자기 트랜잭션 REQUIRES_NEW). 사용자는 playback 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값), 업로드는 `UploadId`(upload BC 의 id 값)로 가리킨다. `playback → world`(청중·점유)와 `playback → upload`(파일 조회, `UploadDeleted`) 간선과 그 구현은 M5 P6 가 넣는다(계획 `docs/superpowers/plans/2026-11-05-m5-playback.md`). 그때까지 포트 `ChannelAudience`·`UploadLookup`·`PlaybackPublisher` 는 `playback-infra` 의 자동 설정 `fallback.PlaybackFallbacks`(`@ConditionalOnMissingBean`: 아무도 없음·업로드 없음·버림)로 채워져 앱이 뜨고 아무것도 보이지 않는다.
+허용 방향 `playback → studio`, `playback → identity`(표, M5 P5). 호출자의 지금 닉네임(`name#tag`, 추가한 사람 이름 스냅샷 R17)과 저장된 역할(KI-005)은 `playback-app` 의 포트 `port.PlaybackMembers` 를 `playback-infra` 의 `identity.IdentityPlaybackMembers` 가 identity-app(`UserRepository`)으로 구현하고, `service.PlaybackActors` 가 세션의 `ROLE_ADMIN` 과 저장된 역할이 둘 다 관리자일 때만 관리자로 본다(`/api/admin/**` 와 같은 규칙). 작업실 종류·주인은 `playback-app` 의 포트 `port.StudioDirectoryView` 를 `playback-infra` 의 `studio.PlaybackStudioDirectory` 가 studio-app(`StudioQueries.active(StudioId)`)으로 구현하고, 회수·반납(`StudioRevoked`·`StudioReturned`, AFTER_COMMIT)은 `studio.StudioQueueCleanup` 이 받아 `QueueService.clear` 를 부른다(엔진은 자기 트랜잭션 REQUIRES_NEW). 사용자는 playback 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값), 업로드는 `UploadId`(upload BC 의 id 값)로 가리킨다. `playback → world`(청중·점유)와 `playback → upload`(파일 조회, `UploadDeleted`) 간선과 그 구현은 M5 P6 가 넣는다(계획 `docs/superpowers/plans/2026-11-05-m5-playback.md`). 그때까지 포트 `ChannelAudience`·`UploadLookup`·`PlaybackPublisher` 는 `playback-infra` 의 자동 설정 `fallback.PlaybackFallbacks`(`@ConditionalOnMissingBean`: 아무도 없음·업로드 없음·버림)로 채워져 앱이 뜨고 아무것도 보이지 않는다.
 
-- **모듈** `:playback:playback-domain`(→ `shared-kernel`), `:playback:playback-app`(→ 자기 domain, `shared-kernel`, `spring-tx`), `:playback:playback-infra`(→ 자기 app·domain, `setting:database`, `studio-app`, Jackson), `:playback:playback-api`(HTTP 는 M5 P5. 지금은 `runtimeOnly(playback-infra)` 만 하는 얇은 모듈). `runnable:server → playback-api`.
+- **모듈** `:playback:playback-domain`(→ `shared-kernel`), `:playback:playback-app`(→ 자기 domain, `shared-kernel`, `spring-tx`), `:playback:playback-infra`(→ 자기 app·domain, `setting:database`, `studio-app`, `identity-app`, Jackson), `:playback:playback-api`(HTTP, M5 P5: `PlaybackApi`·`AdminHallPlaylistApi`, `loft.features.playback` 이 꺼지면 컨트롤러가 없어 404, `runtimeOnly(playback-infra)`). `runnable:server → playback-api`.
 - **domain** `playback.domain`(불변 record, `@CheckReturnValue`): `ChannelId`(`studio:<id>`·`hall`), `ChannelKind`(`QUEUE`·`PLAYLIST`), `PlaybackChannel`(애그리거트: `ListenerDelay` + 곡 목록, 한도 대기 50·사람당 5, 옮기기), `QueueItem`, `SongDuration`, `VideoId`, `YouTubeUrl.parse`, `Timeline`(메모리 타임라인: 시작 여유 1500ms, `startedAt = max(now+1500, prevEnd + max(0, prevD − nextD))`, 빈 채널 = 지금 곡 끝남, 낡은 건너뛰기 `PLY-007`, 플레이리스트 커서), 도메인 서비스 `PlaybackPermissions`(권한 표), `PlaybackErrorCode`(`PLY-001`–`012`).
-- **application** `playback.application`: 포트 `repository.PlaybackChannelRepository`(채널 행 `FOR UPDATE` 잠금 + 곡), `port.ChannelAudience`, `port.StudioDirectoryView`, `port.UploadLookup`, `port.PlaybackPublisher`(채널 잠금 아래 버전 순서로 불림: 큐에 넣고 바로 돌아간다), `port.PlaybackScheduler`(곡 끝 타이머), `port.YouTubeMetadata`. 유스케이스 `service.PlaybackEngine`(채널마다 잠금 + 메모리 `Timeline`, 변경마다 자기 트랜잭션, 커밋 뒤 실패하지 않는 상태 만들기(업로드 정보 조회 실패는 빼고 보냄)·타이머 다시 걸기·버전·발행. 곡 끝 타이머만 믿지 않는다: 모든 변경 뒤 다시 걸고, 1초마다 "끝났는데 재생 중"인 채널을 넘기는 점검(실패하면 30초까지 지수 백오프). 첫 조회는 저장소를 읽기만 한다. 닫힌(회수·반납) 채널은 그 실행 동안 `PLY-010`), `service.QueueService`(작업실 큐), `service.HallPlaylistService`(홀, 관리자). 결과 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터).
+- **application** `playback.application`: 포트 `repository.PlaybackChannelRepository`(채널 행 `FOR UPDATE` 잠금 + 곡), `port.ChannelAudience`, `port.StudioDirectoryView`, `port.UploadLookup`, `port.PlaybackPublisher`(채널 잠금 아래 버전 순서로 불림: 큐에 넣고 바로 돌아간다), `port.PlaybackScheduler`(곡 끝 타이머), `port.YouTubeMetadata`, `port.PlaybackMembers`(호출자 이름·역할, M5 P5), `port.MediaUrls`(업로드 곡의 짧게 사는 읽기 URL·가사, P6 가 upload-app 으로 구현. 그때까지 `PlaybackFallbacks` 의 대체 빈은 아무것도 찾지 못한다). 유스케이스 `service.PlaybackEngine`(채널마다 잠금 + 메모리 `Timeline`, 변경마다 자기 트랜잭션, 커밋 뒤 실패하지 않는 상태 만들기(업로드 정보 조회 실패는 빼고 보냄)·타이머 다시 걸기·버전·발행. 곡 끝 타이머만 믿지 않는다: 모든 변경 뒤 다시 걸고, 1초마다 "끝났는데 재생 중"인 채널을 넘기는 점검(실패하면 30초까지 지수 백오프). 첫 조회는 저장소를 읽기만 한다. 닫힌(회수·반납) 채널은 그 실행 동안 `PLY-010`), `service.QueueService`(작업실 큐), `service.HallPlaylistService`(홀, 관리자), `service.PlaybackActors`(HTTP 호출자 → `Actor`), `service.PlaybackMediaService`(미디어 URL: 그 채널 청중·관리자만, R9). 결과 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터).
 - **infrastructure** `playback.infrastructure`: 테이블 `playback_channel`·`playback_item`(Flyway `V8__playback.sql` — 임시 번호, merge 직전 다음 빈 번호로 바꾼다. `(channel_id, position)` 유니크는 deferrable), `persistence.PlaybackJpaConfig`, JPA 엔티티·손 매퍼·`PlaybackChannelRepositoryImpl`, `youtube.YouTubeConfig`(키 `loft.playback.youtube.api-key` 가 있으면 `DataApiYouTubeMetadata`, 없으면 `OEmbedYouTubeMetadata`. JDK `HttpClient`, 3초, 실패는 URI·원인 없이 `PLY-011` — 키가 로그에 남지 않게), `scheduler.ExecutorPlaybackScheduler`(타이머 스레드 하나 → 가상 스레드), `studio.*`, `fallback.PlaybackFallbacks`.
 
 ## upload (M5 P2 에서 구현)
@@ -164,6 +164,7 @@ graph LR
   studio --> identity
   playback --> studio
   playback --> upload
+  playback --> identity
   voice --> world
   voice --> studio
   moderation --> identity

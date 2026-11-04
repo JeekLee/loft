@@ -1,9 +1,12 @@
 package com.jeeklee.loft.playback.application.repository;
 
 import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.ItemId;
 import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
+import com.jeeklee.loft.playback.domain.model.QueueItem;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import java.util.List;
+import java.util.Optional;
 
 /** {@link PlaybackChannel} storage ({@code playback_channel} + {@code playback_item}). */
 public interface PlaybackChannelRepository {
@@ -29,4 +32,7 @@ public interface PlaybackChannelRepository {
 
     /** The channels that have an item playing upload {@code uploadId}. */
     List<ChannelId> channelsWithUpload(UploadId uploadId);
+
+    /** The stored item {@code item} in whichever channel holds it (a plain read, no lock): M5 P5's media lookup. */
+    Optional<QueueItem> findItem(ItemId item);
 }

@@ -2,6 +2,7 @@ package com.jeeklee.loft.playback.infrastructure.persistence;
 
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.ItemId;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
 import com.jeeklee.loft.playback.domain.model.ListenerDelay;
 import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
@@ -13,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
@@ -95,5 +97,10 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
         return items.findChannelsWith(ItemSource.UPLOAD, uploadId.value()).stream()
                 .map(ChannelId::new)
                 .toList();
+    }
+
+    @Override
+    public Optional<QueueItem> findItem(ItemId item) {
+        return items.findById(item.uuid()).map(PlaybackItemEntityMapper::toDomain);
     }
 }
