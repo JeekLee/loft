@@ -1,0 +1,895 @@
+{
+  "anchors": {
+    "down": {
+      "sing": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 5
+        }
+      },
+      "sit": {
+        "feet": {
+          "x": 16,
+          "y": 29
+        },
+        "head": {
+          "x": 16,
+          "y": 7
+        }
+      },
+      "walk0": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 5
+        }
+      },
+      "walk1": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 4
+        }
+      },
+      "walk2": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 4
+        }
+      }
+    },
+    "left": {
+      "sing": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 5
+        }
+      },
+      "sit": {
+        "feet": {
+          "x": 16,
+          "y": 29
+        },
+        "head": {
+          "x": 16,
+          "y": 7
+        }
+      },
+      "walk0": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 5
+        }
+      },
+      "walk1": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 4
+        }
+      },
+      "walk2": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 4
+        }
+      }
+    },
+    "right": {
+      "sing": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 5
+        }
+      },
+      "sit": {
+        "feet": {
+          "x": 16,
+          "y": 29
+        },
+        "head": {
+          "x": 16,
+          "y": 7
+        }
+      },
+      "walk0": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 5
+        }
+      },
+      "walk1": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 4
+        }
+      },
+      "walk2": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 4
+        }
+      }
+    },
+    "up": {
+      "sing": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 5
+        }
+      },
+      "sit": {
+        "feet": {
+          "x": 16,
+          "y": 29
+        },
+        "head": {
+          "x": 16,
+          "y": 7
+        }
+      },
+      "walk0": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 5
+        }
+      },
+      "walk1": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 4
+        }
+      },
+      "walk2": {
+        "feet": {
+          "x": 16,
+          "y": 31
+        },
+        "head": {
+          "x": 16,
+          "y": 4
+        }
+      }
+    }
+  },
+  "default": {
+    "accessory": "none",
+    "hairColor": "brown",
+    "hairStyle": "short",
+    "outfit": "tee",
+    "skin": "tone-2"
+  },
+  "directions": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "frameHeight": 32,
+  "frameNames": [
+    "walk0",
+    "walk1",
+    "walk2",
+    "sit",
+    "sing"
+  ],
+  "frameWidth": 32,
+  "frames": {
+    "down": {
+      "sing": {
+        "h": 32,
+        "w": 32,
+        "x": 128,
+        "y": 0
+      },
+      "sit": {
+        "h": 32,
+        "w": 32,
+        "x": 96,
+        "y": 0
+      },
+      "walk0": {
+        "h": 32,
+        "w": 32,
+        "x": 0,
+        "y": 0
+      },
+      "walk1": {
+        "h": 32,
+        "w": 32,
+        "x": 32,
+        "y": 0
+      },
+      "walk2": {
+        "h": 32,
+        "w": 32,
+        "x": 64,
+        "y": 0
+      }
+    },
+    "left": {
+      "sing": {
+        "h": 32,
+        "w": 32,
+        "x": 128,
+        "y": 32
+      },
+      "sit": {
+        "h": 32,
+        "w": 32,
+        "x": 96,
+        "y": 32
+      },
+      "walk0": {
+        "h": 32,
+        "w": 32,
+        "x": 0,
+        "y": 32
+      },
+      "walk1": {
+        "h": 32,
+        "w": 32,
+        "x": 32,
+        "y": 32
+      },
+      "walk2": {
+        "h": 32,
+        "w": 32,
+        "x": 64,
+        "y": 32
+      }
+    },
+    "right": {
+      "sing": {
+        "h": 32,
+        "w": 32,
+        "x": 128,
+        "y": 64
+      },
+      "sit": {
+        "h": 32,
+        "w": 32,
+        "x": 96,
+        "y": 64
+      },
+      "walk0": {
+        "h": 32,
+        "w": 32,
+        "x": 0,
+        "y": 64
+      },
+      "walk1": {
+        "h": 32,
+        "w": 32,
+        "x": 32,
+        "y": 64
+      },
+      "walk2": {
+        "h": 32,
+        "w": 32,
+        "x": 64,
+        "y": 64
+      }
+    },
+    "up": {
+      "sing": {
+        "h": 32,
+        "w": 32,
+        "x": 128,
+        "y": 96
+      },
+      "sit": {
+        "h": 32,
+        "w": 32,
+        "x": 96,
+        "y": 96
+      },
+      "walk0": {
+        "h": 32,
+        "w": 32,
+        "x": 0,
+        "y": 96
+      },
+      "walk1": {
+        "h": 32,
+        "w": 32,
+        "x": 32,
+        "y": 96
+      },
+      "walk2": {
+        "h": 32,
+        "w": 32,
+        "x": 64,
+        "y": 96
+      }
+    }
+  },
+  "hairColors": [
+    {
+      "id": "plum",
+      "nameKey": "avatar.hair.color.plum"
+    },
+    {
+      "id": "black",
+      "nameKey": "avatar.hair.color.black"
+    },
+    {
+      "id": "brown",
+      "nameKey": "avatar.hair.color.brown"
+    },
+    {
+      "id": "blonde",
+      "nameKey": "avatar.hair.color.blonde"
+    },
+    {
+      "id": "rose",
+      "nameKey": "avatar.hair.color.rose"
+    },
+    {
+      "id": "blue",
+      "nameKey": "avatar.hair.color.blue"
+    },
+    {
+      "id": "silver",
+      "nameKey": "avatar.hair.color.silver"
+    },
+    {
+      "id": "mint",
+      "nameKey": "avatar.hair.color.mint"
+    }
+  ],
+  "hairStyles": [
+    {
+      "id": "buzz",
+      "nameKey": "avatar.hair.style.buzz"
+    },
+    {
+      "id": "short",
+      "nameKey": "avatar.hair.style.short"
+    },
+    {
+      "id": "bob",
+      "nameKey": "avatar.hair.style.bob"
+    },
+    {
+      "id": "long",
+      "nameKey": "avatar.hair.style.long"
+    },
+    {
+      "id": "ponytail",
+      "nameKey": "avatar.hair.style.ponytail"
+    },
+    {
+      "id": "curly",
+      "nameKey": "avatar.hair.style.curly"
+    }
+  ],
+  "layerOrder": [
+    "body",
+    "outfit",
+    "hair",
+    "accessory"
+  ],
+  "layers": [
+    {
+      "id": "body",
+      "nameKey": "avatar.layer.body",
+      "optional": false,
+      "options": [
+        {
+          "id": "tone-1",
+          "nameKey": "avatar.skin.tone-1",
+          "sheet": "avatar/body/tone-1.png"
+        },
+        {
+          "id": "tone-2",
+          "nameKey": "avatar.skin.tone-2",
+          "sheet": "avatar/body/tone-2.png"
+        },
+        {
+          "id": "tone-3",
+          "nameKey": "avatar.skin.tone-3",
+          "sheet": "avatar/body/tone-3.png"
+        },
+        {
+          "id": "tone-4",
+          "nameKey": "avatar.skin.tone-4",
+          "sheet": "avatar/body/tone-4.png"
+        },
+        {
+          "id": "tone-5",
+          "nameKey": "avatar.skin.tone-5",
+          "sheet": "avatar/body/tone-5.png"
+        }
+      ]
+    },
+    {
+      "id": "outfit",
+      "nameKey": "avatar.layer.outfit",
+      "optional": false,
+      "options": [
+        {
+          "id": "tee",
+          "nameKey": "avatar.outfit.tee",
+          "sheet": "avatar/outfit/tee.png"
+        },
+        {
+          "id": "stripe",
+          "nameKey": "avatar.outfit.stripe",
+          "sheet": "avatar/outfit/stripe.png"
+        },
+        {
+          "id": "hoodie",
+          "nameKey": "avatar.outfit.hoodie",
+          "sheet": "avatar/outfit/hoodie.png"
+        },
+        {
+          "id": "jacket",
+          "nameKey": "avatar.outfit.jacket",
+          "sheet": "avatar/outfit/jacket.png"
+        },
+        {
+          "id": "overalls",
+          "nameKey": "avatar.outfit.overalls",
+          "sheet": "avatar/outfit/overalls.png"
+        },
+        {
+          "id": "sweater",
+          "nameKey": "avatar.outfit.sweater",
+          "sheet": "avatar/outfit/sweater.png"
+        },
+        {
+          "id": "track",
+          "nameKey": "avatar.outfit.track",
+          "sheet": "avatar/outfit/track.png"
+        },
+        {
+          "id": "puffer",
+          "nameKey": "avatar.outfit.puffer",
+          "sheet": "avatar/outfit/puffer.png"
+        }
+      ]
+    },
+    {
+      "id": "hair",
+      "nameKey": "avatar.layer.hair",
+      "optional": false,
+      "options": [
+        {
+          "color": "plum",
+          "id": "buzz-plum",
+          "nameKey": "avatar.hair.style.buzz",
+          "sheet": "avatar/hair/buzz-plum.png",
+          "style": "buzz"
+        },
+        {
+          "color": "black",
+          "id": "buzz-black",
+          "nameKey": "avatar.hair.style.buzz",
+          "sheet": "avatar/hair/buzz-black.png",
+          "style": "buzz"
+        },
+        {
+          "color": "brown",
+          "id": "buzz-brown",
+          "nameKey": "avatar.hair.style.buzz",
+          "sheet": "avatar/hair/buzz-brown.png",
+          "style": "buzz"
+        },
+        {
+          "color": "blonde",
+          "id": "buzz-blonde",
+          "nameKey": "avatar.hair.style.buzz",
+          "sheet": "avatar/hair/buzz-blonde.png",
+          "style": "buzz"
+        },
+        {
+          "color": "rose",
+          "id": "buzz-rose",
+          "nameKey": "avatar.hair.style.buzz",
+          "sheet": "avatar/hair/buzz-rose.png",
+          "style": "buzz"
+        },
+        {
+          "color": "blue",
+          "id": "buzz-blue",
+          "nameKey": "avatar.hair.style.buzz",
+          "sheet": "avatar/hair/buzz-blue.png",
+          "style": "buzz"
+        },
+        {
+          "color": "silver",
+          "id": "buzz-silver",
+          "nameKey": "avatar.hair.style.buzz",
+          "sheet": "avatar/hair/buzz-silver.png",
+          "style": "buzz"
+        },
+        {
+          "color": "mint",
+          "id": "buzz-mint",
+          "nameKey": "avatar.hair.style.buzz",
+          "sheet": "avatar/hair/buzz-mint.png",
+          "style": "buzz"
+        },
+        {
+          "color": "plum",
+          "id": "short-plum",
+          "nameKey": "avatar.hair.style.short",
+          "sheet": "avatar/hair/short-plum.png",
+          "style": "short"
+        },
+        {
+          "color": "black",
+          "id": "short-black",
+          "nameKey": "avatar.hair.style.short",
+          "sheet": "avatar/hair/short-black.png",
+          "style": "short"
+        },
+        {
+          "color": "brown",
+          "id": "short-brown",
+          "nameKey": "avatar.hair.style.short",
+          "sheet": "avatar/hair/short-brown.png",
+          "style": "short"
+        },
+        {
+          "color": "blonde",
+          "id": "short-blonde",
+          "nameKey": "avatar.hair.style.short",
+          "sheet": "avatar/hair/short-blonde.png",
+          "style": "short"
+        },
+        {
+          "color": "rose",
+          "id": "short-rose",
+          "nameKey": "avatar.hair.style.short",
+          "sheet": "avatar/hair/short-rose.png",
+          "style": "short"
+        },
+        {
+          "color": "blue",
+          "id": "short-blue",
+          "nameKey": "avatar.hair.style.short",
+          "sheet": "avatar/hair/short-blue.png",
+          "style": "short"
+        },
+        {
+          "color": "silver",
+          "id": "short-silver",
+          "nameKey": "avatar.hair.style.short",
+          "sheet": "avatar/hair/short-silver.png",
+          "style": "short"
+        },
+        {
+          "color": "mint",
+          "id": "short-mint",
+          "nameKey": "avatar.hair.style.short",
+          "sheet": "avatar/hair/short-mint.png",
+          "style": "short"
+        },
+        {
+          "color": "plum",
+          "id": "bob-plum",
+          "nameKey": "avatar.hair.style.bob",
+          "sheet": "avatar/hair/bob-plum.png",
+          "style": "bob"
+        },
+        {
+          "color": "black",
+          "id": "bob-black",
+          "nameKey": "avatar.hair.style.bob",
+          "sheet": "avatar/hair/bob-black.png",
+          "style": "bob"
+        },
+        {
+          "color": "brown",
+          "id": "bob-brown",
+          "nameKey": "avatar.hair.style.bob",
+          "sheet": "avatar/hair/bob-brown.png",
+          "style": "bob"
+        },
+        {
+          "color": "blonde",
+          "id": "bob-blonde",
+          "nameKey": "avatar.hair.style.bob",
+          "sheet": "avatar/hair/bob-blonde.png",
+          "style": "bob"
+        },
+        {
+          "color": "rose",
+          "id": "bob-rose",
+          "nameKey": "avatar.hair.style.bob",
+          "sheet": "avatar/hair/bob-rose.png",
+          "style": "bob"
+        },
+        {
+          "color": "blue",
+          "id": "bob-blue",
+          "nameKey": "avatar.hair.style.bob",
+          "sheet": "avatar/hair/bob-blue.png",
+          "style": "bob"
+        },
+        {
+          "color": "silver",
+          "id": "bob-silver",
+          "nameKey": "avatar.hair.style.bob",
+          "sheet": "avatar/hair/bob-silver.png",
+          "style": "bob"
+        },
+        {
+          "color": "mint",
+          "id": "bob-mint",
+          "nameKey": "avatar.hair.style.bob",
+          "sheet": "avatar/hair/bob-mint.png",
+          "style": "bob"
+        },
+        {
+          "color": "plum",
+          "id": "long-plum",
+          "nameKey": "avatar.hair.style.long",
+          "sheet": "avatar/hair/long-plum.png",
+          "style": "long"
+        },
+        {
+          "color": "black",
+          "id": "long-black",
+          "nameKey": "avatar.hair.style.long",
+          "sheet": "avatar/hair/long-black.png",
+          "style": "long"
+        },
+        {
+          "color": "brown",
+          "id": "long-brown",
+          "nameKey": "avatar.hair.style.long",
+          "sheet": "avatar/hair/long-brown.png",
+          "style": "long"
+        },
+        {
+          "color": "blonde",
+          "id": "long-blonde",
+          "nameKey": "avatar.hair.style.long",
+          "sheet": "avatar/hair/long-blonde.png",
+          "style": "long"
+        },
+        {
+          "color": "rose",
+          "id": "long-rose",
+          "nameKey": "avatar.hair.style.long",
+          "sheet": "avatar/hair/long-rose.png",
+          "style": "long"
+        },
+        {
+          "color": "blue",
+          "id": "long-blue",
+          "nameKey": "avatar.hair.style.long",
+          "sheet": "avatar/hair/long-blue.png",
+          "style": "long"
+        },
+        {
+          "color": "silver",
+          "id": "long-silver",
+          "nameKey": "avatar.hair.style.long",
+          "sheet": "avatar/hair/long-silver.png",
+          "style": "long"
+        },
+        {
+          "color": "mint",
+          "id": "long-mint",
+          "nameKey": "avatar.hair.style.long",
+          "sheet": "avatar/hair/long-mint.png",
+          "style": "long"
+        },
+        {
+          "color": "plum",
+          "id": "ponytail-plum",
+          "nameKey": "avatar.hair.style.ponytail",
+          "sheet": "avatar/hair/ponytail-plum.png",
+          "style": "ponytail"
+        },
+        {
+          "color": "black",
+          "id": "ponytail-black",
+          "nameKey": "avatar.hair.style.ponytail",
+          "sheet": "avatar/hair/ponytail-black.png",
+          "style": "ponytail"
+        },
+        {
+          "color": "brown",
+          "id": "ponytail-brown",
+          "nameKey": "avatar.hair.style.ponytail",
+          "sheet": "avatar/hair/ponytail-brown.png",
+          "style": "ponytail"
+        },
+        {
+          "color": "blonde",
+          "id": "ponytail-blonde",
+          "nameKey": "avatar.hair.style.ponytail",
+          "sheet": "avatar/hair/ponytail-blonde.png",
+          "style": "ponytail"
+        },
+        {
+          "color": "rose",
+          "id": "ponytail-rose",
+          "nameKey": "avatar.hair.style.ponytail",
+          "sheet": "avatar/hair/ponytail-rose.png",
+          "style": "ponytail"
+        },
+        {
+          "color": "blue",
+          "id": "ponytail-blue",
+          "nameKey": "avatar.hair.style.ponytail",
+          "sheet": "avatar/hair/ponytail-blue.png",
+          "style": "ponytail"
+        },
+        {
+          "color": "silver",
+          "id": "ponytail-silver",
+          "nameKey": "avatar.hair.style.ponytail",
+          "sheet": "avatar/hair/ponytail-silver.png",
+          "style": "ponytail"
+        },
+        {
+          "color": "mint",
+          "id": "ponytail-mint",
+          "nameKey": "avatar.hair.style.ponytail",
+          "sheet": "avatar/hair/ponytail-mint.png",
+          "style": "ponytail"
+        },
+        {
+          "color": "plum",
+          "id": "curly-plum",
+          "nameKey": "avatar.hair.style.curly",
+          "sheet": "avatar/hair/curly-plum.png",
+          "style": "curly"
+        },
+        {
+          "color": "black",
+          "id": "curly-black",
+          "nameKey": "avatar.hair.style.curly",
+          "sheet": "avatar/hair/curly-black.png",
+          "style": "curly"
+        },
+        {
+          "color": "brown",
+          "id": "curly-brown",
+          "nameKey": "avatar.hair.style.curly",
+          "sheet": "avatar/hair/curly-brown.png",
+          "style": "curly"
+        },
+        {
+          "color": "blonde",
+          "id": "curly-blonde",
+          "nameKey": "avatar.hair.style.curly",
+          "sheet": "avatar/hair/curly-blonde.png",
+          "style": "curly"
+        },
+        {
+          "color": "rose",
+          "id": "curly-rose",
+          "nameKey": "avatar.hair.style.curly",
+          "sheet": "avatar/hair/curly-rose.png",
+          "style": "curly"
+        },
+        {
+          "color": "blue",
+          "id": "curly-blue",
+          "nameKey": "avatar.hair.style.curly",
+          "sheet": "avatar/hair/curly-blue.png",
+          "style": "curly"
+        },
+        {
+          "color": "silver",
+          "id": "curly-silver",
+          "nameKey": "avatar.hair.style.curly",
+          "sheet": "avatar/hair/curly-silver.png",
+          "style": "curly"
+        },
+        {
+          "color": "mint",
+          "id": "curly-mint",
+          "nameKey": "avatar.hair.style.curly",
+          "sheet": "avatar/hair/curly-mint.png",
+          "style": "curly"
+        }
+      ]
+    },
+    {
+      "id": "accessory",
+      "nameKey": "avatar.layer.accessory",
+      "optional": true,
+      "options": [
+        {
+          "id": "none",
+          "nameKey": "avatar.accessory.none",
+          "sheet": null
+        },
+        {
+          "id": "glasses",
+          "nameKey": "avatar.accessory.glasses",
+          "sheet": "avatar/accessory/glasses.png"
+        },
+        {
+          "id": "headphones",
+          "nameKey": "avatar.accessory.headphones",
+          "sheet": "avatar/accessory/headphones.png"
+        },
+        {
+          "id": "beanie",
+          "nameKey": "avatar.accessory.beanie",
+          "sheet": "avatar/accessory/beanie.png"
+        },
+        {
+          "id": "cap",
+          "nameKey": "avatar.accessory.cap",
+          "sheet": "avatar/accessory/cap.png"
+        }
+      ]
+    }
+  ],
+  "sheetHeight": 128,
+  "sheetWidth": 160,
+  "version": 1,
+  "walkCycle": [
+    "walk1",
+    "walk0",
+    "walk2",
+    "walk0"
+  ]
+}
