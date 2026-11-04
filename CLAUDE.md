@@ -27,7 +27,7 @@ docs/              ADR, 살아 있는 문서, 설계·계획
 - 서버: `cd apps/server && ./gradlew build`
 - 로컬 실행: `pnpm dev:infra` 다음 `pnpm dev`
 - 라이브 e2e(진짜 서버 + 임시 PostgreSQL + Playwright): `corepack pnpm e2e:live`
-- 배포(환경은 하나, `main` = https://loft.jeeklee.com, ADR-0008): 메인 체크아웃의 깨끗한 `main` 에서 `corepack pnpm run deploy`
+- 배포(환경은 하나, `main` = https://loft.jeeklee.com, ADR-0008): 메인 체크아웃의 깨끗한 `main` 에서 `corepack pnpm run deploy` — 이 호스트에서 이미지를 빌드해 OCI VM `prod-app-01` 의 `/opt/loft` 로 보내 띄운다(`loft-infra` 스킬)
 
 ## 작업 흐름
 

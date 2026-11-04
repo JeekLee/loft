@@ -44,7 +44,7 @@ done
 [ -z "$object" ] || [ -z "$file" ] || die "--object and --file are exclusive"
 case "$target" in throwaway | loft) ;; *) die "--target is throwaway or loft" ;; esac
 
-oci() { docker run --rm -i "$oci_image" --auth instance_principal --region "$region" "$@"; }
+oci() { docker run --rm "$oci_image" --auth instance_principal --region "$region" "$@"; }
 loft_container() {
   docker ps -q --filter label=com.docker.compose.project=loft --filter "label=com.docker.compose.service=$1"
 }
@@ -64,7 +64,7 @@ trap cleanup EXIT
 if [ -z "$file" ]; then
   if [ -z "$object" ]; then
     object="$(oci os object list --namespace "$namespace" --bucket-name "$bucket" --prefix postgres/loft- --all \
-      --fields name --query 'data[].name' --raw-output | tr -d '[]",' | awk 'NF' | sort | tail -n 1)" \
+      --fields name --query 'data[].name' --raw-output | tr -d '[]",' | awk 'NF { print $1 }' | sort | tail -n 1)" \
       || die "cannot list $bucket"
     [ -n "$object" ] || die "no postgres/loft-* objects in $bucket"
     echo "restore-db: newest object: $object"

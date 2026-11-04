@@ -49,10 +49,12 @@ if [ "${LOFT_BACKUP_SKIP_UPLOAD:-0}" = 1 ]; then
   exit 0
 fi
 
-# stdin upload: the container needs no access to the 0600 file.
-docker run --rm -i "$oci_image" os object put --auth instance_principal --region "$region" \
-  --namespace "$namespace" --bucket-name "$bucket" --name "postgres/$name" --file - --no-overwrite \
-  --content-type application/zstd <"$backup_dir/$name" >/dev/null \
+# One PUT of the file (read-only mount, run as the file's owner): the VM's policy grants object create/inspect/read
+# only, and the CLI's multipart upload (used for stdin) is refused under it.
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$backup_dir:/backups:ro" "$oci_image" \
+  os object put --auth instance_principal --region "$region" --namespace "$namespace" --bucket-name "$bucket" \
+  --name "postgres/$name" --file "/backups/$name" --no-multipart --no-overwrite --content-type application/zstd \
+  >/dev/null \
   || die "upload of postgres/$name to $bucket failed"
 uploaded="$(docker run --rm "$oci_image" os object head --auth instance_principal --region "$region" \
   --namespace "$namespace" --bucket-name "$bucket" --name "postgres/$name" | tr -d '\r' \
