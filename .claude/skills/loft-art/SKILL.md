@@ -93,7 +93,7 @@ uv run ruff check && uv run ruff format --check
   - `nameplate` — 엔진이 작업실 이름을 그리는 곳. `slot` 을 갖는다.
 - 층 템플릿의 작업실 칸 1–4: 문 스프라이트(`props`), `door` 사각형, `nameplate` 가 같은 `slot` 을 가진다. 엔진은 위치가 아니라 slot 으로 짝짓는다(문 상태에 따라 GID 교체, 이름 그리기).
 - 모든 spawn 에서 모든 문 앞 칸, 모든 의자의 이웃 칸, 모든 `elevator` 영역 위나 옆 칸에 갈 수 있어야 한다.
-- **테두리 (M2b, 사용자 결정).** 모든 맵은 위쪽 벽 + 왼쪽 벽·오른쪽 벽·아래 마감(각 1타일)으로 닫는다. `walls` 레이어에 `interior` 의 `frame-{left,right,bottom,bottom-left,bottom-right}`(LP 바 톤, 1층·분양 층) 또는 `frame-grey-*`(작업실)를 깔고(맵 가장자리 쪽은 벽 윗면, 방 쪽은 걸레받이 띠), 충돌 사각형 `frame left`·`frame right`·`frame bottom` 으로 막는다. 검증기 `frame`: 바깥 고리의 모든 칸이 막히고 충돌로 다 덮인다. 검증기 `sprite-inside`: 걷기 모델은 발 한 점 그대로(R22)이고, 서버가 받는 모든 점(걸을 수 있는 칸 안, 어떤 충돌 사각형 밖인 정수 점)과 의자 점에서 32×32 아바타 상자(발 = 아래 가운데)가 맵 안에 있다. 옆 테두리와는 16px 까지 겹칠 수 있다(벽에 기대 선 모습).
+- **테두리 (M2b, 사용자 결정).** 모든 맵은 위쪽 벽 + 왼쪽 벽·오른쪽 벽·아래 마감(각 1타일)으로 닫는다. `walls` 레이어에 `interior` 의 `frame-{left,right,bottom,bottom-left,bottom-right}`(LP 바 톤, 1층·분양 층) 또는 `frame-grey-*`(작업실)를 깔고(위에서 본 벽 윗면: 맵 가장자리부터 `OUTLINE` 선, 그림자, 윗면 색(호두색 `WOOD_3`, 작업실 `GREY_6`), 밝은 모서리, 그리고 바닥 옆에서만 방 쪽 걸레받이 띠. 위쪽 벽 행 옆 칸은 띠 없는 `frame-left-wall`·`frame-right-wall`), 충돌 사각형 `frame left`·`frame right`·`frame bottom` 으로 막는다. 검증기 `frame`: 바깥 고리의 모든 칸이 막히고 충돌로 다 덮인다. 검증기 `sprite-inside`: 걷기 모델은 발 한 점 그대로(R22)이고, 서버가 받는 모든 점(걸을 수 있는 칸 안, 어떤 충돌 사각형 밖인 정수 점)과 의자 점에서 32×32 아바타 상자(발 = 아래 가운데)가 맵 안에 있다. 옆 테두리와는 16px 까지 겹칠 수 있다(벽에 기대 선 모습).
 - 크기(테두리 포함): `hall-1f` 14×8, `floor-template` 17×8, `studio` 10×8. M2 맵(12×7, 15×7, 8×7)에 왼쪽·오른쪽 한 열, 아래 한 행을 붙이고 모든 객체를 x +32px 옮겼다(M2b R3).
 - 맵마다 `loft_art/maps/validate.py` 의 `MAP_SPECS` 에 항목이 있어야 한다(필수 객체, 문, slot, 크기 범위). 규칙은 `@rule` 함수 하나씩이다.
 
@@ -142,5 +142,5 @@ uv run ruff check && uv run ruff format --check
 
 ## 용량
 
-- 2026-11-04 M2b 테두리 후 `apps/web/public/assets/art/**` 281,686 B + `maps/**` 151,660 B = **433,346 B**(목표 ≤ 1 MB). 웹용 맵(타일셋을 박아 넣어서)이 약 150 KB, 아바타 시트가 110 KB, 타일셋 JSON 이 81 KB 로 가장 크다.
+- 2026-11-04 M2b 테두리 후 `apps/web/public/assets/art/**` 284,001 B + `maps/**` 153,160 B = **437,161 B**(목표 ≤ 1 MB). 웹용 맵(타일셋을 박아 넣어서)이 약 150 KB, 아바타 시트가 110 KB, 타일셋 JSON 이 81 KB 로 가장 크다.
 - `tests/test_preview.py` 가 1 MB 를 넘으면 실패한다. 현재 값은 미리보기의 Size 표에 있다.
