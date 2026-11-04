@@ -3,6 +3,7 @@ package com.jeeklee.loft.world.application.actor;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.WorldConnections;
+import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
 import com.jeeklee.loft.world.application.port.WorldScheduler;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
@@ -61,6 +62,7 @@ public final class WorldActor {
     private final Clock clock;
     private final Executor mailbox;
     private final MovementValidator validator;
+    private final WorldMetrics metrics;
 
     // --- actor state: touched only by handle(), i.e. on the mailbox
     private final Map<FloorId, FloorState> floors = new LinkedHashMap<>();
@@ -79,6 +81,19 @@ public final class WorldActor {
             WorldScheduler scheduler,
             Clock clock,
             Executor mailbox) {
+        this(settings, floorMaps, outbox, connections, scheduler, clock, mailbox, WorldMetrics.NONE);
+    }
+
+    public WorldActor(
+            WorldSettings settings,
+            List<FloorMap> floorMaps,
+            WorldOutbox outbox,
+            WorldConnections connections,
+            WorldScheduler scheduler,
+            Clock clock,
+            Executor mailbox,
+            WorldMetrics metrics) {
+        this.metrics = metrics;
         this.settings = settings;
         this.outbox = outbox;
         this.connections = connections;
@@ -129,6 +144,7 @@ public final class WorldActor {
      * snapshot). The outbox itself must not throw (it only enqueues).
      */
     private void handle(WorldCommand command) {
+        WorldMetrics.Sample sample = metrics.start(command);
         try {
             dispatch(command);
             for (Object out : pending) {
@@ -146,6 +162,7 @@ public final class WorldActor {
                     e);
         } finally {
             pending.clear();
+            sample.stop();
         }
     }
 
