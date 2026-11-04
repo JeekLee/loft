@@ -17,7 +17,7 @@ pfplay-web 에서 겪은 문제:
 
 **구조**
 - FSD 레이어 `app / pages / widgets / features / entities / shared`. 슬라이스는 `index.ts` 로만 노출하고 `@/` 절대경로를 쓴다.
-- 레이어·슬라이스 경계는 첫 커밋부터 lint(`eslint-plugin-boundaries` 또는 steiger)로 **error** 강제.
+- 레이어·슬라이스 경계는 첫 커밋부터 lint(`eslint-plugin-boundaries`)로 **error** 강제.
 - API 는 함수형 모듈. 서비스 클래스와 데코레이터는 쓰지 않는다. `[pfplay-web ADR-005/007]`
 - `import.meta.env` 직접 접근 금지, `shared/config/client-env.ts` 를 거친다.
 - 문자열은 i18n 키로만(JSX 문자열 리터럴 lint 금지), 검증된 라이브러리(i18next 등)를 쓴다. `[pfplay-web ADR-006]`

@@ -20,7 +20,7 @@ Loft 는 혼자 만드는 프로젝트다. 범위와 운영 부담이 작아야 
   - `loft-infra`: `loft-app` 포트를 구현하는 말단(JPA 엔티티, 매퍼, 외부 연동). `loft-app`, `loft-domain` 에 의존.
 - 방향: `loft-api → loft-app → loft-domain`, `loft-infra → loft-app, loft-domain`. 역방향 import 는 **컴파일되지 않아야** 한다(모듈별 허용 의존성 고정). `[playground ADR-02]`
 - 레이어 모듈 안에서 BC 를 패키지로 나눈다: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 목록과 허용 의존 방향은 `docs/CONTEXT_MAP.md` 가 유일한 출처다.
-- BC 간 의존은 ArchUnit **일반 규칙**(`slices().matching("dev.jeeklee.loft.(*)..")` + CONTEXT_MAP 허용 목록)으로 강제한다. BC 마다 규칙을 손으로 나열하지 않는다.
+- BC 간 의존은 ArchUnit **일반 규칙**(BC 슬라이스 + CONTEXT_MAP 허용 목록)으로 강제한다. 슬라이스는 CONTEXT_MAP 의 **8개 BC 패키지 + `shared`** 만 잡는다. 최상위 `dev.jeeklee.loft.api`(조립 루트, 실시간 어댑터)와 `dev.jeeklee.loft.protocol`(생성 코드)은 BC 가 아니라서 슬라이스에서 뺀다. 의존 규칙은 `docs/CONTEXT_MAP.md` 의 "BC 가 아닌 최상위 패키지" 절을 따른다. BC 마다 규칙을 손으로 나열하지 않는다.
 - BC 간 호출은 호출하는 쪽 BC 가 자기 용어로 정의한 포트를 통한다. `[pfplay-platform ADR-005]`
 - 애그리거트 간 참조는 BC 별 ID 값 객체로만 한다. BC 를 넘는 FK 는 없다. `[pfplay-platform ADR-003]`
 - JPA 엔티티는 `loft-infra` 에 따로 두고 손으로 쓴 매퍼로 변환한다.
