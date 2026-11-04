@@ -34,6 +34,10 @@ for key in LOFT_GOOGLE_CLIENT_ID LOFT_GOOGLE_CLIENT_SECRET; do
   [ -n "$(sed -n "s/^$key=//p" "$env_file" | tail -n 1)" ] \
     || die "$key is not set in $env_file (Google OAuth client; see infra/.env.prod.example)"
 done
+# Values copied unchanged from .env.prod.example (`change-me…`) pass the presence checks and even start the
+# server, but Google login is then broken. Report only the key names.
+placeholders="$(grep -E '^[A-Z0-9_]+=.*change-me' "$env_file" | cut -d= -f1 | sort -u | tr '\n' ' ' || true)"
+[ -z "$placeholders" ] || die "still example placeholders (change-me) in $env_file: $placeholders"
 [ -n "$(sed -n 's/^LOFT_ADMIN_BOOTSTRAP_EMAIL=//p' "$env_file" | tail -n 1)" ] \
   || echo "deploy: note: LOFT_ADMIN_BOOTSTRAP_EMAIL is empty, so no account becomes ADMIN" >&2
 
@@ -63,6 +67,10 @@ echo "deploy: smoke test..."
 ws_origin="$(sed -n 's/^LOFT_WS_ALLOWED_ORIGINS=//p' "$env_file" | tail -n 1 | cut -d, -f1)"
 bash infra/scripts/smoke.sh http://127.0.0.1:8088 "${ws_origin:-https://loft.jeeklee.com}" \
   || die "smoke test failed (the new version is running; check it or roll back)"
+# The smoke cannot open /ws without a session; prove the deployed web image still proxies the WebSocket
+# upgrade (and the forwarding headers) against a throwaway upstream.
+bash infra/scripts/check-forwarded-headers.sh "loft-web:$commit" \
+  || die "web image check failed (the new version is running; check it or roll back)"
 
 echo "deploy: commit $commit ($(git log -1 --format=%s))"
 "${compose[@]}" --profile tunnel images

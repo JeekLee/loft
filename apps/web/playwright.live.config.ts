@@ -10,7 +10,8 @@ import { defineConfig, devices } from "@playwright/test";
 const serverPort = Number(process.env.LOFT_E2E_SERVER_PORT ?? 18080);
 const webPort = Number(process.env.LOFT_E2E_WEB_PORT ?? 15173);
 const baseURL = `http://localhost:${webPort}`;
-const backendURL = `http://localhost:${serverPort}`;
+// 127.0.0.1, not localhost: the server binds only there (SERVER_ADDRESS below).
+const backendURL = `http://127.0.0.1:${serverPort}`;
 
 const required = (name: string): string => {
   const value = process.env[name];
@@ -33,9 +34,13 @@ export default defineConfig({
       url: `${backendURL}/actuator/health`,
       reuseExistingServer: false,
       timeout: 120_000,
-      stdout: "pipe",
+      // The Spring log only on request (LOFT_E2E_SERVER_LOGS=1), e.g. when the server does not start.
+      stdout: process.env.LOFT_E2E_SERVER_LOGS === "1" ? "pipe" : "ignore",
+      stderr: "pipe",
       env: {
         SPRING_PROFILES_ACTIVE: "e2e",
+        // Loopback only: this profile enables POST /api/dev/login, and this host also runs production.
+        SERVER_ADDRESS: "127.0.0.1",
         SERVER_PORT: String(serverPort),
         LOFT_DB_URL: required("LOFT_E2E_DB_URL"),
         LOFT_DB_USER: process.env.LOFT_E2E_DB_USER ?? "loft",

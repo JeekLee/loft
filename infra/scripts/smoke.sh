@@ -23,11 +23,15 @@ esac
 status_of() { curl -s -o /dev/null --max-time 10 -w '%{http_code}' "$@"; }
 headers_of() { curl -s -o /dev/null --max-time 10 -D - "$@" | tr -d '\r'; }
 header_value() { { grep -i "^$1:" || true; } | head -n 1 | cut -d' ' -f2-; }
-# Prints "<host> <redirect_uri query param>" of an absolute URL, or "relative <url>".
+# Prints "<host> <redirect_uri> <client_id kind>" of an absolute URL, or "relative <url>". The client id itself
+# is never printed: only "placeholder" (an example/dev value such as change-me…) or "set".
 url_parts() {
   node -e 'const raw = process.argv[1];
     if (!/^[a-z]+:\/\//i.test(raw)) { console.log(`relative ${raw}`); process.exit(0); }
-    const u = new URL(raw); console.log(`${u.host} ${u.searchParams.get("redirect_uri") ?? ""}`);' "$1"
+    const u = new URL(raw);
+    const id = u.searchParams.get("client_id") ?? "";
+    const kind = id === "" ? "missing" : /change-me|placeholder/i.test(id) ? "placeholder" : "set";
+    console.log(`${u.host} ${u.searchParams.get("redirect_uri") ?? "-"} ${kind}`);' "$1"
 }
 
 expect_status() {
@@ -118,9 +122,17 @@ case "$oauth_status" in
   *) fail "/oauth2/authorization/google -> $oauth_status (want 302/303)" ;;
 esac
 if [ -n "$location" ]; then
-  read -r host redirect_uri <<<"$(url_parts "$location")"
+  read -r host redirect_uri client_id <<<"$(url_parts "$location")"
   [ "$host" = accounts.google.com ] && pass "authorization redirect goes to accounts.google.com" || fail "authorization redirect host: $host"
   [ "$redirect_uri" = "$want_redirect" ] && pass "redirect_uri = $want_redirect" || fail "redirect_uri = $redirect_uri (want $want_redirect)"
+  # A placeholder client id starts the server and builds a valid-looking redirect, but Google rejects it.
+  # Local verify stacks (placeholder values on purpose) set LOFT_SMOKE_ALLOW_PLACEHOLDER_CLIENT=1.
+  case "$client_id" in
+    set) pass "client_id is a real value (not printed)" ;;
+    placeholder) if [ "${LOFT_SMOKE_ALLOW_PLACEHOLDER_CLIENT:-0}" = 1 ]; then pass "client_id is a placeholder (allowed for this run)"
+      else fail "client_id is still a placeholder (change-me/placeholder); set LOFT_GOOGLE_CLIENT_ID"; fi ;;
+    *) fail "client_id missing from the authorization redirect" ;;
+  esac
 else
   fail "/oauth2/authorization/google has no Location"
 fi
@@ -133,7 +145,7 @@ done
 forged=(-H 'X-Forwarded-Host: evil.example' -H 'Forwarded: for=6.6.6.6;host=evil.example;proto=https'
   -H 'X-Forwarded-Prefix: /evil' -H 'X-Forwarded-Port: 444')
 location="$(headers_of "${tunnel[@]}" "${forged[@]}" "$base/oauth2/authorization/google" | header_value location)"
-read -r host redirect_uri <<<"$(url_parts "${location:-missing}")"
+read -r host redirect_uri _ <<<"$(url_parts "${location:-missing}")"
 [ "$redirect_uri" = "$want_redirect" ] && pass "forged X-Forwarded-Host: redirect_uri unchanged" \
   || fail "forged X-Forwarded-Host: redirect_uri = $redirect_uri"
 location="$(headers_of "${tunnel[@]}" "${forged[@]}" "$base/login/oauth2/code/google?error=access_denied&state=smoke" \
