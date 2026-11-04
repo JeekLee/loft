@@ -35,6 +35,47 @@
 4. 컨트롤러에서 예상 못 한 `RuntimeException` 이 나면: 500, `code="COM-500"`, 일반 메시지, 스택트레이스 없음 → Task 4 에 테스트.
 5. 재연결이 반복되면: 지연은 지수 증가하되 30초 상한, 연결에 성공하면 시도 횟수가 0 으로 돌아간다 → Task 10 에 테스트.
 
+## 병렬 실행
+
+오케스트레이터(메인 세션)는 코드를 쓰지 않는다. 작업마다 **별도 worktree + 브랜치**에서 구현 서브에이전트를 띄우고, 끝나면 리뷰 서브에이전트가 검토한 뒤 오케스트레이터가 PR 을 rebase merge 한다. 같은 웨이브의 작업은 동시에 띄운다.
+
+**의존 관계**
+
+| 작업 | 선행 작업 | 비고 |
+|---|---|---|
+| T1 모노레포 | 없음 | 모두의 바탕 |
+| T2 스킬·ADR·문서 | T1 | 명령·경로 절은 T12 뒤 마무리(T2b) |
+| T3 백엔드 모듈 | T1 | |
+| T9 프론트 골격 | T1 | |
+| T5 부팅·하네스 | T3 | |
+| T7 프로토콜 | T3 | TS 쪽은 T1 만 있으면 되지만 한 작업으로 둔다 |
+| T4 예외 | T5 | `@WebMvcTest` 가 `LoftApplication` 필요 |
+| T6 ArchUnit | T5, T2 | 허용 목록 출처 `docs/CONTEXT_MAP.md` |
+| T10 실시간 클라이언트 | T7, T9 | |
+| T8 WebSocket | T4, T5, T7 | |
+| T11 로컬 compose | T5, T9 | |
+| T12 CI | 전부 | |
+| T2b 스킬 명령 동기화 | T12 | 스킬과 CLAUDE.md 의 명령·경로를 실제 값으로 갱신 |
+
+**웨이브**
+
+```
+W0: T1
+W1: T2 ∥ T3 ∥ T9
+W2: T5 ∥ T7
+W3: T4 ∥ T6 ∥ T10 ∥ T11
+W4: T8
+W5: T12
+W6: T2b
+```
+
+임계 경로: T1 → T3 → T5 → T4 → T8 → T12.
+
+**충돌 규칙**
+- 여러 작업이 건드리는 파일: 루트 `package.json`, `pnpm-lock.yaml`, `.gitignore`, `apps/server/gradle/libs.versions.toml`, `apps/server/loft-api/build.gradle.kts`. 구현자는 PR 직전에 `origin/main` 위로 rebase 하고, 충돌은 **자기 작업 범위의 변경만 얹는 방식**으로 푼다(남의 줄을 지우지 않는다). lockfile 충돌은 `pnpm install` 로 재생성한다.
+- 오케스트레이터는 같은 웨이브 안에서 **선행 관계 표의 위쪽 작업부터** merge 하고, 다음 PR 은 merge 직전에 다시 rebase 시킨다.
+- 각 작업의 완료 기준은 그 작업의 검증 단계가 로컬에서 PASS 하는 것이다. CI 는 T12 이후부터 merge 조건이 된다.
+
 ---
 
 ## File Structure
