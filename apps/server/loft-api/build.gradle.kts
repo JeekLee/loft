@@ -12,6 +12,7 @@ dependencies {
 
     // Boot, actuator and the integration test harness (Testcontainers PostgreSQL).
     implementation(libs.spring.boot.starter.web)
+    implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.actuator)
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.testcontainers)
