@@ -38,7 +38,7 @@ LiveKit 공식 자체 호스팅 구성(R5): `livekit-server` + `caddyl4`, 둘 �
 | UDP 3478 | LiveKit TURN/UDP |
 | UDP 50000–50100 | LiveKit WebRTC 미디어. 음성 수십 명이면 충분한 가장 작은 범위(R4). 부족하면 NSG·방화벽·LiveKit 설정을 같이 넓힌다 |
 
-기존 규칙(SSH 22 ← 집 서버 `1.214.201.178/32`, 모든 이그레스)은 그대로다. 웹과 WebSocket 은 이 포트가 아니라 Cloudflare 터널로 나간다.
+기존 규칙(SSH 22 ← 집 서버 IP 하나: NSG 규칙 `SSH from home server`, 모든 이그레스)은 그대로다. 웹과 WebSocket 은 이 포트가 아니라 Cloudflare 터널로 나간다.
 
 ## 다시 돌리기
 
@@ -51,9 +51,9 @@ bash infra/oci/<script>.sh --dry-run           # 하나만, 바꾸지 않고 상
 bash infra/oci/verify-instance-principal.sh    # VM 에서 인스턴스 주체 허용/거절 확인 (아래)
 ```
 
-- `public-ip.sh` 의 임시 IP → 고정 IP 교체는 **`--yes` 가 있어야** 한다. OCI 는 임시 IP 를 먼저 지워야 고정 IP 를 붙일 수 있어 VM 이 몇 초 공인 주소를 잃는다(2026-11-04 14:15:38Z → 14:15:39Z, pfplay 컨테이너·러너 영향 없음). 바꾼 뒤 `~/.ssh/config` 의 `Host prod-app-01` `HostName` 을 새 IP 로 고치고, 호스트 키 지문이 같은지 보고 `known_hosts` 에 넣는다.
+- `public-ip.sh` 의 임시 IP → 고정 IP 교체는 **`--yes` 가 있어야** 한다. OCI 는 임시 IP 를 먼저 지워야 고정 IP 를 붙일 수 있어 VM 이 몇 초 공인 주소를 잃는다(2026-11-04 14:15:38Z → 14:15:39Z, pfplay 컨테이너·러너 영향 없음). 임시 IP 를 지운 뒤 붙이기가 실패하면 VM 은 공인 주소 없이 남는다(pfplay 러너·pytube 의 외부 통신도 끊긴다). 그때는 바로 `bash infra/oci/public-ip.sh --yes` 를 다시 돌린다: "no public IP" 경로로 고정 IP 를 붙인다. 바꾼 뒤 `~/.ssh/config` 의 `Host prod-app-01` `HostName` 을 새 IP 로 고치고, 호스트 키 지문이 같은지 보고 `known_hosts` 에 넣는다.
 - `buckets.sh` 는 서비스 정책을 만든 직후 수명 주기 put 이 `InsufficientServicePermissions` 로 한 번 실패할 수 있다(IAM 전파). 스크립트가 10초 간격으로 다시 시도한다.
-- `verify-instance-principal.sh` 는 VM 에서 고정한 `ghcr.io/oracle/oci-cli`(태그 20261021, 다이제스트 고정, host 네트워크, `OCI_CLI_AUTH=instance_principal`) 컨테이너로 시험 객체를 put/list/get/head 하고, 업로드 버킷 put/list 와 백업 버킷 delete 가 거절되는지 본 뒤, 시험 객체를 **이 호스트의 사용자 자격 증명으로** 지운다. VM 에 아무것도 설치하지 않는다.
+- `verify-instance-principal.sh` 는 VM 에서 고정한 `ghcr.io/oracle/oci-cli`(태그 20261021, 다이제스트 고정, host 네트워크, `OCI_CLI_AUTH=instance_principal`) 컨테이너로 시험 객체를 put/list/get/head 하고, 업로드 버킷 put/list 와 백업 버킷 delete 가 거절되는지 본 뒤, 시험 객체를 **이 호스트의 사용자 자격 증명으로** 지운다. VM 에 패키지를 설치하지 않는다. 이미지(약 1.36 GB)는 VM 의 Docker 이미지 캐시에 남고, O2 의 백업 스크립트가 같은 이미지를 쓴다.
 
 ## 호스트 방화벽 영구화 규칙
 
@@ -70,6 +70,7 @@ bash infra/oci/verify-instance-principal.sh    # VM 에서 인스턴스 주체 �
 | NSG | `oci network nsg rules list --nsg-id <nsg-prod-app>` 에서 설명이 `loft:` 인 규칙 ID 만 골라 `oci network nsg rules remove --nsg-id … --security-rule-ids '["<id>",…]'`. SSH·이그레스 규칙은 두고 |
 | 호스트 방화벽 | VM 에서 `sudo iptables -S INPUT \| grep 'loft: '` 의 각 줄을 `-A` → `-D` 로 바꿔 `sudo iptables …` 실행, `sudo sed -i '/loft: /d' /etc/iptables/rules.v4`(또는 백업 파일로 복원). 그다음 `sudo iptables-restore --test < /etc/iptables/rules.v4` |
 | 버킷 | 비운 뒤 `oci os bucket delete --bucket-name <name>`(수명 주기는 버킷과 함께 사라진다) |
+| oci-cli 이미지 | O2 백업이 쓰지 않게 된 뒤에만: VM 에서 `docker rmi ghcr.io/oracle/oci-cli@sha256:36e59064541e0caefc5ede31f487868e103a2937a03f49aa6bc2b114ac29074c` |
 | 정책·동적 그룹 | `oci iam policy delete --policy-id …`(`loft-prod-app-backups`, `loft-objectstorage-lifecycle`), `oci iam dynamic-group delete --dynamic-group-id …`(`loft-prod-app`) |
 
 ## Always Free 확인 (2026-11-04)

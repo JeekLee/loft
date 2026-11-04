@@ -32,38 +32,53 @@ RULES=(
 say() { printf "[host-firewall@%s] %s\n" "$(hostname)" "$*"; }
 
 grep -qxF -- "$REJECT_LINE" "$FILE" || { say "ERROR: \"$REJECT_LINE\" not in $FILE"; exit 1; }
-changed_file=0
+pending=0
+# File edits go to a candidate copy first; it replaces rules.v4 only after it parses.
+cand=$(mktemp); trap "rm -f \$cand" EXIT
+cat "$FILE" > "$cand"
 for rule in "${RULES[@]}"; do
   eval "args=($rule)"
   check=("${args[@]}"); check[0]=-C
   if iptables "${check[@]}" 2>/dev/null; then
     say "live: already present: $rule"
   else
+    pending=1
     pos=$(iptables -L INPUT --line-numbers -n | awk "\$2==\"REJECT\" {print \$1; exit}")
     [ -n "$pos" ] || { say "ERROR: no REJECT in INPUT"; exit 1; }
     ins=("${args[@]}"); ins[0]=-I; ins=("${ins[@]:0:2}" "$pos" "${ins[@]:2}")
     if [ "$DRY_RUN" = 1 ]; then say "live: DRY-RUN would insert at $pos: $rule"
     else iptables "${ins[@]}"; say "live: inserted at $pos: $rule"; fi
   fi
-  if grep -qxF -- "$rule" "$FILE"; then
+  if grep -qxF -- "$rule" "$cand"; then
     say "file: already present: $rule"
-  elif [ "$DRY_RUN" = 1 ]; then
-    say "file: DRY-RUN would insert before the INPUT REJECT: $rule"
   else
-    if [ "$changed_file" = 0 ]; then
-      bak="$FILE.bak-loft-$(date -u +%Y%m%dT%H%M%SZ)"
-      cp -p "$FILE" "$bak"; say "file: backup $bak"; changed_file=1
-    fi
-    tmp=$(mktemp)
-    awk -v r="$rule" -v rej="$REJECT_LINE" "\$0==rej {print r} {print}" "$FILE" > "$tmp"
-    cat "$tmp" > "$FILE"; rm -f "$tmp"
-    say "file: inserted: $rule"
+    pending=1
+    next=$(mktemp)
+    awk -v r="$rule" -v rej="$REJECT_LINE" "\$0==rej {print r} {print}" "$cand" > "$next"
+    cat "$next" > "$cand"; rm -f "$next"
+    if [ "$DRY_RUN" = 1 ]; then say "file: DRY-RUN would insert before the INPUT REJECT: $rule"
+    else say "file: staged: $rule"; fi
   fi
 done
 
-[ "$DRY_RUN" = 1 ] && exit 0
-# Proof: the loft lines in the live chain and in the file are identical, in order, and
-# both come before the final REJECT; the file still parses.
+if [ "$DRY_RUN" = 1 ] && [ "$pending" = 1 ]; then
+  say "proof skipped: changes pending (run without --dry-run)"
+  exit 0
+fi
+
+if [ "$DRY_RUN" != 1 ] && ! cmp -s "$cand" "$FILE"; then
+  iptables-restore --test < "$cand" || { say "ERROR: staged rules.v4 does not parse; $FILE left unchanged"; exit 1; }
+  bak="$FILE.bak-loft-$(date -u +%Y%m%dT%H%M%SZ)"
+  cp -p "$FILE" "$bak"; say "file: backup $bak"
+  cat "$cand" > "$FILE"   # in place: keeps owner and mode
+  if ! iptables-restore --test < "$FILE"; then
+    cat "$bak" > "$FILE"; say "ERROR: written $FILE does not parse; restored $bak"; exit 1
+  fi
+  say "file: installed"
+fi
+
+# Proof (also under --dry-run, read-only): the loft lines in the live chain and in the file
+# are identical, in order, and both come before the final REJECT; the file parses.
 live=$(iptables -S INPUT | grep -F "loft: " || true)
 file=$(grep -F "loft: " "$FILE" || true)
 [ "$live" = "$file" ] || { say "ERROR: live and file loft rules differ"; diff <(echo "$live") <(echo "$file") || true; exit 1; }

@@ -6,6 +6,8 @@
 # DEFAULT unless OCI_CLI_PROFILE says otherwise).
 
 set -euo pipefail
+# A failed $(…) inside a function must stop the script, not read as an empty answer.
+shopt -s inherit_errexit
 
 # --- names (the only "configuration"; see infra/oci/README.md) -------------------------
 LOFT_OCI_PROD_COMPARTMENT=${LOFT_OCI_PROD_COMPARTMENT:-prod}
@@ -66,6 +68,28 @@ OCI_BIN=${OCI_BIN:-$(command -v oci || true)}
 command -v jq >/dev/null || die "jq is required"
 ocx() { "$OCI_BIN" "$@"; }
 
+# ocq: a read where "not found" is an answer, not an error. Success → its output;
+# 404 / NotAuthorizedOrNotFound (OCI hides missing permission as 404) → empty output;
+# anything else (auth, network, throttling, bad arguments) → print the error and fail, so a
+# broken call never reads as "missing → create".
+ocq() {
+  local out rc=0 errf
+  errf=$(mktemp)
+  out=$(ocx "$@" 2>"$errf") || rc=$?
+  if [ "$rc" = 0 ]; then
+    rm -f "$errf"
+    [ -z "$out" ] || printf '%s\n' "$out"
+    return 0
+  fi
+  if grep -qE '"status": 404|NotAuthorizedOrNotFound' "$errf"; then
+    rm -f "$errf"
+    return 0
+  fi
+  cat "$errf" >&2
+  rm -f "$errf"
+  die "OCI call failed (rc=$rc): oci $*"
+}
+
 # run: execute a mutating command, or only print it under --dry-run.
 run() {
   if [ "$DRY_RUN" = 1 ]; then
@@ -83,17 +107,18 @@ tenancy_id() {
 
 compartment_id() {
   local name=$1 id
-  id=$(ocx iam compartment list --all --lifecycle-state ACTIVE --name "$name" \
-    --query 'data[0].id' --raw-output 2>/dev/null || true)
+  id=$(ocq iam compartment list --all --lifecycle-state ACTIVE --name "$name" \
+    --query 'data[0].id' --raw-output)
   if [ -z "$id" ] || [ "$id" = null ]; then die "compartment '$name' not found"; fi
   printf '%s\n' "$id"
 }
 
 instance_id() {
-  local id
-  id=$(ocx compute instance list -c "$(compartment_id "$LOFT_OCI_PROD_COMPARTMENT")" \
+  local comp id
+  comp=$(compartment_id "$LOFT_OCI_PROD_COMPARTMENT")
+  id=$(ocq compute instance list -c "$comp" \
     --display-name "$LOFT_OCI_INSTANCE" --lifecycle-state RUNNING \
-    --query 'data[0].id' --raw-output 2>/dev/null || true)
+    --query 'data[0].id' --raw-output)
   if [ -z "$id" ] || [ "$id" = null ]; then die "running instance '$LOFT_OCI_INSTANCE' not found"; fi
   printf '%s\n' "$id"
 }
@@ -118,9 +143,10 @@ primary_private_ip_id() {
 }
 
 nsg_id() {
-  local id
-  id=$(ocx network nsg list -c "$(compartment_id "$LOFT_OCI_SHARED_COMPARTMENT")" --all \
-    --display-name "$LOFT_OCI_NSG" --query 'data[0].id' --raw-output 2>/dev/null || true)
+  local comp id
+  comp=$(compartment_id "$LOFT_OCI_SHARED_COMPARTMENT")
+  id=$(ocq network nsg list -c "$comp" --all \
+    --display-name "$LOFT_OCI_NSG" --query 'data[0].id' --raw-output)
   if [ -z "$id" ] || [ "$id" = null ]; then die "NSG '$LOFT_OCI_NSG' not found"; fi
   printf '%s\n' "$id"
 }
@@ -129,7 +155,7 @@ nsg_id() {
 # Creates the policy, or updates its statements when they differ. Idempotent.
 policy_ensure() {
   local comp=$1 name=$2 desc=$3 statements=$4 existing current
-  existing=$(ocx iam policy list -c "$comp" --all --name "$name" --query 'data[0]' 2>/dev/null || true)
+  existing=$(ocq iam policy list -c "$comp" --all --name "$name" --query 'data[0]')
   if [ -z "$existing" ] || [ "$existing" = null ]; then
     log "policy $name: missing → create"
     run ocx iam policy create -c "$comp" --name "$name" --description "$desc" \
