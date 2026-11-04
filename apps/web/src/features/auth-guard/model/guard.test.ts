@@ -14,11 +14,17 @@ describe("guardRedirect", () => {
     ["guest", "/login", null, "/onboarding", "/onboarding", "/"],
     ["onboarding", "/onboarding", "/login", null, null, "/"],
     ["member", "/ and /settings", "/login", "/onboarding", "/onboarding", null],
+    ["admin", "/admin for a USER", "/login", "/onboarding", "/onboarding", "/"],
   ])("%s (%s)", (access, _label, loggedOut, nickname, avatar, complete) => {
     expect(guardRedirect(access, null)).toBe(loggedOut);
     expect(guardRedirect(access, nicknameStep)).toBe(nickname);
     expect(guardRedirect(access, avatarStep)).toBe(avatar);
     expect(guardRedirect(access, onboarded)).toBe(complete);
+  });
+
+  it("admin lets only an onboarded ADMIN in", () => {
+    expect(guardRedirect("admin", mockViewers.admin())).toBeNull();
+    expect(guardRedirect("admin", { ...mockViewers.admin(), avatar: null, onboarding: "AVATAR" })).toBe("/onboarding");
   });
 
   it("a nickname alone is not onboarded (prod users from M1 land on the avatar step)", () => {

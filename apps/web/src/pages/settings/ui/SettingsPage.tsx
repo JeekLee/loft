@@ -11,6 +11,8 @@ import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { Wordmark } from "@/shared/ui/wordmark";
 
+import { StudioSection } from "./StudioSection";
+
 /** Current `이름#1234`, rename, avatar, logout and account deletion. Behind the member guard. */
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -74,6 +76,12 @@ export function SettingsPage() {
             <p role="status" className="text-sm text-live">
               {avatarSaved ? t("settings.avatar.saved") : null}
             </p>
+          </section>
+          <section aria-labelledby="settings-studio" className="flex flex-col gap-4 p-6">
+            <h2 id="settings-studio" className="text-base font-semibold text-text">
+              {t("settings.studio.heading")}
+            </h2>
+            <StudioSection />
           </section>
           <section aria-labelledby="settings-account" className="flex flex-col gap-4 p-6">
             <h2 id="settings-account" className="text-base font-semibold text-text">

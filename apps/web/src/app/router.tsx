@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 
 import { AuthGuard, type GuardAccess } from "@/features/auth-guard";
+import { AdminPage } from "@/pages/admin";
 import { HomePage } from "@/pages/home";
 import { LoginPage } from "@/pages/login";
 import { OnboardingPage } from "@/pages/onboarding";
@@ -20,6 +21,7 @@ export const routes: RouteObject[] = [
     { path: routePaths.home, element: <HomePage /> },
     { path: routePaths.settings, element: <SettingsPage /> },
   ]),
+  guarded("admin", [{ path: routePaths.admin, element: <AdminPage /> }]),
   { path: "*", element: <Navigate to={routePaths.home} replace /> },
 ];
 

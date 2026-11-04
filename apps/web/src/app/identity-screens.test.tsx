@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import {
   createIdentityMock,
+  createStudioMock,
   type IdentityMockOptions,
   mockErrorResponse,
   mockViewers,
@@ -39,7 +40,8 @@ afterAll(() => server.close());
 
 function renderApp(path: string, options: IdentityMockOptions) {
   const mock = createIdentityMock(options);
-  server.use(...mock.handlers);
+  // Home and settings also read the viewer's studio (M4).
+  server.use(...mock.handlers, ...createStudioMock().handlers);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(

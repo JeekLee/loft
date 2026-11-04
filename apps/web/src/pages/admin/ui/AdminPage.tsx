@@ -1,0 +1,101 @@
+import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { Link } from "react-router";
+
+import { routePaths } from "@/shared/config/routes";
+import { useTranslation } from "@/shared/lib/i18n";
+import { Wordmark } from "@/shared/ui/wordmark";
+
+import { ApplicationsTab } from "./ApplicationsTab";
+import { ReportsTab } from "./ReportsTab";
+import { StudiosTab } from "./StudiosTab";
+
+const TABS = ["applications", "studios", "public", "reports"] as const;
+type Tab = (typeof TABS)[number];
+
+/**
+ * `/admin` (ADMIN only, behind the admin guard): 신청 (approve / reject with a reason), 분양 작업실 (revoke
+ * with a reason), 공개 작업실 (queue management placeholder until M5) and 신고 (M3 reports, placeholder until
+ * the endpoint exists). Tabs follow the WAI-ARIA tabs pattern (arrow keys, Home/End).
+ */
+export function AdminPage() {
+  const { t } = useTranslation();
+  const baseId = useId();
+  const [tab, setTab] = useState<Tab>("applications");
+  const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
+
+  const select = (next: Tab) => {
+    setTab(next);
+    tabRefs.current.get(next)?.focus();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = TABS.indexOf(tab);
+    const target =
+      event.key === "ArrowRight"
+        ? TABS[(index + 1) % TABS.length]
+        : event.key === "ArrowLeft"
+          ? TABS[(index - 1 + TABS.length) % TABS.length]
+          : event.key === "Home"
+            ? TABS[0]
+            : event.key === "End"
+              ? TABS[TABS.length - 1]
+              : undefined;
+    if (target === undefined) return;
+    event.preventDefault();
+    select(target);
+  };
+
+  const tabId = (name: Tab) => `${baseId}-tab-${name}`;
+  const panelId = (name: Tab) => `${baseId}-panel-${name}`;
+
+  return (
+    <div className="flex min-h-full flex-col bg-bg">
+      <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
+        <Wordmark size="compact" as="span" />
+        <Link to={routePaths.home} className="flex min-h-10 items-center text-sm text-text-muted hover:text-text">
+          {t("admin.backHome")}
+        </Link>
+      </header>
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
+        <h1 className="font-pixel text-xl text-text">{t("admin.title")}</h1>
+        <div
+          role="tablist"
+          aria-label={t("admin.tabs.label")}
+          onKeyDown={onKeyDown}
+          className="flex flex-wrap gap-1 border-b border-border"
+        >
+          {TABS.map((name) => {
+            const selected = name === tab;
+            return (
+              <button
+                key={name}
+                ref={(element) => {
+                  if (element) tabRefs.current.set(name, element);
+                  else tabRefs.current.delete(name);
+                }}
+                type="button"
+                role="tab"
+                id={tabId(name)}
+                aria-selected={selected}
+                aria-controls={panelId(name)}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setTab(name)}
+                className={`-mb-px min-h-10 border-b-2 px-4 text-sm transition-colors ${
+                  selected ? "border-primary font-semibold text-text" : "border-transparent text-text-muted hover:text-text"
+                }`}
+              >
+                {t(`admin.tabs.${name}`)}
+              </button>
+            );
+          })}
+        </div>
+        <div role="tabpanel" id={panelId(tab)} aria-labelledby={tabId(tab)} tabIndex={0} className="outline-none">
+          {tab === "applications" ? <ApplicationsTab /> : null}
+          {tab === "studios" ? <StudiosTab /> : null}
+          {tab === "public" ? <p className="text-sm text-text-muted">{t("admin.public.placeholder")}</p> : null}
+          {tab === "reports" ? <ReportsTab /> : null}
+        </div>
+      </main>
+    </div>
+  );
+}

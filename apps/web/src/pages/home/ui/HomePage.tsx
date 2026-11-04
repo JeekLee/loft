@@ -9,6 +9,7 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { Wordmark } from "@/shared/ui/wordmark";
 import { ConnectionIndicator } from "@/widgets/connection-indicator";
 import { PeoplePanel } from "@/widgets/people-panel";
+import { StudioNoticeCards } from "@/widgets/studio-notice";
 import { WorldLayout } from "@/widgets/world-layout";
 import { WorldMap } from "@/widgets/world-map";
 import { WorldNotice } from "@/widgets/world-notice";
@@ -32,6 +33,14 @@ export function HomePage() {
               <div className="hidden sm:block">
                 <ConnectionIndicator />
               </div>
+              {viewer?.role === "ADMIN" ? (
+                <Link
+                  to={routePaths.admin}
+                  className="flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg border border-border px-3 text-sm text-text-muted transition-colors hover:border-primary hover:text-text"
+                >
+                  {t("home.openAdmin")}
+                </Link>
+              ) : null}
               {isOnboarded(viewer) ? (
                 <Link
                   to={routePaths.settings}
@@ -45,7 +54,12 @@ export function HomePage() {
           </>
         }
         map={<WorldMap />}
-        overlay={<WorldNotice />}
+        overlay={
+          <div className="flex flex-col items-center gap-2">
+            <StudioNoticeCards />
+            <WorldNotice />
+          </div>
+        }
         controls={
           <>
             <EmoteBar />

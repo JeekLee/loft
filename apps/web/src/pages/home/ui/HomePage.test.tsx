@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { myStudioQueryKey } from "@/entities/studio";
 import { setViewer } from "@/entities/viewer";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { mockViewers, worldMessages } from "@/shared/api/mocks";
@@ -20,6 +21,7 @@ const page = (name: string) => <p>{name}</p>;
 function renderHome() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   setViewer(queryClient, mockViewers.onboarded({ name: "루나", tag: "0427" }));
+  queryClient.setQueryData(myStudioQueryKey, { studio: null, application: null, notices: [] });
   const router = createMemoryRouter(
     [
       { path: "/", element: <HomePage /> },
