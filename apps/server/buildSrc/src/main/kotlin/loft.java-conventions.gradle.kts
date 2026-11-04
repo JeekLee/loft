@@ -54,6 +54,9 @@ tasks.withType<JavaCompile>().configureEach {
     options.errorprone {
         check("NullAway", CheckSeverity.ERROR)
         option("NullAway:AnnotatedPackages", "dev.jeeklee.loft")
+        // Generated protobuf classes (dev.jeeklee.loft.protocol.v1) carry no nullness annotations;
+        // treat them as unannotated instead of trusting their returns as @NonNull-checked code.
+        option("NullAway:UnannotatedSubPackages", "dev.jeeklee.loft.protocol")
         // Tests use mocks and partially-built fixtures; NullAway guards production code only.
         if (name.contains("Test")) {
             check("NullAway", CheckSeverity.OFF)
