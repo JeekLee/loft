@@ -261,8 +261,12 @@ type Handlers = { [K in BodyCase]: (value: Extract<Body, { case: K }>["value"], 
 const scopeKeyOf = (floorId: string | undefined, studio: WorldStudio | null) =>
   studio ? `studio:${studio.studioId}` : floorId === undefined ? undefined : `floor:${floorId}`;
 
+/** The place the state is in: `floor:<id>` or `studio:<id>` (a room keeps its door's floor id), undefined before a Snapshot. */
+export const currentScopeKey = (s: Pick<WorldState, "floor" | "studio">): string | undefined =>
+  scopeKeyOf(s.floor?.floorId, s.studio);
+
 /** Whether an envelope scope is the current floor (no studio) or the current room (studio id, no floor). */
-const inCurrentScope = (scope: Scope | undefined, s: Pick<WorldState, "worldId" | "floor" | "studio">): boolean => {
+export const inCurrentScope = (scope: Scope | undefined, s: Pick<WorldState, "worldId" | "floor" | "studio">): boolean => {
   if (scope?.worldId !== s.worldId || s.floor === null) return false;
   if (s.studio) return scope.studioId === s.studio.studioId && scope.floorId === "";
   return scope.floorId === s.floor.floorId && scope.studioId === "";

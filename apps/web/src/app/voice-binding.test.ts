@@ -95,6 +95,70 @@ describe("bindVoiceSession", () => {
     expect(recordClientEvent).toHaveBeenCalledWith("voice_audible_set_out_of_scope", expect.anything());
   });
 
+  describe("inside a studio (M4 room scope, I1)", () => {
+    const studio = { studioId: "s-secret", name: "비밀 작업실", floorId: "2", slot: 2 };
+    const roomSet = (version = 7) => m.audibleSet(version, ["u3"], { studioId: "s-secret", sameRoom: ["u3"] });
+    const enter = (deliver: (message: ServerMessage) => void) =>
+      deliver(
+        m.studioEntered({
+          studio,
+          floorId: "2",
+          seq: 3,
+          selfUserId: "u1",
+          presences: [{ userId: "u1" }, { userId: "u3" }],
+        }),
+      );
+    const exit = (deliver: (message: ServerMessage) => void) =>
+      deliver(m.studioExited("s-secret", { floorId: "2", seq: 8, selfUserId: "u1", presences: [{ userId: "u1" }] }));
+    /** Joined on floor 2, where the studio's door is. */
+    const onFloor2 = () => {
+      const ctx = setup();
+      ctx.world.connected(() => {});
+      ctx.deliver(m.snapshot({ floorId: "2", seq: 5, selfUserId: "u1", presences: [{ userId: "u1" }] }));
+      return ctx;
+    };
+
+    it("applies a room-scoped audible set inside the studio", () => {
+      const { voice, deliver } = onFloor2();
+      enter(deliver);
+      deliver(roomSet());
+      expect(voice.receiveAudibleSet).toHaveBeenCalledTimes(1);
+      expect(voice.receiveAudibleSet.mock.calls[0]?.[0].sameRoomParticipantIds).toEqual(["u3"]);
+    });
+
+    it("drops the door floor's set inside the studio, and the room's set in the corridor", () => {
+      const { voice, deliver } = onFloor2();
+      deliver(roomSet());
+      expect(voice.receiveAudibleSet).not.toHaveBeenCalled();
+      enter(deliver);
+      deliver(m.audibleSet(8, ["u2"], { floorId: "2" }));
+      expect(voice.receiveAudibleSet).not.toHaveBeenCalled();
+      deliver(m.audibleSet(9, ["u3"], { studioId: "other" }));
+      expect(voice.receiveAudibleSet).not.toHaveBeenCalled();
+      exit(deliver);
+      deliver(roomSet(10));
+      expect(voice.receiveAudibleSet).not.toHaveBeenCalled();
+      deliver(m.audibleSet(11, ["u2"], { floorId: "2" }));
+      expect(voice.receiveAudibleSet).toHaveBeenCalledTimes(1);
+    });
+
+    it("resets voice when entering and leaving the studio (the door's floor id does not change)", () => {
+      const { voice, deliver } = onFloor2();
+      enter(deliver);
+      expect(voice.floorChanged).toHaveBeenCalledTimes(1);
+      exit(deliver);
+      expect(voice.floorChanged).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not reset voice on a resync inside the same room", () => {
+      const { voice, deliver } = onFloor2();
+      enter(deliver);
+      deliver(m.joined({ seq: 9, studioId: "s-secret" }, { userId: "u4" }));
+      deliver(m.snapshot({ studio, floorId: "2", seq: 20, selfUserId: "u1", presences: [{ userId: "u1" }] }));
+      expect(voice.floorChanged).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("leaves when the join is refused and when unbound (logout, delete, 4409, unmount)", () => {
     const { world, voice, deliver, unbind, handlers } = setup();
     world.connected(() => {});
