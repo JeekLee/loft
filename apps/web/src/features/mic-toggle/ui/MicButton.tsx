@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { useMicState, useParticipantMic, useVoice, useVoiceStatus } from "@/entities/voice";
 import { useWorldState } from "@/entities/world";
@@ -23,7 +23,8 @@ const tone: Record<MicButtonKind, string> = {
  * The mic toggle next to the emote bar (plan defaults, ruling R9): off on entry, a press (or `M` outside a text
  * field) turns it on — the browser asks for the permission the first time — and off again. No push-to-talk.
  * A refusal crosses the button out and shows the address-bar guidance as a toast and as the tooltip; listening
- * keeps working. While I speak the button gets the `live` ring. Renders nothing without a voice session.
+ * keeps working. The state is the `title` (also the accessible description; not repeated in `aria-describedby`,
+ * review V7 M8). While I speak the button gets the `live` ring. Renders nothing without a voice session.
  */
 export function MicButton() {
   const voice = useVoice();
@@ -38,7 +39,6 @@ function MicToggle({ voice }: { voice: NonNullable<ReturnType<typeof useVoice>> 
   const selfUserId = useWorldState((s) => s.selfUserId);
   const self = useParticipantMic(selfUserId ?? "");
   const view = micButtonView(status, mic, self);
-  const hintId = useId();
 
   const toggle = async () => {
     if (view.inert) return;
@@ -72,7 +72,6 @@ function MicToggle({ voice }: { voice: NonNullable<ReturnType<typeof useVoice>> 
         aria-pressed={view.pressed}
         aria-disabled={view.inert || undefined}
         aria-busy={view.kind === "pending" || undefined}
-        aria-describedby={hintId}
         aria-keyshortcuts="M"
         title={hint}
         data-state={view.kind}
@@ -82,9 +81,6 @@ function MicToggle({ voice }: { voice: NonNullable<ReturnType<typeof useVoice>> 
         <MicIcon crossed={view.crossed || view.kind === "off"} />
         <span className="sr-only">{t("voice.mic.label")}</span>
       </button>
-      <span id={hintId} className="sr-only">
-        {hint}
-      </span>
     </div>
   );
 }

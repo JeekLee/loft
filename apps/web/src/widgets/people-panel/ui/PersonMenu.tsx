@@ -1,9 +1,9 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { moderationErrorKey, useBlockUser, useIsBlocked, useUnblockUser } from "@/entities/block";
 import { useIsMuted, useVoice } from "@/entities/voice";
 import { useWorld, type WorldPerson } from "@/entities/world";
-import { ReportDialog } from "@/features/report-user";
+import { openReport } from "@/features/report-user";
 import { useTranslation } from "@/shared/lib/i18n";
 import { showToast } from "@/shared/ui/toast";
 
@@ -13,7 +13,7 @@ type Action = "mute" | "unmute" | "block" | "unblock" | "report";
  * A row's `⋯` menu (plan default): 음소거 / 음소거 해제 (this browser only), 차단 / 차단 해제 (server, mutual) and
  * 신고. A menu button (WAI-ARIA menu pattern): Enter, Space or ArrowDown opens it on the first item, ArrowUp on
  * the last; arrows, Home and End move; Escape or Tab closes it; a click outside closes it. Focus goes back to
- * the button after an action (the report dialog returns it there too).
+ * the button after an action (the report dialog, mounted once by the home page, returns it there too).
  */
 export function PersonMenu({ person }: { person: WorldPerson }) {
   const { t } = useTranslation();
@@ -24,14 +24,29 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
   const block = useBlockUser(world.now);
   const unblock = useUnblockUser();
   const [open, setOpen] = useState(false);
-  const [reporting, setReporting] = useState(false);
   const menuId = useId();
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const items = useRef<(HTMLButtonElement | null)[]>([]);
   const firstFocus = useRef<"first" | "last">("first");
+  const menu = useRef<HTMLUListElement>(null);
+  /** Opens upward when there is no room below inside the scrolling list (review V7 M4: the last rows). */
+  const [dropUp, setDropUp] = useState(false);
 
   const actions: Action[] = [...(voice ? [muted ? "unmute" : "mute"] as const : []), blocked ? "unblock" : "block", "report"];
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setDropUp(false);
+      return;
+    }
+    const el = menu.current;
+    if (!el || !trigger.current) return;
+    const bounds = scrollBounds(el);
+    const below = el.getBoundingClientRect();
+    const above = trigger.current.getBoundingClientRect().top - below.height;
+    setDropUp(below.bottom > bounds.bottom && above >= bounds.top);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -55,7 +70,8 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
     if (action === "mute" || action === "unmute") voice?.setMuted(person.userId, action === "mute");
     else if (action === "block") block.mutate({ userId: person.userId, name: person.name, tag: person.tag }, { onError });
     else if (action === "unblock") unblock.mutate(person.userId, { onError });
-    else setReporting(true);
+    // The dialog lives outside this row (`ReportDialogHost`): it stays if the person leaves meanwhile.
+    else openReport({ userId: person.userId, name: person.name });
   };
 
   const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -120,11 +136,12 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
       </button>
       {open ? (
         <ul
+          ref={menu}
           id={menuId}
           role="menu"
           aria-label={t("world.people.menu.label", { name: person.name })}
           onKeyDown={onMenuKeyDown}
-          className="absolute right-0 top-full z-10 mt-1 flex min-w-32 flex-col rounded-lg border border-border bg-surface-raised p-1 shadow-lg"
+          className={`absolute right-0 z-10 flex ${dropUp ? "bottom-full mb-1" : "top-full mt-1"} min-w-32 flex-col rounded-lg border border-border bg-surface-raised p-1 shadow-lg`}
         >
           {actions.map((action, i) => (
             <li key={action} role="none">
@@ -146,7 +163,18 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
           ))}
         </ul>
       ) : null}
-      {reporting ? <ReportDialog target={{ userId: person.userId, name: person.name }} onClose={() => setReporting(false)} /> : null}
     </div>
   );
+}
+
+/** The visible box the menu must fit in: the nearest scrolling ancestor, else the window. */
+function scrollBounds(el: HTMLElement): { top: number; bottom: number } {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY;
+    if (overflow === "auto" || overflow === "scroll") {
+      const rect = node.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom };
+    }
+  }
+  return { top: 0, bottom: window.innerHeight };
 }

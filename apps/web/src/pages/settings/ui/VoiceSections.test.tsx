@@ -88,6 +88,13 @@ describe("settings 마이크", () => {
     expect(voice.selectInputDevice).toHaveBeenLastCalledWith(null);
   });
 
+  it("a failed switch is said inline", async () => {
+    const voice = renderMic({ inputDevices: [{ deviceId: "usb", label: "USB 마이크" }] });
+    voice.selectInputDevice.mockRejectedValueOnce(new Error("busy"));
+    await act(async () => fireEvent.change(screen.getByRole("combobox", { name: t("settings.mic.device") }), { target: { value: "usb" } }));
+    expect(screen.getByRole("alert").textContent).toBe(t("settings.mic.switchFailed"));
+  });
+
   it("a refused permission says how to allow it", () => {
     renderMic({ mic: "denied" });
     expect(screen.getByRole("alert").textContent).toBe(t("settings.mic.denied"));

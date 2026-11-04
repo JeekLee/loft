@@ -5,6 +5,7 @@ import { BubbleInput } from "@/features/bubble-input";
 import { ElevatorDialog } from "@/features/elevator";
 import { EmoteBar } from "@/features/emote-bar";
 import { MicButton, StartAudioPill } from "@/features/mic-toggle";
+import { ReportDialogHost } from "@/features/report-user";
 import { StudioPasswordDialog } from "@/features/studio-entry";
 import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
@@ -84,7 +85,12 @@ export function HomePage() {
       />
       <ElevatorDialog />
       {features.studios ? <StudioPasswordDialog /> : null}
-      {features.voice ? <Toaster /> : null}
+      {features.voice ? (
+        <>
+          <ReportDialogHost />
+          <Toaster />
+        </>
+      ) : null}
     </>
   );
 }

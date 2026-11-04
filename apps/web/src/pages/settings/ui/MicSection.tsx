@@ -15,6 +15,7 @@ export function MicSection() {
   const { devices, selectedId } = useInputDevices();
   const mic = useMicState();
   const [asking, setAsking] = useState(false);
+  const [switchFailed, setSwitchFailed] = useState(false);
   const selectId = useId();
   const hintId = useId();
 
@@ -47,7 +48,11 @@ export function MicSection() {
         id={selectId}
         value={selectedId ?? ""}
         aria-describedby={granted ? undefined : hintId}
-        onChange={(event) => void voice.selectInputDevice(event.target.value === "" ? null : event.target.value)}
+        onChange={(event) => {
+          setSwitchFailed(false);
+          // A live mic switches at once; a failure (device gone, busy) is said here, not lost (review V7 M6).
+          voice.selectInputDevice(event.target.value === "" ? null : event.target.value).catch(() => setSwitchFailed(true));
+        }}
         className="min-h-10 w-full rounded-lg border border-border bg-bg px-3 text-sm text-text focus:border-primary focus:outline-none"
       >
         <option value="">{t("settings.mic.default")}</option>
@@ -57,6 +62,11 @@ export function MicSection() {
           </option>
         ))}
       </select>
+      {switchFailed ? (
+        <p role="alert" className="text-sm text-danger">
+          {t("settings.mic.switchFailed")}
+        </p>
+      ) : null}
       {mic === "denied" ? (
         <p role="alert" className="text-sm text-danger">
           {t("settings.mic.denied")}

@@ -43,6 +43,8 @@ export function WorldLayout({ header, map, controls, overlay, panel }: WorldLayo
 
   const onDrawerKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape") return;
+    // React bubbles portal events through the React tree: a dialog opened from the drawer closes itself.
+    if (!event.currentTarget.contains(event.target as Node)) return;
     event.stopPropagation();
     closeDrawer();
   };

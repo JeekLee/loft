@@ -52,6 +52,17 @@ describe("isMicShortcut", () => {
     expect(press(document.body, { shiftKey: true })).toBe(false);
     expect(press(document.body, { repeat: true })).toBe(false);
     expect(press(document.body, { code: "KeyN" })).toBe(false);
+    const select = document.body.appendChild(document.createElement("select"));
+    expect(press(select)).toBe(false);
+    const editable = document.body.appendChild(document.createElement("div"));
+    editable.setAttribute("contenteditable", "true");
+    const inner = editable.appendChild(document.createElement("span"));
+    expect(press(inner)).toBe(false);
+    const menu = document.body.appendChild(document.createElement("ul"));
+    menu.setAttribute("role", "menu");
+    const menuItem = menu.appendChild(document.createElement("button"));
+    expect(press(menuItem)).toBe(false);
+    expect(press(document.body)).toBe(true);
     const dialog = document.body.appendChild(document.createElement("div"));
     dialog.setAttribute("aria-modal", "true");
     expect(press(document.body)).toBe(false);

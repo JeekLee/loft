@@ -1,5 +1,5 @@
 import { useIsBlocked } from "@/entities/block";
-import { type ParticipantMic, useParticipantMic } from "@/entities/voice";
+import { type ParticipantMic, useIsMuted, useParticipantMic } from "@/entities/voice";
 import { MicIcon } from "@/features/mic-toggle";
 import { useTranslation } from "@/shared/lib/i18n";
 
@@ -32,5 +32,18 @@ export function BlockedBadge({ userId }: { userId: string }) {
   if (!useIsBlocked(userId)) return null;
   return (
     <span className="shrink-0 rounded border border-danger px-1.5 py-0.5 text-xs text-danger">{t("world.people.blocked")}</span>
+  );
+}
+
+/** A person I muted in this browser (ruling R22): a small crossed speaker, so the local mute is not invisible. */
+export function MutedMark({ userId }: { userId: string }) {
+  const { t } = useTranslation();
+  if (!useIsMuted(userId)) return null;
+  return (
+    <span role="img" aria-label={t("world.people.muted")} title={t("world.people.muted")} className="flex size-6 shrink-0 items-center justify-center text-text-muted">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true" className="size-4">
+        <path d="M4 9v6h4l5 4V5L8 9H4zM16 9l5 6M21 9l-5 6" />
+      </svg>
+    </span>
   );
 }
