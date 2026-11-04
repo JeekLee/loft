@@ -946,4 +946,17 @@ describe("voice session: debug view (window.__loftVoice)", () => {
     expect(view.rms("b")).toBeNull();
     expect(view.rmsAll()).toEqual({ a: 0.5 });
   });
+  it("hands the hostile-client levers to the room's debug port (e2e only) and tolerates a room without one", async () => {
+    const { voice, joined } = setup();
+    const room = await joined();
+    const view = voice.debugView();
+    expect(() => view.forceSubscribe("a")).not.toThrow();
+    expect(view.publicationStatus("a")).toBeNull();
+    const forceSubscribe = vi.fn();
+    const status = { subscription: "unsubscribed", permission: "not_allowed" };
+    Object.assign(room, { debug: { forceSubscribe, publicationStatus: vi.fn(() => status) } });
+    view.forceSubscribe("a");
+    expect(forceSubscribe).toHaveBeenCalledWith("a");
+    expect(view.publicationStatus("a")).toEqual(status);
+  });
 });
