@@ -329,6 +329,8 @@ export function createWorld(options: WorldOptions): World {
 
   const handlers: Handlers = {
     pong: () => {},
+    // Direct, per-listener voice state (M3): the voice feature consumes it, the world store does not.
+    voiceAudibleSet: () => {},
     error: (error) => {
       const s = getState();
       if (s.status === "joining" && isJoinRejection(error.code)) setState({ status: "rejected" });

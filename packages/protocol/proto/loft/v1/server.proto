@@ -4,6 +4,7 @@ package loft.v1;
 
 import "loft/v1/common.proto";
 import "loft/v1/studio.proto";
+import "loft/v1/voice.proto";
 import "loft/v1/world.proto";
 
 option java_multiple_files = true;
@@ -11,8 +12,8 @@ option java_package = "com.jeeklee.loft.protocol.v1";
 
 // Server → client envelope. One binary WebSocket frame = one ServerMessage.
 //
-// Sequencing (ADR-0004): `seq = 0` marks a direct reply to one connection (Pong, Error, Snapshot,
-// FloorChanged, FloorList, PositionCorrection) and is excluded from gap checks. Broadcast events have
+// Sequencing (ADR-0004): `seq = 0` marks a direct message to one connection (Pong, Error, Snapshot,
+// FloorChanged, FloorList, PositionCorrection, VoiceAudibleSet) and is excluded from gap checks. Broadcast events have
 // `seq >= 1`, monotonic per scope; floor-scoped events count per floor (scope.floor_id). After a
 // Snapshot/FloorChanged the client applies only events with `seq > Snapshot.seq` of that floor and asks
 // for a new Snapshot (RequestSnapshot) on a gap or reversal.
@@ -47,6 +48,8 @@ message ServerMessage {
     SitState sit_state = 20;
     FloorList floor_list = 21;
     PositionCorrection position_correction = 22;
+    // 40–59: M3 voice (voice.proto). Direct, per-listener, full state; always seq 0.
+    VoiceAudibleSet voice_audible_set = 40;
     // M4 studios (60–89). Seq rules on each message.
     StudioEntered studio_entered = 60;
     StudioExited studio_exited = 61;

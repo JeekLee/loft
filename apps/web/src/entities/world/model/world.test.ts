@@ -1,4 +1,4 @@
-import { type ClientMessage, EmoteKind, Facing, PresenceLeftReason } from "@loft/protocol";
+import { type ClientMessage, create, EmoteKind, Facing, PresenceLeftReason, ServerMessageSchema } from "@loft/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { worldMessages as m } from "@/shared/api/mocks";
@@ -160,6 +160,20 @@ describe("seq", () => {
     world.receive(m.correction(10, 20));
     world.receive(m.joined({ seq: 6 }, { userId: "u3" }));
     expect(state().seq).toBe(6n);
+    expect(cases()).toEqual(["joinWorld"]);
+  });
+
+  it("leaves a VoiceAudibleSet (seq 0, owned by the voice feature) to others", () => {
+    const { world, state, cases } = joined(5);
+    const before = state();
+    world.receive(
+      create(ServerMessageSchema, {
+        seq: 0n,
+        scope: { worldId: "loft", floorId: "1" },
+        body: { case: "voiceAudibleSet", value: { version: 1n, audibleParticipantIds: ["u2"] } },
+      }),
+    );
+    expect(state()).toBe(before);
     expect(cases()).toEqual(["joinWorld"]);
   });
 
