@@ -12,6 +12,14 @@ def test_names_and_colors_are_unique():
     assert len(colors) == len(set(colors))
 
 
+def test_no_near_duplicate_colors():
+    swatches = palette.PALETTE
+    for i, a in enumerate(swatches):
+        for b in swatches[i + 1 :]:
+            dist = sum((x - y) ** 2 for x, y in zip(a.rgb, b.rgb, strict=True)) ** 0.5
+            assert dist >= palette.MIN_DISTANCE, (a.name, b.name, dist)
+
+
 def test_names_are_upper_snake():
     for s in palette.PALETTE:
         assert s.name.replace("_", "").isalnum() and s.name.upper() == s.name

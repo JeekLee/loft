@@ -47,7 +47,7 @@ class Canvas:
     # -- construction -------------------------------------------------------
     @classmethod
     def from_image(cls, image: Image.Image, *, grid: bool = True) -> Canvas:
-        im = image.convert("RGBA")
+        im = palette.normalized(image)
         palette.check_image(im)
         c = cls(im.width, im.height, grid=grid)
         c._im = im.copy()

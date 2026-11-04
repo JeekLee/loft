@@ -10,7 +10,8 @@ Rules:
 - Order is stable. Append new colors at the end of the group they belong to
   (or a new group); never rename or reorder existing ones.
 - Ramps run dark to light: ``WOOD_1`` is the darkest wood.
-- Names are unique and so are RGB values (``name_of`` must be unambiguous).
+- Names are unique and so are RGB values (``name_of`` must be unambiguous);
+  no two colors are closer than ``MIN_DISTANCE`` (reuse the existing one).
   A ramp may reuse a color from another group (e.g. the pink outfit uses the
   brand ``PINK``) instead of adding a near-duplicate.
 """
@@ -50,22 +51,21 @@ _GROUPS: tuple[tuple[str, tuple[tuple[str, RGB], ...]], ...] = (
     (
         "neutral",
         (
-            ("GREY_1", (24, 22, 28)),
-            ("GREY_2", (30, 29, 34)),  # electronics black
-            ("GREY_3", (40, 36, 44)),
-            ("GREY_4", (46, 44, 51)),
-            ("GREY_5", (58, 58, 66)),
-            ("GREY_6", (70, 70, 80)),
-            ("GREY_7", (90, 90, 100)),
-            ("GREY_8", (112, 108, 120)),
-            ("GREY_9", (132, 130, 140)),  # studio wall
-            ("GREY_10", (150, 150, 160)),  # metal
-            ("GREY_11", (170, 170, 180)),
-            ("GREY_12", (190, 190, 200)),
-            ("GREY_13", (206, 206, 214)),
-            ("GREY_14", (220, 220, 226)),
-            ("GREY_15", (236, 236, 240)),
-            ("GREY_16", (250, 250, 250)),
+            ("GREY_1", (30, 29, 34)),  # electronics black
+            ("GREY_2", (40, 36, 44)),
+            ("GREY_3", (46, 44, 51)),
+            ("GREY_4", (58, 58, 66)),
+            ("GREY_5", (70, 70, 80)),
+            ("GREY_6", (90, 90, 100)),
+            ("GREY_7", (112, 108, 120)),
+            ("GREY_8", (132, 130, 140)),  # studio wall
+            ("GREY_9", (150, 150, 160)),  # metal
+            ("GREY_10", (170, 170, 180)),
+            ("GREY_11", (190, 190, 200)),
+            ("GREY_12", (206, 206, 214)),
+            ("GREY_13", (220, 220, 226)),
+            ("GREY_14", (236, 236, 240)),
+            ("GREY_15", (250, 250, 250)),
             ("WHITE", (255, 255, 255)),
             ("STUDIO_WALL_LIGHT", (146, 144, 154)),
         ),
@@ -92,7 +92,6 @@ _GROUPS: tuple[tuple[str, tuple[tuple[str, RGB], ...]], ...] = (
             ("WOOD_8", (140, 98, 64)),
             ("WOOD_9", (150, 104, 66)),  # counter top
             ("WOOD_10", (176, 126, 84)),  # counter highlight
-            ("WOOD_11", (196, 148, 100)),
             ("WOOD_PANEL_DARK", (92, 62, 44)),  # baseboard
         ),
     ),
@@ -112,8 +111,6 @@ _GROUPS: tuple[tuple[str, tuple[tuple[str, RGB], ...]], ...] = (
         (
             ("DOORWOOD_1", (84, 64, 56)),  # vacant door
             ("DOORWOOD_2", (96, 74, 64)),
-            ("DOORWOOD_3", (124, 84, 60)),  # occupied/locked door
-            ("DOORWOOD_4", (140, 96, 70)),
             ("DOOR_FRAME", (60, 44, 70)),
         ),
     ),
@@ -142,12 +139,9 @@ _GROUPS: tuple[tuple[str, tuple[tuple[str, RGB], ...]], ...] = (
             ("WALL_CREAM_3", (178, 156, 140)),
             ("CEILING_BAND", (88, 82, 92)),
             ("WALL_PLUM_1", (70, 62, 92)),
-            ("WALL_PLUM_2", (80, 72, 104)),
-            ("WALL_PLUM_3", (92, 74, 102)),
-            ("WALL_PLUM_4", (104, 84, 116)),
-            ("ACOUSTIC_1", (52, 46, 66)),
-            ("ACOUSTIC_2", (70, 62, 88)),
-            ("ACOUSTIC_3", (96, 70, 120)),
+            ("WALL_PLUM_2", (92, 74, 102)),
+            ("WALL_PLUM_3", (104, 84, 116)),
+            ("ACOUSTIC_1", (96, 70, 120)),
         ),
     ),
     (
@@ -214,7 +208,6 @@ _GROUPS: tuple[tuple[str, tuple[tuple[str, RGB], ...]], ...] = (
             ("SUNBURST_3", (240, 176, 64)),
             ("GRILLE_1", (96, 82, 68)),  # amp grille
             ("GRILLE_2", (120, 104, 86)),
-            ("CORK", (196, 150, 96)),  # notice board
         ),
     ),
     (
@@ -249,7 +242,6 @@ _GROUPS: tuple[tuple[str, tuple[tuple[str, RGB], ...]], ...] = (
             ("HAIR_PLUM_SHADE", (55, 39, 69)),
             ("HAIR_PLUM", (74, 52, 92)),
             ("HAIR_PLUM_LIGHT", (106, 78, 130)),
-            ("HAIR_BLACK_LIGHT", (70, 64, 78)),
             ("HAIR_BROWN_SHADE", (90, 54, 30)),
             ("HAIR_BROWN", (120, 72, 40)),
             ("HAIR_BROWN_LIGHT", (150, 90, 50)),
@@ -298,7 +290,6 @@ _GROUPS: tuple[tuple[str, tuple[tuple[str, RGB], ...]], ...] = (
             ("PANTS_SHADE", (46, 52, 76)),
             ("PANTS", (58, 66, 96)),
             ("DENIM", (70, 100, 160)),  # overalls
-            ("SHOE", (34, 32, 42)),
         ),
     ),
 )
@@ -315,6 +306,9 @@ _BY_NAME: dict[str, RGB] = {s.name: s.rgb for s in PALETTE}
 _BY_RGB: dict[RGB, str] = {s.rgb: s.name for s in PALETTE}
 if len(_BY_NAME) != len(PALETTE) or len(_BY_RGB) != len(PALETTE):  # pragma: no cover
     raise PaletteError("palette names and colors must be unique")
+
+
+MIN_DISTANCE = 6.0  # Euclidean RGB distance between any two palette colors
 
 
 class Ramp(NamedTuple):
@@ -336,7 +330,7 @@ SKIN_TONES: tuple[Ramp, ...] = (
 )
 HAIR_COLORS: Mapping[str, Ramp] = {
     "plum": Ramp("HAIR_PLUM_SHADE", "HAIR_PLUM", "HAIR_PLUM_LIGHT"),
-    "black": Ramp("GREY_1", "GREY_3", "HAIR_BLACK_LIGHT"),
+    "black": Ramp("GREY_1", "GREY_2", "GREY_5"),
     "brown": Ramp("HAIR_BROWN_SHADE", "HAIR_BROWN", "HAIR_BROWN_LIGHT"),
     "blonde": Ramp("HAIR_BLONDE_SHADE", "HAIR_BLONDE", "HAIR_BLONDE_LIGHT"),
     "rose": Ramp("HAIR_ROSE_SHADE", "HAIR_ROSE", "HAIR_ROSE_LIGHT"),
@@ -350,7 +344,7 @@ OUTFIT_COLORS: Mapping[str, Ramp] = {
     "green": Ramp("OUTFIT_GREEN_SHADE", "OUTFIT_GREEN", "OUTFIT_GREEN_LIGHT"),
     "violet": Ramp("OUTFIT_VIOLET_SHADE", "VIOLET", "OUTFIT_VIOLET_LIGHT"),
     "cream": Ramp("OUTFIT_CREAM_SHADE", "OUTFIT_CREAM", "PAPER_WARM"),
-    "charcoal": Ramp("GREY_4", "OUTFIT_CHARCOAL", "OUTFIT_CHARCOAL_LIGHT"),
+    "charcoal": Ramp("GREY_3", "OUTFIT_CHARCOAL", "OUTFIT_CHARCOAL_LIGHT"),
     "pink": Ramp("OUTFIT_PINK_SHADE", "PINK", "OUTFIT_PINK_LIGHT"),
     "mustard": Ramp("OUTFIT_MUSTARD_SHADE", "OUTFIT_MUSTARD", "OUTFIT_MUSTARD_LIGHT"),
 }
@@ -394,6 +388,15 @@ def pixels(image: Image.Image) -> list[RGBA]:
     data = (image if image.mode == "RGBA" else image.convert("RGBA")).tobytes()
     it = iter(data)
     return list(zip(it, it, it, it, strict=True))
+
+
+def normalized(image: Image.Image) -> Image.Image:
+    """RGBA copy with every fully transparent pixel set to (0, 0, 0, 0), so
+    hidden RGB under alpha 0 never changes output bytes."""
+    im = image.convert("RGBA")
+    clear = (0, 0, 0, 0)
+    im.putdata([px if px[3] else clear for px in pixels(im)])
+    return im
 
 
 def check_image(image: Image.Image) -> None:

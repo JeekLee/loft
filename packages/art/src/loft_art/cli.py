@@ -2,6 +2,7 @@
 
     loft-art build            write every generator output into the repo
     loft-art build --check    write nothing; exit 1 on missing/different/stale
+                              or renumbered tilesets
 
 Add new subcommands in ``_parser`` + ``main`` (A5: ``validate-maps``).
 """
@@ -27,6 +28,12 @@ def find_repo_root() -> Path:
     raise SystemExit("loft-art: cannot find the repo root (pnpm-workspace.yaml)")
 
 
+_RENUMBERED = (
+    "loft-art: tile ids reordered/removed in a tileset; maps reference tiles by id, "
+    "so only append new tiles."
+)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="loft-art", description="Loft pixel art pipeline")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -41,16 +48,23 @@ def _cmd_build(args: argparse.Namespace) -> int:
     outputs = collect(discover())
     if args.check:
         report = build_mod.check(root, outputs)
-        for kind in ("missing", "different", "stale"):
+        for kind in ("missing", "different", "stale", "renumbered"):
             for path in getattr(report, kind):
                 print(f"{kind}: {path}")
         if report.ok:
             print(f"loft-art: {len(outputs)} files up to date")
             return 0
+        if report.renumbered:
+            print(_RENUMBERED)
         problems = len(report.missing) + len(report.different) + len(report.stale)
         print(f"loft-art: {problems} files out of date; run `uv run loft-art build`")
         return 1
     report = build_mod.build(root, outputs)
+    if report.renumbered:
+        for path in report.renumbered:
+            print(f"renumbered: {path}")
+        print(_RENUMBERED + " Nothing was written.")
+        return 1
     for path in report.written:
         print(f"wrote: {path}")
     for path in report.removed:

@@ -1,7 +1,8 @@
 """Sheet packing and deterministic file writers.
 
 PNG: palette + alpha validated, grid size checked, rebuilt from raw RGBA bytes
-(so no inherited ``info``), written with fixed options and no ancillary chunks
+(so no inherited ``info``), alpha-0 pixels normalized to (0, 0, 0, 0), written
+with fixed options and no ancillary chunks
 (no time, text, ICC, gamma, pHYs). JSON: sorted keys, indent 2, UTF-8,
 trailing newline.
 """
@@ -55,7 +56,7 @@ def pack_rows(rows: Sequence[Sequence[Canvas]]) -> Canvas:
 
 def png_bytes(source: Canvas | Image.Image, *, grid: bool = True) -> bytes:
     """Deterministic PNG bytes. Raises PaletteError / SizeError."""
-    im = source.image() if isinstance(source, Canvas) else source.convert("RGBA")
+    im = palette.normalized(source.image() if isinstance(source, Canvas) else source)
     palette.check_image(im)
     if grid:
         check_size(*im.size)
