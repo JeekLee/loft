@@ -203,3 +203,45 @@ x 16, and left frames are already mirrored.
   Put it on the seat.
 - `sing` is a standing pose with the hands raised under the chin, as if holding
   the booth mic, and the mouth open.
+
+## Maps (A5)
+
+`maps/*.tmj` are **source files** edited in Tiled (ADR-0007); `build` never
+writes them. Two commands gate them:
+
+```sh
+uv run loft-art validate-maps                 # every maps/*.tmj; exit 1 on any finding
+uv run loft-art render-map ../../maps/hall-1f.tmj /tmp/hall.png --scale 3 [--debug]
+```
+
+`render-map` writes only the given PNG: tile layers, then `props` (rugs, then
+wall-mounted pieces, then the rest y-sorted by bottom edge). Lights are engine
+glow, drawn only as `--debug` markers with collision, spawn, door, seat and the
+other object rectangles.
+
+Map conventions (the validator enforces them; rules live in
+`loft_art/maps/validate.py`, one `@rule` function each):
+
+- 32-px orthogonal maps; tilesets are external `tilesets/<name>.tsj`
+  (`interior` firstgid 1, `fixtures` 33, `lpbar` 56, `studio` 83).
+- Tile layers `floor`, `walls` (and `glass` in the studio); the `props` object
+  layer holds tile objects only, at their sprite size, anchored bottom-left.
+- Every other object layer is named after its object `type`: `spawn`,
+  `collision`, `door`, `elevator`, `board`, `nowPlaying`, `booth`, `seat`,
+  `light`, `floorLabel`, `nameplate`.
+- `collision` rectangles are explicit and complete: they cover every drawn
+  pixel of a colliding wall tile (the glass wall gets an 8-px strip) and the
+  footprint of every colliding prop.
+- Walk model: a cell is blocked when its centre is inside a collision rect; a
+  4-neighbour step is blocked when the segment between the two centres crosses
+  a rect (so a thin wall blocks crossing without blocking its cells).
+- `door` = rectangle over the walkable approach cell(s) in front of the door,
+  `target` ∈ `elevator` | `exit` | `studio:<1-4>` | `public-studio:<1|2>`
+  (`exit` = leave the studio back to where you came from).
+- `seat` = point (or ≤ 1-tile rect) on the furniture cell, `facing`
+  (`up|down|left|right`), optional `group`; it needs a walkable 4-neighbour.
+- `light` = point with `color` (`#AARRGGBB`), `radius` (px, 0 < r ≤ 512) and
+  `intensity` (0 < i ≤ 1).
+- `nameplate` carries `slot` (int, 1–4). Every spawn reaches every door
+  approach and a neighbour of every seat. Per-map requirements and sizes
+  (hall 12×7, floor template 15×7, studio 8×7) are in `REQUIREMENTS`/`SIZES`.
