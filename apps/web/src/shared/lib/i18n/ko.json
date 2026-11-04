@@ -112,7 +112,11 @@
       "closed": "끊김"
     },
     "clockOffset": "시계 오프셋 {{offsetMs}}ms",
-    "clockOffsetUnknown": "시계 오프셋 측정 중"
+    "clockOffsetUnknown": "시계 오프셋 측정 중",
+    "replaced": {
+      "body": "다른 탭에서 다락방이 열려 있어요.",
+      "useHere": "여기서 다시 열기"
+    }
   },
   "world": {
     "map": {

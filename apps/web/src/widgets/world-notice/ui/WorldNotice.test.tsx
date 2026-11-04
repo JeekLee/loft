@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useConnectionStore } from "@/entities/connection";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
@@ -12,6 +13,7 @@ vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
+  useConnectionStore.setState({ replaced: null });
   cleanup();
   vi.useRealTimers();
 });
@@ -75,5 +77,21 @@ describe("WorldNotice", () => {
     expect(screen.getByRole("status").textContent).toContain(t("world.status.joining"));
     act(() => world.disconnected());
     expect(screen.getByRole("status").textContent).toContain(t("world.status.offline"));
+  });
+
+  it("4409: says the world is open in another tab, hides the reconnecting status, and offers to use it here", () => {
+    const world = setup();
+    act(() => world.disconnected());
+    const useHere = vi.fn();
+    act(() => useConnectionStore.setState({ replaced: { useHere } }));
+
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain(t("connection.replaced.body"));
+    expect(screen.queryByText(t("world.status.offline"))).toBeNull();
+    const button = screen.getByRole("button", { name: t("connection.replaced.useHere") });
+    expect(button.className).toMatch(/\bmin-h-10\b/u);
+
+    act(() => button.click());
+    expect(useHere).toHaveBeenCalledTimes(1);
   });
 });

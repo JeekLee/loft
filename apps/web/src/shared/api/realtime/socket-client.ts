@@ -31,10 +31,11 @@ export const REPLACED_CLOSE_CODE = 4409;
 /**
  * Why the server would not (or no longer) serve this socket:
  * - `unauthenticated`: closed with 4401. The client stops reconnecting.
- * - `replaced`: closed with 4409, another tab of the same account took over. The client stops reconnecting.
+ * - `replaced`: closed with 4409, another tab of the same account took over. The client stops reconnecting;
+ *   `resume()` takes the world back to this tab (the server then closes the other tab with 4409).
  * - `handshake_failed`: closed before it ever opened. The browser hides the HTTP status, so this
  *   may be a 401/403 handshake or just the network; the client keeps backing off.
- * Either way the session should be re-checked (`GET /api/me`).
+ * `unauthenticated` and `handshake_failed` mean the session should be re-checked (`GET /api/me`).
  */
 export type SocketRejection = "unauthenticated" | "replaced" | "handshake_failed";
 

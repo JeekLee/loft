@@ -4,4 +4,5 @@ export {
   useClockOffset,
   useConnectionStatus,
   useConnectionStore,
+  useReplacedConnection,
 } from "./model/connection.store";
