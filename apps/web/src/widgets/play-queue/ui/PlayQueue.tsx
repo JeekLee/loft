@@ -1,0 +1,151 @@
+import { useMutation } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
+
+import { canModifyItem, type PlaybackItem, playbackErrorKey, type PlaybackErrorKey, usePlaybackState } from "@/entities/playback";
+import { useViewer } from "@/entities/viewer";
+import { useWorldState } from "@/entities/world";
+import { loadYouTubeApi } from "@/features/playback-player";
+import { QueueAddDialog } from "@/features/queue-add";
+import { queueApi } from "@/shared/api/playback";
+import { useTranslation } from "@/shared/lib/i18n";
+import { formatSongTime } from "@/shared/lib/playback";
+
+type Change = { kind: "move"; itemId: string; index: number } | { kind: "remove"; itemId: string };
+
+const EMPTY: readonly PlaybackItem[] = [];
+
+/**
+ * The 큐 tab inside a studio (plan P8 default): the upcoming songs with title, who added it, length and PERFORM; 위로 /
+ * 아래로 / 삭제 per item only where I have the right (ruling R15: public studio = the adder and admins, allocated =
+ * anyone inside; no drag and drop); "곡 추가 (YouTube 링크 · mp3)" at the bottom. The list is the `PlaybackState`
+ * push (`entities/playback`); a change goes over HTTP and comes back to everyone as the next push.
+ */
+export function PlayQueue() {
+  const { t } = useTranslation();
+  const upcoming = usePlaybackState((s) => s.state?.upcoming ?? EMPTY);
+  const studio = useWorldState((s) => s.studio);
+  const { data: viewer } = useViewer();
+  const [adding, setAdding] = useState(false);
+  const [problem, setProblem] = useState<PlaybackErrorKey | null>(null);
+  const change = useMutation({
+    mutationFn: (c: Change) =>
+      c.kind === "move" ? queueApi.move(studio!.studioId, c.itemId, c.index) : queueApi.remove(studio!.studioId, c.itemId),
+    onMutate: () => setProblem(null),
+    onError: (error) => setProblem(playbackErrorKey(error)),
+  });
+  const move = (itemId: string, index: number) => change.mutate({ kind: "move", itemId, index });
+  const remove = (itemId: string) => change.mutate({ kind: "remove", itemId });
+  if (studio === null) return null;
+  const rights = { userId: viewer?.id ?? null, isAdmin: viewer?.role === "ADMIN" };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {upcoming.length === 0 ? (
+          <p className="p-2 text-sm text-text-muted">{t("playback.queue.empty")}</p>
+        ) : (
+          <ol aria-label={t("playback.queue.listLabel")} className="flex flex-col gap-0.5">
+            {upcoming.map((item, index) => {
+              const allowed = canModifyItem(studio, rights, item);
+              return (
+                <li key={item.itemId} className="flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-surface-raised">
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-sm text-text" title={item.title}>
+                        {item.title}
+                      </span>
+                      {item.perform ? (
+                        <span className="shrink-0 rounded-sm border border-accent px-1.5 text-xs font-semibold text-accent">
+                          {t("playback.perform")}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="truncate text-xs tabular-nums text-text-muted">
+                      {t("playback.queue.meta", { name: item.addedBy.name, duration: formatSongTime(item.durationMs) })}
+                    </span>
+                  </div>
+                  {allowed && index > 0 ? (
+                    <IconButton
+                      label={t("playback.queue.moveUp", { title: item.title })}
+                      disabled={change.isPending}
+                      onClick={() => move(item.itemId, index - 1)}
+                    >
+                      <path d="M5 12l5-5 5 5" />
+                    </IconButton>
+                  ) : null}
+                  {allowed && index < upcoming.length - 1 ? (
+                    <IconButton
+                      label={t("playback.queue.moveDown", { title: item.title })}
+                      disabled={change.isPending}
+                      onClick={() => move(item.itemId, index + 1)}
+                    >
+                      <path d="M5 8l5 5 5-5" />
+                    </IconButton>
+                  ) : null}
+                  {allowed ? (
+                    <IconButton
+                      label={t("playback.queue.remove", { title: item.title })}
+                      disabled={change.isPending}
+                      danger
+                      onClick={() => remove(item.itemId)}
+                    >
+                      <path d="M6 6l8 8M14 6l-8 8" />
+                    </IconButton>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {problem !== null ? (
+          <p role="alert" className="p-2 text-xs text-danger">
+            {t(problem)}
+          </p>
+        ) : null}
+      </div>
+      <div className="border-t border-border p-2">
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="min-h-10 w-full rounded-lg border border-dashed border-border px-3 text-sm text-text hover:border-primary hover:text-primary"
+        >
+          {t("playback.queue.add")}
+        </button>
+      </div>
+      {adding ? (
+        <QueueAddDialog studioId={studio.studioId} onClose={() => setAdding(false)} loadYouTubeApi={loadYouTubeApi} />
+      ) : null}
+    </div>
+  );
+}
+
+function IconButton({
+  label,
+  disabled,
+  danger = false,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled: boolean;
+  danger?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-text-muted disabled:opacity-60 ${
+        danger ? "hover:text-danger" : "hover:text-text"
+      }`}
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {children}
+      </svg>
+    </button>
+  );
+}
