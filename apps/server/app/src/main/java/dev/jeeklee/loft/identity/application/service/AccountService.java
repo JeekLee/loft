@@ -1,0 +1,35 @@
+package dev.jeeklee.loft.identity.application.service;
+
+import dev.jeeklee.loft.identity.application.event.UserDeletedEvent;
+import dev.jeeklee.loft.identity.application.repository.UserRepository;
+import dev.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
+import dev.jeeklee.loft.identity.domain.model.UserId;
+import dev.jeeklee.loft.shared.exception.ExceptionCreator;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Account lifecycle beyond login: deletion. */
+public class AccountService {
+
+    private final UserRepository users;
+    private final ApplicationEventPublisher events;
+
+    public AccountService(UserRepository users, ApplicationEventPublisher events) {
+        this.users = users;
+        this.events = events;
+    }
+
+    /**
+     * Deletes the account, then publishes {@link UserDeletedEvent}.
+     *
+     * @throws dev.jeeklee.loft.shared.exception.NotFoundException {@code IDN-005} for an unknown user
+     */
+    @Transactional
+    public void delete(UserId userId) {
+        if (users.findById(userId).isEmpty()) {
+            throw ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND);
+        }
+        users.delete(userId);
+        events.publishEvent(new UserDeletedEvent(userId));
+    }
+}
