@@ -46,8 +46,8 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
 /**
  * M2 W5: the realtime adapter drives the real world actor over real sockets, with the real maps (hall-1f = floor 1,
  * floor-template = floor 2). A small capacity and a short grace keep the capacity and grace tests fast. Positions are
- * feet pixels on the hall: spawns (112,144) and (144,144), the elevator reachable from (48,112), bar seat 52 at
- * (240,137) reachable from (208,144). Walks go one tile per move, 300 ms apart: the movement budget (R28) holds at
+ * feet pixels on the framed hall (M2b): spawns (144,144) and (176,144), the elevator reachable from (80,112), bar seat
+ * 52 at (272,137) reachable from (240,144). Walks go one tile per move, 300 ms apart: the movement budget (R28) holds at
  * most ~77 px and refills at ~154 px/s.
  */
 @IntegrationTest
