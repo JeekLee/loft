@@ -82,8 +82,17 @@
   | `WLD-009` | 404 | 그 층에 없는 좌석 | `Sit` |
   | `WLD-010` | 400 | 좌석이 1.5타일보다 멀다 | `Sit` |
   | `WLD-011` | 409 | 다른 사람이 앉아 있는 좌석 | `Sit` |
+  | `STU-004` | 429 | 비밀번호 시도 초과(작업실·사용자당 10분에 5번 실패, 메모리 카운터) | `StudioAccessService.checkPassword` 의 `RateLimited` 결과(들어가기 응답은 M4 S4·S5) |
+  | `STU-008` | 409 | 이미 분양 중인 작업실이 있거나 대기 중인 신청이 있다 | `StudioApplicationService.submit`(부분 유니크 인덱스가 최종 방어) |
+  | `STU-009` | 400 | 작업실 이름이 앞뒤 공백 제거 후 1–20 코드 포인트가 아니거나 개행·제어 문자가 있다 | 신청, 이름 바꾸기 |
+  | `STU-010` | 400 | 작업실 소개가 0–200 코드 포인트가 아니다 | 신청 |
+  | `STU-011` | 400 | 잠금 비밀번호가 4–32 코드 포인트가 아니다 | 잠그기·비밀번호 바꾸기 |
+  | `STU-012` | 403 | 작업실 주인이 아니다 / 내 작업실이 없다 | 반납, 이름 바꾸기, 잠그기, 잠금 풀기 |
+  | `STU-013` | 409 | 상태가 맞지 않다(대기 중이 아닌 신청 승인·반려, 분양 중이 아닌 작업실·공개 작업실 회수) | 승인, 반려, 회수 |
+  | `STU-014` | 400 | 사유가 앞뒤 공백 제거 후 1–200 코드 포인트가 아니다 | 반려, 회수 |
 
 - identity 용어: 계정 `User`(`UserId`, UUID v7 문자열), 역할 `Role`(`USER`, `ADMIN`), 닉네임 `Nickname` = 이름 `NicknameName`(정규화 값 `value()`, 비교 키 `key()`) + 태그 `NicknameTag`(4자리 `0000`–`9999`), 표기 `display` = `이름#1234`. 웹에서 로그인한 사람은 `viewer`(`entities/viewer`), 전체 표기 컴포넌트는 `DisplayName`. 온보딩 = 첫 로그인 뒤 닉네임, 그다음 아바타를 정하는 것(`OnboardingStep` `NICKNAME` → `AVATAR` → `COMPLETE`, 둘 다 끝나면 `onboarded()`). 아바타 외형 `AvatarAppearance`(축 `skin`, `hairStyle`, `hairColor`, `outfit`, `accessory`, id 는 매니페스트 문자열).
+- studio 용어: 작업실 `Studio`(`StudioId`: 분양마다 새 UUID v7 문자열, 공개 작업실은 고정 `public-1`·`public-2`), 종류 `StudioKind`(`PUBLIC`, `ALLOCATED`), 상태 `StudioStatus`(`ALLOCATED` = 쓰는 중(공개 작업실 포함), `REVOKED` 회수, `RETURNED` 반납), 신청 `StudioApplication`(`ApplicationId`, `ApplicationStatus` `PENDING`→`APPROVED`|`REJECTED`), 알림 `StudioNotice`(`NoticeId`, `NoticeKind` `APPROVED`·`REJECTED`·`REVOKED`), 층 `FloorNumber`(1층은 고정, 분양 층은 2층부터), 칸 `SlotNumber`(1–4), 위치 `FloorSlot`(예: "3층 2호"), 값 `StudioName`·`StudioIntro`·`Reason`·`StudioPassword`(평문, `toString` 가림), 잠금 판(版) `lockVersion`(잠금·풀기·회수·반납마다 1 증가, 들어가기 허가가 맞춰 보는 값). studio 쪽 사용자 id 는 `MemberId`(identity `UserId` 의 문자열 값; studio-domain 은 identity 타입을 import 하지 않는다). 목록 갱신 이벤트 `StudioRenamed`, `StudioLockChanged`.
 - enum 은 `EnumType.STRING` 으로만 저장한다.
 
 **프로토콜**
