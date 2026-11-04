@@ -74,7 +74,8 @@ class WorldRealtimeIT {
 
     /**
      * Empties the world deterministically (review W5 I1): every presence of this test leaves at once (no grace to
-     * wait for), then a probe socket asks for the floor list until nobody is on any floor. The next test starts
+     * wait for), then a probe socket joins and asks for the floor list until nobody but the probe is on any floor,
+     * and leaves at once too. The next test starts
      * with an empty building, so the small capacity never sees leftovers.
      */
     @AfterEach
@@ -85,7 +86,10 @@ class WorldRealtimeIT {
             }
         }
         joined.forEach(id -> world.tell(new WorldCommand.Leave(new ParticipantId(id))));
+        // The probe must join to ask (R34: commands from a socket that has not joined never reach the actor). Its
+        // Join is queued behind the Leaves above, so the building has room; then only the probe itself is online.
         Client probe = connect("probe@example.com", "프로브");
+        String probeId = probe.join().getSnapshot().getSelfUserId();
         await().atMost(Duration.ofSeconds(10))
                 .pollInterval(Duration.ofMillis(600))
                 .until(() -> {
@@ -94,9 +98,13 @@ class WorldRealtimeIT {
                             .build());
                     ServerMessage reply = probe.next(m -> m.hasFloorList() || m.hasError());
                     return reply.hasFloorList()
-                            && reply.getFloorList().getFloorsList().stream().allMatch(f -> f.getOnline() == 0);
+                            && reply.getFloorList().getFloorsList().stream()
+                                            .mapToInt(f -> f.getOnline())
+                                            .sum()
+                                    == 1;
                 });
         probe.session.close();
+        world.tell(new WorldCommand.Leave(new ParticipantId(probeId))); // no grace left behind for the next test
     }
 
     @Test
