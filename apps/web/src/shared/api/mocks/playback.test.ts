@@ -100,6 +100,40 @@ describe("playback MSW handlers (P5 contract)", () => {
     expect(mock.dto("hall").nowPlaying?.item.id).toBe(first);
   });
 
+  it("deleting the playing hall item removes it from the playlist (review M2)", async () => {
+    const mock = use({ isAdmin: () => true });
+    const [a, b] = mock.seed("hall", [{}, {}]);
+    await http.delete(`/api/admin/hall-playlist/${a!.id}`);
+    const hall = mock.dto("hall");
+    expect(hall.nowPlaying?.item.id).toBe(b!.id);
+    expect(hall.upcoming).toEqual([]);
+  });
+
+  it("a song ends at startedAt + duration; the next starts 1.5 s later (plan timeline, review M3)", () => {
+    const mock = use();
+    const [a, b] = mock.seed("studio:public-1", [{ durationMs: 10_000 }, { durationMs: 10_000 }]);
+    const start = clock + 1500;
+    expect(mock.dto("studio:public-1").nowPlaying).toMatchObject({ item: { id: a!.id }, startedAtServerMs: start });
+    clock = start + 10_000 - 1;
+    expect(mock.dto("studio:public-1").nowPlaying?.item.id).toBe(a!.id);
+    clock = start + 10_000;
+    expect(mock.dto("studio:public-1").nowPlaying).toMatchObject({ item: { id: b!.id }, startedAtServerMs: start + 10_000 + 1500 });
+  });
+
+  it("D shrinking at a song boundary never overlaps the songs for the audience (plan formula)", async () => {
+    const mock = use();
+    await http.put("/api/studios/public-1/playback/delay", { delayMs: 1500 });
+    const [a] = mock.seed("studio:public-1", [{ durationMs: 10_000 }, { durationMs: 10_000 }]);
+    await http.put("/api/studios/public-1/playback/delay", { delayMs: 400 });
+    const first = mock.dto("studio:public-1").nowPlaying!;
+    expect(first).toMatchObject({ item: { id: a!.id }, delayMs: 1500 });
+    clock = first.startedAtServerMs + 10_000;
+    const second = mock.dto("studio:public-1").nowPlaying!;
+    // max(now + 1500, prevEnd + max(0, 1500 − 400)) = prevEnd + 1500
+    expect(second.startedAtServerMs).toBe(first.startedAtServerMs + 10_000 + 1500);
+    expect(second.delayMs).toBe(400);
+  });
+
   it("wire() is the PlaybackState shape the entity reads, and onChange fires on every change", () => {
     const mock = use();
     const changes: string[] = [];

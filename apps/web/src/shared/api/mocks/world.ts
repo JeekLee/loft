@@ -78,6 +78,8 @@ export type MockWorld = {
   /** One 100 ms step: bots walk (PositionsBatch), sometimes talk or emote. */
   tick(): void;
   onSend(listener: (message: ServerMessage) => void): () => void;
+  /** The connection is gone: drop outside subscriptions (the playback mock's change listener). */
+  dispose(): void;
 };
 
 type Person = {
@@ -242,7 +244,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
     const channel = p && options.playback ? channelOfPerson(p) : null;
     if (channel !== null) send(playbackStateMessage(options.playback!.wire(channel), MOCK_WORLD_ID));
   };
-  options.playback?.onChange((channel) => {
+  const offPlayback = options.playback?.onChange((channel) => {
     const p = me();
     if (joined && p && channelOfPerson(p) === channel) pushPlayback(p);
   });
@@ -573,6 +575,9 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    dispose() {
+      offPlayback?.();
+    },
   };
 }
 
@@ -611,6 +616,7 @@ export function worldWsHandler(options: WorldWsHandlerOptions) {
     });
     client.addEventListener("close", () => {
       if (timer !== null) clearInterval(timer);
+      world.dispose();
     });
   });
 }

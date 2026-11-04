@@ -136,20 +136,27 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
     channel(id).version += 1;
     listeners.forEach((l) => l(id));
   };
-  const startNext = (c: Channel, at: number) => {
-    if (c.kind === "PLAYLIST" && c.now) c.upcoming.push(c.now.item);
+  /**
+   * The plan's timeline: the next song starts at `max(at + 1500, prevEnd + max(0, Dprev − Dnext))`, where `at` is
+   * when the server moves on. A playlist puts the finished song back at the end, unless it was removed.
+   */
+  const startNext = (c: Channel, at: number, requeue = true) => {
+    const prev = c.now;
+    if (c.kind === "PLAYLIST" && prev && requeue) c.upcoming.push(prev.item);
     const item = c.upcoming.shift();
-    c.now = item ? { item, startedAtServerMs: at, delayMs: c.listenerDelayMs } : null;
+    const delayMs = c.listenerDelayMs;
+    const startedAtServerMs = prev
+      ? Math.max(at + START_LEAD_MS, Math.min(at, prev.startedAtServerMs + prev.item.durationMs) + Math.max(0, prev.delayMs - delayMs))
+      : at + START_LEAD_MS;
+    c.now = item ? { item, startedAtServerMs, delayMs } : null;
   };
-  /** Finished songs give way to the next one, at their end (lazily, on read). */
+  /** Finished songs give way to the next one at `startedAt + duration` (the server's end; lazily, on read). */
   const advance = (id: string) => {
     const c = channel(id);
     let moved = false;
-    while (c.now && now() >= c.now.startedAtServerMs + c.now.delayMs + c.now.item.durationMs) {
-      const end = c.now.startedAtServerMs + c.now.item.durationMs;
-      startNext(c, end);
+    while (c.now && now() >= c.now.startedAtServerMs + c.now.item.durationMs) {
+        startNext(c, c.now.startedAtServerMs + c.now.item.durationMs);
       moved = true;
-      if (c.kind === "PLAYLIST" && c.upcoming.length === 0 && c.now === null) break;
     }
     if (moved) changed(id);
     return c;
@@ -198,7 +205,7 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
   const add = (id: string, item: PlaybackItemDto) => {
     const c = advance(id);
     c.upcoming.push(item);
-    if (c.now === null) startNext(c, now() + START_LEAD_MS);
+    if (c.now === null) startNext(c, now());
     changed(id);
     return item;
   };
@@ -209,7 +216,8 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
   const studioChannel = (studioId: string) => `studio:${studioId}`;
   const removeIn = (id: string, itemId: string) => {
     const c = advance(id);
-    if (c.now?.item.id === itemId) startNext(c, now() + START_LEAD_MS);
+    // Removing the playing item: the playlist must not put it back (review M2).
+    if (c.now?.item.id === itemId) startNext(c, now(), false);
     else if (c.upcoming.some((i) => i.id === itemId)) c.upcoming = c.upcoming.filter((i) => i.id !== itemId);
     else return fail(404, "PLY-007");
     changed(id);
@@ -267,7 +275,7 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
       const { itemId } = (await request.json()) as { itemId: string };
       const c = advance(id);
       if (c.now?.item.id !== itemId) return fail(404, "PLY-007");
-      startNext(c, now() + START_LEAD_MS);
+      startNext(c, now());
       changed(id);
       return new HttpResponse(null, { status: 204 });
     }),
