@@ -150,9 +150,9 @@
 - 상태: Open
 - 영역: infra
 - 근거 파일: `infra/oci/verify-instance-principal.sh`, `infra/oci/identity.sh`
-- 증상: VM 의 인스턴스 주체로 `loft-backups-prod` 에 같은 이름을 두 번 put 하거나 delete 하면 `BucketNotFound` 가 난다. 버킷은 있다.
+- 증상: VM 의 인스턴스 주체로 `loft-backups-prod` 에 같은 이름을 두 번 put 하거나 delete 하면 `BucketNotFound` 가 난다. OCI CLI 의 multipart 업로드(`--file -` stdin 은 늘 multipart, 큰 파일도 기본은 multipart)도 `create_multipart_upload` 에서 같은 404 로 거절된다(M7 O2 에서 확인). 버킷은 있다.
 - 원인: 정책이 `OBJECT_CREATE`·`OBJECT_INSPECT`·`OBJECT_READ` 만 준다(R7). 덮어쓰기(`OBJECT_OVERWRITE`)와 삭제는 없다. OCI 는 권한 없음을 404 로 숨긴다.
-- 피하는 법: 백업 객체 이름은 매번 새로(타임스탬프) 짓고, 지우는 것은 14일 수명 주기에 맡긴다. 진짜로 버킷이 없는지는 사용자 자격 증명(`oci os bucket get`)으로 확인한다.
+- 피하는 법: 백업 객체 이름은 매번 새로(타임스탬프) 짓고, 지우는 것은 14일 수명 주기에 맡긴다. 업로드는 파일 하나를 `--no-multipart` 로 한 번에 PUT 한다(`infra/scripts/backup-db.sh`, 단일 PUT 한도 50 GiB). 진짜로 버킷이 없는지는 사용자 자격 증명(`oci os bucket get`)으로 확인한다.
 
 ### KI-016: 무음만 내는 페이지는 AudioContext 시계가 흐른다 (S1)
 
