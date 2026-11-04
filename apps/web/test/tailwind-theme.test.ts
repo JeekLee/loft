@@ -14,6 +14,13 @@ describe("tailwind theme", () => {
     expect(theme.borderRadius).toEqual(tokens.radius);
   });
 
+  it("takes the responsive layout (breakpoint, shell columns, drawer width) from tokens", () => {
+    const extend = (theme as { extend?: Record<string, unknown> }).extend ?? {};
+    expect(extend.screens).toEqual({ panel: tokens.layout.breakpoint.panel });
+    expect(extend.gridTemplateColumns).toEqual(tokens.layout.gridTemplateColumns);
+    expect(extend.width).toEqual(tokens.layout.width);
+  });
+
   it("does not extend the default theme for token-owned keys", () => {
     const extend: unknown = (theme as { extend?: unknown }).extend ?? {};
     for (const key of ["colors", "spacing", "fontFamily", "fontSize", "borderRadius"]) {

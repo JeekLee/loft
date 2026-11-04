@@ -4,6 +4,9 @@
     "shortName": "Loft",
     "owner": "JeekLee's"
   },
+  "common": {
+    "close": "닫기"
+  },
   "home": {
     "openSettings": "설정 열기: {{display}}"
   },
@@ -100,5 +103,72 @@
     },
     "clockOffset": "시계 오프셋 {{offsetMs}}ms",
     "clockOffsetUnknown": "시계 오프셋 측정 중"
+  },
+  "world": {
+    "map": {
+      "region": "맵",
+      "loading": "맵을 준비하고 있어요",
+      "openElevator": "엘리베이터 타기"
+    },
+    "floor": "{{number}}층",
+    "status": {
+      "offline": "연결이 끊겼어요. 다시 들어가는 중이에요.",
+      "joining": "다락방에 들어가는 중이에요.",
+      "resyncing": "이 층 상태를 다시 맞추는 중이에요.",
+      "rejected": "지금은 다락방에 들어갈 수 없어요."
+    },
+    "panel": {
+      "label": "오른쪽 패널",
+      "tabs": "패널 탭",
+      "open": "사람 목록 열기",
+      "close": "사람 목록 닫기"
+    },
+    "people": {
+      "tab": "사람",
+      "count": "{{count}}명",
+      "listLabel": "이 층에 있는 사람",
+      "self": "나",
+      "empty": "이 층에는 아직 아무도 없어요."
+    },
+    "bubble": {
+      "open": "말하기",
+      "label": "말풍선",
+      "placeholder": "할 말을 입력하고 Enter",
+      "counter": "{{count}}/{{max}}",
+      "send": "보내기",
+      "tooFast": "조금 천천히 말해 주세요."
+    },
+    "emote": {
+      "bar": "이모지",
+      "thumbsUp": "좋아요",
+      "laugh": "웃음",
+      "wow": "놀람",
+      "heart": "하트",
+      "clap": "박수",
+      "music": "음악",
+      "tooFast": "이모지는 조금 천천히 보내 주세요."
+    },
+    "elevator": {
+      "title": "엘리베이터",
+      "loading": "층 목록을 불러오는 중이에요.",
+      "floors": "갈 수 있는 층",
+      "online": "{{count}}명",
+      "current": "지금 층",
+      "emptySlot": "빈 칸",
+      "go": "{{number}}층으로 가기",
+      "moving": "이동하는 중이에요."
+    },
+    "error": {
+      "full": "건물이 꽉 찼어요. 잠시 후 다시 들어와 주세요.",
+      "notJoined": "아직 다락방에 들어가지 않았어요. 잠시 후 다시 해 주세요.",
+      "chatInvalid": "말풍선은 1–80자로 써 주세요.",
+      "tooFast": "너무 빨라요. 조금 천천히 보내 주세요.",
+      "unknownFloor": "그 층은 없어요.",
+      "sameFloor": "이미 그 층에 있어요.",
+      "notAtElevator": "엘리베이터 앞으로 가서 다시 해 주세요.",
+      "seatTooFar": "자리에 조금 더 가까이 가 주세요.",
+      "seatTaken": "누가 이미 앉아 있어요.",
+      "generic": "요청을 처리하지 못했어요."
+    }
   }
 }
