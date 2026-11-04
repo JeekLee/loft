@@ -1,0 +1,140 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            apps/server/**/*.gradle*
+            apps/server/**/gradle-wrapper.properties
+            apps/server/gradle/libs.versions.toml
+
+      # spotless, error prone, nullaway, archunit, unit + integration (Testcontainers on the runner's Docker)
+      - name: Build and test
+        run: ./gradlew build integrationTest --no-daemon
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      # packageManager in package.json pins pnpm 10; corepack provides that exact version.
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Locate pnpm store
+        id: pnpm-store
+        run: echo "path=$(corepack pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+
+      - name: Install
+        run: corepack pnpm install --frozen-lockfile
+
+      # @loft/web imports generated TS from @loft/protocol, so generate before typecheck.
+      - name: Generate protocol
+        run: corepack pnpm --filter @loft/protocol generate
+
+      - name: Lint
+        run: corepack pnpm -r lint
+
+      - name: Typecheck
+        run: corepack pnpm -r typecheck
+
+      - name: Test
+        run: corepack pnpm -r test
+
+      - name: Build
+        run: corepack pnpm -r build
+
+      - name: Install Playwright browsers
+        run: corepack pnpm --filter @loft/web exec playwright install --with-deps chromium
+
+      # Default e2e only; the live-server scenario needs LOFT_E2E_LIVE=1 and stays skipped here.
+      - name: E2E
+        run: corepack pnpm --filter @loft/web e2e
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: apps/web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: bufbuild/buf-action@v1
+        with:
+          input: packages/protocol
+          lint: true
+          format: false
+          breaking: ${{ github.event_name == 'pull_request' }}
+          breaking_against: ${{ github.event.repository.clone_url }}#branch=main,subdir=packages/protocol
+          push: false
+          archive: false
+          pr_comment: false
+
+  commitlint:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Install
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter loft
+
+      - name: Lint PR commits
+        run: >-
+          corepack pnpm exec commitlint
+          --from ${{ github.event.pull_request.base.sha }}
+          --to ${{ github.event.pull_request.head.sha }}
+          --verbose
