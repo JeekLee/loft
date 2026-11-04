@@ -15,6 +15,7 @@ import dev.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.stereotype.Service;
 
 /**
  * Sets a user's nickname (first time and later changes). Keeps the current tag when the new name with that tag is
@@ -23,6 +24,7 @@ import java.util.Set;
  * <p>Deliberately not {@code @Transactional}: each attempt's save must run in its own transaction, because a
  * unique violation aborts the surrounding PostgreSQL transaction and a retry inside it would fail.
  */
+@Service
 public class NicknameService {
 
     static final int ATTEMPTS = 2;

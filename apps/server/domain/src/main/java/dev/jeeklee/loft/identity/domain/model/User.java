@@ -14,6 +14,7 @@ public final class User {
     private @Nullable Nickname nickname;
     private final Instant createdAt;
     private Instant lastLoginAt;
+    private final @Nullable Long version;
 
     private User(
             UserId id,
@@ -22,7 +23,8 @@ public final class User {
             Role role,
             @Nullable Nickname nickname,
             Instant createdAt,
-            Instant lastLoginAt) {
+            Instant lastLoginAt,
+            @Nullable Long version) {
         this.id = id;
         this.googleSubject = googleSubject;
         this.email = email;
@@ -30,14 +32,19 @@ public final class User {
         this.nickname = nickname;
         this.createdAt = createdAt;
         this.lastLoginAt = lastLoginAt;
+        this.version = version;
     }
 
     /** A new account for {@code account}: role {@link Role#USER}, no nickname yet. */
     public static User register(UserId id, GoogleAccount account, Instant now) {
-        return new User(id, account.subject(), account.email(), Role.USER, null, now, now);
+        return new User(id, account.subject(), account.email(), Role.USER, null, now, now, null);
     }
 
-    /** Rebuilds a stored user (persistence adapters only). */
+    /**
+     * Rebuilds a stored user (persistence adapters only).
+     *
+     * @param version the store's optimistic-lock version, carried so that saving a stale copy is rejected
+     */
     public static User restore(
             UserId id,
             String googleSubject,
@@ -45,8 +52,9 @@ public final class User {
             Role role,
             @Nullable Nickname nickname,
             Instant createdAt,
-            Instant lastLoginAt) {
-        return new User(id, googleSubject, email, role, nickname, createdAt, lastLoginAt);
+            Instant lastLoginAt,
+            long version) {
+        return new User(id, googleSubject, email, role, nickname, createdAt, lastLoginAt, version);
     }
 
     /** Another login of the same Google account: keeps the email current. */
@@ -99,5 +107,13 @@ public final class User {
 
     public Instant lastLoginAt() {
         return lastLoginAt;
+    }
+
+    /**
+     * Optimistic-lock version of the stored state this object was loaded from; null until first saved. Opaque to
+     * the domain: only persistence adapters read it (a save from a stale version fails).
+     */
+    public @Nullable Long version() {
+        return version;
     }
 }

@@ -23,6 +23,15 @@ class UserTest {
         assertThat(user.onboarded()).isFalse();
         assertThat(user.createdAt()).isEqualTo(T0);
         assertThat(user.lastLoginAt()).isEqualTo(T0);
+        assertThat(user.version()).isNull();
+    }
+
+    @Test
+    void restoreKeepsTheStoredVersion() {
+        User user = User.restore(ID, "sub-1", "a@example.com", Role.ADMIN, null, T0, T0, 3L);
+
+        assertThat(user.version()).isEqualTo(3L);
+        assertThat(user.role()).isEqualTo(Role.ADMIN);
     }
 
     @Test

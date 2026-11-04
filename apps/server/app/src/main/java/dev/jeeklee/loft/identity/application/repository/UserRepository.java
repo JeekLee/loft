@@ -18,9 +18,12 @@ public interface UserRepository {
 
     /**
      * Inserts or updates {@code user}. The write must reach the database before returning (flush), so a unique
-     * violation surfaces here and not at commit.
+     * violation surfaces here and not at commit. Updates are optimistic-locked on {@link User#version()}: keep
+     * using the returned user, which carries the new version.
      *
      * @throws NicknameAlreadyTakenException another user already holds the same (name key, tag)
+     * @throws dev.jeeklee.loft.shared.exception.ConflictException {@code COM-409} when {@code user} is a stale copy
+     *     (the same user was saved after it was loaded)
      */
     User save(User user);
 

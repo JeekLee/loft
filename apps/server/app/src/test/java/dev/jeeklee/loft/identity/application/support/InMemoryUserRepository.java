@@ -96,6 +96,7 @@ public final class InMemoryUserRepository implements UserRepository {
                 u.role(),
                 u.nickname().orElse(null),
                 u.createdAt(),
-                u.lastLoginAt());
+                u.lastLoginAt(),
+                u.version() == null ? 0L : u.version());
     }
 }
