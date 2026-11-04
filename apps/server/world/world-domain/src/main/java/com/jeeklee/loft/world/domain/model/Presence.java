@@ -1,0 +1,48 @@
+package com.jeeklee.loft.world.domain.model;
+
+import com.jeeklee.loft.shared.annotation.CheckReturnValue;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * One person in the world as others on the same floor see them. Immutable; the world actor replaces it on every
+ * change. The floor is not part of it: the actor's floor membership is the only source (the wire carries it as
+ * the scope). {@code seatId} is the map {@code seat} the person sits on, {@code null} while standing.
+ */
+@CheckReturnValue
+public record Presence(
+        ParticipantId userId,
+        Profile profile,
+        WorldPoint position,
+        Facing facing,
+        boolean moving,
+        @Nullable String seatId) {
+
+    public boolean seated() {
+        return seatId != null;
+    }
+
+    public Presence withProfile(Profile newProfile) {
+        return new Presence(userId, newProfile, position, facing, moving, seatId);
+    }
+
+    public Presence movedTo(WorldPoint newPosition, Facing newFacing, boolean nowMoving) {
+        return new Presence(userId, profile, newPosition, newFacing, nowMoving, seatId);
+    }
+
+    public Presence stopped() {
+        return new Presence(userId, profile, position, facing, false, seatId);
+    }
+
+    public Presence seatedOn(Seat seat) {
+        return new Presence(userId, profile, seat.point(), seat.facing(), false, seat.id());
+    }
+
+    public Presence standing() {
+        return new Presence(userId, profile, position, facing, moving, null);
+    }
+
+    /** Arrives at {@code spawn} (of another floor), standing still and facing down. */
+    public Presence arrivedAt(WorldPoint spawn) {
+        return new Presence(userId, profile, spawn, Facing.DOWN, false, null);
+    }
+}
