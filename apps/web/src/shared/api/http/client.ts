@@ -13,13 +13,22 @@ export type RequestOptions = {
   signal?: AbortSignal;
 };
 
+/** A cookie's URI-decoded value; a value that isn't valid URI encoding is returned as is. */
 export function readCookie(name: string, cookies: string = document.cookie): string | null {
   for (const pair of cookies.split(";")) {
     const index = pair.indexOf("=");
     if (index < 0) continue;
-    if (pair.slice(0, index).trim() === name) return decodeURIComponent(pair.slice(index + 1).trim());
+    if (pair.slice(0, index).trim() === name) return decodeCookieValue(pair.slice(index + 1).trim());
   }
   return null;
+}
+
+function decodeCookieValue(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 /**
