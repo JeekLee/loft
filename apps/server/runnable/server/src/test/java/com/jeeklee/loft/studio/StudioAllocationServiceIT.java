@@ -57,7 +57,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The studio use cases against the real schema (Flyway V900 while unmerged): allocation order and floors,
+ * The studio use cases against the real schema (Flyway V6): allocation order and floors,
  * concurrency (Review Focus 3), one studio and one application per user, revoke/return, notices, the lock and its
  * password check, and that events reach listeners only after commit (ADR-0003).
  */

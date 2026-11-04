@@ -1,5 +1,5 @@
 -- studio (M4 S2): floors, studios (allocation aggregate), applications, notices. Runs with search_path = loft.
--- Temporary version V900 while unmerged (ruling R13): renumbered to the next free version just before merge.
+-- Studio BC (M4): floors, studios, applications, notices; seeds floor 2 and the two public studios.
 -- User ids are identity's UserId values (canonical UUID strings); no foreign key crosses the BC boundary.
 -- Text lengths are in characters (PostgreSQL varchar counts code points), matching the domain's limits.
 
