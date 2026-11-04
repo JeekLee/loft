@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** Row of {@code loft.uploads} (Flyway V901, renumbered at merge). Converted by {@link UploadEntityMapper}. */
+/** Row of {@code loft.uploads} (Flyway V9). Converted by {@link UploadEntityMapper}. */
 @Entity
 @Table(name = "uploads")
 class UploadJpaEntity {
