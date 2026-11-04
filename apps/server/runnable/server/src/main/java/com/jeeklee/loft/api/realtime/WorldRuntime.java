@@ -6,17 +6,23 @@ import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.FloorMaps;
 import com.jeeklee.loft.world.application.port.WorldScheduler;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.FloorMap;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
@@ -49,8 +55,28 @@ public class WorldRuntime implements SmartLifecycle {
     private final WorldOutbound outbound;
     private final WorldMessages messages;
     private volatile boolean running;
+    private volatile BiConsumer<ParticipantId, ConnectionId> joinRefusals = (user, connection) -> {};
 
+    @Autowired
     public WorldRuntime(FloorMaps floorMaps, WorldProperties properties, RealtimeConnections connections, Clock clock) {
+        this(
+                floorMaps.load(),
+                properties,
+                connections::send,
+                socket -> connections.close(socket, CloseStatus.SESSION_NOT_RELIABLE),
+                clock);
+    }
+
+    /**
+     * The same wiring without Spring or sockets (tests): {@code sender} writes to a socket (production: {@link
+     * RealtimeConnections#send}), {@code closeSlow} closes a socket that stays stalled (production: 4500).
+     */
+    WorldRuntime(
+            List<FloorMap> floors,
+            WorldProperties properties,
+            WorldOutbound.Sender sender,
+            Consumer<WebSocketSession> closeSlow,
+            Clock clock) {
         WorldSettings defaults = WorldSettings.defaults();
         WorldSettings settings = new WorldSettings(
                 defaults.worldId(),
@@ -67,30 +93,41 @@ public class WorldRuntime implements SmartLifecycle {
                 defaults.seatReachPx(),
                 defaults.elevatorMarginPx());
         this.messages = new WorldMessages(settings.worldId());
-        WorldActor[] self = new WorldActor[1];
         this.outbound = new WorldOutbound(
-                messages,
-                connections::send,
-                io,
-                properties.resyncDepth(),
-                properties.closeDepth(),
-                new WorldOutbound.Listener() {
+                messages, sender, io, properties.resyncDepth(), properties.closeDepth(), new WorldOutbound.Listener() {
                     @Override
                     public void resync(ParticipantId user, ConnectionId connection) {
-                        self[0].tell(new WorldCommand.RequestSnapshot(user, connection));
+                        tell(new WorldCommand.RequestSnapshot(user, connection));
                     }
 
                     @Override
                     public void overflow(WebSocketSession socket) {
-                        connections.close(socket, CloseStatus.SESSION_NOT_RELIABLE);
+                        closeSlow.accept(socket);
+                    }
+
+                    @Override
+                    public void joinRefused(ParticipantId user, ConnectionId connection) {
+                        joinRefusals.accept(user, connection);
                     }
                 });
-        this.actor = new WorldActor(settings, floorMaps.load(), outbound, outbound, this::schedule, clock, mailbox);
-        self[0] = actor;
+        this.actor = new WorldActor(settings, floors, outbound, outbound, this::schedule, clock, mailbox);
     }
 
-    public WorldActor actor() {
-        return actor;
+    /**
+     * Hands {@code command} to the actor. After shutdown (sockets still closing, a drain finishing) the mailbox is
+     * gone: the command is dropped quietly, the world it was for no longer exists.
+     */
+    public void tell(WorldCommand command) {
+        try {
+            actor.tell(command);
+        } catch (RejectedExecutionException e) {
+            log.debug("World stopped; dropped {}", command.getClass().getSimpleName());
+        }
+    }
+
+    /** Who to tell when the actor refuses a join for capacity (called on the actor thread: must only record). */
+    public void onJoinRefused(BiConsumer<ParticipantId, ConnectionId> handler) {
+        this.joinRefusals = handler;
     }
 
     public WorldOutbound outbound() {
@@ -134,6 +171,15 @@ public class WorldRuntime implements SmartLifecycle {
         ticker.shutdownNow();
         mailbox.shutdownNow();
         io.shutdownNow();
+    }
+
+    /**
+     * Starts before and stops after the web server (Boot's web server lifecycle runs at {@code DEFAULT_PHASE - 2048}),
+     * so the world exists while sockets can open, and the closes of a graceful shutdown still reach a running actor.
+     */
+    @Override
+    public int getPhase() {
+        return SmartLifecycle.DEFAULT_PHASE - 4096;
     }
 
     @Override

@@ -47,6 +47,7 @@ class WorldOutboundTest {
     private final Map<String, CountDownLatch> stalls = new ConcurrentHashMap<>();
     private final List<ConnectionId> resyncs = new CopyOnWriteArrayList<>();
     private final List<WebSocketSession> overflows = new CopyOnWriteArrayList<>();
+    private final List<ConnectionId> joinRefusals = new CopyOnWriteArrayList<>();
 
     private final WorldOutbound outbound = new WorldOutbound(
             new WorldMessages("loft"),
@@ -75,6 +76,11 @@ class WorldOutboundTest {
                 @Override
                 public void overflow(WebSocketSession socket) {
                     overflows.add(socket);
+                }
+
+                @Override
+                public void joinRefused(ParticipantId user, ConnectionId connection) {
+                    joinRefusals.add(connection);
                 }
             });
 
@@ -174,6 +180,56 @@ class WorldOutboundTest {
         assertThat(tail.get(0).hasSnapshot()).isTrue();
         assertThat(tail.get(1).getSeq()).isEqualTo(202);
         assertThat(resyncs).hasSize(1);
+    }
+
+    /** Falls behind and drains, so it waits for its snapshot; returns the delivered count at that point. */
+    private int behindAndAwaitingSnapshot(ConnectionId slow) {
+        CountDownLatch stall = new CountDownLatch(1);
+        stalls.put(slow.value(), stall);
+        for (int seq = 1; seq <= 200; seq++) {
+            outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(SLOW_USER), List.of(slow)));
+        }
+        stall.countDown();
+        await().atMost(Duration.ofSeconds(2)).until(() -> resyncs.size() == 1);
+        return to(slow).size();
+    }
+
+    @Test
+    void aResyncRefusedAsNotJoinedEndsTheWaitInsteadOfDroppingForever() {
+        ConnectionId slow = outbound.open(socket("slow"), SLOW_USER);
+        int before = behindAndAwaitingSnapshot(slow);
+
+        // The actor no longer knows this connection as the user's (e.g. replaced): nothing to wait for.
+        outbound.reply(slow, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
+        outbound.broadcast(new FloorBroadcast(FLOOR, 300, emote(SLOW_USER), List.of(slow)));
+
+        await().atMost(Duration.ofSeconds(2)).until(() -> to(slow).size() == before + 2);
+        assertThat(to(slow).get(before + 1).getSeq()).isEqualTo(300);
+    }
+
+    @Test
+    void aLostResyncRequestIsAskedAgainAfterAnotherDepthOfDroppedEvents() {
+        ConnectionId slow = outbound.open(socket("slow"), SLOW_USER);
+        behindAndAwaitingSnapshot(slow);
+
+        // No snapshot comes (the request was lost): after resyncDepth more dropped floor events it asks again.
+        for (int seq = 201; seq <= 200 + RESYNC_DEPTH; seq++) {
+            outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(SLOW_USER), List.of(slow)));
+        }
+        assertThat(resyncs).hasSize(1);
+        outbound.broadcast(new FloorBroadcast(FLOOR, 201 + RESYNC_DEPTH, emote(SLOW_USER), List.of(slow)));
+
+        await().atMost(Duration.ofSeconds(2)).until(() -> resyncs.size() == 2);
+    }
+
+    @Test
+    void aJoinRefusedForCapacityIsReported() {
+        ConnectionId refused = outbound.open(socket("refused"), SLOW_USER);
+
+        outbound.reply(refused, new WorldReply.Rejected(WorldErrorCode.WORLD_FULL));
+        outbound.reply(refused, new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
+
+        assertThat(joinRefusals).containsExactly(refused);
     }
 
     @Test
