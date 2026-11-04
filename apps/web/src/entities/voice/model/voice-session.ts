@@ -13,6 +13,7 @@ import type {
   CreateVoiceRoom,
   InputDevices,
   KeyValueStorage,
+  MicPermissionResult,
   PositionSource,
   VoiceDisconnectReason,
   VoiceRoom,
@@ -71,6 +72,13 @@ export type Voice = {
   disableMic(): Promise<void>;
   /** `null` = browser default. Persisted; switches a live mic. */
   selectInputDevice(deviceId: string | null): Promise<void>;
+  /** Lists the audio inputs again (settings: works without a LiveKit connection). */
+  refreshInputDevices(): Promise<void>;
+  /**
+   * Settings "권한 허용": the browser's mic prompt without turning the mic on (the track is released at once), then
+   * the device list again (names appear once granted). A refusal shows as mic `denied`; a grant clears it to `off`.
+   */
+  requestMicPermission(): Promise<MicPermissionResult>;
   /** Personal mute (this browser, my user id): gain 0 and unsubscribed. */
   setMuted(identity: string, muted: boolean): void;
   /** Inside a user gesture ("소리 켜기"): resume playback. */
@@ -520,6 +528,17 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
       prefs.setInputDevice(deviceId);
       setState({ selectedInputId: deviceId });
       if (room !== null && getState().mic === "on") await room.switchInputDevice(deviceId);
+    },
+    refreshInputDevices: () => refreshDevices(),
+    async requestMicPermission() {
+      if (!devices.available()) return "unavailable";
+      const result = await devices.requestPermission();
+      const { mic } = getState();
+      if (result === "denied" && (mic === "off" || mic === "error")) setState({ mic: "denied" });
+      else if (result === "granted" && mic === "denied") setState({ mic: "off" });
+      recordClientEvent("voice_mic_permission", { result });
+      await refreshDevices();
+      return result;
     },
     setMuted(identity, muted) {
       const next: Record<string, true> = { ...getState().muted };

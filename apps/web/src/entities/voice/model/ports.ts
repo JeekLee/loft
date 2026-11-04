@@ -76,12 +76,16 @@ export type AudioOutput = {
 
 export type InputDevice = { deviceId: string; label: string };
 
+export type MicPermissionResult = "granted" | "denied" | "unavailable";
+
 export type InputDevices = {
   /** False without `navigator.mediaDevices` (insecure context): the mic is `unavailable`. */
   available(): boolean;
   /** Audio inputs; labels are empty until mic permission was granted. Never prompts. */
   list(): Promise<InputDevice[]>;
   onChange(listener: () => void): () => void;
+  /** Asks for the mic permission (the browser prompt) and releases the track at once: nothing is published. */
+  requestPermission(): Promise<MicPermissionResult>;
 };
 
 /** `localStorage`-like; every call may throw (private mode, blocked storage). */

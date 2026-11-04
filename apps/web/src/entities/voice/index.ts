@@ -7,6 +7,7 @@ export type {
   CreateVoiceRoom,
   InputDevice,
   InputDevices,
+  MicPermissionResult,
   PositionSource,
   VoiceRoom,
   VoiceToken,
