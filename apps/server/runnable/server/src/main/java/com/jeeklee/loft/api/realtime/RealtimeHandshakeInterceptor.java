@@ -31,7 +31,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
  * Admits a {@code /ws} handshake only for a logged-in, onboarded account and binds it to the socket session
  * ({@link RealtimeSessionAttributes}). Failures are HTTP errors before the upgrade, written by the same entry point
  * and access-denied handler as the security chain: {@code 401 COM-401} (no login, or the account is gone) and
- * {@code 403 IDN-004} (no nickname yet).
+ * {@code 403 IDN-004} (not onboarded yet: no nickname or no avatar).
  *
  * <p>Defense in depth: the security chain ({@code SecurityConfig} + {@code OnboardingGuardFilter}) already answers
  * these cases for {@code /ws} before the request reaches the handshake handler, with the same rule (account read by

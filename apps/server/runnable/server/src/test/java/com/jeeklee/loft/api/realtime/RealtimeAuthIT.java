@@ -108,6 +108,37 @@ class RealtimeAuthIT {
                 .hasStackTraceContaining("[403]");
     }
 
+    /**
+     * M2 W4 gate: a nickname alone is not onboarded. {@code /ws} stays 403 IDN-004 while {@code GET /api/me} works and
+     * names the missing step; after {@code PUT /api/me/avatar} (ids of the real, build-copied manifest) the same
+     * session upgrades (101) and gets a pong.
+     */
+    @Test
+    void nicknameOnlyUserIs403UntilTheAvatarStepThenConnects() throws Exception {
+        String session = http().devLogin("luna@example.com", "루나", false);
+
+        assertThatThrownBy(() -> connect(session))
+                .isInstanceOf(ExecutionException.class)
+                .hasStackTraceContaining("[403]");
+        var me = http().get("/api/me", session);
+        assertThat(me.statusCode()).isEqualTo(200);
+        assertThat(me.body()).contains("\"onboarding\":\"AVATAR\"").contains("\"avatar\":null");
+
+        var avatar = http().send(
+                        "PUT",
+                        "/api/me/avatar",
+                        session,
+                        "{\"skin\":\"tone-4\",\"hairStyle\":\"ponytail\",\"hairColor\":\"mint\","
+                                + "\"outfit\":\"hoodie\",\"accessory\":\"cap\"}",
+                        true);
+        assertThat(avatar.statusCode()).as(avatar.body()).isEqualTo(200);
+        assertThat(avatar.body()).contains("\"onboarding\":\"COMPLETE\"");
+
+        Client client = connect(session);
+        client.ping(7);
+        assertThat(client.nextMessage().getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
+    }
+
     @Test
     void onboardedUserGetsPongAndIsRegisteredByUserId() throws Exception {
         String session = http().devLogin("luna@example.com", "루나");

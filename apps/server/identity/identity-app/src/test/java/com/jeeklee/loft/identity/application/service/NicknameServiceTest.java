@@ -41,7 +41,7 @@ class NicknameServiceTest {
         User saved = service(1234).set(me.id(), "  루  나 ");
 
         assertThat(saved.nickname()).contains(nickname("루 나", 1234));
-        assertThat(saved.onboarded()).isTrue();
+        assertThat(saved.onboarded()).as("the avatar step is still missing").isFalse();
         assertThat(users.findById(me.id()).orElseThrow().nickname()).contains(nickname("루 나", 1234));
         assertThat(published).containsExactly(new NicknameChangedEvent(me.id(), "루 나", "1234"));
     }

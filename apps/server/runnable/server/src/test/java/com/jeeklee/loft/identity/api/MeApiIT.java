@@ -75,11 +75,12 @@ class MeApiIT {
                 .hasValueSatisfying(type -> assertThat(type).startsWith("application/json"));
         assertThat(response.body())
                 .isEqualTo("{\"id\":\"" + user.id().value()
-                        + "\",\"email\":\"owner@example.com\",\"role\":\"ADMIN\",\"nickname\":null}");
+                        + "\",\"email\":\"owner@example.com\",\"role\":\"ADMIN\",\"nickname\":null,\"avatar\":null,"
+                        + "\"onboarding\":\"NICKNAME\"}");
     }
 
     @Test
-    void putNicknameOnboardsAndRenameKeepsTheTag() {
+    void putNicknameThenAvatarOnboardsAndRenameKeepsTheTag() {
         String session = http.devLogin("luna@example.com", null);
 
         HttpResponse<String> first = putNickname(session, "  루나  ");
@@ -92,6 +93,21 @@ class MeApiIT {
         assertThat(renamed.statusCode()).isEqualTo(200);
         assertThat(renamed.body()).contains("\"display\":\"별빛#" + tag + "\"");
         assertThat(http.get("/api/me", session).body()).contains("\"display\":\"별빛#" + tag + "\"");
+        // The nickname alone is not onboarded (M2 W4): the rest of /api is still closed.
+        assertCode(http.get("/api/rooms", session), 403, "IDN-004");
+
+        HttpResponse<String> avatar = http.send(
+                "PUT",
+                "/api/me/avatar",
+                session,
+                "{\"skin\":\"tone-1\",\"hairStyle\":\"bob\",\"hairColor\":\"plum\",\"outfit\":\"tee\","
+                        + "\"accessory\":\"glasses\"}",
+                true);
+        assertThat(avatar.statusCode()).as(avatar.body()).isEqualTo(200);
+        assertThat(avatar.body())
+                .contains("\"avatar\":{\"skin\":\"tone-1\",\"hairStyle\":\"bob\",\"hairColor\":\"plum\","
+                        + "\"outfit\":\"tee\",\"accessory\":\"glasses\"}")
+                .contains("\"onboarding\":\"COMPLETE\"");
         // Onboarded now: the rest of /api passes the gate (no such endpoint yet → 404, not 403 IDN-004).
         assertThat(http.get("/api/rooms", session).statusCode()).isEqualTo(404);
     }
@@ -222,6 +238,40 @@ class MeApiIT {
         assertThat(jdbc.queryForObject(
                         "select count(distinct nickname_tag) from loft.users where nickname_key = '루나'", Integer.class))
                 .isEqualTo(count);
+    }
+
+    /** RF5 / ruling R11: a stored id the manifest no longer has reads as the manifest default, never a 500. */
+    @Test
+    void storedAvatarIdMissingFromTheManifestReadsAsTheDefault() {
+        String session = http.devLogin("stale@example.com", "루나");
+        jdbc.update("update loft.users set avatar_skin = 'tone-4', avatar_hair_style = 'mohawk-retired',"
+                + " avatar_accessory = 'monocle-retired' where google_subject = 'dev:stale@example.com'");
+
+        HttpResponse<String> me = http.get("/api/me", session);
+
+        assertThat(me.statusCode()).as(me.body()).isEqualTo(200);
+        // Kept: the valid stored id. Replaced: the dropped ones, by the real manifest's default (short, none).
+        assertThat(me.body())
+                .contains("\"skin\":\"tone-4\"")
+                .contains("\"hairStyle\":\"short\"")
+                .contains("\"accessory\":\"none\"")
+                .contains("\"onboarding\":\"COMPLETE\"");
+    }
+
+    @Test
+    void unknownAvatarIdIs400Idn006() {
+        String session = http.devLogin("bad@example.com", "루나", false);
+
+        HttpResponse<String> response = http.send(
+                "PUT",
+                "/api/me/avatar",
+                session,
+                "{\"skin\":\"tone-9\",\"hairStyle\":\"short\",\"hairColor\":\"brown\",\"outfit\":\"tee\","
+                        + "\"accessory\":\"none\"}",
+                true);
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("\"code\":\"IDN-006\"");
     }
 
     private HttpResponse<String> putNickname(String session, String name) {

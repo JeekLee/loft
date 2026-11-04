@@ -16,6 +16,7 @@ import com.jeeklee.loft.api.error.ErrorResponseAccessDeniedHandler;
 import com.jeeklee.loft.api.error.ErrorResponseAuthenticationEntryPoint;
 import com.jeeklee.loft.api.error.ErrorResponseWriter;
 import com.jeeklee.loft.identity.api.dev.DevLoginController;
+import com.jeeklee.loft.identity.api.support.IdentityFixtures;
 import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.identity.domain.model.Role;
@@ -205,15 +206,35 @@ class SecurityChainWebTest {
                 .andExpect(jsonPath("$.code").value("IDN-004"));
         mvc.perform(get("/api/me").session(session)).andExpect(status().isOk());
         mvc.perform(put("/api/me/nickname").session(session).with(xsrf())).andExpect(status().isOk());
+        mvc.perform(put("/api/me/avatar").session(session).with(xsrf())).andExpect(status().isOk());
         mvc.perform(delete("/api/me").session(session).with(xsrf())).andExpect(status().isOk());
+    }
+
+    /** M2 W4: a nickname alone is not onboarded; until the avatar step the same allow-list applies (P10). */
+    @Test
+    void userWithNicknameButNoAvatarIsLimitedToTheAllowList() throws Exception {
+        MockHttpSession session = devLogin(null, "a@example.com", "루나", false);
+        assertThat(users.findByGoogleSubject("dev:a@example.com").orElseThrow().nickname())
+                .isPresent();
+
+        mvc.perform(get("/api/rooms").session(session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("IDN-004"));
+        mvc.perform(get("/ws").session(session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("IDN-004"));
+        mvc.perform(get("/api/me").session(session)).andExpect(status().isOk());
+        mvc.perform(put("/api/me/avatar").session(session).with(xsrf())).andExpect(status().isOk());
     }
 
     @Test
     void devLoginWithNameOnboardsAtOnce() throws Exception {
         MockHttpSession session = devLogin(null, "a@example.com", "루나");
 
-        assertThat(users.findByGoogleSubject("dev:a@example.com").orElseThrow().onboarded())
-                .isTrue();
+        // The name and the manifest's default avatar: both onboarding steps.
+        User user = users.findByGoogleSubject("dev:a@example.com").orElseThrow();
+        assertThat(user.onboarded()).isTrue();
+        assertThat(user.avatar()).contains(IdentityFixtures.AVATARS.defaultAppearance());
         mvc.perform(get("/api/rooms").session(session)).andExpect(status().isOk());
     }
 
@@ -297,9 +318,14 @@ class SecurityChainWebTest {
 
     private MockHttpSession devLogin(@Nullable MockHttpSession session, String email, @Nullable String name)
             throws Exception {
+        return devLogin(session, email, name, true);
+    }
+
+    private MockHttpSession devLogin(
+            @Nullable MockHttpSession session, String email, @Nullable String name, boolean avatar) throws Exception {
         String body = name == null
                 ? "{\"email\":\"" + email + "\"}"
-                : "{\"email\":\"" + email + "\",\"name\":\"" + name + "\"}";
+                : "{\"email\":\"" + email + "\",\"name\":\"" + name + "\",\"avatar\":" + avatar + "}";
         var request = post("/api/dev/login")
                 .with(xsrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -339,6 +365,11 @@ class SecurityChainWebTest {
 
         @PutMapping("/api/me/nickname")
         Who rename(Principal principal) {
+            return new Who(principal.getName());
+        }
+
+        @PutMapping("/api/me/avatar")
+        Who avatar(Principal principal) {
             return new Who(principal.getName());
         }
 

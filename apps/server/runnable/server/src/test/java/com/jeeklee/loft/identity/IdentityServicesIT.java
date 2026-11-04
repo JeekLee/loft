@@ -2,10 +2,13 @@ package com.jeeklee.loft.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.identity.application.event.AvatarChangedEvent;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AccountService;
+import com.jeeklee.loft.identity.application.service.AvatarService;
 import com.jeeklee.loft.identity.application.service.GoogleLoginService;
 import com.jeeklee.loft.identity.application.service.NicknameService;
+import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
 import com.jeeklee.loft.identity.domain.model.GoogleAccount;
 import com.jeeklee.loft.identity.domain.model.Nickname;
 import com.jeeklee.loft.identity.domain.model.Role;
@@ -14,9 +17,12 @@ import com.jeeklee.loft.support.IntegrationTest;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 /** The identity use cases are wired as beans against PostgreSQL (ruling R12). */
 @IntegrationTest
+@RecordApplicationEvents
 class IdentityServicesIT {
 
     @Autowired
@@ -27,6 +33,12 @@ class IdentityServicesIT {
 
     @Autowired
     AccountService accounts;
+
+    @Autowired
+    AvatarService avatars;
+
+    @Autowired
+    ApplicationEvents events;
 
     @Autowired
     UserRepository users;
@@ -62,6 +74,20 @@ class IdentityServicesIT {
         assertThat(stored.name().value()).isEqualTo("Moon");
         assertThat(stored.tag()).isEqualTo(named.nickname().orElseThrow().tag());
         assertThat(renamed.nickname()).contains(stored);
+    }
+
+    /** M2 W4: the real manifest catalog validates, the look is stored, and the change is announced once. */
+    @Test
+    void avatarIsStoredAndAnnouncedOnceAgainstTheRealManifest() {
+        User user = login.login(new GoogleAccount("google-1", "a@example.com", true), null);
+        AvatarAppearance look = new AvatarAppearance("tone-5", "curly", "silver", "puffer", "beanie");
+
+        avatars.set(user.id(), look);
+        avatars.set(user.id(), look); // the same look again: no second event
+
+        assertThat(users.findById(user.id()).orElseThrow().avatar()).contains(look);
+        assertThat(events.stream(AvatarChangedEvent.class)).containsExactly(new AvatarChangedEvent(user.id(), look));
+        assertThat(avatars.appearanceOf(user.id())).contains(look);
     }
 
     @Test

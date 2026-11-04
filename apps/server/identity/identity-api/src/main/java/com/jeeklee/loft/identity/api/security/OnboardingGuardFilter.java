@@ -25,14 +25,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Runs after authorization for logged-in callers of {@code /api/**} and {@code /ws}. Reads the account from
- * {@link UserRepository} on every such request (one primary-key lookup; R5), so a nickname set in this session
- * counts at once and a deleted account cannot keep using its session:
+ * {@link UserRepository} on every such request (one primary-key lookup; R5), so a nickname or avatar set in this
+ * session counts at once and a deleted account cannot keep using its session:
  *
  * <ul>
  *   <li>account gone (deleted, or the principal is not a Loft user id) → session invalidated, {@code 401
  *       COM-401};
- *   <li>no nickname yet → {@code 403 IDN-004}, except for the onboarding allow-list ({@code GET /api/me},
- *       {@code PUT /api/me/nickname}, {@code DELETE /api/me}, {@code POST /api/logout}).
+ *   <li>not onboarded yet (no nickname or no avatar, {@code User.onboarded()}; M2 W4) → {@code 403 IDN-004},
+ *       except for the onboarding allow-list ({@code GET /api/me}, {@code PUT /api/me/nickname}, {@code PUT
+ *       /api/me/avatar}, {@code DELETE /api/me}, {@code POST /api/logout}).
  * </ul>
  *
  * {@code POST /api/dev/login} (dev/e2e only) is not guarded, so a test can switch accounts from any session.
@@ -43,7 +44,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class OnboardingGuardFilter extends OncePerRequestFilter {
 
     private static final Set<String> ALLOWED_BEFORE_ONBOARDING =
-            Set.of("GET /api/me", "PUT /api/me/nickname", "DELETE /api/me", "POST /api/logout");
+            Set.of("GET /api/me", "PUT /api/me/nickname", "PUT /api/me/avatar", "DELETE /api/me", "POST /api/logout");
 
     private static final String DEV_LOGIN = "POST /api/dev/login";
 

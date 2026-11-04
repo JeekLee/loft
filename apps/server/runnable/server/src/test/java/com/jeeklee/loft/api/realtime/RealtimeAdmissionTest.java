@@ -144,6 +144,7 @@ class RealtimeAdmissionTest {
     private User onboarded() {
         User user = IdentityFixtures.googleLogins(users).login(new GoogleAccount("sub-1", "a@example.com", true), null);
         IdentityFixtures.nicknames(users).set(user.id(), "루나");
+        IdentityFixtures.avatars(users).set(user.id(), IdentityFixtures.OTHER_LOOK);
         return users.findById(user.id()).orElseThrow();
     }
 

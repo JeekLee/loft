@@ -102,7 +102,81 @@
         "security" : [ {
           "session" : [ ]
         } ],
-        "summary" : "The logged-in user (nickname null = not onboarded yet)",
+        "summary" : "The logged-in user (onboarding = the next missing step, or COMPLETE)",
+        "tags" : [ "me" ]
+      }
+    },
+    "/api/me/avatar" : {
+      "put" : {
+        "description" : "One option id per axis of the avatar manifest (assets/art/avatar/avatar-manifest.json). Allowed before onboarding is complete; with a nickname already set it completes onboarding. Setting the same look again changes nothing.",
+        "operationId" : "setAvatar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AvatarRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Viewer"
+                }
+              }
+            },
+            "description" : "The viewer with the new avatar"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "IDN-006: an id is not an option of its axis in the manifest; COM-400: malformed body (an axis missing)"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing or wrong X-XSRF-TOKEN"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-409: concurrent change of the same account, try again"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Set (onboarding step 2) or change the avatar look",
         "tags" : [ "me" ]
       }
     },
@@ -205,10 +279,41 @@
             }
           }
         },
-        "description" : "IDN-004: the account has no nickname yet; only GET /api/me, PUT /api/me/nickname, DELETE /api/me and POST /api/logout are allowed"
+        "description" : "IDN-004: onboarding is not complete (no nickname or no avatar yet); only GET /api/me, PUT /api/me/nickname, PUT /api/me/avatar, DELETE /api/me and POST /api/logout are allowed"
       }
     },
     "schemas" : {
+      "AvatarRequest" : {
+        "type" : "object",
+        "properties" : {
+          "accessory" : {
+            "type" : "string",
+            "description" : "Manifest axis accessory",
+            "example" : "none"
+          },
+          "hairColor" : {
+            "type" : "string",
+            "description" : "Manifest axis hairColor",
+            "example" : "brown"
+          },
+          "hairStyle" : {
+            "type" : "string",
+            "description" : "Manifest axis hairStyle",
+            "example" : "short"
+          },
+          "outfit" : {
+            "type" : "string",
+            "description" : "Manifest axis outfit",
+            "example" : "tee"
+          },
+          "skin" : {
+            "type" : "string",
+            "description" : "Manifest axis skin",
+            "example" : "tone-2"
+          }
+        },
+        "required" : [ "accessory", "hairColor", "hairStyle", "outfit", "skin" ]
+      },
       "ErrorResponse" : {
         "type" : "object",
         "description" : "Every error body (ErrorResponse)",
@@ -243,6 +348,14 @@
       "Viewer" : {
         "type" : "object",
         "properties" : {
+          "avatar" : {
+            "description" : "null until the avatar step of onboarding",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ViewerAvatar"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "email" : {
             "type" : "string",
             "description" : "Google account email"
@@ -252,19 +365,50 @@
             "description" : "User id (UUID v7)"
           },
           "nickname" : {
-            "description" : "null until onboarding (no nickname yet)",
+            "description" : "null until the nickname step of onboarding",
             "oneOf" : [ {
               "$ref" : "#/components/schemas/ViewerNickname"
             }, {
               "type" : "null"
             } ]
           },
+          "onboarding" : {
+            "type" : "string",
+            "description" : "Next onboarding step: NICKNAME (no nickname yet), AVATAR (nickname set, no avatar yet) or COMPLETE. Until COMPLETE only the onboarding calls work and /ws answers 403 IDN-004.",
+            "enum" : [ "NICKNAME", "AVATAR", "COMPLETE" ]
+          },
           "role" : {
             "type" : "string",
             "enum" : [ "USER", "ADMIN" ]
           }
         },
-        "required" : [ "email", "id", "nickname", "role" ]
+        "required" : [ "avatar", "email", "id", "nickname", "onboarding", "role" ]
+      },
+      "ViewerAvatar" : {
+        "type" : "object",
+        "properties" : {
+          "accessory" : {
+            "type" : "string",
+            "example" : "none"
+          },
+          "hairColor" : {
+            "type" : "string",
+            "example" : "brown"
+          },
+          "hairStyle" : {
+            "type" : "string",
+            "example" : "short"
+          },
+          "outfit" : {
+            "type" : "string",
+            "example" : "tee"
+          },
+          "skin" : {
+            "type" : "string",
+            "example" : "tone-2"
+          }
+        },
+        "required" : [ "accessory", "hairColor", "hairStyle", "outfit", "skin" ]
       },
       "ViewerNickname" : {
         "type" : "object",

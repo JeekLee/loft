@@ -15,8 +15,8 @@ import org.springframework.security.web.WebAttributes;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 
 /**
- * After login: {@code /onboarding} until the user has a nickname, otherwise {@code /}. Always one of these two
- * fixed paths: no saved request, no {@code continue}/{@code redirect} parameter, so a crafted link cannot send
+ * After login: {@code /onboarding} until the user is onboarded (nickname and avatar), otherwise {@code /}. Always
+ * one of these two fixed paths: no saved request, no {@code continue}/{@code redirect} parameter, so a crafted link cannot send
  * a freshly logged-in user elsewhere.
  */
 public class LoginSuccessHandler implements AuthenticationSuccessHandler {

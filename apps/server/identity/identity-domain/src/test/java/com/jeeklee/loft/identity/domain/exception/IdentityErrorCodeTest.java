@@ -19,6 +19,7 @@ class IdentityErrorCodeTest {
         assertThat(IdentityErrorCode.NICKNAME_TAGS_EXHAUSTED.code()).isEqualTo("IDN-003");
         assertThat(IdentityErrorCode.ONBOARDING_REQUIRED.code()).isEqualTo("IDN-004");
         assertThat(IdentityErrorCode.USER_NOT_FOUND.code()).isEqualTo("IDN-005");
+        assertThat(IdentityErrorCode.UNKNOWN_AVATAR_OPTION.code()).isEqualTo("IDN-006");
     }
 
     @Test
@@ -32,6 +33,8 @@ class IdentityErrorCodeTest {
         assertThat(ExceptionCreator.create(IdentityErrorCode.ONBOARDING_REQUIRED))
                 .isInstanceOf(ForbiddenException.class);
         assertThat(ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND)).isInstanceOf(NotFoundException.class);
+        assertThat(ExceptionCreator.create(IdentityErrorCode.UNKNOWN_AVATAR_OPTION))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test

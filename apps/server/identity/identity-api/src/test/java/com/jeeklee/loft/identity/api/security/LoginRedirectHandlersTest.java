@@ -118,9 +118,18 @@ class LoginRedirectHandlersTest {
     }
 
     @Test
+    void userWithNicknameButNoAvatarGoesToOnboarding() throws Exception {
+        User user = login();
+        IdentityFixtures.nicknames(users).set(user.id(), "루나");
+
+        assertThat(successRedirect(user.id().value())).isEqualTo("/onboarding");
+    }
+
+    @Test
     void onboardedUserGoesHome() throws Exception {
         User user = login();
         IdentityFixtures.nicknames(users).set(user.id(), "루나");
+        IdentityFixtures.avatars(users).set(user.id(), IdentityFixtures.OTHER_LOOK);
 
         assertThat(successRedirect(user.id().value())).isEqualTo("/");
     }

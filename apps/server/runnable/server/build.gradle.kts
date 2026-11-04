@@ -1,3 +1,7 @@
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import org.springframework.boot.gradle.tasks.bundling.BootJar
+
 plugins {
     id("loft.boot")
 }
@@ -62,3 +66,28 @@ tasks.register<Test>("openApiSpec") {
     systemProperty("loft.openapi.write", "true")
     outputs.upToDateWhen { false }
 }
+
+// The avatar manifest (ruling R8) must reach the runnable jar: identity-infra copies it onto its classpath and the
+// boot jar nests identity-infra under BOOT-INF/lib. Part of `check`, so `./gradlew build` fails if it goes missing.
+val verifyBootJarAvatarManifest = tasks.register("verifyBootJarAvatarManifest") {
+    description = "Checks that the boot jar contains loft/avatar/avatar-manifest.json (inside identity-infra)."
+    group = "verification"
+    val bootJar = tasks.named<BootJar>("bootJar")
+    val jar = bootJar.flatMap { it.archiveFile }
+    inputs.file(jar)
+    doLast {
+        val manifest = "loft/avatar/avatar-manifest.json"
+        ZipFile(jar.get().asFile).use { boot ->
+            val infra = boot.entries().asSequence().firstOrNull {
+                it.name.startsWith("BOOT-INF/lib/") && it.name.contains("identity-infra") && it.name.endsWith(".jar")
+            } ?: throw GradleException("identity-infra is not in the boot jar")
+            ZipInputStream(boot.getInputStream(infra)).use { nested ->
+                val found = generateSequence { nested.nextEntry }.any { it.name == manifest }
+                if (!found) {
+                    throw GradleException("$manifest missing from ${infra.name} in the boot jar")
+                }
+            }
+        }
+    }
+}
+tasks.named("check") { dependsOn(verifyBootJarAvatarManifest) }

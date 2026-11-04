@@ -11,6 +11,7 @@ class UserTest {
 
     private static final UserId ID = new UserId("01890a5d-ac96-774b-bcce-b302099a8057");
     private static final Instant T0 = Instant.parse("2026-11-04T00:00:00Z");
+    private static final AvatarAppearance LOOK = new AvatarAppearance("tone-1", "bob", "plum", "tee", "none");
 
     @Test
     void registerStartsAsUserWithoutNickname() {
@@ -29,10 +30,11 @@ class UserTest {
 
     @Test
     void restoreKeepsTheStoredVersion() {
-        User user = User.restore(ID, "sub-1", "a@example.com", Role.ADMIN, null, T0, T0, 3L);
+        User user = User.restore(ID, "sub-1", "a@example.com", Role.ADMIN, null, LOOK, T0, T0, 3L);
 
         assertThat(user.version()).isEqualTo(3L);
         assertThat(user.role()).isEqualTo(Role.ADMIN);
+        assertThat(user.avatar()).contains(LOOK);
     }
 
     @Test
@@ -74,22 +76,56 @@ class UserTest {
     }
 
     @Test
-    void changeNicknameOnboardsACopy() {
+    void changeNicknameSetsTheNicknameOnACopy() {
         User user = User.register(ID, new GoogleAccount("sub-1", "a@example.com", true), T0);
         Nickname nickname = new Nickname(NicknameName.of("루나"), NicknameTag.of(7));
 
         User onboarded = user.changeNickname(nickname);
 
         assertThat(onboarded.nickname()).contains(nickname);
-        assertThat(onboarded.onboarded()).isTrue();
         assertThat(user.nickname()).isEmpty();
-        assertThat(user.onboarded()).isFalse();
+    }
+
+    @Test
+    void onboardedNeedsBothNicknameAndAvatar() {
+        User user = User.register(ID, new GoogleAccount("sub-1", "a@example.com", true), T0);
+        Nickname nickname = new Nickname(NicknameName.of("루나"), NicknameTag.of(7));
+
+        assertThat(user.avatar()).isEmpty();
+        assertThat(user.onboardingStep()).isEqualTo(OnboardingStep.NICKNAME);
+        assertThat(user.changeAvatar(LOOK).onboardingStep()).isEqualTo(OnboardingStep.NICKNAME);
+        assertThat(user.changeAvatar(LOOK).onboarded()).isFalse();
+        User named = user.changeNickname(nickname);
+        assertThat(named.onboardingStep()).isEqualTo(OnboardingStep.AVATAR);
+        assertThat(named.onboarded()).isFalse();
+
+        User done = named.changeAvatar(LOOK);
+
+        assertThat(done.avatar()).contains(LOOK);
+        assertThat(done.nickname()).contains(nickname);
+        assertThat(done.onboardingStep()).isEqualTo(OnboardingStep.COMPLETE);
+        assertThat(done.onboarded()).isTrue();
+        assertThat(named.avatar()).isEmpty();
+    }
+
+    @Test
+    void stateChangesKeepTheAvatar() {
+        User user = User.register(ID, new GoogleAccount("sub-1", "a@example.com", true), T0)
+                .changeAvatar(LOOK);
+
+        assertThat(user.recordLogin(new GoogleAccount("sub-1", "b@example.com", true), T0)
+                        .avatar())
+                .contains(LOOK);
+        assertThat(user.promoteToAdmin().avatar()).contains(LOOK);
+        assertThat(user.changeNickname(new Nickname(NicknameName.of("Luna"), NicknameTag.of(1)))
+                        .avatar())
+                .contains(LOOK);
     }
 
     @Test
     void stateChangesKeepTheLoadedVersion() {
         // A copy still carries the version it was loaded from, so saving it from a stale load is rejected.
-        User stored = User.restore(ID, "sub-1", "a@example.com", Role.USER, null, T0, T0, 3L);
+        User stored = User.restore(ID, "sub-1", "a@example.com", Role.USER, null, null, T0, T0, 3L);
 
         assertThat(stored.recordLogin(new GoogleAccount("sub-1", "b@example.com", true), T0.plusSeconds(1))
                         .version())
@@ -98,18 +134,26 @@ class UserTest {
         assertThat(stored.changeNickname(new Nickname(NicknameName.of("Luna"), NicknameTag.of(1)))
                         .version())
                 .isEqualTo(3L);
+        assertThat(stored.changeAvatar(LOOK).version()).isEqualTo(3L);
     }
 
     @Test
     void canonicalConstructorRejectsMissingFields() {
         // The record's compact constructor, not a dereference elsewhere, names the missing field.
-        assertThatThrownBy(() -> new User(ID, "sub-1", null, Role.USER, Optional.empty(), T0, T0, null))
+        assertThatThrownBy(
+                        () -> new User(ID, "sub-1", null, Role.USER, Optional.empty(), Optional.empty(), T0, T0, null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("email");
-        assertThatThrownBy(() -> new User(ID, "sub-1", "a@example.com", Role.USER, null, T0, T0, null))
+        assertThatThrownBy(
+                        () -> new User(ID, "sub-1", "a@example.com", Role.USER, null, Optional.empty(), T0, T0, null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("nickname");
-        assertThatThrownBy(() -> new User(ID, "sub-1", "a@example.com", null, Optional.empty(), T0, T0, null))
+        assertThatThrownBy(
+                        () -> new User(ID, "sub-1", "a@example.com", Role.USER, Optional.empty(), null, T0, T0, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("avatar");
+        assertThatThrownBy(() ->
+                        new User(ID, "sub-1", "a@example.com", null, Optional.empty(), Optional.empty(), T0, T0, null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("role");
     }

@@ -82,6 +82,7 @@ public final class InMemoryUserRepository implements UserRepository {
                 u.email(),
                 u.role(),
                 u.nickname().orElse(null),
+                u.avatar().orElse(null),
                 u.createdAt(),
                 u.lastLoginAt(),
                 version);

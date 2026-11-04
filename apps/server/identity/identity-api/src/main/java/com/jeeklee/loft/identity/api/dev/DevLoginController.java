@@ -2,6 +2,7 @@ package com.jeeklee.loft.identity.api.dev;
 
 import com.jeeklee.loft.identity.api.security.AdminBootstrapProperties;
 import com.jeeklee.loft.identity.api.security.LoftOidcUser;
+import com.jeeklee.loft.identity.application.service.AvatarService;
 import com.jeeklee.loft.identity.application.service.GoogleLoginService;
 import com.jeeklee.loft.identity.application.service.NicknameService;
 import com.jeeklee.loft.identity.domain.model.GoogleAccount;
@@ -28,7 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Development/e2e login without Google: {@code POST /api/dev/login {email, name?}} logs in as the Google account
  * {@code dev:<email>} (email verified) through the same {@link GoogleLoginService} and principal type as a real
- * Google login; {@code name} also sets the nickname. CSRF applies as for any POST.
+ * Google login; {@code name} also sets the nickname and, unless {@code avatar=false}, the manifest's default avatar
+ * when the account has none (both onboarding steps). CSRF applies as for any POST.
  *
  * <p>Exists only under the {@code dev} and {@code e2e} profiles; production (no profile) has no such bean, so
  * the path is 404 ({@code DevLoginProfileIT}).
@@ -43,14 +45,20 @@ public class DevLoginController {
 
     private final GoogleLoginService logins;
     private final NicknameService nicknames;
+    private final AvatarService avatars;
     private final AdminBootstrapProperties bootstrap;
     private final Clock clock;
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
     public DevLoginController(
-            GoogleLoginService logins, NicknameService nicknames, AdminBootstrapProperties bootstrap, Clock clock) {
+            GoogleLoginService logins,
+            NicknameService nicknames,
+            AvatarService avatars,
+            AdminBootstrapProperties bootstrap,
+            Clock clock) {
         this.logins = logins;
         this.nicknames = nicknames;
+        this.avatars = avatars;
         this.bootstrap = bootstrap;
         this.clock = clock;
     }
@@ -67,6 +75,9 @@ public class DevLoginController {
         User user = logins.login(new GoogleAccount(subject, email, true), bootstrap.email());
         if (name != null) {
             user = nicknames.set(user.id(), name);
+            if (!Boolean.FALSE.equals(body.avatar()) && user.avatar().isEmpty()) {
+                user = avatars.set(user.id(), avatars.defaultAppearance());
+            }
         }
 
         Instant now = clock.instant();

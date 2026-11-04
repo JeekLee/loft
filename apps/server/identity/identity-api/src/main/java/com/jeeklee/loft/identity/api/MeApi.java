@@ -1,5 +1,6 @@
 package com.jeeklee.loft.identity.api;
 
+import com.jeeklee.loft.identity.api.request.AvatarRequest;
 import com.jeeklee.loft.identity.api.request.NicknameRequest;
 import com.jeeklee.loft.identity.api.response.ViewerResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,8 +28,8 @@ import org.springframework.web.bind.annotation.RequestBody;
  *
  * <p>Every call needs the {@code LOFT_SESSION} cookie; {@code PUT}/{@code DELETE} also need the {@code
  * X-XSRF-TOKEN} header equal to the {@code XSRF-TOKEN} cookie (both at once: {@code IdentityApiGroupConfig}
- * documents that requirement, which the annotations can only express as "either"). Before onboarding these are the only {@code
- * /api/**} calls allowed (others: 403 {@code IDN-004}).
+ * documents that requirement, which the annotations can only express as "either"). Before onboarding (nickname and
+ * avatar) these are the only {@code /api/**} calls allowed (others: 403 {@code IDN-004}).
  */
 @Tag(name = "me", description = "The logged-in user's own account")
 @SecurityRequirement(name = "session")
@@ -37,7 +38,7 @@ public interface MeApi {
     String ERROR = "#/components/schemas/ErrorResponse";
 
     @GetMapping(path = "/api/me", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(operationId = "getMe", summary = "The logged-in user (nickname null = not onboarded yet)")
+    @Operation(operationId = "getMe", summary = "The logged-in user (onboarding = the next missing step, or COMPLETE)")
     @ApiResponse(responseCode = "200", description = "The viewer")
     @ApiResponse(
             responseCode = "401",
@@ -73,6 +74,34 @@ public interface MeApi {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ViewerResponse setNickname(
             @Parameter(hidden = true) Principal principal, @Valid @RequestBody NicknameRequest request);
+
+    @PutMapping(path = "/api/me/avatar", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(
+            operationId = "setAvatar",
+            summary = "Set (onboarding step 2) or change the avatar look",
+            description = "One option id per axis of the avatar manifest (assets/art/avatar/avatar-manifest.json)."
+                    + " Allowed before onboarding is complete; with a nickname already set it completes"
+                    + " onboarding. Setting the same look again changes nothing.",
+            security = @SecurityRequirement(name = "session"))
+    @ApiResponse(responseCode = "200", description = "The viewer with the new avatar")
+    @ApiResponse(
+            responseCode = "400",
+            description = "IDN-006: an id is not an option of its axis in the manifest; COM-400: malformed body"
+                    + " (an axis missing)",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    @ApiResponse(
+            responseCode = "401",
+            description = "COM-401: not logged in",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    @ApiResponse(
+            responseCode = "403",
+            description = "COM-403: missing or wrong X-XSRF-TOKEN",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    @ApiResponse(
+            responseCode = "409",
+            description = "COM-409: concurrent change of the same account, try again",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    ViewerResponse setAvatar(@Parameter(hidden = true) Principal principal, @Valid @RequestBody AvatarRequest request);
 
     @DeleteMapping("/api/me")
     @Operation(

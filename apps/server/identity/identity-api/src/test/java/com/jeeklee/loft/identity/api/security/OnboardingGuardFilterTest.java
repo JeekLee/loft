@@ -66,6 +66,7 @@ class OnboardingGuardFilterTest {
     @CsvSource({
         "GET, /api/me",
         "PUT, /api/me/nickname",
+        "PUT, /api/me/avatar",
         "DELETE, /api/me",
         "POST, /api/logout",
         // M4: switching to another dev account while holding a not-onboarded session (e2e).
@@ -84,20 +85,30 @@ class OnboardingGuardFilterTest {
     void onboardedUserPasses() throws Exception {
         User user = login();
         IdentityFixtures.nicknames(users).set(user.id(), "루나");
+        IdentityFixtures.avatars(users).set(user.id(), IdentityFixtures.OTHER_LOOK);
         authenticate(user);
 
         assertThat(run("GET", "/api/rooms").getRequest()).isNotNull();
         assertThat(run("GET", "/ws").getRequest()).isNotNull();
     }
 
-    /** R5: a nickname set in this session takes effect at once; onboarding is not cached in the principal. */
+    /**
+     * R5: a nickname and an avatar set in this session take effect at once; onboarding is not cached in the
+     * principal. The nickname alone is not enough (M2 W4).
+     */
     @Test
-    void nicknameSetDuringTheSessionTakesEffectOnTheNextRequest() throws Exception {
+    void onboardingStepsDuringTheSessionTakeEffectOnTheNextRequest() throws Exception {
         User user = login();
         authenticate(user);
         assertThat(run("GET", "/api/rooms").getRequest()).isNull();
 
         IdentityFixtures.nicknames(users).set(user.id(), "루나");
+        denied = null;
+        assertThat(run("GET", "/api/rooms").getRequest()).isNull();
+        assertThat(denied).isNotNull();
+        assertThat(run("PUT", "/api/me/avatar").getRequest()).isNotNull();
+
+        IdentityFixtures.avatars(users).set(user.id(), IdentityFixtures.OTHER_LOOK);
         denied = null;
 
         assertThat(run("GET", "/api/rooms").getRequest()).isNotNull();

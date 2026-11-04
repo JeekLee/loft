@@ -1,5 +1,6 @@
 package com.jeeklee.loft.identity.infrastructure.persistence;
 
+import com.jeeklee.loft.identity.domain.model.AvatarAppearance;
 import com.jeeklee.loft.identity.domain.model.Nickname;
 import com.jeeklee.loft.identity.domain.model.NicknameName;
 import com.jeeklee.loft.identity.domain.model.NicknameTag;
@@ -14,6 +15,7 @@ final class UserEntityMapper {
 
     static UserJpaEntity toEntity(User user) {
         @Nullable Nickname nickname = user.nickname().orElse(null);
+        @Nullable AvatarAppearance avatar = user.avatar().orElse(null);
         return new UserJpaEntity(
                 user.id().value(),
                 user.googleSubject(),
@@ -22,6 +24,11 @@ final class UserEntityMapper {
                 nickname == null ? null : nickname.name().value(),
                 nickname == null ? null : nickname.name().key(),
                 nickname == null ? null : nickname.tag().value(),
+                avatar == null ? null : avatar.skin(),
+                avatar == null ? null : avatar.hairStyle(),
+                avatar == null ? null : avatar.hairColor(),
+                avatar == null ? null : avatar.outfit(),
+                avatar == null ? null : avatar.accessory(),
                 user.createdAt(),
                 user.lastLoginAt(),
                 user.version());
@@ -38,9 +45,26 @@ final class UserEntityMapper {
                 entity.email(),
                 entity.role(),
                 nickname(entity.nicknameName(), entity.nicknameTag()),
+                avatar(entity),
                 entity.createdAt(),
                 entity.lastLoginAt(),
                 version);
+    }
+
+    /**
+     * The stored look as is, without checking the ids against the manifest: an id a later manifest dropped is
+     * resolved to the default by readers ({@code AvatarService.resolve}), so such a row still loads (ruling R11).
+     */
+    private static @Nullable AvatarAppearance avatar(UserJpaEntity entity) {
+        String skin = entity.avatarSkin();
+        String hairStyle = entity.avatarHairStyle();
+        String hairColor = entity.avatarHairColor();
+        String outfit = entity.avatarOutfit();
+        String accessory = entity.avatarAccessory();
+        if (skin == null || hairStyle == null || hairColor == null || outfit == null || accessory == null) {
+            return null; // V5's all-or-none check keeps the five together
+        }
+        return new AvatarAppearance(skin, hairStyle, hairColor, outfit, accessory);
     }
 
     private static @Nullable Nickname nickname(@Nullable String name, @Nullable String tag) {
