@@ -133,18 +133,9 @@ class Canvas:
 
     def paste(self, other: Canvas, x: int, y: int) -> None:
         """Copy the filled pixels of ``other`` with its top-left at (x, y)."""
+        # alpha is 0 or 255, so a masked paste copies exactly the filled pixels
         src = other._im
-        for sy in range(other.height):
-            ty = y + sy
-            if not 0 <= ty < self.height:
-                continue
-            for sx in range(other.width):
-                tx = x + sx
-                if not 0 <= tx < self.width:
-                    continue
-                px = src.getpixel((sx, sy))
-                if px[3] != 0:
-                    self._im.putpixel((tx, ty), px)
+        self._im.paste(src, (x, y), src.getchannel("A"))
 
     def flipped(self) -> Canvas:
         """Horizontal mirror (e.g. right-facing from left-facing)."""

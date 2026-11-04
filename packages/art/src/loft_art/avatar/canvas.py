@@ -59,9 +59,8 @@ class FrameCanvas:
         return self._c.is_filled(x, y)
 
     def filled(self) -> frozenset[Point]:
-        return frozenset(
-            (x, y) for y in range(TILE) for x in range(TILE) if self._c.is_filled(x, y)
-        )
+        alpha = self._c.image().getchannel("A").tobytes()
+        return frozenset((i % TILE, i // TILE) for i, a in enumerate(alpha) if a)
 
     # -- export -------------------------------------------------------------
     def frame(self, *, outline_color: str | None = None, keep_out: Iterable[Point] = ()) -> Canvas:
@@ -79,9 +78,8 @@ class FrameCanvas:
         if ring:
             raise ClipError(f"filled pixels on the border ring (outline would be cut): {ring[:5]}")
         out = outline(self._c, outline_color)
-        for x, y in keep_out:
-            if not self._c.is_filled(x, y):
-                out.px(x, y, None)
+        for x, y in set(keep_out) - self.filled():
+            out.px(x, y, None)
         return out
 
 
