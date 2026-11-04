@@ -50,11 +50,6 @@
           "value": "desk-set"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -101,11 +96,6 @@
           "name": "name",
           "type": "string",
           "value": "monitor-speaker"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -166,6 +156,11 @@
           "value": "down"
         },
         {
+          "name": "seatY",
+          "type": "int",
+          "value": 48
+        },
+        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -212,11 +207,6 @@
           "name": "name",
           "type": "string",
           "value": "rug-large"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -267,11 +257,6 @@
           "value": "rug-small"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": true
@@ -318,11 +303,6 @@
           "name": "name",
           "type": "string",
           "value": "pop-filter-mic"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -373,11 +353,6 @@
           "value": "headphones"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -424,11 +399,6 @@
           "name": "name",
           "type": "string",
           "value": "bass-trap"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -479,11 +449,6 @@
           "value": "bookshelf"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -530,11 +495,6 @@
           "name": "name",
           "type": "string",
           "value": "air-conditioner"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -585,11 +545,6 @@
           "value": "rail-light"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -638,11 +593,6 @@
           "value": "floor-lamp"
         },
         {
-          "name": "seat",
-          "type": "bool",
-          "value": false
-        },
-        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -689,11 +639,6 @@
           "name": "name",
           "type": "string",
           "value": "potted-plant"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",
@@ -754,6 +699,11 @@
           "value": "up"
         },
         {
+          "name": "seatY",
+          "type": "int",
+          "value": 16
+        },
+        {
           "name": "underlay",
           "type": "bool",
           "value": false
@@ -800,11 +750,6 @@
           "name": "name",
           "type": "string",
           "value": "mood-lamp"
-        },
-        {
-          "name": "seat",
-          "type": "bool",
-          "value": false
         },
         {
           "name": "underlay",

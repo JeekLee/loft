@@ -213,7 +213,7 @@
      "y": 96,
      "width": 64,
      "height": 64,
-     "gid": 33
+     "gid": 1001
     },
     {
      "id": 2,
@@ -225,7 +225,7 @@
      "y": 96,
      "width": 32,
      "height": 64,
-     "gid": 43
+     "gid": 1011
     },
     {
      "id": 3,
@@ -237,7 +237,7 @@
      "y": 96,
      "width": 32,
      "height": 64,
-     "gid": 44
+     "gid": 1012
     },
     {
      "id": 4,
@@ -249,7 +249,7 @@
      "y": 66,
      "width": 32,
      "height": 32,
-     "gid": 46
+     "gid": 1014
     },
     {
      "id": 5,
@@ -261,7 +261,7 @@
      "y": 80,
      "width": 96,
      "height": 64,
-     "gid": 67
+     "gid": 2012
     },
     {
      "id": 6,
@@ -273,7 +273,7 @@
      "y": 66,
      "width": 32,
      "height": 32,
-     "gid": 79
+     "gid": 2024
     },
     {
      "id": 7,
@@ -285,7 +285,7 @@
      "y": 47,
      "width": 32,
      "height": 32,
-     "gid": 77
+     "gid": 2022
     },
     {
      "id": 8,
@@ -297,7 +297,7 @@
      "y": 96,
      "width": 32,
      "height": 32,
-     "gid": 70
+     "gid": 2015
     },
     {
      "id": 9,
@@ -309,7 +309,7 @@
      "y": 62,
      "width": 64,
      "height": 32,
-     "gid": 71
+     "gid": 2016
     },
     {
      "id": 10,
@@ -321,7 +321,7 @@
      "y": 40,
      "width": 32,
      "height": 32,
-     "gid": 68
+     "gid": 2013
     },
     {
      "id": 11,
@@ -333,7 +333,7 @@
      "y": 40,
      "width": 32,
      "height": 32,
-     "gid": 69
+     "gid": 2014
     },
     {
      "id": 12,
@@ -345,7 +345,7 @@
      "y": 128,
      "width": 32,
      "height": 32,
-     "gid": 80
+     "gid": 2025
     },
     {
      "id": 13,
@@ -357,7 +357,7 @@
      "y": 128,
      "width": 32,
      "height": 32,
-     "gid": 57
+     "gid": 2002
     },
     {
      "id": 14,
@@ -369,7 +369,7 @@
      "y": 128,
      "width": 32,
      "height": 32,
-     "gid": 56
+     "gid": 2001
     },
     {
      "id": 15,
@@ -381,7 +381,7 @@
      "y": 128,
      "width": 32,
      "height": 32,
-     "gid": 56
+     "gid": 2001
     },
     {
      "id": 16,
@@ -393,7 +393,7 @@
      "y": 128,
      "width": 32,
      "height": 32,
-     "gid": 56
+     "gid": 2001
     },
     {
      "id": 17,
@@ -405,7 +405,7 @@
      "y": 128,
      "width": 32,
      "height": 64,
-     "gid": 65
+     "gid": 2010
     },
     {
      "id": 18,
@@ -417,7 +417,7 @@
      "y": 128,
      "width": 32,
      "height": 32,
-     "gid": 56
+     "gid": 2001
     },
     {
      "id": 19,
@@ -429,7 +429,7 @@
      "y": 160,
      "width": 32,
      "height": 32,
-     "gid": 66
+     "gid": 2011
     },
     {
      "id": 20,
@@ -441,7 +441,7 @@
      "y": 160,
      "width": 32,
      "height": 32,
-     "gid": 66
+     "gid": 2011
     },
     {
      "id": 21,
@@ -453,7 +453,7 @@
      "y": 160,
      "width": 32,
      "height": 32,
-     "gid": 66
+     "gid": 2011
     },
     {
      "id": 22,
@@ -465,7 +465,7 @@
      "y": 160,
      "width": 32,
      "height": 32,
-     "gid": 66
+     "gid": 2011
     },
     {
      "id": 23,
@@ -477,7 +477,7 @@
      "y": 160,
      "width": 32,
      "height": 32,
-     "gid": 66
+     "gid": 2011
     },
     {
      "id": 24,
@@ -489,7 +489,7 @@
      "y": 192,
      "width": 32,
      "height": 32,
-     "gid": 75
+     "gid": 2020
     },
     {
      "id": 25,
@@ -501,7 +501,7 @@
      "y": 192,
      "width": 32,
      "height": 32,
-     "gid": 74
+     "gid": 2019
     },
     {
      "id": 26,
@@ -513,7 +513,7 @@
      "y": 192,
      "width": 32,
      "height": 32,
-     "gid": 76
+     "gid": 2021
     },
     {
      "id": 27,
@@ -525,7 +525,7 @@
      "y": 192,
      "width": 32,
      "height": 32,
-     "gid": 75
+     "gid": 2020
     },
     {
      "id": 28,
@@ -537,7 +537,7 @@
      "y": 192,
      "width": 32,
      "height": 32,
-     "gid": 74
+     "gid": 2019
     },
     {
      "id": 29,
@@ -549,7 +549,7 @@
      "y": 192,
      "width": 32,
      "height": 32,
-     "gid": 76
+     "gid": 2021
     },
     {
      "id": 30,
@@ -561,7 +561,7 @@
      "y": 224,
      "width": 32,
      "height": 32,
-     "gid": 82
+     "gid": 2027
     },
     {
      "id": 31,
@@ -573,7 +573,7 @@
      "y": 224,
      "width": 96,
      "height": 64,
-     "gid": 72
+     "gid": 2017
     },
     {
      "id": 32,
@@ -585,7 +585,7 @@
      "y": 224,
      "width": 32,
      "height": 32,
-     "gid": 78
+     "gid": 2023
     },
     {
      "id": 33,
@@ -597,7 +597,7 @@
      "y": 224,
      "width": 32,
      "height": 32,
-     "gid": 78
+     "gid": 2023
     },
     {
      "id": 34,
@@ -609,7 +609,7 @@
      "y": 224,
      "width": 32,
      "height": 32,
-     "gid": 80
+     "gid": 2025
     }
    ],
    "opacity": 1,
@@ -910,7 +910,7 @@
      "type": "seat",
      "visible": true,
      "x": 240,
-     "y": 144,
+     "y": 137,
      "width": 0,
      "height": 0,
      "point": true,
@@ -934,7 +934,7 @@
      "type": "seat",
      "visible": true,
      "x": 272,
-     "y": 144,
+     "y": 137,
      "width": 0,
      "height": 0,
      "point": true,
@@ -958,7 +958,7 @@
      "type": "seat",
      "visible": true,
      "x": 304,
-     "y": 144,
+     "y": 137,
      "width": 0,
      "height": 0,
      "point": true,
@@ -982,7 +982,7 @@
      "type": "seat",
      "visible": true,
      "x": 336,
-     "y": 144,
+     "y": 137,
      "width": 0,
      "height": 0,
      "point": true,
@@ -1006,7 +1006,7 @@
      "type": "seat",
      "visible": true,
      "x": 368,
-     "y": 144,
+     "y": 137,
      "width": 0,
      "height": 0,
      "point": true,
@@ -1102,7 +1102,7 @@
      "type": "seat",
      "visible": true,
      "x": 16,
-     "y": 176,
+     "y": 182,
      "width": 0,
      "height": 0,
      "point": true,
@@ -1126,7 +1126,7 @@
      "type": "seat",
      "visible": true,
      "x": 80,
-     "y": 176,
+     "y": 182,
      "width": 0,
      "height": 0,
      "point": true,
@@ -1150,7 +1150,7 @@
      "type": "seat",
      "visible": true,
      "x": 112,
-     "y": 176,
+     "y": 182,
      "width": 0,
      "height": 0,
      "point": true,
@@ -1174,7 +1174,7 @@
      "type": "seat",
      "visible": true,
      "x": 176,
-     "y": 176,
+     "y": 182,
      "width": 0,
      "height": 0,
      "point": true,
@@ -1400,15 +1400,15 @@
    "source": "tilesets/interior.tsj"
   },
   {
-   "firstgid": 33,
+   "firstgid": 1001,
    "source": "tilesets/fixtures.tsj"
   },
   {
-   "firstgid": 56,
+   "firstgid": 2001,
    "source": "tilesets/lpbar.tsj"
   },
   {
-   "firstgid": 83,
+   "firstgid": 3001,
    "source": "tilesets/studio.tsj"
   }
  ]

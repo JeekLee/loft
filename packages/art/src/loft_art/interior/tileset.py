@@ -12,20 +12,16 @@ state is one sprite per state (``doorState`` on ``studio-door-*``).
 from __future__ import annotations
 
 from ..grid import TILE, Canvas
+from ..paths import ART, TILESETS
 from ..sheet import pack, png_bytes
 from ..tiled import GridTile, SpriteTile, collection_tileset, grid_tileset, tileset_bytes
 from . import board, doors, elevator, floors, glass_wall, wall_decor, walls, window
-from .doors import PLATE_CENTER
-from .floors import RUNNER_EDGE
 
-ART = "apps/web/public/assets/art"
 INTERIOR_PNG = f"{ART}/tiles/interior.png"
-INTERIOR_TSJ = "maps/tilesets/interior.tsj"
+INTERIOR_TSJ = f"{TILESETS}/interior.tsj"
 FIXTURES_DIR = f"{ART}/fixtures"
-FIXTURES_TSJ = "maps/tilesets/fixtures.tsj"
+FIXTURES_TSJ = f"{TILESETS}/fixtures.tsj"
 COLUMNS = 8
-
-__all__ = ["PLATE_CENTER", "RUNNER_EDGE"]
 
 
 def _floor(name: str, canvas: Canvas) -> tuple[GridTile, Canvas]:

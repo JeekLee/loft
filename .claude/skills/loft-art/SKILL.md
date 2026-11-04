@@ -11,10 +11,11 @@ description: Use when creating or changing pixel art, tilesets or maps
 
 - `packages/art` — 생성기(Python 3.12 + Pillow, `uv` 프로젝트). `package.json` 이 없어 pnpm 이 건드리지 않는다.
 - 생성물(커밋한다, 손으로 고치지 않는다):
-  - `apps/web/public/assets/art/` — `avatar/<layer>/<option>.png`, `avatar/avatar-manifest.json`, `tiles/interior.png`, `fixtures/*.png`, `props/{lpbar,studio}/*.png`, `palette.png`
+  - `apps/web/public/assets/art/` — `avatar/<layer>/<option>.png`, `avatar/avatar-manifest.json`, `tiles/interior.png`, `fixtures/*.png`, `props/{lpbar,studio}/*.png`, `maps/<map>.json`(웹용 맵)
   - `maps/tilesets/*.tsj` — `interior`(격자), `fixtures`·`lpbar`·`studio`(이미지 모음)
   - `maps/conformance/<map>.walk.json` — 맵별 걷기 적합성 벡터
 - 원본(사람이 편집): `maps/hall-1f.tmj`, `maps/floor-template.tmj`, `maps/studio.tmj`
+- 팔레트 견본 `palette.png` 는 웹 자산이 아니다. `preview` 출력에만 있다.
 - 설계 문서용 맵 합성: `docs/superpowers/specs/assets/map-{hall-1f,floor-template,studio}.png` (`preview --docs` 생성물)
 - 승인된 참고 이미지: `character-sheet.png`(캐릭터), `layout-options.png`(화면 배치), `studio-scene.png`(작업실 시제품)
 
@@ -41,7 +42,7 @@ uv run ruff check && uv run ruff format --check
 ## 미리보기
 
 - `uv run loft-art preview` → `packages/art/preview/out/index.html`(git 무시). 파일을 브라우저로 바로 연다(서버·네트워크 없음). 커밋된 생성물을 읽으므로 `build` 를 먼저 한다.
-- 내용: 세 맵(3×, 일반 + debug), 아바타 선택기(모든 조합, 4방향 × 걷기·앉기·노래 애니메이션), 축별 띠·머리 스타일 × 색 격자·합성 시트, 타일셋 접촉 시트(id, `name`, 종류, 크기, 발자국, 플래그), 팔레트, 용량 표.
+- 내용: 세 맵(3×, 일반 + debug), 팔레트 견본, 아바타 선택기(모든 조합, 4방향 × 걷기·앉기·노래 애니메이션), 축별 띠·머리 스타일 × 색 격자·합성 시트, 타일셋 접촉 시트(id, `name`, 종류, 크기, 발자국, 플래그), 팔레트, 용량 표.
 - 맵을 바꾸면 `uv run loft-art preview --docs` 로 설계 문서 PNG 를 다시 만든다. 안 하면 `tests/test_preview.py` 가 실패한다.
 
 ## 규칙
@@ -61,14 +62,15 @@ uv run ruff check && uv run ruff format --check
 ## 아트 추가 (생성기 레지스트리)
 
 - `src/loft_art/generators/` 에 모듈을 추가하고 `GENERATORS = [Generator("name", build)]` 를 둔다. `build()` 는 `{레포 상대 경로: bytes}` 를 돌려준다. `_` 로 시작하는 모듈은 도우미라 스캔하지 않는다.
-- 출력 경로는 `OUTPUT_ROOTS`(`registry.py`) 안이어야 한다. `cli.py` 는 고치지 않는다.
+- 출력 경로는 `OUTPUT_ROOTS`(`registry.py`) 안이어야 한다. 경로 상수는 `loft_art/paths.py`, 격자 크기는 `grid.TILE` 하나만 쓴다. `cli.py` 는 고치지 않는다.
 - PNG 는 `sheet.png_bytes`, JSON 은 `sheet.json_bytes`(키 정렬, indent 2, 끝 줄바꿈)로 쓴다.
 - 소품은 `loft_art/props/` 의 계열 모듈에 그리고 `generators/{lpbar,studio}_props.py` 목록 **끝에** 붙인다. 구조물·벽 장식은 `loft_art/interior/` 와 `generators/interior.py`.
 
 ## 타일셋 계약
 
 - 격자 타일셋 `interior.tsj`: 32×32 타일. 속성 `name`(고유, 안정), `kind`(`floor`|`wall`), `collides`.
-- 이미지 모음 `fixtures.tsj`·`lpbar.tsj`·`studio.tsj`: 스프라이트 하나가 타일 하나. 속성 `name`, `kind`(`fixture`|`prop`|`wall-decor`), `collides`, `footprintW`·`footprintH`(타일 단위, 아래쪽 행 기준 왼쪽 정렬), `wallMounted`(아바타 뒤, y 정렬 안 함), `underlay`(러그, 아바타 아래), `ceiling`(천장에 매단 것), 의자류는 `seat` + `seatFacing`. 문은 `doorState`(`occupied`|`locked`|`empty`).
+- 이미지 모음 `fixtures.tsj`·`lpbar.tsj`·`studio.tsj`: 스프라이트 하나가 타일 하나. 속성 `name`, `kind`(`fixture`|`prop`|`wall-decor`), `collides`, `footprintW`·`footprintH`(타일 단위, 아래쪽 행 기준 왼쪽 정렬), `wallMounted`(아바타 뒤, y 정렬 안 함), `underlay`(러그, 아바타 아래), `ceiling`(천장에 매단 것). 의자류만 `seat: true` + `seatFacing` + `seatY`(앉는 면의 스프라이트 행)를 가진다. 없으면 의자가 아니다. 문은 `doorState`(`occupied`|`locked`|`empty`).
+- 작업실 문 스프라이트 이름: `studio-door-<occupied|locked|empty>` 는 보라 명판, `studio-door-<occupied|locked>-<mint|amber|pink>` 는 다른 명판 색이다(`empty` 는 어두운 명판 하나). 엔진은 이름으로 GID 를 찾아 문 상태를 바꾼다. 명판 색을 누가 고르는지는 M4 에서 정한다. M2 는 `empty` 만 쓴다. 공개 작업실 문(`public-studio-door-1/2`)은 상태가 없다.
 - **타일 id 는 덧붙이기만 한다.** 맵은 GID 로 타일을 가리킨다. 순서를 바꾸거나 빼면 `build`·`--check` 가 `renumbered` 로 실패하고 아무것도 쓰지 않는다.
 - `.tsj` 의 `image` 경로는 `.tsj` 기준 상대 경로다(`../../apps/web/public/assets/art/...`). Tiled 로 바로 열린다(R5).
 - 앉는 소품은 모두 `collides: true` 다(R18). 앉기는 상호작용이다.
@@ -76,20 +78,36 @@ uv run ruff check && uv run ruff format --check
 ## 맵 계약
 
 - `maps/*.tmj` 는 **원본 파일**이다(R6). `build` 가 다시 만들지 않는다. **Tiled 로 연다**(외부 타일셋 `tilesets/*.tsj`). 편집 후 `validate-maps`, `build`(적합성 벡터 갱신), `preview --docs` 를 돌린다.
-- 32px 직교 맵. 타일 레이어 `floor`, `walls`(작업실은 `glass` 도). firstgid: `interior` 1, `fixtures` 33, `lpbar` 56, `studio` 83.
+- 32px 직교 맵. 타일 레이어 `floor`, `walls`(작업실은 `glass` 도). firstgid: `interior` 1, `fixtures` 1001, `lpbar` 2001, `studio` 3001. 타일셋마다 다음 firstgid 앞에 빈 id 를 100 개 이상 남긴다(검증기 `tilesets`). 그래서 타일을 덧붙여도 맵 번호가 바뀌지 않는다.
+- **GID 는 타일셋 `name` + 타일 `name` 으로 찾는다**(그 이름 타일의 `firstgid + id`). 숫자를 코드에 박지 않는다.
 - `props` 객체 레이어: 타일 객체만, 스프라이트 크기, 왼쪽 아래 기준. 엔진은 `underlay` → `wallMounted` → 나머지(객체 아래 y 로 정렬) 순으로 그린다.
 - 나머지 객체 레이어는 객체 `type` 과 같은 이름이다:
   - `spawn` — 시작 위치.
   - `collision` — **명시적이고 완전한 사각형**. 벽 + 충돌하는 모든 소품 발자국. 타일셋 `collides` 에서 추론하지 않는다. 유리벽은 8px 띠다.
   - `door` — 문 **앞 걸을 수 있는 칸** 위 사각형. `target` ∈ `elevator` | `exit` | `studio:<1-4>` | `public-studio:<1|2>`. `exit` 는 작업실에서 들어온 곳으로 나간다(R16). 작업실 문은 `slot`(정수)도 갖는다.
-  - `elevator`, `board`, `nowPlaying`, `booth` — 상호작용 영역.
-  - `seat` — 가구 칸 위 점 또는 1타일 이하 사각형. `facing`(`up|down|left|right`), 선택 `group`(비어 있지 않은 문자열). **충돌 칸 위에 있어도 되지만 4-이웃에 걸을 수 있는 칸이 있어야 한다.** 거기서 들어가 앉는다.
+  - `elevator`, `board`, `nowPlaying` — 클릭·호버 지점(아래 "객체 의미").
+  - `booth` — 공연자 영역.
+  - `seat` — 가구 칸 위 점 또는 1타일 이하 사각형. `facing`(`up|down|left|right`), 선택 `group`(비어 있지 않은 문자열). **충돌 칸 위에 있어도 되지만 4-이웃에 걸을 수 있는 칸이 있어야 한다.** 거기서 들어가 앉는다. 점은 의자 소품의 앉는 면(소품 위 + `seatY`)에서 2px 안에 둔다(검증기 `seat-surface`).
   - `light` — 맵 안의 점. `color`(Tiled `#AARRGGBB`), `radius`(px, 0 < r ≤ 512), `intensity`(0 < i ≤ 1).
   - `floorLabel` — 층 템플릿에서 엔진이 층 번호를 그리는 곳.
   - `nameplate` — 엔진이 작업실 이름을 그리는 곳. `slot` 을 갖는다.
 - 층 템플릿의 작업실 칸 1–4: 문 스프라이트(`props`), `door` 사각형, `nameplate` 가 같은 `slot` 을 가진다. 엔진은 위치가 아니라 slot 으로 짝짓는다(문 상태에 따라 GID 교체, 이름 그리기).
 - 모든 spawn 에서 모든 문 앞 칸과 모든 의자의 이웃 칸에 갈 수 있어야 한다.
 - 맵마다 `loft_art/maps/validate.py` 의 `MAP_SPECS` 에 항목이 있어야 한다(필수 객체, 문, slot, 크기 범위). 규칙은 `@rule` 함수 하나씩이다.
+
+### 객체 의미 (계약)
+
+- **객체가 차지하는 칸:** 사각형은 **중심**이 그 안에 있는 칸들(반열린 구간), 점은 그 점이 있는 칸. 의자는 앵커(점, 또는 사각형 중심)의 칸.
+- `spawn` — 들어올 때 spawn 칸 중 **걸을 수 있는 아무 칸**을 고른다. 모든 spawn 칸은 걸을 수 있다(검증기).
+- `door` — **밟으면 발동**한다(그 칸 위에 서면). `elevator` 는 층 목록, `exit` 는 들어온 곳으로, `studio:n`·`public-studio:n` 은 그 작업실로.
+- `elevator`, `board`, `nowPlaying` — 막힌 스프라이트 위의 **클릭·호버 지점**이다. 밟는 트리거가 아니다. 엘리베이터 창은 `elevator` 문을 밟거나 이 지점을 눌러 연다.
+- `booth` — 부스 안 **공연자 영역**.
+- `light`, `floorLabel`, `nameplate` — 엔진이 빛, 층 번호, 작업실 이름을 그리는 곳.
+
+### 앉기 배치와 깊이
+
+- 앉으면 `sit` 프레임의 `feet` 를 맵의 `seat` 점에 맞춘다. 방향은 `seat.facing`(맵 객체가 기준이다).
+- 앉은 아바타는 **자기 의자 소품 바로 위 깊이**(소품 정렬 키 + ε)로 그린다. 자기 `feet` y 로 정렬하지 않는다. 의자 점은 소품 아래 가장자리보다 위라서, 발 y 로 정렬하면 소파·스툴이 앉은 사람을 덮는다.
 
 ### 걷기 모델 (모든 맵 소비자의 계약, R21)
 
@@ -99,7 +117,17 @@ uv run ruff check && uv run ruff format --check
 - 충돌 사각형 `R = [x, x+width) × [y, y+height)` (왼쪽·위 포함, 오른쪽·아래 제외).
 - 칸은 중심이 어떤 `R` 안에 있거나 맵 밖이면 **막힘**이다.
 - 4-이웃 두 칸 사이 **걸음**은 두 중심을 잇는 닫힌 선분이 어떤 `R` 과 만나면 막힘이다. 그래서 얇은 유리벽이 양옆 칸은 막지 않고 건너기만 막는다. 대각 이동은 없다.
-- `build` 가 쓰는 `maps/conformance/<map>.walk.json`(충돌 사각형, `rows`, `blockedCells`, `blockedSteps`)과 같은 결과가 나와야 한다. M2 의 Java 로더와 웹 경로 찾기는 이 벡터로 테스트한다.
+- `build` 가 쓰는 `maps/conformance/<map>.walk.json`(`model: "loft-walk-v2"`)과 같은 결과가 나와야 한다. M2 의 Java 로더와 웹 경로 찾기는 이 벡터로 테스트한다.
+  - `collision` 은 **모서리 `[x0, y0, x1, y1]`**(반열린)이다. Tiled 의 `x, y, width, height` 가 아니다.
+  - `rows`, `blockedCells`, `blockedSteps`(오른쪽·아래 이웃으로 한 번씩).
+  - `doorCells`(문마다 `{target, slot?, cells}`), `spawnCells`, `seatCells`(의자마다 `{cell, point, facing, group?}`).
+- **M2 결정 사항: 연속 이동.** 이 모델은 칸 중심 사이 걸음만 다룬다. M2 가 아바타를 칸 단위가 아니라 연속으로 움직이면, 서버는 연속한 두 위치 사이 선분을 충돌 사각형과 검사해야 한다(8px 유리 띠를 건너뛰면 안 된다). M2 W2/W5 에서 명시적으로 정한다.
+
+### 웹용 맵
+
+- Phaser `load.tilemapTiledJSON` 은 외부 타일셋을 읽지 못하고, `.tsj` 이미지 경로는 레포 기준이다. 그래서 `build` 가 맵마다 `apps/web/public/assets/art/maps/<map>.json` 을 만든다. 타일셋을 박아 넣고(`firstgid` + `.tsj` 내용, `source` 없음) 이미지 경로를 `assets/art/` 기준(`tiles/interior.png`, `props/lpbar/bar-stool.png`)으로 바꾼 것이다. 레이어·객체·GID 는 그대로다. 손으로 고치지 않는다.
+- **서버**는 `maps/*.tmj`(객체만) + `maps/conformance/` 를 읽는다. **웹**은 `assets/art/maps/<map>.json` 을 읽는다.
+- 타일 레이어(`interior`)는 Phaser 타일맵으로 된다. `props` 의 타일 객체(이미지 모음 타일셋)는 Phaser 가 놓아 주지 않는다. 타일 이미지마다 텍스처로 올리고(타일셋 + 타일 이름 또는 GID 로 키) 직접 놓는다(왼쪽 아래 기준, 깊이는 위 그리기 순서).
 
 ## 아바타
 
@@ -107,9 +135,10 @@ uv run ruff check && uv run ruff format --check
 - 레이어 `body` → `outfit` → `hair` → `accessory`(`layerOrder`). 시트 160×128: 행 `down, left, right, up`, 열 `walk0, walk1, walk2, sit, sing`. `walkCycle` 은 `walk1, walk0, walk2, walk0`, `walk0` 이 서 있는 자세다.
 - 축: `skin` 5, `hairStyle` 6 × `hairColor` 8, `outfit` 8, `accessory` 5(`none` 은 시트 없음). 9 600 조합.
 - **매니페스트가 아바타 id 의 유일한 출처다.** id 는 안정된 kebab-case 문자열이고 덧붙이기만 한다(이름 바꾸기·재사용 금지). 서버는 축마다 값을 검증하고, 없거나 모르는 값은 `default` 의 그 축 값으로 바꾼다.
-- 앵커: `head`(이름표는 그 위, 머리카락·모자는 3px 더 올라감), `feet`(바닥 접점, `sit` 에서는 좌석 접점).
+- 앵커: `head`(이름표는 그 위, 머리카락·모자는 3px 더 올라감), `feet`(바닥 접점, `sit` 에서는 좌석 접점. 위 "앉기 배치와 깊이").
+- 어두운 피부(`tone-4`, `tone-5`)는 눈 옆에 1px 밝은 점(`BONE`)이 있다. 1× 에서 눈이 보이게 하려는 것이다.
 
 ## 용량
 
-- 2026-11-04 기준 `apps/web/public/assets/art/**` 131,697 B + `maps/**` 142,353 B = **274,050 B**(목표 ≤ 1 MB). 아바타 시트가 110 KB, 타일셋 JSON 이 82 KB 로 가장 크다.
+- 2026-11-04 최종 수정 후 `apps/web/public/assets/art/**` 274,395 B + `maps/**` 141,651 B = **416,046 B**(목표 ≤ 1 MB). 웹용 맵(타일셋을 박아 넣어서)이 143 KB, 아바타 시트가 110 KB, 타일셋 JSON 이 77 KB 로 가장 크다.
 - `tests/test_preview.py` 가 1 MB 를 넘으면 실패한다. 현재 값은 미리보기의 Size 표에 있다.

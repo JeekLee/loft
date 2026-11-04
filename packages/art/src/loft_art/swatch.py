@@ -1,14 +1,13 @@
 """Palette swatch: every palette color as a 4x4 cell, 32 per row, in palette
-order. A visual index of the palette (and the pipeline's smoke output)."""
+order. A visual index of the palette, written by ``loft-art preview``
+(``palette.png`` in the preview output); the web does not use it."""
 
 from __future__ import annotations
 
-from loft_art import palette
-from loft_art.grid import TILE, Canvas
-from loft_art.registry import Generator
-from loft_art.sheet import png_bytes
+from . import palette
+from .grid import TILE, Canvas
+from .sheet import png_bytes
 
-PATH = "apps/web/public/assets/art/palette.png"
 CELL = 4
 PER_ROW = 32
 
@@ -23,8 +22,5 @@ def swatch() -> Canvas:
     return c
 
 
-def build() -> dict[str, bytes]:
-    return {PATH: png_bytes(swatch())}
-
-
-GENERATORS = [Generator("palette-swatch", build)]
+def swatch_png() -> bytes:
+    return png_bytes(swatch())

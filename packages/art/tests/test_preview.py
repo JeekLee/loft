@@ -36,7 +36,7 @@ def test_preview_lists_every_map_and_avatar_view(files) -> None:
         assert f"maps/{s}.png" in out and f"maps/{s}-debug.png" in out
     for name in ("axis-skin", "axis-outfit", "axis-accessory", "hair-grid", "sheet-0"):
         assert f"avatar/{name}.png" in out
-    assert "index.html" in out
+    assert "index.html" in out and "palette.png" in out
 
 
 def test_preview_is_deterministic(files, tmp_path: Path) -> None:
@@ -49,7 +49,7 @@ def test_page_links_resolve_and_need_no_network(files) -> None:
     page = data["index.html"].decode()
     assert "http://" not in page and "https://" not in page
     for src in re.findall(r'(?:src|url\()=?["\']([^"\']+)["\']', page):
-        if src.startswith(("maps/", "avatar/")):
+        if src.startswith(("maps/", "avatar/")) or src == "palette.png":
             assert src in data, src
         else:
             assert (out / src).resolve().is_file(), src

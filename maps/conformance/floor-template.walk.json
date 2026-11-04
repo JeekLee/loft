@@ -224,9 +224,64 @@
       224
     ]
   ],
+  "doorCells": [
+    {
+      "cells": [
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "target": "elevator"
+    },
+    {
+      "cells": [
+        [
+          3,
+          3
+        ]
+      ],
+      "slot": 1,
+      "target": "studio:1"
+    },
+    {
+      "cells": [
+        [
+          6,
+          3
+        ]
+      ],
+      "slot": 2,
+      "target": "studio:2"
+    },
+    {
+      "cells": [
+        [
+          9,
+          3
+        ]
+      ],
+      "slot": 3,
+      "target": "studio:3"
+    },
+    {
+      "cells": [
+        [
+          12,
+          3
+        ]
+      ],
+      "slot": 4,
+      "target": "studio:4"
+    }
+  ],
   "height": 7,
   "map": "floor-template.tmj",
-  "model": "loft-walk-v1",
+  "model": "loft-walk-v2",
   "rows": [
     "###############",
     "###############",
@@ -235,6 +290,42 @@
     "...............",
     "...............",
     "....##........#"
+  ],
+  "seatCells": [
+    {
+      "cell": [
+        4,
+        6
+      ],
+      "facing": "down",
+      "group": "bench",
+      "point": [
+        144,
+        208
+      ]
+    },
+    {
+      "cell": [
+        5,
+        6
+      ],
+      "facing": "down",
+      "group": "bench",
+      "point": [
+        176,
+        208
+      ]
+    }
+  ],
+  "spawnCells": [
+    [
+      0,
+      4
+    ],
+    [
+      1,
+      4
+    ]
   ],
   "tile": 32,
   "width": 15

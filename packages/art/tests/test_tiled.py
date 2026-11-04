@@ -116,7 +116,7 @@ def test_collection_tileset_shape():
         "seat": ("bool", True),
         "seatFacing": ("string", "up"),
     }
-    assert props(shelf)["seat"] == ("bool", False)
+    assert "seat" not in props(shelf)  # seat properties only on seats
     assert "seatFacing" not in props(shelf)
     assert props(shelf)["footprintX"] == ("int", 0)
     assert props(shelf)["wallMounted"] == ("bool", True)

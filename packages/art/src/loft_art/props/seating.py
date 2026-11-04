@@ -83,12 +83,20 @@ def desk_chair() -> Canvas:
     return place(d, 32, 32)
 
 
-BAR_STOOL = Prop("bar-stool", bar_stool, collides=True, seat_facing="up")
-CAFE_CHAIR_RIGHT = Prop("cafe-chair-facing-right", cafe_chair, collides=True, seat_facing="right")
-CAFE_CHAIR_LEFT = Prop(
-    "cafe-chair-facing-left", lambda: cafe_chair().flipped(), collides=True, seat_facing="left"
+BAR_STOOL = Prop("bar-stool", bar_stool, collides=True, seat_facing="up", seat_y=9)
+CAFE_CHAIR_RIGHT = Prop(
+    "cafe-chair-facing-right", cafe_chair, collides=True, seat_facing="right", seat_y=22
 )
-BOOTH_SOFA = Prop("booth-sofa", booth_sofa, collides=True, seat_facing="down")
-CORRIDOR_BENCH = Prop("corridor-bench", corridor_bench, collides=True, seat_facing="down")
-LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="down")
-DESK_CHAIR = Prop("desk-chair", desk_chair, collides=True, seat_facing="up")
+CAFE_CHAIR_LEFT = Prop(
+    "cafe-chair-facing-left",
+    lambda: cafe_chair().flipped(),
+    collides=True,
+    seat_facing="left",
+    seat_y=22,
+)
+BOOTH_SOFA = Prop("booth-sofa", booth_sofa, collides=True, seat_facing="down", seat_y=48)
+CORRIDOR_BENCH = Prop(
+    "corridor-bench", corridor_bench, collides=True, seat_facing="down", seat_y=17
+)
+LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="down", seat_y=48)
+DESK_CHAIR = Prop("desk-chair", desk_chair, collides=True, seat_facing="up", seat_y=16)

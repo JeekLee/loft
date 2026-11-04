@@ -30,12 +30,11 @@ from PIL import Image
 
 from .maps.render import render_map
 from .maps.tmj import load_map
+from .paths import ART, MAPS, TILESETS
 from .sheet import PNG_OPTIONS
+from .swatch import swatch_png
 
-ART = "apps/web/public/assets/art"
 MANIFEST = f"{ART}/avatar/avatar-manifest.json"
-MAPS = "maps"
-TILESETS = "maps/tilesets"
 DEFAULT_OUT = "packages/art/preview/out"
 DOCS_ASSETS = "docs/superpowers/specs/assets"
 MAP_SCALE = 3
@@ -342,7 +341,7 @@ def _tileset_html(root: Path, out: Path) -> str:
                 w, h = t["imagewidth"], t["imageheight"]
                 flags = [k for k in ("collides", "wallMounted", "seat", "underlay", "ceiling")
                          if p.get(k)]  # fmt: skip
-                extra = [f"{p.get('footprintW')}&times;{p.get('footprintH')}"]
+                extra = [f"{p.get('footprintW')}\u00d7{p.get('footprintH')}"]
                 if p.get("seatFacing"):
                     extra.append(f"faces {p['seatFacing']}")
                 if p.get("doorState"):
@@ -427,7 +426,7 @@ def _page(root: Path, out: Path, manifest: Mapping) -> str:
         "<p>Shown at 2&times;, labelled with tile id, <code>name</code>, kind, size, footprint "
         "and flags (tileset properties).</p>",
         _tileset_html(root, out),
-        f'<img src="{_e(art)}palette.png" alt="palette" width="384">',
+        '<img src="palette.png" alt="palette" width="384">',
         "<figcaption>palette.png</figcaption></section>",
         '<section id="size"><h2>Size</h2><table><tr><th>path</th><th>files</th><th>bytes</th></tr>',
     ]
@@ -457,6 +456,7 @@ def preview_outputs(root: Path, out: Path) -> dict[str, bytes]:
         files[f"maps/{p.stem}.png"] = png(render_map(m, scale=MAP_SCALE))
         files[f"maps/{p.stem}-debug.png"] = png(render_map(m, scale=MAP_SCALE, debug=True))
     files.update(avatar_outputs(root, manifest))
+    files["palette.png"] = swatch_png()
     files["index.html"] = _page(root, out.resolve(), manifest).encode("utf-8")
     return dict(sorted(files.items()))
 
