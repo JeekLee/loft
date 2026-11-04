@@ -8,7 +8,8 @@
     "close": "닫기"
   },
   "home": {
-    "openSettings": "설정 열기: {{display}}"
+    "openSettings": "설정 열기: {{display}}",
+    "openAdmin": "관리자"
   },
   "login": {
     "continueWithGoogle": "Google 로 계속하기",
@@ -84,6 +85,9 @@
       "heading": "아바타",
       "submit": "이 모습으로 바꾸기",
       "saved": "아바타를 바꿨어요."
+    },
+    "studio": {
+      "heading": "작업실"
     }
   },
   "logout": {
@@ -259,6 +263,165 @@
     "error": {
       "unknownOption": "고를 수 없는 항목이 있어요. 새로고침한 뒤 다시 골라 주세요.",
       "failed": "아바타를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."
+    }
+  },
+  "studio": {
+    "location": "{{floor}}층 {{slot}}호",
+    "loading": "작업실 정보를 불러오는 중이에요…",
+    "loadFailed": "작업실 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+    "length": {
+      "remaining": "{{count}}자 남음",
+      "over": "{{count}}자 넘음"
+    },
+    "apply": {
+      "lead": "신청하면 관리자가 확인한 뒤, 가장 낮은 층의 빈 칸에 내 작업실을 만들어 드려요.",
+      "name": "작업실 이름",
+      "nameHint": "1–{{max}}자, 한 줄",
+      "intro": "소개 (선택)",
+      "introHint": "{{max}}자까지",
+      "submit": "작업실 신청하기",
+      "pending": "신청하는 중…"
+    },
+    "review": {
+      "title": "검토 중이에요",
+      "body": "{{name}} 작업실 신청을 관리자가 보고 있어요. 결과는 홈에서 알려 드려요.",
+      "submittedAt": "{{time}} 신청"
+    },
+    "owner": {
+      "name": "이름",
+      "location": "위치",
+      "state": "상태",
+      "locked": "잠김",
+      "open": "열림",
+      "rename": {
+        "label": "바꿀 이름",
+        "submit": "이름 바꾸기",
+        "pending": "바꾸는 중…",
+        "done": "이름을 {{name}}(으)로 바꿨어요."
+      },
+      "lock": {
+        "heading": "잠금",
+        "lockedLead": "비밀번호를 아는 사람만 들어올 수 있어요. 나는 비밀번호 없이 들어가요.",
+        "openLead": "지금은 누구나 들어올 수 있어요. 잠그면 비밀번호를 아는 사람만 들어와요.",
+        "password": "비밀번호",
+        "newPassword": "새 비밀번호",
+        "hint": "{{min}}–{{max}}자",
+        "set": "잠그기",
+        "change": "비밀번호 바꾸기",
+        "unlock": "잠금 풀기",
+        "pending": "저장하는 중…",
+        "lockedDone": "작업실을 잠갔어요.",
+        "changedDone": "비밀번호를 바꿨어요.",
+        "unlockedDone": "잠금을 풀었어요."
+      },
+      "giveBack": {
+        "button": "작업실 반납하기",
+        "title": "작업실을 반납할까요?",
+        "body": "{{name}}({{location}})을 반납하면 안에 있던 사람은 모두 복도로 나오고, 되돌릴 수 없어요.",
+        "confirm": "반납하기",
+        "pending": "반납하는 중…",
+        "done": "작업실을 반납했어요."
+      }
+    },
+    "issue": {
+      "name": {
+        "empty": "작업실 이름을 입력해 주세요.",
+        "tooLong": "작업실 이름은 {{max}}자까지예요.",
+        "newline": "작업실 이름은 한 줄로 써 주세요."
+      },
+      "intro": {
+        "tooLong": "소개는 {{max}}자까지예요."
+      },
+      "password": {
+        "tooShort": "비밀번호는 {{min}}자 이상이에요.",
+        "tooLong": "비밀번호는 {{max}}자까지예요."
+      },
+      "reason": {
+        "empty": "사유를 입력해 주세요.",
+        "tooLong": "사유는 {{max}}자까지예요."
+      }
+    },
+    "error": {
+      "alreadyHas": "이미 작업실이 있거나 검토 중인 신청이 있어요.",
+      "name": "작업실 이름은 1–20자, 한 줄이에요.",
+      "intro": "소개는 200자까지예요.",
+      "password": "비밀번호는 4–32자예요.",
+      "notOwner": "내 작업실이 없어요. 화면을 새로 고쳤어요.",
+      "stale": "이미 처리된 항목이에요. 목록을 새로 고쳤어요.",
+      "reason": "사유는 1–200자예요.",
+      "forbidden": "관리자만 할 수 있어요.",
+      "failed": "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요."
+    },
+    "notice": {
+      "region": "작업실 알림",
+      "approved": {
+        "title": "작업실 신청이 승인됐어요",
+        "body": "{{name}} 작업실이 {{location}}에 생겼어요."
+      },
+      "rejected": {
+        "title": "작업실 신청이 반려됐어요",
+        "body": "{{name}} 신청이 반려됐어요."
+      },
+      "revoked": {
+        "title": "작업실이 회수됐어요",
+        "body": "{{name}} 작업실이 회수됐어요."
+      },
+      "reason": "사유: {{reason}}",
+      "ack": "확인",
+      "ackFailed": "확인을 저장하지 못했어요. 다시 눌러 주세요."
+    }
+  },
+  "admin": {
+    "title": "관리자",
+    "backHome": "다락방으로 돌아가기",
+    "loading": "불러오는 중이에요…",
+    "loadFailed": "목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+    "tabs": {
+      "label": "관리 항목",
+      "applications": "신청",
+      "studios": "분양 작업실",
+      "public": "공개 작업실",
+      "reports": "신고"
+    },
+    "applications": {
+      "empty": "검토할 신청이 없어요.",
+      "applicant": "신청자 {{display}}",
+      "submittedAt": "{{time}} 신청",
+      "noIntro": "소개 없음",
+      "approve": "승인",
+      "reject": "반려",
+      "approveLabel": "{{name}} 신청 승인",
+      "rejectLabel": "{{name}} 신청 반려",
+      "approved": "{{name}}: {{location}}에 분양했어요.",
+      "rejected": "{{name}} 신청을 반려했어요.",
+      "rejectTitle": "신청 반려: {{name}}"
+    },
+    "studios": {
+      "empty": "분양된 작업실이 없어요.",
+      "owner": "주인 {{display}}",
+      "allocatedAt": "{{time}} 분양",
+      "revoke": "회수",
+      "revokeLabel": "{{name}} 회수",
+      "revoked": "{{name}} 작업실을 회수했어요.",
+      "revokeTitle": "작업실 회수: {{name}}",
+      "revokeLead": "안에 있던 사람은 모두 복도로 나오고, 잠금이 지워져요."
+    },
+    "reason": {
+      "label": "사유",
+      "hint": "주인에게 그대로 보여요. 1–{{max}}자.",
+      "submitReject": "반려하기",
+      "submitRevoke": "회수하기",
+      "pending": "처리하는 중…"
+    },
+    "public": {
+      "placeholder": "공개 작업실 큐 관리는 M5 에서 생겨요."
+    },
+    "reports": {
+      "placeholder": "신고 목록은 아직 준비 중이에요.",
+      "empty": "들어온 신고가 없어요.",
+      "item": "{{reporter}} → {{target}}",
+      "reason": "사유 {{reason}}",
+      "more": "더 보기"
     }
   }
 }

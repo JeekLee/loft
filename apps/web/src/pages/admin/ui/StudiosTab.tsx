@@ -1,0 +1,100 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { isStaleStudioError, studioErrorMessage, studioLocation } from "@/entities/studio";
+import { type AdminStudio, adminStudioApi } from "@/shared/api/studio";
+import { useTranslation } from "@/shared/lib/i18n";
+import { formatStudioTime } from "@/shared/lib/studio";
+import { buttonClass } from "@/shared/ui/button";
+
+import { refreshAdminLists, studiosQuery } from "../api/admin.queries";
+import { Flash, useFlash } from "./Flash";
+import { ListState } from "./ListState";
+import { ReasonDialog } from "./ReasonDialog";
+
+/** Allocated studios (public ones have their own tab): revoke with a reason. */
+export function StudiosTab() {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const query = useQuery(studiosQuery());
+  const [flash, setFlash] = useFlash();
+  const [revoking, setRevoking] = useState<AdminStudio | null>(null);
+  const allocated = query.data?.filter((studio) => studio.kind === "ALLOCATED");
+
+  const revoke = useMutation({
+    mutationFn: ({ studio, reason }: { studio: AdminStudio; reason: string }) => adminStudioApi.revoke(studio.id, reason),
+    onSuccess: (_, { studio }) => {
+      setRevoking(null);
+      setFlash({ tone: "done", text: t("admin.studios.revoked", { name: studio.name }) });
+      refreshAdminLists(queryClient);
+    },
+    onError: (error) => {
+      if (!isStaleStudioError(error)) return;
+      setRevoking(null);
+      setFlash({ tone: "error", text: studioErrorMessage(error) });
+      refreshAdminLists(queryClient);
+    },
+  });
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Flash message={flash} />
+      <ListState data={allocated} isError={query.isError} empty={t("admin.studios.empty")}>
+        {(studios) => (
+          <ul className="flex flex-col gap-3">
+            {studios.map((studio) => (
+              <li key={studio.id} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="min-w-0 break-words font-semibold text-text">{studio.name}</p>
+                  <span className="rounded-lg border border-border px-2 text-xs text-text-muted">
+                    {studioLocation(studio.floor, studio.slot)}
+                  </span>
+                  {studio.locked ? (
+                    <span className="rounded-lg border border-warm px-2 text-xs text-warm">{t("studio.owner.locked")}</span>
+                  ) : null}
+                </div>
+                <p className="text-xs text-text-muted">
+                  {studio.owner !== null ? (
+                    <span>{t("admin.studios.owner", { display: `${studio.owner.name}#${studio.owner.tag}` })}</span>
+                  ) : null}
+                  {studio.allocatedAt !== null ? (
+                    <>
+                      <span className="mx-2" aria-hidden="true">
+                        ·
+                      </span>
+                      <span>{t("admin.studios.allocatedAt", { time: formatStudioTime(studio.allocatedAt) })}</span>
+                    </>
+                  ) : null}
+                </p>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    aria-label={t("admin.studios.revokeLabel", { name: studio.name })}
+                    onClick={() => {
+                      revoke.reset();
+                      setRevoking(studio);
+                    }}
+                    className={`${buttonClass("danger")} min-h-10`}
+                  >
+                    {t("admin.studios.revoke")}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ListState>
+      {revoking !== null ? (
+        <ReasonDialog
+          title={t("admin.studios.revokeTitle", { name: revoking.name })}
+          lead={t("admin.studios.revokeLead")}
+          submitLabel={t("admin.reason.submitRevoke")}
+          pending={revoke.isPending}
+          error={revoke.error}
+          onSubmit={(reason) => revoke.mutate({ studio: revoking, reason })}
+          onClose={() => setRevoking(null)}
+        />
+      ) : null}
+    </div>
+  );
+}

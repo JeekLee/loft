@@ -4,6 +4,8 @@ export const routePaths = {
   onboarding: "/onboarding",
   home: "/",
   settings: "/settings",
+  /** ADMIN only (M4): studio applications, allocated studios, reports. */
+  admin: "/admin",
 } as const;
 
 /** Server-side Google sign-in entry (Spring Security OAuth2 Login). A full-page navigation, not a fetch. */

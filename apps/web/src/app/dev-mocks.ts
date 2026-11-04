@@ -1,7 +1,7 @@
 import { setupWorker } from "msw/browser";
 
 import { loadAvatarManifest } from "@/entities/avatar";
-import { createIdentityMock, mockViewers, worldWsHandler } from "@/shared/api/mocks";
+import { createIdentityMock, createStudioMock, mockViewers, worldWsHandler } from "@/shared/api/mocks";
 
 /** Walkable hall-1f cells (maps/conformance/hall-1f.walk.json) where extra bots start. */
 const HALL_START_CELLS = [
@@ -35,17 +35,26 @@ async function extraBots(count: number) {
 /**
  * `pnpm dev` without the Spring server (`VITE_LOFT_MOCKS=true corepack pnpm --filter @loft/web dev`):
  * MSW in the browser answers the identity REST API with an onboarded viewer and `/ws` with the mock
- * world (a few people walking, talking and emoting; the elevator goes to floor 2). Loaded only through
+ * world (a few people walking, talking and emoting; the elevator goes to floor 2) and the studio REST API
+ * (M4 S3 contract, two pending applications; `?admin=1` signs in as an ADMIN to try `/admin`, approving
+ * your own application gives you a studio and a notice). Loaded only through
  * the `__LOFT_DEV_MOCKS__` branch in `main.tsx`, which a build removes; the service worker
  * script is served by the dev server only (vite.config.ts), never from `public/`.
  */
 export async function startDevMocks(): Promise<void> {
-  const viewer = mockViewers.onboarded();
+  const params = new URLSearchParams(window.location.search);
+  const viewer = params.has("admin") ? mockViewers.admin() : mockViewers.onboarded();
   const identity = createIdentityMock({ viewer });
   const nickname = viewer.nickname;
-  const botCount = Number(new URLSearchParams(window.location.search).get("bots") ?? 0);
+  const botCount = Number(params.get("bots") ?? 0);
+  const studio = createStudioMock({
+    self: { userId: viewer.id, name: nickname?.name ?? "", tag: nickname?.tag ?? "" },
+    pendingApplications: 2,
+    isAdmin: () => identity.viewer?.role === "ADMIN",
+  });
   const worker = setupWorker(
     ...identity.handlers,
+    ...studio.handlers,
     worldWsHandler({
       self: { userId: viewer.id, displayName: nickname?.name ?? "", tag: nickname?.tag ?? "" },
       ...(botCount > 0 ? { bots: await extraBots(Math.min(botCount, 200)) } : {}),
