@@ -1,4 +1,4 @@
-// Shared kernel: cross-BC primitives only (error model, id/value base types). JDK and Lombok only:
+// Shared kernel: cross-BC primitives only (error model, id/value base types). JDK, Lombok and JSpecify only:
 // no Spring at all, no Jakarta, no Jackson. Depends on no other loft module.
 plugins {
     id("loft.java-conventions")

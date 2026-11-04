@@ -12,3 +12,4 @@ apps/web/test-results/
 packages/protocol/gen/
 infra/.env
 infra/.env.prod
+apps/server/buildSrc/.kotlin/

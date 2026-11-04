@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** The shared kernel is JDK + Lombok only: no Spring (not even spring-context), Jakarta/JPA or Jackson. */
+/** The shared kernel is JDK + Lombok + JSpecify only: no Spring (not even spring-context), Jakarta/JPA or Jackson. */
 class SharedKernelClasspathTest {
 
     @Test

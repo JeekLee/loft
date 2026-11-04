@@ -8,7 +8,7 @@ description: Use when writing or reviewing code under apps/web
 출처: 설계 문서 §14.5, §8 (`docs/superpowers/specs/2026-11-04-loft-design.md`). `[출처]` 는 규칙의 근거가 된 경험이다.
 실시간(소켓, seq, 스냅샷, 시계 동기화)은 `loft-realtime` 스킬도 함께 로드한다.
 
-## 패키지와 명령 (M0)
+## 패키지와 명령 (2026-11-04 `main` 에서 실행 확인)
 
 - 패키지 루트: `apps/web` (패키지 이름 `@loft/web`). React 19 + Vite SPA(SSR 없음), TypeScript strict(`noUncheckedIndexedAccess`).
 - 명령 (루트에서, `corepack pnpm` 으로 pnpm 10 사용):
@@ -33,12 +33,12 @@ description: Use when writing or reviewing code under apps/web
 - 색·간격·글꼴·반경은 `src/shared/ui/tokens` 가 유일한 출처. Tailwind 테마는 tokens 에서만 만든다.
 - Tailwind 임의값(`bg-[#…]`, `w-[360px]`) 금지(`tailwindcss/no-arbitrary-value: error`). 이유: 우회가 많아 토큰이 무의미해졌다. `[pfplay-web: 우회 다수]`
 - 화면 작업 전에 `frontend-design` 스킬을 쓴다. `[playground]`
-- 화면 배치(§8, 참고 `assets/layout-options.png` 의 B, 맵 위 화상 타일 줄은 없음):
+- 화면 배치(§8, 참고 `docs/superpowers/specs/assets/layout-options.png` 의 B, 맵 위 화상 타일 줄은 없음):
   - 왼쪽 맵(Phaser 캔버스), 아래 가운데 조작 버튼: 마이크, 토크백(꾹 누르기, perform 중 청중에게만 활성), 이모지.
   - 오른쪽 고정 패널. 작업실 **안**: 위에 지금 재생 화면, 곡 제목, 추가한 사람, 진행 바 / 아래 **큐·채팅·사람** 탭. 작업실 **밖**: **채팅·사람** 탭만(지금 재생·큐 없음).
   - 큐 항목: 곡 제목, 추가한 사람, perform 곡에 **PERFORM** 표시. 맨 아래 "곡 추가 (YouTube 링크 · mp3)".
   - 공연자에게는 지금 재생 화면(가사)을 크게. 데스크톱 우선, 모바일은 비목표.
-- 설계 문서와 `assets/` 에 없는 UI 변경은 먼저 묻고, 반영 후 문서를 갱신한다. `[playground]`
+- 설계 문서와 `docs/superpowers/specs/assets/` 에 없는 UI 변경은 먼저 묻고, 반영 후 문서를 갱신한다. `[playground]`
 
 ## 상태 소유
 
@@ -63,4 +63,4 @@ description: Use when writing or reviewing code under apps/web
 
 - Vitest, 테스트 파일은 소스 옆(`*.test.ts`). 통합은 MSW. Playwright e2e 는 시나리오 선정 정책을 문서로 둔다. e2e 용 연결 상태 훅을 노출한다(`window.__LOFT_E2E__`). `[pfplay-web]`
 - `recordClientEvent`(연결, 끊김, 재수화, 범위 밖 이벤트, 드리프트 보정, 디코딩 실패)를 처음부터 넣는다. 실시간 버그 진단에 결정적이었다. `[pfplay-web]`
-- husky: pre-commit 에 lint-staged, pre-push 에 타입 검사와 테스트, commit-msg 에 commitlint.
+- husky(`.husky/`): pre-commit 에 lint-staged(`lint-staged.config.js`: 스테이지된 `apps/web` 파일 eslint, `.proto` 변경 시 buf lint), pre-push 에 `pnpm -r typecheck` + `pnpm -r test`, commit-msg 에 commitlint.
