@@ -849,6 +849,86 @@
           "value": "frame-grey-bottom-right"
         }
       ]
+    },
+    {
+      "id": 42,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "frame-left-wall"
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "frame-right-wall"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "frame-grey-left-wall"
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "frame-grey-right-wall"
+        }
+      ]
     }
   ],
   "tilewidth": 32,

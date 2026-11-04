@@ -12,6 +12,8 @@ foam: ``acoustic-panel`` over ``acoustic-panel-base``.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from ..grid import TILE, Canvas
 from ..outline import outline
 
@@ -102,34 +104,78 @@ def void() -> Canvas:
 
 
 # --- M2b map frame: side walls and the bottom finish, seen from above -------------------
-# Each map is closed by a one-tile frame (validator rule `frame`). A side wall shows
-# its cap, the bottom shows its cap over a baseboard edge; the trim (baseboard, panel,
-# chair rail) faces the room, like the wainscot of the top wall. `side` names the
-# frame piece: the left/right wall, the bottom row, or a bottom corner.
-FRAME_SIDES = ("left", "right", "bottom", "bottom-left", "bottom-right")
-# trim colours from the room edge outward; the rest of the tile is the cap
-FRAME_WARM = ("CEILING_BAND", ("WOOD_PANEL_DARK", "WOOD_PANEL_DARK", "WOOD_6", "WOOD_6", "WOOD_7"))
-FRAME_GREY = ("STUDIO_WALL_LIGHT", ("WOOD_6", "WOOD_6", "TAN_1", "STUDIO_WOOD", "STUDIO_WOOD"))
+# Each map is closed by a one-tile frame (validator rule `frame`). Every piece is the
+# top of a wall seen from above, layered from the map edge inward: an OUTLINE edge, a
+# 1-px shadow, the cap in its own wall-top tone, a 1-px highlight, then (along the
+# floor only) the trim facing the room: chair rail, panel, baseboard, like the
+# wainscot of the top wall. `side` names the piece: the left/right wall beside the
+# floor, the left/right wall beside the top wall rows (`*-wall`, no baseboard: it
+# would run into the wall face), the bottom row, or a bottom corner.
+FRAME_SIDES = (
+    "left",
+    "right",
+    "bottom",
+    "bottom-left",
+    "bottom-right",
+)
+FRAME_WALL_SIDES = ("left-wall", "right-wall")  # appended later: tile ids are append-only
+
+
+@dataclass(frozen=True)
+class FrameTone:
+    cap: str
+    highlight: str
+    shadow: str
+    trim: tuple[str, ...]  # from the room edge outward
+    wall_edge: str  # room-side edge of a `*-wall` piece, where the cap meets the wall top
+    edge: str = "OUTLINE"
+
+
+# LP bar: a dark walnut cap with a warm lit edge over the wainscot's wood trim
+FRAME_WARM = FrameTone(
+    cap="WOOD_3",
+    highlight="WOOD_8",
+    shadow="WOOD_2",
+    trim=("WOOD_PANEL_DARK", "WOOD_PANEL_DARK", "WOOD_6", "WOOD_6", "WOOD_7"),
+    wall_edge="WOOD_4",
+)
+# studio: a grey cap (darker than the studio wall) over the control-room wood trim
+FRAME_GREY = FrameTone(
+    cap="GREY_6",
+    highlight="GREY_10",
+    shadow="GREY_4",
+    trim=("WOOD_6", "WOOD_6", "TAN_1", "STUDIO_WOOD", "STUDIO_WOOD"),
+    wall_edge="GREY_5",
+)
 
 
 def _room_distance(side: str, x: int, y: int) -> int:
     """Pixels from (x, y) to the room-facing edge of a frame piece; for a bottom
-    corner, the inner corner, so the trim of both arms meets in a mitred square."""
+    corner, the inner corner, so the layers of both arms meet in a mitred square."""
     to_right, to_left, to_top = _LAST - x, x, y
     return {
         "left": to_right,
         "right": to_left,
+        "left-wall": to_right,
+        "right-wall": to_left,
         "bottom": to_top,
         "bottom-left": max(to_right, to_top),
         "bottom-right": max(to_left, to_top),
     }[side]
 
 
-def frame(side: str, tone: tuple[str, tuple[str, ...]] = FRAME_WARM) -> Canvas:
-    cap, trim = tone
+def frame(side: str, tone: FrameTone = FRAME_WARM) -> Canvas:
+    trim = (tone.wall_edge,) if side.endswith("-wall") else tone.trim
+    layers = (*trim, tone.highlight)
     c = Canvas(TILE, TILE)
     for y in range(TILE):
         for x in range(TILE):
             d = _room_distance(side, x, y)
-            c.px(x, y, trim[d] if d < len(trim) else cap)
+            if d == _LAST:
+                color = tone.edge
+            elif d == _LAST - 1:
+                color = tone.shadow
+            else:
+                color = layers[d] if d < len(layers) else tone.cap
+            c.px(x, y, color)
     return c

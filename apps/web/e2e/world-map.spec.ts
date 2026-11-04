@@ -46,7 +46,7 @@ test.beforeEach(async ({ page }) => {
             seq: 1n,
             selfUserId: "me",
             floor: { floorId: "1", number: 1, mapId: "hall-1f" },
-            presences: [person("me", "루나", "1234", 112), person("sol", "솔", "1111", 208)],
+            presences: [person("me", "루나", "1234", 144), person("sol", "솔", "1111", 240)],
           },
         },
       });

@@ -337,6 +337,14 @@ def frame_gap(d):
     next(o for o in layer(d, "collision")["objects"] if o["name"] == "frame bottom")["width"] = 127
 
 
+def seat_on_the_frame(d):
+    # a stool against the right frame with its seat point 8 px from the map edge: the
+    # frame, the seat and its surface are all valid, only the seated sprite leaves the map
+    obj(d, "props").update(x=160)
+    obj(d, "seat")["x"] = 184
+    del layer(d, "collision")["objects"][1]  # the frame covers the stool now
+
+
 def elevator_unreachable(d):
     add_layer(d, "elevator", [mk(44, "elevator", x=128, y=0, width=32, height=32)])  # in the wall
 
@@ -413,7 +421,14 @@ BAD_CASES = {
     "frame_too_thin": (frame_too_thin, "sprite-inside"),
     "frame_open_sprite": (frame_open, "sprite-inside"),
     "elevator_unreachable": (elevator_unreachable, "reachability"),
+    "seat_on_the_frame": (seat_on_the_frame, "sprite-inside"),
 }
+
+
+def test_sprite_inside_fails_alone_at_map_level(tmp_path):
+    bad = copy.deepcopy(MINI)
+    seat_on_the_frame(bad)
+    assert rules_failing(write_map(tmp_path, bad)) == {"sprite-inside"}
 
 
 @pytest.mark.parametrize("case", sorted(BAD_CASES))
@@ -561,6 +576,14 @@ def test_real_maps_are_framed(name):
     m = load_map(MAPS / f"{name}.tmj")
     names = {m.tile(g).name for lyr in m.tile_layers() for g in lyr["data"] if g}
     assert {"frame-left", "frame-right", "frame-bottom"} <= {n.replace("-grey", "") for n in names}
+    # the side walls beside the top wall rows carry no baseboard (it runs along the floor only)
+    walls = next(lyr for lyr in m.tile_layers() if lyr["name"] == "walls")["data"]
+    for y in range(m.height - 1):
+        inner = m.tile(walls[y * m.width + 1])
+        top_wall = inner is not None and not inner.name.startswith("frame-")
+        for x, side in ((0, "left"), (m.width - 1, "right")):
+            got = m.tile(walls[y * m.width + x]).name.replace("-grey", "")
+            assert got == f"frame-{side}" + ("-wall" if top_wall else ""), (name, x, y)
 
 
 def test_sprite_box_rule_checks_every_walkable_point():
