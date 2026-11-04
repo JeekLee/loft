@@ -16,7 +16,8 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
 /**
  * Decodes {@code loft.v1.ClientMessage} binary frames. A frame that cannot be decoded, has no body,
  * or is a text frame gets {@code Error{code="COM-400"}} with {@code seq = 0}; the connection stays
- * open. In M0 only {@code Ping} is handled; M2 hands decoded commands to the world actor. Every session is bound to
+ * open. {@code Ping} is answered here; every world command goes to {@link WorldGateway} (M2), which hands it to the
+ * world actor. Every session is bound to
  * an onboarded account at the handshake ({@link RealtimeSessionAttributes}) and tracked in {@link
  * RealtimeConnections} while open; every reply goes through {@link RealtimeConnections#send} (serialized sends).
  */
@@ -27,6 +28,7 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
     private final Clock clock;
     private final RealtimeConnections connections;
     private final RealtimeLoginCheck loginCheck;
+    private final WorldGateway world;
 
     /**
      * Registers first, then re-checks the login. A delete or logout that commits after the handshake check but
@@ -39,12 +41,15 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
         if (!loginCheck.isStillValid(socket)) {
             log.info("Realtime session {} lost its login during the handshake", session.getId());
             connections.close(socket);
+            return;
         }
+        world.opened(session);
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         connections.remove(session);
+        world.closed(session);
     }
 
     @Override
@@ -59,6 +64,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
         switch (clientMessage.getBodyCase()) {
             case PING -> send(session, ServerMessages.pong(clientMessage.getPing(), clock));
             case BODY_NOT_SET -> rejectInvalid(session, "client message without a known body");
+            case JOIN_WORLD, MOVE, USE_ELEVATOR, SEND_CHAT, SEND_EMOTE, SIT, STAND, REQUEST_SNAPSHOT, LIST_FLOORS ->
+                world.handle(session, clientMessage);
         }
     }
 

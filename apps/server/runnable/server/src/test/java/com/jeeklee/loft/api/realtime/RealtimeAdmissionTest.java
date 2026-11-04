@@ -138,7 +138,8 @@ class RealtimeAdmissionTest {
         return new RealtimeWebSocketHandler(
                 IdentityFixtures.CLOCK,
                 connections,
-                new RealtimeLoginCheck(userRepository, httpSessions, IdentityFixtures.CLOCK));
+                new RealtimeLoginCheck(userRepository, httpSessions, IdentityFixtures.CLOCK),
+                mock(WorldGateway.class));
     }
 
     private User onboarded() {

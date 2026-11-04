@@ -68,6 +68,13 @@ public class RealtimeConnections implements DisposableBean {
     public static final CloseStatus UNAUTHENTICATED = new CloseStatus(4401, "unauthenticated");
 
     /**
+     * Close code for "the same account joined the world from another socket" (a second tab or device; one socket =
+     * one presence, M2 W5). 4409 mirrors HTTP 409. The client must not reconnect on it, or two tabs would keep
+     * replacing each other.
+     */
+    public static final CloseStatus REPLACED = new CloseStatus(4409, "replaced");
+
+    /**
      * Tomcat's per-session blocking-send timeout (milliseconds, a {@code Long} in the native session's user
      * properties; default 20s). Read by the container on every blocking write, including the close frame.
      */

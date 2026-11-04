@@ -1,0 +1,262 @@
+package com.jeeklee.loft.api.realtime;
+
+import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.application.port.WorldConnections;
+import com.jeeklee.loft.world.application.port.WorldOutbox;
+import com.jeeklee.loft.world.domain.event.WorldReply;
+import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
+import java.util.ArrayDeque;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
+import org.springframework.web.socket.WebSocketSession;
+
+/**
+ * The world actor's outbound side ({@link WorldOutbox}) and its view of live sockets ({@link WorldConnections}).
+ *
+ * <p><b>Never blocks the actor (Rulings R19/R20, Review Focus 4).</b> {@link #reply} and {@link #broadcast} run on the
+ * actor thread: they turn the event into one protobuf message (built once per broadcast, shared by every recipient),
+ * append it to each recipient socket's own queue and return. Each socket's queue is drained by one task at a time on
+ * the I/O executor, which calls {@link Sender} ({@link RealtimeConnections#send} in production, which may block up to
+ * the send time limit on a stalled client). So a stalled socket holds one I/O thread and its own queue, never the
+ * actor or another socket.
+ *
+ * <p><b>Falling behind.</b> When a socket's queue grows past {@code resyncDepth}, its queued floor events (seq ≥ 1) are
+ * dropped and further floor events are dropped too: the client will get a fresh Snapshot instead of the backlog. Once
+ * the queue has drained (the client keeps up again) the socket asks for that snapshot ({@link
+ * Listener#resync}, i.e. a {@code RequestSnapshot} to the actor). Floor events the actor sequences before answering are
+ * covered by the snapshot, so they stay dropped until the Snapshot (or a FloorChanged, also a full baseline) for this
+ * socket arrives; from then on everything is delivered again, gap-free from the client's point of view. Direct replies
+ * are never dropped; a socket whose queue still exceeds {@code closeDepth} (a client that stays stalled while its
+ * replies pile up) is handed to {@link Listener#overflow} once (close 4500).
+ */
+@Slf4j
+public final class WorldOutbound implements WorldOutbox, WorldConnections {
+
+    /** Writes one message to a socket; may block (bounded by the send time limit). */
+    @FunctionalInterface
+    public interface Sender {
+        void send(WebSocketSession socket, ServerMessage message);
+    }
+
+    /** What the queues ask of the rest of the adapter. Called on an I/O or the actor thread: must only enqueue. */
+    public interface Listener {
+        /** The socket fell behind and has drained: ask the actor for a fresh snapshot of its floor. */
+        void resync(ParticipantId user, ConnectionId connection);
+
+        /** The socket stays stalled while its direct replies pile up: close it (4500). */
+        void overflow(WebSocketSession socket);
+    }
+
+    private final WorldMessages messages;
+    private final Sender sender;
+    private final Executor io;
+    private final int resyncDepth;
+    private final int closeDepth;
+    private final Listener listener;
+    private final Map<ConnectionId, Outlet> outlets = new ConcurrentHashMap<>();
+    /** Old connection → the one that took it over (a second tab, 4409); see {@link #replace}. */
+    private final Map<ConnectionId, ConnectionId> successors = new ConcurrentHashMap<>();
+
+    public WorldOutbound(
+            WorldMessages messages, Sender sender, Executor io, int resyncDepth, int closeDepth, Listener listener) {
+        if (resyncDepth < 1 || closeDepth <= resyncDepth) {
+            throw new IllegalArgumentException("Need 1 <= resyncDepth < closeDepth");
+        }
+        this.messages = messages;
+        this.sender = sender;
+        this.io = io;
+        this.resyncDepth = resyncDepth;
+        this.closeDepth = closeDepth;
+        this.listener = listener;
+    }
+
+    /** Starts delivering to {@code socket} (an open, logged-in socket of {@code user}); returns its connection id. */
+    public ConnectionId open(WebSocketSession socket, ParticipantId user) {
+        ConnectionId connection = new ConnectionId(socket.getId());
+        outlets.put(connection, new Outlet(socket, user, connection));
+        return connection;
+    }
+
+    /** The socket closed: stop delivering, forget what is queued. */
+    public void closed(ConnectionId connection) {
+        outlets.remove(connection);
+        successors.values().removeIf(connection::equals);
+    }
+
+    /**
+     * {@code current} took over from {@code previous} (same user, second tab). Until the actor re-binds the presence,
+     * the old connection counts as alive while its successor is, so the periodic check starts no grace for it.
+     */
+    public void replace(ConnectionId previous, ConnectionId current) {
+        if (!previous.equals(current)) {
+            successors.put(previous, current);
+        }
+    }
+
+    public @Nullable WebSocketSession socket(ConnectionId connection) {
+        Outlet outlet = outlets.get(connection);
+        return outlet == null ? null : outlet.socket;
+    }
+
+    /** Messages waiting in the socket's queue (tests and diagnostics). */
+    int depth(ConnectionId connection) {
+        Outlet outlet = outlets.get(connection);
+        if (outlet == null) {
+            return 0;
+        }
+        synchronized (outlet) {
+            return outlet.queue.size();
+        }
+    }
+
+    @Override
+    public boolean isOpen(ConnectionId connection) {
+        ConnectionId current = connection;
+        for (int hops = 0; hops < 8; hops++) {
+            if (outlets.containsKey(current)) {
+                return true;
+            }
+            ConnectionId next = successors.get(current);
+            if (next == null) {
+                return false;
+            }
+            current = next;
+        }
+        return false;
+    }
+
+    @Override
+    public void reply(ConnectionId to, WorldReply reply) {
+        Outlet outlet = outlets.get(to);
+        if (outlet == null) {
+            return; // closed meanwhile; the client recovers through a snapshot
+        }
+        boolean baseline = reply instanceof WorldReply.Snapshot || reply instanceof WorldReply.FloorChanged;
+        outlet.offer(messages.reply(reply), false, baseline);
+    }
+
+    @Override
+    public void broadcast(FloorBroadcast broadcast) {
+        ServerMessage message = messages.broadcast(broadcast);
+        for (ConnectionId to : broadcast.recipients()) {
+            Outlet outlet = outlets.get(to);
+            if (outlet != null) {
+                outlet.offer(message, true, false);
+            }
+        }
+    }
+
+    /** Sends a message produced outside the actor (an adapter-side WLD error) through the socket's queue, in order. */
+    public void direct(ConnectionId to, ServerMessage message) {
+        Outlet outlet = outlets.get(to);
+        if (outlet != null) {
+            outlet.offer(message, false, false);
+        }
+    }
+
+    private enum Mode {
+        /** Everything is delivered. */
+        NORMAL,
+        /** Fell behind: floor events are dropped until the queue drains. */
+        BEHIND,
+        /** Drained and asked for a snapshot: floor events are dropped until it arrives. */
+        AWAITING_SNAPSHOT
+    }
+
+    private record Entry(ServerMessage message, boolean floorEvent) {}
+
+    /** One socket's queue. Its lock is held only to touch the queue, never during a write. */
+    private final class Outlet {
+        final WebSocketSession socket;
+        final ParticipantId user;
+        final ConnectionId connection;
+        final ArrayDeque<Entry> queue = new ArrayDeque<>();
+        Mode mode = Mode.NORMAL;
+        boolean draining;
+        boolean overflowed;
+
+        Outlet(WebSocketSession socket, ParticipantId user, ConnectionId connection) {
+            this.socket = socket;
+            this.user = user;
+            this.connection = connection;
+        }
+
+        void offer(ServerMessage message, boolean floorEvent, boolean baseline) {
+            boolean startDrain;
+            boolean overflow = false;
+            synchronized (this) {
+                if (overflowed) {
+                    return;
+                }
+                if (baseline) {
+                    mode = Mode.NORMAL;
+                } else if (floorEvent && mode != Mode.NORMAL) {
+                    return; // covered by the snapshot this socket will get
+                }
+                queue.addLast(new Entry(message, floorEvent));
+                if (queue.size() > resyncDepth && mode == Mode.NORMAL) {
+                    queue.removeIf(Entry::floorEvent);
+                    mode = Mode.BEHIND;
+                    log.info(
+                            "World socket {} fell behind; dropping its floor events until a fresh snapshot",
+                            connection);
+                }
+                if (queue.size() > closeDepth) {
+                    overflowed = true;
+                    queue.clear();
+                    overflow = true;
+                }
+                startDrain = !draining && !queue.isEmpty();
+                if (startDrain) {
+                    draining = true;
+                }
+            }
+            if (overflow) {
+                log.warn("World socket {} stays stalled with {}+ queued replies; closing it", connection, closeDepth);
+                listener.overflow(socket);
+                return;
+            }
+            if (startDrain) {
+                try {
+                    io.execute(this::drain);
+                } catch (RejectedExecutionException e) {
+                    synchronized (this) {
+                        draining = false; // shutting down
+                    }
+                }
+            }
+        }
+
+        private void drain() {
+            boolean askForSnapshot = false;
+            while (true) {
+                Entry next;
+                synchronized (this) {
+                    next = queue.pollFirst();
+                    if (next == null) {
+                        draining = false;
+                        if (mode == Mode.BEHIND && !overflowed) {
+                            mode = Mode.AWAITING_SNAPSHOT;
+                            askForSnapshot = true;
+                        }
+                        break;
+                    }
+                }
+                try {
+                    sender.send(socket, next.message());
+                } catch (RuntimeException e) {
+                    log.debug("Could not send to world socket {}", connection, e);
+                }
+            }
+            if (askForSnapshot && outlets.get(connection) == this) {
+                listener.resync(user, connection);
+            }
+        }
+    }
+}

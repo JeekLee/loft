@@ -1,0 +1,211 @@
+package com.jeeklee.loft.api.realtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.domain.event.FloorEvent;
+import com.jeeklee.loft.world.domain.event.WorldReply;
+import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
+import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.EmoteKind;
+import com.jeeklee.loft.world.domain.model.FloorId;
+import com.jeeklee.loft.world.domain.model.FloorInfo;
+import com.jeeklee.loft.world.domain.model.FloorSnapshot;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.socket.WebSocketSession;
+
+/**
+ * Review Focus 4: a slow client must not delay the actor or anyone else. The actor's calls only enqueue; each socket
+ * drains on its own I/O thread; a socket that falls behind loses its queued floor events and gets a fresh snapshot
+ * once it has caught up.
+ */
+class WorldOutboundTest {
+
+    static final ParticipantId SLOW_USER = new ParticipantId("0190f0f0-0000-7000-8000-000000000001");
+    static final ParticipantId FAST_USER = new ParticipantId("0190f0f0-0000-7000-8000-000000000002");
+    static final FloorId FLOOR = new FloorId("1");
+    static final int RESYNC_DEPTH = 32;
+    static final int CLOSE_DEPTH = 64;
+
+    private final ExecutorService io = Executors.newCachedThreadPool();
+    private final Map<String, List<ServerMessage>> delivered = new ConcurrentHashMap<>();
+    private final Map<String, CountDownLatch> stalls = new ConcurrentHashMap<>();
+    private final List<ConnectionId> resyncs = new CopyOnWriteArrayList<>();
+    private final List<WebSocketSession> overflows = new CopyOnWriteArrayList<>();
+
+    private final WorldOutbound outbound = new WorldOutbound(
+            new WorldMessages("loft"),
+            (socket, message) -> {
+                CountDownLatch stall = stalls.get(socket.getId());
+                if (stall != null) {
+                    try {
+                        stall.await(); // a stalled TCP write
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                delivered
+                        .computeIfAbsent(socket.getId(), k -> new CopyOnWriteArrayList<>())
+                        .add(message);
+            },
+            io,
+            RESYNC_DEPTH,
+            CLOSE_DEPTH,
+            new WorldOutbound.Listener() {
+                @Override
+                public void resync(ParticipantId user, ConnectionId connection) {
+                    resyncs.add(connection);
+                }
+
+                @Override
+                public void overflow(WebSocketSession socket) {
+                    overflows.add(socket);
+                }
+            });
+
+    @AfterEach
+    void stop() {
+        stalls.values().forEach(CountDownLatch::countDown);
+        io.shutdownNow();
+    }
+
+    private static WebSocketSession socket(String id) {
+        WebSocketSession socket = mock(WebSocketSession.class);
+        when(socket.getId()).thenReturn(id);
+        return socket;
+    }
+
+    private static FloorEvent emote(ParticipantId user) {
+        return new FloorEvent.EmoteShown(user, EmoteKind.CLAP);
+    }
+
+    private List<ServerMessage> to(ConnectionId connection) {
+        return delivered.getOrDefault(connection.value(), List.of());
+    }
+
+    @Test
+    void repliesAndBroadcastsReachTheirSocketsInOrder() {
+        ConnectionId a = outbound.open(socket("a"), SLOW_USER);
+        ConnectionId b = outbound.open(socket("b"), FAST_USER);
+
+        outbound.broadcast(new FloorBroadcast(FLOOR, 1, emote(SLOW_USER), List.of(a, b)));
+        outbound.reply(a, new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
+        outbound.broadcast(new FloorBroadcast(FLOOR, 2, emote(FAST_USER), List.of(a, b)));
+
+        await().atMost(Duration.ofSeconds(2)).until(() -> to(a).size() == 3 && to(b).size() == 2);
+        assertThat(to(a)).extracting(ServerMessage::getSeq).containsExactly(1L, 0L, 2L);
+        assertThat(to(b)).extracting(ServerMessage::getSeq).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void aStalledSocketDelaysNeitherTheCallerNorOtherSockets() {
+        ConnectionId slow = outbound.open(socket("slow"), SLOW_USER);
+        ConnectionId fast = outbound.open(socket("fast"), FAST_USER);
+        CountDownLatch stall = new CountDownLatch(1);
+        stalls.put("slow", stall);
+
+        // The actor broadcasts at its tick pace (here: bursts of 10, then the healthy socket catches up).
+        long callerNanos = 0;
+        long slowestCall = 0;
+        for (int seq = 1; seq <= 1000; seq++) {
+            long started = System.nanoTime();
+            outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(FAST_USER), List.of(slow, fast)));
+            long took = System.nanoTime() - started;
+            callerNanos += took;
+            slowestCall = Math.max(slowestCall, took);
+            if (seq % 10 == 0) {
+                int expected = seq;
+                await().atMost(Duration.ofSeconds(2)).until(() -> to(fast).size() == expected);
+            }
+        }
+        long callerMillis = TimeUnit.NANOSECONDS.toMillis(callerNanos);
+
+        // The actor's 1000 calls never waited on the stalled write; the other socket got every event, in order.
+        assertThat(callerMillis).isLessThan(500);
+        assertThat(TimeUnit.NANOSECONDS.toMillis(slowestCall)).isLessThan(100);
+        await().atMost(Duration.ofSeconds(2)).until(() -> to(fast).size() == 1000);
+        assertThat(to(fast)).extracting(ServerMessage::getSeq).isSorted().doesNotHaveDuplicates();
+        // The stalled socket's backlog is bounded: queued floor events were dropped, it is not closed.
+        assertThat(outbound.depth(slow)).isLessThanOrEqualTo(RESYNC_DEPTH);
+        assertThat(overflows).isEmpty();
+        assertThat(resyncs).isEmpty();
+    }
+
+    @Test
+    void aSocketThatFellBehindAsksForASnapshotOnceItHasDrainedAndThenResumes() {
+        ConnectionId slow = outbound.open(socket("slow"), SLOW_USER);
+        CountDownLatch stall = new CountDownLatch(1);
+        stalls.put("slow", stall);
+        for (int seq = 1; seq <= 200; seq++) {
+            outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(SLOW_USER), List.of(slow)));
+        }
+
+        stall.countDown(); // the client catches up
+        await().atMost(Duration.ofSeconds(2)).until(() -> resyncs.size() == 1);
+        assertThat(resyncs).containsExactly(slow);
+        int beforeSnapshot = to(slow).size();
+        assertThat(beforeSnapshot).isLessThan(200); // the backlog was dropped, not delivered
+
+        // Still waiting for the snapshot: floor events sequenced before it are covered by it, so they are dropped.
+        outbound.broadcast(new FloorBroadcast(FLOOR, 201, emote(SLOW_USER), List.of(slow)));
+        outbound.reply(
+                slow,
+                new WorldReply.Snapshot(
+                        new FloorSnapshot(201, SLOW_USER, new FloorInfo(FLOOR, 1, "hall-1f"), List.of())));
+        outbound.broadcast(new FloorBroadcast(FLOOR, 202, emote(SLOW_USER), List.of(slow)));
+
+        await().atMost(Duration.ofSeconds(2)).until(() -> to(slow).size() == beforeSnapshot + 2);
+        List<ServerMessage> tail = to(slow).subList(beforeSnapshot, beforeSnapshot + 2);
+        assertThat(tail.get(0).hasSnapshot()).isTrue();
+        assertThat(tail.get(1).getSeq()).isEqualTo(202);
+        assertThat(resyncs).hasSize(1);
+    }
+
+    @Test
+    void aStalledSocketWhoseDirectRepliesKeepPilingUpIsHandedToOverflowOnce() {
+        WebSocketSession raw = socket("slow");
+        ConnectionId slow = outbound.open(raw, SLOW_USER);
+        stalls.put("slow", new CountDownLatch(1));
+
+        for (int i = 0; i < CLOSE_DEPTH * 3; i++) {
+            outbound.reply(slow, new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
+        }
+
+        assertThat(overflows).containsExactly(raw);
+        assertThat(outbound.depth(slow)).isLessThanOrEqualTo(CLOSE_DEPTH + 1);
+    }
+
+    @Test
+    void openStateFollowsTheSocketAndAReplacedConnectionFollowsItsSuccessor() {
+        ConnectionId first = outbound.open(socket("first"), SLOW_USER);
+        assertThat(outbound.isOpen(first)).isTrue();
+
+        ConnectionId second = outbound.open(socket("second"), SLOW_USER);
+        outbound.replace(first, second);
+        outbound.closed(first);
+        // The second tab took over (4409): until the actor re-binds, the old connection counts as alive.
+        assertThat(outbound.isOpen(first)).isTrue();
+
+        outbound.closed(second);
+        assertThat(outbound.isOpen(first)).isFalse();
+        assertThat(outbound.isOpen(second)).isFalse();
+        assertThat(outbound.isOpen(new ConnectionId("never"))).isFalse();
+
+        outbound.reply(second, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED)); // closed: dropped, no throw
+    }
+}
