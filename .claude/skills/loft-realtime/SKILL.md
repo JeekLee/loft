@@ -80,6 +80,8 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 | 연결 상태 store | `apps/web/src/entities/connection/` (`useConnectionStore`) |
 | 클라이언트 테스트 | `pnpm --filter @loft/web test` |
 | 라이브 e2e(두 브라우저, 이동·말풍선·이모지·엘리베이터·4409) | 루트 `corepack pnpm e2e:live` (`apps/web/e2e/live/world.spec.ts`) |
+| 라이브 음성 e2e(진짜 LiveKit: 거리·차단·층·마이크, 먼 사람 0 바이트) | 루트 `corepack pnpm e2e:live e2e/live/voice.spec.ts` (`apps/web/e2e/live/voice.spec.ts`) |
+| 음성 부하 스모크(LiveKit CPU, `lk load-test`) | 루트 `corepack pnpm voice:smoke` (`infra/scripts/voice-smoke.sh`, `docs/load-smoke.md` "음성") |
 | 부하 스모크(가짜 클라이언트 50개, 틱 시간·PositionsBatch 지연) | 루트 `corepack pnpm load:smoke` (`apps/web/e2e/load/world-load.smoke.ts`, 방법·최근 수치 `docs/load-smoke.md`) |
 | 작업실 부하 스모크(작업실 4개 × 8 + 복도 10명, 범위 밖 프레임) | 루트 `corepack pnpm load:smoke:studios` (`apps/web/e2e/load/studio-load.smoke.ts`) |
 | 라이브 e2e 작업실(분양·와이어 장벽·잠금·정원·새 층·반납) | 루트 `corepack pnpm e2e:live` (`apps/web/e2e/live/studio.spec.ts`) |
@@ -91,6 +93,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 - `docs/adr/0004-protobuf-websocket-protocol.md` — 프로토콜 규칙, `seq = 0` 직접 응답
 - `docs/adr/0013-studio-as-room-of-world-actor.md` — 작업실 = 월드 액터의 방, 목록 사본, 잠금 확인
 - `docs/adr/0010-world-actor-and-ticks.md` — 월드 액터, 20Hz 틱, 층 seq·스냅샷, 이동 예산, 유예·정원·속도 제한, 송신 큐, 4409
+- `docs/adr/0013-voice-hearing-set-and-publisher-permissions.md` — 듣기 집합(대칭, 반경, 5Hz), 발행자 쪽 구독 권한, fail closed, M6 제약
 - `docs/load-smoke.md` — 부하 스모크 실행법과 수치
 - `docs/CONTEXT_MAP.md` — BC 관계(`world`, `studio`, `playback`, `voice`)
 - `docs/KNOWN_ISSUES.md`
