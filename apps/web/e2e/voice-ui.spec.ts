@@ -4,6 +4,8 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
+import { answerPing } from "./pong";
+
 // Hermetic (no server), M3 V7: with VITE_FEATURE_VOICE on (dev server), at phone width (390×844, user decision
 // msg_7f62e830f4f5) the mic button sits next to the emote bar and the people drawer's ⋯ menu opens, both
 // touch-sized and without horizontal overflow. No LiveKit here: the token endpoint answers 404 (voice
@@ -32,7 +34,7 @@ test.beforeEach(async ({ page }) => {
   );
   await page.routeWebSocket(/\/ws$/, (ws) => {
     ws.onMessage((data) => {
-      if (typeof data === "string") return;
+      if (typeof data === "string" || answerPing(ws, data)) return;
       const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
       if (message.body.case !== "joinWorld") return;
       const person = (userId: string, displayName: string, tag: string, x: number) => ({

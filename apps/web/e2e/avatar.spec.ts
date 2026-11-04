@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
+import { answerPing } from "./pong";
+
 // Hermetic (no server): a viewer with a nickname but no avatar (an M1 user after W4) lands on the avatar step.
 // User decision (msg_7f62e830f4f5): it works at 390 px, touch targets ≥ 40 px, nothing hover-only.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -24,7 +26,9 @@ test("phone width: the avatar step fits, walks the preview, and saving goes home
     await route.fulfill({ json: { ...viewer, avatar: saved, onboarding: "COMPLETE" } });
   });
   // Home after saving opens /ws; nothing answers it here.
-  await page.routeWebSocket(/\/ws$/, () => {});
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => void answerPing(ws, data));
+  });
 
   await page.goto("/");
   await expect(page).toHaveURL(/\/onboarding$/u);
