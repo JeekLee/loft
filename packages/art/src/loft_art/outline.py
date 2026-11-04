@@ -11,18 +11,24 @@ from __future__ import annotations
 from . import palette
 from .grid import Canvas
 
-_NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
-
 
 def outline(canvas: Canvas, color: str = "OUTLINE") -> Canvas:
     """Return a copy of ``canvas`` with an outline in palette color ``color``."""
     palette.rgb(color)  # validate early
     out = canvas.copy()
-    for y in range(canvas.height):
-        for x in range(canvas.width):
-            if canvas.is_filled(x, y):
+    w, h = canvas.size
+    alpha = canvas.image().getchannel("A").tobytes()  # one read, not w*h getpixel calls
+    for y in range(h):
+        row = y * w
+        for x in range(w):
+            if alpha[row + x]:
                 continue
-            if any(canvas.is_filled(x + dx, y + dy) for dx, dy in _NEIGHBOURS):
+            if (
+                (x + 1 < w and alpha[row + x + 1])
+                or (x > 0 and alpha[row + x - 1])
+                or (y + 1 < h and alpha[row + w + x])
+                or (y > 0 and alpha[row - w + x])
+            ):
                 out.px(x, y, color)
     return out
 
