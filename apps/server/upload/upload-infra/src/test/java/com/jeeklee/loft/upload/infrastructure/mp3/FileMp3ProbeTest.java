@@ -84,6 +84,33 @@ class FileMp3ProbeTest {
     }
 
     @Test
+    void aJunkRunMidStreamIsSkipped() throws IOException {
+        // Review M8: 300 frames, 5,000 bytes of junk (a corrupt stretch), 300 more frames and an embedded ID3 tag with
+        // a 100 KB picture before the last 100. Counting must resync past both and find all 700 frames.
+        byte[] junk = new byte[5_000];
+        java.util.Arrays.fill(junk, (byte) 0x55);
+        byte[] tag =
+                Mp3Fixtures.id3().picture("image/png", Mp3Fixtures.png(100_000)).build();
+        byte[] audio = Mp3Fixtures.concat(
+                Mp3Fixtures.concat(Mp3Fixtures.concat(Mp3Fixtures.cbr(300), junk), Mp3Fixtures.cbr(300)),
+                Mp3Fixtures.concat(tag, Mp3Fixtures.cbr(100)));
+
+        ProbedMp3 probed = probe.probe(file(audio));
+
+        assertThat(probed.audio().durationMs()).isCloseTo(Mp3Fixtures.durationMs(700), within(1L));
+    }
+
+    @Test
+    void trailingJunkWithoutMoreFramesEndsTheCount() throws IOException {
+        byte[] noise = new byte[100_000];
+        new Random(7).nextBytes(noise);
+
+        ProbedMp3 probed = probe.probe(file(Mp3Fixtures.concat(Mp3Fixtures.cbr(50), noise)));
+
+        assertThat(probed.audio().durationMs()).isCloseTo(Mp3Fixtures.durationMs(50), within(30L));
+    }
+
+    @Test
     void aPngNamedMp3IsNotAnMp3() throws IOException {
         assertNotMp3(Mp3Fixtures.png(50_000));
     }

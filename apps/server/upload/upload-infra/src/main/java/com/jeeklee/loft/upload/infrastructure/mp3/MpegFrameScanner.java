@@ -12,6 +12,8 @@ import org.jspecify.annotations.Nullable;
  * the length from a Xing/Info or VBRI header when there is one and otherwise counts every frame, and reads the
  * encoder delay and padding from a LAME tag.
  *
+ * <p>Counting resyncs past corrupt stretches and embedded ID3 tags, so such a file is not cut short.
+ *
  * <p>A Xing/VBRI frame count is used only when the bytes that follow could hold that many frames; otherwise (a
  * truncated or crafted file) the frames are counted.
  *
@@ -110,14 +112,23 @@ final class MpegFrameScanner {
         return bytes / header.minimumLength() + 1;
     }
 
-    /** Sums the samples of every frame from {@code position} until the first position that holds no valid header. */
+    /**
+     * Sums the samples of every frame from {@code position}. Where no valid header follows a frame (a corrupt stretch
+     * or an embedded ID3 tag), it resyncs: skips the tag, or scans up to {@value #SYNC_SEARCH} bytes ahead for the
+     * next pair of consistent headers. It stops at the end, at a cut-off last frame, or when no resync point is found.
+     */
     private static long countSamples(ByteBuffer buffer, int position) {
         long samples = 0;
         Header first = null;
         while (position + 4 <= buffer.limit()) {
             Header header = Header.at(buffer, position);
             if (header == null || (first != null && !header.sameStreamAs(first))) {
-                break;
+                int next = first == null ? -1 : resync(buffer, position, first);
+                if (next < 0) {
+                    break;
+                }
+                position = next;
+                continue;
             }
             if (first == null) {
                 first = header;
@@ -129,6 +140,44 @@ final class MpegFrameScanner {
             position += header.length();
         }
         return samples;
+    }
+
+    /** Where counting continues after a bad position: past an ID3v2 tag, or the next consistent header pair. */
+    private static int resync(ByteBuffer buffer, int position, Header stream) {
+        int afterTag = skipTag(buffer, position);
+        if (afterTag > position) {
+            return afterTag;
+        }
+        int end = (int) Math.min(buffer.limit() - 4L, (long) position + SYNC_SEARCH);
+        for (int candidate = position + 1; candidate <= end; candidate++) {
+            Header header = Header.at(buffer, candidate);
+            if (header == null || !header.sameStreamAs(stream)) {
+                continue;
+            }
+            int next = candidate + header.length();
+            if (next == buffer.limit()) {
+                return candidate;
+            }
+            Header following = Header.at(buffer, next);
+            if (following != null && following.sameStreamAs(stream)) {
+                return candidate;
+            }
+        }
+        return -1;
+    }
+
+    /** The position after an ID3v2 tag starting at {@code position}, or {@code position} when there is none. */
+    private static int skipTag(ByteBuffer buffer, int position) {
+        if (position + 10 > buffer.limit()
+                || buffer.get(position) != 'I'
+                || buffer.get(position + 1) != 'D'
+                || buffer.get(position + 2) != '3') {
+            return position;
+        }
+        int size = syncsafe(buffer, position + 6);
+        boolean footer = (buffer.get(position + 5) & 0x10) != 0;
+        long next = (long) position + 10 + size + (footer ? 10 : 0);
+        return size < 0 || next > buffer.limit() ? position : (int) next;
     }
 
     /** A Xing/Info (optionally with a LAME tag) or VBRI header inside the first frame, or null. */
