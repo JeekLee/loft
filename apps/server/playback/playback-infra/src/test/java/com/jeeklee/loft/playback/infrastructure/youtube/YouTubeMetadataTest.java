@@ -120,6 +120,16 @@ class YouTubeMetadataTest {
         }
 
         @Test
+        void aSlowDrippingBodyIsCutAtTheTimeout() {
+            server.answer(200, video("true", "public", "PT3M", null)); // ~250 bytes = ~25 s at 100 ms each
+            server.drip(true);
+
+            long started = System.nanoTime();
+            assertFails(PlaybackErrorCode.YOUTUBE_UNAVAILABLE, () -> adapter().lookup(VIDEO));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofMillis(1_500));
+        }
+
+        @Test
         void brokenJsonIsPly011() {
             server.answer(200, "{not json");
 

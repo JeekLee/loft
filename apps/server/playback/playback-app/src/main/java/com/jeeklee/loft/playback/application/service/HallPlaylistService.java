@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
 /**
  * The ground-floor hall's playlist (channel {@code hall}, ruling R11): admins only ({@code PLY-006}; the HTTP layer
  * already guards {@code /api/admin/**}), uploaded mp3s only ({@code PLY-012}) and only the admin's own uploads
- * ({@code PLY-007} otherwise, like a studio queue). It loops; nothing is deleted when played.
+ * ({@code PLY-013} otherwise, like a studio queue). It loops; nothing is deleted when played.
  */
 @Service
 public class HallPlaylistService {
@@ -50,7 +50,7 @@ public class HallPlaylistService {
         try {
             uploadId = new UploadId(sourceRef);
         } catch (IllegalArgumentException e) {
-            throw ExceptionCreator.create(PlaybackErrorCode.ITEM_NOT_FOUND);
+            throw ExceptionCreator.create(PlaybackErrorCode.UPLOAD_NOT_FOUND);
         }
         return add(admin, uploadId);
     }
@@ -84,8 +84,8 @@ public class HallPlaylistService {
     }
 
     public void setDelay(Actor admin, int delayMs) {
-        ListenerDelay delay = new ListenerDelay(delayMs);
         requireAdmin(admin);
+        ListenerDelay delay = new ListenerDelay(delayMs);
         engine.change(
                 ChannelId.HALL, (stored, timeline, now) -> Change.of(stored.withDelay(delay), timeline.unchanged()));
     }
