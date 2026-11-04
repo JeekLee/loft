@@ -15,3 +15,11 @@ export {
   type PresenceInput,
   worldMessages,
 } from "./world-messages";
+export {
+  createMockWorld,
+  type MockWorld,
+  type MockWorldOptions,
+  type MockWorldUser,
+  worldWsHandler,
+  type WorldWsHandlerOptions,
+} from "./world";

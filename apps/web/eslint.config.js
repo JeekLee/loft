@@ -33,8 +33,11 @@ const layerRules = [
   { from: ["shared"], allow: ["shared"] },
 ];
 
-/** Test files and the MSW mocks (only tests import them): the only code allowed to import `msw`. */
-const testOnlyFiles = ["src/**/*.test.{ts,tsx}", "src/shared/api/mocks/**"];
+/**
+ * Test files, the MSW mocks, and the dev-only mock bootstrap (`src/app/dev-mocks.ts`, loaded only behind
+ * `__LOFT_DEV_MOCKS__`, a literal `false` in every build): the only code allowed to import `msw`.
+ */
+const testOnlyFiles = ["src/**/*.test.{ts,tsx}", "src/shared/api/mocks/**", "src/app/dev-mocks.ts"];
 
 const phaserRestriction = {
   names: ["phaser"],

@@ -1,14 +1,39 @@
 import { fileURLToPath, URL } from "node:url";
 
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
 import react from "@vitejs/plugin-react";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+
+/**
+ * Serves MSW's service worker at /mockServiceWorker.js in the dev server only (`VITE_LOFT_MOCKS=true`,
+ * src/app/dev-mocks.ts). Not copied into `public/`, so it never ships in a production build.
+ */
+function mswDevWorker(): Plugin {
+  const require = createRequire(import.meta.url);
+  return {
+    name: "loft-msw-dev-worker",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/mockServiceWorker.js", (_req, res) => {
+        res.setHeader("Content-Type", "text/javascript");
+        res.end(readFileSync(require.resolve("msw/mockServiceWorker.js")));
+      });
+    },
+  };
+}
 
 // The Spring server the dev proxy talks to. Only the live e2e run (playwright.live.config.ts) changes it, so
 // it never collides with a `pnpm dev` server on 8080.
 const backend = process.env.LOFT_DEV_BACKEND_URL ?? "http://localhost:8080";
 
-export default defineConfig({
-  plugins: [react()],
+export default defineConfig(({ command }) => ({
+  plugins: [react(), mswDevWorker()],
+  // `pnpm dev` without the Spring server: VITE_LOFT_MOCKS=true starts the MSW browser mocks (src/app/dev-mocks.ts).
+  // A literal `false` in every build, so the mock chunk is dropped from production.
+  define: { __LOFT_DEV_MOCKS__: JSON.stringify(command === "serve" && process.env.VITE_LOFT_MOCKS === "true") },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
@@ -31,4 +56,4 @@ export default defineConfig({
     unstubEnvs: true,
     unstubGlobals: true,
   },
-});
+}));
