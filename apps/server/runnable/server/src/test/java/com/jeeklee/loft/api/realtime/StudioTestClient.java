@@ -41,6 +41,11 @@ final class StudioTestClient extends BinaryWebSocketHandler {
 
     int x;
     int y;
+
+    /** The session cookie it connected with (set by the ITs that also call HTTP). */
+    @SuppressWarnings("NullAway.Init")
+    String cookie;
+
     private int inputSeq;
 
     static StudioTestClient connect(int port, String cookie) throws Exception {
@@ -133,6 +138,13 @@ final class StudioTestClient extends BinaryWebSocketHandler {
     void chat(String text) throws Exception {
         send(ClientMessage.newBuilder()
                 .setSendChat(SendChat.newBuilder().setText(text))
+                .build());
+    }
+
+    /** M5: asks for the state of the current playback channel. */
+    void requestPlayback() throws Exception {
+        send(ClientMessage.newBuilder()
+                .setRequestPlayback(com.jeeklee.loft.protocol.v1.RequestPlayback.getDefaultInstance())
                 .build());
     }
 

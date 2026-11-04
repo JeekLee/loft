@@ -69,6 +69,12 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
 
         /** The actor refused this connection's join (the building is full): it is not in the world. */
         default void joinRefused(ParticipantId user, ConnectionId connection) {}
+
+        /**
+         * A baseline (Snapshot, FloorChanged, StudioEntered, StudioExited) was just queued for {@code connection} (M5
+         * P6, Ruling R3: playback queues the channel state right behind it). Called on the actor thread.
+         */
+        default void baseline(ParticipantId user, ConnectionId connection) {}
     }
 
     private final WorldMessages messages;
@@ -205,6 +211,9 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
             listener.joinRefused(outlet.user, to);
         }
         outlet.offer(messages.reply(reply), kind);
+        if (kind == Kind.BASELINE) {
+            listener.baseline(outlet.user, to);
+        }
     }
 
     @Override

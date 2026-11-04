@@ -7,8 +7,8 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Short-lived read URLs and lyrics of an uploaded mp3, from the upload BC (M5 P6 implements it over upload-app;
- * until then a fallback finds none). Asked only after playback has checked the caller is in the item's audience
+ * Short-lived read URLs and lyrics of an uploaded mp3, from the upload BC (M5 P6: playback-infra {@code UploadMediaUrls} over
+ * upload-app's {@code UploadQueries.media}). Asked only after playback has checked the caller is in the item's audience
  * (ruling R9): the URLs never go into a broadcast.
  */
 public interface MediaUrls {

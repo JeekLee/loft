@@ -1,0 +1,103 @@
+package com.jeeklee.loft.api.realtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jeeklee.loft.playback.application.service.ItemView;
+import com.jeeklee.loft.playback.application.service.NowPlayingView;
+import com.jeeklee.loft.playback.application.service.PlaybackStateView;
+import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.ItemId;
+import com.jeeklee.loft.playback.domain.model.ItemSource;
+import com.jeeklee.loft.playback.domain.model.LyricsKind;
+import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.protocol.v1.PlaybackItem;
+import com.jeeklee.loft.protocol.v1.PlaybackSource;
+import com.jeeklee.loft.protocol.v1.PlaybackState;
+import com.jeeklee.loft.protocol.v1.ServerMessage;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** M5 P6: {@code PlaybackStateView} → {@code loft.v1.PlaybackState} (direct, seq 0, the channel's scope). */
+class PlaybackMessagesTest {
+
+    private static final String LUNA = "0190a000-0000-7000-8000-0000000000aa";
+    private static final String UPLOAD = "0190a000-0000-7000-8000-000000000001";
+
+    private final PlaybackMessages messages = new PlaybackMessages("loft");
+
+    @Test
+    void aStudioStateCarriesEveryFieldAndTheStudioScope() {
+        ItemView song = new ItemView(
+                new ItemId("0190a000-0000-7000-8000-00000000000a"),
+                ItemSource.UPLOAD,
+                UPLOAD,
+                "노래",
+                61_000,
+                null,
+                new MemberId(LUNA),
+                "루나",
+                true,
+                LyricsKind.LRC,
+                true);
+        ItemView video = new ItemView(
+                new ItemId("0190a000-0000-7000-8000-00000000000b"),
+                ItemSource.YOUTUBE,
+                "dQw4w9WgXcQ",
+                "영상",
+                200_000,
+                "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                new MemberId(LUNA),
+                "루나",
+                false,
+                LyricsKind.NONE,
+                false);
+        PlaybackStateView view = new PlaybackStateView(
+                ChannelId.studio("public-1"),
+                1_762_000_000_000_007L,
+                new NowPlayingView(song, 1_762_000_001_500L, 650),
+                List.of(video),
+                700);
+
+        ServerMessage message = messages.state(view);
+
+        assertThat(message.getSeq()).isZero();
+        assertThat(message.getScope().getWorldId()).isEqualTo("loft");
+        assertThat(message.getScope().getStudioId()).isEqualTo("public-1");
+        assertThat(message.getScope().getFloorId()).isEmpty();
+        PlaybackState state = message.getPlaybackState();
+        assertThat(state.getChannelId()).isEqualTo("studio:public-1");
+        assertThat(state.getVersion()).isEqualTo(1_762_000_000_000_007L);
+        assertThat(state.getListenerDelayMs()).isEqualTo(700);
+        assertThat(state.getNowPlaying().getStartedAtServerMs()).isEqualTo(1_762_000_001_500L);
+        assertThat(state.getNowPlaying().getDelayMs()).isEqualTo(650);
+        PlaybackItem playing = state.getNowPlaying().getItem();
+        assertThat(playing.getItemId()).isEqualTo("0190a000-0000-7000-8000-00000000000a");
+        assertThat(playing.getSource()).isEqualTo(PlaybackSource.PLAYBACK_SOURCE_UPLOAD);
+        assertThat(playing.getSourceRef()).isEqualTo(UPLOAD);
+        assertThat(playing.getTitle()).isEqualTo("노래");
+        assertThat(playing.getDurationMs()).isEqualTo(61_000);
+        assertThat(playing.getThumbnailUrl()).isEmpty();
+        assertThat(playing.getAddedByUserId()).isEqualTo(LUNA);
+        assertThat(playing.getAddedByName()).isEqualTo("루나");
+        assertThat(playing.getPerform()).isTrue();
+        assertThat(playing.getLyrics()).isEqualTo(com.jeeklee.loft.protocol.v1.LyricsKind.LYRICS_KIND_LRC);
+        assertThat(playing.getHasCover()).isTrue();
+        assertThat(state.getUpcomingList()).hasSize(1);
+        PlaybackItem next = state.getUpcoming(0);
+        assertThat(next.getSource()).isEqualTo(PlaybackSource.PLAYBACK_SOURCE_YOUTUBE);
+        assertThat(next.getThumbnailUrl()).isEqualTo("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
+        assertThat(next.getLyrics()).isEqualTo(com.jeeklee.loft.protocol.v1.LyricsKind.LYRICS_KIND_NONE);
+    }
+
+    @Test
+    void anIdleHallStateHasNoNowPlayingAndTheFloorOneScope() {
+        ServerMessage message = messages.state(new PlaybackStateView(ChannelId.HALL, 5, null, List.of(), 500));
+
+        assertThat(message.getSeq()).isZero();
+        assertThat(message.getScope().getFloorId()).isEqualTo("1");
+        assertThat(message.getScope().getStudioId()).isEmpty();
+        assertThat(message.getPlaybackState().hasNowPlaying()).isFalse();
+        assertThat(message.getPlaybackState().getChannelId()).isEqualTo("hall");
+        assertThat(message.getPlaybackState().getVersion()).isEqualTo(5);
+    }
+}

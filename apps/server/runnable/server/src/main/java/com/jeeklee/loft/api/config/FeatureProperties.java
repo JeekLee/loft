@@ -11,8 +11,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     the floors (the realtime adapter); the studio HTTP endpoints read the same property
  * @param voice M3 voice (Ruling R17): VoiceAudibleSet frames on world sockets (the realtime adapter); the voice and
  *     moderation endpoints read the same property ({@code VoiceFeature}, {@code ModerationFeature})
+ * @param playback M5 playback (Ruling R16/R19): PlaybackState pushes and RequestPlayback answers on world sockets (the
+ *     realtime adapter; off, every RequestPlayback gets the EMPTY state); the playback and upload endpoints read the
+ *     same property
  */
 @ConfigurationProperties("loft.features")
 public record FeatureProperties(
         @DefaultValue("false") boolean studios,
-        @DefaultValue("false") boolean voice) {}
+        @DefaultValue("false") boolean voice,
+        @DefaultValue("false") boolean playback) {}

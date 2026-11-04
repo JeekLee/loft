@@ -8,7 +8,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/** Uploaded mp3s, from the upload BC (M5 P6 implements it; until then a fallback finds none). */
+/** Uploaded mp3s, from the upload BC (M5 P6: playback-infra `UploadLibraryLookup` over upload-app). */
 public interface UploadLookup {
 
     Optional<UploadRef> find(UploadId uploadId);

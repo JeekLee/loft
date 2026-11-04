@@ -4,7 +4,9 @@ import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.world.application.actor.WorldActor;
 import com.jeeklee.loft.world.application.actor.WorldSettings;
 import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.port.AudienceDirectory;
 import com.jeeklee.loft.world.application.port.FloorMaps;
+import com.jeeklee.loft.world.application.port.OccupancyFeed;
 import com.jeeklee.loft.world.application.port.RoomMembership;
 import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.application.port.WorldMetrics;
@@ -40,6 +42,7 @@ import org.springframework.web.socket.WebSocketSession;
  * <ul>
  *   <li>{@code world-actor}: the actor's mailbox, one platform thread; every command runs there (ADR-0002).
  *   <li>{@code world-ticker}: fires the 20 Hz tick and the periodic check; it only enqueues commands.
+ *   <li>{@code world-occupancy}: hands room and hall occupancy changes to playback (M5 P6), off the actor.
  *   <li>{@code world-out-N}: drains each socket's outbound queue ({@link WorldOutbound}); the only threads that write
  *       world messages to sockets (R19: never the actor or the ticker). Platform threads, at most one per socket at a
  *       time, because a write blocked on a stalled client may hold a monitor in the container (W3) and would pin a
@@ -60,12 +63,16 @@ public class WorldRuntime implements SmartLifecycle {
             new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, queue, daemon("world-actor"));
     private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor(daemon("world-ticker"));
     private final ExecutorService io = Executors.newCachedThreadPool(daemon("world-out"));
+    /** Occupancy changes for playback (M5 P6), one at a time, never on the actor thread. */
+    private final ExecutorService occupancy = Executors.newSingleThreadExecutor(daemon("world-occupancy"));
+
     private final WorldActor actor;
     private final WorldOutbound outbound;
     private final WorldMessages messages;
     private final int mailboxCapacity;
     private volatile boolean running;
     private volatile BiConsumer<ParticipantId, ConnectionId> joinRefusals = (user, connection) -> {};
+    private volatile BiConsumer<ParticipantId, ConnectionId> baselines = (user, connection) -> {};
 
     @Autowired
     public WorldRuntime(
@@ -181,12 +188,18 @@ public class WorldRuntime implements SmartLifecycle {
                     public void joinRefused(ParticipantId user, ConnectionId connection) {
                         joinRefusals.accept(user, connection);
                     }
+
+                    @Override
+                    public void baseline(ParticipantId user, ConnectionId connection) {
+                        baselines.accept(user, connection);
+                    }
                 },
                 studios,
                 voice);
         // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
         // migration seeds floor 2, so it always exists).
-        this.actor = new WorldActor(settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics);
+        this.actor =
+                new WorldActor(settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics, occupancy);
     }
 
     /**
@@ -225,6 +238,29 @@ public class WorldRuntime implements SmartLifecycle {
     /** Who to tell when the actor refuses a join for capacity (called on the actor thread: must only record). */
     public void onJoinRefused(BiConsumer<ParticipantId, ConnectionId> handler) {
         this.joinRefusals = handler;
+    }
+
+    /**
+     * Who to tell right after a baseline was queued for a connection (M5 P6). Called on the actor thread: must only
+     * record or hand off.
+     */
+    public void onBaseline(BiConsumer<ParticipantId, ConnectionId> handler) {
+        this.baselines = handler;
+    }
+
+    /** Who is in each studio room and in the hall (M5 P6), from the actor's published copy; safe from any thread. */
+    public AudienceDirectory audience() {
+        return actor.audience();
+    }
+
+    /** When a room or the hall empties or fills (M5 P6); listeners run on {@code world-occupancy}. */
+    public OccupancyFeed occupancy() {
+        return actor.occupancy();
+    }
+
+    /** The world's id ({@code Scope.world_id}). */
+    public String worldId() {
+        return actor.worldId();
     }
 
     public WorldOutbound outbound() {
@@ -273,6 +309,7 @@ public class WorldRuntime implements SmartLifecycle {
         ticker.shutdownNow();
         mailbox.shutdownNow();
         io.shutdownNow();
+        occupancy.shutdownNow();
     }
 
     /**
