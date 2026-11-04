@@ -29,13 +29,16 @@ import com.jeeklee.loft.playback.domain.model.UploadId;
 import com.jeeklee.loft.playback.domain.model.VideoId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import org.jspecify.annotations.Nullable;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.aop.target.HotSwappableTargetSource;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.transaction.support.TransactionOperations;
@@ -55,19 +58,22 @@ class PlaybackFakes {
     final Map<UploadId, ItemMedia> media = new ConcurrentHashMap<>();
     final YouTube youtube = new YouTube();
 
-    private @Nullable PlaybackEngine engine;
+    private final Clock clock;
+    private final HotSwappableTargetSource queueTarget;
+    private final HotSwappableTargetSource hallTarget;
 
-    /** Forgets everything the previous test did, the engine's in-memory timelines included. */
+    PlaybackFakes(Clock clock) {
+        this.clock = clock;
+        PlaybackEngine engine = newEngine();
+        this.queueTarget = new HotSwappableTargetSource(newQueue(engine));
+        this.hallTarget = new HotSwappableTargetSource(newHall(engine));
+    }
+
+    /**
+     * Forgets everything the previous test did. The engine keeps timelines and closed channels in memory for its
+     * lifetime, so each test gets a new engine (and services on it) behind the same beans.
+     */
     void reset() {
-        if (engine != null) {
-            for (ChannelId channel : List.copyOf(channels.channels.keySet())) {
-                engine.close(channel);
-            }
-            for (ChannelId channel :
-                    List.of(ChannelId.HALL, ChannelId.studio("public-1"), ChannelId.studio("public-2"))) {
-                engine.close(channel);
-            }
-        }
         channels.channels.clear();
         audience.inside.clear();
         studios.allocated.clear();
@@ -75,6 +81,9 @@ class PlaybackFakes {
         media.clear();
         youtube.videos.clear();
         youtube.down = false;
+        PlaybackEngine engine = newEngine();
+        queueTarget.swap(newQueue(engine));
+        hallTarget.swap(newHall(engine));
     }
 
     @Bean
@@ -87,9 +96,34 @@ class PlaybackFakes {
     }
 
     @Bean
-    PlaybackEngine playbackEngine(Clock clock) {
-        PlaybackScheduler never = (at, task) -> () -> {};
-        engine = new PlaybackEngine(
+    QueueService queueService() {
+        return proxy(queueTarget, QueueService.class);
+    }
+
+    @Bean
+    HallPlaylistService hallPlaylistService() {
+        return proxy(hallTarget, HallPlaylistService.class);
+    }
+
+    @Bean
+    PlaybackMediaService playbackMediaService() {
+        MediaUrls urls = id -> Optional.ofNullable(media.get(id));
+        return new PlaybackMediaService(channels, audience, urls);
+    }
+
+    private PlaybackEngine newEngine() {
+        PlaybackScheduler never = new PlaybackScheduler() {
+            @Override
+            public Scheduled schedule(Instant at, Runnable task) {
+                return () -> {};
+            }
+
+            @Override
+            public Scheduled every(Duration period, Runnable task) {
+                return () -> {};
+            }
+        };
+        return new PlaybackEngine(
                 channels,
                 audience,
                 id -> Optional.ofNullable(uploads.get(id)),
@@ -97,11 +131,9 @@ class PlaybackFakes {
                 never,
                 clock,
                 TransactionOperations.withoutTransaction());
-        return engine;
     }
 
-    @Bean
-    QueueService queueService(PlaybackEngine engine, Clock clock) {
+    private QueueService newQueue(PlaybackEngine engine) {
         return new QueueService(
                 engine,
                 studios,
@@ -112,16 +144,16 @@ class PlaybackFakes {
                 clock);
     }
 
-    @Bean
-    HallPlaylistService hallPlaylistService(PlaybackEngine engine, Clock clock) {
+    private HallPlaylistService newHall(PlaybackEngine engine) {
         return new HallPlaylistService(
                 engine, id -> Optional.ofNullable(uploads.get(id)), new ItemIdGenerator(clock), clock);
     }
 
-    @Bean
-    PlaybackMediaService playbackMediaService() {
-        MediaUrls urls = id -> Optional.ofNullable(media.get(id));
-        return new PlaybackMediaService(channels, audience, urls);
+    private static <T> T proxy(HotSwappableTargetSource target, Class<T> type) {
+        ProxyFactory factory = new ProxyFactory();
+        factory.setTargetSource(target);
+        factory.setProxyTargetClass(true);
+        return type.cast(factory.getProxy());
     }
 
     /** {@link PlaybackChannelRepository} in a map. */
@@ -131,6 +163,11 @@ class PlaybackFakes {
         @Override
         public PlaybackChannel lock(ChannelId channel) {
             return channels.computeIfAbsent(channel, PlaybackChannel::empty);
+        }
+
+        @Override
+        public PlaybackChannel peek(ChannelId channel) {
+            return channels.getOrDefault(channel, PlaybackChannel.empty(channel));
         }
 
         @Override

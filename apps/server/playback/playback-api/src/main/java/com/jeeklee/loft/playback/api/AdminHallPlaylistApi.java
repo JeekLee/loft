@@ -68,7 +68,7 @@ public interface AdminHallPlaylistApi {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "404",
-            description = "PLY-007: no such upload of the caller",
+            description = "PLY-013: no such upload of the caller",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "409",

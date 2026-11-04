@@ -90,7 +90,7 @@ class PlaybackApiIT {
                         "{\"uploadId\":\"" + UUID.randomUUID() + "\"}",
                         true),
                 404,
-                "PLY-007");
+                "PLY-013");
         assertCode(
                 http.send(
                         "POST",

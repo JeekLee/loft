@@ -7,8 +7,8 @@ import com.jeeklee.loft.playback.domain.model.UploadId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 
 /**
- * Path and body ids. A malformed studio id names no channel ({@code PLY-010}); a malformed item or upload id names
- * nothing that exists ({@code PLY-007}), like an unknown one.
+ * Path and body ids. A malformed id names nothing that exists, like an unknown one: a studio id no channel
+ * ({@code PLY-010}), an item id no item ({@code PLY-007}), an upload id no upload ({@code PLY-013}).
  */
 final class PlaybackIds {
 
@@ -30,7 +30,7 @@ final class PlaybackIds {
         try {
             return new UploadId(raw);
         } catch (IllegalArgumentException e) {
-            throw ExceptionCreator.create(PlaybackErrorCode.ITEM_NOT_FOUND);
+            throw ExceptionCreator.create(PlaybackErrorCode.UPLOAD_NOT_FOUND);
         }
     }
 }

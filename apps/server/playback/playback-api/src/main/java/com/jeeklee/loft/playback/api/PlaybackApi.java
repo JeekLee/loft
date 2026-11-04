@@ -79,7 +79,7 @@ public interface PlaybackApi {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "404",
-            description = "PLY-007: no such upload of the caller; PLY-010: no such studio",
+            description = "PLY-013: no such upload of the caller; PLY-010: no such studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "409",
