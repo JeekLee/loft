@@ -36,7 +36,7 @@ export type MapSession = {
 
 /**
  * Everything the world map does around the engine, without Phaser (so it is tested in jsdom): the window
- * keyboard, the store subscription that follows the floor (by floor id), loading the floor's map and the
+ * keyboard, the store subscription that follows the floor (by floor id, map and studio room), loading the floor's map and the
  * avatar manifest (failures are recorded and shown with a retry; the next Snapshot retries too), and the
  * per-floor `MapController`. After `dispose()` nothing it owns can send or listen any more.
  */
@@ -106,7 +106,12 @@ export function createMapSession(options: {
 
   const keyboard = createKeyboard(options.target, { onInteract: () => controller?.interact() });
   const unsubscribe = store.subscribe((state, previous) => {
-    if (state.floor?.floorId !== previous.floor?.floorId || state.floor?.mapId !== previous.floor?.mapId) load();
+    if (
+      state.floor?.floorId !== previous.floor?.floorId ||
+      state.floor?.mapId !== previous.floor?.mapId ||
+      state.studio?.studioId !== previous.studio?.studioId
+    )
+      load();
     // A fresh Snapshot after a failure (reconnect, resync) is a good moment to try again.
     else if (status?.kind === "error" && state.snapshots !== previous.snapshots) load();
   });

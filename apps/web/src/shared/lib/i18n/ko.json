@@ -129,7 +129,8 @@
         "seat": "앉기",
         "stand": "일어나기",
         "elevator": "엘리베이터 타기",
-        "door": "들어가기"
+        "door": "들어가기",
+        "exit": "나가기"
       },
       "openPrompt": "E 또는 탭으로 열기",
       "doorNotReady": "이 방은 아직 준비 중이에요.",
@@ -154,7 +155,9 @@
       "count": "{{count}}명",
       "listLabel": "이 층에 있는 사람",
       "self": "나",
-      "empty": "이 층에는 아직 아무도 없어요."
+      "empty": "이 층에는 아직 아무도 없어요.",
+      "listLabelStudio": "이 작업실에 있는 사람",
+      "emptyStudio": "이 작업실에는 아직 아무도 없어요."
     },
     "bubble": {
       "open": "말하기",
@@ -181,6 +184,8 @@
       "online": "{{count}}명",
       "current": "지금 층",
       "emptySlot": "빈 칸",
+      "slotOnline": "{{count}}명",
+      "slotLocked": "잠김",
       "go": "{{number}}층으로 가기",
       "moving": "이동하는 중이에요."
     },
@@ -196,7 +201,29 @@
       "seatTaken": "누가 이미 앉아 있어요.",
       "generic": "요청을 처리하지 못했어요."
     },
-    "offline": "아직 연결되지 않았어요. 잠시 후 다시 해 주세요."
+    "offline": "아직 연결되지 않았어요. 잠시 후 다시 해 주세요.",
+    "studio": {
+      "locked": "잠김",
+      "closed": "작업실이 닫혔어요.",
+      "password": {
+        "title": "{{name}} 비밀번호",
+        "titleUnnamed": "작업실 비밀번호",
+        "lead": "잠긴 작업실이에요. 비밀번호를 입력하면 들어갈 수 있어요.",
+        "label": "비밀번호",
+        "submit": "들어가기",
+        "pending": "확인하는 중…",
+        "cancel": "취소"
+      },
+      "error": {
+        "full": "작업실이 가득 찼어요 (8명).",
+        "locked": "잠긴 작업실이에요. 비밀번호를 입력해 주세요.",
+        "wrongPassword": "비밀번호가 맞지 않아요.",
+        "tooManyAttempts": "잠시 후 다시 시도해 주세요.",
+        "empty": "빈 작업실이에요.",
+        "tooFar": "문 앞으로 가서 다시 해 주세요.",
+        "wrongPlace": "지금 있는 곳에서는 할 수 없어요."
+      }
+    }
   },
   "avatar": {
     "axis": {

@@ -1,14 +1,16 @@
 import { StudioSlotState } from "@loft/protocol";
-import { useId } from "react";
+import { useId, useState } from "react";
 
-import { type ElevatorFloor, useWorld, useWorldState } from "@/entities/world";
+import { type ElevatorFloor, useWorld, useWorldState, type WorldSlot } from "@/entities/world";
+import { clientEnv } from "@/shared/config/client-env";
 import { useTranslation } from "@/shared/lib/i18n";
 import { Modal } from "@/shared/ui/modal";
 
 /**
  * The elevator dialog. The map (W7) opens it at the elevator with `world.openElevator()`; it lists the
  * floors from the server's FloorList (floor number, online count, the floor's 4 studio slots — all
- * "빈 칸" in M2) and rides with UseElevator. The server's FloorChanged closes it.
+ * "빈 칸" in M2) and rides with UseElevator. The server's FloorChanged closes it. With studios on (rule 11, M4)
+ * each door also shows a lock mark and its head count; the store asks for the list again on FloorsChanged.
  */
 export function ElevatorDialog() {
   const world = useWorld();
@@ -24,6 +26,7 @@ function ElevatorDialogContent({ onClose }: { onClose: () => void }) {
   const currentFloorId = useWorldState((s) => s.floor?.floorId ?? null);
   // Set by rideElevator, cleared only by FloorChanged (closes the dialog) or an error reply.
   const pending = useWorldState((s) => s.elevator.riding);
+  const [studios] = useState(() => clientEnv.features.studios);
 
   return (
     <Modal title={t("world.elevator.title")} onClose={onClose}>
@@ -37,6 +40,7 @@ function ElevatorDialogContent({ onClose }: { onClose: () => void }) {
                 floor={floor}
                 current={floor.floorId === currentFloorId}
                 pending={pending !== null}
+                studios={studios}
                 onRide={() => world.rideElevator(floor.floorId)}
               />
             </li>
@@ -58,11 +62,13 @@ function FloorButton({
   floor,
   current,
   pending,
+  studios,
   onRide,
 }: {
   floor: ElevatorFloor;
   current: boolean;
   pending: boolean;
+  studios: boolean;
   onRide: () => void;
 }) {
   const { t } = useTranslation();
@@ -88,13 +94,34 @@ function FloorButton({
       </span>
       {floor.slots.length > 0 ? (
         <span className="grid w-full grid-cols-4 gap-1">
-          {floor.slots.map((slot, index) => (
-            <span key={index} className="truncate rounded border border-border px-2 py-1 text-center text-xs text-text-muted">
-              {slot.state === StudioSlotState.EMPTY || slot.name === "" ? t("world.elevator.emptySlot") : slot.name}
-            </span>
-          ))}
+          {floor.slots.map((slot, index) =>
+            studios ? (
+              <SlotCell key={slot.slot || index} slot={slot} />
+            ) : (
+              <span key={index} className="truncate rounded border border-border px-2 py-1 text-center text-xs text-text-muted">
+                {slot.state === StudioSlotState.EMPTY || slot.name === "" ? t("world.elevator.emptySlot") : slot.name}
+              </span>
+            ),
+          )}
         </span>
       ) : null}
     </button>
+  );
+}
+
+/** One door of a floor (M4): its name or 빈 칸, a lock mark, and how many people are inside. */
+function SlotCell({ slot }: { slot: WorldSlot }) {
+  const { t } = useTranslation();
+  const empty = slot.state === StudioSlotState.EMPTY || slot.state === StudioSlotState.UNSPECIFIED || slot.name === "";
+  return (
+    <span className="flex min-w-0 flex-col items-center gap-0.5 rounded border border-border px-2 py-1 text-center text-xs text-text-muted">
+      <span className={`w-full truncate ${empty ? "" : "text-text"}`}>{empty ? t("world.elevator.emptySlot") : slot.name}</span>
+      {empty ? null : (
+        <span className="flex items-baseline gap-1">
+          {slot.state === StudioSlotState.LOCKED ? <span className="text-warm">{t("world.elevator.slotLocked")}</span> : null}
+          <span>{t("world.elevator.slotOnline", { count: slot.online })}</span>
+        </span>
+      )}
+    </span>
   );
 }

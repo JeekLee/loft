@@ -18,6 +18,10 @@ const hintKeys = {
   door: "world.map.hint.door",
 } as const satisfies Record<Interaction["kind"], string>;
 
+/** "들어가기" for a studio door, "나가기" for a studio's exit door (M4). */
+const hintKeyOf = (hint: Interaction) =>
+  hint.kind === "door" && hint.target === "exit" ? "world.map.hint.exit" : hintKeys[hint.kind];
+
 /** Phaser needs a real canvas; jsdom (unit tests) has none. */
 const canRunEngine = () => typeof navigator !== "undefined" && !/jsdom/i.test(navigator.userAgent);
 
@@ -31,7 +35,9 @@ const loadPhaserEngine = (): Promise<EngineModule> => import("./engine");
  * The world map (spec §8: left side, Phaser canvas). The engine is a lazily loaded chunk that reads the
  * world store directly (positions at 20 Hz never go through React). React only shows the floor number,
  * "loading" until the floor is drawn, a load error with a retry, the interaction hint (also a button, so
- * touch and mouse users can act without the E key) and the "준비 중" notice for studio doors. Doors and the
+ * touch and mouse users can act without the E key) and, with studios off (rule 11), the "준비 중" notice for
+ * studio doors; with studios on a door enters its studio (`world.useDoor`) and inside one the studio's name
+ * (and a lock mark) replaces the floor number. Doors and the
  * elevator open only on E, a click/tap on them or the hint button (user decision), never by walking onto them;
  * the engine draws an "E 또는 탭으로 열기" prompt over the one in reach.
  */
@@ -39,6 +45,9 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
   const { t } = useTranslation();
   const world = useWorld();
   const floor = useWorldState((s) => s.floor);
+  const studio = useWorldState((s) => s.studio);
+  /** Rule 11: M4 studios stay dark (M2 "준비 중" doors) unless the flag is on. Fixed for the page's life. */
+  const [studios] = useState(() => clientEnv.features.studios);
   const container = useRef<HTMLDivElement>(null);
   const engine = useRef<MapEngine | null>(null);
   const [status, setStatus] = useState<MapStatus>({ kind: "loading" });
@@ -63,7 +72,8 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
         started = startMapEngine({
           parent,
           world,
-          onDoor: () => setDoorNotice((n) => n + 1),
+          onDoor: studios ? (target) => world.useDoor(target) : () => setDoorNotice((n) => n + 1),
+          studios,
           onHint: setHint,
           onStatus: setStatus,
           openPrompt: openPromptRef.current,
@@ -97,7 +107,7 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
         for (const hook of ["mapStats", "mapView", "mapToClient"]) delete w.__LOFT_E2E__[hook];
       }
     };
-  }, [world, loadEngine, attempt]);
+  }, [world, loadEngine, attempt, studios]);
 
   useEffect(() => {
     engine.current?.setOpenPrompt(openPrompt);
@@ -121,7 +131,12 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
       className="relative h-full min-h-0 overflow-hidden bg-bg"
     >
       <div ref={container} data-world-map-canvas className="absolute inset-0 touch-none" />
-      {floor ? (
+      {studios && studio ? (
+        <p className="pointer-events-none absolute left-3 top-3 flex max-w-full items-baseline gap-2 pr-6 font-pixel text-sm text-text">
+          <span className="truncate">{studio.name}</span>
+          {studio.locked ? <span className="shrink-0 font-tag text-tag text-warm">{t("world.studio.locked")}</span> : null}
+        </p>
+      ) : floor ? (
         <p className="pointer-events-none absolute left-3 top-3 font-pixel text-sm text-text">
           {t("world.floor", { number: floor.number })}
         </p>
@@ -153,7 +168,7 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
           className="absolute left-3 top-10 flex min-h-10 items-center gap-2 rounded-lg border border-border bg-surface-raised px-3 text-sm text-text hover:border-primary"
         >
           <kbd className="rounded border border-border px-1 font-pixel text-tag">{t("world.map.interactKey")}</kbd>
-          {t(hintKeys[hint.kind])}
+          {t(hintKeyOf(hint))}
         </button>
       ) : null}
       <p role="status" className="pointer-events-none absolute inset-x-0 top-16 flex justify-center">

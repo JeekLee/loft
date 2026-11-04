@@ -14,6 +14,7 @@ const prop = (over: Partial<MapProp>): MapProp => ({
   height: 32,
   bottom: 128,
   kind: "standing",
+  slot: null,
   ...over,
 });
 

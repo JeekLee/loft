@@ -12,7 +12,7 @@ const DOOR_SPRITE_HEIGHT_PX = 64;
 export type InteractionTarget =
   | { kind: "seat"; seatId: string }
   | { kind: "elevator" }
-  /** Studio and public-studio doors: "준비 중" in M2. */
+  /** Studio and public-studio doors, and a studio's `exit` door (M4). */
   | { kind: "door"; target: string };
 export type Interaction = InteractionTarget | { kind: "stand" };
 
@@ -32,7 +32,8 @@ const distanceToRect = (r: Rect, p: Point) => {
   return Math.hypot(dx, dy);
 };
 
-const studioDoors = (map: MapModel) => map.doors.filter((d) => d.target !== "elevator" && d.target !== "exit");
+/** Every door but the elevator's: studio doors on floors, the studio's exit door inside (M4). */
+const studioDoors = (map: MapModel) => map.doors.filter((d) => d.target !== "elevator");
 
 /** Cells an object rect covers: those whose centre it contains (packages/art/README.md "Object semantics"). */
 export function cellsOf(map: Pick<MapModel, "tile" | "columns" | "rows">, r: Rect): Cell[] {
@@ -127,7 +128,7 @@ export function hitTarget(map: MapModel, p: Point): InteractionTarget | null {
     const sprite = { ...door.rect, y: door.rect.y - DOOR_SPRITE_HEIGHT_PX, height: door.rect.height + DOOR_SPRITE_HEIGHT_PX };
     if (door.target === "elevator") {
       if (within(door.rect, p, 0)) return { kind: "elevator" };
-    } else if (door.target !== "exit" && within(sprite, p, 0)) {
+    } else if (within(sprite, p, 0)) {
       return { kind: "door", target: door.target };
     }
   }

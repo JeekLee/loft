@@ -264,3 +264,16 @@ describe("map controller: remote avatars", () => {
     expect(controller.remoteView("sol")).toBeNull();
   });
 });
+
+describe("map controller: studio booth (M4)", () => {
+  it("never walks into the closed booth (the server treats it as blocked until M6)", async () => {
+    const studio = await loadMap("studio");
+    // Spawn cell (6,3); the booth covers columns 7-8.
+    const { controller, frames } = setup({ x: 208, y: 144 }, studio);
+    frames(60, { dx: 1, dy: 0 });
+    expect(controller.selfView().x).toBeLessThan(224);
+    controller.clickAt({ x: 256, y: 144 });
+    frames(120);
+    expect(controller.selfView().x).toBeLessThan(224);
+  });
+});

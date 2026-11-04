@@ -4,6 +4,7 @@ import { DisplayName, isOnboarded, useViewer } from "@/entities/viewer";
 import { BubbleInput } from "@/features/bubble-input";
 import { ElevatorDialog } from "@/features/elevator";
 import { EmoteBar } from "@/features/emote-bar";
+import { StudioPasswordDialog } from "@/features/studio-entry";
 import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -70,6 +71,7 @@ export function HomePage() {
         panel={<PeoplePanel />}
       />
       <ElevatorDialog />
+      {features.studios ? <StudioPasswordDialog /> : null}
     </>
   );
 }

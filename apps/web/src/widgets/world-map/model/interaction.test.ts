@@ -14,6 +14,7 @@ import { createWalkModel } from "./walk";
 
 const hall = await loadMap("hall-1f");
 const floor2 = await loadMap("floor-template");
+const studio = await loadMap("studio");
 const none = { occupied: new Set<string>(), seatedOn: null };
 
 describe("interaction proximity (server rules R25)", () => {
@@ -91,5 +92,23 @@ describe("interaction proximity (server rules R25)", () => {
         expect(canInteract(hall, walk.centreOf(c.cx, c.cy), target, none)).toBe(true);
       }
     }
+  });
+});
+
+describe("studio exit door (M4)", () => {
+  const exit = () => studio.doors.find((d) => d.target === "exit")!;
+
+  it("standing on the exit cell offers leaving, with the open prompt over it", () => {
+    const r = exit().rect;
+    const feet = { x: r.x + 16, y: r.y + 16 };
+    expect(availableInteraction(studio, feet, none)).toEqual({ kind: "door", target: "exit" });
+    expect(promptAnchor(studio, feet, none)).toEqual({ x: r.x + r.width / 2, y: r.y });
+  });
+
+  it("a click on the glass door is the exit; it walks to the exit cell", () => {
+    const r = exit().rect;
+    expect(hitTarget(studio, { x: r.x + 16, y: r.y - 10 })).toEqual({ kind: "door", target: "exit" });
+    const cells = approachCells(studio, createWalkModel(studio), { kind: "door", target: "exit" });
+    expect(cells).toEqual([{ cx: 6, cy: 2 }]);
   });
 });
