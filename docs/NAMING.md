@@ -68,8 +68,9 @@
   | `IDN-001` | 400 | 닉네임 형식 오류(길이 2–12, 허용 문자) | `PUT /api/me/nickname`, `POST /api/dev/login` |
   | `IDN-002` | 400 | 예약어 닉네임(`admin`, `관리자` 등, 대소문자·공백 무시) | 같음 |
   | `IDN-003` | 409 | 그 이름의 태그 10,000개가 모두 쓰임 | `PUT /api/me/nickname` |
-  | `IDN-004` | 403 | 온보딩(닉네임) 전이라 허용 목록 밖의 `/api/**`·`/ws` 를 못 씀 | `OnboardingGuardFilter`, WebSocket 핸드셰이크 |
+  | `IDN-004` | 403 | 온보딩(닉네임 + 아바타) 전이라 허용 목록 밖의 `/api/**`·`/ws` 를 못 씀 | `OnboardingGuardFilter`, WebSocket 핸드셰이크 |
   | `IDN-005` | 404 | 사용자 없음 | `AccountService.get`(세션은 있는데 계정이 지워진 경우는 가드가 먼저 401) |
+  | `IDN-006` | 400 | 아바타 외형 id 가 매니페스트(`avatar-manifest.json`)의 그 축 옵션에 없음 | `PUT /api/me/avatar` |
 
 - identity 용어: 계정 `User`(`UserId`, UUID v7 문자열), 역할 `Role`(`USER`, `ADMIN`), 닉네임 `Nickname` = 이름 `NicknameName`(정규화 값 `value()`, 비교 키 `key()`) + 태그 `NicknameTag`(4자리 `0000`–`9999`), 표기 `display` = `이름#1234`. 웹에서 로그인한 사람은 `viewer`(`entities/viewer`), 전체 표기 컴포넌트는 `DisplayName`. 온보딩 = 닉네임을 처음 정하는 것(`onboarded()`).
 - enum 은 `EnumType.STRING` 으로만 저장한다.
