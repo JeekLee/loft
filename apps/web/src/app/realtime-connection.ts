@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { bindConnectionStore, useConnectionStore } from "@/entities/connection";
+import { myStudioQueryKey } from "@/entities/studio";
 import { isOnboarded, useViewer, type Viewer, viewerQueryKey } from "@/entities/viewer";
 import { bindWorldSession, type World } from "@/entities/world";
 import { createSocketClient, type SocketClient } from "@/shared/api/realtime";
@@ -25,7 +26,7 @@ const createDefaultClient: CreateRealtimeClient = () =>
  * A 4409 (`replaced`: the same user opened the world in another tab) is not a session problem: nothing is
  * re-checked, the client stays stopped and the connection store offers `useHere()`, which resumes it.
  * The `world` is bound to each client: JoinWorld on every open (re-join + Snapshot after a reconnect), reset
- * when the client stops.
+ * when the client stops. A live StudioNotice (M4) invalidates the viewer's studio query.
  */
 export function useRealtimeConnection(
   createClient: CreateRealtimeClient | null = createDefaultClient,
@@ -40,6 +41,8 @@ export function useRealtimeConnection(
     const client = createClient();
     const unbind = bindConnectionStore(client);
     const unbindWorld = world ? bindWorldSession(world, client) : () => {};
+    // M4: a live allocation result means the viewer's studio state changed (notice cards, settings).
+    const offStudioNotice = world?.onStudioNotice(() => void queryClient.invalidateQueries({ queryKey: myStudioQueryKey }));
     let stopped = false;
     const offRejected = client.onRejected((reason) => {
       if (reason === "replaced") {
@@ -68,6 +71,7 @@ export function useRealtimeConnection(
       useConnectionStore.setState({ replaced: null });
       client.disconnect();
       offRejected();
+      offStudioNotice?.();
       unbind();
       unbindWorld();
     };

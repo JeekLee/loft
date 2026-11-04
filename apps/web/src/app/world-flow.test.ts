@@ -51,7 +51,8 @@ describe("world flow against the mock world", () => {
     await vi.waitFor(() => expect(state().emotes.me?.kind).toBe(EmoteKind.MUSIC));
 
     world.openElevator();
-    await vi.waitFor(() => expect(state().elevator.floors?.map((f) => f.online)).toEqual([4, 1]));
+    // Floor 2: 하늘 in the hallway and 봄 in a studio (M4: a floor counts its rooms too).
+    await vi.waitFor(() => expect(state().elevator.floors?.map((f) => f.online)).toEqual([4, 2]));
     world.rideElevator("2");
     await vi.waitFor(() => expect(state().floor?.floorId).toBe("2"));
     expect(state().elevator.open).toBe(false);

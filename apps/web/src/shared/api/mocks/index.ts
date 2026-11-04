@@ -14,8 +14,13 @@ export {
 export {
   MOCK_WORLD_ID,
   mockAppearance,
+  mockFloorSlots,
   mockPresence,
+  mockSlot,
+  mockStudio,
   type PresenceInput,
+  type SlotInput,
+  type StudioInput,
   worldMessages,
 } from "./world-messages";
 export {

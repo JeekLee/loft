@@ -28,7 +28,19 @@ const noticeKeys = {
   "WLD-009": "world.error.generic",
   "WLD-010": "world.error.seatTooFar",
   "WLD-011": "world.error.seatTaken",
+  // M4 studios (docs/NAMING.md).
+  "STU-001": "world.studio.error.full",
+  "STU-002": "world.studio.error.locked",
+  "STU-003": "world.studio.error.wrongPassword",
+  "STU-004": "world.studio.error.tooManyAttempts",
+  "STU-005": "world.studio.error.empty",
+  "STU-006": "world.studio.error.tooFar",
+  "STU-007": "world.studio.error.wrongPlace",
+  "studio-closed": "world.studio.closed",
 } as const;
+
+/** Client-side notice code: the studio we were in was closed (StudioExited CLOSED). */
+export const STUDIO_CLOSED_NOTICE = "studio-closed";
 
 export type WorldNoticeKey = (typeof noticeKeys)[keyof typeof noticeKeys];
 
