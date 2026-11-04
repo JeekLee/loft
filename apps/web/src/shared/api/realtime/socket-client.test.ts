@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import { nextReconnectDelay } from "./backoff";
-import { createSocketClient, type SocketStatus } from "./socket-client";
+import { createSocketClient, type SocketRejection, type SocketStatus, UNAUTHENTICATED_CLOSE_CODE } from "./socket-client";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
@@ -55,6 +55,11 @@ class FakeWebSocket {
     this.readyState = FakeWebSocket.CLOSED;
     this.onerror?.({} as Event);
     this.onclose?.({ code: 1006 } as CloseEvent);
+  }
+
+  serverClose(code: number) {
+    this.readyState = FakeWebSocket.CLOSED;
+    this.onclose?.({ code } as CloseEvent);
   }
 
   receive(data: ArrayBuffer | string) {
@@ -238,6 +243,60 @@ describe("createSocketClient", () => {
     expect(FakeWebSocket.instances).toHaveLength(before);
     vi.advanceTimersByTime(1);
     expect(FakeWebSocket.instances).toHaveLength(before + 1);
+  });
+
+  it("does not reconnect after the server closes with 4401 and reports unauthenticated", () => {
+    const { client, statuses } = setup(() => 0);
+    const rejections: SocketRejection[] = [];
+    client.onRejected((r) => rejections.push(r));
+    client.connect();
+    latest().open();
+    latest().receive(pong(1_000, 1_000));
+
+    latest().serverClose(UNAUTHENTICATED_CLOSE_CODE);
+    vi.advanceTimersByTime(60_000);
+
+    expect(UNAUTHENTICATED_CLOSE_CODE).toBe(4401);
+    expect(rejections).toEqual(["unauthenticated"]);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(statuses.at(-1)).toBe("closed");
+    expect(recordClientEvent).toHaveBeenCalledWith("socket_unauthenticated", { code: 4401 });
+  });
+
+  it("can connect again after an unauthenticated close", () => {
+    const { client } = setup(() => 0);
+    client.connect();
+    latest().open();
+    latest().serverClose(UNAUTHENTICATED_CLOSE_CODE);
+
+    client.connect();
+
+    expect(FakeWebSocket.instances).toHaveLength(2);
+  });
+
+  it("reports a handshake failure (closed before open) and keeps backing off", () => {
+    const { client } = setup(() => 0);
+    const rejections: SocketRejection[] = [];
+    client.onRejected((r) => rejections.push(r));
+    client.connect();
+
+    latest().fail();
+    vi.advanceTimersByTime(nextReconnectDelay(0, () => 0));
+
+    expect(rejections).toEqual(["handshake_failed"]);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+  });
+
+  it("does not report a rejection when an open socket drops", () => {
+    const { client } = setup(() => 0);
+    const rejections: SocketRejection[] = [];
+    client.onRejected((r) => rejections.push(r));
+    client.connect();
+    latest().open();
+
+    latest().fail();
+
+    expect(rejections).toEqual([]);
   });
 
   it("ignores undecodable bytes without throwing and records message_decode_failed (Review Focus 2)", () => {
