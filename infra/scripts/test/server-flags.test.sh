@@ -62,10 +62,12 @@ check() { # check NAME EXPECTED_STATUS EXPECTED_OUTPUT_REGEX -- command...
 check "the fake reproduces N1 for the old argv" 64 "unclosed action" -- \
   ssh "${ssh_opts[@]}" fake-vm docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$FAKE_CONTAINER"
 
-export FAKE_ENV_JSON='["PATH=/usr/bin","LOFT_FEATURES_STUDIOS=true","LOFT_FEATURES_VOICE=false","LOFT_DB_PASSWORD=x y"]'
+export FAKE_ENV_JSON='["PATH=/usr/bin","LOFT_FEATURES_STUDIOS=true","LOFT_FEATURES_VOICE=false","LOFT_FEATURES_PLAYBACK=false","LOFT_STORAGE_KIND=oci","LOFT_DB_PASSWORD=x y"]'
 check "reads the env through ssh as KEY=VALUE lines" 0 "^LOFT_FEATURES_STUDIOS=true$" -- read_server_env fake-vm "$FAKE_CONTAINER"
 check "values with spaces survive" 0 "^LOFT_DB_PASSWORD=x y$" -- read_server_env fake-vm "$FAKE_CONTAINER"
 check "studios on: prints both flags, status 0" 0 "server LOFT_FEATURES_VOICE=false" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+check "prints the playback flag (M5)" 0 "server LOFT_FEATURES_PLAYBACK=false" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+check "prints the storage kind (M5)" 0 "server LOFT_STORAGE_KIND=oci" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 
 export FAKE_ENV_JSON='["LOFT_FEATURES_VOICE=false"]'
 check "studios unset = the default (on)" 0 "server LOFT_FEATURES_STUDIOS=unset" -- server_flags_report fake-vm "$FAKE_CONTAINER"

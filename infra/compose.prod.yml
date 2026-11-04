@@ -59,6 +59,19 @@ services:
       # (compose interpolates everything); the server checks them only when the flag is on.
       LOFT_VOICE_LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LOFT_VOICE_LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      # M5 playback and uploads (Ruling R16): off until M5's final fix wave flips this default to true (the web build
+      # has its own VITE_FEATURE_PLAYBACK). Off = no playback/upload endpoints (404), no playback pushes.
+      LOFT_FEATURES_PLAYBACK: ${LOFT_FEATURES_PLAYBACK:-false}
+      # Uploads live in the private OCI bucket (M5 P3). The server authenticates as the VM's instance principal (policy
+      # loft-prod-app-uploads, infra/oci/identity.sh), so there are no keys; none of these values are secret. The OCI
+      # client is built on first use, so this file still starts on a host without an instance principal (pre-merge
+      # verify) as long as nothing is uploaded. deploy.sh refuses any kind but oci.
+      LOFT_STORAGE_KIND: ${LOFT_STORAGE_KIND:-oci}
+      LOFT_STORAGE_OCI_NAMESPACE: ${LOFT_STORAGE_OCI_NAMESPACE:-ax4yxkqaarae}
+      LOFT_STORAGE_OCI_BUCKET: ${LOFT_STORAGE_OCI_BUCKET:-loft-uploads-prod}
+      LOFT_STORAGE_OCI_REGION: ${LOFT_STORAGE_OCI_REGION:-ap-chuncheon-1}
+      # YouTube Data API v3 key (Ruling R10). A secret, only in .env.prod. Empty = oEmbed + the adder's measured length.
+      LOFT_YOUTUBE_API_KEY: ${LOFT_YOUTUBE_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
