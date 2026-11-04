@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ServerMessageSchema, create, fromBinary, toBinary } from "../src/index";
 
-const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
+const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
 describe("ServerMessage binary round-trip", () => {
   it("keeps a pong body and its int64 fields intact", () => {
