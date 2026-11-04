@@ -97,5 +97,58 @@ services:
       start_period: 15s
     restart: unless-stopped
 
+  # --- Voice (M7, ADR-0005): LiveKit SFU + Caddy (layer4) on the OCI VM's reserved public IP. ---
+  # Profile `livekit`: never part of the default/`tunnel` stack. The deploy passes `--profile livekit` only when
+  # the VM has /opt/loft/state/livekit-enabled. Host networking: UDP media range + ICE/TCP + TURN need the real
+  # interfaces, and Docker's userland proxy for 101 UDP ports is slow and hides the client address.
+  # Layout, ports, keys and renewal: infra/livekit/README.md.
+  livekit:
+    profiles: ["livekit"]
+    image: livekit/livekit-server:v1.13.11
+    network_mode: host
+    # Optional at interpolation time (compose interpolates every service, even ones whose profile is off), but
+    # the container refuses to start without both values.
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        [ -n "$$LIVEKIT_API_KEY" ] && [ -n "$$LIVEKIT_API_SECRET" ]
+        || { echo "set LIVEKIT_API_KEY and LIVEKIT_API_SECRET in .env.prod" >&2; exit 1; };
+        LIVEKIT_KEYS="$$LIVEKIT_API_KEY: $$LIVEKIT_API_SECRET" exec /livekit-server --config /etc/livekit.yaml
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7880/ | grep -q OK"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    # Shares the VM with pfplay prod: cap what a runaway SFU can take (voice for tens of users is < 1 core).
+    mem_limit: 1g
+    cpus: 1.0
+    restart: unless-stopped
+
+  caddy:
+    profiles: ["livekit"]
+    image: livekit/caddyl4:v2.11.3
+    network_mode: host
+    command: ["run", "--config", "/etc/caddy.yaml", "--adapter", "yaml"]
+    volumes:
+      - ./livekit/caddy.yaml:/etc/caddy.yaml:ro
+      - caddy-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    mem_limit: 256m
+    cpus: 0.5
+    restart: unless-stopped
+
 volumes:
   postgres-data:
+  # ACME account + certificates for lk./turn.loft.jeeklee.com. Keep it: re-issuing on every recreate would hit
+  # Let's Encrypt rate limits.
+  caddy-data:
