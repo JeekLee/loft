@@ -48,7 +48,7 @@ describe("voice wire bytes (pinned with the Java VoiceProtocolRoundTripTest)", (
         value: {
           version: 3n,
           audibleParticipantIds: ["u2"],
-          sameRoomParticipantIds: ["u3"],
+          sameRoomParticipantIds: ["u2"],
           fullGainRadiusPx: 64,
           enterRadiusPx: 160,
           leaveRadiusPx: 192,
@@ -58,9 +58,9 @@ describe("voice wire bytes (pinned with the Java VoiceProtocolRoundTripTest)", (
 
     // seq 0 omitted | scope=2 {world_id=1 "loft", floor_id=3 "1"} |
     // voice_audible_set=40 (tag c202) len 18 {version=1 3, audible_participant_ids=2 "u2",
-    // same_room_participant_ids=3 "u3", full_gain_radius_px=4 64, enter_radius_px=5 160, leave_radius_px=6 192}
+    // same_room_participant_ids=3 "u2" (subset of audible), full_gain_radius_px=4 64, enter_radius_px=5 160, leave_radius_px=6 192}
     expect(hex(toBinary(ServerMessageSchema, message))).toBe(
-      "1209" + "0a046c6f6674" + "1a0131" + "c20212" + "0803" + "12027532" + "1a027533" + "2040" + "28a001" + "30c001",
+      "1209" + "0a046c6f6674" + "1a0131" + "c20212" + "0803" + "12027532" + "1a027532" + "2040" + "28a001" + "30c001",
     );
   });
 });
