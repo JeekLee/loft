@@ -145,3 +145,13 @@
   - `deployed-tags` 를 최근 3개로 줄이는 이력 정리.
 - 이유: 컷오버 동안 제품을 바꾸지 않기로 했다(플래너). 장착 뒤에는 worktree 시험 모드가 거절하므로, 일반 배포는 `main` 의 HEAD 를 내보낸다.
 - 갚는 시점: M7 뒤 첫 일반 배포(보통 M3). 그 배포는 `main` 의 HEAD 를 내보내므로 플래너의 배포 잠금 아래에서 한다. 끝나면 `bash infra/scripts/deploy.sh --status`(`configured tag` = `running:` = 그 SHA, `marker tunnel-armed: SET`, `rollback tags` 3개 이하)와 수동 백업 한 번(`ssh prod-app-01 'sudo systemctl start loft-db-backup.service; journalctl -u loft-db-backup -n 5 --no-pager -o cat'` → `uploaded …`)을 확인하고 이 항목을 Paid 로 바꾼다. 확인하고 싶으면 그 덤프를 `restore-db.sh --compare` 로 되살려 `loft.spring_session` 이 0 인지 본다.
+
+### TD-014: LiveKit 부하를 운영 VM(A1)에서 재지 않았다 (M3)
+
+- 상태: Open
+- 영역: infra
+- 위치: `infra/scripts/voice-smoke.sh`, `docs/load-smoke.md` "음성", `infra/compose.prod.yml`(`livekit` 상한 1코어·1g)
+- 내용: 20명이 모두 서로 듣는 최악(400 스트림)에서 LiveKit 은 개발 기계(Cortex-X925)로 평균 0.56코어를 썼다. 운영 VM 의 Ampere A1 은 코어당 더 느려서 같은 부하가 컨테이너 상한 1코어에 걸릴 수 있다(추정, 잰 값 아님). 50명 최악은 상한을 넘는다. 상한에 걸리면 그 SFU 의 모든 통화가 끊기거나 소리가 깨진다.
+- 이유: VM 에는 pfplay 운영이 같이 돌고, 음성 플래그를 켜기 전 M3 범위에서는 집 기계의 상대 비교로 충분하다고 봤다. 실제 사용자 대부분은 무리로 나뉘고 일부만 말한다.
+- 갚는 시점: 음성 플래그를 켠 첫 배포 뒤 사람이 적은 시간에 `voice-smoke.sh` 를 VM 에서 20명으로 돌려(스크립트와 Docker 만 필요) `docs/load-smoke.md` 에 A1 수치를 적는다. 상한에 가까우면 LiveKit 상한을 1.5코어로 올리거나(pfplay 여유 확인), 건물 정원·듣기 반경을 줄인다.
+
