@@ -78,10 +78,19 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 - 액터·틱·순번·이동 예산·유예·정원·속도 제한·송신 큐·4409 의 결정은 ADR-0010 에 모았다.
 - Protobuf 변환(`WorldMessages`), WebSocket 라우팅(`WorldGateway`: 소켓 하나 = 사람 하나, 4409, identity 이벤트 → `UpdateProfile`/`Leave`), 소켓별 송신 큐(`WorldOutbound`), 액터·스레드 조립(`WorldRuntime`)은 `com.jeeklee.loft.api.realtime`(W5)에서 한다.
 
+## studio (M4 S2 에서 구현)
+
+허용 방향 `studio → identity`(표). 사용자는 studio 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 신청자·주인 이름이 필요해지면(M4 S3) `studio-app` 에 포트를 두고 `studio-infra` 가 `identity-app` 으로 구현한다. 세부는 계획 `docs/superpowers/plans/2026-11-05-m4-studios.md` S2.
+
+- **모듈** `:studio:studio-domain`(→ `shared-kernel`), `:studio:studio-app`(→ 자기 domain, `shared-kernel`), `:studio:studio-infra`(→ 자기 app·domain, `setting:database`, `spring-security-crypto`), `:studio:studio-api`(S3 가 HTTP 를 채운다. 지금은 `runtimeOnly(studio-infra)` 로 infra 를 실행 클래스패스에 올리는 얇은 모듈). `runnable:server → studio-api`.
+- **domain** `studio.domain`(불변 record, `@CheckReturnValue`): `Studio`(분양 애그리거트: 종류·층·칸·이름·소개·주인 단일 필드·잠금 해시·`lockVersion`·상태), `StudioApplication`(`PENDING`→`APPROVED`|`REJECTED`), `StudioNotice`, 값 객체(`StudioId`, `MemberId`, `ApplicationId`, `NoticeId`, `FloorNumber`, `SlotNumber`, `FloorSlot`, `StudioName`, `StudioIntro`, `Reason`, `StudioPassword`), 순수 도메인 서비스 `SlotAllocator`(가장 낮은 층의 가장 작은 빈 칸, 다 차면 다음 층), `StudioErrorCode`(`STU-`).
+- **application** `studio.application`: 포트 `repository.StudioRepository`·`StudioApplicationRepository`·`StudioFloorRepository`·`StudioNoticeRepository`(애그리거트마다 하나), `port.PasswordHasher`, `port.StudioRandomPort`. 유스케이스 `StudioApplicationService.submit`, `StudioAllocationService.approve/reject/revoke/returnStudio/rename/lock/unlock`(승인은 `studio_floor` 2층 행 `FOR UPDATE` 로 직렬화), `StudioQueries.directory/floors/mine/pendingApplications/allocated`, `StudioNoticeService.notices/ackNotice`, `StudioAccessService.checkPassword`(액터 밖 BCrypt, (작업실, 사용자)당 10분에 5번 실패 후 `RateLimited`, 메모리 카운터). 이벤트 `event.*`(`StudioApplicationSubmitted`·`Approved`·`Rejected`, `StudioAllocated`, `StudioRevoked`, `StudioReturned`, `FloorAdded`, `StudioRenamed`, `StudioLockChanged`)는 트랜잭션 안에서 발행하고 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(ADR-0003).
+- **infrastructure** `studio.infrastructure`: 테이블 `studio_floor`(2층 시드), `studio`(공개 작업실 2행 시드, 부분 유니크 `(floor, slot)`·`owner_id` WHERE `status='ALLOCATED'`), `studio_application`(부분 유니크 `applicant_id` WHERE `PENDING`), `studio_notice`(Flyway, 작업 중 임시 번호 `V900`), `StudioJpaConfig`, JPA 엔티티·손 매퍼·`*RepositoryImpl`, `crypto.BCryptPasswordHasher`(SHA-256 → Base64 → BCrypt, 72바이트 한계 때문), `random.StudioSecureRandomAdapter`.
+
 ## 공유 커널 (`shared`)
 
 - 위치: Gradle 모듈 `apps/server/shared-kernel`, 패키지 `com.jeeklee.loft.shared..`. BC 모듈·`runnable:server` 안에는 `shared` 코드를 두지 않는다.
-- 담는 것: BC 를 가로지르는 원시 타입만 — 에러 모델(`shared.exception`: `ErrorCode`, `ErrorType`, `AbstractException` 과 6개 하위 예외, `ExceptionCreator`, `CommonErrorCode`), ID·값 객체 기반 타입. 비즈니스 로직은 두지 않는다.
+- 담는 것: BC 를 가로지르는 원시 타입만 — 에러 모델(`shared.exception`: `ErrorCode`, `ErrorType`, `AbstractException` 과 7개 하위 예외(429 `TooManyRequestsException` 은 M4 S2), `ExceptionCreator`, `CommonErrorCode`), ID·값 객체 기반 타입. 비즈니스 로직은 두지 않는다.
 - 의존할 수 있는 것: JDK(와 컴파일 시 Lombok, 널 어노테이션 JSpecify)뿐. 어떤 BC 에도, `api`·`protocol` 에도, Spring·Jakarta·Jackson 에도 의존하지 않는다.
 - 의존할 수 있는 쪽: 모든 BC 와 `api`.
 - 강제: Gradle 컨벤션 `loft.shared-kernel`(프레임워크 제외, loft 모듈 의존 금지), `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 와 `BC_SLICES_RESPECT_CONTEXT_MAP`, 다른 모듈에 `shared` 클래스가 생기면 `ArchitectureTest.sharedPackageLivesOnlyInTheSharedKernelModule`·`everyClassLivesInTheModuleItsPackageNames`.
