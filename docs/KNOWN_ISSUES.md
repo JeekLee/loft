@@ -81,3 +81,12 @@
 - 증상: (1) 같은 사용자가 로그인하는 동안 다른 요청이 같은 `User` 를 저장하면(낙관적 잠금 `@Version` 충돌, `COM-409`) 로그인이 `/login?error=server_error` 로 끝난다. (2) **처음** 로그인하는 같은 Google 계정의 콜백이 거의 동시에 두 번 오면(두 탭, 더블 클릭) 늦은 쪽이 `users_google_subject_uk` 위반으로 콜백 요청이 500 이 된다(로그인 실패 화면이 아니라 서버 오류 응답).
 - 원인: (1) 로그인은 `GoogleLoginService.login` 이 사용자 전체를 저장한다. (2) 가입은 "없으면 만든다"라서 동시에 둘 다 "없음"을 본다. 유니크 제약이 최종 방어인데, 이 위반은 `AbstractException` 으로 바뀌지 않아 `LoftOidcUserService` 가 OAuth2 실패로 감싸지 못한다.
 - 피하는 법: 둘 다 다시 로그인하면 된다(먼저 가입한 계정이 남는다). 고치려면 `UserRepositoryImpl.save` 가 `users_google_subject_uk` 위반도 `COM-409` 로 바꾸면 (2) 도 `/login?error=server_error` 가 된다. 규모상 미뤘다(U1 리뷰 M4 deferred).
+
+### KI-008: 통합 테스트 컨텍스트가 많아지면 PostgreSQL 연결이 바닥난다
+
+- 상태: Open
+- 영역: backend
+- 근거 파일: `apps/server/api/src/test/java/dev/jeeklee/loft/support/TestContainersConfig.java`(`max_connections=300`)
+- 증상: 새 IT 를 추가했더니 상관없는 IT 들이 컨텍스트 시작 단계에서 `FATAL: sorry, too many clients already` 로 실패한다.
+- 원인: Spring 은 구성이 다른 테스트 컨텍스트를 캐시해 둔 채 유지하고, 컨텍스트마다 Hikari 풀(기본 10개 연결)을 잡는다. 모든 IT 는 싱글턴 Testcontainers PostgreSQL 하나를 같이 쓴다. 기본 `max_connections=100` 이면 컨텍스트 약 9개에서 막혀서 300 으로 올렸다(약 29개).
+- 피하는 법: IT 마다 `@MockitoBean`·프로필·`properties` 를 새로 조합하지 말고 기존 구성을 재사용한다(컨텍스트 수 = 서로 다른 구성 수). 그래도 모자라면 `max_connections` 를 올리거나 테스트 프로필에서 `spring.datasource.hikari.maximum-pool-size` 를 줄인다.
