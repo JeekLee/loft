@@ -33,6 +33,12 @@ export type SocketRejection = "unauthenticated" | "handshake_failed";
 export type SocketClient = {
   /** Starts connecting and keeps reconnecting (exponential backoff) until `disconnect()`. */
   connect(): void;
+  /**
+   * Starts again after a 4401 stop, through the normal reconnect backoff: the attempt count is kept (only a Pong
+   * resets it), so a server that keeps answering 4401 is retried at most at the capped backoff rate. No-op while
+   * the client already wants to be connected.
+   */
+  resume(): void;
   /** Closes the socket and cancels any pending reconnect or ping. */
   disconnect(): void;
   /** Decoded server messages (Pong included). Returns an unsubscribe function. */
@@ -200,6 +206,11 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
       wanted = true;
       attempt = 0;
       open();
+    },
+    resume() {
+      if (wanted) return;
+      wanted = true;
+      scheduleReconnect();
     },
     disconnect() {
       wanted = false;
