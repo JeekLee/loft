@@ -16,7 +16,9 @@ spring:
       hibernate:
         default_schema: loft
   flyway:
-    # Flyway is the only source of the schema (V1__baseline.sql creates `loft`).
+    # Flyway is the only source of the schema. Flyway itself creates `loft` (listed in `schemas`)
+    # before running migrations, so V1__baseline.sql's `create schema if not exists` is a no-op
+    # baseline marker.
     schemas: loft
     default-schema: loft
 

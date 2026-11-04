@@ -4,7 +4,11 @@ import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** The single source of time for the backend. Tests replace this bean with a fixed clock. */
+/**
+ * The single source of time for the backend. Bean-definition overriding is off, so a test pins time
+ * with {@code @MockitoBean}/{@code @TestBean} on {@code Clock}, not by declaring another
+ * {@code clock} bean.
+ */
 @Configuration(proxyBeanMethods = false)
 public class ClockConfig {
 
