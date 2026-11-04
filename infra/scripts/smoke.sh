@@ -106,10 +106,32 @@ done
 asset="$(curl -s "$base/" | grep -o '/assets/[^"]*\.js' | head -n 1 || true)"
 if [ -n "$asset" ]; then expect_security_headers "$asset"; else fail "no /assets/*.js in index.html"; fi
 
+# --- Caching (final review I2, Ruling R35) ---
+# Hashed Vite output may be cached forever; art and maps keep their names across changes, so they must revalidate.
+if [ -n "$asset" ]; then
+  header_value cache-control <<<"$(headers_of "$base$asset")" | grep -q immutable \
+    && pass "$asset is immutable (hashed)" || fail "$asset is not immutable"
+fi
+for path in /assets/art/maps/hall-1f.json /assets/art/avatar/avatar-manifest.json; do
+  art_headers="$(headers_of "$base$path")"
+  art_status="$(head -n 1 <<<"$art_headers" | cut -d' ' -f2)"
+  art_cache="$(header_value cache-control <<<"$art_headers")"
+  [ "$art_status" = 200 ] && pass "$path -> 200" || fail "$path -> $art_status (want 200)"
+  if grep -q immutable <<<"$art_cache" || ! grep -q no-cache <<<"$art_cache"; then
+    fail "$path Cache-Control: ${art_cache:-none} (want no-cache, never immutable)"
+  else pass "$path Cache-Control: $art_cache"; fi
+  grep -qi '^etag:' <<<"$art_headers" && pass "$path has an ETag (revalidation)" || fail "$path has no ETag"
+done
+
 # --- WebSocket: no session, no upgrade (even from the accepted origin) ---
 ws="$(status_of -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
   -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: $origin" "$base/ws" || true)"
 [ "$ws" = 401 ] && pass "/ws without a session -> 401 (no 101)" || fail "/ws without a session -> $ws (want 401)"
+# A foreign Origin is refused before the login is looked at (RealtimeOriginFilter, final review Minor 5): this checks
+# the deployed LOFT_WS_ALLOWED_ORIGINS through nginx without a session.
+ws="$(status_of "${tunnel[@]}" -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+  -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: https://evil.example" "$base/ws" || true)"
+[ "$ws" = 403 ] && pass "/ws from a foreign Origin -> 403" || fail "/ws from a foreign Origin -> $ws (want 403)"
 
 # --- Google login ---
 oauth="$(headers_of "${tunnel[@]}" "$base/oauth2/authorization/google")"

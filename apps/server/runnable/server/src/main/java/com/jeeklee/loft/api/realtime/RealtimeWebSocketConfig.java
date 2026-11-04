@@ -3,7 +3,9 @@ package com.jeeklee.loft.api.realtime;
 import java.time.Clock;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.security.SecurityProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
@@ -17,7 +19,8 @@ import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;
  * handshakes are always accepted; {@code loft.realtime.allowed-origins} adds cross-origin ones. It is
  * empty by default; the {@code dev} profile adds the Vite dev origin (the dev server proxies with its
  * own origin) and production sets exactly the public origin. {@link RealtimeHandshakeInterceptor} admits only an
- * onboarded account (401/403 before the upgrade).
+ * onboarded account (401/403 before the upgrade). The origin is checked first, before the security filter chain too
+ * ({@link RealtimeOriginFilter}).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSocket
@@ -51,6 +54,20 @@ public class RealtimeWebSocketConfig implements WebSocketConfigurer {
         registry.addHandler(handler, PATH)
                 .addInterceptors(new OriginHandshakeInterceptor(List.of(allowedOrigins)), handshakeInterceptor)
                 .setAllowedOrigins(allowedOrigins);
+    }
+
+    /**
+     * The origin check again, in front of Spring Security (its filter runs at {@code
+     * SecurityProperties.DEFAULT_FILTER_ORDER}), only for {@code /ws}: a foreign origin is 403 before the login is
+     * looked at (Minor 5).
+     */
+    @Bean
+    FilterRegistrationBean<RealtimeOriginFilter> realtimeOriginFilter() {
+        FilterRegistrationBean<RealtimeOriginFilter> registration = new FilterRegistrationBean<>(
+                new RealtimeOriginFilter(new OriginHandshakeInterceptor(List.of(allowedOrigins)), handler));
+        registration.addUrlPatterns(PATH);
+        registration.setOrder(SecurityProperties.DEFAULT_FILTER_ORDER - 1);
+        return registration;
     }
 
     @Bean
