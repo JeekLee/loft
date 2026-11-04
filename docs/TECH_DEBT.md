@@ -244,3 +244,13 @@
 - 내용: 업로드는 객체를 먼저 저장하고 행을 나중에 커밋한다. 그 사이에 프로세스가 죽으면 어떤 행도 대기열도 모르는 객체가 버킷에 남는다(M5 P2 리뷰 M7). 버킷은 비공개이고 용량은 DB 행으로 세므로 사용자에게는 보이지 않고, 저장 비용만 든다.
 - 이유: 드물고 해가 없다. 정리하려면 버킷 목록(OCI ListObjects)과 DB 를 비교하는 작업이 필요한데 그 어댑터는 M5 P3 에서 생긴다.
 - 갚는 시점: M5 P3(OCI 어댑터) 이후 또는 M5 P10. 하루 한 번 `uploads/`·`covers/` 접두어 객체 중 하루보다 오래됐고 어떤 행도 가리키지 않는 것을 지운다(`Upload.uploadOf` 로 키 → 업로드를 찾는다).
+
+### TD-025: OCI 읽기 PAR 캐시가 프로세스마다이고 첫 목록에서 PAR 을 하나씩 만든다 (M5)
+
+- 상태: Open
+- 영역: backend
+- 위치: `apps/server/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/storage/OciObjectStore.java`
+- 내용: 읽기 URL(객체 한정 ObjectRead PAR, 1시간)은 서버 메모리에서 재사용한다(15분 이상 남으면). 재시작하면 캐시가 비어, 커버 N개를 보이는 목록 응답은 PAR 생성을 N번 차례로 부른다(한 번에 수십 ms, OCI 장애 때는 호출마다 최대 약 10초 — `OciClientSettings`). 같은 키의 동시 미스 두 개는 PAR 을 둘 만든다(둘 다 동작, 남는 것은 만료 뒤 하루 정리가 지운다). 옛 프로세스의 PAR 은 만료까지 남는다.
+- 이유: Loft 규모(사용자 수십, 업로드 1인 200MB)에서는 지연이 보이지 않고, PAR 은 무료이며 수 제한이 문제 되지 않는다(P3 리뷰 M6).
+- 갚는 시점: 목록 응답 지연이 보이거나 버킷의 PAR 수가 수천을 넘을 때. 키별 생성 단일화(`computeIfAbsent` 식 진행 중 future), 목록의 커버 URL 을 병렬로 만들기, 또는 커버만 같은 출처 캐시 프록시로 돌리기.
+

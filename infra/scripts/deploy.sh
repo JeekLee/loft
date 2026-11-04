@@ -350,6 +350,13 @@ case "$storage_kind" in
   "" | oci) ;;
   *) die "LOFT_STORAGE_KIND in $env_file must be oci or unset (production uploads live in the OCI bucket)" ;;
 esac
+# The read URLs' origin is built from the namespace and region, and the web CSP names exactly that origin
+# (apps/web/nginx/security-headers.conf): another value would ship media the browser refuses to play.
+for pair in LOFT_STORAGE_OCI_NAMESPACE=ax4yxkqaarae LOFT_STORAGE_OCI_REGION=ap-chuncheon-1; do
+  value="$(env_value "${pair%%=*}")"
+  [ -z "$value" ] || [ "$value" = "${pair#*=}" ] \
+    || die "${pair%%=*} in $env_file must be unset or ${pair#*=} (the web CSP names that media origin)"
+done
 # Values copied unchanged from .env.prod.example (`change-me…`) pass the presence checks and even start the
 # server, but Google login is then broken. Report only the key names.
 placeholders="$(grep -E '^[A-Z0-9_]+=.*change-me' "$env_file" | cut -d= -f1 | sort -u | tr '\n' ' ' || true)"
