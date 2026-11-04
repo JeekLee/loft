@@ -7,6 +7,12 @@ import { expectedPositionMs } from "@/shared/lib/playback";
 /** The progress row and lyrics update this often (a song time shows whole seconds; LRC lines need ~¼ s). */
 export const POSITION_TICK_MS = 250;
 
+/** Where the song is at `clientNowMs`, clamped to `0..duration` (0 without a song). */
+function positionOf(nowPlaying: NowPlaying | null, clientNowMs: number, offset: number | null): number {
+  if (nowPlaying === null) return 0;
+  return Math.min(nowPlaying.item.durationMs, Math.max(0, expectedPositionMs(nowPlaying, clientNowMs, offset)));
+}
+
 /**
  * Where the song is for this listener (`serverNow − startedAt − D`, the same formula the player follows), clamped to
  * `0..duration`, refreshed every 250 ms while a song is set. The timeline position, not the player's: an unplayable or
@@ -14,18 +20,14 @@ export const POSITION_TICK_MS = 250;
  */
 export function useSongPosition(nowPlaying: NowPlaying | null, now: () => number): number {
   const offset = useClockOffset();
-  const compute = () =>
-    nowPlaying === null
-      ? 0
-      : Math.min(nowPlaying.item.durationMs, Math.max(0, expectedPositionMs(nowPlaying, now(), offset)));
-  const [position, setPosition] = useState(compute);
+  const [position, setPosition] = useState(() => positionOf(nowPlaying, now(), offset));
 
   useEffect(() => {
-    setPosition(compute());
+    const update = () => setPosition(positionOf(nowPlaying, now(), offset));
+    update();
     if (nowPlaying === null) return;
-    const timer = setInterval(() => setPosition(compute()), POSITION_TICK_MS);
+    const timer = setInterval(update, POSITION_TICK_MS);
     return () => clearInterval(timer);
-    // `compute` reads only these three.
   }, [nowPlaying, now, offset]);
 
   return position;

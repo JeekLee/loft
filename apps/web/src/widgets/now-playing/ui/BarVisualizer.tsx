@@ -11,22 +11,33 @@ const BAR_COUNT = 16;
  */
 export function BarVisualizer({ analyser, playing }: { analyser: AnalyserNode | null; playing: boolean }) {
   const [fallback, setFallback] = useState(analyser === null);
+  /** The mode the DOM shows, read every frame: state is set only when it changes. */
+  const fallbackRef = useRef(fallback);
   const bars = useRef<(HTMLSpanElement | null)[]>([]);
   const playingRef = useRef(playing);
   playingRef.current = playing;
 
   useEffect(() => {
-    setFallback(analyser === null);
-    if (analyser === null || typeof requestAnimationFrame !== "function") return;
+    const decorate = (on: boolean) => {
+      if (on === fallbackRef.current) return;
+      fallbackRef.current = on;
+      // The decorative bars animate from their classes: drop the last live heights (review M5).
+      if (on) for (const bar of bars.current) if (bar) bar.style.transform = "";
+      setFallback(on);
+    };
+    if (analyser === null || typeof requestAnimationFrame !== "function") {
+      decorate(true);
+      return;
+    }
     const bins = new Uint8Array(analyser.frequencyBinCount);
     const watch = createSilenceWatch();
     let frame = 0;
     const draw = () => {
       analyser.getByteFrequencyData(bins);
       if (watch.frame(bins, playingRef.current)) {
-        setFallback(true);
+        decorate(true);
       } else {
-        setFallback(false);
+        decorate(false);
         barLevels(bins, BAR_COUNT).forEach((level, i) => {
           const bar = bars.current[i];
           if (bar) bar.style.transform = `scaleY(${Math.max(0.04, level)})`;

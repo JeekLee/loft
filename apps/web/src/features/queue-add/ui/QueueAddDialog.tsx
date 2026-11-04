@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { playbackErrorKey, type PlaybackErrorKey } from "@/entities/playback";
@@ -49,9 +49,18 @@ export function QueueAddDialog({
   });
   const tabId = (key: Tab) => `${baseId}-tab-${key}`;
   const panelId = (key: Tab) => `${baseId}-panel-${key}`;
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ youtube: null, uploads: null });
   const select = (key: Tab) => {
     setTab(key);
     setProblem(null);
+  };
+  /** WAI-ARIA tabs (review M7): ← / → move the selection and the focus, like the studio panel's tabs. */
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const next = TABS[(TABS.indexOf(tab) + (event.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length]!;
+    select(next);
+    tabRefs.current[next]?.focus();
   };
 
   return (
@@ -61,12 +70,17 @@ export function QueueAddDialog({
           {TABS.map((key) => (
             <button
               key={key}
+              ref={(el) => {
+                tabRefs.current[key] = el;
+              }}
               id={tabId(key)}
               type="button"
               role="tab"
               aria-selected={tab === key}
               aria-controls={panelId(key)}
+              tabIndex={tab === key ? 0 : -1}
               onClick={() => select(key)}
+              onKeyDown={onTabKeyDown}
               className={`min-h-10 border-b-2 px-3 text-sm ${
                 tab === key ? "border-primary font-semibold text-text" : "border-transparent text-text-muted hover:text-text"
               }`}
@@ -77,7 +91,13 @@ export function QueueAddDialog({
         </div>
         <div id={panelId(tab)} role="tabpanel" aria-labelledby={tabId(tab)}>
           {tab === "youtube" ? (
-            <YouTubeTab loadApi={loadYouTubeApi} pending={add.isPending} problem={problem} onAdd={(body) => add.mutate(body)} />
+            <YouTubeTab
+              loadApi={loadYouTubeApi}
+              pending={add.isPending}
+              problem={problem}
+              onAdd={(body) => add.mutate(body)}
+              clearProblem={() => setProblem(null)}
+            />
           ) : (
             <UploadsTab pending={add.isPending} problem={problem} onAdd={(body) => add.mutate(body)} />
           )}
@@ -98,7 +118,13 @@ function Problem({ problem }: { problem: PlaybackErrorKey | null }) {
   ) : null;
 }
 
-function YouTubeTab({ loadApi, pending, problem, onAdd }: TabProps & { loadApi: LoadPreviewApi }) {
+function YouTubeTab({
+  loadApi,
+  pending,
+  problem,
+  onAdd,
+  clearProblem,
+}: TabProps & { loadApi: LoadPreviewApi; clearProblem: () => void }) {
   const { t } = useTranslation();
   const inputId = useId();
   const hintId = useId();
@@ -139,7 +165,11 @@ function YouTubeTab({ loadApi, pending, problem, onAdd }: TabProps & { loadApi: 
           placeholder={t("playback.add.urlPlaceholder")}
           aria-describedby={hintId}
           aria-invalid={notYouTube}
-          onChange={(event) => setUrl(event.target.value)}
+          onChange={(event) => {
+            setUrl(event.target.value);
+            // A server answer was about the previous link (review M1).
+            clearProblem();
+          }}
           className="min-h-10 rounded-lg border border-border bg-bg px-3 text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
         />
         <p id={hintId} className="text-xs text-text-muted">
