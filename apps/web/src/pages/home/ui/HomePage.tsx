@@ -22,7 +22,6 @@ export function HomePage() {
         </Link>
       ) : null}
       <h1 className="font-pixel text-3xl text-primary">{t("app.shortName")}</h1>
-      <p className="text-lg text-text-muted">{t("app.tagline")}</p>
       <div className="fixed bottom-4 right-4">
         <ConnectionIndicator />
       </div>

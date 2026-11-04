@@ -22,7 +22,10 @@ describe("LoginPage", () => {
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.textContent).toContain(t("app.name"));
     expect(screen.getByRole("heading", { level: 1, name: t("app.name") })).toBeTruthy();
-    expect(screen.getByText(t("app.tagline"))).toBeTruthy();
+    // The drawn wordmark is the owner line over "Loft"; no tagline or marketing line (user decision).
+    const drawn = [...heading.querySelectorAll('[aria-hidden="true"]')].map((el) => el.textContent);
+    expect(drawn).toEqual([t("app.owner"), t("app.shortName")]);
+    expect(heading.parentElement?.querySelectorAll("p")).toHaveLength(0);
   });
 
   it("signs in with a full-page navigation to the Google authorization endpoint", () => {

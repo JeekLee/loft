@@ -2,8 +2,7 @@
   "app": {
     "name": "JeekLee's Loft",
     "shortName": "Loft",
-    "owner": "JeekLee's",
-    "tagline": "함께 떠들고, 곡을 틀고, 노래하는 작은 다락방"
+    "owner": "JeekLee's"
   },
   "home": {
     "openSettings": "설정 열기: {{display}}"
