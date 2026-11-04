@@ -210,6 +210,18 @@ class QueueServiceIT {
     }
 
     @Test
+    void aFirstLookAtAnUntouchedChannelWritesNothing() {
+        Server server = new Server(false);
+
+        assertThat(server.engine.stateOf(ChannelId.studio("public-2")).upcoming())
+                .isEmpty();
+        assertThat(server.engine.stateOf(ChannelId.HALL).nowPlaying()).isNull();
+
+        assertThat(jdbc.queryForObject("select count(*) from loft.playback_channel", Integer.class))
+                .isZero();
+    }
+
+    @Test
     void theContextBootsWithInvisibleFallbacks() {
         Actor admin = admin();
         // The fallback audience has nobody inside: adding is refused, the admin may look.
@@ -283,7 +295,17 @@ class QueueServiceIT {
             };
             UploadLookup uploads = id -> Optional.empty();
             YouTubeMetadata youtube = video -> new VideoInfo("Video " + video.value(), OptionalLong.empty());
-            PlaybackScheduler scheduler = (at, task) -> () -> {};
+            PlaybackScheduler scheduler = new PlaybackScheduler() {
+                @Override
+                public Scheduled schedule(java.time.Instant at, Runnable task) {
+                    return () -> {};
+                }
+
+                @Override
+                public Scheduled every(java.time.Duration period, Runnable task) {
+                    return () -> {};
+                }
+            };
             engine = new PlaybackEngine(
                     repository, audience, uploads, (channel, state) -> {}, scheduler, clock, transactionManager);
             queue = new QueueService(engine, studios, audience, uploads, youtube, new ItemIdGenerator(clock), clock);

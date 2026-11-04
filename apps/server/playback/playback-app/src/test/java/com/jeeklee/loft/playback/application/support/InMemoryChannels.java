@@ -7,15 +7,37 @@ import com.jeeklee.loft.playback.domain.model.UploadId;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** {@link PlaybackChannelRepository} in a map (no transactions: the engine's lock is the only serialization). */
 public final class InMemoryChannels implements PlaybackChannelRepository {
 
     private final Map<ChannelId, PlaybackChannel> channels = new ConcurrentHashMap<>();
+    private final AtomicInteger locks = new AtomicInteger();
+    private volatile boolean failing;
+
+    /** From now on every {@link #lock} throws (a database outage) until set back. */
+    public void failLocks(boolean fail) {
+        failing = fail;
+    }
+
+    /** How many times {@link #lock} was called (failed calls included). */
+    public int locks() {
+        return locks.get();
+    }
 
     @Override
     public PlaybackChannel lock(ChannelId channel) {
+        locks.incrementAndGet();
+        if (failing) {
+            throw new IllegalStateException("database unavailable");
+        }
         return channels.computeIfAbsent(channel, PlaybackChannel::empty);
+    }
+
+    @Override
+    public PlaybackChannel peek(ChannelId channel) {
+        return channels.getOrDefault(channel, PlaybackChannel.empty(channel));
     }
 
     @Override

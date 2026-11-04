@@ -46,6 +46,18 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
     }
 
     @Override
+    public PlaybackChannel peek(ChannelId channel) {
+        PlaybackChannelJpaEntity row = entityManager.find(PlaybackChannelJpaEntity.class, channel.value());
+        if (row == null) {
+            return PlaybackChannel.empty(channel);
+        }
+        List<QueueItem> stored = items.findChannel(channel.value()).stream()
+                .map(PlaybackItemEntityMapper::toDomain)
+                .toList();
+        return new PlaybackChannel(channel, new ListenerDelay(row.listenerDelayMs()), stored);
+    }
+
+    @Override
     public void save(PlaybackChannel channel) {
         PlaybackChannelJpaEntity row =
                 entityManager.find(PlaybackChannelJpaEntity.class, channel.id().value());

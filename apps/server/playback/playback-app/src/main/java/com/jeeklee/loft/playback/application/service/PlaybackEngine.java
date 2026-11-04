@@ -6,6 +6,7 @@ import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
 import com.jeeklee.loft.playback.application.port.UploadLookup;
 import com.jeeklee.loft.playback.application.port.UploadLookup.UploadRef;
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
+import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ChannelKind;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
@@ -15,11 +16,15 @@ import com.jeeklee.loft.playback.domain.model.QueueItem;
 import com.jeeklee.loft.playback.domain.model.Timeline;
 import com.jeeklee.loft.playback.domain.model.Transition;
 import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
@@ -37,12 +42,20 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>A change ({@link #change}) runs under the channel's lock, inside its own transaction that also locks the
  * channel's row: it reads the stored {@link PlaybackChannel}, computes the new channel and timeline, deletes the
- * item a queue finished, and saves. Only after the commit does the engine keep the new timeline, re-arm the end
- * timer and publish the new state with a new version — so a refused or failed change leaves memory, storage and
- * clients as they were. The world actor never calls in here (occupancy arrives from an executor, M5 P6).
+ * item a queue finished, and saves. After the commit the engine builds the new state (which cannot fail: upload
+ * details that cannot be looked up are left out), keeps the new timeline, re-arms the end timer and publishes —
+ * so a refused or failed change leaves memory, storage and clients as they were, and a committed change is never
+ * reported as failed. The world actor never calls in here (occupancy arrives from an executor, M5 P6).
+ *
+ * <p>The end timer is not trusted alone (review P4 I1; {@code loft-realtime}: periodic checks for "ended but still
+ * playing"): it is re-armed after every change, an early fire simply re-arms, and a sweep every
+ * {@link #SWEEP_PERIOD} moves on any playing channel whose end has passed (lost timer, failed end change). Failed
+ * end changes back off exponentially up to {@link #MAX_RETRY_BACKOFF}.
  *
  * <p>A channel's timeline starts the first time it is touched: IDLE, occupied as {@link ChannelAudience} says,
- * and (if occupied with items stored) playing its next item — that is how a restarted server resumes a queue.
+ * and (if occupied with items stored) playing its next item — that is how a restarted server resumes a queue. A
+ * first look ({@link #stateOf}) only reads storage. A closed channel (a revoked or returned studio) refuses changes
+ * with {@code PLY-010} for the rest of this run, so a late change cannot recreate it.
  *
  * <p>Versions (ruling R12): one counter from boot epoch ms × 1000, so every published state is above every
  * state this server published before and above every state an earlier boot published.
@@ -50,10 +63,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class PlaybackEngine {
 
-    private static final System.Logger LOG = System.getLogger(PlaybackEngine.class.getName());
+    /** How often the sweep looks for playing channels whose end has passed. */
+    public static final Duration SWEEP_PERIOD = Duration.ofSeconds(1);
 
-    /** A failed end-of-item change is retried after this long (a database blip must not stall a channel). */
-    static final Duration RETRY_AFTER = Duration.ofSeconds(1);
+    /** The longest wait between two attempts of a failing end change. */
+    public static final Duration MAX_RETRY_BACKOFF = Duration.ofSeconds(30);
+
+    private static final System.Logger LOG = System.getLogger(PlaybackEngine.class.getName());
 
     private final PlaybackChannelRepository channels;
     private final ChannelAudience audience;
@@ -62,8 +78,10 @@ public class PlaybackEngine {
     private final PlaybackScheduler scheduler;
     private final Clock clock;
     private final TransactionOperations transactions;
+    private final TransactionOperations reads;
     private final AtomicLong versions;
     private final ConcurrentHashMap<ChannelId, Slot> slots = new ConcurrentHashMap<>();
+    private final Set<ChannelId> closed = ConcurrentHashMap.newKeySet();
 
     @Autowired
     public PlaybackEngine(
@@ -74,7 +92,15 @@ public class PlaybackEngine {
             PlaybackScheduler scheduler,
             Clock clock,
             PlatformTransactionManager transactionManager) {
-        this(channels, audience, uploads, publisher, scheduler, clock, requiresNew(transactionManager));
+        this(
+                channels,
+                audience,
+                uploads,
+                publisher,
+                scheduler,
+                clock,
+                template(transactionManager, false),
+                template(transactionManager, true));
     }
 
     /** With explicit transactions (tests: {@link TransactionOperations#withoutTransaction()}). */
@@ -86,6 +112,18 @@ public class PlaybackEngine {
             PlaybackScheduler scheduler,
             Clock clock,
             TransactionOperations transactions) {
+        this(channels, audience, uploads, publisher, scheduler, clock, transactions, transactions);
+    }
+
+    private PlaybackEngine(
+            PlaybackChannelRepository channels,
+            ChannelAudience audience,
+            UploadLookup uploads,
+            PlaybackPublisher publisher,
+            PlaybackScheduler scheduler,
+            Clock clock,
+            TransactionOperations transactions,
+            TransactionOperations reads) {
         this.channels = channels;
         this.audience = audience;
         this.uploads = uploads;
@@ -93,7 +131,9 @@ public class PlaybackEngine {
         this.scheduler = scheduler;
         this.clock = clock;
         this.transactions = transactions;
+        this.reads = reads;
         this.versions = new AtomicLong(clock.millis() * 1_000);
+        scheduler.every(SWEEP_PERIOD, this::sweep);
     }
 
     /**
@@ -121,33 +161,39 @@ public class PlaybackEngine {
         }
     }
 
-    /** Applies {@code change} to {@code channel} (see the class comment). Callers check the channel exists. */
+    /**
+     * Applies {@code change} to {@code channel} (see the class comment). Callers check the channel exists; a channel
+     * closed in this run is {@code PLY-010}.
+     */
     public <T> @Nullable T change(ChannelId channel, ChannelChange<T> change) {
         while (true) {
-            Slot slot = slots.computeIfAbsent(channel, id -> new Slot());
+            Slot slot = openSlot(channel);
             slot.lock.lock();
             try {
                 if (slot.closed) {
                     continue;
                 }
-                return applyLocked(channel, slot, change);
+                return applyLocked(channel, slot, change, false);
             } finally {
                 slot.lock.unlock();
             }
         }
     }
 
-    /** The channel's current state, the same object (same version) the audience got last. */
+    /**
+     * The channel's current state, the same object (same version) the audience got last. A first look reads
+     * storage without writing. A channel closed in this run is {@code PLY-010}.
+     */
     public PlaybackStateView stateOf(ChannelId channel) {
         while (true) {
-            Slot slot = slots.computeIfAbsent(channel, id -> new Slot());
+            Slot slot = openSlot(channel);
             slot.lock.lock();
             try {
                 if (slot.closed) {
                     continue;
                 }
                 if (slot.view == null) {
-                    applyLocked(channel, slot, (c, timeline, now) -> Change.of(c, timeline.unchanged()));
+                    applyLocked(channel, slot, (c, timeline, now) -> Change.of(c, timeline.unchanged()), true);
                 }
                 return Objects.requireNonNull(slot.view);
             } finally {
@@ -156,16 +202,23 @@ public class PlaybackEngine {
         }
     }
 
-    /** The channel's audience emptied ({@code false}: the playing item counts as played) or filled. */
+    /**
+     * The channel's audience emptied ({@code false}: the playing item counts as played) or filled. Ignored for a
+     * closed channel.
+     */
     public void occupancyChanged(ChannelId channel, boolean occupied) {
+        if (closed.contains(channel)) {
+            return;
+        }
         change(channel, (c, timeline, now) -> Change.of(c, timeline.onOccupancy(occupied, now, c.items(), c.delay())));
     }
 
     /**
-     * Forgets a channel (a revoked or returned studio): its items and setting are deleted, its timer cancelled,
-     * and its audience gets one last, empty state.
+     * Forgets a channel (a revoked or returned studio): its items and setting are deleted, its timer cancelled, its
+     * audience gets one last, empty state, and later changes are {@code PLY-010}.
      */
     public void close(ChannelId channel) {
+        closed.add(channel);
         Slot slot = slots.computeIfAbsent(channel, id -> new Slot());
         slot.lock.lock();
         try {
@@ -176,23 +229,45 @@ public class PlaybackEngine {
             slot.closed = true;
             slot.cancelTimer();
             slots.remove(channel, slot);
-            PlaybackChannel empty = PlaybackChannel.empty(channel);
             Timeline idle = Timeline.idle(channel.kind(), false);
-            publish(channel, slot, empty, idle);
+            publish(channel, view(channel, PlaybackChannel.empty(channel), idle));
         } finally {
             slot.lock.unlock();
         }
     }
 
-    /** Every channel with an item playing {@code upload}, for {@code QueueService.removeUpload}. */
-    List<ChannelId> channelsWithUpload(UploadId upload) {
-        return Objects.requireNonNull(transactions.execute(status -> channels.channelsWithUpload(upload)));
+    /**
+     * Moves on every playing channel whose end has passed and whose last failed attempt has waited long enough. Runs
+     * every {@link #SWEEP_PERIOD}; a no-op when the timers did their job.
+     */
+    public void sweep() {
+        long now = clock.millis();
+        for (Map.Entry<ChannelId, Slot> entry : slots.entrySet()) {
+            Slot slot = entry.getValue();
+            NowPlaying playing = slot.playing;
+            if (playing != null && playing.endsAtMs() <= now && slot.retryAtMs <= now) {
+                due(entry.getKey());
+            }
+        }
     }
 
-    private <T> @Nullable T applyLocked(ChannelId channel, Slot slot, ChannelChange<T> change) {
-        Applied<T> applied = Objects.requireNonNull(transactions.execute(status -> {
+    /** Every channel with an item playing {@code upload}, for {@code QueueService.removeUpload}. */
+    List<ChannelId> channelsWithUpload(UploadId upload) {
+        return Objects.requireNonNull(reads.execute(status -> channels.channelsWithUpload(upload)));
+    }
+
+    private Slot openSlot(ChannelId channel) {
+        if (closed.contains(channel)) {
+            throw ExceptionCreator.create(PlaybackErrorCode.CHANNEL_NOT_FOUND);
+        }
+        return slots.computeIfAbsent(channel, id -> new Slot());
+    }
+
+    private <T> @Nullable T applyLocked(ChannelId channel, Slot slot, ChannelChange<T> change, boolean readOnly) {
+        TransactionOperations tx = readOnly ? reads : transactions;
+        Applied<T> applied = Objects.requireNonNull(tx.execute(status -> {
             long now = clock.millis();
-            PlaybackChannel stored = channels.lock(channel);
+            PlaybackChannel stored = readOnly ? channels.peek(channel) : channels.lock(channel);
             Timeline timeline = slot.timeline;
             if (timeline == null) {
                 timeline = Timeline.idle(channel.kind(), false)
@@ -206,56 +281,78 @@ public class PlaybackEngine {
                 next = next.removeIfPresent(outcome.transition().finished().get());
             }
             if (!next.equals(stored)) {
+                if (readOnly) {
+                    throw new IllegalStateException("a read-only look changed channel " + channel);
+                }
                 channels.save(next);
             }
-            return new Applied<>(next, outcome.transition().timeline(), outcome.result());
+            Timeline nextTimeline = outcome.transition().timeline().followCursor(next.items());
+            return new Applied<>(next, nextTimeline, outcome.result());
         }));
-        boolean firstLook = slot.timeline == null;
-        boolean changed = firstLook
+        // Committed. Nothing below may throw: the view leaves out what it cannot look up.
+        boolean changed = slot.timeline == null
                 || !applied.timeline().equals(slot.timeline)
                 || !applied.channel().equals(slot.channel);
+        PlaybackStateView view =
+                changed || slot.view == null ? view(channel, applied.channel(), applied.timeline()) : null;
         slot.timeline = applied.timeline();
+        slot.playing = applied.timeline().nowPlaying();
         slot.channel = applied.channel();
-        if (changed || slot.view == null) {
-            rearm(channel, slot);
-            publish(channel, slot, applied.channel(), applied.timeline());
+        slot.failures = 0;
+        slot.retryAtMs = 0;
+        rearm(channel, slot);
+        if (view != null) {
+            slot.view = view;
+            publish(channel, view);
         }
         return applied.result();
     }
 
+    /** After every change: exactly one timer, at the playing item's end (none when idle). */
     private void rearm(ChannelId channel, Slot slot) {
         slot.cancelTimer();
-        NowPlaying now = slot.timeline == null ? null : slot.timeline.nowPlaying();
+        NowPlaying now = slot.playing;
         if (now != null) {
             slot.timer = scheduler.schedule(Instant.ofEpochMilli(now.endsAtMs()), () -> due(channel));
         }
     }
 
-    /** The playing item's end: move on (or, after a failure, try again shortly). */
+    /**
+     * The playing item's end (timer or sweep). Fired early, it re-arms (the change re-arms after any outcome); failed,
+     * it waits for the sweep after an exponential backoff.
+     */
     private void due(ChannelId channel) {
+        if (closed.contains(channel)) {
+            return;
+        }
         try {
             change(channel, (c, timeline, now) -> Change.of(c, timeline.onDue(now, c.items(), c.delay())));
         } catch (RuntimeException e) {
-            LOG.log(
-                    System.Logger.Level.WARNING,
-                    "Playback channel " + channel + " could not move on, retrying in " + RETRY_AFTER,
-                    e);
             Slot slot = slots.get(channel);
-            if (slot != null) {
-                slot.lock.lock();
-                try {
-                    slot.cancelTimer();
-                    slot.timer = scheduler.schedule(clock.instant().plus(RETRY_AFTER), () -> due(channel));
-                } finally {
-                    slot.lock.unlock();
+            if (slot == null) {
+                return;
+            }
+            slot.lock.lock();
+            try {
+                slot.failures++;
+                long backoff = Math.min(
+                        MAX_RETRY_BACKOFF.toMillis(), SWEEP_PERIOD.toMillis() << Math.min(slot.failures - 1, 20));
+                slot.retryAtMs = clock.millis() + backoff;
+                // Log the first failure and then every doubling, not once a second.
+                if (Integer.bitCount(slot.failures) == 1) {
+                    LOG.log(
+                            System.Logger.Level.WARNING,
+                            "Playback channel " + channel + " could not move on (attempt " + slot.failures
+                                    + "), retrying in " + backoff + " ms",
+                            e);
                 }
+            } finally {
+                slot.lock.unlock();
             }
         }
     }
 
-    private void publish(ChannelId channel, Slot slot, PlaybackChannel stored, Timeline timeline) {
-        PlaybackStateView view = view(channel, stored, timeline);
-        slot.view = view;
+    private void publish(ChannelId channel, PlaybackStateView view) {
         try {
             publisher.publish(channel, view);
         } catch (RuntimeException e) {
@@ -265,13 +362,15 @@ public class PlaybackEngine {
     }
 
     private PlaybackStateView view(ChannelId channel, PlaybackChannel stored, Timeline timeline) {
+        Map<UploadId, UploadRef> details = uploadDetails(stored.items());
         NowPlaying now = timeline.nowPlaying();
         NowPlayingView nowPlaying = null;
         if (now != null && stored.contains(now.itemId())) {
-            nowPlaying = new NowPlayingView(itemView(stored.item(now.itemId())), now.startedAtMs(), now.delayMs());
+            nowPlaying =
+                    new NowPlayingView(itemView(stored.item(now.itemId()), details), now.startedAtMs(), now.delayMs());
         }
         List<ItemView> upcoming = stored.upcoming(timeline.playingId()).stream()
-                .map(this::itemView)
+                .map(item -> itemView(item, details))
                 .toList();
         return new PlaybackStateView(
                 channel,
@@ -281,17 +380,42 @@ public class PlaybackEngine {
                 stored.delay().ms());
     }
 
+    /** One item as clients see it; upload details are best effort (never throws). */
     ItemView itemView(QueueItem item) {
-        UploadRef upload = null;
-        if (item.source() == ItemSource.UPLOAD) {
-            upload = uploads.find(new UploadId(item.sourceRef())).orElse(null);
-        }
+        return itemView(item, uploadDetails(List.of(item)));
+    }
+
+    private static ItemView itemView(QueueItem item, Map<UploadId, UploadRef> details) {
+        UploadRef upload = item.source() == ItemSource.UPLOAD ? details.get(new UploadId(item.sourceRef())) : null;
         return ItemView.of(item, upload);
     }
 
-    private static TransactionOperations requiresNew(PlatformTransactionManager transactionManager) {
+    /**
+     * Lyrics kind and cover of the uploads among {@code items}, in one lookup. A failing lookup gives none (the items
+     * are listed from their stored fields, without lyrics or cover) instead of failing a committed change.
+     */
+    private Map<UploadId, UploadRef> uploadDetails(List<QueueItem> items) {
+        List<UploadId> ids = new ArrayList<>();
+        for (QueueItem item : items) {
+            if (item.source() == ItemSource.UPLOAD) {
+                ids.add(new UploadId(item.sourceRef()));
+            }
+        }
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        try {
+            return uploads.findAll(ids);
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING, "Upload details unavailable, state sent without them", e);
+            return Map.of();
+        }
+    }
+
+    private static TransactionOperations template(PlatformTransactionManager transactionManager, boolean readOnly) {
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        template.setReadOnly(readOnly);
         return template;
     }
 
@@ -300,12 +424,14 @@ public class PlaybackEngine {
             Timeline timeline,
             @Nullable T result) {}
 
-    /** One channel's memory, guarded by its lock. */
+    /** One channel's memory, guarded by its lock ({@link #playing} and {@link #retryAtMs} are also read by the sweep). */
     private static final class Slot {
         final ReentrantLock lock = new ReentrantLock();
 
         @Nullable
         Timeline timeline;
+
+        volatile @Nullable NowPlaying playing;
 
         @Nullable
         PlaybackChannel channel;
@@ -315,6 +441,8 @@ public class PlaybackEngine {
 
         PlaybackScheduler.@Nullable Scheduled timer;
         boolean closed;
+        int failures;
+        volatile long retryAtMs;
 
         void cancelTimer() {
             if (timer != null) {

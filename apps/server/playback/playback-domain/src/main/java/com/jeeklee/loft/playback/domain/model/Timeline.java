@@ -182,6 +182,27 @@ public record Timeline(
         return new Timeline(kind, value, nowPlaying, cursor, lastEndMs, lastDelayMs);
     }
 
+    /**
+     * The same timeline with the cursor's position taken from {@code items} (after a move renumbered them), so a
+     * later "first item after the cursor" means the cursor's place in the current order. Unchanged when the cursor's
+     * item is not among {@code items}.
+     */
+    public Timeline followCursor(List<QueueItem> items) {
+        if (cursor == null) {
+            return this;
+        }
+        for (QueueItem item : items) {
+            if (item.id().equals(cursor.itemId())) {
+                if (item.position() == cursor.position()) {
+                    return this;
+                }
+                return new Timeline(
+                        kind, occupied, nowPlaying, new Cursor(item.id(), item.position()), lastEndMs, lastDelayMs);
+            }
+        }
+        return this;
+    }
+
     /** No event: this timeline as it is. */
     public Transition unchanged() {
         return new Transition(this, Optional.empty(), false);

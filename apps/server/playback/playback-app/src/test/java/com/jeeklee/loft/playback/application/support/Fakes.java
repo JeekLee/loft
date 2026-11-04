@@ -79,13 +79,22 @@ public final class Fakes {
 
     public static final class Uploads implements UploadLookup {
         private final Map<UploadId, UploadRef> uploads = new HashMap<>();
+        private volatile boolean failing;
 
         public void put(UploadId id, UploadRef upload) {
             uploads.put(id, upload);
         }
 
+        /** From now on every lookup throws (the upload BC's database is down). */
+        public void fail(boolean fail) {
+            failing = fail;
+        }
+
         @Override
         public Optional<UploadRef> find(UploadId uploadId) {
+            if (failing) {
+                throw new IllegalStateException("upload lookup failed");
+            }
             return Optional.ofNullable(uploads.get(uploadId));
         }
     }
