@@ -1,0 +1,30 @@
+plugins {
+    id("loft.bc-api")
+    `java-test-fixtures`
+}
+
+dependencies {
+    implementation(project(":shared-kernel"))
+    implementation(project(":identity:identity-app"))
+    implementation(project(":identity:identity-domain"))
+    runtimeOnly(project(":identity:identity-infra"))
+
+    implementation(libs.spring.boot.starter.web)
+    implementation(libs.spring.boot.starter.validation)
+    // Security filter chain, session cookie, CSRF and Google OAuth2/OIDC login.
+    implementation(libs.spring.boot.starter.security)
+    implementation(libs.spring.boot.starter.oauth2.client)
+    // HTTP sessions stored in PostgreSQL (schema from Flyway V3, never auto-initialized).
+    implementation(libs.spring.session.jdbc)
+    // OpenAPI annotations on the REST interfaces (springdoc itself is switched on in runnable:server, dev only).
+    implementation(libs.springdoc.openapi.starter.webmvc.ui)
+
+    testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.security.test)
+
+    // In-memory identity use cases for unit and web slice tests here and in runnable:server.
+    testFixturesApi(project(":shared-kernel"))
+    testFixturesApi(project(":identity:identity-app"))
+    testFixturesApi(project(":identity:identity-domain"))
+    testFixturesImplementation(libs.spring.boot.starter.test)
+}

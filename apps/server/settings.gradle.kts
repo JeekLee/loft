@@ -1,3 +1,12 @@
 rootProject.name = "loft-server"
 
-include("shared-kernel", "domain", "app", "api", "infra")
+include(
+    "shared-kernel",
+    "setting:database",
+    "protocol",
+    "identity:identity-domain",
+    "identity:identity-app",
+    "identity:identity-api",
+    "identity:identity-infra",
+    "runnable:server",
+)

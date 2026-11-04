@@ -1,5 +1,5 @@
 /**
- * Generated from apps/server/api/openapi/loft-api.json by `corepack pnpm --filter @loft/web gen:api`.
+ * Generated from apps/server/runnable/server/openapi/loft-api.json by `corepack pnpm --filter @loft/web gen:api`.
  * Do not edit. Import through `@/shared/api/http`.
  */
 
