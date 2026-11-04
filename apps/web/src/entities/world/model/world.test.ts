@@ -191,6 +191,35 @@ describe("seq", () => {
   });
 });
 
+describe("unsequenced floor broadcasts (seq 0: ChatBubble, Emote, ruling R3)", () => {
+  it("shows a seq-0 bubble and emote of the current floor without touching the seq", () => {
+    const { world, state } = joined(5);
+    world.receive(m.chat({ seq: 0 }, "u2", "안녕"));
+    world.receive(m.emote({ seq: 0 }, "u2"));
+    expect(state().bubbles.u2?.text).toBe("안녕");
+    expect(state().emotes.u2).toBeDefined();
+    expect(state().seq).toBe(5n);
+  });
+
+  it("drops a seq-0 bubble or emote of another floor or world, and records it", () => {
+    const { world, state } = joined(5);
+    world.receive(m.chat({ seq: 0, floorId: "2" }, "u2", "다른 층"));
+    world.receive(m.emote({ seq: 0, worldId: "other" }, "u2"));
+    expect(state().bubbles.u2).toBeUndefined();
+    expect(state().emotes.u2).toBeUndefined();
+    expect(recordClientEvent).toHaveBeenCalledWith(
+      "world_event_out_of_scope",
+      expect.objectContaining({ case: "chatBubble", floorId: "2" }),
+    );
+  });
+
+  it("drops a seq-0 bubble before the join and during a ride without recording it as a scope bug", () => {
+    const ctx = setup();
+    ctx.world.receive(m.chat({ seq: 0 }, "u2", "too early"));
+    expect(ctx.state().bubbles.u2).toBeUndefined();
+  });
+});
+
 describe("events", () => {
   it("moves people on a positions batch without touching the people map (no re-render of lists)", () => {
     const { world, state } = joined(5);
