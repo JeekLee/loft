@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
+import { useTranslation } from "@/shared/lib/i18n";
 import { useMediaQuery } from "@/shared/lib/media";
+import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import { composeAvatarSheet, type ComposeOptions, loadBrowserImage, type SheetCanvas } from "../model/compose";
 import { type AvatarDirection, type AvatarFrameName, type AvatarLook, type AvatarManifest, appearanceKey } from "../model/manifest";
@@ -26,10 +28,15 @@ type AvatarPreviewProps = {
 /**
  * The look walking in place, drawn with the map's compositor (`composeAvatarSheet`, ids missing from the
  * manifest fall back to the default per axis). One frame of the sheet is copied to a frame-sized canvas that CSS
- * scales up with crisp pixels. With reduced motion the avatar stands still.
+ * scales up with crisp pixels. With reduced motion the avatar stands still. A sheet that fails to load (404,
+ * network, a sheet the art track renamed) is recorded (`avatar_preview_failed`) and the preview says so with a
+ * retry button; saving the look does not depend on it. Fills its (sized) container.
  */
 export function AvatarPreview({ manifest, look, direction, label, compose = browserCompose }: AvatarPreviewProps) {
+  const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [sheet, setSheet] = useState<{ key: string; canvas: SheetCanvas } | null>(null);
   const [step, setStep] = useState(0);
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -42,16 +49,23 @@ export function AvatarPreview({ manifest, look, direction, label, compose = brow
     let current = true;
     composeAvatarSheet(manifest, lookRef.current, compose).then(
       (canvas) => {
-        if (current) setSheet({ key, canvas });
+        if (!current) return;
+        setSheet({ key, canvas });
+        setFailed(false);
       },
-      () => {
-        // A missing sheet leaves the previous picture; the save itself does not depend on the preview.
+      (error: unknown) => {
+        if (!current) return;
+        recordClientEvent("avatar_preview_failed", {
+          look: key,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        setFailed(true);
       },
     );
     return () => {
       current = false;
     };
-  }, [manifest, key, compose]);
+  }, [manifest, key, compose, attempt]);
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -68,19 +82,36 @@ export function AvatarPreview({ manifest, look, direction, label, compose = brow
     context.imageSmoothingEnabled = false;
     context.clearRect(0, 0, manifest.frameWidth, manifest.frameHeight);
     context.drawImage(sheet.canvas as unknown as CanvasImageSource, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
-  }, [manifest, sheet, direction, frame]);
+  }, [manifest, sheet, direction, frame, failed]);
+
+  if (failed) {
+    return (
+      <div role="alert" className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center">
+        <p className="text-xs text-text-muted">{t("avatar.editor.previewFailed")}</p>
+        <button
+          type="button"
+          onClick={() => setAttempt((n) => n + 1)}
+          className="min-h-10 rounded-lg border border-border bg-surface px-2 text-xs font-semibold text-text"
+        >
+          {t("avatar.editor.retry")}
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <canvas
-      ref={canvasRef}
-      role="img"
-      aria-label={label}
-      width={manifest.frameWidth}
-      height={manifest.frameHeight}
-      data-direction={direction}
-      data-frame={frame}
-      data-look={sheet?.key ?? ""}
-      className="pixelated h-full w-full"
-    />
+    <div className="flex h-full w-full items-center justify-center p-4">
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={label}
+        width={manifest.frameWidth}
+        height={manifest.frameHeight}
+        data-direction={direction}
+        data-frame={frame}
+        data-look={sheet?.key ?? ""}
+        className="pixelated h-full w-full"
+      />
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
 import { expect, test } from "@playwright/test";
 
+import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 // Hermetic (no server): /api/me is stubbed and /ws is answered here with real protocol frames, so the map
@@ -16,7 +17,7 @@ test.beforeEach(async ({ page }) => {
         email: "luna@example.com",
         role: "USER",
         nickname: { name: "루나", tag: "1234", display: "루나#1234" },
-        avatar: { skin: "tone-2", hairStyle: "short", hairColor: "brown", outfit: "tee", accessory: "none" },
+        avatar: avatarManifest.default,
         onboarding: "COMPLETE",
       },
     }),

@@ -49,7 +49,7 @@ function renderEditor(options: { viewer?: Viewer; initial?: Record<string, strin
   return { mock, onSaved };
 }
 
-const group = (axis: RawAxis) => screen.findByRole("radiogroup", { name: label(axis.nameKey) });
+const group = (axis: RawAxis) => screen.findByRole("group", { name: label(axis.nameKey) });
 const preview = () => screen.findByRole("img", { name: t("avatar.editor.preview") });
 
 describe("AvatarEditor", () => {
@@ -62,7 +62,7 @@ describe("AvatarEditor", () => {
         expect(within(await group(axis)).getByRole("radio", { name: label(option.nameKey) })).toBeTruthy();
       }
     }
-    expect(screen.getAllByRole("radiogroup")).toHaveLength(manifest.axes.length);
+    expect(screen.getAllByRole("group")).toHaveLength(manifest.axes.length);
   });
 
   it("every manifest label has a Korean text (no raw keys)", () => {
