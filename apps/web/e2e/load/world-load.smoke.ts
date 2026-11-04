@@ -56,8 +56,12 @@ const random = (() => {
   };
 })();
 
-/** When each (user, position) Move went out, for the latency of its delivery in a PositionsBatch. */
-const sentAt = new Map<string, number>();
+/**
+ * When each (user, position) Move went out, for the latency of its delivery in a PositionsBatch (a batch carries no
+ * input seq, so the position is the key). A position the same user sends again before its entry is purged (5 s) is
+ * ambiguous — a late delivery of the first visit would be timed against the second — and is not measured.
+ */
+const sentAt = new Map<string, { at: number; ambiguous: boolean }>();
 const latencies: number[] = [];
 const counters = {
   joined: 0,
@@ -69,6 +73,8 @@ const counters = {
   emotesSent: 0,
   emotesReceived: 0,
   corrections: 0,
+  /** Deliveries not timed because their position was sent twice within the purge window. */
+  ambiguousSkipped: 0,
   seqGaps: 0,
   unexpectedCloses: 0,
   errors: {} as Record<string, number>,
@@ -175,8 +181,9 @@ class Bot {
         counters.batchesReceived++;
         for (const p of message.body.value.positions) {
           counters.positionsReceived++;
-          const at = sentAt.get(`${p.userId}@${p.x},${p.y}`);
-          if (at !== undefined) latencies.push(now - at);
+          const sent = sentAt.get(`${p.userId}@${p.x},${p.y}`);
+          if (sent?.ambiguous) counters.ambiguousSkipped++;
+          else if (sent !== undefined) latencies.push(now - sent.at);
         }
         break;
       case "positionCorrection": {
@@ -240,7 +247,8 @@ class Bot {
     }
     const stopping = this.path.length === 0 && random() < 0.3;
     this.moving = !stopping;
-    sentAt.set(`${this.userId}@${this.x},${this.y}`, performance.now());
+    const key = `${this.userId}@${this.x},${this.y}`;
+    sentAt.set(key, { at: performance.now(), ambiguous: sentAt.has(key) });
     this.send({ case: "move", value: { x: this.x, y: this.y, facing, moving: this.moving, inputSeq: ++this.inputSeq } });
     counters.movesSent++;
     if (stopping) this.pause = Math.floor(random() * 20);
@@ -274,7 +282,16 @@ const percentile = (sorted: number[], p: number) => sorted[Math.min(sorted.lengt
 const round = (n: number) => Math.round(n * 100) / 100;
 
 type Metric = { measurements: { statistic: string; value: number }[] };
-async function tickMetric(baseURL: string) {
+type TickTotals = { count: number; totalSeconds: number };
+
+/**
+ * The server's `loft.world.command{command=Tick}` timer. COUNT and TOTAL_TIME are cumulative, so the walk-only mean
+ * is the difference against `before` (read once the clients have joined). MAX and the percentiles are Micrometer's
+ * decaying window (about the last 2 minutes), not the whole run. The time is the actor handling one Tick (batching
+ * every floor and enqueueing the sends); the wait in the mailbox behind Moves is not in it — only the end-to-end
+ * PositionsBatch latency shows that.
+ */
+async function tickMetric(baseURL: string, before?: TickTotals) {
   const read = async (path: string) => {
     const response = await fetch(`${baseURL}${path}`);
     return response.ok ? ((await response.json()) as Metric) : null;
@@ -283,14 +300,16 @@ async function tickMetric(baseURL: string) {
   const tick = await read("/actuator/metrics/loft.world.command?tag=command:Tick");
   const phi = async (q: string) =>
     stat(await read(`/actuator/metrics/loft.world.command.percentile?tag=command:Tick&tag=phi:${q}`), "VALUE") * 1000;
-  const count = stat(tick, "COUNT");
+  const totals: TickTotals = { count: stat(tick, "COUNT"), totalSeconds: stat(tick, "TOTAL_TIME") };
+  const walkTicks = totals.count - (before?.count ?? 0);
   return {
-    ticks: count,
-    meanMs: round((stat(tick, "TOTAL_TIME") / count) * 1000),
-    maxMs: round(stat(tick, "MAX") * 1000),
-    p50Ms: round(await phi("0.5")),
-    p95Ms: round(await phi("0.95")),
-    p99Ms: round(await phi("0.99")),
+    totals,
+    walkTicks,
+    walkMeanMs: round(((totals.totalSeconds - (before?.totalSeconds ?? 0)) / walkTicks) * 1000),
+    windowMaxMs: round(stat(tick, "MAX") * 1000),
+    windowP50Ms: round(await phi("0.5")),
+    windowP95Ms: round(await phi("0.95")),
+    windowP99Ms: round(await phi("0.99")),
   };
 }
 
@@ -303,6 +322,7 @@ test(`${CLIENTS} clients walk, talk and emote for ${SECONDS} s`, async ({ baseUR
   const bots = jars.map((jar) => new Bot(`${base.replace(/^http/u, "ws")}/ws`, jar));
   await expect.poll(() => counters.joined, { timeout: 30_000 }).toBe(CLIENTS);
 
+  const beforeWalk = (await tickMetric(base)).totals;
   const loop = monitorEventLoopDelay({ resolution: 5 });
   loop.enable();
   const driver = setInterval(() => {
@@ -310,7 +330,7 @@ test(`${CLIENTS} clients walk, talk and emote for ${SECONDS} s`, async ({ baseUR
   }, TICK_MS);
   const purge = setInterval(() => {
     const old = performance.now() - 5000;
-    for (const [key, at] of sentAt) if (at < old) sentAt.delete(key);
+    for (const [key, sent] of sentAt) if (sent.at < old) sentAt.delete(key);
   }, 1000);
   await new Promise((resolve) => setTimeout(resolve, SECONDS * 1000));
   clearInterval(driver);
@@ -331,7 +351,7 @@ test(`${CLIENTS} clients walk, talk and emote for ${SECONDS} s`, async ({ baseUR
       max: round(sorted.at(-1) ?? 0),
     },
     harnessEventLoopDelayMs: { p50: round(loop.percentile(50) / 1e6), p99: round(loop.percentile(99) / 1e6), max: round(loop.max / 1e6) },
-    serverTick: await tickMetric(base),
+    serverTick: await tickMetric(base, beforeWalk),
   };
   console.log(JSON.stringify(report, null, 2));
   if (process.env.LOFT_LOAD_REPORT) writeFileSync(process.env.LOFT_LOAD_REPORT, `${JSON.stringify(report, null, 2)}\n`);
@@ -343,5 +363,5 @@ test(`${CLIENTS} clients walk, talk and emote for ${SECONDS} s`, async ({ baseUR
   expect(report.errors, "server errors").toEqual({});
   expect(report.latencyMs.samples).toBeGreaterThan(0);
   expect(report.latencyMs.p95, "PositionsBatch p95 latency").toBeLessThan(250);
-  expect(report.serverTick.p99Ms, "server tick p99").toBeLessThan(20);
+  expect(report.serverTick.windowP99Ms, "server tick p99 (last ~2 min)").toBeLessThan(20);
 });

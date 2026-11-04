@@ -43,7 +43,7 @@ description: Use when writing or reviewing code under apps/web
   - **채팅 = 말풍선만**(사용자 결정, 설계 §7): 채팅창·채팅 탭·내역 없음. 말풍선은 같은 층에만, 80자, 4초 + 50ms/자(최대 8초), 새 말풍선이 이전 것을 대체, 저장 없음.
   - 오른쪽 고정 패널. 작업실 **안**: 위에 지금 재생 화면, 곡 제목, 추가한 사람, 진행 바 / 아래 **큐·사람** 탭. 작업실 **밖**: **사람** 탭만(`widgets/people-panel`, 지금 재생·큐 없음).
   - 반응형 준비(사용자 결정, 설계 §8): 고정 px 너비 금지, 900px 미만은 패널이 서랍, 터치 대상 ≥ 40px, 탭 이동이 1급. hermetic e2e 가 390×844 를 확인한다.
-  - 문·엘리베이터는 **밟아도 열리지 않는다**(사용자 결정, 설계 §8): `E`, 그 물체 클릭·탭, 힌트 버튼(맵 왼쪽 위, 유지)으로만 연다. 닿는 거리면 엔진이 그 위에 "E 또는 탭으로 열기"(`world.map.openPrompt`, `controller.prompt()` → `promptAnchor`)를 그린다.
+  - 문·엘리베이터는 **밟아도 열리지 않는다**(사용자 결정, 설계 §8): `E`, 그 물체 클릭·탭, 힌트 버튼(맵 왼쪽 위, 유지)으로만 연다. 닿는 거리의 가장 가까운 문·엘리베이터 위에 엔진이 "E 또는 탭으로 열기"(`world.map.openPrompt`, `controller.prompt()` → `promptAnchor`)를 그린다. E 가 더 가까운 좌석을 고르더라도 안내는 문에 남는다(앉아 있으면 없음). 문구는 `engine.setOpenPrompt` 로 바꾼다(언어가 바뀌어도 엔진을 다시 만들지 않는다).
   - 큐 항목: 곡 제목, 추가한 사람, perform 곡에 **PERFORM** 표시. 맨 아래 "곡 추가 (YouTube 링크 · mp3)".
   - 공연자에게는 지금 재생 화면(가사)을 크게. 데스크톱 우선, 모바일은 비목표.
 - 설계 문서와 `docs/superpowers/specs/assets/` 에 없는 UI 변경은 먼저 묻고, 반영 후 문서를 갱신한다. `[playground]`
@@ -66,7 +66,7 @@ description: Use when writing or reviewing code under apps/web
 - 아바타 꾸미기(W8): `features/avatar-editor` 의 `AvatarEditor` 하나를 온보딩 아바타 단계와 설정이 함께 쓴다. 축·선택지·i18n 키는 전부 매니페스트에서 읽고(코드에 id 를 적지 않는다, 매니페스트의 `nameKey` 는 ko.json `avatar.*` 에 있어야 하고 테스트가 지킨다), 저장은 `PUT /api/me/avatar`(IDN-006 → 메시지). 미리보기는 `entities/avatar` 의 `AvatarPreview`(같은 합성기, 걷기 순환, 돌려 보기, 줄인 동작 설정이면 멈춤), 매니페스트는 `useAvatarManifest()`(TanStack Query, 엔진과 같은 promise). MSW 목 viewer 의 기본 외형과 `PUT /api/me/avatar` 검사도 같은 매니페스트 파일을 읽는다.
 - 아바타 합성은 `entities/avatar`(매니페스트 해석·기본값 대체 R11·`composeAvatarSheet` 캔버스 합성, 엔진 무관)를 쓴다. 꾸미기 미리보기(W8)도 같은 모듈.
 - 프레임 측정: `VITE_LOFT_MOCKS=true` 개발 서버에서 `/?bots=50` → `window.__LOFT_E2E__.mapStats()`(프레임 간격 avg/p95, 장면 작업 시간).
-- e2e 훅(M2 W9): `window.__LOFT_E2E__.mapView()` = 장면이 지금 그리는 것(아바타 `userId`·이름·그려진 x/y·보이는 말풍선/이모지 글자, 엘리베이터·문 사각형, `mapId`), `mapToClient(x, y)` = 맵 픽셀 → 페이지 좌표(카메라가 따라가므로 클릭 직전에 계산). 라이브 e2e(`e2e/live/world.spec.ts`)는 캔버스를 이 훅과 DOM 으로만 기다린다(고정 sleep 없음). 엔진 내부를 테스트에서 직접 만지지 않는다.
+- e2e 훅(M2 W9, 개발 서버 `clientEnv.isDev` 에서만 설치, 맵이 내려가면 지운다 — 파괴된 엔진을 붙잡지 않게): `window.__LOFT_E2E__.mapView()` = 장면이 지금 그리는 것(아바타 `userId`·이름·그려진 x/y·보이는 말풍선/이모지 글자, 엘리베이터·문 사각형, `mapId`), `mapToClient(x, y)` = 맵 픽셀 → 페이지 좌표(카메라가 따라가므로 클릭 직전에 계산). 라이브 e2e(`e2e/live/world.spec.ts`)는 캔버스를 이 훅과 DOM 으로만 기다린다(고정 sleep 없음). "오지 않아야 하는 것"은 화면이 아니라 **와이어**(`page.on("websocket")` 으로 받은 `ServerMessage` 를 디코딩)에서 FIFO 장벽 뒤에 확인한다: 같은 받는 쪽이 액터가 나중에 만든 이벤트를 받았으면 그 전 것은 이미 와 있다(액터 단일 스레드, 소켓별 송신 큐 FIFO). 엔진 내부를 테스트에서 직접 만지지 않는다.
 
 ## 플레이어
 
