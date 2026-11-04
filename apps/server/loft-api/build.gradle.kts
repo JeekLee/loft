@@ -56,3 +56,11 @@ tasks.withType<JavaCompile>().configureEach {
         excludedPaths = ".*/build/generated/.*"
     }
 }
+
+// ArchitectureTest checks its hardcoded BC allow-list against docs/CONTEXT_MAP.md.
+// Declared as an input so editing the table re-runs the tests instead of reusing a cached result.
+val contextMap = rootProject.layout.projectDirectory.file("../../docs/CONTEXT_MAP.md")
+tasks.withType<Test>().configureEach {
+    inputs.file(contextMap).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("contextMap")
+    systemProperty("loft.contextMap", contextMap.asFile.absolutePath)
+}

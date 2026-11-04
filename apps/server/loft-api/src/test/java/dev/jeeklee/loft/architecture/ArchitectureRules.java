@@ -1,13 +1,20 @@
 package dev.jeeklee.loft.architecture;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.properties.CanBeAnnotated.Predicates.annotatedWith;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.members;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaEnumConstant;
 import com.tngtech.archunit.core.domain.JavaMember;
+import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
@@ -36,6 +43,18 @@ public final class ArchitectureRules {
     static final String SHARED = "shared";
 
     private static final String ENUMERATED = "jakarta.persistence.Enumerated";
+    private static final String TRANSIENT = "jakarta.persistence.Transient";
+    private static final String ENTITY = "jakarta.persistence.Entity";
+    private static final String EMBEDDABLE = "jakarta.persistence.Embeddable";
+    private static final String MAPPED_SUPERCLASS = "jakarta.persistence.MappedSuperclass";
+    private static final DescribedPredicate<JavaClass> ENUM_TYPE =
+            DescribedPredicate.describe("an enum", JavaClass::isEnum);
+
+    /**
+     * Top-level packages under the root that are not BCs. From CONTEXT_MAP "BC 가 아닌 최상위 패키지": the
+     * {@code api} composition root and the generated {@code protocol} code.
+     */
+    static final Set<String> NON_BC_TOP_LEVEL_PACKAGES = Set.of("api", "protocol");
 
     /**
      * BC allow-list. Copied verbatim from the "허용 의존 방향" table in {@code docs/CONTEXT_MAP.md}, which is the
@@ -63,12 +82,19 @@ public final class ArchitectureRules {
     /** Domain model has no Spring (except {@code @Service} domain services), JPA or Jackson. */
     public static final ArchRule DOMAIN_IS_FRAMEWORK_FREE = PRODUCTION.domainIsFrameworkFree();
 
-    /** {@code @Enumerated} only with {@code EnumType.STRING} (the annotation's default is ORDINAL). */
+    /**
+     * Enums are persisted as {@code EnumType.STRING}: every {@code @Enumerated} says STRING (the annotation's
+     * default is ORDINAL), and every enum field of a JPA-managed class carries {@code @Enumerated} (an
+     * unannotated enum attribute is also persisted as ORDINAL).
+     */
     public static final ArchRule ENUMS_PERSISTED_AS_STRING = PRODUCTION.enumsPersistedAsString();
 
     /** Application layer does not reach into infrastructure adapters or the api layer. */
     public static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_INFRASTRUCTURE =
             PRODUCTION.applicationDoesNotDependOnInfrastructure();
+
+    /** Every class under the root is in one of the 8 BCs, {@code shared}, {@code api} or {@code protocol}. */
+    public static final ArchRule TOP_LEVEL_PACKAGES_ARE_KNOWN = PRODUCTION.topLevelPackagesAreKnown();
 
     private ArchitectureRules() {}
 
@@ -76,14 +102,16 @@ public final class ArchitectureRules {
             ArchRule bcSlicesRespectContextMap,
             ArchRule domainIsFrameworkFree,
             ArchRule enumsPersistedAsString,
-            ArchRule applicationDoesNotDependOnInfrastructure) {}
+            ArchRule applicationDoesNotDependOnInfrastructure,
+            ArchRule topLevelPackagesAreKnown) {}
 
     public static RuleSet forRoot(String rootPackage) {
         return new RuleSet(
                 bcSlicesRespectContextMap(rootPackage),
                 domainIsFrameworkFree(rootPackage),
                 enumsPersistedAsString(rootPackage),
-                applicationDoesNotDependOnInfrastructure(rootPackage));
+                applicationDoesNotDependOnInfrastructure(rootPackage),
+                topLevelPackagesAreKnown(rootPackage));
     }
 
     private static ArchRule bcSlicesRespectContextMap(String root) {
@@ -104,6 +132,15 @@ public final class ArchitectureRules {
                 .should()
                 .dependOnClassesThat()
                 .resideInAPackage("org.springframework..");
+        // A @Service domain service may carry the stereotype, nothing else from Spring.
+        ArchRule serviceOnlyStereotype = noClasses()
+                .that()
+                .resideInAPackage(domain)
+                .and()
+                .areAnnotatedWith("org.springframework.stereotype.Service")
+                .should()
+                .dependOnClassesThat(resideInAPackage("org.springframework..")
+                        .and(not(resideInAPackage("org.springframework.stereotype.."))));
         ArchRule noJpaOrJackson = noClasses()
                 .that()
                 .resideInAPackage(domain)
@@ -111,21 +148,58 @@ public final class ArchitectureRules {
                 .dependOnClassesThat()
                 .resideInAnyPackage("jakarta.persistence..", "com.fasterxml.jackson..");
         return CompositeArchRule.of(noSpring)
+                .and(serviceOnlyStereotype)
                 .and(noJpaOrJackson)
                 .allowEmptyShould(true)
                 .because("the domain model is plain Java; JPA entities live in infrastructure (ADR-0001)");
     }
 
     private static ArchRule enumsPersistedAsString(String root) {
-        return members()
+        ArchRule enumeratedSaysString = members()
                 .that()
                 .areDeclaredInClassesThat()
                 .resideInAPackage(root + "..")
                 .and()
                 .areAnnotatedWith(ENUMERATED)
-                .should(useEnumTypeString())
+                .should(useEnumTypeString());
+        // JPA persists an enum attribute without @Enumerated as ORDINAL, so persistent enum fields must say it.
+        ArchRule persistentEnumFieldsAreAnnotated = fields().that()
+                .areDeclaredInClassesThat(resideInAPackage(root + "..")
+                        .and(annotatedWith(ENTITY).or(annotatedWith(EMBEDDABLE)).or(annotatedWith(MAPPED_SUPERCLASS))))
+                .and()
+                .haveRawType(ENUM_TYPE)
+                .and()
+                .doNotHaveModifier(JavaModifier.STATIC)
+                .and()
+                .doNotHaveModifier(JavaModifier.TRANSIENT)
+                .and()
+                .areNotAnnotatedWith(TRANSIENT)
+                .should()
+                .beAnnotatedWith(ENUMERATED);
+        return CompositeArchRule.of(enumeratedSaysString)
+                .and(persistentEnumFieldsAreAnnotated)
                 .allowEmptyShould(true)
                 .because("ORDINAL breaks silently when enum constants are reordered");
+    }
+
+    private static ArchRule topLevelPackagesAreKnown(String root) {
+        return classes()
+                .that()
+                .resideInAPackage(root + "..")
+                .should(new ArchCondition<JavaClass>("reside in a BC, shared, api or protocol (docs/CONTEXT_MAP.md)") {
+                    @Override
+                    public void check(JavaClass javaClass, ConditionEvents events) {
+                        String topLevel = topLevelPackage(root, javaClass).orElse("(root)");
+                        boolean known = isSlice(topLevel) || NON_BC_TOP_LEVEL_PACKAGES.contains(topLevel);
+                        events.add(new SimpleConditionEvent(
+                                javaClass,
+                                known,
+                                javaClass.getName() + " is in unknown top-level package '" + topLevel
+                                        + "'; add it to docs/CONTEXT_MAP.md first"));
+                    }
+                })
+                .allowEmptyShould(true)
+                .because("a top-level package outside CONTEXT_MAP escapes BC slicing");
     }
 
     private static ArchRule applicationDoesNotDependOnInfrastructure(String root) {

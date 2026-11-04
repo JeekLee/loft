@@ -6,24 +6,33 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.EvaluationResult;
+import dev.jeeklee.loft.archfixture.FixtureRootThing;
 import dev.jeeklee.loft.archfixture.admin.application.AdminReport;
 import dev.jeeklee.loft.archfixture.api.FixtureWiring;
+import dev.jeeklee.loft.archfixture.lobby.LobbyThing;
 import dev.jeeklee.loft.archfixture.playback.application.QueueReportsToAdmin;
 import dev.jeeklee.loft.archfixture.playback.application.QueueUsesInfrastructure;
 import dev.jeeklee.loft.archfixture.playback.application.QueueUsesStudio;
 import dev.jeeklee.loft.archfixture.playback.infrastructure.QueueRow;
+import dev.jeeklee.loft.archfixture.protocol.FixtureMessage;
 import dev.jeeklee.loft.archfixture.shared.FixtureShared;
 import dev.jeeklee.loft.archfixture.shared.SharedLeaksIntoStudio;
 import dev.jeeklee.loft.archfixture.studio.application.StudioCallsWiring;
+import dev.jeeklee.loft.archfixture.studio.application.StudioUsesProtocol;
+import dev.jeeklee.loft.archfixture.studio.application.StudioUsesRoot;
 import dev.jeeklee.loft.archfixture.studio.domain.StudioComponent;
 import dev.jeeklee.loft.archfixture.studio.domain.StudioEntity;
 import dev.jeeklee.loft.archfixture.studio.domain.StudioId;
 import dev.jeeklee.loft.archfixture.studio.domain.StudioJson;
 import dev.jeeklee.loft.archfixture.studio.domain.StudioPolicy;
+import dev.jeeklee.loft.archfixture.studio.domain.StudioPublishingPolicy;
+import dev.jeeklee.loft.archfixture.studio.infrastructure.StudioCompliantEntity;
 import dev.jeeklee.loft.archfixture.studio.infrastructure.StudioDefaultRow;
 import dev.jeeklee.loft.archfixture.studio.infrastructure.StudioGetterRow;
 import dev.jeeklee.loft.archfixture.studio.infrastructure.StudioOrdinalRow;
 import dev.jeeklee.loft.archfixture.studio.infrastructure.StudioRow;
+import dev.jeeklee.loft.archfixture.studio.infrastructure.StudioUnannotatedEmbeddable;
+import dev.jeeklee.loft.archfixture.studio.infrastructure.StudioUnannotatedEntity;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -74,6 +83,24 @@ class ArchitectureRulesSelfTest {
         }
 
         @Test
+        void flagsBoundedContextDependingOnGeneratedProtocol() {
+            EvaluationResult result =
+                    evaluate(RULES.bcSlicesRespectContextMap(), StudioUsesProtocol.class, FixtureMessage.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("studio -> protocol");
+        }
+
+        @Test
+        void flagsBoundedContextDependingOnRootPackage() {
+            EvaluationResult result =
+                    evaluate(RULES.bcSlicesRespectContextMap(), StudioUsesRoot.class, FixtureRootThing.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("studio -> (root)");
+        }
+
+        @Test
         void allowsListedDirectionAndShared() {
             EvaluationResult result = evaluate(
                     RULES.bcSlicesRespectContextMap(), QueueUsesStudio.class, StudioId.class, FixtureShared.class);
@@ -114,6 +141,14 @@ class ArchitectureRulesSelfTest {
         }
 
         @Test
+        void flagsServiceDomainClassUsingSpringBeyondTheStereotype() {
+            EvaluationResult result = evaluate(RULES.domainIsFrameworkFree(), StudioPublishingPolicy.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("ApplicationEventPublisher");
+        }
+
+        @Test
         void allowsPlainDomainClassAndServiceDomainService() {
             assertThat(evaluate(RULES.domainIsFrameworkFree(), StudioId.class, StudioPolicy.class)
                             .hasViolation())
@@ -126,29 +161,47 @@ class ArchitectureRulesSelfTest {
 
         @Test
         void flagsExplicitOrdinal() {
-            assertThat(evaluate(RULES.enumsPersistedAsString(), StudioOrdinalRow.class)
-                            .hasViolation())
-                    .isTrue();
+            assertFlagsEnumMember(StudioOrdinalRow.class, "StudioOrdinalRow.status");
         }
 
         @Test
         void flagsBareEnumeratedWhichDefaultsToOrdinal() {
-            assertThat(evaluate(RULES.enumsPersistedAsString(), StudioDefaultRow.class)
-                            .hasViolation())
-                    .isTrue();
+            assertFlagsEnumMember(StudioDefaultRow.class, "StudioDefaultRow.status");
         }
 
         @Test
         void flagsOrdinalOnGetter() {
-            assertThat(evaluate(RULES.enumsPersistedAsString(), StudioGetterRow.class)
-                            .hasViolation())
-                    .isTrue();
+            assertFlagsEnumMember(StudioGetterRow.class, "StudioGetterRow.getStatus()");
+        }
+
+        @Test
+        void flagsUnannotatedEnumFieldOfEntity() {
+            assertFlagsEnumMember(StudioUnannotatedEntity.class, "StudioUnannotatedEntity.status");
+        }
+
+        @Test
+        void flagsUnannotatedEnumFieldOfEmbeddable() {
+            assertFlagsEnumMember(StudioUnannotatedEmbeddable.class, "StudioUnannotatedEmbeddable.lockState");
         }
 
         @Test
         void allowsString() {
             assertThat(evaluate(RULES.enumsPersistedAsString(), StudioRow.class).hasViolation())
                     .isFalse();
+        }
+
+        @Test
+        void allowsStringAndNonPersistentEnumFieldsOfEntity() {
+            assertThat(evaluate(RULES.enumsPersistedAsString(), StudioCompliantEntity.class)
+                            .hasViolation())
+                    .isFalse();
+        }
+
+        private void assertFlagsEnumMember(Class<?> fixture, String member) {
+            EvaluationResult result = evaluate(RULES.enumsPersistedAsString(), fixture);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains(member);
         }
     }
 
@@ -184,6 +237,39 @@ class ArchitectureRulesSelfTest {
                                     FixtureShared.class)
                             .hasViolation())
                     .isFalse();
+        }
+    }
+
+    @Nested
+    class TopLevelPackagesAreKnown {
+
+        @Test
+        void flagsUnknownTopLevelPackage() {
+            EvaluationResult result = evaluate(RULES.topLevelPackagesAreKnown(), LobbyThing.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("'lobby'");
+        }
+
+        @Test
+        void flagsClassDirectlyInTheRootPackage() {
+            EvaluationResult result = evaluate(RULES.topLevelPackagesAreKnown(), FixtureRootThing.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("'(root)'");
+        }
+
+        @Test
+        void allowsBoundedContextsSharedApiAndProtocol() {
+            EvaluationResult result = evaluate(
+                    RULES.topLevelPackagesAreKnown(),
+                    StudioId.class,
+                    QueueUsesStudio.class,
+                    FixtureShared.class,
+                    FixtureWiring.class,
+                    FixtureMessage.class);
+
+            assertThat(result.hasViolation()).isFalse();
         }
     }
 }
