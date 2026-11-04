@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { createStore } from "zustand/vanilla";
 
 import {
+  createCachedFetchMedia,
   type PlaybackItem,
   PlaybackProvider,
   type PlaybackSession,
@@ -88,12 +89,14 @@ function setup({
   viewer = ME as Viewer,
   ownerUserId = "",
   clock = { now: START + 30_000 },
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 }: {
   nowPlaying?: PlaybackItem | null;
   player?: PlayerStatus;
   viewer?: Viewer;
   ownerUserId?: string;
   clock?: { now: number };
+  queryClient?: QueryClient;
 } = {}) {
   const world = createWorld({ now: () => 0 });
   world.connected(() => {});
@@ -106,7 +109,6 @@ function setup({
     }),
   );
   const session = fakeSession(nowPlaying, player);
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queryClient.setQueryData(viewerQueryKey, viewer);
   render(
     <QueryClientProvider client={queryClient}>
@@ -242,5 +244,27 @@ describe("NowPlaying", () => {
     expect(screen.getByTestId("lp-art")).toBeTruthy();
     expect(screen.getByTestId("visualizer").getAttribute("data-mode")).toBe("decorative");
     expect(requests).toEqual([]);
+  });
+
+  it("reads cover and lyrics from the media the engine already fetched: one GET …/media per item (review M4)", async () => {
+    server.use(
+      http.get("*/api/playback/items/item-1/media", () =>
+        HttpResponse.json({
+          audioUrl: "/a.mp3",
+          coverUrl: "/cover.jpg",
+          lyrics: "[00:10]첫 줄",
+          lyricsKind: "LRC",
+          expiresAt: new Date(START + 3_600_000).toISOString(),
+        }),
+      ),
+    );
+    const clock = { now: START + 30_000 };
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // The engine (createPlaybackSession's fetchMedia) asks first, as soon as the state arrives.
+    await createCachedFetchMedia(queryClient, () => clock.now)("item-1");
+    setup({ nowPlaying: item({ source: "UPLOAD", lyrics: "LRC", hasCover: true }), clock, queryClient });
+    expect(screen.getByRole("img", { name: t("playback.nowPlaying.cover", { title: "밤의 노래" }) })).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(requests).toEqual(["GET /api/playback/items/item-1/media"]);
   });
 });
