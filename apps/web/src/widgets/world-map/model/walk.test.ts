@@ -1,39 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { knownMapIds, loadMap } from "./map-source";
+import { cellsOf, doorCellsOf, seatCellOf } from "./interaction";
+import { loadTestMap as loadMap, testMapIds, walkVectorOf } from "./testing/maps";
 import { createWalkModel } from "./walk";
 
-type WalkVector = {
-  width: number;
-  height: number;
-  tile: number;
-  rows: string[];
-  blockedCells: [number, number][];
-  blockedSteps: [[number, number], [number, number]][];
-};
-
-const vectors = import.meta.glob<string>("../../../../../../maps/conformance/*.walk.json", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-const vectorOf = (mapId: string): WalkVector => {
-  const entry = Object.entries(vectors).find(([path]) => path.endsWith(`/${mapId}.walk.json`));
-  if (!entry) throw new Error(`no conformance vector for ${mapId}`);
-  return JSON.parse(entry[1]) as WalkVector;
-};
-
-describe("walk model vs maps/conformance (R22, packages/art/README.md)", () => {
+describe("walk model vs maps/conformance loft-walk-v2 (R22, packages/art/README.md)", () => {
   it("covers every map", () => {
-    expect(knownMapIds().sort()).toEqual(["floor-template", "hall-1f", "studio"]);
+    expect(testMapIds()).toEqual(["floor-template", "hall-1f", "studio"]);
   });
 
   for (const mapId of ["hall-1f", "floor-template", "studio"]) {
-    it(`${mapId}: same blocked cells and blocked steps as the vector`, async () => {
+    it(`${mapId}: same collision, blocked cells, blocked steps and object cells as the vector`, async () => {
       const map = await loadMap(mapId);
       const walk = createWalkModel(map);
-      const vector = vectorOf(mapId);
+      const vector = walkVectorOf(mapId);
+      expect(vector.model).toBe("loft-walk-v2");
       expect([map.columns, map.rows, map.tile]).toEqual([vector.width, vector.height, vector.tile]);
+      expect(map.collision.map((r) => [r.x, r.y, r.x + r.width, r.y + r.height])).toEqual(vector.collision);
 
       const rows: string[] = [];
       const cells: [number, number][] = [];
@@ -64,6 +47,20 @@ describe("walk model vs maps/conformance (R22, packages/art/README.md)", () => {
       // Outside the map is blocked.
       expect(walk.isBlocked(-1, 0)).toBe(true);
       expect(walk.isBlocked(map.columns, 0)).toBe(true);
+
+      const asPairs = (list: { cx: number; cy: number }[]) => list.map((c) => [c.cx, c.cy]);
+      expect(
+        map.doors.map((d) => ({ target: d.target, ...(d.slot === null ? {} : { slot: d.slot }), cells: asPairs(doorCellsOf(map, d)) })),
+      ).toEqual(vector.doorCells);
+      expect(
+        asPairs(map.spawns.flatMap((r) => cellsOf(map, r))).sort((a, b) => a[0]! - b[0]! || a[1]! - b[1]!),
+      ).toEqual([...vector.spawnCells].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+      expect(
+        map.seats.map((s) => {
+          const c = seatCellOf(map, s);
+          return { cell: [c.cx, c.cy], point: [s.x, s.y], facing: s.facing, ...(s.group ? { group: s.group } : {}) };
+        }),
+      ).toEqual(vector.seatCells);
     });
   }
 });

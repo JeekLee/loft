@@ -5,10 +5,11 @@ import {
   availableInteraction,
   canInteract,
   ELEVATOR_MARGIN_PX,
+  doorUnder,
   hitTarget,
   SEAT_REACH_PX,
 } from "./interaction";
-import { loadMap } from "./map-source";
+import { loadTestMap as loadMap } from "./testing/maps";
 import { createWalkModel } from "./walk";
 
 const hall = await loadMap("hall-1f");
@@ -22,20 +23,26 @@ describe("interaction proximity (server rules R25)", () => {
   });
 
   it("offers the nearest free seat within reach", () => {
-    // Bar stool seat 52 at (240,144); standing in the cell below it at (240,176).
-    expect(availableInteraction(hall, { x: 240, y: 176 }, none)).toEqual({ kind: "seat", seatId: "52" });
-    expect(availableInteraction(hall, { x: 240, y: 176 + 40 }, none)).not.toEqual({ kind: "seat", seatId: "52" });
+    // Bar stool seat 52 at (240,137); standing in the cell below it, near its top edge.
+    expect(availableInteraction(hall, { x: 240, y: 165 }, none)).toEqual({ kind: "seat", seatId: "52" });
+    expect(availableInteraction(hall, { x: 240, y: 190 }, none)).not.toEqual({ kind: "seat", seatId: "52" });
   });
 
   it("skips seats someone else sits on", () => {
     const taken = { occupied: new Set(["52"]), seatedOn: null };
-    expect(availableInteraction(hall, { x: 240, y: 176 }, taken)).not.toEqual({ kind: "seat", seatId: "52" });
+    expect(availableInteraction(hall, { x: 240, y: 165 }, taken)).not.toEqual({ kind: "seat", seatId: "52" });
   });
 
   it("offers standing up while seated", () => {
     expect(availableInteraction(hall, { x: 240, y: 144 }, { occupied: new Set(["52"]), seatedOn: "52" })).toEqual({
       kind: "stand",
     });
+  });
+
+  it("finds the door under the feet (doors are walk-on triggers)", () => {
+    expect(doorUnder(hall, { x: 40, y: 100 })).toEqual({ kind: "elevator" });
+    expect(doorUnder(hall, { x: 100, y: 127 })).toEqual({ kind: "door", target: "public-studio:2" });
+    expect(doorUnder(hall, { x: 100, y: 128 })).toBeNull();
   });
 
   it("offers the elevator in front of it and a 'not yet' door at studio doors (hall public studios too)", () => {

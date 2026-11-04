@@ -1,9 +1,9 @@
 /**
- * Tiled map format → the map model the widget uses. This is the only module that knows the Tiled JSON shape
- * (`.tmj` + external `.tsj` tilesets, M2a A5) so a change of the map files (M2a A6: web-ready maps with
- * embedded tilesets) only touches this file and `map-source.ts`.
+ * Tiled map format → the map model the widget uses. This is the only module that knows the Tiled JSON shape:
+ * the web-ready maps `apps/web/public/assets/art/maps/<map>.json` (M2a R24: embedded tilesets, image paths
+ * relative to `assets/art/`), generated from the `maps/*.tmj` sources the server reads.
  *
- * GIDs are resolved through the map's tileset list (firstgid ranges), never by numeric literals.
+ * GIDs are resolved through the map's own tileset list (firstgid ranges + tile ids), never by numeric literals.
  */
 
 export type Rect = { x: number; y: number; width: number; height: number };
@@ -34,7 +34,7 @@ export type MapProp = {
 };
 
 export type MapSeat = { id: string; x: number; y: number; facing: SeatFacing; group: string | null };
-export type MapDoor = { id: number; rect: Rect; target: string };
+export type MapDoor = { id: number; rect: Rect; target: string; slot: number | null };
 export type MapLight = { x: number; y: number; rgb: number; radius: number; intensity: number };
 
 export type MapModel = {
@@ -54,6 +54,8 @@ export type MapModel = {
   elevators: Rect[];
   seats: MapSeat[];
   lights: MapLight[];
+  /** Where the floor number is drawn (floor template). */
+  floorLabels: Rect[];
 };
 
 type TiledProperty = { name: string; type?: string; value: unknown };
@@ -78,7 +80,7 @@ export type TiledMap = {
   tilewidth: number;
   tileheight: number;
   layers: TiledLayer[];
-  tilesets: { firstgid: number; source: string }[];
+  tilesets: (TiledTileset & { firstgid: number })[];
 };
 type TiledTile = {
   id: number;
@@ -103,15 +105,10 @@ const GID_MASK = 0x0fffffff;
 /** Seat id = the Tiled object id as a decimal string (ruling R25, same rule as the server's map loader). */
 export const seatIdOf = (object: { id: number }): string => String(object.id);
 
-/**
- * Web URL of an image referenced by a tileset: the art lives in `apps/web/public/`, which Vite serves at `/`
- * (`../../apps/web/public/assets/art/tiles/interior.png` → `/assets/art/tiles/interior.png`).
- */
+/** Web URL of a tileset image: web-ready map paths are relative to `assets/art/` (served from `public/`). */
 export function webUrlOf(imagePath: string): string {
-  const marker = "public/";
-  const at = imagePath.lastIndexOf(marker);
-  if (at < 0) throw new Error(`Tileset image outside apps/web/public: ${imagePath}`);
-  return `/${imagePath.slice(at + marker.length)}`;
+  if (imagePath.startsWith("/") || imagePath.includes("..")) throw new Error(`Unexpected tileset image path: ${imagePath}`);
+  return `/assets/art/${imagePath}`;
 }
 
 const property = (props: TiledProperty[] | undefined, name: string): unknown =>
@@ -127,15 +124,10 @@ const rectOf = (o: TiledObject): Rect => ({ x: o.x, y: o.y, width: o.width ?? 0,
 
 const SEAT_FACINGS: readonly SeatFacing[] = ["up", "down", "left", "right"];
 
-/**
- * Builds the map model. `tilesetOf(source)` returns the parsed external tileset named by the map's
- * `tilesets[].source` (e.g. `tilesets/lpbar.tsj`).
- */
-export function parseTiledMap(id: string, map: TiledMap, tilesetOf: (source: string) => TiledTileset): MapModel {
+/** Builds the map model from a web-ready map (tilesets embedded). */
+export function parseTiledMap(id: string, map: TiledMap): MapModel {
   const tile = map.tilewidth;
-  const sets = map.tilesets
-    .map((ref) => ({ firstgid: ref.firstgid, set: tilesetOf(ref.source) }))
-    .sort((a, b) => b.firstgid - a.firstgid);
+  const sets = map.tilesets.map((set) => ({ firstgid: set.firstgid, set })).sort((a, b) => b.firstgid - a.firstgid);
 
   const tileProps = new Map<number, TiledProperty[] | undefined>();
   const tiles = new Map<number, TileImage>();
@@ -230,9 +222,18 @@ export function parseTiledMap(id: string, map: TiledMap, tilesetOf: (source: str
     props,
     collision: objects("collision").map(rectOf),
     spawns: objects("spawn").map(rectOf),
-    doors: objects("door").map((o) => ({ id: o.id, rect: rectOf(o), target: String(property(o.properties, "target") ?? "") })),
+    doors: objects("door").map((o) => {
+      const slot = property(o.properties, "slot");
+      return {
+        id: o.id,
+        rect: rectOf(o),
+        target: String(property(o.properties, "target") ?? ""),
+        slot: typeof slot === "number" ? slot : null,
+      };
+    }),
     elevators: objects("elevator").map(rectOf),
     seats,
     lights,
+    floorLabels: objects("floorLabel").map(rectOf),
   };
 }

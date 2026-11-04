@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadMap } from "./map-source";
+import { loadTestMap as loadMap } from "./testing/maps";
 import { findPath, nearestWalkable } from "./pathfinder";
 import { createWalkModel } from "./walk";
 

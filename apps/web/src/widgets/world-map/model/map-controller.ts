@@ -7,6 +7,7 @@ import {
   approachCells,
   availableInteraction,
   canInteract,
+  doorUnder,
   hitTarget,
   type Interaction,
   type InteractionContext,
@@ -69,6 +70,9 @@ export function createMapController(options: {
   let seatId = "";
   let path: Point[] = [];
   let pending: InteractionTarget | null = null;
+  /** The door the feet were on last frame: entering one fires it once (walk-on trigger). */
+  let doorKey = "";
+  const keyOf = (target: InteractionTarget | null) => (target ? JSON.stringify(target) : "");
 
   const selfId = () => store.getState().selfUserId;
 
@@ -83,6 +87,8 @@ export function createMapController(options: {
     else if (position) self = { x: position.x, y: position.y, facing: position.facing, moving: false };
     path = [];
     pending = null;
+    // Being placed on a door (spawn, snapshot, correction) does not fire it; walking onto one does.
+    doorKey = keyOf(doorUnder(map, self));
     sender.reset(self);
   };
 
@@ -175,6 +181,17 @@ export function createMapController(options: {
         self = { ...self, moving: false };
       }
       if (seatId === "") sender.update(self);
+      const door = doorUnder(map, self);
+      const key = keyOf(door);
+      if (key !== doorKey) {
+        doorKey = key;
+        if (door) {
+          if (keyOf(pending) === key) pending = null;
+          // The elevator dialog takes over: stop there. A "not yet" door only shows a notice.
+          if (door.kind === "elevator") path = [];
+          perform(door);
+        }
+      }
       // Arrived: interact only once the stop has been reported, so the server never gets a Move after a Sit
       // (a Move stands a seated avatar up).
       if (pending && path.length === 0 && !self.moving && sender.settled(self)) {

@@ -1,4 +1,4 @@
-import type { MapModel, Point, Rect } from "./map-format";
+import type { MapDoor, MapModel, MapSeat, Point, Rect } from "./map-format";
 import type { Cell } from "./pathfinder";
 import type { WalkModel } from "./walk";
 
@@ -6,8 +6,6 @@ import type { WalkModel } from "./walk";
 export const SEAT_REACH_PX = 48;
 /** Server rules: feet inside the elevator area grown by 32 px. */
 export const ELEVATOR_MARGIN_PX = 32;
-/** Door rects cover the approach cells; a little slack for feet on the edge. */
-const DOOR_MARGIN_PX = 8;
 /** Door sprites stand on the wall above their approach rect: a click there means the door too. */
 const DOOR_SPRITE_HEIGHT_PX = 64;
 
@@ -36,6 +34,44 @@ const distanceToRect = (r: Rect, p: Point) => {
 
 const studioDoors = (map: MapModel) => map.doors.filter((d) => d.target !== "elevator" && d.target !== "exit");
 
+/** Cells an object rect covers: those whose centre it contains (packages/art/README.md "Object semantics"). */
+export function cellsOf(map: Pick<MapModel, "tile" | "columns" | "rows">, r: Rect): Cell[] {
+  const cells: Cell[] = [];
+  for (let cy = 0; cy < map.rows; cy++) {
+    for (let cx = 0; cx < map.columns; cx++) {
+      if (within(r, { x: cx * map.tile + map.tile / 2, y: cy * map.tile + map.tile / 2 }, 0)) cells.push({ cx, cy });
+    }
+  }
+  return cells;
+}
+
+export const doorCellsOf = (map: Pick<MapModel, "tile" | "columns" | "rows">, door: MapDoor) => cellsOf(map, door.rect);
+
+/** A seat maps to the cell of its point. */
+export const seatCellOf = (map: Pick<MapModel, "tile">, seat: MapSeat): Cell => ({
+  cx: Math.floor(seat.x / map.tile),
+  cy: Math.floor(seat.y / map.tile),
+});
+
+const onDoor = (map: MapModel, door: MapDoor, feet: Point) => {
+  const cx = Math.floor(feet.x / map.tile);
+  const cy = Math.floor(feet.y / map.tile);
+  return doorCellsOf(map, door).some((c) => c.cx === cx && c.cy === cy);
+};
+
+/**
+ * The door whose cells the feet stand on (doors are walk-on triggers): `elevator` → the elevator, a studio /
+ * public-studio door → that door; `exit` is a studio thing (M4).
+ */
+export function doorUnder(map: MapModel, feet: Point): InteractionTarget | null {
+  for (const door of map.doors) {
+    if (!onDoor(map, door, feet)) continue;
+    if (door.target === "elevator") return { kind: "elevator" };
+    if (door.target !== "exit") return { kind: "door", target: door.target };
+  }
+  return null;
+}
+
 /** Every target in reach of `feet`, with its distance (the nearest one wins). */
 function inReach(map: MapModel, feet: Point, ctx: InteractionContext): { target: InteractionTarget; distance: number }[] {
   const found: { target: InteractionTarget; distance: number }[] = [];
@@ -48,7 +84,7 @@ function inReach(map: MapModel, feet: Point, ctx: InteractionContext): { target:
     if (within(area, feet, ELEVATOR_MARGIN_PX)) found.push({ target: { kind: "elevator" }, distance: distanceToRect(area, feet) });
   }
   for (const door of studioDoors(map)) {
-    if (within(door.rect, feet, DOOR_MARGIN_PX)) {
+    if (onDoor(map, door, feet)) {
       found.push({ target: { kind: "door", target: door.target }, distance: distanceToRect(door.rect, feet) });
     }
   }
@@ -74,9 +110,9 @@ export function canInteract(map: MapModel, feet: Point, target: InteractionTarge
 /** The target under a click/tap in map pixels: a seat's cell, the elevator, a door (its sprite included). */
 export function hitTarget(map: MapModel, p: Point): InteractionTarget | null {
   for (const seat of map.seats) {
-    const cx = Math.floor(seat.x / map.tile) * map.tile;
-    const cy = Math.floor(seat.y / map.tile) * map.tile;
-    if (within({ x: cx, y: cy, width: map.tile, height: map.tile }, p, 0)) return { kind: "seat", seatId: seat.id };
+    const cell = seatCellOf(map, seat);
+    const rect = { x: cell.cx * map.tile, y: cell.cy * map.tile, width: map.tile, height: map.tile };
+    if (within(rect, p, 0)) return { kind: "seat", seatId: seat.id };
   }
   for (const door of map.doors) {
     const sprite = { ...door.rect, y: door.rect.y - DOOR_SPRITE_HEIGHT_PX, height: door.rect.height + DOOR_SPRITE_HEIGHT_PX };
