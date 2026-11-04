@@ -6,5 +6,13 @@
     "lib": ["ES2023"],
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "test", "e2e"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "tailwind.config.ts",
+    "postcss.config.js",
+    "src/shared/ui/tokens",
+    "test",
+    "e2e"
+  ]
 }
