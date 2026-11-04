@@ -2,16 +2,20 @@
 # Show the live connectors of the Cloudflare tunnel `loft` and where they come from (read-only).
 # Used by the cutover and rollback runbook (docs/runbooks/cutover-oci.md) to prove which host serves the site.
 #
-#   tunnel-connectors.sh [--expect home|oci|both|none] [--wait SECONDS]
+#   tunnel-connectors.sh [--expect home|oci|both|none|no-oci] [--wait SECONDS]
 #
-#   --expect  exit 1 unless the connectors are exactly: only the home host, only the OCI VM, one of each, none
+#   --expect  exit 1 unless the connectors are exactly: only the home host, only the OCI VM, one of each, none,
+#             or (no-oci) no OCI and no unknown connector, home allowed — the gate before starting anything at
+#             home in a rollback
 #   --wait    with --expect: poll every 5 s for up to SECONDS until the expectation holds (a stopped connector
-#             takes a few seconds to disappear)
+#             takes a few seconds to disappear; a failed `tunnel info` is retried until the deadline)
 #
 # Needs ~/.cloudflared/cert.pem (the tunnel login cert; TUNNEL_ORIGIN_CERT overrides). Runs
 # `cloudflared --config /dev/null tunnel info <id>`: without `--config /dev/null` a ~/.cloudflared/config.yml
 # with another `tunnel:` wins over the argument and you see the wrong tunnel (KI-020).
-# Environment: LOFT_HOME_EGRESS_IP (default 1.214.201.178), LOFT_OCI_IP (default 140.245.68.250).
+# Run it on the home host. Environment: LOFT_HOME_EGRESS_IP (default: this host's public IPv4, asked from
+# https://1.1.1.1/cdn-cgi/trace at start; the home IP is not kept in the repo), LOFT_OCI_IP (default
+# 140.245.68.250, the VM's reserved IP).
 set -euo pipefail
 
 die() {
@@ -24,18 +28,22 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --expect) expect="${2:?}"; shift 2 ;;
     --wait) wait_s="${2:?}"; shift 2 ;;
-    -h | --help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown argument: $1 (see --help)" ;;
   esac
 done
-case "$expect" in "" | home | oci | both | none) ;; *) die "--expect is home, oci, both or none" ;; esac
+case "$expect" in "" | home | oci | both | none | no-oci) ;; *) die "--expect is home, oci, both, none or no-oci" ;; esac
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 tunnel_id="$(sed -n 's/^tunnel: *//p' "$root/infra/cloudflared/loft.yml")"
 [ -n "$tunnel_id" ] || die "no tunnel id in infra/cloudflared/loft.yml"
 cert="${TUNNEL_ORIGIN_CERT:-$HOME/.cloudflared/cert.pem}"
 [ -r "$cert" ] || die "cannot read the tunnel login cert $cert"
-home_ip="${LOFT_HOME_EGRESS_IP:-1.214.201.178}"
+home_ip="${LOFT_HOME_EGRESS_IP:-}"
+if [ -z "$home_ip" ]; then
+  home_ip="$(curl -fsS --max-time 10 https://1.1.1.1/cdn-cgi/trace | sed -n 's/^ip=//p')" || true
+  [ -n "$home_ip" ] || die "cannot find this host's public IP; set LOFT_HOME_EGRESS_IP"
+fi
 oci_ip="${LOFT_OCI_IP:-140.245.68.250}"
 
 info() {
@@ -73,12 +81,18 @@ matches() { # <home> <oci> <other>
     oci) [ "$1" = 0 ] && [ "$2" -ge 1 ] && [ "$3" = 0 ] ;;
     both) [ "$1" -ge 1 ] && [ "$2" -ge 1 ] && [ "$3" = 0 ] ;;
     none) [ "$1" = 0 ] && [ "$2" = 0 ] && [ "$3" = 0 ] ;;
+    no-oci) [ "$2" = 0 ] && [ "$3" = 0 ] ;;
   esac
 }
 
 deadline=$((SECONDS + wait_s))
 while :; do
-  json="$(info)" || die "cloudflared tunnel info failed (cert, network?)"
+  if ! json="$(info)"; then
+    [ "$SECONDS" -lt "$deadline" ] || die "cloudflared tunnel info failed (cert, network?)"
+    echo "tunnel-connectors: tunnel info failed; retrying" >&2
+    sleep 5
+    continue
+  fi
   out="$(report <<<"$json")" || exit 2
   summary="$(tail -n 1 <<<"$out")"
   read -r _ n_home n_oci n_other <<<"$summary"

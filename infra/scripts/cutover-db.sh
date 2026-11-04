@@ -71,14 +71,21 @@ vm_compose="env -u COMPOSE_PROFILES docker compose -p $vm_project -f $vm_dir/com
 vm_volume="${vm_project}_postgres-data"
 marker="$vm_dir/state/tunnel-armed"
 
-# Row counts of every base table (exact count(*)) as sorted "schema.table count" lines. Reads stdin SQL inside
-# the container with the container's own user/db over the local socket (no password).
+# The DB fingerprint as sorted "key value" lines: the exact row count of every base table ("schema.table N"), the
+# last_value of every sequence ("seq:schema.name N", `unused` before the first nextval) and the Flyway history
+# as one version:checksum string ("flyway:checksums …", only when the table exists). Reads stdin SQL inside the
+# container with the container's own user/db over the local socket (no password).
 count_sql=$(
   cat <<'SQL'
 select format('select %L, count(*) from %I.%I', table_schema || '.' || table_name, table_schema, table_name)
 from information_schema.tables
 where table_type = 'BASE TABLE' and table_schema not in ('pg_catalog', 'information_schema')
 order by 1
+\gexec
+select 'seq:' || schemaname || '.' || sequencename, coalesce(last_value::text, 'unused')
+from pg_sequences where schemaname not in ('pg_catalog', 'information_schema') order by 1;
+select $q$select 'flyway:checksums', coalesce(string_agg(coalesce(version, 'R') || ':' || coalesce(checksum::text, '-'), ',' order by installed_rank), 'empty') from loft.flyway_schema_history$q$
+where to_regclass('loft.flyway_schema_history') is not null
 \gexec
 SQL
 )
@@ -92,21 +99,24 @@ env_hash='printf "%s\n%s\n%s\n" "$POSTGRES_USER" "$POSTGRES_PASSWORD" "$POSTGRES
 home_env_hash() { docker exec "$1" sh -c "$env_hash"; }
 vm_env_hash() { vm "docker exec $1 sh -c '$env_hash'"; }
 
-armed() { # 0 = armed, 1 = not armed; any other ssh failure stops the script
+vm_test() { # <command>: 0 = true, 1 = false; anything else (ssh 255, docker errors) stops the script
   local rc=0
-  vm "test -e $marker" || rc=$?
-  case "$rc" in 0 | 1) return "$rc" ;; *) die "cannot reach $host (ssh exit $rc)" ;; esac
+  vm "$1" || rc=$?
+  case "$rc" in 0 | 1) return "$rc" ;; *) die "on $host: '$1' failed (exit $rc)" ;; esac
 }
+armed() { vm_test "test -e $marker"; } # 0 = armed, 1 = not armed
+# `docker volume inspect` exits 1 for a missing volume; ssh trouble (255) must not read as "absent".
+vm_volume_exists() { vm_test "docker volume inspect $vm_volume >/dev/null 2>&1"; }
 
 compare_counts() { # <home counts> <other counts> [<other label>]
   local required
   for required in loft.spring_session loft.spring_session_attributes loft.flyway_schema_history; do
     grep -q "^$required " <<<"$1" || die "home DB has no $required table; is this the Loft DB?"
   done
-  echo "cutover-db: row counts (home | ${3:-VM}):"
+  echo "cutover-db: row counts, sequences, Flyway (home | ${3:-VM}):"
   join -a1 -a2 -e MISSING -o 0,1.2,2.2 <(grep . <<<"$1" || true) <(grep . <<<"$2" || true) | awk '{ printf "  %-40s %8s | %s\n", $1, $2, $3 }'
   if [ "$1" = "$2" ]; then
-    note "compare: all $(wc -l <<<"$1") tables match (sessions included: users stay logged in)"
+    note "compare: all $(wc -l <<<"$1") entries match: row counts, sequences, Flyway checksums (sessions included: users stay logged in)"
   else
     echo "cutover-db: compare: MISMATCH between home and ${3:-VM}" >&2
     return 1
@@ -129,7 +139,7 @@ wipe_vm() {
   ! armed || die "$host has $marker: the VM DB is the live one. Refusing to wipe it."
   note "removing postgres/server/web (and any cloudflared) of project $vm_project on $host"
   vm "$vm_compose --profile tunnel rm -sf cloudflared server web postgres" >/dev/null
-  if vm "docker volume inspect $vm_volume >/dev/null 2>&1"; then
+  if vm_volume_exists; then
     vm "docker volume rm $vm_volume" >/dev/null
     note "removed volume $vm_volume on $host"
   else
@@ -147,11 +157,13 @@ case "$cmd" in
       "web $( [ -n "$(home_container web)" ] && echo RUNNING || echo stopped)," \
       "cloudflared $( [ -n "$(home_container cloudflared)" ] && echo running || echo stopped)"
     note "home DB size: $(docker exec "$home_pg" sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -t -A -c "select pg_size_pretty(pg_database_size(current_database()))"')"
-    install -d -m 0700 "$dump_dir"
-    note "dump dir $dump_dir: $(df -h --output=avail "$dump_dir" | tail -n 1 | tr -d ' ') free"
+    df_dir="$dump_dir"
+    [ -d "$df_dir" ] || df_dir="$(dirname "$dump_dir")" # plan writes nothing, not even the dump dir
+    note "dump dir $dump_dir ($( [ -d "$dump_dir" ] && echo exists || echo 'not yet created')): $(df -h --output=avail "$df_dir" | tail -n 1 | tr -d ' ') free"
     if armed; then note "VM: $marker EXISTS (armed: wipe-vm/run will refuse)"; else note "VM: tunnel not armed"; fi
-    note "VM: $vm_dir $(vm "df -h --output=avail $vm_dir | tail -n 1 | tr -d ' '") free;" \
-      "volume $vm_volume $(vm "docker volume inspect $vm_volume >/dev/null 2>&1" && echo exists || echo absent)"
+    vm_free="$(vm "df -h --output=avail $vm_dir | tail -n 1 | tr -d ' '")"
+    vol_state="$(vm_volume_exists && echo exists || echo absent)" # an ssh failure stops here (assignment)
+    note "VM: $vm_dir $vm_free free; volume $vm_volume $vol_state"
     vm_pg="$(vm_container postgres)"
     if [ -n "$vm_pg" ]; then
       if [ "$(home_env_hash "$home_pg")" = "$(vm_env_hash "$vm_pg")" ]; then
@@ -211,7 +223,13 @@ case "$cmd" in
       || die "$vm_dir/compose.prod.yml or .env.prod missing on $host: deploy first (runbook step 0)"
     # Fail before anything is removed: the postgres that step 0's deploy started runs with $vm_dir/.env.prod.
     vm_pg="$(vm_container postgres)"
-    [ -n "$vm_pg" ] || die "no running postgres in project $vm_project on $host: deploy first (runbook step 0)"
+    if [ -z "$vm_pg" ]; then
+      # E.g. an earlier `run` died after the wipe. Starting postgres only uses $vm_dir/.env.prod (no deploy needed).
+      note "no running postgres in project $vm_project on $host; starting it (postgres only)"
+      vm "$vm_compose up -d --no-build postgres" >/dev/null
+      wait_vm_postgres
+      vm_pg="$(vm_container postgres)"
+    fi
     [ "$(home_env_hash "$home_pg")" = "$(vm_env_hash "$vm_pg")" ] \
       || die "VM postgres has a different user/password/db than home: $vm_dir/.env.prod is written from the main checkout's infra/.env.prod by deploy.sh (runbook step 0)"
 
