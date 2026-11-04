@@ -5,6 +5,7 @@ import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.WorldConnections;
 import com.jeeklee.loft.world.application.port.WorldOutbox;
 import com.jeeklee.loft.world.domain.event.WorldReply;
+import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.ArrayDeque;
@@ -31,7 +32,10 @@ import org.springframework.web.socket.WebSocketSession;
  * the queue has drained (the client keeps up again) the socket asks for that snapshot ({@link
  * Listener#resync}, i.e. a {@code RequestSnapshot} to the actor). Floor events the actor sequences before answering are
  * covered by the snapshot, so they stay dropped until the Snapshot (or a FloorChanged, also a full baseline) for this
- * socket arrives; from then on everything is delivered again, gap-free from the client's point of view. Direct replies
+ * socket arrives; from then on everything is delivered again, gap-free from the client's point of view. The wait has
+ * two exits besides the snapshot: a {@code WLD-002} reply (the actor does not know the connection as joined, so no
+ * snapshot will come and no floor events either), and, if the request was lost, asking again after another {@code
+ * resyncDepth} of dropped floor events. Direct replies
  * are never dropped; a socket whose queue still exceeds {@code closeDepth} (a client that stays stalled while its
  * replies pile up) is handed to {@link Listener#overflow} once (close 4500).
  */
@@ -51,6 +55,9 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
 
         /** The socket stays stalled while its direct replies pile up: close it (4500). */
         void overflow(WebSocketSession socket);
+
+        /** The actor refused this connection's join (the building is full): it is not in the world. */
+        default void joinRefused(ParticipantId user, ConnectionId connection) {}
     }
 
     private final WorldMessages messages;
@@ -137,8 +144,18 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         if (outlet == null) {
             return; // closed meanwhile; the client recovers through a snapshot
         }
-        boolean baseline = reply instanceof WorldReply.Snapshot || reply instanceof WorldReply.FloorChanged;
-        outlet.offer(messages.reply(reply), false, baseline);
+        Kind kind;
+        if (reply instanceof WorldReply.Snapshot || reply instanceof WorldReply.FloorChanged) {
+            kind = Kind.BASELINE;
+        } else if (reply instanceof WorldReply.Rejected r && r.code() == WorldErrorCode.NOT_JOINED) {
+            kind = Kind.NOT_JOINED;
+        } else {
+            kind = Kind.DIRECT;
+        }
+        if (reply instanceof WorldReply.Rejected r && r.code() == WorldErrorCode.WORLD_FULL) {
+            listener.joinRefused(outlet.user, to);
+        }
+        outlet.offer(messages.reply(reply), kind);
     }
 
     @Override
@@ -147,7 +164,7 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         for (ConnectionId to : broadcast.recipients()) {
             Outlet outlet = outlets.get(to);
             if (outlet != null) {
-                outlet.offer(message, true, false);
+                outlet.offer(message, Kind.FLOOR_EVENT);
             }
         }
     }
@@ -156,7 +173,7 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
     public void direct(ConnectionId to, ServerMessage message) {
         Outlet outlet = outlets.get(to);
         if (outlet != null) {
-            outlet.offer(message, false, false);
+            outlet.offer(message, Kind.DIRECT);
         }
     }
 
@@ -169,6 +186,18 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         AWAITING_SNAPSHOT
     }
 
+    /** What a queued message is to the resync state machine. */
+    private enum Kind {
+        /** A floor broadcast (seq >= 1): dropped while the socket waits for a snapshot. */
+        FLOOR_EVENT,
+        /** A Snapshot or FloorChanged: a full baseline, ends any wait. */
+        BASELINE,
+        /** WLD-002: the actor does not know this connection as joined, so no snapshot will come; ends the wait. */
+        NOT_JOINED,
+        /** Any other direct reply. */
+        DIRECT
+    }
+
     private record Entry(ServerMessage message, boolean floorEvent) {}
 
     /** One socket's queue. Its lock is held only to touch the queue, never during a write. */
@@ -178,6 +207,9 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         final ConnectionId connection;
         final ArrayDeque<Entry> queue = new ArrayDeque<>();
         Mode mode = Mode.NORMAL;
+        /** Floor events dropped since the snapshot was asked for; a lost request is asked again. */
+        int droppedWhileAwaiting;
+
         boolean draining;
         boolean overflowed;
 
@@ -187,35 +219,49 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
             this.connection = connection;
         }
 
-        void offer(ServerMessage message, boolean floorEvent, boolean baseline) {
-            boolean startDrain;
+        void offer(ServerMessage message, Kind kind) {
+            boolean startDrain = false;
             boolean overflow = false;
+            boolean askAgain = false;
             synchronized (this) {
                 if (overflowed) {
                     return;
                 }
-                if (baseline) {
+                if (kind == Kind.BASELINE || (kind == Kind.NOT_JOINED && mode == Mode.AWAITING_SNAPSHOT)) {
+                    // A baseline ends any wait; WLD-002 means no snapshot will come (an unjoined connection gets no
+                    // floor events), so there is nothing to wait for either.
                     mode = Mode.NORMAL;
-                } else if (floorEvent && mode != Mode.NORMAL) {
-                    return; // covered by the snapshot this socket will get
                 }
-                queue.addLast(new Entry(message, floorEvent));
-                if (queue.size() > resyncDepth && mode == Mode.NORMAL) {
-                    queue.removeIf(Entry::floorEvent);
-                    mode = Mode.BEHIND;
-                    log.info(
-                            "World socket {} fell behind; dropping its floor events until a fresh snapshot",
-                            connection);
+                if (kind == Kind.FLOOR_EVENT && mode != Mode.NORMAL) {
+                    // Covered by the snapshot this socket will get. If that request was lost, ask again after
+                    // another depth of dropped events instead of dropping forever.
+                    if (mode == Mode.AWAITING_SNAPSHOT && ++droppedWhileAwaiting > resyncDepth) {
+                        droppedWhileAwaiting = 0;
+                        askAgain = true;
+                    }
+                } else {
+                    queue.addLast(new Entry(message, kind == Kind.FLOOR_EVENT));
+                    if (queue.size() > resyncDepth && mode == Mode.NORMAL) {
+                        queue.removeIf(Entry::floorEvent);
+                        mode = Mode.BEHIND;
+                        log.info(
+                                "World socket {} fell behind; dropping its floor events until a fresh snapshot",
+                                connection);
+                    }
+                    if (queue.size() > closeDepth) {
+                        overflowed = true;
+                        queue.clear();
+                        overflow = true;
+                    }
+                    startDrain = !overflow && !draining && !queue.isEmpty();
+                    if (startDrain) {
+                        draining = true;
+                    }
                 }
-                if (queue.size() > closeDepth) {
-                    overflowed = true;
-                    queue.clear();
-                    overflow = true;
-                }
-                startDrain = !draining && !queue.isEmpty();
-                if (startDrain) {
-                    draining = true;
-                }
+            }
+            if (askAgain) {
+                log.info("World socket {} got no snapshot yet; asking again", connection);
+                listener.resync(user, connection);
             }
             if (overflow) {
                 log.warn("World socket {} stays stalled with {}+ queued replies; closing it", connection, closeDepth);
@@ -243,6 +289,7 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
                         draining = false;
                         if (mode == Mode.BEHIND && !overflowed) {
                             mode = Mode.AWAITING_SNAPSHOT;
+                            droppedWhileAwaiting = 0;
                             askForSnapshot = true;
                         }
                         break;
