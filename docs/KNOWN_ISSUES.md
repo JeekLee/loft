@@ -90,3 +90,48 @@
 - 증상: 새 IT 를 추가했더니 상관없는 IT 들이 컨텍스트 시작 단계에서 `FATAL: sorry, too many clients already` 로 실패한다.
 - 원인: Spring 은 구성이 다른 테스트 컨텍스트를 캐시해 둔 채 유지하고, 컨텍스트마다 Hikari 풀(기본 10개 연결)을 잡는다. 모든 IT 는 싱글턴 Testcontainers PostgreSQL 하나를 같이 쓴다. 기본 `max_connections=100` 이면 컨텍스트 약 9개에서 막혀서 300 으로 올렸다(약 29개).
 - 피하는 법: IT 마다 `@MockitoBean`·프로필·`properties` 를 새로 조합하지 말고 기존 구성을 재사용한다(컨텍스트 수 = 서로 다른 구성 수). 그래도 모자라면 `max_connections` 를 올리거나 테스트 프로필에서 `spring.datasource.hikari.maximum-pool-size` 를 줄인다.
+
+### KI-009: 멈춘 클라이언트 격리는 단위 수준에서만 증명했다 (M2)
+
+- 상태: Open
+- 영역: realtime
+- 근거 파일: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/api/realtime/WorldResyncWiringTest.java`, `WorldOutboundTest.java`, `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/WorldOutbound.java`
+- 증상: "느린 클라이언트 하나가 액터나 다른 사람의 전송을 막지 않는다"(M2 Review Focus 4)를 진짜 TCP 소켓으로 보여 주는 IT 가 없다.
+- 원인: 읽지 않는 클라이언트는 OS 소켓 버퍼(수백 KB)에 가려 IT 시간 안에 쓰기가 막히지 않는다(W3·W5). 그래서 쓰기가 래치에서 멈추는 가짜 소켓 + 진짜 액터·런타임·`world-out` 풀·`WorldOutbound`·`WorldGateway` 로 증명한다. 운영 경로는 같은 코드에 `RealtimeConnections::send` 만 다르다. 부하 스모크(`docs/load-smoke.md`)는 빠른 클라이언트 50명만 본다.
+- 피하는 법: 송신 경로(`WorldOutbound`, `RealtimeConnections.send`, 데코레이터 한도)를 바꾸면 `WorldResyncWiringTest` 의 세 검사(빠른 소켓 연속 수신, 멈춘 소켓의 큐 ≤ resync-depth 후 스냅샷 재수화, 쓰기 스레드 이름 `world-out-*`)가 그대로 의미 있는지 본다. 액터나 틱 스레드에서 `send` 를 부르지 않는다(R19).
+
+### KI-010: 타일 텍스처 404 는 맵 오류 화면으로 가지 않는다 (M2)
+
+- 상태: Open
+- 영역: frontend
+- 근거 파일: `apps/web/src/widgets/world-map/ui/engine.ts`(`loadTileTextures`), `apps/web/src/widgets/world-map/model/map-session.ts`
+- 증상: 타일셋·소품 PNG 하나가 404 면 맵이 빈 텍스처(Phaser 의 missing)로 그려지고, "맵을 불러오지 못했어요" 알림도 `world_map_load_failed` 기록도 없다. 맵 JSON 이나 아바타 매니페스트 실패는 오류 화면으로 간다.
+- 원인: Phaser 로더의 `COMPLETE` 는 `FILE_LOAD_ERROR` 뒤에도 온다. `loadTileTextures` 는 `COMPLETE` 만 기다린다(W7 재리뷰 N1).
+- 피하는 법: 고칠 때는 `Phaser.Loader.Events.FILE_LOAD_ERROR` 를 듣고 reject 해서 세션의 실패 경로(재시도 버튼, 기록)를 타게 한다. 그 전까지 아트 경로를 바꾸면 화면에서 직접 확인한다(단위 테스트는 렌더러가 reject 하는 경우만 본다).
+
+### KI-011: 키보드로 볼록한 모서리를 돌 때의 선분(chord)은 서버가 교정할 수 있다 (M2)
+
+- 상태: Open (완화됨: R32)
+- 영역: realtime, frontend
+- 근거 파일: `apps/web/src/widgets/world-map/model/move-sender.ts`, `walk.ts`, `apps/server/world/world-domain/src/main/java/com/jeeklee/loft/world/domain/service/MovementValidator.java`
+- 증상: Move 는 20Hz 로 표본을 보내므로 서버는 클라이언트가 프레임마다 지난 꺾인 선이 아니라 **보낸 두 위치 사이 선분**을 검사한다. 50ms 안에 모서리를 돌면 그 선분이 충돌 사각형 모서리를 스칠 수 있고, 그러면 서버가 몇 px 교정한다(장벽 규칙 덕에 해는 없지만 아바타가 튄다).
+- 원인: 서버 검증은 연속 이동의 선분 검사다(R22). 클라이언트 예측은 프레임 단위다.
+- 피하는 법: 보내는 쪽은 방향이 바뀌는 점을 바로 보내고, 보낼 선분이 `walk.canMove` 를 통과하지 못하면 통과하는 마지막 점으로 물러난다(R32). `walk.ts` 는 `MovementValidator` 의 정확한 포트이고 Java 벡터를 그대로 TS 테스트로 옮겨 두었다: 둘 중 하나를 바꾸면 다른 쪽과 그 벡터도 함께 바꾼다. 라이브 e2e(`e2e/live/world.spec.ts`)는 키보드·클릭·엘리베이터 걸음에서 진짜 서버의 교정이 0건인지(`world_position_corrected` 없음) 확인한다.
+
+### KI-012: 유예 중인 사람이 다음 테스트의 같은 층에 남아 있다 (M2)
+
+- 상태: Open
+- 영역: realtime
+- 근거 파일: `apps/web/e2e/live/world.spec.ts`, `apps/server/runnable/server/src/main/resources/application.yml`(`loft.world.grace`)
+- 증상: 같은 서버로 라이브 e2e 를 여러 번(`--repeat-each`) 돌리면 앞 실행에서 컨텍스트를 닫은 사람이 10초 동안 층에 남아, "이 층에 정확히 A 와 B" 나 같은 닉네임 검색이 실패한다.
+- 원인: 끊김 → 10초 유예 → 퇴장(ADR-0010). 의도한 동작이다.
+- 피하는 법: 라이브 월드 시나리오는 실행마다 닉네임을 다르게 하고(실행 접미사), 층의 사람은 "같다"가 아니라 "포함한다"로 확인한다. 유예를 줄이는 설정을 e2e 프로필에 넣지 않는다(운영과 다른 동작을 시험하게 된다).
+
+### KI-013: 맵 엔진이 막 뜨는 중에 페이지를 떠나면 WebGL 프레임버퍼 오류가 한 번 찍힐 수 있다 (M2)
+
+- 상태: Open
+- 영역: frontend
+- 근거 파일: `apps/web/src/widgets/world-map/ui/engine.ts`(`startMapEngine`, `destroy`), `apps/web/src/widgets/world-map/ui/WorldMap.tsx`
+- 증상: 라이브 e2e 로그(Vite)에 `[Unhandled error] Error: Framebuffer status: Incomplete Attachment`(Phaser `WebGLRenderer.boot`)가 한 번 찍혔다. 테스트는 모두 통과했고 화면에 보이는 영향은 없었다. 같은 실행을 다시 돌렸을 때는 나오지 않았다.
+- 원인: 확인하지 않았다. 홈에서 맵이 뜨자마자 설정으로 이동하는 시나리오(identity 라이브 e2e)에서 Phaser 가 텍스처 준비 중에 파괴되거나 크기 0 인 캔버스로 부팅하는 경우로 보인다.
+- 피하는 법: 재현되면 `startMapEngine` 이 부팅 완료 전 `destroy` 를 받는 경로와 컨테이너 크기 0 을 먼저 본다. 사용자 화면에서 맵이 비면 `world_map_load_failed` 와 콘솔을 확인한다.

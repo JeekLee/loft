@@ -15,8 +15,8 @@ description: Use when writing or reviewing code under apps/web
   - `pnpm --filter @loft/web dev` — 개발 서버 `http://localhost:5173`, `/api/`·`/oauth2/`·`/login/oauth2/`·`/ws` 는 `http://localhost:8080` 으로 프록시(`changeOrigin` 없음: 서버가 브라우저의 Host `localhost:5173` 를 봐야 OAuth `redirect_uri`·리다이렉트·세션 쿠키가 맞는다)
   - 서버 없이: `VITE_LOFT_MOCKS=true corepack pnpm --filter @loft/web dev` — MSW 가 브라우저에서 identity REST(온보딩된 viewer)와 `/ws`(목 월드: 걸어 다니고 말하고 이모지 보내는 사람 몇 명, 엘리베이터로 2층)를 대신한다(`src/app/dev-mocks.ts`, 목 월드 `src/shared/api/mocks/world.ts`). 서비스 워커 스크립트는 개발 서버만 내준다(`public/` 에 두지 않음), 빌드에서는 `__LOFT_DEV_MOCKS__` 가 `false` 로 바뀌어 목 청크가 빠진다.
   - `pnpm --filter @loft/web lint` (`eslint .`), `typecheck` (`tsc -b`), `test` (`vitest run`), `build`
-  - `pnpm --filter @loft/web e2e` (`playwright test`, 서버 없음: `page.route` 로 `/api/me` 등을 스텁. `e2e/live/**` 는 제외)
-  - 루트 `corepack pnpm e2e:live` — 라이브 e2e(`apps/web/e2e/live`, `playwright.live.config.ts`). `infra/scripts/e2e-live.sh` 가 임시 PostgreSQL 과 서버 jar(`e2e` 프로필)를 띄우고 Vite 를 빈 포트에 올린다(Vite 프록시 대상은 `LOFT_DEV_BACKEND_URL`). 로그인은 `e2e/live/dev-login.ts` 의 `devLogin(page, email)`(`POST /api/dev/login` + CSRF). 시나리오 선정: 로그인·온보딩·연결·이름 변경·로그아웃·탈퇴처럼 서버와 브라우저가 함께 있어야 의미 있는 흐름만 라이브로, 화면 분기·문구는 MSW 단위 테스트와 hermetic e2e 로.
+  - `pnpm --filter @loft/web e2e` (`playwright test`, 서버 없음: `page.route` 로 `/api/me` 등을 스텁. `e2e/live/**`·`e2e/load/**` 는 제외)
+  - 루트 `corepack pnpm e2e:live` — 라이브 e2e(`apps/web/e2e/live`, `playwright.live.config.ts`). `infra/scripts/e2e-live.sh` 가 임시 PostgreSQL 과 서버 jar(`e2e` 프로필)를 띄우고 Vite 를 빈 포트에 올린다(Vite 프록시 대상은 `LOFT_DEV_BACKEND_URL`). 로그인은 `e2e/live/dev-login.ts` 의 `devLogin(page, email)`(`POST /api/dev/login` + CSRF). M2 의 `world.spec.ts`: 두 브라우저가 서로 이동(키보드·클릭)·말풍선(나중에 온 사람은 못 봄, 시간이 지나면 사라짐)·이모지·엘리베이터(2층, 다른 층 말풍선 안 보임)·두 번째 탭 4409 를 본다. 시나리오 선정: 로그인·온보딩·연결·이름 변경·로그아웃·탈퇴처럼 서버와 브라우저가 함께 있어야 의미 있는 흐름만 라이브로, 화면 분기·문구는 MSW 단위 테스트와 hermetic e2e 로.
 - 주요 경로: `src/app/`(진입, providers, styles), `src/entities/world/`(월드 store·seq·스냅샷, `createWorld`/`bindWorldSession`/`useWorld`/`useWorldState`), `src/shared/ui/modal/`(접근 가능한 모달: 나머지 `body` 자식 `inert`, 포커스 가둠·복귀, Esc), `src/shared/ui/tokens/layout.ts`(반응형 셸: 900px 미만은 패널이 서랍), `src/pages/home/`, `src/shared/config/client-env.ts`, `src/shared/ui/tokens/`, `src/shared/lib/i18n/{index.ts,ko.json}`, `src/shared/lib/telemetry/`, `src/shared/api/realtime/`, `test/lint-boundaries.test.ts`, `e2e/`.
 - 프로토콜 타입은 `@loft/protocol`(`packages/protocol`)에서 가져온다. 손으로 복제하지 않는다.
 
@@ -36,11 +36,14 @@ description: Use when writing or reviewing code under apps/web
 - Tailwind 임의값(`bg-[#…]`, `w-[360px]`) 금지(`tailwindcss/no-arbitrary-value: error`). 이유: 우회가 많아 토큰이 무의미해졌다. `[pfplay-web: 우회 다수]`
 - 화면 작업 전에 `frontend-design` 스킬을 쓴다. `[playground]`
 - 시각 정체성(설계 §8.1, 방향 A "Midnight Studio"): 토큰 `bg`/`surface`/`primary`/`accent`/`warm`/`live`/`danger` 등은 `tokens/color.ts`, 대비는 `contrast.test.ts` 가 WCAG AA 로 지킨다. 본문 Pretendard, 픽셀 글꼴 Galmuri 는 정체성 요소에만(Galmuri11 = 워드마크·제목, Galmuri9 = 이름표, 10px 격자 크기 `text-tag`/`text-tag-lg` 만). 글꼴은 npm 에서 번들(CSP self, CDN 금지). 제품 이름은 i18n `app.name`("JeekLee's Loft")/`app.shortName`("Loft"), 워드마크는 `shared/ui/wordmark`, 히어로 글로는 `.hero-glow`. `google.*` 색은 Google 버튼 전용.
-- **이름표 규칙**(사용자 결정, 설계 §7): 맵 아바타 머리 위는 **이름만**, 태그(`#1234`) 없음. 전체 `이름#1234`(`entities/viewer` 의 `DisplayName`)는 홈 오른쪽 위, 설정, 이후 프로필에서만. 사람 목록·채팅은 이름만, 태그는 호버나 프로필에서.
+- **이름표 규칙**(사용자 결정, 설계 §7): 맵 아바타 머리 위는 **이름만**, 태그(`#1234`) 없음. 전체 `이름#1234`(`entities/viewer` 의 `DisplayName`)는 홈 오른쪽 위, 설정, 이후 프로필에서만. 사람 목록은 이름만, 태그는 호버·키보드 초점·탭(터치)이나 프로필에서(호버만으로 되는 필수 동작 금지).
 - 로그인 상태: 화면 보호는 클라이언트 가드(`features/auth-guard`, `/api/me` 의 viewer 로 `/login`·`/onboarding`·`/`). 401 은 어떤 쿼리에서든 viewer 를 `null` 로(→ `/login`), 소켓은 온보딩이 끝난 viewer(`isOnboarded` = `onboarding === "COMPLETE"`, 닉네임 **그리고** 아바타)에서만 연다. `/onboarding` 한 경로가 `Viewer.onboarding` 으로 단계를 고른다(`NICKNAME` → 닉네임, `AVATAR` → 아바타; M1 사용자처럼 닉네임만 있으면 바로 아바타 단계). 상태를 바꾸는 요청은 `@/shared/api/http` 클라이언트만 쓴다(`XSRF-TOKEN` → `X-XSRF-TOKEN` 자동). Google 로그인은 `fetch` 가 아니라 `/oauth2/authorization/google` 로 페이지 이동. 소켓이 4401 로 닫히거나 열리기 전에 닫히면 viewer 를 다시 확인한다(`app/realtime-connection.ts`, 세부는 loft-realtime). ADR-0009.
 - 화면 배치(§8, 참고 `docs/superpowers/specs/assets/layout-options.png` 의 B, 맵 위 화상 타일 줄은 없음):
-  - 왼쪽 맵(Phaser 캔버스), 아래 가운데 조작 버튼: 마이크, 토크백(꾹 누르기, perform 중 청중에게만 활성), 이모지.
-  - 오른쪽 고정 패널. 작업실 **안**: 위에 지금 재생 화면, 곡 제목, 추가한 사람, 진행 바 / 아래 **큐·채팅·사람** 탭. 작업실 **밖**: **채팅·사람** 탭만(지금 재생·큐 없음).
+  - 왼쪽 맵(Phaser 캔버스), 아래 가운데: 말풍선 입력창(`features/bubble-input`)과 이모지 바(`features/emote-bar`), 이후 마이크·토크백(꾹 누르기, perform 중 청중에게만 활성).
+  - **채팅 = 말풍선만**(사용자 결정, 설계 §7): 채팅창·채팅 탭·내역 없음. 말풍선은 같은 층에만, 80자, 4초 + 50ms/자(최대 8초), 새 말풍선이 이전 것을 대체, 저장 없음.
+  - 오른쪽 고정 패널. 작업실 **안**: 위에 지금 재생 화면, 곡 제목, 추가한 사람, 진행 바 / 아래 **큐·사람** 탭. 작업실 **밖**: **사람** 탭만(`widgets/people-panel`, 지금 재생·큐 없음).
+  - 반응형 준비(사용자 결정, 설계 §8): 고정 px 너비 금지, 900px 미만은 패널이 서랍, 터치 대상 ≥ 40px, 탭 이동이 1급. hermetic e2e 가 390×844 를 확인한다.
+  - 맵 힌트 버튼·문 밟기 트리거는 잠정(판정 R30, 설계 §8 의 잠정 항목). 바꾸면 그 항목과 함께 고친다.
   - 큐 항목: 곡 제목, 추가한 사람, perform 곡에 **PERFORM** 표시. 맨 아래 "곡 추가 (YouTube 링크 · mp3)".
   - 공연자에게는 지금 재생 화면(가사)을 크게. 데스크톱 우선, 모바일은 비목표.
 - 설계 문서와 `docs/superpowers/specs/assets/` 에 없는 UI 변경은 먼저 묻고, 반영 후 문서를 갱신한다. `[playground]`
@@ -63,6 +66,7 @@ description: Use when writing or reviewing code under apps/web
 - 아바타 꾸미기(W8): `features/avatar-editor` 의 `AvatarEditor` 하나를 온보딩 아바타 단계와 설정이 함께 쓴다. 축·선택지·i18n 키는 전부 매니페스트에서 읽고(코드에 id 를 적지 않는다, 매니페스트의 `nameKey` 는 ko.json `avatar.*` 에 있어야 하고 테스트가 지킨다), 저장은 `PUT /api/me/avatar`(IDN-006 → 메시지). 미리보기는 `entities/avatar` 의 `AvatarPreview`(같은 합성기, 걷기 순환, 돌려 보기, 줄인 동작 설정이면 멈춤), 매니페스트는 `useAvatarManifest()`(TanStack Query, 엔진과 같은 promise). MSW 목 viewer 의 기본 외형과 `PUT /api/me/avatar` 검사도 같은 매니페스트 파일을 읽는다.
 - 아바타 합성은 `entities/avatar`(매니페스트 해석·기본값 대체 R11·`composeAvatarSheet` 캔버스 합성, 엔진 무관)를 쓴다. 꾸미기 미리보기(W8)도 같은 모듈.
 - 프레임 측정: `VITE_LOFT_MOCKS=true` 개발 서버에서 `/?bots=50` → `window.__LOFT_E2E__.mapStats()`(프레임 간격 avg/p95, 장면 작업 시간).
+- e2e 훅(M2 W9): `window.__LOFT_E2E__.mapView()` = 장면이 지금 그리는 것(아바타 `userId`·이름·그려진 x/y·보이는 말풍선/이모지 글자, 엘리베이터·문 사각형, `mapId`), `mapToClient(x, y)` = 맵 픽셀 → 페이지 좌표(카메라가 따라가므로 클릭 직전에 계산). 라이브 e2e(`e2e/live/world.spec.ts`)는 캔버스를 이 훅과 DOM 으로만 기다린다(고정 sleep 없음). 엔진 내부를 테스트에서 직접 만지지 않는다.
 
 ## 플레이어
 
