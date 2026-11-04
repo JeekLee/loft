@@ -29,7 +29,8 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
  *   <li>Public: {@code /actuator/health/**}, the OAuth2 endpoints {@code /oauth2/**}, {@code /login/oauth2/**},
  *       {@code /error}; under {@code dev} also the rest of {@code /actuator/**} (denied otherwise); under {@code
  *       dev}/{@code e2e} also {@code POST /api/dev/login}. Everything else, {@code /api/**} and {@code /ws}
- *       included, needs a login. SPA screens are static files
+ *       included, needs a login; the springdoc paths ({@code /v3/api-docs}, {@code /swagger-ui}) are public but
+ *       exist only under {@code dev} (404 otherwise). SPA screens are static files
  *       served by nginx and are guarded client-side (R8).
  *   <li>Unauthenticated → {@code 401 COM-401} JSON, never a redirect; denied → {@code 403 COM-403} (CSRF
  *       included). No request cache: an anonymous 401 creates no session.
@@ -77,6 +78,15 @@ public class SecurityConfig {
                             .requestMatchers("/actuator/health", "/actuator/health/**", "/error")
                             .permitAll()
                             .requestMatchers("/oauth2/**", "/login/oauth2/**")
+                            .permitAll();
+                    // API description + Swagger UI: exist only under the dev profile (404 otherwise).
+                    authorize
+                            .requestMatchers(
+                                    "/v3/api-docs",
+                                    "/v3/api-docs/**",
+                                    "/v3/api-docs.yaml",
+                                    "/swagger-ui.html",
+                                    "/swagger-ui/**")
                             .permitAll();
                     if (dev) {
                         // info/metrics for local development (application-dev.yml exposure).

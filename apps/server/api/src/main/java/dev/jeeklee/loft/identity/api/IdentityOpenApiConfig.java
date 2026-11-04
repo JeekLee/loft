@@ -1,0 +1,87 @@
+package dev.jeeklee.loft.identity.api;
+
+import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.PathItem;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.responses.ApiResponses;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import java.util.List;
+import java.util.Set;
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Documents the identity endpoints that the security filter chain answers (no controller, so springdoc cannot see
+ * them): {@code POST /api/logout} (U3, R2) and {@code GET /oauth2/authorization/google}. Also states that
+ * {@code Viewer.nickname} may be null, which springdoc cannot express for a referenced schema.
+ */
+@Configuration(proxyBeanMethods = false)
+public class IdentityOpenApiConfig {
+
+    @Bean
+    OpenApiCustomizer identityFilterEndpoints() {
+        return openApi -> {
+            openApi.path(
+                    "/api/logout",
+                    new PathItem()
+                            .post(new Operation()
+                                    .operationId("logout")
+                                    .addTagsItem("me")
+                                    .summary("Log out: ends this session and clears the session cookie")
+                                    .security(List.of(new SecurityRequirement()
+                                            .addList("session")
+                                            .addList("xsrf")))
+                                    .responses(new ApiResponses()
+                                            .addApiResponse(
+                                                    "204",
+                                                    new ApiResponse()
+                                                            .description("Logged out (also when not logged in)"))
+                                            .addApiResponse("403", error("COM-403: missing or wrong X-XSRF-TOKEN")))));
+            openApi.path(
+                    "/oauth2/authorization/google",
+                    new PathItem()
+                            .get(new Operation()
+                                    .operationId("loginWithGoogle")
+                                    .addTagsItem("login")
+                                    .summary("Start the Google login (a browser navigation, not a fetch)")
+                                    .description("Redirects to Google. Google returns to /login/oauth2/code/google;"
+                                            + " then 302 to /onboarding (no nickname yet) or /, or to"
+                                            + " /login?error[=code] on failure.")
+                                    .security(List.of())
+                                    .responses(new ApiResponses()
+                                            .addApiResponse(
+                                                    "302", new ApiResponse().description("Redirect to Google")))));
+            // Viewer.nickname: present and either a ViewerNickname or null (null = not onboarded yet).
+            Schema<?> viewer = openApi.getComponents().getSchemas().get("Viewer");
+            if (viewer != null && viewer.getProperties() != null) {
+                Schema<?> nickname = viewer.getProperties().get("nickname");
+                viewer.addProperty(
+                        "nickname",
+                        new Schema<>()
+                                .description(nickname == null ? null : nickname.getDescription())
+                                .oneOf(List.of(
+                                        new Schema<>().$ref("#/components/schemas/ViewerNickname"),
+                                        new Schema<>().types(Set.of("null")))));
+            }
+            // Every other /api call made before onboarding is refused; recorded once for the whole API.
+            openApi.getComponents()
+                    .addResponses(
+                            "OnboardingRequired",
+                            error("IDN-004: the account has no nickname yet; only GET /api/me, PUT /api/me/nickname,"
+                                    + " DELETE /api/me and POST /api/logout are allowed"));
+        };
+    }
+
+    private static ApiResponse error(String description) {
+        return new ApiResponse()
+                .description(description)
+                .content(new Content()
+                        .addMediaType(
+                                "application/json",
+                                new MediaType().schema(new Schema<>().$ref("#/components/schemas/ErrorResponse"))));
+    }
+}

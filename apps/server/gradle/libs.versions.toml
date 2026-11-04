@@ -10,6 +10,8 @@ jspecify = "1.0.1"
 protobuf = "4.36.2"
 protobuf-plugin = "0.10.0"
 archunit = "1.5.1"
+# springdoc 2.8.x is the line for Spring Boot 3.5.
+springdoc = "2.8.17"
 
 [libraries]
 # Versions for Spring, JUnit, AssertJ and Lombok come from the Spring Boot BOM
@@ -40,6 +42,8 @@ spring-security-test = { module = "org.springframework.security:spring-security-
 spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
 # HTTP sessions in PostgreSQL (loft.spring_session, Flyway V3) so logins survive a redeploy.
 spring-session-jdbc = { module = "org.springframework.session:spring-session-jdbc" }
+# OpenAPI description (/v3/api-docs) and Swagger UI, served only under the dev profile.
+springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
 flyway-core = { module = "org.flywaydb:flyway-core" }

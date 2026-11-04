@@ -13,6 +13,7 @@
     "postcss.config.js",
     "src/shared/ui/tokens",
     "test",
+    "scripts",
     "e2e"
   ]
 }

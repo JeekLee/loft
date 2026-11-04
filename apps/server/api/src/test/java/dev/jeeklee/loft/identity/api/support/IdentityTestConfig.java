@@ -1,10 +1,12 @@
 package dev.jeeklee.loft.identity.api.support;
 
 import dev.jeeklee.loft.identity.application.repository.UserRepository;
+import dev.jeeklee.loft.identity.application.service.AccountService;
 import dev.jeeklee.loft.identity.application.service.GoogleLoginService;
 import dev.jeeklee.loft.identity.application.service.NicknameService;
 import java.time.Clock;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -27,6 +29,11 @@ public class IdentityTestConfig {
     @Bean
     NicknameService nicknameService(UserRepository users) {
         return IdentityFixtures.nicknames(users);
+    }
+
+    @Bean
+    AccountService accountService(UserRepository users, ApplicationEventPublisher events) {
+        return new AccountService(users, events);
     }
 
     @Bean

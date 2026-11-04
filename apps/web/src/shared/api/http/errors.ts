@@ -1,9 +1,7 @@
-/** M0 error body of every non-2xx server response (`dev.jeeklee.loft.api.error.ErrorResponse`). */
-export type ErrorResponse = {
-  code: string;
-  message: string;
-  timestamp: string;
-};
+import type { components } from "./schema";
+
+/** Error body of every non-2xx server response (`dev.jeeklee.loft.api.error.ErrorResponse`, generated). */
+export type ErrorResponse = components["schemas"]["ErrorResponse"];
 
 /** A non-2xx HTTP response. `code` is the `ErrorResponse` code (`COM-401`, `IDN-001`, …), `null` if the body had none. */
 export class ApiError extends Error {

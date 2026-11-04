@@ -3,13 +3,14 @@ package dev.jeeklee.loft.identity.application.service;
 import dev.jeeklee.loft.identity.application.event.UserDeletedEvent;
 import dev.jeeklee.loft.identity.application.repository.UserRepository;
 import dev.jeeklee.loft.identity.domain.exception.IdentityErrorCode;
+import dev.jeeklee.loft.identity.domain.model.User;
 import dev.jeeklee.loft.identity.domain.model.UserId;
 import dev.jeeklee.loft.shared.exception.ExceptionCreator;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Account lifecycle beyond login: deletion. */
+/** Account lifecycle beyond login: reading the viewer, deletion. */
 @Service
 public class AccountService {
 
@@ -19,6 +20,16 @@ public class AccountService {
     public AccountService(UserRepository users, ApplicationEventPublisher events) {
         this.users = users;
         this.events = events;
+    }
+
+    /**
+     * The account of a logged-in caller.
+     *
+     * @throws dev.jeeklee.loft.shared.exception.NotFoundException {@code IDN-005} for an unknown user
+     */
+    @Transactional(readOnly = true)
+    public User get(UserId userId) {
+        return users.findById(userId).orElseThrow(() -> ExceptionCreator.create(IdentityErrorCode.USER_NOT_FOUND));
     }
 
     /**
