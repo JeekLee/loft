@@ -2,7 +2,8 @@
 # Deploy main to production (https://loft.jeeklee.com) on the OCI VM `prod-app-01`. ADR-0008, M7.
 #   corepack pnpm run deploy                    deploy main (from the main checkout, on a clean `main`)
 #   bash infra/scripts/deploy.sh --rollback SHA  run an earlier deployed tag again (no build, no ship)
-#   bash infra/scripts/deploy.sh --status        read-only: what runs, markers, rollback tags, last backup
+#   bash infra/scripts/deploy.sh --status        read-only: configured/running tags, markers, rollback tags, last
+#                                                backup, LiveKit certificate expiry
 #
 # Deploy: checks the checkout and infra/.env.prod -> git pull --ff-only -> builds loft-server:<sha> and
 # loft-web:<sha> here (aarch64, same as the VM) -> ships them with `docker save | zstd | ssh … docker load` ->
@@ -47,7 +48,7 @@ case "${1:-}" in
   "") ;;
   --rollback) mode=rollback; rollback_tag="${2:-}"; [ -n "$rollback_tag" ] || die "--rollback needs a SHA" ;;
   --status) mode=status ;;
-  -h | --help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h | --help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) die "unknown argument: $1 (see --help)" ;;
 esac
 
@@ -107,21 +108,30 @@ tunnel_banner() {
   echo "deploy: ==========================================================================" >&2
 }
 
-# up -d with the marker profiles, then stop services of the profiles whose marker is absent (R10).
+# Stops services of the profiles whose marker is absent (R10), then up -d with the marker profiles. The stop runs
+# first so a failed `up` cannot skip it, and every remote answer is checked: an ssh or compose failure stops the
+# deploy instead of reading as "nothing to stop" (fail closed, the stop half of R2).
 up_stack() {
-  note "starting on $host: docker compose -p loft ${profiles[*]} up -d --no-build"
-  remote "$compose ${profiles[*]} up -d --no-build --remove-orphans"
-  local p base only svc
-  base="$(remote "$compose config --services" | sort)"
+  local p base all only svc ids
+  base="$(remote "$compose config --services")" || die "cannot list compose services on $host; stopping before up"
+  base="$(sort <<<"$base")"
   for p in "${absent_profiles[@]}"; do
-    only="$(comm -13 <(echo "$base") <(remote "$compose --profile $p config --services" | sort))"
+    all="$(remote "$compose --profile $p config --services")" \
+      || die "cannot list services of profile '$p' on $host; stopping before up"
+    only="$(comm -13 <(echo "$base") <(sort <<<"$all"))"
     for svc in $only; do
-      if [ -n "$(remote "$compose --profile $p ps -q $svc")" ]; then
-        remote "$compose --profile $p rm -sf $svc"
+      ids="$(remote "$compose --profile $p ps -q $svc")" \
+        || die "cannot check whether $svc runs on $host (profile '$p' has no marker); stopping before up"
+      if [ -n "$ids" ]; then
+        remote "$compose --profile $p rm -sf $svc" \
+          || die "cannot stop $svc on $host although profile '$p' has no marker ($remote_dir/state/${profile_marker[$p]})"
         note "stopped $svc: profile '$p' has no marker ($remote_dir/state/${profile_marker[$p]})"
       fi
     done
   done
+  note "starting on $host: docker compose -p loft ${profiles[*]} up -d --no-build"
+  remote "$compose ${profiles[*]} up -d --no-build --remove-orphans" \
+    || die "compose up failed on $host (see above); markers: ${profiles[*]:-none} (absent: ${absent_profiles[*]:-none})"
   [ "$armed" = 1 ] || tunnel_banner
 }
 
@@ -195,8 +205,21 @@ if [ "$mode" = status ]; then
   remote bash -s <<EOF
 set -uo pipefail
 echo "== $host:$remote_dir"
-echo "running tag: \$(sed -n 's/^LOFT_IMAGE_TAG=//p' $remote_dir/.env.prod 2>/dev/null)"
-echo "rollback tags (oldest first): \$(tr '\n' ' ' <$remote_dir/state/deployed-tags 2>/dev/null)"
+# configured = what the VM env names (a failed rollback leaves its target here); running = the images the server
+# and web containers were actually created from.
+echo "configured tag: \$(sed -n 's/^LOFT_IMAGE_TAG=//p' $remote_dir/.env.prod 2>/dev/null | tail -n 1)"
+running=""
+for svc in server web; do
+  id="\$($compose ps -q \$svc 2>/dev/null | head -n 1)"
+  img="\$( [ -z "\$id" ] || docker inspect -f '{{.Config.Image}}' "\$id" 2>/dev/null)"
+  running="\$running \$svc=\${img:-none}"
+done
+echo "running:\$running"
+tags=""
+for t in \$(tail -n $keep_tags $remote_dir/state/deployed-tags 2>/dev/null); do
+  docker image inspect "loft-server:\$t" "loft-web:\$t" >/dev/null 2>&1 && tags="\$tags \$t"
+done
+echo "rollback tags (oldest first, images present):\${tags:- none}"
 for m in tunnel-armed livekit-enabled; do
   if [ -e $remote_dir/state/\$m ]; then echo "marker \$m: SET"; else echo "marker \$m: absent"; fi
 done
@@ -212,6 +235,14 @@ docker run --rm ghcr.io/oracle/oci-cli:20261021@sha256:36e59064541e0caefc5ede31f
   --bucket-name loft-backups-prod --prefix postgres/loft- --all --fields name,size \
   --query 'data[].[name, size]' --output table 2>&1 | tail -n 5
 EOF
+  # LiveKit certificates (Caddy renews them through ACME HTTP-01 on :80, which must stay open). Checked from this
+  # host through public DNS, like a client.
+  echo "== LiveKit TLS certificates"
+  for name in lk.loft.jeeklee.com turn.loft.jeeklee.com; do
+    end="$(timeout 15 openssl s_client -connect "$name:443" -servername "$name" </dev/null 2>/dev/null \
+      | openssl x509 -noout -enddate 2>/dev/null | sed 's/^notAfter=//')" || true
+    echo "$name notAfter: ${end:-unknown (no certificate read)}"
+  done
   exit 0
 fi
 
@@ -388,7 +419,8 @@ report
 remote bash -s <<EOF
 set -euo pipefail
 history=$remote_dir/state/deployed-tags
-{ grep -vx "$commit" "\$history" 2>/dev/null || true; echo "$commit"; } >"\$history.tmp" && mv -f "\$history.tmp" "\$history"
+{ grep -vx "$commit" "\$history" 2>/dev/null || true; echo "$commit"; } | tail -n $keep_tags >"\$history.tmp" \\
+  && mv -f "\$history.tmp" "\$history"
 keep="\$(tail -n $keep_tags "\$history")"
 for ref in \$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^loft-(server|web):' || true); do
   grep -qx "\${ref#*:}" <<<"\$keep" && continue
