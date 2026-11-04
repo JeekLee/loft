@@ -168,6 +168,24 @@ describe("web lint boundaries", () => {
     expect(ids).not.toContain("no-restricted-imports");
   });
 
+  it.each([
+    ["src/app/x.ts", 'import { http } from "msw";\nexport const h = http;\n'],
+    ["src/widgets/world-map/ui/Map.ts", 'import { setupServer } from "msw/node";\nexport const s = setupServer;\n'],
+    ["src/pages/home/ui/H.tsx", 'import { mockViewers } from "@/shared/api/mocks";\nexport const m = mockViewers;\n'],
+  ])("forbids msw and the mocks in app code (%s)", async (file, code) => {
+    const ids = await ruleIdsFor(file, code);
+    expect(ids).toContain("no-restricted-imports");
+  });
+
+  it("allows msw in test files and still forbids phaser there", async () => {
+    expect(
+      await ruleIdsFor("src/app/x.test.ts", 'import { http } from "msw";\nexport const h = http;\n'),
+    ).not.toContain("no-restricted-imports");
+    expect(
+      await ruleIdsFor("src/app/x.test.ts", 'import Phaser from "phaser";\nexport const g = Phaser;\n'),
+    ).toContain("no-restricted-imports");
+  });
+
   it("passes every real source file", async () => {
     const results = await new ESLint({ cwd: webRoot }).lintFiles(["src"]);
     const errors = results.flatMap((r) =>
