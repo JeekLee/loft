@@ -23,8 +23,7 @@ class FeatureFlagDefaultsTest {
         "application-dev.yml, true",
         "application-e2e.yml, true"
     })
-    void studiosAreOnInProductionWithAnEnvEscapeHatchAndOnInDevAndE2e(String file, String expected)
-            throws IOException {
+    void studiosAreOnInProductionWithAnEnvEscapeHatchAndOnInDevAndE2e(String file, String expected) throws IOException {
         assertThat(property(file, "loft.features.studios")).isEqualTo(expected);
     }
 
