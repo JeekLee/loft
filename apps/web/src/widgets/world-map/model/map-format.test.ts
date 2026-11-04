@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+
+import { rgbOf, seatIdOf, webUrlOf } from "./map-format";
+import { loadMap } from "./map-source";
+
+describe("map format (Tiled .tmj + .tsj)", () => {
+  it("serves tileset images from the web public dir", () => {
+    expect(webUrlOf("../../apps/web/public/assets/art/tiles/interior.png")).toBe("/assets/art/tiles/interior.png");
+    expect(() => webUrlOf("../art/x.png")).toThrow();
+  });
+
+  it("reads light colors as #AARRGGBB", () => {
+    expect(rgbOf("#ffffa94d")).toBe(0xffa94d);
+  });
+
+  it("seat id is the Tiled object id (R25)", () => {
+    expect(seatIdOf({ id: 52 })).toBe("52");
+  });
+
+  it("loads hall-1f: size, tile layers, props by tileset name, seats, doors, elevator, lights", async () => {
+    const map = await loadMap("hall-1f");
+    expect([map.columns, map.rows, map.widthPx, map.heightPx]).toEqual([12, 7, 384, 224]);
+    expect(map.layers.map((l) => l.name)).toEqual(["floor", "walls"]);
+    for (const layer of map.layers) {
+      for (const gid of layer.gids) if (gid !== 0) expect(map.tiles.get(gid)).toBeDefined();
+    }
+
+    const counter = map.props.find((p) => p.name === "bar-counter")!;
+    expect(map.tiles.get(counter.gid)).toEqual({
+      kind: "image",
+      url: "/assets/art/props/lpbar/bar-counter.png",
+      width: 32,
+      height: 32,
+    });
+    // Tiled anchors tile objects bottom-left: (224, 128) bottom → top-left (224, 96).
+    expect(counter).toMatchObject({ x: 224, y: 96, bottom: 128, kind: "standing" });
+    expect(map.props.find((p) => p.name === "elevator")?.kind).toBe("wall");
+    expect(map.props.find((p) => p.name === "pendant-dome")?.kind).toBe("wall");
+
+    expect(map.seats).toHaveLength(12);
+    expect(map.seats[0]).toEqual({ id: "52", x: 240, y: 144, facing: "up", group: "bar" });
+    expect(map.doors.map((d) => d.target)).toEqual(["elevator", "public-studio:1", "public-studio:2"]);
+    expect(map.elevators).toEqual([{ x: 0, y: 32, width: 64, height: 64 }]);
+    expect(map.lights[1]).toEqual({ x: 312, y: 34, rgb: 0xffa94d, radius: 96, intensity: 0.7 });
+    expect(map.spawns).toHaveLength(1);
+  });
+
+  it("loads floor-template with its four studio doors", async () => {
+    const map = await loadMap("floor-template");
+    expect(map.doors.filter((d) => d.target.startsWith("studio:"))).toHaveLength(4);
+    expect(map.props.filter((p) => p.kind === "underlay").length).toBeGreaterThanOrEqual(0);
+  });
+
+  it("rejects an unknown map id", async () => {
+    await expect(loadMap("nope")).rejects.toThrow(/Unknown map/);
+  });
+});

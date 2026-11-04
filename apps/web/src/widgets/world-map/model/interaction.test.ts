@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  approachCells,
+  availableInteraction,
+  canInteract,
+  ELEVATOR_MARGIN_PX,
+  hitTarget,
+  SEAT_REACH_PX,
+} from "./interaction";
+import { loadMap } from "./map-source";
+import { createWalkModel } from "./walk";
+
+const hall = await loadMap("hall-1f");
+const floor2 = await loadMap("floor-template");
+const none = { occupied: new Set<string>(), seatedOn: null };
+
+describe("interaction proximity (server rules R25)", () => {
+  it("uses the server's reach: 48 px to a seat point, elevator area grown by 32 px", () => {
+    expect(SEAT_REACH_PX).toBe(48);
+    expect(ELEVATOR_MARGIN_PX).toBe(32);
+  });
+
+  it("offers the nearest free seat within reach", () => {
+    // Bar stool seat 52 at (240,144); standing in the cell below it at (240,176).
+    expect(availableInteraction(hall, { x: 240, y: 176 }, none)).toEqual({ kind: "seat", seatId: "52" });
+    expect(availableInteraction(hall, { x: 240, y: 176 + 40 }, none)).not.toEqual({ kind: "seat", seatId: "52" });
+  });
+
+  it("skips seats someone else sits on", () => {
+    const taken = { occupied: new Set(["52"]), seatedOn: null };
+    expect(availableInteraction(hall, { x: 240, y: 176 }, taken)).not.toEqual({ kind: "seat", seatId: "52" });
+  });
+
+  it("offers standing up while seated", () => {
+    expect(availableInteraction(hall, { x: 240, y: 144 }, { occupied: new Set(["52"]), seatedOn: "52" })).toEqual({
+      kind: "stand",
+    });
+  });
+
+  it("offers the elevator in front of it and a 'not yet' door at studio doors (hall public studios too)", () => {
+    expect(availableInteraction(hall, { x: 32, y: 112 }, none)).toEqual({ kind: "elevator" });
+    expect(availableInteraction(hall, { x: 80, y: 112 }, none)).toEqual({ kind: "door", target: "public-studio:1" });
+    expect(availableInteraction(floor2, { x: 208, y: 112 }, none)).toEqual({ kind: "door", target: "studio:2" });
+    expect(availableInteraction(hall, { x: 144, y: 112 }, none)).toBeNull();
+  });
+
+  it("hit-tests clicks on seats, the elevator and doors (sprite area included)", () => {
+    expect(hitTarget(hall, { x: 238, y: 150 })).toEqual({ kind: "seat", seatId: "52" });
+    expect(hitTarget(hall, { x: 30, y: 60 })).toEqual({ kind: "elevator" });
+    expect(hitTarget(hall, { x: 80, y: 80 })).toEqual({ kind: "door", target: "public-studio:1" });
+    expect(hitTarget(hall, { x: 144, y: 112 })).toBeNull();
+  });
+
+  it("walks to an approach cell from which the target is in reach", () => {
+    const walk = createWalkModel(hall);
+    for (const target of [
+      { kind: "seat", seatId: "52" } as const,
+      { kind: "elevator" } as const,
+      { kind: "door", target: "public-studio:2" } as const,
+    ]) {
+      const cells = approachCells(hall, walk, target);
+      expect(cells.length, JSON.stringify(target)).toBeGreaterThan(0);
+      for (const c of cells) {
+        expect(walk.isBlocked(c.cx, c.cy)).toBe(false);
+        expect(canInteract(hall, walk.centreOf(c.cx, c.cy), target, none)).toBe(true);
+      }
+    }
+  });
+});

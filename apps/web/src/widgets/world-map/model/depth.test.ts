@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+
+import { avatarDepth, DEPTH, propDepth, seatedDepth } from "./depth";
+import type { MapProp } from "./map-format";
+import { loadMap } from "./map-source";
+
+const prop = (over: Partial<MapProp>): MapProp => ({
+  id: 1,
+  name: "p",
+  gid: 1,
+  x: 0,
+  y: 96,
+  width: 32,
+  height: 32,
+  bottom: 128,
+  kind: "standing",
+  ...over,
+});
+
+describe("depth (y sort by the feet line)", () => {
+  it("draws an avatar behind a prop whose foot line is lower, in front when its feet are lower", () => {
+    const counter = prop({ bottom: 128 });
+    expect(avatarDepth(127)).toBeLessThan(propDepth(counter));
+    expect(avatarDepth(129)).toBeGreaterThan(propDepth(counter));
+  });
+
+  it("orders avatars among themselves by feet y", () => {
+    expect(avatarDepth(100)).toBeLessThan(avatarDepth(101));
+  });
+
+  it("keeps rugs under and wall/ceiling pieces behind every avatar, lights and labels above", () => {
+    expect(propDepth(prop({ kind: "underlay", bottom: 999 }))).toBeLessThan(avatarDepth(0));
+    expect(propDepth(prop({ kind: "wall", bottom: 999 }))).toBeLessThan(avatarDepth(0));
+    expect(DEPTH.night).toBeGreaterThan(avatarDepth(10_000));
+    expect(DEPTH.light).toBeGreaterThan(DEPTH.night);
+    expect(DEPTH.labels).toBeGreaterThan(DEPTH.light);
+  });
+
+  it("draws a seated avatar just above its seat prop (hall-1f stools and booth)", async () => {
+    const map = await loadMap("hall-1f");
+    for (const seat of map.seats) {
+      const depth = seatedDepth(map, seat);
+      const under = map.props.find(
+        (p) => p.kind === "standing" && seat.x >= p.x && seat.x < p.x + p.width && seat.y >= p.y && seat.y < p.bottom,
+      );
+      if (under) {
+        expect(depth).toBeGreaterThan(propDepth(under));
+        expect(depth).toBeLessThan(propDepth(under) + 1);
+      }
+    }
+    // A seat with no prop under it: just above its cell's foot line.
+    expect(seatedDepth({ ...map, props: [] }, { id: "x", x: 40, y: 40, facing: "down", group: null })).toBe(
+      avatarDepth(64) + 0.5,
+    );
+  });
+});
