@@ -1,0 +1,41 @@
+import type { PlaybackMedia } from "./types";
+
+/**
+ * What a player reports:
+ * - `playing`: sound is coming out (also after an unlock);
+ * - `blocked`: the browser's autoplay policy holds it until a user gesture (소리 켜기);
+ * - `unplayable`: the source failed for good (YouTube 2/5/100/101/150, a broken mp3). No client-side skip: the
+ *   server timeline goes on and the next state brings the next song.
+ */
+export type PlayerEvent = "playing" | "blocked" | "unplayable";
+
+/**
+ * One kind of player (YouTube IFrame, `<audio>` into the shared AudioContext). The session drives it; it never
+ * decides what to play or when.
+ */
+export type TrackPlayer = {
+  /** Prepares `src` (video id, media URL) paused at `startMs`; replaces whatever was loaded. */
+  load(src: string, startMs: number): void;
+  /** Starts (or resumes) playback. Must be callable inside a user gesture (the 소리 켜기 click). */
+  play(): void;
+  seek(ms: number): void;
+  /** Current position in ms while playing, else `null`. */
+  positionMs(): number | null;
+  /** 0..1. */
+  setVolume(value: number): void;
+  /** Stops and unloads. */
+  stop(): void;
+  onEvent(listener: (event: PlayerEvent) => void): () => void;
+  dispose(): void;
+};
+
+/** The YouTube player also renders into an element the now-playing panel (P8) provides. */
+export type VideoPlayer = TrackPlayer & {
+  /** The container to render the (visible, ≥ 200 px high) player in; `null` when the panel unmounts. */
+  mount(element: HTMLElement | null): void;
+};
+
+/** The mp3 player exposes its analyser for the bar visualiser (P8); `null` before first use. */
+export type AudioTrackPlayer = TrackPlayer & { analyser(): AnalyserNode | null };
+
+export type FetchMedia = (itemId: string) => Promise<PlaybackMedia>;

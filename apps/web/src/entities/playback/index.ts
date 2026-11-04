@@ -1,0 +1,35 @@
+// M5 P7: the web playback engine. An entity, not a feature: P8's now-playing panel and queue (widgets) and P9's hall
+// bar read it. The players themselves (YouTube IFrame, <audio>) are adapters in `features/playback-player`, wired by
+// the composition root.
+export { fetchPlaybackMedia, type PlaybackMediaDto, toPlaybackMedia } from "./api/playback-media";
+export { channelOf, HALL_CHANNEL, studioChannel } from "./model/channel";
+export {
+  createPlaybackSession,
+  ENDED_REQUEST_AFTER_MS,
+  MEDIA_REFRESH_BEFORE_MS,
+  type PlaybackDebugView,
+  type PlaybackSession,
+  type PlaybackSessionOptions,
+  type PlaybackStoreState,
+  type PlaybackUnlock,
+  type PlayerStatus,
+} from "./model/playback-session";
+export type { AudioTrackPlayer, FetchMedia, PlayerEvent, TrackPlayer, VideoPlayer } from "./model/ports";
+export { DEFAULT_HALL_VOLUME, DEFAULT_STUDIO_VOLUME, type KeyValueStorage } from "./model/preferences";
+export {
+  type ChannelId,
+  type LyricsKind,
+  type NowPlaying,
+  type PlaybackItem,
+  type PlaybackMedia,
+  type PlaybackSource,
+  type PlaybackState,
+  toPlaybackItem,
+  toPlaybackState,
+  WireLyricsKind,
+  type WireNowPlaying,
+  type WirePlaybackItem,
+  WirePlaybackSource,
+  type WirePlaybackState,
+} from "./model/types";
+export { PlaybackProvider, usePlayback, usePlaybackState } from "./ui/playback-context";

@@ -1,0 +1,339 @@
+import { createStore, type StoreApi } from "zustand/vanilla";
+
+import { createDriftCorrector, expectedPositionMs } from "@/shared/lib/playback";
+import { recordClientEvent } from "@/shared/lib/telemetry";
+
+import { HALL_CHANNEL } from "./channel";
+import type { AudioTrackPlayer, FetchMedia, PlayerEvent, TrackPlayer, VideoPlayer } from "./ports";
+import { createPlaybackPreferences, type KeyValueStorage } from "./preferences";
+import type { ChannelId, NowPlaying, PlaybackState } from "./types";
+
+/** Ruling R3: a song that ended here with no new state within this long makes the client ask (`RequestPlayback`). */
+export const ENDED_REQUEST_AFTER_MS = 3000;
+/** Plan P7: a media URL is refreshed this long before it expires. */
+export const MEDIA_REFRESH_BEFORE_MS = 60_000;
+
+/**
+ * - `idle`: nothing to play here (no channel, empty queue, the song is over);
+ * - `waiting`: loaded, the song starts for this listener in the future (the 1.5 s lead);
+ * - `loading`: asked the player to play (media URL, buffering);
+ * - `playing`, `blocked` (autoplay policy, 소리 켜기), `unplayable` (see `PlayerEvent`).
+ */
+export type PlayerStatus = "idle" | "waiting" | "loading" | "playing" | "blocked" | "unplayable";
+
+export type PlaybackStoreState = {
+  /** The channel of where I am (`studio:<id>`, `hall`), `null` elsewhere. */
+  channelId: ChannelId | null;
+  /** The latest state of that channel, `null` until the server sends one. */
+  state: PlaybackState | null;
+  player: PlayerStatus;
+  /** Studio volume 0..1 (plan default 0.8), this browser only. */
+  volume: number;
+  /** Hall volume 0..1 (ruling R11 default 0.3) and mute, this browser only. */
+  hallVolume: number;
+  hallMuted: boolean;
+};
+
+export type PlaybackUnlock = { report(source: string, resume: () => void): void; clear(source: string): void };
+
+export type PlaybackSessionOptions = {
+  now: () => number;
+  /** `serverClock − clientClock` (ms), `null` before the first Pong. */
+  clockOffset: () => number | null;
+  /** Sends `RequestPlayback` (ruling R3). */
+  requestPlayback: () => void;
+  fetchMedia: FetchMedia;
+  video: VideoPlayer;
+  audio: AudioTrackPlayer;
+  /** The shared 소리 켜기 state (`shared/lib/audio`). */
+  unlock: PlaybackUnlock;
+  storage: KeyValueStorage | null;
+};
+
+export type PlaybackDebugView = {
+  /** The player's own position (ms), `null` when not playing. */
+  positionMs(): number | null;
+  channelId(): string | null;
+  itemId(): string | null;
+};
+
+export type PlaybackSession = {
+  store: StoreApi<PlaybackStoreState>;
+  /** Where I am now (from the world: `channelOf`). */
+  setChannel(channelId: ChannelId | null): void;
+  /** A `PlaybackState` for my channel (older or equal versions and other channels are dropped). */
+  receive(state: PlaybackState): void;
+  /** The world (re)join finished: ask for the current state (ruling R3). */
+  worldJoined(): void;
+  /** Tab visibility: visible again = ask for the state and measure drift at once (ruling R7). */
+  visibilityChanged(visible: boolean): void;
+  /** The now-playing panel's container for the YouTube player (P8). */
+  mountVideo(element: HTMLElement | null): void;
+  /** The mp3 analyser for the visualiser (P8). */
+  analyser(): AnalyserNode | null;
+  setVolume(value: number): void;
+  setHallVolume(value: number): void;
+  setHallMuted(muted: boolean): void;
+  debugView(): PlaybackDebugView;
+  dispose(): void;
+};
+
+const UNLOCK_SOURCE = "playback";
+const keyOf = (np: NowPlaying) => `${np.item.itemId}@${np.startedAtServerMs}`;
+
+/**
+ * The web playback engine (plan P7): plays the current channel's song at `serverNow − startedAt − D` on the YouTube
+ * or the mp3 player, keeps it there (drift correction), and never decides what plays — the server's timeline does.
+ * A song reloads when its `(itemId, startedAt)` changes (a playlist plays the same item again with a new start), not
+ * when only the queue changed. Unplayable songs are shown and waited out; the next state brings the next song.
+ */
+export function createPlaybackSession(options: PlaybackSessionOptions): PlaybackSession {
+  const { now, clockOffset, requestPlayback, fetchMedia, video, audio, unlock } = options;
+  const prefs = createPlaybackPreferences(options.storage);
+  const store = createStore<PlaybackStoreState>()(() => ({
+    channelId: null,
+    state: null,
+    player: "idle",
+    volume: prefs.volume(),
+    hallVolume: prefs.hallVolume(),
+    hallMuted: prefs.hallMuted(),
+  }));
+  const { getState, setState } = store;
+
+  /** Highest version seen per channel (kept while away: a late, older state never wins). */
+  const versions = new Map<ChannelId, bigint>();
+  let active: TrackPlayer | null = null;
+  let activeKey: string | null = null;
+  /** Bumped whenever the loaded song changes: late async results (media URLs) for an older song are ignored. */
+  let generation = 0;
+  let startTimer: ReturnType<typeof setTimeout> | null = null;
+  let endTimer: ReturnType<typeof setTimeout> | null = null;
+  let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const nowPlaying = () => getState().state?.nowPlaying ?? null;
+  const expected = (np: NowPlaying) => expectedPositionMs(np, now(), clockOffset());
+  const setPlayer = (player: PlayerStatus) => setState({ player });
+
+  const clearTimer = (timer: ReturnType<typeof setTimeout> | null) => {
+    if (timer !== null) clearTimeout(timer);
+  };
+  const stopActive = () => {
+    clearTimer(startTimer);
+    clearTimer(endTimer);
+    clearTimer(refreshTimer);
+    startTimer = endTimer = refreshTimer = null;
+    generation += 1;
+    active?.stop();
+    active = null;
+    activeKey = null;
+    unlock.clear(UNLOCK_SOURCE);
+  };
+
+  const applyVolume = () => {
+    const s = getState();
+    const value = s.channelId === HALL_CHANNEL ? (s.hallMuted ? 0 : s.hallVolume) : s.volume;
+    video.setVolume(value);
+    audio.setVolume(value);
+  };
+
+  const corrector = createDriftCorrector({
+    now,
+    expectedMs: () => {
+      const np = nowPlaying();
+      if (np === null || active === null || getState().player !== "playing") return null;
+      const position = expected(np);
+      return position < 0 || position >= np.item.durationMs ? null : position;
+    },
+    actualMs: () => active?.positionMs() ?? null,
+    seek: (ms) => active?.seek(ms),
+    onCorrected: (errorMs) => recordClientEvent("playback_drift_corrected", { errorMs, channelId: getState().channelId }),
+  });
+
+  /** Loads `src` on `player` at the expected position; before the start, cues at 0 and plays on time. */
+  const begin = (player: TrackPlayer, src: string, np: NowPlaying) => {
+    active = player;
+    const position = expected(np);
+    corrector.noteSeek();
+    if (position < 0) {
+      player.load(src, 0);
+      setPlayer("waiting");
+      startTimer = setTimeout(() => {
+        startTimer = null;
+        player.play();
+        setPlayer("loading");
+      }, -position);
+      return;
+    }
+    player.load(src, position);
+    player.play();
+    setPlayer("loading");
+  };
+
+  const scheduleRefresh = (np: NowPlaying, expiresAt: number, mine: number) => {
+    const delay = Math.max(0, expiresAt - MEDIA_REFRESH_BEFORE_MS - now());
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      if (mine !== generation) return;
+      if (expected(np) >= np.item.durationMs) return;
+      fetchMedia(np.item.itemId).then(
+        (media) => {
+          if (mine !== generation) return;
+          const position = Math.max(0, expected(np));
+          corrector.noteSeek();
+          audio.load(media.audioUrl, position);
+          if (getState().player !== "waiting") audio.play();
+          scheduleRefresh(np, media.expiresAt, mine);
+        },
+        (error: unknown) => recordClientEvent("playback_media_refresh_failed", { reason: String(error) }),
+      );
+    }, delay);
+  };
+
+  const startItem = (np: NowPlaying) => {
+    stopActive();
+    activeKey = keyOf(np);
+    const mine = generation;
+    const position = expected(np);
+    // Ruling R3: when the song is over here and no new state came within 3 s, ask.
+    endTimer = setTimeout(
+      () => {
+        endTimer = null;
+        if (mine === generation && getState().channelId !== null) requestPlayback();
+      },
+      Math.max(0, np.item.durationMs - position) + ENDED_REQUEST_AFTER_MS,
+    );
+    if (position >= np.item.durationMs) {
+      setPlayer("idle");
+      return;
+    }
+    if (np.item.source === "YOUTUBE") {
+      if (getState().channelId === HALL_CHANNEL) {
+        // Ruling R11: the hall has no visible player, so it plays uploads only.
+        setPlayer("unplayable");
+        return;
+      }
+      begin(video, np.item.sourceRef, np);
+      return;
+    }
+    setPlayer("loading");
+    fetchMedia(np.item.itemId).then(
+      (media) => {
+        if (mine !== generation) return;
+        begin(audio, media.audioUrl, np);
+        scheduleRefresh(np, media.expiresAt, mine);
+      },
+      (error: unknown) => {
+        if (mine !== generation) return;
+        recordClientEvent("playback_media_failed", { itemId: np.item.itemId, reason: String(error) });
+        setPlayer("unplayable");
+      },
+    );
+  };
+
+  const apply = () => {
+    const np = nowPlaying();
+    if (np === null) {
+      stopActive();
+      setPlayer("idle");
+      return;
+    }
+    if (keyOf(np) === activeKey) return;
+    startItem(np);
+  };
+
+  /** Inside the 소리 켜기 click: jump to where everyone is and play (YouTube `playVideo`, `<audio>.play()`). */
+  const resumeInGesture = () => {
+    const np = nowPlaying();
+    if (active === null || np === null) return;
+    const position = expected(np);
+    if (position >= 0) active.seek(position);
+    active.play();
+    corrector.noteSeek();
+  };
+
+  const onPlayerEvent = (player: TrackPlayer) => (event: PlayerEvent) => {
+    if (player !== active) return;
+    switch (event) {
+      case "playing":
+        unlock.clear(UNLOCK_SOURCE);
+        setPlayer("playing");
+        return;
+      case "blocked":
+        setPlayer("blocked");
+        unlock.report(UNLOCK_SOURCE, resumeInGesture);
+        recordClientEvent("playback_autoplay_blocked", { channelId: getState().channelId });
+        return;
+      case "unplayable":
+        unlock.clear(UNLOCK_SOURCE);
+        setPlayer("unplayable");
+        recordClientEvent("playback_unplayable", { itemId: nowPlaying()?.item.itemId });
+        return;
+    }
+  };
+  const offVideo = video.onEvent(onPlayerEvent(video));
+  const offAudio = audio.onEvent(onPlayerEvent(audio));
+  corrector.start();
+
+  return {
+    store,
+    setChannel(channelId) {
+      if (channelId === getState().channelId) return;
+      stopActive();
+      setState({ channelId, state: null, player: "idle" });
+      applyVolume();
+    },
+    receive(state) {
+      const channelId = getState().channelId;
+      if (state.channelId !== channelId) {
+        recordClientEvent("playback_state_out_of_scope", { channelId: state.channelId, current: channelId });
+        return;
+      }
+      const last = versions.get(channelId);
+      if (last !== undefined && state.version <= last) {
+        recordClientEvent("playback_state_stale", { channelId, version: String(state.version), last: String(last) });
+        return;
+      }
+      versions.set(channelId, state.version);
+      setState({ state });
+      apply();
+    },
+    worldJoined() {
+      if (getState().channelId !== null) requestPlayback();
+    },
+    visibilityChanged(visible) {
+      if (!visible) return;
+      if (getState().channelId !== null) requestPlayback();
+      corrector.checkNow();
+    },
+    mountVideo: (element) => video.mount(element),
+    analyser: () => audio.analyser(),
+    setVolume(value) {
+      prefs.setVolume(value);
+      setState({ volume: Math.min(1, Math.max(0, value)) });
+      applyVolume();
+    },
+    setHallVolume(value) {
+      prefs.setHallVolume(value);
+      setState({ hallVolume: Math.min(1, Math.max(0, value)) });
+      applyVolume();
+    },
+    setHallMuted(muted) {
+      prefs.setHallMuted(muted);
+      setState({ hallMuted: muted });
+      applyVolume();
+    },
+    debugView: () => ({
+      positionMs: () => active?.positionMs() ?? null,
+      channelId: () => getState().channelId,
+      itemId: () => nowPlaying()?.item.itemId ?? null,
+    }),
+    dispose() {
+      stopActive();
+      corrector.stop();
+      offVideo();
+      offAudio();
+      video.dispose();
+      audio.dispose();
+    },
+  };
+}
