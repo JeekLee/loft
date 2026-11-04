@@ -1,5 +1,6 @@
 """Seats: bar stool, café chairs, booth and leather sofas, corridor bench,
-studio desk chair. Seats never collide: an avatar walks onto one and sits."""
+studio desk chair. Seats collide like any furniture (ruling R18): sitting is an
+interaction from a 4-adjacent walkable tile, the map `seat` object sits on it."""
 
 from __future__ import annotations
 
@@ -82,12 +83,12 @@ def desk_chair() -> Canvas:
     return place(d, 32, 32)
 
 
-BAR_STOOL = Prop("bar-stool", bar_stool, collides=False, seat_facing="up")
-CAFE_CHAIR_RIGHT = Prop("cafe-chair-facing-right", cafe_chair, collides=False, seat_facing="right")
+BAR_STOOL = Prop("bar-stool", bar_stool, collides=True, seat_facing="up")
+CAFE_CHAIR_RIGHT = Prop("cafe-chair-facing-right", cafe_chair, collides=True, seat_facing="right")
 CAFE_CHAIR_LEFT = Prop(
-    "cafe-chair-facing-left", lambda: cafe_chair().flipped(), collides=False, seat_facing="left"
+    "cafe-chair-facing-left", lambda: cafe_chair().flipped(), collides=True, seat_facing="left"
 )
-BOOTH_SOFA = Prop("booth-sofa", booth_sofa, collides=False, seat_facing="down")
-CORRIDOR_BENCH = Prop("corridor-bench", corridor_bench, collides=False, seat_facing="down")
-LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=False, seat_facing="down")
-DESK_CHAIR = Prop("desk-chair", desk_chair, collides=False, seat_facing="up")
+BOOTH_SOFA = Prop("booth-sofa", booth_sofa, collides=True, seat_facing="down")
+CORRIDOR_BENCH = Prop("corridor-bench", corridor_bench, collides=True, seat_facing="down")
+LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="down")
+DESK_CHAIR = Prop("desk-chair", desk_chair, collides=True, seat_facing="up")

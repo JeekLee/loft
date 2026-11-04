@@ -3,6 +3,8 @@ air conditioner, bass trap."""
 
 from __future__ import annotations
 
+import functools
+
 from ..grid import Canvas
 from .base import Prop, part, place
 
@@ -30,7 +32,10 @@ def coffee_machine() -> Canvas:
     return place(d, 32, 32)
 
 
+@functools.cache
 def potted_plant() -> Canvas:
+    """Shared by the LP bar and studio tilesets; cached, so drawn once per
+    process (treat the returned canvas as read-only)."""
     c = part(32, 32)
     c.rect(11, 23, 20, 30, "POT_1", cut=1)
     c.rect(11, 23, 20, 24, "POT_2")
@@ -71,8 +76,10 @@ def bass_trap() -> Canvas:
     return place(d, 32, 64)
 
 
-PIG = Prop("pig", pig, collides=False, wall_mounted=True)
-COFFEE_MACHINE = Prop("coffee-machine", coffee_machine, collides=False, wall_mounted=True)
+PIG = Prop("pig", pig, collides=False, kind="wall-decor", wall_mounted=True)
+COFFEE_MACHINE = Prop(
+    "coffee-machine", coffee_machine, collides=False, kind="wall-decor", wall_mounted=True
+)
 POTTED_PLANT = Prop("potted-plant", potted_plant, collides=True)
 WIRE_BASKET = Prop("wire-basket", wire_basket, collides=True)
 AIR_CONDITIONER = Prop(

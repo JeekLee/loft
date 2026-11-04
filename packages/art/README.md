@@ -64,9 +64,16 @@ No other file changes. Run `uv run loft-art build` and commit the outputs.
 id order (append only) and write `props/{lpbar,studio}/<name>.png` plus
 `maps/tilesets/{lpbar,studio}.tsj`.
 
-- Floor props stand on the canvas bottom edge (Tiled bottom-left anchor);
-  ceiling pieces (pendants, rail light) hang from the canvas top row.
-- Seats (`seat`, `seatFacing`) never collide: an avatar walks onto them.
-- Rugs carry `underlay: true` (every prop has the bool): draw under avatars.
+- Floor props stand on the canvas bottom edge (Tiled bottom-left anchor).
+- Ceiling pieces (pendants, rail light) carry `ceiling: true` and hang from the
+  canvas top row: the object's top edge is the ceiling line (object bottom =
+  ceiling y + sprite height). They are wall-mounted (behind avatars, not
+  y-sorted), so place them over wall areas only, never over walkable floor.
+- Seats (`seat`, `seatFacing`) collide like any furniture (ruling R18): the
+  map's `seat` object sits on the collision tile, next to a walkable tile, and
+  sitting is an interaction.
+- Rugs carry `underlay: true`: draw under avatars. Every prop has both bools.
+- `pig` stands on `coffee-machine` (both wall-decor): same x, pig object
+  bottom 19 px above the machine's object bottom.
 - No glow is drawn; lamps are bodies only (`light` map objects add the glow).
 - The studio tileset reuses `props/lpbar/potted-plant.png`.

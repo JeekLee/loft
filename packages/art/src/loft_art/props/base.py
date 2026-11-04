@@ -5,7 +5,11 @@ Conventions (tileset contract, M2a global constraints):
 - Floor props stand on the bottom edge (Tiled anchors tile objects
   bottom-left): the drawing ends one row above the bottom, the generated
   outline takes the last row.
-- Ceiling pieces (pendants, rail light) hang from the canvas top row.
+- Ceiling pieces (pendants, rail light; ``ceiling: true``) hang from the
+  canvas top row: the object's top edge is the ceiling line, i.e. place the
+  object bottom at ceiling y + sprite height. They are wall-mounted (drawn
+  behind avatars, not y-sorted), so place them over wall areas only, never
+  over walkable floor.
 - No glow is ever drawn; light sources show only their body (the engine adds
   ``light`` objects).
 """
@@ -38,6 +42,7 @@ class Prop:
     seat_facing: str | None = None  # set => seat
     footprint_x: int | None = None
     underlay: bool = False  # rugs: drawn under avatars, never y-sorted above them
+    ceiling: bool = False  # hangs from the canvas top row; place over walls only
     image_set: str | None = None  # image lives in another set's dir (shared sprite)
 
 
@@ -93,7 +98,7 @@ def tileset_outputs(set_name: str, props: Sequence[Prop]) -> dict[str, bytes]:
                 wall_mounted=p.wall_mounted,
                 seat_facing=p.seat_facing,
                 footprint_x=p.footprint_x,
-                extra={"underlay": p.underlay},
+                extra={"ceiling": p.ceiling, "underlay": p.underlay},
             )
         )
     out[tsj] = tileset_bytes(collection_tileset(name=set_name, tsj_path=tsj, tiles=tiles))
