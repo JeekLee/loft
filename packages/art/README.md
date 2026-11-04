@@ -283,12 +283,15 @@ A loader asserts it derives the same cells, steps and object cells from the
   or the rect's centre).
 - `spawn`: arrival picks **any walkable cell** of the spawn object(s)
   (`spawnCells`); every one is walkable (validator).
-- `door`: a **trigger**: standing on one of its cells (`doorCells`) fires it.
+- `door`: an **interaction target**, never a walk-on trigger: standing on or
+  next to one of its cells (`doorCells`) shows the "E 또는 탭으로 열기" prompt,
+  and it opens only with `E`, a click/tap on the door, or the map's hint button.
   `elevator` opens the floor list, `exit` returns to where you came from,
   `studio:n` / `public-studio:n` enter that studio.
 - `elevator`, `board`, `nowPlaying`: **click/hover hotspots** over their
-  (blocked) sprites; never walk triggers. The elevator dialog is opened by the
-  `door` with target `elevator`, or by clicking the `elevator` hotspot.
+  (blocked) sprites; never walk triggers. The elevator dialog opens from the
+  `door` with target `elevator` (E, click/tap or the hint button), or by
+  clicking/tapping the `elevator` hotspot; walking onto it opens nothing.
 - `booth`: the **performer region** (where the performer stands in the booth).
 - `seat`: sit from a walkable 4-neighbour of its cell (see Avatar "Sitting").
 - `light`: engine glow; `floorLabel` / `nameplate`: where the engine draws the
