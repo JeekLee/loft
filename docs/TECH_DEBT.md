@@ -63,3 +63,12 @@
 - 내용: 맵 엔진 청크(`engine-*.js`)가 Phaser 3 전체 빌드라 약 1.2 MB(gzip 약 328 kB)다. 맵은 이미지·텍스트·도형·카메라·포인터 입력·로더만 쓰는데 물리, 사운드, 타일맵 파서, 파티클 등도 함께 들어간다. 메인 청크와 분리해 지연 로드하므로 로그인·설정 화면에는 영향이 없다.
 - 이유: M2 W7 범위에서는 동작과 측정(50 아바타 60fps)이 우선이었다. Phaser 3 는 ES 모듈 트리 셰이킹이 잘 되지 않아 줄이려면 사용자 정의 빌드(webpack `phaser/src` 진입점 또는 Phaser 4 의 모듈 빌드)가 필요하다.
 - 갚는 시점: 첫 맵 진입 시간이 문제가 되거나(느린 모바일 회선) Phaser 4 로 올릴 때. 쓰는 모듈만 담은 사용자 정의 빌드로 바꾸고 `mapStats()` 로 회귀를 확인한다.
+
+### TD-006: 월드 부하 스모크가 손으로만 돈다
+
+- 상태: Open
+- 영역: realtime
+- 위치: `infra/scripts/load-smoke.sh`, `apps/web/playwright.load.config.ts`, `apps/web/e2e/load/world-load.smoke.ts`, `docs/load-smoke.md`
+- 내용: 가짜 클라이언트 50명 스모크(틱 시간, PositionsBatch 지연, 교정·오류·seq 빈 번호)는 `corepack pnpm load:smoke` 로 손으로 돌린다. `pnpm test`, `e2e:live`, CI 어디에도 없다. 한 기계에서 클라이언트와 서버를 함께 돌리므로 네트워크 지연이 없고, 문턱(p95 < 250ms, 틱 p99 < 20ms)은 넉넉한 회귀 경보일 뿐이다.
+- 이유: 1분 이상 걸리고 Docker·jar 빌드가 필요해 merge 마다 돌리기 무겁다. CI 는 TD-002 로 꺼져 있다.
+- 갚는 시점: CI 를 다시 켤 때(TD-002) 야간 잡으로 넣고 결과 JSON(`LOFT_LOAD_REPORT`)을 남긴다. 또는 운영 서버에서 `loft.world.command` 를 관측하게 되면(현재 actuator 노출은 `dev` 만) 그 값으로 대신한다.
