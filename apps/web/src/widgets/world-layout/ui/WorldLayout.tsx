@@ -17,8 +17,8 @@ type WorldLayoutProps = {
 /**
  * The home shell (spec §8 B안, responsive-ready user decision): a grid of the map and a side panel from
  * `layout.breakpoint.panel` (900px) up. Below it the map takes the full width and the panel is a drawer
- * opened by a toggle (Escape or the close button closes it). No fixed px widths: columns and the drawer
- * width come from layout tokens.
+ * opened by a toggle (Escape or the close button closes it); a closed drawer stays mounted off-canvas (M5 ruling R30).
+ * No fixed px widths: columns and the drawer width come from layout tokens.
  */
 export function WorldLayout({ header, map, controls, overlay, panel }: WorldLayoutProps) {
   const { t } = useTranslation();
@@ -52,7 +52,7 @@ export function WorldLayout({ header, map, controls, overlay, panel }: WorldLayo
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2">{header}</header>
-      <div className={`relative min-h-0 flex-1 ${wide ? "grid grid-cols-world" : "flex flex-col"}`}>
+      <div className={`relative min-h-0 flex-1 ${wide ? "grid grid-cols-world" : "flex flex-col overflow-hidden"}`}>
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="relative min-h-0 flex-1">{map}</div>
           {overlay ? (
@@ -80,14 +80,21 @@ export function WorldLayout({ header, map, controls, overlay, panel }: WorldLayo
           <aside id={panelId} aria-label={t("world.panel.label")} className="min-h-0 border-l border-border bg-surface">
             {panel}
           </aside>
-        ) : drawerOpen ? (
+        ) : (
+          // Mounted while closed (M5 ruling R30): moved off-canvas, not unmounted or display:none, so what the panel
+          // holds keeps running — a studio's YouTube player needs a mounted, full-size container to play. Closed, it
+          // is `inert` and `aria-hidden`: no focus, no pointer, not read.
           <aside
             ref={drawerRef}
             id={panelId}
             tabIndex={-1}
             aria-label={t("world.panel.label")}
+            aria-hidden={drawerOpen ? undefined : true}
+            inert={!drawerOpen}
             onKeyDown={onDrawerKeyDown}
-            className="absolute inset-y-0 right-0 z-10 flex w-drawer flex-col border-l border-border bg-surface shadow-lg outline-none"
+            className={`absolute inset-y-0 right-0 z-10 flex w-drawer flex-col border-l border-border bg-surface shadow-lg outline-none transition-transform motion-reduce:transition-none ${
+              drawerOpen ? "" : "pointer-events-none translate-x-full"
+            }`}
           >
             <div className="flex justify-end border-b border-border p-1">
               <button
@@ -100,7 +107,7 @@ export function WorldLayout({ header, map, controls, overlay, panel }: WorldLayo
             </div>
             <div className="min-h-0 flex-1">{panel}</div>
           </aside>
-        ) : null}
+        )}
       </div>
     </div>
   );

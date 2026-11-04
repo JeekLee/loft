@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/shared/lib/i18n";
@@ -78,6 +78,37 @@ describe("WorldLayout", () => {
     fireEvent.click(button);
     fireEvent.click(screen.getByRole("button", { name: t("world.panel.close") }));
     expect(panel()).toBeNull();
+  });
+
+  it("below 900px the closed drawer stays mounted off-canvas (M5 ruling R30: a studio's YouTube player keeps playing)", () => {
+    stubViewport(false);
+    const mounts = vi.fn();
+    const unmounts = vi.fn();
+    function Probe() {
+      useEffect(() => {
+        mounts();
+        return unmounts;
+      }, []);
+      return <p>{names.people}</p>;
+    }
+    render(<WorldLayout header={slot(names.header)} map={slot(names.map)} controls={slot(names.controls)} panel={<Probe />} />);
+    expect(mounts).toHaveBeenCalledTimes(1);
+    // Closed: in the DOM, but hidden from assistive tech and unreachable by keyboard or pointer.
+    const drawer = screen.getByText(names.people).closest("aside")!;
+    expect(drawer.getAttribute("aria-hidden")).toBe("true");
+    expect(drawer.hasAttribute("inert")).toBe(true);
+    expect(drawer.className).toContain("translate-x-full");
+    expect(drawer.className).not.toMatch(/\b(hidden|invisible)\b/u);
+
+    fireEvent.click(toggle()!);
+    expect(panel()).toBe(drawer);
+    expect(drawer.hasAttribute("inert")).toBe(false);
+    expect(drawer.className).not.toContain("translate-x-full");
+    fireEvent.click(screen.getByRole("button", { name: t("world.panel.close") }));
+    expect(panel()).toBeNull();
+    expect(drawer.isConnected).toBe(true);
+    expect(mounts).toHaveBeenCalledTimes(1);
+    expect(unmounts).not.toHaveBeenCalled();
   });
 
   it("switches layout when the viewport crosses the breakpoint", () => {
