@@ -8,6 +8,7 @@ import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationResult;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
@@ -29,8 +30,7 @@ final class CurrentAdminAuthorizationManager implements AuthorizationManager<Req
     }
 
     @Override
-    @SuppressWarnings("deprecation") // check() is still the method AuthorizationFilter calls through authorize()
-    public AuthorizationDecision check(Supplier<Authentication> authentication, RequestAuthorizationContext context) {
+    public AuthorizationResult authorize(Supplier<Authentication> authentication, RequestAuthorizationContext context) {
         Authentication current = authentication.get();
         if (current == null || !current.isAuthenticated() || trustResolver.isAnonymous(current)) {
             return new AuthorizationDecision(false);
@@ -38,6 +38,16 @@ final class CurrentAdminAuthorizationManager implements AuthorizationManager<Req
         boolean sessionAdmin =
                 current.getAuthorities().stream().anyMatch(authority -> ROLE_ADMIN.equals(authority.getAuthority()));
         return new AuthorizationDecision(sessionAdmin && storedAdmin(current.getName()));
+    }
+
+    /**
+     * Still abstract in Spring Security 6 (deprecated in favour of {@link #authorize}); the filter calls
+     * {@link #authorize}. Delete with the move to Spring Security 7.
+     */
+    @Deprecated
+    @Override
+    public AuthorizationDecision check(Supplier<Authentication> authentication, RequestAuthorizationContext context) {
+        return (AuthorizationDecision) authorize(authentication, context);
     }
 
     private boolean storedAdmin(String principalName) {
