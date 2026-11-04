@@ -74,7 +74,8 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - 인프라 실패를 감쌀 때는 `ExceptionCreator.create(code, cause)` 로 원인을 남긴다.
 - REST 는 OpenAPI 인터페이스를 컨트롤러가 구현한다. 이 문서에서 TS 클라이언트를 생성한다. `[playground]`
 - 시간은 모두 주입한 `java.time.Clock` 으로 다룬다(`dev.jeeklee.loft.api.config.ClockConfig` 의 빈). `Instant.now()`, `LocalDateTime.now()`, `System.currentTimeMillis()` 를 직접 부르지 않는다. 테스트는 `Clock.fixed(...)` 를 주입한다. `[pfplay-platform]`
-- Actuator(헬스, 메트릭)를 처음부터 켠다. 노출: `health,info,metrics`. `[pfplay-platform: 없음]`
+- Actuator(헬스, 메트릭)를 처음부터 켠다. 노출은 기본(운영) `health` 만, `dev` 프로필(`application-dev.yml`, `pnpm dev:server` 가 `SPRING_PROFILES_ACTIVE=dev`)에서 `health,info,metrics`. `[pfplay-platform: 없음]` `[M0 final review minor 1]`
+- 설정 기본값은 운영에 안전한 쪽으로 둔다. 개발용 값(Vite 출처 `http://localhost:5173` 등)은 `dev` 프로필에만 둔다. 예: `loft.realtime.allowed-origins` 기본값은 비어 있다(같은 출처만). `[M0 final review I2]`
 
 ## 도구와 테스트
 

@@ -11,8 +11,9 @@ import org.springframework.web.socket.server.standard.ServletServerContainerFact
 
 /**
  * Registers the realtime endpoint at {@code /ws}. Frames are binary protobuf, at most 64 KB. Same-origin
- * handshakes are always accepted; {@code loft.realtime.allowed-origins} adds cross-origin ones (the
- * Vite dev server proxies with its own origin).
+ * handshakes are always accepted; {@code loft.realtime.allowed-origins} adds cross-origin ones. It is
+ * empty by default; the {@code dev} profile adds the Vite dev origin (the dev server proxies with its
+ * own origin) and production sets exactly the public origin.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSocket

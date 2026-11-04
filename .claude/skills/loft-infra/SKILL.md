@@ -16,7 +16,7 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
 - 로컬 실행 (루트에서):
   - `cp infra/.env.example infra/.env`
   - `pnpm dev:infra` (= `docker compose -f infra/compose.dev.yml --env-file infra/.env up -d`), 확인 `docker compose -f infra/compose.dev.yml ps`
-  - `pnpm dev` — 서버(`apps/server` 의 `./gradlew :api:bootRun`) + 웹(`pnpm --filter @loft/web dev`), 헬스 `curl -s localhost:8080/actuator/health`
+  - `pnpm dev` — 서버(`apps/server` 의 `SPRING_PROFILES_ACTIVE=dev ./gradlew :api:bootRun`, `dev` 프로필이 Vite WS 출처와 actuator `info,metrics` 를 연다) + 웹(`pnpm --filter @loft/web dev`), 헬스 `curl -s localhost:8080/actuator/health`
 - CI: `.github/workflows/ci.yml` — 잡 `server`(Temurin 21, `./gradlew build integrationTest`), `web`(Node 24 + pnpm 10, `pnpm install --frozen-lockfile`, protocol generate, `pnpm -r lint/typecheck/test/build`, e2e), `protocol`(`bufbuild/buf-action` lint + PR breaking 검사), `commitlint`.
   - **지금은 꺼져 있다**(M7 이후까지, 사용자 결정, `docs/TECH_DEBT.md` TD-002): 트리거 브랜치 필터가 존재하지 않는 `mainn`. 다시 켜려면 `pull_request`·`push` 의 `branches` 를 `main` 으로 되돌린다. 잡 정의는 현재 모듈 구조에 맞춰 유지한다.
 
