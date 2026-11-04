@@ -62,4 +62,12 @@ describe("clientEnv", () => {
     vi.stubEnv("DEV", false);
     expect(clientEnv.isDev).toBe(false);
   });
+
+  it("exposes the Vitest mode as isTest", () => {
+    vi.stubEnv("MODE", "test");
+    expect(clientEnv.isTest).toBe(true);
+
+    vi.stubEnv("MODE", "development");
+    expect(clientEnv.isTest).toBe(false);
+  });
 });

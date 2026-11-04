@@ -3,6 +3,8 @@ export interface ClientEnv {
   readonly wsUrl: string;
   /** True in the Vite dev server (`import.meta.env.DEV`). */
   readonly isDev: boolean;
+  /** True under Vitest (`import.meta.env.MODE === "test"`). */
+  readonly isTest: boolean;
 }
 
 export interface RawClientEnv {
@@ -32,5 +34,8 @@ export const clientEnv: ClientEnv = {
   },
   get isDev() {
     return import.meta.env.DEV;
+  },
+  get isTest() {
+    return import.meta.env.MODE === "test";
   },
 };
