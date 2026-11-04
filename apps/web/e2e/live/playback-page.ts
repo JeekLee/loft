@@ -126,11 +126,15 @@ export async function queueUpload(page: Page, studioId: string, uploadId: string
   return (await response.json()) as ItemDto;
 }
 
-export const outOfScope = (page: Page) =>
+type ClientEvent = { name: string; at: number; data?: Record<string, unknown> };
+
+/** The page's recorded client events named `name` (`window.__LOFT_E2E__.events`, the last 200). */
+export const clientEvents = (page: Page, name: string): Promise<ClientEvent[]> =>
   page.evaluate(
-    () =>
-      ((globalThis as { __LOFT_E2E__?: { events?: readonly { name: string }[] } }).__LOFT_E2E__?.events ?? []).filter(
-        (e) => e.name === "playback_state_out_of_scope",
-      ).length,
+    (wanted) => ((globalThis as { __LOFT_E2E__?: { events?: readonly ClientEvent[] } }).__LOFT_E2E__?.events ?? []).filter((e) => e.name === wanted),
+    name,
   );
+
+/** PlaybackStates the page dropped as another channel's (`playback_state_out_of_scope`). */
+export const outOfScope = async (page: Page) => (await clientEvents(page, "playback_state_out_of_scope")).length;
 

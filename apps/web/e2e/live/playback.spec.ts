@@ -12,6 +12,7 @@ import {
   type Media,
   leaveStudio,
   listener,
+  clientEvents,
   outOfScope,
   playbackOf,
   type PlaybackDto,
@@ -91,24 +92,27 @@ test("public studio: same position, a late comer, drift correction, skip, and th
   await playing(c, item1?.id ?? "");
   expect(await worstGap(a, c), "the late comer hears the same position").toBeLessThanOrEqual(SYNC_MS);
 
-  // Drift: B's <audio> jumps 2 s ahead; the drift check (1 s, threshold 200 ms) brings it back within 3 s.
-  const pushed = await b.evaluate(() => {
-    let n = 0;
+  // Drift: B's <audio> jumps 2 s ahead; the drift check (1 s, threshold 200 ms) brings it back within 3 s. The
+  // correction can come before any sample of the jump, so the page reports it: the shift happened (currentTime
+  // before/after) and the engine logged a +2 s correction, at the latest 3 s after the push.
+  const push = await b.evaluate(() => {
+    const moved: number[] = [];
     for (const el of (globalThis as unknown as { __e2eMedia: Set<Media> }).__e2eMedia) {
-      if (!el.paused) {
-        el.currentTime += 2;
-        n++;
-      }
+      if (el.paused) continue;
+      const before = el.currentTime;
+      el.currentTime = before + 2;
+      moved.push(el.currentTime - before);
     }
-    return n;
+    return { moved, at: Date.now() };
   });
-  expect(pushed, "B's playing <audio>").toBe(1);
-  expect(await gap(a, b), "B is ahead now").toBeGreaterThan(1500);
-  const pushedAt = Date.now();
-  await expect.poll(() => gap(a, b), { message: "B is back in sync", timeout: 3000, intervals: [100] }).toBeLessThanOrEqual(DRIFT_MS);
-  const recoveredMs = Date.now() - pushedAt;
+  expect(push.moved, "B's playing <audio> moved 2 s").toEqual([2]);
+  const correction = async () =>
+    (await clientEvents(b, "playback_drift_corrected")).find((e) => e.at >= push.at && Number(e.data?.errorMs) > 1500) ?? null;
+  await expect.poll(correction, { message: "the engine corrected +2 s", timeout: 3000, intervals: [100] }).not.toBeNull();
+  const recoveredMs = ((await correction())?.at ?? Infinity) - push.at;
   expect(recoveredMs).toBeLessThanOrEqual(3000);
-  console.log(`drift: +2000 ms corrected within ${recoveredMs} ms`);
+  console.log(`drift: +2000 ms corrected after ${recoveredMs} ms`);
+  expect(await gap(a, b), "B is back within 200 ms").toBeLessThanOrEqual(DRIFT_MS);
   expect(await worstGap(a, b, 3), "B stays in sync after the correction").toBeLessThanOrEqual(SYNC_MS);
 
   // A (the adder) skips: all three move to the second song, in sync.
