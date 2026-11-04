@@ -2,6 +2,8 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import { E2E_ADMIN_EMAIL } from "./e2e/live/admin-email";
+
 // Live end-to-end run: the real server (Spring profile `e2e`, which enables POST /api/dev/login) on a
 // throwaway PostgreSQL, behind the Vite dev proxy. Start it with `corepack pnpm e2e:live` from the repo
 // root (infra/scripts/e2e-live.sh): that script starts the database, builds the server jar and sets
@@ -38,6 +40,7 @@ export default defineConfig({
       stdout: process.env.LOFT_E2E_SERVER_LOGS === "1" ? "pipe" : "ignore",
       stderr: "pipe",
       env: {
+        // Also turns loft.features.studios (and voice) on: rule 11 / Ruling R18 (application-e2e.yml).
         SPRING_PROFILES_ACTIVE: "e2e",
         // Loopback only: this profile enables POST /api/dev/login, and this host also runs production.
         SERVER_ADDRESS: "127.0.0.1",
@@ -47,6 +50,8 @@ export default defineConfig({
         LOFT_DB_PASSWORD: process.env.LOFT_E2E_DB_PASSWORD ?? "loft",
         // The browser's origin is the Vite page; the proxy keeps it on the WebSocket handshake.
         LOFT_WS_ALLOWED_ORIGINS: baseURL,
+        // The admin of the studio scenarios (M4 S8): dev login with this email becomes ADMIN, as in production.
+        LOFT_ADMIN_BOOTSTRAP_EMAIL: E2E_ADMIN_EMAIL,
       },
     },
     {
