@@ -38,7 +38,7 @@
 - 레이어 모듈: `domain`, `app`, `api`, `infra`. 공유 커널 모듈: `shared-kernel`.
 - BC 패키지: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 8개만 쓴다. 공통 코드는 `dev.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `dev.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `dev.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
 - ID 값 객체: `<애그리거트>Id`(`StudioId`, `UserId` …). JSON 에서는 문자열.
-- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM` 외에는 초안):
+- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN` 외에는 초안):
 
   | BC | 접두어 |
   |---|---|
@@ -52,6 +52,23 @@
   | `moderation` | `MOD` |
   | `admin` | `ADM` |
 
+- 에러 코드 목록(코드에 있는 것만. 새 코드는 BC 의 `XxxErrorCode` enum 과 이 표를 같은 PR 에서 고친다):
+
+  | 코드 | HTTP | 뜻 | 쓰는 곳 |
+  |---|---|---|---|
+  | `COM-400` | 400 | 요청 형식 오류(본문 누락, 빈 값 검증 실패 등) | `PUT /api/me/nickname` 에 `name` 없음, 깨진 WebSocket 프레임 응답 |
+  | `COM-401` | 401 | 로그인 필요 | 익명 `/api/**`·`/ws`(리다이렉트 아님), 탈퇴한 사용자의 남은 세션, 익명의 메서드 보안 거부, 운영의 익명 `/v3/api-docs`·`POST /api/dev/login` |
+  | `COM-403` | 403 | 권한 없음 | CSRF 토큰 누락·불일치, 로그인한 사용자의 권한 부족 |
+  | `COM-404` | 404 | 없는 경로·자원 | 로그인한 사용자의 운영 `/v3/api-docs`·`POST /api/dev/login` |
+  | `COM-409` | 409 | 현재 상태와 충돌. **재시도하면 풀릴 수 있는 동시성 충돌**에 쓴다 | 같은 사용자의 동시 저장(낙관적 잠금 `@Version`), 닉네임 태그 배정이 재시도 뒤에도 충돌. 로그인 중이면 `/login?error=server_error`(KI-007) |
+  | `COM-500` | 500 | 예상하지 못한 서버 오류(내부 메시지 노출 없음) | 전역 |
+  | `IDN-001` | 400 | 닉네임 형식 오류(길이 2–12, 허용 문자) | `PUT /api/me/nickname`, `POST /api/dev/login` |
+  | `IDN-002` | 400 | 예약어 닉네임(`admin`, `관리자` 등, 대소문자·공백 무시) | 같음 |
+  | `IDN-003` | 409 | 그 이름의 태그 10,000개가 모두 쓰임 | `PUT /api/me/nickname` |
+  | `IDN-004` | 403 | 온보딩(닉네임) 전이라 허용 목록 밖의 `/api/**`·`/ws` 를 못 씀 | `OnboardingGuardFilter`, WebSocket 핸드셰이크 |
+  | `IDN-005` | 404 | 사용자 없음 | `AccountService.get`(세션은 있는데 계정이 지워진 경우는 가드가 먼저 401) |
+
+- identity 용어: 계정 `User`(`UserId`, UUID v7 문자열), 역할 `Role`(`USER`, `ADMIN`), 닉네임 `Nickname` = 이름 `NicknameName`(정규화 값 `value()`, 비교 키 `key()`) + 태그 `NicknameTag`(4자리 `0000`–`9999`), 표기 `display` = `이름#1234`. 웹에서 로그인한 사람은 `viewer`(`entities/viewer`), 전체 표기 컴포넌트는 `DisplayName`. 온보딩 = 닉네임을 처음 정하는 것(`onboarded()`).
 - enum 은 `EnumType.STRING` 으로만 저장한다.
 
 **프로토콜**

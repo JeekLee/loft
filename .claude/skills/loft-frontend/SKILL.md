@@ -14,7 +14,8 @@ description: Use when writing or reviewing code under apps/web
 - 명령 (루트에서, `corepack pnpm` 으로 pnpm 10 사용):
   - `pnpm --filter @loft/web dev` — 개발 서버 `http://localhost:5173`, `/api/`·`/oauth2/`·`/login/oauth2/`·`/ws` 는 `http://localhost:8080` 으로 프록시(`changeOrigin` 없음: 서버가 브라우저의 Host `localhost:5173` 를 봐야 OAuth `redirect_uri`·리다이렉트·세션 쿠키가 맞는다)
   - `pnpm --filter @loft/web lint` (`eslint .`), `typecheck` (`tsc -b`), `test` (`vitest run`), `build`
-  - `pnpm --filter @loft/web e2e` (`playwright test`, 라이브 서버 시나리오는 `LOFT_E2E_LIVE=1`)
+  - `pnpm --filter @loft/web e2e` (`playwright test`, 서버 없음: `page.route` 로 `/api/me` 등을 스텁. `e2e/live/**` 는 제외)
+  - 루트 `corepack pnpm e2e:live` — 라이브 e2e(`apps/web/e2e/live`, `playwright.live.config.ts`). `infra/scripts/e2e-live.sh` 가 임시 PostgreSQL 과 서버 jar(`e2e` 프로필)를 띄우고 Vite 를 빈 포트에 올린다(Vite 프록시 대상은 `LOFT_DEV_BACKEND_URL`). 로그인은 `e2e/live/dev-login.ts` 의 `devLogin(page, email)`(`POST /api/dev/login` + CSRF). 시나리오 선정: 로그인·온보딩·연결·이름 변경·로그아웃·탈퇴처럼 서버와 브라우저가 함께 있어야 의미 있는 흐름만 라이브로, 화면 분기·문구는 MSW 단위 테스트와 hermetic e2e 로.
 - 주요 경로: `src/app/`(진입, providers, styles), `src/pages/home/`, `src/shared/config/client-env.ts`, `src/shared/ui/tokens/`, `src/shared/lib/i18n/{index.ts,ko.json}`, `src/shared/lib/telemetry/`, `src/shared/api/realtime/`, `test/lint-boundaries.test.ts`, `e2e/`.
 - 프로토콜 타입은 `@loft/protocol`(`packages/protocol`)에서 가져온다. 손으로 복제하지 않는다.
 
@@ -33,6 +34,9 @@ description: Use when writing or reviewing code under apps/web
 - 색·간격·글꼴·반경은 `src/shared/ui/tokens` 가 유일한 출처. Tailwind 테마는 tokens 에서만 만든다.
 - Tailwind 임의값(`bg-[#…]`, `w-[360px]`) 금지(`tailwindcss/no-arbitrary-value: error`). 이유: 우회가 많아 토큰이 무의미해졌다. `[pfplay-web: 우회 다수]`
 - 화면 작업 전에 `frontend-design` 스킬을 쓴다. `[playground]`
+- 시각 정체성(설계 §8.1, 방향 A "Midnight Studio"): 토큰 `bg`/`surface`/`primary`/`accent`/`warm`/`live`/`danger` 등은 `tokens/color.ts`, 대비는 `contrast.test.ts` 가 WCAG AA 로 지킨다. 본문 Pretendard, 픽셀 글꼴 Galmuri 는 정체성 요소에만(Galmuri11 = 워드마크·제목, Galmuri9 = 이름표, 10px 격자 크기 `text-tag`/`text-tag-lg` 만). 글꼴은 npm 에서 번들(CSP self, CDN 금지). 제품 이름은 i18n `app.name`("JeekLee's Loft")/`app.shortName`("Loft"), 워드마크는 `shared/ui/wordmark`, 히어로 글로는 `.hero-glow`. `google.*` 색은 Google 버튼 전용.
+- **이름표 규칙**(사용자 결정, 설계 §7): 맵 아바타 머리 위는 **이름만**, 태그(`#1234`) 없음. 전체 `이름#1234`(`entities/viewer` 의 `DisplayName`)는 홈 오른쪽 위, 설정, 이후 프로필에서만. 사람 목록·채팅은 이름만, 태그는 호버나 프로필에서.
+- 로그인 상태: 화면 보호는 클라이언트 가드(`features/auth-guard`, `/api/me` 의 viewer 로 `/login`·`/onboarding`·`/`). 401 은 어떤 쿼리에서든 viewer 를 `null` 로(→ `/login`), 소켓은 온보딩이 끝난 viewer 에서만 연다. 상태를 바꾸는 요청은 `@/shared/api/http` 클라이언트만 쓴다(`XSRF-TOKEN` → `X-XSRF-TOKEN` 자동). Google 로그인은 `fetch` 가 아니라 `/oauth2/authorization/google` 로 페이지 이동. ADR-0009.
 - 화면 배치(§8, 참고 `docs/superpowers/specs/assets/layout-options.png` 의 B, 맵 위 화상 타일 줄은 없음):
   - 왼쪽 맵(Phaser 캔버스), 아래 가운데 조작 버튼: 마이크, 토크백(꾹 누르기, perform 중 청중에게만 활성), 이모지.
   - 오른쪽 고정 패널. 작업실 **안**: 위에 지금 재생 화면, 곡 제목, 추가한 사람, 진행 바 / 아래 **큐·채팅·사람** 탭. 작업실 **밖**: **채팅·사람** 탭만(지금 재생·큐 없음).
