@@ -11,6 +11,7 @@ import { devLogin, fetchViewer, uniqueEmail } from "./dev-login";
 
 type MapView = {
   mapId: string | null;
+  prompt: { x: number; y: number } | null;
   avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null }[];
   elevators: { x: number; y: number; width: number; height: number }[];
   doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
@@ -209,6 +210,10 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   expect(door).toBeDefined();
   await clickMap(a, (door?.x ?? 0) + (door?.width ?? 0) / 2, (door?.y ?? 0) + (door?.height ?? 0) / 2);
   await expect(a.getByText(ko.world.map.doorNotReady)).toBeVisible({ timeout: 15_000 });
+  // Standing on it, the "E or tap to open" prompt is drawn over that door (doors never open by walking on).
+  await expect
+    .poll(async () => (await mapView(a))?.prompt ?? null)
+    .toEqual({ x: Math.round((door?.x ?? 0) + (door?.width ?? 0) / 2), y: Math.round(door?.y ?? 0) - 2 });
 
   // A bubble on floor 2: A sees it, B on floor 1 never draws it.
   const upstairsText = "2층에서만 들리는 말";

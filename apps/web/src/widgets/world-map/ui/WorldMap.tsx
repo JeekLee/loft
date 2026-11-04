@@ -30,7 +30,9 @@ const loadPhaserEngine = (): Promise<EngineModule> => import("./engine");
  * The world map (spec §8: left side, Phaser canvas). The engine is a lazily loaded chunk that reads the
  * world store directly (positions at 20 Hz never go through React). React only shows the floor number,
  * "loading" until the floor is drawn, a load error with a retry, the interaction hint (also a button, so
- * touch and mouse users can act without the E key) and the "준비 중" notice for studio doors.
+ * touch and mouse users can act without the E key) and the "준비 중" notice for studio doors. Doors and the
+ * elevator open only on E, a click/tap on them or the hint button (user decision), never by walking onto them;
+ * the engine draws an "E 또는 탭으로 열기" prompt over the one in reach.
  */
 export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModule> } = {}) {
   const { t } = useTranslation();
@@ -59,6 +61,7 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
           onDoor: () => setDoorNotice((n) => n + 1),
           onHint: setHint,
           onStatus: setStatus,
+          openPrompt: t("world.map.openPrompt"),
         });
         engine.current = started;
         const w = window as E2EWindow;
@@ -80,7 +83,7 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
       started?.destroy();
       engine.current = null;
     };
-  }, [world, loadEngine, attempt]);
+  }, [world, loadEngine, attempt, t]);
 
   const retry = () => {
     if (engine.current) engine.current.retry();

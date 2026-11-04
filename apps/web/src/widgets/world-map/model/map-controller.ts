@@ -7,11 +7,11 @@ import {
   approachCells,
   availableInteraction,
   canInteract,
-  doorUnder,
   hitTarget,
   type Interaction,
   type InteractionContext,
   type InteractionTarget,
+  promptAnchor,
 } from "./interaction";
 import { type KeyDirection, type SelfState, stepAlongPath, stepWithKeys } from "./locomotion";
 import type { MapModel, MapSeat, Point, SeatFacing } from "./map-format";
@@ -31,6 +31,8 @@ export type MapController = {
   clickAt(point: Point): void;
   /** What E would do now (for the on-map hint). */
   hint(): Interaction | null;
+  /** Map pixel where the "E or tap to open" prompt goes: a door or the elevator in reach; null otherwise. */
+  prompt(): Point | null;
   selfView(): AvatarView;
   /** Another person's avatar, 100 ms behind (interpolated); null when unknown. */
   remoteView(userId: string): AvatarView | null;
@@ -48,14 +50,15 @@ const FACINGS: Record<SeatFacing, Facing> = {
  * The map's behaviour without the engine (W7): the viewer's avatar is predicted locally (keys at 4 tiles/s,
  * click/tap paths by A*) and reported with `world.sendMove`; the server's echo of it is ignored, only a
  * PositionCorrection (the store moves the barrier) or a fresh Snapshot moves it (client.proto Move barrier
- * rule). Other people are interpolated from PositionsBatch. Interactions use the server's reach rules.
+ * rule). Other people are interpolated from PositionsBatch. Interactions use the server's reach rules. Doors and
+ * the elevator never fire by walking onto them (user decision): only E, a click/tap on them or the hint button.
  * High-frequency state is read with `store.subscribe`, never through React.
  */
 export function createMapController(options: {
   world: World;
   map: MapModel;
   now: () => number;
-  /** A studio / public-studio door was used ("준비 중" in M2). */
+  /** A studio / public-studio door was used (E, click/tap or the hint button; "준비 중" in M2). */
   onDoor: (target: string) => void;
 }): MapController {
   const { world, map, now, onDoor } = options;
@@ -86,9 +89,6 @@ export function createMapController(options: {
   let seatId = "";
   let path: Point[] = [];
   let pending: InteractionTarget | null = null;
-  /** The door the feet were on last frame: entering one fires it once (walk-on trigger). */
-  let doorKey = "";
-  const keyOf = (target: InteractionTarget | null) => (target ? JSON.stringify(target) : "");
 
   const selfId = () => store.getState().selfUserId;
 
@@ -104,8 +104,6 @@ export function createMapController(options: {
     else if (position) self = { x: position.x, y: position.y, facing: position.facing, moving: false };
     path = [];
     pending = null;
-    // Being placed on a door (spawn, snapshot, correction) does not fire it; walking onto one does.
-    doorKey = keyOf(doorUnder(map, self));
     sender.reset(self);
   };
 
@@ -200,17 +198,6 @@ export function createMapController(options: {
       }
       if (seatOrigin !== null && !walk.insideCollision(self)) seatOrigin = null;
       if (seatId === "") sender.update(self);
-      const door = doorUnder(map, self);
-      const key = keyOf(door);
-      if (key !== doorKey) {
-        doorKey = key;
-        if (door) {
-          if (keyOf(pending) === key) pending = null;
-          // The elevator dialog takes over: stop there. A "not yet" door only shows a notice.
-          if (door.kind === "elevator") path = [];
-          perform(door);
-        }
-      }
       // Arrived: interact only once the stop has been reported, so the server never gets a Move after a Sit
       // (a Move stands a seated avatar up).
       if (pending && path.length === 0 && !self.moving && sender.settled(self)) {
@@ -251,6 +238,9 @@ export function createMapController(options: {
     },
     hint() {
       return availableInteraction(map, self, context());
+    },
+    prompt() {
+      return promptAnchor(map, self, availableInteraction(map, self, context()));
     },
     selfView() {
       return { ...self, seatId };

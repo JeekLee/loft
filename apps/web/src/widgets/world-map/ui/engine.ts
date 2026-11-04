@@ -30,6 +30,8 @@ export type MapEngineOptions = {
   onDoor: (target: string) => void;
   onHint: (hint: Interaction | null) => void;
   onStatus: (status: MapStatus) => void;
+  /** The "E or tap to open" prompt drawn over a door or the elevator in reach (i18n, from React). */
+  openPrompt: string;
 };
 
 export type MapEngine = {
@@ -49,6 +51,8 @@ export type MapEngine = {
 /** The drawn scene, read by the live e2e: avatars as rendered (bubble/emote text only while visible). */
 export type MapView = {
   mapId: string | null;
+  /** Where the "E or tap to open" prompt is drawn (map pixels), null while hidden. */
+  prompt: { x: number; y: number } | null;
   avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null }[];
   elevators: { x: number; y: number; width: number; height: number }[];
   doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
@@ -100,6 +104,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private readonly avatars = new Map<string, AvatarObjects>();
   private readonly lookTextures = new Map<string, Promise<void>>();
   private readonly follow = { x: 0, y: 0 };
+  /** Over the door or elevator in reach (doors never open by walking onto them, only E / tap / hint). */
+  private prompt: Phaser.GameObjects.Text | null = null;
   /** Camera zoom: texts are sized in screen pixels (scale 1 / zoom), so tags stay 10 px at any zoom. */
   private zoom = 1;
   readonly frameTimes: number[] = [];
@@ -112,6 +118,13 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   create() {
     this.makeLightTexture();
+    this.prompt = this.makeText(10, {
+      backgroundColor: color.surface.raised,
+      padding: { x: 4, y: 2 },
+    })
+      .setText(this.options.openPrompt)
+      .setDepth(DEPTH.labels + 1)
+      .setVisible(false);
     this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
       if (pointer.getDistance() > 8) return;
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
@@ -162,6 +175,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   clear() {
     this.map = null;
+    this.prompt?.setVisible(false);
     for (const object of this.mapObjects) object.destroy();
     this.mapObjects = [];
     for (const avatar of this.avatars.values()) this.destroyAvatar(avatar);
@@ -268,6 +282,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       for (const avatar of this.avatars.values()) {
         for (const text of [avatar.label, avatar.bubble, avatar.emote]) text.setScale(1 / zoom);
       }
+      this.prompt?.setScale(1 / zoom);
       for (const object of this.mapObjects) if (object instanceof Phaser.GameObjects.Text) object.setScale(1 / zoom);
     }
   }
@@ -353,6 +368,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const map = this.map;
     if (!controller || !map || controller.map !== map) return;
 
+    const anchor = controller.prompt();
+    if (anchor) this.prompt?.setPosition(Math.round(anchor.x), Math.round(anchor.y) - 2).setVisible(true);
+    else this.prompt?.setVisible(false);
+
     const state = this.options.world.store.getState();
     for (const [userId, avatar] of this.avatars) {
       if (!(userId in state.people)) {
@@ -435,6 +454,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const map = this.map;
     return {
       mapId: map?.id ?? null,
+      prompt: this.prompt?.visible ? { x: this.prompt.x, y: this.prompt.y } : null,
       avatars: [...this.avatars].map(([userId, a]) => ({
         userId,
         name: a.label.text,
