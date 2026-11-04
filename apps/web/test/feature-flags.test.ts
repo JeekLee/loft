@@ -18,7 +18,8 @@ const buildStageBeforeBuild = () => {
  * Rule 11 (parallel-rules-m3-m4, ruling R18): unfinished features are on in dev, Vitest and the e2e runs
  * (all `vite` serve = mode development, or mode test). The production image turns a feature on in the Dockerfile's
  * build stage — never in `.env.production`, which `.dockerignore` (`**\/.env.*`) drops from the image build context
- * (M4 final review I2). M4 shipped studios (on); M3 voice stays off until its own last PR.
+ * (M4 final review I2). M4 shipped studios and M3 voice (ruling R24): both on in the image, and compose.prod.yml
+ * defaults the server to the same (deploy.sh refuses `false` in `.env.prod`).
  */
 describe("feature flags per mode", () => {
   it("dev (pnpm dev, hermetic e2e, e2e:live) and vitest turn studios on", () => {
@@ -58,10 +59,19 @@ describe("feature flags per mode", () => {
     expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIOS=\$\{VITE_FEATURE_STUDIOS\}$/mu);
   });
 
-  it("the production build keeps voice off (M3 turns it on in its own last PR)", () => {
-    // Comments may name the flag; neither file may set it (ARG/ENV, build arg or variable).
-    expect(read("Dockerfile")).not.toMatch(/VITE_FEATURE_VOICE\s*[:=]/u);
-    expect(repo("infra/compose.prod.yml")).not.toMatch(/VITE_FEATURE_VOICE\s*[:=]/u);
+  it("the production image build turns voice on in the Dockerfile's build stage, before the web build (M3, R24)", () => {
+    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_VOICE=true$/mu);
+    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_VOICE=\$\{VITE_FEATURE_VOICE\}$/mu);
+  });
+
+  it("compose.prod.yml defaults the server to the same flags the web image ships with", () => {
+    const compose = repo("infra/compose.prod.yml");
+    expect(compose).toMatch(/^\s+LOFT_FEATURES_STUDIOS: \$\{LOFT_FEATURES_STUDIOS:-true\}$/mu);
+    expect(compose).toMatch(/^\s+LOFT_FEATURES_VOICE: \$\{LOFT_FEATURES_VOICE:-true\}$/mu);
+  });
+
+  it("deploy.sh refuses an .env.prod that turns studios or voice off (the web image has them on)", () => {
+    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE; do$/mu);
   });
 
   it("no .env file sets a production flag (the image build never sees them)", () => {
