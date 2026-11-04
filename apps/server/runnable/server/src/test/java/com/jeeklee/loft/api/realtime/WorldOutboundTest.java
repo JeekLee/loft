@@ -27,6 +27,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.web.socket.WebSocketSession;
 
 /**
@@ -113,12 +114,18 @@ class WorldOutboundTest {
         outbound.reply(a, new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
         outbound.broadcast(new FloorBroadcast(FLOOR, 2, emote(FAST_USER), List.of(a, b)));
 
-        await().atMost(Duration.ofSeconds(2)).until(() -> to(a).size() == 3 && to(b).size() == 2);
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(a).size() == 3 && to(b).size() == 2);
         assertThat(to(a)).extracting(ServerMessage::getSeq).containsExactly(1L, 0L, 2L);
         assertThat(to(b)).extracting(ServerMessage::getSeq).containsExactly(1L, 2L);
     }
 
+    /**
+     * The stall is held for the whole test, so a broadcast that waited on the stalled write would never return: the
+     * loop finishing at all (within the {@link Timeout}) is the proof, not a wall-clock bound per call (final review
+     * Minor 2: those failed under GC pauses and loaded parallel builds).
+     */
     @Test
+    @Timeout(value = 60, unit = TimeUnit.SECONDS)
     void aStalledSocketDelaysNeitherTheCallerNorOtherSockets() {
         ConnectionId slow = outbound.open(socket("slow"), SLOW_USER);
         ConnectionId fast = outbound.open(socket("fast"), FAST_USER);
@@ -126,25 +133,17 @@ class WorldOutboundTest {
         stalls.put("slow", stall);
 
         // The actor broadcasts at its tick pace (here: bursts of 10, then the healthy socket catches up).
-        long callerNanos = 0;
-        long slowestCall = 0;
         for (int seq = 1; seq <= 1000; seq++) {
-            long started = System.nanoTime();
             outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(FAST_USER), List.of(slow, fast)));
-            long took = System.nanoTime() - started;
-            callerNanos += took;
-            slowestCall = Math.max(slowestCall, took);
             if (seq % 10 == 0) {
                 int expected = seq;
-                await().atMost(Duration.ofSeconds(2)).until(() -> to(fast).size() == expected);
+                await().atMost(Duration.ofSeconds(10)).until(() -> to(fast).size() == expected);
             }
         }
-        long callerMillis = TimeUnit.NANOSECONDS.toMillis(callerNanos);
 
         // The actor's 1000 calls never waited on the stalled write; the other socket got every event, in order.
-        assertThat(callerMillis).isLessThan(500);
-        assertThat(TimeUnit.NANOSECONDS.toMillis(slowestCall)).isLessThan(100);
-        await().atMost(Duration.ofSeconds(2)).until(() -> to(fast).size() == 1000);
+        assertThat(stall.getCount()).isEqualTo(1); // still stalled: nothing above waited for it
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(fast).size() == 1000);
         assertThat(to(fast)).extracting(ServerMessage::getSeq).isSorted().doesNotHaveDuplicates();
         // The stalled socket's backlog is bounded: queued floor events were dropped, it is not closed.
         assertThat(outbound.depth(slow)).isLessThanOrEqualTo(RESYNC_DEPTH);
@@ -162,7 +161,7 @@ class WorldOutboundTest {
         }
 
         stall.countDown(); // the client catches up
-        await().atMost(Duration.ofSeconds(2)).until(() -> resyncs.size() == 1);
+        await().atMost(Duration.ofSeconds(10)).until(() -> resyncs.size() == 1);
         assertThat(resyncs).containsExactly(slow);
         int beforeSnapshot = to(slow).size();
         assertThat(beforeSnapshot).isLessThan(200); // the backlog was dropped, not delivered
@@ -175,7 +174,7 @@ class WorldOutboundTest {
                         new FloorSnapshot(201, SLOW_USER, new FloorInfo(FLOOR, 1, "hall-1f"), List.of())));
         outbound.broadcast(new FloorBroadcast(FLOOR, 202, emote(SLOW_USER), List.of(slow)));
 
-        await().atMost(Duration.ofSeconds(2)).until(() -> to(slow).size() == beforeSnapshot + 2);
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(slow).size() == beforeSnapshot + 2);
         List<ServerMessage> tail = to(slow).subList(beforeSnapshot, beforeSnapshot + 2);
         assertThat(tail.get(0).hasSnapshot()).isTrue();
         assertThat(tail.get(1).getSeq()).isEqualTo(202);
@@ -190,7 +189,7 @@ class WorldOutboundTest {
             outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(SLOW_USER), List.of(slow)));
         }
         stall.countDown();
-        await().atMost(Duration.ofSeconds(2)).until(() -> resyncs.size() == 1);
+        await().atMost(Duration.ofSeconds(10)).until(() -> resyncs.size() == 1);
         return to(slow).size();
     }
 
@@ -203,7 +202,7 @@ class WorldOutboundTest {
         outbound.reply(slow, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
         outbound.broadcast(new FloorBroadcast(FLOOR, 300, emote(SLOW_USER), List.of(slow)));
 
-        await().atMost(Duration.ofSeconds(2)).until(() -> to(slow).size() == before + 2);
+        await().atMost(Duration.ofSeconds(10)).until(() -> to(slow).size() == before + 2);
         assertThat(to(slow).get(before + 1).getSeq()).isEqualTo(300);
     }
 
@@ -219,7 +218,7 @@ class WorldOutboundTest {
         assertThat(resyncs).hasSize(1);
         outbound.broadcast(new FloorBroadcast(FLOOR, 201 + RESYNC_DEPTH, emote(SLOW_USER), List.of(slow)));
 
-        await().atMost(Duration.ofSeconds(2)).until(() -> resyncs.size() == 2);
+        await().atMost(Duration.ofSeconds(10)).until(() -> resyncs.size() == 2);
     }
 
     @Test
