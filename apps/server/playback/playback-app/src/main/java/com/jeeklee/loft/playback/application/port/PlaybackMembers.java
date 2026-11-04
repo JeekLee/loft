@@ -16,7 +16,8 @@ public interface PlaybackMembers {
     /**
      * A member as playback needs them.
      *
-     * @param displayName {@code name#tag}, the user's nickname now
+     * @param displayName the user's nickname name now, without the {@code #tag} (design spec §7: the full
+     *     {@code name#tag} shows only on the home screen, settings and the profile; elsewhere the tag is on hover)
      * @param admin whether the stored account is an admin
      */
     record Member(String displayName, boolean admin) {}

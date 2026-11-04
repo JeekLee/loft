@@ -196,7 +196,7 @@ class PlaybackControllerWebTest {
                     .andExpect(jsonPath("$.durationMs").value(213_000))
                     .andExpect(jsonPath("$.thumbnailUrl").value("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"))
                     .andExpect(jsonPath("$.addedBy.userId").value(luna.id()))
-                    .andExpect(jsonPath("$.addedBy.name").value(org.hamcrest.Matchers.startsWith("루나#")))
+                    .andExpect(jsonPath("$.addedBy.name").value("루나"))
                     .andExpect(jsonPath("$.perform").value(false))
                     .andExpect(jsonPath("$.lyricsKind").value("NONE"))
                     .andExpect(jsonPath("$.hasCover").value(false))

@@ -90,8 +90,7 @@ class PlaybackFakes {
     PlaybackActors playbackActors(UserRepository users) {
         PlaybackMembers members = id -> users.findById(new UserId(id.value()))
                 .flatMap(user -> user.nickname()
-                        .map(n -> new PlaybackMembers.Member(
-                                n.name().value() + "#" + n.tag().value(), user.role() == Role.ADMIN)));
+                        .map(n -> new PlaybackMembers.Member(n.name().value(), user.role() == Role.ADMIN)));
         return new PlaybackActors(members);
     }
 
