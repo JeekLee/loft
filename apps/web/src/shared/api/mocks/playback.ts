@@ -53,6 +53,15 @@ export type PlaybackMockOptions = {
   mediaUrl?: (item: PlaybackItemDto) => string;
   /** Media URL lifetime (default 1 h). */
   mediaTtlMs?: number;
+  /**
+   * Whether the caller may read a studio's state and change its D over REST (P5: inside, the owner of an allocated
+   * studio (ruling R29), admins for public ones; else 403 PLY-006). Default: yes.
+   */
+  canManage?: (studioId: string) => boolean;
+  /** The caller's upload by id (title, length, lyrics, cover of new upload items); unknown → 404 PLY-013 (R26). */
+  upload?: (uploadId: string) =>
+    | { title: string; durationMs: number; lyricsKind: PlaybackItemDto["lyricsKind"]; hasCover: boolean }
+    | undefined;
 };
 
 export type PlaybackMock = {
@@ -64,6 +73,8 @@ export type PlaybackMock = {
   seed(channelId: string, items: Partial<PlaybackItemDto>[]): PlaybackItemDto[];
   /** Called with the channel id whenever its state changed (the push trigger). */
   onChange(listener: (channelId: string) => void): () => void;
+  /** An upload was deleted: its items leave every channel (the playing one = a skip), plan P2/P4. */
+  removeUpload(uploadId: string): void;
 };
 
 type Channel = {
@@ -120,6 +131,7 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
   const inside = options.inside ?? (() => true);
   const mediaUrl = options.mediaUrl ?? ((item: PlaybackItemDto) => `/mock-media/${item.sourceRef}.mp3`);
   const mediaTtlMs = options.mediaTtlMs ?? 60 * 60_000;
+  const canManage = options.canManage ?? (() => true);
   const channels = new Map<string, Channel>();
   const listeners = new Set<(channelId: string) => void>();
   let nextId = 1;
@@ -214,6 +226,15 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
   const fail = (status: number, code: string) => HttpResponse.json(errorBody(code), { status });
 
   const studioChannel = (studioId: string) => `studio:${studioId}`;
+  /** A new upload item's fields, `null` for an unknown upload (only when `options.upload` is given). */
+  const uploadItem = (uploadId: string): Partial<PlaybackItemDto> | null => {
+    const base = { source: "UPLOAD" as const, sourceRef: uploadId };
+    if (!options.upload) return base;
+    const found = options.upload(uploadId);
+    return found
+      ? { ...base, title: found.title, durationMs: found.durationMs, lyricsKind: found.lyricsKind, hasCover: found.hasCover }
+      : null;
+  };
   const removeIn = (id: string, itemId: string) => {
     const c = advance(id);
     // Removing the playing item: the playlist must not put it back (review M2).
@@ -242,7 +263,9 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
   };
 
   const handlers: HttpHandler[] = [
-    http.get("*/api/studios/:studioId/playback", ({ params }) => HttpResponse.json(dto(studioChannel(String(params.studioId))))),
+    http.get("*/api/studios/:studioId/playback", ({ params }) =>
+      canManage(String(params.studioId)) ? HttpResponse.json(dto(studioChannel(String(params.studioId)))) : fail(403, "PLY-006"),
+    ),
     http.post("*/api/studios/:studioId/queue", async ({ params, request }) => {
       const studioId = String(params.studioId);
       if (!inside(studioId) && !isAdmin()) return fail(403, "PLY-005");
@@ -261,7 +284,9 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
         });
         return HttpResponse.json(add(studioChannel(studioId), item), { status: 201 });
       }
-      const item = newItem({ source: "UPLOAD", sourceRef: body.uploadId, perform: body.perform ?? false });
+      const known = uploadItem(body.uploadId);
+      if (known === null) return fail(404, "PLY-013");
+      const item = newItem({ ...known, perform: body.perform ?? false });
       return HttpResponse.json(add(studioChannel(studioId), item), { status: 201 });
     }),
     http.delete("*/api/studios/:studioId/queue/:itemId", ({ params }) =>
@@ -280,7 +305,7 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
       return new HttpResponse(null, { status: 204 });
     }),
     http.put("*/api/studios/:studioId/playback/delay", ({ params, request }) =>
-      delayIn(studioChannel(String(params.studioId)), request),
+      canManage(String(params.studioId)) ? delayIn(studioChannel(String(params.studioId)), request) : fail(403, "PLY-006"),
     ),
     http.get("*/api/playback/items/:itemId/media", ({ params }) => {
       const itemId = String(params.itemId);
@@ -301,8 +326,11 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
     http.get("*/api/admin/hall-playlist", () => (isAdmin() ? HttpResponse.json(dto("hall")) : fail(403, "COM-403"))),
     http.post("*/api/admin/hall-playlist", async ({ request }) => {
       if (!isAdmin()) return fail(403, "COM-403");
-      const { uploadId } = (await request.json()) as { uploadId: string };
-      return HttpResponse.json(add("hall", newItem({ source: "UPLOAD", sourceRef: uploadId })), { status: 201 });
+      const { uploadId } = (await request.json()) as { uploadId?: string };
+      if (typeof uploadId !== "string") return fail(400, "PLY-012");
+      const known = uploadItem(uploadId);
+      if (known === null) return fail(404, "PLY-013");
+      return HttpResponse.json(add("hall", newItem(known)), { status: 201 });
     }),
     http.put("*/api/admin/hall-playlist/delay", ({ request }) => (isAdmin() ? delayIn("hall", request) : fail(403, "COM-403"))),
     http.delete("*/api/admin/hall-playlist/:itemId", ({ params }) =>
@@ -318,6 +346,17 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
     dto,
     wire,
     seed: (id, items) => items.map((over) => add(id, newItem(over))),
+    removeUpload(uploadId) {
+      for (const id of channels.keys()) {
+        const c = advance(id);
+        const uses = (item: PlaybackItemDto) => item.source === "UPLOAD" && item.sourceRef === uploadId;
+        const playing = c.now !== null && uses(c.now.item);
+        const before = c.upcoming.length;
+        c.upcoming = c.upcoming.filter((item) => !uses(item));
+        if (playing) startNext(c, now(), false);
+        if (playing || c.upcoming.length !== before) changed(id);
+      }
+    },
     onChange(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

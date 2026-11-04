@@ -66,6 +66,7 @@ type Options = Omit<RequestOptions, "method" | "body">;
 export const http = {
   get: <T>(path: string, options?: Options) => request<T>(path, { ...options, method: "GET" }),
   put: <T>(path: string, body?: unknown, options?: Options) => request<T>(path, { ...options, method: "PUT", body }),
+  patch: <T>(path: string, body?: unknown, options?: Options) => request<T>(path, { ...options, method: "PATCH", body }),
   post: <T = void>(path: string, body?: unknown, options?: Options) =>
     request<T>(path, { ...options, method: "POST", body }),
   delete: <T = void>(path: string, options?: Options) => request<T>(path, { ...options, method: "DELETE" }),
