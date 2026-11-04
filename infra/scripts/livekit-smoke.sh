@@ -25,6 +25,8 @@ host=${LOFT_DEPLOY_HOST:-prod-app-01}
 lk_host=${LOFT_LK_HOST:-lk.loft.jeeklee.com}
 turn_host=${LOFT_LK_TURN_HOST:-turn.loft.jeeklee.com}
 duration=${LOFT_LK_SMOKE_DURATION:-15s}
+# The slim client image has no CA bundle; lend it this host's (read-only).
+CA_BUNDLE=${LOFT_LK_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 env_file=${1:-$repo_root/infra/.env.prod}
 
@@ -34,6 +36,7 @@ fail() { echo "FAIL  $*"; fails=$((fails + 1)); }
 die() { echo "livekit-smoke: $*" >&2; exit 1; }
 
 [ -r "$env_file" ] || die "cannot read $env_file"
+[ -r "$CA_BUNDLE" ] || die "cannot read CA bundle $CA_BUNDLE (set LOFT_LK_CA_BUNDLE)"
 read_key() { sed -n "s/^$1=//p" "$env_file" | tail -n1; }
 LIVEKIT_API_KEY=$(read_key LIVEKIT_API_KEY)
 LIVEKIT_API_SECRET=$(read_key LIVEKIT_API_SECRET)
@@ -92,7 +95,7 @@ done
 # selected pair marked [selected:1].
 server_evidence() { # room since
   # shellcheck disable=SC2029 # the timestamp is meant to expand here
-  ssh "$host" "docker logs --since '$2' loft-livekit-1 2>&1" | grep '"participant active"' | grep "\"room\": \"$1\"" || true
+  ssh "$host" "docker logs --since '$2' loft-livekit-1 2>&1" | grep -F 'participant active' | grep "\"room\": \"$1\"" || true
 }
 
 run_load_test() { # room relay-only(0|1)
@@ -106,7 +109,7 @@ run_load_test() { # room relay-only(0|1)
       && iptables -S OUTPUT | grep -- '-d $ip' | sed 's/^/client netns: /'"
   fi
   docker run --rm "${caps[@]}" -e LIVEKIT_API_KEY -e LIVEKIT_API_SECRET \
-    -v "$lk:/usr/local/bin/lk:ro" "$CLIENT_IMAGE" sh -c "$setup && \
+    -v "$lk:/usr/local/bin/lk:ro" -v "$CA_BUNDLE:/etc/ssl/certs/ca-certificates.crt:ro" "$CLIENT_IMAGE" sh -c "$setup && \
       lk --url wss://$lk_host load-test --room $1 --audio-publishers 1 --subscribers 1 --duration $duration"
 }
 
