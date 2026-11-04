@@ -3,6 +3,7 @@ package dev.jeeklee.loft.api.realtime;
 import java.time.Clock;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
@@ -20,6 +21,7 @@ import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSocket
+@EnableConfigurationProperties(RealtimeProperties.class)
 public class RealtimeWebSocketConfig implements WebSocketConfigurer {
 
     static final String PATH = "/ws";

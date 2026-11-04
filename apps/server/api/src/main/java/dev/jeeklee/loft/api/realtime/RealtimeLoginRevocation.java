@@ -21,7 +21,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * Both are idempotent: closing a user or session with no (more) sockets does nothing, so repeated notifications
  * (e.g. a delete that also runs the logout) are harmless.
  *
- * Not handled in M1: an HTTP session that expires (30 days idle) while its socket stays open keeps the socket.
+ * An HTTP session that expires (30 days idle) emits no event; {@link RealtimeSessionSweep} closes its sockets.
+ * Closes run off the caller's (request) thread ({@link RealtimeConnections}).
  */
 @Component
 @RequiredArgsConstructor
