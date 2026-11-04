@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StudioKind } from "@loft/protocol";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -97,7 +98,7 @@ function renderHome({ playback = null }: { playback?: PlaybackSession | null } =
     act(() =>
       world.receive(
         worldMessages.studioEntered({
-          studio: { studioId: "public-1", name: "공개 작업실 1", floorId: "1", slot: 1 },
+          studio: { studioId: "public-1", name: "공개 작업실 1", floorId: "1", slot: 1, kind: StudioKind.PUBLIC },
           seq: 1,
           selfUserId: me.id,
           presences: [{ userId: me.id, displayName: "루나", tag: "0427" }],
