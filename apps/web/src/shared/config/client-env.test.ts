@@ -117,4 +117,11 @@ describe("clientEnv.isProduction", () => {
     vi.stubEnv("MODE", "development");
     expect(clientEnv.isProduction).toBe(false);
   });
+
+  it("perform (M5 ruling R12) is its own flag, off unless exactly \"true\"", () => {
+    expect(resolveFeatures({}).perform).toBe(false);
+    expect(resolveFeatures({ VITE_FEATURE_PERFORM: "1" }).perform).toBe(false);
+    expect(resolveFeatures({ VITE_FEATURE_PERFORM: "true" }).perform).toBe(true);
+    expect(resolveFeatures({ VITE_FEATURE_PLAYBACK: "true" }).perform).toBe(false);
+  });
 });

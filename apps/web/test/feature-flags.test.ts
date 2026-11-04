@@ -46,6 +46,13 @@ describe("feature flags per mode", () => {
     expect(repo("infra/compose.prod.yml")).not.toMatch(/VITE_FEATURE_PLAYBACK\s*[:=]/u);
   });
 
+  it("perform stays off everywhere through M5 (ruling R12): no env file, e2e config or image build sets it", () => {
+    for (const name of [".env.development", ".env.test", "playwright.config.ts", "playwright.live.config.ts", "Dockerfile"]) {
+      expect(read(name), name).not.toMatch(/VITE_FEATURE_PERFORM\s*[:=]/u);
+    }
+    expect(repo("infra/compose.prod.yml")).not.toMatch(/VITE_FEATURE_PERFORM\s*[:=]/u);
+  });
+
   it("the production image build turns studios on in the Dockerfile's build stage, before the web build", () => {
     expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIOS=true$/mu);
     expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIOS=\$\{VITE_FEATURE_STUDIOS\}$/mu);

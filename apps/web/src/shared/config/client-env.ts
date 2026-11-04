@@ -33,6 +33,11 @@ export interface ClientFeatures {
    * mp3 players, hall music) and every playback screen. Off: no playback code runs, no audio, no `RequestPlayback`.
    */
   readonly playback: boolean;
+  /**
+   * M5 ruling R12: the "공연 곡으로 추가" checkbox in the add dialog. The perform flag is stored and the PERFORM badge
+   * shows regardless; the checkbox stays hidden through M5 (M6 builds perform).
+   */
+  readonly perform: boolean;
 }
 
 export interface RawClientEnv {
@@ -40,6 +45,7 @@ export interface RawClientEnv {
   readonly VITE_FEATURE_STUDIOS?: string;
   readonly VITE_FEATURE_VOICE?: string;
   readonly VITE_FEATURE_PLAYBACK?: string;
+  readonly VITE_FEATURE_PERFORM?: string;
 }
 
 export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
@@ -47,6 +53,7 @@ export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
     studios: raw.VITE_FEATURE_STUDIOS === "true",
     voice: raw.VITE_FEATURE_VOICE === "true",
     playback: raw.VITE_FEATURE_PLAYBACK === "true",
+    perform: raw.VITE_FEATURE_PERFORM === "true",
   };
 }
 
