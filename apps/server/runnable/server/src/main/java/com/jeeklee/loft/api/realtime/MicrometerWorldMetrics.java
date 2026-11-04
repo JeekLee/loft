@@ -12,6 +12,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@code Tick}), with p50/p95/p99 published. Under the {@code dev} profile it is readable at
  * {@code /actuator/metrics/loft.world.command?tag=command:Tick} (and {@code .percentile} with {@code phi}); the load
  * smoke reads it (docs/load-smoke.md). Time comes from the registry's clock, never from the actor.
+ *
+ * <p>One timer per kind of the sealed {@link WorldCommand} is registered here, up front: registering takes the
+ * registry's meter lock (which an actuator scrape also takes), so the actor thread only looks a timer up and records.
+ * The published percentiles and {@code MAX} cover Micrometer's decaying window (about 2 minutes), not the server's
+ * whole life; the time is the command's handling only, not its wait in the mailbox.
  */
 final class MicrometerWorldMetrics implements WorldMetrics {
 
@@ -22,10 +27,14 @@ final class MicrometerWorldMetrics implements WorldMetrics {
 
     MicrometerWorldMetrics(MeterRegistry registry) {
         this.registry = registry;
+        for (Class<?> kind : WorldCommand.class.getPermittedSubclasses()) {
+            timers.put(kind, timerFor(kind));
+        }
     }
 
     @Override
     public Sample start(WorldCommand command) {
+        // Always registered by the constructor (sealed); computeIfAbsent only guards a kind added without a rebuild.
         Timer timer = timers.computeIfAbsent(command.getClass(), this::timerFor);
         Timer.Sample sample = Timer.start(registry);
         return () -> sample.stop(timer);

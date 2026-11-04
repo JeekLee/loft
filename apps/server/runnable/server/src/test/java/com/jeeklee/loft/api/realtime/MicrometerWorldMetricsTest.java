@@ -18,6 +18,17 @@ class MicrometerWorldMetricsTest {
     private final MicrometerWorldMetrics metrics = new MicrometerWorldMetrics(registry);
 
     @Test
+    void registersATimerPerCommandKindUpFrontSoTheActorThreadNeverRegisters() {
+        for (Class<?> kind : WorldCommand.class.getPermittedSubclasses()) {
+            assertThat(registry.find("loft.world.command")
+                            .tag("command", kind.getSimpleName())
+                            .timer())
+                    .as(kind.getSimpleName())
+                    .isNotNull();
+        }
+    }
+
+    @Test
     void timesCommandsByKindOnTheRegistryClock() {
         var sample = metrics.start(new WorldCommand.Tick());
         clock.add(Duration.ofMillis(3));
