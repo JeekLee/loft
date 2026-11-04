@@ -1,0 +1,1039 @@
+{
+ "compressionlevel": -1,
+ "height": 7,
+ "width": 15,
+ "infinite": false,
+ "layers": [
+  {
+   "data": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    3,
+    4,
+    1,
+    2,
+    3,
+    4,
+    1,
+    2,
+    3,
+    4,
+    1,
+    2,
+    3,
+    4,
+    1,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    1,
+    2,
+    3,
+    4,
+    1,
+    2,
+    3,
+    4,
+    1,
+    2,
+    3,
+    4,
+    1,
+    2,
+    3
+   ],
+   "height": 7,
+   "id": 1,
+   "name": "floor",
+   "opacity": 1,
+   "type": "tilelayer",
+   "visible": true,
+   "width": 15,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "data": [
+    17,
+    17,
+    17,
+    17,
+    17,
+    17,
+    17,
+    17,
+    17,
+    17,
+    17,
+    17,
+    17,
+    17,
+    17,
+    19,
+    19,
+    19,
+    19,
+    19,
+    19,
+    19,
+    19,
+    19,
+    19,
+    19,
+    19,
+    19,
+    19,
+    19,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "height": 7,
+   "id": 2,
+   "name": "walls",
+   "opacity": 1,
+   "type": "tilelayer",
+   "visible": true,
+   "width": 15,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 3,
+   "name": "props",
+   "objects": [
+    {
+     "id": 1,
+     "name": "elevator",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 8,
+     "y": 96,
+     "width": 64,
+     "height": 64,
+     "gid": 33
+    },
+    {
+     "id": 2,
+     "name": "floor-sign",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 60,
+     "y": 30,
+     "width": 32,
+     "height": 32,
+     "gid": 55
+    },
+    {
+     "id": 3,
+     "name": "studio-door-empty",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 96,
+     "y": 96,
+     "width": 32,
+     "height": 64,
+     "gid": 42
+    },
+    {
+     "id": 4,
+     "name": "wall-sconce",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 72,
+     "y": 58,
+     "width": 32,
+     "height": 32,
+     "gid": 48
+    },
+    {
+     "id": 5,
+     "name": "studio-door-empty",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 192,
+     "y": 96,
+     "width": 32,
+     "height": 64,
+     "gid": 42
+    },
+    {
+     "id": 6,
+     "name": "wall-sconce",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 168,
+     "y": 58,
+     "width": 32,
+     "height": 32,
+     "gid": 48
+    },
+    {
+     "id": 7,
+     "name": "studio-door-empty",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 288,
+     "y": 96,
+     "width": 32,
+     "height": 64,
+     "gid": 42
+    },
+    {
+     "id": 8,
+     "name": "wall-sconce",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 264,
+     "y": 58,
+     "width": 32,
+     "height": 32,
+     "gid": 48
+    },
+    {
+     "id": 9,
+     "name": "studio-door-empty",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 384,
+     "y": 96,
+     "width": 32,
+     "height": 64,
+     "gid": 42
+    },
+    {
+     "id": 10,
+     "name": "wall-sconce",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 360,
+     "y": 58,
+     "width": 32,
+     "height": 32,
+     "gid": 48
+    },
+    {
+     "id": 11,
+     "name": "album-frame-pink",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 136,
+     "y": 52,
+     "width": 32,
+     "height": 32,
+     "gid": 49
+    },
+    {
+     "id": 12,
+     "name": "album-frame-blue",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 232,
+     "y": 52,
+     "width": 32,
+     "height": 32,
+     "gid": 50
+    },
+    {
+     "id": 13,
+     "name": "album-frame-yellow",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 328,
+     "y": 52,
+     "width": 32,
+     "height": 32,
+     "gid": 51
+    },
+    {
+     "id": 14,
+     "name": "music-note",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 122,
+     "y": 30,
+     "width": 32,
+     "height": 32,
+     "gid": 54
+    },
+    {
+     "id": 15,
+     "name": "music-note",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 220,
+     "y": 30,
+     "width": 32,
+     "height": 32,
+     "gid": 54
+    },
+    {
+     "id": 16,
+     "name": "night-window",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 420,
+     "y": 74,
+     "width": 64,
+     "height": 64,
+     "gid": 47
+    },
+    {
+     "id": 17,
+     "name": "potted-plant",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 64,
+     "y": 128,
+     "width": 32,
+     "height": 32,
+     "gid": 80
+    },
+    {
+     "id": 18,
+     "name": "corridor-bench",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 128,
+     "y": 224,
+     "width": 64,
+     "height": 32,
+     "gid": 81
+    },
+    {
+     "id": 19,
+     "name": "potted-plant",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 448,
+     "y": 224,
+     "width": 32,
+     "height": 32,
+     "gid": 80
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 4,
+   "name": "collision",
+   "objects": [
+    {
+     "id": 20,
+     "name": "walls",
+     "rotation": 0,
+     "type": "collision",
+     "visible": true,
+     "x": 0,
+     "y": 0,
+     "width": 480,
+     "height": 96
+    },
+    {
+     "id": 21,
+     "name": "plant",
+     "rotation": 0,
+     "type": "collision",
+     "visible": true,
+     "x": 64,
+     "y": 96,
+     "width": 32,
+     "height": 32
+    },
+    {
+     "id": 22,
+     "name": "bench",
+     "rotation": 0,
+     "type": "collision",
+     "visible": true,
+     "x": 128,
+     "y": 192,
+     "width": 64,
+     "height": 32
+    },
+    {
+     "id": 23,
+     "name": "plant",
+     "rotation": 0,
+     "type": "collision",
+     "visible": true,
+     "x": 448,
+     "y": 192,
+     "width": 32,
+     "height": 32
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 5,
+   "name": "spawn",
+   "objects": [
+    {
+     "id": 24,
+     "name": "",
+     "rotation": 0,
+     "type": "spawn",
+     "visible": true,
+     "x": 0,
+     "y": 128,
+     "width": 64,
+     "height": 32
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 6,
+   "name": "door",
+   "objects": [
+    {
+     "id": 25,
+     "name": "elevator",
+     "rotation": 0,
+     "type": "door",
+     "visible": true,
+     "x": 0,
+     "y": 96,
+     "width": 64,
+     "height": 32,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "elevator"
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "name": "studio:1",
+     "rotation": 0,
+     "type": "door",
+     "visible": true,
+     "x": 96,
+     "y": 96,
+     "width": 32,
+     "height": 32,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "studio:1"
+      }
+     ]
+    },
+    {
+     "id": 27,
+     "name": "studio:2",
+     "rotation": 0,
+     "type": "door",
+     "visible": true,
+     "x": 192,
+     "y": 96,
+     "width": 32,
+     "height": 32,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "studio:2"
+      }
+     ]
+    },
+    {
+     "id": 28,
+     "name": "studio:3",
+     "rotation": 0,
+     "type": "door",
+     "visible": true,
+     "x": 288,
+     "y": 96,
+     "width": 32,
+     "height": 32,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "studio:3"
+      }
+     ]
+    },
+    {
+     "id": 29,
+     "name": "studio:4",
+     "rotation": 0,
+     "type": "door",
+     "visible": true,
+     "x": 384,
+     "y": 96,
+     "width": 32,
+     "height": 32,
+     "properties": [
+      {
+       "name": "target",
+       "type": "string",
+       "value": "studio:4"
+      }
+     ]
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 7,
+   "name": "elevator",
+   "objects": [
+    {
+     "id": 30,
+     "name": "",
+     "rotation": 0,
+     "type": "elevator",
+     "visible": true,
+     "x": 8,
+     "y": 32,
+     "width": 64,
+     "height": 64
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 8,
+   "name": "seat",
+   "objects": [
+    {
+     "id": 31,
+     "name": "",
+     "rotation": 0,
+     "type": "seat",
+     "visible": true,
+     "x": 144,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "properties": [
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "down"
+      },
+      {
+       "name": "group",
+       "type": "string",
+       "value": "bench"
+      }
+     ]
+    },
+    {
+     "id": 32,
+     "name": "",
+     "rotation": 0,
+     "type": "seat",
+     "visible": true,
+     "x": 176,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "properties": [
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "down"
+      },
+      {
+       "name": "group",
+       "type": "string",
+       "value": "bench"
+      }
+     ]
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 9,
+   "name": "light",
+   "objects": [
+    {
+     "id": 33,
+     "name": "sconce",
+     "rotation": 0,
+     "type": "light",
+     "visible": true,
+     "x": 88,
+     "y": 40,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ffffc46a"
+      },
+      {
+       "name": "intensity",
+       "type": "float",
+       "value": 0.5
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 44
+      }
+     ]
+    },
+    {
+     "id": 34,
+     "name": "sconce",
+     "rotation": 0,
+     "type": "light",
+     "visible": true,
+     "x": 184,
+     "y": 40,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ffffc46a"
+      },
+      {
+       "name": "intensity",
+       "type": "float",
+       "value": 0.5
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 44
+      }
+     ]
+    },
+    {
+     "id": 35,
+     "name": "sconce",
+     "rotation": 0,
+     "type": "light",
+     "visible": true,
+     "x": 280,
+     "y": 40,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ffffc46a"
+      },
+      {
+       "name": "intensity",
+       "type": "float",
+       "value": 0.5
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 44
+      }
+     ]
+    },
+    {
+     "id": 36,
+     "name": "sconce",
+     "rotation": 0,
+     "type": "light",
+     "visible": true,
+     "x": 376,
+     "y": 40,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ffffc46a"
+      },
+      {
+       "name": "intensity",
+       "type": "float",
+       "value": 0.5
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 44
+      }
+     ]
+    },
+    {
+     "id": 37,
+     "name": "night-window",
+     "rotation": 0,
+     "type": "light",
+     "visible": true,
+     "x": 448,
+     "y": 48,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ff9d7bff"
+      },
+      {
+       "name": "intensity",
+       "type": "float",
+       "value": 0.35
+      },
+      {
+       "name": "radius",
+       "type": "float",
+       "value": 56
+      }
+     ]
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 10,
+   "name": "floorLabel",
+   "objects": [
+    {
+     "id": 38,
+     "name": "",
+     "rotation": 0,
+     "type": "floorLabel",
+     "visible": true,
+     "x": 65,
+     "y": 7,
+     "width": 22,
+     "height": 14
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 11,
+   "name": "nameplate",
+   "objects": [
+    {
+     "id": 39,
+     "name": "",
+     "rotation": 0,
+     "type": "nameplate",
+     "visible": true,
+     "x": 101,
+     "y": 38,
+     "width": 22,
+     "height": 8,
+     "properties": [
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 40,
+     "name": "",
+     "rotation": 0,
+     "type": "nameplate",
+     "visible": true,
+     "x": 197,
+     "y": 38,
+     "width": 22,
+     "height": 8,
+     "properties": [
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "id": 41,
+     "name": "",
+     "rotation": 0,
+     "type": "nameplate",
+     "visible": true,
+     "x": 293,
+     "y": 38,
+     "width": 22,
+     "height": 8,
+     "properties": [
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 42,
+     "name": "",
+     "rotation": 0,
+     "type": "nameplate",
+     "visible": true,
+     "x": 389,
+     "y": 38,
+     "width": 22,
+     "height": 8,
+     "properties": [
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 4
+      }
+     ]
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  }
+ ],
+ "nextlayerid": 12,
+ "nextobjectid": 43,
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "tiledversion": "1.11.2",
+ "tileheight": 32,
+ "tilewidth": 32,
+ "type": "map",
+ "version": "1.10",
+ "tilesets": [
+  {
+   "firstgid": 1,
+   "source": "tilesets/interior.tsj"
+  },
+  {
+   "firstgid": 33,
+   "source": "tilesets/fixtures.tsj"
+  },
+  {
+   "firstgid": 56,
+   "source": "tilesets/lpbar.tsj"
+  },
+  {
+   "firstgid": 83,
+   "source": "tilesets/studio.tsj"
+  }
+ ]
+}
