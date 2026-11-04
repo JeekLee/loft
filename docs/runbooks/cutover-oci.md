@@ -2,7 +2,7 @@
 
 운영(`https://loft.jeeklee.com`)을 집 서버의 compose 프로젝트 `loft` 에서 OCI VM `prod-app-01` 의 `/opt/loft`(같은 프로젝트 이름 `loft`)로 옮긴다. 결정은 ADR-0012, 터널 장착 규칙은 Ruling R2(`/opt/loft/state/tunnel-armed`), 이미지 배송은 R6.
 
-**한 가지 원칙**: 한 터널(`loft`)에 커넥터가 둘이면 Cloudflare 가 요청을 둘에 나눈다. 두 호스트에 **서버가 동시에 떠 있으면** 쓰기가 두 DB 로 갈라지고 합칠 수 없다(KI-021). 그래서 순서는 "집 서버를 멈춘다 → DB 를 옮긴다 → OCI 커넥터를 켠다 → 집 커넥터를 끈다"이고, 커넥터 둘이 겹치는 동안 집 쪽에는 서버가 없다.
+**한 가지 원칙**: 한 터널(`loft`)에 커넥터가 둘이면 Cloudflare 가 요청을 둘에 나눈다. 두 호스트에 **서버가 동시에 떠 있으면** 쓰기가 두 DB 로 갈라지고 합칠 수 없다(KI-023). 그래서 순서는 "집 서버를 멈춘다 → DB 를 옮긴다 → OCI 커넥터를 켠다 → 집 커넥터를 끈다"이고, 커넥터 둘이 겹치는 동안 집 쪽에는 서버가 없다.
 
 모든 명령은 **집 서버의 메인 체크아웃**에서 실행한다(worktree 아님). 단계마다 `확인` 이 통과해야 다음으로 간다. `실패하면` 줄이 그 단계에서 할 일이다.
 
@@ -20,7 +20,7 @@ oci_quiet='for s in server web cloudflared; do [ -z "$(docker ps -q --filter lab
 도구:
 
 - `bash infra/scripts/cutover-db.sh plan|drill|compare|wipe-vm --yes|run --yes`: DB 를 옮기고 테이블마다 행 수를 비교한다. 기본은 읽기 전용(`plan`)이다. `/opt/loft/state/tunnel-armed` 가 있으면 `wipe-vm`·`run` 을 거절한다.
-- `bash infra/scripts/tunnel-connectors.sh [--expect home|oci|both|none] [--wait 초]`: 터널 `loft` 의 커넥터와 출발 IP(집 = 실행할 때 알아낸 이 호스트의 공인 IP 또는 `LOFT_HOME_EGRESS_IP`, 집 IP 는 레포에 두지 않는다. OCI = `140.245.68.250`)를 보여 준다(읽기 전용). `--expect no-oci` 는 "OCI 커넥터도 모르는 커넥터도 없다"이고, 롤백에서 집을 켜기 전의 관문이다. `cloudflared tunnel info loft` 를 그냥 치지 않는다: 이 호스트의 `~/.cloudflared/config.yml` 이 다른 터널(`spark`)을 가리켜 그 터널이 나온다(KI-020). 스크립트는 `--config /dev/null` 과 `infra/cloudflared/loft.yml` 의 터널 id 를 쓴다.
+- `bash infra/scripts/tunnel-connectors.sh [--expect home|oci|both|none] [--wait 초]`: 터널 `loft` 의 커넥터와 출발 IP(집 = 실행할 때 알아낸 이 호스트의 공인 IP 또는 `LOFT_HOME_EGRESS_IP`, 집 IP 는 레포에 두지 않는다. OCI = `140.245.68.250`)를 보여 준다(읽기 전용). `--expect no-oci` 는 "OCI 커넥터도 모르는 커넥터도 없다"이고, 롤백에서 집을 켜기 전의 관문이다. `cloudflared tunnel info loft` 를 그냥 치지 않는다: 이 호스트의 `~/.cloudflared/config.yml` 이 다른 터널(`spark`)을 가리켜 그 터널이 나온다(KI-022). 스크립트는 `--config /dev/null` 과 `infra/cloudflared/loft.yml` 의 터널 id 를 쓴다.
 
 예상 중단 시간: 1단계부터 5단계 통과까지 **10분 안팎**. DB 는 수 MB 라 덤프·배송·복원이 1분 안쪽이고, 나머지는 서버 기동(약 1분)과 확인이다.
 
@@ -55,7 +55,7 @@ bash infra/scripts/cutover-db.sh wipe-vm --yes
 - 확인: `not-armed` 가 나오고, 이어서 `removed volume loft_postgres-data`(또는 `does not exist`)가 나온다.
 - 실패하면: `tunnel-armed` 가 있으면 **멈춘다**. 누군가 이미 장착했다는 뜻이고, VM DB 가 운영 DB 일 수 있다. ssh 가 안 되면 `~/.ssh/config` 의 `prod-app-01` 과 NSG(집 IP 만 22)를 본다.
 
-0.4 LiveKit 마커를 만들고(R13) VM 에 `main` 을 배포한다(터널 미장착).
+0.4 LiveKit 마커가 있는지 확인하고 VM 에 `main` 을 배포한다(터널 미장착).
 
 LiveKit(`livekit` 프로필: `livekit`·`caddy`, `infra/livekit/README.md`)은 터널·DB 와 무관하다. 그래서 컷오버 전에 켜 두고, 컷오버 내내 그대로 둔다. 배포는 마커가 없는 프로필의 서비스를 멈추므로(R10), 마커를 배포 **전에** 만든다. 조건은 세 가지다:
 
@@ -63,7 +63,7 @@ LiveKit(`livekit` 프로필: `livekit`·`caddy`, `infra/livekit/README.md`)은 �
 - 메인 체크아웃의 `infra/.env.prod` 에 `LIVEKIT_API_KEY`·`LIVEKIT_API_SECRET` 가 있다.
 - `lk.`·`turn.loft.jeeklee.com` A 레코드가 `140.245.68.250` 이다.
 
-지금 VM 에는 O3 시험이 띄운 `loft-livekit-1`·`loft-caddy-1` 이 프로젝트 `loft` 로 돌고 있을 수 있다. 같은 서비스 이름이므로 이 배포가 프로필 `livekit` 으로 이어받는다(바뀐 설정이면 다시 만든다). 마커 없이 배포하면 R10 에 따라 지워진다.
+마커는 O3 를 머지할 때 이미 만들었다(2026-11-05). `touch` 는 있으면 아무것도 바꾸지 않으므로 그대로 다시 쳐도 된다. 배포는 마커가 있으면 `livekit`·`caddy` 가 healthy 가 될 때까지 기다린다. `livekit.yaml`·`caddy.yaml` 이 바뀌었으면 그 컨테이너를 다시 만든다(설정 해시 라벨). 마커 없이 배포하면 R10 에 따라 두 컨테이너가 지워진다.
 
 ```sh
 grep -cE '^LIVEKIT_API_(KEY|SECRET)=.+' infra/.env.prod      # 2 여야 한다(값은 출력하지 않는다)
@@ -72,7 +72,7 @@ corepack pnpm run deploy
 ssh prod-app-01 "$vdc --profile livekit ps livekit caddy"
 ```
 
-- 확인: 마지막 `ps` 에서 `livekit`·`caddy` 가 `running` 이다. 배포 출력에는 `TUNNEL NOT ARMED` 경고, `server healthy`, `smoke: all checks passed`, `check-forwarded-headers: all checks passed` 가 나오고 마지막이 `done on prod-app-01 (tunnel not armed: not public)`. 이미지 태그는 `git rev-parse --short HEAD` 와 같다(`ssh prod-app-01 "$vdc images"`).
+- 확인: 마지막 `ps` 에서 `livekit`·`caddy` 가 `healthy` 다. 배포 출력에는 `TUNNEL NOT ARMED` 경고, `server healthy`·`livekit healthy`·`caddy healthy`, `smoke: all checks passed`, `check-forwarded-headers: all checks passed` 가 나오고 마지막이 `done on prod-app-01 (tunnel not armed: not public)`. 이미지 태그는 `git rev-parse --short HEAD` 와 같다(`ssh prod-app-01 "$vdc images"`).
 - 실패하면: 출력의 단계에서 고친다. 이 시점에는 공개 서비스가 집이라 사용자 영향이 없다.
 
 0.5 디스크와 상태를 본다. `plan` 은 읽기만 한다.
@@ -299,7 +299,7 @@ corepack pnpm run deploy
 
 집 DB 는 1단계 이후 바뀌지 않았다. VM 에 쓰인 것은 버린다.
 
-**OCI 커넥터가 0 이 아니거나 VM 의 server·web·cloudflared 가 멈췄는지 확인하지 못하면 집 서버를 켜지 않는다.** 둘 다 살면 커넥터 둘이 서로 다른 DB 앞에 선다(KI-021). 아래 블록은 한 줄이라도 실패하면(ssh 실패 포함) 그 뒤를 실행하지 않는다. 그러니 한 덩어리로 붙여 넣는다.
+**OCI 커넥터가 0 이 아니거나 VM 의 server·web·cloudflared 가 멈췄는지 확인하지 못하면 집 서버를 켜지 않는다.** 둘 다 살면 커넥터 둘이 서로 다른 DB 앞에 선다(KI-023). 아래 블록은 한 줄이라도 실패하면(ssh 실패 포함) 그 뒤를 실행하지 않는다. 그러니 한 덩어리로 붙여 넣는다.
 
 ```sh
 ssh prod-app-01 "rm -f /opt/loft/state/tunnel-armed && $vdc --profile tunnel rm -sf cloudflared && $vdc stop server web" \

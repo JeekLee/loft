@@ -123,6 +123,6 @@
 - 상태: Open
 - 영역: infra
 - 위치: 집 서버의 compose 프로젝트 `loft`(멈춘 컨테이너 4개, 볼륨 `loft_postgres-data`), `~/loft-cutover/`(컷오버 덤프, 0700), `docs/runbooks/cutover-oci.md` 6.2
-- 내용: 컷오버 뒤 롤백(런북 B)을 위해 집 스택과 볼륨을 멈춘 채 남겨 두었다. 메인 체크아웃에서 실수로 `up` 하면 커넥터와 DB 가 둘이 된다(KI-021).
+- 내용: 컷오버 뒤 롤백(런북 B)을 위해 집 스택과 볼륨을 멈춘 채 남겨 두었다. 메인 체크아웃에서 실수로 `up` 하면 커넥터와 DB 가 둘이 된다(KI-023).
 - 이유: 7일 동안은 집 DB 로 바로 되돌릴 수 있어야 한다.
 - 갚는 시점: 컷오버 + 7일(2026-11-12, 컷오버 날짜가 다르면 그 날짜 + 7일). **롤백 B(런북)를 했다면 이 항목은 취소다**(집이 다시 운영). 런북 6.2 의 관문이 모두 통과할 때만 지운다: `deploy.sh --status` 가 `marker tunnel-armed: SET`, `tunnel-connectors.sh --expect oci`, 집 `server`·`web`·`cloudflared` 가 하나도 돌지 않음. 그다음 마지막 덤프를 남기고 `down` + `docker volume rm loft_postgres-data` 를 한다(6.2 의 한 덩어리 명령). 그 뒤 이 항목을 Paid 로 바꾸고, 원하면 `~/loft-cutover/` 의 덤프도 지운다.
