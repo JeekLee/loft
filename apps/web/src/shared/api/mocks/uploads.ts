@@ -20,6 +20,8 @@ export type UploadMockOptions = {
   /** After a delete (e.g. the playback mock's `removeUpload`: its queue and hall items go too, plan P2). */
   onDeleted?: (uploadId: string) => void;
   now?: () => number;
+  /** Lyrics text of the seeded uploads, by id. */
+  lyrics?: Record<string, string>;
 };
 
 export type UploadMock = {
@@ -45,7 +47,7 @@ const LRC_LINE = /^\s*\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/mu;
  */
 export function createUploadMock(options: UploadMockOptions = {}): UploadMock {
   const now = options.now ?? (() => Date.now());
-  const lyrics = new Map<string, string>();
+  const lyrics = new Map<string, string>(Object.entries(options.lyrics ?? {}));
   const items: UploadItemDto[] = (options.uploads ?? []).map((over, i) => ({
     id: `upload-${i + 1}`,
     title: `업로드 ${i + 1}`,
