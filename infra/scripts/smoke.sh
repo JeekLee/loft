@@ -133,6 +133,26 @@ for path in /assets/art/maps/hall-1f.json /assets/art/avatar/avatar-manifest.jso
   grep -qi '^etag:' <<<"$art_headers" && pass "$path has an ETag (revalidation)" || fail "$path has no ETag"
 done
 
+# --- Feature flags (M4 final review I2) ---
+# Studios have no anonymous behaviour to probe: the security chain answers before routing, so anonymous
+# GET /api/me/studio is 401 COM-401 with loft.features.studios on (mapped) or off (unmapped; signed-in users would get
+# 404). It still must never be a 5xx or a page. deploy.sh prints the server container's LOFT_FEATURES_STUDIOS.
+studio_body="$(curl -s --max-time 10 -w '\n%{http_code}' "$base/api/me/studio")"
+studio="$(tail -n 1 <<<"$studio_body")"
+if [ "$studio" = 401 ] && grep -q '"code":"COM-401"' <<<"$studio_body"; then pass "GET /api/me/studio anonymous -> 401 COM-401"
+else fail "GET /api/me/studio anonymous -> $studio (want 401 COM-401)"; fi
+# The web flags are build-time: Vite inlines import.meta.env (with every VITE_FEATURE_* the image build set) into the
+# entry chunk, and only a set flag appears there. Studios must be on (apps/web/Dockerfile ARG/ENV, never
+# .env.production, which .dockerignore drops); the admin route ships in the same chunk. Voice is reported, not judged.
+if [ -n "$asset" ]; then
+  entry="$(curl -s --max-time 10 "$base$asset")"
+  grep -Eq 'VITE_FEATURE_STUDIOS:[`"'"'"']true[`"'"'"']' <<<"$entry" \
+    && pass "$asset is built with VITE_FEATURE_STUDIOS=true" || fail "$asset is built with studios off (want VITE_FEATURE_STUDIOS=true)"
+  grep -q '/api/admin/studio-applications' <<<"$entry" \
+    && pass "$asset has the admin studio screens" || fail "$asset lacks the admin studio screens"
+  if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "web voice flag: on"; else pass "web voice flag: off"; fi
+fi
+
 # --- WebSocket: no session, no upgrade (even from the accepted origin) ---
 ws="$(status_of -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
   -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: $origin" "$base/ws" || true)"

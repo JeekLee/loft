@@ -38,7 +38,7 @@
 
 ## 음성 플래그를 처음 켤 때 (M3 마지막 PR·그 배포)
 
-M3 마지막 PR 이 `compose.prod.yml` 의 `${LOFT_FEATURES_VOICE:-false}` 를 `true` 로, 웹 빌드의 `VITE_FEATURE_VOICE` 를 켠다. 그 PR 과 배포를 맡은 사람이 따른다:
+M3 마지막 PR 이 `compose.prod.yml` 의 `${LOFT_FEATURES_VOICE:-false}` 를 `true` 로, 웹 빌드의 `VITE_FEATURE_VOICE` 를 켠다. 웹 플래그는 `apps/web/Dockerfile` 빌드 단계에 `ARG VITE_FEATURE_VOICE=true` + `ENV VITE_FEATURE_VOICE=${VITE_FEATURE_VOICE}` 로 넣는다(M4 의 `VITE_FEATURE_STUDIOS` 와 같은 방식). `apps/web/.env.production` 은 `.dockerignore`(`**/.env.*`)가 빌드 컨텍스트에서 빼므로 이미지에 닿지 않는다(M4 최종 리뷰 I2). `apps/web/test/feature-flags.test.ts` 의 "voice off" 검사를 같은 PR 에서 "on" 으로 바꾸고, `smoke.sh` 가 찍는 `web voice flag: on` 을 확인한다. 그 PR 과 배포를 맡은 사람이 따른다:
 
 1. 메인 체크아웃 `infra/.env.prod` 에 `LOFT_FEATURES_VOICE` 줄이 없는지(값은 보지 말고 `grep -c '^LOFT_FEATURES_VOICE=' infra/.env.prod` 가 0). 있으면 compose 기본값을 덮는다. `LIVEKIT_API_KEY`/`SECRET` 은 `deploy.sh` 가 늘 확인한다.
 2. VM 에 `/opt/loft/state/livekit-enabled` 가 있는지(`deploy.sh --status`), LiveKit·Caddy 가 healthy 인지.

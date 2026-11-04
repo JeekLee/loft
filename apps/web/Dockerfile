@@ -17,6 +17,11 @@ RUN --mount=type=cache,target=/pnpm/store \
     corepack pnpm install --frozen-lockfile --ignore-scripts --filter "@loft/web..."
 COPY packages/protocol packages/protocol
 COPY apps/web apps/web
+# Production feature flags (parallel rule 11). Set here, never in apps/web/.env.production: .dockerignore drops every
+# .env.* from the build context, so such a file would change local builds but not this image (M4 final review I2).
+# Studios shipped in M4. Voice (VITE_FEATURE_VOICE) stays off until M3's last PR adds it here the same way.
+ARG VITE_FEATURE_STUDIOS=true
+ENV VITE_FEATURE_STUDIOS=${VITE_FEATURE_STUDIOS}
 # @loft/protocol's TS code is generated (buf) and must exist before the web build.
 RUN corepack pnpm --filter @loft/protocol run generate \
  && corepack pnpm --filter @loft/web run build

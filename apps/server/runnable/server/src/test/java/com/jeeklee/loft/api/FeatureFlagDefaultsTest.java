@@ -11,18 +11,32 @@ import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
 
 /**
- * Unfinished features stay dark in production (parallel rule 11, M4 ruling R18): {@code loft.features.*} is false in
- * {@code application.yml} (production has no profile) and on only in the dev and e2e profiles.
+ * Feature flag defaults (parallel rule 11, M4 ruling R18). M4 shipped studios: {@code loft.features.studios} is on in
+ * {@code application.yml} (production has no profile) with the {@code LOFT_FEATURES_STUDIOS} escape hatch, like voice,
+ * and on in the dev and e2e profiles. Voice ({@code loft.features.voice}) stays off in production until M3's last PR.
  */
 class FeatureFlagDefaultsTest {
 
     @ParameterizedTest
-    @CsvSource({"application.yml, false", "application-dev.yml, true", "application-e2e.yml, true"})
-    void studiosAreOffInProductionAndOnInDevAndE2e(String file, boolean expected) throws IOException {
-        List<PropertySource<?>> sources = new YamlPropertySourceLoader().load(file, new ClassPathResource(file));
+    @CsvSource({
+        "application.yml, ${LOFT_FEATURES_STUDIOS:true}",
+        "application-dev.yml, true",
+        "application-e2e.yml, true"
+    })
+    void studiosAreOnInProductionWithAnEnvEscapeHatchAndOnInDevAndE2e(String file, String expected)
+            throws IOException {
+        assertThat(property(file, "loft.features.studios")).isEqualTo(expected);
+    }
 
+    @ParameterizedTest
+    @CsvSource({"application.yml, ${LOFT_FEATURES_VOICE:false}"})
+    void voiceStaysOffInProduction(String file, String expected) throws IOException {
+        assertThat(property(file, "loft.features.voice")).isEqualTo(expected);
+    }
+
+    private static String property(String file, String name) throws IOException {
+        List<PropertySource<?>> sources = new YamlPropertySourceLoader().load(file, new ClassPathResource(file));
         assertThat(sources).hasSize(1);
-        assertThat(String.valueOf(sources.get(0).getProperty("loft.features.studios")))
-                .isEqualTo(String.valueOf(expected));
+        return String.valueOf(sources.get(0).getProperty(name));
     }
 }
