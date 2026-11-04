@@ -1,105 +1,31 @@
-import { fromBinary, type ServerMessage, ServerMessageSchema } from "@loft/protocol";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import avatarManifest from "../../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 import { devLogin, fetchViewer, uniqueEmail } from "./dev-login";
+import { ApiSession, approveByName } from "./live-client";
+import {
+  avatarOf,
+  blurPage,
+  bubblesOn,
+  clickDoor,
+  clickMap,
+  mapView,
+  newPage,
+  onboardThroughScreens,
+  peopleList,
+  recordWire,
+  rideTo,
+  say,
+  TILE,
+  TOLERANCE_PX,
+  troubleOf,
+} from "./world-page";
 
 // Live (M2 W9): two real browsers in the same building through the real server and actor. Everything waits on what
-// the page draws (`window.__LOFT_E2E__.mapView()`: the Phaser scene's avatars, bubbles and emotes) or on the DOM;
-// no fixed sleeps. Positions are compared with a tolerance: remote avatars are interpolated (100 ms).
-// What must NOT arrive is proven on the wire (every ServerMessage a page receives is decoded here) behind a FIFO
-// barrier: the actor is single-threaded and each socket's outbound queue is FIFO, so once a page has received an
-// event the actor produced later, anything the actor produced earlier for that page has already arrived.
-
-type MapView = {
-  mapId: string | null;
-  prompt: { x: number; y: number } | null;
-  avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null }[];
-  elevators: { x: number; y: number; width: number; height: number }[];
-  doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
-};
-type E2E = {
-  __LOFT_E2E__?: {
-    mapView?: () => MapView | undefined;
-    mapToClient?: (x: number, y: number) => { x: number; y: number } | null | undefined;
-    events?: readonly { name: string }[];
-  };
-};
-
-const TOLERANCE_PX = 4;
-const TILE = 32;
-
-const mapView = (page: Page): Promise<MapView | null> =>
-  page.evaluate(() => (globalThis as E2E).__LOFT_E2E__?.mapView?.() ?? null);
-
-/** Client events that mean the real server disagreed with this page (corrections, resyncs, error replies). */
-const TROUBLE = [
-  "world_position_corrected",
-  "world_resync_requested",
-  "world_error",
-  "world_snapshot_invalid",
-  "world_event_out_of_scope",
-];
-const troubleOf = (page: Page): Promise<string[]> =>
-  page.evaluate(
-    (names) => ((globalThis as E2E).__LOFT_E2E__?.events ?? []).map((e) => e.name).filter((n) => names.includes(n)),
-    TROUBLE,
-  );
-
-/** Every ServerMessage the page's `/ws` sockets receive, decoded, in arrival order (reconnects included). */
-function recordWire(page: Page): ServerMessage[] {
-  const frames: ServerMessage[] = [];
-  page.on("websocket", (socket) => {
-    if (!new URL(socket.url()).pathname.endsWith("/ws")) return;
-    socket.on("framereceived", ({ payload }) => {
-      if (typeof payload === "string") return;
-      frames.push(fromBinary(ServerMessageSchema, new Uint8Array(payload)));
-    });
-  });
-  return frames;
-}
-
-const bubblesOn = (frames: readonly ServerMessage[], text: string, from?: string) =>
-  frames.filter((f) => f.body.case === "chatBubble" && f.body.value.text === text && (from === undefined || f.body.value.userId === from));
-
-/** Opens the bubble input with Enter, says `text`, sends it with Enter. */
-async function say(page: Page, text: string) {
-  await blurPage(page);
-  await page.keyboard.press("Enter");
-  const input = page.getByRole("textbox", { name: ko.world.bubble.label });
-  await input.fill(text);
-  await input.press("Enter");
-}
-
-/** Takes the focus off any control, so Enter and the arrow keys reach the page (not a button). */
-const blurPage = (page: Page) =>
-  page.evaluate(() => (globalThis as { document?: { activeElement?: { blur?: () => void } | null } }).document?.activeElement?.blur?.());
-
-const avatarOf = async (page: Page, userId: string) => (await mapView(page))?.avatars.find((a) => a.userId === userId) ?? null;
-
-/** Clicks the map at a map pixel (the camera follows the viewer, so the screen point is computed right before). */
-async function clickMap(page: Page, x: number, y: number) {
-  const point = await page.evaluate(([px, py]) => (globalThis as E2E).__LOFT_E2E__?.mapToClient?.(px, py) ?? null, [x, y] as const);
-  expect(point, "map is drawn").not.toBeNull();
-  await page.mouse.click(point?.x ?? 0, point?.y ?? 0);
-}
-
-/** First login through the screens: nickname, then the avatar step, then the connected home. */
-async function onboardThroughScreens(page: Page, name: string) {
-  await devLogin(page, uniqueEmail("world"));
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/onboarding$/u);
-  await page.getByRole("textbox", { name: ko.nickname.label }).fill(name);
-  await page.getByRole("button", { name: ko.onboarding.submit }).click();
-  await page.getByRole("button", { name: ko.onboarding.saved.next }).click();
-  await expect(page.getByRole("heading", { level: 1, name: ko.onboarding.avatar.title })).toBeVisible();
-  await page.getByRole("button", { name: ko.onboarding.avatar.submit }).click();
-  await expect(page).toHaveURL(/\/$/u);
-  await expect(page.getByTestId("connection-indicator")).toHaveAttribute("data-status", "open", { timeout: 15_000 });
-  return (await fetchViewer(page)).id;
-}
+// the page draws or on the DOM; no fixed sleeps. Positions are compared with a tolerance: remote avatars are
+// interpolated (100 ms). What must NOT arrive is proven on the wire behind a FIFO barrier (world-page.ts).
 
 /** Onboards through the API only (the third person: what matters is when they enter, not how). */
 async function onboardThroughApi(page: Page, name: string) {
@@ -111,14 +37,6 @@ async function onboardThroughApi(page: Page, name: string) {
   expect((await page.request.put("/api/me/avatar", { data: avatarManifest.default, headers })).ok()).toBe(true);
   return (await fetchViewer(page)).id;
 }
-
-async function newPage(browser: Browser, baseURL: string | undefined) {
-  const context = await browser.newContext({ baseURL });
-  return context.newPage();
-}
-
-const peopleList = (page: Page) =>
-  page.getByRole("complementary", { name: ko.world.panel.label }).getByRole("list", { name: ko.world.people.listLabel });
 
 test("two people see each other move, talk, emote and ride the elevator; a second tab takes over", async ({ browser, baseURL }) => {
   test.setTimeout(180_000);
@@ -221,20 +139,7 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   await expect.poll(async () => (await avatarOf(b, aId))?.emote).toBe("👍");
 
   // The elevator: click it (A walks there and the dialog opens), floor 2 has four empty studio slots.
-  const rideToFloor2 = async (page: Page) => {
-    const lift = (await mapView(page))?.elevators[0];
-    expect(lift, "hall-1f has an elevator").toBeDefined();
-    await clickMap(page, (lift?.x ?? 0) + (lift?.width ?? 0) / 2, (lift?.y ?? 0) + (lift?.height ?? 0) / 2);
-    const dialog = page.getByRole("dialog", { name: ko.world.elevator.title });
-    await expect(dialog).toBeVisible({ timeout: 15_000 });
-    const floor2 = dialog.getByRole("button", { name: ko.world.elevator.go.replace("{{number}}", "2") });
-    await expect(floor2.getByText(ko.world.elevator.emptySlot, { exact: true })).toHaveCount(4);
-    await floor2.click();
-    await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole("region", { name: ko.world.map.region }).getByText("2층")).toBeVisible();
-    await expect.poll(async () => (await mapView(page))?.mapId).toBe("floor-template");
-  };
-  await rideToFloor2(a);
+  await rideTo(a, 2, 4);
 
   // A is on floor 2 (the floor template: four studio doors), B sees A leave floor 1.
   const upstairs = await mapView(a);
@@ -255,6 +160,35 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
     .poll(async () => (await mapView(a))?.prompt ?? null)
     .toEqual({ x: Math.round((door?.x ?? 0) + (door?.width ?? 0) / 2), y: Math.round(door?.y ?? 0) - 2 });
 
+  // A door the real server answers (M4 S8, review S6 M5): an admin allocates a studio to someone else and its owner
+  // locks it, while A stands on floor 2. A sees the door turn locked live (SlotUpdated), opens it: the server says
+  // locked (STU-002) and the dialog asks; a wrong password is refused by the server (STU-003), the right one lets A
+  // into the studio map. A leaves through the glass door, then the admin revokes the studio: the door is empty again.
+  const admin = await ApiSession.admin();
+  const owner = await ApiSession.onboarded(`주인${run}`);
+  const studioName = `E2E ${run} 문`;
+  await owner.ok("POST", "/api/studio-applications", { name: studioName, intro: "" });
+  const allocated = await approveByName(admin, studioName);
+  expect(allocated.floor, "a fresh server allocates floor 2 first").toBe(2);
+  await owner.ok("PUT", "/api/me/studio/lock", { password: "7788" });
+  const slotSprite = async (slot: number) => (await mapView(a))?.slots.find((s) => s.slot === slot)?.sprite ?? "";
+  await expect.poll(() => slotSprite(allocated.slot), { timeout: 15_000 }).toMatch(/^studio-door-locked/u);
+  await clickDoor(a, { slot: allocated.slot });
+  const password = a.getByRole("dialog", { name: ko.world.studio.password.title.replace("{{name}}", studioName) });
+  await expect(password).toBeVisible({ timeout: 15_000 });
+  await password.getByLabel(ko.world.studio.password.label).fill("0000");
+  await password.getByRole("button", { name: ko.world.studio.password.submit }).click();
+  await expect(password.getByRole("alert")).toHaveText(ko.world.studio.error.wrongPassword);
+  await password.getByLabel(ko.world.studio.password.label).fill("7788");
+  await password.getByRole("button", { name: ko.world.studio.password.submit }).click();
+  await expect(password).toHaveCount(0);
+  await expect.poll(async () => (await mapView(a))?.mapId).toBe("studio");
+  await expect(a.getByRole("region", { name: ko.world.map.region }).getByText(studioName)).toBeVisible();
+  await clickDoor(a, { target: "exit" });
+  await expect.poll(async () => (await mapView(a))?.mapId, { timeout: 15_000 }).toBe("floor-template");
+  await admin.ok("POST", `/api/admin/studios/${allocated.studioId}/revoke`, { reason: "e2e 정리" });
+  await expect.poll(() => slotSprite(allocated.slot), { timeout: 15_000 }).toBe("studio-door-empty");
+
   // A bubble on floor 2 never reaches B on floor 1 (review W9 I1). A draws it, so the actor has broadcast it; then B
   // speaks on floor 1 as the barrier. Once B has received its own bubble, a leaked floor-2 frame would be there too.
   const upstairsText = "2층에서만 들리는 말";
@@ -268,12 +202,13 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
 
   // The real server accepted every Move of the keyboard, click and elevator walks (no corrections, R32) and
   // neither page saw a seq gap, an out-of-scope event or an error reply.
-  expect(await troubleOf(a)).toEqual([]);
+  // The locked door's refusals (STU-002, STU-003) were provoked on purpose.
+  expect(await troubleOf(a, ["STU-002", "STU-003"])).toEqual([]);
   expect(await troubleOf(b)).toEqual([]);
 
   // B joins A on floor 2, then a second tab of A takes the world over (4409, R27/R33): the first tab says so, and
   // B, watching, sees the same single A carry on — no PresenceLeft/PresenceJoined for A (review W9 M3).
-  await rideToFloor2(b);
+  await rideTo(b, 2, 4);
   await expect.poll(async () => (await mapView(b))?.avatars.filter((v) => v.userId === aId).length).toBe(1);
   const beforeTakeover = bWire.length;
   const a2 = await a.context().newPage();
