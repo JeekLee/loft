@@ -19,7 +19,8 @@
     "build": "pnpm -r --if-present build",
     "e2e:live": "bash infra/scripts/e2e-live.sh",
     "load:smoke": "bash infra/scripts/load-smoke.sh e2e/load/world-load.smoke.ts",
-    "load:smoke:studios": "bash infra/scripts/load-smoke.sh e2e/load/studio-load.smoke.ts"
+    "load:smoke:studios": "bash infra/scripts/load-smoke.sh e2e/load/studio-load.smoke.ts",
+    "voice:smoke": "bash infra/scripts/voice-smoke.sh"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
