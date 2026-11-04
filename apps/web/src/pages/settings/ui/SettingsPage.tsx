@@ -7,6 +7,7 @@ import { AvatarEditor } from "@/features/avatar-editor";
 import { DeleteAccountButton } from "@/features/delete-account";
 import { LogoutButton } from "@/features/logout";
 import { NicknameForm } from "@/features/nickname-form";
+import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { Wordmark } from "@/shared/ui/wordmark";
@@ -77,12 +78,14 @@ export function SettingsPage() {
               {avatarSaved ? t("settings.avatar.saved") : null}
             </p>
           </section>
-          <section aria-labelledby="settings-studio" className="flex flex-col gap-4 p-6">
-            <h2 id="settings-studio" className="text-base font-semibold text-text">
-              {t("settings.studio.heading")}
-            </h2>
-            <StudioSection />
-          </section>
+          {features.studios ? (
+            <section aria-labelledby="settings-studio" className="flex flex-col gap-4 p-6">
+              <h2 id="settings-studio" className="text-base font-semibold text-text">
+                {t("settings.studio.heading")}
+              </h2>
+              <StudioSection />
+            </section>
+          ) : null}
           <section aria-labelledby="settings-account" className="flex flex-col gap-4 p-6">
             <h2 id="settings-account" className="text-base font-semibold text-text">
               {t("settings.account.heading")}

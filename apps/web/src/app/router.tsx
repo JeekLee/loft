@@ -6,6 +6,7 @@ import { HomePage } from "@/pages/home";
 import { LoginPage } from "@/pages/login";
 import { OnboardingPage } from "@/pages/onboarding";
 import { SettingsPage } from "@/pages/settings";
+import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 
 /** A layout route that lets its children through only for viewers with this access. */
@@ -21,7 +22,8 @@ export const routes: RouteObject[] = [
     { path: routePaths.home, element: <HomePage /> },
     { path: routePaths.settings, element: <SettingsPage /> },
   ]),
-  guarded("admin", [{ path: routePaths.admin, element: <AdminPage /> }]),
+  // Absent while the flag is off: /admin then falls to the * redirect (rule 11).
+  ...(features.studios ? [guarded("admin", [{ path: routePaths.admin, element: <AdminPage /> }])] : []),
   { path: "*", element: <Navigate to={routePaths.home} replace /> },
 ];
 
