@@ -62,7 +62,12 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
         });
         engine.current = started;
         const w = window as E2EWindow;
-        w.__LOFT_E2E__ = { ...w.__LOFT_E2E__, mapStats: () => started?.stats() };
+        w.__LOFT_E2E__ = {
+          ...w.__LOFT_E2E__,
+          mapStats: () => started?.stats(),
+          mapView: () => started?.inspect(),
+          mapToClient: (x: number, y: number) => started?.toClient({ x, y }),
+        };
       },
       (error: unknown) => {
         if (cancelled) return;
