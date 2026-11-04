@@ -50,6 +50,22 @@ public record Area(int x, int y, int width, int height) {
         return contains(a.x() + dx * mid, a.y() + dy * mid);
     }
 
+    /**
+     * Where the segment {@code a..b}, starting inside this area, last touches the closed rectangle: the fraction
+     * {@code t} in {@code [0, 1]} of the way from {@code a} to {@code b} (1 when it never leaves).
+     */
+    public double exitFraction(WorldPoint a, WorldPoint b) {
+        double dx = (double) b.x() - a.x();
+        double dy = (double) b.y() - a.y();
+        double[] t = {0.0, 1.0};
+        // Every edge must narrow the interval, so no short-circuiting. A start outside the rectangle leaves at once.
+        boolean touches = clip(-dx, a.x() - x, t);
+        touches = clip(dx, (double) x + width - a.x(), t) && touches;
+        touches = clip(-dy, a.y() - y, t) && touches;
+        touches = clip(dy, (double) y + height - a.y(), t) && touches;
+        return touches ? t[1] : 0;
+    }
+
     private static boolean clip(double p, double q, double[] t) {
         if (p == 0) {
             return q >= 0;

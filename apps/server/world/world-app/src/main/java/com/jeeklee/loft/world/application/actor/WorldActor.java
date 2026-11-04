@@ -22,6 +22,7 @@ import com.jeeklee.loft.world.domain.model.Presence;
 import com.jeeklee.loft.world.domain.model.Seat;
 import com.jeeklee.loft.world.domain.model.StudioSlot;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
+import com.jeeklee.loft.world.domain.service.MoveBudget;
 import com.jeeklee.loft.world.domain.service.MoveVerdict;
 import com.jeeklee.loft.world.domain.service.MovementValidator;
 import java.time.Clock;
@@ -65,6 +66,9 @@ public final class WorldActor {
     private final Map<FloorId, FloorState> floors = new LinkedHashMap<>();
     private final Map<ParticipantId, Member> members = new LinkedHashMap<>();
     private final List<WorldScheduler.Cancellable> scheduled = new ArrayList<>();
+    /** Replies ({@link Addressed}) and broadcasts of the command being handled, sent when it finishes. */
+    private final List<Object> pending = new ArrayList<>();
+
     private final FloorState entryFloor;
 
     public WorldActor(
@@ -81,7 +85,7 @@ public final class WorldActor {
         this.scheduler = scheduler;
         this.clock = clock;
         this.mailbox = mailbox;
-        this.validator = new MovementValidator(settings.movement());
+        this.validator = new MovementValidator();
         floorMaps.stream()
                 .sorted(Comparator.comparingInt(m -> m.info().number()))
                 .forEach(map -> {
@@ -118,15 +122,30 @@ public final class WorldActor {
         mailbox.execute(() -> handle(command));
     }
 
+    /**
+     * Runs one command all-or-nothing towards the outbox: handlers validate first, then change state, and every reply
+     * and broadcast is held in {@link #pending} until the handler has finished; only then does the outbox see them.
+     * If a handler throws, nothing of it is sent (a broadcast seq it took is lost, which clients repair with a
+     * snapshot). The outbox itself must not throw (it only enqueues).
+     */
     private void handle(WorldCommand command) {
         try {
             dispatch(command);
+            for (Object out : pending) {
+                if (out instanceof FloorBroadcast broadcast) {
+                    outbox.broadcast(broadcast);
+                } else if (out instanceof Addressed(ConnectionId to, WorldReply reply)) {
+                    outbox.reply(to, reply);
+                }
+            }
         } catch (RuntimeException e) {
-            // One bad command must not stop the world; state changes are made before any outbox call.
+            // One bad command must not stop the world.
             LOG.log(
                     System.Logger.Level.ERROR,
                     "World command failed: " + command.getClass().getSimpleName(),
                     e);
+        } finally {
+            pending.clear();
         }
     }
 
@@ -141,7 +160,7 @@ public final class WorldActor {
             case WorldCommand.SendChat c -> sendChat(c, now);
             case WorldCommand.SendEmote c -> sendEmote(c, now);
             case WorldCommand.Sit c -> sit(c, now);
-            case WorldCommand.Stand c -> stand(c);
+            case WorldCommand.Stand c -> stand(c, now);
             case WorldCommand.RequestSnapshot c -> requestSnapshot(c);
             case WorldCommand.ListFloors c -> listFloors(c);
             case WorldCommand.UpdateProfile c -> updateProfile(c);
@@ -159,6 +178,7 @@ public final class WorldActor {
             // the first (the adapter closes the old socket). Either way the same presence carries on.
             existing.connection = c.connection();
             existing.disconnectedAt = null;
+            existing.budget = MoveBudget.empty(now);
             if (!existing.presence.profile().equals(c.profile())) {
                 existing.presence = existing.presence.withProfile(c.profile());
                 broadcast(floorOf(existing), new FloorEvent.PresenceUpdated(c.userId(), c.profile()));
@@ -201,21 +221,26 @@ public final class WorldActor {
         }
         Presence current = member.presence;
         FloorState floor = floorOf(member);
-        MoveVerdict verdict = validator.check(floor.map, current.position(), member.lastAcceptedAt, c.position(), now);
+        MoveBudget budget = member.budget.refilledAt(now, settings.movement());
+        member.budget = budget;
+        boolean fromSeat = current.seated() || atSeatPoint(floor, current.position());
+        MoveVerdict verdict = validator.check(floor.map, current.position(), c.position(), budget, fromSeat);
         if (verdict != MoveVerdict.ACCEPTED) {
             reply(
                     c.connection(),
                     new WorldReply.PositionCorrection(current.position(), current.facing(), c.inputSeq()));
             return;
         }
+        member.budget = budget.spend(current.position().distanceTo(c.position()));
+        Facing facing = c.facing() != null ? c.facing() : current.facing();
+        Presence moved = current.standing().movedTo(c.position(), facing, c.moving());
+        member.presence = moved;
         if (current.seated()) {
-            member.presence = current.standing();
             broadcast(floor, new FloorEvent.SitState(c.userId(), null));
         }
-        Facing facing = c.facing() != null ? c.facing() : current.facing();
-        member.presence = member.presence.movedTo(c.position(), facing, c.moving());
-        member.lastAcceptedAt = now;
-        floor.dirty.add(member);
+        if (!moved.equals(current.standing())) {
+            floor.dirty.add(member); // a re-sent identical move changes nothing and is not batched
+        }
     }
 
     private void useElevator(WorldCommand.UseElevator c, Instant now) {
@@ -237,13 +262,17 @@ public final class WorldActor {
             reply(c.connection(), new WorldReply.Rejected(WorldErrorCode.NOT_AT_ELEVATOR));
             return;
         }
+        if (!member.elevatorLimit.tryAcquire(now)) {
+            reply(c.connection(), new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
+            return;
+        }
         // Old floor: the mover is still a member, so it hears its own leave and the floor seq stays continuous.
         broadcast(from, new FloorEvent.PresenceLeft(c.userId(), LeaveReason.FLOOR_CHANGED));
         from.members.remove(c.userId());
         from.dirty.remove(member);
         member.presence = member.presence.arrivedAt(freeSpawn(to));
         member.floor = to;
-        member.lastAcceptedAt = now;
+        member.budget = MoveBudget.empty(now);
         to.members.put(c.userId(), member);
         broadcast(to, new FloorEvent.PresenceJoined(member.presence));
         reply(c.connection(), new WorldReply.FloorChanged(from.map.id(), to.map.id(), snapshot(to, c.userId())));
@@ -300,16 +329,24 @@ public final class WorldActor {
             reply(c.connection(), new WorldReply.Rejected(WorldErrorCode.SEAT_TAKEN));
             return;
         }
+        if (!member.sitLimit.tryAcquire(now)) {
+            reply(c.connection(), new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
+            return;
+        }
         // The client knows the seat's point and facing from the same map, so SitState alone carries the change.
         member.presence = member.presence.seatedOn(seat);
-        member.lastAcceptedAt = now;
+        member.budget = MoveBudget.empty(now);
         floor.dirty.remove(member);
         broadcast(floor, new FloorEvent.SitState(c.userId(), seat.id()));
     }
 
-    private void stand(WorldCommand.Stand c) {
+    private void stand(WorldCommand.Stand c, Instant now) {
         Member member = caller(c.userId(), c.connection());
         if (member == null || !member.presence.seated()) {
+            return;
+        }
+        if (!member.sitLimit.tryAcquire(now)) {
+            reply(c.connection(), new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
             return;
         }
         member.presence = member.presence.standing();
@@ -410,6 +447,10 @@ public final class WorldActor {
         return member.floor;
     }
 
+    private static boolean atSeatPoint(FloorState floor, WorldPoint position) {
+        return floor.map.seats().stream().anyMatch(seat -> seat.point().equals(position));
+    }
+
     private boolean seatTaken(FloorState floor, String seatId) {
         return floor.members.values().stream().anyMatch(m -> seatId.equals(m.presence.seatId()));
     }
@@ -445,12 +486,14 @@ public final class WorldActor {
                 recipients.add(connection);
             }
         }
-        outbox.broadcast(new FloorBroadcast(floor.map.id(), floor.seq, event, recipients));
+        pending.add(new FloorBroadcast(floor.map.id(), floor.seq, event, recipients));
     }
 
     private void reply(ConnectionId connection, WorldReply reply) {
-        outbox.reply(connection, reply);
+        pending.add(new Addressed(connection, reply));
     }
+
+    private record Addressed(ConnectionId to, WorldReply reply) {}
 
     /** Per-floor state: its seq, members in arrival order, and who moved since the last tick. */
     private static final class FloorState {
@@ -475,17 +518,25 @@ public final class WorldActor {
         @Nullable
         Instant disconnectedAt;
 
-        Instant lastAcceptedAt;
+        /** Distance this member may still move (token bucket, R28); emptied whenever the server places the avatar. */
+        MoveBudget budget;
+
         final SlidingWindowRateLimiter chatLimit;
         final SlidingWindowRateLimiter emoteLimit;
+        /** Sit and stand together (each broadcasts a SitState). */
+        final SlidingWindowRateLimiter sitLimit;
+
+        final SlidingWindowRateLimiter elevatorLimit;
 
         Member(Presence presence, FloorState floor, ConnectionId connection, Instant now) {
             this.presence = presence;
             this.floor = floor;
             this.connection = connection;
-            this.lastAcceptedAt = now;
+            this.budget = MoveBudget.empty(now);
             this.chatLimit = new SlidingWindowRateLimiter(settings.chatPerSecond(), Duration.ofSeconds(1));
             this.emoteLimit = new SlidingWindowRateLimiter(settings.emotesPerSecond(), Duration.ofSeconds(1));
+            this.sitLimit = new SlidingWindowRateLimiter(settings.sitsPerSecond(), Duration.ofSeconds(1));
+            this.elevatorLimit = new SlidingWindowRateLimiter(settings.elevatorRidesPerSecond(), Duration.ofSeconds(1));
         }
     }
 }

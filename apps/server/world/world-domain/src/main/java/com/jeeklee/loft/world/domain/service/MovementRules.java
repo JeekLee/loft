@@ -3,31 +3,41 @@ package com.jeeklee.loft.world.domain.service;
 import java.time.Duration;
 
 /**
- * Speed limit for moves: {@code pixelsPerSecond x slack x elapsed + jitterAllowancePx}, measured from the last
- * accepted position and its time.
+ * Speed limit for moves as a per-member distance budget (token bucket, R28): the budget refills at
+ * {@code pixelsPerSecond x slack} up to {@link #capacity()} = {@code burst} worth of travel, and every accepted move
+ * spends its straight-line distance. Idle time never banks more than one burst, and splitting a walk into many tiny
+ * messages adds no slack, so a teleport or a sprint fails either way; the burst absorbs network bunching (moves
+ * sent 50 ms apart that arrive together).
  *
  * @param pixelsPerSecond walking speed (4 tiles/s = 128 px/s)
- * @param slack multiplier for timing noise (1.2 = +20%)
- * @param jitterAllowancePx fixed extra distance so moves that arrive bunched (network jitter: two messages sent
- *     50 ms apart arriving 5 ms apart) are not corrected; far below a tile, so teleports and wall jumps still fail
+ * @param slack refill multiplier for timing noise (1.2 = +20%)
+ * @param burst how much travel time the budget can hold (0.5 s ≈ 77 px)
  */
-public record MovementRules(double pixelsPerSecond, double slack, double jitterAllowancePx) {
+public record MovementRules(double pixelsPerSecond, double slack, Duration burst) {
 
     public static final int TILE_SIZE_PX = 32;
 
     public MovementRules {
-        if (pixelsPerSecond <= 0 || slack < 1 || jitterAllowancePx < 0) {
+        if (pixelsPerSecond <= 0 || slack < 1 || burst.isNegative() || burst.isZero()) {
             throw new IllegalArgumentException("Invalid movement rules");
         }
     }
 
     public static MovementRules defaults() {
-        return new MovementRules(4.0 * TILE_SIZE_PX, 1.2, TILE_SIZE_PX / 2.0);
+        return new MovementRules(4.0 * TILE_SIZE_PX, 1.2, Duration.ofMillis(500));
     }
 
-    /** Farthest accepted distance after {@code elapsed} (negative elapsed counts as zero). */
-    public double allowedDistance(Duration elapsed) {
-        double seconds = Math.max(0, elapsed.toNanos()) / 1_000_000_000.0;
-        return pixelsPerSecond * slack * seconds + jitterAllowancePx;
+    /** Budget refill in pixels per second. */
+    public double refillPerSecond() {
+        return pixelsPerSecond * slack;
+    }
+
+    /** Most pixels the budget can hold. */
+    public double capacity() {
+        return refillPerSecond() * seconds(burst);
+    }
+
+    static double seconds(Duration duration) {
+        return Math.max(0, duration.toNanos()) / 1_000_000_000.0;
     }
 }

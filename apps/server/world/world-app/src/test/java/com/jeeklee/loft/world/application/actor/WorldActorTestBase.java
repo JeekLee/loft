@@ -55,10 +55,34 @@ abstract class WorldActorTestBase {
         return seq;
     }
 
-    /** Waits long enough to walk from where the user is to {@code (x, y)}, then moves there in one step. */
+    /**
+     * Walks in a straight line from the user's current server position to {@code (x, y)} at walking speed: a move
+     * of at most {@value #STEP_PX} px every 50 ms (20 Hz, 4 tiles/s). Fails the test if any step was corrected, so
+     * a test that relies on getting somewhere really got there.
+     */
     void walk(int user, String connection, int x, int y) {
-        advance(Duration.ofSeconds(2));
-        move(user, connection, x, y);
+        WorldPoint from = presenceOf(freshSnapshot(user, connection), user).position();
+        int corrections = corrections(connection);
+        int steps = (int) Math.ceil(from.distanceTo(new WorldPoint(x, y)) / STEP_PX);
+        for (int i = 1; i <= steps; i++) {
+            advance(Duration.ofMillis(50));
+            move(
+                    user,
+                    connection,
+                    from.x() + (int) Math.round((x - from.x()) * (double) i / steps),
+                    from.y() + (int) Math.round((y - from.y()) * (double) i / steps));
+        }
+        if (corrections(connection) != corrections) {
+            throw new AssertionError("walk of user " + user + " to (" + x + ", " + y + ") was corrected");
+        }
+    }
+
+    static final int STEP_PX = 6;
+
+    int corrections(String connection) {
+        return (int) repliesTo(connection).stream()
+                .filter(WorldReply.PositionCorrection.class::isInstance)
+                .count();
     }
 
     void advance(Duration duration) {

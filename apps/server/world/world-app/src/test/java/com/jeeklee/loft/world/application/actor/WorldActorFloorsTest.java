@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
+import com.jeeklee.loft.world.application.support.WorldFixtures;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
@@ -198,6 +199,61 @@ class WorldActorFloorsTest extends WorldActorTestBase {
         assertThat(lastReplyTo("a")).isInstanceOf(WorldReply.PositionCorrection.class);
         assertThat(outbox.broadcasts()).isEmpty();
         assertThat(presenceOf(freshSnapshot(1, "a"), 1).seatId()).isEqualTo("stool-2");
+    }
+
+    // --- rate limits for floor-broadcasting commands (I1)
+
+    @Test
+    void sitAndStandTogetherAreLimitedToTwoPerSecond() {
+        walk(1, "a", 60, 100);
+        outbox.clear();
+
+        sit(1, "a", "stool-2");
+        actor.tell(new WorldCommand.Stand(user(1), conn("a")));
+        sit(1, "a", "stool-2");
+
+        assertThat(lastReplyTo("a")).isEqualTo(new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
+        assertThat(eventsTo("b", FloorEvent.SitState.class)).hasSize(2);
+
+        advance(Duration.ofSeconds(1));
+        sit(1, "a", "stool-2");
+        assertThat(eventsTo("b", FloorEvent.SitState.class)).hasSize(3);
+    }
+
+    @Test
+    void theElevatorIsLimitedToOneRidePerSecond() {
+        // An elevator reachable from anywhere, so only the rate limit decides.
+        WorldSettings d = WorldSettings.defaults();
+        WorldSettings everywhere = new WorldSettings(
+                d.worldId(),
+                d.entryFloor(),
+                d.capacity(),
+                d.tickPeriod(),
+                d.grace(),
+                d.checkPeriod(),
+                d.movement(),
+                d.chatPerSecond(),
+                d.emotesPerSecond(),
+                d.sitsPerSecond(),
+                d.elevatorRidesPerSecond(),
+                d.seatReachPx(),
+                10_000);
+        WorldActor lift = new WorldActor(
+                everywhere, WorldFixtures.floors(), outbox, connections, scheduler, clock, Runnable::run);
+        lift.tell(new WorldCommand.Join(user(7), profile("u7"), conn("lift")));
+
+        lift.tell(new WorldCommand.UseElevator(user(7), conn("lift"), FLOOR_2));
+        assertThat(lastReplyTo("lift")).isInstanceOf(WorldReply.FloorChanged.class);
+        int broadcasts = outbox.broadcasts().size();
+
+        advance(Duration.ofMillis(900));
+        lift.tell(new WorldCommand.UseElevator(user(7), conn("lift"), FLOOR_1));
+        assertThat(lastReplyTo("lift")).isEqualTo(new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
+        assertThat(outbox.broadcasts()).hasSize(broadcasts);
+
+        advance(Duration.ofMillis(100));
+        lift.tell(new WorldCommand.UseElevator(user(7), conn("lift"), FLOOR_1));
+        assertThat(lastReplyTo("lift")).isInstanceOf(WorldReply.FloorChanged.class);
     }
 
     // --- profile

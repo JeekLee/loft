@@ -5,112 +5,101 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jeeklee.loft.world.domain.model.FloorMap;
 import com.jeeklee.loft.world.domain.model.TestFloorMaps;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
-import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class MovementValidatorTest {
 
     private static final Instant T0 = Instant.parse("2026-11-04T12:00:00Z");
+    private static final MoveBudget PLENTY = new MoveBudget(10_000, T0);
 
     private final FloorMap map = TestFloorMaps.hall();
-    private final MovementValidator validator = new MovementValidator(MovementRules.defaults());
+    private final MovementValidator validator = new MovementValidator();
 
-    private MoveVerdict check(WorldPoint from, WorldPoint to, Duration elapsed) {
-        return validator.check(map, from, T0, to, T0.plus(elapsed));
+    private MoveVerdict check(int fx, int fy, int tx, int ty) {
+        return validator.check(map, new WorldPoint(fx, fy), new WorldPoint(tx, ty), PLENTY, false);
     }
 
     @Test
-    void defaultsAreFourTilesPerSecondWithTwentyPercentSlack() {
-        MovementRules rules = MovementRules.defaults();
-        assertThat(rules.pixelsPerSecond()).isEqualTo(128);
-        assertThat(rules.slack()).isEqualTo(1.2);
-        // 1 s: 128 * 1.2 + jitter allowance
-        assertThat(rules.allowedDistance(Duration.ofSeconds(1))).isEqualTo(153.6 + rules.jitterAllowancePx());
-    }
-
-    @Test
-    void acceptsAMoveWithinSpeedIncludingDiagonal() {
-        assertThat(check(new WorldPoint(48, 48), new WorldPoint(48, 198), Duration.ofSeconds(1)))
+    void theBudgetDecidesTheSpeed() {
+        WorldPoint from = new WorldPoint(48, 48);
+        assertThat(validator.check(map, from, new WorldPoint(48, 68), new MoveBudget(20, T0), false))
                 .isEqualTo(MoveVerdict.ACCEPTED);
-        assertThat(check(new WorldPoint(48, 48), new WorldPoint(140, 100), Duration.ofSeconds(1)))
-                .isEqualTo(MoveVerdict.ACCEPTED);
-        // The exact diagonal (48,48)->(140,140) crosses the grid corner (128,128) next to the blocked cell (3, 4).
-        assertThat(check(new WorldPoint(48, 48), new WorldPoint(140, 140), Duration.ofSeconds(1)))
-                .isEqualTo(MoveVerdict.BLOCKED);
-    }
-
-    @Test
-    void rejectsAMoveFasterThanSpeedPlusSlack() {
-        assertThat(check(new WorldPoint(48, 48), new WorldPoint(48, 248), Duration.ofSeconds(1)))
+        assertThat(validator.check(map, from, new WorldPoint(48, 69), new MoveBudget(20, T0), false))
                 .isEqualTo(MoveVerdict.TOO_FAST);
-        assertThat(check(new WorldPoint(48, 48), new WorldPoint(48, 48 + 40), Duration.ofMillis(50)))
+        assertThat(validator.check(map, from, new WorldPoint(300, 240), MoveBudget.empty(T0), false))
                 .isEqualTo(MoveVerdict.TOO_FAST);
-    }
-
-    @Test
-    void rejectsATeleport() {
-        assertThat(check(new WorldPoint(48, 48), new WorldPoint(48, 240), Duration.ZERO))
-                .isEqualTo(MoveVerdict.TOO_FAST);
-    }
-
-    @Test
-    void acceptsStandingStillWithNoElapsedTime() {
-        assertThat(check(new WorldPoint(48, 48), new WorldPoint(48, 48), Duration.ZERO))
+        assertThat(validator.check(map, from, from, MoveBudget.empty(T0), false))
                 .isEqualTo(MoveVerdict.ACCEPTED);
     }
 
     @Test
-    void rejectsABlockedTarget() {
-        assertThat(check(new WorldPoint(144, 48), new WorldPoint(176, 48), Duration.ofSeconds(1)))
-                .isEqualTo(MoveVerdict.BLOCKED);
+    void acceptsOpenMovesIncludingDiagonal() {
+        assertThat(check(48, 48, 48, 198)).isEqualTo(MoveVerdict.ACCEPTED);
+        assertThat(check(48, 48, 140, 100)).isEqualTo(MoveVerdict.ACCEPTED);
     }
 
     @Test
-    void rejectsAPathThroughAWall() {
-        // Both ends walkable, but the straight line crosses column 5.
-        assertThat(check(new WorldPoint(150, 48), new WorldPoint(200, 48), Duration.ofSeconds(1)))
-                .isEqualTo(MoveVerdict.BLOCKED);
-    }
-
-    @Test
-    void leavingABlockedStartCellIsAllowed() {
-        // Seats can sit on a blocked cell; standing up and walking away from it must work.
-        assertThat(check(new WorldPoint(112, 144), new WorldPoint(80, 144), Duration.ofSeconds(1)))
-                .isEqualTo(MoveVerdict.ACCEPTED);
+    void rejectsABlockedTargetAndAPathThroughAWall() {
+        assertThat(check(144, 48, 176, 48)).isEqualTo(MoveVerdict.BLOCKED);
+        assertThat(check(150, 48, 200, 48)).isEqualTo(MoveVerdict.BLOCKED);
     }
 
     @Test
     void rejectsCrossingAThinWallBetweenTwoWalkableCells() {
-        assertThat(check(new WorldPoint(240, 48), new WorldPoint(272, 48), Duration.ofSeconds(1)))
-                .isEqualTo(MoveVerdict.BLOCKED);
-        // Below the strip the same step is free.
-        assertThat(check(new WorldPoint(240, 112), new WorldPoint(272, 112), Duration.ofSeconds(1)))
-                .isEqualTo(MoveVerdict.ACCEPTED);
+        assertThat(check(240, 48, 272, 48)).isEqualTo(MoveVerdict.BLOCKED);
+        assertThat(check(240, 112, 272, 112)).isEqualTo(MoveVerdict.ACCEPTED);
     }
 
     @Test
-    void rejectsSqueezingDiagonallyBetweenTwoBlocksThatTouchAtACorner() {
-        // Cells (8, 6) and (9, 7) are walkable; (9, 6) and (8, 7) are blocked and meet at (288, 224), a point in
-        // neither half-open rect, so only the corner rule of the cell traversal catches it.
-        assertThat(check(new WorldPoint(272, 208), new WorldPoint(304, 240), Duration.ofSeconds(1)))
-                .isEqualTo(MoveVerdict.BLOCKED);
+    void aDiagonalNeedsBothOrthogonalRoutesFree() {
+        // Cells (9, 6) and (8, 7) are blocked and meet at (288, 224), a point in neither half-open rect.
+        assertThat(check(272, 208, 304, 240)).isEqualTo(MoveVerdict.BLOCKED);
+        // The exact diagonal through the grid corner (128, 128) next to the blocked cell (3, 4).
+        assertThat(check(48, 48, 140, 140)).isEqualTo(MoveVerdict.BLOCKED);
+        // A corner with all four cells walkable and no thin wall is fine.
+        assertThat(check(16, 16, 48, 48)).isEqualTo(MoveVerdict.ACCEPTED);
+        // The thin glass strip blocks the step (7,2)->(8,2): the diagonal (7,3)->(8,2) through (256,96) is refused.
+        assertThat(check(240, 112, 272, 80)).isEqualTo(MoveVerdict.BLOCKED);
     }
 
     @Test
     void walksAlongAWallWithoutTouchingIt() {
-        // Right edge of the column-5 wall is x = 192 (exclusive): walking down x = 192 is fine.
-        assertThat(check(new WorldPoint(192, 20), new WorldPoint(192, 150), Duration.ofSeconds(1)))
+        assertThat(check(192, 20, 192, 150)).isEqualTo(MoveVerdict.ACCEPTED);
+    }
+
+    @Test
+    void standingUpLeavesTheSeatRectThroughTheSeatCellOnly() {
+        WorldPoint seat = new WorldPoint(112, 144); // seat "7" on the solid block over cell (3, 4)
+        assertThat(validator.check(map, seat, new WorldPoint(80, 144), PLENTY, true))
+                .isEqualTo(MoveVerdict.ACCEPTED);
+        // Without the seat exemption the same move is refused (nobody else may start inside a rect).
+        assertThat(validator.check(map, seat, new WorldPoint(80, 144), PLENTY, false))
+                .isEqualTo(MoveVerdict.BLOCKED);
+    }
+
+    @Test
+    void standingUpCannotCrossFurnitureThatExtendsBeyondTheSeatCell() {
+        // A counter rect spanning cells (2..4, 4) with the seat at its middle: leaving sideways exits the rect
+        // outside the seat cell, so the far side of the counter is refused; leaving upward is fine.
+        FloorMap counter = TestFloorMaps.withCounter();
+        WorldPoint seat = new WorldPoint(112, 144);
+        assertThat(validator.check(counter, seat, new WorldPoint(48, 144), PLENTY, true))
+                .isEqualTo(MoveVerdict.BLOCKED);
+        assertThat(validator.check(counter, seat, new WorldPoint(112, 112), PLENTY, true))
                 .isEqualTo(MoveVerdict.ACCEPTED);
     }
 
     @Test
+    void aTargetInsideARectIsRefusedEvenInAWalkableCell() {
+        // The glass strip [248,256) x [0,96) lies in cell (7, 1), whose centre (240, 48) is outside it.
+        assertThat(check(240, 48, 250, 48)).isEqualTo(MoveVerdict.BLOCKED);
+    }
+
+    @Test
     void rejectsOutOfBounds() {
-        assertThat(check(new WorldPoint(10, 48), new WorldPoint(-1, 48), Duration.ofSeconds(1)))
-                .isEqualTo(MoveVerdict.OUT_OF_BOUNDS);
-        assertThat(check(new WorldPoint(300, 240), new WorldPoint(320, 240), Duration.ofSeconds(1)))
-                .isEqualTo(MoveVerdict.OUT_OF_BOUNDS);
-        assertThat(check(new WorldPoint(300, 240), new WorldPoint(300, 256), Duration.ofSeconds(1)))
-                .isEqualTo(MoveVerdict.OUT_OF_BOUNDS);
+        assertThat(check(10, 48, -1, 48)).isEqualTo(MoveVerdict.OUT_OF_BOUNDS);
+        assertThat(check(300, 240, 320, 240)).isEqualTo(MoveVerdict.OUT_OF_BOUNDS);
+        assertThat(check(300, 240, 300, 256)).isEqualTo(MoveVerdict.OUT_OF_BOUNDS);
     }
 }

@@ -15,6 +15,8 @@ import java.time.Duration;
  * @param checkPeriod how often the periodic check runs (bounds how late a grace expiry is seen)
  * @param chatPerSecond speech bubbles per user per second (sliding window)
  * @param emotesPerSecond emotes per user per second (sliding window)
+ * @param sitsPerSecond sit and stand commands per user per second together (sliding window)
+ * @param elevatorRidesPerSecond elevator rides per user per second (sliding window)
  * @param seatReachPx how close the feet must be to a seat to sit (1.5 tiles)
  * @param elevatorMarginPx how far outside an elevator area the feet may be (1 tile)
  */
@@ -28,6 +30,8 @@ public record WorldSettings(
         MovementRules movement,
         int chatPerSecond,
         int emotesPerSecond,
+        int sitsPerSecond,
+        int elevatorRidesPerSecond,
         double seatReachPx,
         int elevatorMarginPx) {
 
@@ -43,6 +47,8 @@ public record WorldSettings(
                 MovementRules.defaults(),
                 2,
                 3,
+                2,
+                1,
                 1.5 * tile,
                 tile);
     }
