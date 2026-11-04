@@ -14,6 +14,7 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { Toaster } from "@/shared/ui/toast";
 import { Wordmark } from "@/shared/ui/wordmark";
 import { ConnectionIndicator } from "@/widgets/connection-indicator";
+import { HallMusicBar } from "@/widgets/hall-music-bar";
 import { PeoplePanel } from "@/widgets/people-panel";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
 import { WorldLayout } from "@/widgets/world-layout";
@@ -27,7 +28,8 @@ import { StudioPanel } from "./StudioPanel";
  * panel on the right (a drawer below 900px), the viewer's `name#tag` top right linking to settings. With voice on
  * (M3 V7, `VITE_FEATURE_VOICE`): the mic toggle left of the emote bar, "소리 켜기" over the map while the browser
  * blocks playback, and the toasts (mic permission guidance, report filed). With playback on (M5 P8,
- * `VITE_FEATURE_PLAYBACK`) the panel inside a studio is 지금 재생 + the 큐 / 사람 tabs.
+ * `VITE_FEATURE_PLAYBACK`) the panel inside a studio is 지금 재생 + the 큐 / 사람 tabs, and on floor 1 outside the rooms it
+ * starts with the "♪ 1층 음악" strip (P9).
  */
 export function HomePage() {
   const { t } = useTranslation();
@@ -86,7 +88,21 @@ export function HomePage() {
             <BubbleInput />
           </>
         }
-        panel={features.playback && inStudio ? <StudioPanel /> : <PeoplePanel />}
+        panel={
+          !features.playback ? (
+            <PeoplePanel />
+          ) : inStudio ? (
+            <StudioPanel />
+          ) : (
+            // Floor 1 outside the rooms: the hall strip on top (it hides itself elsewhere).
+            <div className="flex h-full min-h-0 flex-col">
+              <HallMusicBar />
+              <div className="min-h-0 flex-1">
+                <PeoplePanel />
+              </div>
+            </div>
+          )
+        }
       />
       <ElevatorDialog />
       {features.studios ? <StudioPasswordDialog /> : null}

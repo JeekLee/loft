@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { QueryClient } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { setupServer } from "msw/node";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createIdentityMock, createStudioMock, type MockViewer, mockViewers, type StudioMockOptions } from "@/shared/api/mocks";
+import { t } from "@/shared/lib/i18n";
+
+import { Providers } from "./providers";
+import { routes } from "./router";
+
+// The production build: VITE_FEATURE_PLAYBACK unset (ruling R16) — settings and admin are M4's.
+vi.mock("@/shared/config/features", () => ({ features: { studios: true, voice: false, playback: false, perform: false } }));
+
+const server = setupServer();
+const requests: string[] = [];
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  server.events.on("request:start", ({ request }) => {
+    requests.push(`${request.method} ${new URL(request.url).pathname}`);
+  });
+});
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+});
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  requests.length = 0;
+  vi.restoreAllMocks();
+});
+afterAll(() => server.close());
+
+function renderApp(path: string, viewer: MockViewer, studio: StudioMockOptions = {}) {
+  server.use(...createIdentityMock({ viewer }).handlers, ...createStudioMock({ isAdmin: () => viewer.role === "ADMIN", ...studio }).handlers);
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <Providers queryClient={queryClient} createRealtimeClient={null}>
+      <RouterProvider router={router} />
+    </Providers>,
+  );
+}
+
+const noPlaybackRequests = () =>
+  expect(requests.filter((r) => /uploads|playback|hall-playlist/u.test(r))).toEqual([]);
+
+describe("playback off: settings and admin as in M4", () => {
+  it("settings: no 내 업로드, and the owner has no 재생 지연", async () => {
+    renderApp("/settings", mockViewers.onboarded(), { studio: { name: "밤", floor: 2, slot: 1 } });
+    const section = await screen.findByRole("region", { name: t("settings.studio.heading") });
+    expect(await within(section).findByText("밤")).toBeTruthy();
+    expect(within(section).queryByRole("slider")).toBeNull();
+    expect(screen.queryByRole("region", { name: t("settings.uploads.heading") })).toBeNull();
+    noPlaybackRequests();
+  });
+
+  it("admin: the 공개 작업실 placeholder and no 1층 플레이리스트 tab", async () => {
+    renderApp("/admin", { ...mockViewers.onboarded(), role: "ADMIN" });
+    fireEvent.click(await screen.findByRole("tab", { name: t("admin.tabs.public") }));
+    expect(within(await screen.findByRole("tabpanel")).getByText(t("admin.public.placeholder"))).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: t("admin.tabs.hall") })).toBeNull();
+    expect(screen.getAllByRole("tab")).toHaveLength(4);
+    noPlaybackRequests();
+  });
+});
