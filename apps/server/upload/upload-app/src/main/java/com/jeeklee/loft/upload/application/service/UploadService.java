@@ -13,6 +13,7 @@ import com.jeeklee.loft.upload.domain.exception.UploadErrorCode;
 import com.jeeklee.loft.upload.domain.model.Cover;
 import com.jeeklee.loft.upload.domain.model.CoverFormat;
 import com.jeeklee.loft.upload.domain.model.Lyrics;
+import com.jeeklee.loft.upload.domain.model.LyricsKind;
 import com.jeeklee.loft.upload.domain.model.MemberId;
 import com.jeeklee.loft.upload.domain.model.StorageQuota;
 import com.jeeklee.loft.upload.domain.model.Upload;
@@ -43,14 +44,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * A person's mp3 library (M5 P2): upload, edit, replace the cover, delete.
  *
- * <p>An upload goes through the server (ruling R8). The body is copied to a staging file and reading stops one byte
- * past 20 MB ({@code UPL-002}); then the file is checked as an mp3 ({@code UPL-001}), its tags read and the quota
+ * <p>An upload goes through the server (ruling R8). The servlet container has already received the multipart body
+ * (bounded by {@code spring.servlet.multipart}: 21 MiB per file, 24 MiB per request, else {@code COM-413}); this use
+ * case copies the mp3 part to a staging file and stops one byte past 20 MiB ({@code UPL-002}); then the file is checked as an mp3 ({@code UPL-001}), its tags read and the quota
  * pre-checked, the objects stored, and finally the row inserted in a short transaction that takes the owner's lock
  * and checks the quota again ({@code UPL-003}), so concurrent uploads of one person never pass 200 MB together. A
  * store failure is {@code UPL-008} with no row; objects stored for an upload that then fails are removed again.
  *
- * <p>Objects of deleted uploads (and replaced covers whose key changed) are queued in the same transaction as the
- * change and removed after it commits; a removal that fails stays queued for {@link #removeQueuedObjects()}, which
+ * <p>Object keys are never reused (a cover key carries a fresh token). Objects of deleted uploads and replaced covers
+ * are queued in the same transaction as the change and removed right after it commits (only that change's keys); a removal that fails stays queued for {@link #removeQueuedObjects()}, which
  * upload-infra also runs periodically.
  *
  * <p>Writes run in their own transaction ({@code REQUIRES_NEW}): {@link #deleteAllOf} is called from an after-commit
@@ -175,8 +177,9 @@ public class UploadService {
     }
 
     /**
-     * Changes the title and/or lyrics of the owner's upload. A missing field stays as it is; a kind without text
-     * re-checks the current text under that kind ({@code NONE} clears the lyrics).
+     * Changes the title and/or lyrics of the owner's upload. A missing field stays as it is. New text without a kind
+     * keeps the stored kind (so LRC lyrics stay LRC and must keep a time tag); only when there were no lyrics is the
+     * kind inferred. A kind without text re-checks the current text under that kind ({@code NONE} clears the lyrics).
      *
      * @throws AbstractException {@code UPL-004} no such upload of {@code owner}, {@code UPL-005}, {@code UPL-006}
      */
@@ -191,7 +194,10 @@ public class UploadService {
             if (meta.lyrics() != null || meta.lyricsKind() != null) {
                 String text =
                         meta.lyrics() != null ? meta.lyrics() : upload.lyrics().text();
-                upload = upload.changeLyrics(Lyrics.of(text, meta.lyricsKind()));
+                LyricsKind stored = upload.lyrics().kind();
+                LyricsKind kind =
+                        meta.lyricsKind() != null ? meta.lyricsKind() : (stored == LyricsKind.NONE ? null : stored);
+                upload = upload.changeLyrics(Lyrics.of(text, kind));
             }
             uploads.update(upload);
             return upload;
@@ -211,8 +217,10 @@ public class UploadService {
             StagedCover next = stageCover(cover.data(), staged);
             Upload preview = current.replaceCover(next.cover());
             StorageQuota.requireRoom(uploads.usedBytes(owner), preview.storedBytes() - current.storedBytes());
+            // A fresh key (Cover.token): the live cover is never overwritten, and no queued removal names this key.
             String newKey = preview.coverKey().orElseThrow();
             List<String> stored = new ArrayList<>(1);
+            List<String> released = new ArrayList<>(1);
             Upload saved;
             try {
                 put(newKey, next.file(), next.format().contentType(), stored);
@@ -222,22 +230,15 @@ public class UploadService {
                     Upload changed = fresh.replaceCover(next.cover());
                     StorageQuota.requireRoom(uploads.usedBytes(owner), changed.storedBytes() - fresh.storedBytes());
                     uploads.update(changed);
-                    fresh.coverKey()
-                            .filter(oldKey -> !oldKey.equals(newKey))
-                            .ifPresent(oldKey -> uploads.queueObjectRemoval(List.of(oldKey)));
+                    fresh.coverKey().ifPresent(released::add);
+                    uploads.queueObjectRemoval(released);
                     return changed;
                 });
             } catch (RuntimeException e) {
-                // The live cover may share the key (same format): then it is already overwritten and must stay. If
-                // the upload is gone meanwhile (deleted concurrently), nothing points at the object any more.
-                boolean liveKey = current.coverKey().filter(newKey::equals).isPresent()
-                        && uploads.find(id).isPresent();
-                if (!liveKey) {
-                    discard(stored);
-                }
+                discard(stored);
                 throw e;
             }
-            removeQueuedObjects();
+            removeObjects(released);
             return UploadView.of(Objects.requireNonNull(saved));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -247,34 +248,38 @@ public class UploadService {
     }
 
     /**
-     * Deletes the owner's upload and publishes {@link UploadDeleted}; its objects are removed after commit.
+     * Deletes the owner's upload and publishes {@link UploadDeleted}; its objects are removed after commit (only
+     * this upload's: older queued removals are the sweeper's).
      *
      * @throws AbstractException {@code UPL-004} no such upload of {@code owner}
      */
     public void delete(MemberId owner, UploadId id) {
+        List<String> released = new ArrayList<>(2);
         transaction.executeWithoutResult(status -> {
             uploads.lockOwner(owner);
-            remove(owned(owner, id));
+            released.addAll(remove(owned(owner, id)));
         });
-        removeQueuedObjects();
+        removeObjects(released);
     }
 
     /** Deletes every upload of {@code owner} (their account is gone); one {@link UploadDeleted} each. */
     public int deleteAllOf(MemberId owner) {
+        List<String> released = new ArrayList<>();
         Integer removed = transaction.execute(status -> {
             uploads.lockOwner(owner);
             List<Upload> all = uploads.byOwner(owner);
-            all.forEach(this::remove);
+            all.forEach(upload -> released.addAll(remove(upload)));
             return all.size();
         });
-        removeQueuedObjects();
+        removeObjects(released);
         return removed == null ? 0 : removed;
     }
 
     /**
-     * Removes queued objects from the store; one that fails stays queued for the next run.
+     * Works through the whole removal queue (the sweeper calls this): removes each queued object from the store,
+     * except one a live upload still references, which is only dequeued. One the store refuses stays queued.
      *
-     * @return how many objects were removed
+     * @return how many objects were removed from the store
      */
     public int removeQueuedObjects() {
         int removed = 0;
@@ -283,27 +288,51 @@ public class UploadService {
             if (keys == null || keys.isEmpty()) {
                 return removed;
             }
-            int batch = 0;
-            for (String key : keys) {
-                try {
-                    objects.delete(key);
-                } catch (ObjectStoreException e) {
-                    continue;
-                }
-                transaction.executeWithoutResult(status -> uploads.dequeueObjectRemoval(key));
-                batch++;
-            }
-            removed += batch;
-            if (batch < keys.size()) {
+            Removal batch = removeObjects(keys);
+            removed += batch.removed();
+            if (batch.failed() > 0) {
                 return removed; // the store is failing; keep the rest for the next run
             }
         }
     }
 
-    private void remove(Upload upload) {
+    /** Removes the queued {@code keys} now, best effort (what fails stays queued). */
+    private Removal removeObjects(List<String> keys) {
+        int removed = 0;
+        int failed = 0;
+        for (String key : keys) {
+            if (!inUse(key)) {
+                try {
+                    objects.delete(key);
+                    removed++;
+                } catch (ObjectStoreException e) {
+                    failed++;
+                    continue;
+                }
+            }
+            try {
+                transaction.executeWithoutResult(status -> uploads.dequeueObjectRemoval(key));
+            } catch (RuntimeException e) {
+                failed++; // still queued: the next run removes it again (deleting a missing key succeeds)
+            }
+        }
+        return new Removal(removed, failed);
+    }
+
+    /** Whether a stored upload still points at {@code key} (then it must not be removed, whatever was queued). */
+    private boolean inUse(String key) {
+        return Upload.uploadOf(key)
+                .flatMap(uploads::find)
+                .map(upload -> upload.objectKeys().contains(key))
+                .orElse(false);
+    }
+
+    /** Removes the row, queues its objects and publishes {@link UploadDeleted}; returns the queued keys. */
+    private List<String> remove(Upload upload) {
         uploads.remove(upload.id());
         uploads.queueObjectRemoval(upload.objectKeys());
         events.publishEvent(new UploadDeleted(upload.id(), upload.owner()));
+        return upload.objectKeys();
     }
 
     private Upload owned(MemberId owner, UploadId id) {
@@ -352,7 +381,7 @@ public class UploadService {
         Path file = Files.createTempFile(staging, "loft-cover-", ".img");
         staged.add(file);
         Files.write(file, picture.get());
-        return new StagedCover(file, new Cover(format.get(), picture.get().length));
+        return new StagedCover(file, new Cover(format.get(), picture.get().length, ids.nextCoverToken()));
     }
 
     private StagedCover stageCover(InputStream data, List<Path> staged) throws IOException {
@@ -363,7 +392,7 @@ public class UploadService {
         }
         CoverFormat format =
                 CoverFormat.sniff(head).orElseThrow(() -> ExceptionCreator.create(UploadErrorCode.INVALID_COVER));
-        return new StagedCover(file, new Cover(format, Files.size(file)));
+        return new StagedCover(file, new Cover(format, Files.size(file), ids.nextCoverToken()));
     }
 
     /** Copies {@code in} to a new staging file, reading at most {@code limit + 1} bytes. */
@@ -424,6 +453,8 @@ public class UploadService {
         template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         return template;
     }
+
+    private record Removal(int removed, int failed) {}
 
     private record StagedCover(Path file, Cover cover) {
         CoverFormat format() {

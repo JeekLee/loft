@@ -11,3 +11,9 @@ dependencies {
     // OpenAPI annotations on the REST interfaces (springdoc itself is switched on in runnable:server, dev only).
     implementation(libs.springdoc.openapi.starter.webmvc.ui)
 }
+
+dependencies {
+    // Controller unit tests: in-memory use cases from upload-app's fixtures, MockMultipartFile from spring-test.
+    testImplementation(testFixtures(project(":upload:upload-app")))
+    testImplementation(libs.spring.boot.starter.test)
+}

@@ -20,6 +20,7 @@ public final class InMemoryUploadRepository implements UploadRepository {
     private final Map<UploadId, Upload> uploads = new LinkedHashMap<>();
     private final Set<String> removalQueue = new LinkedHashSet<>();
     private final List<MemberId> locks = new ArrayList<>();
+    private int finds;
 
     @Override
     public void lockOwner(MemberId owner) {
@@ -43,6 +44,7 @@ public final class InMemoryUploadRepository implements UploadRepository {
 
     @Override
     public Optional<Upload> find(UploadId id) {
+        finds++;
         return Optional.ofNullable(uploads.get(id));
     }
 
@@ -79,6 +81,11 @@ public final class InMemoryUploadRepository implements UploadRepository {
     @Override
     public void dequeueObjectRemoval(String key) {
         removalQueue.remove(key);
+    }
+
+    /** How many times {@link #find} ran. */
+    public int finds() {
+        return finds;
     }
 
     public List<MemberId> locks() {

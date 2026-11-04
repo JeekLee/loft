@@ -13,9 +13,11 @@ create table uploads (
     -- At most 10,000 code points; empty when lyrics_kind = 'NONE'.
     lyrics                  text         not null,
     lyrics_kind             varchar(8)   not null,
-    -- Null when there is no cover; the object key is covers/<id>.<jpg|png|webp>.
+    -- Null when there is no cover. The object key is covers/<id>-<cover_token>.<jpg|png|webp>; every stored cover gets
+    -- a new token, so a key is never reused (a queued removal can never hit a newer cover).
     cover_format            varchar(8),
     cover_bytes             bigint       not null,
+    cover_token             varchar(16),
     -- From the LAME/Xing tag when present (M6 start alignment).
     encoder_delay_samples   integer,
     encoder_padding_samples integer,
@@ -26,8 +28,9 @@ create table uploads (
     constraint uploads_lyrics_kind_ck check (lyrics_kind in ('NONE', 'TEXT', 'LRC')),
     constraint uploads_lyrics_none_ck check (lyrics_kind <> 'NONE' or lyrics = ''),
     constraint uploads_cover_ck check (
-        (cover_format is null and cover_bytes = 0)
-        or (cover_format in ('JPEG', 'PNG', 'WEBP') and cover_bytes between 1 and 2097152)),
+        (cover_format is null and cover_bytes = 0 and cover_token is null)
+        or (cover_format in ('JPEG', 'PNG', 'WEBP') and cover_bytes between 1 and 2097152
+            and cover_token ~ '^[0-9a-f]{16}$')),
     constraint uploads_encoder_ck check ((encoder_delay_samples is null) = (encoder_padding_samples is null))
 );
 -- "My uploads" (newest first) and the per-owner quota sum.

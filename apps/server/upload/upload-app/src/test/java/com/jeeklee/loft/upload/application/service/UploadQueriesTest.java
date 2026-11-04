@@ -29,6 +29,8 @@ class UploadQueriesTest {
     private static final UploadId OLD = new UploadId("0190a000-0000-7000-8000-000000000001");
     private static final UploadId NEW = new UploadId("0190a000-0000-7000-8000-000000000002");
 
+    private static final String TOKEN = "00000000000000aa";
+
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z"));
     private final InMemoryUploadRepository uploads = new InMemoryUploadRepository();
     private final UploadQueries queries = new UploadQueries(uploads, new FakeObjectStore(clock));
@@ -36,28 +38,33 @@ class UploadQueriesTest {
     @Test
     void mineIsNewestFirstWithUsage() {
         uploads.add(upload(OLD, LUNA, null, Lyrics.none(), clock.instant().minusSeconds(10)));
-        uploads.add(upload(NEW, LUNA, new Cover(CoverFormat.PNG, 10), Lyrics.none(), clock.instant()));
+        uploads.add(upload(NEW, LUNA, new Cover(CoverFormat.PNG, 10, TOKEN), Lyrics.none(), clock.instant()));
         uploads.add(upload(
                 new UploadId("0190a000-0000-7000-8000-000000000003"), MIRO, null, Lyrics.none(), clock.instant()));
 
+        int findsBefore = uploads.finds();
         MyUploads mine = queries.mine(LUNA);
 
         assertThat(mine.items()).extracting(UploadView::uploadId).containsExactly(NEW, OLD);
         assertThat(mine.usedBytes()).isEqualTo(2_000 + 10);
         assertThat(mine.limitBytes()).isEqualTo(200L * 1024 * 1024);
         assertThat(mine.items().get(0).hasCover()).isTrue();
-        assertThat(queries.coverUrl(NEW)).contains(URI.create("https://store.test/covers/" + NEW + ".png"));
-        assertThat(queries.coverUrl(OLD)).isEmpty();
+        assertThat(queries.coverUrl(mine.items().get(0)))
+                .contains(URI.create("https://store.test/covers/" + NEW + "-" + TOKEN + ".png"));
+        assertThat(queries.coverUrl(mine.items().get(1))).isEmpty();
+        // Review M4: signing the list's cover URLs reads no row again.
+        assertThat(uploads.finds()).isEqualTo(findsBefore);
     }
 
     @Test
     void mediaHasHourLongUrlsAndTheLyrics() {
-        uploads.add(upload(OLD, LUNA, new Cover(CoverFormat.JPEG, 10), Lyrics.of("[00:01]a", null), clock.instant()));
+        uploads.add(upload(
+                OLD, LUNA, new Cover(CoverFormat.JPEG, 10, TOKEN), Lyrics.of("[00:01]a", null), clock.instant()));
 
         UploadMedia media = queries.media(OLD).orElseThrow();
 
         assertThat(media.audioUrl()).isEqualTo(URI.create("https://store.test/uploads/" + LUNA + "/" + OLD + ".mp3"));
-        assertThat(media.coverUrl()).contains(URI.create("https://store.test/covers/" + OLD + ".jpg"));
+        assertThat(media.coverUrl()).contains(URI.create("https://store.test/covers/" + OLD + "-" + TOKEN + ".jpg"));
         assertThat(media.lyrics()).isEqualTo("[00:01]a");
         assertThat(media.lyricsKind()).isEqualTo(LyricsKind.LRC);
         assertThat(media.expiresAt()).isEqualTo(clock.instant().plus(Duration.ofHours(1)));
@@ -66,7 +73,7 @@ class UploadQueriesTest {
 
     @Test
     void mediaExpiresWithTheEarliestUrl() {
-        uploads.add(upload(OLD, LUNA, new Cover(CoverFormat.JPEG, 10), Lyrics.none(), clock.instant()));
+        uploads.add(upload(OLD, LUNA, new Cover(CoverFormat.JPEG, 10, TOKEN), Lyrics.none(), clock.instant()));
         FakeObjectStore store = new FakeObjectStore(clock) {
             @Override
             public ReadUrl readUrl(String key, Duration ttl) {

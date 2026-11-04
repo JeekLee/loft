@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -38,6 +40,10 @@ public record Upload(
             throw new IllegalArgumentException("sizeBytes out of range");
         }
     }
+
+    private static final String UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+    private static final Pattern KEY = Pattern.compile(
+            "uploads/" + UUID + "/(" + UUID + ")\\.mp3|covers/(" + UUID + ")-[0-9a-f]{16}\\.(?:jpg|png|webp)");
 
     /** A new upload; {@code createdAt} is cut to microseconds (what {@code timestamptz} keeps). */
     public static Upload create(
@@ -82,9 +88,9 @@ public record Upload(
         return "uploads/" + owner.value() + "/" + id.value() + ".mp3";
     }
 
-    /** {@code covers/<uploadId>.<ext>} when there is a cover. */
+    /** {@code covers/<uploadId>-<token>.<ext>} when there is a cover. */
     public Optional<String> coverKey() {
-        return cover == null ? Optional.empty() : Optional.of(coverKey(id, cover.format()));
+        return cover == null ? Optional.empty() : Optional.of(cover.key(id));
     }
 
     /** Every stored object of this upload: the mp3, then the cover if any. */
@@ -95,7 +101,16 @@ public record Upload(
         return List.copyOf(keys);
     }
 
-    public static String coverKey(UploadId id, CoverFormat format) {
-        return "covers/" + id.value() + "." + format.extension();
+    /**
+     * The upload an object key belongs to ({@code uploads/<owner>/<id>.mp3} or {@code covers/<id>-<token>.<ext>}), or
+     * empty for a key of neither shape.
+     */
+    public static Optional<UploadId> uploadOf(String key) {
+        Matcher matcher = KEY.matcher(key);
+        if (!matcher.matches()) {
+            return Optional.empty();
+        }
+        String id = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+        return Optional.of(new UploadId(id));
     }
 }

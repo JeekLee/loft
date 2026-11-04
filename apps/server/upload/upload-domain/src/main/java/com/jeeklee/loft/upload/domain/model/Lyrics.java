@@ -28,13 +28,17 @@ public record Lyrics(String text, LyricsKind kind) {
     }
 
     /**
-     * Lyrics from what a user sent. Blank text (or {@code NONE}) means no lyrics. Without a kind, text with a time
+     * Lyrics from what a user sent. Blank text (or {@code NONE}) means no lyrics, except that LRC without text is
+     * refused. Without a kind, text with a time
      * tag is LRC and anything else TEXT.
      *
      * @throws com.jeeklee.loft.shared.exception.BadRequestException {@code UPL-005} more than 10,000 code points, or
      *     LRC without a time tag
      */
     public static Lyrics of(@Nullable String text, @Nullable LyricsKind kind) {
+        if (kind == LyricsKind.LRC && (text == null || text.isBlank())) {
+            throw ExceptionCreator.create(UploadErrorCode.INVALID_LYRICS);
+        }
         if (text == null || text.isBlank() || kind == LyricsKind.NONE) {
             return none();
         }

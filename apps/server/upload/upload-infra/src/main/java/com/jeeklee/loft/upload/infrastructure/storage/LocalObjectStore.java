@@ -31,15 +31,15 @@ import javax.crypto.spec.SecretKeySpec;
  * makes a client ask for fresh ones).
  *
  * <p>Only the two key shapes upload writes are accepted ({@code uploads/<owner>/<id>.mp3}, {@code
- * covers/<id>.<jpg|png|webp>}), so a key can never leave the storage directory.
+ * covers/<id>-<token>.<jpg|png|webp>}), so a key can never leave the storage directory.
  */
 public class LocalObjectStore implements ObjectStore, SignedLocalObjects {
 
     static final String URL_PREFIX = "/api/storage/local/";
 
     private static final String UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-    private static final Pattern KEY =
-            Pattern.compile("(uploads/" + UUID + "/" + UUID + "\\.mp3|covers/" + UUID + "\\.(jpg|png|webp))");
+    private static final Pattern KEY = Pattern.compile(
+            "(uploads/" + UUID + "/" + UUID + "\\.mp3|covers/" + UUID + "-[0-9a-f]{16}\\.(jpg|png|webp))");
     private static final String HMAC = "HmacSHA256";
 
     private final Path root;

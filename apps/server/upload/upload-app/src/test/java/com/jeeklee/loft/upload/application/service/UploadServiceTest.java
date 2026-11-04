@@ -7,10 +7,10 @@ import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.upload.application.event.UploadDeleted;
 import com.jeeklee.loft.upload.application.support.MutableClock;
 import com.jeeklee.loft.upload.application.support.RecordingEvents;
-import com.jeeklee.loft.upload.application.support.StubMp3Probe;
 import com.jeeklee.loft.upload.application.testing.FakeObjectStore;
 import com.jeeklee.loft.upload.application.testing.InMemoryUploadRepository;
 import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
+import com.jeeklee.loft.upload.application.testing.StubMp3Probe;
 import com.jeeklee.loft.upload.domain.model.AudioFacts;
 import com.jeeklee.loft.upload.domain.model.Lyrics;
 import com.jeeklee.loft.upload.domain.model.LyricsKind;
@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.SplittableRandom;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -180,7 +181,8 @@ class UploadServiceTest {
                 LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(1_000))));
 
         assertThat(view.hasCover()).isTrue();
-        String key = "covers/" + view.uploadId() + ".png";
+        String key = coverKey(view);
+        assertThat(key).matches("covers/" + view.uploadId() + "-[0-9a-f]{16}\\.png");
         assertThat(objects.objects()).containsKey(key);
         assertThat(objects.contentType(key)).isEqualTo("image/png");
         assertThat(uploads.usedBytes(LUNA)).isEqualTo(Mp3Fixtures.FRAME_128 + 1_000);
@@ -210,11 +212,13 @@ class UploadServiceTest {
     void theId3PictureIsTheCoverWhenNoneIsSent() {
         probe.picture(Mp3Fixtures.jpeg(3_000));
         UploadView fromTag = service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null);
-        assertThat(objects.objects()).containsKey("covers/" + fromTag.uploadId() + ".jpg");
+        assertThat(coverKey(fromTag)).endsWith(".jpg");
+        assertThat(objects.objects()).containsKey(coverKey(fromTag));
 
         UploadView sent =
                 service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(10))));
-        assertThat(objects.objects()).containsKey("covers/" + sent.uploadId() + ".png");
+        assertThat(coverKey(sent)).endsWith(".png");
+        assertThat(objects.objects()).containsKey(coverKey(sent));
 
         probe.picture(new byte[] {'G', 'I', 'F', '8', '9', 'a'});
         assertThat(service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null)
@@ -277,6 +281,29 @@ class UploadServiceTest {
     }
 
     @Test
+    void newTextKeepsTheStoredKindUnlessAKindIsSent() {
+        // Review M3: an LRC upload does not silently turn into TEXT when only its text is edited.
+        UploadView lrc = service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "[00:01.00]a", null), null);
+        assertCode(() -> service.update(LUNA, lrc.uploadId(), new UploadMeta(null, "no tags now", null)), "UPL-005");
+        assertThat(service.update(LUNA, lrc.uploadId(), new UploadMeta(null, "[00:02.00]b", null))
+                        .lyricsKind())
+                .isEqualTo(LyricsKind.LRC);
+        assertThat(service.update(LUNA, lrc.uploadId(), new UploadMeta(null, "plain", LyricsKind.TEXT))
+                        .lyricsKind())
+                .isEqualTo(LyricsKind.TEXT);
+
+        UploadView text = service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "words", null), null);
+        assertThat(service.update(LUNA, text.uploadId(), new UploadMeta(null, "[00:01.00]tagged", null))
+                        .lyricsKind())
+                .isEqualTo(LyricsKind.TEXT);
+
+        UploadView none = service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null);
+        assertThat(service.update(LUNA, none.uploadId(), new UploadMeta(null, "[00:01.00]tagged", null))
+                        .lyricsKind())
+                .isEqualTo(LyricsKind.LRC);
+    }
+
+    @Test
     void changingOnlyTheKindRechecksTheText() {
         UploadView view = service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "plain words", null), null);
 
@@ -284,15 +311,17 @@ class UploadServiceTest {
     }
 
     @Test
-    void replacingTheCoverQueuesTheOldObjectWhenItsKeyChanges() {
+    void replacingTheCoverStoresANewKeyAndRemovesTheOldObject() {
         UploadView view =
                 service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(100))));
+        String oldKey = coverKey(view);
 
-        UploadView replaced = service.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(Mp3Fixtures.jpeg(50))));
+        UploadView replaced = service.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(Mp3Fixtures.png(50))));
 
         assertThat(replaced.hasCover()).isTrue();
-        assertThat(objects.objects()).containsKey("covers/" + view.uploadId() + ".jpg");
-        assertThat(objects.objects()).doesNotContainKey("covers/" + view.uploadId() + ".png");
+        String newKey = coverKey(replaced);
+        assertThat(newKey).isNotEqualTo(oldKey).endsWith(".png");
+        assertThat(objects.objects()).containsKey(newKey).doesNotContainKey(oldKey);
         assertThat(uploads.removalQueue()).isEmpty();
         assertThat(uploads.usedBytes(LUNA)).isEqualTo(Mp3Fixtures.FRAME_128 + 50);
         assertCode(
@@ -304,10 +333,57 @@ class UploadServiceTest {
     }
 
     @Test
+    void aQueuedRemovalNeverHitsTheLiveCover() {
+        // Review I1: jpg -> png while the store refuses deletes (the jpg stays queued), then png -> jpg. The queued
+        // removals run later and must leave the live jpg alone.
+        UploadView view = service.upload(
+                LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.jpeg(100))));
+        String firstJpg = coverKey(view);
+        objects.failDeletes(true);
+        String png = coverKey(service.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(Mp3Fixtures.png(60)))));
+        String secondJpg =
+                coverKey(service.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(Mp3Fixtures.jpeg(70)))));
+        assertThat(uploads.removalQueue()).containsExactlyInAnyOrder(firstJpg, png);
+        assertThat(secondJpg).isNotEqualTo(firstJpg).endsWith(".jpg");
+
+        objects.failDeletes(false);
+        assertThat(service.removeQueuedObjects()).isEqualTo(2);
+
+        assertThat(objects.objects()).containsOnlyKeys(audioKey(view), secondJpg);
+        assertThat(uploads.removalQueue()).isEmpty();
+    }
+
+    @Test
+    void aQueuedKeyThatALiveRowStillUsesIsDequeuedNotDeleted() {
+        UploadView view =
+                service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(10))));
+        uploads.queueObjectRemoval(List.of(audioKey(view), coverKey(view)));
+
+        assertThat(service.removeQueuedObjects()).isZero();
+
+        assertThat(objects.objects()).containsOnlyKeys(audioKey(view), coverKey(view));
+        assertThat(uploads.removalQueue()).isEmpty();
+    }
+
+    @Test
+    void aDeleteRemovesOnlyItsOwnObjectsAndLeavesTheBacklogToTheSweeper() {
+        // Review M1: someone else's queued key is not removed inside this request.
+        String backlog = "covers/0190a000-0000-7000-8000-00000000beef-0123456789abcdef.png";
+        uploads.queueObjectRemoval(List.of(backlog));
+        UploadView view = service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null);
+
+        service.delete(LUNA, view.uploadId());
+
+        assertThat(uploads.removalQueue()).containsExactly(backlog);
+        assertThat(objects.objects()).isEmpty();
+        assertThat(service.removeQueuedObjects()).isEqualTo(1);
+        assertThat(uploads.removalQueue()).isEmpty();
+    }
+
+    @Test
     void aCoverStoredWhileTheUploadIsDeletedIsRemovedAgain() {
         UploadView view =
                 service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), new CoverInput(stream(Mp3Fixtures.png(100))));
-        String coverKey = "covers/" + view.uploadId() + ".png";
         FakeObjectStore racing = new FakeObjectStore(clock) {
             @Override
             public void put(String key, Path file, String contentType) {
@@ -328,7 +404,7 @@ class UploadServiceTest {
         assertCode(
                 () -> raced.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(Mp3Fixtures.png(50)))),
                 "UPL-004");
-        assertThat(racing.objects()).doesNotContainKey(coverKey);
+        assertThat(racing.objects()).isEmpty();
     }
 
     @Test
@@ -339,7 +415,7 @@ class UploadServiceTest {
         assertCode(
                 () -> service.replaceCover(LUNA, view.uploadId(), new CoverInput(stream(Mp3Fixtures.png(11)))),
                 "UPL-003");
-        assertThat(objects.objects()).doesNotContainKey("covers/" + view.uploadId() + ".png");
+        assertThat(objects.objects()).containsOnlyKeys(audioKey(view));
     }
 
     @Test
@@ -388,6 +464,14 @@ class UploadServiceTest {
                 .containsExactlyInAnyOrder(
                         new UploadDeleted(first.uploadId(), LUNA), new UploadDeleted(second.uploadId(), LUNA));
         assertThat(objects.objects()).hasSize(1);
+    }
+
+    private String coverKey(UploadView view) {
+        return uploads.find(view.uploadId()).orElseThrow().coverKey().orElseThrow();
+    }
+
+    private static String audioKey(UploadView view) {
+        return "uploads/" + view.ownerId() + "/" + view.uploadId() + ".mp3";
     }
 
     private void seed(MemberId owner, long bytes) {

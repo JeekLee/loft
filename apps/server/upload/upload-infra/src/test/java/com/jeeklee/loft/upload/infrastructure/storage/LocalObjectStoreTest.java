@@ -26,6 +26,8 @@ class LocalObjectStoreTest {
     private static final String KEY =
             "uploads/0190a000-0000-7000-8000-0000000000aa/0190a000-0000-7000-8000-000000000001.mp3";
 
+    private static final String COVER = "covers/0190a000-0000-7000-8000-000000000001-0123456789abcdef.png";
+
     @TempDir
     Path root;
 
@@ -92,23 +94,22 @@ class LocalObjectStoreTest {
         assertThatThrownBy(() -> store.put("/etc/passwd", file("x"), "audio/mpeg"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertForbidden(() -> store.open("../escape.mp3", clock.instant().getEpochSecond() + 10, "x"));
+        // A reused-shape cover key without its token is not a storage key.
+        assertThatThrownBy(() -> store.put("covers/0190a000-0000-7000-8000-000000000001.png", file("x"), "image/png"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void deleteIsIdempotentAndAMissingObjectIsEmpty() throws IOException {
         LocalObjectStore store = new LocalObjectStore(root, "s".getBytes(StandardCharsets.UTF_8), clock);
-        store.put("covers/0190a000-0000-7000-8000-000000000001.png", file("png"), "image/png");
+        store.put(COVER, file("png"), "image/png");
         Map<String, String> query =
-                query(store.readUrl("covers/0190a000-0000-7000-8000-000000000001.png", Duration.ofHours(1))
-                        .uri());
+                query(store.readUrl(COVER, Duration.ofHours(1)).uri());
 
-        store.delete("covers/0190a000-0000-7000-8000-000000000001.png");
-        store.delete("covers/0190a000-0000-7000-8000-000000000001.png");
+        store.delete(COVER);
+        store.delete(COVER);
 
-        assertThat(store.open(
-                        "covers/0190a000-0000-7000-8000-000000000001.png",
-                        Long.parseLong(query.get("exp")),
-                        query.get("sig")))
+        assertThat(store.open(COVER, Long.parseLong(query.get("exp")), query.get("sig")))
                 .isEmpty();
     }
 
