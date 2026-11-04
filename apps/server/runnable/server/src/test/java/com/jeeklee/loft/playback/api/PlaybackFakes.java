@@ -1,0 +1,217 @@
+package com.jeeklee.loft.playback.api;
+
+import com.jeeklee.loft.identity.application.repository.UserRepository;
+import com.jeeklee.loft.identity.domain.model.Role;
+import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.playback.application.port.ChannelAudience;
+import com.jeeklee.loft.playback.application.port.MediaUrls;
+import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;
+import com.jeeklee.loft.playback.application.port.PlaybackMembers;
+import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
+import com.jeeklee.loft.playback.application.port.StudioDirectoryView;
+import com.jeeklee.loft.playback.application.port.UploadLookup;
+import com.jeeklee.loft.playback.application.port.YouTubeMetadata;
+import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
+import com.jeeklee.loft.playback.application.service.HallPlaylistService;
+import com.jeeklee.loft.playback.application.service.ItemIdGenerator;
+import com.jeeklee.loft.playback.application.service.PlaybackActors;
+import com.jeeklee.loft.playback.application.service.PlaybackEngine;
+import com.jeeklee.loft.playback.application.service.PlaybackMediaService;
+import com.jeeklee.loft.playback.application.service.QueueService;
+import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
+import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.ItemId;
+import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
+import com.jeeklee.loft.playback.domain.model.QueueItem;
+import com.jeeklee.loft.playback.domain.model.StudioKindView;
+import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.playback.domain.model.VideoId;
+import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import java.time.Clock;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import org.jspecify.annotations.Nullable;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.transaction.support.TransactionOperations;
+
+/**
+ * Playback's use cases, real, over in-memory fakes of their ports for the web slice tests: the caller's name and
+ * role come from identity's in-memory users ({@code IdentityTestConfig}), the audience, studios, uploads, media and
+ * YouTube are set by the test. Timers never fire.
+ */
+@TestConfiguration(proxyBeanMethods = false)
+class PlaybackFakes {
+
+    final Channels channels = new Channels();
+    final Audience audience = new Audience();
+    final Studios studios = new Studios();
+    final Map<UploadId, UploadLookup.UploadRef> uploads = new ConcurrentHashMap<>();
+    final Map<UploadId, ItemMedia> media = new ConcurrentHashMap<>();
+    final YouTube youtube = new YouTube();
+
+    private @Nullable PlaybackEngine engine;
+
+    /** Forgets everything the previous test did, the engine's in-memory timelines included. */
+    void reset() {
+        if (engine != null) {
+            for (ChannelId channel : List.copyOf(channels.channels.keySet())) {
+                engine.close(channel);
+            }
+            for (ChannelId channel :
+                    List.of(ChannelId.HALL, ChannelId.studio("public-1"), ChannelId.studio("public-2"))) {
+                engine.close(channel);
+            }
+        }
+        channels.channels.clear();
+        audience.inside.clear();
+        studios.allocated.clear();
+        uploads.clear();
+        media.clear();
+        youtube.videos.clear();
+        youtube.down = false;
+    }
+
+    @Bean
+    PlaybackActors playbackActors(UserRepository users) {
+        PlaybackMembers members = id -> users.findById(new UserId(id.value()))
+                .flatMap(user -> user.nickname()
+                        .map(n -> new PlaybackMembers.Member(
+                                n.name().value() + "#" + n.tag().value(), user.role() == Role.ADMIN)));
+        return new PlaybackActors(members);
+    }
+
+    @Bean
+    PlaybackEngine playbackEngine(Clock clock) {
+        PlaybackScheduler never = (at, task) -> () -> {};
+        engine = new PlaybackEngine(
+                channels,
+                audience,
+                id -> Optional.ofNullable(uploads.get(id)),
+                (channel, state) -> {},
+                never,
+                clock,
+                TransactionOperations.withoutTransaction());
+        return engine;
+    }
+
+    @Bean
+    QueueService queueService(PlaybackEngine engine, Clock clock) {
+        return new QueueService(
+                engine,
+                studios,
+                audience,
+                id -> Optional.ofNullable(uploads.get(id)),
+                youtube,
+                new ItemIdGenerator(clock),
+                clock);
+    }
+
+    @Bean
+    HallPlaylistService hallPlaylistService(PlaybackEngine engine, Clock clock) {
+        return new HallPlaylistService(
+                engine, id -> Optional.ofNullable(uploads.get(id)), new ItemIdGenerator(clock), clock);
+    }
+
+    @Bean
+    PlaybackMediaService playbackMediaService() {
+        MediaUrls urls = id -> Optional.ofNullable(media.get(id));
+        return new PlaybackMediaService(channels, audience, urls);
+    }
+
+    /** {@link PlaybackChannelRepository} in a map. */
+    static final class Channels implements PlaybackChannelRepository {
+        final Map<ChannelId, PlaybackChannel> channels = new ConcurrentHashMap<>();
+
+        @Override
+        public PlaybackChannel lock(ChannelId channel) {
+            return channels.computeIfAbsent(channel, PlaybackChannel::empty);
+        }
+
+        @Override
+        public void save(PlaybackChannel channel) {
+            channels.put(channel.id(), channel);
+        }
+
+        @Override
+        public void delete(ChannelId channel) {
+            channels.remove(channel);
+        }
+
+        @Override
+        public List<ChannelId> channelsWithUpload(UploadId uploadId) {
+            return channels.values().stream()
+                    .filter(c -> !c.itemsOfUpload(uploadId).isEmpty())
+                    .map(PlaybackChannel::id)
+                    .sorted(Comparator.comparing(ChannelId::value))
+                    .toList();
+        }
+
+        @Override
+        public Optional<QueueItem> findItem(ItemId item) {
+            return channels.values().stream()
+                    .flatMap(c -> c.items().stream())
+                    .filter(i -> i.id().equals(item))
+                    .findFirst();
+        }
+    }
+
+    /** Who is inside which channel. */
+    static final class Audience implements ChannelAudience {
+        final Map<ChannelId, Set<MemberId>> inside = new ConcurrentHashMap<>();
+
+        void enter(String userId, ChannelId channel) {
+            inside.computeIfAbsent(channel, c -> ConcurrentHashMap.newKeySet()).add(new MemberId(userId));
+        }
+
+        @Override
+        public boolean isInside(MemberId member, ChannelId channel) {
+            return inside.getOrDefault(channel, Set.of()).contains(member);
+        }
+
+        @Override
+        public boolean isOccupied(ChannelId channel) {
+            return !inside.getOrDefault(channel, Set.of()).isEmpty();
+        }
+    }
+
+    /** public-1 and public-2, plus the allocated studios a test adds. */
+    static final class Studios implements StudioDirectoryView {
+        final Map<String, StudioRef> allocated = new ConcurrentHashMap<>();
+
+        void allocate(String studioId, String ownerId) {
+            allocated.put(studioId, new StudioRef(StudioKindView.ALLOCATED, new MemberId(ownerId)));
+        }
+
+        @Override
+        public Optional<StudioRef> studio(String studioId) {
+            if (studioId.equals("public-1") || studioId.equals("public-2")) {
+                return Optional.of(new StudioRef(StudioKindView.PUBLIC, null));
+            }
+            return Optional.ofNullable(allocated.get(studioId));
+        }
+    }
+
+    /** Known videos answer; unknown ones are PLY-002; {@code down} is PLY-011. */
+    static final class YouTube implements YouTubeMetadata {
+        final Map<VideoId, VideoInfo> videos = new ConcurrentHashMap<>();
+        volatile boolean down;
+
+        @Override
+        public VideoInfo lookup(VideoId video) {
+            if (down) {
+                throw ExceptionCreator.create(PlaybackErrorCode.YOUTUBE_UNAVAILABLE);
+            }
+            VideoInfo info = videos.get(video);
+            if (info == null) {
+                throw ExceptionCreator.create(PlaybackErrorCode.VIDEO_NOT_PLAYABLE);
+            }
+            return info;
+        }
+    }
+}
