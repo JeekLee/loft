@@ -5,7 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Row of {@code loft.playback_channel} (Flyway V902, renumbered at merge). */
+/** Row of {@code loft.playback_channel} (Flyway V8, renumbered at merge). */
 @Entity
 @Table(name = "playback_channel")
 class PlaybackChannelJpaEntity {

@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** Row of {@code loft.playback_item} (Flyway V902). Only the position changes after insert. */
+/** Row of {@code loft.playback_item} (Flyway V8). Only the position changes after insert. */
 @Entity
 @Table(name = "playback_item")
 class PlaybackItemJpaEntity {
