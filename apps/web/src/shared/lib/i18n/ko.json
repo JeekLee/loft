@@ -115,7 +115,9 @@
         "elevator": "엘리베이터 타기",
         "door": "들어가기"
       },
-      "doorNotReady": "이 방은 아직 준비 중이에요."
+      "doorNotReady": "이 방은 아직 준비 중이에요.",
+      "loadFailed": "맵을 불러오지 못했어요.",
+      "retry": "다시 불러오기"
     },
     "floor": "{{number}}층",
     "status": {

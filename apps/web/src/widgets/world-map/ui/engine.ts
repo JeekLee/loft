@@ -7,23 +7,21 @@ import {
   type AvatarFrameName,
   type AvatarManifest,
   composeAvatarSheet,
-  loadAvatarManifest,
   loadBrowserImage,
 } from "@/entities/avatar";
-import { emoteEmoji, type World, type WorldPerson } from "@/entities/world";
+import { emoteEmoji, type World, type WorldFloor, type WorldPerson } from "@/entities/world";
 import { color } from "@/shared/ui/tokens";
 
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
 import type { Interaction } from "../model/interaction";
-import { createKeyboard } from "../model/keyboard";
-import { createMapController, type MapController } from "../model/map-controller";
 import type { MapModel, TileImage } from "../model/map-format";
-import { loadMap } from "../model/map-source";
+import { createMapSession, type MapRenderer, type MapSession, type MapStatus } from "../model/map-session";
 
 /**
  * The Phaser side of the world map (the only module that imports Phaser, lazily loaded as its own chunk).
- * It draws what `MapController` and the world store say; all behaviour lives in `../model` (tested without
- * Phaser). Positions, bubbles and emotes are read from the store every frame, never through React.
+ * The scene is only the renderer of a `MapSession` (keyboard, store subscription, loading, controller: all in
+ * `../model`, tested without Phaser). Positions, bubbles and emotes are read from the store every frame,
+ * never through React. `destroy()` disposes the session before the game, so no listener outlives the map.
  */
 
 export type MapEngineOptions = {
@@ -31,11 +29,14 @@ export type MapEngineOptions = {
   world: World;
   onDoor: (target: string) => void;
   onHint: (hint: Interaction | null) => void;
+  onStatus: (status: MapStatus) => void;
 };
 
 export type MapEngine = {
   /** Same as the E key (the on-map hint button). */
   interact(): void;
+  /** Loads the floor again after a failure. */
+  retry(): void;
   /** Rolling frame-time numbers (dev/e2e: `window.__LOFT_E2E__.mapStats()`). */
   stats(): MapStats;
   destroy(): void;
@@ -79,19 +80,14 @@ type AvatarObjects = {
 
 const tileKey = (image: TileImage) => `tile:${image.url}`;
 
-class WorldScene extends Phaser.Scene {
+class WorldScene extends Phaser.Scene implements MapRenderer {
   private readonly options: MapEngineOptions;
-  private manifest: AvatarManifest | null = null;
+  private session: MapSession | null = null;
   private map: MapModel | null = null;
-  private controller: MapController | null = null;
-  private loadingMapId: string | null = null;
   private mapObjects: Phaser.GameObjects.GameObject[] = [];
   private readonly avatars = new Map<string, AvatarObjects>();
   private readonly lookTextures = new Map<string, Promise<void>>();
   private readonly follow = { x: 0, y: 0 };
-  private keyboard: ReturnType<typeof createKeyboard> | null = null;
-  private unsubscribe: (() => void) | null = null;
-  private lastHint = "";
   /** Camera zoom: texts are sized in screen pixels (scale 1 / zoom), so tags stay 10 px at any zoom. */
   private zoom = 1;
   readonly frameTimes: number[] = [];
@@ -104,34 +100,60 @@ class WorldScene extends Phaser.Scene {
 
   create() {
     this.makeLightTexture();
-    this.keyboard = createKeyboard(window, { onInteract: () => this.controller?.interact() });
     this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
-      if (!this.controller || pointer.getDistance() > 8) return;
+      if (pointer.getDistance() > 8) return;
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      this.controller.clickAt({ x: p.x, y: p.y });
+      this.session?.clickAt({ x: p.x, y: p.y });
     });
     this.scale.on("resize", () => this.fitCamera());
-    const store = this.options.world.store;
-    this.unsubscribe = store.subscribe((state, previous) => {
-      if (state.floor?.mapId !== previous.floor?.mapId) void this.showMap(state.floor?.mapId ?? null);
+    // Game.destroy emits DESTROY (not SHUTDOWN); listen to both, and startMapEngine().destroy disposes first.
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.dispose());
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => this.dispose());
+    this.session = createMapSession({
+      world: this.options.world,
+      renderer: this,
+      target: window,
+      onStatus: this.options.onStatus,
+      onDoor: this.options.onDoor,
+      onHint: this.options.onHint,
     });
-    void loadAvatarManifest().then((manifest) => {
-      this.manifest = manifest;
-      void this.ensureLook(manifest.default);
-    });
-    void this.showMap(store.getState().floor?.mapId ?? null);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
   }
 
   interact() {
-    this.controller?.interact();
+    this.session?.interact();
   }
 
-  private teardown() {
-    this.unsubscribe?.();
-    this.keyboard?.dispose();
-    this.controller?.dispose();
-    this.controller = null;
+  retry() {
+    this.session?.retry();
+  }
+
+  dispose() {
+    this.session?.dispose();
+    this.session = null;
+  }
+
+  // MapRenderer
+  async prepare(map: MapModel, manifest: AvatarManifest): Promise<void> {
+    // Canvas text does not redraw when a web font arrives later: load the tag font first (M3).
+    await document.fonts?.load('10px "Galmuri9"').catch(() => undefined);
+    await this.loadTileTextures(map);
+    await this.ensureLook(manifest, manifest.default);
+  }
+
+  show(map: MapModel, floor: WorldFloor) {
+    this.clear();
+    this.map = map;
+    this.buildMap(map, floor);
+    this.fitCamera();
+    this.cameras.main.startFollow(this.follow, true, 0.2, 0.2);
+  }
+
+  clear() {
+    this.map = null;
+    for (const object of this.mapObjects) object.destroy();
+    this.mapObjects = [];
+    for (const avatar of this.avatars.values()) this.destroyAvatar(avatar);
+    this.avatars.clear();
   }
 
   /** Radial white-to-transparent gradient, tinted per `light` object and blended additively. */
@@ -148,39 +170,6 @@ class WorldScene extends Phaser.Scene {
     ctx.fillRect(0, 0, size, size);
     texture.refresh();
     texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
-  }
-
-  private async showMap(mapId: string | null) {
-    this.loadingMapId = mapId;
-    this.clearMap();
-    if (mapId === null) return;
-    const map = await loadMap(mapId);
-    await this.loadTileTextures(map);
-    if (this.loadingMapId !== mapId || !this.sys.isActive()) return;
-    this.map = map;
-    this.buildMap(map);
-    this.controller = createMapController({
-      world: this.options.world,
-      map,
-      now: () => this.options.world.now(),
-      onDoor: (target) => this.options.onDoor(target),
-    });
-    const self = this.controller.selfView();
-    this.follow.x = self.x;
-    this.follow.y = self.y;
-    this.fitCamera();
-    this.cameras.main.startFollow(this.follow, true, 0.2, 0.2);
-  }
-
-  private clearMap() {
-    this.controller?.dispose();
-    this.controller = null;
-    this.map = null;
-    for (const object of this.mapObjects) object.destroy();
-    this.mapObjects = [];
-    for (const avatar of this.avatars.values()) this.destroyAvatar(avatar);
-    this.avatars.clear();
-    this.setHint(null);
   }
 
   private loadTileTextures(map: MapModel): Promise<void> {
@@ -214,7 +203,7 @@ class WorldScene extends Phaser.Scene {
     return object;
   }
 
-  private buildMap(map: MapModel) {
+  private buildMap(map: MapModel, floor: WorldFloor) {
     map.layers.forEach((layer, index) => {
       const depth = index === 0 ? DEPTH.floor : DEPTH.walls;
       layer.gids.forEach((gid, i) => {
@@ -227,9 +216,7 @@ class WorldScene extends Phaser.Scene {
       object?.setDisplaySize(prop.width, prop.height);
     }
     // Floor number on the floor template's sign plate (art ships it blank, R7).
-    const floor = this.options.world.store.getState().floor;
     for (const plate of map.floorLabels) {
-      if (!floor) break;
       const label = this.makeText(10, { color: color.text.DEFAULT })
         .setText(String(floor.number))
         .setOrigin(0.5, 0.5)
@@ -273,14 +260,12 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
-  private lookKeyOf(person: WorldPerson) {
-    return this.manifest ? `avatar:${appearanceKey(this.manifest, person.appearance)}` : null;
+  private lookKeyOf(manifest: AvatarManifest, person: WorldPerson) {
+    return `avatar:${appearanceKey(manifest, person.appearance)}`;
   }
 
   /** Composites a look once (shared by everyone wearing it) and registers its 4×5 frames. */
-  private ensureLook(look: Partial<Record<string, string>>): Promise<void> {
-    const manifest = this.manifest;
-    if (!manifest) return Promise.resolve();
+  private ensureLook(manifest: AvatarManifest, look: Partial<Record<string, string>>): Promise<void> {
     const key = `avatar:${appearanceKey(manifest, look)}`;
     const existing = this.lookTextures.get(key);
     if (existing) return existing;
@@ -338,13 +323,6 @@ class WorldScene extends Phaser.Scene {
     for (const object of [a.sprite, a.shadow, a.label, a.bubble, a.emote]) object.destroy();
   }
 
-  private setHint(hint: Interaction | null) {
-    const key = JSON.stringify(hint);
-    if (key === this.lastHint) return;
-    this.lastHint = key;
-    this.options.onHint(hint);
-  }
-
   override update(time: number, delta: number) {
     this.frameTimes.push(delta);
     if (this.frameTimes.length > 600) this.frameTimes.shift();
@@ -355,12 +333,13 @@ class WorldScene extends Phaser.Scene {
   }
 
   private updateScene(time: number, delta: number) {
-    const controller = this.controller;
+    const session = this.session;
+    if (!session) return;
+    session.frame(delta);
+    const controller = session.controller();
+    const manifest = session.manifest();
     const map = this.map;
-    const manifest = this.manifest;
-    if (!controller || !map) return;
-    controller.frame(delta, this.keyboard?.direction() ?? { dx: 0, dy: 0 });
-    this.setHint(controller.hint());
+    if (!controller || !map || controller.map !== map) return;
 
     const state = this.options.world.store.getState();
     for (const [userId, avatar] of this.avatars) {
@@ -392,8 +371,8 @@ class WorldScene extends Phaser.Scene {
         : view.moving
           ? (manifest.walkCycle[Math.floor((time + avatar.phase) / WALK_FRAME_MS) % manifest.walkCycle.length] ?? "walk0")
           : "walk0";
-      const lookKey = this.lookKeyOf(person)!;
-      void this.ensureLook(person.appearance);
+      const lookKey = this.lookKeyOf(manifest, person);
+      void this.ensureLook(manifest, person.appearance).catch(() => undefined);
       const fallback = `avatar:${appearanceKey(manifest, manifest.default)}`;
       const textureKey = this.textures.exists(lookKey) ? lookKey : this.textures.exists(fallback) ? fallback : null;
       const x = Math.round(view.x);
@@ -477,7 +456,11 @@ export function startMapEngine(options: MapEngineOptions): MapEngine {
   });
   return {
     interact: () => scene.interact(),
+    retry: () => scene.retry(),
     stats: () => scene.stats(),
-    destroy: () => game.destroy(true),
+    destroy: () => {
+      scene.dispose();
+      game.destroy(true);
+    },
   };
 }

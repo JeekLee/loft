@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { useWorld, useWorldState } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
+import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import type { Interaction } from "../model/interaction";
+import type { MapStatus } from "../model/map-session";
 import type { MapEngine, MapEngineOptions } from "./engine";
 
 const DOOR_NOTICE_MS = 3000;
@@ -26,9 +28,9 @@ const loadPhaserEngine = (): Promise<EngineModule> => import("./engine");
 
 /**
  * The world map (spec §8: left side, Phaser canvas). The engine is a lazily loaded chunk that reads the
- * world store directly (positions at 20 Hz never go through React); React only shows the floor number, the
- * interaction hint (also a button, so touch and mouse users can act without the E key) and the
- * "준비 중" notice for studio doors.
+ * world store directly (positions at 20 Hz never go through React). React only shows the floor number,
+ * "loading" until the floor is drawn, a load error with a retry, the interaction hint (also a button, so
+ * touch and mouse users can act without the E key) and the "준비 중" notice for studio doors.
  */
 export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModule> } = {}) {
   const { t } = useTranslation();
@@ -36,7 +38,9 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
   const floor = useWorldState((s) => s.floor);
   const container = useRef<HTMLDivElement>(null);
   const engine = useRef<MapEngine | null>(null);
-  const [ready, setReady] = useState(false);
+  const [status, setStatus] = useState<MapStatus>({ kind: "loading" });
+  /** Bumped by the retry button when the engine chunk itself failed to load. */
+  const [attempt, setAttempt] = useState(0);
   const [hint, setHint] = useState<Interaction | null>(null);
   const [doorNotice, setDoorNotice] = useState(0);
 
@@ -45,25 +49,38 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
     if (!parent || (!loadEngine && !canRunEngine())) return;
     let cancelled = false;
     let started: MapEngine | null = null;
-    void (loadEngine ?? loadPhaserEngine)().then(({ startMapEngine }) => {
-      if (cancelled) return;
-      started = startMapEngine({
-        parent,
-        world,
-        onDoor: () => setDoorNotice((n) => n + 1),
-        onHint: setHint,
-      });
-      engine.current = started;
-      setReady(true);
-      const w = window as E2EWindow;
-      w.__LOFT_E2E__ = { ...w.__LOFT_E2E__, mapStats: () => started?.stats() };
-    });
+    setStatus({ kind: "loading" });
+    (loadEngine ?? loadPhaserEngine)().then(
+      ({ startMapEngine }) => {
+        if (cancelled) return;
+        started = startMapEngine({
+          parent,
+          world,
+          onDoor: () => setDoorNotice((n) => n + 1),
+          onHint: setHint,
+          onStatus: setStatus,
+        });
+        engine.current = started;
+        const w = window as E2EWindow;
+        w.__LOFT_E2E__ = { ...w.__LOFT_E2E__, mapStats: () => started?.stats() };
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        recordClientEvent("world_map_engine_load_failed", { reason: String(error) });
+        setStatus({ kind: "error" });
+      },
+    );
     return () => {
       cancelled = true;
       started?.destroy();
       engine.current = null;
     };
-  }, [world, loadEngine]);
+  }, [world, loadEngine, attempt]);
+
+  const retry = () => {
+    if (engine.current) engine.current.retry();
+    else setAttempt((n) => n + 1);
+  };
 
   useEffect(() => {
     if (doorNotice === 0) return;
@@ -83,10 +100,25 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
           {t("world.floor", { number: floor.number })}
         </p>
       ) : null}
-      {!ready ? (
+      {status.kind === "loading" ? (
         <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-text-muted">
           {t("world.map.loading")}
         </p>
+      ) : null}
+      {status.kind === "error" ? (
+        <div
+          role="alert"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-text"
+        >
+          <p>{t("world.map.loadFailed")}</p>
+          <button
+            type="button"
+            onClick={retry}
+            className="min-h-10 rounded-lg border border-border bg-surface-raised px-4 text-text hover:border-primary"
+          >
+            {t("world.map.retry")}
+          </button>
+        </div>
       ) : null}
       {hint ? (
         <button

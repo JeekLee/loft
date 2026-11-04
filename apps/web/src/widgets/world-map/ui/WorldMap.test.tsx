@@ -17,7 +17,7 @@ function renderMap() {
   const world = createWorld({ now: () => 0, schedule: () => () => {} });
   world.connected(() => {});
   world.receive(m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] }));
-  const engine = { interact: vi.fn(), stats: vi.fn(), destroy: vi.fn() };
+  const engine = { interact: vi.fn(), retry: vi.fn(), stats: vi.fn(), destroy: vi.fn() };
   let options: MapEngineOptions | null = null;
   const loadEngine = vi.fn(async () => ({
     startMapEngine: (o: MapEngineOptions) => {
@@ -34,13 +34,29 @@ function renderMap() {
 }
 
 describe("WorldMap", () => {
-  it("is the map region with the floor number, loading until the engine runs", async () => {
-    renderMap();
+  it("is the map region with the floor number, loading until the floor is drawn (M5)", async () => {
+    const { options } = renderMap();
     expect(screen.getByRole("region", { name: t("world.map.region") }).hasAttribute("data-world-map-slot")).toBe(true);
     expect(screen.getByText(t("world.floor", { number: 1 }))).toBeTruthy();
     expect(screen.getByText(t("world.map.loading"))).toBeTruthy();
     await act(async () => {});
+    // The engine runs, but the floor isn't drawn yet.
+    act(() => options().onStatus({ kind: "loading" }));
+    expect(screen.getByText(t("world.map.loading"))).toBeTruthy();
+    act(() => options().onStatus({ kind: "ready" }));
     expect(screen.queryByText(t("world.map.loading"))).toBeNull();
+  });
+
+  it("says when the map could not load and retries on request (I3)", async () => {
+    const { engine, options } = renderMap();
+    await act(async () => {});
+    act(() => options().onStatus({ kind: "error" }));
+    expect(screen.getByRole("alert").textContent).toContain(t("world.map.loadFailed"));
+    expect(screen.queryByText(t("world.map.loading"))).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: t("world.map.retry") }));
+    expect(engine.retry).toHaveBeenCalledTimes(1);
+    act(() => options().onStatus({ kind: "loading" }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("shows what E would do as a button (touch and mouse too) that interacts", async () => {
