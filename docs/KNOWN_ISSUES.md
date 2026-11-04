@@ -153,3 +153,39 @@
 - 증상: VM 의 인스턴스 주체로 `loft-backups-prod` 에 같은 이름을 두 번 put 하거나 delete 하면 `BucketNotFound` 가 난다. 버킷은 있다.
 - 원인: 정책이 `OBJECT_CREATE`·`OBJECT_INSPECT`·`OBJECT_READ` 만 준다(R7). 덮어쓰기(`OBJECT_OVERWRITE`)와 삭제는 없다. OCI 는 권한 없음을 404 로 숨긴다.
 - 피하는 법: 백업 객체 이름은 매번 새로(타임스탬프) 짓고, 지우는 것은 14일 수명 주기에 맡긴다. 진짜로 버킷이 없는지는 사용자 자격 증명(`oci os bucket get`)으로 확인한다.
+
+### KI-016: 무음만 내는 페이지는 AudioContext 시계가 흐른다 (S1)
+
+- 상태: Open
+- 영역: realtime
+- 근거 파일: `docs/spikes/S1-perform-sync.md` §4.4, 브랜치 `spike/s1-perform-sync` 의 `spikes/s1-perform-sync/results/diagnostics/silent-sink-keepalive.json`, `spikes/s1-perform-sync/README.md`(keep-alive)
+- 증상: 출력이 0 뿐인 페이지(반주 전의 공연자, 조용한 청중)에서 `getOutputTimestamp().contextTime` 이 실제 시간보다 약 +253ppm 빠르게 가고(잔차 ±4.7ms), 소리가 다시 나면 튄다. 서버 시각 ↔ 컨텍스트 시각 변환이 어긋난다.
+- 원인: Chrome 이 무음 출력을 실제 장치 대신 타이머로 도는 가짜 sink 로 바꾼다.
+- 피하는 법: 시계를 쓰는 페이지(perform 공연자·청중, 동기 재생)는 출력을 무음으로 두지 않는다. 시제품은 1e-6 크기 `ConstantSourceNode` 를 `destination` 에 이었다(이 상태에서 ≤ 2.4ppm). 아니면 소리가 다시 날 때 기준점을 다시 잡는다.
+
+### KI-017: lamejs mp3 는 디코드하면 1105 샘플(23ms) 늦게 시작한다 (S1)
+
+- 상태: Open
+- 영역: realtime
+- 근거 파일: `docs/spikes/S1-perform-sync.md` §3.1, 브랜치 `spike/s1-perform-sync` 의 `spikes/s1-perform-sync/harness/decode-check.mjs`, `results/decode-check.json`
+- 증상: Chromium `decodeAudioData`(48kHz)에서 모든 소리가 1105 샘플(23.021ms) 늦다. 다른 엔진이나 gapless 태그가 있는 mp3 는 이 지연을 빼기도 해서 브라우저끼리 곡 위치가 11–50ms 다를 수 있다.
+- 원인: LAME 인코더 지연(encoder delay). lamejs 는 gapless 태그(LAME/Xing)를 쓰지 않는다. 디코더마다 앞쪽 지연을 처리하는 방식이 다르다.
+- 피하는 법: 곡 위치로 소리를 맞추는 기능(perform 싱크, 동기 재생)은 업로드 mp3 의 시작점을 정규화한다(서버에서 지연을 읽어 두거나 디코드한 PCM 기준으로 맞춤). 브라우저마다 결과를 확인한다.
+
+### KI-018: 아무것도 흐르지 않는 MediaStreamDestination 트랙은 RTP 를 보내지 않는다 (S1)
+
+- 상태: Open
+- 영역: realtime
+- 근거 파일: `docs/spikes/S1-perform-sync.md` §2(M6 선행 과제 5), 브랜치 `spike/s1-perform-sync` 의 `spikes/s1-perform-sync/approaches/_fd-common/common.js`
+- 증상: Web Audio 로 만든 송출 트랙(`MediaStreamAudioDestinationNode`)에 아무것도 재생되지 않으면 RTP 프레임이 나가지 않는다(DTX 는 꺼져 있었다). 송신 쪽 보정·위치 표식이 비고, 수신 쪽은 끊김으로 본다.
+- 원인: 확인하지 않았다. Chromium 이 입력이 없는 destination 의 트랙에 프레임을 만들지 않는 것으로 보인다.
+- 피하는 법: perform 송출 트랙에는 들리지 않을 만큼 작은 소리(시제품은 −120dBFS)를 계속 흘린다.
+
+### KI-019: Chromium 에서 livekit-client 송신기에 RTCRtpScriptTransform 을 걸면 무시되고, encodedInsertableStreams 는 PC 의 모든 트랙을 막는다 (S1)
+
+- 상태: Open
+- 영역: realtime
+- 근거 파일: `docs/spikes/S1-perform-sync.md` §5.2(브라우저 API), 브랜치 `spike/s1-perform-sync` 의 `spikes/s1-perform-sync/approaches/fd-probe/`, `results/fixed-delay-caps.json`
+- 증상: Chromium 156 에서 이미 보내고 있는 송신기에 `RTCRtpScriptTransform` 을 걸면 프레임이 하나도 오지 않는다(`replaceTrack`, `active` 토글도 소용없음). 대신 `rtcConfig.encodedInsertableStreams: true` 를 켜면, 같은 PeerConnection 에서 `createEncodedStreams` 를 부르지 않은 송신기는 패킷을 0개 보낸다.
+- 원인: livekit-client 는 발행한 뒤에야 송신기를 내준다. Chromium 은 늦게 건 script transform 을 적용하지 않는다. 플래그는 PC 단위로 모든 송수신기에 변환을 요구한다.
+- 피하는 법: perform 위치를 송수신 변환으로 다룰 때, Chromium 에서는 `createEncodedStreams` 를 쓰고 같은 PC 의 다른 트랙(음성 채팅)에도 통과 변환을 건다. Firefox 는 `RTCRtpScriptTransform` 을 늦게 걸어도 된다. LiveKit E2EE 와는 같은 자리를 다투므로 함께 쓰지 않거나 직접 만든 E2EE 워커에서 다룬다.
