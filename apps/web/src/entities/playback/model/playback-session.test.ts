@@ -200,6 +200,19 @@ describe("PlaybackSession: state and versions (ruling R3)", () => {
     expect(session.store.getState().state).toBeNull();
   });
 
+  it("an empty state (Ruling R19: channel \"\", version 0) means nothing plays: stop, no error", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(5000, {}, 3n));
+    session.receive(state({ channelId: "", version: 0n }));
+    expect(t.video.calls.at(-1)).toBe("stop");
+    expect(session.store.getState()).toMatchObject({ channelId: STUDIO, state: null, player: "idle" });
+    // The version floor is untouched: a real state still applies.
+    session.receive(t.playingAt(5000, { itemId: "item-2" }, 4n));
+    expect(session.store.getState().state?.nowPlaying?.item.itemId).toBe("item-2");
+  });
+
   it("keeps the version floor across leaving and coming back to a channel", () => {
     t = setup();
     session = t.session;

@@ -60,6 +60,16 @@ describe("toPlaybackState (wire → app)", () => {
     });
     expect(state.nowPlaying).toBeNull();
     expect(state.upcoming).toEqual([]);
+    // Ruling R19: LyricsKind UNSPECIFIED reads as NONE.
+    expect(
+      toPlaybackState({
+        channelId: "hall",
+        version: 1n,
+        nowPlaying: { item: wireItem({ lyrics: 0 }), startedAtServerMs: 1n, delayMs: 500 },
+        upcoming: [],
+        listenerDelayMs: 500,
+      }).nowPlaying?.item.lyrics,
+    ).toBe("NONE");
     expect(toPlaybackState({ channelId: "hall", version: 1n, upcoming: [], listenerDelayMs: 500 }).nowPlaying).toBeNull();
   });
 });
