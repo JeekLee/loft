@@ -52,10 +52,11 @@ class HallPlaylistServiceTest {
     }
 
     @Test
-    void someoneElsesUploadIsPly007() {
+    void someoneElsesOrAnUnknownUploadIsPly013() {
         UploadId alices = f.upload(ALICE, 60_000, LyricsKind.NONE);
 
-        assertFails(PlaybackErrorCode.ITEM_NOT_FOUND, () -> f.hall.add(ADMIN, alices));
+        assertFails(PlaybackErrorCode.UPLOAD_NOT_FOUND, () -> f.hall.add(ADMIN, alices));
+        assertFails(PlaybackErrorCode.UPLOAD_NOT_FOUND, () -> f.hall.add(ADMIN, ItemSource.UPLOAD, "not-an-id"));
     }
 
     @Test
@@ -64,6 +65,7 @@ class HallPlaylistServiceTest {
 
         assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.hall.add(ALICE, alices));
         assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.hall.setDelay(ALICE, 800));
+        assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.hall.setDelay(ALICE, 425)); // permission before value
         assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.hall.state(ALICE));
     }
 

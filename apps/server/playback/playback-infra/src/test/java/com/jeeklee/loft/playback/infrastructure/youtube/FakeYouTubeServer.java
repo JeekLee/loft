@@ -19,6 +19,7 @@ final class FakeYouTubeServer implements AutoCloseable {
     private volatile int status = 200;
     private volatile String body = "{}";
     private volatile long delayMs;
+    private volatile boolean drip;
 
     FakeYouTubeServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -34,6 +35,22 @@ final class FakeYouTubeServer implements AutoCloseable {
             }
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
+            if (drip) {
+                // Headers at once, then the body one byte every 100 ms (a slow-dripping server).
+                try {
+                    exchange.sendResponseHeaders(status, 0);
+                    try (OutputStream out = exchange.getResponseBody()) {
+                        for (byte b : bytes) {
+                            out.write(b);
+                            out.flush();
+                            Thread.sleep(100);
+                        }
+                    }
+                } catch (IOException | InterruptedException e) {
+                    // The client gave up.
+                }
+                return;
+            }
             try {
                 exchange.sendResponseHeaders(status, bytes.length);
                 try (OutputStream out = exchange.getResponseBody()) {
@@ -49,6 +66,10 @@ final class FakeYouTubeServer implements AutoCloseable {
     void answer(int status, String body) {
         this.status = status;
         this.body = body;
+    }
+
+    void drip(boolean value) {
+        this.drip = value;
     }
 
     void delay(long ms) {

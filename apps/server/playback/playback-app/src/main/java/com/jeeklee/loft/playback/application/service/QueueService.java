@@ -17,6 +17,7 @@ import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
 import com.jeeklee.loft.playback.domain.model.QueueItem;
 import com.jeeklee.loft.playback.domain.model.SongDuration;
+import com.jeeklee.loft.playback.domain.model.StudioKindView;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import com.jeeklee.loft.playback.domain.model.VideoId;
 import com.jeeklee.loft.playback.domain.model.YouTubeUrl;
@@ -67,10 +68,15 @@ public class QueueService {
         this.clock = clock;
     }
 
-    /** The studio's state for someone inside it or an admin ({@code PLY-005} otherwise). */
+    /**
+     * The studio's state for someone inside it, an admin for a public studio (ruling R26, like R15) or the owner of
+     * an allocated studio from anywhere (ruling R29: the settings page); {@code PLY-005} otherwise.
+     */
     public PlaybackStateView state(Actor actor, ChannelId channel) {
-        studio(channel);
-        if (!actor.admin() && !audience.isInside(actor.id(), channel)) {
+        StudioRef studio = studio(channel);
+        boolean adminOfPublic = actor.admin() && studio.kind() == StudioKindView.PUBLIC;
+        boolean owner = studio.kind() == StudioKindView.ALLOCATED && actor.id().equals(studio.owner());
+        if (!adminOfPublic && !owner && !audience.isInside(actor.id(), channel)) {
             throw ExceptionCreator.create(PlaybackErrorCode.NOT_INSIDE);
         }
         return engine.stateOf(channel);
@@ -82,8 +88,9 @@ public class QueueService {
      */
     public ItemView addYouTube(Actor actor, ChannelId channel, String url, OptionalInt clientDurationMs) {
         studio(channel);
-        VideoId video = YouTubeUrl.parse(url);
+        // Permission before input (ruling R26): someone outside learns nothing about their link.
         PlaybackPermissions.checkAdd(audience.isInside(actor.id(), channel));
+        VideoId video = YouTubeUrl.parse(url);
         VideoInfo info = youtube.lookup(video);
         OptionalLong known = info.durationMs();
         SongDuration duration;
@@ -111,7 +118,7 @@ public class QueueService {
     }
 
     /**
-     * Adds one of the actor's own uploads ({@code PLY-007} for an unknown or someone else's upload). {@code perform}
+     * Adds one of the actor's own uploads ({@code PLY-013} for an unknown or someone else's upload). {@code perform}
      * needs LRC lyrics ({@code PLY-008}).
      */
     public ItemView addUpload(Actor actor, ChannelId channel, UploadId uploadId, boolean perform) {
@@ -155,11 +162,14 @@ public class QueueService {
         });
     }
 
-    /** Sets the studio's listener delay; it applies from the next item. */
+    /**
+     * Sets the studio's listener delay; it applies from the next item. The owner (allocated) or an admin (public)
+     * may, inside or not (ruling R29).
+     */
     public void setDelay(Actor actor, ChannelId channel, int delayMs) {
-        ListenerDelay delay = new ListenerDelay(delayMs);
         StudioRef studio = studio(channel);
         PlaybackPermissions.checkDelay(studio.kind(), actor.id(), studio.owner(), actor.admin());
+        ListenerDelay delay = new ListenerDelay(delayMs);
         engine.change(channel, (stored, timeline, now) -> Change.of(stored.withDelay(delay), timeline.unchanged()));
     }
 
@@ -212,7 +222,7 @@ public class QueueService {
             UploadLookup uploads) {
         UploadRef upload = uploads.find(uploadId)
                 .filter(u -> u.ownerId().equals(actor.id()))
-                .orElseThrow(() -> ExceptionCreator.create(PlaybackErrorCode.ITEM_NOT_FOUND));
+                .orElseThrow(() -> ExceptionCreator.create(PlaybackErrorCode.UPLOAD_NOT_FOUND));
         if (perform && upload.lyricsKind() != LyricsKind.LRC) {
             throw ExceptionCreator.create(PlaybackErrorCode.PERFORM_NEEDS_LRC);
         }

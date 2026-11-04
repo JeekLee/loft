@@ -115,14 +115,15 @@
   | `PLY-002` | 400 | 재생할 수 없는 영상(없음·비공개·임베드 금지·연령 제한) | 큐에 YouTube 추가(Data API / oEmbed 어댑터) |
   | `PLY-003` | 400 | 곡 길이가 1초–20분 밖(키가 없는데 브라우저가 잰 길이를 안 보냄 포함, 판정 R22) | 큐에 추가 |
   | `PLY-004` | 409 | 큐가 가득 참(대기 50곡, 홀 50곡) 또는 내 대기 곡이 이미 5곡(지금 곡은 세지 않음) | 큐·홀에 추가 |
-  | `PLY-005` | 403 | 그 작업실 안에 있지 않다(추가·변경·조회; 내 곡 삭제·건너뛰기, 공개 작업실의 관리자는 예외) | 큐 |
+  | `PLY-005` | 403 | 그 작업실 안에 있지 않다(추가·변경·조회; 예외: 내 곡 삭제·건너뛰기, 공개 작업실의 관리자, 분양 작업실 주인의 조회·D 변경(판정 R29)). 입력 검사(`PLY-001`·`PLY-009`)보다 먼저 본다(R26) | 큐 |
   | `PLY-006` | 403 | 권한 없음(공개 작업실의 남의 곡 삭제·순서·건너뛰기, D 변경 권한 없음, 홀은 관리자만) | 큐, D, 홀 |
-  | `PLY-007` | 404 | 없는 큐 항목(이미 끝났거나 지워짐, 건너뛰려던 곡이 이미 바뀜, 지금 곡 옮기기), 없거나 남의 업로드를 큐에 | 큐·홀 |
+  | `PLY-007` | 404 | 없는 큐 항목(이미 끝났거나 지워짐, 건너뛰려던 곡이 이미 바뀜, 지금 곡 옮기기) | 큐·홀 |
   | `PLY-008` | 400 | perform 은 LRC 가사가 붙은 업로드 mp3 에만 | 큐에 업로드 추가 |
   | `PLY-009` | 400 | D 가 400–1500ms(50 단위) 밖 | D 변경 |
   | `PLY-010` | 404 | 없는 채널(형식이 틀린 채널 id, 빈 칸·회수·반납된 작업실, 작업실 API 에 `hall`) | 큐 |
   | `PLY-011` | 503 | YouTube 정보 서버에 닿지 못함(3초 시간 제한, 5xx, 키·할당량 거절) | 큐에 YouTube 추가 |
   | `PLY-012` | 400 | 홀 플레이리스트에 업로드 mp3 가 아닌 곡 | 홀에 추가 |
+  | `PLY-013` | 404 | 업로드를 찾을 수 없어요(없는 업로드 또는 남의 업로드, 판정 R26) | 큐·홀에 업로드 추가 |
 
 - identity 용어: 계정 `User`(`UserId`, UUID v7 문자열), 역할 `Role`(`USER`, `ADMIN`), 닉네임 `Nickname` = 이름 `NicknameName`(정규화 값 `value()`, 비교 키 `key()`) + 태그 `NicknameTag`(4자리 `0000`–`9999`), 표기 `display` = `이름#1234`. 웹에서 로그인한 사람은 `viewer`(`entities/viewer`), 전체 표기 컴포넌트는 `DisplayName`. 온보딩 = 첫 로그인 뒤 닉네임, 그다음 아바타를 정하는 것(`OnboardingStep` `NICKNAME` → `AVATAR` → `COMPLETE`, 둘 다 끝나면 `onboarded()`). 아바타 외형 `AvatarAppearance`(축 `skin`, `hairStyle`, `hairColor`, `outfit`, `accessory`, id 는 매니페스트 문자열).
 - studio 용어: 작업실 `Studio`(`StudioId`: 분양마다 새 UUID v7 문자열, 공개 작업실은 고정 `public-1`·`public-2`), 종류 `StudioKind`(`PUBLIC`, `ALLOCATED`), 상태 `StudioStatus`(`ALLOCATED` = 쓰는 중(공개 작업실 포함), `REVOKED` 회수, `RETURNED` 반납), 신청 `StudioApplication`(`ApplicationId`, `ApplicationStatus` `PENDING`→`APPROVED`|`REJECTED`), 알림 `StudioNotice`(`NoticeId`, `NoticeKind` `APPROVED`·`REJECTED`·`REVOKED`), 층 `FloorNumber`(1층은 고정, 분양 층은 2층부터), 칸 `SlotNumber`(1–4), 위치 `FloorSlot`(예: "3층 2호"), 값 `StudioName`·`StudioIntro`·`Reason`·`StudioPassword`(평문, `toString` 가림), 잠금 판(版) `lockVersion`(잠금·풀기·회수·반납마다 1 증가, 들어가기 허가가 맞춰 보는 값). studio 쪽 사용자 id 는 `MemberId`(identity `UserId` 의 문자열 값; studio-domain 은 identity 타입을 import 하지 않는다). 목록 갱신 이벤트 `StudioRenamed`, `StudioLockChanged`.

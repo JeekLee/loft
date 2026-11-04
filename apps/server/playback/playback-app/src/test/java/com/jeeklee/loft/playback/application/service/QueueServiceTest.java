@@ -90,6 +90,13 @@ class QueueServiceTest {
         }
 
         @Test
+        void someoneOutsideWithABadLinkIsPly005First() {
+            assertFails(
+                    PlaybackErrorCode.NOT_INSIDE,
+                    () -> f.queue.addYouTube(ALICE, PUBLIC_2, "not a link", OptionalInt.empty()));
+        }
+
+        @Test
         void aBadLinkIsPly001WithoutAskingYouTube() {
             assertFails(
                     PlaybackErrorCode.INVALID_YOUTUBE_URL,
@@ -151,12 +158,12 @@ class QueueServiceTest {
         }
 
         @Test
-        void someoneElsesOrAnUnknownUploadIsPly007() {
+        void someoneElsesOrAnUnknownUploadIsPly013() {
             UploadId bobs = f.upload(BOB, 180_000, LyricsKind.NONE);
 
-            assertFails(PlaybackErrorCode.ITEM_NOT_FOUND, () -> f.queue.addUpload(ALICE, PUBLIC_1, bobs, false));
+            assertFails(PlaybackErrorCode.UPLOAD_NOT_FOUND, () -> f.queue.addUpload(ALICE, PUBLIC_1, bobs, false));
             assertFails(
-                    PlaybackErrorCode.ITEM_NOT_FOUND,
+                    PlaybackErrorCode.UPLOAD_NOT_FOUND,
                     () -> f.queue.addUpload(ALICE, PUBLIC_1, UploadId.of(UUID.randomUUID()), false));
         }
 
@@ -289,6 +296,12 @@ class QueueServiceTest {
         }
 
         @Test
+        void permissionIsCheckedBeforeTheValue() {
+            assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.queue.setDelay(ALICE, ALLOCATED, 425));
+            assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.queue.setDelay(ALICE, PUBLIC_1, 9_999));
+        }
+
+        @Test
         void outOfRangeIsPly009() {
             assertFails(PlaybackErrorCode.INVALID_DELAY, () -> f.queue.setDelay(OWNER, ALLOCATED, 425));
             assertFails(PlaybackErrorCode.INVALID_DELAY, () -> f.queue.setDelay(OWNER, ALLOCATED, 1_550));
@@ -306,6 +319,24 @@ class QueueServiceTest {
             assertThat(f.queue.state(ADMIN, PUBLIC_1).nowPlaying()).isNotNull();
             assertFails(PlaybackErrorCode.NOT_INSIDE, () -> f.queue.state(ALICE, PUBLIC_2));
             assertFails(PlaybackErrorCode.CHANNEL_NOT_FOUND, () -> f.queue.state(ADMIN, ChannelId.studio("gone")));
+        }
+
+        @Test
+        void theOwnerReadsAndSetsTheDelayOfTheirStudioFromOutside() {
+            assertThat(f.audience.isInside(OWNER.id(), ALLOCATED)).isFalse();
+
+            f.queue.setDelay(OWNER, ALLOCATED, 900);
+
+            assertThat(f.queue.state(OWNER, ALLOCATED).listenerDelayMs()).isEqualTo(900);
+            assertFails(PlaybackErrorCode.NOT_INSIDE, () -> f.queue.state(ALICE, ALLOCATED));
+            assertFails(PlaybackErrorCode.NOT_INSIDE, () -> f.queue.state(OWNER, PUBLIC_2));
+        }
+
+        @Test
+        void anAdminReadsAnAllocatedStudioOnlyFromInside() {
+            assertFails(PlaybackErrorCode.NOT_INSIDE, () -> f.queue.state(ADMIN, ALLOCATED));
+            enter(ADMIN, ALLOCATED);
+            assertThat(f.queue.state(ADMIN, ALLOCATED).nowPlaying()).isNull();
         }
 
         @Test
