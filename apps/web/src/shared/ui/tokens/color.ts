@@ -1,30 +1,42 @@
 /**
  * Color tokens — the only place raw color values live.
- * Visual design is not settled yet (design spec, open questions); these are a
- * warm, dim "loft at night" starting palette.
+ * Visual direction A "Midnight Studio" (밤의 다락 작업실, user decision 2026-11-04):
+ * deep violet-navy night, lamp-lit violet and pink, a little neon.
  */
 export const color = {
   transparent: "transparent",
   current: "currentColor",
+  /** Page background. */
+  bg: "#15121d",
   surface: {
-    base: "#1b1720",
-    raised: "#262030",
-    sunken: "#141118",
-  },
-  text: {
-    primary: "#f3ece2",
-    muted: "#a89fb3",
-  },
-  accent: {
-    DEFAULT: "#f2a65a",
-    strong: "#e0803a",
+    DEFAULT: "#221d2e",
+    raised: "#2f2840",
   },
   border: {
-    DEFAULT: "#3a3145",
+    DEFAULT: "#3a3250",
   },
-  status: {
-    ok: "#7bc47f",
-    warn: "#e8c25a",
-    danger: "#e0625a",
+  text: {
+    DEFAULT: "#ece6f5",
+    muted: "#a99fbb",
+  },
+  primary: {
+    DEFAULT: "#b46cff",
+    /** Text and icons on a primary fill. */
+    on: "#15121d",
+  },
+  /** PERFORM badge and emphasis. */
+  accent: "#ff5c8a",
+  warm: "#ffb454",
+  /** Connected, speaking. */
+  live: "#5ee3a1",
+  danger: "#ff6b6b",
+  /**
+   * "Sign in with Google" light theme, fixed by Google's branding guidelines
+   * (https://developers.google.com/identity/branding-guidelines). Use only for that button.
+   */
+  google: {
+    fill: "#ffffff",
+    stroke: "#747775",
+    text: "#1f1f1f",
   },
 } as const;

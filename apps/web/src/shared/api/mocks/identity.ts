@@ -1,5 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from "msw";
 
+import { checkNickname } from "@/shared/lib/nickname";
+
 /**
  * Test-only MSW handlers for the M1 identity REST contract
  * (docs/superpowers/plans/2026-11-04-m1-identity.md "REST 계약"). Never imported by app code,
@@ -48,17 +50,12 @@ export function mockErrorResponse(method: Method, path: string, status: number, 
   return http[method](`*${path}`, () => HttpResponse.json(errorBody(code), { status }));
 }
 
-const RESERVED = new Set(["admin", "administrator", "loft", "system", "관리자", "운영자", "시스템"]);
-const ALLOWED = /^[가-힣A-Za-z0-9_ ]+$/u;
-
-/** Nickname rules of the plan ("닉네임 규칙"), close enough for UI tests; the server is the authority. */
+/** Nickname rules of the plan ("닉네임 규칙"), via the client mirror the forms use; the server is the authority. */
 export function validateNickname(raw: unknown): { name: string } | { code: "IDN-001" | "IDN-002" } {
   if (typeof raw !== "string") return { code: "IDN-001" };
-  const name = raw.normalize("NFC").trim().replace(/\s+/gu, " ");
-  const length = [...name].length;
-  if (length < 2 || length > 12 || !ALLOWED.test(name)) return { code: "IDN-001" };
-  if (RESERVED.has(name.replace(/ /gu, "").toLowerCase())) return { code: "IDN-002" };
-  return { name };
+  const result = checkNickname(raw);
+  if (result.ok) return { name: result.name };
+  return { code: result.issue === "reserved" ? "IDN-002" : "IDN-001" };
 }
 
 export type IdentityMockOptions = {

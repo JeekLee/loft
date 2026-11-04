@@ -1,3 +1,5 @@
+@import "./fonts.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -10,6 +12,19 @@
   }
 
   body {
-    @apply bg-surface-base font-sans text-base text-text-primary antialiased;
+    @apply bg-bg font-sans text-base text-text antialiased;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-primary;
+  }
+}
+
+@layer components {
+  /* Lamp light behind hero surfaces: a soft violet glow above, a pink one below. Colors from tokens. */
+  .hero-glow {
+    background-image:
+      radial-gradient(ellipse 70% 55% at 35% 20%, theme("colors.primary.DEFAULT / 24%"), transparent 70%),
+      radial-gradient(ellipse 60% 50% at 70% 90%, theme("colors.accent / 16%"), transparent 70%);
   }
 }
