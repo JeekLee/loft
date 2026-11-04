@@ -15,5 +15,7 @@ packages/protocol/gen
 docs
 infra
 maps
+# ...except the Tiled maps the server loads (world-infra copies maps/*.tmj onto its classpath, ruling R8).
+!maps/*.tmj
 **/.env
 **/.env.*

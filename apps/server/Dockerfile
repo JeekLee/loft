@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Loft server image. Build context is the repository root (the protobuf schemas in
-# packages/protocol/proto are compiled into :protocol; identity-infra copies the web's avatar manifest onto its
-# classpath, ruling R8):
+# packages/protocol/proto are compiled into :protocol; identity-infra copies the web's avatar manifest and
+# world-infra the Tiled maps maps/*.tmj onto their classpaths, ruling R8):
 #   docker build -f apps/server/Dockerfile .
 # docs/ is not in the build context (.dockerignore), hence -Ploft.skipContextMapCheck=true: the cross-BC module
 # check (loft.module-boundaries) runs in every local build instead.
@@ -11,6 +11,7 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /src
 COPY packages/protocol/proto packages/protocol/proto
 COPY apps/web/public/assets/art/avatar/avatar-manifest.json apps/web/public/assets/art/avatar/avatar-manifest.json
+COPY maps/*.tmj maps/
 COPY apps/server apps/server
 WORKDIR /src/apps/server
 RUN --mount=type=cache,target=/root/.gradle \
