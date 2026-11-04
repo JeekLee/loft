@@ -35,6 +35,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *       {@code PUT /api/me/nickname}, {@code DELETE /api/me}, {@code POST /api/logout}).
  * </ul>
  *
+ * {@code POST /api/dev/login} (dev/e2e only) is not guarded, so a test can switch accounts from any session.
  * Errors are written by the chain's own entry point and access-denied handler; the IDN-004 code travels as the
  * {@link AccessDeniedException}'s cause. Not a bean: {@link SecurityConfig} adds it to the security chain only
  * (a bean would also be registered as a plain servlet filter).
@@ -43,6 +44,8 @@ public class OnboardingGuardFilter extends OncePerRequestFilter {
 
     private static final Set<String> ALLOWED_BEFORE_ONBOARDING =
             Set.of("GET /api/me", "PUT /api/me/nickname", "DELETE /api/me", "POST /api/logout");
+
+    private static final String DEV_LOGIN = "POST /api/dev/login";
 
     private final UserRepository users;
     private final AuthenticationEntryPoint entryPoint;
@@ -61,7 +64,7 @@ public class OnboardingGuardFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String path = pathWithinApplication(request);
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !isGuarded(path) || !isLoggedIn(authentication)) {
+        if (authentication == null || !isGuarded(request.getMethod(), path) || !isLoggedIn(authentication)) {
             chain.doFilter(request, response);
             return;
         }
@@ -100,7 +103,11 @@ public class OnboardingGuardFilter extends OncePerRequestFilter {
         return authentication.isAuthenticated() && !trustResolver.isAnonymous(authentication);
     }
 
-    private static boolean isGuarded(String path) {
+    private static boolean isGuarded(String method, String path) {
+        if (DEV_LOGIN.equals(method + " " + path)) {
+            // Switching dev accounts (e2e) must work from any session; the endpoint exists only in dev/e2e.
+            return false;
+        }
         return path.startsWith("/api/") || path.equals("/ws");
     }
 

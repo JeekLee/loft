@@ -35,12 +35,17 @@ class HealthIT {
     }
 
     @Test
-    void onlyHealthIsExposedOutsideDevProfile() {
+    void onlyHealthIsPublicOutsideDevProfile() {
+        // Exposure keeps them unregistered (health only) and the security chain denies /actuator/** except health
+        // outside dev, so even a widened exposure would not make them public.
         for (String endpoint : new String[] {"/actuator/env", "/actuator/metrics", "/actuator/info"}) {
             assertThat(rest.getForEntity(endpoint, String.class).getStatusCode())
                     .as(endpoint)
-                    .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
         }
+        assertThat(rest.getForEntity("/actuator/health/liveness", String.class).getStatusCode())
+                .as("health groups stay public")
+                .isNotEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test

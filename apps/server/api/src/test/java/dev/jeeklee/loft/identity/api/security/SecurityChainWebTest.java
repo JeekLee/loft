@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -94,8 +95,20 @@ class SecurityChainWebTest {
 
     @Test
     void healthIsPublic() throws Exception {
-        // No actuator in this slice: reaching MVC (404) instead of the entry point (401) is the point.
-        mvc.perform(get("/actuator/health")).andExpect(status().isNotFound());
+        // No actuator in this slice; ProbeController stands in for the health endpoint.
+        mvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("UP"));
+    }
+
+    /** M4: a not-onboarded session can still switch to another dev account (e2e user switching). */
+    @Test
+    void devLoginWorksWhileLoggedInWithoutNickname() throws Exception {
+        MockHttpSession first = devLogin(null, "a@example.com", null);
+
+        devLogin(first, "b@example.com", "루나");
+
+        assertThat(users.findByGoogleSubject("dev:b@example.com")).isPresent();
     }
 
     @Test
@@ -332,6 +345,11 @@ class SecurityChainWebTest {
         @DeleteMapping("/api/me")
         Who delete(Principal principal) {
             return new Who(principal.getName());
+        }
+
+        @GetMapping("/actuator/health")
+        String health() {
+            return "UP";
         }
 
         @GetMapping("/api/rooms")
