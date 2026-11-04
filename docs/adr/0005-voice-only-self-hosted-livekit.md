@@ -1,6 +1,6 @@
 # ADR-0005: 음성 전용, LiveKit 직접 호스팅
 
-- Status: Accepted (2026-11-04)
+- Status: Accepted (2026-11-04). 갱신: ADR-0012(2026-11-05) — 운영은 이제 OCI `prod-app-01` 이다. LiveKit 은 고정 IP `140.245.68.250` 에서 Caddy L4 뒤에 있다(`lk.loft.jeeklee.com` 시그널링, `turn.loft.jeeklee.com` TURN/TLS).
 - 근거: 설계 문서 §3, §4.1, §7, §10.4, §10.5
 
 ## Context
