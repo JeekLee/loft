@@ -47,9 +47,12 @@ message JoinWorld {}
 // Reconciliation: the server judges each Move against its own authoritative position (speed =
 // elapsed time × speed + margin, and collision), never against the client's earlier claims. An
 // accepted Move becomes the authoritative position; a rejected one is not broadcast and the mover
-// gets a direct PositionCorrection naming it (`last_input_seq = input_seq`). The client snaps to the
-// correction, drops any correction whose last_input_seq is older than the one it last snapped to,
-// and re-predicts from its own inputs sent after last_input_seq.
+// gets a direct PositionCorrection naming it (`last_input_seq = input_seq`).
+//
+// Client rule (barrier): on applying a correction the client snaps to it and records
+// barrier = the highest input_seq it has sent so far. It ignores any later correction with
+// last_input_seq <= barrier (those were caused by inputs predicted from the rejected path) and does
+// not replay inputs <= barrier. Prediction restarts from the snapped position with input_seq > barrier.
 message Move {
   // Feet position in world pixels (see world.proto).
   sint32 x = 1;
