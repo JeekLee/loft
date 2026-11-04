@@ -174,9 +174,10 @@ message StudioSlot {
 }
 
 // Direct reply to a rejected Move (envelope seq 0): the server's authoritative position. Rejected
-// moves are never broadcast. The client snaps its own avatar here, ignores the correction if its
-// last_input_seq is older than the last correction it snapped to, and re-predicts from its inputs
-// sent after last_input_seq (see Move).
+// moves are never broadcast. Client rule (barrier, see Move): ignore this correction if
+// last_input_seq <= barrier; otherwise snap here, set barrier = the highest input_seq sent so far,
+// drop (never replay) inputs <= barrier, and restart prediction from this position with
+// input_seq > barrier.
 message PositionCorrection {
   // Feet position in world pixels (see world.proto).
   sint32 x = 1;
