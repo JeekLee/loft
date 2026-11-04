@@ -3,10 +3,15 @@ package com.jeeklee.loft.moderation;
 import static com.jeeklee.loft.moderation.ModerationItSupport.assertCode;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.api.realtime.WorldRuntime;
+import com.jeeklee.loft.api.realtime.WorldSocketTestClient;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.moderation.ModerationItSupport.Login;
+import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
+import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +21,8 @@ import org.springframework.test.context.TestPropertySource;
 
 /**
  * With the M3 flag off (ruling R17, the production default) the moderation endpoints do not exist: 404 for a
- * logged-in, onboarded user, even for an admin. Rate limits elsewhere stay on (not tested here).
+ * logged-in, onboarded user, even for an admin, and no VoiceAudibleSet reaches a world socket. Rate limits elsewhere
+ * stay on (not tested here).
  *
  * <p>Flag off means its own cached Spring context and Hikari pool (KI-008): put later flag-off checks (V4's
  * {@code /api/voice/token}) in this class, with exactly these properties, instead of adding contexts.
@@ -31,6 +37,9 @@ class ModerationFeatureFlagIT {
 
     @Autowired
     UserRepository users;
+
+    @Autowired
+    WorldRuntime world;
 
     @Test
     void endpointsAre404WhileTheFlagIsOff() {
@@ -54,5 +63,25 @@ class ModerationFeatureFlagIT {
         assertCode(http.get("/api/admin/reports", owner.session()), 404, "COM-404");
         // The rest of the API is untouched.
         assertThat(http.get("/api/me", owner.session()).statusCode()).isEqualTo(200);
+    }
+
+    /** M3 V5: the world still computes audible sets, but none reaches the wire while voice is off. */
+    @Test
+    void noVoiceFramesWhileTheFlagIsOff() throws Exception {
+        LoftHttp http = new LoftHttp(port);
+        WorldSocketTestClient luna = WorldSocketTestClient.connect(port, http.devLogin("luna@example.com", "루나"));
+        WorldSocketTestClient sol = WorldSocketTestClient.connect(port, http.devLogin("sol@example.com", "솔라"));
+        String lunaId = luna.join().getSnapshot().getSelfUserId();
+        String solId = sol.join().getSnapshot().getSelfUserId();
+        try {
+            luna.next(ServerMessage::hasPresenceJoined); // both are in, 32 px apart: they would hear each other
+            luna.assertNothing(ServerMessage::hasVoiceAudibleSet, 1000);
+            assertThat(sol.received()).noneMatch(ServerMessage::hasVoiceAudibleSet);
+        } finally {
+            luna.close();
+            sol.close();
+            world.tell(new WorldCommand.Leave(new ParticipantId(lunaId)));
+            world.tell(new WorldCommand.Leave(new ParticipantId(solId)));
+        }
     }
 }

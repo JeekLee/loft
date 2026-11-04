@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;
 
 /**
@@ -63,6 +64,7 @@ public class WorldGateway {
     private final WorldOutbound outbound;
     private final WorldMessages messages;
     private final ParticipantProfiles profiles;
+    private final WorldBlocks blocks;
     private final RealtimeConnections connections;
     private final SocketCommandThrottle queries;
     private final SocketCommandThrottle joins;
@@ -76,7 +78,7 @@ public class WorldGateway {
     /** Users whose profile changed after a join read it (see {@link #join}). */
     private final Set<ParticipantId> profileChanged = ConcurrentHashMap.newKeySet();
 
-    /** Without studio passwords (tests): every password check grants nothing. */
+    /** Without studio passwords or moderation (tests): every password check grants nothing, nobody blocked anyone. */
     WorldGateway(
             WorldRuntime world,
             ParticipantProfiles profiles,
@@ -86,16 +88,40 @@ public class WorldGateway {
         this(world, profiles, (studio, user, password) -> EntryGrant.NONE, connections, properties, clock);
     }
 
-    @Autowired
-    public WorldGateway(
+    /** Without moderation (tests): nobody blocked anyone. */
+    WorldGateway(
             WorldRuntime world,
             ParticipantProfiles profiles,
             StudioPasswords passwords,
             RealtimeConnections connections,
             RealtimeProperties properties,
             Clock clock) {
+        this(world, profiles, passwords, new WorldBlocks(world, user -> Set.of()), connections, properties, clock);
+    }
+
+    /** Without studio passwords (tests): every password check grants nothing. */
+    WorldGateway(
+            WorldRuntime world,
+            ParticipantProfiles profiles,
+            WorldBlocks blocks,
+            RealtimeConnections connections,
+            RealtimeProperties properties,
+            Clock clock) {
+        this(world, profiles, (studio, user, password) -> EntryGrant.NONE, blocks, connections, properties, clock);
+    }
+
+    @Autowired
+    public WorldGateway(
+            WorldRuntime world,
+            ParticipantProfiles profiles,
+            StudioPasswords passwords,
+            WorldBlocks blocks,
+            RealtimeConnections connections,
+            RealtimeProperties properties,
+            Clock clock) {
         this.studioEntries = new StudioEntryRequests(passwords);
         this.world = world;
+        this.blocks = blocks;
         this.outbound = world.outbound();
         this.messages = world.messages();
         this.profiles = profiles;
@@ -210,7 +236,9 @@ public class WorldGateway {
     }
 
     /**
-     * Joins with the profile read here (a database read: on the socket's thread, never on the actor). A nickname or
+     * Joins with the profile and the blocks read here (database reads: on the socket's thread, never on the actor).
+     * The blocks go in as {@code SetBlocks} right before the {@code Join} ({@link WorldBlocks}, M3 V5); if they cannot
+     * be read the socket is closed rather than joined without them (the client reconnects). A nickname or
      * avatar change that commits after that read would reach the actor as an {@code UpdateProfile} while the user is
      * not in the world yet, and be ignored (M5): {@link #updateProfile} marks the user first, and a mark seen after
      * the {@code Join} was told sends the fresh profile behind it. Marks set later are followed by their own {@code
@@ -224,6 +252,14 @@ public class WorldGateway {
             connections.close(socket);
             return;
         }
+        WorldCommand.SetBlocks blocked;
+        try {
+            blocked = blocks.read(user);
+        } catch (RuntimeException e) {
+            log.warn("Realtime session {} could not read its blocks; closed instead of joining", socket.getId(), e);
+            connections.close(socket, CloseStatus.SERVER_ERROR);
+            return;
+        }
         current.compute(user, (id, previous) -> {
             if (previous != null && !previous.equals(connection)) {
                 outbound.replace(previous, connection);
@@ -232,11 +268,13 @@ public class WorldGateway {
                     connections.close(old, RealtimeConnections.REPLACED);
                 }
             }
+            world.tell(blocked); // before the Join: no bubble from someone they blocked reaches them (R8)
             if (!world.offer(new WorldCommand.Join(id, profile, connection))) {
                 overloaded(socket);
             }
             return connection;
         });
+        blocks.afterJoin(user);
         if (profileChanged.remove(user)) {
             profiles.find(user).ifPresent(fresh -> world.tell(new WorldCommand.UpdateProfile(user, fresh)));
         }

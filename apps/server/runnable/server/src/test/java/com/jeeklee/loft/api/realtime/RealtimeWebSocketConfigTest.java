@@ -22,7 +22,7 @@ class RealtimeWebSocketConfigTest {
                 auth,
                 mock(RealtimeLoginCheck.class),
                 mock(WorldGateway.class),
-                new com.jeeklee.loft.api.config.FeatureProperties(false),
+                new com.jeeklee.loft.api.config.FeatureProperties(false, false),
                 new String[] {"https://loft.example"});
         ServletWebSocketHandlerRegistry registry = new ServletWebSocketHandlerRegistry();
 

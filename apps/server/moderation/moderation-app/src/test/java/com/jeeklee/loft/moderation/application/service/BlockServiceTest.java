@@ -114,6 +114,16 @@ class BlockServiceTest {
     }
 
     @Test
+    void blockedIdsOfAreOnlyTheBlocksTheMemberMade() {
+        service.block(alice, bob);
+        service.block(carol, alice);
+        service.block(bob, carol);
+
+        assertThat(service.blockedIdsOf(alice)).containsExactly(bob);
+        assertThat(service.blockedIdsOf(carol)).containsExactly(alice);
+    }
+
+    @Test
     void mutualBlocksAreOnePair() {
         service.block(alice, bob);
         service.block(bob, alice);

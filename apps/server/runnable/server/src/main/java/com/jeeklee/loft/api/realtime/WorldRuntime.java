@@ -82,7 +82,8 @@ public class WorldRuntime implements SmartLifecycle {
                 socket -> connections.close(socket, CloseStatus.SESSION_NOT_RELIABLE),
                 clock,
                 new MicrometerWorldMetrics(meters),
-                features.studios());
+                features.studios(),
+                features.voice());
     }
 
     /** The same wiring without metrics (tests). */
@@ -109,6 +110,17 @@ public class WorldRuntime implements SmartLifecycle {
         this(maps, properties, sender, closeSlow, clock, metrics, false);
     }
 
+    /** {@code voice}: {@code loft.features.voice}, whether audible sets reach clients (Ruling R17; tests). */
+    WorldRuntime(
+            WorldMaps maps,
+            WorldProperties properties,
+            WorldOutbound.Sender sender,
+            Consumer<WebSocketSession> closeSlow,
+            Clock clock,
+            boolean voice) {
+        this(maps, properties, sender, closeSlow, clock, WorldMetrics.NONE, false, voice);
+    }
+
     /** {@code studios}: {@code loft.features.studios}, whether the FloorsChanged hint reaches clients (rule 11). */
     WorldRuntime(
             WorldMaps maps,
@@ -118,6 +130,19 @@ public class WorldRuntime implements SmartLifecycle {
             Clock clock,
             WorldMetrics metrics,
             boolean studios) {
+        this(maps, properties, sender, closeSlow, clock, metrics, studios, false);
+    }
+
+    /** {@code studios}, {@code voice}: {@code loft.features.studios}, {@code loft.features.voice}. */
+    WorldRuntime(
+            WorldMaps maps,
+            WorldProperties properties,
+            WorldOutbound.Sender sender,
+            Consumer<WebSocketSession> closeSlow,
+            Clock clock,
+            WorldMetrics metrics,
+            boolean studios,
+            boolean voice) {
         this.mailboxCapacity = properties.mailboxCapacity();
         WorldSettings defaults = WorldSettings.defaults();
         WorldSettings settings = new WorldSettings(
@@ -134,7 +159,7 @@ public class WorldRuntime implements SmartLifecycle {
                 defaults.elevatorRidesPerSecond(),
                 defaults.seatReachPx(),
                 defaults.elevatorMarginPx());
-        this.messages = new WorldMessages(settings.worldId());
+        this.messages = new WorldMessages(settings.worldId(), settings.hearing());
         this.outbound = new WorldOutbound(
                 messages,
                 sender,
@@ -157,7 +182,8 @@ public class WorldRuntime implements SmartLifecycle {
                         joinRefusals.accept(user, connection);
                     }
                 },
-                studios);
+                studios,
+                voice);
         // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
         // migration seeds floor 2, so it always exists).
         this.actor = new WorldActor(settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics);

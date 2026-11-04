@@ -17,8 +17,10 @@ public interface WorldOutbox {
     void broadcast(FloorBroadcast broadcast);
 
     /**
-     * A listener's new audible set (at most every fourth tick, only when it changed; wire seq 0). The voice adapter
-     * (M3 V5) applies it to the listener's subscriptions and tells the client; until then nothing consumes it.
+     * A listener's new audible set (at most every fourth tick, only when it changed; wire seq 0), for that listener's
+     * connection only. It is always produced by a later command than the Snapshot/FloorChanged/StudioEntered of the
+     * same join, reconnect, ride or snapshot request, so an implementation that keeps one FIFO per connection puts it
+     * on the wire after that baseline (the client resets its version there, M3 V6).
      */
-    default void audibleSet(AudibleSet update) {}
+    void audibleSet(AudibleSet update);
 }

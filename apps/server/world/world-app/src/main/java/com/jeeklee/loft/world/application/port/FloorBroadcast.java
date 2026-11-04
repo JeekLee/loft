@@ -17,9 +17,8 @@ import org.jspecify.annotations.Nullable;
  * connection joined to the floor at that moment, the sender included (no floor seq is skipped for anyone on the
  * floor), so {@code excluded} is empty.
  *
- * <p>A speech bubble or emote is not sequenced (Ruling R3): the actor sends it with {@code seq = 0} (the record does
- * not insist, so adapter tests that predate R3 still build) and it skips the people in a blocked pair with the
- * sender. {@code excluded} names them and {@code recipients} already leaves their connections out, so
+ * <p>A speech bubble or emote is not sequenced (Ruling R3): it has {@code seq = 0} and skips the people in a blocked
+ * pair with the sender. {@code excluded} names them and {@code recipients} already leaves their connections out, so
  * the adapter builds the frame once and sends it to {@code recipients} only.
  */
 public record FloorBroadcast(
@@ -34,8 +33,8 @@ public record FloorBroadcast(
         if (event.sequenced() && seq < 1) {
             throw new IllegalArgumentException("A sequenced broadcast's seq starts at 1");
         }
-        if (seq < 0) {
-            throw new IllegalArgumentException("Negative seq");
+        if (!event.sequenced() && seq != 0) {
+            throw new IllegalArgumentException("A bubble or emote is not sequenced: its seq is 0");
         }
         if (event.sequenced() && !excluded.isEmpty()) {
             throw new IllegalArgumentException("A sequenced broadcast reaches the whole floor");

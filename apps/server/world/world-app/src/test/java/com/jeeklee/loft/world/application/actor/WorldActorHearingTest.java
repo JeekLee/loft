@@ -65,7 +65,8 @@ class WorldActorHearingTest extends WorldActorTestBase {
         assertThat(outbox.audibleSets()).isEmpty();
         tick();
 
-        assertThat(outbox.audibleSets()).containsExactly(new AudibleSet(user(1), conn("a"), Set.of(), Set.of(), 1));
+        assertThat(outbox.audibleSets())
+                .containsExactly(new AudibleSet(user(1), conn("a"), Set.of(), Set.of(), 1, FLOOR_1, null));
     }
 
     @Test

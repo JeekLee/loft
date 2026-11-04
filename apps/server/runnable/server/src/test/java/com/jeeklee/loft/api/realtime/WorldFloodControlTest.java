@@ -126,7 +126,8 @@ class WorldFloodControlTest {
                         .add(message),
                 socket -> {},
                 Clock.systemUTC(),
-                counting);
+                counting,
+                false);
         runtime.start();
         RealtimeProperties properties = new RealtimeProperties(
                 Duration.ofSeconds(5),

@@ -1,8 +1,10 @@
 package com.jeeklee.loft.world.application.port;
 
 import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The full set of people {@code listener} can hear now (Ruling R2): sent only when it changed, or fresh after the
@@ -15,13 +17,18 @@ import java.util.Set;
  * @param audible who the listener hears, never the listener
  * @param sameRoom the members of {@code audible} in the listener's room (heard at full gain); empty in the open
  * @param version monotonic, >= 1
+ * @param floor the listener's floor when the set was computed (for a studio room, as in {@link FloorBroadcast}, the
+ *     floor of its door); the wire scope, so a set computed before an elevator ride is dropped by the client after it
+ * @param room the listener's studio room (M4), or null in the open; then the wire scope is the room's
  */
 public record AudibleSet(
         ParticipantId listener,
         ConnectionId connection,
         Set<ParticipantId> audible,
         Set<ParticipantId> sameRoom,
-        long version) {
+        long version,
+        FloorId floor,
+        @Nullable RoomId room) {
 
     public AudibleSet {
         audible = Set.copyOf(audible);
