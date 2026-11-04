@@ -1,0 +1,76 @@
+---
+name: loft-realtime
+description: Use when touching WebSocket messages, packages/protocol, the world actor, event seq/snapshots, or clock/playback sync on either side
+---
+
+# loft-realtime
+
+WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷 재수화, 시계 동기화 규칙. **백엔드와 프론트엔드 양쪽**에 적용한다.
+출처는 설계 문서 §14.4(`docs/superpowers/specs/2026-11-04-loft-design.md`, 배경은 §5.3, §10.3). 각 규칙 끝의 `[출처]` 는 그 규칙이 생긴 경험이다.
+
+서버 코드는 `loft-backend`, 클라이언트 코드는 `loft-frontend` 스킬도 함께 쓴다.
+
+## 상태 소유
+
+- 실시간 상태(위치, 작업실 출입, 주인, 잠금, 재생 타임라인, perform 상태)는 **서버 메모리**가 권위를 갖는다. 큐, 업로드, 계정처럼 남아야 하는 것만 DB 에 저장한다.
+- 서버 인스턴스는 **하나**다. 이 제약을 ADR 로 문서화한다(`docs/adr/0002-single-instance-in-memory-authority.md`). 수평 확장이 필요해지면 채널(월드)을 인스턴스 단위로 나눈다. `[pfplay-platform ADR-009: 단일 인스턴스 전제를 숨겨둔 문제]`
+- **월드 하나 = 액터 하나**: 월드의 모든 명령(이동, 입장, 큐 변경, 잠금, 타이머)은 그 월드 전용 단일 스레드 큐에서 순서대로 처리한다. 락이 필요 없고, 퇴장 처리와 분양 회수 같은 여러 단계 전이가 원자적이다. `[pfplay-platform: 분산 락 실패 시 작업 유실]`
+  - 액터 밖에서 월드 상태를 직접 읽거나 고치지 않는다. WebSocket 핸들러는 디코딩한 명령을 액터에 넘기기만 한다.
+- 큐 변경처럼 DB 에 저장되는 명령은 액터 안에서 저장이 성공한 뒤에 이벤트를 내보낸다.
+- 위치는 초당 10~20회, 변경분만 보낸다. (§10.3)
+
+## 이벤트와 순번
+
+- 모든 서버→클라이언트 이벤트는 범위(월드 또는 작업실)별 **단조 증가 `seq`** 를 가진다. 클라이언트는 빈 번호나 역전을 발견하면 **스냅샷을 다시 받는다**. 재연결도 이벤트 재생이 아니라 스냅샷 재수화로 처리한다. `[pfplay-web·platform: seq 없음, 순서 역전]`
+  - 직접 응답(`Pong`, `Error`)은 `seq = 0`, 브로드캐스트 이벤트는 `seq ≥ 1`. 클라이언트는 `seq = 0` 을 순번 검사에서 제외한다. (`docs/adr/0004-protobuf-websocket-protocol.md`)
+- 상태 전이는 **하나의 이벤트**로 보낸다. 예: 분양 회수는 `StudioRevoked(studioId, prevOwner, reason)` 하나로 보내고, 큐 비우기·잠금 해제·주인 제거를 별도 이벤트로 쪼개지 않는다. 클라이언트가 중간 상태를 보지 않게 한다. `[pfplay-platform: EXIT + 등급 변경 분리 문제]`
+- 아웃박스는 첫 버전에서 쓰지 않는다. 이유: 단일 프로세스 안에서 직접 전달하고, 유실은 `seq` + 스냅샷으로 복구하며, 프로세스가 죽으면 모든 연결이 끊겨 어차피 재수화한다. pfplay 의 유실은 인스턴스 간 Redis pub/sub 과 키 만료에서 왔다. 다중 인스턴스로 가면 다시 검토한다. (`docs/adr/0003-no-outbox-in-v1.md`)
+- **정확성은 주기 점검으로 보장한다**: 액터가 주기적으로 불변식(유예가 지난 끊긴 세션, 끝났는데 진행 중인 재생, 정원 초과, 분양 DB 상태와 메모리 상태의 불일치)을 검사하고 고친다. 판정은 클라이언트 신호가 아니라 실제 살아 있는 WebSocket 세션 기준이다. `[pfplay-platform ADR-008/009, 재생 11시간 정지 사례]`
+- 연결 끊김 → 유예(10초) → 확정 퇴장. 서버 부팅 직후에도 유예를 둔다.
+
+## 프로토콜
+
+- 메시지는 `packages/protocol` 의 Protobuf 하나가 출처다. 클라이언트↔서버 봉투 하나에 `oneof` 로 종류를 나눈다. 하위 호환을 깨는 변경 금지(필드 번호 재사용 금지, `reserved`). enum 이나 타입을 손으로 복제하지 않는다. `[pfplay-web TD-006]`
+  - 봉투: `loft.v1.ClientMessage`(`oneof body`), `loft.v1.ServerMessage`(`seq`, `scope`, `oneof body`). 정의 파일: `packages/protocol/proto/loft/v1/{common,client,server}.proto`.
+  - 생성물: Java `dev.jeeklee.loft.protocol.v1.*`(`apps/server/loft-api` 에서만 생성·사용), TS `@loft/protocol`(`ClientMessageSchema`, `ServerMessageSchema`, `create`, `toBinary`, `fromBinary`). 생성물을 손으로 고치지 않는다.
+  - 메시지 종류를 지울 때는 필드를 `reserved` 로 남긴다. buf breaking 검사(`FILE`)가 PR 에서 `main` 대비 확인한다.
+- 전송: 경로 `/ws`, **바이너리 프레임**만. 서버는 깨진 바이너리 프레임이나 텍스트 프레임을 받아도 연결을 끊지 않고 `Error{code="COM-400"}` 를 `seq = 0` 으로 응답한다. 클라이언트는 디코딩할 수 없거나 알 수 없는 `ServerMessage` 를 받으면 죽지 않고 `recordClientEvent("message_decode_failed")` 후 무시한다.
+- 모든 이벤트는 대상 `worldId`/`studioId` 를 담고(`Scope`), 클라이언트는 현재 범위와 다르면 버린다. `[pfplay-web]`
+- ID 는 메시지와 JSON 에서 문자열이다.
+
+## 시계와 재생
+
+- 서버는 재생 이벤트에 `playbackId`, `startedAt`, `serverNow` 를 담는다. 클라이언트는 핑 왕복으로 시계 오프셋을 추정한다. `[pfplay-web: 클라이언트 시계 무보정, #403]`
+  - 오프셋 추정: 최근 샘플 중 RTT 가 `0..5000`ms 인 것만 쓰고, RTT 최소 샘플로 `serverNow - (clientSentAt + rtt / 2)`. RTT 가 음수이거나 5000ms 초과(탭이 잠들었다 깬 경우 등)인 샘플은 버린다.
+  - 시간은 서버는 주입한 `java.time.Clock`, 클라이언트는 주입한 `now: () => number` 로만 다룬다. 테스트에서 고정 시계를 넣을 수 있어야 한다.
+- 재생 위치는 `0..duration` 으로 제한하고, 범위를 벗어나면 정지 후 재동기화한다. 드리프트가 임계값(예: 1초)을 넘으면 seek 하는 **주기 보정 루프**를 둔다.
+- 다시 로드하는 트리거는 영상 ID 가 아니라 **`playbackId`** 다(같은 곡이 연속으로 와도 다시 재생). `[pfplay-web #384]`
+
+## 재연결 (클라이언트)
+
+- 재연결은 지수 백오프 + jitter, 상한 30초. 연결에 성공하면 시도 횟수를 0 으로 되돌린다.
+- 소켓 클라이언트는 "원하는 구독 집합"을 단일 출처로 두고, 재연결 시 그것으로 맞춘 뒤 스냅샷을 받는다. (§14.5)
+- 연결, 끊김, 재수화, 범위 밖 이벤트, 드리프트 보정은 `recordClientEvent` 로 기록한다.
+
+## 경로와 명령 (M0 계획 기준, Task 13 에서 실제 값으로 동기화)
+
+| 무엇 | 경로·명령 |
+|---|---|
+| proto 정의 | `packages/protocol/proto/loft/v1/{common,client,server}.proto` |
+| buf 설정 | `packages/protocol/buf.yaml`(lint `STANDARD`, breaking `FILE`), `buf.gen.yaml` |
+| TS 코드 생성 | `pnpm --filter @loft/protocol generate` |
+| 프로토콜 테스트 / lint | `pnpm --filter @loft/protocol test`, `pnpm --filter @loft/protocol lint` (`buf lint`) |
+| 서버 WebSocket | `apps/server/loft-api/src/main/java/dev/jeeklee/loft/api/realtime/` (`RealtimeWebSocketConfig`, `RealtimeWebSocketHandler`, `ServerMessages`) |
+| 서버 테스트 | `cd apps/server && ./gradlew :loft-api:test --tests '*ProtocolRoundTrip*'`, `./gradlew :loft-api:integrationTest --tests '*RealtimeWebSocketIT*'` |
+| 클라이언트 소켓·시계 | `apps/web/src/shared/api/realtime/{socket-client,clock,backoff}.ts` |
+| 클라이언트 이벤트 기록 | `apps/web/src/shared/lib/telemetry/` (`recordClientEvent`) |
+| 연결 상태 store | `apps/web/src/entities/connection/` (`useConnectionStore`) |
+| 클라이언트 테스트 | `pnpm --filter @loft/web test` |
+
+## 참고 문서
+
+- `docs/adr/0002-single-instance-in-memory-authority.md` — 단일 인스턴스, 메모리 권위, 월드 단위 분할
+- `docs/adr/0003-no-outbox-in-v1.md` — 아웃박스 미도입 이유와 재검토 조건
+- `docs/adr/0004-protobuf-websocket-protocol.md` — 프로토콜 규칙, `seq = 0` 직접 응답
+- `docs/CONTEXT_MAP.md` — BC 관계(`world`, `studio`, `playback`, `voice`)
+- `docs/KNOWN_ISSUES.md`
