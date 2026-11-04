@@ -11,7 +11,7 @@
 ```
 apps/web           React + Vite + Phaser 3 SPA (@loft/web)
 apps/server        Java 21 + Spring Boot 3, Gradle 멀티모듈, BC 별 모듈 (ADR-0011):
-                   identity/identity-{domain,app,api,infra}, shared-kernel, setting/database (JPA·Flyway·마이그레이션),
+                   identity/identity-{domain,app,api,infra}, world/world-{domain,app}, shared-kernel, setting/database (JPA·Flyway·마이그레이션),
                    protocol (생성 코드), runnable/server (Boot 앱, 실시간 어댑터, IT·ArchUnit)
 packages/protocol  WebSocket 메시지 Protobuf → Java, TS 코드 생성 (@loft/protocol)
 packages/art       픽셀아트 생성 스크립트 → 스프라이트 시트, 타일셋 (M2 에서 생김)

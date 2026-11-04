@@ -65,6 +65,17 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 - **다른 BC 가 사용자를 아는 방법**: `UserId` 값 객체로만 참조한다(FK 없음). 표시 이름이 필요하면 호출하는 BC 가 자기 포트(예: `world` 의 "참가자 이름 조회")를 정의하고 identity 의 유스케이스로 구현한다. 역할은 세션 스냅샷이 아니라 `UserRepository` 에서 읽는다(KI-005).
 - **조립 루트와의 접점**: `com.jeeklee.loft.api.realtime` 의 WebSocket 핸드셰이크가 같은 규칙(주체 이름이 `UserId`, 계정 존재, 온보딩 완료)을 확인하고 `UserDeletedEvent`·로그아웃에 소켓을 4401 로 닫는다. identity 는 `com.jeeklee.loft.api..` 를 import 하지 않는다: 에러 응답 작성기는 Spring 인터페이스(`AuthenticationEntryPoint`, `AccessDeniedHandler`)로, 로그아웃 훅은 identity 가 정의한 `identity.api.security.SessionLogoutListener`(세션 무효화 뒤 호출)로 주입받는다. 방향은 `api.realtime → identity`(허용, 조립 루트는 모든 BC 에 의존 가능)다.
 
+## world (M2 W2 에서 구현)
+
+허용 방향은 `world → identity` 이지만 지금은 쓰지 않는다: 사용자는 world 자신의 값 객체 `ParticipantId`(identity `UserId` 의 문자열 값, 정규 소문자 UUID)로 가리키고, 실시간 어댑터가 값으로 바꾼다. 이름·외형 조회가 필요해지면 `world-app` 에 포트를 두고 `world-infra → identity-app` 으로 구현한다. 건물 하나 = 월드 액터 하나(ADR-0002, `loft-realtime`).
+
+- **모듈** `:world:world-domain`(→ `shared-kernel`), `:world:world-app`(→ 자기 domain, `shared-kernel`). `world-infra`·`world-api` 는 아직 없다(DB 없음, 웹 진입점은 W5 의 `runnable:server` `api.realtime`). `runnable:server → world-app`(실시간 어댑터가 액터를 부른다).
+- **domain** `world.domain`(불변 record, `@CheckReturnValue`): 평범한 입력 모델 `FloorMap`(격자 크기, 타일 32px, **충돌 사각형 목록**(px, 반열림), 스폰, 좌석, 문, 엘리베이터 영역, 작업실 칸 수 — `.tmj` 를 읽어 만드는 일은 실시간 어댑터 몫). 걷기 모델(R22, `packages/art/README.md` "Walk model"): 칸은 중심이 사각형 안이면 막힘, 4방향 한 걸음은 중심–중심 선분이 사각형과 만나면 막힘(`blockedCells`, `isStepBlocked`, `maps/conformance/*.walk.json` 과 일치를 테스트). `Presence`(`ParticipantId`, 이름·태그·외형 `Profile`, 발 위치 `WorldPoint`, 방향, 걷는 중, 좌석 id = Tiled 오브젝트 id 문자열(R25). 층은 담지 않는다: 액터의 층 소속이 유일한 출처), `ChatText`(공백 제거, 1–80 코드 포인트), 도메인 서비스 `MovementValidator`(`MovementRules`: 128px/s × 1.2 × 경과 + 16px 지터 여유. 직전 수락 위치→새 위치 선분을 충돌 사각형과 검사(출발점을 품은 사각형 제외: 좌석은 단단한 가구 위), 지나는 칸이 모두 걸을 수 있어야 하고 격자 모서리를 정확히 지나면 양옆 칸도 걸을 수 있어야 함), 층 이벤트 `FloorEvent`(sealed), 직접 응답 `WorldReply`(sealed), `WorldErrorCode`(`WLD-001`–`011`).
+- **application** `world.application`: `actor.WorldActor`(단일 스레드 메일박스 `Executor`, 명령 = sealed `command.WorldCommand`), 포트 `port.WorldOutbox`(액터 스레드에서 불림: 큐에 넣기만, I/O 금지), `port.WorldScheduler`(20Hz 틱·주기 점검), `port.WorldConnections`(살아 있는 소켓 확인). 시간은 주입한 `Clock`. 테스트는 같은 스레드 실행기 + 가상 시계·스케줄러.
+- 상호작용 범위(R25, 웹 W7 과 같은 값): 앉기 = 좌석 점에서 1.5타일(48px) 이내, 앉으면 위치 = 좌석 점·방향 = 좌석 `facing`. 엘리베이터 = 발이 엘리베이터 영역을 32px 넓힌 안. 엘리베이터 도착 = 새 층의 빈 스폰.
+- 층 `seq` 는 층마다 단조 증가하고, 층 방송은 보낸 사람을 포함해 그 층의 모든 연결된 사람에게 간다(R16). 입장·엘리베이터는 `PresenceJoined` 를 먼저 순번 매긴 뒤 스냅샷을 찍는다. 말풍선·이모지는 방송만 하고 상태·스냅샷에 남기지 않는다.
+- Protobuf 변환, WebSocket, 맵 파일 읽기는 `com.jeeklee.loft.api.realtime`(W5)에서 한다.
+
 ## 공유 커널 (`shared`)
 
 - 위치: Gradle 모듈 `apps/server/shared-kernel`, 패키지 `com.jeeklee.loft.shared..`. BC 모듈·`runnable:server` 안에는 `shared` 코드를 두지 않는다.

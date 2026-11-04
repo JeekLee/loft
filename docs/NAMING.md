@@ -41,7 +41,7 @@
 - 도메인 모델은 불변 record. 상태 변경 메서드는 동사 이름에 새 인스턴스를 돌려준다(`User.recordLogin`, `promoteToAdmin`, `changeNickname`). `set*` 이름은 쓰지 않는다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`).
 - BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 8개만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
 - ID 값 객체: `<애그리거트>Id`(`StudioId`, `UserId` …). JSON 에서는 문자열.
-- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN` 외에는 초안):
+- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN`·`WLD` 외에는 초안):
 
   | BC | 접두어 |
   |---|---|
@@ -71,6 +71,17 @@
   | `IDN-004` | 403 | 온보딩(닉네임 + 아바타) 전이라 허용 목록 밖의 `/api/**`·`/ws` 를 못 씀 | `OnboardingGuardFilter`, WebSocket 핸드셰이크 |
   | `IDN-005` | 404 | 사용자 없음 | `AccountService.get`(세션은 있는데 계정이 지워진 경우는 가드가 먼저 401) |
   | `IDN-006` | 400 | 아바타 외형 id 가 매니페스트(`avatar-manifest.json`)의 그 축 옵션에 없음 | `PUT /api/me/avatar` |
+  | `WLD-001` | 409 | 건물 정원(50명, 유예 중인 사람 포함)이 찼다 | `JoinWorld` (소켓은 열린 채 입장 안 됨, R9) |
+  | `WLD-002` | 400 | 월드에 입장하지 않았거나 이 연결이 그 사용자의 현재 연결이 아니다 | 입장 전·교체된 탭의 월드 명령 |
+  | `WLD-003` | 400 | 말풍선이 공백 제거 후 1–80 코드 포인트가 아니다 | `SendChat` |
+  | `WLD-004` | 400 | 속도 제한(말풍선 초당 2회, 이모지 초당 3회, 1초 슬라이딩 윈도). 메시지는 버린다 | `SendChat`, `SendEmote` |
+  | `WLD-005` | 400 | 알 수 없는 이모지(`EMOTE_KIND_UNSPECIFIED`) | `SendEmote`(실시간 어댑터가 판정) |
+  | `WLD-006` | 404 | 없는 층 | `UseElevator` |
+  | `WLD-007` | 400 | 이미 그 층에 있다 | `UseElevator` |
+  | `WLD-008` | 400 | 발이 엘리베이터 영역(또는 1타일 이내)에 없다 | `UseElevator` |
+  | `WLD-009` | 404 | 그 층에 없는 좌석 | `Sit` |
+  | `WLD-010` | 400 | 좌석이 1.5타일보다 멀다 | `Sit` |
+  | `WLD-011` | 409 | 다른 사람이 앉아 있는 좌석 | `Sit` |
 
 - identity 용어: 계정 `User`(`UserId`, UUID v7 문자열), 역할 `Role`(`USER`, `ADMIN`), 닉네임 `Nickname` = 이름 `NicknameName`(정규화 값 `value()`, 비교 키 `key()`) + 태그 `NicknameTag`(4자리 `0000`–`9999`), 표기 `display` = `이름#1234`. 웹에서 로그인한 사람은 `viewer`(`entities/viewer`), 전체 표기 컴포넌트는 `DisplayName`. 온보딩 = 닉네임을 처음 정하는 것(`onboarded()`).
 - enum 은 `EnumType.STRING` 으로만 저장한다.

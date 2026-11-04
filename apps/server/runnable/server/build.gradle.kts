@@ -12,6 +12,8 @@ dependencies {
     implementation(project(":identity:identity-api"))
     // The realtime adapter (api.realtime) re-checks the login against identity's app port and listens to its events.
     implementation(project(":identity:identity-app"))
+    // The world actor (W2); the realtime adapter (W5) drives it. Also puts world classes under ArchUnit.
+    implementation(project(":world:world-app"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":protocol"))
 
