@@ -54,6 +54,22 @@ export class ApiSession {
     return (text === "" ? null : JSON.parse(text)) as T;
   }
 
+  /** `POST /api/uploads` (M5): a multipart mp3 upload with a title; answers the UploadDto. */
+  async uploadMp3(file: Buffer, filename: string, title: string): Promise<{ id: string; title: string; durationMs: number }> {
+    const form = new FormData();
+    form.append("file", new Blob([new Uint8Array(file)], { type: "audio/mpeg" }), filename);
+    form.append("title", title);
+    const response = await fetch(`${backendURL}/api/uploads`, {
+      method: "POST",
+      headers: { cookie: this.cookieHeader(), "x-xsrf-token": this.cookies.get("XSRF-TOKEN") ?? "" },
+      body: form,
+    });
+    this.take(response);
+    const text = await response.text();
+    expect(response.status, `POST /api/uploads → ${response.status} ${text}`).toBe(201);
+    return JSON.parse(text) as { id: string; title: string; durationMs: number };
+  }
+
   /** Dev login as `email` (the anonymous GET first sets the XSRF cookie; the login rotates the session). */
   static async login(email: string): Promise<ApiSession> {
     const session = new ApiSession();
