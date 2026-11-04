@@ -58,7 +58,7 @@ expect_security_headers() {
     "x-frame-options: DENY" \
     "referrer-policy: strict-origin-when-cross-origin" \
     "content-security-policy: default-src 'self'" \
-    "wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com" \
+    "connect-src 'self' wss://loft.jeeklee.com wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com https://ax4yxkqaarae.objectstorage.ap-chuncheon-1.oci.customer-oci.com;" \
     "media-src 'self' blob: https://ax4yxkqaarae.objectstorage.ap-chuncheon-1.oci.customer-oci.com;" \
     "frame-src https://www.youtube-nocookie.com;" \
     "frame-ancestors 'none'"; do

@@ -46,7 +46,11 @@ par=$(o os preauth-request create -bn "$U" --name loft-media-verify --access-typ
 if [ $rc = 0 ]; then echo "PASS allowed: create ObjectRead PAR on $U/$OBJ"; else echo "FAIL (ok expected, rc=$rc): create PAR"; echo "$par" | tail -5; fail=1; fi
 par_id=$(sed -n "s/^ *\"id\": \"\(.*\)\",\{0,1\}$/\1/p" <<<"$par" | head -1)
 expect ok     "list PARs $U"  o os preauth-request list -bn "$U" --query "data[].name"
-[ -n "$par_id" ] && expect ok "delete PAR on $U" o os preauth-request delete -bn "$U" --par-id "$par_id" --force
+if [ -n "$par_id" ]; then
+  expect ok "delete PAR on $U" o os preauth-request delete -bn "$U" --par-id "$par_id" --force
+else
+  echo "FAIL: delete PAR on $U (no PAR id to delete: the create failed or its id could not be read)"; fail=1
+fi
 expect ok     "delete $U/$OBJ" o os object delete -bn "$U" --name "$OBJ" --force
 echo "checks done: 12"
 exit $fail
