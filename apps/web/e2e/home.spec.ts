@@ -11,6 +11,8 @@ test.beforeEach(async ({ page }) => {
         email: "luna@example.com",
         role: "USER",
         nickname: { name: "루나", tag: "1234", display: "루나#1234" },
+        avatar: { skin: "tone-2", hairStyle: "short", hairColor: "brown", outfit: "tee", accessory: "none" },
+        onboarding: "COMPLETE",
       },
     }),
   );

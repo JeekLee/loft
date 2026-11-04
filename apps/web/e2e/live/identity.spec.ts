@@ -10,7 +10,7 @@ import { devLogin, fetchViewer, uniqueEmail } from "./dev-login";
 
 const displayPattern = (name: string) => new RegExp(`^${name}#(\\d{4})$`, "u");
 
-test("first login → onboarding → connected home → rename keeps the tag → logout", async ({ page }) => {
+test("first login → nickname → avatar → connected home → rename keeps the tag → logout", async ({ page }) => {
   await devLogin(page, uniqueEmail("flow"));
 
   // No nickname yet: every screen sends the viewer to onboarding.
@@ -19,7 +19,16 @@ test("first login → onboarding → connected home → rename keeps the tag →
   await page.getByRole("textbox", { name: ko.nickname.label }).fill("루나");
   await page.getByRole("button", { name: ko.onboarding.submit }).click();
   await expect(page.getByText(ko.onboarding.saved.lead)).toBeVisible();
-  await page.getByRole("button", { name: ko.onboarding.saved.enter }).click();
+  await page.getByRole("button", { name: ko.onboarding.saved.next }).click();
+
+  // Avatar step (M2): the server still refuses /ws until the avatar is set; a reload stays on this step.
+  await expect(page.getByRole("heading", { level: 1, name: ko.onboarding.avatar.title })).toBeVisible();
+  expect((await fetchViewer(page)).onboarding).toBe("AVATAR");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: ko.onboarding.avatar.title })).toBeVisible();
+  await page.getByText(ko.avatar.hair.color.mint, { exact: true }).click();
+  await page.getByText(ko.avatar.accessory.headphones, { exact: true }).click();
+  await page.getByRole("button", { name: ko.onboarding.avatar.submit }).click();
 
   // Home: the socket is open and the top-right corner shows the full display name.
   await expect(page).toHaveURL(/\/$/u);
@@ -28,15 +37,23 @@ test("first login → onboarding → connected home → rename keeps the tag →
   await expect(indicator).toContainText(ko.connection.status.open);
   await expect(indicator).toContainText(/-?\d+ms/u, { timeout: 15_000 });
   const viewer = await fetchViewer(page);
+  expect(viewer.onboarding).toBe("COMPLETE");
+  expect(viewer.avatar).toMatchObject({ hairColor: "mint", accessory: "headphones" });
   const tag = viewer.nickname?.tag ?? "";
   expect(tag).toMatch(/^\d{4}$/u);
   const settingsLink = page.getByRole("link", { name: ko.home.openSettings.replace("{{display}}", `루나#${tag}`) });
   await expect(settingsLink).toBeVisible();
   await expect(settingsLink).toHaveText(displayPattern("루나"));
 
-  // Settings: rename keeps the tag.
+  // Settings: change the avatar, then rename (keeps the tag).
   await settingsLink.click();
   await expect(page).toHaveURL(/\/settings$/u);
+  const avatarSection = page.getByRole("region", { name: ko.settings.avatar.heading });
+  await avatarSection.getByText(ko.avatar.outfit.puffer, { exact: true }).click();
+  await avatarSection.getByRole("button", { name: ko.settings.avatar.submit }).click();
+  await expect(avatarSection.getByRole("status")).toHaveText(ko.settings.avatar.saved);
+  expect((await fetchViewer(page)).avatar?.outfit).toBe("puffer");
+
   await page.getByRole("textbox", { name: ko.settings.nickname.newName }).fill("별빛");
   await page.getByRole("button", { name: ko.settings.nickname.submit }).click();
   await expect(page.getByRole("status").filter({ hasText: "별빛" })).toHaveText(
@@ -58,7 +75,8 @@ test("deleting the account then logging in again starts a new account", async ({
   await page.goto("/onboarding");
   await page.getByRole("textbox", { name: ko.nickname.label }).fill("솔라");
   await page.getByRole("button", { name: ko.onboarding.submit }).click();
-  await page.getByRole("button", { name: ko.onboarding.saved.enter }).click();
+  await page.getByRole("button", { name: ko.onboarding.saved.next }).click();
+  await page.getByRole("button", { name: ko.onboarding.avatar.submit }).click();
   await expect(page.getByTestId("connection-indicator")).toHaveAttribute("data-status", "open", { timeout: 15_000 });
   const before = await fetchViewer(page);
 
@@ -74,6 +92,7 @@ test("deleting the account then logging in again starts a new account", async ({
   const after = await fetchViewer(page);
   expect(after.id).not.toBe(before.id);
   expect(after.nickname).toBeNull();
+  expect(after.avatar).toBeNull();
   await page.goto("/");
   await expect(page).toHaveURL(/\/onboarding$/u);
 });

@@ -21,6 +21,11 @@
 }
 
 @layer components {
+  /* Pixel art scaled up by CSS keeps hard pixel edges. */
+  .pixelated {
+    image-rendering: pixelated;
+  }
+
   /* Lamp light behind hero surfaces: a soft violet glow above, a pink one below. Colors from tokens. */
   .hero-glow {
     background-image:

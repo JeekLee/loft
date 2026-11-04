@@ -14,7 +14,9 @@ export type AvatarLook = Readonly<Record<string, string>>;
 
 type LayerOption = { id: string; select: Record<string, string>; sheet: string | null };
 type Layer = { id: string; axes: string[]; options: LayerOption[] };
-type Axis = { id: string; options: { id: string }[] };
+/** An editor axis; `nameKey`s are i18n keys (ko.json `avatar.*`). */
+export type AvatarAxis = { id: string; nameKey: string; options: { id: string; nameKey: string }[] };
+type Axis = AvatarAxis;
 
 export type AvatarManifest = {
   readonly frameWidth: number;

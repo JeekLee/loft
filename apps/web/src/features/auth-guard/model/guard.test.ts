@@ -6,16 +6,25 @@ import { type GuardAccess, guardRedirect } from "./guard";
 
 describe("guardRedirect", () => {
   const onboarded = mockViewers.onboarded();
-  const pending = mockViewers.pendingOnboarding();
+  const nicknameStep = mockViewers.pendingOnboarding();
+  const avatarStep = mockViewers.pendingAvatar();
 
-  it.each<[GuardAccess, string, ReturnType<typeof guardRedirect>, ReturnType<typeof guardRedirect>, ReturnType<typeof guardRedirect>]>([
-    // access, label, logged out, pending onboarding, onboarded
-    ["guest", "/login", null, "/onboarding", "/"],
-    ["onboarding", "/onboarding", "/login", null, "/"],
-    ["member", "/ and /settings", "/login", "/onboarding", null],
-  ])("%s (%s)", (access, _label, loggedOut, pendingOnboarding, member) => {
+  it.each<[GuardAccess, string, ...ReturnType<typeof guardRedirect>[]]>([
+    // access, label, logged out, NICKNAME step, AVATAR step, COMPLETE
+    ["guest", "/login", null, "/onboarding", "/onboarding", "/"],
+    ["onboarding", "/onboarding", "/login", null, null, "/"],
+    ["member", "/ and /settings", "/login", "/onboarding", "/onboarding", null],
+  ])("%s (%s)", (access, _label, loggedOut, nickname, avatar, complete) => {
     expect(guardRedirect(access, null)).toBe(loggedOut);
-    expect(guardRedirect(access, pending)).toBe(pendingOnboarding);
-    expect(guardRedirect(access, onboarded)).toBe(member);
+    expect(guardRedirect(access, nicknameStep)).toBe(nickname);
+    expect(guardRedirect(access, avatarStep)).toBe(avatar);
+    expect(guardRedirect(access, onboarded)).toBe(complete);
+  });
+
+  it("a nickname alone is not onboarded (prod users from M1 land on the avatar step)", () => {
+    const m1User = { ...mockViewers.onboarded(), avatar: null, onboarding: "AVATAR" as const };
+
+    expect(guardRedirect("member", m1User)).toBe("/onboarding");
+    expect(guardRedirect("onboarding", m1User)).toBeNull();
   });
 });

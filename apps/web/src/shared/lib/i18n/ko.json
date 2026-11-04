@@ -54,7 +54,12 @@
     "saved": {
       "lead": "이 이름으로 정했어요",
       "hint": "번호는 같은 이름끼리 구분하려고 붙였어요. 설정에서 이름을 바꿀 수 있어요.",
-      "enter": "다락방으로 들어가기"
+      "next": "아바타 꾸미러 가기"
+    },
+    "avatar": {
+      "title": "아바타 꾸미기",
+      "description": "맵에서 다른 사람에게 보이는 모습이에요. 설정에서 언제든 바꿀 수 있어요.",
+      "submit": "이 모습으로 들어가기"
     }
   },
   "settings": {
@@ -74,6 +79,11 @@
     "danger": {
       "heading": "탈퇴",
       "description": "계정과 닉네임이 지워지고, 되돌릴 수 없어요."
+    },
+    "avatar": {
+      "heading": "아바타",
+      "submit": "이 모습으로 바꾸기",
+      "saved": "아바타를 바꿨어요."
     }
   },
   "logout": {
@@ -180,5 +190,70 @@
       "generic": "요청을 처리하지 못했어요."
     },
     "offline": "아직 연결되지 않았어요. 잠시 후 다시 해 주세요."
+  },
+  "avatar": {
+    "axis": {
+      "skin": "피부",
+      "hairStyle": "머리 모양",
+      "hairColor": "머리 색",
+      "outfit": "옷",
+      "accessory": "장신구"
+    },
+    "skin": {
+      "tone-1": "톤 1",
+      "tone-2": "톤 2",
+      "tone-3": "톤 3",
+      "tone-4": "톤 4",
+      "tone-5": "톤 5"
+    },
+    "hair": {
+      "style": {
+        "buzz": "버즈컷",
+        "short": "짧은 머리",
+        "bob": "단발",
+        "long": "긴 머리",
+        "ponytail": "포니테일",
+        "curly": "곱슬머리"
+      },
+      "color": {
+        "plum": "자두색",
+        "black": "검정",
+        "brown": "갈색",
+        "blonde": "금발",
+        "rose": "장밋빛",
+        "blue": "파랑",
+        "silver": "은색",
+        "mint": "민트"
+      }
+    },
+    "outfit": {
+      "tee": "티셔츠",
+      "stripe": "줄무늬 티",
+      "hoodie": "후드티",
+      "jacket": "재킷",
+      "overalls": "멜빵바지",
+      "sweater": "스웨터",
+      "track": "트레이닝복",
+      "puffer": "패딩"
+    },
+    "accessory": {
+      "none": "없음",
+      "glasses": "안경",
+      "headphones": "헤드폰",
+      "beanie": "비니",
+      "cap": "야구모자"
+    },
+    "editor": {
+      "preview": "아바타 미리보기",
+      "rotate": "돌려 보기",
+      "randomize": "아무거나 고르기",
+      "saving": "저장하는 중…",
+      "loading": "꾸미기 항목을 불러오는 중이에요.",
+      "loadFailed": "꾸미기 항목을 불러오지 못했어요. 새로고침해 주세요."
+    },
+    "error": {
+      "unknownOption": "고를 수 없는 항목이 있어요. 새로고침한 뒤 다시 골라 주세요.",
+      "failed": "아바타를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."
+    }
   }
 }

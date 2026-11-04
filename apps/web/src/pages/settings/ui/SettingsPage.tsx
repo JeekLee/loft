@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { DisplayName, isOnboarded, setViewer, useViewer, type Viewer } from "@/entities/viewer";
+import { AvatarEditor } from "@/features/avatar-editor";
 import { DeleteAccountButton } from "@/features/delete-account";
 import { LogoutButton } from "@/features/logout";
 import { NicknameForm } from "@/features/nickname-form";
@@ -10,12 +11,13 @@ import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { Wordmark } from "@/shared/ui/wordmark";
 
-/** Current `이름#1234`, rename, logout and account deletion. Behind the member guard. */
+/** Current `이름#1234`, rename, avatar, logout and account deletion. Behind the member guard. */
 export function SettingsPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { data: viewer } = useViewer();
   const [renamedTo, setRenamedTo] = useState<string | null>(null);
+  const [avatarSaved, setAvatarSaved] = useState(false);
 
   // The member guard renders this page only for an onboarded viewer.
   if (!isOnboarded(viewer)) return null;
@@ -33,7 +35,7 @@ export function SettingsPage() {
           {t("settings.backHome")}
         </Link>
       </header>
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-6 py-10">
+      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
         <h1 className="font-pixel text-xl text-text">{t("settings.title")}</h1>
         <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
           <section aria-labelledby="settings-nickname" className="flex flex-col gap-4 p-6">
@@ -52,6 +54,22 @@ export function SettingsPage() {
             />
             <p role="status" className="text-sm text-live">
               {renamedTo !== null ? t("settings.nickname.renamed", { display: renamedTo }) : null}
+            </p>
+          </section>
+          <section aria-labelledby="settings-avatar" className="flex flex-col gap-4 p-6">
+            <h2 id="settings-avatar" className="text-base font-semibold text-text">
+              {t("settings.avatar.heading")}
+            </h2>
+            <AvatarEditor
+              initial={viewer.avatar}
+              submitLabel={t("settings.avatar.submit")}
+              onSaved={(next) => {
+                setViewer(queryClient, next);
+                setAvatarSaved(true);
+              }}
+            />
+            <p role="status" className="text-sm text-live">
+              {avatarSaved ? t("settings.avatar.saved") : null}
             </p>
           </section>
           <section aria-labelledby="settings-account" className="flex flex-col gap-4 p-6">
