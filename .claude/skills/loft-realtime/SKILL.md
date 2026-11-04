@@ -38,6 +38,9 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 - 모든 이벤트는 대상 `worldId`/`studioId` 를 담고(`Scope`), 클라이언트는 현재 범위와 다르면 버린다. `[pfplay-web]`
 - ID 는 메시지와 JSON 에서 문자열이다.
 - 허용 출처(`loft.realtime.allowed-origins`, env `LOFT_WS_ALLOWED_ORIGINS`) 기본값은 **비어 있다**(같은 출처만). Vite 출처는 `dev` 프로필에서만, 운영은 정확히 `https://loft.jeeklee.com`. M1 은 WebSocket 인증을 핸드셰이크에서 한다(`HandshakeInterceptor` 가 업그레이드 전에 401/403). `onopen` 뒤에 끊으면 클라이언트가 재연결을 반복한다. `[M0 final review I2]`
+- 인증 계층(M1 U5): 보안 필터 체인(`SecurityConfig` + `OnboardingGuardFilter`)이 `/ws` 를 먼저 401 `COM-401`/403 `IDN-004` 로 막고, `RealtimeHandshakeInterceptor` 가 같은 규칙을 다시 확인(심층 방어)한 뒤 소켓 세션 속성에 `UserId`(`RealtimeSessionAttributes.USER_ID`, 읽기는 `RealtimeSessionAttributes.userId(session)`)와 HTTP 세션 id 를 묶는다. 세션 속성을 쓰는 곳은 인터셉터 하나다.
+- 열린 소켓은 `RealtimeConnections` 에 등록된다. 계정 탈퇴(`UserDeletedEvent`, AFTER_COMMIT)는 그 사용자의 모든 소켓을, 로그아웃(`LogoutHandler` 빈)은 그 HTTP 세션으로 연 소켓만 **종료 코드 4401 `unauthenticated`** 로 닫는다(ADR-0004). 세션 만료(30일 비활동) 때 열린 소켓을 닫는 것은 M1 범위 밖이다.
+- 클라이언트(`socket-client.ts`)는 4401 을 받으면 재연결하지 않고 `onRejected("unauthenticated")`, 열리기 전에 닫히면 백오프를 이어 가며 `onRejected("handshake_failed")` 를 알린다. `app/realtime-connection.ts` 는 둘 다 viewer 쿼리를 invalidate 해서 401 이면 가드가 `/login` 으로 보낸다.
 
 ## 시계와 재생
 

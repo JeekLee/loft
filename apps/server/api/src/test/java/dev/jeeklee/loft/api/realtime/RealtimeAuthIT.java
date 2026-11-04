@@ -1,0 +1,193 @@
+package dev.jeeklee.loft.api.realtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import dev.jeeklee.loft.identity.application.repository.UserRepository;
+import dev.jeeklee.loft.identity.application.service.AccountService;
+import dev.jeeklee.loft.identity.domain.model.UserId;
+import dev.jeeklee.loft.protocol.v1.ClientMessage;
+import dev.jeeklee.loft.protocol.v1.Ping;
+import dev.jeeklee.loft.protocol.v1.ServerMessage;
+import dev.jeeklee.loft.support.IntegrationTest;
+import dev.jeeklee.loft.support.LoftHttp;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.web.socket.BinaryMessage;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.BinaryWebSocketHandler;
+
+/**
+ * M1 U5: {@code /ws} needs an onboarded session at the handshake, and a socket dies with its session (logout) or
+ * its account (deletion) with close code 4401. Every test logs in again: the cleaner truncates the session tables.
+ */
+@IntegrationTest
+@ActiveProfiles("e2e")
+class RealtimeAuthIT {
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    UserRepository users;
+
+    @Autowired
+    AccountService accounts;
+
+    @Autowired
+    RealtimeConnections connections;
+
+    private final List<Client> clients = new ArrayList<>();
+
+    @AfterEach
+    void closeAll() throws Exception {
+        for (Client client : clients) {
+            if (client.session.isOpen()) {
+                client.session.close();
+            }
+        }
+    }
+
+    @Test
+    void anonymousHandshakeIs401() {
+        assertThatThrownBy(() -> connect("LOFT_SESSION=none"))
+                .isInstanceOf(ExecutionException.class)
+                .hasStackTraceContaining("401");
+    }
+
+    @Test
+    void userWithoutNicknameIs403() {
+        String session = http().devLogin("new@example.com", null);
+
+        assertThatThrownBy(() -> connect(session))
+                .isInstanceOf(ExecutionException.class)
+                .hasStackTraceContaining("403");
+    }
+
+    @Test
+    void onboardedUserGetsPongAndIsRegisteredByUserId() throws Exception {
+        String session = http().devLogin("luna@example.com", "루나");
+
+        Client client = connect(session);
+        client.ping(99);
+
+        ServerMessage reply = client.nextMessage();
+        assertThat(reply.getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
+        assertThat(reply.getPong().getClientSentAtMs()).isEqualTo(99L);
+        assertThat(connections.count(userId("luna@example.com"))).isEqualTo(1);
+    }
+
+    @Test
+    void reconnectAfterLogoutIs401() throws Exception {
+        String session = http().devLogin("luna@example.com", "루나");
+        connect(session).session.close();
+
+        assertThat(http().send("POST", "/api/logout", session, null, true).statusCode())
+                .isEqualTo(204);
+
+        assertThatThrownBy(() -> connect(session))
+                .isInstanceOf(ExecutionException.class)
+                .hasStackTraceContaining("401");
+    }
+
+    @Test
+    void logoutClosesTheSocketsOfThatSessionOnly() throws Exception {
+        String loggingOut = http().devLogin("luna@example.com", "루나");
+        String otherDevice = http().devLogin("luna@example.com", null);
+        Client tab = connect(loggingOut);
+        Client elsewhere = connect(otherDevice);
+
+        assertThat(http().send("POST", "/api/logout", loggingOut, null, true).statusCode())
+                .isEqualTo(204);
+
+        assertThat(tab.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
+        elsewhere.ping(1);
+        assertThat(elsewhere.nextMessage().getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
+        assertThat(elsewhere.session.isOpen()).isTrue();
+    }
+
+    @Test
+    void deletingTheAccountClosesEverySocketOfThatUser() throws Exception {
+        String session = http().devLogin("luna@example.com", "루나");
+        String secondSession = http().devLogin("luna@example.com", null);
+        String someoneElse = http().devLogin("sol@example.com", "솔라");
+        Client tab1 = connect(session);
+        Client tab2 = connect(session);
+        Client tab3 = connect(secondSession);
+        Client bystander = connect(someoneElse);
+
+        accounts.delete(userId("luna@example.com"));
+
+        assertThat(tab1.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
+        assertThat(tab2.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
+        assertThat(tab3.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
+        bystander.ping(2);
+        assertThat(bystander.nextMessage().getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
+        assertThatThrownBy(() -> connect(session))
+                .isInstanceOf(ExecutionException.class)
+                .hasStackTraceContaining("401");
+    }
+
+    private LoftHttp http() {
+        return new LoftHttp(port);
+    }
+
+    private UserId userId(String email) {
+        return users.findByGoogleSubject("dev:" + email).orElseThrow().id();
+    }
+
+    private Client connect(String sessionCookie) throws Exception {
+        Client client = new Client();
+        client.session = RealtimeWebSocketITSupport.connect(port, sessionCookie, new WebSocketHttpHeaders(), client);
+        clients.add(client);
+        return client;
+    }
+
+    private static final class Client extends BinaryWebSocketHandler {
+        private final BlockingQueue<ServerMessage> received = new LinkedBlockingQueue<>();
+        private final BlockingQueue<CloseStatus> closed = new LinkedBlockingQueue<>();
+
+        @SuppressWarnings("NullAway.Init")
+        private WebSocketSession session;
+
+        @Override
+        protected void handleBinaryMessage(WebSocketSession s, BinaryMessage message) throws Exception {
+            received.add(ServerMessage.parseFrom(message.getPayload()));
+        }
+
+        @Override
+        public void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
+            closed.add(status);
+        }
+
+        void ping(long clientSentAtMs) throws Exception {
+            session.sendMessage(new BinaryMessage(ClientMessage.newBuilder()
+                    .setPing(Ping.newBuilder().setClientSentAtMs(clientSentAtMs))
+                    .build()
+                    .toByteArray()));
+        }
+
+        ServerMessage nextMessage() throws InterruptedException {
+            ServerMessage message = received.poll(5, TimeUnit.SECONDS);
+            assertThat(message).as("server reply within 5s").isNotNull();
+            return message;
+        }
+
+        CloseStatus nextClose() throws InterruptedException {
+            CloseStatus status = closed.poll(5, TimeUnit.SECONDS);
+            assertThat(status).as("server close within 5s").isNotNull();
+            return status;
+        }
+    }
+}
