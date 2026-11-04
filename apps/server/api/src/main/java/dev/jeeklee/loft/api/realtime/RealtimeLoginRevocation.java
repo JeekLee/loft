@@ -12,8 +12,9 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *
  * <ul>
  *   <li>account deleted ({@link UserDeletedEvent}, after commit) → every socket of that user;
- *   <li>logout ({@code POST /api/logout}) → the sockets opened with that HTTP session. As a {@link SessionLogoutListener}
- *       bean it is called by the logout after the session is invalidated, so a handshake racing the logout either
+ *   <li>logout of an HTTP session → the sockets opened with that session. Both {@code POST /api/logout} and
+ *       {@code DELETE /api/me} log out through {@code SessionLogout}; as a {@link SessionLogoutListener} bean this is
+ *       called by it after the session is invalidated, so a handshake racing the logout either
  *       fails its re-check ({@link RealtimeLoginCheck}) or is already registered and closed here.
  * </ul>
  *

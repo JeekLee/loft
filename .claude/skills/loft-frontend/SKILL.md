@@ -36,7 +36,7 @@ description: Use when writing or reviewing code under apps/web
 - 화면 작업 전에 `frontend-design` 스킬을 쓴다. `[playground]`
 - 시각 정체성(설계 §8.1, 방향 A "Midnight Studio"): 토큰 `bg`/`surface`/`primary`/`accent`/`warm`/`live`/`danger` 등은 `tokens/color.ts`, 대비는 `contrast.test.ts` 가 WCAG AA 로 지킨다. 본문 Pretendard, 픽셀 글꼴 Galmuri 는 정체성 요소에만(Galmuri11 = 워드마크·제목, Galmuri9 = 이름표, 10px 격자 크기 `text-tag`/`text-tag-lg` 만). 글꼴은 npm 에서 번들(CSP self, CDN 금지). 제품 이름은 i18n `app.name`("JeekLee's Loft")/`app.shortName`("Loft"), 워드마크는 `shared/ui/wordmark`, 히어로 글로는 `.hero-glow`. `google.*` 색은 Google 버튼 전용.
 - **이름표 규칙**(사용자 결정, 설계 §7): 맵 아바타 머리 위는 **이름만**, 태그(`#1234`) 없음. 전체 `이름#1234`(`entities/viewer` 의 `DisplayName`)는 홈 오른쪽 위, 설정, 이후 프로필에서만. 사람 목록·채팅은 이름만, 태그는 호버나 프로필에서.
-- 로그인 상태: 화면 보호는 클라이언트 가드(`features/auth-guard`, `/api/me` 의 viewer 로 `/login`·`/onboarding`·`/`). 401 은 어떤 쿼리에서든 viewer 를 `null` 로(→ `/login`), 소켓은 온보딩이 끝난 viewer 에서만 연다. 상태를 바꾸는 요청은 `@/shared/api/http` 클라이언트만 쓴다(`XSRF-TOKEN` → `X-XSRF-TOKEN` 자동). Google 로그인은 `fetch` 가 아니라 `/oauth2/authorization/google` 로 페이지 이동. ADR-0009.
+- 로그인 상태: 화면 보호는 클라이언트 가드(`features/auth-guard`, `/api/me` 의 viewer 로 `/login`·`/onboarding`·`/`). 401 은 어떤 쿼리에서든 viewer 를 `null` 로(→ `/login`), 소켓은 온보딩이 끝난 viewer 에서만 연다. 상태를 바꾸는 요청은 `@/shared/api/http` 클라이언트만 쓴다(`XSRF-TOKEN` → `X-XSRF-TOKEN` 자동). Google 로그인은 `fetch` 가 아니라 `/oauth2/authorization/google` 로 페이지 이동. 소켓이 4401 로 닫히거나 열리기 전에 닫히면 viewer 를 다시 확인한다(`app/realtime-connection.ts`, 세부는 loft-realtime). ADR-0009.
 - 화면 배치(§8, 참고 `docs/superpowers/specs/assets/layout-options.png` 의 B, 맵 위 화상 타일 줄은 없음):
   - 왼쪽 맵(Phaser 캔버스), 아래 가운데 조작 버튼: 마이크, 토크백(꾹 누르기, perform 중 청중에게만 활성), 이모지.
   - 오른쪽 고정 패널. 작업실 **안**: 위에 지금 재생 화면, 곡 제목, 추가한 사람, 진행 바 / 아래 **큐·채팅·사람** 탭. 작업실 **밖**: **채팅·사람** 탭만(지금 재생·큐 없음).

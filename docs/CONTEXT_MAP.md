@@ -50,7 +50,7 @@ BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 - **infrastructure** `identity.infrastructure`: `users` 테이블(Flyway `V2`), JPA 엔티티 + 손 매퍼, `UserRepositoryImpl`(유니크 위반 → `NicknameAlreadyTakenException`, 낙관적 잠금 → `COM-409`), Spring Session JDBC 테이블(`V3`, `loft.spring_session`).
 - **api** `identity.api`: `SecurityConfig`(유일한 필터 체인), OIDC 로그인(`LoftOidcUserService`, `LoftOidcUser` — 주체 이름 = `UserId`), `OnboardingGuardFilter`, `MeController`(`/api/me` 계열), 세션 정리 `AccountSessionsRevoker`, 개발용 로그인 `dev.DevLoginController`(`dev`/`e2e` 프로필만).
 - **다른 BC 가 사용자를 아는 방법**: `UserId` 값 객체로만 참조한다(FK 없음). 표시 이름이 필요하면 호출하는 BC 가 자기 포트(예: `world` 의 "참가자 이름 조회")를 정의하고 identity 의 유스케이스로 구현한다. 역할은 세션 스냅샷이 아니라 `UserRepository` 에서 읽는다(KI-005).
-- **조립 루트와의 접점**: `dev.jeeklee.loft.api.realtime` 의 WebSocket 핸드셰이크가 같은 규칙(주체 이름이 `UserId`, 계정 존재, 온보딩 완료)을 확인하고 `UserDeletedEvent`·로그아웃에 소켓을 4401 로 닫는다. identity 는 `dev.jeeklee.loft.api..` 를 import 하지 않는다: 에러 응답 작성기와 로그아웃 훅은 Spring 인터페이스(`AuthenticationEntryPoint`, `AccessDeniedHandler`, `LogoutHandler`)로 주입받는다.
+- **조립 루트와의 접점**: `dev.jeeklee.loft.api.realtime` 의 WebSocket 핸드셰이크가 같은 규칙(주체 이름이 `UserId`, 계정 존재, 온보딩 완료)을 확인하고 `UserDeletedEvent`·로그아웃에 소켓을 4401 로 닫는다. identity 는 `dev.jeeklee.loft.api..` 를 import 하지 않는다: 에러 응답 작성기는 Spring 인터페이스(`AuthenticationEntryPoint`, `AccessDeniedHandler`)로, 로그아웃 훅은 identity 가 정의한 `identity.api.security.SessionLogoutListener`(세션 무효화 뒤 호출)로 주입받는다. 방향은 `api.realtime → identity`(허용, 조립 루트는 모든 BC 에 의존 가능)다.
 
 ## 공유 커널 (`shared`)
 

@@ -41,13 +41,14 @@ M1 에서 Google 로그인으로 누구나 가입하고, 첫 로그인 때 닉�
 - 첫 관리자: `LOFT_ADMIN_BOOTSTRAP_EMAIL` 과 Google 이메일이 대소문자 무시로 같고 `email_verified=true` 일 때 `ADMIN`(R1). 비우면 아무도 아니다.
 
 **로그아웃과 탈퇴**
-- 세션 끝내기는 `SessionLogout` 하나가 정의하고 `POST /api/logout` 과 `DELETE /api/me` 가 함께 쓴다. 추가 정리는 `LogoutHandler` 빈으로 끼운다.
-- `POST /api/logout` → 204: 세션 무효화, 쿠키 삭제, 그 세션으로 연 소켓을 닫는다.
-- `DELETE /api/me` → 204: 계정 삭제, 이 세션 로그아웃, 커밋 뒤(`UserDeletedEvent`, AFTER_COMMIT) 그 사용자의 **다른 모든 세션 행 삭제**와 **모든 소켓 닫기**(R4, Review Focus 2). 같은 Google 계정으로 다시 로그인하면 새 계정이다.
+- 세션 끝내기는 `SessionLogout` 하나가 정의하고 `POST /api/logout` 과 `DELETE /api/me` 가 함께 쓴다. 순서: CSRF 토큰 제거 → 다른 `LogoutHandler` 빈(세션과 인증을 아직 본다) → 세션 무효화·컨텍스트 비우기·쿠키 삭제 → **`SessionLogoutListener` 빈**(identity 의 인터페이스, 무효화된 세션 id 를 받는다. 멱등). 세션에 기대는 정리는 `LogoutHandler`, 세션이 사라진 뒤 해야 하는 정리(소켓 닫기)는 `SessionLogoutListener` 로 끼운다. 체인에 직접 넣지 않는다.
+- `POST /api/logout` → 204: 세션 무효화, 쿠키 삭제, 그다음 그 세션으로 연 소켓을 닫는다(`RealtimeLoginRevocation`, 리스너). 무효화 **뒤에** 닫아야 같은 쿠키로 들어오던 핸드셰이크가 재확인을 통과해 살아남지 못한다.
+- `DELETE /api/me` → 204: 계정 삭제, 이 세션 로그아웃(같은 `SessionLogout`, 리스너가 이 세션의 소켓을 닫는다), 커밋 뒤(`UserDeletedEvent`, AFTER_COMMIT) 그 사용자의 **다른 모든 세션 행 삭제**와 **모든 소켓 닫기**(R4, Review Focus 2). 같은 Google 계정으로 다시 로그인하면 새 계정이다.
 
 **WebSocket 인증과 종료 코드 4401**
-- 인증은 핸드셰이크에서, 업그레이드 **전에** HTTP 401/403 으로 거절한다(`onopen` 뒤에 끊으면 클라이언트가 재연결을 반복한다). 소켓 세션에 `UserId` 와 HTTP 세션 id 를 묶는다.
-- 서버가 인증 때문에 끊을 때(로그아웃, 탈퇴)는 종료 코드 **4401 `unauthenticated`**(애플리케이션 범위 4000–4999, HTTP 401 에 대응). 클라이언트는 4401 이면 재연결하지 않고 viewer 를 다시 확인한다(→ `/login`). 프로토콜 세부는 ADR-0004 와 loft-realtime.
+- 인증은 핸드셰이크에서, 업그레이드 **전에** HTTP 401/403 으로 거절한다(`onopen` 뒤에 끊으면 클라이언트가 재연결을 반복한다). 보안 필터 체인이 먼저 막고 `RealtimeHandshakeInterceptor` 가 같은 규칙을 다시 본다. 소켓 세션에 `UserId` 와 HTTP 세션 id 를 묶는다.
+- 열린 소켓은 `RealtimeConnections` 에 **먼저 등록한 뒤** 계정과 HTTP 세션을 다시 확인한다(`RealtimeLoginCheck`, 아니면 4401). 핸드셰이크 검사와 등록 사이에 끝난 로그아웃·탈퇴도 놓치지 않는다.
+- 서버가 인증 때문에 끊을 때(로그아웃, 탈퇴)는 종료 코드 **4401 `unauthenticated`**(애플리케이션 범위 4000–4999, HTTP 401 에 대응). 클라이언트는 4401 이면 바로 재연결하지 않고 viewer 를 다시 확인한다: 401 이면 `/login`, 아직 유효하면 보통 재연결 백오프를 거쳐 다시 연결한다. 프로토콜 세부는 ADR-0004 와 loft-realtime.
 
 **개발용 로그인 격리** (Review Focus 1)
 - `POST /api/dev/login {email, name?}` 는 Google 대신 그 이메일로 로그인한다(가짜 subject `dev:<email>`, 이후 경로는 운영과 같은 `GoogleLoginService` 와 주체 타입). 로컬 개발과 Playwright 라이브 e2e(`corepack pnpm e2e:live`)가 쓴다.
