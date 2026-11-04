@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import type { ClientMessage } from "@loft/protocol";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { createWorld, WorldProvider } from "@/entities/world";
+import { worldMessages as m } from "@/shared/api/mocks";
+import { t } from "@/shared/lib/i18n";
+
+import { ElevatorDialog } from "./ElevatorDialog";
+
+vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
+
+afterEach(cleanup);
+
+const MAP = "map";
+
+function setup() {
+  const sent: ClientMessage[] = [];
+  const world = createWorld({ now: () => 0 });
+  world.connected((message) => sent.push(message));
+  world.receive(m.snapshot({ seq: 1, selfUserId: "u1", presences: [{ userId: "u1" }] }));
+  render(
+    <WorldProvider world={world}>
+      <button type="button">{MAP}</button>
+      <ElevatorDialog />
+    </WorldProvider>,
+  );
+  return { world, sent, last: () => sent.at(-1) };
+}
+
+const floors = () => m.floorList([
+  { floorId: "1", number: 1, online: 3 },
+  { floorId: "2", number: 2, online: 0 },
+]);
+
+describe("ElevatorDialog", () => {
+  it("is closed until the map opens it, then asks for the floor list", () => {
+    const { world, last } = setup();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    act(() => world.openElevator());
+
+    expect(screen.getByRole("dialog", { name: t("world.elevator.title") })).toBeTruthy();
+    expect(last()?.body.case).toBe("listFloors");
+    expect(screen.getByText(t("world.elevator.loading"))).toBeTruthy();
+  });
+
+  it("lists floors with number, online count and the 4 slots (빈 칸), marks the current floor", () => {
+    const { world } = setup();
+    act(() => world.openElevator());
+    act(() => world.receive(floors()));
+
+    const current = screen.getByRole("button", { name: new RegExp(t("world.elevator.go", { number: 1 })) });
+    expect(current.hasAttribute("disabled")).toBe(true);
+    expect(within(current).getByText(t("world.elevator.current"))).toBeTruthy();
+    expect(within(current).getByText(t("world.elevator.online", { count: 3 }))).toBeTruthy();
+
+    const second = screen.getByRole("button", { name: new RegExp(t("world.elevator.go", { number: 2 })) });
+    expect(within(second).getAllByText(t("world.elevator.emptySlot"))).toHaveLength(4);
+  });
+
+  it("rides to the chosen floor and closes when the floor changed", () => {
+    const { world, last } = setup();
+    act(() => world.openElevator());
+    act(() => world.receive(floors()));
+
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(t("world.elevator.go", { number: 2 })) }));
+    expect(last()?.body).toEqual(expect.objectContaining({ case: "useElevator", value: expect.objectContaining({ floorId: "2" }) }));
+    expect(screen.getByText(t("world.elevator.moving"))).toBeTruthy();
+
+    act(() => world.receive(m.floorChanged("1", { floorId: "2", seq: 9, selfUserId: "u1", presences: [{ userId: "u1" }] })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes with Escape and gives the focus back", () => {
+    const { world } = setup();
+    const map = screen.getByRole("button", { name: MAP });
+    map.focus();
+    act(() => world.openElevator());
+    expect(document.activeElement).not.toBe(map);
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(world.store.getState().elevator.open).toBe(false);
+    expect(document.activeElement).toBe(map);
+  });
+
+  it("re-enables the floors after an error reply", () => {
+    const { world } = setup();
+    act(() => world.openElevator());
+    act(() => world.receive(floors()));
+    const second = screen.getByRole("button", { name: new RegExp(t("world.elevator.go", { number: 2 })) });
+    fireEvent.click(second);
+    expect(second.hasAttribute("disabled")).toBe(true);
+
+    act(() => world.receive(m.error("WLD-008")));
+
+    expect(second.hasAttribute("disabled")).toBe(false);
+  });
+});

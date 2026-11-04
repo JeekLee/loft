@@ -1,0 +1,85 @@
+import { useId, useMemo, useState } from "react";
+
+import { useWorldState, type WorldPerson } from "@/entities/world";
+import { useTranslation } from "@/shared/lib/i18n";
+
+/**
+ * Right panel outside a studio (spec §8 B안, user decisions): only the 사람 tab — no chat tab, no chat
+ * history (speech bubbles only). People on the same floor by name only; the `#tag` shows on hover,
+ * keyboard focus or a tap (nothing essential is hover-only). Selects `people`, never `positions`, so
+ * movement doesn't re-render it.
+ */
+export function PeoplePanel() {
+  const { t } = useTranslation();
+  const people = useWorldState((s) => s.people);
+  const selfUserId = useWorldState((s) => s.selfUserId);
+  const tabId = useId();
+  const panelId = useId();
+
+  const sorted = useMemo(() => {
+    const collator = new Intl.Collator("ko");
+    return Object.values(people).sort((a, b) => {
+      if (a.userId === selfUserId) return -1;
+      if (b.userId === selfUserId) return 1;
+      return collator.compare(a.name, b.name) || a.tag.localeCompare(b.tag);
+    });
+  }, [people, selfUserId]);
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div role="tablist" aria-label={t("world.panel.tabs")} className="flex border-b border-border px-2">
+        <button
+          id={tabId}
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls={panelId}
+          className="flex min-h-10 items-center gap-2 border-b-2 border-primary px-3 text-sm font-semibold text-text"
+        >
+          {t("world.people.tab")}
+          <span className="text-xs font-normal text-text-muted">{t("world.people.count", { count: sorted.length })}</span>
+        </button>
+      </div>
+      <div id={panelId} role="tabpanel" aria-labelledby={tabId} className="min-h-0 flex-1 overflow-y-auto p-2">
+        {sorted.length === 0 ? (
+          <p className="p-2 text-sm text-text-muted">{t("world.people.empty")}</p>
+        ) : (
+          <ul aria-label={t("world.people.listLabel")} className="flex flex-col gap-0.5">
+            {sorted.map((person) => (
+              <li key={person.userId}>
+                <PersonRow person={person} self={person.userId === selfUserId} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
+  const { t } = useTranslation();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const showTag = hovered || focused || pinned;
+
+  return (
+    <button
+      type="button"
+      aria-pressed={pinned}
+      onClick={() => setPinned((p) => !p)}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left transition-colors hover:bg-surface-raised aria-pressed:bg-surface-raised"
+    >
+      <span className="flex min-w-0 items-baseline font-tag text-tag">
+        <span className="truncate text-text">{person.name}</span>
+        {showTag ? <span className="text-primary">{`#${person.tag}`}</span> : null}
+      </span>
+      {self ? <span className="ml-auto shrink-0 text-xs text-text-muted">{t("world.people.self")}</span> : null}
+    </button>
+  );
+}

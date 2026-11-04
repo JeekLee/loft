@@ -45,7 +45,7 @@ function renderApp(path: string, options: IdentityMockOptions) {
   return { mock, router, queryClient };
 }
 
-const home = () => screen.findByRole("heading", { level: 1, name: t("app.shortName") });
+const home = () => screen.findByRole("region", { name: t("world.map.region") });
 const loginTitle = () => screen.findByRole("heading", { level: 1, name: t("app.name") });
 
 async function nicknameInput(label: string = t("nickname.label")) {

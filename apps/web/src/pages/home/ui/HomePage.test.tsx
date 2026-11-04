@@ -2,13 +2,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { setViewer } from "@/entities/viewer";
-import { mockViewers } from "@/shared/api/mocks";
+import { createWorld, WorldProvider } from "@/entities/world";
+import { mockViewers, worldMessages } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
 import { HomePage } from "./HomePage";
+
+vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 afterEach(cleanup);
 
@@ -24,9 +27,23 @@ function renderHome() {
     ],
     { initialEntries: ["/"] },
   );
+  const world = createWorld({ now: () => 0 });
+  world.connected(() => {});
+  world.receive(
+    worldMessages.snapshot({
+      seq: 1,
+      selfUserId: "u1",
+      presences: [
+        { userId: "u1", displayName: "루나", tag: "0427" },
+        { userId: "u2", displayName: "솔", tag: "1111" },
+      ],
+    }),
+  );
   render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <WorldProvider world={world}>
+        <RouterProvider router={router} />
+      </WorldProvider>
     </QueryClientProvider>,
   );
   return router;
@@ -48,5 +65,22 @@ describe("HomePage", () => {
 
     fireEvent.click(link);
     expect(router.state.location.pathname).toBe("/settings");
+  });
+
+  it("lays out the world: map slot, people panel, bubble input and emote bar; no tagline", () => {
+    renderHome();
+
+    expect(screen.getByRole("region", { name: t("world.map.region") }).hasAttribute("data-world-map-slot")).toBe(true);
+    expect(screen.getByText(t("world.floor", { number: 1 }))).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: t("world.panel.label") }).textContent).toContain("솔");
+    expect(screen.getByRole("button", { name: t("world.bubble.open") })).toBeTruthy();
+    expect(screen.getByRole("toolbar", { name: t("world.emote.bar") })).toBeTruthy();
+    expect(screen.queryByText(/함께 떠들고/)).toBeNull();
+  });
+
+  it("opens the elevator dialog from the map slot until the map does it", () => {
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: t("world.map.openElevator") }));
+    expect(screen.getByRole("dialog", { name: t("world.elevator.title") })).toBeTruthy();
   });
 });
