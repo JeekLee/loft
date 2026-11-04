@@ -46,13 +46,23 @@ public class DatabaseCleaner {
         return '"' + identifier.replace("\"", "\"\"") + '"';
     }
 
-    /** Registered by {@link IntegrationTest}: cleans the database after each test method. */
+    /**
+     * Registered by {@link IntegrationTest}: cleans the database after each test method. If the test
+     * already failed (e.g. the context did not load), a cleanup failure is dropped so it does not add
+     * a second, misleading error to the report.
+     */
     public static class AfterEachExtension implements AfterEachCallback {
         @Override
         public void afterEach(ExtensionContext context) {
-            SpringExtension.getApplicationContext(context)
-                    .getBean(DatabaseCleaner.class)
-                    .clean();
+            try {
+                SpringExtension.getApplicationContext(context)
+                        .getBean(DatabaseCleaner.class)
+                        .clean();
+            } catch (RuntimeException e) {
+                if (context.getExecutionException().isEmpty()) {
+                    throw e;
+                }
+            }
         }
     }
 }
