@@ -67,6 +67,15 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void multipartOverTheContainerLimitIs413() throws Exception {
+        mvc.perform(get("/test/too-large"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value("COM-413"))
+                .andExpect(jsonPath("$.message").value(CommonErrorCode.PAYLOAD_TOO_LARGE.message()));
+        assertWarnWithoutStackTrace("COM-413");
+    }
+
+    @Test
     void validationFailure() throws Exception {
         mvc.perform(post("/test/validated")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -236,6 +245,11 @@ class GlobalExceptionHandlerTest {
         String tooMany() {
             throw ExceptionCreator.tooManyRequests(
                     CommonErrorCode.TOO_MANY_REQUESTS, java.time.Duration.ofMillis(1_001));
+        }
+
+        @GetMapping("/test/too-large")
+        void tooLarge() {
+            throw new org.springframework.web.multipart.MaxUploadSizeExceededException(21L * 1024 * 1024);
         }
 
         @GetMapping("/test/not-found")

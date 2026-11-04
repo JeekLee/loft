@@ -14,6 +14,7 @@ public final class ExceptionCreator {
             case FORBIDDEN -> new ForbiddenException(code);
             case NOT_FOUND -> new NotFoundException(code);
             case CONFLICT -> new ConflictException(code);
+            case PAYLOAD_TOO_LARGE -> new PayloadTooLargeException(code);
             case TOO_MANY_REQUESTS -> new TooManyRequestsException(code);
             case INTERNAL -> new InternalServerException(code);
             case SERVICE_UNAVAILABLE -> new ServiceUnavailableException(code);
@@ -39,6 +40,7 @@ public final class ExceptionCreator {
             case FORBIDDEN -> new ForbiddenException(code, cause);
             case NOT_FOUND -> new NotFoundException(code, cause);
             case CONFLICT -> new ConflictException(code, cause);
+            case PAYLOAD_TOO_LARGE -> new PayloadTooLargeException(code, cause);
             case TOO_MANY_REQUESTS -> new TooManyRequestsException(code, cause);
             case INTERNAL -> new InternalServerException(code, cause);
             case SERVICE_UNAVAILABLE -> new ServiceUnavailableException(code, cause);
