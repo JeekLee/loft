@@ -112,4 +112,27 @@ describe("useRealtimeConnection", () => {
       await waitFor(() => expect(socket.disconnect).toHaveBeenCalledTimes(1));
     },
   );
+
+  it("reconnects after a 4401 when the re-check finds the viewer still onboarded (review U5 M3)", async () => {
+    const { queryClient, socket } = setup(mockViewers.onboarded());
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    await settled(queryClient);
+
+    act(() => socket.reject("unauthenticated"));
+
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(2));
+    expect(socket.disconnect).not.toHaveBeenCalled();
+  });
+
+  it("does not reconnect after a 4401 when the viewer is gone", async () => {
+    const { queryClient, socket, identity } = setup(mockViewers.onboarded());
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    await settled(queryClient);
+    identity.setViewer(null);
+
+    act(() => socket.reject("unauthenticated"));
+
+    await waitFor(() => expect(socket.disconnect).toHaveBeenCalledTimes(1));
+    expect(socket.connect).toHaveBeenCalledTimes(1);
+  });
 });
