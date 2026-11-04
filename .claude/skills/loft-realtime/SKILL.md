@@ -93,7 +93,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 - `docs/adr/0004-protobuf-websocket-protocol.md` — 프로토콜 규칙, `seq = 0` 직접 응답
 - `docs/adr/0013-studio-as-room-of-world-actor.md` — 작업실 = 월드 액터의 방, 목록 사본, 잠금 확인
 - `docs/adr/0010-world-actor-and-ticks.md` — 월드 액터, 20Hz 틱, 층 seq·스냅샷, 이동 예산, 유예·정원·속도 제한, 송신 큐, 4409
-- `docs/adr/0013-voice-hearing-set-and-publisher-permissions.md` — 듣기 집합(대칭, 반경, 5Hz), 발행자 쪽 구독 권한, fail closed, M6 제약
+- `docs/adr/0014-voice-hearing-set-and-publisher-permissions.md` — 듣기 집합(대칭, 반경, 5Hz), 발행자 쪽 구독 권한, fail closed, M6 제약
 - `docs/load-smoke.md` — 부하 스모크 실행법과 수치
 - `docs/CONTEXT_MAP.md` — BC 관계(`world`, `studio`, `playback`, `voice`)
 - `docs/KNOWN_ISSUES.md`

@@ -28,7 +28,7 @@
 | 업로드 | `Upload`, upload file | 사용자가 올린 mp3. 가사는 업로드 파일에 붙는다 |
 | 가사 | lyrics (LRC / 텍스트) | perform 은 LRC 가 있는 업로드 mp3 만 |
 | 서비스 관리자 | admin (`ADMIN` 역할) | DB 사용자 역할로 부여 |
-| 듣기 집합, 들리는 사람 | audible set (`VoiceAudibleSet`, 액터 `AudibleSet`) | 지금 서로 들을 수 있는 사람 목록. 대칭(내가 듣는 사람 = 나를 들을 수 있는 사람), 서버 `world` 가 계산(ADR-0013) |
+| 듣기 집합, 들리는 사람 | audible set (`VoiceAudibleSet`, 액터 `AudibleSet`) | 지금 서로 들을 수 있는 사람 목록. 대칭(내가 듣는 사람 = 나를 들을 수 있는 사람), 서버 `world` 가 계산(ADR-0014) |
 | 듣기 쌍 | `HearingPair`, 규칙 `HearingRule`, 반경 `HearingRange` | 순서 없는 두 사람의 연결. 들어옴 5타일 / 나감 6타일 |
 | 음성 방 | `VoiceRoom` (`loft-<worldId>`) | 건물 하나 = LiveKit 방 하나. 참가자 identity = `UserId` |
 | 발행자 쪽 구독 권한, 허용 목록 | subscription permissions, allow list | 발화자 브라우저가 SFU 에 거는 "내 소리를 들어도 되는 사람" = 듣기 집합 |

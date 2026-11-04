@@ -17,7 +17,7 @@ BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 | `studio` | 작업실, 분양(신청·승인·회수·반납), 잠금 |
 | `playback` | 큐, 재생 타임라인, perform |
 | `media` | 업로드, 가사 |
-| `voice` | LiveKit 입장 토큰, 참가자 제거(구독 강제는 발화자 브라우저의 발행자 쪽 구독 권한, ADR-0013) |
+| `voice` | LiveKit 입장 토큰, 참가자 제거(구독 강제는 발화자 브라우저의 발행자 쪽 구독 권한, ADR-0014) |
 | `moderation` | 개인 음소거, 차단, 신고 |
 | `admin` | 관리자 화면용 유스케이스 |
 
@@ -100,7 +100,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 
 ## voice (M3 V4 에서 구현)
 
-허용 방향 `voice → world`(와 아직 쓰지 않는 `voice → studio`). LiveKit 입장 토큰 발급과 탈퇴한 사용자 내보내기만 한다. 듣기 집합 계산은 `world` 의 `HearingRule` 이 유일한 구현이고, 강제는 클라이언트의 발행자 쪽 구독 권한이다(Ruling R18, ADR-0013): 서버는 LiveKit 에 구독 호출을 하지 않는다. 집합은 voice 가 아니라 조립 루트(`WorldOutbound.audibleSet`, 아래 "moderation·voice 배선")가 듣는 사람에게 보내고, 웹의 `entities/voice` 가 받은 집합을 허용 목록과 구독에 건다. 기능 플래그 `loft.features.voice`(판정 R17)가 꺼져 있으면 voice 빈이 하나도 없다. 끝에서 끝까지의 확인은 라이브 e2e `apps/web/e2e/live/voice.spec.ts`(진짜 LiveKit, 먼 사람 0 바이트), SFU 부하는 `corepack pnpm voice:smoke`(`docs/load-smoke.md`).
+허용 방향 `voice → world`(와 아직 쓰지 않는 `voice → studio`). LiveKit 입장 토큰 발급과 탈퇴한 사용자 내보내기만 한다. 듣기 집합 계산은 `world` 의 `HearingRule` 이 유일한 구현이고, 강제는 클라이언트의 발행자 쪽 구독 권한이다(Ruling R18, ADR-0014): 서버는 LiveKit 에 구독 호출을 하지 않는다. 집합은 voice 가 아니라 조립 루트(`WorldOutbound.audibleSet`, 아래 "moderation·voice 배선")가 듣는 사람에게 보내고, 웹의 `entities/voice` 가 받은 집합을 허용 목록과 구독에 건다. 기능 플래그 `loft.features.voice`(판정 R17)가 꺼져 있으면 voice 빈이 하나도 없다. 끝에서 끝까지의 확인은 라이브 e2e `apps/web/e2e/live/voice.spec.ts`(진짜 LiveKit, 먼 사람 0 바이트), SFU 부하는 `corepack pnpm voice:smoke`(`docs/load-smoke.md`).
 
 - **모듈** `:voice:voice-domain`(→ `shared-kernel`), `:voice:voice-app`(→ 자기 domain, `shared-kernel`), `:voice:voice-infra`(→ 자기 app·domain, `world-app`, LiveKit JVM 서버 SDK `io.livekit:livekit-server`), `:voice:voice-api`(→ 자기 app, `runtimeOnly(voice-infra)`). `runnable:server → voice-api`, `→ voice-app`(조립 루트의 탈퇴 리스너).
 - **domain** `voice.domain`: `VoiceRoom`(`loft-<worldId>`), `VoiceParticipant`(identity = `UserId` 문자열, name = 닉네임 이름). 에러 코드는 M3 에서 없다(`VOC-` 접두어만 확정, 토큰 실패는 `COM-401`/`403`/`404`/`429`).
