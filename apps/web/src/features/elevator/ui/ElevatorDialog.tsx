@@ -2,7 +2,7 @@ import { StudioSlotState } from "@loft/protocol";
 import { useId, useState } from "react";
 
 import { type ElevatorFloor, useWorld, useWorldState, type WorldSlot } from "@/entities/world";
-import { clientEnv } from "@/shared/config/client-env";
+import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { Modal } from "@/shared/ui/modal";
 
@@ -26,7 +26,7 @@ function ElevatorDialogContent({ onClose }: { onClose: () => void }) {
   const currentFloorId = useWorldState((s) => s.floor?.floorId ?? null);
   // Set by rideElevator, cleared only by FloorChanged (closes the dialog) or an error reply.
   const pending = useWorldState((s) => s.elevator.riding);
-  const [studios] = useState(() => clientEnv.features.studios);
+  const [studios] = useState(() => features.studios);
 
   return (
     <Modal title={t("world.elevator.title")} onClose={onClose}>

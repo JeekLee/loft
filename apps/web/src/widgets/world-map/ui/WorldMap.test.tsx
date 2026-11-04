@@ -11,8 +11,14 @@ import type { MapEngineOptions } from "./engine";
 import { WorldMap } from "./WorldMap";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
+// Rule 11: the studios flag per test (build-time `features`; on in Vitest via .env.test).
+const flags = vi.hoisted(() => ({ studios: true }));
+vi.mock("@/shared/config/features", () => ({ features: flags }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  flags.studios = true;
+});
 
 function renderMap(snapshot = m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] })) {
   const world = createWorld({ now: () => 0, schedule: () => () => {} });
@@ -91,6 +97,7 @@ describe("WorldMap", () => {
   });
 
   it("flag off (rule 11): a studio door is not ready yet, then the notice clears; the engine draws no door states", async () => {
+    flags.studios = false;
     vi.useFakeTimers();
     try {
       const { options } = renderMap();
@@ -147,7 +154,6 @@ describe("WorldMap", () => {
       });
 
     it("a door enters its studio instead of the '준비 중' notice; the engine draws door states", async () => {
-      vi.stubEnv("VITE_FEATURE_STUDIOS", "true");
       const { options, world } = renderMap(floor2());
       await act(async () => {});
       expect(options().studios).toBe(true);
@@ -157,7 +163,6 @@ describe("WorldMap", () => {
     });
 
     it("inside a studio: its name and a lock mark instead of the floor number; the exit hint says 나가기", async () => {
-      vi.stubEnv("VITE_FEATURE_STUDIOS", "true");
       const { options } = renderMap(
         m.snapshot({
           studio: { studioId: "s1", name: "비밀 작업실", locked: true },

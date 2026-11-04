@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useWorld, useWorldState } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
 import { clientEnv } from "@/shared/config/client-env";
+import { features } from "@/shared/config/features";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import type { Interaction } from "../model/interaction";
@@ -47,7 +48,7 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
   const floor = useWorldState((s) => s.floor);
   const studio = useWorldState((s) => s.studio);
   /** Rule 11: M4 studios stay dark (M2 "준비 중" doors) unless the flag is on. Fixed for the page's life. */
-  const [studios] = useState(() => clientEnv.features.studios);
+  const [studios] = useState(() => features.studios);
   const container = useRef<HTMLDivElement>(null);
   const engine = useRef<MapEngine | null>(null);
   const [status, setStatus] = useState<MapStatus>({ kind: "loading" });

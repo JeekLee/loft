@@ -10,8 +10,14 @@ import { t } from "@/shared/lib/i18n";
 import { ElevatorDialog } from "./ElevatorDialog";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
+// Rule 11: the studios flag per test (build-time `features`; on in Vitest via .env.test).
+const flags = vi.hoisted(() => ({ studios: true }));
+vi.mock("@/shared/config/features", () => ({ features: flags }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  flags.studios = true;
+});
 
 const MAP = "map";
 
@@ -153,7 +159,6 @@ describe("ElevatorDialog", () => {
       ]);
 
     it("shows each door's name, lock and head count; empty slots stay 빈 칸", () => {
-      vi.stubEnv("VITE_FEATURE_STUDIOS", "true");
       const { world } = setup();
       act(() => world.openElevator());
       act(() => world.receive(studioFloors()));
@@ -165,7 +170,6 @@ describe("ElevatorDialog", () => {
     });
 
     it("asks for the list again on FloorsChanged while open", () => {
-      vi.stubEnv("VITE_FEATURE_STUDIOS", "true");
       const { world, sent } = setup();
       act(() => world.openElevator());
       act(() => world.receive(m.floorsChanged()));
@@ -173,6 +177,7 @@ describe("ElevatorDialog", () => {
     });
 
     it("flag off: names only, no lock or head count (M2 look)", () => {
+      flags.studios = false;
       const { world } = setup();
       act(() => world.openElevator());
       act(() => world.receive(studioFloors()));
