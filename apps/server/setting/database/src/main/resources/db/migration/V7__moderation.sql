@@ -1,5 +1,5 @@
 -- moderation (M3 V3, rulings R6, R8, R12): blocks and reports. Runs with search_path = loft (Flyway default-schema).
--- Temporary version V900 (ruling R15): renumbered to the next free version when merged.
+-- Took V7, the next free version at rebase (ruling R15).
 -- Users are referenced by id only (identity's users.id value; no foreign key across BCs).
 
 -- blocker blocked blocked. A block works both ways in the world; one row per direction someone chose.

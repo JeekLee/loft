@@ -13,7 +13,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
-/** Row of {@code loft.reports} (Flyway V900, renumbered at merge). Converted by {@link ReportEntityMapper}. */
+/** Row of {@code loft.reports} (Flyway V7). Converted by {@link ReportEntityMapper}. */
 @Entity
 @Table(name = "reports")
 class ReportJpaEntity {

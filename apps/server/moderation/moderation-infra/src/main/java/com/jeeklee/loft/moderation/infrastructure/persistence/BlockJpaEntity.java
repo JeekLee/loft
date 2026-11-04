@@ -8,7 +8,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
-/** Row of {@code loft.blocks} (Flyway V900, renumbered at merge). Converted by hand to and from {@link Block}. */
+/** Row of {@code loft.blocks} (Flyway V7). Converted by hand to and from {@link Block}. */
 @Entity
 @Table(name = "blocks")
 class BlockJpaEntity {

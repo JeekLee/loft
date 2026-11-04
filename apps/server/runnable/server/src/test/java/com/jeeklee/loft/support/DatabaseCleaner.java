@@ -19,7 +19,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
  * studios; ruling R21). The migrations stay the only source of those rows: once per database, right after they
  * ran, every non-empty {@code loft} table is copied into the {@code loft_seed} schema, and {@link #clean()}
  * restores from that copy. ITs never insert seed rows themselves. Its extension also resets the HTTP rate-limit
- * budgets after each test (KI-024).
+ * budgets after each test (KI-025).
  */
 public class DatabaseCleaner implements SmartInitializingSingleton {
 
@@ -137,7 +137,7 @@ public class DatabaseCleaner implements SmartInitializingSingleton {
                 var spring = SpringExtension.getApplicationContext(context);
                 spring.getBean(DatabaseCleaner.class).clean();
                 spring.getBeanProvider(CommittedEventRecorder.class).ifAvailable(CommittedEventRecorder::clear);
-                // HTTP rate-limit budgets live as long as the cached context: start every test with none (KI-024).
+                // HTTP rate-limit budgets live as long as the cached context: start every test with none (KI-025).
                 spring.getBeanProvider(RateLimitConfig.class).ifAvailable(RateLimitConfig::resetBudgets);
             } catch (RuntimeException e) {
                 if (context.getExecutionException().isEmpty()) {

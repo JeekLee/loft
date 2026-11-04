@@ -64,7 +64,7 @@
   | `COM-403` | 403 | 권한 없음 | CSRF 토큰 누락·불일치, 로그인한 사용자의 권한 부족 |
   | `COM-404` | 404 | 없는 경로·자원 | 로그인한 사용자의 운영 `/v3/api-docs`·`POST /api/dev/login` |
   | `COM-409` | 409 | 현재 상태와 충돌. **재시도하면 풀릴 수 있는 동시성 충돌**에 쓴다 | 같은 사용자의 동시 저장(낙관적 잠금 `@Version`), 닉네임 태그 배정이 재시도 뒤에도 충돌. 로그인 중이면 `/login?error=server_error`(KI-007) |
-  | `COM-429` | 429 | 속도 제한(사용자 단위 슬라이딩 윈도, 판정 R11). `Retry-After` 헤더(초, 올림)를 함께 보낸다. 어노테이션 `@RateLimited(key, permits, windowSeconds)`, 같은 `key` 는 한 예산을 나눠 쓴다 | `PUT /api/me/nickname` 5/분, `PUT /api/me/avatar` 20/분, `PUT`·`DELETE /api/me/blocks/{userId}` 합쳐 20/분, `POST /api/reports` 5/10분 |
+  | `COM-429` | 429 | 속도 제한(사용자 단위 슬라이딩 윈도, 판정 R11). 429 의 유일한 공통 코드(작업실 비밀번호 시도 초과는 studio 의 `STU-004`, `Retry-After` 없음). `Retry-After` 헤더(초, 올림)를 함께 보낸다. 어노테이션 `@RateLimited(key, permits, windowSeconds)`, 같은 `key` 는 한 예산을 나눠 쓴다 | `PUT /api/me/nickname` 5/분, `PUT /api/me/avatar` 20/분, `PUT`·`DELETE /api/me/blocks/{userId}` 합쳐 20/분, `POST /api/reports` 5/10분 |
   | `COM-500` | 500 | 예상하지 못한 서버 오류(내부 메시지 노출 없음) | 전역 |
   | `IDN-001` | 400 | 닉네임 형식 오류(길이 2–12, 허용 문자) | `PUT /api/me/nickname`, `POST /api/dev/login` |
   | `IDN-002` | 400 | 예약어 닉네임(`admin`, `관리자` 등, 대소문자·공백 무시) | 같음 |
