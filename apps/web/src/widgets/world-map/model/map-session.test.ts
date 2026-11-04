@@ -46,8 +46,8 @@ function setup(options: { loadMap?: (id: string) => Promise<MapModel>; loadManif
   const sent: ClientMessage[] = [];
   const world = createWorld({ now: () => 0, schedule: () => () => {} });
   world.connected((message) => sent.push(message));
-  // Next to bar stool seat 53 (272,137).
-  world.receive(m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me", x: 272, y: 165 }] }));
+  // Next to bar stool seat 53 (304,137).
+  world.receive(m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me", x: 304, y: 165 }] }));
   const renderer: MapRenderer & { shown: string[] } = {
     shown: [],
     prepare: vi.fn(async () => {}),
@@ -87,7 +87,7 @@ describe("map session", () => {
   it("rebuilds on a floor change, keyed by floor id (M4)", async () => {
     const { world, session, renderer, loadMap } = setup();
     await flush();
-    world.receive(m.floorChanged("1", { seq: 4, floorId: "2", selfUserId: "me", presences: [{ userId: "me", x: 48, y: 144 }] }));
+    world.receive(m.floorChanged("1", { seq: 4, floorId: "2", selfUserId: "me", presences: [{ userId: "me", x: 80, y: 144 }] }));
     await flush();
     expect(renderer.shown).toEqual(["hall-1f@1", "floor-template@2"]);
     expect(loadMap).toHaveBeenLastCalledWith("floor-template");
@@ -108,7 +108,7 @@ describe("map session", () => {
     press("KeyE");
     session.frame(16);
     session.interact();
-    session.clickAt({ x: 32, y: 60 });
+    session.clickAt({ x: 64, y: 60 });
     world.receive(m.floorChanged("1", { seq: 4, floorId: "2", selfUserId: "me", presences: [{ userId: "me" }] }));
     await flush();
     expect(cases().length).toBe(before);
@@ -159,7 +159,7 @@ describe("map session", () => {
     await flush();
     expect(statuses.at(-1)).toEqual({ kind: "error" });
     fail = false;
-    world.receive(m.snapshot({ seq: 7, selfUserId: "me", presences: [{ userId: "me", x: 272, y: 165 }] }));
+    world.receive(m.snapshot({ seq: 7, selfUserId: "me", presences: [{ userId: "me", x: 304, y: 165 }] }));
     await flush();
     expect(statuses.at(-1)).toEqual({ kind: "ready" });
     session.dispose();

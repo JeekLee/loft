@@ -59,29 +59,39 @@ type Person = {
  * Walkable cells of the mock floors (`#` blocked), as in maps/conformance/{hall-1f,floor-template}.walk.json.
  * Bots walk cell to cell on them so they stay on the floor in dev.
  */
-const FLOOR_GRIDS: Record<string, readonly string[]> = {
-  "1": ["############", "############", "############", ".....#######", ".......#####", "######......", "#.....######"],
+export const FLOOR_GRIDS: Record<string, readonly string[]> = {
+  "1": [
+    "##############",
+    "##############",
+    "##############",
+    "#.....########",
+    "#.......######",
+    "#######......#",
+    "##.....#######",
+    "##############",
+  ],
   "2": [
-    "###############",
-    "###############",
-    "###############",
-    "..#............",
-    "...............",
-    "...............",
-    "....##........#",
+    "#################",
+    "#################",
+    "#################",
+    "#..#............#",
+    "#...............#",
+    "#...............#",
+    "#....##........##",
+    "#################",
   ],
 };
 const TILE = 32;
 /** Arrival points (a spawn cell centre) per floor. */
-const SPAWNS: Record<string, { x: number; y: number }> = { "1": { x: 112, y: 144 }, "2": { x: 48, y: 144 } };
+export const SPAWNS: Record<string, { x: number; y: number }> = { "1": { x: 144, y: 144 }, "2": { x: 80, y: 144 } };
 
 const walkable = (floorId: string, cx: number, cy: number) => FLOOR_GRIDS[floorId]?.[cy]?.[cx] === ".";
 
 const defaultBots = (): (PresenceInput & { floorId: string })[] => [
-  { userId: "bot-sol", displayName: "솔", tag: "1111", floorId: "1", x: 208, y: 144 },
-  { userId: "bot-garam", displayName: "가람", tag: "2222", floorId: "1", x: 272, y: 176 },
-  { userId: "bot-daon", displayName: "다온", tag: "3333", floorId: "1", x: 16, y: 144 },
-  { userId: "bot-haneul", displayName: "하늘", tag: "4444", floorId: "2", x: 240, y: 144 },
+  { userId: "bot-sol", displayName: "솔", tag: "1111", floorId: "1", x: 240, y: 144 },
+  { userId: "bot-garam", displayName: "가람", tag: "2222", floorId: "1", x: 304, y: 176 },
+  { userId: "bot-daon", displayName: "다온", tag: "3333", floorId: "1", x: 48, y: 144 },
+  { userId: "bot-haneul", displayName: "하늘", tag: "4444", floorId: "2", x: 272, y: 144 },
 ];
 
 const FLOORS = ["1", "2"] as const;

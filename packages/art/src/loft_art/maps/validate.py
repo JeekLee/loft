@@ -43,6 +43,8 @@ LIGHT_RADIUS = (0.0, 512.0)  # px, exclusive min, inclusive max
 LIGHT_INTENSITY = (0.0, 1.0)  # exclusive min, inclusive max
 GID_HEADROOM = 100  # spare ids each tileset keeps before the next firstgid (append-only ids)
 SEAT_TOLERANCE = 2  # px between a seat point and its prop's seat surface (`seatY`)
+# The avatar frame (32x32) is drawn with its feet at the bottom centre of the box.
+SPRITE_W, SPRITE_H = TILE, TILE
 
 PROPS_LAYER = "props"
 STUDIO_DOOR = "studio-door-"  # fixtures tiles whose state the engine swaps
@@ -74,6 +76,7 @@ PROPERTIES: dict[str, dict[str, tuple[str, bool]]] = {
 # Sizes are inclusive (min, max) tile ranges. The design gives the hall as
 # "12x7 안팎" (about 12x7) and the studio as exactly 8x7; the floor template's
 # size is the builder's call (design §13), so it gets the same leeway as the hall.
+# M2b adds the one-tile frame (rule `frame`): +2 columns, +1 row to every map.
 
 
 @dataclass(frozen=True)
@@ -87,19 +90,19 @@ class MapSpec:
 
 MAP_SPECS: dict[str, MapSpec] = {
     "hall-1f": MapSpec(
-        width=(11, 13),
-        height=(6, 8),
+        width=(13, 15),
+        height=(7, 9),
         kinds=("nowPlaying", "elevator", "board"),
         doors=("elevator", "public-studio:1", "public-studio:2"),
     ),
     "floor-template": MapSpec(
-        width=(14, 16),
-        height=(5, 8),
+        width=(16, 18),
+        height=(6, 9),
         kinds=("elevator", "floorLabel"),
         doors=("elevator", "studio:1", "studio:2", "studio:3", "studio:4"),
         slots=(1, 2, 3, 4),
     ),
-    "studio": MapSpec(width=(8, 8), height=(7, 7), kinds=("booth",), doors=("exit",)),
+    "studio": MapSpec(width=(10, 10), height=(8, 8), kinds=("booth",), doors=("exit",)),
 }
 
 # --- registry ---------------------------------------------------------------------------
@@ -593,6 +596,66 @@ def _reachability(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
             around = [n for n in neighbours(seat_cell(seat)) if grid.walkable(n)]
             if around and not any(n in reach for n in around):
                 yield f"{s.describe()} cannot reach a cell next to {seat.describe()}"
+        for el in m.of_type("elevator"):  # a click target on the blocked sprite
+            near = {n for c in cells_of(el) for n in (c, *neighbours(c)) if grid.walkable(n)}
+            if not near & reach:
+                yield f"{s.describe()} cannot reach a cell on or next to {el.describe()}"
+
+
+@rule("frame")
+def _frame(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
+    """M2b: every map is closed by collision on its outer ring of cells (the drawn
+    top wall, side walls and bottom finish). So no ring cell is walkable and no
+    walk step, or continuous move, reaches the map edge."""
+    grid = WalkGrid.from_map(m)
+    mask = _collision_mask(m)
+    w, h = m.width, m.height
+    ring = sorted({(x, y) for x in range(w) for y in (0, h - 1)}
+                  | {(x, y) for y in range(h) for x in (0, w - 1)})  # fmt: skip
+    cell = Image.new("L", (TILE, TILE), 255)
+    for c in ring:
+        if grid.walkable(c):
+            yield f"outer-ring cell {c} is walkable: close the frame with a collision rect"
+        elif n := _uncovered(mask, cell, (c[0] * TILE, c[1] * TILE)):
+            yield f"outer-ring cell {c}: {n} px outside every collision rect"
+
+
+def sprite_box_escapes(grid: WalkGrid, points: Iterable[tuple[float, float]] = ()) -> Iterator[str]:
+    """Walkable points (the server's: an integer point in a walkable cell and in no
+    collision rect, plus the given seat points) whose avatar box, 32x32 with the
+    feet at its bottom centre, leaves the map rectangle."""
+    wpx, hpx = grid.width * TILE, grid.height * TILE
+    walk = Image.new("L", (wpx, hpx), 0)
+    draw = ImageDraw.Draw(walk)
+    for cy in range(grid.height):
+        for cx in range(grid.width):
+            if grid.walkable((cx, cy)):
+                draw.rectangle((cx * TILE, cy * TILE, cx * TILE + TILE - 1, cy * TILE + TILE - 1),
+                               fill=255)  # fmt: skip
+    for x0, y0, x1, y1 in grid.rects:
+        draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=0)
+    # feet at the integer point (x, y) draw the box [x - 16, x + 16) x [y - 32, y); the band
+    # treats a point as its pixel [x, x + 1), so the right edge is checked 1 px stricter
+    half = SPRITE_W // 2
+    band = Image.new("L", (wpx, hpx), 255)
+    ImageDraw.Draw(band).rectangle((half, SPRITE_H, wpx - half - 1, hpx - 1), fill=0)
+    bad = ImageChops.darker(walk, band)
+    if box := bad.getbbox():
+        n = bad.histogram()[255]
+        yield (
+            f"{n} walkable px (within {box}) put the {SPRITE_W}x{SPRITE_H} avatar partly "
+            "outside the map: frame the map edge with collision"
+        )
+    for x, y in points:
+        if not (half <= x <= wpx - half and SPRITE_H <= y <= hpx):
+            yield f"seat point ({x:g}, {y:g}) puts the avatar partly outside the map"
+
+
+@rule("sprite-inside")
+def _sprite_inside(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
+    """M2b R1: the walk model stays foot-point, so the frame must keep the whole
+    avatar sprite inside the map from every point the server accepts."""
+    yield from sprite_box_escapes(WalkGrid.from_map(m), [o.anchor() for o in m.of_type("seat")])
 
 
 @rule("lights")

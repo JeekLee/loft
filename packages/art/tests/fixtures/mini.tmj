@@ -96,6 +96,39 @@
           "width": 32,
           "x": 128,
           "y": 96
+        },
+        {
+          "height": 160,
+          "id": 8,
+          "name": "frame left",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 32,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 160,
+          "id": 9,
+          "name": "frame right",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 32,
+          "x": 160,
+          "y": 0
+        },
+        {
+          "height": 32,
+          "id": 10,
+          "name": "frame bottom",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 128,
+          "x": 32,
+          "y": 128
         }
       ],
       "opacity": 1,
@@ -237,7 +270,7 @@
     }
   ],
   "nextlayerid": 8,
-  "nextobjectid": 8,
+  "nextobjectid": 11,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.11.2",

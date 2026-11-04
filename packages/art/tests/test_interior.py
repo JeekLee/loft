@@ -52,6 +52,17 @@ PINNED_INTERIOR = [
     "glass-wall-end-top",
     "glass-wall-end-bottom",
     "wall-void",
+    # M2b: the map frame (side walls and bottom finish), warm then studio grey
+    "frame-left",
+    "frame-right",
+    "frame-bottom",
+    "frame-bottom-left",
+    "frame-bottom-right",
+    "frame-grey-left",
+    "frame-grey-right",
+    "frame-grey-bottom",
+    "frame-grey-bottom-left",
+    "frame-grey-bottom-right",
 ]
 PINNED_FIXTURES = [
     "elevator",
@@ -177,6 +188,29 @@ def test_floors_walk_and_walls_block():
     for tile, _ in ts.GRID_TILES:
         assert tile.kind in ("floor", "wall")
         assert tile.collides == (tile.kind == "wall"), tile.name
+
+
+@pytest.mark.parametrize("family", ["frame", "frame-grey"])
+def test_frame_tiles_meet_without_seams(family):
+    """Side walls and the bottom finish: one cap colour on the map-edge side, the
+    trim on the room side, and the arms continue through the inner corners."""
+    t = {tile.name: c for tile, c in ts.GRID_TILES}
+    left, right, bottom = t[f"{family}-left"], t[f"{family}-right"], t[f"{family}-bottom"]
+    bl, br = t[f"{family}-bottom-left"], t[f"{family}-bottom-right"]
+    last = TILE - 1
+    for y in range(TILE):
+        for x in range(TILE):
+            assert right.get(x, y) == left.get(last - x, y)  # right mirrors left
+            assert bottom.get(x, y) == left.get(last - y, x)  # bottom: trim on top
+            assert br.get(x, y) == bl.get(last - x, y)
+    cap = left.get(0, 0)
+    assert left.get(last, 5) != cap  # trim on the room side
+    assert {left.get(0, y) for y in range(TILE)} == {cap}  # plain cap at the map edge
+    assert {bottom.get(x, last) for x in range(TILE)} == {cap}
+    for k in range(TILE):  # the corner continues both arms
+        assert bl.get(last, k) == bottom.get(0, k)
+        assert bl.get(k, 0) == left.get(k, last)
+    assert bl.get(0, last) == cap
 
 
 def test_runner_edges_are_gold():

@@ -57,6 +57,11 @@ GRID_TILES: tuple[tuple[GridTile, Canvas], ...] = (
         for k in ("cap", "post", "pane", "pane-top", "pane-bottom", "end-top", "end-bottom")
     ),
     _wall("wall-void", walls.void()),
+    *(_wall(f"frame-{side}", walls.frame(side)) for side in walls.FRAME_SIDES),
+    *(
+        _wall(f"frame-grey-{side}", walls.frame(side, walls.FRAME_GREY))
+        for side in walls.FRAME_SIDES
+    ),
 )
 
 

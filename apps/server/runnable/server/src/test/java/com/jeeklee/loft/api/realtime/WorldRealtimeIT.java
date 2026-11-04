@@ -120,10 +120,10 @@ class WorldRealtimeIT {
         assertThat(seen.getScope().getFloorId()).isEqualTo("1");
         assertThat(seen.getSeq()).isPositive();
 
-        walk(luna, new int[][] {{144, 144}, {176, 144}, {208, 144}});
+        walk(luna, new int[][] {{176, 144}, {208, 144}, {240, 144}}); // to within reach of stool 52 (272,137)
         ServerMessage batch = sol.next(m -> m.hasPositionsBatch()
                 && m.getPositionsBatch().getPositionsList().stream()
-                        .anyMatch(p -> p.getUserId().equals(lunaId) && p.getX() == 208));
+                        .anyMatch(p -> p.getUserId().equals(lunaId) && p.getX() == 240));
         assertThat(batch.getPositionsBatch().getPositions(0).getY()).isEqualTo(144);
         assertThat(batch.getScope().getFloorId()).isEqualTo("1");
 
@@ -155,7 +155,7 @@ class WorldRealtimeIT {
         Client sol = joined("sol@example.com", "솔라");
         luna.next(ServerMessage::hasPresenceJoined); // sol arrived
 
-        walk(luna, new int[][] {{80, 144}, {48, 144}, {48, 112}}); // next to the elevator
+        walk(luna, new int[][] {{112, 144}, {80, 144}, {80, 112}}); // next to the elevator
         luna.send(ClientMessage.newBuilder()
                 .setUseElevator(UseElevator.newBuilder().setFloorId("2"))
                 .build());

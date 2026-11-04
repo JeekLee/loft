@@ -41,7 +41,7 @@ class WorldMessagesTest {
     static final ConnectionId CONN = new ConnectionId("c1");
     static final FloorInfo HALL = new FloorInfo(new FloorId("1"), 1, "hall-1f");
     static final Profile PROFILE = new Profile("루나", "0042", new Appearance("tone-2", "short", "brown", "tee", "none"));
-    static final Presence SEATED = new Presence(LUNA, PROFILE, new WorldPoint(240, 137), Facing.UP, false, "52");
+    static final Presence SEATED = new Presence(LUNA, PROFILE, new WorldPoint(272, 137), Facing.UP, false, "52");
 
     private final WorldMessages messages = new WorldMessages("loft");
 
@@ -68,7 +68,7 @@ class WorldMessagesTest {
         assertThat(joined.getPresenceJoined().getPresence().getTag()).isEqualTo("0042");
         assertThat(joined.getPresenceJoined().getPresence().getAppearance().getHairColor())
                 .isEqualTo("brown");
-        assertThat(joined.getPresenceJoined().getPresence().getX()).isEqualTo(240);
+        assertThat(joined.getPresenceJoined().getPresence().getX()).isEqualTo(272);
         assertThat(joined.getPresenceJoined().getPresence().getY()).isEqualTo(137);
         assertThat(joined.getPresenceJoined().getPresence().getFacing())
                 .isEqualTo(com.jeeklee.loft.protocol.v1.Facing.FACING_UP);

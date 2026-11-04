@@ -1,7 +1,18 @@
 import { ClientMessageSchema, create, type ServerMessage } from "@loft/protocol";
 import { describe, expect, it } from "vitest";
 
-import { createMockWorld } from "./world";
+import { createMockWorld, FLOOR_GRIDS, SPAWNS } from "./world";
+
+const vectors = import.meta.glob<string>("../../../../../../maps/conformance/*.walk.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const rowsOf = (mapId: string): string[] => {
+  const entry = Object.entries(vectors).find(([path]) => path.endsWith(`/${mapId}.walk.json`));
+  if (!entry) throw new Error(`no walk vector for ${mapId}`);
+  return (JSON.parse(entry[1]) as { rows: string[] }).rows;
+};
 
 const self = { userId: "me", displayName: "루나", tag: "0427" };
 
@@ -16,6 +27,17 @@ function setup(options: Partial<Parameters<typeof createMockWorld>[0]> = {}) {
 }
 
 describe("mock world", () => {
+  it("walks the committed maps: grids = the conformance rows, spawns on walkable cells (M2b frame)", () => {
+    for (const [floorId, mapId] of [
+      ["1", "hall-1f"],
+      ["2", "floor-template"],
+    ] as const) {
+      expect(FLOOR_GRIDS[floorId]).toEqual(rowsOf(mapId));
+      const spawn = SPAWNS[floorId]!;
+      expect(FLOOR_GRIDS[floorId]![Math.floor(spawn.y / 32)]![Math.floor(spawn.x / 32)]).toBe(".");
+    }
+  });
+
   it("sequences the joiner's PresenceJoined before the Snapshot, which covers it (R16)", () => {
     const { out, send } = setup();
     send({ body: { case: "joinWorld", value: {} } });

@@ -323,18 +323,36 @@ def seat_empty_group(d):
     prop(obj(d, "seat"), "group")["value"] = ""
 
 
+def frame_open(d):
+    layer(d, "collision")["objects"] = [
+        o for o in layer(d, "collision")["objects"] if o["name"] != "frame right"
+    ]  # the foot could walk up to the map's right edge
+
+
+def frame_too_thin(d):
+    next(o for o in layer(d, "collision")["objects"] if o["name"] == "frame left")["width"] = 8
+
+
+def frame_gap(d):
+    next(o for o in layer(d, "collision")["objects"] if o["name"] == "frame bottom")["width"] = 127
+
+
+def elevator_unreachable(d):
+    add_layer(d, "elevator", [mk(44, "elevator", x=128, y=0, width=32, height=32)])  # in the wall
+
+
 GLASS_PANE = 1 + 26  # interior `glass-wall-pane`: drawn at x 0..7 of its cell
 FLIP_H = 0x80000000
 
 
 def glass_layer(d, gid):
     data = [0] * (6 * 5)
-    data[4 * 6 + 5] = gid  # cell (5,4)
+    data[3 * 6 + 3] = gid  # cell (3,3), inside the frame
     glass = {"data": data, "height": 5, "id": 80, "name": "glass", "opacity": 1,
              "type": "tilelayer", "visible": True, "width": 6, "x": 0, "y": 0}  # fmt: skip
     d["layers"].insert(1, glass)
     layer(d, "collision")["objects"].append(
-        mk(43, "collision", x=160, y=128, width=8, height=32)  # the left 8-px strip
+        mk(43, "collision", x=96, y=96, width=8, height=32)  # the left 8-px strip
     )
 
 
@@ -390,6 +408,11 @@ BAD_CASES = {
     "light_outside_map": (light_outside_map, "lights"),
     "seat_empty_group": (seat_empty_group, "seats"),
     "glass_flipped_uncovered": (glass_flipped_uncovered, "collision-complete"),
+    "frame_open": (frame_open, "frame"),
+    "frame_gap": (frame_gap, "frame"),
+    "frame_too_thin": (frame_too_thin, "sprite-inside"),
+    "frame_open_sprite": (frame_open, "sprite-inside"),
+    "elevator_unreachable": (elevator_unreachable, "reachability"),
 }
 
 
@@ -419,7 +442,7 @@ def test_thin_wall_blocks_the_step_but_not_the_cells(tmp_path):
     grid = v.WalkGrid.from_map(m)
     assert grid.walkable((3, 3)) and grid.walkable((2, 3))
     assert not grid.can_step((2, 3), (3, 3))
-    assert grid.can_step((3, 3), (3, 4))
+    assert grid.can_step((3, 3), (3, 2))
 
 
 # --- map-specific rules, on broken copies of the real maps ------------------------------
@@ -509,11 +532,11 @@ def widen(d: dict, extra: int) -> dict:
 
 
 @pytest.mark.parametrize(("name", "extra", "ok"), [
-    ("hall-1f", 1, True),  # "12x7 안팎": 13 wide is still the design's size
+    ("hall-1f", 1, True),  # "12x7 안팎" + frame: 15 wide is still the design's size
     ("hall-1f", 2, False),
     ("floor-template", 1, True),
     ("floor-template", 2, False),
-    ("studio", 1, False),  # the design fixes the studio at 8x7
+    ("studio", 1, False),  # the design fixes the studio at 8x7 (+ frame: 10x8)
 ])  # fmt: skip
 def test_map_size_matches_design(tmp_path, name, extra, ok):
     d = widen(real(name), extra)
@@ -524,7 +547,28 @@ def test_real_map_sizes():
     sizes = {
         n: (load_map(MAPS / f"{n}.tmj").width, load_map(MAPS / f"{n}.tmj").height) for n in REAL
     }
-    assert sizes == {"hall-1f": (12, 7), "floor-template": (15, 7), "studio": (8, 7)}
+    # M2b: the M2 rooms (12x7, 15x7, 8x7) plus a one-tile frame left, right and bottom
+    assert sizes == {"hall-1f": (14, 8), "floor-template": (17, 8), "studio": (10, 8)}
+
+
+@pytest.mark.parametrize("name", REAL)
+def test_real_maps_are_framed(name):
+    """M2b: the outer ring is blocked, so the 32x32 avatar never hangs off the map."""
+    vec = json.loads((MAPS / "conformance" / f"{name}.walk.json").read_text())
+    rows = vec["rows"]
+    assert set(rows[0]) == set(rows[-1]) == {"#"}
+    assert all(row[0] == row[-1] == "#" for row in rows)
+    m = load_map(MAPS / f"{name}.tmj")
+    names = {m.tile(g).name for lyr in m.tile_layers() for g in lyr["data"] if g}
+    assert {"frame-left", "frame-right", "frame-bottom"} <= {n.replace("-grey", "") for n in names}
+
+
+def test_sprite_box_rule_checks_every_walkable_point():
+    # foot at x 16 (pixel 16 uncovered) keeps the box [0, 32): ok; pixel 15 would not
+    grid = v.WalkGrid(3, 3, [(0, 0, 96, 32), (0, 0, 16, 96), (80, 0, 96, 96), (0, 64, 96, 96)])
+    assert list(v.sprite_box_escapes(grid)) == []
+    grid = v.WalkGrid(3, 3, [(0, 0, 96, 32), (0, 0, 15, 96), (80, 0, 96, 96), (0, 64, 96, 96)])
+    assert list(v.sprite_box_escapes(grid))
 
 
 @pytest.mark.parametrize("name", REAL)
@@ -596,7 +640,7 @@ def test_render_map_cli_writes_only_the_given_path(tmp_path):
     real_before = sorted(p.name for p in tmp_path.iterdir())
     for args in ([str(path)], [str(MAPS / "studio.tmj")]):
         assert cli.main(["render-map", *args, str(out), "--scale", "2", "--debug"]) == 0
-    assert png(out).size == (8 * 64, 7 * 64)
+    assert png(out).size == (10 * 64, 8 * 64)  # the framed studio
     assert sorted(p.name for p in out.parent.iterdir()) == ["mini.png"]
     assert sorted(p.name for p in tmp_path.iterdir()) == sorted([*real_before, "out"])
     assert repo_state() == before  # nothing in the repo (maps/ included) was touched
@@ -648,8 +692,8 @@ def test_conformance_vector_matches_the_walk_model(name):
 
 def test_studio_glass_wall_blocks_only_its_steps():
     vec = json.loads((MAPS / "conformance" / "studio.walk.json").read_text())
-    assert vec["blockedSteps"] == [[[5, 2], [6, 2]], [[5, 3], [6, 3]], [[5, 4], [6, 4]]]
-    assert vec["rows"][5][5:7] == ".."  # the doorway (5,5) -> (6,5) is open
+    assert vec["blockedSteps"] == [[[6, 2], [7, 2]], [[6, 3], [7, 3]], [[6, 4], [7, 4]]]
+    assert vec["rows"][5][6:8] == ".."  # the doorway (6,5) -> (7,5) is open
 
 
 def test_conformance_generator_covers_every_map(tmp_path):

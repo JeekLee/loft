@@ -20,7 +20,7 @@ describe("map format (Tiled .tmj + .tsj)", () => {
 
   it("loads hall-1f: size, tile layers, props by tileset name, seats, doors, elevator, lights", async () => {
     const map = await loadTestMap("hall-1f");
-    expect([map.columns, map.rows, map.widthPx, map.heightPx]).toEqual([12, 7, 384, 224]);
+    expect([map.columns, map.rows, map.widthPx, map.heightPx]).toEqual([14, 8, 448, 256]);
     expect(map.layers.map((l) => l.name)).toEqual(["floor", "walls"]);
     for (const layer of map.layers) {
       for (const gid of layer.gids) if (gid !== 0) expect(map.tiles.get(gid)).toBeDefined();
@@ -33,16 +33,16 @@ describe("map format (Tiled .tmj + .tsj)", () => {
       width: 32,
       height: 32,
     });
-    // Tiled anchors tile objects bottom-left: (224, 128) bottom → top-left (224, 96).
-    expect(counter).toMatchObject({ x: 224, y: 96, bottom: 128, kind: "standing" });
+    // Tiled anchors tile objects bottom-left: (256, 128) bottom → top-left (256, 96).
+    expect(counter).toMatchObject({ x: 256, y: 96, bottom: 128, kind: "standing" });
     expect(map.props.find((p) => p.name === "elevator")?.kind).toBe("wall");
     expect(map.props.find((p) => p.name === "pendant-dome")?.kind).toBe("wall");
 
     expect(map.seats).toHaveLength(12);
-    expect(map.seats[0]).toEqual({ id: "52", x: 240, y: 137, facing: "up", group: "bar" });
+    expect(map.seats[0]).toEqual({ id: "52", x: 272, y: 137, facing: "up", group: "bar" });
     expect(map.doors.map((d) => d.target)).toEqual(["elevator", "public-studio:1", "public-studio:2"]);
-    expect(map.elevators).toEqual([{ x: 0, y: 32, width: 64, height: 64 }]);
-    expect(map.lights[1]).toEqual({ x: 312, y: 34, rgb: 0xffa94d, radius: 96, intensity: 0.7 });
+    expect(map.elevators).toEqual([{ x: 32, y: 32, width: 64, height: 64 }]);
+    expect(map.lights[1]).toEqual({ x: 344, y: 34, rgb: 0xffa94d, radius: 96, intensity: 0.7 });
     expect(map.spawns).toHaveLength(1);
   });
 

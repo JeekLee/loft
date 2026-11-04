@@ -5,9 +5,9 @@ import { createIdentityMock, mockViewers, worldWsHandler } from "@/shared/api/mo
 
 /** Walkable hall-1f cells (maps/conformance/hall-1f.walk.json) where extra bots start. */
 const HALL_START_CELLS = [
-  ...[0, 1, 2, 3, 4].map((x) => [x, 3] as const),
-  ...[0, 1, 2, 3, 4, 5, 6].map((x) => [x, 4] as const),
-  ...[6, 7, 8, 9, 10, 11].map((x) => [x, 5] as const),
+  ...[1, 2, 3, 4, 5].map((x) => [x, 3] as const),
+  ...[1, 2, 3, 4, 5, 6, 7].map((x) => [x, 4] as const),
+  ...[7, 8, 9, 10, 11, 12].map((x) => [x, 5] as const),
 ];
 
 /**
