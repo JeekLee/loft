@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { playbackErrorKey, type PlaybackErrorKey } from "@/entities/playback";
@@ -18,24 +18,30 @@ import { youTubeVideoId } from "../model/youtube-url";
 const TABS = ["youtube", "uploads"] as const;
 type Tab = (typeof TABS)[number];
 
-/** Where settings "내 업로드" will live (P9 builds the section; this is the dialog's way there). */
+/** Settings "내 업로드" (P9): the dialog's way there when no upload form is plugged in. */
 export const MY_UPLOADS_PATH = `${routePaths.settings}#my-uploads`;
 
 /**
  * "곡 추가 (YouTube 링크 · mp3)" (plan P8 default): two tabs. YouTube 링크 — paste a link, check the video in a visible
  * preview (which also measures its length for servers without a Data API key, ruling R10), 추가. 내 업로드 — pick one of
- * my mp3s (P2 library), or go to settings to upload a new one. The perform checkbox stays hidden behind
+ * my mp3s (P2 library), or upload a new one right here (P9 form, via `renderUploadForm`). The perform checkbox stays hidden behind
  * `VITE_FEATURE_PERFORM` (ruling R12). Errors stay in the dialog; a successful add closes it (the queue updates through
  * the `PlaybackState` push).
  */
+/** The "새 mp3 올리기" form (P9 `features/my-uploads`, plugged in by the widget: features don't import features). */
+export type RenderUploadForm = (props: { onUploaded: () => void; onCancel: () => void }) => ReactNode;
+
 export function QueueAddDialog({
   studioId,
   onClose,
   loadYouTubeApi,
+  renderUploadForm,
 }: {
   studioId: string;
   onClose: () => void;
   loadYouTubeApi: LoadPreviewApi;
+  /** Upload inside the dialog; without it "새 mp3 올리기" links to settings. */
+  renderUploadForm?: RenderUploadForm;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("youtube");
@@ -99,7 +105,12 @@ export function QueueAddDialog({
               clearProblem={() => setProblem(null)}
             />
           ) : (
-            <UploadsTab pending={add.isPending} problem={problem} onAdd={(body) => add.mutate(body)} />
+            <UploadsTab
+              pending={add.isPending}
+              problem={problem}
+              onAdd={(body) => add.mutate(body)}
+              renderUploadForm={renderUploadForm}
+            />
           )}
         </div>
       </div>
@@ -201,11 +212,27 @@ function YouTubeTab({
   );
 }
 
-function UploadsTab({ pending, problem, onAdd }: TabProps) {
+function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { renderUploadForm?: RenderUploadForm }) {
   const { t } = useTranslation();
   const uploads = useMyUploads();
   const [perform, setPerform] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploaded, setUploaded] = useState(false);
   const items = uploads.data?.items ?? [];
+
+  if (uploading && renderUploadForm) {
+    return (
+      <>
+        {renderUploadForm({
+          onUploaded: () => {
+            setUploading(false);
+            setUploaded(true);
+          },
+          onCancel: () => setUploading(false),
+        })}
+      </>
+    );
+  }
 
   const addUpload = (upload: Upload) =>
     onAdd({ source: "UPLOAD", uploadId: upload.id, ...(features.perform && perform ? { perform: true } : {}) });
@@ -228,7 +255,9 @@ function UploadsTab({ pending, problem, onAdd }: TabProps) {
       ) : uploads.isError ? (
         <p className="text-sm text-danger">{t("playback.add.uploadsFailed")}</p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-text-muted">{t("playback.add.uploadsEmpty")}</p>
+        <p className="text-sm text-text-muted">
+          {t(renderUploadForm ? "playback.add.uploadsEmptyHere" : "playback.add.uploadsEmpty")}
+        </p>
       ) : (
         <ul aria-label={t("playback.add.uploadsLabel")} className="flex max-h-64 flex-col gap-1 overflow-y-auto">
           {items.map((upload) => (
@@ -251,9 +280,25 @@ function UploadsTab({ pending, problem, onAdd }: TabProps) {
         </ul>
       )}
       <Problem problem={problem} />
-      <Link to={MY_UPLOADS_PATH} className="self-start text-sm text-primary underline-offset-4 hover:underline">
-        {t("playback.add.newUpload")}
-      </Link>
+      <p role="status" className="text-sm text-live empty:hidden">
+        {uploaded ? t("playback.add.newUploadDone") : null}
+      </p>
+      {renderUploadForm ? (
+        <button
+          type="button"
+          onClick={() => {
+            setUploaded(false);
+            setUploading(true);
+          }}
+          className="min-h-10 self-start rounded-lg border border-dashed border-border px-3 text-sm text-text hover:border-primary hover:text-primary"
+        >
+          {t("playback.add.newUpload")}
+        </button>
+      ) : (
+        <Link to={MY_UPLOADS_PATH} className="self-start text-sm text-primary underline-offset-4 hover:underline">
+          {t("playback.add.newUpload")}
+        </Link>
+      )}
     </div>
   );
 }

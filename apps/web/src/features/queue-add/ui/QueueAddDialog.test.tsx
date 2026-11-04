@@ -45,14 +45,23 @@ function fakeYT({ duration = 213, error }: { duration?: number; error?: number }
   return { api, players, load: vi.fn(() => Promise.resolve(api)) };
 }
 
-function setup({ yt = fakeYT(), uploads = createUploadMock() } = {}) {
+const FAKE_UPLOADED = "fake-uploaded";
+const FAKE_CANCEL = "fake-cancel";
+
+type RenderUploadForm = NonNullable<Parameters<typeof QueueAddDialog>[0]["renderUploadForm"]>;
+
+function setup({
+  yt = fakeYT(),
+  uploads = createUploadMock(),
+  renderUploadForm,
+}: { yt?: ReturnType<typeof fakeYT>; uploads?: ReturnType<typeof createUploadMock>; renderUploadForm?: RenderUploadForm } = {}) {
   server.use(...uploads.handlers);
   const onClose = vi.fn();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
-        <QueueAddDialog studioId={STUDIO} onClose={onClose} loadYouTubeApi={yt.load} />
+        <QueueAddDialog studioId={STUDIO} onClose={onClose} loadYouTubeApi={yt.load} renderUploadForm={renderUploadForm} />
       </QueryClientProvider>
     </MemoryRouter>,
   );
@@ -195,5 +204,30 @@ describe("QueueAddDialog — 내 업로드", () => {
     fireEvent.click(screen.getByRole("tab", { name: t("playback.add.uploadsTab") }));
     expect(await screen.findByText(t("playback.add.uploadsEmpty"))).toBeTruthy();
     expect(screen.getByRole("link", { name: t("playback.add.newUpload") }).getAttribute("href")).toBe("/settings#my-uploads");
+  });
+
+  it("새 mp3 올리기 opens the upload form in the dialog (P9), and back to the list after uploading", async () => {
+    const uploads = createUploadMock({ uploads: [{ id: "u1", title: "있던 곡" }] });
+    const renderUploadForm: RenderUploadForm = ({ onUploaded, onCancel }) => (
+      <div>
+        <button type="button" aria-label={FAKE_UPLOADED} onClick={onUploaded} />
+        <button type="button" aria-label={FAKE_CANCEL} onClick={onCancel} />
+      </div>
+    );
+    const { onClose } = setup({ uploads, renderUploadForm });
+    fireEvent.click(screen.getByRole("tab", { name: t("playback.add.uploadsTab") }));
+    await screen.findByRole("list", { name: t("playback.add.uploadsLabel") });
+    expect(screen.queryByRole("link", { name: t("playback.add.newUpload") })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: t("playback.add.newUpload") }));
+    expect(screen.queryByRole("list", { name: t("playback.add.uploadsLabel") })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: FAKE_CANCEL }));
+    expect(await screen.findByRole("list", { name: t("playback.add.uploadsLabel") })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: t("playback.add.newUpload") }));
+    fireEvent.click(screen.getByRole("button", { name: FAKE_UPLOADED }));
+    expect(await screen.findByText(t("playback.add.newUploadDone"))).toBeTruthy();
+    expect(screen.getByRole("list", { name: t("playback.add.uploadsLabel") })).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
