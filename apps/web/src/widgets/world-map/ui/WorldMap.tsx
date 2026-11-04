@@ -4,7 +4,7 @@ import { useWorld, useWorldState } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
 
 import type { Interaction } from "../model/interaction";
-import type { MapEngine } from "./engine";
+import type { MapEngine, MapEngineOptions } from "./engine";
 
 const DOOR_NOTICE_MS = 3000;
 
@@ -20,13 +20,17 @@ const canRunEngine = () => typeof navigator !== "undefined" && !/jsdom/i.test(na
 
 type E2EWindow = { __LOFT_E2E__?: Record<string, unknown> };
 
+type EngineModule = { startMapEngine: (options: MapEngineOptions) => MapEngine };
+/** The Phaser chunk, loaded on demand (not in the main bundle). */
+const loadPhaserEngine = (): Promise<EngineModule> => import("./engine");
+
 /**
  * The world map (spec §8: left side, Phaser canvas). The engine is a lazily loaded chunk that reads the
  * world store directly (positions at 20 Hz never go through React); React only shows the floor number, the
  * interaction hint (also a button, so touch and mouse users can act without the E key) and the
  * "준비 중" notice for studio doors.
  */
-export function WorldMap() {
+export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModule> } = {}) {
   const { t } = useTranslation();
   const world = useWorld();
   const floor = useWorldState((s) => s.floor);
@@ -38,10 +42,10 @@ export function WorldMap() {
 
   useEffect(() => {
     const parent = container.current;
-    if (!parent || !canRunEngine()) return;
+    if (!parent || (!loadEngine && !canRunEngine())) return;
     let cancelled = false;
     let started: MapEngine | null = null;
-    void import("./engine").then(({ startMapEngine }) => {
+    void (loadEngine ?? loadPhaserEngine)().then(({ startMapEngine }) => {
       if (cancelled) return;
       started = startMapEngine({
         parent,
@@ -59,7 +63,7 @@ export function WorldMap() {
       started?.destroy();
       engine.current = null;
     };
-  }, [world]);
+  }, [world, loadEngine]);
 
   useEffect(() => {
     if (doorNotice === 0) return;
@@ -88,7 +92,7 @@ export function WorldMap() {
         <button
           type="button"
           onClick={() => engine.current?.interact()}
-          className="absolute left-1/2 top-3 flex min-h-10 -translate-x-1/2 items-center gap-2 rounded-lg border border-border bg-surface-raised px-3 text-sm text-text hover:border-primary"
+          className="absolute left-3 top-10 flex min-h-10 items-center gap-2 rounded-lg border border-border bg-surface-raised px-3 text-sm text-text hover:border-primary"
         >
           <kbd className="rounded border border-border px-1 font-pixel text-tag">{t("world.map.interactKey")}</kbd>
           {t(hintKeys[hint.kind])}
