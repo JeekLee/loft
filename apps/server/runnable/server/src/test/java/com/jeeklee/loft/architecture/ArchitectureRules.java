@@ -1,0 +1,509 @@
+package com.jeeklee.loft.architecture;
+
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.properties.CanBeAnnotated.Predicates.annotatedWith;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.members;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaAnnotation;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaEnumConstant;
+import com.tngtech.archunit.core.domain.JavaMember;
+import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.CompositeArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.tngtech.archunit.library.dependencies.Slice;
+import com.tngtech.archunit.library.dependencies.SliceAssignment;
+import com.tngtech.archunit.library.dependencies.SliceIdentifier;
+import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Architecture rules for the server. {@link ArchitectureTest} checks them against production classes and
+ * {@link ArchitectureRulesSelfTest} proves each one catches a violation.
+ *
+ * <p>Rules are built per package root ({@link #forRoot(String)}) so the self-test can run the very same rules
+ * against fixtures under a different root.
+ */
+public final class ArchitectureRules {
+
+    public static final String ROOT_PACKAGE = "com.jeeklee.loft";
+
+    /**
+     * The shared kernel ({@code shared-kernel} module): every BC may depend on it, it depends on no BC, no
+     * non-BC package and no framework.
+     */
+    static final String SHARED = "shared";
+
+    /** Framework packages the shared kernel must not touch (its module is JDK + Lombok + JSpecify only). */
+    private static final String[] SHARED_KERNEL_FORBIDDEN_FRAMEWORKS = {
+        "org.springframework..", "jakarta..", "javax.persistence..", "com.fasterxml.jackson.."
+    };
+
+    private static final String ENUMERATED = "jakarta.persistence.Enumerated";
+    private static final String TRANSIENT = "jakarta.persistence.Transient";
+    private static final String ENTITY = "jakarta.persistence.Entity";
+    private static final String EMBEDDABLE = "jakarta.persistence.Embeddable";
+    private static final String MAPPED_SUPERCLASS = "jakarta.persistence.MappedSuperclass";
+    private static final String CONFIGURATION = "org.springframework.context.annotation.Configuration";
+    private static final String ENTITY_SCAN = "org.springframework.boot.autoconfigure.domain.EntityScan";
+    private static final String ENABLE_JPA_REPOSITORIES =
+            "org.springframework.data.jpa.repository.config.EnableJpaRepositories";
+    private static final String SPRING_DATA_REPOSITORY = "org.springframework.data.repository.Repository";
+    private static final DescribedPredicate<JavaClass> ENUM_TYPE =
+            DescribedPredicate.describe("an enum", JavaClass::isEnum);
+
+    /**
+     * Top-level packages under the root that are not BCs. From CONTEXT_MAP "BC 가 아닌 최상위 패키지": the
+     * {@code api} composition root and the generated {@code protocol} code.
+     */
+    static final Set<String> NON_BC_TOP_LEVEL_PACKAGES = Set.of("api", "protocol");
+
+    /**
+     * BC allow-list. Copied verbatim from the "허용 의존 방향" table in {@code docs/CONTEXT_MAP.md}, which is the
+     * single source of truth — change that table first, then this map, in the same PR. {@link ArchitectureTest}
+     * fails if the two drift apart.
+     *
+     * <p>Only these 8 BCs and {@code shared} are slices. The non-BC top-level packages ({@code api} composition
+     * root, generated {@code protocol}) are outside slicing — see CONTEXT_MAP "BC 가 아닌 최상위 패키지".
+     */
+    static final Map<String, Set<String>> ALLOWED_BC_DEPENDENCIES = Map.of(
+            "admin", Set.of("studio", "identity", "playback"),
+            "studio", Set.of("identity"),
+            "playback", Set.of("studio", "media"),
+            "voice", Set.of("world", "studio"),
+            "moderation", Set.of("identity"),
+            "world", Set.of("identity"),
+            "media", Set.of("identity"),
+            "identity", Set.of());
+
+    private static final RuleSet PRODUCTION = forRoot(ROOT_PACKAGE);
+
+    /** BCs (and {@code shared}) depend only on what {@code docs/CONTEXT_MAP.md} allows. */
+    public static final ArchRule BC_SLICES_RESPECT_CONTEXT_MAP = PRODUCTION.bcSlicesRespectContextMap();
+
+    /** Domain model has no Spring (except {@code @Service} domain services), JPA or Jackson. */
+    public static final ArchRule DOMAIN_IS_FRAMEWORK_FREE = PRODUCTION.domainIsFrameworkFree();
+
+    /**
+     * Enums are persisted as {@code EnumType.STRING}: every {@code @Enumerated} says STRING (the annotation's
+     * default is ORDINAL), and every enum field of a JPA-managed class carries {@code @Enumerated} (an
+     * unannotated enum attribute is also persisted as ORDINAL).
+     */
+    public static final ArchRule ENUMS_PERSISTED_AS_STRING = PRODUCTION.enumsPersistedAsString();
+
+    /** Application layer does not reach into infrastructure adapters or the api layer. */
+    public static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_INFRASTRUCTURE =
+            PRODUCTION.applicationDoesNotDependOnInfrastructure();
+
+    /** Every class under the root is in one of the 8 BCs, {@code shared}, {@code api} or {@code protocol}. */
+    public static final ArchRule TOP_LEVEL_PACKAGES_ARE_KNOWN = PRODUCTION.topLevelPackagesAreKnown();
+
+    /**
+     * The shared kernel depends only on itself and the JDK: no BC, no {@code api}/{@code protocol} or other
+     * top-level package, no Spring, Jakarta or Jackson.
+     */
+    public static final ArchRule SHARED_KERNEL_IS_INDEPENDENT = PRODUCTION.sharedKernelIsIndependent();
+
+    /** Each BC with JPA code registers it in its own {@code <Bc>PersistenceConfig} (M1 review m14). */
+    public static final ArchRule PERSISTENCE_CONFIG_PER_BC = PRODUCTION.persistenceConfigPerBoundedContext();
+
+    private ArchitectureRules() {}
+
+    public record RuleSet(
+            ArchRule bcSlicesRespectContextMap,
+            ArchRule sharedKernelIsIndependent,
+            ArchRule domainIsFrameworkFree,
+            ArchRule enumsPersistedAsString,
+            ArchRule applicationDoesNotDependOnInfrastructure,
+            ArchRule topLevelPackagesAreKnown,
+            ArchRule persistenceConfigPerBoundedContext) {}
+
+    public static RuleSet forRoot(String rootPackage) {
+        return new RuleSet(
+                bcSlicesRespectContextMap(rootPackage),
+                sharedKernelIsIndependent(rootPackage),
+                domainIsFrameworkFree(rootPackage),
+                enumsPersistedAsString(rootPackage),
+                applicationDoesNotDependOnInfrastructure(rootPackage),
+                topLevelPackagesAreKnown(rootPackage),
+                persistenceConfigPerBoundedContext(rootPackage));
+    }
+
+    private static ArchRule bcSlicesRespectContextMap(String root) {
+        return SlicesRuleDefinition.slices()
+                .assignedFrom(new BoundedContextSlices(root))
+                .should(respectContextMap(root))
+                .allowEmptyShould(true)
+                .because("BC dependencies must follow docs/CONTEXT_MAP.md");
+    }
+
+    private static ArchRule sharedKernelIsIndependent(String root) {
+        String shared = root + "." + SHARED + "..";
+        ArchRule noLoftOutsideShared = noClasses()
+                .that()
+                .resideInAPackage(shared)
+                .should()
+                .dependOnClassesThat(resideInAPackage(root + "..").and(not(resideInAPackage(shared))))
+                .as("shared kernel classes should not depend on any BC, api, protocol or other package under " + root);
+        ArchRule noFramework = noClasses()
+                .that()
+                .resideInAPackage(shared)
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(SHARED_KERNEL_FORBIDDEN_FRAMEWORKS);
+        return CompositeArchRule.of(noLoftOutsideShared)
+                .and(noFramework)
+                .allowEmptyShould(true)
+                .because("the shared kernel holds cross-BC primitives only and depends on nothing but the JDK"
+                        + " (ADR-0001)");
+    }
+
+    private static ArchRule domainIsFrameworkFree(String root) {
+        String domain = root + "..domain..";
+        ArchRule noSpring = noClasses()
+                .that()
+                .resideInAPackage(domain)
+                .and()
+                .areNotAnnotatedWith("org.springframework.stereotype.Service")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("org.springframework..");
+        // A @Service domain service may carry the stereotype, nothing else from Spring.
+        ArchRule serviceOnlyStereotype = noClasses()
+                .that()
+                .resideInAPackage(domain)
+                .and()
+                .areAnnotatedWith("org.springframework.stereotype.Service")
+                .should()
+                .dependOnClassesThat(resideInAPackage("org.springframework..")
+                        .and(not(resideInAPackage("org.springframework.stereotype.."))));
+        ArchRule noJpaOrJackson = noClasses()
+                .that()
+                .resideInAPackage(domain)
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage("jakarta.persistence..", "com.fasterxml.jackson..");
+        return CompositeArchRule.of(noSpring)
+                .and(serviceOnlyStereotype)
+                .and(noJpaOrJackson)
+                .allowEmptyShould(true)
+                .because("the domain model is plain Java; JPA entities live in infrastructure (ADR-0001)");
+    }
+
+    private static ArchRule enumsPersistedAsString(String root) {
+        ArchRule enumeratedSaysString = members()
+                .that()
+                .areDeclaredInClassesThat()
+                .resideInAPackage(root + "..")
+                .and()
+                .areAnnotatedWith(ENUMERATED)
+                .should(useEnumTypeString());
+        // JPA persists an enum attribute without @Enumerated as ORDINAL, so persistent enum fields must say it.
+        ArchRule persistentEnumFieldsAreAnnotated = fields().that()
+                .areDeclaredInClassesThat(resideInAPackage(root + "..")
+                        .and(annotatedWith(ENTITY).or(annotatedWith(EMBEDDABLE)).or(annotatedWith(MAPPED_SUPERCLASS))))
+                .and()
+                .haveRawType(ENUM_TYPE)
+                .and()
+                .doNotHaveModifier(JavaModifier.STATIC)
+                .and()
+                .doNotHaveModifier(JavaModifier.TRANSIENT)
+                .and()
+                .areNotAnnotatedWith(TRANSIENT)
+                .should()
+                .beAnnotatedWith(ENUMERATED);
+        return CompositeArchRule.of(enumeratedSaysString)
+                .and(persistentEnumFieldsAreAnnotated)
+                .allowEmptyShould(true)
+                .because("ORDINAL breaks silently when enum constants are reordered");
+    }
+
+    private static ArchRule topLevelPackagesAreKnown(String root) {
+        return classes()
+                .that()
+                .resideInAPackage(root + "..")
+                .should(new ArchCondition<JavaClass>("reside in a BC, shared, api or protocol (docs/CONTEXT_MAP.md)") {
+                    @Override
+                    public void check(JavaClass javaClass, ConditionEvents events) {
+                        String topLevel = topLevelPackage(root, javaClass).orElse("(root)");
+                        boolean known = isSlice(topLevel) || NON_BC_TOP_LEVEL_PACKAGES.contains(topLevel);
+                        events.add(new SimpleConditionEvent(
+                                javaClass,
+                                known,
+                                javaClass.getName() + " is in unknown top-level package '" + topLevel
+                                        + "'; add it to docs/CONTEXT_MAP.md first"));
+                    }
+                })
+                .allowEmptyShould(true)
+                .because("a top-level package outside CONTEXT_MAP escapes BC slicing");
+    }
+
+    private static ArchRule applicationDoesNotDependOnInfrastructure(String root) {
+        return noClasses()
+                .that()
+                .resideInAPackage(root + "..application..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(root + "..infrastructure..", root + "..api..")
+                .allowEmptyShould(true)
+                .because("use cases talk to adapters through ports they own");
+    }
+
+    /**
+     * The per-BC persistence convention ({@code IdentityPersistenceConfig} is the reference). Boot's default scan
+     * starts at {@code com.jeeklee.loft.api} and finds no persistence code, so every BC with JPA entities or Spring
+     * Data repositories must
+     *
+     * <ul>
+     *   <li>keep them under {@code <root>.<bc>.infrastructure.persistence};
+     *   <li>declare exactly there a {@code <Bc>PersistenceConfig} with {@code @Configuration}, {@code @EntityScan}
+     *       and {@code @EnableJpaRepositories}, both scanning that package and nothing else (no other BC's tables,
+     *       no half-scanned BC).
+     * </ul>
+     *
+     * Any class with {@code @EntityScan}/{@code @EnableJpaRepositories}, or named {@code *PersistenceConfig}, is held
+     * to the second point.
+     */
+    private static ArchRule persistenceConfigPerBoundedContext(String root) {
+        return classes()
+                .that()
+                .resideInAPackage(root + "..")
+                .should(new PersistenceConfigConvention(root))
+                .allowEmptyShould(true)
+                .because("a BC's JPA code is only found through its own PersistenceConfig (M1 review m14)");
+    }
+
+    // --- BC slicing ---
+
+    /** The BC (or {@code shared}) a class belongs to, or empty for non-BC packages (api, protocol, ...). */
+    private static Optional<String> sliceOf(String root, JavaClass javaClass) {
+        return topLevelPackage(root, javaClass).filter(ArchitectureRules::isSlice);
+    }
+
+    private static boolean isSlice(String topLevel) {
+        return SHARED.equals(topLevel) || ALLOWED_BC_DEPENDENCIES.containsKey(topLevel);
+    }
+
+    /** First package segment below {@code root}, empty if the class is not under {@code root}. */
+    private static Optional<String> topLevelPackage(String root, JavaClass javaClass) {
+        String pkg = javaClass.getBaseComponentType().getPackageName();
+        if (pkg.equals(root)) {
+            return Optional.of("(root)");
+        }
+        if (!pkg.startsWith(root + ".")) {
+            return Optional.empty();
+        }
+        String rest = pkg.substring(root.length() + 1);
+        int dot = rest.indexOf('.');
+        return Optional.of(dot < 0 ? rest : rest.substring(0, dot));
+    }
+
+    private static boolean isAllowed(String from, String to) {
+        if (from.equals(to)) {
+            return true;
+        }
+        if (SHARED.equals(to)) {
+            return true;
+        }
+        return ALLOWED_BC_DEPENDENCIES.getOrDefault(from, Set.of()).contains(to);
+    }
+
+    private static ArchCondition<Slice> respectContextMap(String root) {
+        return new ArchCondition<>("only depend on what docs/CONTEXT_MAP.md allows") {
+            @Override
+            public void check(Slice slice, ConditionEvents events) {
+                String from = slice.getNamePart(1);
+                for (Dependency dependency : slice.getDependenciesFromSelf()) {
+                    // Anything under root counts: another BC, shared, or a non-BC package (api, protocol)
+                    // which no BC may depend on.
+                    Optional<String> to = topLevelPackage(root, dependency.getTargetClass());
+                    if (to.isPresent() && !isAllowed(from, to.get())) {
+                        events.add(SimpleConditionEvent.violated(
+                                dependency,
+                                from + " -> " + to.get() + " is not allowed by docs/CONTEXT_MAP.md: "
+                                        + dependency.getDescription()));
+                    }
+                }
+            }
+        };
+    }
+
+    private static final class BoundedContextSlices implements SliceAssignment {
+        private final String root;
+
+        BoundedContextSlices(String root) {
+            this.root = root;
+        }
+
+        @Override
+        public SliceIdentifier getIdentifierOf(JavaClass javaClass) {
+            return sliceOf(root, javaClass).map(SliceIdentifier::of).orElseGet(SliceIdentifier::ignore);
+        }
+
+        @Override
+        public String getDescription() {
+            return "bounded contexts and shared under " + root;
+        }
+    }
+
+    // --- persistence config ---
+
+    private static final class PersistenceConfigConvention extends ArchCondition<JavaClass> {
+        private final String root;
+        private Set<String> configuredBcs = Set.of();
+
+        PersistenceConfigConvention(String root) {
+            super("follow the per-BC PersistenceConfig convention");
+            this.root = root;
+        }
+
+        @Override
+        public void init(Collection<JavaClass> allObjectsToTest) {
+            configuredBcs = allObjectsToTest.stream()
+                    .flatMap(c -> boundedContextOf(c)
+                            .filter(bc -> c.getPackageName().equals(persistencePackage(bc))
+                                    && c.getSimpleName().equals(configName(bc)))
+                            .stream())
+                    .collect(Collectors.toUnmodifiableSet());
+        }
+
+        @Override
+        public void check(JavaClass javaClass, ConditionEvents events) {
+            if (isPersistenceConfigCandidate(javaClass)) {
+                checkConfig(javaClass, events);
+            }
+            if (isJpaManaged(javaClass)) {
+                checkJpaClass(javaClass, events);
+            }
+        }
+
+        private void checkConfig(JavaClass config, ConditionEvents events) {
+            Optional<String> bc = boundedContextOf(config);
+            if (bc.isEmpty()) {
+                events.add(SimpleConditionEvent.violated(
+                        config, config.getName() + " configures persistence outside a bounded context"));
+                return;
+            }
+            String expectedPackage = persistencePackage(bc.get());
+            String expectedName = configName(bc.get());
+            if (!config.getPackageName().equals(expectedPackage)
+                    || !config.getSimpleName().equals(expectedName)) {
+                events.add(SimpleConditionEvent.violated(
+                        config, config.getName() + " should be " + expectedPackage + "." + expectedName));
+            }
+            for (String annotation : List.of(CONFIGURATION, ENTITY_SCAN, ENABLE_JPA_REPOSITORIES)) {
+                if (!config.isAnnotatedWith(annotation)) {
+                    events.add(SimpleConditionEvent.violated(
+                            config,
+                            config.getName() + " lacks @" + annotation.substring(annotation.lastIndexOf('.') + 1)));
+                }
+            }
+            for (String annotation : List.of(ENTITY_SCAN, ENABLE_JPA_REPOSITORIES)) {
+                if (config.isAnnotatedWith(annotation)) {
+                    for (String scanned : scannedPackages(config, annotation)) {
+                        if (!scanned.equals(expectedPackage)) {
+                            events.add(SimpleConditionEvent.violated(
+                                    config,
+                                    config.getName() + ": @" + annotation.substring(annotation.lastIndexOf('.') + 1)
+                                            + " scans " + scanned + "; it should scan exactly " + expectedPackage));
+                        }
+                    }
+                }
+            }
+        }
+
+        private void checkJpaClass(JavaClass jpaClass, ConditionEvents events) {
+            Optional<String> bc = boundedContextOf(jpaClass);
+            if (bc.isEmpty()) {
+                events.add(SimpleConditionEvent.violated(
+                        jpaClass, jpaClass.getName() + " is JPA code outside a bounded context"));
+                return;
+            }
+            String expectedPackage = persistencePackage(bc.get());
+            String pkg = jpaClass.getPackageName();
+            if (!pkg.equals(expectedPackage) && !pkg.startsWith(expectedPackage + ".")) {
+                events.add(SimpleConditionEvent.violated(
+                        jpaClass, jpaClass.getName() + " should reside in " + expectedPackage + ".."));
+            }
+            if (!configuredBcs.contains(bc.get())) {
+                events.add(SimpleConditionEvent.violated(
+                        jpaClass,
+                        jpaClass.getName() + " has no " + expectedPackage + "." + configName(bc.get())
+                                + " registering it"));
+            }
+        }
+
+        private Optional<String> boundedContextOf(JavaClass javaClass) {
+            return topLevelPackage(root, javaClass).filter(ALLOWED_BC_DEPENDENCIES::containsKey);
+        }
+
+        private String persistencePackage(String bc) {
+            return root + "." + bc + ".infrastructure.persistence";
+        }
+
+        private static String configName(String bc) {
+            return Character.toUpperCase(bc.charAt(0)) + bc.substring(1) + "PersistenceConfig";
+        }
+
+        private static boolean isPersistenceConfigCandidate(JavaClass javaClass) {
+            return javaClass.isAnnotatedWith(ENTITY_SCAN)
+                    || javaClass.isAnnotatedWith(ENABLE_JPA_REPOSITORIES)
+                    || javaClass.getSimpleName().endsWith("PersistenceConfig");
+        }
+
+        private static boolean isJpaManaged(JavaClass javaClass) {
+            return javaClass.isAnnotatedWith(ENTITY)
+                    || javaClass.isAnnotatedWith(EMBEDDABLE)
+                    || javaClass.isAnnotatedWith(MAPPED_SUPERCLASS)
+                    || (javaClass.isInterface() && javaClass.isAssignableTo(SPRING_DATA_REPOSITORY));
+        }
+
+        /** {@code value}/{@code basePackages} plus the packages of {@code basePackageClasses}; none = own package. */
+        private static List<String> scannedPackages(JavaClass config, String annotationType) {
+            JavaAnnotation<JavaClass> annotation = config.getAnnotationOfType(annotationType);
+            List<String> packages = new ArrayList<>();
+            for (String attribute : List.of("value", "basePackages")) {
+                annotation.get(attribute).ifPresent(v -> packages.addAll(Arrays.asList((String[]) v)));
+            }
+            annotation
+                    .get("basePackageClasses")
+                    .ifPresent(v -> Arrays.stream((JavaClass[]) v)
+                            .map(JavaClass::getPackageName)
+                            .forEach(packages::add));
+            return packages.isEmpty() ? List.of(config.getPackageName()) : List.copyOf(new LinkedHashSet<>(packages));
+        }
+    }
+
+    // --- enum persistence ---
+
+    private static ArchCondition<JavaMember> useEnumTypeString() {
+        return new ArchCondition<>("use @Enumerated(EnumType.STRING)") {
+            @Override
+            public void check(JavaMember member, ConditionEvents events) {
+                JavaAnnotation<? extends JavaMember> enumerated = member.getAnnotationOfType(ENUMERATED);
+                // get() includes the annotation's default value (ORDINAL) when none is declared.
+                Object value = enumerated.get("value").orElse(null);
+                boolean isString = value instanceof JavaEnumConstant constant && "STRING".equals(constant.name());
+                events.add(new SimpleConditionEvent(
+                        member, isString, member.getFullName() + " uses @Enumerated(" + value + ")"));
+            }
+        };
+    }
+}

@@ -1,0 +1,21 @@
+package com.jeeklee.loft.shared.exception;
+
+/** HTTP-level category of an error; decides the exception subclass and the response status. */
+public enum ErrorType {
+    BAD_REQUEST(400),
+    UNAUTHORIZED(401),
+    FORBIDDEN(403),
+    NOT_FOUND(404),
+    CONFLICT(409),
+    INTERNAL(500);
+
+    private final int status;
+
+    ErrorType(int status) {
+        this.status = status;
+    }
+
+    public int status() {
+        return status;
+    }
+}

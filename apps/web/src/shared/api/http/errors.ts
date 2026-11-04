@@ -1,6 +1,6 @@
 import type { components } from "./schema";
 
-/** Error body of every non-2xx server response (`dev.jeeklee.loft.api.error.ErrorResponse`, generated). */
+/** Error body of every non-2xx server response (`com.jeeklee.loft.api.error.ErrorResponse`, generated). */
 export type ErrorResponse = components["schemas"]["ErrorResponse"];
 
 /** A non-2xx HTTP response. `code` is the `ErrorResponse` code (`COM-401`, `IDN-001`, …), `null` if the body had none. */

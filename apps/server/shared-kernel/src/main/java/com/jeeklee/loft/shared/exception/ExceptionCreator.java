@@ -1,0 +1,30 @@
+package com.jeeklee.loft.shared.exception;
+
+/** Builds the exception subclass that matches an error code's {@link ErrorType}. */
+public final class ExceptionCreator {
+
+    private ExceptionCreator() {}
+
+    public static AbstractException create(ErrorCode code) {
+        return switch (code.type()) {
+            case BAD_REQUEST -> new BadRequestException(code);
+            case UNAUTHORIZED -> new UnauthorizedException(code);
+            case FORBIDDEN -> new ForbiddenException(code);
+            case NOT_FOUND -> new NotFoundException(code);
+            case CONFLICT -> new ConflictException(code);
+            case INTERNAL -> new InternalServerException(code);
+        };
+    }
+
+    /** Same as {@link #create(ErrorCode)}, keeping {@code cause} (wrapping an infra failure). */
+    public static AbstractException create(ErrorCode code, Throwable cause) {
+        return switch (code.type()) {
+            case BAD_REQUEST -> new BadRequestException(code, cause);
+            case UNAUTHORIZED -> new UnauthorizedException(code, cause);
+            case FORBIDDEN -> new ForbiddenException(code, cause);
+            case NOT_FOUND -> new NotFoundException(code, cause);
+            case CONFLICT -> new ConflictException(code, cause);
+            case INTERNAL -> new InternalServerException(code, cause);
+        };
+    }
+}

@@ -5,5 +5,5 @@ plugins {
 }
 
 springBoot {
-    mainClass = "dev.jeeklee.loft.api.LoftApplication"
+    mainClass = "com.jeeklee.loft.api.LoftApplication"
 }

@@ -6,7 +6,7 @@ import "loft/v1/common.proto";
 import "loft/v1/world.proto";
 
 option java_multiple_files = true;
-option java_package = "dev.jeeklee.loft.protocol.v1";
+option java_package = "com.jeeklee.loft.protocol.v1";
 
 // Server → client envelope. One binary WebSocket frame = one ServerMessage.
 //
