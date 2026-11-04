@@ -287,3 +287,28 @@ The validator enforces these; rules live in `loft_art/maps/validate.py`, one
   so the hall allows 11–13 × 6–8; the floor template (builder's call) gets
   14–16 × 5–8; the studio is exactly 8×7 as the design fixes it. The committed
   maps are 12×7, 15×7 and 8×7.
+
+## Preview (A6)
+
+```sh
+uv run loft-art preview          # writes packages/art/preview/out/ (git-ignored)
+uv run loft-art preview --docs   # also docs/superpowers/specs/assets/map-<map>.png (3x)
+```
+
+Open `packages/art/preview/out/index.html` from disk (`file://`; no server, no
+network). It reads the committed outputs, so run `build` first. It shows:
+
+- every `maps/*.tmj` at 3x, plain and `--debug`;
+- the avatar: an animated picker over all combinations (it stacks the
+  committed layer sheets by the manifest's resolve rule), one strip per axis
+  with the others at `default`, the hair style × color grid, and full
+  composited sheets for a few appearances;
+- contact sheets of every tileset (id, `name`, kind, size, footprint, flags)
+  and the palette;
+- the size of `apps/web/public/assets/art/**` + `maps/**` against the 1 MB
+  budget (`tests/test_preview.py` fails above it).
+
+`preview` writes only its output directory (`--docs` also the three map PNGs).
+The design doc's map composites are generated, never hand-edited:
+`tests/test_preview.py` fails when a map changes and `preview --docs` was not
+re-run.
