@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package loft.v1;
+
+option java_multiple_files = true;
+option java_package = "com.jeeklee.loft.protocol.v1";
+
+// M5 queue and synced playback messages. ClientMessage / ServerMessage oneof numbers 90–119 belong to M5
+// (parallel rule 1). Queue changes go over HTTP; only the state travels over the socket.
+//
+// Channels: `studio:<studioId>` (audience = the people in that studio room, disconnect grace included) or
+// `hall` (audience = the people on floor 1 outside any studio). Floors 2+ outside studios have no channel.
+//
+// No media URL is ever broadcast (M5 Ruling R9): an upload's short-lived read URL is fetched over HTTP after
+// an audience check. The only URL here is the public YouTube thumbnail.
+
+// Client → server: "send me the state of my current channel". Used after a reconnect, when the tab wakes up
+// and when a song ended but no new state arrived within 3 s. Answered with a direct PlaybackState of the
+// sender's current channel.
+// With loft.features.playback off it gets a direct Error COM-400.
+message RequestPlayback {}
+
+// Where a queue item's audio comes from.
+enum PlaybackSource {
+  PLAYBACK_SOURCE_UNSPECIFIED = 0;
+  // A YouTube video; source_ref = the 11-character video id, played in a visible youtube-nocookie embed.
+  PLAYBACK_SOURCE_YOUTUBE = 1;
+  // An uploaded mp3; source_ref = the upload id.
+  PLAYBACK_SOURCE_UPLOAD = 2;
+}
+
+// Lyrics attached to an uploaded mp3 (fetched over HTTP with the media URL, never broadcast).
+enum LyricsKind {
+  LYRICS_KIND_UNSPECIFIED = 0;
+  // No lyrics (always for YouTube items).
+  LYRICS_KIND_NONE = 1;
+  // Plain text.
+  LYRICS_KIND_TEXT = 2;
+  // Timed LRC.
+  LYRICS_KIND_LRC = 3;
+}
+
+// One song in a channel's queue (studio) or playlist (hall).
+message PlaybackItem {
+  // Queue item id (UUID v7).
+  string item_id = 1;
+  PlaybackSource source = 2;
+  // YouTube video id or upload id, by source.
+  string source_ref = 3;
+  // 1..100 code points.
+  string title = 4;
+  // 1 s .. 20 min.
+  uint32 duration_ms = 5;
+  // Public YouTube thumbnail (https://i.ytimg.com/...); empty for uploads (see has_cover). Never a media URL.
+  string thumbnail_url = 6;
+  string added_by_user_id = 7;
+  // The adder's display name when the item was added (a snapshot; renames do not update it).
+  string added_by_name = 8;
+  // Marked for perform (M6). Only uploads with LRC lyrics may be.
+  bool perform = 9;
+  LyricsKind lyrics = 10;
+  // The upload has a cover image (fetched over HTTP); false for YouTube.
+  bool has_cover = 11;
+}
+
+// The song playing now on the server's clock. Listeners play it at position
+//   positionMs = serverNowMs - started_at_server_ms - delay_ms
+// (negative = not started yet), clamped to 0..duration_ms. Reload on a new item_id, never on source_ref (the
+// same song may come twice in a row).
+message NowPlaying {
+  PlaybackItem item = 1;
+  // Server time (epoch ms) at which position 0 starts, before the listener delay.
+  int64 started_at_server_ms = 2;
+  // Listener delay D (ms) fixed for this song when it started.
+  uint32 delay_ms = 3;
+}
+
+// Server → client, direct (envelope seq 0, scope = the channel's room: world_id + studio_id, or world_id +
+// floor_id "1" for the hall). Full channel state, never a delta. Sent to the channel's audience whenever the
+// state changes, right after StudioEntered / a floor-1 Snapshot or FloorChanged, and in reply to
+// RequestPlayback. Client rule: drop a state whose version is <= the last applied version for that channel.
+message PlaybackState {
+  // `studio:<studioId>` or `hall`; empty = the receiver is in no channel (nothing plays).
+  string channel_id = 1;
+  // Strictly increasing per channel, also across server restarts (boot epoch ms × 1000 + counter).
+  int64 version = 2;
+  // Absent = nothing plays (IDLE).
+  NowPlaying now_playing = 3;
+  // Songs after now_playing, in play order (≤ 50).
+  repeated PlaybackItem upcoming = 4;
+  // The channel's listener delay setting (ms, 400..1500 step 50); applies from the next song.
+  uint32 listener_delay_ms = 5;
+}

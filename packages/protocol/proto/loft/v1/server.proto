@@ -3,6 +3,7 @@ syntax = "proto3";
 package loft.v1;
 
 import "loft/v1/common.proto";
+import "loft/v1/playback.proto";
 import "loft/v1/studio.proto";
 import "loft/v1/voice.proto";
 import "loft/v1/world.proto";
@@ -58,6 +59,8 @@ message ServerMessage {
     StudioUpdated studio_updated = 63;
     FloorsChanged floors_changed = 64;
     StudioNotice studio_notice = 65;
+    // M5 playback (90–119, playback.proto). Direct, full state, versioned; always seq 0.
+    PlaybackState playback_state = 90;
   }
 }
 
