@@ -55,3 +55,18 @@ GENERATORS = [Generator("lpbar-props", build)]
 ```
 
 No other file changes. Run `uv run loft-art build` and commit the outputs.
+
+## Props (A4)
+
+`loft_art/props/` draws the LP bar and studio props (one module per family:
+`counter`, `seating`, `shelves`, `lamps`, `tables`, `music`, `decor`, `rugs`);
+`generators/lpbar_props.py` and `generators/studio_props.py` list them in tile
+id order (append only) and write `props/{lpbar,studio}/<name>.png` plus
+`maps/tilesets/{lpbar,studio}.tsj`.
+
+- Floor props stand on the canvas bottom edge (Tiled bottom-left anchor);
+  ceiling pieces (pendants, rail light) hang from the canvas top row.
+- Seats (`seat`, `seatFacing`) never collide: an avatar walks onto them.
+- Rugs carry `underlay: true` (every prop has the bool): draw under avatars.
+- No glow is drawn; lamps are bodies only (`light` map objects add the glow).
+- The studio tileset reuses `props/lpbar/potted-plant.png`.

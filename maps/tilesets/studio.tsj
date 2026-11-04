@@ -1,0 +1,750 @@
+{
+  "columns": 0,
+  "grid": {
+    "height": 1,
+    "orientation": "orthogonal",
+    "width": 1
+  },
+  "margin": 0,
+  "name": "studio",
+  "objectalignment": "bottomleft",
+  "spacing": 0,
+  "tilecount": 15,
+  "tiledversion": "1.11.2",
+  "tileheight": 64,
+  "tiles": [
+    {
+      "id": 0,
+      "image": "../../apps/web/public/assets/art/props/studio/desk-set.png",
+      "imageheight": 64,
+      "imagewidth": 96,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 3
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "desk-set"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "image": "../../apps/web/public/assets/art/props/studio/monitor-speaker.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "monitor-speaker"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "image": "../../apps/web/public/assets/art/props/studio/leather-sofa.png",
+      "imageheight": 64,
+      "imagewidth": 64,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "leather-sofa"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "seatFacing",
+          "type": "string",
+          "value": "down"
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "image": "../../apps/web/public/assets/art/props/studio/rug-large.png",
+      "imageheight": 64,
+      "imagewidth": 96,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 3
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "rug-large"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "image": "../../apps/web/public/assets/art/props/studio/rug-small.png",
+      "imageheight": 32,
+      "imagewidth": 64,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "rug-small"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "image": "../../apps/web/public/assets/art/props/studio/pop-filter-mic.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "pop-filter-mic"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "image": "../../apps/web/public/assets/art/props/studio/headphones.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "headphones"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "image": "../../apps/web/public/assets/art/props/studio/bass-trap.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "bass-trap"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "image": "../../apps/web/public/assets/art/props/studio/bookshelf.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "bookshelf"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "image": "../../apps/web/public/assets/art/props/studio/air-conditioner.png",
+      "imageheight": 32,
+      "imagewidth": 64,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "air-conditioner"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "image": "../../apps/web/public/assets/art/props/studio/rail-light.png",
+      "imageheight": 32,
+      "imagewidth": 128,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 4
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "rail-light"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "image": "../../apps/web/public/assets/art/props/studio/floor-lamp.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "floor-lamp"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "image": "../../apps/web/public/assets/art/props/lpbar/potted-plant.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "potted-plant"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "image": "../../apps/web/public/assets/art/props/studio/desk-chair.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "desk-chair"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "seatFacing",
+          "type": "string",
+          "value": "up"
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "image": "../../apps/web/public/assets/art/props/studio/mood-lamp.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "mood-lamp"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    }
+  ],
+  "tilewidth": 128,
+  "type": "tileset",
+  "version": "1.10"
+}

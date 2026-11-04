@@ -1,0 +1,281 @@
+"""A4: LP bar and studio prop tilesets (image-collection ``.tsj`` + PNGs)."""
+
+import io
+import json
+import posixpath
+import subprocess
+import sys
+
+import pytest
+from PIL import Image
+
+from loft_art import palette
+from loft_art.build import check
+from loft_art.cli import find_repo_root
+from loft_art.generators import lpbar_props, studio_props
+from loft_art.registry import collect
+
+ART = "apps/web/public/assets/art"
+SETS = {
+    "lpbar": (lpbar_props, "maps/tilesets/lpbar.tsj", f"{ART}/props/lpbar"),
+    "studio": (studio_props, "maps/tilesets/studio.tsj", f"{ART}/props/studio"),
+}
+CONTRACT = {
+    "name": "string",
+    "kind": "string",
+    "collides": "bool",
+    "footprintW": "int",
+    "footprintH": "int",
+    "wallMounted": "bool",
+    "seat": "bool",
+    "underlay": "bool",
+}
+
+# What the hall/corridor/studio mockups and design §4.2 need (R8).
+REQUIRED = {
+    "lpbar": {
+        "bar-counter",
+        "bar-counter-end-left",
+        "bar-counter-end-right",
+        "bar-counter-corner-left",
+        "bar-counter-leg-left",
+        "bar-counter-leg-end-left",
+        "bar-counter-order-sign",
+        "bar-stool",
+        "back-shelf",
+        "pendant-flower",
+        "pendant-dome",
+        "turntable",
+        "lp-shelf",
+        "booth-sofa",
+        "coffee-table",
+        "cafe-table",
+        "cafe-chair-facing-right",
+        "cafe-chair-facing-left",
+        "pig",
+        "record-crate",
+        "coffee-machine",
+        "potted-plant",
+        "corridor-bench",
+        "wire-basket",
+    },
+    "studio": {
+        "desk-set",
+        "monitor-speaker",
+        "leather-sofa",
+        "rug-large",
+        "rug-small",
+        "pop-filter-mic",
+        "headphones",
+        "bass-trap",
+        "bookshelf",
+        "air-conditioner",
+        "rail-light",
+        "floor-lamp",
+        "potted-plant",
+        "desk-chair",
+        "mood-lamp",
+    },
+}
+SEATS = {
+    "bar-stool": "up",
+    "booth-sofa": "down",
+    "cafe-chair-facing-right": "right",
+    "cafe-chair-facing-left": "left",
+    "corridor-bench": "down",
+    "leather-sofa": "down",
+    "desk-chair": "up",
+}
+UNDERLAYS = {"rug-large", "rug-small"}
+
+
+@pytest.fixture(scope="module")
+def outputs():
+    return {key: collect(mod.GENERATORS) for key, (mod, _, _) in SETS.items()}
+
+
+def tileset(outputs, key):
+    _, tsj, _ = SETS[key]
+    return json.loads(outputs[key][tsj])
+
+
+def props(tile):
+    return {p["name"]: (p["type"], p["value"]) for p in tile["properties"]}
+
+
+def values(tile):
+    return {k: v for k, (_, v) in props(tile).items()}
+
+
+def all_tiles(outputs):
+    for key in SETS:
+        for tile in tileset(outputs, key)["tiles"]:
+            yield key, tile
+
+
+def image_for(outputs, key, tile):
+    """Resolve the tile image relative to the .tsj and load it from the build
+    outputs (any generator may produce a shared image)."""
+    _, tsj, _ = SETS[key]
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(tsj), tile["image"]))
+    produced = {p: b for out in outputs.values() for p, b in out.items()}
+    assert path in produced, f"{key}:{tile['image']} does not resolve to a built PNG"
+    return Image.open(io.BytesIO(produced[path]))
+
+
+def test_each_generator_writes_only_its_lane(outputs):
+    for key, (_, tsj, img_dir) in SETS.items():
+        for path in outputs[key]:
+            assert path == tsj or (path.startswith(img_dir + "/") and path.endswith(".png"))
+
+
+@pytest.mark.parametrize("key", sorted(SETS))
+def test_tileset_is_a_tiled_image_collection(outputs, key):
+    ts = tileset(outputs, key)
+    assert ts["type"] == "tileset"
+    assert ts["name"] == key
+    assert ts["columns"] == 0
+    assert ts["objectalignment"] == "bottomleft"
+    assert ts["tilecount"] == len(ts["tiles"])
+    assert [t["id"] for t in ts["tiles"]] == list(range(len(ts["tiles"])))
+    assert ts["tilewidth"] == max(t["imagewidth"] for t in ts["tiles"])
+    assert ts["tileheight"] == max(t["imageheight"] for t in ts["tiles"])
+
+
+@pytest.mark.parametrize("key", sorted(SETS))
+def test_catalogue_covers_the_mockups(outputs, key):
+    names = [values(t)["name"] for t in tileset(outputs, key)["tiles"]]
+    assert len(names) == len(set(names)), "tile names must be unique"
+    assert REQUIRED[key] <= set(names), sorted(REQUIRED[key] - set(names))
+
+
+def test_contract_properties_have_the_right_types(outputs):
+    for key, tile in all_tiles(outputs):
+        p = props(tile)
+        for name, typ in CONTRACT.items():
+            assert p.get(name, (None,))[0] == typ, (key, tile["id"], name)
+        v = values(tile)
+        assert v["kind"] in ("prop", "wall-decor")
+        assert v["name"]
+        if v["seat"]:
+            assert p["seatFacing"][0] == "string"
+            assert v["seatFacing"] in ("up", "down", "left", "right")
+        else:
+            assert "seatFacing" not in v
+
+
+def test_seats_and_facings(outputs):
+    seats = {}
+    for _, tile in all_tiles(outputs):
+        v = values(tile)
+        if v["seat"]:
+            seats[v["name"]] = v["seatFacing"]
+            assert not v["collides"], f"{v['name']}: a seat is walked onto, so it must not collide"
+    assert seats == SEATS
+
+
+def test_rugs_are_walkable_underlays(outputs):
+    for _, tile in all_tiles(outputs):
+        v = values(tile)
+        assert v["underlay"] == (v["name"] in UNDERLAYS)
+        if v["underlay"]:
+            assert not v["collides"] and not v["wallMounted"] and not v["seat"]
+
+
+def test_wall_mounted_pieces_do_not_collide(outputs):
+    for _, tile in all_tiles(outputs):
+        v = values(tile)
+        if v["kind"] == "wall-decor":
+            assert v["wallMounted"]
+        if v["wallMounted"]:
+            assert not v["collides"], v["name"]
+
+
+def test_images_match_the_tileset_and_the_grid(outputs):
+    for key, tile in all_tiles(outputs):
+        im = image_for(outputs, key, tile)
+        assert im.mode == "RGBA"
+        assert im.size == (tile["imagewidth"], tile["imageheight"])
+        assert im.width % 32 == 0 and im.height % 32 == 0
+
+
+def test_images_are_palette_compliant_and_opaque_or_clear(outputs):
+    for key, tile in all_tiles(outputs):
+        im = image_for(outputs, key, tile)
+        palette.check_image(im)  # raises on off-palette or partial alpha
+        assert any(px[3] for px in palette.pixels(im)), f"{key}:{tile['id']} is empty"
+
+
+def test_footprint_fits_and_is_drawn(outputs):
+    for key, tile in all_tiles(outputs):
+        v = values(tile)
+        im = image_for(outputs, key, tile)
+        fx = v.get("footprintX", 0)
+        cols, rows = im.width // 32, im.height // 32
+        assert v["footprintW"] >= 1 and fx + v["footprintW"] <= cols, v["name"]
+        assert 1 <= v["footprintH"] <= rows, v["name"]
+        if v["collides"]:
+            # the collision footprint (bottom rows) covers something drawn
+            x0, x1 = fx * 32, (fx + v["footprintW"]) * 32
+            y0 = im.height - v["footprintH"] * 32
+            alpha = im.getchannel("A")
+            assert alpha.crop((x0, y0, x1, im.height)).getbbox(), v["name"]
+
+
+def test_free_standing_props_stand_on_the_bottom_edge(outputs):
+    """Bottom-left anchored objects: a floor prop's drawing reaches the last
+    row or two, so its feet sit where Tiled places the object."""
+    for key, tile in all_tiles(outputs):
+        v = values(tile)
+        if v["wallMounted"] or v["underlay"]:
+            continue
+        im = image_for(outputs, key, tile)
+        bbox = im.getchannel("A").getbbox()
+        assert bbox[3] >= im.height - 1, f"{key}:{v['name']} floats {im.height - bbox[3]} px"
+
+
+def test_sprites_are_outlined(outputs):
+    """Every non-rug sprite carries the generated OUTLINE color."""
+    outline = palette.rgba("OUTLINE")
+    for key, tile in all_tiles(outputs):
+        if values(tile)["underlay"]:
+            continue
+        im = image_for(outputs, key, tile)
+        assert outline in set(palette.pixels(im)), f"{key}:{values(tile)['name']}"
+
+
+def test_tile_ids_are_append_only_prefix(outputs):
+    """The ordered constant list in code is the source of tile ids."""
+    for key, (mod, _, _) in SETS.items():
+        names = [values(t)["name"] for t in tileset(outputs, key)["tiles"]]
+        assert names == [t.name for t in mod.TILES]
+
+
+def test_build_is_deterministic_across_processes():
+    code = (
+        "import hashlib,sys\n"
+        "from loft_art.generators import lpbar_props, studio_props\n"
+        "from loft_art.registry import collect\n"
+        "out = collect(lpbar_props.GENERATORS + studio_props.GENERATORS)\n"
+        "h = hashlib.sha256()\n"
+        "[h.update(p.encode() + b) for p, b in out.items()]\n"
+        "print(h.hexdigest())\n"
+    )
+    digests = {
+        subprocess.run(
+            [sys.executable, "-c", code],
+            env={"PYTHONHASHSEED": seed, "PATH": ""},
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        for seed in ("1", "2")
+    }
+    assert len(digests) == 1
+
+
+def test_committed_outputs_are_up_to_date(outputs):
+    root = find_repo_root()
+    merged = {p: b for out in outputs.values() for p, b in out.items()}
+    report = check(root, merged)
+    assert not (report.missing or report.different or report.renumbered), report
