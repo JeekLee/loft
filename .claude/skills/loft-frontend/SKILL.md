@@ -13,10 +13,11 @@ description: Use when writing or reviewing code under apps/web
 - 패키지 루트: `apps/web` (패키지 이름 `@loft/web`). React 19 + Vite SPA(SSR 없음), TypeScript strict(`noUncheckedIndexedAccess`).
 - 명령 (루트에서, `corepack pnpm` 으로 pnpm 10 사용):
   - `pnpm --filter @loft/web dev` — 개발 서버 `http://localhost:5173`, `/api/`·`/oauth2/`·`/login/oauth2/`·`/ws` 는 `http://localhost:8080` 으로 프록시(`changeOrigin` 없음: 서버가 브라우저의 Host `localhost:5173` 를 봐야 OAuth `redirect_uri`·리다이렉트·세션 쿠키가 맞는다)
+  - 서버 없이: `VITE_LOFT_MOCKS=true corepack pnpm --filter @loft/web dev` — MSW 가 브라우저에서 identity REST(온보딩된 viewer)와 `/ws`(목 월드: 걸어 다니고 말하고 이모지 보내는 사람 몇 명, 엘리베이터로 2층)를 대신한다(`src/app/dev-mocks.ts`, 목 월드 `src/shared/api/mocks/world.ts`). 서비스 워커 스크립트는 개발 서버만 내준다(`public/` 에 두지 않음), 빌드에서는 `__LOFT_DEV_MOCKS__` 가 `false` 로 바뀌어 목 청크가 빠진다.
   - `pnpm --filter @loft/web lint` (`eslint .`), `typecheck` (`tsc -b`), `test` (`vitest run`), `build`
   - `pnpm --filter @loft/web e2e` (`playwright test`, 서버 없음: `page.route` 로 `/api/me` 등을 스텁. `e2e/live/**` 는 제외)
   - 루트 `corepack pnpm e2e:live` — 라이브 e2e(`apps/web/e2e/live`, `playwright.live.config.ts`). `infra/scripts/e2e-live.sh` 가 임시 PostgreSQL 과 서버 jar(`e2e` 프로필)를 띄우고 Vite 를 빈 포트에 올린다(Vite 프록시 대상은 `LOFT_DEV_BACKEND_URL`). 로그인은 `e2e/live/dev-login.ts` 의 `devLogin(page, email)`(`POST /api/dev/login` + CSRF). 시나리오 선정: 로그인·온보딩·연결·이름 변경·로그아웃·탈퇴처럼 서버와 브라우저가 함께 있어야 의미 있는 흐름만 라이브로, 화면 분기·문구는 MSW 단위 테스트와 hermetic e2e 로.
-- 주요 경로: `src/app/`(진입, providers, styles), `src/pages/home/`, `src/shared/config/client-env.ts`, `src/shared/ui/tokens/`, `src/shared/lib/i18n/{index.ts,ko.json}`, `src/shared/lib/telemetry/`, `src/shared/api/realtime/`, `test/lint-boundaries.test.ts`, `e2e/`.
+- 주요 경로: `src/app/`(진입, providers, styles), `src/entities/world/`(월드 store·seq·스냅샷, `createWorld`/`bindWorldSession`/`useWorld`/`useWorldState`), `src/shared/ui/modal/`(접근 가능한 모달: 나머지 `body` 자식 `inert`, 포커스 가둠·복귀, Esc), `src/shared/ui/tokens/layout.ts`(반응형 셸: 900px 미만은 패널이 서랍), `src/pages/home/`, `src/shared/config/client-env.ts`, `src/shared/ui/tokens/`, `src/shared/lib/i18n/{index.ts,ko.json}`, `src/shared/lib/telemetry/`, `src/shared/api/realtime/`, `test/lint-boundaries.test.ts`, `e2e/`.
 - 프로토콜 타입은 `@loft/protocol`(`packages/protocol`)에서 가져온다. 손으로 복제하지 않는다.
 
 ## 구조
@@ -56,7 +57,7 @@ description: Use when writing or reviewing code under apps/web
 ## Phaser
 
 - `phaser` 는 맵 위젯(`src/widgets/world-map/**`) 안에서만 import(lint `no-restricted-imports`). React 와는 Zustand store 와 이벤트로만 통신한다.
-- 위치처럼 자주 바뀌는 상태는 React 렌더를 거치지 않고 Zustand `subscribe` 로 Phaser 에 직접 반영. `[pfplay-web TD-013]`
+- 위치처럼 자주 바뀌는 상태는 React 렌더를 거치지 않고 Zustand `subscribe` 로 Phaser 에 직접 반영. `[pfplay-web TD-013]` 월드 store 는 `people`(이름·태그·외형·좌석)과 `positions`(20Hz)를 나눠 두므로, React 는 `positions` 를 고르지 않는다(맵은 `useWorld().store.subscribe`). 이동은 `world.sendMove` 가 `input_seq` 를 붙이고, 교정 장벽은 `state.input.barrier`(장벽 이하 입력은 다시 보내지 않음).
 - 무드등·조명은 엔진 빛 레이어(반투명 원형 그라디언트)로 얹는다(§9, `loft-art`).
 
 ## 플레이어

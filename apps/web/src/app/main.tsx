@@ -9,6 +9,9 @@ if (!container) {
   throw new Error("Missing #root element");
 }
 
+// Dev without the server only; `__LOFT_DEV_MOCKS__` is a literal `false` in a build, so the mocks are dropped.
+if (__LOFT_DEV_MOCKS__) await import("./dev-mocks").then((mocks) => mocks.startDevMocks());
+
 createRoot(container).render(
   <StrictMode>
     <App />
