@@ -1,6 +1,7 @@
 package com.jeeklee.loft.world.application.port;
 
 import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.Optional;
 import java.util.Set;
@@ -19,6 +20,9 @@ public interface AudienceDirectory {
 
     /** Everyone in {@code space}, disconnect grace included. */
     Set<ParticipantId> members(AudienceSpace space);
+
+    /** The floor the hall is ({@code Scope.floor_id} of hall music): the hall map's id, the one source of it. */
+    FloorId hallFloor();
 
     /** The live connections of the people in {@code space} (someone in the grace has none). */
     Set<ConnectionId> connections(AudienceSpace space);

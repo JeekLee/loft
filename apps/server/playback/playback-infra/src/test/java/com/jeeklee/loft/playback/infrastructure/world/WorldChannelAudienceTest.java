@@ -21,7 +21,7 @@ class WorldChannelAudienceTest {
 
     private static final String LUNA = "0190a000-0000-7000-8000-0000000000aa";
     private static final String SOL = "0190a000-0000-7000-8000-0000000000bb";
-    private static final AudienceSpace HALL = new AudienceSpace.Hall(new FloorId("1"));
+    private static final AudienceSpace HALL = AudienceSpace.HALL;
     private static final AudienceSpace PUBLIC_1 = new AudienceSpace.Room(new RoomId("public-1"));
 
     private final Map<ParticipantId, AudienceSpace> spaces = new HashMap<>();
@@ -37,6 +37,11 @@ class WorldChannelAudienceTest {
                     .filter(e -> e.getValue().equals(space))
                     .map(Map.Entry::getKey)
                     .collect(Collectors.toSet());
+        }
+
+        @Override
+        public FloorId hallFloor() {
+            return new FloorId("1");
         }
 
         @Override

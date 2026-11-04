@@ -6,7 +6,6 @@ import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.world.application.port.AudienceDirectory;
 import com.jeeklee.loft.world.application.port.AudienceSpace;
 import com.jeeklee.loft.world.application.port.RoomId;
-import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import org.springframework.stereotype.Component;
 
@@ -17,9 +16,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class WorldChannelAudience implements ChannelAudience {
-
-    /** The hall is floor 1 (plan "모델 결정"). */
-    static final FloorId HALL_FLOOR = new FloorId("1");
 
     private final AudienceDirectory directory;
 
@@ -44,7 +40,7 @@ public class WorldChannelAudience implements ChannelAudience {
     public static AudienceSpace spaceOf(ChannelId channel) {
         return channel.studioId()
                 .<AudienceSpace>map(studio -> new AudienceSpace.Room(new RoomId(studio)))
-                .orElse(new AudienceSpace.Hall(HALL_FLOOR));
+                .orElse(AudienceSpace.HALL);
     }
 
     /** The channel of a world space. */

@@ -8,7 +8,6 @@ import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.world.application.port.AudienceSpace;
 import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
-import com.jeeklee.loft.world.domain.model.FloorId;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -24,16 +23,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class PlaybackPushes implements PlaybackPublisher {
 
-    /** The hall is floor 1 (plan "모델 결정"). */
-    static final FloorId HALL_FLOOR = new FloorId("1");
-
     private final WorldRuntime world;
     private final PlaybackMessages messages;
     private final boolean enabled;
 
     public PlaybackPushes(WorldRuntime world, FeatureProperties features) {
         this.world = world;
-        this.messages = new PlaybackMessages(world.worldId());
+        this.messages = new PlaybackMessages(
+                world.worldId(), world.audience().hallFloor().value());
         this.enabled = features.playback();
     }
 
@@ -63,7 +60,7 @@ public class PlaybackPushes implements PlaybackPublisher {
     static AudienceSpace spaceOf(ChannelId channel) {
         return channel.studioId()
                 .<AudienceSpace>map(studio -> new AudienceSpace.Room(new RoomId(studio)))
-                .orElse(new AudienceSpace.Hall(HALL_FLOOR));
+                .orElse(AudienceSpace.HALL);
     }
 
     static ChannelId channelOf(AudienceSpace space) {

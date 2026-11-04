@@ -102,10 +102,13 @@ class PlaybackRealtimeIT {
                 world.tell(new WorldCommand.Leave(new ParticipantId(client.selfId)));
             }
         }
-        await().atMost(Duration.ofSeconds(10))
-                .until(() -> world.audience()
-                        .spaceOf(new ParticipantId(clients.get(0).selfId))
-                        .isEmpty());
+        for (StudioTestClient client : clients) {
+            if (client.selfId != null) {
+                ParticipantId id = new ParticipantId(client.selfId);
+                await().atMost(Duration.ofSeconds(10))
+                        .until(() -> world.audience().spaceOf(id).isEmpty());
+            }
+        }
         await().atMost(Duration.ofSeconds(10))
                 .until(() -> engine.stateOf(PUBLIC_1).nowPlaying() == null
                         && engine.stateOf(ChannelId.HALL).nowPlaying() == null);

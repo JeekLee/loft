@@ -1,0 +1,148 @@
+package com.jeeklee.loft.api.realtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.playback.application.service.PlaybackEngine;
+import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.protocol.v1.ClientMessage;
+import com.jeeklee.loft.protocol.v1.PlaybackState;
+import com.jeeklee.loft.protocol.v1.RequestPlayback;
+import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.world.application.port.AudienceDirectory;
+import com.jeeklee.loft.world.application.port.AudienceSpace;
+import com.jeeklee.loft.world.domain.model.ConnectionId;
+import com.jeeklee.loft.world.domain.model.FloorId;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.socket.BinaryMessage;
+import org.springframework.web.socket.WebSocketSession;
+
+/** Review P6 M1/M2, Ruling R37: RequestPlayback spends the inbound budget, and a failed read answers EMPTY. */
+class PlaybackRequestsTest {
+
+    private static final String LUNA = "0190a000-0000-7000-8000-0000000000aa";
+
+    private final List<ServerMessage> sent = new CopyOnWriteArrayList<>();
+    private final WorldOutbound outbound = new WorldOutbound(
+            new WorldMessages("loft"),
+            (socket, message) -> sent.add(message),
+            Runnable::run,
+            10,
+            20,
+            new WorldOutbound.Listener() {
+                @Override
+                public void resync(ParticipantId user, ConnectionId connection) {}
+
+                @Override
+                public void overflow(WebSocketSession socket) {}
+            });
+    private final PlaybackEngine engine = mock(PlaybackEngine.class);
+    private PlaybackRequests requests;
+
+    @AfterEach
+    void stop() {
+        if (requests != null) {
+            requests.destroy();
+        }
+    }
+
+    @Test
+    void aStateThatCannotBeReadIsAnsweredWithTheEmptyStateNotSilence() {
+        WebSocketSession socket = socket();
+        requests = requests(Optional.of(AudienceSpace.HALL));
+        outbound.open(socket, new ParticipantId(LUNA));
+        when(engine.stateOf(ChannelId.HALL)).thenThrow(new IllegalStateException("database down"));
+
+        requests.request(socket);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> !sent.isEmpty());
+        assertThat(sent).hasSize(1);
+        assertThat(sent.get(0).getPlaybackState()).isEqualTo(PlaybackState.getDefaultInstance());
+        assertThat(sent.get(0).getSeq()).isZero();
+    }
+
+    @Test
+    void aRequestPlaybackOverTheSocketsInboundBudgetIsDroppedBeforeItIsServed() throws Exception {
+        WorldGateway gateway = mock(WorldGateway.class);
+        when(gateway.admit(any())).thenReturn(true, false);
+        @SuppressWarnings("unchecked")
+        Consumer<WebSocketSession> playback = mock(Consumer.class);
+        RealtimeWebSocketHandler handler = new RealtimeWebSocketHandler(
+                Clock.systemUTC(),
+                RealtimeTestConnections.inline(),
+                mock(RealtimeLoginCheck.class),
+                gateway,
+                false,
+                playback);
+        WebSocketSession socket = socket();
+        BinaryMessage frame = new BinaryMessage(ClientMessage.newBuilder()
+                .setRequestPlayback(RequestPlayback.getDefaultInstance())
+                .build()
+                .toByteArray());
+
+        handler.handleMessage(socket, frame); // within the budget
+        handler.handleMessage(socket, frame); // over it: dropped undecoded
+
+        verify(gateway, times(2)).admit(socket);
+        verify(playback, times(1)).accept(socket);
+        verify(gateway, never()).handle(any(), any());
+    }
+
+    private PlaybackRequests requests(Optional<AudienceSpace> space) {
+        WorldRuntime world = mock(WorldRuntime.class);
+        when(world.outbound()).thenReturn(outbound);
+        when(world.audience()).thenReturn(new AudienceDirectory() {
+            @Override
+            public Optional<AudienceSpace> spaceOf(ParticipantId participant) {
+                return space;
+            }
+
+            @Override
+            public Set<ParticipantId> members(AudienceSpace s) {
+                return Set.of();
+            }
+
+            @Override
+            public FloorId hallFloor() {
+                return new FloorId("1");
+            }
+
+            @Override
+            public Set<ConnectionId> connections(AudienceSpace s) {
+                return Set.of();
+            }
+        });
+        PlaybackPushes pushes = mock(PlaybackPushes.class);
+        when(pushes.messages()).thenReturn(new PlaybackMessages("loft", "1"));
+        when(pushes.enabled()).thenReturn(true);
+        return new PlaybackRequests(world, engine, pushes);
+    }
+
+    private static WebSocketSession socket() {
+        WebSocketSession socket = mock(WebSocketSession.class);
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put(RealtimeSessionAttributes.USER_ID, new UserId(LUNA));
+        when(socket.getId()).thenReturn("s1");
+        when(socket.getAttributes()).thenReturn(attributes);
+        when(socket.isOpen()).thenReturn(true);
+        return socket;
+    }
+}
