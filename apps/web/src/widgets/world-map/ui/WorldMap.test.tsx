@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createWorld, WorldProvider } from "@/entities/world";
 import { worldMessages as m } from "@/shared/api/mocks";
-import { t } from "@/shared/lib/i18n";
+import { i18n, t } from "@/shared/lib/i18n";
 
 import type { MapEngineOptions } from "./engine";
 import { WorldMap } from "./WorldMap";
@@ -17,7 +17,15 @@ function renderMap() {
   const world = createWorld({ now: () => 0, schedule: () => () => {} });
   world.connected(() => {});
   world.receive(m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] }));
-  const engine = { interact: vi.fn(), retry: vi.fn(), stats: vi.fn(), inspect: vi.fn(), toClient: vi.fn(), destroy: vi.fn() };
+  const engine = {
+    interact: vi.fn(),
+    retry: vi.fn(),
+    stats: vi.fn(),
+    inspect: vi.fn(),
+    toClient: vi.fn(),
+    setOpenPrompt: vi.fn(),
+    destroy: vi.fn(),
+  };
   let options: MapEngineOptions | null = null;
   const loadEngine = vi.fn(async () => ({
     startMapEngine: (o: MapEngineOptions) => {
@@ -95,10 +103,34 @@ describe("WorldMap", () => {
     }
   });
 
-  it("destroys the engine when unmounted", async () => {
+  it("destroys the engine when unmounted and drops the e2e hooks that point at it (review W9 M4)", async () => {
     const { engine, view } = renderMap();
     await act(async () => {});
+    const hooks = () => (window as { __LOFT_E2E__?: Record<string, unknown> }).__LOFT_E2E__ ?? {};
+    expect(typeof hooks().mapView).toBe("function");
     view.unmount();
     expect(engine.destroy).toHaveBeenCalledTimes(1);
+    expect(hooks().mapStats).toBeUndefined();
+    expect(hooks().mapView).toBeUndefined();
+    expect(hooks().mapToClient).toBeUndefined();
+  });
+
+  it("a language change re-labels the open prompt without restarting the engine (review W9 M5)", async () => {
+    const { engine, loadEngine } = renderMap();
+    await act(async () => {});
+    try {
+      i18n.addResource("en", "translation", "world.map.openPrompt", "E or tap to open");
+      await act(async () => {
+        await i18n.changeLanguage("en");
+      });
+      expect(loadEngine).toHaveBeenCalledTimes(1);
+      expect(engine.destroy).not.toHaveBeenCalled();
+      expect(engine.setOpenPrompt).toHaveBeenLastCalledWith("E or tap to open");
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage("ko");
+      });
+      i18n.removeResourceBundle("en", "translation");
+    }
   });
 });

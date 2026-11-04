@@ -43,6 +43,8 @@ export type MapEngine = {
   stats(): MapStats;
   /** What the scene draws right now (e2e: `window.__LOFT_E2E__.mapView()`). */
   inspect(): MapView;
+  /** Changes the "E or tap to open" prompt text (language change) without restarting the game. */
+  setOpenPrompt(text: string): void;
   /** A map pixel → page (client) coordinates, for e2e clicks; null before the floor is drawn. */
   toClient(point: { x: number; y: number }): { x: number; y: number } | null;
   destroy(): void;
@@ -468,6 +470,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     };
   }
 
+  setOpenPrompt(text: string) {
+    this.prompt?.setText(text);
+  }
+
   toClient(point: { x: number; y: number }) {
     if (!this.map) return null;
     const camera = this.cameras.main;
@@ -519,6 +525,7 @@ export function startMapEngine(options: MapEngineOptions): MapEngine {
     stats: () => scene.stats(),
     inspect: () => scene.inspect(),
     toClient: (point) => scene.toClient(point),
+    setOpenPrompt: (text) => scene.setOpenPrompt(text),
     destroy: () => {
       scene.dispose();
       game.destroy(true);

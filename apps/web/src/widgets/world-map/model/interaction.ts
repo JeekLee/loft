@@ -84,24 +84,25 @@ const sameTarget = (a: InteractionTarget, b: InteractionTarget) =>
   (a.kind !== "door" || a.target === (b as { target: string }).target);
 
 /**
- * Where the small "E 또는 탭으로 열기" prompt sits for an interaction (user decision: doors and the elevator open only
- * on E, a click/tap on them or the hint button, never by walking onto them): the top centre of that door, or of
- * the elevator's door (else its area) nearest the feet. Null for seats and standing up.
+ * Where the small "E 또는 탭으로 열기" prompt sits (user decision: doors and the elevator open only on E, a click/tap
+ * on them or the hint button, never by walking onto them): over the nearest door or elevator in reach, whatever E
+ * would pick (a nearer seat must not hide it, review W9 M6) — the top centre of that door, or of the elevator's
+ * door (else its area) nearest the feet. Null when none is in reach or while seated.
  */
-export function promptAnchor(map: MapModel, feet: Point, interaction: Interaction | null): Point | null {
-  if (interaction === null) return null;
+export function promptAnchor(map: MapModel, feet: Point, ctx: InteractionContext): Point | null {
+  if (ctx.seatedOn !== null) return null;
+  const target = inReach(map, feet, ctx)
+    .filter((f) => f.target.kind === "door" || f.target.kind === "elevator")
+    .sort((a, b) => a.distance - b.distance)[0]?.target;
+  if (!target) return null;
   const topCentre = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y });
   const nearest = (rects: Rect[]) =>
     rects.reduce<Rect | null>((best, r) => (best === null || distanceToRect(r, feet) < distanceToRect(best, feet) ? r : best), null);
-  if (interaction.kind === "door") {
-    const door = nearest(map.doors.filter((d) => d.target === interaction.target).map((d) => d.rect));
-    return door ? topCentre(door) : null;
-  }
-  if (interaction.kind === "elevator") {
-    const rect = nearest(map.doors.filter((d) => d.target === "elevator").map((d) => d.rect)) ?? nearest(map.elevators);
-    return rect ? topCentre(rect) : null;
-  }
-  return null;
+  const rect =
+    target.kind === "door"
+      ? nearest(map.doors.filter((d) => d.target === target.target).map((d) => d.rect))
+      : (nearest(map.doors.filter((d) => d.target === "elevator").map((d) => d.rect)) ?? nearest(map.elevators));
+  return rect ? topCentre(rect) : null;
 }
 
 /** What E (or a tap on the hint) does right now: stand up when seated, else the nearest target in reach. */
