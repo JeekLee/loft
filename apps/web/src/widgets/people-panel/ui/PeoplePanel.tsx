@@ -1,13 +1,18 @@
 import { useId, useMemo, useState } from "react";
 
 import { useWorldState, type WorldPerson } from "@/entities/world";
+import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
+
+import { PersonMenu } from "./PersonMenu";
+import { BlockedBadge, PersonMic } from "./PersonVoice";
 
 /**
  * Right panel outside a studio (spec §8 B안, user decisions): only the 사람 tab — no chat tab, no chat
  * history (speech bubbles only). People on the same floor by name only; the `#tag` shows on hover,
  * keyboard focus or a tap (nothing essential is hover-only). Selects `people`, never `positions`, so
- * movement doesn't re-render it.
+ * movement doesn't re-render it. With voice on (M3 V7, `VITE_FEATURE_VOICE`) each row also shows the mic
+ * (꺼짐 / 켜짐 / 말하는 중), "차단됨" for someone I block, and — except on my own row — the `⋯` menu.
  */
 export function PeoplePanel() {
   const { t } = useTranslation();
@@ -59,6 +64,9 @@ export function PeoplePanel() {
   );
 }
 
+/** Read once: a build-time flag (tests mock the module). */
+const voiceUi = features.voice;
+
 function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
   const { t } = useTranslation();
   const [hovered, setHovered] = useState(false);
@@ -66,7 +74,7 @@ function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
   const [pinned, setPinned] = useState(false);
   const showTag = hovered || focused || pinned;
 
-  return (
+  const nameButton = (
     <button
       type="button"
       aria-pressed={pinned}
@@ -75,13 +83,29 @@ function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
       onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left transition-colors hover:bg-surface-raised aria-pressed:bg-surface-raised"
+      className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg px-3 text-left transition-colors hover:bg-surface-raised aria-pressed:bg-surface-raised"
     >
       <span className="flex min-w-0 items-baseline font-tag text-tag">
-        <span className="truncate text-text">{person.name}</span>
+        <span data-person-name className="truncate text-text">
+          {person.name}
+        </span>
         {showTag ? <span className="text-primary">{`#${person.tag}`}</span> : null}
       </span>
       {self ? <span className="ml-auto shrink-0 text-xs text-text-muted">{t("world.people.self")}</span> : null}
     </button>
+  );
+
+  if (!voiceUi) return nameButton;
+  return (
+    <div className="flex items-center gap-1">
+      <PersonMic userId={person.userId} />
+      <div className="min-w-0 flex-1">{nameButton}</div>
+      {self ? null : (
+        <>
+          <BlockedBadge userId={person.userId} />
+          <PersonMenu person={person} />
+        </>
+      )}
+    </div>
   );
 }

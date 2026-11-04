@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { Facing } from "@loft/protocol";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { blocksQueryKey } from "@/entities/block";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
@@ -29,17 +31,24 @@ function setup() {
     }),
   );
   let renders = 0;
+  // Voice is on in tests (.env.test): the rows read the block list (empty here, never fetched).
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  queryClient.setQueryData(blocksQueryKey, []);
   render(
-    <WorldProvider world={world}>
-      <Profiler id="people" onRender={() => (renders += 1)}>
-        <PeoplePanel />
-      </Profiler>
-    </WorldProvider>,
+    <QueryClientProvider client={queryClient}>
+      <WorldProvider world={world}>
+        <Profiler id="people" onRender={() => (renders += 1)}>
+          <PeoplePanel />
+        </Profiler>
+      </WorldProvider>
+    </QueryClientProvider>,
   );
   return { world, renders: () => renders };
 }
 
-const person = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
+/** The name button (not the `⋯` menu button, whose name also starts with the name). */
+const person = (name: string) =>
+  screen.getByRole("button", { name: new RegExp(`^${name}(#\\d{4})?(${t("world.people.self")})?$`) });
 
 describe("PeoplePanel", () => {
   it("has only the 사람 tab outside a studio, with the floor's head count", () => {
@@ -85,7 +94,7 @@ describe("PeoplePanel", () => {
     act(() => world.receive(m.joined({ seq: 2 }, { userId: "u4", displayName: "다온", tag: "3333" })));
     expect(person("다온")).toBeTruthy();
     act(() => world.receive(m.left({ seq: 3 }, "u2")));
-    expect(screen.queryByRole("button", { name: /^솔/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^솔$/ })).toBeNull();
     act(() => world.receive(m.updated({ seq: 4 }, "u3", "가람이", "2222")));
     expect(person("가람이")).toBeTruthy();
   });

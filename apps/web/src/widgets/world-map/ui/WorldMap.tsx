@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { useVoice } from "@/entities/voice";
 import { useWorld, useWorldState } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
 import { clientEnv } from "@/shared/config/client-env";
@@ -45,6 +46,8 @@ const loadPhaserEngine = (): Promise<EngineModule> => import("./engine");
 export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModule> } = {}) {
   const { t } = useTranslation();
   const world = useWorld();
+  /** M3 V7: the engine draws speaking rings from this store by subscription (null with voice off). */
+  const voiceStore = useVoice()?.store ?? null;
   const floor = useWorldState((s) => s.floor);
   const studio = useWorldState((s) => s.studio);
   /** Rule 11: M4 studios stay dark (M2 "준비 중" doors) unless the flag is on. Fixed for the page's life. */
@@ -78,6 +81,7 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
           onHint: setHint,
           onStatus: setStatus,
           openPrompt: openPromptRef.current,
+          voice: voiceStore,
         });
         engine.current = started;
         // Read-only views for the dev server's e2e and frame measurements only (review W9 M4): not in builds.
@@ -108,7 +112,7 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
         for (const hook of ["mapStats", "mapView", "mapToClient"]) delete w.__LOFT_E2E__[hook];
       }
     };
-  }, [world, loadEngine, attempt, studios]);
+  }, [world, loadEngine, attempt, studios, voiceStore]);
 
   useEffect(() => {
     engine.current?.setOpenPrompt(openPrompt);
