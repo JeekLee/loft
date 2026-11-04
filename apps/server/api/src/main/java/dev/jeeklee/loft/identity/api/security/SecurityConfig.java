@@ -3,6 +3,7 @@ package dev.jeeklee.loft.identity.api.security;
 import dev.jeeklee.loft.identity.application.repository.UserRepository;
 import dev.jeeklee.loft.identity.application.service.GoogleLoginService;
 import java.time.Duration;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -18,7 +19,9 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 
@@ -29,8 +32,8 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
  *   <li>Public: {@code /actuator/health/**}, the OAuth2 endpoints {@code /oauth2/**}, {@code /login/oauth2/**},
  *       {@code /error}; under {@code dev} also the rest of {@code /actuator/**} (denied otherwise); under {@code
  *       dev}/{@code e2e} also {@code POST /api/dev/login}. Everything else, {@code /api/**} and {@code /ws}
- *       included, needs a login; the springdoc paths ({@code /v3/api-docs}, {@code /swagger-ui}) are public but
- *       exist only under {@code dev} (404 otherwise). SPA screens are static files
+ *       included, needs a login; under {@code dev} the springdoc paths ({@code /v3/api-docs}, {@code
+ *       /swagger-ui}) are public too (springdoc is off elsewhere). SPA screens are static files
  *       served by nginx and are guarded client-side (R8).
  *   <li>Unauthenticated → {@code 401 COM-401} JSON, never a redirect; denied → {@code 403 COM-403} (CSRF
  *       included). No request cache: an anonymous 401 creates no session.
@@ -42,7 +45,8 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
  *   <li>CSRF: double-submit cookie {@code XSRF-TOKEN} (readable by JS, SameSite=Lax) + header {@code
  *       X-XSRF-TOKEN} on every unsafe method. The token is loaded eagerly, so every response carries the cookie
  *       (R6) and the SPA's first POST works.
- *   <li>{@code POST /api/logout} → 204, session invalidated, session cookie cleared (R2).
+ *   <li>{@code POST /api/logout} → 204 through {@link SessionLogout} (R2), the same steps {@code DELETE /api/me}
+ *       runs.
  *   <li>{@link OnboardingGuardFilter} after authorization: account must still exist; onboarding gate (IDN-004).
  * </ul>
  *
@@ -61,14 +65,13 @@ public class SecurityConfig {
             UserRepository users,
             GoogleLoginService logins,
             AdminBootstrapProperties bootstrap,
+            CsrfTokenRepository csrfTokens,
+            SessionLogout sessionLogout,
             Environment environment,
-            @Value("${server.servlet.session.cookie.name:LOFT_SESSION}") String sessionCookieName,
             @Value("${spring.session.timeout:30d}") Duration sessionTimeout)
             throws Exception {
         boolean dev = environment.acceptsProfiles(Profiles.of("dev"));
         boolean devLogin = environment.acceptsProfiles(Profiles.of("dev", "e2e"));
-        CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
-        csrfTokens.setCookieCustomizer(cookie -> cookie.sameSite("Lax"));
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
         // null attribute name = load the (deferred) token on every request, which writes the cookie (R6).
         csrfHandler.setCsrfRequestAttributeName(null);
@@ -79,18 +82,19 @@ public class SecurityConfig {
                             .permitAll()
                             .requestMatchers("/oauth2/**", "/login/oauth2/**")
                             .permitAll();
-                    // API description + Swagger UI: exist only under the dev profile (404 otherwise).
-                    authorize
-                            .requestMatchers(
-                                    "/v3/api-docs",
-                                    "/v3/api-docs/**",
-                                    "/v3/api-docs.yaml",
-                                    "/swagger-ui.html",
-                                    "/swagger-ui/**")
-                            .permitAll();
                     if (dev) {
                         // info/metrics for local development (application-dev.yml exposure).
                         authorize.requestMatchers("/actuator/**").permitAll();
+                        // API description + Swagger UI (springdoc is enabled only under dev). Elsewhere these
+                        // paths need a login like any other, so turning springdoc on by mistake publishes nothing.
+                        authorize
+                                .requestMatchers(
+                                        "/v3/api-docs",
+                                        "/v3/api-docs/**",
+                                        "/v3/api-docs.yaml",
+                                        "/swagger-ui.html",
+                                        "/swagger-ui/**")
+                                .permitAll();
                     } else {
                         // Closed even if the exposure is ever widened; nginx also hides /actuator.
                         authorize.requestMatchers("/actuator/**").denyAll();
@@ -117,11 +121,29 @@ public class SecurityConfig {
                         .failureHandler(new LoginFailureHandler()))
                 .logout(logout -> logout.logoutUrl("/api/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
+                        // The same steps as DELETE /api/me (SessionLogout); the configurer's own defaults repeat
+                        // some of them, which is harmless.
+                        .addLogoutHandler(sessionLogout)
                         .invalidateHttpSession(true)
-                        .clearAuthentication(true)
-                        .deleteCookies(sessionCookieName))
+                        .clearAuthentication(true))
                 .addFilterAfter(
                         new OnboardingGuardFilter(users, entryPoint, accessDeniedHandler), AuthorizationFilter.class);
         return http.build();
+    }
+
+    /** Double-submit CSRF cookie {@code XSRF-TOKEN} (readable by the SPA, SameSite=Lax). */
+    @Bean
+    CsrfTokenRepository csrfTokenRepository() {
+        CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfTokens.setCookieCustomizer(cookie -> cookie.sameSite("Lax"));
+        return csrfTokens;
+    }
+
+    @Bean
+    SessionLogout sessionLogout(
+            CsrfTokenRepository csrfTokens,
+            ObjectProvider<LogoutHandler> extraLogoutHandlers,
+            @Value("${server.servlet.session.cookie.name:LOFT_SESSION}") String sessionCookieName) {
+        return new SessionLogout(csrfTokens, extraLogoutHandlers, sessionCookieName);
     }
 }

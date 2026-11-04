@@ -17,10 +17,14 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Documents the identity endpoints that the security filter chain answers (no controller, so springdoc cannot see
  * them): {@code POST /api/logout} (U3, R2) and {@code GET /oauth2/authorization/google}. Also states that
- * {@code Viewer.nickname} may be null, which springdoc cannot express for a referenced schema.
+ * {@code Viewer.nickname} may be null, which springdoc cannot express for a referenced schema, and that unsafe
+ * calls need the session cookie and the CSRF header together.
  */
 @Configuration(proxyBeanMethods = false)
 public class IdentityOpenApiConfig {
+
+    private static final SecurityRequirement SESSION_AND_XSRF =
+            new SecurityRequirement().addList("session").addList("xsrf");
 
     @Bean
     OpenApiCustomizer identityFilterEndpoints() {
@@ -32,9 +36,7 @@ public class IdentityOpenApiConfig {
                                     .operationId("logout")
                                     .addTagsItem("me")
                                     .summary("Log out: ends this session and clears the session cookie")
-                                    .security(List.of(new SecurityRequirement()
-                                            .addList("session")
-                                            .addList("xsrf")))
+                                    .security(List.of(SESSION_AND_XSRF))
                                     .responses(new ApiResponses()
                                             .addApiResponse(
                                                     "204",
@@ -55,6 +57,17 @@ public class IdentityOpenApiConfig {
                                     .responses(new ApiResponses()
                                             .addApiResponse(
                                                     "302", new ApiResponse().description("Redirect to Google")))));
+            // Unsafe calls need the session cookie AND the CSRF header: one requirement object holding both.
+            // (@SecurityRequirement annotations would list them as alternatives.)
+            openApi.getPaths()
+                    .values()
+                    .forEach(path -> path.readOperationsMap().forEach((method, operation) -> {
+                        if (method != PathItem.HttpMethod.GET
+                                && operation.getSecurity() != null
+                                && !operation.getSecurity().isEmpty()) {
+                            operation.setSecurity(List.of(SESSION_AND_XSRF));
+                        }
+                    }));
             // Viewer.nickname: present and either a ViewerNickname or null (null = not onboarded yet).
             Schema<?> viewer = openApi.getComponents().getSchemas().get("Viewer");
             if (viewer != null && viewer.getProperties() != null) {

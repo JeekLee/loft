@@ -72,9 +72,11 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - 응답 본문: `{"code": string, "message": string, "timestamp": ISO-8601 string}`. 5xx 응답 메시지는 일반 문구(`COM-500`, "Unexpected server error"), 스택트레이스·내부 메시지 노출 금지.
   - MVC 밖(서블릿 필터, 보안 필터 체인)에서 난 에러는 `@RestControllerAdvice` 에 오지 않는다. 같은 본문은 `ErrorResponseWriter` 로 쓴다. 보안은 `ErrorResponseAuthenticationEntryPoint`(401 `COM-401`, 로그인 리다이렉트 없음)와 `ErrorResponseAccessDeniedHandler`(403 `COM-403`, CSRF 실패 포함. 원인이 `AbstractException` 이면 그 코드, 예: 온보딩 가드의 `IDN-004`)를 `identity.api.security.SecurityConfig` 의 필터 체인이 `exceptionHandling` 에 연결한다(BC 코드는 `dev.jeeklee.loft.api..` 를 import 할 수 없으므로 `AuthenticationEntryPoint`/`AccessDeniedHandler` 인터페이스로 주입). MVC 안의 `AuthenticationException` 은 401, `AccessDeniedException` 은 로그인한 사용자면 403·익명이면 401 이다. `[M0 final review I1]`
   - 인프라 실패를 감쌀 때는 `ExceptionCreator.create(code, cause)` 로 원인을 남긴다.
+- 세션 끝내기(로그아웃)는 `identity.api.security.SessionLogout` 하나가 정의한다. `POST /api/logout` 과 `DELETE /api/me` 가 함께 쓴다. 로그아웃 때 할 일을 더하려면 `LogoutHandler` 빈을 선언한다(체인에 직접 넣지 않는다).
 - REST 는 OpenAPI 인터페이스를 컨트롤러가 구현한다. 이 문서에서 TS 클라이언트를 생성한다. `[playground]`
   - 예: `identity.api.MeOpenApi`(어노테이션) ← `MeController`. 에러 응답은 `@Schema(ref = "#/components/schemas/ErrorResponse")`(스키마는 `api.config.OpenApiConfig` 가 등록, BC 는 `dev.jeeklee.loft.api..` 를 import 못 함). 필터가 답하는 경로(`POST /api/logout` 등)는 `OpenApiCustomizer` 로 문서화.
-  - springdoc 은 `dev` 프로필에서만 켠다(`/v3/api-docs`, `/swagger-ui.html`). 운영(프로필 없음)은 404(`OpenApiProductionIT`). 문서 범위 `/api/**`, `/api/dev/**` 제외.
+  - springdoc 은 `dev` 프로필에서만 켜고, 그 경로의 permitAll 도 `dev` 에서만 둔다. 운영(프로필 없음)은 springdoc 빈이 없고 익명은 401(`OpenApiProductionIT`). 문서 범위 `/api/**`, `/api/dev/**` 제외.
+  - 쿠키+CSRF 헤더가 함께 필요한 요구는 보안 요구 객체 하나에 둘 다 넣는다(어노테이션 여러 개는 "둘 중 하나"가 된다). `IdentityOpenApiConfig` 가 GET 외 작업에 적용한다.
   - 문서의 커밋된 사본 `apps/server/api/openapi/loft-api.json` 이 웹 타입 생성의 입력이다. API 를 바꾸면 `./gradlew :api:openApiSpec`(Docker 필요, 서버 수동 실행 불필요)으로 다시 쓰고 `corepack pnpm --filter @loft/web gen:api`. 사본이 낡으면 `OpenApiDevIT`, 생성 타입이 낡으면 web `test/api-schema.test.ts` 가 실패한다.
 - 시간은 모두 주입한 `java.time.Clock` 으로 다룬다(`dev.jeeklee.loft.api.config.ClockConfig` 의 빈). `Instant.now()`, `LocalDateTime.now()`, `System.currentTimeMillis()` 를 직접 부르지 않는다. 테스트는 `Clock.fixed(...)` 를 주입한다. `[pfplay-platform]`
 - Actuator(헬스, 메트릭)를 처음부터 켠다. 노출은 기본(운영) `health` 만, `dev` 프로필(`application-dev.yml`, `pnpm dev:server` 가 `SPRING_PROFILES_ACTIVE=dev`)에서 `health,info,metrics`. `[pfplay-platform: 없음]` `[M0 final review minor 1]`

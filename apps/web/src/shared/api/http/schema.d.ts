@@ -193,7 +193,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Viewer"];
+                    "application/json": components["schemas"]["Viewer"];
                 };
             };
             /** @description COM-401: not logged in, or the account no longer exists */
@@ -262,7 +262,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Viewer"];
+                    "application/json": components["schemas"]["Viewer"];
                 };
             };
             /** @description IDN-001: name format (length, characters); IDN-002: reserved name; COM-400: malformed body (no name) */

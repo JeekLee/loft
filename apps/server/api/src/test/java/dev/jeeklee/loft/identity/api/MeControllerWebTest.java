@@ -25,15 +25,20 @@ import dev.jeeklee.loft.identity.domain.model.NicknameTag;
 import dev.jeeklee.loft.identity.domain.model.User;
 import dev.jeeklee.loft.identity.domain.model.UserId;
 import jakarta.servlet.http.Cookie;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
@@ -54,6 +59,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     ErrorResponseWriter.class,
     ErrorResponseAuthenticationEntryPoint.class,
     ErrorResponseAccessDeniedHandler.class,
+    MeControllerWebTest.RecordingLogoutStep.class,
 })
 @ActiveProfiles("dev")
 @TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
@@ -65,9 +71,13 @@ class MeControllerWebTest {
     @Autowired
     InMemoryUserRepository users;
 
+    @Autowired
+    RecordingLogoutStep logoutStep;
+
     @BeforeEach
     void reset() {
         users.clear();
+        logoutStep.calls.clear();
     }
 
     // --- GET /api/me ---
@@ -251,6 +261,45 @@ class MeControllerWebTest {
 
         mvc.perform(post("/api/logout").session(session).with(xsrf())).andExpect(status().isNoContent());
         mvc.perform(get("/api/me").session(session)).andExpect(status().isUnauthorized());
+    }
+
+    /** Both ways of ending a session run the same SessionLogout, extra LogoutHandler beans included. */
+    @Test
+    void deleteMeAndLogoutRunTheSameLogoutSteps() throws Exception {
+        MockHttpSession first = devLogin("luna@example.com", "루나");
+        String firstId = users.findByGoogleSubject("dev:luna@example.com")
+                .orElseThrow()
+                .id()
+                .value();
+        mvc.perform(post("/api/logout").session(first).with(xsrf())).andExpect(status().isNoContent());
+
+        MockHttpSession second = devLogin("star@example.com", "별빛");
+        String secondId = users.findByGoogleSubject("dev:star@example.com")
+                .orElseThrow()
+                .id()
+                .value();
+        mvc.perform(delete("/api/me").session(second).with(xsrf()))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().maxAge("XSRF-TOKEN", 0));
+
+        // Run once per request, while the session and the principal are still there.
+        assertThat(logoutStep.calls).containsExactly(firstId, secondId);
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class RecordingLogoutStep {
+
+        final List<String> calls = new CopyOnWriteArrayList<>();
+
+        @Bean
+        LogoutHandler recordingLogoutHandler() {
+            return (request, response, authentication) -> {
+                assertThat(request.getSession(false))
+                        .as("session not yet invalidated")
+                        .isNotNull();
+                calls.add(authentication == null ? "anonymous" : authentication.getName());
+            };
+        }
     }
 
     private MockHttpServletRequestBuilder putNickname(@Nullable MockHttpSession session, String name) {
