@@ -6,4 +6,8 @@ public class ForbiddenException extends AbstractException {
     public ForbiddenException(ErrorCode errorCode) {
         super(errorCode);
     }
+
+    public ForbiddenException(ErrorCode errorCode, Throwable cause) {
+        super(errorCode, cause);
+    }
 }

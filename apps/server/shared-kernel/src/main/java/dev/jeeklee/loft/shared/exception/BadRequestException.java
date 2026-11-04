@@ -6,4 +6,8 @@ public class BadRequestException extends AbstractException {
     public BadRequestException(ErrorCode errorCode) {
         super(errorCode);
     }
+
+    public BadRequestException(ErrorCode errorCode, Throwable cause) {
+        super(errorCode, cause);
+    }
 }

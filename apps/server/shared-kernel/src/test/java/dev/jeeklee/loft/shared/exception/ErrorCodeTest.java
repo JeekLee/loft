@@ -28,6 +28,18 @@ class ErrorCodeTest {
     }
 
     @Test
+    void creatorKeepsCauseForEveryType() {
+        IllegalStateException cause = new IllegalStateException("connection reset");
+        for (CommonErrorCode code : CommonErrorCode.values()) {
+            AbstractException exception = ExceptionCreator.create(code, cause);
+
+            assertThat(exception.getCause()).isSameAs(cause);
+            assertThat(exception.errorCode()).isEqualTo(code);
+            assertThat(exception).isInstanceOf(ExceptionCreator.create(code).getClass());
+        }
+    }
+
+    @Test
     void allCodesMatchFormat() {
         for (CommonErrorCode code : CommonErrorCode.values()) {
             assertThat(code.code()).matches(CODE_FORMAT);
