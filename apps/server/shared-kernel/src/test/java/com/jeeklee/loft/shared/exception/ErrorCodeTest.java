@@ -28,6 +28,15 @@ class ErrorCodeTest {
         assertThat(ExceptionCreator.create(CommonErrorCode.INTERNAL)).isInstanceOf(InternalServerException.class);
         assertThat(ExceptionCreator.create(CommonErrorCode.TOO_MANY_REQUESTS))
                 .isInstanceOf(TooManyRequestsException.class);
+        assertThat(ExceptionCreator.create(CommonErrorCode.PAYLOAD_TOO_LARGE))
+                .isInstanceOf(PayloadTooLargeException.class);
+    }
+
+    @Test
+    void payloadTooLargeIsA413() {
+        assertThat(ErrorType.PAYLOAD_TOO_LARGE.status()).isEqualTo(413);
+        assertThat(ExceptionCreator.create(CommonErrorCode.PAYLOAD_TOO_LARGE, new IllegalStateException()))
+                .isInstanceOf(PayloadTooLargeException.class);
     }
 
     @Test

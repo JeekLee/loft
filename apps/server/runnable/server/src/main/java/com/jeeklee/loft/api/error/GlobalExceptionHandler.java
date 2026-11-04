@@ -117,6 +117,8 @@ public class GlobalExceptionHandler {
             case 403 -> CommonErrorCode.FORBIDDEN;
             case 404 -> CommonErrorCode.NOT_FOUND;
             case 409 -> CommonErrorCode.CONFLICT;
+            // A multipart body over spring.servlet.multipart.* (MaxUploadSizeExceededException).
+            case 413 -> CommonErrorCode.PAYLOAD_TOO_LARGE;
             case 429 -> CommonErrorCode.TOO_MANY_REQUESTS;
             default -> status >= 500 ? CommonErrorCode.INTERNAL : CommonErrorCode.INVALID_REQUEST;
         };
