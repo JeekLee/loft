@@ -1,0 +1,1054 @@
+{
+  "columns": 0,
+  "grid": {
+    "height": 1,
+    "orientation": "orthogonal",
+    "width": 1
+  },
+  "margin": 0,
+  "name": "fixtures",
+  "objectalignment": "bottomleft",
+  "spacing": 0,
+  "tilecount": 23,
+  "tiledversion": "1.11.2",
+  "tileheight": 64,
+  "tiles": [
+    {
+      "id": 0,
+      "image": "../../apps/web/public/assets/art/fixtures/elevator.png",
+      "imageheight": 64,
+      "imagewidth": 64,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "elevator"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied-mint.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied-mint"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied-amber.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied-amber"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied-pink.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied-pink"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked-mint.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked-mint"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked-amber.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked-amber"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked-pink.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked-pink"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-empty.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "empty"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-empty"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "image": "../../apps/web/public/assets/art/fixtures/public-studio-door-1.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "public-studio-door-1"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "image": "../../apps/web/public/assets/art/fixtures/public-studio-door-2.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "public-studio-door-2"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "image": "../../apps/web/public/assets/art/fixtures/glass-door.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "glass-door"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "image": "../../apps/web/public/assets/art/fixtures/bulletin-board.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "bulletin-board"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "image": "../../apps/web/public/assets/art/fixtures/night-window.png",
+      "imageheight": 64,
+      "imagewidth": 64,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "night-window"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "image": "../../apps/web/public/assets/art/fixtures/wall-sconce.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "wall-sconce"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "image": "../../apps/web/public/assets/art/fixtures/album-frame-pink.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "album-frame-pink"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "image": "../../apps/web/public/assets/art/fixtures/album-frame-blue.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "album-frame-blue"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "image": "../../apps/web/public/assets/art/fixtures/album-frame-yellow.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "album-frame-yellow"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "image": "../../apps/web/public/assets/art/fixtures/album-frame-violet.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "album-frame-violet"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "image": "../../apps/web/public/assets/art/fixtures/album-frame-mint.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "album-frame-mint"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "image": "../../apps/web/public/assets/art/fixtures/music-note.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "music-note"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "image": "../../apps/web/public/assets/art/fixtures/floor-sign.png",
+      "imageheight": 32,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "floor-sign"
+        },
+        {
+          "name": "seat",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    }
+  ],
+  "tilewidth": 64,
+  "type": "tileset",
+  "version": "1.10"
+}
