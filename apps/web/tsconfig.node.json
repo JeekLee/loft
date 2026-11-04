@@ -9,6 +9,7 @@
   "include": [
     "vite.config.ts",
     "playwright.config.ts",
+    "playwright.live.config.ts",
     "tailwind.config.ts",
     "postcss.config.js",
     "src/shared/ui/tokens",

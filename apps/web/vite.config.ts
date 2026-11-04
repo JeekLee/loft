@@ -3,7 +3,9 @@ import { fileURLToPath, URL } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-const backend = "http://localhost:8080";
+// The Spring server the dev proxy talks to. Only the live e2e run (playwright.live.config.ts) changes it, so
+// it never collides with a `pnpm dev` server on 8080.
+const backend = process.env.LOFT_DEV_BACKEND_URL ?? "http://localhost:8080";
 
 export default defineConfig({
   plugins: [react()],

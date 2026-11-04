@@ -11,12 +11,13 @@
     "prepare": "husky",
     "dev:infra": "docker compose -f infra/compose.dev.yml --env-file infra/.env up -d",
     "dev": "concurrently --kill-others-on-fail -n server,web -c blue,magenta \"pnpm run dev:server\" \"pnpm --filter @loft/web dev\"",
-    "dev:server": "if [ ! -f infra/.env ]; then echo \"infra/.env not found: run cp infra/.env.example infra/.env first\" >&2; exit 1; fi; set -a && . ./infra/.env && set +a && cd apps/server && SPRING_PROFILES_ACTIVE=dev ./gradlew :api:bootRun",
+    "dev:server": "if [ ! -f infra/.env ]; then echo \"infra/.env not found: run cp infra/.env.example infra/.env first\" >&2; exit 1; fi; set -a && . ./infra/.env && set +a && { [ -n \"${LOFT_GOOGLE_CLIENT_ID:-}\" ] || unset LOFT_GOOGLE_CLIENT_ID; [ -n \"${LOFT_GOOGLE_CLIENT_SECRET:-}\" ] || unset LOFT_GOOGLE_CLIENT_SECRET; } && cd apps/server && SPRING_PROFILES_ACTIVE=dev ./gradlew :api:bootRun",
     "deploy": "bash infra/scripts/deploy.sh",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
-    "build": "pnpm -r --if-present build"
+    "build": "pnpm -r --if-present build",
+    "e2e:live": "bash infra/scripts/e2e-live.sh"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
