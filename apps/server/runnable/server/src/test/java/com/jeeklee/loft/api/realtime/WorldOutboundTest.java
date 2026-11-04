@@ -19,6 +19,7 @@ import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -46,6 +47,9 @@ class WorldOutboundTest {
     private final ExecutorService io = Executors.newCachedThreadPool();
     private final Map<String, List<ServerMessage>> delivered = new ConcurrentHashMap<>();
     private final Map<String, CountDownLatch> stalls = new ConcurrentHashMap<>();
+    /** Sockets whose write is blocked in its stall right now. */
+    private final Set<String> blocked = ConcurrentHashMap.newKeySet();
+
     private final List<ConnectionId> resyncs = new CopyOnWriteArrayList<>();
     private final List<WebSocketSession> overflows = new CopyOnWriteArrayList<>();
     private final List<ConnectionId> joinRefusals = new CopyOnWriteArrayList<>();
@@ -55,10 +59,13 @@ class WorldOutboundTest {
             (socket, message) -> {
                 CountDownLatch stall = stalls.get(socket.getId());
                 if (stall != null) {
+                    blocked.add(socket.getId());
                     try {
                         stall.await(); // a stalled TCP write
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
+                    } finally {
+                        blocked.remove(socket.getId());
                     }
                 }
                 delivered
@@ -101,6 +108,16 @@ class WorldOutboundTest {
         return new FloorEvent.EmoteShown(user, EmoteKind.CLAP);
     }
 
+    /**
+     * Waits until {@code socket}'s first write is blocked in its stall. Without it, under load the drain task could
+     * start only after the backlog had already overflowed and been purged: it would then never block, ask for a
+     * snapshot at once, and ask again after another depth of drops, so the test would see two resyncs (final review
+     * Minor 2, a flake in parallel builds).
+     */
+    private void awaitBlocked(String socket) {
+        await().atMost(Duration.ofSeconds(10)).until(() -> blocked.contains(socket));
+    }
+
     private List<ServerMessage> to(ConnectionId connection) {
         return delivered.getOrDefault(connection.value(), List.of());
     }
@@ -135,6 +152,9 @@ class WorldOutboundTest {
         // The actor broadcasts at its tick pace (here: bursts of 10, then the healthy socket catches up).
         for (int seq = 1; seq <= 1000; seq++) {
             outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(FAST_USER), List.of(slow, fast)));
+            if (seq == 1) {
+                awaitBlocked("slow");
+            }
             if (seq % 10 == 0) {
                 int expected = seq;
                 await().atMost(Duration.ofSeconds(10)).until(() -> to(fast).size() == expected);
@@ -158,6 +178,9 @@ class WorldOutboundTest {
         stalls.put("slow", stall);
         for (int seq = 1; seq <= 200; seq++) {
             outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(SLOW_USER), List.of(slow)));
+            if (seq == 1) {
+                awaitBlocked(slow.value());
+            }
         }
 
         stall.countDown(); // the client catches up
@@ -187,6 +210,9 @@ class WorldOutboundTest {
         stalls.put(slow.value(), stall);
         for (int seq = 1; seq <= 200; seq++) {
             outbound.broadcast(new FloorBroadcast(FLOOR, seq, emote(SLOW_USER), List.of(slow)));
+            if (seq == 1) {
+                awaitBlocked(slow.value());
+            }
         }
         stall.countDown();
         await().atMost(Duration.ofSeconds(10)).until(() -> resyncs.size() == 1);
