@@ -33,3 +33,4 @@ export {
 } from "./world";
 export { createStudioMock, type StudioMock, type StudioMockOptions } from "./studio";
 export { createVoiceTokenMock, type VoiceTokenMock, type VoiceTokenMockOptions } from "./voice";
+export { createModerationMock, type ModerationMock, type ModerationMockOptions } from "./moderation";
