@@ -92,6 +92,7 @@ export type Voice = {
   dispose(): void;
 };
 
+/** Final token failures: re-check the viewer. A CSRF 403 (`COM-403`) only gets here after `fetchVoiceToken` retried it once. */
 const NO_RETRY_STATUSES = new Set([401, 403]);
 
 /**
