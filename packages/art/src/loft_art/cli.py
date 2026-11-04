@@ -8,6 +8,10 @@ loft-art validate-maps [--maps-dir DIR]
                           check every maps/*.tmj (rules: loft_art.maps.validate)
 loft-art render-map MAP OUT [--scale N] [--debug]
                           compose a map into a PNG at OUT (scratch output)
+loft-art preview [--out DIR] [--docs]
+                          static review page (default packages/art/preview/out/,
+                          git-ignored); --docs also writes the map composites in
+                          docs/superpowers/specs/assets/
 """
 
 from __future__ import annotations
@@ -50,7 +54,24 @@ def _parser() -> argparse.ArgumentParser:
     rm.add_argument("out", type=Path, help="PNG to write (only this file is written)")
     rm.add_argument("--scale", type=int, default=1, help="integer scale (default 1)")
     rm.add_argument("--debug", action="store_true", help="overlay collision/spawn/door/seat/light")
+    pv = sub.add_parser("preview", help="write the static preview page")
+    pv.add_argument("--out", type=Path, help="output dir (default: packages/art/preview/out)")
+    pv.add_argument("--docs", action="store_true", help="also write docs map composites")
     return parser
+
+
+def _cmd_preview(args: argparse.Namespace) -> int:
+    from . import preview
+
+    root = find_repo_root()
+    out = (args.out or root / preview.DEFAULT_OUT).resolve()
+    written = preview.write(out, preview.preview_outputs(root, out))
+    print(f"loft-art: {len(written)} preview files in {out}")
+    print(f"open: {out / 'index.html'}")
+    if args.docs:
+        for path in preview.write(root, preview.docs_outputs(root)):
+            print(f"wrote: {path.relative_to(root).as_posix()}")
+    return 0
 
 
 def _cmd_validate_maps(args: argparse.Namespace) -> int:
@@ -131,6 +152,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_validate_maps(args)
     if args.command == "render-map":
         return _cmd_render_map(args)
+    if args.command == "preview":
+        return _cmd_preview(args)
     raise AssertionError(args.command)  # pragma: no cover
 
 
