@@ -5,7 +5,7 @@
 # usage: infra/oci/status.sh
 set -euo pipefail
 dir=$(dirname "$0")
-for s in public-ip nsg host-firewall buckets identity; do
+for s in public-ip nsg host-firewall buckets identity imds; do
   echo "== $s"
   bash "$dir/$s.sh" --dry-run
 done
