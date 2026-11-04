@@ -6,16 +6,22 @@ import dev.jeeklee.loft.identity.domain.model.Nickname;
 import dev.jeeklee.loft.identity.domain.model.NicknameTag;
 import dev.jeeklee.loft.identity.domain.model.User;
 import dev.jeeklee.loft.identity.domain.model.UserId;
+import dev.jeeklee.loft.shared.exception.CommonErrorCode;
+import dev.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /**
  * In-memory {@link UserRepository} for use-case tests. Stores copies (like a database would) and enforces the
- * (nickname key, tag) uniqueness by throwing {@link NicknameAlreadyTakenException}.
+ * (nickname key, tag) uniqueness by throwing {@link NicknameAlreadyTakenException}. Honours the version contract
+ * like the JPA adapter: a save assigns version 0 to a new user and increments it afterwards, and saving a copy whose
+ * version differs from the stored one (stale, or never saved over a stored user) is {@code COM-409}.
  */
 public final class InMemoryUserRepository implements UserRepository {
 
@@ -61,8 +67,17 @@ public final class InMemoryUserRepository implements UserRepository {
                 throw new NicknameAlreadyTakenException();
             }
         });
-        users.put(user.id(), copy(user));
-        return copy(user);
+        @Nullable User stored = users.get(user.id());
+        long version;
+        if (stored == null) {
+            version = 0L;
+        } else if (Objects.equals(stored.version(), user.version())) {
+            version = Objects.requireNonNull(stored.version()) + 1;
+        } else {
+            throw ExceptionCreator.create(CommonErrorCode.CONFLICT);
+        }
+        users.put(user.id(), copy(user, version));
+        return copy(user, version);
     }
 
     @Override
@@ -75,9 +90,9 @@ public final class InMemoryUserRepository implements UserRepository {
         this.beforeNextSave = hook;
     }
 
-    /** Stores {@code user} directly (test setup). */
+    /** Stores {@code user} directly (test setup), bypassing the version check; a never-saved user gets 0. */
     public void put(User user) {
-        users.put(user.id(), copy(user));
+        users.put(user.id(), copy(user, user.version() == null ? 0L : user.version()));
     }
 
     public int saves() {
@@ -89,6 +104,10 @@ public final class InMemoryUserRepository implements UserRepository {
     }
 
     private static User copy(User u) {
+        return copy(u, Objects.requireNonNull(u.version(), "stored users have a version"));
+    }
+
+    private static User copy(User u, long version) {
         return User.restore(
                 u.id(),
                 u.googleSubject(),
@@ -97,6 +116,6 @@ public final class InMemoryUserRepository implements UserRepository {
                 u.nickname().orElse(null),
                 u.createdAt(),
                 u.lastLoginAt(),
-                u.version() == null ? 0L : u.version());
+                version);
     }
 }
