@@ -5,7 +5,7 @@ import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 
 import { PersonMenu } from "./PersonMenu";
-import { BlockedBadge, PersonMic } from "./PersonVoice";
+import { BlockedBadge, MutedMark, PersonMic } from "./PersonVoice";
 
 /**
  * Right panel outside a studio (spec §8 B안, user decisions): only the 사람 tab — no chat tab, no chat
@@ -64,9 +64,6 @@ export function PeoplePanel() {
   );
 }
 
-/** Read once: a build-time flag (tests mock the module). */
-const voiceUi = features.voice;
-
 function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
   const { t } = useTranslation();
   const [hovered, setHovered] = useState(false);
@@ -95,13 +92,15 @@ function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
     </button>
   );
 
-  if (!voiceUi) return nameButton;
+  // Read at render (a build-time value; tests mock the module per case).
+  if (!features.voice) return nameButton;
   return (
     <div className="flex items-center gap-1">
       <PersonMic userId={person.userId} />
       <div className="min-w-0 flex-1">{nameButton}</div>
       {self ? null : (
         <>
+          <MutedMark userId={person.userId} />
           <BlockedBadge userId={person.userId} />
           <PersonMenu person={person} />
         </>

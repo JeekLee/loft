@@ -7,6 +7,7 @@ import { createStore } from "zustand/vanilla";
 
 import { type Voice, VoiceProvider, type VoiceState } from "@/entities/voice";
 import { createWorld, WorldProvider } from "@/entities/world";
+import { closeReport, ReportDialogHost } from "@/features/report-user";
 import { createModerationMock, type ModerationMockOptions, worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { clearToasts, toastStore } from "@/shared/ui/toast";
@@ -19,6 +20,7 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
+  closeReport();
   clearToasts();
   server.resetHandlers();
 });
@@ -73,11 +75,12 @@ function setup(options: ModerationMockOptions = {}, voiceState: Partial<VoiceSta
       <WorldProvider world={world}>
         <VoiceProvider voice={voice as unknown as Voice}>
           <PeoplePanel />
+          <ReportDialogHost />
         </VoiceProvider>
       </WorldProvider>
     </QueryClientProvider>,
   );
-  return { voice, moderation };
+  return { voice, moderation, world };
 }
 
 const row = (name: string) => {
@@ -131,6 +134,28 @@ describe("PeoplePanel with voice (M3 V7)", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it("opens upward when there is no room below in the list (review V7 M4)", () => {
+    setup();
+    // jsdom has no Tailwind CSS: give the list its `overflow-y-auto` inline.
+    screen.getByRole("tabpanel").style.overflowY = "auto";
+    const rect = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this.getAttribute("role") === "tabpanel") return rect(0, 300);
+      if (this.getAttribute("role") === "menu") return rect(280, 130);
+      if (this.getAttribute("aria-haspopup") === "menu") return rect(240, 40);
+      return rect(0, 0);
+    });
+    fireEvent.click(menuButton("솔"));
+    expect(menu().className).toContain("bottom-full");
+    vi.restoreAllMocks();
+  });
+
+  it("opens downward when it fits", () => {
+    setup();
+    fireEvent.click(menuButton("솔"));
+    expect(menu().className).toContain("top-full");
   });
 
   it("closes on a click outside", () => {
@@ -188,4 +213,39 @@ describe("PeoplePanel with voice (M3 V7)", () => {
     fireEvent.click(item("report"));
     expect(screen.getByRole("dialog", { name: t("report.title", { name: "솔" }) })).toBeTruthy();
   });
+
+  it("marks a person I muted on their row (R22), and the mark goes on 음소거 해제", () => {
+    setup();
+    const marker = () => within(row("솔")).queryByRole("img", { name: t("world.people.muted") });
+    expect(marker()).toBeNull();
+    fireEvent.click(menuButton("솔"));
+    fireEvent.click(item("mute"));
+    expect(marker()).toBeTruthy();
+    expect(within(row("가람")).queryByRole("img", { name: t("world.people.muted") })).toBeNull();
+    fireEvent.click(menuButton("솔"));
+    fireEvent.click(item("unmute"));
+    expect(marker()).toBeNull();
+  });
+
+  it("a muted person from an earlier visit is marked from the start", () => {
+    setup({}, { muted: { u3: true } });
+    expect(within(row("가람")).getByRole("img", { name: t("world.people.muted") })).toBeTruthy();
+  });
+
+  it("the report survives the person leaving the floor, and still goes out (review V7 I2)", async () => {
+    const { world, moderation } = setup();
+    fireEvent.click(menuButton("솔"));
+    fireEvent.click(item("report"));
+    const dialog = () => screen.queryByRole("dialog", { name: t("report.title", { name: "솔" }) });
+    fireEvent.click(within(dialog()!).getByRole("radio", { name: t("report.reasons.OTHER") }));
+    fireEvent.change(within(dialog()!).getByRole("textbox"), { target: { value: "계속 따라와요" } });
+    act(() => world.receive(m.left({ seq: 2 }, "u2")));
+    expect(screen.queryByRole("list", { name: t("world.people.listLabel") })?.textContent).not.toContain("솔");
+    expect(dialog()).toBeTruthy();
+    expect((within(dialog()!).getByRole("textbox") as HTMLTextAreaElement).value).toBe("계속 따라와요");
+    await act(async () => fireEvent.click(within(dialog()!).getByRole("button", { name: t("report.submit") })));
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(moderation.reports).toEqual([{ targetUserId: "u2", reason: "OTHER", detail: "계속 따라와요" }]);
+  });
 });
+

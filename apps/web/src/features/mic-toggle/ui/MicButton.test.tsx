@@ -67,8 +67,8 @@ describe("MicButton", () => {
     const { voice, button } = setup();
     expect(button().getAttribute("aria-pressed")).toBe("false");
     expect(button().getAttribute("title")).toBe(t("voice.mic.state.off"));
-    expect(button().getAttribute("aria-describedby")).toBeTruthy();
-    expect(document.getElementById(button().getAttribute("aria-describedby")!)?.textContent).toBe(t("voice.mic.state.off"));
+    // The hint is read once: title only (review V7 M8).
+    expect(button().hasAttribute("aria-describedby")).toBe(false);
     await act(async () => fireEvent.click(button()));
     expect(voice.enableMic).toHaveBeenCalledTimes(1);
     expect(button().getAttribute("aria-pressed")).toBe("true");

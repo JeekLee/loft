@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/shared/lib/i18n";
+import { Modal } from "@/shared/ui/modal";
 import { wideLayoutQuery } from "@/shared/ui/tokens";
 
 import { WorldLayout } from "./WorldLayout";
@@ -30,6 +32,7 @@ function stubViewport(wide: boolean) {
 
 const names = { header: "header", map: "map", controls: "controls", people: "people" };
 const slot = (name: string) => <p>{name}</p>;
+const dialogNames = { open: "open dialog", title: "dialog", input: "inside" };
 const renderLayout = () =>
   render(
     <WorldLayout
@@ -85,5 +88,32 @@ describe("WorldLayout", () => {
     resize(true);
     expect(panel()).not.toBeNull();
     expect(toggle()).toBeNull();
+  });
+
+  it("Escape inside a dialog portaled from the drawer closes the dialog only (review V7 I2)", () => {
+    stubViewport(false);
+    function PanelWithDialog() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            {dialogNames.open}
+          </button>
+          {open ? (
+            <Modal title={dialogNames.title} onClose={() => setOpen(false)}>
+              <input aria-label={dialogNames.input} />
+            </Modal>
+          ) : null}
+        </>
+      );
+    }
+    render(
+      <WorldLayout header={slot(names.header)} map={slot(names.map)} controls={slot(names.controls)} panel={<PanelWithDialog />} />,
+    );
+    fireEvent.click(toggle()!);
+    fireEvent.click(screen.getByRole("button", { name: dialogNames.open }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: dialogNames.input }), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(panel()).toBeTruthy();
   });
 });

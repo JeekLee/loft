@@ -84,6 +84,8 @@ const startAudio = () => screen.queryByRole("button", { name: t("voice.startAudi
 const settingsTitle = () => screen.findByRole("heading", { level: 1, name: t("settings.title") });
 const section = (key: "settings.mic.heading" | "settings.blocks.heading") => screen.queryByRole("region", { name: t(key) });
 
+// The people tab's voice parts need a joined world (no socket here): PeoplePanel.voice.test.tsx and
+// PeoplePanel.flag-off.test.tsx cover them on and off.
 describe("voice UI flag (M3 V7, ruling R17)", () => {
   it("off: home has no mic button and no 소리 켜기; the emote bar is as before", async () => {
     flags.voice = false;
@@ -92,6 +94,9 @@ describe("voice UI flag (M3 V7, ruling R17)", () => {
     expect(screen.getByRole("toolbar", { name: t("world.emote.bar") })).toBeTruthy();
     expect(micButton()).toBeNull();
     expect(startAudio()).toBeNull();
+    await waitFor(() => expect(requests).toContain("GET /api/me"));
+    expect(requests).not.toContain("GET /api/me/blocks");
+    expect(requests).not.toContain("POST /api/voice/token");
   });
 
   it("off: settings has no 마이크 or 차단 목록 and never fetches the block list", async () => {
