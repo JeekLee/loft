@@ -12,6 +12,24 @@ public final class TestFloorMaps {
 
     private TestFloorMaps() {}
 
+    /** Like {@link #hall()} but the stool block is a counter over cells (2..4, 4) with the seat in its middle. */
+    public static FloorMap withCounter() {
+        FloorMap hall = hall();
+        List<Area> rects = new java.util.ArrayList<>(hall.collisions());
+        rects.set(1, new Area(64, 128, 96, 32));
+        return new FloorMap(
+                hall.info(),
+                hall.columns(),
+                hall.rows(),
+                hall.tileSize(),
+                rects,
+                hall.spawns(),
+                hall.seats(),
+                hall.doors(),
+                hall.elevators(),
+                hall.studioSlots());
+    }
+
     public static FloorMap hall() {
         return new FloorMap(
                 new FloorInfo(new FloorId("1"), 1, "hall-1f"),
