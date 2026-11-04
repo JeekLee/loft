@@ -226,3 +226,21 @@
 - 내용: 층이나 칸이 null 이면 문장이 어색해진다. 서버가 APPROVED 에는 늘 위치를 넣으므로 지금은 일어나지 않는다(S7 리뷰 M6, 최종 리뷰 M19).
 - 이유: 생성 타입이 nullable 이지만 서버 계약상 채워진다.
 - 갚는 시점: 알림 카드를 다시 고칠 때. 위치가 없으면 위치 없는 문장을 쓴다.
+
+### TD-023: ID3 태그를 2021년 이후 릴리스가 없는 jaudiotagger 3.0.1 로 읽는다 (M5)
+
+- 상태: Open
+- 영역: backend
+- 위치: `apps/server/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/mp3/FileMp3Probe.java`(`readTag`), `apps/server/gradle/libs.versions.toml`(`jaudiotagger`)
+- 내용: 계획은 "유지되는 Java mp3 태그 라이브러리"를 요구했다. jaudiotagger 의 마지막 Maven 릴리스는 3.0.1(2021-10)이다. 쓰는 범위는 좁다: 경계가 정해진 ID3v2 바이트에서 제목·아티스트·그림만 읽고, 읽기 실패는 무시한다(오디오 판정은 자체 `MpegFrameScanner`). 판정 R31(M5 P2 리뷰 M6)로 받아들였다.
+- 이유: 대안(mp3agic 2017, Tika 는 무겁다)이 더 낫지 않다. 사용처가 `FileMp3Probe.readTag` 한 곳뿐이라 바꾸기 쉽다.
+- 갚는 시점: jaudiotagger 에 보안 문제가 알려지거나, 유지되는 대체 라이브러리가 나오거나, 태그 읽기 범위를 넓힐 때. `readTag` 뒤에서 바꾼다.
+
+### TD-024: 객체 저장소와 DB 를 맞추는 정리 작업이 없다 (M5)
+
+- 상태: Open
+- 영역: backend
+- 위치: `apps/server/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/service/UploadService.java`(`upload`, `replaceCover`), `apps/server/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/cleanup/ObjectRemovalSweeper.java`
+- 내용: 업로드는 객체를 먼저 저장하고 행을 나중에 커밋한다. 그 사이에 프로세스가 죽으면 어떤 행도 대기열도 모르는 객체가 버킷에 남는다(M5 P2 리뷰 M7). 버킷은 비공개이고 용량은 DB 행으로 세므로 사용자에게는 보이지 않고, 저장 비용만 든다.
+- 이유: 드물고 해가 없다. 정리하려면 버킷 목록(OCI ListObjects)과 DB 를 비교하는 작업이 필요한데 그 어댑터는 M5 P3 에서 생긴다.
+- 갚는 시점: M5 P3(OCI 어댑터) 이후 또는 M5 P10. 하루 한 번 `uploads/`·`covers/` 접두어 객체 중 하루보다 오래됐고 어떤 행도 가리키지 않는 것을 지운다(`Upload.uploadOf` 로 키 → 업로드를 찾는다).
