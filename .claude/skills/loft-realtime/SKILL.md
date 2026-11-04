@@ -17,6 +17,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 - **월드 하나 = 액터 하나**: 월드의 모든 명령(이동, 입장, 큐 변경, 잠금, 타이머)은 그 월드 전용 단일 스레드 큐에서 순서대로 처리한다. 락이 필요 없고, 퇴장 처리와 분양 회수 같은 여러 단계 전이가 원자적이다. `[pfplay-platform: 분산 락 실패 시 작업 유실]`
   - 액터 밖에서 월드 상태를 직접 읽거나 고치지 않는다. WebSocket 핸들러는 디코딩한 명령을 액터에 넘기기만 한다.
   - M2 의 월드 액터 결정(단일 스레드 메일박스, 20Hz 틱, 층별 seq·스냅샷 R1/R16, 이동 예산 R28, 유예·정원·속도 제한, 송신 큐 R19/R20, 4409 R27/R33)은 `docs/adr/0010-world-actor-and-ticks.md` 에 모았다. 바꾸면 그 ADR 을 고친다.
+  - **들리는 사람 집합(M3 V2)**: 액터가 차단 쌍(`SetBlocks`/`AddBlock`/`RemoveBlock`)을 갖고, 4틱마다(5Hz) 바뀐 층만 `HearingRule`(5타일 들어옴/6타일 나감, 같은 방 = 들림, 방 안↔밖·차단 = never)로 다시 계산해 집합이 바뀐 사람에게만 `WorldOutbox.audibleSet(AudibleSet)`(전체 집합, 월드 전체 단조 `version`)을 보낸다. 입장·재접속·엘리베이터·스냅샷 요청 뒤에는 변화 없어도 새로 보낸다. 자세한 규칙은 ADR-0010 "들리는 사람 집합".
   - 액터가 처리하는 명령은 모두 `WorldMetrics` 포트로 시간을 잰다(`loft.world.command{command=Tick|Move|…}`, p50/p95/p99, `api.realtime.MicrometerWorldMetrics`). 액터는 시계를 읽지 않는다(측정 시간은 레지스트리의 것). `dev` 프로필에서 `/actuator/metrics/loft.world.command?tag=command:Tick`.
 - 큐 변경처럼 DB 에 저장되는 명령은 액터 안에서 저장이 성공한 뒤에 이벤트를 내보낸다.
 - 위치는 초당 10~20회, 변경분만 보낸다. (§10.3)
@@ -24,7 +25,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 ## 이벤트와 순번
 
 - 모든 서버→클라이언트 이벤트는 범위(월드 또는 작업실)별 **단조 증가 `seq`** 를 가진다. 클라이언트는 빈 번호나 역전을 발견하면 **스냅샷을 다시 받는다**. 재연결도 이벤트 재생이 아니라 스냅샷 재수화로 처리한다. `[pfplay-web·platform: seq 없음, 순서 역전]`
-  - 직접 응답(`Pong`, `Error`, `Snapshot`, `FloorChanged`, `FloorList`, `PositionCorrection`)은 `seq = 0`, 브로드캐스트 이벤트는 `seq ≥ 1`. 스냅샷은 본문 `Snapshot.seq` 를 기준점으로 담고, 층 브로드캐스트는 보낸 사람을 포함해 그 층의 입장한 모든 연결로 간다(ADR-0004, `server.proto` 주석). 클라이언트는 `seq = 0` 을 순번 검사에서 제외한다. (`docs/adr/0004-protobuf-websocket-protocol.md`)
+  - 직접 응답(`Pong`, `Error`, `Snapshot`, `FloorChanged`, `FloorList`, `PositionCorrection`)은 `seq = 0`, 브로드캐스트 이벤트는 `seq ≥ 1`. **예외: `ChatBubble`·`Emote` 는 층 방송이지만 `seq = 0`**(M3 Ruling R3, `FloorEvent.sequenced() == false`): 보낸 사람과 차단 쌍인 사람을 빼고 보내므로(`FloorBroadcast.excluded`, `recipients` 에 이미 빠져 있음) 순번이 있으면 빈 번호가 생긴다. 상태가 아니라 스냅샷과 무관하다. 스냅샷은 본문 `Snapshot.seq` 를 기준점으로 담고, 층 브로드캐스트는 보낸 사람을 포함해 그 층의 입장한 모든 연결로 간다(ADR-0004, `server.proto` 주석). 클라이언트는 `seq = 0` 을 순번 검사에서 제외한다. (`docs/adr/0004-protobuf-websocket-protocol.md`)
 - 상태 전이는 **하나의 이벤트**로 보낸다. 예: 분양 회수는 `StudioRevoked(studioId, prevOwner, reason)` 하나로 보내고, 큐 비우기·잠금 해제·주인 제거를 별도 이벤트로 쪼개지 않는다. 클라이언트가 중간 상태를 보지 않게 한다. `[pfplay-platform: EXIT + 등급 변경 분리 문제]`
 - 아웃박스는 첫 버전에서 쓰지 않는다. 이유: 단일 프로세스 안에서 직접 전달하고, 유실은 `seq` + 스냅샷으로 복구하며, 프로세스가 죽으면 모든 연결이 끊겨 어차피 재수화한다. pfplay 의 유실은 인스턴스 간 Redis pub/sub 과 키 만료에서 왔다. 다중 인스턴스로 가면 다시 검토한다. (`docs/adr/0003-no-outbox-in-v1.md`)
 - **정확성은 주기 점검으로 보장한다**: 액터가 주기적으로 불변식(유예가 지난 끊긴 세션, 끝났는데 진행 중인 재생, 정원 초과, 분양 DB 상태와 메모리 상태의 불일치)을 검사하고 고친다. 판정은 클라이언트 신호가 아니라 실제 살아 있는 WebSocket 세션 기준이다. `[pfplay-platform ADR-008/009, 재생 11시간 정지 사례]`
