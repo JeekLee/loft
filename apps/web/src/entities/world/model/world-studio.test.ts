@@ -288,3 +288,72 @@ describe("elevator list and notices (M4)", () => {
     expect(state().entry).toBeNull();
   });
 });
+
+describe("review S6 fix round 1", () => {
+  it("I1: inside a studio, door-floor events other than our own arrival are out of scope (recorded), and the exit snapshot is what counts", () => {
+    const { world, state } = inSecret();
+    world.receive(m.positions({ seq: 7, floorId: "2" }, [{ userId: "u2", x: 1, y: 2, facing: 1, moving: false }]));
+    world.receive(m.chat({ seq: 8, floorId: "2" }, "u2", "복도 말"));
+    world.receive(m.slotUpdated({ seq: 9, floorId: "2" }, { slot: 3, state: StudioSlotState.OCCUPIED, name: "새 방", studioId: "s-new" }));
+    world.receive(m.chat({ seq: 0, floorId: "2" }, "u2", "복도 말 2"));
+    expect(outOfScopeEvents()).toHaveLength(4);
+    expect(state().bubbles.u2).toBeUndefined();
+    expect(state().seq).toBe(3n);
+
+    // Our own arrival on the door floor just before StudioExited is expected (covered by its snapshot): not recorded.
+    world.receive(m.joined({ seq: 10, floorId: "2" }, luna));
+    expect(outOfScopeEvents()).toHaveLength(4);
+    world.receive(
+      m.studioExited("s-secret", { floorId: "2", seq: 10, selfUserId: "u1", presences: [luna, sol], slots: floor2Slots }),
+    );
+    // No stale door state: the dropped SlotUpdated is not applied; the exit snapshot's doors are.
+    expect(state().slots[3]).toMatchObject({ state: StudioSlotState.EMPTY, name: "" });
+    expect(state().slots[2]?.name).toBe("비밀 작업실");
+    expect(state().seq).toBe(10n);
+  });
+
+  it("M1: Cancel is ignored while the password check is pending; the reply still ends the entry", () => {
+    const { world, state } = onFloor2();
+    world.useDoor("studio:2");
+    world.receive(m.error("STU-002"));
+    world.enterStudio("s-secret", "1234");
+    world.cancelStudioEntry();
+    expect(state().entry).toMatchObject({ pending: true, askPassword: true });
+    // The room's own PresenceJoined before StudioEntered is still expected.
+    world.receive(m.joined({ seq: 3, studioId: "s-secret" }, luna));
+    world.receive(m.studioEntered({ studio: secret, seq: 3, selfUserId: "u1", presences: [luna] }));
+    expect(outOfScopeEvents()).toEqual([]);
+    expect(state().studio?.studioId).toBe("s-secret");
+    expect(state().entry).toBeNull();
+  });
+
+  it("M2: only STU / COM replies end a pending entry; another command's error leaves it alone", () => {
+    const { world, state } = onFloor2();
+    world.useDoor("studio:2");
+    world.receive(m.error("WLD-004"));
+    expect(state().entry).toMatchObject({ studioId: "s-secret", pending: true });
+    expect(state().notice?.code).toBe("WLD-004");
+    world.receive(m.error("STU-002"));
+    expect(state().entry).toMatchObject({ askPassword: true, pending: false });
+    // A server without studios answers COM-400: the attempt ends with a notice.
+    world.enterStudio("s-secret", "1234");
+    world.receive(m.error("COM-400"));
+    expect(state().entry).toBeNull();
+  });
+
+  it("M2: a pending entry nobody answers ends after a while (the door works again)", () => {
+    const { world, state, sent } = onFloor2();
+    world.useDoor("studio:1");
+    vi.advanceTimersByTime(10_000);
+    expect(state().entry).toBeNull();
+    world.useDoor("studio:1");
+    expect(sent.filter((s) => s.body.case === "enterStudio")).toHaveLength(2);
+  });
+
+  it("M6: the exit door on a floor sends nothing", () => {
+    const { world, sent } = onFloor2();
+    world.useDoor("exit");
+    expect(sent).toEqual([]);
+  });
+});
+

@@ -69,6 +69,9 @@ describe("StudioPasswordDialog", () => {
     act(() => world.receive(m.error(code)));
     expect(screen.getByRole("alert").textContent).toBe(t(key));
     expect(world.store.getState().notice).toBeNull();
+    // The sent password was cleared: type again.
+    expect(input().value).toBe("");
+    fireEvent.change(input(), { target: { value: "1111" } });
     fireEvent.submit(input().form!);
     expect(sent.filter((s) => s.body.case === "enterStudio")).toHaveLength(3);
   });
@@ -100,5 +103,21 @@ describe("StudioPasswordDialog", () => {
     for (const element of [input(), submit(), screen.getByRole("button", { name: t("world.studio.password.cancel") })]) {
       expect(element.className).toContain("min-h-10");
     }
+  });
+
+  it("clears the typed password once sent, and Cancel waits for the pending reply (review S6 M1, M4)", () => {
+    const { world } = askedForPassword();
+    fireEvent.change(input(), { target: { value: "0000" } });
+    fireEvent.submit(input().form!);
+    expect(input().value).toBe("");
+    expect(document.activeElement).toBe(input());
+    const cancel = screen.getByRole("button", { name: t("world.studio.password.cancel") });
+    expect(cancel.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(cancel);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    act(() => world.receive(m.error("STU-003")));
+    expect(cancel.getAttribute("aria-disabled")).toBe("false");
+    fireEvent.click(cancel);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

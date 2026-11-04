@@ -10,6 +10,7 @@ import {
   loadBrowserImage,
 } from "@/entities/avatar";
 import { emoteEmoji, type World, type WorldFloor, type WorldPerson, type WorldState } from "@/entities/world";
+import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color } from "@/shared/ui/tokens";
 
 import { frameCamera } from "../model/camera-frame";
@@ -124,6 +125,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   /** M4 (studios on): the floor's slotted doors and plates; refreshed when `state.slots` changes. */
   private readonly doorObjects = new Map<number, DoorObjects>();
   private appliedSlots: WorldState["slots"] | null = null;
+  /** Door sprite names already reported missing (once each, review S6 M3). */
+  private readonly missingSprites = new Set<string>();
   private readonly lookTextures = new Map<string, Promise<void>>();
   private readonly follow = { x: 0, y: 0 };
   /** Over the door or elevator in reach (doors never open by walking onto them, only E / tap / hint). */
@@ -251,7 +254,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const states = [StudioSlotState.EMPTY, StudioSlotState.OCCUPIED, StudioSlotState.LOCKED];
     return doorSprites(map).flatMap((door) =>
       states.flatMap((state) => {
-        const image = map.tileImages.get(door.gidOf(state));
+        const gid = door.gidOf(state);
+        const image = gid === null ? undefined : map.tileImages.get(gid);
         return image ? [image] : [];
       }),
     );
@@ -551,11 +555,17 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     for (const door of this.doorObjects.values()) {
       const slot = slots[door.sprite.slot];
       const state = slot?.state ?? StudioSlotState.EMPTY;
-      const image = map.tileImages.get(door.sprite.gidOf(state));
+      const name = doorSpriteName(door.sprite.slot, state);
+      const gid = door.sprite.gidOf(state);
+      const image = gid === null ? undefined : map.tileImages.get(gid);
       const key = image ? tileKey(image) : null;
       if (image?.kind === "image" && key && this.textures.exists(key)) {
         door.image.setTexture(key).setDisplaySize(door.sprite.prop.width, door.sprite.prop.height);
-        door.spriteName = doorSpriteName(door.sprite.slot, state);
+        door.spriteName = name;
+      } else if (!this.missingSprites.has(name)) {
+        // The door keeps its previous sprite; say so instead of showing a wrong state silently.
+        this.missingSprites.add(name);
+        recordClientEvent("world_door_sprite_missing", { name, mapId: map.id, reason: gid === null ? "no-tile" : "no-texture" });
       }
       door.name = state === StudioSlotState.EMPTY ? "" : (slot?.name ?? "");
       this.writePlate(door);

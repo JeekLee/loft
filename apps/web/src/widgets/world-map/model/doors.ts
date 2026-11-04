@@ -29,8 +29,8 @@ export type DoorSprite = {
   prop: MapProp;
   /** Where the studio name goes; null when the map has no plate for this slot. */
   plate: Rect | null;
-  /** Gid of the sprite for a state (falls back to the placed prop's gid if the tileset lacks the name). */
-  gidOf(state: StudioSlotState): number;
+  /** Gid of the sprite for a state; null when the tileset has no tile of that name (the caller reports it). */
+  gidOf(state: StudioSlotState): number | null;
 };
 
 /** The map's slotted studio doors in slot order (floor template only; none on the hall or in a studio). */
@@ -42,7 +42,7 @@ export function doorSprites(map: MapModel): DoorSprite[] {
       slot: prop.slot,
       prop,
       plate: map.nameplates.find((p) => p.slot === prop.slot)?.rect ?? null,
-      gidOf: (state: StudioSlotState) => map.tileGids.get(`${DOOR_TILESET}/${doorSpriteName(prop.slot, state)}`) ?? prop.gid,
+      gidOf: (state: StudioSlotState) => map.tileGids.get(`${DOOR_TILESET}/${doorSpriteName(prop.slot, state)}`) ?? null,
     }));
 }
 

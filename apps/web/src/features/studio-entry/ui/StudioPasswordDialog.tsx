@@ -8,7 +8,8 @@ import { Modal } from "@/shared/ui/modal";
 /**
  * The password dialog of a locked studio (M4). A door sends EnterStudio without a password first (the owner
  * walks in); when the server answers STU-002 the world store marks the entry `askPassword` and this opens.
- * Wrong password (STU-003) and too many attempts (STU-004) are shown here; StudioEntered or Cancel closes it.
+ * Wrong password (STU-003) and too many attempts (STU-004) are shown here; StudioEntered or Cancel closes it
+ * (Cancel and Escape wait while a check is pending). The typed password is cleared once sent.
  * The password lives only in this input and the EnterStudio sent from it — never in the store or telemetry.
  */
 export function StudioPasswordDialog() {
@@ -29,7 +30,9 @@ function PasswordForm({ entry }: { entry: StudioEntry }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (entry.pending || password.length === 0) return;
-    world.enterStudio(entry.studioId, password);
+    // Sent once, then cleared: a wrong one is not resubmitted by accident (5 tries per 10 minutes).
+    if (world.enterStudio(entry.studioId, password)) setPassword("");
+    inputRef.current?.focus();
   };
 
   const title = entry.name
@@ -62,7 +65,13 @@ function PasswordForm({ entry }: { entry: StudioEntry }) {
           {entry.error !== null ? t(worldNoticeKey(entry.error)) : ""}
         </p>
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={world.cancelStudioEntry} className={`${buttonClass("secondary")} min-h-10`}>
+          {/* While the check is pending its reply decides (a cancel could not stop StudioEntered). */}
+          <button
+            type="button"
+            onClick={world.cancelStudioEntry}
+            aria-disabled={entry.pending}
+            className={`${buttonClass("secondary")} min-h-10 aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
+          >
             {t("world.studio.password.cancel")}
           </button>
           {/* aria-disabled while waiting: a disabled button would drop the focus out of the dialog (W6 I1). */}
