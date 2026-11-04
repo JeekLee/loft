@@ -1,8 +1,9 @@
-# Loft production (single environment: main = https://loft.jeeklee.com, ADR-0008).
-# Usage (from the repo root; normally via `corepack pnpm run deploy` = infra/scripts/deploy.sh):
-#   cp infra/.env.prod.example infra/.env.prod   # then fill in real values
-#   docker compose -f infra/compose.prod.yml --env-file infra/.env.prod --profile tunnel up -d --build
-# Without `--profile tunnel` the stack runs locally only (web on 127.0.0.1:8088).
+# Loft production (single environment: main = https://loft.jeeklee.com, ADR-0008), on the OCI VM prod-app-01.
+# Deployed by `corepack pnpm run deploy` (infra/scripts/deploy.sh): it builds the images on the deploying host, ships
+# this file unchanged to /opt/loft on the VM (relative paths work from the repo and from /opt/loft) and runs
+#   docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod up -d --no-build
+# Profiles: `tunnel` (cloudflared) only when /opt/loft/state/tunnel-armed exists (Ruling R2), `livekit` only when
+# /opt/loft/state/livekit-enabled exists. Local verify (no tunnel, other project name/port): loft-infra skill.
 name: loft
 
 services:

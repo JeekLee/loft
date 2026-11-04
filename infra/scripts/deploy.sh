@@ -114,13 +114,13 @@ for image in "${images[@]}"; do
     note "$image already on $host, not shipping"
     continue
   fi
-  size_file="$(mktemp)"
+  archive="$(mktemp --suffix .tar.zst)"
   start=$SECONDS
-  docker save "$image" | zstd -q -T0 -3 | tee >(wc -c >"$size_file") | remote 'zstd -q -d | docker load -q' >/dev/null
-  wait "$!" # the size counter (process substitution)
+  docker save "$image" | zstd -q -T0 -3 -f -o "$archive"
+  remote 'zstd -q -d | docker load -q' <"$archive" >/dev/null || { rm -f "$archive"; die "shipping $image failed"; }
   note "shipped $image: $(numfmt --to=iec "$(docker image inspect -f '{{.Size}}' "$image")") image," \
-    "$(numfmt --to=iec "$(cat "$size_file")") over the wire, $((SECONDS - start))s"
-  rm -f "$size_file"
+    "$(numfmt --to=iec "$(stat -c %s "$archive")") zstd over ssh, $((SECONDS - start))s"
+  rm -f "$archive"
   remote docker image inspect "$image" >/dev/null || die "$image did not arrive on $host"
 done
 
