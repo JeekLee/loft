@@ -20,7 +20,7 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Every voice bean, and only when {@code loft.features.voice=true} (Ruling R17). With the flag off nothing here
  * exists: {@code loft.voice.livekit.*} is neither bound nor checked, no LiveKit client is made, and {@code
- * POST /api/voice/token} answers 404 {@code VOC-001}. With it on, a missing or malformed LiveKit setting stops the
+ * POST /api/voice/token} does not exist (the controller has the same condition). With it on, a missing or malformed LiveKit setting stops the
  * server at startup ({@link LiveKitProperties}).
  */
 @Configuration(proxyBeanMethods = false)

@@ -9,12 +9,6 @@
     "url" : "/"
   } ],
   "tags" : [ {
-    "description" : "Admin: studio applications and allocated studios",
-    "name" : "admin-studio"
-  }, {
-    "description" : "The logged-in user's studio and studio application",
-    "name" : "studio"
-  }, {
     "description" : "People the logged-in user blocks",
     "name" : "blocks"
   }, {
@@ -26,6 +20,9 @@
   }, {
     "description" : "Reporting other users",
     "name" : "reports"
+  }, {
+    "description" : "Proximity voice (LiveKit)",
+    "name" : "voice"
   } ],
   "paths" : {
     "/api/admin/reports" : {
@@ -96,395 +93,6 @@
         } ],
         "summary" : "Reports, newest first (keyset pages)",
         "tags" : [ "admin" ]
-      }
-    },
-    "/api/admin/studio-applications" : {
-      "get" : {
-        "operationId" : "listStudioApplications",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/AdminStudioApplication"
-                  }
-                }
-              }
-            },
-            "description" : "Pending applications"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-403: not an admin"
-          }
-        },
-        "security" : [ {
-          "session" : [ ]
-        } ],
-        "summary" : "Pending studio applications, oldest first",
-        "tags" : [ "admin-studio" ]
-      }
-    },
-    "/api/admin/studio-applications/{id}/approve" : {
-      "post" : {
-        "operationId" : "approveStudioApplication",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/StudioApproveResult"
-                }
-              }
-            },
-            "description" : "The new studio and where it sits"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-403: not an admin, or missing or wrong X-XSRF-TOKEN"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-404: no such application"
-          },
-          "409" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-013: the application is not pending; STU-008: the applicant already has a studio"
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-429: more than 60 calls in 60 s (budget 'studio-admin', per user); wait Retry-After seconds",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds until a call is allowed again",
-                "required" : true,
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            }
-          }
-        },
-        "security" : [ {
-          "session" : [ ],
-          "xsrf" : [ ]
-        } ],
-        "summary" : "Approve: the studio gets the lowest free slot of the lowest floor (a new floor when all are full)",
-        "tags" : [ "admin-studio" ]
-      }
-    },
-    "/api/admin/studio-applications/{id}/reject" : {
-      "post" : {
-        "operationId" : "rejectStudioApplication",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/StudioReasonRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "Rejected"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-014: reason; COM-400: malformed body"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-403: not an admin, or missing or wrong X-XSRF-TOKEN"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-404: no such application"
-          },
-          "409" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-013: the application is not pending"
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-429: more than 60 calls in 60 s (budget 'studio-admin', per user); wait Retry-After seconds",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds until a call is allowed again",
-                "required" : true,
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            }
-          }
-        },
-        "security" : [ {
-          "session" : [ ],
-          "xsrf" : [ ]
-        } ],
-        "summary" : "Reject with a reason shown to the applicant",
-        "tags" : [ "admin-studio" ]
-      }
-    },
-    "/api/admin/studios" : {
-      "get" : {
-        "operationId" : "listAdminStudios",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/AdminStudio"
-                  }
-                }
-              }
-            },
-            "description" : "Active studios"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-403: not an admin"
-          }
-        },
-        "security" : [ {
-          "session" : [ ]
-        } ],
-        "summary" : "Every active studio (the public ones and every allocated one), by floor then slot",
-        "tags" : [ "admin-studio" ]
-      }
-    },
-    "/api/admin/studios/{id}/revoke" : {
-      "post" : {
-        "operationId" : "revokeStudio",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/StudioReasonRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "Revoked"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-014: reason; COM-400: malformed body"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-403: not an admin, or missing or wrong X-XSRF-TOKEN"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-404: no such studio"
-          },
-          "409" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-013: a public studio, or one that has already ended"
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-429: more than 60 calls in 60 s (budget 'studio-admin', per user); wait Retry-After seconds",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds until a call is allowed again",
-                "required" : true,
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            }
-          }
-        },
-        "security" : [ {
-          "session" : [ ],
-          "xsrf" : [ ]
-        } ],
-        "summary" : "Take an allocated studio back with a reason shown to the owner (everyone inside is sent out)",
-        "tags" : [ "admin-studio" ]
       }
     },
     "/api/logout" : {
@@ -981,382 +589,6 @@
         "tags" : [ "me" ]
       }
     },
-    "/api/me/studio" : {
-      "get" : {
-        "operationId" : "getMyStudio",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/MyStudioState"
-                }
-              }
-            },
-            "description" : "The viewer's studio state"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          }
-        },
-        "security" : [ {
-          "session" : [ ]
-        } ],
-        "summary" : "The viewer's active studio, pending application and unacknowledged notices",
-        "tags" : [ "studio" ]
-      }
-    },
-    "/api/me/studio/lock" : {
-      "delete" : {
-        "operationId" : "unlockMyStudio",
-        "responses" : {
-          "204" : {
-            "description" : "Open"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN"
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-429: more than 10 calls in 60 s (budget 'studio-lock', per user); wait Retry-After seconds",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds until a call is allowed again",
-                "required" : true,
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            }
-          }
-        },
-        "security" : [ {
-          "session" : [ ],
-          "xsrf" : [ ]
-        } ],
-        "summary" : "Remove the password (unlocking an open studio does nothing)",
-        "tags" : [ "studio" ]
-      },
-      "put" : {
-        "description" : "Guests then need the password to enter; the owner never does. People already inside stay.",
-        "operationId" : "lockMyStudio",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/StudioLockRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "Locked"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-011: password; COM-400: malformed body"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN"
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-429: more than 10 calls in 60 s (budget 'studio-lock', per user); wait Retry-After seconds",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds until a call is allowed again",
-                "required" : true,
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            }
-          }
-        },
-        "security" : [ {
-          "session" : [ ],
-          "xsrf" : [ ]
-        } ],
-        "summary" : "Lock the viewer's studio with a password, or change the password",
-        "tags" : [ "studio" ]
-      }
-    },
-    "/api/me/studio/name" : {
-      "put" : {
-        "operationId" : "renameMyStudio",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/StudioNameRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/MyStudio"
-                }
-              }
-            },
-            "description" : "The studio with its new name"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-009: name; COM-400: malformed body"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN"
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-429: more than 10 calls in 60 s (budget 'studio-rename', per user); wait Retry-After seconds",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds until a call is allowed again",
-                "required" : true,
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            }
-          }
-        },
-        "security" : [ {
-          "session" : [ ],
-          "xsrf" : [ ]
-        } ],
-        "summary" : "Rename the viewer's studio",
-        "tags" : [ "studio" ]
-      }
-    },
-    "/api/me/studio/notices/{id}/ack" : {
-      "post" : {
-        "operationId" : "ackStudioNotice",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "204" : {
-            "description" : "Acknowledged"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-403: missing or wrong X-XSRF-TOKEN"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-404: no such notice of the viewer"
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-429: more than 30 calls in 60 s (budget 'studio-notice-ack', per user); wait Retry-After seconds",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds until a call is allowed again",
-                "required" : true,
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            }
-          }
-        },
-        "security" : [ {
-          "session" : [ ],
-          "xsrf" : [ ]
-        } ],
-        "summary" : "Acknowledge a notice so it is not shown again (repeating it is fine)",
-        "tags" : [ "studio" ]
-      }
-    },
-    "/api/me/studio/return" : {
-      "post" : {
-        "operationId" : "returnMyStudio",
-        "responses" : {
-          "204" : {
-            "description" : "Returned"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN"
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-429: more than 5 calls in 60 s (budget 'studio-return', per user); wait Retry-After seconds",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds until a call is allowed again",
-                "required" : true,
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            }
-          }
-        },
-        "security" : [ {
-          "session" : [ ],
-          "xsrf" : [ ]
-        } ],
-        "summary" : "Give the viewer's studio back (everyone inside is sent out, the slot is free again)",
-        "tags" : [ "studio" ]
-      }
-    },
     "/api/reports" : {
       "post" : {
         "operationId" : "reportUser",
@@ -1450,39 +682,20 @@
         "tags" : [ "reports" ]
       }
     },
-    "/api/studio-applications" : {
+    "/api/voice/token" : {
       "post" : {
-        "operationId" : "applyForStudio",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/StudioApplicationRequest"
-              }
-            }
-          },
-          "required" : true
-        },
+        "description" : "Room loft-<worldId>, identity = the user id, name = the nickname name. Grants: join, subscribe, publish the microphone only (no camera, screen or data). Who hears whom is enforced by the clients' subscription permissions from VoiceAudibleSet, not by the token. Valid 10 minutes; ask again before each (re)connect.",
+        "operationId" : "createVoiceToken",
         "responses" : {
-          "201" : {
+          "200" : {
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/StudioApplicationCreated"
+                  "$ref" : "#/components/schemas/VoiceToken"
                 }
               }
             },
-            "description" : "The pending application"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-009: name; STU-010: intro; COM-400: malformed body"
+            "description" : "The token and the URL to connect to"
           },
           "401" : {
             "content" : {
@@ -1492,7 +705,7 @@
                 }
               }
             },
-            "description" : "COM-401: not logged in"
+            "description" : "COM-401: not logged in, or the account no longer exists"
           },
           "403" : {
             "content" : {
@@ -1502,17 +715,7 @@
                 }
               }
             },
-            "description" : "COM-403: missing or wrong X-XSRF-TOKEN"
-          },
-          "409" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "STU-008: the viewer already has a studio or a pending application"
+            "description" : "COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding is not complete"
           },
           "429" : {
             "content" : {
@@ -1522,7 +725,7 @@
                 }
               }
             },
-            "description" : "COM-429: more than 5 calls in 600 s (budget 'studio-apply', per user); wait Retry-After seconds",
+            "description" : "COM-429: more than 10 calls in 60 s (budget 'voice-token', per user); wait Retry-After seconds",
             "headers" : {
               "Retry-After" : {
                 "description" : "Seconds until a call is allowed again",
@@ -1539,8 +742,8 @@
           "session" : [ ],
           "xsrf" : [ ]
         } ],
-        "summary" : "Apply for a studio (an admin approves or rejects it; there is no withdraw)",
-        "tags" : [ "studio" ]
+        "summary" : "A LiveKit join token for the building's voice room",
+        "tags" : [ "voice" ]
       }
     },
     "/oauth2/authorization/google" : {
@@ -1625,74 +828,6 @@
         },
         "required" : [ "items", "nextCursor" ]
       },
-      "AdminStudio" : {
-        "type" : "object",
-        "properties" : {
-          "allocatedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time",
-            "description" : "When it was allocated; null for a public studio"
-          },
-          "floor" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Floor number (1 = hall)",
-            "example" : 2
-          },
-          "id" : {
-            "type" : "string",
-            "description" : "Studio id: UUID v7, or public-1/public-2"
-          },
-          "kind" : {
-            "type" : "string",
-            "enum" : [ "PUBLIC", "ALLOCATED" ]
-          },
-          "locked" : {
-            "type" : "boolean"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "owner" : {
-            "description" : "The owner; null for a public studio",
-            "oneOf" : [ {
-              "$ref" : "#/components/schemas/StudioUserRef"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "slot" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Slot on the floor, 1-4",
-            "example" : 1
-          }
-        },
-        "required" : [ "allocatedAt", "floor", "id", "kind", "locked", "name", "owner", "slot" ]
-      },
-      "AdminStudioApplication" : {
-        "type" : "object",
-        "properties" : {
-          "applicant" : {
-            "$ref" : "#/components/schemas/StudioUserRef"
-          },
-          "id" : {
-            "type" : "string",
-            "description" : "Application id (UUID v7)"
-          },
-          "intro" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "submittedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          }
-        },
-        "required" : [ "applicant", "id", "intro", "name", "submittedAt" ]
-      },
       "AvatarRequest" : {
         "type" : "object",
         "properties" : {
@@ -1768,91 +903,6 @@
           }
         },
         "required" : [ "code", "message", "timestamp" ]
-      },
-      "MyStudio" : {
-        "type" : "object",
-        "properties" : {
-          "floor" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Floor number, 2 and up",
-            "example" : 2
-          },
-          "id" : {
-            "type" : "string",
-            "description" : "Studio id (UUID v7)"
-          },
-          "intro" : {
-            "type" : "string"
-          },
-          "locked" : {
-            "type" : "boolean",
-            "description" : "True while a password is set"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "slot" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Slot on the floor, 1-4",
-            "example" : 1
-          }
-        },
-        "required" : [ "floor", "id", "intro", "locked", "name", "slot" ]
-      },
-      "MyStudioApplication" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "description" : "Application id (UUID v7)"
-          },
-          "intro" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "status" : {
-            "type" : "string",
-            "enum" : [ "PENDING" ]
-          },
-          "submittedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          }
-        },
-        "required" : [ "id", "intro", "name", "status", "submittedAt" ]
-      },
-      "MyStudioState" : {
-        "type" : "object",
-        "properties" : {
-          "application" : {
-            "description" : "The viewer's pending application, or null",
-            "oneOf" : [ {
-              "$ref" : "#/components/schemas/MyStudioApplication"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "notices" : {
-            "type" : "array",
-            "description" : "Unacknowledged notices, oldest first",
-            "items" : {
-              "$ref" : "#/components/schemas/StudioNotice"
-            }
-          },
-          "studio" : {
-            "description" : "The viewer's active studio, or null",
-            "oneOf" : [ {
-              "$ref" : "#/components/schemas/MyStudio"
-            }, {
-              "type" : "null"
-            } ]
-          }
-        },
-        "required" : [ "application", "notices", "studio" ]
       },
       "NicknameRequest" : {
         "type" : "object",
@@ -1943,140 +993,6 @@
         },
         "required" : [ "reason", "targetUserId" ]
       },
-      "StudioApplicationCreated" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "description" : "Application id (UUID v7)"
-          }
-        },
-        "required" : [ "id" ]
-      },
-      "StudioApplicationRequest" : {
-        "type" : "object",
-        "properties" : {
-          "intro" : {
-            "type" : "string",
-            "description" : "Introduction, 0-200 characters (line breaks allowed)",
-            "example" : "같이 곡 들어요"
-          },
-          "name" : {
-            "type" : "string",
-            "description" : "Studio name, 1-20 characters on one line after trimming (NFC)",
-            "example" : "루나의 작업실"
-          }
-        },
-        "required" : [ "intro", "name" ]
-      },
-      "StudioApproveResult" : {
-        "type" : "object",
-        "properties" : {
-          "floor" : {
-            "type" : "integer",
-            "format" : "int32",
-            "example" : 2
-          },
-          "slot" : {
-            "type" : "integer",
-            "format" : "int32",
-            "example" : 1
-          },
-          "studioId" : {
-            "type" : "string",
-            "description" : "The new studio's id (UUID v7)"
-          }
-        },
-        "required" : [ "floor", "slot", "studioId" ]
-      },
-      "StudioLockRequest" : {
-        "type" : "object",
-        "properties" : {
-          "password" : {
-            "type" : "string",
-            "format" : "password",
-            "description" : "Password, 4-32 characters (not trimmed)"
-          }
-        },
-        "required" : [ "password" ]
-      },
-      "StudioNameRequest" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string",
-            "description" : "New studio name, 1-20 characters on one line after trimming (NFC)",
-            "example" : "루나의 작업실"
-          }
-        },
-        "required" : [ "name" ]
-      },
-      "StudioNotice" : {
-        "type" : "object",
-        "properties" : {
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "floor" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int32",
-            "description" : "Set for APPROVED and REVOKED, null for REJECTED"
-          },
-          "id" : {
-            "type" : "string",
-            "description" : "Notice id (UUID v7)"
-          },
-          "kind" : {
-            "type" : "string",
-            "enum" : [ "APPROVED", "REJECTED", "REVOKED" ]
-          },
-          "reason" : {
-            "type" : [ "string", "null" ],
-            "description" : "Set for REJECTED and REVOKED, null for APPROVED"
-          },
-          "slot" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int32",
-            "description" : "Set for APPROVED and REVOKED, null for REJECTED"
-          },
-          "studioName" : {
-            "type" : "string",
-            "description" : "The studio's or application's name"
-          }
-        },
-        "required" : [ "createdAt", "floor", "id", "kind", "reason", "slot", "studioName" ]
-      },
-      "StudioReasonRequest" : {
-        "type" : "object",
-        "properties" : {
-          "reason" : {
-            "type" : "string",
-            "description" : "Reason shown to the user, 1-200 characters after trimming",
-            "example" : "작업실 이름이 규칙에 맞지 않아요"
-          }
-        },
-        "required" : [ "reason" ]
-      },
-      "StudioUserRef" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : [ "string", "null" ],
-            "description" : "Nickname name; null when the account no longer exists"
-          },
-          "tag" : {
-            "type" : [ "string", "null" ],
-            "description" : "Four-digit nickname tag; null when the account no longer exists",
-            "example" : "0427"
-          },
-          "userId" : {
-            "type" : "string",
-            "description" : "User id (UUID v7)"
-          }
-        },
-        "required" : [ "name", "tag", "userId" ]
-      },
       "Viewer" : {
         "type" : "object",
         "properties" : {
@@ -2163,6 +1079,22 @@
           }
         },
         "required" : [ "display", "name", "tag" ]
+      },
+      "VoiceToken" : {
+        "type" : "object",
+        "description" : "A LiveKit join token and the URL to connect with it",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "description" : "LiveKit access token (JWT), valid 10 minutes; LiveKit refreshes it while connected"
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "LiveKit URL (wss://…) for Room.connect",
+            "example" : "wss://lk.loft.jeeklee.com"
+          }
+        },
+        "required" : [ "token", "url" ]
       }
     },
     "securitySchemes" : {

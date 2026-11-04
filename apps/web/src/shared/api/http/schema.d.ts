@@ -21,91 +21,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/studio-applications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Pending studio applications, oldest first */
-        get: operations["listStudioApplications"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/studio-applications/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Approve: the studio gets the lowest free slot of the lowest floor (a new floor when all are full) */
-        post: operations["approveStudioApplication"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/studio-applications/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reject with a reason shown to the applicant */
-        post: operations["rejectStudioApplication"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/studios": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Every active studio (the public ones and every allocated one), by floor then slot */
-        get: operations["listAdminStudios"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/studios/{id}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Take an allocated studio back with a reason shown to the owner (everyone inside is sent out) */
-        post: operations["revokeStudio"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/logout": {
         parameters: {
             query?: never;
@@ -225,95 +140,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/me/studio": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The viewer's active studio, pending application and unacknowledged notices */
-        get: operations["getMyStudio"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/studio/lock": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Lock the viewer's studio with a password, or change the password
-         * @description Guests then need the password to enter; the owner never does. People already inside stay.
-         */
-        put: operations["lockMyStudio"];
-        post?: never;
-        /** Remove the password (unlocking an open studio does nothing) */
-        delete: operations["unlockMyStudio"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/studio/name": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Rename the viewer's studio */
-        put: operations["renameMyStudio"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/studio/notices/{id}/ack": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Acknowledge a notice so it is not shown again (repeating it is fine) */
-        post: operations["ackStudioNotice"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/studio/return": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Give the viewer's studio back (everyone inside is sent out, the slot is free again) */
-        post: operations["returnMyStudio"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/reports": {
         parameters: {
             query?: never;
@@ -331,7 +157,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/studio-applications": {
+    "/api/voice/token": {
         parameters: {
             query?: never;
             header?: never;
@@ -340,8 +166,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Apply for a studio (an admin approves or rejects it; there is no withdraw) */
-        post: operations["applyForStudio"];
+        /**
+         * A LiveKit join token for the building's voice room
+         * @description Room loft-<worldId>, identity = the user id, name = the nickname name. Grants: join, subscribe, publish the microphone only (no camera, screen or data). Who hears whom is enforced by the clients' subscription permissions from VoiceAudibleSet, not by the token. Valid 10 minutes; ask again before each (re)connect.
+         */
+        post: operations["createVoiceToken"];
         delete?: never;
         options?: never;
         head?: never;
@@ -391,42 +220,6 @@ export interface components {
             items: components["schemas"]["AdminReport"][];
             /** @description Pass as ?cursor= for the next page; null on the last page */
             nextCursor: string | null;
-        };
-        AdminStudio: {
-            /**
-             * Format: date-time
-             * @description When it was allocated; null for a public studio
-             */
-            allocatedAt: string | null;
-            /**
-             * Format: int32
-             * @description Floor number (1 = hall)
-             * @example 2
-             */
-            floor: number;
-            /** @description Studio id: UUID v7, or public-1/public-2 */
-            id: string;
-            /** @enum {string} */
-            kind: "PUBLIC" | "ALLOCATED";
-            locked: boolean;
-            name: string;
-            /** @description The owner; null for a public studio */
-            owner: components["schemas"]["StudioUserRef"] | null;
-            /**
-             * Format: int32
-             * @description Slot on the floor, 1-4
-             * @example 1
-             */
-            slot: number;
-        };
-        AdminStudioApplication: {
-            applicant: components["schemas"]["StudioUserRef"];
-            /** @description Application id (UUID v7) */
-            id: string;
-            intro: string;
-            name: string;
-            /** Format: date-time */
-            submittedAt: string;
         };
         AvatarRequest: {
             /**
@@ -486,44 +279,6 @@ export interface components {
             /** Format: date-time */
             timestamp: string;
         };
-        MyStudio: {
-            /**
-             * Format: int32
-             * @description Floor number, 2 and up
-             * @example 2
-             */
-            floor: number;
-            /** @description Studio id (UUID v7) */
-            id: string;
-            intro: string;
-            /** @description True while a password is set */
-            locked: boolean;
-            name: string;
-            /**
-             * Format: int32
-             * @description Slot on the floor, 1-4
-             * @example 1
-             */
-            slot: number;
-        };
-        MyStudioApplication: {
-            /** @description Application id (UUID v7) */
-            id: string;
-            intro: string;
-            name: string;
-            /** @enum {string} */
-            status: "PENDING";
-            /** Format: date-time */
-            submittedAt: string;
-        };
-        MyStudioState: {
-            /** @description The viewer's pending application, or null */
-            application: components["schemas"]["MyStudioApplication"] | null;
-            /** @description Unacknowledged notices, oldest first */
-            notices: components["schemas"]["StudioNotice"][];
-            /** @description The viewer's active studio, or null */
-            studio: components["schemas"]["MyStudio"] | null;
-        };
         NicknameRequest: {
             /**
              * @description Wanted name, 2-12 characters (Hangul syllables, Latin letters, digits, '_', inner spaces). Normalized by the server (NFC, trimmed, runs of spaces collapsed).
@@ -566,90 +321,6 @@ export interface components {
             reason: "HARASSMENT" | "SEXUAL" | "SPAM" | "OTHER";
             /** @description The reported user's id (UUID string) */
             targetUserId: string;
-        };
-        StudioApplicationCreated: {
-            /** @description Application id (UUID v7) */
-            id: string;
-        };
-        StudioApplicationRequest: {
-            /**
-             * @description Introduction, 0-200 characters (line breaks allowed)
-             * @example 같이 곡 들어요
-             */
-            intro: string;
-            /**
-             * @description Studio name, 1-20 characters on one line after trimming (NFC)
-             * @example 루나의 작업실
-             */
-            name: string;
-        };
-        StudioApproveResult: {
-            /**
-             * Format: int32
-             * @example 2
-             */
-            floor: number;
-            /**
-             * Format: int32
-             * @example 1
-             */
-            slot: number;
-            /** @description The new studio's id (UUID v7) */
-            studioId: string;
-        };
-        StudioLockRequest: {
-            /**
-             * Format: password
-             * @description Password, 4-32 characters (not trimmed)
-             */
-            password: string;
-        };
-        StudioNameRequest: {
-            /**
-             * @description New studio name, 1-20 characters on one line after trimming (NFC)
-             * @example 루나의 작업실
-             */
-            name: string;
-        };
-        StudioNotice: {
-            /** Format: date-time */
-            createdAt: string;
-            /**
-             * Format: int32
-             * @description Set for APPROVED and REVOKED, null for REJECTED
-             */
-            floor: number | null;
-            /** @description Notice id (UUID v7) */
-            id: string;
-            /** @enum {string} */
-            kind: "APPROVED" | "REJECTED" | "REVOKED";
-            /** @description Set for REJECTED and REVOKED, null for APPROVED */
-            reason: string | null;
-            /**
-             * Format: int32
-             * @description Set for APPROVED and REVOKED, null for REJECTED
-             */
-            slot: number | null;
-            /** @description The studio's or application's name */
-            studioName: string;
-        };
-        StudioReasonRequest: {
-            /**
-             * @description Reason shown to the user, 1-200 characters after trimming
-             * @example 작업실 이름이 규칙에 맞지 않아요
-             */
-            reason: string;
-        };
-        StudioUserRef: {
-            /** @description Nickname name; null when the account no longer exists */
-            name: string | null;
-            /**
-             * @description Four-digit nickname tag; null when the account no longer exists
-             * @example 0427
-             */
-            tag: string | null;
-            /** @description User id (UUID v7) */
-            userId: string;
         };
         Viewer: {
             /** @description null until the avatar step of onboarding */
@@ -696,6 +367,16 @@ export interface components {
              * @example 0427
              */
             tag: string;
+        };
+        /** @description A LiveKit join token and the URL to connect with it */
+        VoiceToken: {
+            /** @description LiveKit access token (JWT), valid 10 minutes; LiveKit refreshes it while connected */
+            token: string;
+            /**
+             * @description LiveKit URL (wss://…) for Room.connect
+             * @example wss://lk.loft.jeeklee.com
+             */
+            url: string;
         };
     };
     responses: {
@@ -760,311 +441,6 @@ export interface operations {
             /** @description COM-403: not a service admin; IDN-004: onboarding not complete */
             403: {
                 headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    listStudioApplications: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Pending applications */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminStudioApplication"][];
-                };
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-403: not an admin */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    approveStudioApplication: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The new studio and where it sits */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudioApproveResult"];
-                };
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-403: not an admin, or missing or wrong X-XSRF-TOKEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-404: no such application */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description STU-013: the application is not pending; STU-008: the applicant already has a studio */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-429: more than 60 calls in 60 s (budget 'studio-admin', per user); wait Retry-After seconds */
-            429: {
-                headers: {
-                    /** @description Seconds until a call is allowed again */
-                    "Retry-After": number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    rejectStudioApplication: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StudioReasonRequest"];
-            };
-        };
-        responses: {
-            /** @description Rejected */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description STU-014: reason; COM-400: malformed body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-403: not an admin, or missing or wrong X-XSRF-TOKEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-404: no such application */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description STU-013: the application is not pending */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-429: more than 60 calls in 60 s (budget 'studio-admin', per user); wait Retry-After seconds */
-            429: {
-                headers: {
-                    /** @description Seconds until a call is allowed again */
-                    "Retry-After": number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    listAdminStudios: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Active studios */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminStudio"][];
-                };
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-403: not an admin */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    revokeStudio: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StudioReasonRequest"];
-            };
-        };
-        responses: {
-            /** @description Revoked */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description STU-014: reason; COM-400: malformed body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-403: not an admin, or missing or wrong X-XSRF-TOKEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-404: no such studio */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description STU-013: a public studio, or one that has already ended */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-429: more than 60 calls in 60 s (budget 'studio-admin', per user); wait Retry-After seconds */
-            429: {
-                headers: {
-                    /** @description Seconds until a call is allowed again */
-                    "Retry-After": number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1479,309 +855,6 @@ export interface operations {
             };
         };
     };
-    getMyStudio: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The viewer's studio state */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MyStudioState"];
-                };
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    lockMyStudio: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StudioLockRequest"];
-            };
-        };
-        responses: {
-            /** @description Locked */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description STU-011: password; COM-400: malformed body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-429: more than 10 calls in 60 s (budget 'studio-lock', per user); wait Retry-After seconds */
-            429: {
-                headers: {
-                    /** @description Seconds until a call is allowed again */
-                    "Retry-After": number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    unlockMyStudio: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Open */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-429: more than 10 calls in 60 s (budget 'studio-lock', per user); wait Retry-After seconds */
-            429: {
-                headers: {
-                    /** @description Seconds until a call is allowed again */
-                    "Retry-After": number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    renameMyStudio: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StudioNameRequest"];
-            };
-        };
-        responses: {
-            /** @description The studio with its new name */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MyStudio"];
-                };
-            };
-            /** @description STU-009: name; COM-400: malformed body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-429: more than 10 calls in 60 s (budget 'studio-rename', per user); wait Retry-After seconds */
-            429: {
-                headers: {
-                    /** @description Seconds until a call is allowed again */
-                    "Retry-After": number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    ackStudioNotice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Acknowledged */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-403: missing or wrong X-XSRF-TOKEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-404: no such notice of the viewer */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-429: more than 30 calls in 60 s (budget 'studio-notice-ack', per user); wait Retry-After seconds */
-            429: {
-                headers: {
-                    /** @description Seconds until a call is allowed again */
-                    "Retry-After": number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    returnMyStudio: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Returned */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description STU-012: the viewer has no studio; COM-403: missing or wrong X-XSRF-TOKEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-429: more than 5 calls in 60 s (budget 'studio-return', per user); wait Retry-After seconds */
-            429: {
-                headers: {
-                    /** @description Seconds until a call is allowed again */
-                    "Retry-After": number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     reportUser: {
         parameters: {
             query?: never;
@@ -1853,38 +926,25 @@ export interface operations {
             };
         };
     };
-    applyForStudio: {
+    createVoiceToken: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StudioApplicationRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description The pending application */
-            201: {
+            /** @description The token and the URL to connect to */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StudioApplicationCreated"];
+                    "application/json": components["schemas"]["VoiceToken"];
                 };
             };
-            /** @description STU-009: name; STU-010: intro; COM-400: malformed body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-401: not logged in */
+            /** @description COM-401: not logged in, or the account no longer exists */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1893,7 +953,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description COM-403: missing or wrong X-XSRF-TOKEN */
+            /** @description COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding is not complete */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1902,16 +962,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description STU-008: the viewer already has a studio or a pending application */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-429: more than 5 calls in 600 s (budget 'studio-apply', per user); wait Retry-After seconds */
+            /** @description COM-429: more than 10 calls in 60 s (budget 'voice-token', per user); wait Retry-After seconds */
             429: {
                 headers: {
                     /** @description Seconds until a call is allowed again */
