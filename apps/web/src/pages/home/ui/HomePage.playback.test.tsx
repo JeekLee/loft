@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 
 import { blocksQueryKey } from "@/entities/block";
+import {
+  type PlaybackItem,
+  PlaybackProvider,
+  type PlaybackSession,
+  type PlaybackStoreState,
+} from "@/entities/playback";
 import { myStudioQueryKey } from "@/entities/studio";
 import { setViewer } from "@/entities/viewer";
 import { createWorld, WorldProvider } from "@/entities/world";
@@ -15,11 +22,57 @@ import { HomePage } from "./HomePage";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 vi.mock("@/features/playback-player", () => ({ loadYouTubeApi: () => new Promise(() => {}) }));
+// One flags object the tests flip: HomePage reads `features.playback` when it renders.
+const flags = vi.hoisted(() => ({ studios: true, voice: true, playback: true, perform: false }));
+vi.mock("@/shared/config/features", () => ({ features: flags }));
 
+beforeEach(() => {
+  flags.playback = true;
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
-afterEach(cleanup);
+const youTube: PlaybackItem = {
+  itemId: "yt-1",
+  source: "YOUTUBE",
+  sourceRef: "dQw4w9WgXcQ",
+  title: "영상 곡",
+  durationMs: 213_000,
+  thumbnailUrl: null,
+  addedBy: { userId: "other", name: "솔" },
+  perform: false,
+  lyrics: "NONE",
+  hasCover: false,
+};
 
-function renderHome() {
+/** A playback session double: the store (a YouTube song in public studio 1) and the video port. */
+function fakePlayback() {
+  const store = createStore<PlaybackStoreState>()(() => ({
+    channelId: "studio:public-1",
+    state: {
+      channelId: "studio:public-1",
+      version: 1n,
+      nowPlaying: { item: youTube, startedAtServerMs: 0, delayMs: 0 },
+      upcoming: [],
+      listenerDelayMs: 500,
+    },
+    player: "loading",
+    volume: 0.8,
+    hallVolume: 0.3,
+    hallMuted: false,
+  }));
+  const mountVideo = vi.fn();
+  return { session: { store, mountVideo, analyser: () => null } as unknown as PlaybackSession, mountVideo };
+}
+
+/** Below 900px (the drawer layout) or wide. */
+function stubViewport(wide: boolean) {
+  vi.stubGlobal("matchMedia", () => ({ matches: wide, addEventListener: () => {}, removeEventListener: () => {} }));
+}
+
+function renderHome({ playback = null }: { playback?: PlaybackSession | null } = {}) {
   const me = mockViewers.onboarded({ name: "루나", tag: "0427" });
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   setViewer(queryClient, me);
@@ -34,7 +87,9 @@ function renderHome() {
   render(
     <QueryClientProvider client={queryClient}>
       <WorldProvider world={world}>
-        <RouterProvider router={router} />
+        <PlaybackProvider playback={playback}>
+          <RouterProvider router={router} />
+        </PlaybackProvider>
       </WorldProvider>
     </QueryClientProvider>,
   );
@@ -69,5 +124,39 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     expect(panel().querySelector("section")?.getAttribute("aria-label")).toBe(t("playback.nowPlaying.region"));
     expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"]);
     expect(screen.getByRole("button", { name: t("playback.queue.add") })).toBeTruthy();
+  });
+
+  it("below 900px a studio YouTube song gets its player with the drawer closed, and keeps it across open and close (R30)", () => {
+    stubViewport(false);
+    const { session, mountVideo } = fakePlayback();
+    const { enterStudio } = renderHome({ playback: session });
+    enterStudio();
+    const toggle = screen.getByRole("button", { name: t("world.panel.open") });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(mountVideo).toHaveBeenCalledTimes(1);
+    const container = mountVideo.mock.calls[0]![0] as HTMLElement;
+    expect(container.isConnected).toBe(true);
+    expect(container.closest("aside")?.getAttribute("aria-hidden")).toBe("true");
+
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: t("world.panel.close") }));
+    expect(mountVideo).toHaveBeenCalledTimes(1);
+    expect(mountVideo).not.toHaveBeenCalledWith(null);
+    expect(container.isConnected).toBe(true);
+  });
+});
+
+describe("HomePage right panel with playback off (the production build, ruling R16)", () => {
+  it("inside a studio: the M4 panel (one 사람 tab with the room's people), no now playing, no queue", () => {
+    flags.playback = false;
+    const { enterStudio } = renderHome();
+    enterStudio();
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs).toHaveLength(1);
+    expect(tabs[0]?.textContent).toContain(t("world.people.tab"));
+    expect(screen.getByRole("list", { name: t("world.people.listLabelStudio") })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: t("playback.nowPlaying.region") })).toBeNull();
+    expect(screen.queryByRole("button", { name: t("playback.queue.add") })).toBeNull();
+    expect(panel().textContent).not.toContain(t("playback.queue.tab"));
   });
 });

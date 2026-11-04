@@ -11,7 +11,7 @@ import {
   StudioKind,
   toBinary,
 } from "@loft/protocol";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
@@ -48,6 +48,7 @@ const FAKE_YT = `
 window.YT = {
   Player: class {
     constructor(el, options) {
+      window.__ytPlayers = (window.__ytPlayers || 0) + 1;
       this.options = options;
       const frame = document.createElement("div");
       frame.dataset.fakeYt = options.videoId || "";
@@ -97,12 +98,15 @@ test.beforeEach(async ({ page }) => {
     }),
   );
   await page.route("https://www.youtube.com/iframe_api", (route) => route.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
+});
 
+/** /ws: puts me in public studio 1 and pushes its PlaybackState with `nowPlaying` (also on RequestPlayback). */
+async function serveStudio(page: Page, nowPlaying: ReturnType<typeof item>) {
   const state = create(PlaybackStateSchema, {
     channelId: "studio:public-1",
     version: 5n,
     nowPlaying: {
-      item: item("now", "밤의 노래", "other", "솔", { lyrics: LyricsKind.LRC }),
+      item: nowPlaying,
       startedAtServerMs: BigInt(Date.now() - 30_000),
       delayMs: 500,
     },
@@ -141,9 +145,10 @@ test.beforeEach(async ({ page }) => {
       }
     });
   });
-});
+}
 
 test("the studio drawer: now playing, the queue with my rights, 곡 추가 with a measured YouTube preview, 사람", async ({ page }) => {
+  await serveStudio(page, item("now", "밤의 노래", "other", "솔", { lyrics: LyricsKind.LRC }));
   await page.goto("/");
   await page.getByRole("button", { name: ko.world.panel.open }).click();
   const drawer = page.getByRole("complementary", { name: ko.world.panel.label });
@@ -194,5 +199,25 @@ test("the studio drawer: now playing, the queue with my rights, 곡 추가 with 
   await expect(drawer.getByRole("list", { name: ko.world.people.listLabelStudio })).toContainText("솔");
 
   // Nothing overflows the phone's width.
+  expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("a studio YouTube song gets its visible player while the drawer is closed (ruling R30)", async ({ page }) => {
+  await serveStudio(page, item("yt", "영상 곡", "other", "솔", { source: PlaybackSource.YOUTUBE, sourceRef: "dQw4w9WgXcQ", durationMs: 213_000 }));
+  await page.goto("/");
+  const toggle = page.getByRole("button", { name: ko.world.panel.open });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  // The fake IFrame API replaced the player's host with this element inside the (off-canvas) drawer.
+  const player = page.locator("[data-fake-yt]");
+  await expect(player).toHaveCount(1);
+  const box = (await player.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(200);
+  // Closed drawer: hidden from assistive tech; opening and closing it keeps the same player.
+  await expect(page.getByRole("complementary", { name: ko.world.panel.label })).toHaveCount(0);
+  await toggle.click();
+  await expect(page.getByRole("region", { name: ko.playback.nowPlaying.region })).toBeVisible();
+  await page.getByRole("button", { name: ko.world.panel.close }).click();
+  await expect(player).toHaveCount(1);
+  expect(await page.evaluate(() => (globalThis as unknown as { __ytPlayers: number }).__ytPlayers)).toBe(1);
   expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
