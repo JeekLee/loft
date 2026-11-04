@@ -1,0 +1,34 @@
+<!doctype html><html><body><script src="/lk.js"></script><script>
+const L = LivekitClient;
+window.state = { events: [], speakers: [], disconnected: null, tokenRefreshed: 0, perm: [] };
+const log = (e) => window.state.events.push(Date.now() + " " + e);
+window.join = async (url, token, autoSubscribe) => {
+  const room = new L.Room();
+  window.room = room;
+  room.on(L.RoomEvent.TrackSubscribed, (t, pub, p) => log("subscribed " + p.identity + " " + pub.trackSid));
+  room.on(L.RoomEvent.TrackUnsubscribed, (t, pub, p) => log("unsubscribed " + p.identity + " " + pub.trackSid));
+  room.on(L.RoomEvent.TrackSubscriptionFailed, (sid, p, err) => log("subfailed " + (p && p.identity) + " " + sid + " " + err));
+  room.on(L.RoomEvent.TrackSubscriptionPermissionChanged, (pub, status, p) => { log("permchanged " + p.identity + " " + status); });
+  room.on(L.RoomEvent.TrackSubscriptionStatusChanged, (pub, status, p) => log("substatus " + p.identity + " " + status));
+  room.on(L.RoomEvent.ActiveSpeakersChanged, (sp) => window.state.speakers.push(sp.map((p) => p.identity).join(",")));
+  room.on(L.RoomEvent.Disconnected, (reason) => { window.state.disconnected = reason; log("disconnected " + reason); });
+  room.on(L.RoomEvent.ParticipantPermissionsChanged, (prev, p) => log("myperm " + JSON.stringify(room.localParticipant.permissions)));
+  room.on(L.RoomEvent.Reconnecting, () => log("reconnecting"));
+  room.on(L.RoomEvent.Reconnected, () => log("reconnected"));
+  room.on(L.RoomEvent.SignalReconnecting, () => log("signalreconnecting"));
+  room.engine.on("tokenRefreshed", (t) => { window.state.tokenRefreshed++; window.state.lastToken = t; log("tokenRefreshed"); });
+  window.state.raw = [];
+  room.engine.on("speakersChanged", (u) => window.state.raw.push("sc:" + u.map((s) => s.sid + "=" + s.level.toFixed(2)).join(",")));
+  room.engine.on("activeSpeakersUpdate", (u) => window.state.raw.push("as:" + u.map((s) => s.sid + "=" + s.level.toFixed(2)).join(",")));
+  await room.connect(url, token, { autoSubscribe });
+  log("connected as " + room.localParticipant.identity);
+};
+window.mic = async () => { await room.localParticipant.setMicrophoneEnabled(true); log("mic on"); };
+window.pubOf = (identity) => { const p = room.remoteParticipants.get(identity); if (!p) return null; return [...p.audioTrackPublications.values()][0] || null; };
+window.sub = (identity, on) => { const pub = pubOf(identity); if (!pub) return "nopub"; pub.setSubscribed(on); return pub.trackSid; };
+window.trackSid = (identity) => { const pub = pubOf(identity); return pub ? pub.trackSid : null; };
+window.subs = () => [...room.remoteParticipants.values()].map((p) => { const pub = [...p.audioTrackPublications.values()][0]; return { id: p.identity, isSubscribed: pub ? pub.isSubscribed : null, allowed: pub ? pub.isAllowed : null, status: pub ? pub.subscriptionStatus : null, perm: pub ? pub.permissionStatus : null, level: p.audioLevel, speaking: p.isSpeaking }; });
+window.bytes = async (identity) => { const pub = pubOf(identity); if (!pub || !pub.track) return 0; const r = await pub.track.receiver.getStats(); let b = 0; r.forEach((s) => { if (s.type === "inbound-rtp") b = s.bytesReceived; }); return b; };
+window.perms = async (all, list) => { room.localParticipant.setTrackSubscriptionPermissions(all, list); log("setperms " + all + " " + JSON.stringify(list)); };
+window.scenario = async (s) => { await room.simulateScenario(s); };
+</script></body></html>
