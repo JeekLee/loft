@@ -32,7 +32,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 
 - 메시지는 `packages/protocol` 의 Protobuf 하나가 출처다. 클라이언트↔서버 봉투 하나에 `oneof` 로 종류를 나눈다. 하위 호환을 깨는 변경 금지(필드 번호 재사용 금지, `reserved`). enum 이나 타입을 손으로 복제하지 않는다. `[pfplay-web TD-006]`
   - 봉투: `loft.v1.ClientMessage`(`oneof body`), `loft.v1.ServerMessage`(`seq`, `scope`, `oneof body`). 정의 파일: `packages/protocol/proto/loft/v1/{common,client,server}.proto`.
-  - 생성물: Java `dev.jeeklee.loft.protocol.v1.*`(`apps/server/loft-api` 에서만 생성·사용), TS `@loft/protocol`(`ClientMessageSchema`, `ServerMessageSchema`, `create`, `toBinary`, `fromBinary`). 생성물을 손으로 고치지 않는다.
+  - 생성물: Java `dev.jeeklee.loft.protocol.v1.*`(`apps/server/api` 에서만 생성·사용), TS `@loft/protocol`(`ClientMessageSchema`, `ServerMessageSchema`, `create`, `toBinary`, `fromBinary`). 생성물을 손으로 고치지 않는다.
   - 메시지 종류를 지울 때는 필드를 `reserved` 로 남긴다. buf breaking 검사(`FILE`)가 PR 에서 `main` 대비 확인한다.
 - 전송: 경로 `/ws`, **바이너리 프레임**만. 서버는 깨진 바이너리 프레임이나 텍스트 프레임을 받아도 연결을 끊지 않고 `Error{code="COM-400"}` 를 `seq = 0` 으로 응답한다. 클라이언트는 디코딩할 수 없거나 알 수 없는 `ServerMessage` 를 받으면 죽지 않고 `recordClientEvent("message_decode_failed")` 후 무시한다.
 - 모든 이벤트는 대상 `worldId`/`studioId` 를 담고(`Scope`), 클라이언트는 현재 범위와 다르면 버린다. `[pfplay-web]`
@@ -60,8 +60,8 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 | buf 설정 | `packages/protocol/buf.yaml`(lint `STANDARD`, breaking `FILE`), `buf.gen.yaml` |
 | TS 코드 생성 | `pnpm --filter @loft/protocol generate` |
 | 프로토콜 테스트 / lint | `pnpm --filter @loft/protocol test`, `pnpm --filter @loft/protocol lint` (`buf lint`) |
-| 서버 WebSocket | `apps/server/loft-api/src/main/java/dev/jeeklee/loft/api/realtime/` (`RealtimeWebSocketConfig`, `RealtimeWebSocketHandler`, `ServerMessages`) |
-| 서버 테스트 | `cd apps/server && ./gradlew :loft-api:test --tests '*ProtocolRoundTrip*'`, `./gradlew :loft-api:integrationTest --tests '*RealtimeWebSocketIT*'` |
+| 서버 WebSocket | `apps/server/api/src/main/java/dev/jeeklee/loft/api/realtime/` (`RealtimeWebSocketConfig`, `RealtimeWebSocketHandler`, `ServerMessages`) |
+| 서버 테스트 | `cd apps/server && ./gradlew :api:test --tests '*ProtocolRoundTrip*'`, `./gradlew :api:integrationTest --tests '*RealtimeWebSocketIT*'` |
 | 클라이언트 소켓·시계 | `apps/web/src/shared/api/realtime/{socket-client,clock,backoff}.ts` |
 | 클라이언트 이벤트 기록 | `apps/web/src/shared/lib/telemetry/` (`recordClientEvent`) |
 | 연결 상태 store | `apps/web/src/entities/connection/` (`useConnectionStore`) |

@@ -35,8 +35,8 @@
 
 **백엔드**
 - Java 패키지 루트 `dev.jeeklee.loft`, Gradle group `dev.jeeklee.loft`.
-- 레이어 모듈: `loft-domain`, `loft-app`, `loft-api`, `loft-infra`. 공유 커널 모듈: `loft-shared-kernel`.
-- BC 패키지: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 8개만 쓴다. 공통 코드는 `dev.jeeklee.loft.shared..`(`loft-shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `dev.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `dev.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
+- 레이어 모듈: `domain`, `app`, `api`, `infra`. 공유 커널 모듈: `shared-kernel`.
+- BC 패키지: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 8개만 쓴다. 공통 코드는 `dev.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `dev.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `dev.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
 - ID 값 객체: `<애그리거트>Id`(`StudioId`, `UserId` …). JSON 에서는 문자열.
 - 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM` 외에는 초안):
 

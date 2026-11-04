@@ -11,6 +11,12 @@ plugins {
 group = "dev.jeeklee.loft"
 version = "0.0.1-SNAPSHOT"
 
+// Module directories drop the loft- prefix (:api, :app, ...); jars keep it so they stay unambiguous
+// (e.g. loft-api-0.0.1-SNAPSHOT.jar, BOOT-INF/lib/loft-app-0.0.1-SNAPSHOT.jar).
+base {
+    archivesName = "loft-${project.name}"
+}
+
 val libs = the<VersionCatalogsExtension>().named("libs")
 fun lib(alias: String) = libs.findLibrary(alias).get()
 
