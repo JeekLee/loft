@@ -11,6 +11,7 @@ import {
 } from "@/entities/playback";
 import { useViewer } from "@/entities/viewer";
 import { useWorldState } from "@/entities/world";
+import { UploadForm } from "@/features/my-uploads";
 import { loadYouTubeApi } from "@/features/playback-player";
 import { QueueAddDialog } from "@/features/queue-add";
 import { queueApi } from "@/shared/api/playback";
@@ -119,7 +120,12 @@ export function PlayQueue() {
         </button>
       </div>
       {adding ? (
-        <QueueAddDialog studioId={studio.studioId} onClose={() => setAdding(false)} loadYouTubeApi={loadYouTubeApi} />
+        <QueueAddDialog
+          studioId={studio.studioId}
+          onClose={() => setAdding(false)}
+          loadYouTubeApi={loadYouTubeApi}
+          renderUploadForm={({ onUploaded, onCancel }) => <UploadForm onUploaded={onUploaded} onCancel={onCancel} />}
+        />
       ) : null}
     </div>
   );

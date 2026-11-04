@@ -632,6 +632,7 @@
       "uploadsLoading": "목록을 불러오는 중이에요",
       "uploadsFailed": "목록을 불러오지 못했어요. 다시 시도해 주세요.",
       "uploadsEmpty": "올린 mp3 가 없어요. 설정의 \"내 업로드\"에서 올려 주세요.",
+      "uploadsEmptyHere": "올린 mp3 가 없어요. 아래 \"새 mp3 올리기\"로 올려 보세요.",
       "addUpload": "{{title}} 추가",
       "newUpload": "새 mp3 올리기",
       "newUploadDone": "올렸어요. 목록에서 골라 추가해 주세요."

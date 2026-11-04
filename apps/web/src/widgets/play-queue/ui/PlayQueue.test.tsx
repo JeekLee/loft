@@ -162,6 +162,25 @@ describe("PlayQueue", () => {
     expect(await screen.findByRole("dialog", { name: t("playback.add.title") })).toBeTruthy();
   });
 
+  it("the dialog's 새 mp3 올리기 uploads right there with the my-uploads form (P9)", async () => {
+    const uploads = createUploadMock();
+    server.use(...uploads.handlers);
+    setup({ upcoming: [] });
+    fireEvent.click(screen.getByRole("button", { name: t("playback.queue.add") }));
+    const dialog = await screen.findByRole("dialog", { name: t("playback.add.title") });
+    fireEvent.click(within(dialog).getByRole("tab", { name: t("playback.add.uploadsTab") }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: t("playback.add.newUpload") }));
+    const form = within(dialog).getByRole("form", { name: t("upload.form.title") });
+    fireEvent.change(within(form).getByLabelText(t("upload.form.file")), {
+      target: { files: [new File([new Uint8Array(8)], "s.mp3", { type: "audio/mpeg" })] },
+    });
+    fireEvent.change(within(form).getByLabelText(t("upload.form.songTitle")), { target: { value: "방금 올린 곡" } });
+    fireEvent.click(within(form).getByRole("button", { name: t("upload.form.submit") }));
+    expect(await within(dialog).findByText(t("playback.add.newUploadDone"))).toBeTruthy();
+    const list = await within(dialog).findByRole("list", { name: t("playback.add.uploadsLabel") });
+    expect(await within(list).findByText("방금 올린 곡")).toBeTruthy();
+  });
+
   it("touch targets are at least 40 px (min-h-10) for every row button", () => {
     setup({ upcoming: [item("a", "곡 A", OTHER), item("b", "곡 B", OTHER)], ownerUserId: "owner-1" });
     for (const b of within(list()).getAllByRole("button")) expect(b.className).toMatch(/\bmin-h-10\b/u);
