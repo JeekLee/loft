@@ -87,6 +87,69 @@ class ArchitectureTest {
     }
 
     @Test
+    void everyClassLivesInTheModuleItsPackageNames() {
+        // ADR-0011: <bc>.domain -> <bc>/<bc>-domain, application -> -app, api -> -api, infrastructure -> -infra;
+        // api.. -> runnable/server, protocol.. -> protocol, shared.. -> shared-kernel. The Gradle module rules
+        // (loft.module-boundaries) only hold if the code sits in the module its package claims.
+        assertThat(PRODUCTION_CLASSES.stream()
+                        .filter(c -> !c.getSource()
+                                .map(source -> source.getUri().toString())
+                                .orElse("")
+                                .contains(expectedModuleDirectory(c.getPackageName())))
+                        .map(c -> c.getName() + " (expected under "
+                                + expectedModuleDirectory(c.getPackageName()) + ", found "
+                                + c.getSource()
+                                        .map(source -> source.getUri().toString())
+                                        .orElse("?") + ")"))
+                .as("classes outside the module their package names")
+                .isEmpty();
+    }
+
+    @Test
+    void expectedModuleDirectoryFollowsThePackage() {
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.domain.model"))
+                .isEqualTo("/identity/identity-domain/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.world.application.port"))
+                .isEqualTo("/world/world-app/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.infrastructure.persistence"))
+                .isEqualTo("/identity/identity-infra/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.api.security"))
+                .isEqualTo("/identity/identity-api/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.api.realtime")).isEqualTo("/runnable/server/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.protocol.v1")).isEqualTo("/protocol/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.shared.exception")).isEqualTo("/shared-kernel/");
+        // A BC class outside the four layer packages belongs to no module.
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.identity")).isEqualTo("<no module>");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.util")).isEqualTo("<no module>");
+    }
+
+    private static String expectedModuleDirectory(String packageName) {
+        String[] parts = packageName
+                .substring(Math.min(packageName.length(), ArchitectureRules.ROOT_PACKAGE.length() + 1))
+                .split("\\.");
+        String top = parts[0];
+        switch (top) {
+            case "api":
+                return "/runnable/server/";
+            case "protocol":
+                return "/protocol/";
+            case "shared":
+                return "/shared-kernel/";
+            default:
+                break;
+        }
+        String layer = parts.length > 1 ? parts[1] : "";
+        String module = switch (layer) {
+            case "domain" -> "domain";
+            case "application" -> "app";
+            case "api" -> "api";
+            case "infrastructure" -> "infra";
+            default -> "";
+        };
+        return module.isEmpty() ? "<no module>" : "/" + top + "/" + top + "-" + module + "/";
+    }
+
+    @Test
     void domainIsFrameworkFree() {
         ArchitectureRules.DOMAIN_IS_FRAMEWORK_FREE.check(PRODUCTION_CLASSES);
     }

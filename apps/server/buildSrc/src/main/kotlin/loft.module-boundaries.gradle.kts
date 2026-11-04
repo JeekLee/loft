@@ -1,0 +1,78 @@
+// Which loft modules a module may depend on (ADR-0011). Applied to every module by loft.java-conventions, checked
+// when the build is configured, so a forbidden edge fails before anything compiles.
+//
+//   <bc>-domain -> shared-kernel
+//   <bc>-app    -> shared-kernel, own domain
+//   <bc>-infra  -> shared-kernel, own app/domain, setting:*, and the app of a BC it may call (docs/CONTEXT_MAP.md)
+//   <bc>-api    -> shared-kernel, own app/domain/infra
+//   runnable:*  -> shared-kernel, protocol, every <bc>-api, <bc>-app (the realtime adapter)
+//   shared-kernel, setting:*, protocol -> nothing
+//
+// Cross-BC calls go through a port in the caller's app, implemented in the caller's infra against the callee's app.
+
+val bcModule = Regex(":([a-z]+):\\1-(domain|app|api|infra)")
+
+/** The "허용 의존 방향" table of docs/CONTEXT_MAP.md (also ArchUnit's allow-list); null when docs/ is absent. */
+fun contextMapAllowList(): Map<String, Set<String>>? {
+    val file = rootProject.layout.projectDirectory.file("../../docs/CONTEXT_MAP.md").asFile
+    if (!file.isFile) {
+        return null
+    }
+    val lines = file.readLines()
+    val start = lines.indexOf("## 허용 의존 방향")
+    if (start < 0) {
+        throw GradleException("'## 허용 의존 방향' section missing in $file")
+    }
+    val bc = Regex("`([a-z]+)`")
+    val allowList = mutableMapOf<String, Set<String>>()
+    for (line in lines.drop(start + 1)) {
+        if (line.startsWith("## ")) break
+        val cells = line.split("|")
+        if (!line.startsWith("|") || cells.size < 3) continue
+        val source = bc.matchEntire(cells[1].trim()) ?: continue
+        allowList[source.groupValues[1]] = bc.findAll(cells[2]).map { it.groupValues[1] }.toSet()
+    }
+    return allowList
+}
+
+fun allowed(target: String, contextMap: Map<String, Set<String>>?): Boolean {
+    val self = project.path
+    if (target == self) return true // e.g. java-test-fixtures' own dependency on the main source set
+    val me = bcModule.matchEntire(self)
+    val other = bcModule.matchEntire(target)
+    if (me != null) {
+        val (bc, layer) = me.destructured
+        if (target == ":shared-kernel") return true
+        val sameBc = other != null && other.groupValues[1] == bc
+        val otherLayer = other?.groupValues?.get(2)
+        return when (layer) {
+            "domain" -> false
+            "app" -> sameBc && otherLayer == "domain"
+            "infra" -> (sameBc && otherLayer in setOf("app", "domain")) ||
+                target.startsWith(":setting:") ||
+                (other != null && !sameBc && otherLayer == "app" &&
+                    (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty()))
+            "api" -> sameBc && otherLayer in setOf("app", "domain", "infra")
+            else -> false
+        }
+    }
+    if (self.startsWith(":runnable:")) {
+        return target == ":shared-kernel" || target == ":protocol" ||
+            (other != null && other.groupValues[2] in setOf("api", "app"))
+    }
+    // shared-kernel (also guarded by loft.shared-kernel), setting:*, protocol: no loft module dependencies.
+    return false
+}
+
+afterEvaluate {
+    val contextMap = contextMapAllowList()
+    configurations.forEach { configuration ->
+        configuration.dependencies.withType<ProjectDependency>().forEach { dependency ->
+            if (!allowed(dependency.path, contextMap)) {
+                throw GradleException(
+                    "${project.path} must not depend on ${dependency.path} ('${configuration.name}'); " +
+                        "module dependency rules: buildSrc/src/main/kotlin/loft.module-boundaries.gradle.kts, ADR-0011")
+            }
+        }
+    }
+}
