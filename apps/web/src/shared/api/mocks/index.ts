@@ -36,7 +36,7 @@ export { createVoiceTokenMock, type VoiceTokenMock, type VoiceTokenMockOptions }
 export { createModerationMock, type ModerationMock, type ModerationMockOptions } from "./moderation";
 export {
   createPlaybackMock,
-  type MockWirePlaybackState,
+  emptyPlaybackState,
   type PlaybackDto,
   type PlaybackItemDto,
   type PlaybackMock,

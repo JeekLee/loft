@@ -1,4 +1,14 @@
-import { create, type ServerMessage, ServerMessageSchema } from "@loft/protocol";
+import {
+  create,
+  LyricsKind,
+  type PlaybackItem,
+  PlaybackItemSchema,
+  PlaybackSource,
+  type PlaybackState,
+  PlaybackStateSchema,
+  type ServerMessage,
+  ServerMessageSchema,
+} from "@loft/protocol";
 import { http, type HttpHandler, HttpResponse } from "msw";
 
 import { errorBody } from "./identity";
@@ -8,7 +18,8 @@ import { errorBody } from "./identity";
  * `PlaybackState` push (P1 `ServerMessage.playback_state`). In memory, one timeline per channel: a song starts 1.5 s
  * after it is due, D is fixed per song at its start, a queue drops played songs, the hall playlist loops. Permission
  * rules are the server's (P4); the mock checks only what the web must show (PLY-001/005/007/009, admin 403).
- * The DTOs are hand-written until P5's OpenAPI entries land in `schema.d.ts`.
+ * The HTTP DTOs are hand-written until P5's OpenAPI entries land in `schema.d.ts`; the push is the generated
+ * `loft.v1.PlaybackState`.
  */
 export type PlaybackItemDto = {
   id: string;
@@ -31,28 +42,6 @@ export type PlaybackDto = {
   listenerDelayMs: number;
 };
 
-/** The wire shape of `PlaybackState` (protobuf-es: int64 → bigint, enums → numbers), as `entities/playback` reads it. */
-export type MockWirePlaybackState = {
-  channelId: string;
-  version: bigint;
-  nowPlaying?: { item: MockWireItem; startedAtServerMs: bigint; delayMs: number };
-  upcoming: MockWireItem[];
-  listenerDelayMs: number;
-};
-type MockWireItem = {
-  itemId: string;
-  source: number;
-  sourceRef: string;
-  title: string;
-  durationMs: number;
-  thumbnailUrl: string;
-  addedByUserId: string;
-  addedByName: string;
-  perform: boolean;
-  lyrics: number;
-  hasCover: boolean;
-};
-
 export type PlaybackMockOptions = {
   now?: () => number;
   /** The caller (added-by on new items). */
@@ -70,7 +59,7 @@ export type PlaybackMock = {
   handlers: HttpHandler[];
   /** The channel's state now (advancing finished songs first). */
   dto(channelId: string): PlaybackDto;
-  wire(channelId: string): MockWirePlaybackState;
+  wire(channelId: string): PlaybackState;
   /** Adds items as if someone queued them (starts the first when idle). */
   seed(channelId: string, items: Partial<PlaybackItemDto>[]): PlaybackItemDto[];
   /** Called with the channel id whenever its state changed (the push trigger). */
@@ -88,10 +77,11 @@ type Channel = {
 const START_LEAD_MS = 1500;
 const YOUTUBE_ID = /(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/u;
 
-const SOURCES = { YOUTUBE: 1, UPLOAD: 2 } as const;
-const LYRICS = { NONE: 1, TEXT: 2, LRC: 3 } as const;
+const SOURCES = { YOUTUBE: PlaybackSource.YOUTUBE, UPLOAD: PlaybackSource.UPLOAD } as const;
+const LYRICS = { NONE: LyricsKind.NONE, TEXT: LyricsKind.TEXT, LRC: LyricsKind.LRC } as const;
 
-const toWireItem = (item: PlaybackItemDto): MockWireItem => ({
+const toWireItem = (item: PlaybackItemDto): PlaybackItem =>
+  create(PlaybackItemSchema, {
   itemId: item.id,
   source: SOURCES[item.source],
   sourceRef: item.sourceRef,
@@ -103,15 +93,24 @@ const toWireItem = (item: PlaybackItemDto): MockWireItem => ({
   perform: item.perform,
   lyrics: LYRICS[item.lyricsKind],
   hasCover: item.hasCover,
-});
+  });
+
+/** The EMPTY state (Ruling R19): the answer to a RequestPlayback where no music plays. */
+export const emptyPlaybackState = (): PlaybackState => create(PlaybackStateSchema, {});
 
 /**
- * A `ServerMessage` carrying the state (direct, seq 0), or `null` while the generated protocol has no
- * `playback_state` case yet (before P1): encoding an unknown case would send an empty frame.
+ * A `ServerMessage` carrying the state: direct (seq 0), scope = the channel's room (world + studio) or the hall
+ * (world + floor "1"); the EMPTY state has no scope (`playback.proto`).
  */
-export function playbackStateMessage(state: MockWirePlaybackState): ServerMessage | null {
-  if (!("playbackState" in ServerMessageSchema.field)) return null;
-  return create(ServerMessageSchema, { seq: 0n, body: { case: "playbackState", value: state } } as never) as ServerMessage;
+export function playbackStateMessage(state: PlaybackState, worldId: string): ServerMessage {
+  const channel = state.channelId;
+  const scope =
+    channel === ""
+      ? undefined
+      : channel === "hall"
+        ? { worldId, floorId: "1", studioId: "" }
+        : { worldId, floorId: "", studioId: channel.replace(/^studio:/u, "") };
+  return create(ServerMessageSchema, { seq: 0n, ...(scope ? { scope } : {}), body: { case: "playbackState", value: state } });
 }
 
 export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackMock {
@@ -165,9 +164,9 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
       listenerDelayMs: c.listenerDelayMs,
     };
   };
-  const wire = (id: string): MockWirePlaybackState => {
+  const wire = (id: string): PlaybackState => {
     const d = dto(id);
-    return {
+    return create(PlaybackStateSchema, {
       channelId: id,
       version: BigInt(d.version),
       ...(d.nowPlaying
@@ -181,7 +180,7 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
         : {}),
       upcoming: d.upcoming.map(toWireItem),
       listenerDelayMs: d.listenerDelayMs,
-    };
+    });
   };
   const newItem = (over: Partial<PlaybackItemDto>): PlaybackItemDto => ({
     id: `item-${nextId++}`,

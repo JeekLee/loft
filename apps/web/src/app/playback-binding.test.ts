@@ -1,7 +1,13 @@
-import type { ServerMessage } from "@loft/protocol";
+import {
+  create,
+  PlaybackSource,
+  PlaybackStateSchema,
+  type ServerMessage,
+  ServerMessageSchema,
+} from "@loft/protocol";
 import { describe, expect, it, vi } from "vitest";
 
-import { type PlaybackSession, type WirePlaybackState, WirePlaybackSource } from "@/entities/playback";
+import type { PlaybackSession } from "@/entities/playback";
 import { createWorld } from "@/entities/world";
 import { worldMessages as m } from "@/shared/api/mocks";
 import { recordClientEvent } from "@/shared/lib/telemetry";
@@ -19,9 +25,9 @@ function fakePlayback() {
   } satisfies Partial<PlaybackSession>;
 }
 
-/** `ServerMessage.playback_state` (P1, 90): built by hand until the generated case exists. */
-const playbackStateMessage = (wire: WirePlaybackState): ServerMessage =>
-  ({ seq: 0n, body: { case: "playbackState", value: wire } }) as unknown as ServerMessage;
+/** `ServerMessage.playback_state` (P1, 90), direct (seq 0). */
+const playbackStateMessage = (wire: Parameters<typeof create<typeof PlaybackStateSchema>>[1]): ServerMessage =>
+  create(ServerMessageSchema, { seq: 0n, body: { case: "playbackState", value: create(PlaybackStateSchema, wire) } });
 
 function setup() {
   const world = createWorld({ now: () => 0 });
@@ -42,9 +48,9 @@ function setup() {
     removeEventListener: (_: "visibilitychange", l: () => void) => void visibility.listeners.delete(l),
   };
   const unbind = bindPlaybackSession(playback as unknown as PlaybackSession, world, client, doc);
-  /** The world first (bindWorldSession binds first); it does not know the playback case until P1. */
+  /** The world first (bindWorldSession binds first), then the playback binding. */
   const deliver = (message: ServerMessage) => {
-    if ((message.body.case as string) !== "playbackState") world.receive(message);
+    world.receive(message);
     handlers.forEach((h) => h(message));
   };
   const join = (floorId = "1") => {
@@ -97,7 +103,7 @@ describe("bindPlaybackSession", () => {
         nowPlaying: {
           item: {
             itemId: "i1",
-            source: WirePlaybackSource.UPLOAD,
+            source: PlaybackSource.UPLOAD,
             sourceRef: "u1",
             title: "곡",
             durationMs: 1000,
@@ -138,27 +144,17 @@ describe("bindPlaybackSession", () => {
 
 describe("createPlaybackRequester", () => {
   it("sends nothing without a socket", () => {
-    const requester = createPlaybackRequester(() => true);
+    const requester = createPlaybackRequester();
     requester.request();
     expect(recordClientEvent).toHaveBeenCalledWith("playback_request_dropped", { reason: "no socket" });
   });
 
-  it("does not send while the protocol has no RequestPlayback yet (before P1)", () => {
-    const send = vi.fn();
-    const requester = createPlaybackRequester(() => false);
-    requester.attach({ send });
-    requester.request();
-    expect(send).not.toHaveBeenCalled();
-    expect(recordClientEvent).toHaveBeenCalledWith("playback_request_dropped", { reason: "unsupported" });
-  });
-
   it("sends RequestPlayback on the attached socket; detach stops it", () => {
     const send = vi.fn();
-    const requester = createPlaybackRequester(() => true);
+    const requester = createPlaybackRequester();
     const detach = requester.attach({ send });
     requester.request();
-    // The message's case is checked once P1's generated `requestPlayback` exists (today `create` drops it).
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ body: expect.objectContaining({ case: "requestPlayback" }) }));
     detach();
     requester.request();
     expect(send).toHaveBeenCalledTimes(1);
