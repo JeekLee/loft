@@ -26,6 +26,8 @@ container="$(docker ps -q --filter label=com.docker.compose.project=loft --filte
 
 umask 077
 install -d -m 0700 "$backup_dir"
+# A run killed by the timeout or a stop can leave a partial file under its own name.
+find "$backup_dir" -maxdepth 1 -name '.loft-*.partial' -delete
 ts="$(date -u +%Y%m%dT%H%M%SZ)"
 name="loft-$ts.dump.zst"
 partial="$backup_dir/.$name.partial"
@@ -34,7 +36,9 @@ trap 'rm -f "$partial"' EXIT
 # The container's own POSTGRES_USER/POSTGRES_DB: no credentials needed here (local socket, trust).
 docker exec "$container" sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' | zstd -q -T0 -10 >"$partial"
 zstd -q -t "$partial" || die "compressed dump does not verify"
-entries="$(zstd -q -dc "$partial" | docker exec -i "$container" pg_restore --list | grep -c '^[0-9]' || true)"
+# pipefail: a failing zstd or pg_restore fails this line; only grep's "no match" is tolerated.
+entries="$(zstd -q -dc "$partial" | docker exec -i "$container" pg_restore --list | { grep -c '^[0-9]' || true; })" \
+  || die "pg_restore --list cannot read the dump"
 [ "$entries" -gt 0 ] || die "dump has no entries (pg_restore --list)"
 mv -f "$partial" "$backup_dir/$name"
 trap - EXIT
