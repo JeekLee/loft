@@ -16,6 +16,11 @@ describe("feature flags per mode", () => {
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIOS=true$/mu);
   });
 
+  it("dev and vitest turn voice on (M3, ruling R17)", () => {
+    expect(read(".env.development")).toMatch(/^VITE_FEATURE_VOICE=true$/mu);
+    expect(read(".env.test")).toMatch(/^VITE_FEATURE_VOICE=true$/mu);
+  });
+
   it("the production build never sets a feature flag", () => {
     for (const name of [".env", ".env.production", ".env.local", ".env.production.local", "Dockerfile"]) {
       expect(read(name), name).not.toMatch(/VITE_FEATURE_/u);
