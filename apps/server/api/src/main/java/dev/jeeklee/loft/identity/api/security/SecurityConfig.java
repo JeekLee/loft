@@ -26,7 +26,7 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 
 /**
- * The one security filter chain (M1 identity, ADR-0009 to come in U8).
+ * The one security filter chain (M1 identity, ADR-0009 {@code docs/adr/0009-identity-sessions-and-login.md}).
  *
  * <ul>
  *   <li>Public: {@code /actuator/health/**}, the OAuth2 endpoints {@code /oauth2/**}, {@code /login/oauth2/**},
