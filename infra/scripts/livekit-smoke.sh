@@ -21,6 +21,8 @@ set -euo pipefail
 
 LK_VERSION=2.19.1
 CLIENT_IMAGE=debian:bookworm-20261020-slim
+# iptables for the relay-only client netns, pinned to the bookworm package of that image.
+IPTABLES_PKG=iptables=1.8.9-2
 host=${LOFT_DEPLOY_HOST:-prod-app-01}
 lk_host=${LOFT_LK_HOST:-lk.loft.jeeklee.com}
 turn_host=${LOFT_LK_TURN_HOST:-turn.loft.jeeklee.com}
@@ -104,7 +106,7 @@ run_load_test() { # room relay-only(0|1)
   if [ "$2" = 1 ]; then
     caps=(--cap-add NET_ADMIN)
     # Block every UDP packet and ICE/TCP to the VM inside this container only; TCP 443 (TURN/TLS) stays open.
-    setup="apt-get -qq update >/dev/null && apt-get -qq install -y --no-install-recommends iptables >/dev/null \
+    setup="apt-get -qq update >/dev/null && apt-get -qq install -y --no-install-recommends $IPTABLES_PKG >/dev/null \
       && iptables -A OUTPUT -d $ip -p udp -j REJECT && iptables -A OUTPUT -d $ip -p tcp --dport 7881 -j REJECT \
       && iptables -S OUTPUT | grep -- '-d $ip' | sed 's/^/client netns: /'"
   fi

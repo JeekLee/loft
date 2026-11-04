@@ -7,7 +7,8 @@
 # Deploy: checks the checkout and infra/.env.prod -> git pull --ff-only -> builds loft-server:<sha> and
 # loft-web:<sha> here (aarch64, same as the VM) -> ships them with `docker save | zstd | ssh … docker load` ->
 # copies the compose file, cloudflared config, backup scripts, systemd units, tunnel credentials and a VM-side
-# .env.prod to /opt/loft -> `docker compose -p loft up -d --no-build` on the VM -> waits for the server ->
+# .env.prod to /opt/loft -> `docker compose -p loft up -d --no-build` on the VM -> waits for the server (and LiveKit
+# + Caddy when the livekit marker is set; a changed livekit.yaml/caddy.yaml recreates its container) ->
 # smoke tests through an ssh port-forward -> prints commit, images and ps -> prunes old image tags (keeps 3).
 #
 # Profiles come only from markers on the VM (Rulings R2, R10): `tunnel` (cloudflared) only with
@@ -46,7 +47,7 @@ case "${1:-}" in
   "") ;;
   --rollback) mode=rollback; rollback_tag="${2:-}"; [ -n "$rollback_tag" ] || die "--rollback needs a SHA" ;;
   --status) mode=status ;;
-  -h | --help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h | --help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) die "unknown argument: $1 (see --help)" ;;
 esac
 
@@ -124,21 +125,32 @@ up_stack() {
   [ "$armed" = 1 ] || tunnel_banner
 }
 
+# wait_healthy SERVICE [TRIES]: polls the container's health every 5s (default 60 tries = 5 minutes).
 wait_healthy() {
-  note "waiting for server health..."
-  local server_id status=starting
-  server_id="$(remote "$compose ps -q server")"
-  [ -n "$server_id" ] || die "server container not found on $host"
-  for _ in $(seq 1 60); do
-    status="$(remote docker inspect -f '{{.State.Health.Status}}' "$server_id")"
+  local svc="$1" tries="${2:-60}" id status=starting
+  note "waiting for $svc health..."
+  id="$(remote "$compose ${profiles[*]} ps -q $svc")"
+  [ -n "$id" ] || die "$svc container not found on $host"
+  for _ in $(seq 1 "$tries"); do
+    status="$(remote docker inspect -f '{{.State.Health.Status}}' "$id")"
     case "$status" in
       healthy) break ;;
-      unhealthy) remote "$compose logs --tail 100 server" >&2; die "server is unhealthy" ;;
+      unhealthy) remote "$compose ${profiles[*]} logs --tail 100 $svc" >&2; die "$svc is unhealthy" ;;
     esac
     sleep 5
   done
-  [ "$status" = "healthy" ] || { remote "$compose logs --tail 100 server" >&2; die "server not healthy after 5 minutes"; }
-  note "server healthy"
+  [ "$status" = "healthy" ] \
+    || { remote "$compose ${profiles[*]} logs --tail 100 $svc" >&2; die "$svc not healthy after $((tries * 5))s"; }
+  note "$svc healthy"
+}
+
+# Server always; LiveKit and Caddy too when the livekit marker turned their profile on.
+wait_stack_healthy() {
+  wait_healthy server
+  if [[ " ${profiles[*]} " == *" livekit "* ]]; then
+    wait_healthy livekit 24
+    wait_healthy caddy 24
+  fi
 }
 
 # smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
@@ -219,7 +231,7 @@ if [ "$mode" = rollback ]; then
   # Only LOFT_IMAGE_TAG changes; values are never printed.
   remote "set -e; umask 077; f=$remote_dir/.env.prod; { grep -v '^LOFT_IMAGE_TAG=' \$f; echo LOFT_IMAGE_TAG=$rollback_tag; } >\$f.tmp && chmod 0600 \$f.tmp && mv -f \$f.tmp \$f"
   up_stack
-  wait_healthy
+  wait_stack_healthy
   smoke "$rollback_tag" "rolled-back $rollback_tag"
   report
   note "rolled back to $rollback_tag. The next normal deploy runs main's SHA again."
@@ -335,15 +347,17 @@ if [ "$(sha256sum <"$creds" | cut -d' ' -f1)" != \
   note "tunnel credentials copied to $host:$remote_dir/secrets/ (0400)"
 fi
 
-# VM-side env: the local values with the VM's credentials path, cloudflared uid and the image tag. Values are
-# never printed.
+# VM-side env: the local values with the VM's credentials path, cloudflared uid, the image tag and the LiveKit/Caddy
+# config hashes (compose labels: a changed config file recreates its container). Values are never printed.
 {
-  grep -vE '^(LOFT_CLOUDFLARED_CREDENTIALS|LOFT_CLOUDFLARED_UID|LOFT_CLOUDFLARED_GID|LOFT_IMAGE_TAG)=' "$env_file"
+  grep -vE '^(LOFT_CLOUDFLARED_CREDENTIALS|LOFT_CLOUDFLARED_UID|LOFT_CLOUDFLARED_GID|LOFT_IMAGE_TAG|LOFT_(LIVEKIT|CADDY)_CONFIG_SHA)=' "$env_file"
   echo "# Written by infra/scripts/deploy.sh; edit infra/.env.prod in the main checkout instead."
   echo "LOFT_CLOUDFLARED_CREDENTIALS=$remote_dir/secrets/cloudflared-loft.json"
   echo "LOFT_CLOUDFLARED_UID=$remote_uid"
   echo "LOFT_CLOUDFLARED_GID=$remote_gid"
   echo "LOFT_IMAGE_TAG=$commit"
+  echo "LOFT_LIVEKIT_CONFIG_SHA=$(sha256sum <infra/livekit/livekit.yaml | cut -c1-16)"
+  echo "LOFT_CADDY_CONFIG_SHA=$(sha256sum <infra/livekit/caddy.yaml | cut -c1-16)"
 } | remote "umask 077; f=$remote_dir/.env.prod; cat >\$f.tmp && chmod 0600 \$f.tmp && mv -f \$f.tmp \$f"
 
 # --- Daily DB backup timer (idempotent) ---
@@ -363,7 +377,7 @@ EOF
 # --- Up, health, smoke ---
 read_markers
 up_stack
-wait_healthy
+wait_stack_healthy
 smoke "$commit" "the new version"
 
 # --- Report ---

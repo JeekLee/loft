@@ -1,7 +1,9 @@
 # Caddy (livekit/caddyl4 = Caddy + layer4) in front of LiveKit on the OCI VM. Compose profile `livekit`.
 # One public :443, split by SNI (both names are Cloudflare DNS-only A records to the VM's reserved IP):
 #   lk.loft.jeeklee.com   -> TLS terminated here -> 127.0.0.1:7880 (LiveKit signalling, HTTP/1.1 + WebSocket)
-#   turn.loft.jeeklee.com -> TLS terminated here -> 127.0.0.1:5349 (LiveKit TURN over TCP, turn.external_tls)
+#   turn.loft.jeeklee.com -> TLS terminated here -> 127.0.0.1:5349 (LiveKit TURN over TCP, turn.external_tls,
+#                            with a PROXY protocol v2 header carrying the client address)
+# Both names terminate TLS here (Ruling R15): no SNI passthrough, LiveKit never reads Caddy's certificate files.
 # Certificates: ACME (Let's Encrypt) HTTP-01 on :80, stored in the caddy-data volume, renewed by Caddy.
 # No ACME email on purpose (no personal address in the repo); expiry mails are not needed because Caddy renews.
 # Admin API stays on Caddy's default 127.0.0.1:2019 (healthcheck only).
@@ -37,6 +39,7 @@ apps:
             handle:
               - handler: tls
               - handler: proxy
+                proxy_protocol: v2
                 upstreams:
                   - dial: ["127.0.0.1:5349"]
           - match:

@@ -206,4 +206,5 @@
 - 근거 파일: `infra/livekit/livekit.yaml`(`rtc.interfaces.includes`), `infra/livekit/README.md`
 - 증상: VM 을 다시 만들거나 shape 를 바꿔 NIC 이름이 달라지면 LiveKit 이 후보를 하나도 못 모아, 시그널링(`https://lk.loft.jeeklee.com/` = `OK`)은 되는데 미디어가 붙지 않는다.
 - 원인: `network_mode: host` 라 LiveKit 이 Docker 브리지(pfplay 네트워크 포함)까지 보므로, 후보를 실제 NIC 하나로 좁혔다. TURN 릴레이 포트(기본 30000–40000)도 일부러 열지 않았다: 릴레이 상대가 같은 호스트의 SFU 라서다. LiveKit 을 다른 호스트로 떼어 내면 이 전제가 깨진다.
-- 피하는 법: VM 이 바뀌면 `ip -br link` 로 NIC 이름을 확인해 `includes` 를 고치고 `bash infra/scripts/livekit-smoke.sh` 로 UDP·TURN 을 다시 확인한다. SFU 와 TURN 을 다른 호스트로 나누면 릴레이 범위를 NSG 에 연다.
+- 같은 전제: `turn.deny_peer_cidrs` 는 고정 IP `140.245.68.250` 하나만 릴레이 상대로 남긴다. 고정 IP 가 바뀌면 릴레이가 모두 거절된다(UDP 가 막힌 사용자만 음성이 안 된다).
+- 피하는 법: 고정 IP 가 바뀌면 `livekit.yaml` 주석의 명령으로 목록을 다시 만든다. VM 이 바뀌면 `ip -br link` 로 NIC 이름을 확인해 `includes` 를 고치고 `bash infra/scripts/livekit-smoke.sh` 로 UDP·TURN 을 다시 확인한다. SFU 와 TURN 을 다른 호스트로 나누면 릴레이 범위를 NSG 에 연다.

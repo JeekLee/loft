@@ -15,7 +15,8 @@
 - 자원 상한(pfplay 보호): `livekit` `mem_limit: 1g`, `cpus: 1.0`; `caddy` `256m`, `0.5`. 음성 수십 명이면 1코어 이하다.
 - 볼륨 `caddy-data`(`/data`): ACME 계정과 인증서. 지우면 재발급되므로 Let's Encrypt 한도에 걸릴 수 있다. `down -v` 를 하지 않는다.
 - 키: `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` 는 `.env.prod`(메인 체크아웃 `infra/.env.prod` → 배포가 VM `/opt/loft/.env.prod` 로 쓴다). compose 가 `LIVEKIT_KEYS` 로 합친다. 둘 중 하나라도 비면 컨테이너가 메시지를 남기고 멈춘다(compose 는 프로필이 꺼진 서비스도 보간하므로 `${…:?}` 를 쓸 수 없다).
-- VM 배치: `/opt/loft/compose.prod.yml`, `/opt/loft/livekit/{livekit,caddy}.yaml`(배포가 `infra/` 와 같은 상대 경로로 보낸다). 배포는 VM 에 `/opt/loft/state/livekit-enabled` 가 있을 때만 `--profile livekit` 을 붙인다.
+- VM 배치: `/opt/loft/compose.prod.yml`, `/opt/loft/livekit/{livekit,caddy}.yaml`(배포가 `infra/` 와 같은 상대 경로로 보낸다). 배포는 VM 에 `/opt/loft/state/livekit-enabled` 가 있을 때만 `--profile livekit` 을 붙이고, 그때 `livekit`·`caddy` 가 healthy 가 될 때까지(각 2분) 기다리며 아니면 로그를 찍고 실패한다.
+- **설정 변경 반영**: compose 의 설정 해시는 바인드 마운트한 파일 내용을 보지 않는다. 그래서 배포가 두 파일의 sha256 을 VM `.env.prod` 의 `LOFT_LIVEKIT_CONFIG_SHA`·`LOFT_CADDY_CONFIG_SHA` 로 쓰고, compose 가 이를 각 서비스의 라벨 `loft.config-sha` 로 붙인다. 파일이 바뀌면 그 컨테이너만 다시 만들어진다. `livekit.yaml` 을 바꾼 배포는 **진행 중인 통화를 모두 끊는다**(클라이언트가 다시 붙는다). `caddy.yaml` 만 바꾸면 LiveKit 은 그대로다(TLS 접속은 다시 맺는다).
 
 ## 포트와 이름
 
@@ -27,16 +28,19 @@
 | 3478 | UDP | LiveKit | TURN/UDP |
 | 50000–50100 | UDP | LiveKit | 미디어(ICE) |
 
-- NSG(`nsg-prod-app`)와 호스트 iptables INPUT 이 정확히 이것만 연다(O1). 7880·5349·2019(Caddy admin)는 열지 않는다. 7880 은 `bind_addresses: 127.0.0.1` 이라 루프백에만 있다.
+- NSG(`nsg-prod-app`)와 호스트 iptables INPUT 이 정확히 이것만 연다(O1). 7880·2019(Caddy admin)는 루프백에만 있다(`bind_addresses: 127.0.0.1`, Caddy 기본값). **5349(평문 TURN/TCP)는 모든 주소에서 듣는다**: `turn.bind_addresses` 를 쓰면 UDP 3478 도 같이 옮겨 가므로 루프백으로 좁히지 못한다. NSG·iptables 가 닫고 있을 뿐이니 5349 를 열지 않는다. 열더라도 `turn.proxy_protocol` 이 127.0.0.1 이 아닌 접속은 끊는다.
 - TURN 릴레이 포트(LiveKit 기본 30000–40000)는 **일부러 열지 않는다**. 릴레이의 상대는 같은 호스트의 SFU 뿐이라 바깥에서 들어오는 릴레이 트래픽이 없다(스모크로 확인).
+- 릴레이 상대 제한: `turn.deny_peer_cidrs` 가 `140.245.68.250/32` 를 뺀 IPv4 전체(32개 CIDR, 만든 방법은 `livekit.yaml` 주석)를 막는다. LiveKit 이 원래 막는 루프백·링크 로컬·사설·CGNAT·NAT64 는 그 전에 걸린다. 로그인한 참가자가 TURN 으로 임의의 공인 주소에 UDP 를 보내지 못하게 하려는 것이다. 고정 IP 가 바뀌면 목록을 다시 만든다(KI-021).
+- TURN/TLS 는 Caddy 가 PROXY protocol v2 헤더로 클라이언트 주소를 넘긴다(`turn.proxy_protocol: true`, 신뢰 `127.0.0.1/32`). 없으면 TURN 이 모든 클라이언트를 127.0.0.1 로 보고 그 주소를 XOR-MAPPED-ADDRESS 로 돌려주는데, Firefox 같은 브라우저는 루프백 주소를 받으면 할당을 버린다.
 - DNS: `lk.loft.jeeklee.com`, `turn.loft.jeeklee.com` → A `140.245.68.250`, Cloudflare **DNS only**(회색 구름). 프록시를 켜면 UDP·TURN·인증서 발급이 모두 깨진다.
 - 공인 IP 는 설정에 적지 않는다: `rtc.use_external_ip: true` 가 STUN 으로 찾는다(로그 `found external IP via STUN`). 후보는 VM NIC `enp0s6` 에서만 모은다(host 네트워크라 Docker 브리지가 보이기 때문).
 - 앱 연동(토큰 발급, 클라이언트 SDK, CSP `connect-src wss://lk.loft.jeeklee.com`)은 M3 에서 한다. 클라이언트 URL 은 `wss://lk.loft.jeeklee.com`.
 
 ## 판단 기록
 
-- **Caddy 가 TURN TLS 도 끝낸다**(SNI 패스스루 + LiveKit 이 Caddy 인증서 파일을 읽는 방식 대신). LiveKit 은 인증서 파일이 바뀌어도 다시 읽지 않으므로 패스스루 방식은 90일 갱신마다 재시작이 필요하고, Caddy 저장소 경로(발급자 디렉터리)에 묶인다. `turn.external_tls: true` 면 LiveKit 이 `turns:turn.loft.jeeklee.com:443` 을 광고하고 5349 에서 평문 TCP 를 받는다. LiveKit 공식 자체 호스팅 구성(생성기)과 같은 모양이다.
+- **Caddy 가 TURN TLS 도 끝낸다**(Ruling R15, 설계의 R5 "SNI 패스스루" 를 대신한다). SNI 패스스루 + LiveKit 이 Caddy 인증서 파일을 읽는 방식은 쓰지 않는다. LiveKit 은 인증서 파일이 바뀌어도 다시 읽지 않으므로 패스스루 방식은 90일 갱신마다 재시작이 필요하고, Caddy 저장소 경로(발급자 디렉터리)에 묶인다. `turn.external_tls: true` 면 LiveKit 이 `turns:turn.loft.jeeklee.com:443` 을 광고하고 5349 에서 평문 TCP 를 받는다. LiveKit 공식 자체 호스팅 구성(생성기)과 같은 모양이다.
 - **이미지 `livekit/caddyl4`**: LiveKit 이 자체 호스팅 구성용으로 내는 Caddy + layer4 빌드. 직접 xcaddy 로 빌드하면 이미지 관리가 하나 더 생긴다.
+- **Caddy 헬스체크의 한계**: `caddy` 헬스체크는 관리 API(`127.0.0.1:2019/config/`)만 본다. layer4 경로가 깨지거나 인증서가 만료돼도 healthy 로 남는다(받아들인 한계). 실제 경로와 인증서는 `livekit-smoke.sh` 로 확인한다.
 - **ACME 이메일 없음**: 레포에 개인 주소를 두지 않는다. Caddy 가 자동 갱신하므로 만료 메일이 필요 없다. TLS-ALPN-01 은 끈다(`:443` 은 layer4 가 쥐고 있다). HTTP-01 만 쓴다.
 
 ## 운영
@@ -50,10 +54,11 @@ $C logs -f --since 10m livekit caddy
 docker stats --no-stream loft-livekit-1 loft-caddy-1
 ```
 
-- **켜기/끄기**: 켜기 = `touch /opt/loft/state/livekit-enabled` 후 배포(또는 `$C up -d livekit caddy`). 끄기 = 마커 삭제 + `$C rm -sf livekit caddy`(볼륨 유지).
+- **켜기/끄기**: 켜기 = `touch /opt/loft/state/livekit-enabled` 후 배포(또는 `$C up -d livekit caddy`). 끄기 = 마커 삭제 + `$C rm -sf livekit caddy`(볼륨 유지, 다음 배포도 마커가 없으면 이 둘을 멈춘다).
+- **완전히 걷어내기**: 위의 끄기 + `docker volume rm loft_caddy-data`(ACME 계정·인증서) + Cloudflare 의 `lk.loft`·`turn.loft` A 레코드 삭제 + 메인 체크아웃 `infra/.env.prod` 와 VM `/opt/loft/.env.prod` 의 `LIVEKIT_*` 줄 삭제(VM 쪽은 다음 배포가 메인 파일로 다시 쓴다).
 - **인증서 갱신**: Caddy 가 만료 30일 전쯤 HTTP-01 로 알아서 갱신한다(80 이 열려 있어야 한다). 확인: `openssl s_client -connect 140.245.68.250:443 -servername turn.loft.jeeklee.com </dev/null 2>/dev/null | openssl x509 -noout -enddate` (lk 도 같은 방법). LiveKit 재시작은 필요 없다.
 - **키 교체**: 메인 체크아웃 `infra/.env.prod` 에서 새 값 생성(`LIVEKIT_API_KEY=API$(openssl rand -hex 8)`, `LIVEKIT_API_SECRET=$(openssl rand -base64 48 | tr -d '\n=+/')`, 값을 화면에 찍지 않는다) → 배포(`livekit` 이 새 환경으로 다시 만들어진다). 옛 키로 발급된 토큰과 접속은 끊긴다. M3 이후에는 서버(토큰 발급)도 같은 배포로 새 키를 받는다.
-- **업그레이드**: 이미지 태그를 정확한 버전으로 바꾸고(예: `v1.13.12`) 배포 → 아래 스모크.
+- **업그레이드·설정 변경**: 이미지 태그를 정확한 버전으로 바꾸거나(예: `v1.13.12`) `livekit.yaml`/`caddy.yaml` 을 고치고 배포 → 바뀐 컨테이너가 다시 만들어진다(통화가 끊긴다) → 아래 스모크.
 
 ## 외부 스모크
 
