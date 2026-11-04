@@ -2,6 +2,7 @@ package com.jeeklee.loft.shared.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +26,19 @@ class ErrorCodeTest {
         assertThat(ExceptionCreator.create(CommonErrorCode.NOT_FOUND)).isInstanceOf(NotFoundException.class);
         assertThat(ExceptionCreator.create(CommonErrorCode.CONFLICT)).isInstanceOf(ConflictException.class);
         assertThat(ExceptionCreator.create(CommonErrorCode.INTERNAL)).isInstanceOf(InternalServerException.class);
+        assertThat(ExceptionCreator.create(CommonErrorCode.TOO_MANY_REQUESTS))
+                .isInstanceOf(TooManyRequestsException.class);
+    }
+
+    @Test
+    void tooManyRequestsCarriesRetryAfter() {
+        TooManyRequestsException limited =
+                ExceptionCreator.tooManyRequests(CommonErrorCode.TOO_MANY_REQUESTS, Duration.ofMillis(1_200));
+
+        assertThat(limited.errorCode().code()).isEqualTo("COM-429");
+        assertThat(limited.retryAfter()).contains(Duration.ofMillis(1_200));
+        assertThat(((TooManyRequestsException) ExceptionCreator.create(CommonErrorCode.TOO_MANY_REQUESTS)).retryAfter())
+                .isEmpty();
     }
 
     @Test
