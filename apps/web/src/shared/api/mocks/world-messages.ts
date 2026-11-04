@@ -38,6 +38,7 @@ export type PresenceInput = {
   facing?: Facing;
   moving?: boolean;
   seatId?: string;
+  appearance?: Partial<AvatarAppearance>;
 };
 
 export function mockPresence(input: PresenceInput): Omit<Presence, "$typeName" | "appearance"> & {
@@ -47,7 +48,7 @@ export function mockPresence(input: PresenceInput): Omit<Presence, "$typeName" |
     userId: input.userId,
     displayName: input.displayName ?? input.userId,
     tag: input.tag ?? "0000",
-    appearance: mockAppearance(),
+    appearance: mockAppearance(input.appearance),
     x: input.x ?? 100,
     y: input.y ?? 100,
     facing: input.facing ?? Facing.DOWN,
