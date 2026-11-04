@@ -6,6 +6,7 @@ import { DisplayName, isOnboarded, setViewer, useViewer, type Viewer } from "@/e
 import { AvatarEditor } from "@/features/avatar-editor";
 import { DeleteAccountButton } from "@/features/delete-account";
 import { LogoutButton } from "@/features/logout";
+import { MyUploadsManager } from "@/features/my-uploads";
 import { NicknameForm } from "@/features/nickname-form";
 import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
@@ -17,7 +18,8 @@ import { MicSection } from "./MicSection";
 import { StudioSection } from "./StudioSection";
 
 /**
- * Current `이름#1234`, rename, avatar, (voice on: 마이크, 차단 목록), (studios on: 작업실), logout and account deletion.
+ * Current `이름#1234`, rename, avatar, (voice on: 마이크, 차단 목록), (studios on: 작업실), (playback on: 내 업로드), logout and
+ * account deletion.
  * Behind the member guard.
  */
 export function SettingsPage() {
@@ -105,6 +107,15 @@ export function SettingsPage() {
                 {t("settings.studio.heading")}
               </h2>
               <StudioSection />
+            </section>
+          ) : null}
+          {features.playback ? (
+            // `#my-uploads`: the 곡 추가 dialog's way here (MY_UPLOADS_PATH).
+            <section id="my-uploads" aria-labelledby="settings-uploads" className="flex scroll-mt-4 flex-col gap-4 p-6">
+              <h2 id="settings-uploads" className="text-base font-semibold text-text">
+                {t("settings.uploads.heading")}
+              </h2>
+              <MyUploadsManager />
             </section>
           ) : null}
           <section aria-labelledby="settings-account" className="flex flex-col gap-4 p-6">
