@@ -28,7 +28,7 @@ pfplay-web 에서 겪은 문제:
 - 실시간 상태(위치, 출입, 주인, 잠금, 재생 시계, 말하는 중)는 **Zustand** 가 소유한다.
 - 공간 단위 store 는 Provider 와 함께 생성·파괴한다. 셀렉터 훅 + `useShallow` 가 기본. `[pfplay-web ADR-001, TD-009/013]`
 - 이벤트 처리기는 `Record<EventCase, Handler>` 로 만들어 누락을 컴파일 에러로 만든다. 처리기 안에서는 `store.getState()` 로 그 시점 상태를 읽는다.
-- 소켓 클라이언트는 "원하는 구독 집합"을 단일 출처로 두고, 재연결 시 그것으로 맞춘 뒤 스냅샷을 받는다. 재연결은 지수 백오프 + jitter(상한 30초, 성공 시 시도 횟수 0).
+- 소켓 클라이언트는 "원하는 구독 집합"을 단일 출처로 두고, 재연결 시 그것으로 맞춘 뒤 스냅샷을 받는다. 재연결은 지수 백오프 + jitter(상한 30초, 연결 뒤 첫 Pong 에서 시도 횟수 0).
 
 **Phaser 격리**
 - Phaser 는 맵 위젯 안에서만 import 한다(lint). React 와는 Zustand store 와 이벤트로만 통신한다.
@@ -36,7 +36,7 @@ pfplay-web 에서 겪은 문제:
 
 ## Consequences
 
-- 경계 위반, 토큰 우회, env 직접 접근, 문자열 리터럴은 lint 단계에서 막힌다. CI 를 통과하지 못한다.
+- 경계 위반, 토큰 우회, env 직접 접근, 문자열 리터럴은 lint 단계에서 막힌다(커밋 훅의 lint-staged, merge 전 로컬 `pnpm lint`. CI 는 M7 이후까지 꺼 둠, `docs/TECH_DEBT.md` TD-002).
 - 상태의 주인이 정해져 있어 "이 값은 어디서 바꾸나"가 분명하다. 대신 WebSocket 처리기가 Query 캐시와 Zustand 양쪽을 알아야 한다.
 - 처음부터 i18n 키와 토큰을 쓰므로 초기 화면 작업이 조금 느리다.
 - Phaser 를 맵 위젯 밖으로 꺼내 쓰고 싶어지면 이 ADR 을 먼저 고친다.
