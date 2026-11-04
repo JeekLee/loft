@@ -1,0 +1,17 @@
+package com.jeeklee.loft.studio.infrastructure.random;
+
+import com.jeeklee.loft.studio.application.port.StudioRandomPort;
+import java.security.SecureRandom;
+import org.springframework.stereotype.Component;
+
+/** {@link StudioRandomPort} over {@link SecureRandom} (thread-safe). */
+@Component
+class StudioSecureRandomAdapter implements StudioRandomPort {
+
+    private final SecureRandom random = new SecureRandom();
+
+    @Override
+    public long nextLong() {
+        return random.nextLong();
+    }
+}

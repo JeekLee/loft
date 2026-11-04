@@ -16,6 +16,8 @@ dependencies {
     implementation(project(":world:world-app"))
     // Brings world-infra (map loader, identity-backed profiles) at runtime only (ADR-0011).
     implementation(project(":world:world-api"))
+    // Studios and allocation (M4); studio-api brings studio-infra at runtime only (ADR-0011).
+    implementation(project(":studio:studio-api"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":protocol"))
 
@@ -31,6 +33,8 @@ dependencies {
     // OpenAPI description of the REST API (dev profile only); the web's TS types are generated from it.
     implementation(libs.springdoc.openapi.starter.webmvc.ui)
     testImplementation(testFixtures(project(":identity:identity-api")))
+    // Studio use-case ITs (StudioAllocationServiceIT) call studio-app services directly.
+    testImplementation(project(":studio:studio-app"))
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.security.test)
     testImplementation(libs.spring.boot.testcontainers)
