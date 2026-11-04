@@ -27,8 +27,11 @@ class ArchitectureTest {
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages(ArchitectureRules.ROOT_PACKAGE);
 
-    /** Gradle runs tests with the module directory (apps/server/loft-api) as working directory. */
-    private static final Path CONTEXT_MAP = Path.of("../../../docs/CONTEXT_MAP.md");
+    /**
+     * The build passes the absolute path as {@code loft.contextMap} (loft-api/build.gradle.kts). Without it (e.g. an
+     * IDE runner that bypasses Gradle) we walk up from the working directory to the repository's docs/.
+     */
+    private static final Path CONTEXT_MAP = locateContextMap();
 
     @Test
     void importsProductionClassesButNotTestFixtures() {
@@ -60,6 +63,11 @@ class ArchitectureTest {
     }
 
     @Test
+    void topLevelPackagesAreKnown() {
+        ArchitectureRules.TOP_LEVEL_PACKAGES_ARE_KNOWN.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
     void allowListMatchesContextMap() throws IOException {
         assertThat(ArchitectureRules.ALLOWED_BC_DEPENDENCIES).isEqualTo(readContextMapAllowList());
     }
@@ -70,21 +78,39 @@ class ArchitectureTest {
         int start = lines.indexOf("## 허용 의존 방향");
         assertThat(start).as("'## 허용 의존 방향' section in %s", CONTEXT_MAP).isNotNegative();
 
-        Pattern row = Pattern.compile("^\\|\\s*`([a-z]+)`\\s*\\|(.*)\\|\\s*$");
         Pattern bc = Pattern.compile("`([a-z]+)`");
         Map<String, Set<String>> allowList = new HashMap<>();
         for (String line : lines.subList(start + 1, lines.size())) {
             if (line.startsWith("## ")) {
                 break;
             }
-            Matcher matcher = row.matcher(line);
-            if (matcher.matches()) {
-                Matcher targets = bc.matcher(matcher.group(2));
-                Set<String> allowed = targets.results().map(r -> r.group(1)).collect(Collectors.toSet());
-                allowList.put(matcher.group(1), allowed);
+            // Only the first two cells count, so a later column (e.g. a reason) cannot widen the allow-list.
+            String[] cells = line.split("\\|", -1);
+            if (!line.startsWith("|") || cells.length < 3) {
+                continue;
+            }
+            Matcher source = bc.matcher(cells[1].trim());
+            if (source.matches()) {
+                Set<String> allowed =
+                        bc.matcher(cells[2]).results().map(r -> r.group(1)).collect(Collectors.toSet());
+                allowList.put(source.group(1), allowed);
             }
         }
         assertThat(allowList).as("BC rows parsed from %s", CONTEXT_MAP).isNotEmpty();
         return allowList;
+    }
+
+    private static Path locateContextMap() {
+        String configured = System.getProperty("loft.contextMap");
+        if (configured != null) {
+            return Path.of(configured);
+        }
+        Path relative = Path.of("docs", "CONTEXT_MAP.md");
+        for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
+            if (Files.isRegularFile(dir.resolve(relative))) {
+                return dir.resolve(relative);
+            }
+        }
+        throw new IllegalStateException("docs/CONTEXT_MAP.md not found; set -Dloft.contextMap");
     }
 }
