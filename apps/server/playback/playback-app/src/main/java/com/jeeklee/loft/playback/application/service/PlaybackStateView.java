@@ -1,0 +1,26 @@
+package com.jeeklee.loft.playback.application.service;
+
+import com.jeeklee.loft.playback.domain.model.ChannelId;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A channel's full state (proto {@code PlaybackState}, HTTP {@code PlaybackDto}; ruling R3).
+ *
+ * @param version strictly increasing per channel, also across restarts (boot epoch ms × 1000 + a counter, ruling
+ *     R12); a client drops a state whose version is not above the last one it applied
+ * @param nowPlaying null when nothing plays
+ * @param upcoming a queue's waiting items; the hall's whole playlist (see {@code PlaybackChannel.upcoming})
+ * @param listenerDelayMs the channel's delay setting (applies from the next item)
+ */
+public record PlaybackStateView(
+        ChannelId channelId,
+        long version,
+        @Nullable NowPlayingView nowPlaying,
+        List<ItemView> upcoming,
+        int listenerDelayMs) {
+
+    public PlaybackStateView {
+        upcoming = List.copyOf(upcoming);
+    }
+}
