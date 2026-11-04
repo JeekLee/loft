@@ -106,6 +106,19 @@ describe("http client", () => {
 
     await expect(http.get("/api/me")).rejects.toMatchObject({ status: 502, code: null });
   });
+
+  it("reads Retry-After (seconds) into retryAfterMs, null without it", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: "COM-429", message: "x", timestamp: "t" }), {
+        status: 429,
+        headers: { "Content-Type": "application/json", "Retry-After": "7" },
+      }),
+    );
+    await expect(http.post("/api/voice/token")).rejects.toMatchObject({ status: 429, code: "COM-429", retryAfterMs: 7000 });
+
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 429, headers: { "Retry-After": "soon" } }));
+    await expect(http.post("/api/voice/token")).rejects.toMatchObject({ status: 429, retryAfterMs: null });
+  });
 });
 
 describe("readCookie", () => {

@@ -32,3 +32,4 @@ export {
   type WorldWsHandlerOptions,
 } from "./world";
 export { createStudioMock, type StudioMock, type StudioMockOptions } from "./studio";
+export { createVoiceTokenMock, type VoiceTokenMock, type VoiceTokenMockOptions } from "./voice";
