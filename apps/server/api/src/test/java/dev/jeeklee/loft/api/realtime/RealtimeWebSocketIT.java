@@ -141,7 +141,7 @@ class RealtimeWebSocketIT {
                         .execute(new BinaryWebSocketHandler(), "ws://localhost:" + port + "/ws")
                         .get(5, TimeUnit.SECONDS))
                 .isInstanceOf(ExecutionException.class)
-                .hasStackTraceContaining("401");
+                .hasStackTraceContaining("[401]");
     }
 
     @Test
@@ -151,7 +151,7 @@ class RealtimeWebSocketIT {
             assertThatThrownBy(() -> connectWithOrigin(origin))
                     .as("origin %s", origin)
                     .isInstanceOf(ExecutionException.class)
-                    .hasStackTraceContaining("403");
+                    .hasStackTraceContaining("[403]");
         }
     }
 

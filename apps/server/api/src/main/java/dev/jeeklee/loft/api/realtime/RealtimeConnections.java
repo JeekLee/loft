@@ -58,14 +58,20 @@ public class RealtimeConnections {
                 .toList());
     }
 
-    private void close(List<WebSocketSession> targets) {
-        for (WebSocketSession session : targets) {
-            sockets.remove(session.getId());
-            try {
-                session.close(UNAUTHENTICATED);
-            } catch (IOException | RuntimeException e) {
-                log.warn("Could not close realtime session {}", session.getId(), e);
-            }
+    /**
+     * Closes one socket with {@link #UNAUTHENTICATED}. The socket leaves the registry only when it is actually
+     * closed ({@link #remove}, from {@code afterConnectionClosed}); if the close fails it stays tracked, so a later
+     * revocation can try again.
+     */
+    public void close(WebSocketSession session) {
+        try {
+            session.close(UNAUTHENTICATED);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Could not close realtime session {}", session.getId(), e);
         }
+    }
+
+    private void close(List<WebSocketSession> targets) {
+        targets.forEach(this::close);
     }
 }
