@@ -1,0 +1,95 @@
+---
+name: loft-backend
+description: Use when writing or reviewing Java/Spring code under apps/server
+---
+
+# loft-backend
+
+`apps/server` 의 Java/Spring 코드 규칙. 출처는 설계 문서 §14.3, §10.3(`docs/superpowers/specs/2026-11-04-loft-design.md`).
+각 규칙 끝의 `[출처]` 는 그 규칙이 생긴 경험이다. 규칙은 가능한 한 도구(컴파일, Gradle 의존성, ArchUnit, Spotless, Error Prone, CI)로 강제하고, 도구가 잡지 못하는 부분만 이 문서로 지킨다.
+
+실시간 상태(WebSocket, 월드 액터, `seq`, 스냅샷, 시계)를 건드리면 `loft-realtime` 스킬도 함께 쓴다.
+
+## 스택 (§10.3)
+
+- Java 21 + Spring Boot 3, Spring MVC + 가상 스레드(`spring.threads.virtual.enabled=true`).
+- 실시간: Spring 일반 WebSocket(STOMP 없음), 메시지는 Protobuf. 세부는 `loft-realtime`.
+- 서버 인스턴스는 하나. 실시간 상태는 메모리, 큐·계정처럼 남아야 하는 것만 DB. (`docs/adr/0002-single-instance-in-memory-authority.md`)
+- PostgreSQL + JPA + Flyway.
+- 인증: Spring Security OAuth2 Client(Google 만), 세션 쿠키.
+- LiveKit: LiveKit 서버 SDK(JVM)로 입장 토큰 발급과 구독 권한 관리.
+- 업로드: OCI Object Storage(S3 호환)에 서명된 URL 로 브라우저가 직접 올린다.
+
+## 구조
+
+- 레이어 모듈 4개: `loft-domain` ← `loft-app` ← `loft-api`, `loft-infra` 는 `loft-app` 포트를 구현하는 말단. 방향 역행은 컴파일 단계에서 막는다(모듈별 허용 의존성 고정). `[playground ADR-02]`
+  - `loft-api → loft-app → loft-domain`, `loft-infra → loft-app, loft-domain`, `loft-api → loft-infra` 는 `runtimeOnly` 만. 역방향 import 는 컴파일되면 안 된다.
+  - `loft-domain` 허용 의존성: JDK, Lombok, `spring-context`(도메인 서비스 `@Service` 전용). `spring-boot*`, `spring-web*`, `spring-data-*`, `jakarta.persistence`, `com.fasterxml.jackson.*` 금지.
+  - `loft-app` 허용: `loft-domain`, `spring-context`, `spring-tx`, Lombok. 웹, JPA, 데이터 금지.
+  - 이유: 문서로만 둔 레이어 규칙은 지켜지지 않았다. 의존성을 Gradle 에서 막으면 위반이 컴파일 오류가 된다. (`docs/adr/0001-modular-monolith-layer-modules.md`)
+- BC 패키지(초안): `identity`, `world`(건물, 층, 위치), `studio`(작업실, 분양, 잠금), `playback`, `media`(업로드·가사), `voice`(LiveKit), `moderation`, `admin`(관리자 화면용 유스케이스). BC 간 의존은 ArchUnit **일반 규칙**(`slices().should().notDependOnEachOther()` + 허용 목록)으로 강제한다. BC 마다 규칙을 손으로 나열하지 않는다. `[pfplay-platform: 수동 나열로 누락]`
+  - 패키지 규약: `dev.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. 공통은 `dev.jeeklee.loft.shared..`(모든 BC 가 써도 된다).
+  - 허용 의존 방향의 출처는 `docs/CONTEXT_MAP.md` 의 표다. BC 간 의존을 새로 만들려면 그 표를 먼저 고치고 이유를 남긴다.
+- BC 간 호출은 **호출하는 쪽 BC 가 자기 용어로 정의한 포트**를 통한다. `[pfplay-platform ADR-005]`
+- 애그리거트 간 참조는 **ID 값 객체로만**. BC 를 넘는 FK 없음. ID 는 BC 별 값 객체(`StudioId`, `UserId`…)이고, JSON 에서는 **문자열**로 직렬화한다(JS 정밀도 손실 방지). `[pfplay-platform ADR-003, KNOWN_ISSUES C-4]`
+- 이름 규칙은 `docs/NAMING.md` 를 따른다.
+
+## 도메인과 영속성
+
+- 도메인 모델은 순수 Java(record 또는 불변 클래스). Spring, JPA, Jackson 어노테이션 금지. 상태가 없는 도메인 서비스에만 `@Service` 허용. `[playground ADR-02]`
+- JPA 엔티티는 `loft-infra` 에 따로 두고, 손으로 쓴 매퍼로 변환한다. 도메인 = JPA 엔티티 구조는 쓰지 않는다. `[pfplay-platform: *Data 이중 ID 문제]`
+- **애그리거트당 포트 하나**. 유스케이스가 리포지토리 여러 개를 직접 주입받지 않는다(ArchUnit 강제). `[pfplay-platform ADR-002]`
+- 불변식의 진실은 **한 곳에만** 둔다. 예: 작업실 주인은 `Studio` 의 단일 필드(분양 애그리거트가 DB 에 저장)이고, 화면의 주인 표시와 잠금 권한은 거기서 파생한다. "1인 1작업실"은 DB 유니크 제약으로 최종 방어한다. `[pfplay-platform: host 이중 진실 버그]`
+- enum 은 `STRING` 으로 저장한다(`@Enumerated(EnumType.STRING)`). ORDINAL 금지(ArchUnit). `[pfplay-platform]`
+- Flyway 마이그레이션이 스키마의 유일한 출처. 운영과 테스트 모두 `ddl-auto: validate`.
+  - 마이그레이션 위치: `apps/server/loft-infra/src/main/resources/db/migration/V<n>__<설명>.sql`. 이미 merge 된 마이그레이션 파일은 고치지 않고 새 버전을 추가한다.
+
+## 트랜잭션과 이벤트 (DB 상태)
+
+- `@Transactional` 은 유스케이스 경계에만 둔다. 같은 클래스 안 자기 호출로 트랜잭션을 기대하지 않는다. `[pfplay-platform ADR-008]`
+- 도메인 이벤트는 애그리거트의 상태 전이 메서드 안에서 등록하고 유스케이스가 꺼내 발행한다. 이벤트는 소비자가 다시 조회할 필요가 없도록 **필요한 상태를 담는다**(이전 값과 새 값). `[pfplay-platform ADR-004, 릴레이 재조회 문제]`
+- 커밋 후 리스너에서 DB 를 쓰면 `REQUIRES_NEW`. `[pfplay-platform KNOWN_ISSUES D-1]`
+- 아웃박스는 쓰지 않는다(이유와 재검토 조건: `docs/adr/0003-no-outbox-in-v1.md`, `loft-realtime`).
+
+## 예외와 API
+
+- 공통 예외 계층: `AbstractException` + HTTP 타입별 6종, BC 별 에러 코드 enum(`STU-001` 등) + `ExceptionCreator`. 응답 본문 형식 통일. 4xx 는 `warn`, 5xx 만 `error` 로그. `[playground ADR-11, pfplay-platform]`
+  - 위치: `loft-domain` 의 `dev.jeeklee.loft.shared.exception`(`ErrorCode`, `ErrorType`, `AbstractException`, `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ConflictException`, `InternalServerException`, `ExceptionCreator`, `CommonErrorCode`). 핸들러는 `loft-api` 의 `dev.jeeklee.loft.api.error.GlobalExceptionHandler`.
+  - 새 BC 는 `enum XxxErrorCode implements ErrorCode` 를 만들고 `throw ExceptionCreator.create(XxxErrorCode.Y)` 로 던진다.
+  - 에러 코드 형식 `<BC 3글자>-<3자리>`(예: `STU-001`). 공통은 `COM-`.
+  - 응답 본문: `{"code": string, "message": string, "timestamp": ISO-8601 string}`. 5xx 응답 메시지는 일반 문구(`COM-500`, "Unexpected server error"), 스택트레이스·내부 메시지 노출 금지.
+- REST 는 OpenAPI 인터페이스를 컨트롤러가 구현한다. 이 문서에서 TS 클라이언트를 생성한다. `[playground]`
+- 시간은 모두 주입한 `java.time.Clock` 으로 다룬다(`dev.jeeklee.loft.api.config.ClockConfig` 의 빈). `Instant.now()`, `LocalDateTime.now()`, `System.currentTimeMillis()` 를 직접 부르지 않는다. 테스트는 `Clock.fixed(...)` 를 주입한다. `[pfplay-platform]`
+- Actuator(헬스, 메트릭)를 처음부터 켠다. 노출: `health,info,metrics`. `[pfplay-platform: 없음]`
+
+## 도구와 테스트
+
+- 버전은 `apps/server/gradle/libs.versions.toml` 에서만 관리한다. 모듈 `build.gradle.kts` 에 버전 하드코딩 금지. Spotless(포맷), Error Prone + NullAway(null 검사)를 빌드에 포함한다. `[pfplay-platform: 포맷·린트 도구 없음]`
+  - 공통 빌드 규칙은 `apps/server/buildSrc/src/main/kotlin/loft.{java-conventions,domain,app,api,infra}.gradle.kts` 컨벤션 플러그인에 둔다. 모듈 `build.gradle.kts` 는 플러그인 한 줄 + 모듈 의존성만.
+- 단위 테스트는 도메인과 유스케이스 중심(큐, 잠금, perform 상태 전이, 재생 타임라인 계산). 통합 테스트는 `@Tag("integration")` 으로 분리하고, 싱글턴 Testcontainers(PostgreSQL) + 운영과 같은 Flyway + 테스트 간 `DatabaseCleaner`. `[pfplay-platform ADR-007]`
+  - 통합 테스트는 `dev.jeeklee.loft.support.IntegrationTest` 메타 어노테이션을 붙인다(`@SpringBootTest(RANDOM_PORT)` + `@Tag("integration")` + Testcontainers 설정). 이름은 `*IT.java`.
+- ArchUnit 은 레이어, BC 경계, enum 저장 방식, 엔티티 캡슐화 같은 규약까지 검사한다. 규칙은 `loft-api/src/test/java/dev/jeeklee/loft/architecture/ArchitectureRules.java`.
+
+## 경로와 명령 (M0 계획 기준, Task 13 에서 실제 값으로 동기화)
+
+| 무엇 | 경로·명령 |
+|---|---|
+| 패키지 루트 / Gradle group | `dev.jeeklee.loft` |
+| Gradle 루트 | `apps/server` (`rootProject.name = "loft-server"`) |
+| 진입점 | `apps/server/loft-api/src/main/java/dev/jeeklee/loft/api/LoftApplication.java` |
+| 설정 | `apps/server/loft-api/src/main/resources/application.yml` (DB 는 `LOFT_DB_URL/USER/PASSWORD`) |
+| 빌드 + 단위 테스트 + 포맷·정적 검사 | `cd apps/server && ./gradlew build` |
+| 포맷 검사 / 자동 수정 | `./gradlew spotlessCheck` / `./gradlew spotlessApply` |
+| 모듈 단위 테스트 | `./gradlew :loft-domain:test`, `./gradlew :loft-api:test` |
+| 통합 테스트 (Docker 필요) | `./gradlew :loft-api:integrationTest` |
+| 아키텍처 테스트 | `./gradlew :loft-api:test --tests '*Architecture*'` |
+| CI 와 같은 전체 검사 | `./gradlew build integrationTest` |
+| 로컬 실행 | 루트에서 `pnpm dev:infra` 후 `./gradlew :loft-api:bootRun` (또는 루트 `pnpm dev`) |
+
+## 참고 문서
+
+- `docs/CONTEXT_MAP.md` — BC 목록과 허용 의존 방향(ArchUnit 허용 목록의 출처)
+- `docs/NAMING.md` — 이름 규칙
+- `docs/KNOWN_ISSUES.md` — 코드만 봐서는 안 보이는 함정과 근거 파일
+- `docs/TECH_DEBT.md`
+- `docs/adr/0001-modular-monolith-layer-modules.md`, `0002-single-instance-in-memory-authority.md`, `0003-no-outbox-in-v1.md`
