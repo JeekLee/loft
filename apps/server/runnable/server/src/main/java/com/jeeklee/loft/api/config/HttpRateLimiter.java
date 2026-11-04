@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Memory is bounded: one window per (user, key) holds at most {@code permits} timestamps, idle windows (whose
  * newest call has left the window) are swept every {@value #SWEEP_EVERY} calls and whenever the map is full, and the
- * map never holds more than {@code maxTrackedKeys} windows. When it is full of active windows a new key is let
+ * map holds about {@code maxTrackedKeys} windows at most (concurrent first calls may overshoot it slightly). When it is full of active windows a new key is let
  * through untracked (fail open, logged): refusing would lock out honest users, and filling it takes that many
  * logged-in accounts, which the Google login already makes expensive.
  */
@@ -70,6 +70,11 @@ final class HttpRateLimiter {
             return current;
         });
         return Optional.ofNullable(wait[0]);
+    }
+
+    /** Forgets every budget (tests: a fresh limiter per integration test, V3 review m5). */
+    void clear() {
+        windows.clear();
     }
 
     /** Number of (user, key) windows held now. */

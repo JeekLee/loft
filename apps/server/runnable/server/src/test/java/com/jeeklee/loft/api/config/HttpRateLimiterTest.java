@@ -60,6 +60,17 @@ class HttpRateLimiterTest {
     }
 
     @Test
+    void clearStartsEveryBudgetAfresh() {
+        assertThat(limiter.acquire("alice", "x", 1, MINUTE)).isEmpty();
+        assertThat(limiter.acquire("alice", "x", 1, MINUTE)).isPresent();
+
+        limiter.clear();
+
+        assertThat(limiter.trackedKeys()).isZero();
+        assertThat(limiter.acquire("alice", "x", 1, MINUTE)).isEmpty();
+    }
+
+    @Test
     void forgetsIdleUsersSoMemoryStaysBounded() {
         HttpRateLimiter small = new HttpRateLimiter(clock, 3);
         for (int i = 0; i < 3; i++) {

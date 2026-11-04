@@ -90,6 +90,8 @@ class GlobalExceptionHandlerTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .string("Retry-After", "2"))
                 .andExpect(jsonPath("$.code").value("COM-429"));
+        // Refused calls can come in floods: never a warn (or error) line per call.
+        assertThat(logs.events()).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.WARN));
     }
 
     @Test

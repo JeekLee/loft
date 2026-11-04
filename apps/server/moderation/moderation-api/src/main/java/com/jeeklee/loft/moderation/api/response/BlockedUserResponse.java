@@ -15,7 +15,7 @@ public record BlockedUserResponse(
                 requiredMode = Schema.RequiredMode.REQUIRED,
                 types = {"string", "null"},
                 description = "Nickname name now; null once the account is deleted",
-                example = "밥")
+                example = "루나")
         @Nullable
         String name,
 

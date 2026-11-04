@@ -9,7 +9,7 @@ import lombok.extern.slf4j.Slf4j;
  * The one place that turns an error into an {@link ErrorResponse} and logs it, shared by the MVC
  * handler ({@link GlobalExceptionHandler}) and the security filter chain handlers ({@link
  * ErrorResponseAuthenticationEntryPoint}, {@link ErrorResponseAccessDeniedHandler}). 4xx are logged
- * at warn without a stack trace, 5xx at error with it. A 5xx body always carries the generic
+ * at warn without a stack trace (429 at debug: refused calls can come in floods), 5xx at error with it. A 5xx body always carries the generic
  * {@code COM-500} message.
  */
 @Slf4j
@@ -22,6 +22,10 @@ final class ErrorResponses {
         if (status >= 500) {
             log.error("{} {}", errorCode.code(), e.getMessage(), e);
             message = CommonErrorCode.INTERNAL.message();
+        } else if (status == 429) {
+            // One line per refused call would let an abusive client flood the log (V3 review m6).
+            log.debug("{} {}", errorCode.code(), e.getMessage());
+            message = errorCode.message();
         } else {
             log.warn("{} {}", errorCode.code(), e.getMessage());
             message = errorCode.message();
