@@ -31,6 +31,11 @@ repositories {
     mavenCentral()
 }
 
+// The Boot BOM pins kotlin-stdlib to 1.9.25, older than the LiveKit SDK and okhttp were compiled against (review V4
+// I1). Its kotlin.version property comes from libs.versions.toml "kotlin" instead. A project property, not a
+// bomProperty on this import, so the Spring Boot plugin's own import of the BOM (runnable:server) honours it too.
+extra["kotlin.version"] = libs.findVersion("kotlin").get().requiredVersion
+
 // Imported as a BOM (not a platform dependency) so loft.layer-exclusions can exclude
 // org.springframework.boot without losing version alignment.
 dependencyManagement {

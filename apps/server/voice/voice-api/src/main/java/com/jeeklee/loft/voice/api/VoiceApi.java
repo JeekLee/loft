@@ -44,9 +44,5 @@ public interface VoiceApi {
             responseCode = "403",
             description = "COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding is not complete",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    @ApiResponse(
-            responseCode = "429",
-            description = "COM-429: more than 10 tokens in a minute; Retry-After says when to try again",
-            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     VoiceTokenResponse createVoiceToken(@Parameter(hidden = true) Principal principal);
 }

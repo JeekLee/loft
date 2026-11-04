@@ -35,7 +35,10 @@ import org.springframework.context.annotation.Import;
             "loft.features.voice=true",
             "loft.voice.livekit.url=ws://127.0.0.1:9",
             "loft.voice.livekit.api-key=test-livekit-key",
-            "loft.voice.livekit.api-secret=test-livekit-secret-for-integration-tests"
+            "loft.voice.livekit.api-secret=test-livekit-secret-for-integration-tests",
+            // ... so every account delete logs that expected failure at WARN; keep it out of the test output (the
+            // outcome is still counted, and VoiceLiveKitIT asserts the counter against a real LiveKit).
+            "logging.level.com.jeeklee.loft.voice.infrastructure.livekit.LiveKitRoomAdmin=error"
         })
 @Tag("integration")
 @Import({TestContainersConfig.class, DatabaseCleaner.class, CommittedEventRecorder.class})
