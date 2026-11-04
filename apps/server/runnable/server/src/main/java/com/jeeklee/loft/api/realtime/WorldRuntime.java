@@ -4,10 +4,12 @@ import com.jeeklee.loft.world.application.actor.WorldActor;
 import com.jeeklee.loft.world.application.actor.WorldSettings;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.FloorMaps;
+import com.jeeklee.loft.world.application.port.WorldMetrics;
 import com.jeeklee.loft.world.application.port.WorldScheduler;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
 import com.jeeklee.loft.world.domain.model.FloorMap;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -58,13 +60,29 @@ public class WorldRuntime implements SmartLifecycle {
     private volatile BiConsumer<ParticipantId, ConnectionId> joinRefusals = (user, connection) -> {};
 
     @Autowired
-    public WorldRuntime(FloorMaps floorMaps, WorldProperties properties, RealtimeConnections connections, Clock clock) {
+    public WorldRuntime(
+            FloorMaps floorMaps,
+            WorldProperties properties,
+            RealtimeConnections connections,
+            Clock clock,
+            MeterRegistry meters) {
         this(
                 floorMaps.load(),
                 properties,
                 connections::send,
                 socket -> connections.close(socket, CloseStatus.SESSION_NOT_RELIABLE),
-                clock);
+                clock,
+                new MicrometerWorldMetrics(meters));
+    }
+
+    /** The same wiring without metrics (tests). */
+    WorldRuntime(
+            List<FloorMap> floors,
+            WorldProperties properties,
+            WorldOutbound.Sender sender,
+            Consumer<WebSocketSession> closeSlow,
+            Clock clock) {
+        this(floors, properties, sender, closeSlow, clock, WorldMetrics.NONE);
     }
 
     /**
@@ -76,7 +94,8 @@ public class WorldRuntime implements SmartLifecycle {
             WorldProperties properties,
             WorldOutbound.Sender sender,
             Consumer<WebSocketSession> closeSlow,
-            Clock clock) {
+            Clock clock,
+            WorldMetrics metrics) {
         WorldSettings defaults = WorldSettings.defaults();
         WorldSettings settings = new WorldSettings(
                 defaults.worldId(),
@@ -110,7 +129,7 @@ public class WorldRuntime implements SmartLifecycle {
                         joinRefusals.accept(user, connection);
                     }
                 });
-        this.actor = new WorldActor(settings, floors, outbound, outbound, this::schedule, clock, mailbox);
+        this.actor = new WorldActor(settings, floors, outbound, outbound, this::schedule, clock, mailbox, metrics);
     }
 
     /**
