@@ -12,5 +12,9 @@ include(
     "world:world-app",
     "world:world-infra",
     "world:world-api",
+    "studio:studio-domain",
+    "studio:studio-app",
+    "studio:studio-infra",
+    "studio:studio-api",
     "runnable:server",
 )
