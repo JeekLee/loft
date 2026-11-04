@@ -28,14 +28,14 @@
 - 이유: 설계 문서와 M0 계획(Task 9)이 규칙 ID `element-types`·`entry-point` 를 그대로 요구하고, v5 에서는 경고 없이 동작한다.
 - 갚는 시점: v5 가 ESLint 새 메이저를 지원하지 않게 되거나 보안 수정이 v7 에만 나올 때. 두 규칙을 `boundaries/dependencies` 정책 하나로 옮기고, 테스트의 규칙 ID 와 `{{ from.captured.slice }}` 템플릿 동작을 다시 확인한다.
 
-### TD-002: CI 를 M7 이후까지 꺼 둠
+### TD-002: CI 를 모든 마일스톤(M6) 이후까지 꺼 둠
 
 - 상태: Open
 - 영역: infra
 - 위치: `.github/workflows/ci.yml`
 - 내용: `pull_request`·`push` 트리거의 브랜치 필터를 존재하지 않는 `mainn`(의도한 오타)으로 바꿔 CI 가 돌지 않는다. 잡 정의(server, web, protocol, commitlint)는 현재 모듈 구조(`:api` 등)에 맞춰 유지한다. 그동안 merge 전 검사는 로컬 `./gradlew build integrationTest` 와 `pnpm lint/typecheck/test`, 커밋 훅(commitlint, lint-staged)에 기댄다.
 - 이유: 사용자 결정(2026-11-04). M7(OCI 이전, GitHub Actions 이미지 빌드) 전까지는 CI 실행 비용과 대기 시간이 얻는 것보다 크다.
-- 갚는 시점: M7 이후. 두 트리거의 `branches: [mainn]` 을 `[main]` 으로 되돌린다. 그때 `gradle/actions/setup-gradle` 빌드 캐시와 Playwright 브라우저 캐시도 함께 검토한다.
+- 갚는 시점: 모든 마일스톤(M6) 이후(M7 계획, 2026-11-05: M7 은 레지스트리·CI 없이 집 서버 빌드 + ssh 배송으로 했다, ADR-0012). 두 트리거의 `branches: [mainn]` 을 `[main]` 으로 되돌린다. 그때 `gradle/actions/setup-gradle` 빌드 캐시와 Playwright 브라우저 캐시도 함께 검토한다.
 
 ### TD-003: Galmuri 를 통째로 번들(부분 집합 없음)
 
@@ -100,3 +100,29 @@
 - 이유: M7 범위에 알림 채널(메일, 웹훅)이 없다. 키 없이 VM 에서 보낼 경로를 고르는 것은 따로 할 일이다.
 - 갚는 시점: 운영 알림을 붙일 때. `OnFailure=` 유닛으로 웹훅을 부르거나, 바깥에서 버킷의 최신 객체 나이를 보는 검사(예: 26시간 넘으면 경고)를 둔다.
 
+### TD-010: 운영 이미지는 집 서버에서만 빌드된다 (빌드·배포의 단일 지점) (M7)
+
+- 상태: Open
+- 영역: infra
+- 위치: `infra/scripts/deploy.sh`, ADR-0012
+- 내용: `corepack pnpm run deploy` 는 메인 체크아웃이 있는 집 서버(aarch64)에서 이미지를 만들고 ssh 로 `prod-app-01` 에 보낸다. 집 서버가 꺼지거나 회선이 끊기거나, 집 IP 가 바뀌어 NSG 의 SSH 규칙(집 IP 만 22)에 막히면 새 배포를 할 수 없다. VM 에서는 `deploy.sh --rollback` 이 쓰는 최근 3 SHA 만 다시 띄울 수 있다. 배포에 필요한 시크릿(`infra/.env.prod`, 터널 자격 증명, Google 값)도 집 서버에만 있다.
+- 이유: 레지스트리 자격 증명도 소스도 VM 에 두지 않고, CI 는 꺼져 있다(TD-002). 지금 규모에서는 가장 단순한 길이다(R6).
+- 갚는 시점: CI 를 다시 켤 때(TD-002). GitHub Actions arm64 빌드 → 레지스트리 → VM pull 로 옮기거나, 적어도 시크릿 사본과 빌드할 수 있는 두 번째 aarch64 머신을 둔다. 집 IP 가 바뀌면 그 전에 `infra/oci/nsg.sh` 의 SSH 출처를 고친다.
+
+### TD-011: Cloudflare DNS 를 손으로 고친다 (M7)
+
+- 상태: Open
+- 영역: infra
+- 위치: Cloudflare 대시보드(`jeeklee.com` 영역), `infra/livekit/README.md`, `infra/oci/README.md`
+- 내용: `lk.loft.jeeklee.com`·`turn.loft.jeeklee.com`(A → `140.245.68.250`, DNS only)은 사람이 대시보드에서 넣었다. 레포에 레코드가 없으니 고정 IP 를 바꾸거나 이름을 늘릴 때 코드로 확인하거나 되돌릴 수 없다. 웹 `loft.jeeklee.com` 은 터널 CNAME 이라 VM 이전과 상관없다.
+- 이유: 레포·시크릿에 Cloudflare API 토큰이 없다(터널 로그인 인증서 `~/.cloudflared/cert.pem` 만 있다).
+- 갚는 시점: DNS 를 한 번 더 바꿔야 할 때. 영역 하나에 한정된 `DNS:Edit` 토큰을 시크릿 폴더에 두고, 레코드를 확인·적용하는 멱등 스크립트(`infra/oci/` 의 방식)를 만든다.
+
+### TD-012: 집 서버의 옛 운영 스택을 컷오버 7일 뒤에 지운다 (M7)
+
+- 상태: Open
+- 영역: infra
+- 위치: 집 서버의 compose 프로젝트 `loft`(멈춘 컨테이너 4개, 볼륨 `loft_postgres-data`), `~/loft-cutover/`(컷오버 덤프, 0700), `docs/runbooks/cutover-oci.md` 6.2
+- 내용: 컷오버 뒤 롤백(런북 B)을 위해 집 스택과 볼륨을 멈춘 채 남겨 두었다. 메인 체크아웃에서 실수로 `up` 하면 커넥터와 DB 가 둘이 된다(KI-021).
+- 이유: 7일 동안은 집 DB 로 바로 되돌릴 수 있어야 한다.
+- 갚는 시점: 컷오버 + 7일(2026-11-12, 컷오버 날짜가 다르면 그 날짜 + 7일). 런북 6.2 대로 마지막 덤프를 남기고 `down` + `docker volume rm loft_postgres-data`. 그 뒤 이 항목을 Paid 로 바꾸고, 원하면 `~/loft-cutover/` 의 덤프도 지운다.

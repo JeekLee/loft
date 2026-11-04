@@ -36,7 +36,7 @@ pfplay-web 에서 겪은 문제:
 
 ## Consequences
 
-- 경계 위반, 토큰 우회, env 직접 접근, 문자열 리터럴은 lint 단계에서 막힌다(커밋 훅의 lint-staged, merge 전 로컬 `pnpm lint`. CI 는 M7 이후까지 꺼 둠, `docs/TECH_DEBT.md` TD-002).
+- 경계 위반, 토큰 우회, env 직접 접근, 문자열 리터럴은 lint 단계에서 막힌다(커밋 훅의 lint-staged, merge 전 로컬 `pnpm lint`. CI 는 모든 마일스톤(M6) 이후까지 꺼 둠, `docs/TECH_DEBT.md` TD-002).
 - 상태의 주인이 정해져 있어 "이 값은 어디서 바꾸나"가 분명하다. 대신 WebSocket 처리기가 Query 캐시와 Zustand 양쪽을 알아야 한다.
 - 처음부터 i18n 키와 토큰을 쓰므로 초기 화면 작업이 조금 느리다.
 - Phaser 를 맵 위젯 밖으로 꺼내 쓰고 싶어지면 이 ADR 을 먼저 고친다.

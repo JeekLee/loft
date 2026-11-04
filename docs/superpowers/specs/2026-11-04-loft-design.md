@@ -268,18 +268,33 @@ loft/
 
 - 오픈소스 SFU **LiveKit을 직접 호스팅**한다(Docker). 관리형인 LiveKit Cloud로 옮길 수 있게 접속 정보는 설정으로 둔다.
 - 음성만 쓰므로 부담이 작다. 수십 명 규모면 CPU 1코어 이하.
-- **UDP 개방 필요**: Cloudflare 터널은 UDP를 넘기지 못하므로 LiveKit은 VM 공인 IP로 직접 노출한다. OCI NSG에서 LiveKit UDP 포트 범위를 열고, 공인 IP를 **고정 IP**로 바꾼다. UDP가 막힌 사용자를 위해 TCP/TURN(443) 우회를 켜둔다.
+- **UDP 개방 필요**: Cloudflare 터널은 UDP를 넘기지 못하므로 LiveKit은 VM 공인 IP로 직접 노출한다. UDP가 막힌 사용자를 위해 TCP/TURN(443) 우회를 켜둔다.
+- 지금 구성(M7, ADR-0012, `infra/livekit/README.md`):
+  - 위치: `prod-app-01` 의 고정 공인 IP `140.245.68.250`(`prod-app-ip-01`).
+  - 서비스: `livekit/livekit-server` 와 `livekit/caddyl4`(Caddy + layer4). 둘 다 host 네트워크이고, compose 프로필 `livekit`(마커 `/opt/loft/state/livekit-enabled`)으로 켠다.
+  - 이름(DNS only A → 고정 IP):
+    - `lk.loft.jeeklee.com`: 시그널링. TLS 는 Caddy 가 끝낸다.
+    - `turn.loft.jeeklee.com`: TURN/TLS. 443 에서 SNI 로 나눈다.
+    - 인증서는 Caddy 가 ACME(HTTP-01, 포트 80)로 받는다.
+  - 포트(OCI NSG `nsg-prod-app` + 호스트 `INPUT`): TCP 80·443·7881(ICE/TCP), UDP 3478(TURN)·50000–50100(미디어).
 
 ### 10.5 인프라와 배포
 
-- **환경은 하나다.** (결정, ADR-0008) `main` 이 곧 운영이고 `https://loft.jeeklee.com` 에 **공개**로 서비스한다(Cloudflare Access 없음). dev/staging 환경을 따로 두지 않는다. 변경은 PR 로 `main` 에 들어간 뒤 배포한다. merge 조건은 빌드, 테스트, 린트, ArchUnit 통과다. CI 는 M7 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 그동안은 로컬 검증과 리뷰로 막는다. (갱신: ADR-0008, TD-002)
-- 지금은 집 서버(aarch64, Docker Compose)에서 돌린다. 웹과 WebSocket 은 전용 Cloudflare 터널 `loft` 로 노출한다. 구성: `infra/compose.prod.yml`(postgres, server, web(nginx), cloudflared), 배포는 메인 체크아웃의 `main` 에서 `corepack pnpm run deploy`(`infra/scripts/deploy.sh`).
+- **환경은 하나다.** (결정, ADR-0008) `main` 이 곧 운영이고 `https://loft.jeeklee.com` 에 **공개**로 서비스한다(Cloudflare Access 없음). dev/staging 환경을 따로 두지 않는다. 변경은 PR 로 `main` 에 들어간 뒤 배포한다. merge 조건은 빌드, 테스트, 린트, ArchUnit 통과다. CI 는 모든 마일스톤(M6) 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 그동안은 로컬 검증과 리뷰로 막는다. (갱신: ADR-0008, TD-002)
+- 운영은 OCI `prod-app-01`(Always Free A1 2 OCPU / 16GB, Ubuntu 24.04 ARM64, Docker Compose)의 `/opt/loft`, compose 프로젝트 `loft` 에서 돈다. (결정, ADR-0012, M7) pfplay 운영 서버가 같은 VM 에 있다. 처음에는 같이 두고 모니터링하고, VM 은 한 신뢰 경계로 본다(TD-008).
+  - 웹과 WebSocket 은 전용 Cloudflare 터널 `loft` 로 노출한다. 호스트 포트는 `127.0.0.1` 에만 바인드한다.
+  - VM 의 cloudflared 는 `/opt/loft/state/tunnel-armed` 마커가 있을 때만 뜬다. 커넥터 둘이 두 DB 앞에 서지 않게 하려는 것이다(KI-021). 컷오버·롤백은 `docs/runbooks/cutover-oci.md`.
+  - 구성: `infra/compose.prod.yml`(postgres, server, web(nginx), 프로필 `tunnel` 의 cloudflared, 프로필 `livekit` 의 livekit·caddy).
 - nginx(web 컨테이너)가 SPA 를 서빙하고 `/api/`, `/oauth2/`, `/login/`, `/ws` 를 서버로 넘긴다. Actuator 는 `/actuator/health` 만 공개한다(서버도 운영 설정에서 `health` 만 노출).
 - 서버는 nginx 가 보낸 `X-Forwarded-*` 를 믿으므로 nginx 가 전달 헤더를 직접 정한다: 클라이언트 IP 는 `CF-Connecting-IP`, scheme 은 터널 요청일 때만 Cloudflare 의 `X-Forwarded-Proto`, 클라이언트가 보낸 `Forwarded`·`X-Forwarded-Prefix`·`X-Forwarded-Port` 는 버린다. 보안 응답 헤더(HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, CSP)도 nginx 가 붙인다. 세부는 `loft-infra` 스킬. (갱신: M0 최종 리뷰 I3, I4)
-- 이미지는 arm64 로 빌드하고 커밋 SHA 로 태그한다(지금은 호스트에서 `deploy` 가 빌드).
-- **OCI 로 옮기는 것은 나중 마일스톤(M7)이다.** 그때 쓸 기존 OCI 환경: `prod-app-01`(2 OCPU / 16GB), Ubuntu 24.04 ARM64, Docker Compose, 무료 한도(Always Free) 안. `prod-app-01` 에는 pfplay 운영 서버가 같이 돌고 있어 처음에는 같이 두고 모니터링한다. 이미지 빌드는 그때 GitHub Actions 로 옮긴다. LiveKit 은 공인 IP 로 직접 노출해야 하므로(10.4) 그 전까지 음성(M3)은 이 호스트에서 가능한 범위로 다룬다.
-- 업로드 버킷은 기존 명명 규칙을 따라 하나만 만든다(`loft-uploads-prod`). (판단)
-- 도메인: 웹 **`loft.jeeklee.com`**. (결정) LiveKit은 Cloudflare 프록시를 끈 DNS only 호스트(예: `lk.loft.jeeklee.com`)로 VM 공인 IP에 직접 연결하고, TURN/TLS 인증서는 그 호스트로 발급한다. (판단) Google OAuth 리디렉션과 세션 쿠키 도메인은 이 도메인 기준이다.
+- 배포: 메인 체크아웃의 `main` 에서 `corepack pnpm run deploy`(`infra/scripts/deploy.sh`).
+  - 집 서버(aarch64)가 이미지를 arm64 로 빌드하고 커밋 SHA 로 태그한다.
+  - `docker save | zstd | ssh` 로 VM 에 보내고 `up -d --no-build` 한다. 레지스트리·CI 빌드는 없다(TD-010).
+  - 롤백은 `deploy.sh --rollback <sha>`(최근 3 SHA), 상태는 `deploy.sh --status`.
+- DB 백업: VM 의 systemd 타이머가 매일 `pg_dump -Fc` 를 인스턴스 주체(키 없음)로 비공개 버킷 `loft-backups-prod`(14일 수명 주기)에 올린다. 복원·훈련은 `docs/runbooks/db-backup-restore.md`.
+- OCI 기반 자원(고정 IP, NSG, 버킷, 동적 그룹·정책)은 `infra/oci/`(README 에 목록·포트 이유·되돌리기)에서 멱등 스크립트로 관리한다. `dev-app-01` 은 쓰지 않는다(환경은 하나).
+- 업로드 버킷은 기존 명명 규칙을 따라 하나만 만든다(`loft-uploads-prod`, 비공개, M7 에 만들었다. 접근 권한은 M5). (판단)
+- 도메인: 웹 **`loft.jeeklee.com`**. (결정) LiveKit은 Cloudflare 프록시를 끈 DNS only 호스트 `lk.loft.jeeklee.com`(시그널링)·`turn.loft.jeeklee.com`(TURN/TLS)로 VM 고정 IP에 직접 연결하고, 인증서는 그 호스트들로 발급한다(10.4). (판단) Google OAuth 리디렉션과 세션 쿠키 도메인은 이 도메인 기준이다.
 
 ### 10.6 테스트
 
@@ -328,13 +343,13 @@ loft/
 
 - `CLAUDE.md` 는 짧게 유지한다. 레포 지도, 작업 흐름, "어떤 작업에 어떤 스킬"만 둔다.
 - 문서 체계: `docs/adr/`(결정과 이유), `docs/KNOWN_ISSUES.md`(코드만 봐서는 안 보이는 함정과 근거 파일), `docs/TECH_DEBT.md`, `docs/CONTEXT_MAP.md`(BC 관계), `docs/NAMING.md`. `[pfplay-platform, pfplay-web]`
-- 규칙은 가능한 한 **도구로 강제**한다(컴파일, 린트, ArchUnit, 커밋 훅, CI — CI 는 M7 이후까지 꺼 둠, TD-002). 문서로만 있는 규칙은 지켜지지 않았다. `[pfplay-web: FSD 위반 누적, 토큰 우회]`
+- 규칙은 가능한 한 **도구로 강제**한다(컴파일, 린트, ArchUnit, 커밋 훅, CI — CI 는 모든 마일스톤(M6) 이후까지 꺼 둠, TD-002). 문서로만 있는 규칙은 지켜지지 않았다. `[pfplay-web: FSD 위반 누적, 토큰 우회]`
 
 ### 14.2 공통 작업 흐름
 
 - 모든 구현은 Orca 가 만든 worktree(`~/orca/workspaces/loft/<name>`)에서 한다. 워커는 자기 브랜치에 커밋만 하고, 코디네이터가 `origin/main` 위로 rebase → PR → rebase merge 로 합친 뒤 메인 체크아웃을 `git pull --ff-only` 로 맞춘다. 메인 체크아웃에서 구현하거나 직접 push 하지 않는다. `git reset --hard origin/main` 금지. `[playground]` (갱신: `CLAUDE.md` 작업 흐름, T16)
 - 커밋 메시지는 Conventional Commits, commitlint 로 강제한다. `[pfplay-web: 없음]`
-- 빌드, 테스트, 린트, ArchUnit 을 모두 통과해야 merge 한다. CI(GitHub Actions)는 M7 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 그동안은 로컬 검증(`cd apps/server && ./gradlew build integrationTest`, 루트 `corepack pnpm lint`·`typecheck`·`test`·`build`)과 리뷰로 막는다. CI 를 다시 켜면 CI 통과가 merge 조건이다. (갱신: TD-002)
+- 빌드, 테스트, 린트, ArchUnit 을 모두 통과해야 merge 한다. CI(GitHub Actions)는 모든 마일스톤(M6) 이후까지 꺼 두었으므로(`docs/TECH_DEBT.md` TD-002) 그동안은 로컬 검증(`cd apps/server && ./gradlew build integrationTest`, 루트 `corepack pnpm lint`·`typecheck`·`test`·`build`)과 리뷰로 막는다. CI 를 다시 켜면 CI 통과가 merge 조건이다. (갱신: TD-002)
 - 설계 문서와 `assets/` 에 없는 즉흥 UI 변경은 먼저 묻고, 반영 후 문서를 갱신한다. `[playground]`
 
 ### 14.3 백엔드 (`loft-backend`)

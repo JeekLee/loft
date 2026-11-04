@@ -123,7 +123,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 | 모듈 단위 테스트 | `./gradlew :shared-kernel:test`, `./gradlew :identity:identity-domain:test`, `./gradlew :identity:identity-api:test`, `./gradlew :runnable:server:test` |
 | 통합 테스트 (Docker 필요) | `./gradlew :runnable:server:integrationTest` |
 | 아키텍처 테스트 | `./gradlew :runnable:server:test --tests '*Architecture*'` |
-| merge 전 전체 검사(CI `server` 잡과 같음. CI 는 M7 이후까지 꺼 둠, `docs/TECH_DEBT.md` TD-002) | `./gradlew build integrationTest` |
+| merge 전 전체 검사(CI `server` 잡과 같음. CI 는 모든 마일스톤(M6) 이후까지 꺼 둠, `docs/TECH_DEBT.md` TD-002) | `./gradlew build integrationTest` |
 | 로컬 실행 | 루트에서 `pnpm dev:infra` 후 `./gradlew :runnable:server:bootRun` (또는 루트 `pnpm dev`) |
 | 라이브 e2e(서버 jar + 임시 PostgreSQL + Playwright, `e2e` 프로필) | 루트에서 `corepack pnpm e2e:live` |
 | 월드 부하 스모크(서버 jar `dev` 프로필 + 임시 PostgreSQL + 가짜 클라이언트 50개, 손으로 실행) | 루트에서 `corepack pnpm load:smoke` (`docs/load-smoke.md`) |
@@ -134,5 +134,5 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 - `docs/CONTEXT_MAP.md` — BC 목록과 허용 의존 방향(ArchUnit 허용 목록의 출처), 공유 커널 절, "BC 가 아닌 최상위 패키지" 절
 - `docs/NAMING.md` — 이름 규칙
 - `docs/KNOWN_ISSUES.md` — 코드만 봐서는 안 보이는 함정과 근거 파일
-- `docs/TECH_DEBT.md` — TD-002: CI 를 M7 이후까지 꺼 둠
+- `docs/TECH_DEBT.md` — TD-002: CI 를 모든 마일스톤(M6) 이후까지 꺼 둠
 - `docs/adr/0011-per-bc-modules-connectors-pattern.md`(모듈 구조, ADR-0001 대체), `0002-single-instance-in-memory-authority.md`, `0003-no-outbox-in-v1.md`, `0009-identity-sessions-and-login.md`, `0010-world-actor-and-ticks.md`(월드 액터)
