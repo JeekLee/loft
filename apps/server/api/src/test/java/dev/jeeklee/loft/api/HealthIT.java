@@ -35,6 +35,15 @@ class HealthIT {
     }
 
     @Test
+    void onlyHealthIsExposedOutsideDevProfile() {
+        for (String endpoint : new String[] {"/actuator/env", "/actuator/metrics", "/actuator/info"}) {
+            assertThat(rest.getForEntity(endpoint, String.class).getStatusCode())
+                    .as(endpoint)
+                    .isEqualTo(HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @Test
     void flywayApplied() throws Exception {
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(

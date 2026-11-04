@@ -37,6 +37,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 - 전송: 경로 `/ws`, **바이너리 프레임**만. 서버는 깨진 바이너리 프레임이나 텍스트 프레임을 받아도 연결을 끊지 않고 `Error{code="COM-400"}` 를 `seq = 0` 으로 응답한다. 클라이언트는 디코딩할 수 없거나 알 수 없는 `ServerMessage` 를 받으면 죽지 않고 `recordClientEvent("message_decode_failed")` 후 무시한다.
 - 모든 이벤트는 대상 `worldId`/`studioId` 를 담고(`Scope`), 클라이언트는 현재 범위와 다르면 버린다. `[pfplay-web]`
 - ID 는 메시지와 JSON 에서 문자열이다.
+- 허용 출처(`loft.realtime.allowed-origins`, env `LOFT_WS_ALLOWED_ORIGINS`) 기본값은 **비어 있다**(같은 출처만). Vite 출처는 `dev` 프로필에서만, 운영은 정확히 `https://loft.jeeklee.com`. M1 은 WebSocket 인증을 핸드셰이크에서 한다(`HandshakeInterceptor` 가 업그레이드 전에 401/403). `onopen` 뒤에 끊으면 클라이언트가 재연결을 반복한다. `[M0 final review I2]`
 
 ## 시계와 재생
 

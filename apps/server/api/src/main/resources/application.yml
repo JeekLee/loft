@@ -26,9 +26,13 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        # Production exposes health only (nginx also hides everything but /actuator/health).
+        # The `dev` profile (application-dev.yml) adds info and metrics.
+        include: health
 
 loft:
   realtime:
     # Cross-origin WebSocket handshakes to accept (comma-separated). Same-origin is always allowed.
-    allowed-origins: ${LOFT_WS_ALLOWED_ORIGINS:http://localhost:5173}
+    # Empty by default: any launch without LOFT_WS_ALLOWED_ORIGINS accepts same-origin only. The Vite
+    # dev origin comes from the `dev` profile (application-dev.yml), never from this default.
+    allowed-origins: ${LOFT_WS_ALLOWED_ORIGINS:}

@@ -1,0 +1,12 @@
+# Local development only (`pnpm dev:server` sets SPRING_PROFILES_ACTIVE=dev). Never active in production.
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+loft:
+  realtime:
+    # The Vite dev server (http://localhost:5173) proxies /ws with its own Origin.
+    allowed-origins: ${LOFT_WS_ALLOWED_ORIGINS:http://localhost:5173}

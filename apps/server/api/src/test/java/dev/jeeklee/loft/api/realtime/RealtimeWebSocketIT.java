@@ -1,6 +1,7 @@
 package dev.jeeklee.loft.api.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.jeeklee.loft.protocol.v1.ClientMessage;
 import dev.jeeklee.loft.protocol.v1.Ping;
@@ -11,6 +12,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -125,6 +127,31 @@ class RealtimeWebSocketIT {
         assertThat(reply.getSeq()).isZero();
         assertThat(reply.getError().getCode()).isEqualTo("COM-400");
         assertConnectionOpen();
+    }
+
+    @Test
+    void defaultConfigRejectsForeignOrigin() {
+        // No LOFT_WS_ALLOWED_ORIGINS and no dev profile: not even the Vite dev origin is accepted.
+        for (String origin : new String[] {"http://localhost:5173", "https://evil.example"}) {
+            assertThatThrownBy(() -> connectWithOrigin(origin))
+                    .as("origin %s", origin)
+                    .isInstanceOf(ExecutionException.class)
+                    .hasStackTraceContaining("403");
+        }
+    }
+
+    @Test
+    void defaultConfigAcceptsSameOrigin() throws Exception {
+        WebSocketSession sameOrigin = connectWithOrigin("http://localhost:" + port);
+        try {
+            assertThat(sameOrigin.isOpen()).isTrue();
+        } finally {
+            sameOrigin.close();
+        }
+    }
+
+    private WebSocketSession connectWithOrigin(String origin) throws Exception {
+        return RealtimeWebSocketITSupport.connectWithOrigin(port, origin);
     }
 
     private void sendPing(long clientSentAtMs) throws Exception {
