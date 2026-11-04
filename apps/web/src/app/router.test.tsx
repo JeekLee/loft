@@ -45,10 +45,10 @@ describe("app routes", () => {
     expect(await screen.findByRole("heading", { name: t("onboarding.title") })).toBeTruthy();
   });
 
-  it("keeps the M0 home at /", async () => {
+  it("keeps the home at /", async () => {
     renderApp("/", mockViewers.onboarded());
 
-    expect(await screen.findByRole("heading", { level: 1, name: t("app.shortName") })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: t("world.map.region") })).toBeTruthy();
   });
 
   it("serves the settings page at /settings", async () => {
@@ -60,7 +60,7 @@ describe("app routes", () => {
   it("sends unknown paths home", async () => {
     const router = renderApp("/nope", mockViewers.onboarded());
 
-    expect(await screen.findByRole("heading", { level: 1, name: t("app.shortName") })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: t("world.map.region") })).toBeTruthy();
     expect(router.state.location.pathname).toBe("/");
   });
 });
