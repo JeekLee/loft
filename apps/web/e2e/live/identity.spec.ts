@@ -34,8 +34,8 @@ test("first login → nickname → avatar → connected home → rename keeps th
   await expect(page).toHaveURL(/\/$/u);
   const indicator = page.getByTestId("connection-indicator");
   await expect(indicator).toHaveAttribute("data-status", "open", { timeout: 15_000 });
-  await expect(indicator).toContainText(ko.connection.status.open);
-  await expect(indicator).toContainText(/-?\d+ms/u, { timeout: 15_000 });
+  // M2b: the pill shows only the connection state; the clock offset stays internal.
+  await expect(indicator).toHaveText(ko.connection.status.open);
   const viewer = await fetchViewer(page);
   expect(viewer.onboarding).toBe("COMPLETE");
   expect(viewer.avatar).toMatchObject({ hairColor: "mint", accessory: "headphones" });

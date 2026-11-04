@@ -1,4 +1,4 @@
-import { useClockOffset, useConnectionStatus } from "@/entities/connection";
+import { useConnectionStatus } from "@/entities/connection";
 import type { SocketStatus } from "@/shared/api/realtime";
 import { useTranslation } from "@/shared/lib/i18n";
 
@@ -8,11 +8,13 @@ const dotClass: Record<SocketStatus, string> = {
   closed: "bg-danger",
 };
 
-/** Small badge with the realtime connection status and the estimated clock offset. */
+/**
+ * Small badge with the realtime connection state only (연결됨 / 연결 중… / 끊김, M2b user decision). The clock
+ * offset stays an internal value (playback sync) and is never shown.
+ */
 export function ConnectionIndicator() {
   const { t } = useTranslation();
   const status = useConnectionStatus();
-  const clockOffsetMs = useClockOffset();
 
   return (
     <div
@@ -24,11 +26,6 @@ export function ConnectionIndicator() {
     >
       <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dotClass[status]}`} />
       <span className="text-text">{t(`connection.status.${status}`)}</span>
-      <span className="font-mono">
-        {clockOffsetMs === null
-          ? t("connection.clockOffsetUnknown")
-          : t("connection.clockOffset", { offsetMs: Math.round(clockOffsetMs) })}
-      </span>
     </div>
   );
 }
