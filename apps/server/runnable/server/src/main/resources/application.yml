@@ -1,0 +1,99 @@
+spring:
+  application:
+    name: loft
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${LOFT_DB_URL}
+    username: ${LOFT_DB_USER}
+    password: ${LOFT_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: loft
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            # No defaults on purpose: a production launch without them fails at startup instead of
+            # serving a broken login. dev/e2e profiles and the integration tests use placeholders.
+            # Never commit or print the real values (they live in infra/.env.prod).
+            client-id: ${LOFT_GOOGLE_CLIENT_ID}
+            client-secret: ${LOFT_GOOGLE_CLIENT_SECRET}
+            scope: openid,email,profile
+            # Default redirect URI: {baseUrl}/login/oauth2/code/google.
+  flyway:
+    # Flyway is the only source of the schema. Flyway itself creates `loft` (listed in `schemas`)
+    # before running migrations, so V1__baseline.sql's `create schema if not exists` is a no-op
+    # baseline marker.
+    schemas: loft
+    default-schema: loft
+  session:
+    # Inactivity timeout of a login session (Spring Session JDBC, stored in PostgreSQL so logins survive a
+    # redeploy). Cookie attributes are set by the security configuration (server.servlet.session.cookie.*).
+    timeout: 30d
+    jdbc:
+      # Flyway V3 owns the schema; plain JDBC does not use Flyway's search_path, so the table is schema-qualified.
+      initialize-schema: never
+      table-name: loft.spring_session
+
+server:
+  tomcat:
+    # Redirects (post-login /, /onboarding, /login?error) stay relative. Under production's
+    # forward-headers-strategy=framework, ForwardedHeaderFilter would otherwise make them absolute from
+    # X-Forwarded-Host, leaving nginx as the only guard against an open redirect (ForwardedHeadersIT).
+    use-relative-redirects: true
+  servlet:
+    session:
+      cookie:
+        # Honoured by both the servlet container and Spring Session's cookie serializer.
+        name: LOFT_SESSION
+        http-only: true
+        same-site: lax
+        # Production (no profile; behind https) is Secure. Only dev/e2e (plain http on localhost) turn it off.
+        secure: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Production exposes health only (nginx also hides everything but /actuator/health).
+        # The `dev` profile (application-dev.yml) adds info and metrics.
+        include: health
+
+springdoc:
+  # The API description and Swagger UI exist only under the dev profile (application-dev.yml). Production: 404.
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+  # The public REST contract; the dev-only POST /api/dev/login is not part of it.
+  paths-to-match: /api/**
+  paths-to-exclude: /api/dev/**
+  # Stable document order, so the committed copy (runnable/server/openapi/loft-api.json) only changes when the API does.
+  writer-with-order-by-keys: true
+
+loft:
+  realtime:
+    # Cross-origin WebSocket handshakes to accept (comma-separated). Same-origin is always allowed.
+    # Empty by default: any launch without LOFT_WS_ALLOWED_ORIGINS accepts same-origin only. The Vite
+    # dev origin comes from the `dev` profile (application-dev.yml), never from this default.
+    allowed-origins: ${LOFT_WS_ALLOWED_ORIGINS:}
+    # Per-socket send limits (RealtimeConnections, M1 review m5). Sends to one socket are serialized; a send blocked
+    # longer than send-time-limit, or more than send-buffer-size-limit queued behind it, marks the socket too slow:
+    # it gets no further messages and is closed with 4500 (RealtimeSendOverflow), so the client reconnects and
+    # rehydrates from a snapshot.
+    send-time-limit: 5s
+    send-buffer-size-limit: 512KB
+    # How often every open socket's login is re-checked (RealtimeSessionSweep, KI-006): an expired HTTP session or a
+    # deleted account closes it with 4401.
+    session-check-interval: 60s
+  identity:
+    admin-bootstrap:
+      # The Google email (verified) that becomes the first ADMIN. Empty = nobody. Set only in infra/.env.prod.
+      email: ${LOFT_ADMIN_BOOTSTRAP_EMAIL:}

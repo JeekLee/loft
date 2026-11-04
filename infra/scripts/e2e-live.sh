@@ -28,10 +28,10 @@ docker exec "$container" pg_isready -h 127.0.0.1 -U loft -d loft -q || { echo "e
 db_port="$(docker port "$container" 5432/tcp | head -n 1 | sed 's/.*://')"
 
 echo "e2e-live: building the server jar..."
-(cd "$root/apps/server" && ./gradlew --console=plain -q :api:bootJar)
+(cd "$root/apps/server" && ./gradlew --console=plain -q :runnable:server:bootJar)
 # The jar bootJar just wrote (newest), never a leftover from an older version name.
-jar="$(ls -t "$root"/apps/server/api/build/libs/loft-api*.jar 2>/dev/null | grep -v -- '-plain\.jar$' | head -n 1 || true)"
-[ -n "$jar" ] || { echo "e2e-live: server jar not found under apps/server/api/build/libs" >&2; exit 1; }
+jar="$(ls -t "$root"/apps/server/runnable/server/build/libs/loft-server*.jar 2>/dev/null | grep -v -- '-plain\.jar$' | head -n 1 || true)"
+[ -n "$jar" ] || { echo "e2e-live: server jar not found under apps/server/runnable/server/build/libs" >&2; exit 1; }
 
 free_port() { node -e 'const s=require("node:net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
 export LOFT_E2E_SERVER_PORT="${LOFT_E2E_SERVER_PORT:-$(free_port)}"
