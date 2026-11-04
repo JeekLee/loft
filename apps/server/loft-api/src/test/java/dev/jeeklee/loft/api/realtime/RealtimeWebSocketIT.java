@@ -1,0 +1,147 @@
+package dev.jeeklee.loft.api.realtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import dev.jeeklee.loft.protocol.v1.ClientMessage;
+import dev.jeeklee.loft.protocol.v1.Ping;
+import dev.jeeklee.loft.protocol.v1.ServerMessage;
+import dev.jeeklee.loft.support.IntegrationTest;
+import java.nio.ByteBuffer;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.web.socket.BinaryMessage;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.handler.BinaryWebSocketHandler;
+
+@IntegrationTest
+// Explicit: @IntegrationTest names its classes, so nested @TestConfiguration is not auto-detected.
+@Import(RealtimeWebSocketIT.FixedClockConfig.class)
+class RealtimeWebSocketIT {
+
+    private static final Instant FIXED_NOW = Instant.parse("2026-01-01T00:00:00Z");
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClockConfig {
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            return Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
+        }
+    }
+
+    @LocalServerPort
+    int port;
+
+    private final BlockingQueue<ServerMessage> received = new LinkedBlockingQueue<>();
+    private final BlockingQueue<CloseStatus> closed = new LinkedBlockingQueue<>();
+    private WebSocketSession session;
+
+    @BeforeEach
+    void connect() throws Exception {
+        BinaryWebSocketHandler client = new BinaryWebSocketHandler() {
+            @Override
+            protected void handleBinaryMessage(WebSocketSession s, BinaryMessage message) throws Exception {
+                received.add(ServerMessage.parseFrom(message.getPayload()));
+            }
+
+            @Override
+            public void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
+                closed.add(status);
+            }
+        };
+        session = new StandardWebSocketClient()
+                .execute(client, "ws://localhost:" + port + "/ws")
+                .get(5, TimeUnit.SECONDS);
+    }
+
+    @AfterEach
+    void disconnect() throws Exception {
+        if (session != null && session.isOpen()) {
+            session.close();
+        }
+    }
+
+    @Test
+    void pingIsAnsweredWithPong() throws Exception {
+        sendPing(1234);
+
+        ServerMessage reply = nextMessage();
+        assertThat(reply.getSeq()).isZero();
+        assertThat(reply.getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
+        assertThat(reply.getPong().getClientSentAtMs()).isEqualTo(1234L);
+        assertThat(reply.getPong().getServerNowMs()).isEqualTo(1767225600000L);
+    }
+
+    @Test
+    void garbageBinaryFrameGetsErrorAndConnectionStaysOpen() throws Exception {
+        session.sendMessage(new BinaryMessage(ByteBuffer.wrap(new byte[] {0x0a, (byte) 0xff, (byte) 0xff})));
+
+        ServerMessage reply = nextMessage();
+        assertThat(reply.getSeq()).isZero();
+        assertThat(reply.getBodyCase()).isEqualTo(ServerMessage.BodyCase.ERROR);
+        assertThat(reply.getError().getCode()).isEqualTo("COM-400");
+
+        sendPing(42);
+        ServerMessage pong = nextMessage();
+        assertThat(pong.getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
+        assertThat(pong.getPong().getClientSentAtMs()).isEqualTo(42L);
+        assertConnectionOpen();
+    }
+
+    @Test
+    void textFrameGetsError() throws Exception {
+        session.sendMessage(new TextMessage("hello"));
+
+        ServerMessage reply = nextMessage();
+        assertThat(reply.getSeq()).isZero();
+        assertThat(reply.getBodyCase()).isEqualTo(ServerMessage.BodyCase.ERROR);
+        assertThat(reply.getError().getCode()).isEqualTo("COM-400");
+
+        sendPing(7);
+        assertThat(nextMessage().getBodyCase()).isEqualTo(ServerMessage.BodyCase.PONG);
+        assertConnectionOpen();
+    }
+
+    @Test
+    void emptyClientMessageGetsError() throws Exception {
+        session.sendMessage(new BinaryMessage(ClientMessage.getDefaultInstance().toByteArray()));
+
+        ServerMessage reply = nextMessage();
+        assertThat(reply.getSeq()).isZero();
+        assertThat(reply.getError().getCode()).isEqualTo("COM-400");
+        assertConnectionOpen();
+    }
+
+    private void sendPing(long clientSentAtMs) throws Exception {
+        ClientMessage ping = ClientMessage.newBuilder()
+                .setPing(Ping.newBuilder().setClientSentAtMs(clientSentAtMs))
+                .build();
+        session.sendMessage(new BinaryMessage(ping.toByteArray()));
+    }
+
+    private ServerMessage nextMessage() throws InterruptedException {
+        ServerMessage message = received.poll(5, TimeUnit.SECONDS);
+        assertThat(message).as("server reply within 5s").isNotNull();
+        return message;
+    }
+
+    private void assertConnectionOpen() {
+        assertThat(closed).as("server must not close the connection").isEmpty();
+        assertThat(session.isOpen()).isTrue();
+    }
+}
