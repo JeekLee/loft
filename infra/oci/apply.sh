@@ -10,7 +10,7 @@ rest=()
 for a in "$@"; do [ "$a" = --yes ] || rest+=("$a"); done
 echo "== public-ip"
 bash "$dir/public-ip.sh" "$@"
-for s in nsg host-firewall buckets identity; do
+for s in nsg host-firewall buckets identity imds; do
   echo "== $s"
   bash "$dir/$s.sh" ${rest[@]+"${rest[@]}"}
 done
