@@ -77,3 +77,101 @@ id order (append only) and write `props/{lpbar,studio}/<name>.png` plus
   bottom 19 px above the machine's object bottom.
 - No glow is drawn; lamps are bodies only (`light` map objects add the glow).
 - The studio tileset reuses `props/lpbar/potted-plant.png`.
+
+## Avatar (`generators/avatar.py`, `avatar/`)
+
+Layered avatars. The variants are pre-rendered (ruling R9): one sheet per layer
+option, and one hair sheet per style × color. The engine stacks the sheets in
+`layerOrder`; nothing is recolored at runtime.
+
+- **Layers**, in this order:
+  - `body`: skin, face, hands, shoes.
+  - `outfit`: top, sleeves and pants, one fixed color each.
+  - `hair`: drawn in plum and palette-swapped to every color.
+  - `accessory`: optional; `none` has no sheet.
+- **Shared geometry:** every layer is drawn from one per-frame `Pose`
+  (`avatar/pose.py`), so heads, hair and hats follow the same bob and seat height.
+- **Outlines:** every layer gets the automatic A1 outline. On layers above
+  `body`, outline pixels inside the body silhouette are dropped, so lines appear
+  only on the outer edge, as in the mockups. Outfits paint only inside the body
+  silhouette.
+- **Facings:** left frames are the mirror of right frames.
+- **Clipping rule:** in every composited frame, each pixel on the 1-px border
+  ring is transparent or `OUTLINE`. A fill there would have its outline cut.
+  `FrameCanvas` raises `ClipError` at build time for any pixel drawn outside the
+  frame or any fill on the ring. The tests check every combination.
+- **Eyes:**
+  - Hair, outfits and accessories never cover the eye pixels (`Pose.eyes`).
+  - Glasses are the only accessory allowed near them; even they leave the eye
+    pixel clear and put the lens beside it.
+
+### Sheet layout (same for every layer)
+
+160×128 PNG:
+- Rows are the directions `down, left, right, up`.
+- Columns are the frames `walk0, walk1, walk2, sit, sing`.
+- Each cell is 32×32.
+
+`walkCycle` (`walk1, walk0, walk2, walk0`) is the walking loop, and `walk0` is
+the standing pose.
+
+### `avatar/avatar-manifest.json`
+
+Sheet paths are relative to `assets/art/`. The JSON keys are sorted; arrays keep
+the order shown.
+
+```jsonc
+{
+  "version": 1,
+  "frameWidth": 32, "frameHeight": 32, "sheetWidth": 160, "sheetHeight": 128,
+  "directions": ["down", "left", "right", "up"],
+  "frameNames": ["walk0", "walk1", "walk2", "sit", "sing"],
+  "walkCycle": ["walk1", "walk0", "walk2", "walk0"],
+  "layerOrder": ["body", "outfit", "hair", "accessory"],
+  "frames":  { "<direction>": { "<frame>": { "x": 0, "y": 0, "w": 32, "h": 32 } } },
+  "anchors": { "<direction>": { "<frame>": { "head": { "x": 16, "y": 5 },
+                                             "feet": { "x": 16, "y": 31 } } } },
+  "layers": [
+    { "id": "body", "nameKey": "avatar.layer.body", "optional": false,
+      "options": [ { "id": "tone-1", "nameKey": "avatar.skin.tone-1",
+                     "sheet": "avatar/body/tone-1.png" } ] },
+    { "id": "outfit", ... "options": [ { "id": "tee", "nameKey": "avatar.outfit.tee", "sheet": "avatar/outfit/tee.png" } ] },
+    { "id": "hair", ... "options": [ { "id": "bob-plum", "style": "bob", "color": "plum",
+                                       "nameKey": "avatar.hair.style.bob",
+                                       "sheet": "avatar/hair/bob-plum.png" } ] },
+    { "id": "accessory", "optional": true,
+      "options": [ { "id": "none", "nameKey": "avatar.accessory.none", "sheet": null }, ... ] }
+  ],
+  "hairStyles": [ { "id": "bob", "nameKey": "avatar.hair.style.bob" } ],
+  "hairColors": [ { "id": "plum", "nameKey": "avatar.hair.color.plum" } ],
+  "default": { "skin": "tone-2", "hairStyle": "short", "hairColor": "brown",
+               "outfit": "tee", "accessory": "none" }
+}
+```
+
+**Ids are the contract.** The server stores them and checks stored appearances
+against this manifest, falling back to `default` when an id is gone.
+- Ids are stable, readable kebab-case strings, never indexes.
+- New options are appended. Ids are never renamed or reused.
+
+An appearance has five axes: `skin` (a `body` option id), `hairStyle`,
+`hairColor`, `outfit` and `accessory`. The hair sheet is the `hair` option with
+that `style` and `color` (its id is `<style>-<color>`). `nameKey`s are i18n keys
+for the web.
+
+Current ids:
+- **skin:** `tone-1`…`tone-5`, light to deep.
+- **hairStyle:** `buzz`, `short`, `bob`, `long`, `ponytail`, `curly`.
+- **hairColor:** `plum`, `black`, `brown`, `blonde`, `rose`, `blue`, `silver`, `mint`.
+- **outfit:** `tee`, `stripe`, `hoodie`, `jacket`, `overalls`, `sweater`, `track`, `puffer`.
+- **accessory:** `none`, `glasses`, `headphones`, `beanie`, `cap`.
+
+**Anchors** are in frame pixels, measured on pixel edges. The centre line is
+x 16, and left frames are already mirrored.
+- `head` is the top edge of the skull. Place name tags above it: hair and hats
+  reach up to 3 px higher.
+- `feet` is the bottom edge of the shoes, the point that stands on the floor tile.
+- In `sit` frames, `feet` is the seat contact point (bottom of the hips/thighs).
+  Put it on the seat.
+- `sing` is a standing pose with the hands raised under the chin, as if holding
+  the booth mic, and the mouth open.
