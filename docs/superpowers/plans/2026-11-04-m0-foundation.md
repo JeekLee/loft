@@ -37,44 +37,52 @@
 
 ## 병렬 실행
 
-오케스트레이터(메인 세션)는 코드를 쓰지 않는다. 작업마다 **별도 worktree + 브랜치**에서 구현 서브에이전트를 띄우고, 끝나면 리뷰 서브에이전트가 검토한 뒤 오케스트레이터가 PR 을 rebase merge 한다. 같은 웨이브의 작업은 동시에 띄운다.
+오케스트레이터(메인 세션)는 코드를 쓰지 않는다. 작업(또는 하위 작업)마다 **별도 worktree + 브랜치**에서 구현 서브에이전트를 띄우고, 끝나면 리뷰 서브에이전트가 검토한 뒤 오케스트레이터가 PR 을 rebase merge 한다. 같은 웨이브의 단위는 동시에 띄우고, 리뷰도 동시에 돌린다.
 
-**의존 관계**
+**작업 내부 분할** — 파일이 겹치지 않는 지점에서 나눴다. 각 하위 작업의 파일과 단계는 해당 Task 절의 "분할" 줄에 적혀 있다.
 
-| 작업 | 선행 작업 | 비고 |
+| 단위 | 내용 | 선행 |
 |---|---|---|
-| T1 모노레포 | 없음 | 모두의 바탕 |
-| T2 스킬·ADR·문서 | T1 | 명령·경로 절은 T12 뒤 마무리(T2b) |
-| T3 백엔드 모듈 | T1 | |
-| T9 프론트 골격 | T1 | |
-| T5 부팅·하네스 | T3 | |
-| T7 프로토콜 | T3 | TS 쪽은 T1 만 있으면 되지만 한 작업으로 둔다 |
-| T4 예외 | T5 | `@WebMvcTest` 가 `LoftApplication` 필요 |
-| T6 ArchUnit | T5, T2 | 허용 목록 출처 `docs/CONTEXT_MAP.md` |
-| T10 실시간 클라이언트 | T7, T9 | |
-| T8 WebSocket | T4, T5, T7 | |
-| T11 로컬 compose | T5, T9 | |
-| T12 CI | 전부 | |
-| T2b 스킬 명령 동기화 | T12 | 스킬과 CLAUDE.md 의 명령·경로를 실제 값으로 갱신 |
+| T1 | 모노레포, 커밋 규칙 | 없음 |
+| T2a | 스킬 `loft-backend`, `loft-realtime` | T1 |
+| T2b | 스킬 `loft-frontend`, `loft-infra`, `loft-art` + `CLAUDE.md` | T1 |
+| T2c | ADR 7개 + `docs/{KNOWN_ISSUES,TECH_DEBT,CONTEXT_MAP,NAMING}.md` | T1 |
+| T3 | 백엔드 Gradle 모듈, 품질 도구 | T1 |
+| T7a | `.proto` 파일, buf 설정, TS 생성과 TS 왕복 테스트 | T1 |
+| T9a | Vite·TS·Vitest·Playwright 기반, `app` 셸, `client-env` | T1 |
+| T11a | `infra/compose.dev.yml`, `infra/.env.example`, `infra/livekit.dev.yaml` | T1 |
+| T5 | 부팅, Clock, Flyway, 통합 테스트 하네스 | T3 |
+| T7b | `loft-api` protobuf Gradle 연결, Java 왕복 테스트 | T3, T7a |
+| T9b | ESLint 설정 + 린트 경계 테스트(위반 6종) | T9a |
+| T9c | 토큰, Tailwind, i18n, 홈 페이지, e2e `home.spec.ts` | T9a |
+| T10a | `clock.ts`, `backoff.ts`, `telemetry` (순수 함수와 테스트) | T9a |
+| T4 | 공통 예외, 에러 응답 | T5 |
+| T6 | ArchUnit 규칙 | T5, T2c |
+| T10b | 소켓 클라이언트, 연결 store, 연결 표시 위젯 | T7a, T9c, T10a |
+| T11b | 루트 `dev`/`dev:infra` 스크립트, README, 라이브 e2e | T5, T9a, T11a |
+| T8 | WebSocket 엔드포인트 | T4, T5, T7b |
+| T12 | CI | 전부 |
+| T13 | 스킬·`CLAUDE.md` 의 명령·경로를 실제 값으로 동기화 | T12 |
 
 **웨이브**
 
 ```
 W0: T1
-W1: T2 ∥ T3 ∥ T9
-W2: T5 ∥ T7
-W3: T4 ∥ T6 ∥ T10 ∥ T11
+W1: T2a ∥ T2b ∥ T2c ∥ T3 ∥ T7a ∥ T9a ∥ T11a      (7개)
+W2: T5 ∥ T7b ∥ T9b ∥ T9c ∥ T10a                    (5개)
+W3: T4 ∥ T6 ∥ T10b ∥ T11b                          (4개)
 W4: T8
 W5: T12
-W6: T2b
+W6: T13
 ```
 
-임계 경로: T1 → T3 → T5 → T4 → T8 → T12.
+임계 경로: T1 → T3 → T5 → T4 → T8 → T12 → T13. 웨이브 안에서 선행 단위가 일찍 merge 되면 다음 웨이브 단위는 웨이브 전체를 기다리지 않고 바로 띄운다(예: T9a 가 merge 되면 T9b·T9c·T10a 즉시 시작).
 
 **충돌 규칙**
-- 여러 작업이 건드리는 파일: 루트 `package.json`, `pnpm-lock.yaml`, `.gitignore`, `apps/server/gradle/libs.versions.toml`, `apps/server/loft-api/build.gradle.kts`. 구현자는 PR 직전에 `origin/main` 위로 rebase 하고, 충돌은 **자기 작업 범위의 변경만 얹는 방식**으로 푼다(남의 줄을 지우지 않는다). lockfile 충돌은 `pnpm install` 로 재생성한다.
-- 오케스트레이터는 같은 웨이브 안에서 **선행 관계 표의 위쪽 작업부터** merge 하고, 다음 PR 은 merge 직전에 다시 rebase 시킨다.
-- 각 작업의 완료 기준은 그 작업의 검증 단계가 로컬에서 PASS 하는 것이다. CI 는 T12 이후부터 merge 조건이 된다.
+- 여러 단위가 건드리는 파일: 루트 `package.json`, `pnpm-lock.yaml`, `.gitignore`, `apps/web/package.json`, `apps/server/gradle/libs.versions.toml`, `apps/server/loft-api/build.gradle.kts`. 구현자는 PR 직전에 `origin/main` 위로 rebase 하고, 충돌은 **자기 단위의 변경만 얹는 방식**으로 푼다(남의 줄을 지우지 않는다). lockfile 충돌은 `pnpm install` 로 재생성한다.
+- T2a·T2b·T2c 는 같은 설계 문서 절을 옮기므로, 용어는 설계 문서 표기를 그대로 쓰고 서로의 파일을 수정하지 않는다. 서로 참조는 경로로만 한다(예: 스킬이 `docs/CONTEXT_MAP.md` 를 가리킴).
+- 오케스트레이터는 같은 웨이브 안에서 **표의 위쪽 단위부터** merge 하고, 다음 PR 은 merge 직전에 다시 rebase 시킨다.
+- 완료 기준은 그 단위의 검증 단계가 로컬에서 PASS 하는 것이다. CI 는 T12 이후부터 merge 조건이 된다.
 
 ---
 
@@ -123,6 +131,8 @@ loft/
 - [ ] **Step 3:** Commit `chore: set up pnpm workspace and commit conventions`.
 
 ### Task 2: 규칙 스킬, CLAUDE.md, ADR, 문서 체계
+
+**분할:** T2a = `loft-backend`, `loft-realtime` 스킬 / T2b = `loft-frontend`, `loft-infra`, `loft-art` 스킬 + `CLAUDE.md` / T2c = ADR 7개 + docs 4개. Step 1·2 검증은 각자 자기 파일에 대해 실행. 커밋 메시지는 `docs: add backend/realtime skills`, `docs: add frontend/infra/art skills and CLAUDE.md`, `docs: add ADRs and living docs`.
 
 **Files:**
 - Create: `CLAUDE.md`, `.claude/skills/loft-backend/SKILL.md`, `.claude/skills/loft-realtime/SKILL.md`, `.claude/skills/loft-frontend/SKILL.md`, `.claude/skills/loft-infra/SKILL.md`, `.claude/skills/loft-art/SKILL.md`
@@ -239,6 +249,8 @@ loft/
 
 ### Task 7: Protobuf 프로토콜 패키지
 
+**분할:** T7a = `packages/protocol/**` 전부 + TS 왕복 테스트(Step 1 TS 부분, Step 3, Step 4 의 pnpm·buf 부분). T7b = `apps/server/loft-api/build.gradle.kts` protobuf 연결 + `ProtocolRoundTripTest`(Step 1 Java 부분, Step 4 의 gradle 부분). T7b 는 T7a 가 merge 된 main 위에서 시작한다.
+
 **Files:**
 - Create: `packages/protocol/proto/loft/v1/common.proto`, `client.proto`, `server.proto`, `packages/protocol/buf.yaml`(lint `STANDARD`, breaking `FILE`), `buf.gen.yaml`(protoc-gen-es → `gen/ts`), `packages/protocol/package.json`(name `@loft/protocol`, scripts `generate`, `lint`=`buf lint`, `test`), `packages/protocol/src/index.ts`(생성물 재노출), `packages/protocol/test/roundtrip.test.ts`
 - Modify: `apps/server/loft-api/build.gradle.kts` — protobuf Gradle 플러그인 적용, proto 소스 디렉터리 `../../../packages/protocol/proto`(생성 Java 클래스는 `loft-api` 에만 둔다)
@@ -297,6 +309,8 @@ message Pong { int64 client_sent_at_ms = 1; int64 server_now_ms = 2; }
 
 ### Task 9: 프론트엔드 골격과 린트 경계
 
+**분할:** T9a = `package.json`, `vite.config.ts`, `tsconfig*.json`, `index.html`, `playwright.config.ts`, `src/app/{main.tsx,App.tsx,providers.tsx}`, `src/shared/config/client-env.ts` + `client-env.test.ts`(빈 페이지로 build 통과). T9b = `eslint.config.js` + `test/lint-boundaries.test.ts`(위반 6종). T9c = `tailwind.config.ts`, `postcss.config.js`, `src/app/styles.css`, `src/shared/ui/tokens/**`, `src/shared/lib/i18n/**`, `src/pages/home/**`, `e2e/home.spec.ts`. T9b 의 Tailwind 규칙 테스트는 T9c 의 설정 없이도 `no-arbitrary-value` 가 동작하므로 서로 기다리지 않는다.
+
 **Files:**
 - Create: `apps/web/package.json`(name `@loft/web`, scripts `dev`, `build`, `typecheck`=`tsc -b`, `lint`=`eslint .`, `test`=`vitest run`, `e2e`=`playwright test`), `vite.config.ts`(alias `@` → `src`, dev 프록시 `/ws` 와 `/api` → `http://localhost:8080`), `tsconfig.json`(`strict`, `noUncheckedIndexedAccess`), `eslint.config.js`, `tailwind.config.ts`(테마는 tokens 에서만), `postcss.config.js`, `index.html`, `playwright.config.ts`
 - Create: `src/app/{main.tsx,App.tsx,providers.tsx,styles.css}`, `src/pages/home/{index.ts,ui/HomePage.tsx}`, `src/shared/config/client-env.ts`, `src/shared/ui/tokens/{color,spacing,font,radius,index}.ts`, `src/shared/lib/i18n/{index.ts,ko.json}`
@@ -320,6 +334,8 @@ message Pong { int64 client_sent_at_ms = 1; int64 server_now_ms = 2; }
 - [ ] **Step 5:** Commit `feat(web): scaffold vite react app with fsd boundaries, tokens and i18n`.
 
 ### Task 10: 실시간 클라이언트, 시계 오프셋, 연결 표시
+
+**분할:** T10a = `src/shared/api/realtime/{clock.ts,backoff.ts}` + `src/shared/lib/telemetry/**` 와 각 테스트(`clock.test.ts`, `backoff.test.ts`). T10b = `socket-client.ts`, `src/shared/api/realtime/index.ts`, `src/entities/connection/**`, `src/widgets/connection-indicator/**`, 홈 페이지 배치, `ko.json` `connection.*` 키 + `socket-client.test.ts`, `connection.store.test.ts`.
 
 **Files:**
 - Create: `src/shared/api/realtime/{clock.ts,backoff.ts,socket-client.ts,index.ts}`, `src/shared/lib/telemetry/{record-client-event.ts,index.ts}`, `src/entities/connection/{model/connection.store.ts,index.ts}`, `src/widgets/connection-indicator/{ui/ConnectionIndicator.tsx,index.ts}`
@@ -347,6 +363,8 @@ message Pong { int64 client_sent_at_ms = 1; int64 server_now_ms = 2; }
 
 ### Task 11: 로컬 개발 환경
 
+**분할:** T11a = `infra/compose.dev.yml`, `infra/.env.example`, `infra/livekit.dev.yaml` 과 Step 1. T11b = 루트 `package.json` 스크립트, README, 라이브 e2e `connected.spec.ts` 와 Step 2.
+
 **Files:**
 - Create: `infra/compose.dev.yml`(`postgres:17` 포트 5432, 볼륨; `livekit/livekit-server` `--dev` 모드 포트 7880/7881, `infra/livekit.dev.yaml` 마운트), `infra/.env.example`(`LOFT_DB_URL=jdbc:postgresql://localhost:5432/loft`, `LOFT_DB_USER=loft`, `LOFT_DB_PASSWORD=change-me`, `LIVEKIT_API_KEY=devkey`, `LIVEKIT_API_SECRET=change-me`), `infra/livekit.dev.yaml`
 - Modify: 루트 `package.json` — `dev:infra`(`docker compose -f infra/compose.dev.yml --env-file infra/.env up -d`), `dev`(`concurrently` 로 `apps/server` 의 `./gradlew :loft-api:bootRun` 과 `pnpm --filter @loft/web dev`), `README.md`(로컬 실행 3단계)
@@ -369,3 +387,12 @@ message Pong { int64 client_sent_at_ms = 1; int64 server_now_ms = 2; }
 - [ ] **Step 1:** 로컬에서 각 잡 명령을 그대로 실행해 모두 PASS 확인.
 - [ ] **Step 2:** 브랜치 push, PR 생성, `gh pr checks --watch` Expected: 4개 잡 모두 성공.
 - [ ] **Step 3:** Commit `ci: add server, web, protocol and commitlint jobs` (PR 에 포함).
+
+### Task 13: 스킬과 CLAUDE.md 명령 동기화
+
+**Files:**
+- Modify: `.claude/skills/*/SKILL.md`, `CLAUDE.md`
+
+- [ ] **Step 1:** 각 스킬의 빌드·테스트·린트 명령, 패키지 루트, 파일 경로를 실제 레포와 대조해 갱신한다(예: `./gradlew :loft-api:integrationTest`, `pnpm --filter @loft/web lint`).
+- [ ] **Step 2:** 스킬과 `CLAUDE.md` 에 적힌 모든 명령을 실제로 실행해 성공하는지 확인. Expected: 전부 성공.
+- [ ] **Step 3:** Commit `docs: sync skill commands with the actual repo`.
