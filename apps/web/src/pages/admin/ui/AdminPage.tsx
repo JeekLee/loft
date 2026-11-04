@@ -1,21 +1,26 @@
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
+import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { Wordmark } from "@/shared/ui/wordmark";
 
 import { ApplicationsTab } from "./ApplicationsTab";
+import { HallPlaylistTab } from "./HallPlaylistTab";
+import { PublicStudiosTab } from "./PublicStudiosTab";
 import { ReportsTab } from "./ReportsTab";
 import { StudiosTab } from "./StudiosTab";
 
-const TABS = ["applications", "studios", "public", "reports"] as const;
-type Tab = (typeof TABS)[number];
+const ALL_TABS = ["applications", "studios", "public", "hall", "reports"] as const;
+type Tab = (typeof ALL_TABS)[number];
+/** 1층 플레이리스트 only with playback on (M5 P9); off, the tabs are M4's. */
+const TABS: readonly Tab[] = features.playback ? ALL_TABS : ALL_TABS.filter((tab) => tab !== "hall");
 
 /**
  * `/admin` (ADMIN only, behind the admin guard): 신청 (approve / reject with a reason), 분양 작업실 (revoke
- * with a reason), 공개 작업실 (queue management placeholder until M5) and 신고 (M3 reports, placeholder until
- * the endpoint exists). Tabs follow the WAI-ARIA tabs pattern (arrow keys, Home/End).
+ * with a reason), 공개 작업실 (playback on: now playing, queue, skip / delete any song, D; off: the M4 placeholder),
+ * 1층 플레이리스트 (playback on) and 신고 (M3 reports, placeholder until the endpoint exists). Tabs follow the WAI-ARIA tabs pattern (arrow keys, Home/End).
  */
 export function AdminPage() {
   const { t } = useTranslation();
@@ -93,7 +98,14 @@ export function AdminPage() {
         <div role="tabpanel" id={panelId(tab)} aria-labelledby={tabId(tab)} tabIndex={0} className="outline-none">
           {tab === "applications" ? <ApplicationsTab /> : null}
           {tab === "studios" ? <StudiosTab /> : null}
-          {tab === "public" ? <p className="text-sm text-text-muted">{t("admin.public.placeholder")}</p> : null}
+          {tab === "public" ? (
+            features.playback ? (
+              <PublicStudiosTab />
+            ) : (
+              <p className="text-sm text-text-muted">{t("admin.public.placeholder")}</p>
+            )
+          ) : null}
+          {tab === "hall" ? <HallPlaylistTab /> : null}
           {tab === "reports" ? <ReportsTab /> : null}
         </div>
       </main>
