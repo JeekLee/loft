@@ -3,6 +3,7 @@ syntax = "proto3";
 package loft.v1;
 
 import "loft/v1/common.proto";
+import "loft/v1/studio.proto";
 import "loft/v1/world.proto";
 
 option java_multiple_files = true;
@@ -22,6 +23,10 @@ option java_package = "com.jeeklee.loft.protocol.v1";
 // for one connection. A connection entering a floor (JoinWorld, UseElevator) gets its Snapshot taken
 // after its own PresenceJoined was sequenced, so every floor seq either reaches it or is covered by
 // its Snapshot.seq baseline.
+//
+// Studios (M4): StudioEntered, StudioExited, FloorsChanged and StudioNotice are direct (seq 0);
+// StudioSlotUpdated is a floor-scoped broadcast (floor seq); StudioUpdated and every broadcast inside a
+// studio are room-scoped (scope.studio_id, floor_id empty) and count per room.
 message ServerMessage {
   // 0 = direct reply, >= 1 = per-scope broadcast sequence number.
   uint64 seq = 1;
@@ -40,6 +45,13 @@ message ServerMessage {
     SitState sit_state = 20;
     FloorList floor_list = 21;
     PositionCorrection position_correction = 22;
+    // M4 studios (60–89). Seq rules on each message.
+    StudioEntered studio_entered = 60;
+    StudioExited studio_exited = 61;
+    StudioSlotUpdated studio_slot_updated = 62;
+    StudioUpdated studio_updated = 63;
+    FloorsChanged floors_changed = 64;
+    StudioNotice studio_notice = 65;
   }
 }
 
@@ -60,6 +72,10 @@ message Snapshot {
   FloorInfo floor = 3;
   // Everyone on the floor, the receiver included. Seat occupancy is Presence.seat_id (no separate list).
   repeated Presence presences = 4;
+  // Floor snapshot: the floor's studio doors in door order (empty for floor 1). Empty in a room snapshot.
+  repeated StudioSlot slots = 5;
+  // Room snapshot (scope.studio_id set, floor.map_id = "studio"): the studio. Unset in a floor snapshot.
+  StudioInfo studio = 6;
 }
 
 // Position changes on one floor since the previous tick (20 Hz), only people who moved. Floor-scoped
@@ -164,6 +180,10 @@ enum StudioSlotState {
   STUDIO_SLOT_STATE_UNSPECIFIED = 0;
   // Nobody owns the slot ("빈 칸"). Every slot is EMPTY in M2; owned studios come in M4.
   STUDIO_SLOT_STATE_EMPTY = 1;
+  // Allocated and open.
+  STUDIO_SLOT_STATE_OCCUPIED = 2;
+  // Allocated and locked with a password.
+  STUDIO_SLOT_STATE_LOCKED = 3;
 }
 
 // One studio door on a floor.
@@ -171,6 +191,12 @@ message StudioSlot {
   StudioSlotState state = 1;
   // Studio name; empty while EMPTY.
   string name = 2;
+  // Door slot number on the floor (1..4, the map door's `slot`).
+  uint32 slot = 3;
+  // Studio id; empty while EMPTY.
+  string studio_id = 4;
+  // People inside the studio (disconnect grace included).
+  uint32 online = 5;
 }
 
 // Direct reply to a rejected Move (envelope seq 0): the server's authoritative position. Rejected
@@ -185,4 +211,30 @@ message PositionCorrection {
   Facing facing = 3;
   // Move.input_seq of the rejected Move this corrects.
   uint32 last_input_seq = 4;
+}
+
+// M4 studio events that embed Snapshot / StudioSlot (the rest of the studio messages are in
+// studio.proto, which cannot import this file).
+
+// Server → client, direct reply (seq 0), scope = the room. The embedded room snapshot replaces the
+// client's floor state in one step; its seq is the room's seq baseline (the entrant's own
+// PresenceJoined is sequenced before the snapshot is taken, as with FloorChanged).
+message StudioEntered {
+  StudioInfo studio = 1;
+  Snapshot snapshot = 2;
+}
+
+// Server → client, direct reply (seq 0), scope = the floor returned to. Sent on LeaveStudio and when the
+// server moves the receiver out (studio closed). The receiver stands in front of the studio's door,
+// facing down; the embedded floor snapshot is that floor's seq baseline.
+message StudioExited {
+  string studio_id = 1;
+  StudioExitReason reason = 2;
+  Snapshot snapshot = 3;
+}
+
+// Server → client, floor-scoped broadcast (seq >= 1, counts per floor): a door on the floor changed
+// state, name or head count. Replaces the slot with the same `StudioSlot.slot`.
+message StudioSlotUpdated {
+  StudioSlot slot = 1;
 }

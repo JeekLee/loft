@@ -430,6 +430,13 @@ export function createWorld(options: WorldOptions): World {
         EMOTE_DURATION_MS,
       );
     },
+    // M4 studio messages: handled in S6. Until then a sequenced one still advances the seq (admit) and is ignored.
+    studioEntered: () => {},
+    studioExited: () => {},
+    studioSlotUpdated: () => {},
+    studioUpdated: () => {},
+    floorsChanged: () => {},
+    studioNotice: () => {},
   };
 
   const requestSnapshot = (reason: string, data: Record<string, unknown>) => {
