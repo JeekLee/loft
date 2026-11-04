@@ -81,3 +81,8 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
 - **UDP 개방 필요**: Cloudflare 터널은 UDP 를 넘기지 못한다. OCI NSG 에서 LiveKit UDP 포트 범위를 열고, 공인 IP 를 **고정 IP** 로 바꾼다.
 - UDP 가 막힌 사용자를 위해 TCP/TURN(443) 우회를 켜둔다.
 - LiveKit 호스트는 Cloudflare 프록시를 끈 DNS only 호스트(예: `lk.loft.jeeklee.com`)로 VM 공인 IP 에 직접 연결하고, TURN/TLS 인증서는 그 호스트로 발급한다.
+- **운영 구성(M7 O3, 자세히는 `infra/livekit/README.md`)**: `compose.prod.yml` 프로필 `livekit` 의 `livekit`(`livekit/livekit-server:v1.13.11`, 설정 `infra/livekit/livekit.yaml`) + `caddy`(`livekit/caddyl4:v2.11.3`, 설정 `infra/livekit/caddy.yaml`, 볼륨 `caddy-data`), 둘 다 `network_mode: host`, 상한 1g/1코어·256m/0.5코어(pfplay 보호). VM 에 `/opt/loft/state/livekit-enabled` 가 있을 때만 배포가 `--profile livekit` 을 붙인다. 집 호스트에서는 이 프로필을 켜지 않는다.
+  - 이름: `lk.loft.jeeklee.com`(시그널링, 클라이언트 URL `wss://lk.loft.jeeklee.com`), `turn.loft.jeeklee.com`(TURN/TLS). 둘 다 DNS only A → `140.245.68.250`. Caddy 가 `:443` 을 SNI 로 나누고 **두 이름 모두 TLS 를 끝낸다**(lk → `127.0.0.1:7880`, turn → `127.0.0.1:5349` 평문, `turn.external_tls: true`). LiveKit 은 인증서 파일을 다시 읽지 않으므로 패스스루로 바꾸지 않는다. ACME 는 HTTP-01(:80), 이메일 없음.
+  - 열린 포트(NSG + 호스트 iptables, O1): TCP 80/443/7881, UDP 3478/50000–50100. 7880·5349·2019 는 루프백/닫힘. TURN 릴레이 범위(기본 30000–40000)는 열지 않는다(릴레이 상대가 같은 호스트의 SFU).
+  - 키 `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` 는 `.env.prod`(값 출력 금지). compose 는 꺼진 프로필도 보간하므로 `${…:?}` 대신 컨테이너가 빈 값이면 멈춘다.
+  - 외부 스모크(OCI 밖 호스트): `bash infra/scripts/livekit-smoke.sh` — HTTPS `OK`, `/rtc/validate`, 두 SNI 인증서, `lk load-test` 로 UDP 비릴레이 쌍(포트 50000–50100)과 UDP·7881 을 막은 컨테이너에서 TURN/TLS 릴레이. 근거는 서버 info 로그 `participant active` 의 `connectionType`·`[selected:1]` 후보.
