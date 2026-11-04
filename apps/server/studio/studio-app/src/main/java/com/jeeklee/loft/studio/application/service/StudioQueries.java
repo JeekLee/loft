@@ -5,9 +5,12 @@ import com.jeeklee.loft.studio.application.repository.StudioFloorRepository;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
 import com.jeeklee.loft.studio.domain.model.FloorNumber;
 import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.studio.domain.model.Studio;
 import com.jeeklee.loft.studio.domain.model.StudioApplication;
+import com.jeeklee.loft.studio.domain.model.StudioId;
 import com.jeeklee.loft.studio.domain.model.StudioKind;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +33,11 @@ public class StudioQueries {
     /** Every active studio (the two public ones and every allocated one), by floor then slot. */
     public List<StudioView> directory() {
         return studios.findActive().stream().map(StudioView::of).toList();
+    }
+
+    /** The active studio {@code id} (public, or allocated and not revoked or returned), empty otherwise. */
+    public Optional<StudioView> active(StudioId id) {
+        return studios.findById(id).filter(Studio::active).map(StudioView::of);
     }
 
     /** The allocation floors (2 and up), lowest first. Floor 1 is static and not listed. */

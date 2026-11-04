@@ -17,6 +17,8 @@ loft:
   features:
     voice: true
     studios: true
+    # M5 playback (ruling R16).
+    playback: true
   voice:
     livekit:
       # infra/compose.dev.yml's LiveKit; key and secret are infra/.env's (pnpm dev:server exports them).

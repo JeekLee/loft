@@ -1,0 +1,72 @@
+package com.jeeklee.loft.playback.infrastructure.youtube;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executors;
+
+/** A local HTTP server standing in for googleapis.com / youtube.com: one canned answer, every request recorded. */
+final class FakeYouTubeServer implements AutoCloseable {
+
+    private final HttpServer server;
+    private final List<URI> requests = new ArrayList<>();
+    private volatile int status = 200;
+    private volatile String body = "{}";
+    private volatile long delayMs;
+
+    FakeYouTubeServer() throws IOException {
+        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        server.createContext("/", exchange -> {
+            synchronized (requests) {
+                requests.add(exchange.getRequestURI());
+            }
+            try {
+                Thread.sleep(delayMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            try {
+                exchange.sendResponseHeaders(status, bytes.length);
+                try (OutputStream out = exchange.getResponseBody()) {
+                    out.write(bytes);
+                }
+            } catch (IOException e) {
+                // The client gave up (timeout test).
+            }
+        });
+        server.start();
+    }
+
+    void answer(int status, String body) {
+        this.status = status;
+        this.body = body;
+    }
+
+    void delay(long ms) {
+        this.delayMs = ms;
+    }
+
+    URI url(String path) {
+        return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + path);
+    }
+
+    List<URI> requests() {
+        synchronized (requests) {
+            return List.copyOf(requests);
+        }
+    }
+
+    @Override
+    public void close() {
+        server.stop(0);
+    }
+}

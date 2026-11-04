@@ -27,6 +27,8 @@ dependencies {
     implementation(project(":voice:voice-api"))
     // The account-delete listener (api.realtime.VoiceAccountRemoval) calls voice's use case.
     implementation(project(":voice:voice-app"))
+    // Playback (M5): queues, the hall playlist and the timeline; brings playback-infra at runtime only (ADR-0011).
+    implementation(project(":playback:playback-api"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":protocol"))
 
@@ -44,6 +46,8 @@ dependencies {
     testImplementation(testFixtures(project(":identity:identity-api")))
     // Studio use-case ITs (StudioAllocationServiceIT) call studio-app services directly.
     testImplementation(project(":studio:studio-app"))
+    // Playback ITs (PlaybackChannelRepositoryIT, QueueServiceIT) drive the engine and services directly.
+    testImplementation(project(":playback:playback-app"))
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.security.test)
     testImplementation(libs.spring.boot.testcontainers)

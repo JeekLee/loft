@@ -48,7 +48,7 @@
 - 도메인 모델은 불변 record. 상태 변경 메서드는 동사 이름에 새 인스턴스를 돌려준다(`User.recordLogin`, `promoteToAdmin`, `changeNickname`). `set*` 이름은 쓰지 않는다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`).
 - BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 8개만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
 - ID 값 객체: `<애그리거트>Id`(`StudioId`, `UserId` …). JSON 에서는 문자열.
-- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN`·`WLD`·`MOD`·`VOC` 외에는 초안. `VOC` 는 M3 가 확정했지만 아직 쓰는 코드가 없다 — 음성 토큰의 실패는 공통 코드 `COM-401`/`403`/`404`/`429` 로 충분했다):
+- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN`·`WLD`·`MOD`·`VOC`·`PLY` 외에는 초안. `VOC` 는 M3 가 확정했지만 아직 쓰는 코드가 없다 — 음성 토큰의 실패는 공통 코드 `COM-401`/`403`/`404`/`429` 로 충분했다):
 
   | BC | 접두어 |
   |---|---|
@@ -56,7 +56,7 @@
   | `identity` | `IDN` |
   | `world` | `WLD` |
   | `studio` | `STU` |
-  | `playback` | `PLB` |
+  | `playback` | `PLY` (M5 가 확정, 초안 `PLB` 대신) |
   | `media` | `MED` |
   | `voice` | `VOC` |
   | `moderation` | `MOD` |
@@ -111,11 +111,24 @@
   | `STU-012` | 403 | 작업실 주인이 아니다 / 내 작업실이 없다 | 반납, 이름 바꾸기, 잠그기, 잠금 풀기 |
   | `STU-013` | 409 | 상태가 맞지 않다(대기 중이 아닌 신청 승인·반려, 분양 중이 아닌 작업실·공개 작업실 회수) | 승인, 반려, 회수 |
   | `STU-014` | 400 | 사유가 앞뒤 공백 제거 후 1–200 코드 포인트가 아니다 | 반려, 회수 |
+  | `PLY-001` | 400 | YouTube 주소가 아니거나 영상 id 를 못 찾음(`YouTubeUrl.parse`: `watch?v=`, `youtu.be/`, `shorts/`, `music.`, `embed/`) | 큐에 YouTube 추가 |
+  | `PLY-002` | 400 | 재생할 수 없는 영상(없음·비공개·임베드 금지·연령 제한) | 큐에 YouTube 추가(Data API / oEmbed 어댑터) |
+  | `PLY-003` | 400 | 곡 길이가 1초–20분 밖(키가 없는데 브라우저가 잰 길이를 안 보냄 포함, 판정 R22) | 큐에 추가 |
+  | `PLY-004` | 409 | 큐가 가득 참(대기 50곡, 홀 50곡) 또는 내 대기 곡이 이미 5곡(지금 곡은 세지 않음) | 큐·홀에 추가 |
+  | `PLY-005` | 403 | 그 작업실 안에 있지 않다(추가·변경·조회; 내 곡 삭제·건너뛰기, 공개 작업실의 관리자는 예외) | 큐 |
+  | `PLY-006` | 403 | 권한 없음(공개 작업실의 남의 곡 삭제·순서·건너뛰기, D 변경 권한 없음, 홀은 관리자만) | 큐, D, 홀 |
+  | `PLY-007` | 404 | 없는 큐 항목(이미 끝났거나 지워짐, 건너뛰려던 곡이 이미 바뀜, 지금 곡 옮기기), 없거나 남의 업로드를 큐에 | 큐·홀 |
+  | `PLY-008` | 400 | perform 은 LRC 가사가 붙은 업로드 mp3 에만 | 큐에 업로드 추가 |
+  | `PLY-009` | 400 | D 가 400–1500ms(50 단위) 밖 | D 변경 |
+  | `PLY-010` | 404 | 없는 채널(형식이 틀린 채널 id, 빈 칸·회수·반납된 작업실, 작업실 API 에 `hall`) | 큐 |
+  | `PLY-011` | 503 | YouTube 정보 서버에 닿지 못함(3초 시간 제한, 5xx, 키·할당량 거절) | 큐에 YouTube 추가 |
+  | `PLY-012` | 400 | 홀 플레이리스트에 업로드 mp3 가 아닌 곡 | 홀에 추가 |
 
 - identity 용어: 계정 `User`(`UserId`, UUID v7 문자열), 역할 `Role`(`USER`, `ADMIN`), 닉네임 `Nickname` = 이름 `NicknameName`(정규화 값 `value()`, 비교 키 `key()`) + 태그 `NicknameTag`(4자리 `0000`–`9999`), 표기 `display` = `이름#1234`. 웹에서 로그인한 사람은 `viewer`(`entities/viewer`), 전체 표기 컴포넌트는 `DisplayName`. 온보딩 = 첫 로그인 뒤 닉네임, 그다음 아바타를 정하는 것(`OnboardingStep` `NICKNAME` → `AVATAR` → `COMPLETE`, 둘 다 끝나면 `onboarded()`). 아바타 외형 `AvatarAppearance`(축 `skin`, `hairStyle`, `hairColor`, `outfit`, `accessory`, id 는 매니페스트 문자열).
 - studio 용어: 작업실 `Studio`(`StudioId`: 분양마다 새 UUID v7 문자열, 공개 작업실은 고정 `public-1`·`public-2`), 종류 `StudioKind`(`PUBLIC`, `ALLOCATED`), 상태 `StudioStatus`(`ALLOCATED` = 쓰는 중(공개 작업실 포함), `REVOKED` 회수, `RETURNED` 반납), 신청 `StudioApplication`(`ApplicationId`, `ApplicationStatus` `PENDING`→`APPROVED`|`REJECTED`), 알림 `StudioNotice`(`NoticeId`, `NoticeKind` `APPROVED`·`REJECTED`·`REVOKED`), 층 `FloorNumber`(1층은 고정, 분양 층은 2층부터), 칸 `SlotNumber`(1–4), 위치 `FloorSlot`(예: "3층 2호"), 값 `StudioName`·`StudioIntro`·`Reason`·`StudioPassword`(평문, `toString` 가림), 잠금 판(版) `lockVersion`(잠금·풀기·회수·반납마다 1 증가, 들어가기 허가가 맞춰 보는 값). studio 쪽 사용자 id 는 `MemberId`(identity `UserId` 의 문자열 값; studio-domain 은 identity 타입을 import 하지 않는다). 목록 갱신 이벤트 `StudioRenamed`, `StudioLockChanged`.
 - moderation 용어: 차단 `Block`(차단한 사람 `blocker`, 차단당한 사람 `blocked`, 양방향 쌍 `BlockedPair`), 신고 `Report`(`ReportId`, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 `detail`, 맥락 `ReportContext`), moderation 쪽 사용자 id `MemberId`. 이벤트 `UserBlocked`, `UserUnblocked`. 기능 플래그 `loft.features.voice`(판정 R17).
 - voice 용어: LiveKit 방 `VoiceRoom`(건물 하나 = 방 하나, 이름 `loft-<worldId>` = `loft-loft`), 참가자 `VoiceParticipant`(identity = `UserId` 문자열 = 월드 `ParticipantId`, name = 닉네임 이름, 태그 없음), 입장 토큰 `VoiceToken`(`{token, url}`). 기능 플래그는 `loft.features.<name>`(`loft.features.voice`), LiveKit 설정은 `loft.voice.livekit.*`(env `LOFT_VOICE_LIVEKIT_*`), 메트릭 `loft.voice.livekit.calls{call,outcome}`.
+- playback 용어: 채널 `ChannelId`(`studio:<studioId>` 또는 `hall`, 2층 이상 복도는 채널 없음), 종류 `ChannelKind`(`QUEUE` 작업실: 재생한 곡을 지움 / `PLAYLIST` 홀: 커서가 돌고 끝나면 처음으로), 채널 저장 상태 `PlaybackChannel`(애그리거트: 설정 + 곡 목록), 큐 항목 `QueueItem`(`ItemId` UUID v7, `position`, 출처 `ItemSource` `YOUTUBE`·`UPLOAD`, `sourceRef`, 추가한 사람 이름 스냅샷 `addedByName`, `perform`), 청중 딜레이 `ListenerDelay`(D, 400–1500ms 50 단위, 기본 500), 곡 길이 `SongDuration`(1초–20분), 영상 id `VideoId`, 메모리 타임라인 `Timeline`(`IDLE`/지금 곡 `NowPlaying(itemId, startedAtMs, durationMs, delayMs)`, 전이 결과 `Transition`), 상태 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터), playback 쪽 사용자 id `MemberId`, 업로드 id `UploadId`. 기능 플래그 `loft.features.playback`(판정 R16), YouTube 설정 `loft.playback.youtube.*`(키 env `LOFT_YOUTUBE_API_KEY`).
 - enum 은 `EnumType.STRING` 으로만 저장한다.
 
 **프로토콜**
