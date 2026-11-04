@@ -14,6 +14,11 @@ export type WebAudioOutputOptions = {
   /** Analyser per participant for the e2e hook (`window.__loftVoice`); off in production. */
   analysers: boolean;
   createContext?: () => AudioContext;
+  /**
+   * M5 (R13): the app's shared 48 kHz context (`sharedAudio.context()`), used instead of creating one. It belongs to
+   * the app, so `dispose()` never closes it.
+   */
+  sharedContext?: () => AudioContext;
   createElement?: () => HTMLAudioElement;
 };
 
@@ -24,7 +29,8 @@ export type WebAudioOutputOptions = {
  * The context is created lazily; while the browser keeps it suspended (no user gesture yet) `canPlayback()` is false.
  */
 export function createWebAudioOutput(options: WebAudioOutputOptions): AudioOutput {
-  const createContext = options.createContext ?? (() => new AudioContext());
+  const shared = options.sharedContext !== undefined;
+  const createContext = options.sharedContext ?? options.createContext ?? (() => new AudioContext());
   const createElement = options.createElement ?? (() => new Audio());
   const chains = new Map<string, Chain>();
   const listeners = new Set<() => void>();
@@ -102,7 +108,7 @@ export function createWebAudioOutput(options: WebAudioOutputOptions): AudioOutpu
       for (const identity of [...chains.keys()]) detach(identity);
       if (context !== null) {
         context.removeEventListener("statechange", notify);
-        void context.close().catch(() => {});
+        if (!shared) void context.close().catch(() => {});
         context = null;
       }
       listeners.clear();

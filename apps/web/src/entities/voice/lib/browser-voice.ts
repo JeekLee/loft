@@ -1,3 +1,5 @@
+import { sharedAudio } from "@/shared/lib/audio";
+
 import { fetchVoiceToken } from "../api/voice-token";
 import type { CreateVoiceRoom, PositionSource } from "../model/ports";
 import { createVoiceSession, type Voice, type VoiceDebugView } from "../model/voice-session";
@@ -33,7 +35,8 @@ export function createBrowserVoice(options: BrowserVoiceOptions): Voice {
   return createVoiceSession({
     createRoom: createLazyLiveKitRoom,
     fetchToken: fetchVoiceToken,
-    audio: createWebAudioOutput({ analysers: options.debug }),
+    // M5 R13: one 48 kHz AudioContext for the whole app (voice and playback).
+    audio: createWebAudioOutput({ analysers: options.debug, sharedContext: () => sharedAudio.context() }),
     devices: createBrowserInputDevices(),
     storage: browserStorage(),
     positions: options.positions,

@@ -108,6 +108,22 @@ describe("createWebAudioOutput", () => {
     expect(changes).toHaveBeenCalled();
   });
 
+  it("uses an injected shared context (M5 R13: one 48 kHz context) and never closes it", () => {
+    vi.stubGlobal("MediaStream", FakeMediaStream);
+    const ctx = fakeContext();
+    const shared = vi.fn(() => ctx as unknown as AudioContext);
+    const output = createWebAudioOutput({
+      analysers: false,
+      sharedContext: shared,
+      createElement: () => ({ muted: false, srcObject: null, play: vi.fn(async () => {}) }) as unknown as HTMLAudioElement,
+    });
+    output.attach("a", track("a"));
+    expect(shared).toHaveBeenCalled();
+    expect(ctx.createGain).toBeDefined();
+    output.dispose();
+    expect(ctx.close).not.toHaveBeenCalled();
+  });
+
   it("closes the context on dispose", () => {
     const { ctx, output } = setup();
     output.attach("a", track("a"));
