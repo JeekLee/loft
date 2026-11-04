@@ -11,7 +11,7 @@ M2 에서 건물(월드)에 사람들이 들어와 돌아다니고, 같은 층 �
 
 ### 액터
 
-- **월드 하나 = `WorldActor` 하나, 단일 스레드 메일박스**(`world-actor` 플랫폼 스레드). 모든 명령(sealed `WorldCommand`: 입장, 끊김, 퇴장, 이동, 엘리베이터, 말풍선, 이모지, 앉기·일어서기, 스냅샷 요청, 층 목록, 프로필 갱신, 틱, 주기 점검)은 이 큐에서 순서대로 처리한다. 락이 없다. 액터 밖에서는 월드 상태를 읽지도 고치지도 않는다(`WorldGateway` 는 디코딩한 명령을 `tell` 할 뿐).
+- **월드 하나 = `WorldActor` 하나, 단일 스레드 메일박스**(`world-actor` 플랫폼 스레드). 모든 명령(sealed `WorldCommand`: 입장, 끊김, 퇴장, 이동, 엘리베이터, 말풍선, 이모지, 앉기·일어서기, 스냅샷 요청, 층 목록, 프로필 갱신, 차단 설정·추가·해제, 틱, 주기 점검)은 이 큐에서 순서대로 처리한다. 락이 없다. 액터 밖에서는 월드 상태를 읽지도 고치지도 않는다(`WorldGateway` 는 디코딩한 명령을 `tell` 할 뿐).
 - 명령 하나는 **전부 아니면 없음**: 처리기가 검증 → 상태 변경을 끝낸 뒤에야 그 명령의 응답·방송을 한꺼번에 아웃박스에 넘긴다. 처리기가 던지면 아무것도 나가지 않고(가져간 seq 는 비며, 클라이언트가 스냅샷으로 메운다), 다음 명령은 정상 처리된다.
 - 액터 스레드에서는 I/O·DB·대기를 하지 않는다. 입장에 필요한 프로필(이름·태그·외형)은 게이트웨이가 소켓 스레드에서 읽어 명령에 담는다. 시간은 주입한 `Clock`, 테스트는 같은 스레드 실행기 + 가상 시계·스케줄러로 결정적이다.
 - 월드는 `"loft"` 하나, 층은 정적 설정(층 "1" = `maps/hall-1f.tmj`, 층 "2" = `maps/floor-template.tmj`, R2). 서버는 같은 `.tmj` 의 객체 층(`collision`, `spawn`, `seat`, `door`, `elevator`)을 읽고, 깨진 맵이면 부팅하지 않는다.
@@ -26,10 +26,18 @@ M2 에서 건물(월드)에 사람들이 들어와 돌아다니고, 같은 층 �
 
 ### 순번과 스냅샷
 
-- `Scope` 에 `floor_id` 를 더했다(R1). 층 이벤트(`PositionsBatch`, `PresenceJoined/Left/Updated`, `ChatBubble`, `Emote`, `SitState`)는 world_id + floor_id 와 **층별 단조 seq(≥ 1)** 를 갖는다. 직접 응답(`Snapshot`, `FloorChanged`, `FloorList`, `PositionCorrection`, `Error`)은 seq 0.
+- `Scope` 에 `floor_id` 를 더했다(R1). 층 이벤트(`PositionsBatch`, `PresenceJoined/Left/Updated`, `SitState`)는 world_id + floor_id 와 **층별 단조 seq(≥ 1)** 를 갖는다. 직접 응답(`Snapshot`, `FloorChanged`, `FloorList`, `PositionCorrection`, `Error`)은 seq 0.
+- **`ChatBubble`·`Emote` 는 층 seq 를 갖지 않는다**(M3 V2, Ruling R3): 층 방송이지만 seq 0 으로 나가고(`FloorEvent.sequenced() == false`), 보낸 사람과 차단 쌍(어느 쪽이 했든)인 층 사람에게는 가지 않는다. 액터가 `FloorBroadcast.excluded` 에 그 사람들을 담고 `recipients` 에서 그들의 연결을 뺀다. 순번이 있었다면 차단된 사람에게 빈 번호 → 재동기화가 생겼을 것이다. 대가: 말풍선이 보낸 사람의 `PresenceLeft` 뒤에 도착할 수 있다(클라이언트는 모르는 보낸 사람을 무시한다).
 - `Snapshot` 은 본문 `Snapshot.seq` 에 그 층의 현재 seq 를 담는다. 클라이언트는 seq > 스냅샷 seq 인 이벤트만 적용하고, 다음 이벤트가 정확히 +1 이 아니면(빈 번호·역전) `RequestSnapshot` 을 보내고 새 스냅샷까지 이벤트를 버린다. 재연결도 스냅샷으로 재수화한다.
 - 입장·엘리베이터 도착은 `PresenceJoined` 를 **먼저** 순번 매긴 뒤 스냅샷을 찍는다(R16): 스냅샷 seq ≥ 그 이벤트 seq, 스냅샷에 본인이 들어 있고, 본인의 다음 층 이벤트는 정확히 스냅샷 seq + 1. 층 방송은 보낸 사람을 포함해 그 층의 입장한 모든 연결로 간다(클라이언트는 자기 이벤트를 무시하거나 합친다).
-- **말풍선·이모지는 상태가 아니다**: 방송만 하고 저장하지 않으며 스냅샷에도 없다. 그래서 다른 층과 나중에 들어온 사람에게는 보이지 않는다. 말풍선 = 공백 제거 후 1–80 코드 포인트(`WLD-003`), 이모지 = proto enum 6종.
+- **말풍선·이모지는 상태가 아니다**: 방송만 하고(seq 0) 저장하지 않으며 스냅샷에도 없다. 그래서 다른 층과 나중에 들어온 사람에게는 보이지 않는다. 말풍선 = 공백 제거 후 1–80 코드 포인트(`WLD-003`), 이모지 = proto enum 6종.
+
+### 들리는 사람 집합 (M3 V2)
+
+- 듣기 규칙은 도메인 순수 함수 `HearingRule`(Ruling R1/R8): 같은 층만 입력, 자기 자신·차단 쌍(어느 방향이든)은 never, 같은 방(작업실) = 거리 무관 들림, 방 안↔밖·다른 방 = never, 둘 다 방 밖 = 발 위치 유클리드 거리 5타일(160px) 이내면 들리기 시작, 6타일(192px) 이내면 유지(히스테리시스). 반경은 `WorldSettings.hearing`(`HearingRange`).
+- 차단 쌍은 액터가 갖는다(R4): `SetBlocks`(입장 때 한 사람의 차단 목록 전체를 교체, `Join` 보다 먼저 와도 된다), `AddBlock`/`RemoveBlock`(moderation 커밋 뒤). 저장은 방향 있는 그대로(누가 누구를), 판단은 쌍(어느 쪽이든). 그 사람이 월드를 떠나면 그 사람이 건 차단은 지운다(다음 입장 때 다시 온다).
+- 방 소속은 `world-app` 의 읽기 포트 `RoomMembership`(`RoomId(studioId)`)이고 액터 상태에서 답한다. M3 는 방이 없어 항상 비어 있다(M4 가 채운다).
+- **재계산은 4틱마다(5Hz, `WorldSettings.audibleEveryTicks`, R2)**, 그 사이에 위치·입장·퇴장·층 이동·방 소속·차단이 바뀐 층만. 집합이 바뀐 사람에게만 `WorldOutbox.audibleSet(AudibleSet{listener, connection, audible, sameRoom, version})` 를 보낸다(전체 집합, 차이 아님, 직접 출력 = seq 0). 입장·재접속·엘리베이터 도착·스냅샷 요청 뒤에는 바뀌지 않았어도(비어 있어도) 다음 계산에서 새로 보낸다. `version` 은 월드 전체에서 단조 증가해서 같은 사람이 나갔다 다시 들어와도 줄지 않는다. 퇴장·유예 만료·층 이동 때 다른 사람의 집합에서 빠진다. 엘리베이터를 타면 이전 집합(히스테리시스 입력)을 비운다.
 
 ### 끊김, 정원, 속도 제한
 
