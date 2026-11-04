@@ -17,7 +17,7 @@ function renderMap() {
   const world = createWorld({ now: () => 0, schedule: () => () => {} });
   world.connected(() => {});
   world.receive(m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] }));
-  const engine = { interact: vi.fn(), retry: vi.fn(), stats: vi.fn(), destroy: vi.fn() };
+  const engine = { interact: vi.fn(), retry: vi.fn(), stats: vi.fn(), inspect: vi.fn(), toClient: vi.fn(), destroy: vi.fn() };
   let options: MapEngineOptions | null = null;
   const loadEngine = vi.fn(async () => ({
     startMapEngine: (o: MapEngineOptions) => {

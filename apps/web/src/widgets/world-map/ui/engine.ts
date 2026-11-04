@@ -39,7 +39,19 @@ export type MapEngine = {
   retry(): void;
   /** Rolling frame-time numbers (dev/e2e: `window.__LOFT_E2E__.mapStats()`). */
   stats(): MapStats;
+  /** What the scene draws right now (e2e: `window.__LOFT_E2E__.mapView()`). */
+  inspect(): MapView;
+  /** A map pixel → page (client) coordinates, for e2e clicks; null before the floor is drawn. */
+  toClient(point: { x: number; y: number }): { x: number; y: number } | null;
   destroy(): void;
+};
+
+/** The drawn scene, read by the live e2e: avatars as rendered (bubble/emote text only while visible). */
+export type MapView = {
+  mapId: string | null;
+  avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null }[];
+  elevators: { x: number; y: number; width: number; height: number }[];
+  doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
 };
 
 /** Frame interval numbers, plus `workMs*` = time spent in the scene's own update per frame. */
@@ -419,6 +431,33 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     }
   }
 
+  inspect(): MapView {
+    const map = this.map;
+    return {
+      mapId: map?.id ?? null,
+      avatars: [...this.avatars].map(([userId, a]) => ({
+        userId,
+        name: a.label.text,
+        x: a.sprite.x,
+        y: a.sprite.y,
+        bubble: a.bubble.visible ? a.bubble.text : null,
+        emote: a.emote.visible ? a.emote.text : null,
+      })),
+      elevators: map ? map.elevators.map((r) => ({ ...r })) : [],
+      doors: map ? map.doors.map((d) => ({ target: d.target, slot: d.slot, ...d.rect })) : [],
+    };
+  }
+
+  toClient(point: { x: number; y: number }) {
+    if (!this.map) return null;
+    const camera = this.cameras.main;
+    const bounds = this.game.canvas.getBoundingClientRect();
+    return {
+      x: bounds.left + camera.x + (point.x - camera.worldView.x) * camera.zoom,
+      y: bounds.top + camera.y + (point.y - camera.worldView.y) * camera.zoom,
+    };
+  }
+
   stats(): MapStats {
     const sorted = (list: number[]) => [...list].sort((a, b) => a - b);
     const mean = (list: number[]) => list.reduce((sum, t) => sum + t, 0) / Math.max(list.length, 1);
@@ -458,6 +497,8 @@ export function startMapEngine(options: MapEngineOptions): MapEngine {
     interact: () => scene.interact(),
     retry: () => scene.retry(),
     stats: () => scene.stats(),
+    inspect: () => scene.inspect(),
+    toClient: (point) => scene.toClient(point),
     destroy: () => {
       scene.dispose();
       game.destroy(true);
