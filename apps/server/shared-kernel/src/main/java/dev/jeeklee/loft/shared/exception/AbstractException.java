@@ -10,6 +10,12 @@ public abstract class AbstractException extends RuntimeException {
         this.errorCode = errorCode;
     }
 
+    /** Keeps the underlying failure (e.g. an infra adapter's I/O error) as the cause for logs. */
+    protected AbstractException(ErrorCode errorCode, Throwable cause) {
+        super(errorCode.code() + ": " + errorCode.message(), cause);
+        this.errorCode = errorCode;
+    }
+
     public ErrorCode errorCode() {
         return errorCode;
     }

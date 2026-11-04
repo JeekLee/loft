@@ -6,4 +6,8 @@ public class InternalServerException extends AbstractException {
     public InternalServerException(ErrorCode errorCode) {
         super(errorCode);
     }
+
+    public InternalServerException(ErrorCode errorCode, Throwable cause) {
+        super(errorCode, cause);
+    }
 }
