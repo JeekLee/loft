@@ -20,6 +20,11 @@
       "imagewidth": 32,
       "properties": [
         {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
           "name": "collides",
           "type": "bool",
           "value": true
@@ -67,6 +72,11 @@
       "imageheight": 32,
       "imagewidth": 32,
       "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
         {
           "name": "collides",
           "type": "bool",
@@ -116,6 +126,11 @@
       "imagewidth": 32,
       "properties": [
         {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
           "name": "collides",
           "type": "bool",
           "value": true
@@ -163,6 +178,11 @@
       "imageheight": 32,
       "imagewidth": 32,
       "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
         {
           "name": "collides",
           "type": "bool",
@@ -212,6 +232,11 @@
       "imagewidth": 32,
       "properties": [
         {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
           "name": "collides",
           "type": "bool",
           "value": true
@@ -259,6 +284,11 @@
       "imageheight": 32,
       "imagewidth": 32,
       "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
         {
           "name": "collides",
           "type": "bool",
@@ -308,6 +338,11 @@
       "imagewidth": 32,
       "properties": [
         {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
           "name": "collides",
           "type": "bool",
           "value": true
@@ -355,6 +390,11 @@
       "imageheight": 32,
       "imagewidth": 32,
       "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
         {
           "name": "collides",
           "type": "bool",
@@ -404,6 +444,11 @@
       "imagewidth": 32,
       "properties": [
         {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
           "name": "collides",
           "type": "bool",
           "value": true
@@ -451,6 +496,11 @@
       "imageheight": 64,
       "imagewidth": 32,
       "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
         {
           "name": "collides",
           "type": "bool",
@@ -500,9 +550,14 @@
       "imagewidth": 32,
       "properties": [
         {
-          "name": "collides",
+          "name": "ceiling",
           "type": "bool",
           "value": false
+        },
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
         },
         {
           "name": "footprintH",
@@ -553,6 +608,11 @@
       "imagewidth": 96,
       "properties": [
         {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
           "name": "collides",
           "type": "bool",
           "value": false
@@ -600,6 +660,11 @@
       "imageheight": 32,
       "imagewidth": 32,
       "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": true
+        },
         {
           "name": "collides",
           "type": "bool",
@@ -649,6 +714,11 @@
       "imagewidth": 32,
       "properties": [
         {
+          "name": "ceiling",
+          "type": "bool",
+          "value": true
+        },
+        {
           "name": "collides",
           "type": "bool",
           "value": false
@@ -696,6 +766,11 @@
       "imageheight": 32,
       "imagewidth": 32,
       "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
         {
           "name": "collides",
           "type": "bool",
@@ -745,6 +820,11 @@
       "imagewidth": 64,
       "properties": [
         {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
           "name": "collides",
           "type": "bool",
           "value": false
@@ -793,9 +873,14 @@
       "imagewidth": 96,
       "properties": [
         {
-          "name": "collides",
+          "name": "ceiling",
           "type": "bool",
           "value": false
+        },
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
         },
         {
           "name": "footprintH",
@@ -846,6 +931,11 @@
       "imagewidth": 64,
       "properties": [
         {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
           "name": "collides",
           "type": "bool",
           "value": true
@@ -893,6 +983,11 @@
       "imageheight": 32,
       "imagewidth": 32,
       "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
         {
           "name": "collides",
           "type": "bool",
@@ -942,9 +1037,14 @@
       "imagewidth": 32,
       "properties": [
         {
-          "name": "collides",
+          "name": "ceiling",
           "type": "bool",
           "value": false
+        },
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
         },
         {
           "name": "footprintH",
@@ -995,9 +1095,14 @@
       "imagewidth": 32,
       "properties": [
         {
-          "name": "collides",
+          "name": "ceiling",
           "type": "bool",
           "value": false
+        },
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
         },
         {
           "name": "footprintH",
@@ -1048,6 +1153,11 @@
       "imagewidth": 32,
       "properties": [
         {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
           "name": "collides",
           "type": "bool",
           "value": false
@@ -1065,7 +1175,7 @@
         {
           "name": "kind",
           "type": "string",
-          "value": "prop"
+          "value": "wall-decor"
         },
         {
           "name": "name",
@@ -1095,6 +1205,11 @@
       "imageheight": 32,
       "imagewidth": 32,
       "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
         {
           "name": "collides",
           "type": "bool",
@@ -1144,6 +1259,11 @@
       "imagewidth": 32,
       "properties": [
         {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
           "name": "collides",
           "type": "bool",
           "value": false
@@ -1161,7 +1281,7 @@
         {
           "name": "kind",
           "type": "string",
-          "value": "prop"
+          "value": "wall-decor"
         },
         {
           "name": "name",
@@ -1191,6 +1311,11 @@
       "imageheight": 32,
       "imagewidth": 32,
       "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
         {
           "name": "collides",
           "type": "bool",
@@ -1240,9 +1365,14 @@
       "imagewidth": 64,
       "properties": [
         {
-          "name": "collides",
+          "name": "ceiling",
           "type": "bool",
           "value": false
+        },
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
         },
         {
           "name": "footprintH",
@@ -1292,6 +1422,11 @@
       "imageheight": 32,
       "imagewidth": 32,
       "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
         {
           "name": "collides",
           "type": "bool",

@@ -31,8 +31,9 @@ def rug(c: Canvas, x0: int, y0: int, w: int, h: int) -> None:
 
 
 def rug_large() -> Canvas:
+    """96x48 like the mockup, lying on the bottom edge of a 3x2 canvas."""
     c = Canvas(96, 64)
-    rug(c, 0, 0, 96, 64)
+    rug(c, 0, 16, 96, 48)
     return c
 
 

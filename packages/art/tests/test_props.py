@@ -29,6 +29,7 @@ CONTRACT = {
     "wallMounted": "bool",
     "seat": "bool",
     "underlay": "bool",
+    "ceiling": "bool",
 }
 
 # What the hall/corridor/studio mockups and design §4.2 need (R8).
@@ -87,6 +88,57 @@ SEATS = {
     "desk-chair": "up",
 }
 UNDERLAYS = {"rug-large", "rug-small"}
+CEILING = {"pendant-flower", "pendant-dome", "rail-light"}
+
+# Tile id -> name, pinned: maps reference GIDs, so this list only grows.
+PINNED = {
+    "lpbar": [
+        "bar-counter",
+        "bar-counter-end-left",
+        "bar-counter-end-right",
+        "bar-counter-corner-left",
+        "bar-counter-leg-left",
+        "bar-counter-leg-end-left",
+        "bar-counter-corner-right",
+        "bar-counter-leg-right",
+        "bar-counter-leg-end-right",
+        "bar-counter-order-sign",
+        "bar-stool",
+        "back-shelf",
+        "pendant-flower",
+        "pendant-dome",
+        "turntable",
+        "lp-shelf",
+        "booth-sofa",
+        "coffee-table",
+        "cafe-table",
+        "cafe-chair-facing-right",
+        "cafe-chair-facing-left",
+        "pig",
+        "record-crate",
+        "coffee-machine",
+        "potted-plant",
+        "corridor-bench",
+        "wire-basket",
+    ],
+    "studio": [
+        "desk-set",
+        "monitor-speaker",
+        "leather-sofa",
+        "rug-large",
+        "rug-small",
+        "pop-filter-mic",
+        "headphones",
+        "bass-trap",
+        "bookshelf",
+        "air-conditioner",
+        "rail-light",
+        "floor-lamp",
+        "potted-plant",
+        "desk-chair",
+        "mood-lamp",
+    ],
+}
 
 
 @pytest.fixture(scope="module")
@@ -170,7 +222,9 @@ def test_seats_and_facings(outputs):
         v = values(tile)
         if v["seat"]:
             seats[v["name"]] = v["seatFacing"]
-            assert not v["collides"], f"{v['name']}: a seat is walked onto, so it must not collide"
+            # R18: sitting is an interaction from a 4-adjacent walkable tile;
+            # seat furniture is solid like any other furniture
+            assert v["collides"], f"{v['name']}: seats collide (R18)"
     assert seats == SEATS
 
 
@@ -244,11 +298,47 @@ def test_sprites_are_outlined(outputs):
         assert outline in set(palette.pixels(im)), f"{key}:{values(tile)['name']}"
 
 
-def test_tile_ids_are_append_only_prefix(outputs):
-    """The ordered constant list in code is the source of tile ids."""
-    for key, (mod, _, _) in SETS.items():
-        names = [values(t)["name"] for t in tileset(outputs, key)["tiles"]]
-        assert names == [t.name for t in mod.TILES]
+def test_tile_ids_are_sequential_and_names_pinned(outputs):
+    """Ids run 0..n-1 and each id keeps its pinned name; new tiles go at the
+    end (extend PINNED), never in between."""
+    for key in SETS:
+        tiles = tileset(outputs, key)["tiles"]
+        assert [t["id"] for t in tiles] == list(range(len(tiles)))
+        names = [values(t)["name"] for t in tiles]
+        assert names[: len(PINNED[key])] == PINNED[key]
+        assert len(names) == len(PINNED[key]), "new tile: append its name to PINNED"
+
+
+def test_ceiling_pieces_are_marked_and_hang_from_the_top(outputs):
+    for key, tile in all_tiles(outputs):
+        v = values(tile)
+        assert v["ceiling"] == (v["name"] in CEILING)
+        if v["ceiling"]:
+            assert v["wallMounted"] and not v["collides"]
+            bbox = image_for(outputs, key, tile).getchannel("A").getbbox()
+            assert bbox[1] <= 1, f"{v['name']} must hang from the canvas top"
+
+
+def test_wall_mounted_pieces_are_wall_decor(outputs):
+    for _, tile in all_tiles(outputs):
+        v = values(tile)
+        assert v["wallMounted"] == (v["kind"] == "wall-decor"), v["name"]
+
+
+def test_large_rug_keeps_the_mockup_proportions(outputs):
+    tile = next(t for k, t in all_tiles(outputs) if values(t)["name"] == "rug-large")
+    im = image_for(outputs, "studio", tile)
+    x0, y0, x1, y1 = im.getchannel("A").getbbox()
+    assert (x1 - x0, y1 - y0) == (96, 48)
+    assert y1 == im.height  # lies on the bottom edge like every floor piece
+
+
+def test_shared_plant_is_drawn_once():
+    lp = next(t for t in lpbar_props.TILES if t.name == "potted-plant")
+    st = next(t for t in studio_props.TILES if t.name == "potted-plant")
+    assert st.image_set == "lpbar"
+    assert st.draw is lp.draw
+    assert lp.draw() is lp.draw()  # cached: one drawing per process
 
 
 def test_build_is_deterministic_across_processes():

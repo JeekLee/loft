@@ -56,11 +56,18 @@ def mood_lamp() -> Canvas:
 
 
 PENDANT_FLOWER = Prop(
-    "pendant-flower", pendant_flower, collides=False, kind="wall-decor", wall_mounted=True
+    "pendant-flower",
+    pendant_flower,
+    collides=False,
+    kind="wall-decor",
+    wall_mounted=True,
+    ceiling=True,
 )
 PENDANT_DOME = Prop(
-    "pendant-dome", pendant_dome, collides=False, kind="wall-decor", wall_mounted=True
+    "pendant-dome", pendant_dome, collides=False, kind="wall-decor", wall_mounted=True, ceiling=True
 )
-RAIL_LIGHT = Prop("rail-light", rail_light, collides=False, kind="wall-decor", wall_mounted=True)
+RAIL_LIGHT = Prop(
+    "rail-light", rail_light, collides=False, kind="wall-decor", wall_mounted=True, ceiling=True
+)
 FLOOR_LAMP = Prop("floor-lamp", floor_lamp, collides=True)
 MOOD_LAMP = Prop("mood-lamp", mood_lamp, collides=False)
