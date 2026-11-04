@@ -45,12 +45,15 @@ public class UploadQueries {
     }
 
     /**
-     * A short-lived read URL of the upload's cover, if it has one.
+     * A short-lived read URL of the cover of {@code upload} (from {@link #mine} or {@link #find}; no row is read).
      *
-     * @throws com.jeeklee.loft.shared.exception.AbstractException {@code UPL-008} the store cannot sign a URL
+     * @throws com.jeeklee.loft.shared.exception.AbstractException {@code UPL-008} the store cannot sign a URL. Callers
+     *     answering a request that already changed something (or listing many uploads) should treat that as "no URL"
+     *     for this item rather than fail the whole response.
      */
-    public Optional<URI> coverUrl(UploadId id) {
-        return uploads.find(id).flatMap(Upload::coverKey).map(key -> read(key).uri());
+    public Optional<URI> coverUrl(UploadView upload) {
+        String key = upload.coverKey();
+        return key == null ? Optional.empty() : Optional.of(read(key).uri());
     }
 
     /**

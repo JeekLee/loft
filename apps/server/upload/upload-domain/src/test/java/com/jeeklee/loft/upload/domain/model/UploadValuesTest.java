@@ -11,6 +11,7 @@ import org.junit.jupiter.api.function.Executable;
 class UploadValuesTest {
 
     private static final long MIB = 1024L * 1024L;
+    private static final String TOKEN = "0123456789abcdef";
 
     @Test
     void titleIsOneToHundredCodePointsAfterTrimming() {
@@ -57,6 +58,30 @@ class UploadValuesTest {
     }
 
     @Test
+    void lrcWithoutTextIsRefused() {
+        assertCode(() -> Lyrics.of("  \n", LyricsKind.LRC), "UPL-005");
+        assertCode(() -> Lyrics.of(null, LyricsKind.LRC), "UPL-005");
+    }
+
+    @Test
+    void aCoverTokenIsSixteenHexDigits() {
+        assertThatThrownBy(() -> new Cover(CoverFormat.PNG, 10, "short")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Cover(CoverFormat.PNG, 10, "0123456789ABCDEF"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void objectKeysNameTheirUpload() {
+        UploadId id = new UploadId("0190a000-0000-7000-8000-000000000001");
+        MemberId owner = new MemberId("0190a000-0000-7000-8000-0000000000aa");
+
+        assertThat(Upload.uploadOf("uploads/" + owner + "/" + id + ".mp3")).contains(id);
+        assertThat(Upload.uploadOf("covers/" + id + "-" + TOKEN + ".png")).contains(id);
+        assertThat(Upload.uploadOf("covers/" + id + ".png")).isEmpty();
+        assertThat(Upload.uploadOf("elsewhere/" + id + ".mp3")).isEmpty();
+    }
+
+    @Test
     void coverFormatComesFromTheBytes() {
         assertThat(CoverFormat.sniff(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0}))
                 .contains(CoverFormat.JPEG);
@@ -70,9 +95,9 @@ class UploadValuesTest {
 
     @Test
     void coverIsAtMostTwoMegabytes() {
-        assertThat(new Cover(CoverFormat.PNG, 2 * MIB).sizeBytes()).isEqualTo(2 * MIB);
-        assertCode(() -> new Cover(CoverFormat.PNG, 2 * MIB + 1), "UPL-007");
-        assertCode(() -> new Cover(CoverFormat.PNG, 0), "UPL-007");
+        assertThat(new Cover(CoverFormat.PNG, 2 * MIB, TOKEN).sizeBytes()).isEqualTo(2 * MIB);
+        assertCode(() -> new Cover(CoverFormat.PNG, 2 * MIB + 1, TOKEN), "UPL-007");
+        assertCode(() -> new Cover(CoverFormat.PNG, 0, TOKEN), "UPL-007");
     }
 
     @Test
@@ -100,9 +125,9 @@ class UploadValuesTest {
         assertThat(upload.objectKeys()).containsExactly("uploads/" + owner + "/" + id + ".mp3");
         assertThat(upload.storedBytes()).isEqualTo(5 * MIB);
 
-        Upload covered = upload.replaceCover(new Cover(CoverFormat.WEBP, 100));
+        Upload covered = upload.replaceCover(new Cover(CoverFormat.WEBP, 100, TOKEN));
         assertThat(covered.objectKeys())
-                .containsExactly("uploads/" + owner + "/" + id + ".mp3", "covers/" + id + ".webp");
+                .containsExactly("uploads/" + owner + "/" + id + ".mp3", "covers/" + id + "-" + TOKEN + ".webp");
         assertThat(covered.storedBytes()).isEqualTo(5 * MIB + 100);
     }
 

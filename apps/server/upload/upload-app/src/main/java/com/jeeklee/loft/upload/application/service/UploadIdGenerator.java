@@ -30,6 +30,11 @@ public class UploadIdGenerator {
         this.random = random;
     }
 
+    /** A fresh cover token (16 lowercase hex digits) for a cover's never-reused object key. */
+    public String nextCoverToken() {
+        return String.format("%016x", random.nextLong());
+    }
+
     public UploadId next() {
         long millis = clock.millis();
         long msb = (millis << 16) | VERSION_7 | (random.nextLong() & RAND_A_MASK);

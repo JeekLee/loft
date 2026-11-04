@@ -70,7 +70,7 @@ class UploadApiIT {
 
         // The cover URL is signed and works without a session (an <img> or <audio> element fetches it).
         String coverUrl = upload.get("coverUrl").asText();
-        assertThat(coverUrl).startsWith("/api/storage/local/covers/" + id + ".png?exp=");
+        assertThat(coverUrl).matches("/api/storage/local/covers/" + id + "-[0-9a-f]{16}\\.png\\?exp=\\d+&sig=.+");
         HttpResponse<byte[]> image = Multipart.getBytes(port, coverUrl);
         assertThat(image.statusCode()).isEqualTo(200);
         assertThat(image.headers().firstValue("Content-Type")).contains("image/png");
@@ -81,8 +81,14 @@ class UploadApiIT {
         assertThat(mine.get("usedBytes").asLong()).isEqualTo(mp3.length + cover.length);
         assertThat(mine.get("limitBytes").asLong()).isEqualTo(200 * MIB);
 
-        HttpResponse<String> patched =
-                http.send("PATCH", "/api/uploads/" + id, luna, "{\"title\":\"  밤 편지 \",\"lyrics\":\"그냥 가사\"}", true);
+        // New plain text for LRC lyrics keeps the kind (LRC) unless lyricsKind is sent (review M3).
+        assertCode(http.send("PATCH", "/api/uploads/" + id, luna, "{\"lyrics\":\"그냥 가사\"}", true), 400, "UPL-005");
+        HttpResponse<String> patched = http.send(
+                "PATCH",
+                "/api/uploads/" + id,
+                luna,
+                "{\"title\":\"  밤 편지 \",\"lyrics\":\"그냥 가사\",\"lyricsKind\":\"TEXT\"}",
+                true);
         assertThat(patched.statusCode()).as(patched.body()).isEqualTo(200);
         assertThat(JSON.readTree(patched.body()).get("title").asText()).isEqualTo("밤 편지");
         JsonNode lyrics =
@@ -94,7 +100,8 @@ class UploadApiIT {
                 .file("cover", "c.jpg", "image/jpeg", Mp3Fixtures.jpeg(500))
                 .send(port, "PUT", "/api/uploads/" + id + "/cover", luna, true);
         assertThat(recovered.statusCode()).as(recovered.body()).isEqualTo(200);
-        assertThat(JSON.readTree(recovered.body()).get("coverUrl").asText()).contains("/covers/" + id + ".jpg?");
+        assertThat(JSON.readTree(recovered.body()).get("coverUrl").asText())
+                .matches(".*/covers/" + id + "-[0-9a-f]{16}\\.jpg\\?.*");
         assertThat(Multipart.getBytes(port, coverUrl).statusCode()).isEqualTo(404); // the png is gone
 
         UploadMedia media = queries.media(new UploadId(id)).orElseThrow();
@@ -232,7 +239,7 @@ class UploadApiIT {
                 .isEqualTo(403);
         assertThat(Multipart.getBytes(port, "/api/storage/local/../../etc/passwd?exp=1&sig=x")
                         .statusCode())
-                .isIn(400, 403, 404);
+                .isEqualTo(400); // Spring Security's firewall rejects ".." before any handler
         assertThat(Multipart.getBytes(port, audio.substring(0, audio.indexOf('?')))
                         .statusCode())
                 .isEqualTo(400);

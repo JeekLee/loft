@@ -7,7 +7,12 @@ import com.jeeklee.loft.upload.domain.model.UploadId;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
-/** An upload as other code and BCs see it (no lyrics text, no URLs). */
+/**
+ * An upload as other code and BCs see it (no lyrics text, no URLs).
+ *
+ * @param coverKey the cover's object key, or null without a cover (lets {@link UploadQueries#coverUrl(UploadView)}
+ *     sign a URL without reading the row again)
+ */
 public record UploadView(
         UploadId uploadId,
         MemberId ownerId,
@@ -18,7 +23,8 @@ public record UploadView(
         boolean hasCover,
         @Nullable Integer encoderDelaySamples,
         @Nullable Integer encoderPaddingSamples,
-        Instant createdAt) {
+        Instant createdAt,
+        @Nullable String coverKey) {
 
     static UploadView of(Upload upload) {
         return new UploadView(
@@ -31,6 +37,7 @@ public record UploadView(
                 upload.cover() != null,
                 upload.audio().encoderDelaySamples(),
                 upload.audio().encoderPaddingSamples(),
-                upload.createdAt());
+                upload.createdAt(),
+                upload.coverKey().orElse(null));
     }
 }

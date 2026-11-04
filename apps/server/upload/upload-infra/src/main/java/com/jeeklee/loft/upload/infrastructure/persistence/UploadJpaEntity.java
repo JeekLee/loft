@@ -47,6 +47,9 @@ class UploadJpaEntity {
     @Column(name = "cover_bytes", nullable = false)
     private long coverBytes;
 
+    @Column(name = "cover_token", length = 16)
+    private @Nullable String coverToken;
+
     @Column(name = "encoder_delay_samples", updatable = false)
     private @Nullable Integer encoderDelaySamples;
 
@@ -69,6 +72,7 @@ class UploadJpaEntity {
             LyricsKind lyricsKind,
             @Nullable CoverFormat coverFormat,
             long coverBytes,
+            @Nullable String coverToken,
             @Nullable Integer encoderDelaySamples,
             @Nullable Integer encoderPaddingSamples,
             Instant createdAt) {
@@ -81,6 +85,7 @@ class UploadJpaEntity {
         this.lyricsKind = lyricsKind;
         this.coverFormat = coverFormat;
         this.coverBytes = coverBytes;
+        this.coverToken = coverToken;
         this.encoderDelaySamples = encoderDelaySamples;
         this.encoderPaddingSamples = encoderPaddingSamples;
         this.createdAt = createdAt;
@@ -93,6 +98,7 @@ class UploadJpaEntity {
         this.lyricsKind = changed.lyricsKind;
         this.coverFormat = changed.coverFormat;
         this.coverBytes = changed.coverBytes;
+        this.coverToken = changed.coverToken;
     }
 
     UUID id() {
@@ -130,6 +136,11 @@ class UploadJpaEntity {
 
     long coverBytes() {
         return coverBytes;
+    }
+
+    @Nullable
+    String coverToken() {
+        return coverToken;
     }
 
     @Nullable

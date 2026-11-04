@@ -1,4 +1,4 @@
-package com.jeeklee.loft.upload.application.support;
+package com.jeeklee.loft.upload.application.testing;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.upload.application.port.Mp3Probe;

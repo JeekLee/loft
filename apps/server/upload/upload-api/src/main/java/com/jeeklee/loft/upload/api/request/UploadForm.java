@@ -21,7 +21,8 @@ public record UploadForm(
 
         @Schema(
                 allowableValues = {"NONE", "TEXT", "LRC"},
-                description = "Without it, lyrics with a time tag are LRC and others TEXT")
+                description = "Without it, lyrics with a time tag are LRC and others TEXT; LRC needs non-blank text "
+                        + "with a time tag (UPL-005)")
         String lyricsKind,
 
         @Schema(type = "string", format = "binary", description = "Cover image: jpg, png or webp, at most 2 MB")

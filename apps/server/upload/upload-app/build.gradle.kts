@@ -13,4 +13,5 @@ dependencies {
     // Tiny generated mp3s (CBR, VBR with a Xing/LAME tag, ID3v2 tags) for the tests here, in upload-infra and in
     // runnable:server. No binaries in the repo.
     testFixturesApi(project(":upload:upload-domain"))
+    testFixturesImplementation(libs.jspecify)
 }
