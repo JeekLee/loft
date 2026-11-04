@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# World load smoke (M2 W9, docs/load-smoke.md). From the repo root:
-#   corepack pnpm load:smoke
+# Load smokes (docs/load-smoke.md). From the repo root, one smoke per run (each on a fresh server):
+#   corepack pnpm load:smoke            world (M2 W9): 50 clients in the hall
+#   corepack pnpm load:smoke:studios    studios (M4 S8): 4 studios × 8 + 10 in the corridors
 # Starts a throwaway PostgreSQL container (random 127.0.0.1 port, removed on exit), builds the server jar, then
 # runs apps/web/playwright.load.config.ts, which starts the jar under the `dev` profile (POST /api/dev/login,
 # /actuator/metrics) on a free 127.0.0.1 port and drives LOFT_LOAD_CLIENTS (50) fake clients for

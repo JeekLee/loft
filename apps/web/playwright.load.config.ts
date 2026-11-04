@@ -1,11 +1,13 @@
 import { defineConfig } from "@playwright/test";
 
-import { LOAD_ORIGIN } from "./e2e/load/origin";
+import { LOAD_ADMIN_EMAIL, LOAD_ORIGIN } from "./e2e/load/origin";
 
-// Load smoke (W9, docs/load-smoke.md): 50 fake clients against the real server jar under the `dev` profile (POST
-// /api/dev/login, /actuator/metrics) on a throwaway PostgreSQL. No browser: Playwright is only the TypeScript
-// runner that resolves @loft/protocol. Start it with `corepack pnpm load:smoke` from the repo root
-// (infra/scripts/load-smoke.sh builds the jar, starts the database and sets the env below).
+// Load smokes (docs/load-smoke.md): fake clients against the real server jar under the `dev` profile (POST
+// /api/dev/login, /actuator/metrics, loft.features.studios) on a throwaway PostgreSQL. No browser: Playwright is only
+// the TypeScript runner that resolves @loft/protocol. One smoke per run, so each gets a fresh server and building:
+// `corepack pnpm load:smoke` (world, W9: 50 clients) or `corepack pnpm load:smoke:studios` (M4 S8: 4 studios × 8 +
+// 10 in the corridors) from the repo root (infra/scripts/load-smoke.sh builds the jar, starts the database and sets
+// the env below).
 
 const serverPort = Number(process.env.LOFT_LOAD_SERVER_PORT ?? 18090);
 
@@ -38,6 +40,13 @@ export default defineConfig({
       LOFT_DB_USER: "loft",
       LOFT_DB_PASSWORD: "loft",
       LOFT_WS_ALLOWED_ORIGINS: LOAD_ORIGIN,
+      // The studio smoke's admin (approves its two studios). The dev profile turns loft.features.studios on.
+      LOFT_ADMIN_BOOTSTRAP_EMAIL: LOAD_ADMIN_EMAIL,
+      // The dev profile turns M3 voice on, which needs LiveKit credentials to start; no LiveKit runs here (tokens are
+      // only signed locally, like e2e:live's placeholders). Voice stays on so the hearing work is part of the load.
+      LOFT_VOICE_LIVEKIT_URL: "ws://127.0.0.1:7880",
+      LOFT_VOICE_LIVEKIT_API_KEY: "load-placeholder-key",
+      LOFT_VOICE_LIVEKIT_API_SECRET: "load-placeholder-secret-not-a-real-one",
     },
   },
 });

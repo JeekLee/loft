@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 
 import {
@@ -13,8 +13,7 @@ import {
 } from "@loft/protocol";
 import { expect, test } from "@playwright/test";
 
-import avatarManifest from "../../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
-
+import { type CookieJar, loadWalk, percentile, round, seededRandom, signUp, tickMetric } from "./harness";
 import { LOAD_ORIGIN } from "./origin";
 
 // Load smoke (W9): N fake authenticated clients (dev login) join the world, walk randomly inside the walk model
@@ -37,24 +36,9 @@ const EMOTE_CHANCE = 0.15;
  */
 const TALK_GAP_MS = 1000;
 
-type Walk = { tile: number; width: number; height: number; blockedCells: [number, number][] };
-const walk = JSON.parse(readFileSync(new URL("../../../../maps/conformance/hall-1f.walk.json", import.meta.url), "utf8")) as Walk;
-const blocked = new Set(walk.blockedCells.map(([cx, cy]) => `${cx},${cy}`));
-const free = (cx: number, cy: number) => cx >= 0 && cy >= 0 && cx < walk.width && cy < walk.height && !blocked.has(`${cx},${cy}`);
-const centre = (c: number) => c * walk.tile + walk.tile / 2;
-const cellOf = (p: number) => Math.floor(p / walk.tile);
-
-const random = (() => {
-  // Seeded (mulberry32): the same walk every run, so two runs are comparable.
-  let seed = Number(process.env.LOFT_LOAD_SEED ?? 20261104) >>> 0;
-  return () => {
-    seed = (seed + 0x6d2b79f5) >>> 0;
-    let t = seed;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-})();
+const walk = loadWalk("hall-1f");
+const { free, centre, cellOf } = walk;
+const random = seededRandom();
 
 /**
  * When each (user, position) Move went out, for the latency of its delivery in a PositionsBatch (a batch carries no
@@ -82,48 +66,6 @@ const counters = {
 
 /** Init shape of a ClientMessage body (plain objects, as `create` accepts them). */
 type ClientBodyInit = NonNullable<NonNullable<Parameters<typeof create<typeof ClientMessageSchema>>[1]>["body"]>;
-
-class CookieJar {
-  private readonly cookies = new Map<string, string>();
-  take(response: Response) {
-    for (const header of response.headers.getSetCookie()) {
-      const [pair] = header.split(";");
-      const at = pair?.indexOf("=") ?? -1;
-      if (pair && at > 0) this.cookies.set(pair.slice(0, at), pair.slice(at + 1));
-    }
-  }
-  get(name: string) {
-    return this.cookies.get(name) ?? "";
-  }
-  header() {
-    return [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
-  }
-}
-
-async function signUp(baseURL: string, index: number): Promise<CookieJar> {
-  const jar = new CookieJar();
-  const call = async (method: string, path: string, body?: unknown) => {
-    const response = await fetch(`${baseURL}${path}`, {
-      method,
-      headers: {
-        cookie: jar.header(),
-        "x-xsrf-token": jar.get("XSRF-TOKEN"),
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      redirect: "manual",
-    });
-    jar.take(response);
-    return response;
-  };
-  await call("GET", "/api/me");
-  const email = `load-${index}-${Date.now().toString(36)}@load.loft.test`;
-  expect((await call("POST", "/api/dev/login", { email })).status, "dev login").toBe(204);
-  await call("GET", "/api/me"); // the session rotated: a fresh XSRF token
-  expect((await call("PUT", "/api/me/nickname", { name: `봇${index}` })).ok, "nickname").toBe(true);
-  expect((await call("PUT", "/api/me/avatar", avatarManifest.default)).ok, "avatar").toBe(true);
-  return jar;
-}
 
 class Bot {
   userId = "";
@@ -278,46 +220,11 @@ class Bot {
   }
 }
 
-const percentile = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
-const round = (n: number) => Math.round(n * 100) / 100;
-
-type Metric = { measurements: { statistic: string; value: number }[] };
-type TickTotals = { count: number; totalSeconds: number };
-
-/**
- * The server's `loft.world.command{command=Tick}` timer. COUNT and TOTAL_TIME are cumulative, so the walk-only mean
- * is the difference against `before` (read once the clients have joined). MAX and the percentiles are Micrometer's
- * decaying window (about the last 2 minutes), not the whole run. The time is the actor handling one Tick (batching
- * every floor and enqueueing the sends); the wait in the mailbox behind Moves is not in it — only the end-to-end
- * PositionsBatch latency shows that.
- */
-async function tickMetric(baseURL: string, before?: TickTotals) {
-  const read = async (path: string) => {
-    const response = await fetch(`${baseURL}${path}`);
-    return response.ok ? ((await response.json()) as Metric) : null;
-  };
-  const stat = (metric: Metric | null, statistic: string) => metric?.measurements.find((m) => m.statistic === statistic)?.value ?? NaN;
-  const tick = await read("/actuator/metrics/loft.world.command?tag=command:Tick");
-  const phi = async (q: string) =>
-    stat(await read(`/actuator/metrics/loft.world.command.percentile?tag=command:Tick&tag=phi:${q}`), "VALUE") * 1000;
-  const totals: TickTotals = { count: stat(tick, "COUNT"), totalSeconds: stat(tick, "TOTAL_TIME") };
-  const walkTicks = totals.count - (before?.count ?? 0);
-  return {
-    totals,
-    walkTicks,
-    walkMeanMs: round(((totals.totalSeconds - (before?.totalSeconds ?? 0)) / walkTicks) * 1000),
-    windowMaxMs: round(stat(tick, "MAX") * 1000),
-    windowP50Ms: round(await phi("0.5")),
-    windowP95Ms: round(await phi("0.95")),
-    windowP99Ms: round(await phi("0.99")),
-  };
-}
-
 test(`${CLIENTS} clients walk, talk and emote for ${SECONDS} s`, async ({ baseURL }) => {
   const base = baseURL ?? "";
   const jars: CookieJar[] = [];
   for (let i = 0; i < CLIENTS; i += 10) {
-    jars.push(...(await Promise.all(Array.from({ length: Math.min(10, CLIENTS - i) }, (_, k) => signUp(base, i + k)))));
+    jars.push(...(await Promise.all(Array.from({ length: Math.min(10, CLIENTS - i) }, (_, k) => signUp(base, "load", i + k, `봇${i + k}`)))));
   }
   const bots = jars.map((jar) => new Bot(`${base.replace(/^http/u, "ws")}/ws`, jar));
   await expect.poll(() => counters.joined, { timeout: 30_000 }).toBe(CLIENTS);
