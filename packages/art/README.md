@@ -36,9 +36,12 @@ helpers and are not scanned):
 
 ```python
 from loft_art.registry import Generator
+from loft_art.sheet import png_bytes
+
 
 def build() -> dict[str, bytes]:
     return {"apps/web/public/assets/art/props/lpbar/stool.png": png_bytes(stool())}
+
 
 GENERATORS = [Generator("lpbar-props", build)]
 ```
