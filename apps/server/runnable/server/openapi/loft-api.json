@@ -21,6 +21,9 @@
     "description" : "People the logged-in user blocks",
     "name" : "blocks"
   }, {
+    "description" : "Admin: the ground-floor hall playlist",
+    "name" : "admin-playback"
+  }, {
     "description" : "Service admin tools",
     "name" : "admin"
   }, {
@@ -32,8 +35,398 @@
   }, {
     "description" : "Proximity voice (LiveKit)",
     "name" : "voice"
+  }, {
+    "description" : "Studio queues, synced playback and uploaded items' media",
+    "name" : "playback"
   } ],
   "paths" : {
+    "/api/admin/hall-playlist" : {
+      "get" : {
+        "operationId" : "getHallPlaylist",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Playback"
+                }
+              }
+            },
+            "description" : "The state"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: not an admin"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "The hall's playback state (channelId hall)",
+        "tags" : [ "admin-playback" ]
+      },
+      "post" : {
+        "operationId" : "addToHallPlaylist",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HallAddRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlaybackItem"
+                }
+              }
+            },
+            "description" : "The new item"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-012: not an uploaded mp3; COM-400: malformed body"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: not an admin, or missing or wrong X-XSRF-TOKEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-013: no such upload of the caller"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-004: the playlist has 50 songs"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 10 calls in 60 s (budget 'playback-add', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Append one of the admin's uploads to the hall playlist",
+        "tags" : [ "admin-playback" ]
+      }
+    },
+    "/api/admin/hall-playlist/delay" : {
+      "put" : {
+        "operationId" : "setHallDelay",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DelayRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Set"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-009: outside 400-1500 ms in steps of 50; COM-400: malformed body"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: not an admin, or missing or wrong X-XSRF-TOKEN"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 10 calls in 60 s (budget 'playback-delay', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Set the hall's listener delay D (applies from the next item)",
+        "tags" : [ "admin-playback" ]
+      }
+    },
+    "/api/admin/hall-playlist/{itemId}" : {
+      "delete" : {
+        "operationId" : "removeFromHallPlaylist",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Removed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: not an admin, or missing or wrong X-XSRF-TOKEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-007: no such item"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'playback-modify', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Remove an item; removing the playing one plays the next",
+        "tags" : [ "admin-playback" ]
+      }
+    },
+    "/api/admin/hall-playlist/{itemId}/position" : {
+      "put" : {
+        "operationId" : "moveInHallPlaylist",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PositionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Moved"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-400: malformed body"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: not an admin, or missing or wrong X-XSRF-TOKEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-007: no such item"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'playback-modify', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Move an item to an index of the playlist (clamped)",
+        "tags" : [ "admin-playback" ]
+      }
+    },
     "/api/admin/reports" : {
       "get" : {
         "operationId" : "listReports",
@@ -1415,6 +1808,86 @@
         "tags" : [ "uploads" ]
       }
     },
+    "/api/playback/items/{itemId}/media" : {
+      "get" : {
+        "operationId" : "getItemMedia",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlaybackMedia"
+                }
+              }
+            },
+            "description" : "The media"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-005: not in the item's channel"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-007: no such item, a YouTube item, or the upload is gone"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 60 calls in 60 s (budget 'playback-media', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "An uploaded item's short-lived audio and cover URLs and lyrics: its channel's audience and admins only (never broadcast)",
+        "tags" : [ "playback" ]
+      }
+    },
     "/api/reports" : {
       "post" : {
         "operationId" : "reportUser",
@@ -1599,6 +2072,557 @@
         } ],
         "summary" : "Apply for a studio (an admin approves or rejects it; there is no withdraw)",
         "tags" : [ "studio" ]
+      }
+    },
+    "/api/studios/{studioId}/playback" : {
+      "get" : {
+        "operationId" : "getStudioPlayback",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Playback"
+                }
+              }
+            },
+            "description" : "The state"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-005: not inside the studio"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-010: no such studio"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "The studio's playback state: for people inside, admins and the owner of an allocated studio",
+        "tags" : [ "playback" ]
+      }
+    },
+    "/api/studios/{studioId}/playback/delay" : {
+      "put" : {
+        "operationId" : "setStudioDelay",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DelayRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Set"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-009: outside 400-1500 ms in steps of 50; COM-400: malformed body"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-006: not the owner (or an admin for a public studio); COM-403: CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-010: no such studio"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 10 calls in 60 s (budget 'playback-delay', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Set the listener delay D (applies from the next item): the owner, or an admin for a public studio",
+        "tags" : [ "playback" ]
+      }
+    },
+    "/api/studios/{studioId}/playback/skip" : {
+      "post" : {
+        "operationId" : "skipPlaying",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SkipRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Skipped: the next item starts"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-400: malformed body"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-007: that item is no longer playing; PLY-010: no such studio"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'playback-modify', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Skip the playing item, which must still be itemId",
+        "tags" : [ "playback" ]
+      }
+    },
+    "/api/studios/{studioId}/queue" : {
+      "post" : {
+        "operationId" : "addToQueue",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QueueAddRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlaybackItem"
+                }
+              }
+            },
+            "description" : "The new item"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-001: not a YouTube video link; PLY-002: the video cannot be played; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs LRC lyrics; COM-400: malformed body"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-005: not inside the studio; COM-403: missing or wrong X-XSRF-TOKEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-013: no such upload of the caller; PLY-010: no such studio"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-004: the queue has 50 songs or the caller already has 5 waiting"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 10 calls in 60 s (budget 'playback-add', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-011: YouTube could not be reached"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Queue a YouTube link or one of the caller's uploads; it starts at once when nothing plays",
+        "tags" : [ "playback" ]
+      }
+    },
+    "/api/studios/{studioId}/queue/{itemId}" : {
+      "delete" : {
+        "operationId" : "removeFromQueue",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Removed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-007: no such item; PLY-010: no such studio"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'playback-modify', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Remove an item; removing the playing one skips it. Your own song even from outside",
+        "tags" : [ "playback" ]
+      }
+    },
+    "/api/studios/{studioId}/queue/{itemId}/position" : {
+      "put" : {
+        "operationId" : "moveInQueue",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PositionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Moved"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-400: malformed body"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-007: no such waiting item; PLY-010: no such studio"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'playback-modify', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Move a waiting item to an index of the waiting list (clamped); the playing item cannot move",
+        "tags" : [ "playback" ]
       }
     },
     "/api/uploads" : {
@@ -2347,6 +3371,18 @@
         },
         "required" : [ "blockedAt", "name", "tag", "userId" ]
       },
+      "DelayRequest" : {
+        "type" : "object",
+        "properties" : {
+          "delayMs" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "400-1500 ms in steps of 50 (PLY-009 otherwise)",
+            "example" : 500
+          }
+        },
+        "required" : [ "delayMs" ]
+      },
       "ErrorResponse" : {
         "type" : "object",
         "description" : "Every error body (ErrorResponse)",
@@ -2366,6 +3402,21 @@
           }
         },
         "required" : [ "code", "message", "timestamp" ]
+      },
+      "HallAddRequest" : {
+        "type" : "object",
+        "properties" : {
+          "source" : {
+            "type" : "string",
+            "description" : "UPLOAD (default); anything else is refused with PLY-012",
+            "enum" : [ "YOUTUBE", "UPLOAD" ]
+          },
+          "uploadId" : {
+            "type" : "string",
+            "description" : "One of the caller's own uploads"
+          }
+        },
+        "required" : [ "uploadId" ]
       },
       "MyStudio" : {
         "type" : "object",
@@ -2486,6 +3537,179 @@
         },
         "required" : [ "name" ]
       },
+      "NowPlaying" : {
+        "type" : "object",
+        "properties" : {
+          "delayMs" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "D fixed for this item at its start"
+          },
+          "item" : {
+            "$ref" : "#/components/schemas/PlaybackItem"
+          },
+          "startedAtServerMs" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Server epoch ms the item starts at"
+          }
+        },
+        "required" : [ "delayMs", "item", "startedAtServerMs" ]
+      },
+      "Playback" : {
+        "type" : "object",
+        "properties" : {
+          "channelId" : {
+            "type" : "string",
+            "description" : "studio:<studioId> or hall"
+          },
+          "listenerDelayMs" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "D setting, applies from the next item"
+          },
+          "nowPlaying" : {
+            "description" : "null when nothing plays",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/NowPlaying"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "upcoming" : {
+            "type" : "array",
+            "description" : "A queue's waiting items; the hall's whole playlist",
+            "items" : {
+              "$ref" : "#/components/schemas/PlaybackItem"
+            }
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Strictly increasing per channel, also across restarts"
+          }
+        },
+        "required" : [ "channelId", "listenerDelayMs", "nowPlaying", "upcoming", "version" ]
+      },
+      "PlaybackAddedBy" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "Their nickname name (no #tag) when they added it"
+          },
+          "userId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "userId" ]
+      },
+      "PlaybackItem" : {
+        "type" : "object",
+        "properties" : {
+          "addedBy" : {
+            "$ref" : "#/components/schemas/PlaybackAddedBy"
+          },
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasCover" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "description" : "Item id (UUID v7)"
+          },
+          "lyricsKind" : {
+            "type" : "string",
+            "enum" : [ "NONE", "TEXT", "LRC" ]
+          },
+          "perform" : {
+            "type" : "boolean"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "YOUTUBE", "UPLOAD" ]
+          },
+          "sourceRef" : {
+            "type" : "string",
+            "description" : "YouTube video id or upload id"
+          },
+          "thumbnailUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "YouTube only; null for an upload"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "addedBy", "durationMs", "hasCover", "id", "lyricsKind", "perform", "source", "sourceRef", "thumbnailUrl", "title" ]
+      },
+      "PlaybackMedia" : {
+        "type" : "object",
+        "properties" : {
+          "audioUrl" : {
+            "type" : "string"
+          },
+          "coverUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When the URLs stop working"
+          },
+          "lyrics" : {
+            "type" : [ "string", "null" ],
+            "description" : "Plain text or LRC"
+          },
+          "lyricsKind" : {
+            "type" : "string",
+            "enum" : [ "NONE", "TEXT", "LRC" ]
+          }
+        },
+        "required" : [ "audioUrl", "coverUrl", "expiresAt", "lyrics", "lyricsKind" ]
+      },
+      "PositionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "0 = next; past the end = last",
+            "example" : 0
+          }
+        },
+        "required" : [ "index" ]
+      },
+      "QueueAddRequest" : {
+        "type" : "object",
+        "properties" : {
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "YOUTUBE without a server API key: the length the adder's player measured, 1 s-20 min; ignored when the server knows it"
+          },
+          "perform" : {
+            "type" : "boolean",
+            "description" : "UPLOAD: an M6 perform song (needs LRC lyrics); default false"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "YOUTUBE", "UPLOAD" ]
+          },
+          "uploadId" : {
+            "type" : "string",
+            "description" : "UPLOAD: one of the caller's own uploads"
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "YOUTUBE: the video link (watch, youtu.be, shorts, music, embed)"
+          }
+        },
+        "required" : [ "source" ]
+      },
       "ReportContext" : {
         "type" : "object",
         "properties" : {
@@ -2563,6 +3787,15 @@
           }
         },
         "required" : [ "reason", "targetUserId" ]
+      },
+      "SkipRequest" : {
+        "type" : "object",
+        "properties" : {
+          "itemId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "itemId" ]
       },
       "StudioApplicationCreated" : {
         "type" : "object",

@@ -14,7 +14,5 @@ public record HallAddRequest(
         @Schema(description = "UPLOAD (default); anything else is refused with PLY-012") @Nullable
         ItemSource source,
 
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "One of the caller's own uploads")
-        @NotNull
-        @Nullable
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "One of the caller's own uploads") @NotNull
         String uploadId) {}

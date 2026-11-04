@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  */
 @Schema(name = "QueueAddRequest")
 public record QueueAddRequest(
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @NotNull @Nullable
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @NotNull
         ItemSource source,
 
         @Schema(description = "YOUTUBE: the video link (watch, youtu.be, shorts, music, embed)") @Nullable
