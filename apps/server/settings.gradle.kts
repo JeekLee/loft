@@ -20,5 +20,9 @@ include(
     "moderation:moderation-app",
     "moderation:moderation-infra",
     "moderation:moderation-api",
+    "voice:voice-domain",
+    "voice:voice-app",
+    "voice:voice-infra",
+    "voice:voice-api",
     "runnable:server",
 )

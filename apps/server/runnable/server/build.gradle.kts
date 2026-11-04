@@ -20,6 +20,10 @@ dependencies {
     implementation(project(":studio:studio-api"))
     // Blocks, reports and the admin report list (M3 V3); brings moderation-infra at runtime only.
     implementation(project(":moderation:moderation-api"))
+    // Voice (M3): POST /api/voice/token; brings voice-infra (LiveKit adapters) at runtime only.
+    implementation(project(":voice:voice-api"))
+    // The account-delete listener (api.realtime.VoiceAccountRemoval) calls voice's use case.
+    implementation(project(":voice:voice-app"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":protocol"))
 
@@ -43,6 +47,9 @@ dependencies {
     testImplementation(libs.spring.security.test)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
+    // VoiceLiveKitIT: a real LiveKit server (GenericContainer) and its RoomService through the SDK.
+    testImplementation(libs.testcontainers)
+    testImplementation(libs.livekit.server)
     // SessionWipeMigrationIT runs the real migrations step by step on a scratch database.
     testImplementation(libs.flyway.core)
 
