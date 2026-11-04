@@ -9,10 +9,89 @@
     "url" : "/"
   } ],
   "tags" : [ {
+    "description" : "People the logged-in user blocks",
+    "name" : "blocks"
+  }, {
+    "description" : "Service admin tools",
+    "name" : "admin"
+  }, {
     "description" : "The logged-in user's own account",
     "name" : "me"
+  }, {
+    "description" : "Reporting other users",
+    "name" : "reports"
   } ],
   "paths" : {
+    "/api/admin/reports" : {
+      "get" : {
+        "operationId" : "listReports",
+        "parameters" : [ {
+          "description" : "nextCursor of the previous page; omit for the newest",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Page size, 1-100 (default 20)",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminReportPage"
+                }
+              }
+            },
+            "description" : "One page"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-400: limit outside 1-100; MOD-007: cursor not from a previous page"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: not a service admin; IDN-004: onboarding not complete"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Reports, newest first (keyset pages)",
+        "tags" : [ "admin" ]
+      }
+    },
     "/api/logout" : {
       "post" : {
         "operationId" : "logout",
@@ -170,6 +249,26 @@
               }
             },
             "description" : "COM-409: concurrent change of the same account, try again"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 20 calls in 60 s (budget 'avatar', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
           }
         },
         "security" : [ {
@@ -178,6 +277,219 @@
         } ],
         "summary" : "Set (onboarding step 2) or change the avatar look",
         "tags" : [ "me" ]
+      }
+    },
+    "/api/me/blocks" : {
+      "get" : {
+        "operationId" : "listBlocks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/BlockedUser"
+                  }
+                }
+              }
+            },
+            "description" : "The block list"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "IDN-004: onboarding not complete"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "People I block, newest first (at most 200)",
+        "tags" : [ "blocks" ]
+      }
+    },
+    "/api/me/blocks/{userId}" : {
+      "delete" : {
+        "description" : "Unblocking someone not blocked (or an unknown id) changes nothing.",
+        "operationId" : "unblockUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Not blocked (any more)"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MOD-001: that is you; COM-400: userId is not a UUID"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding not complete"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 20 calls in 60 s (budget 'block', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Unblock a user (idempotent)",
+        "tags" : [ "blocks" ]
+      },
+      "put" : {
+        "description" : "Blocking someone already blocked changes nothing.",
+        "operationId" : "blockUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Blocked"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MOD-001: that is you; COM-400: userId is not a UUID"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding not complete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MOD-002: no such user (or the account was deleted)"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MOD-003: already blocking 200 people"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 20 calls in 60 s (budget 'block', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Block a user (idempotent)",
+        "tags" : [ "blocks" ]
       }
     },
     "/api/me/nickname" : {
@@ -244,6 +556,26 @@
               }
             },
             "description" : "IDN-003: all 10,000 tags of this name are taken; COM-409: concurrent change of the same account (or a repeated tag clash), try again"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 5 calls in 60 s (budget 'nickname', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
           }
         },
         "security" : [ {
@@ -252,6 +584,99 @@
         } ],
         "summary" : "Set (onboarding) or change the nickname",
         "tags" : [ "me" ]
+      }
+    },
+    "/api/reports" : {
+      "post" : {
+        "operationId" : "reportUser",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportFiled"
+                }
+              }
+            },
+            "description" : "Filed"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MOD-004: that is you; MOD-005: OTHER needs a detail; MOD-006: detail over 500 characters; COM-400: malformed body (no target, unknown reason, target not a UUID)"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding not complete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MOD-002: no such user (or the account was deleted)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 5 calls in 600 s (budget 'report', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Report a user",
+        "tags" : [ "reports" ]
       }
     },
     "/oauth2/authorization/google" : {
@@ -283,6 +708,59 @@
       }
     },
     "schemas" : {
+      "AdminReport" : {
+        "type" : "object",
+        "properties" : {
+          "context" : {
+            "$ref" : "#/components/schemas/ReportContext"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "detail" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "HARASSMENT", "SEXUAL", "SPAM", "OTHER" ]
+          },
+          "reporterId" : {
+            "type" : "string"
+          },
+          "reporterName" : {
+            "type" : [ "string", "null" ],
+            "description" : "Reporter's nickname now (name#tag); null once the account is deleted"
+          },
+          "targetId" : {
+            "type" : "string"
+          },
+          "targetName" : {
+            "type" : [ "string", "null" ],
+            "description" : "Target's nickname now (name#tag); null once the account is deleted"
+          }
+        },
+        "required" : [ "context", "createdAt", "detail", "id", "reason", "reporterId", "reporterName", "targetId", "targetName" ]
+      },
+      "AdminReportPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminReport"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ],
+            "description" : "Pass as ?cursor= for the next page; null on the last page"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
       "AvatarRequest" : {
         "type" : "object",
         "properties" : {
@@ -314,6 +792,31 @@
         },
         "required" : [ "accessory", "hairColor", "hairStyle", "outfit", "skin" ]
       },
+      "BlockedUser" : {
+        "type" : "object",
+        "properties" : {
+          "blockedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When the block began"
+          },
+          "name" : {
+            "type" : [ "string", "null" ],
+            "description" : "Nickname name now; null once the account is deleted",
+            "example" : "밥"
+          },
+          "tag" : {
+            "type" : [ "string", "null" ],
+            "description" : "4-digit tag now; null once the account is deleted",
+            "example" : "0427"
+          },
+          "userId" : {
+            "type" : "string",
+            "description" : "The blocked user's id (UUID string)"
+          }
+        },
+        "required" : [ "blockedAt", "name", "tag", "userId" ]
+      },
       "ErrorResponse" : {
         "type" : "object",
         "description" : "Every error body (ErrorResponse)",
@@ -344,6 +847,84 @@
           }
         },
         "required" : [ "name" ]
+      },
+      "ReportContext" : {
+        "type" : "object",
+        "properties" : {
+          "capturedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "floorId" : {
+            "type" : [ "string", "null" ],
+            "description" : "Floor both were on, when known"
+          },
+          "reporterPosition" : {
+            "description" : "Reporter's position then; null when unknown",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ReportContextPosition"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "targetNickname" : {
+            "type" : [ "string", "null" ],
+            "description" : "The target's nickname then (name#tag); null if they had none",
+            "example" : "밥#0427"
+          },
+          "targetPosition" : {
+            "description" : "Target's position then; null when unknown",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ReportContextPosition"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "capturedAt", "floorId", "reporterPosition", "targetNickname", "targetPosition" ]
+      },
+      "ReportContextPosition" : {
+        "type" : "object",
+        "properties" : {
+          "x" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "y" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "x", "y" ]
+      },
+      "ReportFiled" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "The new report's id (UUID v7 string)"
+          }
+        },
+        "required" : [ "id" ]
+      },
+      "ReportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "detail" : {
+            "type" : [ "string", "null" ],
+            "description" : "What happened, at most 500 characters; trimmed, blank = none. Required for OTHER."
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "HARASSMENT (괴롭힘·욕설), SEXUAL (성적인 내용), SPAM (스팸·광고), OTHER (기타: detail required)",
+            "enum" : [ "HARASSMENT", "SEXUAL", "SPAM", "OTHER" ]
+          },
+          "targetUserId" : {
+            "type" : "string",
+            "description" : "The reported user's id (UUID string)"
+          }
+        },
+        "required" : [ "reason", "targetUserId" ]
       },
       "Viewer" : {
         "type" : "object",

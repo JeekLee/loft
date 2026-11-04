@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reports, newest first (keyset pages) */
+        get: operations["listReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/logout": {
         parameters: {
             query?: never;
@@ -62,6 +79,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People I block, newest first (at most 200) */
+        get: operations["listBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/blocks/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Block a user (idempotent)
+         * @description Blocking someone already blocked changes nothing.
+         */
+        put: operations["blockUser"];
+        post?: never;
+        /**
+         * Unblock a user (idempotent)
+         * @description Unblocking someone not blocked (or an unknown id) changes nothing.
+         */
+        delete: operations["unblockUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/nickname": {
         parameters: {
             query?: never;
@@ -76,6 +134,23 @@ export interface paths {
          */
         put: operations["setNickname"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a user */
+        post: operations["reportUser"];
         delete?: never;
         options?: never;
         head?: never;
@@ -106,6 +181,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminReport: {
+            context: components["schemas"]["ReportContext"];
+            /** Format: date-time */
+            createdAt: string;
+            detail: string | null;
+            id: string;
+            /** @enum {string} */
+            reason: "HARASSMENT" | "SEXUAL" | "SPAM" | "OTHER";
+            reporterId: string;
+            /** @description Reporter's nickname now (name#tag); null once the account is deleted */
+            reporterName: string | null;
+            targetId: string;
+            /** @description Target's nickname now (name#tag); null once the account is deleted */
+            targetName: string | null;
+        };
+        AdminReportPage: {
+            items: components["schemas"]["AdminReport"][];
+            /** @description Pass as ?cursor= for the next page; null on the last page */
+            nextCursor: string | null;
+        };
         AvatarRequest: {
             /**
              * @description Manifest axis accessory
@@ -133,6 +228,25 @@ export interface components {
              */
             skin: string;
         };
+        BlockedUser: {
+            /**
+             * Format: date-time
+             * @description When the block began
+             */
+            blockedAt: string;
+            /**
+             * @description Nickname name now; null once the account is deleted
+             * @example 밥
+             */
+            name: string | null;
+            /**
+             * @description 4-digit tag now; null once the account is deleted
+             * @example 0427
+             */
+            tag: string | null;
+            /** @description The blocked user's id (UUID string) */
+            userId: string;
+        };
         /** @description Every error body (ErrorResponse) */
         ErrorResponse: {
             /**
@@ -151,6 +265,42 @@ export interface components {
              * @example 루나
              */
             name: string;
+        };
+        ReportContext: {
+            /** Format: date-time */
+            capturedAt: string;
+            /** @description Floor both were on, when known */
+            floorId: string | null;
+            /** @description Reporter's position then; null when unknown */
+            reporterPosition: components["schemas"]["ReportContextPosition"] | null;
+            /**
+             * @description The target's nickname then (name#tag); null if they had none
+             * @example 밥#0427
+             */
+            targetNickname: string | null;
+            /** @description Target's position then; null when unknown */
+            targetPosition: components["schemas"]["ReportContextPosition"] | null;
+        };
+        ReportContextPosition: {
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+        };
+        ReportFiled: {
+            /** @description The new report's id (UUID v7 string) */
+            id: string;
+        };
+        ReportRequest: {
+            /** @description What happened, at most 500 characters; trimmed, blank = none. Required for OTHER. */
+            detail?: string | null;
+            /**
+             * @description HARASSMENT (괴롭힘·욕설), SEXUAL (성적인 내용), SPAM (스팸·광고), OTHER (기타: detail required)
+             * @enum {string}
+             */
+            reason: "HARASSMENT" | "SEXUAL" | "SPAM" | "OTHER";
+            /** @description The reported user's id (UUID string) */
+            targetUserId: string;
         };
         Viewer: {
             /** @description null until the avatar step of onboarding */
@@ -217,6 +367,58 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listReports: {
+        parameters: {
+            query?: {
+                /** @description nextCursor of the previous page; omit for the newest */
+                cursor?: string;
+                /** @description Page size, 1-100 (default 20) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportPage"];
+                };
+            };
+            /** @description COM-400: limit outside 1-100; MOD-007: cursor not from a previous page */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: not a service admin; IDN-004: onboarding not complete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     logout: {
         parameters: {
             query?: never;
@@ -367,6 +569,189 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description COM-429: more than 20 calls in 60 s (budget 'avatar', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The block list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedUser"][];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-004: onboarding not complete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    blockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blocked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description MOD-001: that is you; COM-400: userId is not a UUID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding not complete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MOD-002: no such user (or the account was deleted) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MOD-003: already blocking 200 people */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 20 calls in 60 s (budget 'block', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unblockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not blocked (any more) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description MOD-001: that is you; COM-400: userId is not a UUID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding not complete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 20 calls in 60 s (budget 'block', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     setNickname: {
@@ -421,6 +806,88 @@ export interface operations {
             /** @description IDN-003: all 10,000 tags of this name are taken; COM-409: concurrent change of the same account (or a repeated tag clash), try again */
             409: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 5 calls in 60 s (budget 'nickname', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reportUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Filed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportFiled"];
+                };
+            };
+            /** @description MOD-004: that is you; MOD-005: OTHER needs a detail; MOD-006: detail over 500 characters; COM-400: malformed body (no target, unknown reason, target not a UUID) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: missing or wrong X-XSRF-TOKEN; IDN-004: onboarding not complete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MOD-002: no such user (or the account was deleted) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 5 calls in 600 s (budget 'report', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
                     [name: string]: unknown;
                 };
                 content: {

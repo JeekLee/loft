@@ -4,11 +4,13 @@ import com.jeeklee.loft.moderation.api.response.BlockedUserResponse;
 import com.jeeklee.loft.moderation.application.service.BlockService;
 import java.security.Principal;
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /** {@code /api/me/blocks}: list, add, remove. */
 @RestController
+@ConditionalOnProperty(name = ModerationFeature.PROPERTY, havingValue = "true")
 public class BlockController implements BlockApi {
 
     private final BlockService blocks;

@@ -79,6 +79,10 @@ springdoc:
   writer-with-order-by-keys: true
 
 loft:
+  features:
+    # M3 voice and safety (ruling R17): off in production until the milestone ships. Gates /api/me/blocks/**,
+    # /api/reports and /api/admin/reports (404 while off). dev and e2e turn it on. HTTP rate limits are not gated.
+    voice: ${LOFT_FEATURES_VOICE:false}
   realtime:
     # Cross-origin WebSocket handshakes to accept (comma-separated). Same-origin is always allowed.
     # Empty by default: any launch without LOFT_WS_ALLOWED_ORIGINS accepts same-origin only. The Vite
