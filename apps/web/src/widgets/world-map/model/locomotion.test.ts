@@ -2,9 +2,11 @@ import { Facing } from "@loft/protocol";
 import { describe, expect, it } from "vitest";
 
 import { facingFor, SPEED_PX_PER_S, stepAlongPath, stepWithKeys } from "./locomotion";
-import { createWalkModel } from "./walk";
+import { createWalkModel, type WalkModel } from "./walk";
 
-const open = createWalkModel({ tile: 32, columns: 6, rows: 6, widthPx: 192, heightPx: 192, collision: [] });
+const openWalk = createWalkModel({ tile: 32, columns: 6, rows: 6, widthPx: 192, heightPx: 192, collision: [] });
+const check = (w: WalkModel) => (a: { x: number; y: number }, b: { x: number; y: number }) => w.canMove(a, b);
+const open = check(openWalk);
 const start = { x: 48, y: 48, facing: Facing.DOWN, moving: false };
 
 describe("keyboard movement", () => {
@@ -32,10 +34,10 @@ describe("keyboard movement", () => {
       collision: [{ x: 64, y: 0, width: 32, height: 192 }],
     });
     const atWall = { x: 60, y: 48, facing: Facing.DOWN, moving: false };
-    const slid = stepWithKeys(wall, atWall, { dx: 1, dy: 1 }, 100);
+    const slid = stepWithKeys(check(wall), atWall, { dx: 1, dy: 1 }, 100);
     expect(slid.x).toBe(60);
     expect(slid.y).toBeGreaterThan(48);
-    const stuck = stepWithKeys(wall, atWall, { dx: 1, dy: 0 }, 100);
+    const stuck = stepWithKeys(check(wall), atWall, { dx: 1, dy: 0 }, 100);
     expect(stuck).toEqual({ x: 60, y: 48, facing: Facing.RIGHT, moving: false });
   });
 
@@ -72,7 +74,7 @@ describe("path following", () => {
       heightPx: 192,
       collision: [{ x: 64, y: 0, width: 32, height: 192 }],
     });
-    const { state, rest } = stepAlongPath(wall, start, [{ x: 112, y: 48 }], 100);
+    const { state, rest } = stepAlongPath(check(wall), start, [{ x: 112, y: 48 }], 100);
     expect(rest).toEqual([]);
     expect(state.moving).toBe(false);
     expect(state.x).toBe(48);

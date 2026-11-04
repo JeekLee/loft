@@ -38,10 +38,22 @@ describe("findPath (A* on the walk grid)", () => {
   });
 
   it("can start on a blocked cell (seated on furniture) and steps off to a walkable neighbour", () => {
-    const walk = grid([{ x: 64, y: 64, width: 32, height: 32 }]);
-    const path = findPath(walk, { cx: 2, cy: 2 }, [{ cx: 2, cy: 4 }])!;
+    const seat = { x: 80, y: 70 };
+    const walk = createWalkModel({
+      tile: 32,
+      columns: 5,
+      rows: 5,
+      widthPx: 160,
+      heightPx: 160,
+      collision: [{ x: 64, y: 64, width: 32, height: 32 }],
+      seats: [seat],
+    });
+    const path = findPath(walk, { cx: 2, cy: 2 }, [{ cx: 2, cy: 4 }], seat)!;
     expect(cells(path)?.[0]).toBe("2,2");
     expect(path.slice(1).every((c) => !walk.isBlocked(c.cx, c.cy))).toBe(true);
+    expect(walk.canMove(seat, walk.centreOf(path[1]!.cx, path[1]!.cy))).toBe(true);
+    // Without the seat point nobody can start inside the rect.
+    expect(findPath(walk, { cx: 2, cy: 2 }, [{ cx: 2, cy: 4 }])).toBeNull();
   });
 
   it("picks the closest of several goals", () => {

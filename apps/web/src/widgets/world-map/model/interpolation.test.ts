@@ -41,3 +41,17 @@ describe("remote interpolation", () => {
     expect(i.sample("u", 9999)).toBeNull();
   });
 });
+
+describe("remote interpolation after idling (M2)", () => {
+  it("starts walking from where the person stood, not one batch ahead", () => {
+    const i = createInterpolator();
+    i.push("u", 1000, at(0, 0, false));
+    // Idle for 5 s, then the first walking sample arrives.
+    i.push("u", 6000, at(10));
+    // 100 ms later we show t = 6000: still the standing position, then it eases toward the new one.
+    expect(i.sample("u", 6100)?.x).toBeCloseTo(10);
+    expect(i.sample("u", 6100 - 25)?.x).toBeCloseTo(5);
+    expect(i.sample("u", 6100 - 50)?.x).toBeCloseTo(0);
+    expect(i.sample("u", 5500)?.x).toBeCloseTo(0);
+  });
+});
