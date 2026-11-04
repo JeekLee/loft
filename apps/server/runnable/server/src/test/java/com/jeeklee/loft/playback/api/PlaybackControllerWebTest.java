@@ -297,15 +297,15 @@ class PlaybackControllerWebTest {
             UploadId plain = upload(luna, LyricsKind.TEXT);
             UploadId sols = upload(sol, LyricsKind.NONE);
             expectError(addUpload(luna, plain, true), 400, "PLY-008");
-            expectError(addUpload(luna, sols, false), 404, "PLY-007");
-            expectError(addUpload(luna, UploadId.of(UUID.randomUUID()), false), 404, "PLY-007");
+            expectError(addUpload(luna, sols, false), 404, "PLY-013");
+            expectError(addUpload(luna, UploadId.of(UUID.randomUUID()), false), 404, "PLY-013");
             expectError(
                     send(
                             post("/api/studios/public-1/queue"),
                             luna,
                             "{\"source\":\"UPLOAD\",\"uploadId\":\"not-a-uuid\"}"),
                     404,
-                    "PLY-007");
+                    "PLY-013");
         }
 
         @Test
@@ -527,7 +527,9 @@ class PlaybackControllerWebTest {
             expectError(
                     send(post("/api/admin/hall-playlist"), boss, "{\"uploadId\":\"" + UUID.randomUUID() + "\"}"),
                     404,
-                    "PLY-007");
+                    "PLY-013");
+            // a malformed upload id names no upload either
+            expectError(send(post("/api/admin/hall-playlist"), boss, "{\"uploadId\":\"not-a-uuid\"}"), 404, "PLY-013");
         }
     }
 
