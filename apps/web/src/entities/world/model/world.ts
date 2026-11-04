@@ -104,6 +104,8 @@ export type WorldState = {
    * `barrier` = `lastSent` when the last correction was applied. Inputs <= barrier are never replayed.
    */
   input: { lastSent: number; barrier: number };
+  /** Number of Snapshots applied (FloorChanged included): the map re-reads its own position when it changes. */
+  snapshots: number;
 };
 
 export type WorldMove = { x: number; y: number; facing: Facing; moving: boolean };
@@ -171,6 +173,7 @@ const initialState = (): WorldState => ({
   elevator: { open: false, floors: null, riding: null },
   notice: null,
   input: { lastSent: 0, barrier: 0 },
+  snapshots: 0,
 });
 
 const defaultSchedule = (fn: () => void, ms: number) => {
@@ -280,6 +283,7 @@ export function createWorld(options: WorldOptions): World {
       bubbles: keep(previous.bubbles),
       emotes: keep(previous.emotes),
       elevator: floorChanged ? { open: false, floors: null, riding: null } : previous.elevator,
+      snapshots: previous.snapshots + 1,
     });
     recordClientEvent(floorChanged ? "world_floor_changed" : "world_snapshot", {
       floorId: snapshot.floor.floorId,

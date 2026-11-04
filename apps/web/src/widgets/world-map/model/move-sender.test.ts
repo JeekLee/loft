@@ -67,3 +67,17 @@ describe("move sender", () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+describe("move sender settled", () => {
+  it("is settled once the stop was sent, not before", () => {
+    const { sender, advance } = setup();
+    sender.update(walking(10));
+    advance(16);
+    const stopped = { ...walking(12), moving: false };
+    sender.update(stopped);
+    expect(sender.settled(stopped)).toBe(false);
+    advance(50);
+    sender.update(stopped);
+    expect(sender.settled(stopped)).toBe(true);
+  });
+});

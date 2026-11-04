@@ -10,6 +10,8 @@ export type MoveSender = {
   update(state: SelfState): void;
   /** The authoritative position was applied (correction, snapshot, seat): nothing to report for it. */
   reset(state: SelfState): void;
+  /** True when the server already has this (stopped) state: nothing left to send. */
+  settled(state: SelfState): boolean;
 };
 
 /**
@@ -46,6 +48,9 @@ export function createMoveSender(options: {
         last = move;
         lastAt = now();
       }
+    },
+    settled(state) {
+      return last !== null && same(last, quantise(state));
     },
     reset(state) {
       last = quantise({ ...state, moving: false });
