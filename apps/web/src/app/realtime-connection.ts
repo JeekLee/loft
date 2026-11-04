@@ -18,7 +18,7 @@ const createDefaultClient: CreateRealtimeClient = () =>
  * logged in and onboarded, and stops when the viewer becomes `null` (logout, delete, any 401).
  * When the server rejects the socket (close 4401 after logout/delete, or a failed handshake) the
  * viewer is re-fetched: a 401 there turns it into `null`, which stops the socket and sends the
- * route guard to `/login`; after a 4401 with a still-onboarded viewer the socket connects again.
+ * route guard to `/login`; after a 4401 with a still-onboarded viewer the socket resumes (with backoff).
  * Every failed handshake re-checks (at most once per backoff step, capped at 30 s), so a session
  * that expires during an outage still ends at `/login`. `createClient: null` turns the socket off (tests).
  */
@@ -37,7 +37,8 @@ export function useRealtimeConnection(createClient: CreateRealtimeClient | null 
         // A 4401 stops the client. If the session turns out to be fine (e.g. the socket was tied to a rotated
         // session id), connect again; a gone session makes the viewer null and this effect tears down instead.
         if (!stopped && reason === "unauthenticated" && isOnboarded(queryClient.getQueryData<Viewer | null>(viewerQueryKey))) {
-          client.connect();
+          // Through the normal backoff, so a server that keeps answering 4401 is not hammered (review U5 N1).
+          client.resume();
         }
       });
     });

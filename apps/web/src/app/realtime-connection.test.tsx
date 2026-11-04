@@ -27,6 +27,7 @@ function fakeClient() {
     onMessage: vi.fn(() => () => {}),
     onStatus: vi.fn(() => () => {}),
     onClockOffset: vi.fn(() => () => {}),
+    resume: vi.fn(),
     onRejected: vi.fn((handler: (reason: SocketRejection) => void) => {
       rejected.add(handler);
       return () => rejected.delete(handler);
@@ -113,14 +114,15 @@ describe("useRealtimeConnection", () => {
     },
   );
 
-  it("reconnects after a 4401 when the re-check finds the viewer still onboarded (review U5 M3)", async () => {
+  it("resumes (with backoff) after a 4401 when the re-check finds the viewer still onboarded (review U5 M3, N1)", async () => {
     const { queryClient, socket } = setup(mockViewers.onboarded());
     await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
     await settled(queryClient);
 
     act(() => socket.reject("unauthenticated"));
 
-    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(socket.resume).toHaveBeenCalledTimes(1));
+    expect(socket.connect).toHaveBeenCalledTimes(1);
     expect(socket.disconnect).not.toHaveBeenCalled();
   });
 
@@ -134,5 +136,6 @@ describe("useRealtimeConnection", () => {
 
     await waitFor(() => expect(socket.disconnect).toHaveBeenCalledTimes(1));
     expect(socket.connect).toHaveBeenCalledTimes(1);
+    expect(socket.resume).not.toHaveBeenCalled();
   });
 });

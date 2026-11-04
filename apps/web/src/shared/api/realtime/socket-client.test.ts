@@ -274,6 +274,34 @@ describe("createSocketClient", () => {
     expect(FakeWebSocket.instances).toHaveLength(2);
   });
 
+  it("resume() after a 4401 goes through the backoff and keeps growing it (review U5 N1)", () => {
+    const { client } = setup(() => 1);
+    client.connect();
+
+    // two rounds of: open, 4401 before any Pong, resume → waits the attempt-0 then the attempt-1 delay
+    for (let attempt = 0; attempt < 2; attempt++) {
+      latest().open();
+      latest().serverClose(UNAUTHENTICATED_CLOSE_CODE);
+      const before = FakeWebSocket.instances.length;
+      client.resume();
+      vi.advanceTimersByTime(nextReconnectDelay(attempt, () => 1) - 1);
+      expect(FakeWebSocket.instances).toHaveLength(before);
+      vi.advanceTimersByTime(1);
+      expect(FakeWebSocket.instances).toHaveLength(before + 1);
+    }
+  });
+
+  it("resume() does nothing while the client is connected or reconnecting", () => {
+    const { client } = setup(() => 0);
+    client.connect();
+    latest().open();
+
+    client.resume();
+    vi.advanceTimersByTime(60_000);
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
   it("reports a handshake failure (closed before open) and keeps backing off", () => {
     const { client } = setup(() => 0);
     const rejections: SocketRejection[] = [];
