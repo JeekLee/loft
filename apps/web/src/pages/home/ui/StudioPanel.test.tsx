@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StudioKind } from "@loft/protocol";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -25,7 +26,7 @@ function setup() {
   world.connected(() => {});
   world.receive(
     m.studioEntered({
-      studio: { studioId: "public-1", name: "공개 작업실 1", floorId: "1", slot: 1 },
+      studio: { studioId: "public-1", name: "공개 작업실 1", floorId: "1", slot: 1, kind: StudioKind.PUBLIC },
       seq: 1,
       selfUserId: me.id,
       presences: [

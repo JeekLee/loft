@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StudioKind } from "@loft/protocol";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
@@ -98,7 +99,7 @@ function setup({
   world.connected(() => {});
   world.receive(
     m.studioEntered({
-      studio: { studioId: "public-1", name: "공개 작업실 1", floorId: "1", slot: 1, ownerUserId },
+      studio: { studioId: "public-1", name: "공개 작업실 1", floorId: "1", slot: 1, ownerUserId, kind: ownerUserId === "" ? StudioKind.PUBLIC : StudioKind.ALLOCATED },
       seq: 1,
       selfUserId: viewer.id,
       presences: [{ userId: viewer.id, displayName: "루나", tag: "1234" }],
