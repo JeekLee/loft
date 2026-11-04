@@ -19,7 +19,7 @@ beforeEach(() => {
   t = 10_000;
 });
 
-function setup(self = { x: 112, y: 144 }, map = hall) {
+function setup(self = { x: 144, y: 144 }, map = hall) {
   const sent: ClientMessage[] = [];
   const world = createWorld({ now: () => t, schedule: () => () => {} });
   world.connected((message) => sent.push(message));
@@ -29,7 +29,7 @@ function setup(self = { x: 112, y: 144 }, map = hall) {
       selfUserId: "me",
       presences: [
         { userId: "me", ...self },
-        { userId: "sol", x: 240, y: 176 },
+        { userId: "sol", x: 272, y: 176 },
       ],
     }),
   );
@@ -49,9 +49,9 @@ function setup(self = { x: 112, y: 144 }, map = hall) {
 describe("map controller: self prediction", () => {
   it("starts at the snapshot position and walks with the keys, sending numbered Moves", () => {
     const { controller, frames, moves } = setup();
-    expect(controller.selfView()).toMatchObject({ x: 112, y: 144, moving: false });
+    expect(controller.selfView()).toMatchObject({ x: 144, y: 144, moving: false });
     frames(20, { dx: 1, dy: 0 });
-    expect(controller.selfView().x).toBeGreaterThan(112 + 30);
+    expect(controller.selfView().x).toBeGreaterThan(144 + 30);
     expect(moves().length).toBeGreaterThan(3);
     expect(moves().map((mv) => mv.inputSeq)).toEqual(moves().map((_, i) => i + 1));
     frames(10);
@@ -62,13 +62,13 @@ describe("map controller: self prediction", () => {
     const { world, controller, frames, moves } = setup();
     frames(10, { dx: 1, dy: 0 });
     const lastSent = moves().at(-1)!.inputSeq;
-    world.receive(m.correction(100, 140, lastSent, Facing.LEFT));
-    expect(controller.selfView()).toMatchObject({ x: 100, y: 140, facing: Facing.LEFT });
+    world.receive(m.correction(132, 140, lastSent, Facing.LEFT));
+    expect(controller.selfView()).toMatchObject({ x: 132, y: 140, facing: Facing.LEFT });
 
     // A late correction of an input sent before the barrier changes nothing.
-    world.receive(m.correction(50, 50, lastSent - 1));
+    world.receive(m.correction(82, 50, lastSent - 1));
     controller.frame(16, { dx: 0, dy: 0 });
-    expect(controller.selfView()).toMatchObject({ x: 100, y: 140 });
+    expect(controller.selfView()).toMatchObject({ x: 132, y: 140 });
 
     frames(10, { dx: 0, dy: 1 });
     expect(controller.selfView().y).toBeGreaterThan(140);
@@ -79,28 +79,28 @@ describe("map controller: self prediction", () => {
     const { world, controller, frames } = setup();
     frames(10, { dx: 1, dy: 0 });
     const x = controller.selfView().x;
-    world.receive(m.positions(b(2), [{ userId: "me", x: 112, y: 144, facing: Facing.RIGHT, moving: true }]));
+    world.receive(m.positions(b(2), [{ userId: "me", x: 144, y: 144, facing: Facing.RIGHT, moving: true }]));
     expect(controller.selfView().x).toBe(x);
   });
 
   it("re-reads the position after a fresh snapshot (resync or floor change)", () => {
     const { world, controller } = setup();
-    world.receive(m.snapshot({ seq: 9, selfUserId: "me", presences: [{ userId: "me", x: 48, y: 112 }] }));
-    expect(controller.selfView()).toMatchObject({ x: 48, y: 112 });
+    world.receive(m.snapshot({ seq: 9, selfUserId: "me", presences: [{ userId: "me", x: 80, y: 112 }] }));
+    expect(controller.selfView()).toMatchObject({ x: 80, y: 112 });
   });
 });
 
 describe("map controller: click/tap to move", () => {
   it("walks a path to the clicked cell and stops there", () => {
     const { controller, frames } = setup();
-    controller.clickAt({ x: 20, y: 140 });
+    controller.clickAt({ x: 52, y: 140 });
     frames(120);
-    expect(controller.selfView()).toMatchObject({ x: 16, y: 144, moving: false });
+    expect(controller.selfView()).toMatchObject({ x: 48, y: 144, moving: false });
   });
 
   it("keys cancel the path", () => {
     const { controller, frames } = setup();
-    controller.clickAt({ x: 20, y: 140 });
+    controller.clickAt({ x: 52, y: 140 });
     frames(5);
     frames(5, { dx: 0, dy: -1 });
     frames(1);
@@ -108,31 +108,31 @@ describe("map controller: click/tap to move", () => {
     frames(60);
     // The path is gone: once the keys are released the avatar stays where the keys left it.
     expect(controller.selfView()).toMatchObject({ x: afterKeys.x, y: afterKeys.y, moving: false });
-    expect(afterKeys.x).toBeGreaterThan(16);
+    expect(afterKeys.x).toBeGreaterThan(48);
   });
 });
 
 describe("map controller: interactions", () => {
   it("sits with E near a free seat, renders at the seat point, and E stands up", () => {
-    const { world, controller, cases } = setup({ x: 272, y: 165 });
+    const { world, controller, cases } = setup({ x: 304, y: 165 });
     expect(controller.hint()).toEqual({ kind: "seat", seatId: "53" });
     controller.interact();
     expect(cases().at(-1)).toBe("sit");
     world.receive(m.sit(b(2), "me", "53"));
-    expect(controller.selfView()).toMatchObject({ x: 272, y: 137, seatId: "53", facing: Facing.UP });
+    expect(controller.selfView()).toMatchObject({ x: 304, y: 137, seatId: "53", facing: Facing.UP });
     expect(controller.hint()).toEqual({ kind: "stand" });
     controller.interact();
     expect(cases().at(-1)).toBe("stand");
   });
 
   it("does not offer a seat someone else sits on", () => {
-    const { world, controller } = setup({ x: 272, y: 165 });
+    const { world, controller } = setup({ x: 304, y: 165 });
     world.receive(m.sit(b(2), "sol", "53"));
     expect(controller.hint()).not.toEqual({ kind: "seat", seatId: "53" });
   });
 
   it("moving off a seat stands up locally (the server stands up on the Move)", () => {
-    const { world, controller, frames, moves } = setup({ x: 272, y: 165 });
+    const { world, controller, frames, moves } = setup({ x: 304, y: 165 });
     controller.interact();
     world.receive(m.sit(b(2), "me", "53"));
     frames(3, { dx: 0, dy: 1 });
@@ -146,12 +146,12 @@ describe("map controller: interactions", () => {
     expect(first).toMatchObject({ moving: true });
     expect(walk.insideCollision(first)).toBe(false);
     // The first Move is a valid stand-up move from the seat point; every later chord passes too.
-    const sentPoints = [{ x: 272, y: 137 }, ...moves()];
+    const sentPoints = [{ x: 304, y: 137 }, ...moves()];
     for (let i = 1; i < sentPoints.length; i++) expect(walk.canMove(sentPoints[i - 1]!, sentPoints[i]!)).toBe(true);
   });
 
   it("E right after stopping sits only after the final stop Move (M1)", () => {
-    const { controller, frames, sent, cases } = setup({ x: 272, y: 176 });
+    const { controller, frames, sent, cases } = setup({ x: 304, y: 176 });
     frames(2, { dx: 0, dy: -1 });
     controller.frame(16, { dx: 0, dy: 0 });
     controller.interact();
@@ -165,12 +165,12 @@ describe("map controller: interactions", () => {
   });
 
   it("opens the elevator at the elevator, and a studio door says not yet", () => {
-    const { world, controller, notices } = setup({ x: 32, y: 112 });
+    const { world, controller, notices } = setup({ x: 64, y: 112 });
     controller.interact();
     expect(world.store.getState().elevator.open).toBe(true);
     world.closeElevator();
 
-    controller.clickAt({ x: 80, y: 80 });
+    controller.clickAt({ x: 112, y: 80 });
     t += 16;
     controller.frame(16, { dx: 0, dy: 0 });
     for (let i = 0; i < 100; i++) {
@@ -181,17 +181,17 @@ describe("map controller: interactions", () => {
   });
 
   it("walking over door cells opens nothing (user decision: no walk-on triggers); E there does", () => {
-    // Floor 2, row 3: the corridor in front of the studio doors (cells 3, 6, 9, 12); a wall at cell 2.
-    const { world, controller, frames, notices } = setup({ x: 144, y: 112 }, floor2);
+    // Floor 2, row 3: the corridor in front of the studio doors (cells 4, 7, 10, 13); a wall at cell 3.
+    const { world, controller, frames, notices } = setup({ x: 176, y: 112 }, floor2);
     frames(120, { dx: 1, dy: 0 }); // east over studio:2, studio:3, studio:4
     frames(240, { dx: -1, dy: 0 }); // back west over every door to the wall, standing on studio:1
     expect(notices).toEqual([]);
-    expect(Math.floor(controller.selfView().x / 32)).toBe(3);
+    expect(Math.floor(controller.selfView().x / 32)).toBe(4);
     controller.interact();
     expect(notices).toEqual(["studio:1"]);
 
-    // The elevator door (cells 0–1 of row 3), walked onto from the row below: no dialog until E.
-    const lift = setup({ x: 16, y: 144 }, floor2);
+    // The elevator door (cells 1–2 of row 3), walked onto from the row below: no dialog until E.
+    const lift = setup({ x: 48, y: 144 }, floor2);
     lift.frames(60, { dx: 0, dy: -1 });
     expect(Math.floor(lift.controller.selfView().y / 32)).toBe(3);
     expect(lift.world.store.getState().elevator.open).toBe(false);
@@ -201,27 +201,27 @@ describe("map controller: interactions", () => {
   });
 
   it("a click path that crosses door cells neither stops nor says 'not yet'; a click on the elevator opens it on arrival", () => {
-    const { world, controller, frames, notices } = setup({ x: 464, y: 112 }, floor2);
-    controller.clickAt({ x: 144, y: 112 }); // west along the corridor, over studio:4, studio:3, studio:2
+    const { world, controller, frames, notices } = setup({ x: 496, y: 112 }, floor2);
+    controller.clickAt({ x: 176, y: 112 }); // west along the corridor, over studio:4, studio:3, studio:2
     frames(300);
-    expect(controller.selfView()).toMatchObject({ x: 144, y: 112 });
+    expect(controller.selfView()).toMatchObject({ x: 176, y: 112 });
     expect(notices).toEqual([]);
 
-    controller.clickAt({ x: 32, y: 112 }); // the elevator door
+    controller.clickAt({ x: 64, y: 112 }); // the elevator door
     frames(200);
     expect(world.store.getState().elevator.open).toBe(true);
     expect(notices).toEqual([]);
   });
 
   it("prompts at a door or the elevator in reach and hides the prompt out of reach", () => {
-    const { controller, frames } = setup({ x: 208, y: 112 }, floor2);
+    const { controller, frames } = setup({ x: 240, y: 112 }, floor2);
     // On studio:2's door cell: the prompt sits at the top centre of that door.
     const door = floor2.doors.find((d) => d.target === "studio:2")!;
     expect(controller.prompt()).toEqual({ x: door.rect.x + door.rect.width / 2, y: door.rect.y });
     frames(30, { dx: 0, dy: 1 }); // a step down the corridor: out of reach
     expect(controller.prompt()).toBeNull();
 
-    const atLift = setup({ x: 32, y: 112 }, floor2).controller;
+    const atLift = setup({ x: 64, y: 112 }, floor2).controller;
     const lift = floor2.doors.find((d) => d.target === "elevator")!;
     expect(atLift.prompt()).toEqual({ x: lift.rect.x + lift.rect.width / 2, y: lift.rect.y });
 
@@ -234,11 +234,11 @@ describe("map controller: interactions", () => {
 
   it("a click on a far seat walks there and sits on arrival; every Move chord passes the server check", () => {
     const { controller, frames, cases, moves } = setup();
-    controller.clickAt({ x: 340, y: 150 });
+    controller.clickAt({ x: 372, y: 150 });
     frames(200);
     expect(cases().at(-1)).toBe("sit");
     const walk = createWalkModel(hall);
-    const points = [{ x: 112, y: 144 }, ...moves()];
+    const points = [{ x: 144, y: 144 }, ...moves()];
     for (let i = 1; i < points.length; i++) expect(walk.canMove(points[i - 1]!, points[i]!), JSON.stringify(points[i])).toBe(true);
   });
 });
@@ -246,16 +246,16 @@ describe("map controller: interactions", () => {
 describe("map controller: remote avatars", () => {
   it("interpolates other people 100 ms behind and draws seated people at their seat", () => {
     const { world, controller } = setup();
-    expect(controller.remoteView("sol")).toMatchObject({ x: 240, y: 176 });
+    expect(controller.remoteView("sol")).toMatchObject({ x: 272, y: 176 });
     t += 50;
-    world.receive(m.positions(b(2), [{ userId: "sol", x: 250, y: 176, facing: Facing.RIGHT, moving: true }]));
+    world.receive(m.positions(b(2), [{ userId: "sol", x: 282, y: 176, facing: Facing.RIGHT, moving: true }]));
     t += 50;
-    world.receive(m.positions(b(3), [{ userId: "sol", x: 260, y: 176, facing: Facing.RIGHT, moving: true }]));
+    world.receive(m.positions(b(3), [{ userId: "sol", x: 292, y: 176, facing: Facing.RIGHT, moving: true }]));
     t += 25;
-    expect(controller.remoteView("sol")?.x).toBeCloseTo(245);
+    expect(controller.remoteView("sol")?.x).toBeCloseTo(277);
 
     world.receive(m.sit(b(4), "sol", "52"));
-    expect(controller.remoteView("sol")).toMatchObject({ x: 240, y: 137, seatId: "52" });
+    expect(controller.remoteView("sol")).toMatchObject({ x: 272, y: 137, seatId: "52" });
   });
 
   it("forgets people who left", () => {

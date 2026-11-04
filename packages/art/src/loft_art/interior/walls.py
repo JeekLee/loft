@@ -99,3 +99,37 @@ def void() -> Canvas:
     c = Canvas(TILE, TILE)
     c.fill("DUSK_1")
     return c
+
+
+# --- M2b map frame: side walls and the bottom finish, seen from above -------------------
+# Each map is closed by a one-tile frame (validator rule `frame`). A side wall shows
+# its cap, the bottom shows its cap over a baseboard edge; the trim (baseboard, panel,
+# chair rail) faces the room, like the wainscot of the top wall. `side` names the
+# frame piece: the left/right wall, the bottom row, or a bottom corner.
+FRAME_SIDES = ("left", "right", "bottom", "bottom-left", "bottom-right")
+# trim colours from the room edge outward; the rest of the tile is the cap
+FRAME_WARM = ("CEILING_BAND", ("WOOD_PANEL_DARK", "WOOD_PANEL_DARK", "WOOD_6", "WOOD_6", "WOOD_7"))
+FRAME_GREY = ("STUDIO_WALL_LIGHT", ("WOOD_6", "WOOD_6", "TAN_1", "STUDIO_WOOD", "STUDIO_WOOD"))
+
+
+def _room_distance(side: str, x: int, y: int) -> int:
+    """Pixels from (x, y) to the room-facing edge of a frame piece; for a bottom
+    corner, the inner corner, so the trim of both arms meets in a mitred square."""
+    to_right, to_left, to_top = _LAST - x, x, y
+    return {
+        "left": to_right,
+        "right": to_left,
+        "bottom": to_top,
+        "bottom-left": max(to_right, to_top),
+        "bottom-right": max(to_left, to_top),
+    }[side]
+
+
+def frame(side: str, tone: tuple[str, tuple[str, ...]] = FRAME_WARM) -> Canvas:
+    cap, trim = tone
+    c = Canvas(TILE, TILE)
+    for y in range(TILE):
+        for x in range(TILE):
+            d = _room_distance(side, x, y)
+            c.px(x, y, trim[d] if d < len(trim) else cap)
+    return c

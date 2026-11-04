@@ -23,20 +23,20 @@ describe("interaction proximity (server rules R25)", () => {
   });
 
   it("offers the nearest free seat within reach", () => {
-    // Bar stool seat 52 at (240,137); standing in the cell below it, near its top edge.
-    expect(availableInteraction(hall, { x: 240, y: 165 }, none)).toEqual({ kind: "seat", seatId: "52" });
-    // Lower down, the booth seat 58 (240,208) is the nearest.
-    expect(availableInteraction(hall, { x: 240, y: 190 }, none)).toEqual({ kind: "seat", seatId: "58" });
+    // Bar stool seat 52 at (272,137); standing in the cell below it, near its top edge.
+    expect(availableInteraction(hall, { x: 272, y: 165 }, none)).toEqual({ kind: "seat", seatId: "52" });
+    // Lower down, the booth seat 58 (272,208) is the nearest.
+    expect(availableInteraction(hall, { x: 272, y: 190 }, none)).toEqual({ kind: "seat", seatId: "58" });
   });
 
   it("skips seats someone else sits on", () => {
     const taken = { occupied: new Set(["52"]), seatedOn: null };
-    // The next nearest free seat: stool 53 (272,137).
-    expect(availableInteraction(hall, { x: 240, y: 165 }, taken)).toEqual({ kind: "seat", seatId: "53" });
+    // The next nearest free seat: stool 53 (304,137).
+    expect(availableInteraction(hall, { x: 272, y: 165 }, taken)).toEqual({ kind: "seat", seatId: "53" });
   });
 
   it("offers standing up while seated", () => {
-    expect(availableInteraction(hall, { x: 240, y: 144 }, { occupied: new Set(["52"]), seatedOn: "52" })).toEqual({
+    expect(availableInteraction(hall, { x: 272, y: 144 }, { occupied: new Set(["52"]), seatedOn: "52" })).toEqual({
       kind: "stand",
     });
   });
@@ -46,11 +46,11 @@ describe("interaction proximity (server rules R25)", () => {
       const r = hall.doors.find((d) => d.target === target)!.rect;
       return { x: r.x + r.width / 2, y: r.y };
     };
-    expect(promptAnchor(hall, { x: 32, y: 112 }, none)).toEqual(top("elevator"));
-    expect(promptAnchor(hall, { x: 80, y: 112 }, none)).toEqual(top("public-studio:1"));
-    expect(promptAnchor(hall, { x: 144, y: 144 }, none)).toBeNull();
+    expect(promptAnchor(hall, { x: 64, y: 112 }, none)).toEqual(top("elevator"));
+    expect(promptAnchor(hall, { x: 112, y: 112 }, none)).toEqual(top("public-studio:1"));
+    expect(promptAnchor(hall, { x: 176, y: 144 }, none)).toBeNull();
     // Seated: E stands up; no door prompt.
-    expect(promptAnchor(hall, { x: 32, y: 112 }, { occupied: new Set(), seatedOn: "52" })).toBeNull();
+    expect(promptAnchor(hall, { x: 64, y: 112 }, { occupied: new Set(), seatedOn: "52" })).toBeNull();
   });
 
   it("keeps the door prompt when a nearer seat is what E would do (review W9 M6)", () => {
@@ -64,17 +64,17 @@ describe("interaction proximity (server rules R25)", () => {
   });
 
   it("offers the elevator in front of it and a 'not yet' door at studio doors (hall public studios too)", () => {
-    expect(availableInteraction(hall, { x: 32, y: 112 }, none)).toEqual({ kind: "elevator" });
-    expect(availableInteraction(hall, { x: 80, y: 112 }, none)).toEqual({ kind: "door", target: "public-studio:1" });
-    expect(availableInteraction(floor2, { x: 208, y: 112 }, none)).toEqual({ kind: "door", target: "studio:2" });
-    expect(availableInteraction(hall, { x: 144, y: 112 }, none)).toBeNull();
+    expect(availableInteraction(hall, { x: 64, y: 112 }, none)).toEqual({ kind: "elevator" });
+    expect(availableInteraction(hall, { x: 112, y: 112 }, none)).toEqual({ kind: "door", target: "public-studio:1" });
+    expect(availableInteraction(floor2, { x: 240, y: 112 }, none)).toEqual({ kind: "door", target: "studio:2" });
+    expect(availableInteraction(hall, { x: 176, y: 112 }, none)).toBeNull();
   });
 
   it("hit-tests clicks on seats, the elevator and doors (sprite area included)", () => {
-    expect(hitTarget(hall, { x: 238, y: 150 })).toEqual({ kind: "seat", seatId: "52" });
-    expect(hitTarget(hall, { x: 30, y: 60 })).toEqual({ kind: "elevator" });
-    expect(hitTarget(hall, { x: 80, y: 80 })).toEqual({ kind: "door", target: "public-studio:1" });
-    expect(hitTarget(hall, { x: 144, y: 112 })).toBeNull();
+    expect(hitTarget(hall, { x: 270, y: 150 })).toEqual({ kind: "seat", seatId: "52" });
+    expect(hitTarget(hall, { x: 62, y: 60 })).toEqual({ kind: "elevator" });
+    expect(hitTarget(hall, { x: 112, y: 80 })).toEqual({ kind: "door", target: "public-studio:1" });
+    expect(hitTarget(hall, { x: 176, y: 112 })).toBeNull();
   });
 
   it("walks to an approach cell from which the target is in reach", () => {

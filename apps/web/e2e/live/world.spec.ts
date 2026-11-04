@@ -178,8 +178,8 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   expect(afterKeys.x).toBeGreaterThan(start.x);
   await bSeesA(afterKeys);
 
-  // Click: walk to the centre of the cell (1, 4) on the hall's open row (maps/conformance/hall-1f.walk.json).
-  const clickTarget = { x: TILE + TILE / 2, y: 4 * TILE + TILE / 2 };
+  // Click: walk to the centre of the cell (2, 4) on the hall's open row (maps/conformance/hall-1f.walk.json).
+  const clickTarget = { x: 2 * TILE + TILE / 2, y: 4 * TILE + TILE / 2 };
   await clickMap(a, clickTarget.x, clickTarget.y);
   await expect
     .poll(async () => {
