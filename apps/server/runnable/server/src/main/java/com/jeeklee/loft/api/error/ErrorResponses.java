@@ -1,0 +1,31 @@
+package com.jeeklee.loft.api.error;
+
+import com.jeeklee.loft.shared.exception.CommonErrorCode;
+import com.jeeklee.loft.shared.exception.ErrorCode;
+import java.time.Clock;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * The one place that turns an error into an {@link ErrorResponse} and logs it, shared by the MVC
+ * handler ({@link GlobalExceptionHandler}) and the security filter chain handlers ({@link
+ * ErrorResponseAuthenticationEntryPoint}, {@link ErrorResponseAccessDeniedHandler}). 4xx are logged
+ * at warn without a stack trace, 5xx at error with it. A 5xx body always carries the generic
+ * {@code COM-500} message.
+ */
+@Slf4j
+final class ErrorResponses {
+
+    private ErrorResponses() {}
+
+    static ErrorResponse logAndBuild(Clock clock, int status, ErrorCode errorCode, Exception e) {
+        String message;
+        if (status >= 500) {
+            log.error("{} {}", errorCode.code(), e.getMessage(), e);
+            message = CommonErrorCode.INTERNAL.message();
+        } else {
+            log.warn("{} {}", errorCode.code(), e.getMessage());
+            message = errorCode.message();
+        }
+        return new ErrorResponse(errorCode.code(), message, clock.instant().toString());
+    }
+}

@@ -56,7 +56,7 @@ tasks.register<Test>("openApiSpec") {
     testClassesDirs = testSourceSet.output.classesDirs
     classpath = testSourceSet.runtimeClasspath
     useJUnitPlatform { includeTags("integration") }
-    filter { includeTestsMatching("dev.jeeklee.loft.api.openapi.OpenApiDevIT") }
+    filter { includeTestsMatching("com.jeeklee.loft.api.openapi.OpenApiDevIT") }
     systemProperty("loft.openapi.write", "true")
     outputs.upToDateWhen { false }
 }

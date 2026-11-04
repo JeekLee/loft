@@ -5,7 +5,7 @@ package loft.v1;
 import "loft/v1/world.proto";
 
 option java_multiple_files = true;
-option java_package = "dev.jeeklee.loft.protocol.v1";
+option java_package = "com.jeeklee.loft.protocol.v1";
 
 // Client → server envelope. One binary WebSocket frame = one ClientMessage.
 // The server answers bad input with a direct `Error` (seq 0); it never closes the socket for it.

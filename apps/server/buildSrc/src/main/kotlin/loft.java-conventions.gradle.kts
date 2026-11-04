@@ -8,7 +8,7 @@ plugins {
     id("net.ltgt.errorprone")
 }
 
-group = "dev.jeeklee.loft"
+group = "com.jeeklee.loft"
 version = "0.0.1-SNAPSHOT"
 
 // Module directories drop the loft- prefix (:runnable:server, :identity:identity-app, ...); jars keep it so they stay unambiguous
@@ -59,10 +59,10 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.add("-parameters")
     options.errorprone {
         check("NullAway", CheckSeverity.ERROR)
-        option("NullAway:AnnotatedPackages", "dev.jeeklee.loft")
-        // Generated protobuf classes (dev.jeeklee.loft.protocol.v1) carry no nullness annotations;
+        option("NullAway:AnnotatedPackages", "com.jeeklee.loft")
+        // Generated protobuf classes (com.jeeklee.loft.protocol.v1) carry no nullness annotations;
         // treat them as unannotated instead of trusting their returns as @NonNull-checked code.
-        option("NullAway:UnannotatedSubPackages", "dev.jeeklee.loft.protocol")
+        option("NullAway:UnannotatedSubPackages", "com.jeeklee.loft.protocol")
         // Tests use mocks and partially-built fixtures; NullAway guards production code only.
         if (name.contains("Test")) {
             check("NullAway", CheckSeverity.OFF)

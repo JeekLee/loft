@@ -3,7 +3,7 @@ syntax = "proto3";
 package loft.v1;
 
 option java_multiple_files = true;
-option java_package = "dev.jeeklee.loft.protocol.v1";
+option java_package = "com.jeeklee.loft.protocol.v1";
 
 // Shared world types used by both client commands and server events (M2).
 //
