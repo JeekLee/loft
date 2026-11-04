@@ -46,3 +46,4 @@ ADR-0001 은 레이어 모듈 4개(`domain`, `app`, `api`, `infra`) 안에 BC �
 - 마이그레이션이 BC 모듈이 아니라 `setting/database` 한 곳에 있어 전역 버전 순서가 유지된다(BC 마다 두면 버전 충돌을 막기 어렵다).
 - 패키지 루트 변경으로 세션에 JDK 직렬화된 `LoftOidcUser` 의 클래스 이름이 바뀌었다. 옛 세션은 역직렬화가 실패해 500(로그아웃 포함)이 나므로, Flyway `V4__clear_sessions_after_package_rename.sql` 이 서버가 요청을 받기 전에 모든 세션을 지운다(KI-004). 배포 때 손으로 할 일은 없고, 사용자는 한 번 다시 로그인한다(`SessionWipeMigrationIT`).
 - 산출 jar: `apps/server/runnable/server/build/libs/loft-server-<version>.jar`(`:runnable:server:bootJar`). Docker 이미지와 `e2e:live` 가 이 경로를 쓴다.
+- 웹 진입점이 아직 없는 BC 도 `<bc>-api` 를 둔다(M2 W5 `world-api`: `package-info` 뿐). `runnable:server` 는 infra 에 직접 의존하지 못하므로, `<bc>-api` 의 `runtimeOnly(<bc>-infra)` 가 infra 의 포트 구현(`world` 의 맵 로더, identity 기반 프로필)을 실행 클래스패스에 올리는 유일한 길이다. REST 가 생기면 그 모듈에 들어간다.

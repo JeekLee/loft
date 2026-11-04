@@ -25,6 +25,14 @@
 - 클라이언트는 4401 을 받으면 재연결하지 않고 세션을 다시 확인한다(`GET /api/me`). 세션이 아직 유효하면 보통 재연결 백오프를 거쳐 다시 연결한다. 열리기 전에 닫힌 경우(브라우저는 핸드셰이크의 HTTP 상태를 숨긴다)는 재연결 백오프를 이어 가면서 세션을 다시 확인한다.
 - 느린 소켓(M2 W3, `RealtimeConnections`): 쓰기 하나가 `loft.realtime.send-time-limit`(기본 5초)보다 오래 걸리거나 그 뒤에 `send-buffer-size-limit`(기본 512KB)보다 많이 쌓이면 서버가 종료 코드 **4500** (`SESSION_NOT_RELIABLE`, Spring 이 정한 응용 범위 코드)으로 닫는다. 그 소켓에는 그 뒤 아무것도 보내지 않는다. 클라이언트는 4401 이 아닌 다른 종료처럼 보통 재연결 백오프로 다시 연결하고 스냅샷으로 재수화한다(놓친 이벤트를 재생하지 않는다).
 - 주의: 이미 한도를 넘은 소켓은 Spring 데코레이터가 어떤 종료 코드든 4500 으로 바꿔 닫는다. 그래서 느린 소켓을 로그아웃·탈퇴·세션 점검이 닫으면 4401 대신 4500 이 간다. 클라이언트는 재연결하고, 핸드셰이크가 401 이 되어 viewer 재확인으로 `/login` 에 간다. 결과는 같고 한 번 돌아갈 뿐이다.
+- 탭 교체(M2 W5, `WorldGateway`): 소켓 하나 = 월드의 사람 하나. 같은 계정이 다른 소켓에서 `JoinWorld` 하면 서버가 이전 소켓을 종료 코드 **4409** (`replaced`, HTTP 409 에 대응)로 닫고, 액터의 `Join` 이 그 사람을 새 연결로 한 번에 옮긴다(유예 없음, 다른 사람에게 PresenceLeft/Joined 없음). 클라이언트는 4409 를 받으면 **재연결하지 않는다**(`onRejected("replaced")`): 다시 붙으면 다른 탭을 4409 로 밀어내서 두 탭이 서로를 끝없이 닫는다. 안내 문구는 웹(W8)이 붙인다.
+- 느린 월드 소켓(M2 W5, `WorldOutbound`): 월드 메시지는 소켓마다 큐에 쌓이고 I/O 스레드가 비운다. 큐가 `loft.world.resync-depth`(기본 200)를 넘으면 그 소켓의 층 이벤트를 버리고, 큐가 비면 새 Snapshot 을 보낸다(닫지 않는다, 클라이언트는 Snapshot 을 기준점으로 다시 맞춘다). 그래도 직접 응답이 `loft.world.close-depth`(기본 1000)를 넘으면 4500 으로 닫는다.
+
+| 종료 코드 | 뜻 | 서버 | 클라이언트 |
+|---|---|---|---|
+| 4401 `unauthenticated` | 로그인이 사라짐(로그아웃, 탈퇴, 세션 만료) | `RealtimeConnections.UNAUTHENTICATED` | 재연결하지 않고 viewer 재확인, 아직 유효하면 백오프로 재개 |
+| 4409 `replaced` | 같은 계정의 다른 소켓이 월드에 들어옴 | `RealtimeConnections.REPLACED` | 재연결하지 않음(`REPLACED_CLOSE_CODE`) |
+| 4500 `SESSION_NOT_RELIABLE` | 소켓이 너무 느림 | `RealtimeSendOverflow.CLOSE`, `WorldOutbound` | 백오프로 재연결, 스냅샷으로 재수화 |
 
 **순번(`seq`)**
 - **직접 응답**(`Pong`, `Error` 처럼 특정 요청에 대한 답)은 `seq = 0` 이다. 순번 검사 대상이 아니다.
