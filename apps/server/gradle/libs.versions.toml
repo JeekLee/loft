@@ -14,6 +14,10 @@ archunit = "1.5.1"
 springdoc = "2.8.17"
 # LiveKit JVM server SDK (voice BC): join tokens and the RoomService API. 0.16.0 (2026-09-15), not the 3-day-old 0.17.0.
 livekit-server = "0.16.0"
+# Kotlin stdlib for the LiveKit SDK (0.16.0 is built with Kotlin 2.3.0, okhttp 5.3.2 with 2.2.x). Spring Boot's BOM would
+# manage it down to 1.9.25; loft.java-conventions sets the BOM's kotlin.version to this instead (review V4 I1). The
+# stdlib is backward compatible, so raise it with the SDK, never below what the SDK requests.
+kotlin = "2.3.0"
 
 [libraries]
 # Versions for Spring, JUnit, AssertJ and Lombok come from the Spring Boot BOM

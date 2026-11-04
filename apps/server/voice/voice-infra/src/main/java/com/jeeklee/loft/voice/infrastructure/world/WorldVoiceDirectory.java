@@ -11,6 +11,10 @@ import java.util.Optional;
  * Voice's view of the world through world's application layer (CONTEXT_MAP: voice → world; voice → identity is not
  * allowed, so the nickname comes from world's {@link ParticipantProfiles}, which world implements over identity).
  * The world id is the one the world actor runs with ({@code WorldSettings.defaults()}, "loft", R2).
+ *
+ * <p>Keep in step with {@code com.jeeklee.loft.api.realtime.WorldRuntime}, which builds the actor's settings from
+ * {@code WorldSettings.defaults().worldId()} too. If the world id ever becomes configurable there, expose it through a
+ * world-app port and read it here, or voice would join a different room than the world (review V4 M3).
  */
 public class WorldVoiceDirectory implements VoiceDirectory {
 
