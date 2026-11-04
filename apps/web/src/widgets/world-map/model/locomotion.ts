@@ -1,7 +1,9 @@
 import { Facing } from "@loft/protocol";
 
 import type { Point } from "./map-format";
-import type { WalkModel } from "./walk";
+
+/** The move check a predicted step must pass (`walk.canMove`, seat-aware in the controller). */
+export type MoveCheck = (from: Point, to: Point) => boolean;
 
 /** Walking speed: 4 tiles per second (plan "이동"), the server's MovementRules speed. */
 export const SPEED_PX_PER_S = 128;
@@ -24,9 +26,9 @@ const budget = (dtMs: number) => (SPEED_PX_PER_S * Math.min(Math.max(dtMs, 0), M
 
 /**
  * One frame of keyboard movement (client prediction): diagonal input is normalised, a blocked move slides
- * along the free axis, and every accepted step passes the same check the server runs (`walk.canMove`).
+ * along the free axis, and every accepted step passes the same check the server runs (`canMove`).
  */
-export function stepWithKeys(walk: WalkModel, s: SelfState, dir: KeyDirection, dtMs: number): SelfState {
+export function stepWithKeys(canMove: MoveCheck, s: SelfState, dir: KeyDirection, dtMs: number): SelfState {
   const facing = facingFor(dir.dx, dir.dy, s.facing);
   const length = Math.hypot(dir.dx, dir.dy);
   if (length === 0) return { ...s, moving: false };
@@ -37,7 +39,7 @@ export function stepWithKeys(walk: WalkModel, s: SelfState, dir: KeyDirection, d
   const tries: Point[] = [{ x: s.x + mx, y: s.y + my }];
   if (mx !== 0 && my !== 0) tries.push({ x: s.x + mx, y: s.y }, { x: s.x, y: s.y + my });
   for (const to of tries) {
-    if (walk.canMove(from, to)) return { x: to.x, y: to.y, facing, moving: true };
+    if (canMove(from, to)) return { x: to.x, y: to.y, facing, moving: true };
   }
   return { ...s, facing, moving: false };
 }
@@ -47,7 +49,7 @@ export function stepWithKeys(walk: WalkModel, s: SelfState, dir: KeyDirection, d
  * (map changed under us, a correction moved us) drops the rest of the path.
  */
 export function stepAlongPath(
-  walk: WalkModel,
+  canMove: MoveCheck,
   s: SelfState,
   waypoints: readonly Point[],
   dtMs: number,
@@ -67,7 +69,7 @@ export function stepAlongPath(
       rest.shift();
       continue;
     }
-    if (!walk.canMove({ x, y }, target)) {
+    if (!canMove({ x, y }, target)) {
       return { state: { x, y, facing, moving: false }, rest: [] };
     }
     facing = facingFor(Math.abs(dx) < 1e-9 ? 0 : dx, Math.abs(dy) < 1e-9 ? 0 : dy, facing);

@@ -63,7 +63,23 @@ export function createMapController(options: {
   const walk = createWalkModel(map);
   const seats = new Map(map.seats.map((s) => [s.id, s]));
   const interpolator = createInterpolator();
-  const sender = createMoveSender({ now, send: (move) => world.sendMove(move) });
+  const sender = createMoveSender({ now, send: (move) => world.sendMove(move), canMove: walk.canMove });
+  /**
+   * The seat point we stood up from, while the feet are still inside its furniture rect: the server judges
+   * that stretch as one stand-up move from the seat point, so the prediction checks it the same way.
+   */
+  let seatOrigin: Point | null = null;
+  const check = (from: Point, to: Point) => {
+    if (seatOrigin === null || !walk.insideCollision(from)) return walk.canMove(from, to);
+    // Still on the furniture: frames inside the seat cell are predicted (never reported: the sender only sends
+    // positions whose chord from the seat point passes); leaving is the server's stand-up move.
+    if (walk.insideCollision(to)) {
+      const a = walk.cellOf(to);
+      const b = walk.cellOf(seatOrigin);
+      return a.cx === b.cx && a.cy === b.cy;
+    }
+    return walk.canMove(seatOrigin, to);
+  };
 
   let self: SelfState = { x: 0, y: 0, facing: Facing.DOWN, moving: false };
   /** Seat the server has us on; cleared locally as soon as we walk off (the server stands us up on the Move). */
@@ -83,6 +99,7 @@ export function createMapController(options: {
     const seat = person ? seats.get(person.seatId) : undefined;
     const position = state.positions[id];
     seatId = seat ? seat.id : "";
+    seatOrigin = seat ? { x: seat.x, y: seat.y } : null;
     if (seat) self = { x: seat.x, y: seat.y, facing: FACINGS[seat.facing], moving: false };
     else if (position) self = { x: position.x, y: position.y, facing: position.facing, moving: false };
     path = [];
@@ -151,10 +168,11 @@ export function createMapController(options: {
   };
 
   const walkTo = (goals: { cx: number; cy: number }[]): boolean => {
-    const cells = findPath(walk, walk.cellOf(self), goals);
+    const cells = findPath(walk, walk.cellOf(self), goals, seatOrigin ?? self);
     if (!cells) return false;
     const points = cells.map((c) => walk.centreOf(c.cx, c.cy));
-    // Start from where the feet are: skip the start cell's centre unless the feet are off it on a blocked cell.
+    // On a walkable start cell, first walk to its centre (the grid path runs centre to centre); on a blocked
+    // one (a seat) the centre may be inside furniture, so go straight to the next cell's centre.
     path = walk.isBlocked(cells[0]!.cx, cells[0]!.cy) ? points.slice(1) : points;
     return true;
   };
@@ -171,15 +189,16 @@ export function createMapController(options: {
         path = [];
         pending = null;
         leaveSeat();
-        self = stepWithKeys(walk, self, keys, dtMs);
+        self = stepWithKeys(check, self, keys, dtMs);
       } else if (path.length > 0) {
         leaveSeat();
-        const step = stepAlongPath(walk, self, path, dtMs);
+        const step = stepAlongPath(check, self, path, dtMs);
         self = step.state;
         path = step.rest;
       } else {
         self = { ...self, moving: false };
       }
+      if (seatOrigin !== null && !walk.insideCollision(self)) seatOrigin = null;
       if (seatId === "") sender.update(self);
       const door = doorUnder(map, self);
       const key = keyOf(door);
@@ -202,7 +221,15 @@ export function createMapController(options: {
     },
     interact() {
       const interaction = availableInteraction(map, self, context());
-      if (interaction) perform(interaction);
+      if (!interaction) return;
+      // Like a click: act only once the stop Move is out, so a Sit never reaches the server before it (a Move
+      // after a Sit stands the avatar up again).
+      if (interaction.kind !== "stand" && (self.moving || !sender.settled(self))) {
+        path = [];
+        pending = interaction;
+        return;
+      }
+      perform(interaction);
     },
     clickAt(point) {
       const target = hitTarget(map, point);

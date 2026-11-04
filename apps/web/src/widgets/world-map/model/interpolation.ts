@@ -5,6 +5,8 @@ export const INTERPOLATION_DELAY_MS = 100;
 /** A jump longer than this between two samples is a teleport (elevator, seat, correction): snap. */
 const SNAP_DISTANCE_PX = 96;
 const MAX_SAMPLES = 20;
+/** Server batches come every 50 ms (20 Hz tick); a longer silence means the person was standing still. */
+const BATCH_INTERVAL_MS = 50;
 
 export type RemoteSample = { x: number; y: number; facing: Facing; moving: boolean };
 type Timed = RemoteSample & { t: number };
@@ -27,6 +29,10 @@ export function createInterpolator(delayMs = INTERPOLATION_DELAY_MS): Interpolat
         buffer = [];
         buffers.set(userId, buffer);
       }
+      // After a silence (> 2 batches; ordinary jitter stays below) the previous sample is old: re-anchor it one
+      // batch before the new one, so the walk starts from where the person stood, not a batch ahead (M2).
+      const last = buffer.at(-1);
+      if (last && receivedAt - last.t > 2 * BATCH_INTERVAL_MS) buffer.push({ ...last, t: receivedAt - BATCH_INTERVAL_MS });
       buffer.push({ ...s, t: receivedAt });
       if (buffer.length > MAX_SAMPLES) buffer.splice(0, buffer.length - MAX_SAMPLES);
     },

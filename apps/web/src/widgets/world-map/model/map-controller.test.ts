@@ -6,6 +6,7 @@ import { worldMessages as m } from "@/shared/api/mocks";
 
 import { createMapController } from "./map-controller";
 import { loadTestMap as loadMap } from "./testing/maps";
+import { createWalkModel } from "./walk";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
@@ -101,8 +102,12 @@ describe("map controller: click/tap to move", () => {
     controller.clickAt({ x: 20, y: 140 });
     frames(5);
     frames(5, { dx: 0, dy: -1 });
+    frames(1);
+    const afterKeys = controller.selfView();
     frames(60);
-    expect(controller.selfView().x).toBeGreaterThan(16);
+    // The path is gone: once the keys are released the avatar stays where the keys left it.
+    expect(controller.selfView()).toMatchObject({ x: afterKeys.x, y: afterKeys.y, moving: false });
+    expect(afterKeys.x).toBeGreaterThan(16);
   });
 });
 
@@ -129,10 +134,33 @@ describe("map controller: interactions", () => {
     const { world, controller, frames, moves } = setup({ x: 272, y: 165 });
     controller.interact();
     world.receive(m.sit(b(2), "me", "53"));
-    frames(10, { dx: 0, dy: 1 });
+    frames(3, { dx: 0, dy: 1 });
     expect(controller.selfView().seatId).toBe("");
     expect(controller.selfView().y).toBeGreaterThan(137);
-    expect(moves()[0]).toMatchObject({ moving: true });
+    // Still on the stool: nothing reported yet (the server refuses a Move that ends inside furniture).
+    expect(moves()).toEqual([]);
+    frames(20, { dx: 0, dy: 1 });
+    const walk = createWalkModel(hall);
+    const first = moves()[0]!;
+    expect(first).toMatchObject({ moving: true });
+    expect(walk.insideCollision(first)).toBe(false);
+    // The first Move is a valid stand-up move from the seat point; every later chord passes too.
+    const sentPoints = [{ x: 272, y: 137 }, ...moves()];
+    for (let i = 1; i < sentPoints.length; i++) expect(walk.canMove(sentPoints[i - 1]!, sentPoints[i]!)).toBe(true);
+  });
+
+  it("E right after stopping sits only after the final stop Move (M1)", () => {
+    const { controller, frames, sent, cases } = setup({ x: 272, y: 176 });
+    frames(2, { dx: 0, dy: -1 });
+    controller.frame(16, { dx: 0, dy: 0 });
+    controller.interact();
+    expect(cases().at(-1)).not.toBe("sit");
+    frames(10);
+    const sitAt = cases().lastIndexOf("sit");
+    expect(sitAt).toBeGreaterThan(-1);
+    const lastMove = sent.slice(0, sitAt).filter((s) => s.body.case === "move").at(-1)!;
+    expect((lastMove.body.value as { moving: boolean }).moving).toBe(false);
+    expect(sent.slice(sitAt).some((s) => s.body.case === "move")).toBe(false);
   });
 
   it("opens the elevator at the elevator, and a studio door says not yet", () => {
@@ -170,11 +198,14 @@ describe("map controller: interactions", () => {
     expect(world.store.getState().elevator.open).toBe(true);
   });
 
-  it("a click on a far seat walks there and sits on arrival", () => {
-    const { controller, frames, cases } = setup();
+  it("a click on a far seat walks there and sits on arrival; every Move chord passes the server check", () => {
+    const { controller, frames, cases, moves } = setup();
     controller.clickAt({ x: 340, y: 150 });
     frames(200);
     expect(cases().at(-1)).toBe("sit");
+    const walk = createWalkModel(hall);
+    const points = [{ x: 112, y: 144 }, ...moves()];
+    for (let i = 1; i < points.length; i++) expect(walk.canMove(points[i - 1]!, points[i]!), JSON.stringify(points[i])).toBe(true);
   });
 });
 

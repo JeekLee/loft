@@ -65,46 +65,71 @@ describe("walk model vs maps/conformance loft-walk-v2 (R22, packages/art/README.
   }
 });
 
-describe("move check (mirrors the server's MovementValidator)", () => {
-  const map = {
+describe("move check = the server's MovementValidator (same vectors as MovementValidatorTest.java)", () => {
+  // TestFloorMaps.hall(): 10×8 tiles, seat "7" at (112,144) on the solid block over cell (3,4).
+  const hall = {
     tile: 32,
-    columns: 4,
-    rows: 3,
-    widthPx: 128,
-    heightPx: 96,
-    // a thin wall between columns 1 and 2 on row 0 only, and a solid block on cell (3,2)
+    columns: 10,
+    rows: 8,
+    widthPx: 320,
+    heightPx: 256,
     collision: [
-      { x: 60, y: 0, width: 8, height: 32 },
-      { x: 96, y: 64, width: 32, height: 32 },
+      { x: 160, y: 0, width: 32, height: 224 },
+      { x: 96, y: 128, width: 32, height: 32 },
+      { x: 248, y: 0, width: 8, height: 96 },
+      { x: 288, y: 192, width: 32, height: 32 },
+      { x: 256, y: 224, width: 32, height: 32 },
     ],
+    seats: [{ x: 112, y: 144 }],
   };
-  const walk = createWalkModel(map);
+  const walk = createWalkModel(hall);
+  const check = (fx: number, fy: number, tx: number, ty: number) => walk.canMove({ x: fx, y: fy }, { x: tx, y: ty });
 
-  it("blocks a segment through a thin wall even though both cells are walkable", () => {
-    expect(walk.isBlocked(1, 0)).toBe(false);
-    expect(walk.isBlocked(2, 0)).toBe(false);
-    expect(walk.isStepBlocked(1, 0, 2, 0)).toBe(true);
-    expect(walk.canMove({ x: 48, y: 16 }, { x: 80, y: 16 })).toBe(false);
-    expect(walk.canMove({ x: 48, y: 48 }, { x: 80, y: 48 })).toBe(true);
+  it("accepts open moves including diagonal", () => {
+    expect(check(48, 48, 48, 198)).toBe(true);
+    expect(check(48, 48, 140, 100)).toBe(true);
   });
 
-  it("blocks entering a blocked cell and leaving the map", () => {
-    expect(walk.canMove({ x: 80, y: 80 }, { x: 100, y: 80 })).toBe(false);
-    expect(walk.canMove({ x: 10, y: 10 }, { x: -1, y: 10 })).toBe(false);
+  it("rejects a blocked target and a path through a wall", () => {
+    expect(check(144, 48, 176, 48)).toBe(false);
+    expect(check(150, 48, 200, 48)).toBe(false);
   });
 
-  it("lets the feet leave a rect they start in (standing up from a seat)", () => {
-    expect(walk.canMove({ x: 110, y: 80 }, { x: 80, y: 80 })).toBe(true);
+  it("rejects crossing a thin wall between two walkable cells", () => {
+    expect(check(240, 48, 272, 48)).toBe(false);
+    expect(check(240, 112, 272, 112)).toBe(true);
   });
 
-  it("does not squeeze diagonally through a grid corner between two blocked cells", () => {
-    const corner = createWalkModel({
-      ...map,
-      collision: [
-        { x: 32, y: 0, width: 32, height: 32 },
-        { x: 0, y: 32, width: 32, height: 32 },
-      ],
+  it("needs both orthogonal routes free for a diagonal", () => {
+    expect(check(272, 208, 304, 240)).toBe(false);
+    expect(check(48, 48, 140, 140)).toBe(false);
+    expect(check(16, 16, 48, 48)).toBe(true);
+    expect(check(240, 112, 272, 80)).toBe(false);
+  });
+
+  it("walks along a wall without touching it", () => {
+    expect(check(192, 20, 192, 150)).toBe(true);
+  });
+
+  it("leaves a seat rect only from the seat point and only through the seat cell", () => {
+    expect(check(112, 144, 80, 144)).toBe(true);
+    // Not a seat point: nobody else may start inside a rect.
+    expect(check(110, 144, 80, 144)).toBe(false);
+    const counter = createWalkModel({
+      ...hall,
+      collision: hall.collision.map((r, i) => (i === 1 ? { x: 64, y: 128, width: 96, height: 32 } : r)),
     });
-    expect(corner.canMove({ x: 16, y: 16 }, { x: 48, y: 48 })).toBe(false);
+    expect(counter.canMove({ x: 112, y: 144 }, { x: 48, y: 144 })).toBe(false);
+    expect(counter.canMove({ x: 112, y: 144 }, { x: 112, y: 112 })).toBe(true);
+  });
+
+  it("refuses a target inside a rect even in a walkable cell", () => {
+    expect(check(240, 48, 250, 48)).toBe(false);
+  });
+
+  it("refuses leaving the map", () => {
+    expect(check(10, 48, -1, 48)).toBe(false);
+    expect(check(300, 240, 320, 240)).toBe(false);
+    expect(check(300, 240, 300, 256)).toBe(false);
   });
 });

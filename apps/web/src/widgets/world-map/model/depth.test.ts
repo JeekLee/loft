@@ -41,16 +41,20 @@ describe("depth (y sort by the feet line)", () => {
 
   it("draws a seated avatar just above its seat prop (hall-1f stools and booth)", async () => {
     const map = await loadMap("hall-1f");
+    let withProp = 0;
     for (const seat of map.seats) {
       const depth = seatedDepth(map, seat);
       const under = map.props.find(
         (p) => p.kind === "standing" && seat.x >= p.x && seat.x < p.x + p.width && seat.y >= p.y && seat.y < p.bottom,
       );
       if (under) {
+        withProp++;
         expect(depth).toBeGreaterThan(propDepth(under));
         expect(depth).toBeLessThan(propDepth(under) + 1);
       }
     }
+    // Every hall seat sits on a prop (stools, booth, café chairs).
+    expect(withProp).toBe(map.seats.length);
     // A seat with no prop under it: just above its cell's foot line.
     expect(seatedDepth({ ...map, props: [] }, { id: "x", x: 40, y: 40, facing: "down", group: null })).toBe(
       avatarDepth(64) + 0.5,
