@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 import { E2E_ADMIN_EMAIL } from "./e2e/live/admin-email";
+import { fakeToneWav } from "./e2e/live/fake-tone";
 
 // Live end-to-end run: the real server (Spring profile `e2e`, which enables POST /api/dev/login) on a
 // throwaway PostgreSQL, behind the Vite dev proxy. Start it with `corepack pnpm e2e:live` from the repo
@@ -34,14 +35,14 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
-        // M3 V9 voice: a fake microphone (Chromium's beep, or a tone file via LOFT_E2E_FAKE_AUDIO), no permission
-        // prompt, and audio that plays without a user gesture (the received RMS is read through Web Audio).
+        // M3 V9 voice: a fake microphone playing a steady 440 Hz tone, no permission prompt, and audio that plays
+        // without a user gesture (the received RMS is read through Web Audio, e2e/live/voice.spec.ts).
         launchOptions: {
           args: [
             "--use-fake-ui-for-media-stream",
             "--use-fake-device-for-media-stream",
             "--autoplay-policy=no-user-gesture-required",
-            ...(process.env.LOFT_E2E_FAKE_AUDIO ? [`--use-file-for-fake-audio-capture=${process.env.LOFT_E2E_FAKE_AUDIO}`] : []),
+            `--use-file-for-fake-audio-capture=${fakeToneWav()}`,
           ],
         },
       },
