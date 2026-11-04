@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class UserTest {
@@ -100,8 +101,29 @@ class UserTest {
     }
 
     @Test
-    void registerRequiresEveryField() {
-        assertThatThrownBy(() -> User.register(ID, null, T0)).isInstanceOf(NullPointerException.class);
+    void canonicalConstructorRejectsMissingFields() {
+        // The record's compact constructor, not a dereference elsewhere, names the missing field.
+        assertThatThrownBy(() -> new User(ID, "sub-1", null, Role.USER, Optional.empty(), T0, T0, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("email");
+        assertThatThrownBy(() -> new User(ID, "sub-1", "a@example.com", Role.USER, null, T0, T0, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("nickname");
+        assertThatThrownBy(() -> new User(ID, "sub-1", "a@example.com", null, Optional.empty(), T0, T0, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("role");
+    }
+
+    @Test
+    void toStringLeavesOutPersonalData() {
+        User user = User.register(ID, new GoogleAccount("sub-secret", "secret@example.com", true), T0)
+                .changeNickname(new Nickname(NicknameName.of("루나"), NicknameTag.of(7)));
+
+        assertThat(user.toString())
+                .contains(ID.value())
+                .contains("USER")
+                .doesNotContain("secret@example.com")
+                .doesNotContain("sub-secret");
     }
 
     @Test

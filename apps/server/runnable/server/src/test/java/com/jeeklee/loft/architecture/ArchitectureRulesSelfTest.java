@@ -15,6 +15,8 @@ import com.jeeklee.archfixture.world.infrastructure.persistence.WorldJpaEntity;
 import com.jeeklee.loft.archfixture.FixtureRootThing;
 import com.jeeklee.loft.archfixture.admin.application.AdminReport;
 import com.jeeklee.loft.archfixture.api.FixtureWiring;
+import com.jeeklee.loft.archfixture.api.config.FixtureConfigUsesApp;
+import com.jeeklee.loft.archfixture.api.realtime.FixtureRealtimeUsesApp;
 import com.jeeklee.loft.archfixture.lobby.LobbyThing;
 import com.jeeklee.loft.archfixture.playback.application.QueueReportsToAdmin;
 import com.jeeklee.loft.archfixture.playback.application.QueueUsesInfrastructure;
@@ -348,6 +350,31 @@ class ArchitectureRulesSelfTest {
                     FixtureMessage.class);
 
             assertThat(result.hasViolation()).isFalse();
+        }
+    }
+
+    @Nested
+    class CompositionRootUsesBcInternalsOnlyInRealtime {
+
+        @Test
+        void allowsTheRealtimeAdapterToUseApplicationTypes() {
+            EvaluationResult result = evaluate(
+                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                    FixtureRealtimeUsesApp.class,
+                    AdminReport.class);
+
+            assertThat(result.hasViolation()).isFalse();
+        }
+
+        @Test
+        void flagsOtherCompositionRootCodeUsingApplicationTypes() {
+            EvaluationResult result = evaluate(
+                    RULES.compositionRootUsesBcInternalsOnlyInRealtime(),
+                    FixtureConfigUsesApp.class,
+                    AdminReport.class);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().toString()).contains("FixtureConfigUsesApp");
         }
     }
 

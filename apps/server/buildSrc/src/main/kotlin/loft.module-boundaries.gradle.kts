@@ -4,7 +4,7 @@
 //   <bc>-domain -> shared-kernel
 //   <bc>-app    -> shared-kernel, own domain
 //   <bc>-infra  -> shared-kernel, own app/domain, setting:*, and the app of a BC it may call (docs/CONTEXT_MAP.md)
-//   <bc>-api    -> shared-kernel, own app/domain/infra
+//   <bc>-api    -> shared-kernel, own app/domain; own infra only as runtimeOnly/testRuntimeOnly
 //   runnable:*  -> shared-kernel, protocol, every <bc>-api, <bc>-app (the realtime adapter)
 //   shared-kernel, setting:*, protocol -> nothing
 //
@@ -12,11 +12,20 @@
 
 val bcModule = Regex(":([a-z]+):\\1-(domain|app|api|infra)")
 
-/** The "허용 의존 방향" table of docs/CONTEXT_MAP.md (also ArchUnit's allow-list); null when docs/ is absent. */
+/**
+ * The "허용 의존 방향" table of docs/CONTEXT_MAP.md (also ArchUnit's allow-list). A missing file fails the build,
+ * unless -Ploft.skipContextMapCheck=true says it is expected (the Docker build context has no docs/); then null and
+ * cross-BC edges are not checked.
+ */
 fun contextMapAllowList(): Map<String, Set<String>>? {
     val file = rootProject.layout.projectDirectory.file("../../docs/CONTEXT_MAP.md").asFile
     if (!file.isFile) {
-        return null
+        if (providers.gradleProperty("loft.skipContextMapCheck").orNull == "true") {
+            return null
+        }
+        throw GradleException(
+            "$file not found: the cross-BC module check needs it (pass -Ploft.skipContextMapCheck=true only where " +
+                "docs/ is deliberately absent, e.g. the Docker build)")
     }
     val lines = file.readLines()
     val start = lines.indexOf("## 허용 의존 방향")
@@ -35,7 +44,7 @@ fun contextMapAllowList(): Map<String, Set<String>>? {
     return allowList
 }
 
-fun allowed(target: String, contextMap: Map<String, Set<String>>?): Boolean {
+fun allowed(target: String, configuration: String, contextMap: Map<String, Set<String>>?): Boolean {
     val self = project.path
     if (target == self) return true // e.g. java-test-fixtures' own dependency on the main source set
     val me = bcModule.matchEntire(self)
@@ -52,7 +61,9 @@ fun allowed(target: String, contextMap: Map<String, Set<String>>?): Boolean {
                 target.startsWith(":setting:") ||
                 (other != null && !sameBc && otherLayer == "app" &&
                     (contextMap == null || other.groupValues[1] in contextMap[bc].orEmpty()))
-            "api" -> sameBc && otherLayer in setOf("app", "domain", "infra")
+            // Controllers must not compile against JPA adapters: infra reaches an api module only at runtime.
+            "api" -> sameBc && (otherLayer in setOf("app", "domain") ||
+                (otherLayer == "infra" && configuration in setOf("runtimeOnly", "testRuntimeOnly")))
             else -> false
         }
     }
@@ -68,7 +79,7 @@ afterEvaluate {
     val contextMap = contextMapAllowList()
     configurations.forEach { configuration ->
         configuration.dependencies.withType<ProjectDependency>().forEach { dependency ->
-            if (!allowed(dependency.path, contextMap)) {
+            if (!allowed(dependency.path, configuration.name, contextMap)) {
                 throw GradleException(
                     "${project.path} must not depend on ${dependency.path} ('${configuration.name}'); " +
                         "module dependency rules: buildSrc/src/main/kotlin/loft.module-boundaries.gradle.kts, ADR-0011")

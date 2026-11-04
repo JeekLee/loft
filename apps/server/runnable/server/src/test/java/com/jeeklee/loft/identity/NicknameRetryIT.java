@@ -1,7 +1,7 @@
 package com.jeeklee.loft.identity;
 
-import static com.jeeklee.loft.identity.IdentityFixtures.user;
-import static com.jeeklee.loft.identity.IdentityFixtures.userWithNickname;
+import static com.jeeklee.loft.identity.StoredUserFixtures.user;
+import static com.jeeklee.loft.identity.StoredUserFixtures.userWithNickname;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.times;
