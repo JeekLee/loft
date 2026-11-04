@@ -51,9 +51,4 @@ public record Block(MemberId blocker, MemberId blocked, Instant createdAt) {
     public boolean involves(MemberId member) {
         return blocker.equals(member) || blocked.equals(member);
     }
-
-    /** The unordered pair: what the world needs (a block silences both directions). */
-    public BlockedPair pair() {
-        return BlockedPair.of(blocker, blocked);
-    }
 }

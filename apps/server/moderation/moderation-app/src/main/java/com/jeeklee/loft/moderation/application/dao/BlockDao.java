@@ -9,7 +9,4 @@ public interface BlockDao {
 
     /** The blocks {@code blocker} made, newest first. */
     List<Block> blocksBy(MemberId blocker);
-
-    /** Every block {@code member} made or received. */
-    List<Block> blocksInvolving(MemberId member);
 }

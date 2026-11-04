@@ -51,12 +51,4 @@ class BlockTest {
 
         assertThat(block.createdAt()).isEqualTo(Instant.parse("2026-11-05T10:00:00.123456Z"));
     }
-
-    @Test
-    void pairIsTheSameWhicheverSideBlocked() {
-        assertThat(BlockedPair.of(ALICE, BOB)).isEqualTo(BlockedPair.of(BOB, ALICE));
-        assertThat(BlockedPair.of(ALICE, BOB).other(ALICE)).isEqualTo(BOB);
-        assertThat(BlockedPair.of(ALICE, BOB).other(BOB)).isEqualTo(ALICE);
-        assertThatThrownBy(() -> BlockedPair.of(ALICE, ALICE)).isInstanceOf(IllegalArgumentException.class);
-    }
 }

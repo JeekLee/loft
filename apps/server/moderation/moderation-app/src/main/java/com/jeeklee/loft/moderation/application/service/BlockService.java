@@ -8,7 +8,6 @@ import com.jeeklee.loft.moderation.application.port.Members;
 import com.jeeklee.loft.moderation.application.repository.BlockRepository;
 import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
 import com.jeeklee.loft.moderation.domain.model.Block;
-import com.jeeklee.loft.moderation.domain.model.BlockedPair;
 import com.jeeklee.loft.moderation.domain.model.MemberId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
@@ -113,19 +112,6 @@ public class BlockService {
             ids.add(block.blocked());
         }
         return Set.copyOf(ids);
-    }
-
-    /**
-     * Every pair that keeps {@code member} apart from someone, whichever side blocked (ruling R8: both directions).
-     * Loaded by the world when {@code member} joins (M3 V5).
-     */
-    @Transactional(readOnly = true)
-    public Set<BlockedPair> pairsInvolving(MemberId member) {
-        Set<BlockedPair> pairs = new LinkedHashSet<>();
-        for (Block block : blockReads.blocksInvolving(member)) {
-            pairs.add(block.pair());
-        }
-        return Set.copyOf(pairs);
     }
 
     /**
