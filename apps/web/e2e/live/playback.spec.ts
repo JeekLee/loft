@@ -1,0 +1,171 @@
+import { expect, test } from "@playwright/test";
+
+import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
+
+import { ApiSession, approveByName, revokeAllNamed } from "./live-client";
+import { silentMp3 } from "./mp3";
+import {
+  clearPublic,
+  DRIFT_MS,
+  enterPublic,
+  gap,
+  type Media,
+  leaveStudio,
+  listener,
+  outOfScope,
+  playbackOf,
+  type PlaybackDto,
+  playing,
+  PREFIX,
+  PUBLIC,
+  queueUpload,
+  runId,
+  sample,
+  SYNC_MS,
+  t,
+  type Upload,
+  uploadFrom,
+  worstGap,
+} from "./playback-page";
+import { clickDoor, mapView, pageApi, rideTo } from "./world-page";
+
+// Live (M5 P10): queue and synced playback through the real server — the playback BC's timeline, the world's audience
+// copy, the realtime pushes — and real Chromium `<audio>` elements playing generated (silent) mp3s from the local
+// object store (helpers and the sampling method in playback-page.ts). The 1F hall is playback-hall.spec.ts.
+
+test.afterAll(async () => {
+  const admin = await ApiSession.admin();
+  await clearPublic(admin, PUBLIC);
+  await revokeAllNamed(admin, PREFIX);
+});
+
+test("public studio: same position, a late comer, drift correction, skip, and the next song after everyone left", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(300_000);
+  const run = runId();
+  const admin = await ApiSession.admin();
+  await clearPublic(admin, PUBLIC);
+
+  const { page: a } = await listener(browser, baseURL, `첫곡${run}`, "play-a");
+  const { page: b } = await listener(browser, baseURL, `둘곡${run}`, "play-b");
+
+  // A uploads the first song in the settings' "내 업로드" with the real browser (a real multipart body).
+  const first = `첫 곡 ${run}`;
+  await a.goto("/settings");
+  await a.getByRole("button", { name: ko.upload.open }).click();
+  const form = a.getByRole("form", { name: ko.upload.form.title });
+  await form.getByLabel(ko.upload.form.file).setInputFiles({ name: "first.mp3", mimeType: "audio/mpeg", buffer: silentMp3(60) });
+  await form.getByLabel(ko.upload.form.songTitle).fill(first);
+  await form.getByRole("button", { name: ko.upload.form.submit }).click();
+  await expect(a.getByText(t(ko.upload.form.done, { title: first }))).toBeVisible({ timeout: 15_000 });
+  await expect(a.getByRole("list", { name: ko.upload.listLabel }).getByText(first)).toBeVisible();
+  const second = await uploadFrom(a, `둘째 곡 ${run}`, 60);
+  const third = await uploadFrom(a, `셋째 곡 ${run}`, 40);
+  await a.goto("/");
+  await expect(a.getByTestId("connection-indicator")).toHaveAttribute("data-status", "open", { timeout: 15_000 });
+
+  // A and B go into public studio 1. A adds the first song from the panel's add dialog ("내 업로드" tab).
+  await enterPublic(a);
+  await enterPublic(b);
+  await expect(a.getByText(ko.playback.nowPlaying.empty).first()).toBeVisible();
+  await a.getByRole("button", { name: ko.playback.queue.add }).click();
+  const dialog = a.getByRole("dialog", { name: ko.playback.add.title });
+  await dialog.getByRole("tab", { name: ko.playback.add.uploadsTab }).click();
+  await dialog.getByRole("button", { name: t(ko.playback.add.addUpload, { title: first }) }).click();
+  await expect(dialog).toHaveCount(0);
+  const item1 = (await playbackOf(admin, PUBLIC)).nowPlaying?.item;
+  expect(item1?.title).toBe(first);
+  const item2 = await queueUpload(a, PUBLIC, second.id);
+  const item3 = await queueUpload(a, PUBLIC, third.id);
+
+  // Both play the first song at the same position (≤ 150 ms), sampled several times.
+  await playing(a, item1?.id ?? "");
+  await playing(b, item1?.id ?? "");
+  expect(await worstGap(a, b), "A and B hear the same position").toBeLessThanOrEqual(SYNC_MS);
+
+  // C comes in a few seconds into the song: it starts mid-song at the same position.
+  const { page: c } = await listener(browser, baseURL, `셋곡${run}`, "play-c");
+  await enterPublic(c);
+  await playing(c, item1?.id ?? "");
+  expect(await worstGap(a, c), "the late comer hears the same position").toBeLessThanOrEqual(SYNC_MS);
+
+  // Drift: B's <audio> jumps 2 s ahead; the drift check (1 s, threshold 200 ms) brings it back within 3 s.
+  const pushed = await b.evaluate(() => {
+    let n = 0;
+    for (const el of (globalThis as unknown as { __e2eMedia: Set<Media> }).__e2eMedia) {
+      if (!el.paused) {
+        el.currentTime += 2;
+        n++;
+      }
+    }
+    return n;
+  });
+  expect(pushed, "B's playing <audio>").toBe(1);
+  expect(await gap(a, b), "B is ahead now").toBeGreaterThan(1500);
+  const pushedAt = Date.now();
+  await expect.poll(() => gap(a, b), { message: "B is back in sync", timeout: 3000, intervals: [100] }).toBeLessThanOrEqual(DRIFT_MS);
+  const recoveredMs = Date.now() - pushedAt;
+  expect(recoveredMs).toBeLessThanOrEqual(3000);
+  console.log(`drift: +2000 ms corrected within ${recoveredMs} ms`);
+  expect(await worstGap(a, b, 3), "B stays in sync after the correction").toBeLessThanOrEqual(SYNC_MS);
+
+  // A (the adder) skips: all three move to the second song, in sync.
+  await a.getByRole("button", { name: t(ko.playback.nowPlaying.skipLabel, { title: first }) }).click();
+  for (const page of [a, b, c]) await playing(page, item2.id);
+  expect(await worstGap(a, b), "after the skip").toBeLessThanOrEqual(SYNC_MS);
+  expect(await worstGap(a, c, 3), "after the skip (C)").toBeLessThanOrEqual(SYNC_MS);
+
+  // Everyone leaves: the second song counts as played. The next one in starts the third song from its beginning.
+  for (const page of [a, b, c]) await leaveStudio(page);
+  for (const page of [a, b, c]) await expect.poll(async () => (await sample(page)).item).not.toBe(item2.id);
+  await expect.poll(async () => (await playbackOf(admin, PUBLIC)).nowPlaying, { timeout: 10_000 }).toBeNull();
+  expect((await playbackOf(admin, PUBLIC)).upcoming.map((i) => i.id)).toEqual([item3.id]);
+  await enterPublic(b);
+  await playing(b, item3.id);
+  const restarted = await sample(b);
+  expect(restarted.pos ?? Infinity, "from the beginning").toBeLessThan(5000);
+  await enterPublic(a);
+  await playing(a, item3.id);
+  expect(await worstGap(a, b), "re-entered, in sync").toBeLessThanOrEqual(SYNC_MS);
+
+  for (const page of [a, b, c]) expect(await outOfScope(page), "no PlaybackState outside the page's channel").toBe(0);
+  await leaveStudio(a);
+  await leaveStudio(b);
+  await clearPublic(admin, PUBLIC);
+});
+
+test("allocated studio: revoking it empties its queue", async ({ browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const run = runId();
+  const admin = await ApiSession.admin();
+  const { page: o } = await listener(browser, baseURL, `분양${run}`, "owner-p");
+  const name = `${PREFIX}${run} 음악방`;
+  await pageApi(o, "POST", "/api/studio-applications", { name, intro: "" });
+  const studio = await approveByName(admin, name);
+  const song = await uploadFrom(o, `분양 곡 ${run}`, 60);
+  const later = await uploadFrom(o, `분양 다음 곡 ${run}`, 60);
+
+  await rideTo(o, studio.floor);
+  await clickDoor(o, { slot: studio.slot });
+  await expect.poll(async () => (await mapView(o))?.mapId, { timeout: 15_000 }).toBe("studio");
+  const item = await queueUpload(o, studio.studioId, song.id);
+  await queueUpload(o, studio.studioId, later.id);
+  await playing(o, item.id);
+  expect((await sample(o)).channel).toBe(`studio:${studio.studioId}`);
+  const before = await o.request.get(`/api/studios/${studio.studioId}/playback`);
+  expect(((await before.json()) as PlaybackDto).upcoming).toHaveLength(1);
+
+  // The admin revokes it: the owner is put out at the door, the music stops, the studio's queue is gone.
+  await admin.ok("POST", `/api/admin/studios/${studio.studioId}/revoke`, { reason: "e2e 재생 회수" });
+  await expect.poll(async () => (await mapView(o))?.mapId, { timeout: 15_000 }).toBe("floor-template");
+  await expect.poll(async () => (await sample(o)).channel).toBeNull();
+  await expect.poll(async () => (await sample(o)).pos).toBeNull();
+  const after = await admin.call("GET", `/api/studios/${studio.studioId}/playback`);
+  expect(after.status, "the revoked studio has no channel").toBe(404);
+  expect(((await after.json()) as { code: string }).code).toBe("PLY-010");
+  // Only the queue went: the owner's uploads stay in the library.
+  const mine = await o.request.get("/api/me/uploads");
+  expect(((await mine.json()) as { items: Upload[] }).items.map((u) => u.id)).toEqual(expect.arrayContaining([song.id, later.id]));
+});
