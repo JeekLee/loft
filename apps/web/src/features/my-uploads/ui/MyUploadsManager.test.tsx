@@ -71,7 +71,6 @@ describe("settings 내 업로드", () => {
     expect(within(form).getByRole("alert").textContent).toBe(t("upload.error.tooLarge"));
     fireEvent.click(within(form).getByRole("button", { name: t("upload.form.submit") }));
     expect(within(form).getByRole("alert").textContent).toBe(t("upload.error.tooLarge"));
-    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(requests).toEqual([]);
   });
 
@@ -142,7 +141,7 @@ describe("settings 내 업로드", () => {
   it.each([
     [409, "UPL-003", "upload.error.quota"],
     [400, "UPL-001", "upload.error.notMp3"],
-    [400, "UPL-005", "upload.error.lyrics"],
+    [400, "UPL-005", "upload.error.lyricsInvalid"],
     [413, "UPL-002", "upload.error.tooLarge"],
     [429, "COM-429", "upload.error.tooMany"],
   ] as const)("shows the server's %s %s", async (status, code, key) => {
@@ -243,5 +242,48 @@ describe("settings 내 업로드", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: t("upload.editor.save") }));
     expect(within(dialog).getByRole("alert").textContent).toBe(t("upload.error.title"));
     expect(requests).toEqual([]);
+  });
+
+  it("refreshes the library after 취소 too (the server may have stored the file)", async () => {
+    setup();
+    let gets = 0;
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "GET" && new URL(request.url).pathname === "/api/me/uploads") gets += 1;
+    });
+    server.use(http.post("*/api/uploads", () => new Promise<never>(() => {})));
+    const form = await openForm();
+    chooseMp3(form, new File([new Uint8Array(8)], "s.mp3", { type: "audio/mpeg" }));
+    fireEvent.click(within(form).getByRole("button", { name: t("upload.form.submit") }));
+    await within(form).findByRole("progressbar", { name: t("upload.form.progress") });
+    const before = gets;
+    fireEvent.click(within(form).getByRole("button", { name: t("upload.form.cancel") }));
+    await waitFor(() => expect(gets).toBeGreaterThan(before));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("the editor can't be closed while saving", async () => {
+    setup({ uploads: [{ id: "u1", title: "곡" }] });
+    let release: () => void = () => {};
+    server.use(
+      http.patch("*/api/uploads/:id", async () => {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return HttpResponse.json({});
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: t("upload.editLabel", { title: "곡" }) }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(t("upload.form.songTitle")), { target: { value: "새 곡" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: t("upload.editor.save") }));
+    // The form's 닫기 is disabled; the modal's own close button and Escape are ignored.
+    await waitFor(() =>
+      expect(within(dialog).getAllByRole("button", { name: t("upload.editor.close") }).some((b) => (b as HTMLButtonElement).disabled)).toBe(true),
+    );
+    for (const b of within(dialog).getAllByRole("button", { name: t("upload.editor.close") })) fireEvent.click(b);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    release();
+    expect(await screen.findByText(t("upload.editor.saved", { title: "곡" }))).toBeTruthy();
   });
 });

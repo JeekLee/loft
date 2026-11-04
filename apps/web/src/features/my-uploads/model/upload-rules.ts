@@ -11,8 +11,8 @@ export const TITLE_MAX = 100;
 export const LYRICS_MAX = 10_000;
 
 const MP3_TYPES = new Set(["audio/mpeg", "audio/mp3"]);
-/** A time tag at the start of a line: `[mm:ss]`, `[mm:ss.xx]` (also `[mm:ss:xx]`). */
-const LRC_TIME_LINE = /^\s*\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/mu;
+/** A time tag at the start of a line: `[mm:ss]`, `[mm:ss.xx]` (also `[mm:ss:xx]`); the same pattern as P2's `Lyrics`. */
+const LRC_TIME_LINE = /^\s*\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/mu;
 
 const codePoints = (text: string) => [...text].length;
 
@@ -22,6 +22,7 @@ export type UploadErrorKey =
   | "upload.error.quota"
   | "upload.error.gone"
   | "upload.error.lyrics"
+  | "upload.error.lyricsInvalid"
   | "upload.error.lrcWithoutTimes"
   | "upload.error.title"
   | "upload.error.cover"
@@ -70,7 +71,7 @@ const byCode: Record<string, UploadErrorKey> = {
   "UPL-002": "upload.error.tooLarge",
   "UPL-003": "upload.error.quota",
   "UPL-004": "upload.error.gone",
-  "UPL-005": "upload.error.lyrics",
+  "UPL-005": "upload.error.lyricsInvalid",
   "UPL-006": "upload.error.title",
   "UPL-007": "upload.error.cover",
   "UPL-008": "upload.error.storage",
