@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import json
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
@@ -17,7 +18,9 @@ import pytest
 from PIL import Image
 
 from loft_art import cli
+from loft_art.generators import map_conformance
 from loft_art.maps import validate as v
+from loft_art.maps.conformance import walk_vector
 from loft_art.maps.render import render_map
 from loft_art.maps.tmj import load_map
 
@@ -26,6 +29,8 @@ REPO = HERE.parents[2]
 MAPS = REPO / "maps"
 MINI = json.loads((HERE / "fixtures" / "mini.tmj").read_text())
 REAL = ("hall-1f", "floor-template", "studio")
+# the fixture is not a real map: the tests give it its own spec
+SPECS = {**v.MAP_SPECS, "mini": v.MapSpec(width=(6, 6), height=(5, 5))}
 
 
 def write_map(tmp_path: Path, data: dict, name: str = "mini") -> Path:
@@ -57,14 +62,31 @@ def png(path: Path) -> Image.Image:
 
 
 def rules_failing(path: Path) -> set[str]:
-    return {e.rule for e in v.validate_file(path)}
+    return {e.rule for e in v.validate_file(path, SPECS)}
+
+
+def add_layer(d: dict, name: str, objects: list[dict]) -> None:
+    d["layers"].append(
+        {"draworder": "topdown", "id": 90 + len(d["layers"]), "name": name, "objects": objects,
+         "opacity": 1, "type": "objectgroup", "visible": True, "x": 0, "y": 0}
+    )  # fmt: skip
+
+
+def mk(oid: int, kind: str, **fields) -> dict:
+    return {"id": oid, "name": "", "rotation": 0, "type": kind, "visible": True,
+            "x": 0, "y": 0, "width": 0, "height": 0, **fields}  # fmt: skip
 
 
 # --- the good fixture and the real maps pass -------------------------------------------
 
 
 def test_mini_fixture_is_valid(tmp_path):
-    assert v.validate_file(write_map(tmp_path, MINI)) == []
+    assert v.validate_file(write_map(tmp_path, MINI), SPECS) == []
+
+
+def test_unknown_map_stem_fails(tmp_path):
+    # no MAP_SPECS entry (e.g. a renamed map): must not silently skip per-map checks
+    assert {e.rule for e in v.validate_file(write_map(tmp_path, MINI, "hall-2f"))} == {"map-spec"}
 
 
 @pytest.mark.parametrize("name", REAL)
@@ -240,6 +262,74 @@ def short_layer_data(d):
     layer(d, "floor")["data"] = layer(d, "floor")["data"][:-1]
 
 
+def tile_object_outside_props(d):
+    stool = layer(d, "props")["objects"].pop()
+    layer(d, "light")["objects"].append(stool)
+
+
+def tile_object_with_properties(d):
+    obj(d, "props")["properties"] = [{"name": "slot", "type": "int", "value": 1}]
+
+
+def studio_door_bad_slot(d):
+    layer(d, "props")["objects"].append(
+        mk(40, "", gid=33 + 9, x=0, y=64, width=32, height=64,
+           properties=[{"name": "slot", "type": "string", "value": "1"}])
+    )  # fmt: skip
+
+
+def firstgid_overlap(d):
+    d["tilesets"][1]["firstgid"] = 20
+
+
+def booth_as_point(d):
+    add_layer(d, "booth", [mk(41, "booth", x=96, y=112, point=True)])
+
+
+def booth_rotated(d):
+    add_layer(d, "booth", [mk(41, "booth", x=96, y=96, width=32, height=32, rotation=45)])
+
+
+def nameplate_slot_wrong_type(d):
+    bad = [{"name": "slot", "type": "string", "value": "1"}]
+    add_layer(d, "nameplate", [mk(42, "nameplate", x=8, y=8, width=16, height=8, properties=bad)])
+
+
+def door_slot_mismatch(d):
+    obj(d, "door")["properties"].append({"name": "slot", "type": "int", "value": 2})
+
+
+def light_not_point(d):
+    obj(d, "light").update(point=False, width=16, height=16)
+
+
+def light_outside_map(d):
+    obj(d, "light")["x"] = 1000
+
+
+def seat_empty_group(d):
+    prop(obj(d, "seat"), "group")["value"] = ""
+
+
+GLASS_PANE = 1 + 26  # interior `glass-wall-pane`: drawn at x 0..7 of its cell
+FLIP_H = 0x80000000
+
+
+def glass_layer(d, gid):
+    data = [0] * (6 * 5)
+    data[4 * 6 + 5] = gid  # cell (5,4)
+    glass = {"data": data, "height": 5, "id": 80, "name": "glass", "opacity": 1,
+             "type": "tilelayer", "visible": True, "width": 6, "x": 0, "y": 0}  # fmt: skip
+    d["layers"].insert(1, glass)
+    layer(d, "collision")["objects"].append(
+        mk(43, "collision", x=160, y=128, width=8, height=32)  # the left 8-px strip
+    )
+
+
+def glass_flipped_uncovered(d):
+    glass_layer(d, GLASS_PANE | FLIP_H)  # drawn at the right edge, rect still on the left
+
+
 BAD_CASES = {
     "no_spawn": (no_spawn, "spawn"),
     "spawn_on_wall": (spawn_on_wall, "spawn"),
@@ -273,6 +363,18 @@ BAD_CASES = {
     "wrong_tile_size": (wrong_tile_size, "map-header"),
     "infinite_map": (infinite_map, "map-header"),
     "short_layer_data": (short_layer_data, "map-header"),
+    "tile_object_outside_props": (tile_object_outside_props, "tile-objects"),
+    "tile_object_with_properties": (tile_object_with_properties, "tile-objects"),
+    "studio_door_bad_slot": (studio_door_bad_slot, "tile-objects"),
+    "firstgid_overlap": (firstgid_overlap, "tilesets"),
+    "booth_as_point": (booth_as_point, "object-types"),
+    "booth_rotated": (booth_rotated, "object-types"),
+    "nameplate_slot_wrong_type": (nameplate_slot_wrong_type, "properties"),
+    "door_slot_mismatch": (door_slot_mismatch, "doors"),
+    "light_not_point": (light_not_point, "lights"),
+    "light_outside_map": (light_outside_map, "lights"),
+    "seat_empty_group": (seat_empty_group, "seats"),
+    "glass_flipped_uncovered": (glass_flipped_uncovered, "collision-complete"),
 }
 
 
@@ -285,8 +387,14 @@ def test_rule_fails_on_bad_map(tmp_path, case):
 
 
 def test_every_rule_has_a_failing_case():
-    covered = {rule for _, rule in BAD_CASES.values()} | {"required", "size"}
+    covered = {rule for _, rule in BAD_CASES.values()} | {"required", "size", "map-spec"}
     assert covered >= {r.name for r in v.RULES}
+
+
+def test_glass_strip_coverage_is_flip_aware(tmp_path):
+    d = copy.deepcopy(MINI)
+    glass_layer(d, GLASS_PANE)  # unflipped: the left strip rect covers it
+    assert "collision-complete" not in rules_failing(write_map(tmp_path, d))
 
 
 def test_thin_wall_blocks_the_step_but_not_the_cells(tmp_path):
@@ -351,7 +459,19 @@ REQUIRED_CASES = {
     "floor-no-nameplate": ("floor-template", lambda d: drop_objects(d, "nameplate")),
     "studio-no-booth": ("studio", lambda d: drop_objects(d, "booth")),
     "studio-no-exit": ("studio", lambda d: drop_objects(d, "door", target_is("exit"))),
+    "floor-door-without-slot": ("floor-template", lambda d: drop_slot(d, "door", 3)),
+    "floor-door-prop-without-slot": ("floor-template", lambda d: drop_slot(d, "", 2)),
 }
+
+
+def drop_slot(d: dict, kind: str, slot: int) -> None:
+    for lyr in d["layers"]:
+        for o in lyr.get("objects", []):
+            props = o.get("properties", [])
+            if o["type"] == kind and {"name": "slot", "type": "int", "value": slot} in props:
+                o["properties"] = [p for p in props if p["name"] != "slot"]
+                return
+    raise AssertionError(f"no {kind!r} object with slot {slot}")
 
 
 @pytest.mark.parametrize("case", sorted(REQUIRED_CASES))
@@ -362,17 +482,27 @@ def test_required_objects_per_map(tmp_path, case):
     assert "required" in rules_failing(write_map(tmp_path, d, name))
 
 
-@pytest.mark.parametrize("name", REAL)
-def test_map_size_matches_design(tmp_path, name):
-    d = real(name)
-    d["width"] += 1
+def widen(d: dict, extra: int) -> dict:
+    w0 = d["width"]
+    d["width"] += extra
     for lyr in d["layers"]:
         if lyr["type"] == "tilelayer":
-            lyr["width"] += 1
-            w = lyr["width"]
-            rows = [[*lyr["data"][i : i + w - 1], 0] for i in range(0, len(lyr["data"]), w - 1)]
-            lyr["data"] = [g for row in rows for g in row]
-    assert "size" in rules_failing(write_map(tmp_path, d, name))
+            lyr["width"] += extra
+            rows = [lyr["data"][i : i + w0] for i in range(0, len(lyr["data"]), w0)]
+            lyr["data"] = [g for row in rows for g in [*row, *[0] * extra]]
+    return d
+
+
+@pytest.mark.parametrize(("name", "extra", "ok"), [
+    ("hall-1f", 1, True),  # "12x7 안팎": 13 wide is still the design's size
+    ("hall-1f", 2, False),
+    ("floor-template", 1, True),
+    ("floor-template", 2, False),
+    ("studio", 1, False),  # the design fixes the studio at 8x7
+])  # fmt: skip
+def test_map_size_matches_design(tmp_path, name, extra, ok):
+    d = widen(real(name), extra)
+    assert ("size" not in rules_failing(write_map(tmp_path, d, name))) == ok
 
 
 def test_real_map_sizes():
@@ -431,9 +561,87 @@ def test_render_draws_props_in_depth_order(tmp_path):
                 assert im.getpixel((128 + x, 108 + y)) == plant.getpixel((x, y))
 
 
+def repo_state() -> tuple[str, list[tuple[str, int, int]]]:
+    """git status of the whole repo plus (name, size, mtime) of every file in maps/."""
+    status = subprocess.run(
+        ["git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=all", "--ignored"],
+        check=True, capture_output=True, text=True,
+    ).stdout  # fmt: skip
+    files = sorted(
+        (str(p.relative_to(MAPS)), p.stat().st_size, p.stat().st_mtime_ns)
+        for p in MAPS.rglob("*") if p.is_file()
+    )  # fmt: skip
+    return status, files
+
+
 def test_render_map_cli_writes_only_the_given_path(tmp_path):
     path = write_map(tmp_path, MINI)
     out = tmp_path / "out" / "mini.png"
-    assert cli.main(["render-map", str(path), str(out), "--scale", "2", "--debug"]) == 0
-    assert png(out).size == (6 * 64, 5 * 64)
+    before = repo_state()
+    real_before = sorted(p.name for p in tmp_path.iterdir())
+    for args in ([str(path)], [str(MAPS / "studio.tmj")]):
+        assert cli.main(["render-map", *args, str(out), "--scale", "2", "--debug"]) == 0
+    assert png(out).size == (8 * 64, 7 * 64)
     assert sorted(p.name for p in out.parent.iterdir()) == ["mini.png"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([*real_before, "out"])
+    assert repo_state() == before  # nothing in the repo (maps/ included) was touched
+
+
+# --- walk-model conformance vectors (maps/conformance/<map>.walk.json) ------------------
+
+
+def brute_force_walk(raw: dict) -> tuple[set, set]:
+    """An independent reading of the README walk model, straight from the JSON:
+    blocked cells, and blocked steps found by sampling each centre-to-centre
+    segment every 0.5 px (exact for integer rects and centres)."""
+    rects = [
+        (o["x"], o["y"], o["x"] + o["width"], o["y"] + o["height"])
+        for lyr in raw["layers"] if lyr["type"] == "objectgroup"
+        for o in lyr["objects"] if o["type"] == "collision"
+    ]  # fmt: skip
+    w, h = raw["width"], raw["height"]
+
+    def inside(px, py):
+        return any(x0 <= px < x1 and y0 <= py < y1 for x0, y0, x1, y1 in rects)
+
+    blocked = {(x, y) for y in range(h) for x in range(w) if inside(32 * x + 16, 32 * y + 16)}
+    steps = set()
+    for y in range(h):
+        for x in range(w):
+            for nx, ny in ((x + 1, y), (x, y + 1)):
+                if nx >= w or ny >= h or (x, y) in blocked or (nx, ny) in blocked:
+                    continue
+                (ax, ay), (bx, by) = (32 * x + 16, 32 * y + 16), (32 * nx + 16, 32 * ny + 16)
+                samples = [(ax + (bx - ax) * k / 64, ay + (by - ay) * k / 64) for k in range(65)]
+                if any(inside(px, py) for px, py in samples):
+                    steps.add(((x, y), (nx, ny)))
+    return blocked, steps
+
+
+@pytest.mark.parametrize("name", REAL)
+def test_conformance_vector_matches_the_walk_model(name):
+    vec = json.loads((MAPS / "conformance" / f"{name}.walk.json").read_text())
+    m = load_map(MAPS / f"{name}.tmj")
+    assert vec == walk_vector(m)  # committed vector = validate.py's WalkGrid
+    blocked, steps = brute_force_walk(real(name))  # = an independent implementation
+    assert {tuple(c) for c in vec["blockedCells"]} == blocked
+    assert {(tuple(a), tuple(b)) for a, b in vec["blockedSteps"]} == steps
+    assert ["".join("#" if (x, y) in blocked else "." for x in range(m.width))
+            for y in range(m.height)] == vec["rows"]  # fmt: skip
+    assert (vec["model"], vec["width"], vec["height"]) == ("loft-walk-v1", m.width, m.height)
+
+
+def test_studio_glass_wall_blocks_only_its_steps():
+    vec = json.loads((MAPS / "conformance" / "studio.walk.json").read_text())
+    assert vec["blockedSteps"] == [[[5, 2], [6, 2]], [[5, 3], [6, 3]], [[5, 4], [6, 4]]]
+    assert vec["rows"][5][5:7] == ".."  # the doorway (5,5) -> (6,5) is open
+
+
+def test_conformance_generator_covers_every_map(tmp_path):
+    out = map_conformance.build()
+    assert sorted(out) == [f"maps/conformance/{n}.walk.json" for n in sorted(REAL)]
+    d = copy.deepcopy(MINI)
+    thin_wall_splits_map(d)
+    built = map_conformance.build(write_map(tmp_path, d).parent)
+    vec = json.loads(built["maps/conformance/mini.walk.json"])
+    assert [[2, 3], [3, 3]] in vec["blockedSteps"]

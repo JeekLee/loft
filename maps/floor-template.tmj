@@ -279,7 +279,14 @@
      "y": 96,
      "width": 32,
      "height": 64,
-     "gid": 42
+     "gid": 42,
+     "properties": [
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 1
+      }
+     ]
     },
     {
      "id": 4,
@@ -303,7 +310,14 @@
      "y": 96,
      "width": 32,
      "height": 64,
-     "gid": 42
+     "gid": 42,
+     "properties": [
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 2
+      }
+     ]
     },
     {
      "id": 6,
@@ -327,7 +341,14 @@
      "y": 96,
      "width": 32,
      "height": 64,
-     "gid": 42
+     "gid": 42,
+     "properties": [
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 3
+      }
+     ]
     },
     {
      "id": 8,
@@ -351,7 +372,14 @@
      "y": 96,
      "width": 32,
      "height": 64,
-     "gid": 42
+     "gid": 42,
+     "properties": [
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 4
+      }
+     ]
     },
     {
      "id": 10,
@@ -597,6 +625,11 @@
        "name": "target",
        "type": "string",
        "value": "studio:1"
+      },
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 1
       }
      ]
     },
@@ -615,6 +648,11 @@
        "name": "target",
        "type": "string",
        "value": "studio:2"
+      },
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 2
       }
      ]
     },
@@ -633,6 +671,11 @@
        "name": "target",
        "type": "string",
        "value": "studio:3"
+      },
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 3
       }
      ]
     },
@@ -651,6 +694,11 @@
        "name": "target",
        "type": "string",
        "value": "studio:4"
+      },
+      {
+       "name": "slot",
+       "type": "int",
+       "value": 4
       }
      ]
     }

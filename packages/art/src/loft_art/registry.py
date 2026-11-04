@@ -22,7 +22,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 DEFAULT_PACKAGE = "loft_art.generators"
-OUTPUT_ROOTS = ("apps/web/public/assets/art", "maps/tilesets")
+OUTPUT_ROOTS = ("apps/web/public/assets/art", "maps/tilesets", "maps/conformance")
 
 
 class RegistryError(ValueError):

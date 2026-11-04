@@ -4,10 +4,11 @@ Rules are registered with ``@rule("name")`` into ``RULES`` and run in order on
 every ``maps/*.tmj``; a new check is a new decorated function. Each rule yields
 messages; ``validate_file`` turns them into ``Finding``s ("map: [rule] message").
 
-Walk model (what "walkable" and "reachable" mean here, and what the server's
-collision grid should match):
+Walk model — the binding contract is README "Walk model"; ``WalkGrid`` is its
+reference implementation and ``loft-art build`` exports it per map as
+``maps/conformance/<map>.walk.json`` for other consumers to assert against:
 - the map is a grid of 32-px cells; a cell is **blocked** when its centre lies
-  inside a ``collision`` rectangle (half-open: x0 <= cx < x1);
+  inside a ``collision`` rectangle ``[x, x+w) x [y, y+h)`` (half-open);
 - a 4-neighbour **step** between two unblocked cells is allowed unless the
   segment joining their centres crosses a collision rectangle. So a thin wall
   (the 8-px glass strip) blocks the step across it without blocking the cells
@@ -22,7 +23,7 @@ from __future__ import annotations
 import math
 import re
 from collections import deque
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,8 @@ LIGHT_RADIUS = (0.0, 512.0)  # px, exclusive min, inclusive max
 LIGHT_INTENSITY = (0.0, 1.0)  # exclusive min, inclusive max
 
 PROPS_LAYER = "props"
+STUDIO_DOOR = "studio-door-"  # fixtures tiles whose state the engine swaps
+SLOTS = (1, 2, 3, 4)
 # object kind (= object `type` = name of its object layer) -> allowed shapes
 KINDS: dict[str, frozenset[str]] = {
     "spawn": frozenset({"point", "rectangle"}),
@@ -58,55 +61,63 @@ KINDS: dict[str, frozenset[str]] = {
 }
 # kind -> {property: (Tiled type, required)}; any other property is an error
 PROPERTIES: dict[str, dict[str, tuple[str, bool]]] = {
-    "door": {"target": ("string", True)},
+    "door": {"target": ("string", True), "slot": ("int", False)},
     "seat": {"facing": ("string", True), "group": ("string", False)},
     "light": {"color": ("color", True), "radius": ("float", True), "intensity": ("float", True)},
     "nameplate": {"slot": ("int", True)},
 }
 
-# per map (file stem): size in tiles, and what it must contain
-SIZES: dict[str, tuple[int, int]] = {
-    "hall-1f": (12, 7),
-    "floor-template": (15, 7),
-    "studio": (8, 7),
-}
+# Per-map specs, keyed by file stem. Every map in maps/ needs one (`map-spec`):
+# a renamed or new map must be added here, so it never skips the per-map checks.
+# Sizes are inclusive (min, max) tile ranges. The design gives the hall as
+# "12x7 안팎" (about 12x7) and the studio as exactly 8x7; the floor template's
+# size is the builder's call (design §13), so it gets the same leeway as the hall.
 
 
 @dataclass(frozen=True)
-class Requirement:
+class MapSpec:
+    width: tuple[int, int]
+    height: tuple[int, int]
     kinds: tuple[str, ...] = ()  # at least one object of each
     doors: tuple[str, ...] = ()  # exactly one door with each target
-    nameplate_slots: tuple[int, ...] = ()  # exactly one nameplate per slot
+    slots: tuple[int, ...] = ()  # studio slots: door rect + door prop + nameplate, once each
 
 
-REQUIREMENTS: dict[str, Requirement] = {
-    "hall-1f": Requirement(
+MAP_SPECS: dict[str, MapSpec] = {
+    "hall-1f": MapSpec(
+        width=(11, 13),
+        height=(6, 8),
         kinds=("nowPlaying", "elevator", "board"),
         doors=("elevator", "public-studio:1", "public-studio:2"),
     ),
-    "floor-template": Requirement(
+    "floor-template": MapSpec(
+        width=(14, 16),
+        height=(5, 8),
         kinds=("elevator", "floorLabel"),
         doors=("elevator", "studio:1", "studio:2", "studio:3", "studio:4"),
-        nameplate_slots=(1, 2, 3, 4),
+        slots=(1, 2, 3, 4),
     ),
-    "studio": Requirement(kinds=("booth",), doors=("exit",)),
+    "studio": MapSpec(width=(8, 8), height=(7, 7), kinds=("booth",), doors=("exit",)),
 }
 
-
 # --- registry ---------------------------------------------------------------------------
+
+
+# a rule gets the map and its spec (None for a map with no MAP_SPECS entry)
+Check = Callable[[TiledMap, "MapSpec | None"], Iterable[str]]
 
 
 @dataclass(frozen=True)
 class Rule:
     name: str
-    check: Callable[[TiledMap], Iterable[str]]
+    check: Check
 
 
 RULES: list[Rule] = []
 
 
-def rule(name: str) -> Callable[[Callable[[TiledMap], Iterable[str]]], Callable]:
-    def register(fn: Callable[[TiledMap], Iterable[str]]) -> Callable:
+def rule(name: str) -> Callable[[Check], Check]:
+    def register(fn: Check) -> Check:
         if any(r.name == name for r in RULES):
             raise ValueError(f"duplicate rule {name!r}")
         RULES.append(Rule(name, fn))
@@ -125,21 +136,24 @@ class Finding:
         return f"{self.map}: [{self.rule}] {self.message}"
 
 
-def validate_map(m: TiledMap) -> list[Finding]:
+def validate_map(m: TiledMap, specs: Mapping[str, MapSpec] = MAP_SPECS) -> list[Finding]:
     file = m.path.name
-    return [Finding(file, r.name, msg) for r in RULES for msg in r.check(m)]
+    spec = specs.get(m.name)
+    return [Finding(file, r.name, msg) for r in RULES for msg in r.check(m, spec)]
 
 
-def validate_file(path: Path | str) -> list[Finding]:
+def validate_file(path: Path | str, specs: Mapping[str, MapSpec] = MAP_SPECS) -> list[Finding]:
     try:
         m = load_map(path)
     except MapError as e:
         return [Finding(Path(path).name, "map-header", str(e))]
-    return validate_map(m)
+    return validate_map(m, specs)
 
 
-def validate_dir(maps_dir: Path) -> dict[str, list[Finding]]:
-    return {p.name: validate_file(p) for p in sorted(maps_dir.glob("*.tmj"))}
+def validate_dir(
+    maps_dir: Path, specs: Mapping[str, MapSpec] = MAP_SPECS
+) -> dict[str, list[Finding]]:
+    return {p.name: validate_file(p, specs) for p in sorted(maps_dir.glob("*.tmj"))}
 
 
 # --- geometry ---------------------------------------------------------------------------
@@ -229,7 +243,7 @@ class WalkGrid:
 
 
 @rule("map-header")
-def _map_header(m: TiledMap) -> Iterator[str]:
+def _map_header(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     raw = m.raw
     if raw.get("type") != "map":
         yield "top-level type must be 'map'"
@@ -254,7 +268,7 @@ def _map_header(m: TiledMap) -> Iterator[str]:
 
 
 @rule("tilesets")
-def _tilesets(m: TiledMap) -> Iterator[str]:
+def _tilesets(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     if not m.tilesets:
         yield "no tilesets"
     prev_end = 1
@@ -291,14 +305,14 @@ def _gids(m: TiledMap) -> Iterator[tuple[str, int]]:
 
 
 @rule("gids")
-def _gids_resolve(m: TiledMap) -> Iterator[str]:
+def _gids_resolve(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     for where, gid in _gids(m):
         if gid < 0 or m.tile(gid) is None:
             yield f"{where}: GID {gid & GID_MASK if gid >= 0 else gid} resolves to no tile"
 
 
 @rule("tile-objects")
-def _tile_objects(m: TiledMap) -> Iterator[str]:
+def _tile_objects(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     for o in m.objects:
         if o.gid is None:
             continue
@@ -306,9 +320,17 @@ def _tile_objects(m: TiledMap) -> Iterator[str]:
             yield f"{o.describe()}: tile objects belong in the {PROPS_LAYER!r} layer"
         if o.raw.get("rotation"):
             yield f"{o.describe()}: rotated tile objects are not supported"
-        if o.properties:
-            yield f"{o.describe()}: tile objects take their properties from the tileset"
         tile = m.tile(o.gid)
+        for p in o.properties:
+            # the only per-object property: `slot` pairs a studio door sprite with its
+            # `door` rect and `nameplate` (the engine swaps this sprite's state)
+            if p.get("name") != "slot" or not (tile and tile.name.startswith(STUDIO_DOOR)):
+                yield (
+                    f"{o.describe()}: tile objects take their properties from the tileset "
+                    f"(only {STUDIO_DOOR}* props may carry `slot`)"
+                )
+            elif p.get("type") != "int" or p.get("value") not in SLOTS:
+                yield f"{o.describe()}: slot must be an int in {SLOTS}"
         if tile and (o.width, o.height) != (tile.width, tile.height):
             yield (
                 f"{o.describe()} ({tile.name}): size {o.width:g}x{o.height:g} "
@@ -317,7 +339,7 @@ def _tile_objects(m: TiledMap) -> Iterator[str]:
 
 
 @rule("object-types")
-def _object_types(m: TiledMap) -> Iterator[str]:
+def _object_types(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     for lyr in m.object_layers():
         name = lyr.get("name")
         if name != PROPS_LAYER and name not in KINDS:
@@ -351,7 +373,7 @@ def _type_ok(tiled_type: str, value: Any) -> bool:
 
 
 @rule("properties")
-def _properties(m: TiledMap) -> Iterator[str]:
+def _properties(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     for o in m.objects:
         if o.gid is not None:
             continue
@@ -377,7 +399,7 @@ def _properties(m: TiledMap) -> Iterator[str]:
 
 
 @rule("collision")
-def _collision(m: TiledMap) -> Iterator[str]:
+def _collision(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     for o in m.of_type("collision"):
         if not _valid_rect(o):
             yield f"{o.describe()}: must be an unrotated rectangle with a positive size"
@@ -404,7 +426,7 @@ def _uncovered(mask: Image.Image, need: Image.Image, at: tuple[int, int]) -> int
 
 
 @rule("collision-complete")
-def _collision_complete(m: TiledMap) -> Iterator[str]:
+def _collision_complete(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     """Explicit collision must cover every drawn pixel of a colliding grid tile and
     every colliding prop's footprint (the server never reads tileset flags)."""
     mask = _collision_mask(m)
@@ -444,7 +466,7 @@ def _collision_complete(m: TiledMap) -> Iterator[str]:
 
 
 @rule("spawn")
-def _spawn(m: TiledMap) -> Iterator[str]:
+def _spawn(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     spawns = m.of_type("spawn")
     if not spawns:
         yield "no spawn object"
@@ -459,7 +481,7 @@ def _spawn(m: TiledMap) -> Iterator[str]:
 
 
 @rule("doors")
-def _doors(m: TiledMap) -> Iterator[str]:
+def _doors(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     grid = WalkGrid.from_map(m)
     for o in m.of_type("door"):
         if not _valid_rect(o):
@@ -471,6 +493,9 @@ def _doors(m: TiledMap) -> Iterator[str]:
                 f"{o.describe()}: target {target!r} not one of elevator | exit | "
                 "studio:<1-4> | public-studio:<1|2>"
             )
+        slot = o.prop("slot")
+        if slot is not None and target != f"studio:{slot}":
+            yield f"{o.describe()}: slot {slot!r} does not match target {target!r}"
         cells = cells_of(o)
         if not cells:
             yield f"{o.describe()}: covers no cell centre"
@@ -484,7 +509,7 @@ def seat_cell(o: MapObject) -> Cell:
 
 
 @rule("seats")
-def _seats(m: TiledMap) -> Iterator[str]:
+def _seats(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     grid = WalkGrid.from_map(m)
     for o in m.of_type("seat"):
         if o.shape not in KINDS["seat"] or o.raw.get("rotation"):
@@ -506,7 +531,7 @@ def _seats(m: TiledMap) -> Iterator[str]:
 
 
 @rule("reachability")
-def _reachability(m: TiledMap) -> Iterator[str]:
+def _reachability(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     grid = WalkGrid.from_map(m)
     for s in m.of_type("spawn"):
         start = [c for c in cells_of(s) if grid.walkable(c)]
@@ -524,7 +549,7 @@ def _reachability(m: TiledMap) -> Iterator[str]:
 
 
 @rule("lights")
-def _lights(m: TiledMap) -> Iterator[str]:
+def _lights(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     for o in m.of_type("light"):
         if not o.is_point:
             yield f"{o.describe()}: must be a point"
@@ -540,28 +565,40 @@ def _lights(m: TiledMap) -> Iterator[str]:
             yield f"{o.describe()}: outside the map"
 
 
+@rule("map-spec")
+def _map_spec(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
+    if spec is None:
+        yield f"no map spec for {m.name!r}: add it to MAP_SPECS (size and required objects)"
+
+
 @rule("required")
-def _required(m: TiledMap) -> Iterator[str]:
-    req = REQUIREMENTS.get(m.name)
-    if req is None:
+def _required(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
+    if spec is None:
         return
-    for kind in req.kinds:
+    for kind in spec.kinds:
         if not m.of_type(kind):
             yield f"{m.name} needs a {kind!r} object"
     targets = [o.prop("target") for o in m.of_type("door")]
-    for t in req.doors:
+    for t in spec.doors:
         n = targets.count(t)
         if n != 1:
             yield f"{m.name} needs exactly one door with target {t!r} (found {n})"
-    slots = [o.prop("slot") for o in m.of_type("nameplate")]
-    for s in req.nameplate_slots:
-        n = slots.count(s)
-        if n != 1:
-            yield f"{m.name} needs exactly one nameplate with slot {s} (found {n})"
+    if not spec.slots:
+        return
+    door_slots = [o.prop("slot") for o in m.of_type("door") if o.prop("slot") is not None]
+    plates = [o.prop("slot") for o in m.of_type("nameplate")]
+    props = [o.prop("slot") for o in m.objects if o.gid is not None and o.prop("slot") is not None]
+    for s in spec.slots:
+        for what, found in (("door", door_slots), ("nameplate", plates), ("door prop", props)):
+            n = found.count(s)
+            if n != 1:
+                yield f"{m.name} needs exactly one {what} with slot {s} (found {n})"
 
 
 @rule("size")
-def _size(m: TiledMap) -> Iterator[str]:
-    want = SIZES.get(m.name)
-    if want and (m.width, m.height) != want:
-        yield f"{m.name} is {m.width}x{m.height} tiles; the design says {want[0]}x{want[1]}"
+def _size(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
+    if spec is None:
+        return
+    (w0, w1), (h0, h1) = spec.width, spec.height
+    if not (w0 <= m.width <= w1 and h0 <= m.height <= h1):
+        yield (f"{m.name} is {m.width}x{m.height} tiles; its spec allows {w0}..{w1} x {h0}..{h1}")
