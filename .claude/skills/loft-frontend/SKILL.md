@@ -12,7 +12,7 @@ description: Use when writing or reviewing code under apps/web
 
 - 패키지 루트: `apps/web` (패키지 이름 `@loft/web`). React 19 + Vite SPA(SSR 없음), TypeScript strict(`noUncheckedIndexedAccess`).
 - 명령 (루트에서, `corepack pnpm` 으로 pnpm 10 사용):
-  - `pnpm --filter @loft/web dev` — 개발 서버 `http://localhost:5173`, `/ws`·`/api` 는 `http://localhost:8080` 으로 프록시
+  - `pnpm --filter @loft/web dev` — 개발 서버 `http://localhost:5173`, `/api/`·`/oauth2/`·`/login/`·`/ws` 는 `http://localhost:8080` 으로 프록시(`changeOrigin` 없음: 서버가 브라우저의 Host `localhost:5173` 를 봐야 OAuth `redirect_uri`·리다이렉트·세션 쿠키가 맞는다)
   - `pnpm --filter @loft/web lint` (`eslint .`), `typecheck` (`tsc -b`), `test` (`vitest run`), `build`
   - `pnpm --filter @loft/web e2e` (`playwright test`, 라이브 서버 시나리오는 `LOFT_E2E_LIVE=1`)
 - 주요 경로: `src/app/`(진입, providers, styles), `src/pages/home/`, `src/shared/config/client-env.ts`, `src/shared/ui/tokens/`, `src/shared/lib/i18n/{index.ts,ko.json}`, `src/shared/lib/telemetry/`, `src/shared/api/realtime/`, `test/lint-boundaries.test.ts`, `e2e/`.
