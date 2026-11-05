@@ -44,11 +44,11 @@ describe("interaction proximity (server rules R25)", () => {
 
   it("uses one prompt under the avatar for seats, standing, doors and elevators", () => {
     for (const feet of [{ x: 64, y: 112 }, { x: 112, y: 112 }, { x: 272, y: 165 }]) {
-      expect(promptAnchor(hall, feet, none)).toEqual({ x: feet.x, y: feet.y + 8 });
+      expect(promptAnchor(hall, feet, none)).toEqual({ x: feet.x, y: feet.y });
     }
     expect(promptAnchor(hall, { x: 176, y: 112 }, none)).toBeNull();
     expect(promptAnchor(hall, { x: 272, y: 137 }, { ...none, seatedOn: "52" }))
-      .toEqual({ x: 272, y: 145 });
+      .toEqual({ x: 272, y: 137 });
   });
 
   it("hides the seat prompt outside reach and preserves E priority next to a door", () => {
@@ -61,7 +61,7 @@ describe("interaction proximity (server rules R25)", () => {
     const feet = { x: 64, y: 140 };
     const nearby = { ...hall, seats: [{ ...seat, y: 141 }] };
     expect(availableInteraction(nearby, feet, none)?.kind).toBe("seat");
-    expect(promptAnchor(nearby, feet, none)).toEqual({ x: 64, y: 148 });
+    expect(promptAnchor(nearby, feet, none)).toEqual({ x: 64, y: 140 });
   });
 
   it("offers the elevator in front of it and a 'not yet' door at studio doors (hall public studios too)", () => {
@@ -102,7 +102,7 @@ describe("studio exit door (M4)", () => {
     const r = exit().rect;
     const feet = { x: r.x + 16, y: r.y + 16 };
     expect(availableInteraction(studio, feet, none)).toEqual({ kind: "door", target: "exit" });
-    expect(promptAnchor(studio, feet, none)).toEqual({ x: feet.x, y: feet.y + 8 });
+    expect(promptAnchor(studio, feet, none)).toEqual({ x: feet.x, y: feet.y });
   });
 
   it("a click on the glass door is the exit; it walks to the exit cell", () => {

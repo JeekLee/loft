@@ -1,4 +1,4 @@
-import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
+import { ClientMessageSchema, create, EmoteKind, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
 import { expect, type Page, test } from "@playwright/test";
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
@@ -6,7 +6,9 @@ import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 import { answerPing } from "./pong";
 
+type Bounds = { x: number; y: number; width: number; height: number };
 type View = {
+  avatars: { userId: string; labelBounds: Bounds; bubbleBounds: Bounds | null; emoteBounds: Bounds | null }[];
   camera: { zoom: number; viewport: { x: number; y: number; width: number; height: number } } | null;
   prompt: { text: string; bounds: { x: number; y: number; width: number; height: number } } | null;
 };
@@ -14,6 +16,7 @@ const view = (page: Page) => page.evaluate(() =>
   (globalThis as { __LOFT_E2E__?: { mapView?: () => View } }).__LOFT_E2E__?.mapView?.() ?? null);
 
 async function start(page: Page, x: number, y: number) {
+  let decorate = () => {};
   await page.route("**/api/me", (route) => route.fulfill({ json: {
     id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE",
     nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default,
@@ -27,6 +30,14 @@ async function start(page: Page, x: number, y: number) {
         presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatarManifest.default, x, y, facing: Facing.DOWN, seatId: seatedOn }],
       } },
     }))));
+    decorate = () => {
+      for (const [seq, body] of [
+        [2n, { case: "chatBubble", value: { userId: "me", text: "이름 위의 말풍선", sentAtMs: BigInt(Date.now()) } }],
+        [3n, { case: "emote", value: { userId: "me", kind: EmoteKind.HEART } }],
+      ] as const) ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, {
+        seq, scope: { worldId: "loft", floorId: "1" }, body,
+      }))));
+    };
     ws.onMessage((data) => {
       if (typeof data === "string" || answerPing(ws, data)) return;
       const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
@@ -36,17 +47,27 @@ async function start(page: Page, x: number, y: number) {
     });
   });
   await page.goto("/");
+  return () => decorate();
 }
 
 for (const [zoom, width, height] of [[2, 390, 844], [3, 1900, 950], [4, 3000, 1500]] as const) {
   test(`complete prompt stays inside canvas and camera at zoom ${zoom}, at the map edge`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
-    await start(page, 1, 112); // Within elevator reach, against the left edge of the map.
+    const decorate = await start(page, 1, 112); // Within elevator reach, against the left edge of the map.
     await expect.poll(async () => (await view(page))?.camera?.zoom).toBe(zoom);
     await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.openPrompt);
+    decorate();
+    await expect.poll(async () => {
+      const avatar = (await view(page))?.avatars.find((a) => a.userId === "me");
+      return !!avatar?.bubbleBounds && !!avatar.emoteBounds;
+    }).toBe(true);
     const drawn = (await view(page))!;
     const bounds = drawn.prompt!.bounds;
     const viewport = drawn.camera!.viewport;
+    const avatar = drawn.avatars.find((a) => a.userId === "me")!;
+    for (const above of [avatar.labelBounds, avatar.bubbleBounds, avatar.emoteBounds]) {
+      if (above) expect(bounds.y).toBeGreaterThanOrEqual(above.y + above.height);
+    }
     const canvas = await page.locator("canvas").boundingBox();
     expect(canvas).not.toBeNull();
     expect(bounds.x).toBeGreaterThanOrEqual(viewport.x);
@@ -57,6 +78,11 @@ for (const [zoom, width, height] of [[2, 390, 844], [3, 1900, 950], [4, 3000, 15
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(canvas!.height);
     await expect(page.getByRole("region", { name: ko.world.map.region }).getByRole("button")).toHaveCount(0);
     await page.locator("canvas").screenshot({ path: testInfo.outputPath(`prompt-zoom-${zoom}.png`) });
+    if (zoom === 2 || zoom === 4) {
+      // Raster assertion, not merely a string/bounds check: catches a cropped leading E.
+      expect(await page.screenshot({ clip: { x: canvas!.x + bounds.x, y: canvas!.y + bounds.y,
+        width: bounds.width, height: bounds.height } })).toMatchSnapshot(`prompt-text-zoom-${zoom}.png`);
+    }
   });
 }
 

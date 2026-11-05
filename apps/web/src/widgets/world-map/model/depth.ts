@@ -18,6 +18,8 @@ export const DEPTH = {
   /** Soft shade along the map frame (M2b), over the tint, under the labels. */
   vignette: 100_002,
   labels: 200_000,
+  /** Interaction text stays above y-sorted names, bubbles and emotes across the entire map. */
+  prompt: 300_000,
 } as const;
 
 export const avatarDepth = (feetY: number) => DEPTH.sorted + feetY;

@@ -223,18 +223,18 @@ describe("map controller: interactions", () => {
   it("prompts at a door or the elevator in reach and hides the prompt out of reach", () => {
     const { controller, frames } = setup({ x: 240, y: 112 }, { ...floor2, seats: [] });
     // On studio:2's door cell: the unified prompt follows the avatar.
-    expect(controller.prompt()).toEqual({ x: 240, y: 120 });
+    expect(controller.prompt()).toEqual({ x: 240, y: 112 });
     frames(30, { dx: 0, dy: 1 }); // a step down the corridor: out of reach
     expect(controller.prompt()).toBeNull();
 
     const atLift = setup({ x: 64, y: 112 }, floor2).controller;
-    expect(atLift.prompt()).toEqual({ x: 64, y: 120 });
+    expect(atLift.prompt()).toEqual({ x: 64, y: 112 });
 
     // Seats use the same prompt renderer.
     const seat = hall.seats[0]!;
     const atSeat = setup({ x: seat.x, y: seat.y + 8 }).controller;
     expect(atSeat.hint()?.kind).toBe("seat");
-    expect(atSeat.prompt()).toEqual({ x: seat.x, y: seat.y + 16 });
+    expect(atSeat.prompt()).toEqual({ x: seat.x, y: seat.y + 8 });
   });
 
   it("a click on a far seat walks there and sits on arrival; every Move chord passes the server check", () => {

@@ -14,7 +14,7 @@ import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color } from "@/shared/ui/tokens";
 
 import { frameCamera } from "../model/camera-frame";
-import { layoutPrompt } from "../model/prompt-layout";
+import { layoutPrompt, promptTextStyle } from "../model/prompt-layout";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
 import { type DoorSprite, doorSpriteName, doorSprites, fitText } from "../model/doors";
 import type { Interaction } from "../model/interaction";
@@ -70,12 +70,14 @@ export type MapView = {
   /** Unified prompt position (map pixels), rendered text and screen bounds; null while hidden. */
   prompt: { x: number; y: number; text: string; bounds: { x: number; y: number; width: number; height: number } } | null;
   /** `speaking`: the `live` ring is drawn around the avatar (M3 V7). */
-  avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null; speaking: boolean }[];
+  avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null; speaking: boolean; labelBounds: ScreenBounds; bubbleBounds: ScreenBounds | null; emoteBounds: ScreenBounds | null }[];
   elevators: { x: number; y: number; width: number; height: number }[];
   doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
   /** M4: each slotted studio door as drawn: sprite name and the name plate text (empty when none). */
   slots: { slot: number; sprite: string; nameplate: string }[];
 };
+
+type ScreenBounds = { x: number; y: number; width: number; height: number };
 
 type DoorObjects = { sprite: DoorSprite; image: Phaser.GameObjects.Image; plate: Phaser.GameObjects.Text | null; name: string; spriteName: string };
 
@@ -155,14 +157,6 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => this.positionPrompt());
     this.makeLightTexture();
     this.makeVignetteTextures();
-    this.prompt = this.makeText(10, {
-      backgroundColor: color.surface.raised,
-      padding: { x: 8, y: 4 },
-    })
-      .setText(this.options.openPrompt)
-      .setOrigin(0, 0)
-      .setDepth(DEPTH.labels + 1)
-      .setVisible(false);
     this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
       if (pointer.getDistance() > 8) return;
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
@@ -212,6 +206,9 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.clear();
     this.map = map;
     this.buildMap(map, floor);
+    // Construct after prepare() loads Galmuri: Phaser caches font metrics at construction.
+    this.prompt ??= this.makeText(10, { backgroundColor: color.surface.raised })
+      .setOrigin(0, 0).setDepth(DEPTH.prompt).setVisible(false);
     this.fitCamera();
     this.cameras.main.startFollow(this.follow, true, 0.2, 0.2);
   }
@@ -485,8 +482,13 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const anchor = controller.prompt();
     if (anchor && this.prompt) {
       const kind = controller.hint()?.kind;
-      this.prompt.setText(kind === "seat" ? (this.options.seatPrompt ?? this.options.openPrompt)
-        : kind === "stand" ? (this.options.standPrompt ?? this.options.openPrompt) : this.options.openPrompt);
+      const text = kind === "seat" ? (this.options.seatPrompt ?? this.options.openPrompt)
+        : kind === "stand" ? (this.options.standPrompt ?? this.options.openPrompt) : this.options.openPrompt;
+      if (this.prompt.text !== text) {
+        this.prompt.setText(text);
+        const { metrics, padding } = promptTextStyle(this.prompt.context.measureText(text));
+        this.prompt.setStyle({ metrics }).setPadding(padding);
+      }
       this.prompt.setVisible(true);
       this.positionPrompt();
     } else this.prompt?.setVisible(false);
@@ -619,6 +621,17 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.prompt.setPosition(position.x, position.y);
   }
 
+  /** Actual transformed text bounds, in canvas pixels, for hermetic render checks. */
+  private textBounds(text: Phaser.GameObjects.Text): ScreenBounds {
+    const bounds = text.getBounds();
+    const camera = this.cameras.main;
+    return {
+      x: camera.x + (bounds.x - camera.worldView.x) * camera.zoom,
+      y: camera.y + (bounds.y - camera.worldView.y) * camera.zoom,
+      width: bounds.width * camera.zoom, height: bounds.height * camera.zoom,
+    };
+  }
+
   inspect(): MapView {
     const map = this.map;
     return {
@@ -636,11 +649,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         : null,
       prompt: this.prompt?.visible ? {
         x: this.prompt.x, y: this.prompt.y, text: this.prompt.text,
-        bounds: {
-          x: this.cameras.main.x + (this.prompt.x - this.cameras.main.worldView.x) * this.zoom,
-          y: this.cameras.main.y + (this.prompt.y - this.cameras.main.worldView.y) * this.zoom,
-          width: this.prompt.width, height: this.prompt.height,
-        },
+        bounds: this.textBounds(this.prompt),
       } : null,
       avatars: [...this.avatars].map(([userId, a]) => ({
         userId,
@@ -650,6 +659,9 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         bubble: a.bubble.visible ? a.bubble.text : null,
         emote: a.emote.visible ? a.emote.text : null,
         speaking: a.ring.visible,
+        labelBounds: this.textBounds(a.label),
+        bubbleBounds: a.bubble.visible ? this.textBounds(a.bubble) : null,
+        emoteBounds: a.emote.visible ? this.textBounds(a.emote) : null,
       })),
       elevators: map ? map.elevators.map((r) => ({ ...r })) : [],
       doors: map ? map.doors.map((d) => ({ target: d.target, slot: d.slot, ...d.rect })) : [],
