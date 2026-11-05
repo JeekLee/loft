@@ -123,3 +123,10 @@
 .inventory-window-marker {
   display: contents;
 }
+
+/* Enlarge the label's visible hit area only inside this inventory surface. */
+.inventory-avatar [data-avatar-option] {
+  min-height: var(--inventory-avatar-target);
+  min-width: var(--inventory-avatar-target);
+  justify-content: center;
+}

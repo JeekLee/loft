@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { isOnboarded, setViewer, useViewer } from "@/entities/viewer";
 import { useWorldState } from "@/entities/world";
@@ -12,6 +12,7 @@ import {
 import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { GameWindow } from "@/shared/ui/window";
+import { tokens } from "@/shared/ui/tokens";
 import { InventorySongs } from "./InventorySongs";
 
 /** Pure window surface; the world host supplies the current queue's studio. */
@@ -46,7 +47,10 @@ export function InventoryWindow({
         {inventory.tab === "songs" ? (
           <InventorySongs studioId={features.playback ? studioId : null} />
         ) : isOnboarded(viewer) ? (
-          <>
+          <div
+            className="inventory-avatar"
+            style={{ "--inventory-avatar-target": tokens.target.windowControl } as CSSProperties}
+          >
             <AvatarEditor
               key={JSON.stringify(viewer.avatar)}
               initial={viewer.avatar}
@@ -60,7 +64,7 @@ export function InventoryWindow({
             <p role="status" className="text-sm text-live">
               {saved ? t("settings.avatar.saved") : null}
             </p>
-          </>
+          </div>
         ) : null}
       </div>
     </GameWindow>
