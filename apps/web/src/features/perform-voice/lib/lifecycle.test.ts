@@ -1,0 +1,93 @@
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { clientEnv } from "@/shared/config/client-env";
+import type { SharedAudio, SongAnchor } from "@/shared/lib/audio";
+import { stamp } from "@/shared/lib/perform-audio/opus-padding";
+
+import { startPerformReceiver } from "./receiver";
+import { startPerformSender } from "./sender";
+
+const anchor: SongAnchor = { ctxTimeAt: (p) => 1 + p / 1000, songPosAt: (t) => (t - 1) * 1000, onMove: () => () => {} };
+function deferred<T>() { let resolve!: (v: T) => void; const promise = new Promise<T>((r) => { resolve = r; }); return { promise, resolve }; }
+function graph() {
+  const nodes: {
+    connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; start: ReturnType<typeof vi.fn>;
+    port: { onmessage: ((e: { data: object }) => void) | null; postMessage: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
+  }[] = [];
+  function node() {
+    const n = { connect: vi.fn((to: unknown) => { void to; return n; }), disconnect: vi.fn(), stop: vi.fn(), start: vi.fn(), offset: { value: 0 }, gain: { value: 0 },
+      port: { onmessage: null as ((e: { data: object }) => void) | null, postMessage: vi.fn(), close: vi.fn() },
+      stream: { getAudioTracks: () => [track], getTracks: () => [track] }, buffer: null as unknown };
+    nodes.push(n); return n;
+  }
+  const track = { stop: vi.fn() } as unknown as MediaStreamTrack;
+  const ctx = { sampleRate: 48000, currentTime: 0, destination: {}, audioWorklet: { addModule: vi.fn(async () => {}) },
+    createMediaStreamSource: vi.fn(node), createMediaStreamDestination: node, createGain: node, createConstantSource: node,
+    createBufferSource: node, createBuffer: () => ({ copyToChannel: vi.fn() }) };
+  const inputTrack = { stop: vi.fn() } as unknown as MediaStreamTrack;
+  const open = vi.fn(async () => ({ getTracks: () => [inputTrack] }) as MediaStream);
+  const audio = { context: () => ctx, master: node, resume: async () => {}, isRunning: () => true } as unknown as SharedAudio;
+  vi.stubGlobal("AudioWorkletNode", class { constructor() { return node(); } });
+  const decoders: { state: string; close: ReturnType<typeof vi.fn>; error(e: unknown): void }[] = [];
+  vi.stubGlobal("AudioDecoder", class {
+    state = "configured";
+    constructor(readonly init: { output(d: object): void; error(e: unknown): void }) { decoders.push({ state: this.state, close: this.close, error: init.error }); }
+    configure() {}
+    decode(c: { timestamp: number }) { this.init.output({ timestamp: c.timestamp, numberOfFrames: 960, copyTo: (p: Float32Array) => p.fill(0.25), close: vi.fn() }); }
+    close = vi.fn(() => { this.state = "closed"; });
+  });
+  vi.stubGlobal("EncodedAudioChunk", class { constructor(init: object) { return init; } });
+  return { audio, ctx, open, nodes, track, inputTrack, decoders };
+}
+beforeEach(() => { vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true }); });
+it("receiver never decodes an unstamped frame, places stamped PCM via the shared anchor and unmutes fallback", async () => {
+  vi.useFakeTimers(); const g = graph();
+  let tap: ((f: RTCEncodedAudioFrame) => void) | null = null;
+  const hooks = { setSenderTransform: vi.fn(), setReceiverTap: vi.fn((_id, _name, fn) => { tap = fn; }) };
+  const mute = vi.fn(); const report = vi.fn();
+  let audible = true; let changed = () => {};
+  const r = startPerformReceiver({ hooks, performerIdentity: "p", itemId: "i", anchor, audio: g.audio, setNetEqMuted: mute, sendReport: report, audibility: { current: () => audible, subscribe: (fn) => { changed = fn; return () => {}; } } });
+  expect(await r.ready).toBe(true);
+  const plain = new Uint8Array([0xf8, 0]);
+  const frame = (data: Uint8Array, rtpTimestamp = 1000, synchronizationSource = 1) => ({ data: data.slice().buffer, getMetadata: () => ({ rtpTimestamp, synchronizationSource }) }) as RTCEncodedAudioFrame;
+  tap!(frame(plain)); await vi.advanceTimersByTimeAsync(50); expect(r.stats().decoded).toBe(0);
+  tap!(frame(stamp(plain, 48000))); await vi.advanceTimersByTimeAsync(50);
+  expect(r.stats().decoded).toBe(1);
+  tap!(frame(stamp(plain, 96000), 10, 2)); await vi.advanceTimersByTimeAsync(50);
+  expect(r.stats().decoded).toBe(2);
+  const worklet = g.nodes.find((n) => n.port.postMessage.mock.calls.some(([m]) => m.type === "chunk"))!;
+  expect(worklet.port.postMessage).toHaveBeenCalledWith(expect.objectContaining({ target: 96000 }), expect.anything());
+  audible = false; changed(); expect(worklet.port.postMessage).toHaveBeenCalledWith({ type: "clear" });
+  tap!(frame(stamp(plain, 96960), 970, 2)); await vi.advanceTimersByTimeAsync(50);
+  expect(r.stats().decoded).toBe(2);
+  worklet.port.onmessage!({ data: { marginMs: -10, chunks: 1 } });
+  await vi.advanceTimersByTimeAsync(3900); expect(report).toHaveBeenCalledTimes(1);
+  expect(report).toHaveBeenCalledWith(expect.objectContaining({ itemId: "i", lateChunks: 1 }));
+  g.decoders[0]!.error(new Error("decode")); expect(mute.mock.calls.map(([v]) => v)).toEqual([true, false]);
+  expect(tap).toBeNull(); expect(worklet.port.postMessage).toHaveBeenCalledWith({ type: "stop" });
+  expect(worklet.port.close).toHaveBeenCalledOnce(); r.stop(); vi.useRealTimers();
+});
+it("stop during microphone acquisition releases late tracks and restores baseline once", async () => {
+  const g = graph(), acquire = deferred<MediaStream>(); const restore = vi.fn();
+  const transport = { hooks: { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() }, suspendMicrophone: () => ({ ready: Promise.resolve(), restore }), publishTrack: vi.fn() };
+  const s = startPerformSender({ transport, anchor0: anchor, calibratedLatencyMs: 120, audio: g.audio, openMicrophone: () => acquire.promise });
+  await Promise.resolve(); s.stop(); acquire.resolve(await g.open());
+  expect(await s.ready).toBe(false); expect(g.inputTrack.stop).toHaveBeenCalledOnce(); expect(transport.publishTrack).not.toHaveBeenCalled();
+  expect(restore).toHaveBeenCalledOnce(); s.stop(); expect(restore).toHaveBeenCalledOnce();
+});
+it("stop during publication waits for unpublish before restoring mic and never leaves markers running", async () => {
+  const g = graph(), published = deferred<() => Promise<void>>(); const order: string[] = [];
+  const transport = { hooks: { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() }, suspendMicrophone: () => ({ ready: Promise.resolve(), restore: () => { order.push("restore"); } }),
+    publishTrack: vi.fn(() => published.promise) };
+  const s = startPerformSender({ transport, anchor0: anchor, calibratedLatencyMs: 0, audio: g.audio, openMicrophone: g.open });
+  await vi.waitFor(() => expect(transport.publishTrack).toHaveBeenCalledOnce());
+  s.stop(); await Promise.resolve(); expect(order).toEqual([]);
+  published.resolve(async () => { order.push("unpublish"); }); await s.ready; await Promise.resolve(); await Promise.resolve();
+  expect(order).toEqual(["unpublish", "restore"]); expect(g.track.stop).toHaveBeenCalledOnce();
+});
+it("flag off creates no audio graph, microphone acquisition, transforms or publications", async () => {
+  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: false });
+  const g = graph(); const transport = { hooks: { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() }, suspendMicrophone: vi.fn(), publishTrack: vi.fn() };
+  const s = startPerformSender({ transport, anchor0: anchor, calibratedLatencyMs: 0, audio: g.audio, openMicrophone: g.open });
+  expect(await s.ready).toBe(false); expect(g.open).not.toHaveBeenCalled(); expect(transport.publishTrack).not.toHaveBeenCalled();
+});

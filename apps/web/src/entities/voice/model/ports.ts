@@ -53,6 +53,8 @@ export type VoiceRoom = {
   /** `deviceId` `null` = the browser default. Never throws. */
   setMicrophoneEnabled(enabled: boolean, deviceId: string | null): Promise<MicResult>;
   switchInputDevice(deviceId: string | null): Promise<void>;
+  /** M6 custom processed track; callers retain and stop the underlying MediaStreamTrack. */
+  publishPerformTrack?(track: MediaStreamTrack): Promise<() => Promise<void>>;
   /** LiveKit `startAudio()` (inside a user gesture). */
   startAudio(): Promise<void>;
   /** Test-only levers for `window.__loftVoice` (installed outside production builds only); fakes may omit them. */

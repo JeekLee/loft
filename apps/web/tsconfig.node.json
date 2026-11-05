@@ -13,6 +13,7 @@
     "playwright.live.config.ts",
     "playwright.load.config.ts",
     "playwright.precise.config.ts",
+    "playwright.perform-voice.config.ts",
     "tailwind.config.ts",
     "postcss.config.js",
     "src/shared/ui/tokens",
