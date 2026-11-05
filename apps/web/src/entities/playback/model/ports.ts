@@ -10,7 +10,7 @@ import type { NowPlaying, PlaybackMedia } from "./types";
  * - `unplayable`: the source failed for good (YouTube 2/5/100/101/150, a broken mp3). No client-side skip: the
  *   server timeline goes on and the next state brings the next song.
  */
-export type PlayerEvent = "playing" | "blocked" | "unplayable" | "interrupted";
+export type PlayerEvent = "playing" | "blocked" | "unplayable" | "interrupted" | "snippet";
 
 /**
  * One kind of player (YouTube IFrame, `<audio>` into the shared AudioContext). The session drives it; it never
@@ -24,6 +24,8 @@ export type TrackPlayer = {
   seek(ms: number): void;
   /** Current position in ms while playing, else `null`. */
   positionMs(): number | null;
+  /** Async embeds can re-measure immediately on visibility return, bypassing drift quiet time. */
+  resync?(expectedMs: number): void;
   /** 0..1. */
   setVolume(value: number): void;
   /** Stops and unloads. */
@@ -32,9 +34,9 @@ export type TrackPlayer = {
   dispose(): void;
 };
 
-/** The YouTube player also renders into an element the now-playing panel (P8) provides. */
+/** Embedded players render into the persistent now-playing panel container. */
 export type VideoPlayer = TrackPlayer & {
-  /** The container to render the (visible, ≥ 200 px high) player in; `null` when the panel unmounts. */
+  /** The container to render the visible player in (YouTube ≥ 200 px, SoundCloud 166 px); `null` when the panel unmounts. */
   mount(element: HTMLElement | null): void;
 };
 

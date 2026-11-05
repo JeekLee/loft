@@ -32,6 +32,10 @@ type StateInit = Parameters<typeof create<typeof PlaybackStateSchema>>[1];
 const wireState = (init: StateInit): PlaybackState => create(PlaybackStateSchema, init);
 
 describe("toPlaybackState (wire → app)", () => {
+  it("preserves SoundCloud numeric track id and canonical credit URL", () => {
+    const value = toPlaybackState(wireState({ nowPlaying: { item: wireItem({ source: PlaybackSource.SOUNDCLOUD, sourceRef: "293", sourceUrl: "https://soundcloud.com/forss/flickermood" }) } }));
+    expect(value.nowPlaying?.item).toMatchObject({ source: "SOUNDCLOUD", sourceRef: "293", sourceUrl: "https://soundcloud.com/forss/flickermood" });
+  });
   it("converts times to numbers and keeps the version a bigint", () => {
     const state = toPlaybackState(wireState({
       channelId: "hall",
@@ -48,6 +52,7 @@ describe("toPlaybackState (wire → app)", () => {
           itemId: "i1",
           source: "UPLOAD",
           sourceRef: "u1",
+          sourceUrl: null,
           title: "곡",
           durationMs: 1000,
           thumbnailUrl: null,

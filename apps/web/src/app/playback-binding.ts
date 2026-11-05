@@ -10,7 +10,7 @@ import {
   toPlaybackState,
 } from "@/entities/playback";
 import type { World, WorldState } from "@/entities/world";
-import { bindPlaybackMediaSession, createAudioElementPlayer, createPreciseMp3Player, createYouTubePlayer } from "@/features/playback-player";
+import { bindPlaybackMediaSession, createAudioElementPlayer, createPreciseMp3Player, createSoundCloudPlayer, createYouTubePlayer } from "@/features/playback-player";
 import type { SocketClient } from "@/shared/api/realtime";
 import { clientEnv } from "@/shared/config/client-env";
 import { audioUnlock, sharedAudio } from "@/shared/lib/audio";
@@ -135,6 +135,7 @@ export function createBrowserPlayback(options: {
     requestPlayback: () => requester.request(),
     fetchMedia: options.fetchMedia ?? fetchPlaybackMedia,
     video: createYouTubePlayer(),
+    soundcloud: createSoundCloudPlayer(),
     audio: createAudioElementPlayer({ audio: sharedAudio, output: "element" }),
     preciseAudio: clientEnv.features.perform ? createPreciseMp3Player({
       audio: sharedAudio, fallback: createAudioElementPlayer({ audio: sharedAudio, output: "shared-context" }),

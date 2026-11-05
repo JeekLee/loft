@@ -9,17 +9,18 @@ import {
  * Playback state as the app uses it (numbers for times, `bigint` version, string unions), converted from the
  * generated `loft.v1.PlaybackState` (P1, `playback.proto`).
  */
-export type PlaybackSource = "YOUTUBE" | "UPLOAD";
+export type PlaybackSource = "YOUTUBE" | "UPLOAD" | "SOUNDCLOUD";
 export type LyricsKind = "NONE" | "TEXT" | "LRC";
 
 export type PlaybackItem = {
   itemId: string;
   source: PlaybackSource;
-  /** YouTube video id or upload id. */
+  /** YouTube video id, SoundCloud numeric track id, or upload id. */
   sourceRef: string;
+  sourceUrl?: string | null;
   title: string;
   durationMs: number;
-  /** YouTube only; `null` otherwise. */
+  /** Public artwork for link sources; `null` otherwise. */
   thumbnailUrl: string | null;
   addedBy: { userId: string; name: string };
   perform: boolean;
@@ -44,7 +45,7 @@ export type PlaybackState = {
 };
 
 const sourceOf = (value: WirePlaybackSource): PlaybackSource | null =>
-  value === WirePlaybackSource.YOUTUBE ? "YOUTUBE" : value === WirePlaybackSource.UPLOAD ? "UPLOAD" : null;
+  value === WirePlaybackSource.YOUTUBE ? "YOUTUBE" : value === WirePlaybackSource.UPLOAD ? "UPLOAD" : value === WirePlaybackSource.SOUNDCLOUD ? "SOUNDCLOUD" : null;
 
 /** UNSPECIFIED (and anything unknown) reads as NONE (Ruling R19). */
 const lyricsOf = (value: WireLyricsKind): LyricsKind =>
@@ -58,6 +59,7 @@ export function toPlaybackItem(wire: WirePlaybackItem): PlaybackItem | null {
     itemId: wire.itemId,
     source,
     sourceRef: wire.sourceRef,
+    sourceUrl: wire.sourceUrl || null,
     title: wire.title,
     durationMs: wire.durationMs,
     thumbnailUrl: wire.thumbnailUrl === "" ? null : wire.thumbnailUrl,

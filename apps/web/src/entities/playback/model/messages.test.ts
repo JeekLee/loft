@@ -17,6 +17,8 @@ describe("playbackErrorKey", () => {
     [new ApiError(400, "PLY-009"), "playback.error.badDelay"],
     [new ApiError(503, "PLY-011"), "playback.error.youtubeDown"],
     [new ApiError(400, "PLY-012"), "playback.error.notUpload"],
+    [new ApiError(400, "PLY-014"), "playback.soundcloud.invalid"],
+    [new ApiError(503, "PLY-015"), "playback.soundcloud.unavailable"],
     [new ApiError(404, "PLY-013"), "playback.error.uploadGone"],
     [new ApiError(429, "COM-429"), "playback.error.tooMany"],
     [new ApiError(500, null), "playback.error.generic"],

@@ -34,6 +34,7 @@ export const hallPlaylistApi = {
   state: ({ signal }: Signal = {}) => http.get<PlaybackDto>(hallPath, { signal }),
   /** `POST {uploadId}` → 201: one of my (the admin's) uploads. */
   add: (uploadId: string) => http.post<QueueItemDto>(hallPath, { uploadId }),
+  addSoundCloud: (body: AddToQueueRequest) => http.post<QueueItemDto>(hallPath, body),
   addYouTube: (body: AddToQueueRequest) => http.post<QueueItemDto>(hallPath, body),
   remove: (itemId: string) => http.delete(`${hallPath}/${encodeURIComponent(itemId)}`),
   move: (itemId: string, index: number) => http.put<void>(`${hallPath}/${encodeURIComponent(itemId)}/position`, { index }),

@@ -54,14 +54,15 @@ function setup({
   yt = fakeYT(),
   uploads = createUploadMock(),
   renderUploadForm,
-}: { yt?: ReturnType<typeof fakeYT>; uploads?: ReturnType<typeof createUploadMock>; renderUploadForm?: RenderUploadForm } = {}) {
+  sc,
+}: { sc?: import("../model/soundcloud-preview").LoadSoundCloudPreviewApi; yt?: ReturnType<typeof fakeYT>; uploads?: ReturnType<typeof createUploadMock>; renderUploadForm?: RenderUploadForm } = {}) {
   server.use(...uploads.handlers);
   const onClose = vi.fn();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
-        <QueueAddDialog studioId={STUDIO} onClose={onClose} loadYouTubeApi={yt.load} renderUploadForm={renderUploadForm} />
+        <QueueAddDialog studioId={STUDIO} onClose={onClose} loadYouTubeApi={yt.load} loadSoundCloudApi={sc} renderUploadForm={renderUploadForm} />
       </QueryClientProvider>
     </MemoryRouter>,
   );
@@ -166,10 +167,12 @@ describe("QueueAddDialog — review fixes", () => {
 
   it("the tabs follow the WAI-ARIA pattern: arrow keys move and focus, only the selected tab is in the tab order (M7)", () => {
     setup();
-    const [youtube, uploads] = screen.getAllByRole("tab");
+    const [youtube, soundcloud, uploads] = screen.getAllByRole("tab");
     expect(youtube!.tabIndex).toBe(0);
     expect(uploads!.tabIndex).toBe(-1);
     fireEvent.keyDown(youtube!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(soundcloud);
+    fireEvent.keyDown(soundcloud!, { key: "ArrowRight" });
     expect(uploads!.getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(uploads);
     fireEvent.keyDown(uploads!, { key: "ArrowRight" });
@@ -229,5 +232,28 @@ describe("QueueAddDialog — 내 업로드", () => {
     expect(await screen.findByText(t("playback.add.newUploadDone"))).toBeTruthy();
     expect(screen.getByRole("list", { name: t("playback.add.uploadsLabel") })).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("QueueAddDialog — SoundCloud", () => {
+  it.each([[400, "PLY-014", "playback.soundcloud.invalid"], [503, "PLY-015", "playback.soundcloud.unavailable"]] as const)("retains server %s/%s inline and submits a measured track", async (status, code, key) => {
+    let posted: unknown;
+    server.use(http.post("*/api/studios/public-1/queue", async ({ request }) => {
+      posted = await request.json();
+      return HttpResponse.json({ code }, { status: Number(status) });
+    }));
+    const Widget = Object.assign(() => ({
+      bind(event: string, cb: () => void) { if (event === "ready") queueMicrotask(cb); }, unbind() {}, pause() {},
+      getDuration(cb: (n: number) => void) { cb(120000); },
+      getCurrentSound(cb: (s: object) => void) { cb({ title: "SC title" }); },
+    }), { Events: { READY: "ready", ERROR: "error" } });
+    const { onClose } = setup({ sc: async () => ({ Widget }) });
+    fireEvent.click(screen.getByRole("tab", { name: t("playback.soundcloud.label") }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "https://soundcloud.com/a/b" } });
+    await screen.findByText("SC title");
+    fireEvent.click(addButton());
+    expect((await screen.findByRole("alert")).textContent).toBe(t(key));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(posted).toEqual({ source: "SOUNDCLOUD", url: "https://soundcloud.com/a/b", durationMs: 120000 });
   });
 });

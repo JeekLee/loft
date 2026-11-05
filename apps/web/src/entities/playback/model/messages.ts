@@ -11,6 +11,8 @@ const byCode = {
   "PLY-009": "playback.error.badDelay",
   "PLY-011": "playback.error.youtubeDown",
   "PLY-012": "playback.error.notUpload",
+  "PLY-014": "playback.soundcloud.invalid",
+  "PLY-015": "playback.soundcloud.unavailable",
   "PLY-013": "playback.error.uploadGone",
   "COM-429": "playback.error.tooMany",
 } as const;

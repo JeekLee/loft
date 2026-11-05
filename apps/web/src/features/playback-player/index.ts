@@ -12,3 +12,5 @@ export {
 export { createPreciseMp3Player, type PreciseMp3Player } from "./lib/precise-mp3-player";
 
 export { bindPlaybackMediaSession, type MediaSessionPlayback } from "./lib/media-session";
+export { createSoundCloudPlayer } from "./lib/soundcloud-player";
+export { loadSoundCloudApi, soundCloudSnippet, soundCloudWidgetUrl, type SCNamespace, type SCWidget, type SCSound } from "./lib/soundcloud-api";

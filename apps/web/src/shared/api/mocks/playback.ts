@@ -23,8 +23,9 @@ import { errorBody } from "./identity";
  */
 export type PlaybackItemDto = {
   id: string;
-  source: "YOUTUBE" | "UPLOAD";
+  source: "YOUTUBE" | "UPLOAD" | "SOUNDCLOUD";
   sourceRef: string;
+  sourceUrl?: string | null;
   title: string;
   durationMs: number;
   thumbnailUrl: string | null;
@@ -88,7 +89,7 @@ type Channel = {
 const START_LEAD_MS = 1500;
 const YOUTUBE_ID = /(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/u;
 
-const SOURCES = { YOUTUBE: PlaybackSource.YOUTUBE, UPLOAD: PlaybackSource.UPLOAD } as const;
+const SOURCES = { SOUNDCLOUD: PlaybackSource.SOUNDCLOUD, YOUTUBE: PlaybackSource.YOUTUBE, UPLOAD: PlaybackSource.UPLOAD } as const;
 const LYRICS = { NONE: LyricsKind.NONE, TEXT: LyricsKind.TEXT, LRC: LyricsKind.LRC } as const;
 
 const toWireItem = (item: PlaybackItemDto): PlaybackItem =>
@@ -96,6 +97,7 @@ const toWireItem = (item: PlaybackItemDto): PlaybackItem =>
   itemId: item.id,
   source: SOURCES[item.source],
   sourceRef: item.sourceRef,
+  sourceUrl: item.sourceUrl ?? "",
   title: item.title,
   durationMs: item.durationMs,
   thumbnailUrl: item.thumbnailUrl ?? "",
@@ -262,6 +264,13 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
     return new HttpResponse(null, { status: 204 });
   };
 
+  const addSoundCloud = (channelId: string, url: string, durationMs?: number) => {
+    if (!/^https:\/\/(?:www\.|m\.)?soundcloud\.com\/[^/]+\/[^/?#]+(?:[?#].*)?$/u.test(url)) return fail(400, "PLY-014");
+    if (durationMs === undefined || durationMs < 1000 || durationMs > 1200000) return fail(400, "PLY-003");
+    return HttpResponse.json(add(channelId, newItem({ source: "SOUNDCLOUD", sourceRef: "293", sourceUrl: url,
+      title: "SoundCloud 데모", durationMs, thumbnailUrl: null })), { status: 201 });
+  };
+
   const handlers: HttpHandler[] = [
     http.get("*/api/studios/:studioId/playback", ({ params }) =>
       canManage(String(params.studioId)) ? HttpResponse.json(dto(studioChannel(String(params.studioId)))) : fail(403, "PLY-006"),
@@ -270,8 +279,10 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
       const studioId = String(params.studioId);
       if (!inside(studioId) && !isAdmin()) return fail(403, "PLY-005");
       const body = (await request.json()) as
+        | { source: "SOUNDCLOUD"; url: string; durationMs: number }
         | { source: "YOUTUBE"; url: string; durationMs?: number }
         | { source: "UPLOAD"; uploadId: string; perform?: boolean };
+      if (body.source === "SOUNDCLOUD") return addSoundCloud(studioChannel(studioId), body.url, body.durationMs);
       if (body.source === "YOUTUBE") {
         const videoId = YOUTUBE_ID.exec(body.url)?.[1];
         if (!videoId) return fail(400, "PLY-001");
@@ -329,6 +340,7 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
     http.post("*/api/admin/hall-playlist", async ({ request }) => {
       if (!isAdmin()) return fail(403, "COM-403");
       const { uploadId, source, url, durationMs } = (await request.json()) as { uploadId?: string; source?: string; url?: string; durationMs?: number };
+      if (source === "SOUNDCLOUD") return addSoundCloud("hall", url ?? "", durationMs);
       if (source === "YOUTUBE") {
         const id = YOUTUBE_ID.exec(url ?? "")?.[1];
         if (!id) return fail(400, "PLY-001");

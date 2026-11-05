@@ -81,6 +81,7 @@ function fakeSession(nowPlaying: PlaybackItem | null, player: PlayerStatus = "pl
   return {
     store,
     mountVideo: vi.fn(),
+    mountSoundCloud: vi.fn(),
     analyser: vi.fn(() => null),
     setVolume: vi.fn((v: number) => store.setState({ volume: v })),
   } as unknown as PlaybackSession & { mountVideo: ReturnType<typeof vi.fn>; setVolume: ReturnType<typeof vi.fn> };
@@ -134,6 +135,18 @@ function setup({
 const region = () => screen.getByRole("region", { name: t("playback.nowPlaying.region") });
 
 describe("NowPlaying", () => {
+  it("shows the visible SoundCloud stage, shield and canonical credit", () => {
+    setup({ nowPlaying: item({ source: "SOUNDCLOUD", sourceUrl: "https://soundcloud.com/a/b" }) });
+    const link = screen.getByRole("link", { name: t("playback.soundcloud.credit", { title: "밤의 노래" }) });
+    expect(link.getAttribute("href")).toBe("https://soundcloud.com/a/b");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(screen.getByTestId("soundcloud-shield").getAttribute("aria-hidden")).toBe("true");
+  });
+  it("shows snippet status while waiting silently", () => {
+    setup({ nowPlaying: item({ source: "SOUNDCLOUD" }), player: "snippet" });
+    expect(screen.getByRole("status").textContent).toBe(t("playback.soundcloud.snippet"));
+  });
   it.each([null, item()])("shows performer lyrics in the media area including the pre-song lead", (nowPlaying) => {
     setup({ nowPlaying, media: <p>{t("perform.lyrics.ready")}</p> });
     expect(within(region()).getByText(t("perform.lyrics.ready"))).toBeTruthy();

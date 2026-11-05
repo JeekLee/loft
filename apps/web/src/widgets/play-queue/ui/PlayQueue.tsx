@@ -12,7 +12,7 @@ import {
 import { useViewer } from "@/entities/viewer";
 import { useWorldState } from "@/entities/world";
 import { UploadForm } from "@/features/my-uploads";
-import { loadYouTubeApi } from "@/features/playback-player";
+import { loadSoundCloudApi, loadYouTubeApi } from "@/features/playback-player";
 import { QueueAddDialog } from "@/features/queue-add";
 import { queueApi } from "@/shared/api/playback";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -123,7 +123,7 @@ export function PlayQueue() {
         <QueueAddDialog
           studioId={studio.studioId}
           onClose={() => setAdding(false)}
-          loadYouTubeApi={loadYouTubeApi}
+          loadYouTubeApi={loadYouTubeApi} loadSoundCloudApi={loadSoundCloudApi}
           renderUploadForm={({ onUploaded, onCancel }) => <UploadForm onUploaded={onUploaded} onCancel={onCancel} />}
         />
       ) : null}

@@ -5,8 +5,8 @@ import { Link } from "react-router";
 import { playbackErrorKey, type PlaybackErrorKey } from "@/entities/playback";
 import { useMyUploads } from "@/entities/upload";
 import { DelayField, formatDelaySeconds } from "@/features/playback-delay";
-import { loadYouTubeApi } from "@/features/playback-player";
-import { YouTubeTab } from "@/features/queue-add";
+import { loadSoundCloudApi, loadYouTubeApi } from "@/features/playback-player";
+import { SoundCloudTab, YouTubeTab } from "@/features/queue-add";
 import { type AddToQueueRequest, hallPlaylistApi } from "@/shared/api/playback";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -32,6 +32,7 @@ export function HallPlaylistTab() {
   const state = useQuery(hallPlaylistQuery());
   const uploads = useMyUploads();
   const [flash, setFlash] = useFlash();
+  const [addingSoundCloud, setAddingSoundCloud] = useState(false);
   const [addingYouTube, setAddingYouTube] = useState(false);
   const [youTubeProblem, setYouTubeProblem] = useState<PlaybackErrorKey | null>(null);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: adminQueryKeys.hallPlaylist });
@@ -58,6 +59,13 @@ export function HallPlaylistTab() {
       setAddingYouTube(false);
       refresh();
     },
+    onError: (error) => setYouTubeProblem(playbackErrorKey(error)),
+  });
+
+  const addSoundCloud = useMutation({
+    mutationFn: (body: AddToQueueRequest) => hallPlaylistApi.addSoundCloud(body),
+    onMutate: () => setYouTubeProblem(null),
+    onSuccess: () => { setAddingSoundCloud(false); refresh(); },
     onError: (error) => setYouTubeProblem(playbackErrorKey(error)),
   });
 
@@ -88,6 +96,14 @@ export function HallPlaylistTab() {
       >
         {t("admin.hall.addYouTube")}
       </button>
+      <button type="button" onClick={() => { setYouTubeProblem(null); setAddingSoundCloud(true); }}
+        className="min-h-12 self-start rounded-lg border border-border px-3 text-sm text-text hover:border-primary">
+        {t("admin.hall.addSoundCloud")}
+      </button>
+      {addingSoundCloud ? <Modal title={t("admin.hall.addSoundCloud")} onClose={() => setAddingSoundCloud(false)}>
+        <SoundCloudTab loadApi={loadSoundCloudApi} pending={addSoundCloud.isPending} problem={youTubeProblem}
+          onAdd={(body) => addSoundCloud.mutate(body)} clearProblem={() => setYouTubeProblem(null)} />
+      </Modal> : null}
       {addingYouTube ? (
         <Modal title={t("admin.hall.addYouTube")} onClose={() => setAddingYouTube(false)}>
           <YouTubeTab

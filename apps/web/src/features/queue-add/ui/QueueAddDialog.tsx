@@ -16,8 +16,10 @@ import { Modal } from "@/shared/ui/modal";
 
 import { type LoadPreviewApi, useYouTubePreview } from "../model/youtube-preview";
 import { youTubeVideoId } from "../model/youtube-url";
+import type { LoadSoundCloudPreviewApi } from "../model/soundcloud-preview";
+import { SoundCloudTab } from "./SoundCloudTab";
 
-const TABS = ["youtube", "uploads"] as const;
+const TABS = ["youtube", "soundcloud", "uploads"] as const;
 type Tab = (typeof TABS)[number];
 
 /** Settings "내 업로드" (P9): the dialog's way there when no upload form is plugged in. */
@@ -37,11 +39,13 @@ export function QueueAddDialog({
   studioId,
   onClose,
   loadYouTubeApi,
+  loadSoundCloudApi,
   renderUploadForm,
 }: {
   studioId: string;
   onClose: () => void;
   loadYouTubeApi: LoadPreviewApi;
+  loadSoundCloudApi?: LoadSoundCloudPreviewApi;
   /** Upload inside the dialog; without it "새 mp3 올리기" links to settings. */
   renderUploadForm?: RenderUploadForm;
 }) {
@@ -57,7 +61,7 @@ export function QueueAddDialog({
   });
   const tabId = (key: Tab) => `${baseId}-tab-${key}`;
   const panelId = (key: Tab) => `${baseId}-panel-${key}`;
-  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ youtube: null, uploads: null });
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ youtube: null, soundcloud: null, uploads: null });
   const select = (key: Tab) => {
     setTab(key);
     setProblem(null);
@@ -89,11 +93,11 @@ export function QueueAddDialog({
               tabIndex={tab === key ? 0 : -1}
               onClick={() => select(key)}
               onKeyDown={onTabKeyDown}
-              className={`min-h-10 border-b-2 px-3 text-sm ${
+              className={`${key === "soundcloud" ? "min-h-12" : "min-h-10"} border-b-2 px-3 text-sm ${
                 tab === key ? "border-primary font-semibold text-text" : "border-transparent text-text-muted hover:text-text"
               }`}
             >
-              {t(key === "youtube" ? "playback.add.youtubeTab" : "playback.add.uploadsTab")}
+              {t(key === "youtube" ? "playback.add.youtubeTab" : key === "soundcloud" ? "playback.soundcloud.label" : "playback.add.uploadsTab")}
             </button>
           ))}
         </div>
@@ -106,6 +110,9 @@ export function QueueAddDialog({
               onAdd={(body) => add.mutate(body)}
               clearProblem={() => setProblem(null)}
             />
+          ) : tab === "soundcloud" ? (
+            loadSoundCloudApi ? <SoundCloudTab loadApi={loadSoundCloudApi} pending={add.isPending} problem={problem}
+              onAdd={(body) => add.mutate(body)} clearProblem={() => setProblem(null)} /> : <p role="alert">{t("playback.soundcloud.previewFailed")}</p>
           ) : (
             <UploadsTab
               pending={add.isPending}
