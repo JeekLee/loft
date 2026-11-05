@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, type Page, type Browser } from "@playwright/test";
-import type { ServerMessage } from "@loft/protocol";
+import { ClientMessageSchema, fromBinary, type ClientMessage, type ServerMessage } from "@loft/protocol";
 
 import { analyseBeat, beatMs, beepHz, clickHz, summariseErrors } from "./perform-measurement";
 import { performMp3 } from "./perform-mp3";
@@ -82,7 +82,13 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number) {
 export async function participant(browser: Browser, baseURL: string | undefined, name: string, label: string) {
   const context = await browser.newContext({ baseURL, permissions: ["microphone", "local-network-access"] });
   const page = track(await context.newPage());
-  const wire = recordWire(page);
+  const wire = recordWire(page), sent: ClientMessage[] = [];
+  page.on("websocket", (socket) => {
+    if (!new URL(socket.url()).pathname.endsWith("/ws")) return;
+    socket.on("framesent", ({ payload }) => {
+      if (typeof payload !== "string") sent.push(fromBinary(ClientMessageSchema, new Uint8Array(payload)));
+    });
+  });
   const id = await onboardThroughScreens(page, name, label);
-  return { page, id, wire };
+  return { page, id, wire, sent };
 }

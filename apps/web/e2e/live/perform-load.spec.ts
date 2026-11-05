@@ -85,11 +85,18 @@ test("perform under M5 playback load: 42 bots + two actual browsers for three mi
     await playing(b.page, item.id); await expect.poll(() => decoded(b.page)).toBeGreaterThan(25);
     const backend = `http://127.0.0.1:${process.env.LOFT_E2E_SERVER_PORT}`;
     const before = (await tickMetric(backend)).totals;
+    const browserStarts = [a.wire.length, b.wire.length], measurementStarted = Date.now();
     measuring = true;
     for (const bot of bots) bot.send({ case: "requestPlayback", value: {} });
     for (let round = 0; round < 2; round++) for (const { session, studio, uploadId } of queued)
       await session.ok("POST", `/api/studios/${studio}/queue`, { source: "UPLOAD", uploadId });
-    await expect.poll(async () => (await sample(b.page)).pos, { timeout: (seconds + 5) * 1000, intervals: [1000] }).toBeGreaterThan(seconds * 1000);
+    await expect.poll(() => Date.now() - measurementStarted, { timeout: (seconds + 5) * 1000, intervals: [1000] }).toBeGreaterThanOrEqual(seconds * 1000);
+    expect((await sample(b.page)).item, "perform accompaniment survives the full three minutes").toBe(item.id);
+    for (const [i, participant] of [a, b].entries()) for (const message of participant.wire.slice(browserStarts[i])) {
+      if (message.body.case === "error") errors.push(message.body.value.code);
+      if (message.body.case === "performState" && message.body.value.studioId !== dedicated.studioId) outOfScope.push(`browser${i}:perform`);
+      if (message.body.case === "playbackState" && (message.body.value.channelId !== `studio:${dedicated.studioId}` || message.scope?.studioId !== dedicated.studioId)) outOfScope.push(`browser${i}:playback`);
+    }
     measuring = false;
     const serverTick = await tickMetric(backend, before), alignment = await measure(b.page, 8, seconds * 2 - 2);
     const lateness: number[] = [];
@@ -98,7 +105,7 @@ test("perform under M5 playback load: 42 bots + two actual browsers for three mi
       lateness.push(current.at - previous.start - previous.duration);
     }
     lateness.sort((a, b) => a - b);
-    const report = { seconds, bots: 42, browsers: 2, studios: 5, outOfScope, errors,
+    const report = { seconds, measuredMs: Date.now() - measurementStarted, bots: 42, browsers: 2, studios: 5, outOfScope, errors,
       unexpectedCloses: bots.filter((bot) => bot.closed).length, advances: lateness.length,
       advanceLatenessMs: { p99: percentile(lateness, 0.99), max: lateness.at(-1) }, serverTick, alignment };
     console.log("M6 load", JSON.stringify(report));

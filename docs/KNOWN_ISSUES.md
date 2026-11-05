@@ -386,7 +386,7 @@
 
 - 상태: Open (의도적으로 수용한 상호운용 제약)
 - 영역: frontend / realtime / LiveKit
-- 근거: S1 §7 A-N1, ADR-0017, `entities/voice/lib/opus-padding.ts`
+- 근거: S1 §7 A-N1, ADR-0017, `shared/lib/perform-audio/opus-padding.ts`
 - padding 끝 `0x53` + uint32 BE 48kHz 곡 위치는 RFC 6716 §3.2.5 의 인코더 padding=0 MUST 를 어긴다. 디코더의 임의 padding 수용과는 별개다. SFU/egress 가 padding 을 정규화하면 도장이 사라진다.
 - 도장 없는 프레임은 링에 넣지 않으며 이전 도장으로 추측하지 않는다. LiveKit E2EE 와 함께 쓰지 않는다. LiveKit 업그레이드 때 실제 송수신·일반 음성 회귀를 다시 잰다. 대안은 RTP↔곡 위치 대응을 데이터 채널로 옮기는 것이다.
 

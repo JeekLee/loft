@@ -101,3 +101,30 @@ test("absent performer plays normally; disconnect mid-song leaves the accompanim
   expect(after.nowPlaying?.item.id).toBe(active.id);
   expect(after.nowPlaying?.startedAtServerMs).toBe(before.nowPlaying?.startedAtServerMs);
 });
+
+
+test("late PCM is discarded by the real ring and raises D only on the next song boundary", async ({ browser, baseURL }) => {
+  test.setTimeout(70_000);
+  const admin = await ApiSession.admin(); await clearPublic(admin, PUBLIC);
+  const a = await listener(browser, baseURL, "지연가수", "delay-a"), b = await listener(browser, baseURL, "지연청중", "delay-b");
+  await enterPublic(a.page); await enterPublic(b.page); await enableSinger(a.page);
+  const upload = await uploadPerform(a.page, 14), first = await queuePerform(a.page, upload.id);
+  const next = await queuePerform(a.page, upload.id);
+  await playing(b.page, first.id); await expect.poll(() => decoded(b.page)).toBeGreaterThan(25);
+  const before = (await playbackOf(admin, PUBLIC)).nowPlaying!;
+  await b.page.evaluate(() => {
+    const hook = (globalThis as { __loftPerform?: { injectLate?: () => void } }).__loftPerform;
+    if (!hook?.injectLate) throw new Error("Dev real-ring late injection missing");
+    hook.injectLate();
+  });
+  await expect.poll(() => b.sent.some((m) => m.body.case === "performMarginReport" && m.body.value.itemId === first.id && m.body.value.lateChunks > 0),
+    { timeout: 10_000, message: "actual worklet stats travel over the real socket" }).toBe(true);
+  const during = (await playbackOf(admin, PUBLIC)).nowPlaying!;
+  expect(during.item.id).toBe(first.id);
+  expect(during.delayMs).toBe(before.delayMs);
+  expect(during.startedAtServerMs).toBe(before.startedAtServerMs);
+  await playing(b.page, next.id, 25_000);
+  const after = await playbackOf(admin, PUBLIC);
+  expect(after.nowPlaying?.delayMs).toBeGreaterThan(before.delayMs);
+  expect(after.nowPlaying?.delayMs).toBeLessThanOrEqual(1500);
+});
