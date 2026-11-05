@@ -1,0 +1,6 @@
+/* A phone row gives the song the first line and the PC-only explanation its own line. */
+[data-phone-modal] [data-upload-row] { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+[data-phone-modal] [data-upload-title] { grid-column: 1; grid-row: 1; }
+[data-phone-modal] [data-upload-add] { grid-column: 2; grid-row: 1; }
+[data-phone-modal] [data-upload-perform] { grid-column: 1 / -1; flex-wrap: wrap; min-height: var(--modal-target); }
+[data-phone-modal] [data-upload-notice] { flex-basis: 100%; }

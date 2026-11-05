@@ -14,6 +14,8 @@ import { recordClientEvent } from "@/shared/lib/telemetry";
 import { formatSongTime } from "@/shared/lib/playback";
 import { Modal } from "@/shared/ui/modal";
 
+import "./queue-add.css";
+
 import type { LoadSoundCloudPreviewApi } from "../model/soundcloud-preview";
 import { SoundCloudTab } from "./SoundCloudTab";
 
@@ -165,13 +167,14 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
       ) : (
         <ul aria-label={t("playback.add.uploadsLabel")} className="flex max-h-64 flex-col gap-1 overflow-y-auto">
           {items.map((upload) => (
-            <li key={upload.id} className="flex flex-wrap items-center gap-3 rounded-lg px-2 hover:bg-surface">
-              <div className="flex min-w-0 flex-1 flex-col py-1">
+            <li data-upload-row key={upload.id} className="flex flex-wrap items-center gap-3 rounded-lg px-2 hover:bg-surface">
+              <div data-upload-title className="flex min-w-0 flex-1 flex-col py-1">
                 <span className="truncate text-sm text-text">{upload.title}</span>
                 <span className="text-xs tabular-nums text-text-muted">{formatSongTime(upload.durationMs)}</span>
               </div>
               {features.perform ? (
                 <label
+                  data-upload-perform
                   title={upload.lyricsKind !== "LRC" ? t("perform.add.needsLrc") : undefined}
                   className="flex min-h-10 items-center gap-2 text-sm text-text"
                 >
@@ -203,10 +206,11 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
                     className="size-4 accent-primary"
                   />
                   {t("playback.add.perform")}
-                  {touchPrimary ? <span className="text-sm text-text-muted">{t("perform.phoneOnly")}</span> : null}
+                  {touchPrimary ? <span data-upload-notice className="text-sm text-text-muted">{t("perform.phoneOnly")}</span> : null}
                 </label>
               ) : null}
               <button
+                data-upload-add
                 type="button"
                 disabled={pending || calibrating}
                 aria-label={t("playback.add.addUpload", { title: upload.title })}

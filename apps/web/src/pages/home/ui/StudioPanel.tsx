@@ -40,7 +40,7 @@ export function StudioPanel() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col" style={{ height: "auto", minHeight: "100%" }}>
+    <div data-studio-panel className="flex h-full min-h-0 flex-col" style={{ height: "auto", minHeight: "100%" }}>
       {playing || performing ? <NowPlaying media={performing ? <PerformLyrics /> : undefined} /> : null}
       <div role="tablist" aria-label={t("world.panel.tabs")} className="flex border-b border-border px-2">
         {TABS.map((key) => (

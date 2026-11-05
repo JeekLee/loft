@@ -102,7 +102,7 @@ function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
       className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg px-3 text-left transition-colors hover:bg-surface-raised aria-pressed:bg-surface-raised"
     >
       <span className="flex min-w-0 items-baseline font-tag text-tag">
-        <span data-person-name className={person.away ? "truncate text-text-muted" : "truncate text-text"}>
+        <span data-person-name className={person.away ? "truncate font-sans text-tag text-text" : "truncate text-text"}>
           {person.name}
         </span>
         {showTag ? <span className="text-primary">{`#${person.tag}`}</span> : null}
