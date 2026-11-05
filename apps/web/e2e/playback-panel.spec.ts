@@ -356,6 +356,10 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
       // Scrolling to either list must not scroll the required widget out of the now-playing area.
       for (const full of [false, true]) {
         if (full) await page.getByRole("button", { name: ko.shell.panelExpand }).click();
+        const queueTitle = page.getByRole("list", { name: ko.playback.queue.listLabel }).getByText("내 곡", { exact: true });
+        await queueTitle.scrollIntoViewIfNeeded();
+        await expect(queueTitle).toBeInViewport();
+        await expect(frame).toBeInViewport({ ratio: 1 });
         await page.getByRole("button", { name: ko.playback.queue.add }).scrollIntoViewIfNeeded();
         await expect(frame).toBeInViewport({ ratio: 1 });
         expect((await frame.boundingBox())!.height).toBeGreaterThan(0);

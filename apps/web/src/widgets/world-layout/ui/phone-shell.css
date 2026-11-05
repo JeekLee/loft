@@ -78,3 +78,8 @@
 .game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--phone-gap); padding: var(--phone-gap); }
 .game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] > :first-child,
 .game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] > :last-child { grid-column: 1 / -1; }
+
+.game-shell[data-phone="portrait"] [data-studio-panel] > [role="tabpanel"] { overflow: auto; }
+.game-shell[data-phone="portrait"] [data-play-queue] { height: auto; min-height: 100%; }
+.game-shell[data-phone="portrait"] [data-play-queue] > :first-child { flex: none; }
+.game-shell[data-phone="portrait"][data-sheet-state="half"] [data-studio-panel] [data-now-playing] { gap: calc(var(--phone-gap) / 2); padding: calc(var(--phone-gap) / 2); }
