@@ -170,7 +170,7 @@ const fixture = {
     world.receive(create(ServerMessageSchema, { scope: { worldId: "loft", floorId: current.studio ? "" : current.floor!.floorId, studioId: current.studio?.studioId ?? "" }, body: { case: "snapshot", value: { seq: current.seq + 1n, selfUserId: "me", floor: current.floor!, studio: current.studio ?? undefined, presences: [{ userId: "me", displayName: "루나", tag: "1234", x, y, facing: Facing.DOWN, appearance: create(AvatarAppearanceSchema, avatarManifest.default) }] } } }));
   },
   playHall() {
-    playback.receive({ ...state({ item: { ...item, itemId: "hall-demo", source: "SOUNDCLOUD", sourceRef: "hallvideo01", title: "홀 데모", durationMs: 213_000, perform: false }, startedAtServerMs: Date.now() - 30_000, delayMs: 500 }), channelId: "hall" });
+    playback.receive({ ...state({ item: { ...item, itemId: "hall-demo", source: "SOUNDCLOUD", sourceRef: "103", title: "홀 데모", durationMs: 213_000, perform: false }, startedAtServerMs: Date.now() - 30_000, delayMs: 500 }), channelId: "hall" });
   },
   next() {
     playback.receive(state(null, [item]));
