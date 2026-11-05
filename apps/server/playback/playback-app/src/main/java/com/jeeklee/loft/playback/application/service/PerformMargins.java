@@ -6,6 +6,9 @@ import java.util.Map;
 
 /** One item's untrusted listener reports, confined to its channel lock and discarded at the boundary. */
 final class PerformMargins {
+    // Adaptation memory is independent of the setting; only effective item D is capped against configured D.
+    private static final int MAX_BOOST_MS = ListenerDelay.MAX_MS - ListenerDelay.MIN_MS;
+
     private final Map<MemberId, Long> lastReports;
     private boolean reported;
 
@@ -32,13 +35,13 @@ final class PerformMargins {
         return true;
     }
 
-    int nextBoost(int boost, int configured) {
+    int nextBoost(int boost) {
         if (!reported) {
             return boost;
         }
         if (late || worstP01 < 120) {
             long increase = ((Math.max(50L, 120L - worstP01) + 49) / 50) * 50;
-            return (int) Math.min(ListenerDelay.MAX_MS - configured, boost + increase);
+            return (int) Math.min(MAX_BOOST_MS, boost + increase);
         }
         if (worstP01 >= 250) {
             return Math.max(0, boost - 50);

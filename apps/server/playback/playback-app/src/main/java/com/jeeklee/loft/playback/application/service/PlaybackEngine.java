@@ -503,11 +503,7 @@ public class PlaybackEngine {
             Timeline nextTimeline = outcome.transition().timeline().followCursor(next.items());
             int boost = stages.enabled() ? slot.boostMs : 0;
             if (!Objects.equals(slot.playing, nextTimeline.nowPlaying())) {
-                boost = nextTimeline.playing()
-                        ? Math.min(
-                                ListenerDelay.MAX_MS - next.delay().ms(),
-                                slot.margins.nextBoost(boost, next.delay().ms()))
-                        : 0;
+                boost = nextTimeline.playing() ? slot.margins.nextBoost(boost) : 0;
                 if (nextTimeline.playing()) {
                     int delay = Math.min(ListenerDelay.MAX_MS, next.delay().ms() + boost);
                     nextTimeline = nextTimeline.withStartingDelay(now, new ListenerDelay(delay));
