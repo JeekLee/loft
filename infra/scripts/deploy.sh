@@ -182,17 +182,11 @@ server_flags() {
 # smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
 # when the tunnel is armed.
 smoke() {
-  local tag="$1" what="$2" port ws_origin storage_port server_id server_ip playback_value
+  local tag="$1" what="$2" port ws_origin storage_port server_id server_ip
   # Nginx exposes only /actuator/health. Forward the private container IP separately for the storage group,
   # keeping health group routes off the public reverse proxy and out of the compose liveness check.
   server_id="$(remote "$compose ${profiles[*]} ps -q server")" || die "cannot find server for storage smoke"
   [[ "$server_id" =~ ^[0-9a-f]+$ ]] || die "invalid server id for storage smoke"
-  playback_value="$(read_server_env "$host" "$server_id" | sed -n 's/^LOFT_FEATURES_PLAYBACK=//p' | tail -n 1)" \
-    || die "cannot read playback flag for storage smoke"
-  case "$(flag_state "$playback_value")" in
-    on | unset | off) ;;
-    *) die "invalid playback flag for storage smoke" ;;
-  esac
   server_ip="$(remote "docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $server_id")" || die "cannot find server IP for storage smoke"
   [[ "$server_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid server IP for storage smoke"
   storage_port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
@@ -207,9 +201,8 @@ smoke() {
   ws_origin="$(remote "sed -n 's/^LOFT_WS_ALLOWED_ORIGINS=//p' $remote_dir/.env.prod" | tail -n 1 | cut -d, -f1)"
   bash infra/scripts/smoke.sh "http://127.0.0.1:$port" "${ws_origin:-https://loft.jeeklee.com}" \
     || die "smoke test failed ($what is running on $host; check it or roll back)"
-  if [ "$(flag_state "$playback_value")" != off ]; then
-    storage_smoke "http://127.0.0.1:$storage_port" || die "storage smoke failed ($what is running on $host)"
-  fi
+  # Normal deploy always requires storage proof. R45 permits only a missing group on an older rollback image.
+  storage_smoke "http://127.0.0.1:$storage_port" "$mode" || die "storage smoke failed ($what is running on $host)"
   youtube_key_smoke "$compose ${profiles[*]}" || die "YouTube key smoke failed ($what is running on $host)"
   kill "$forward_pid" 2>/dev/null || true
   forward_pid=""
