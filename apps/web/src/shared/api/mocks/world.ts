@@ -97,6 +97,7 @@ type Person = {
   facing: Facing;
   moving: boolean;
   seatId: string;
+  away: boolean;
   appearance: ReturnType<typeof mockAppearance>;
 };
 
@@ -231,6 +232,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
       facing: Facing.DOWN,
       moving: false,
       seatId: "",
+      away: bot.away ?? false,
       appearance: mockAppearance(bot.appearance),
     });
   }
@@ -409,6 +411,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
             facing: Facing.DOWN,
             moving: false,
             seatId: "",
+            away: false,
             appearance: mockAppearance(),
           });
           joined = true;
@@ -416,9 +419,22 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
           broadcast("1", (b) => m.joined(b, person));
         }
         joined = true;
-        send(currentSnapshot(me()!));
+        const resumed = me()!;
+        if (resumed.away) {
+          resumed.away = false;
+          broadcast(resumed, b => m.updated(b, resumed.userId, resumed.displayName, resumed.tag, false));
+        }
+        send(currentSnapshot(resumed));
         pushPerform(me());
         pushPlayback(me());
+        return;
+      }
+      case "setAway": {
+        const person = me();
+        if (!joined || !person) return send(m.error("WLD-002"));
+        if (person.away === body.value.away) return;
+        person.away = body.value.away;
+        broadcast(person, b => m.updated(b, person.userId, person.displayName, person.tag, person.away));
         return;
       }
       case "requestSnapshot":

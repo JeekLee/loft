@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * World tunables the deployment may change ({@code loft.world.*}); the rest are {@code WorldSettings.defaults()}.
  *
  * @param capacity people in the building at once, presences in their grace included (R9: 50)
- * @param grace how long a disconnected presence stays (10 s)
+ * @param grace how long a disconnected presence stays away (10 min)
  * @param resyncDepth messages queued for one socket before it counts as behind: its floor events are dropped and it
  *     gets a fresh snapshot once it has drained ({@link WorldOutbound}). 200 ≈ 10 s of 20 Hz position batches
  * @param closeDepth queued messages after which a socket that stays stalled is closed with 4500
@@ -18,7 +18,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("loft.world")
 public record WorldProperties(
         @DefaultValue("50") int capacity,
-        @DefaultValue("10s") Duration grace,
+        @DefaultValue("10m") Duration grace,
         @DefaultValue("200") int resyncDepth,
         @DefaultValue("1000") int closeDepth,
         @DefaultValue("10000") int mailboxCapacity) {}

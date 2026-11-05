@@ -29,10 +29,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 
 /** Playback commits drive real world stages; reports travel through the real socket, not the actor. */
 @IntegrationTest
 @ActiveProfiles("e2e")
+// Reuse the realtime IT configuration: grace expiry is exercised without a real ten-minute wait.
+@TestPropertySource(properties = {"loft.world.capacity=3", "loft.world.grace=1s"})
 class PlaybackPerformIT {
     static final ChannelId CHANNEL = ChannelId.studio("public-1");
 

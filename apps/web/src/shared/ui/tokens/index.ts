@@ -1,5 +1,5 @@
 import { line, chamfer, focus, target, space } from "./line";
-import { shadow, scrim } from "./elevation";
+import { shadow, scrim, presenceOpacity } from "./elevation";
 import { layer } from "./layer";
 import { color } from "./color";
 import { font } from "./font";
@@ -22,9 +22,10 @@ export const tokens = {
   shadow,
   scrim,
   layer,
+  presenceOpacity,
 } as const;
 
 export type Tokens = typeof tokens;
 export { color, font, layout, radius, spacing, wideLayoutQuery };
 
-export { line, chamfer, focus, target, space, shadow, scrim, layer };
+export { line, chamfer, focus, target, space, shadow, scrim, layer, presenceOpacity };

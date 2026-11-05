@@ -39,7 +39,11 @@ public sealed interface FloorEvent {
     record PresenceLeft(ParticipantId userId, LeaveReason reason) implements FloorEvent {}
 
     /** Someone's name, tag or look changed (full replacement). */
-    record PresenceUpdated(ParticipantId userId, Profile profile) implements FloorEvent {}
+    record PresenceUpdated(ParticipantId userId, Profile profile, boolean away) implements FloorEvent {
+        public PresenceUpdated(ParticipantId userId, Profile profile) {
+            this(userId, profile, false);
+        }
+    }
 
     /** A speech bubble; {@code sentAt} is when the server accepted it. */
     record ChatBubble(ParticipantId userId, ChatText text, Instant sentAt) implements FloorEvent {

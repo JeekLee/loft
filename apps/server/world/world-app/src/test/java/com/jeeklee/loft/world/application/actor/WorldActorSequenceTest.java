@@ -39,7 +39,7 @@ class WorldActorSequenceTest extends WorldActorTestBase {
         move(4, "d", 60, 60);
         actor.tell(new WorldCommand.UpdateProfile(user(1), profile("renamed")));
         actor.tell(new WorldCommand.Disconnect(user(2), conn("b")));
-        advance(Duration.ofSeconds(12)); // b's grace expires
+        advance(Duration.ofMinutes(11)); // b's away grace expires
         join(5, "e");
         walk(3, "c", 40, 210);
         tick();

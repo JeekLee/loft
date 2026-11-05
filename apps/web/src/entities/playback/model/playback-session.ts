@@ -433,6 +433,8 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     },
     worldJoined() {
       if (getState().channelId !== null) requestPlayback();
+      options.preciseAudio?.refreshAnchor();
+      corrector.checkNow();
     },
     visibilityChanged(visible) {
       if (!visible) return;

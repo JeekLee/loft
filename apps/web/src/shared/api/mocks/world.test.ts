@@ -27,6 +27,18 @@ function setup(options: Partial<Parameters<typeof createMockWorld>[0]> = {}) {
 }
 
 describe("mock world", () => {
+  it("broadcasts away once and a resume snapshot clears it", () => {
+    const { out, send } = setup();
+    send({ body: { case: "joinWorld", value: {} } });
+    out.length = 0;
+    send({ body: { case: "setAway", value: { away: true } } });
+    send({ body: { case: "setAway", value: { away: true } } });
+    expect(out).toHaveLength(1);
+    expect(out[0]?.body).toMatchObject({ case: "presenceUpdated", value: { away: true } });
+    send({ body: { case: "joinWorld", value: {} } });
+    expect(out.at(-1)?.body).toMatchObject({ case: "snapshot", value: { presences: expect.arrayContaining([expect.objectContaining({ userId: "me", away: false })]) } });
+  });
+
   it("walks the committed maps: grids = the conformance rows, spawns on walkable cells (M2b frame)", () => {
     for (const [floorId, mapId] of [
       ["1", "hall-1f"],

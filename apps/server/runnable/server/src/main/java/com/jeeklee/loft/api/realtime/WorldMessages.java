@@ -150,7 +150,8 @@ public final class WorldMessages {
                         .setUserId(e.userId().value())
                         .setDisplayName(e.profile().displayName())
                         .setTag(e.profile().tag())
-                        .setAppearance(appearance(e.profile().appearance())));
+                        .setAppearance(appearance(e.profile().appearance()))
+                        .setAway(e.away()));
             case FloorEvent.ChatBubble e ->
                 message.setChatBubble(ChatBubble.newBuilder()
                         .setUserId(e.userId().value())
@@ -359,6 +360,7 @@ public final class WorldMessages {
                 .setY(presence.position().y())
                 .setFacing(facing(presence.facing()))
                 .setMoving(presence.moving())
+                .setAway(presence.away())
                 .setSeatId(Objects.requireNonNullElse(presence.seatId(), ""))
                 .build();
     }
@@ -473,6 +475,9 @@ public final class WorldMessages {
             case SET_TALKBACK_ENABLED ->
                 Decoded.of(new WorldCommand.SetTalkbackEnabled(
                         user, connection, message.getSetTalkbackEnabled().getEnabled()));
+            case SET_AWAY ->
+                Decoded.of(new WorldCommand.SetAway(
+                        user, connection, message.getSetAway().getAway()));
             case STAND -> Decoded.of(new WorldCommand.Stand(user, connection));
             case REQUEST_SNAPSHOT -> Decoded.of(new WorldCommand.RequestSnapshot(user, connection));
             case LIST_FLOORS -> Decoded.of(new WorldCommand.ListFloors(connection));

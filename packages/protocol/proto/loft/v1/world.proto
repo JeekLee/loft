@@ -76,6 +76,8 @@ message Presence {
   bool moving = 9;
   // Seat the person sits on (a map `seat` object id); empty = standing.
   string seat_id = 10;
+  // Backgrounded or disconnected within the away grace; keeps seat and room membership.
+  bool away = 11;
 }
 
 // Static description of a floor.

@@ -456,3 +456,14 @@ describe("snapshot counter (W7)", () => {
     expect(state().snapshots).toBe(before + 1);
   });
 });
+
+
+describe("away snapshots", () => {
+  it("rehydrates away alongside the position and seat", () => {
+    const world = createWorld({ now: () => 0 });
+    world.connected(() => {});
+    world.receive(m.snapshot({ seq: 5, selfUserId: "a", presences: [{ userId: "a", away: true, seatId: "seat-1", x: 40, y: 80 }] }));
+    expect(world.store.getState().people.a).toMatchObject({ away: true, seatId: "seat-1" });
+    expect(world.store.getState().positions.a).toMatchObject({ x: 40, y: 80 });
+  });
+});

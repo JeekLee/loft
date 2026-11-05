@@ -239,6 +239,7 @@
       "tabs": "패널 탭"
     },
     "people": {
+      "away": "자리 비움",
       "tab": "사람",
       "count": "{{count}}명",
       "listLabel": "이 층에 있는 사람",

@@ -75,6 +75,8 @@ export type WorldPerson = {
   appearance: WorldAppearance;
   /** Map `seat` id, empty when standing. */
   seatId: string;
+  /** Backgrounded, or disconnected within the server grace. */
+  away: boolean;
 };
 
 /** Feet position in world pixels (see `world.proto`). */
@@ -237,6 +239,7 @@ const toPerson = (p: Presence): WorldPerson => ({
   tag: p.tag,
   appearance: toAppearance(p.appearance),
   seatId: p.seatId,
+  away: p.away,
 });
 
 const toPosition = (p: { x: number; y: number; facing: Facing; moving: boolean }): WorldPosition => ({
@@ -497,7 +500,7 @@ export function createWorld(options: WorldOptions): World {
       if (!person) return;
       const appearance = toAppearance(updated.appearance);
       setState({
-        people: { ...s.people, [updated.userId]: { ...person, name: updated.displayName, tag: updated.tag, appearance } },
+        people: { ...s.people, [updated.userId]: { ...person, name: updated.displayName, tag: updated.tag, appearance, away: updated.away } },
       });
     },
     sitState: (sit) => {

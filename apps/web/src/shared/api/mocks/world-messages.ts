@@ -41,6 +41,7 @@ export type PresenceInput = {
   facing?: Facing;
   moving?: boolean;
   seatId?: string;
+  away?: boolean;
   appearance?: Partial<AvatarAppearance>;
 };
 
@@ -57,6 +58,7 @@ export function mockPresence(input: PresenceInput): Omit<Presence, "$typeName" |
     facing: input.facing ?? Facing.DOWN,
     moving: input.moving ?? false,
     seatId: input.seatId ?? "",
+    away: input.away ?? false,
   };
 }
 
@@ -220,10 +222,10 @@ export const worldMessages = {
   left: (b: Broadcast, userId: string, reason = PresenceLeftReason.DISCONNECTED): ServerMessage =>
     broadcast(b, { case: "presenceLeft", value: { userId, reason } }),
 
-  updated: (b: Broadcast, userId: string, displayName: string, tag: string): ServerMessage =>
+  updated: (b: Broadcast, userId: string, displayName: string, tag: string, away = false): ServerMessage =>
     broadcast(b, {
       case: "presenceUpdated",
-      value: { userId, displayName, tag, appearance: mockAppearance() },
+      value: { userId, displayName, tag, appearance: mockAppearance(), away },
     }),
 
   chat: (b: Broadcast, userId: string, text: string, sentAtMs = 0): ServerMessage =>

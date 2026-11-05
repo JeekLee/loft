@@ -14,6 +14,7 @@ import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
 import com.jeeklee.loft.world.domain.model.FloorSnapshot;
 import com.jeeklee.loft.world.domain.model.LeaveReason;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -71,8 +72,10 @@ class WorldActorJoinTest extends WorldActorTestBase {
         for (int n = 1; n <= 50; n++) {
             join(n, "c" + n);
         }
+        actor.tell(new WorldCommand.SetAway(user(3), conn("c3"), true));
+        actor.tell(new WorldCommand.Disconnect(user(4), conn("c4")));
+        advance(Duration.ofMinutes(9));
         int broadcasts = outbox.broadcasts().size();
-
         join(51, "c51");
 
         assertThat(lastReplyTo("c51")).isEqualTo(new WorldReply.Rejected(WorldErrorCode.WORLD_FULL));

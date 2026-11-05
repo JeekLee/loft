@@ -133,6 +133,7 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
                     REQUEST_SNAPSHOT,
                     LIST_FLOORS,
                     TALKBACK_HOLD,
+                    SET_AWAY,
                     SET_TALKBACK_ENABLED -> world.handle(session, clientMessage);
             case ENTER_STUDIO, LEAVE_STUDIO -> {
                 if (studios) {
