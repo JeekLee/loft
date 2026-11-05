@@ -37,12 +37,12 @@ def record_crate() -> Canvas:
 def desk_set() -> Canvas:
     """Desk with laptop, MIDI keyboard, drum pads and a mug (one sprite)."""
     w = 94
-    d = part(w, 48)
+    d = part(w, 34)
     d.rect(0, 14, w - 1, 22, "GREY_3")  # top
     d.rect(0, 23, w - 1, 25, "GREY_2")  # front edge
     for x in (2, w - 5):
-        d.rect(x, 26, x + 2, 47, "GREY_9")  # legs
-    d.rect(2, 40, w - 3, 41, "GREY_9")  # crossbar
+        d.rect(x, 26, x + 2, 33, "GREY_9")  # legs
+    d.rect(2, 30, w - 3, 31, "GREY_9")  # crossbar
     d.rect(34, 1, 59, 13, "GREY_4")  # laptop lid
     d.rect(36, 3, 57, 12, "GLASS_1")
     d.rect(38, 5, 46, 6, "GLASS_3")
@@ -74,21 +74,22 @@ def monitor_speaker() -> Canvas:
 
 
 def pop_filter_mic() -> Canvas:
-    d = part(20, 55)
-    d.rect(11, 14, 12, 52, "GREY_5")  # pole
-    d.rect(6, 53, 17, 54, "GREY_2")  # base
-    d.rect(9, 4, 14, 13, "GREY_10", cut=2)  # condenser mic
-    for y in range(5, 13, 2):
+    d = part(20, 34)
+    d.rect(16, 0, 17, 31, "GREY_5")  # boom stand, above the capsule
+    d.hline(12, 16, 10, "GREY_9")
+    d.rect(6, 32, 17, 33, "GREY_2")  # base
+    d.rect(9, 10, 14, 19, "GREY_10", cut=2)  # condenser mic
+    for y in range(11, 19, 2):
         d.hline(10, 13, y, "GREY_8")
-    for y in range(6, 19):  # pop filter: dark ring, see-through mesh
+    for y in range(14, 27):  # pop filter: dark ring, see-through mesh
         for x in range(0, 9):
-            e = (x - 4) ** 2 * 36 + (y - 12) ** 2 * 16  # <= 576 inside the ellipse
+            e = (x - 4) ** 2 * 36 + (y - 20) ** 2 * 16  # <= 576 inside the ellipse
             if e <= 576:
                 if e > 403:
                     d.px(x, y, "GREY_2")
                 elif (x + y) % 2 == 0:
                     d.px(x, y, "GREY_6")
-    d.hline(8, 10, 12, "GREY_9")  # gooseneck
+    d.hline(8, 16, 20, "GREY_9")  # gooseneck
     return place(d, 32, 64)
 
 

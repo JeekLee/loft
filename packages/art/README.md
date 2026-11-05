@@ -85,6 +85,34 @@ id order (append only) and write `props/{lpbar,studio}/<name>.png` plus
 - No glow is drawn; lamps are bodies only (`light` map objects add the glow).
 - The studio tileset reuses `props/lpbar/potted-plant.png`.
 
+### Prop scale (H = 32 px)
+
+Keep the 32×32 grid and the one-tile, two-head-tall 32×32 character frame.
+Measure drawings by their opaque alpha bounding box **including the outline**,
+not their transparent canvas (whose sides stay multiples of 32). These are
+Loft art ranges, not real-world dimensions; redraw only off-scale props.
+
+| Prop | Drawing size in px | Contact / placement |
+| --- | --- | --- |
+| Ordinary chair | W 14–20, H 16–24 | Seat 10–14 above floor; existing desk chair stays 19 high |
+| Bar stool | W 16–18, H 20–22 | Seat 16–20 above floor |
+| Table / desk | H 24–30; with laptop 34–36 | Studio desk W 96; low coffee table H 14–18 |
+| Counter | W 32 per section, H 28–32 | Top thickness / projection 6–8; signs separate |
+| Sofa / two-seat bench | Sofa W 60–64, H 28–36; bench W 56–60, H 16–18 | Seat centres 32 apart, each supported ≥6 on either side |
+| Door / elevator | Door 32 × 56–64; elevator 64 × 64 | Existing structural scale stays |
+| Small plant | W 18–24, H 24–32 | Existing 21 × 29 stays |
+| One-tile bookshelf | W 28–32, H 40–48 | Existing 30 × 46 stays; multi-tile shelves separate |
+| Speaker / mic | Stand monitor H 32–40; mic H 32–36 | Filter at standing mouth height |
+| Floor lamp | W 14–18, H 44 | Ruling R5; light anchor follows lamp head |
+| Bed (future) | W 32–64, floor projection 48–64 | Reference only; no current asset |
+
+Floor contact is the drawing's bottom edge, equal to the Tiled prop bottom
+and its collision rectangle bottom. Collision remains an explicit walk-model
+rectangle, not an alpha mask. Studio bookshelf and speaker bottoms are 96 px
+(the existing collision baseline). Seat points follow `prop top + seatY`;
+`seat-facing` also requires their `facing` to match the position-matched chair's
+`seatFacing`. Keep avatar layers and runtime depth unchanged for scale work.
+
 ## Avatar (`generators/avatar.py`, `avatar/`)
 
 Layered avatars. The variants are pre-rendered (ruling R9): one sheet per layer

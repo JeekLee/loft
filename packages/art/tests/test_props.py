@@ -386,3 +386,43 @@ def test_committed_outputs_are_up_to_date(outputs):
     merged = {p: b for out in outputs.values() for p, b in out.items()}
     report = check(root, merged)
     assert not (report.missing or report.different or report.renumbered), report
+
+
+@pytest.mark.parametrize(
+    "key,name,width,height",
+    [
+        ("studio", "desk-set", (96, 96), (34, 36)),
+        ("studio", "pop-filter-mic", (18, 20), (32, 36)),
+        ("lpbar", "bar-stool", (16, 18), (20, 22)),
+        ("lpbar", "corridor-bench", (56, 60), (16, 18)),
+        ("studio", "floor-lamp", (14, 18), (44, 44)),
+    ],
+)
+def test_m8_prop_scale(outputs, key, name, width, height):
+    tile = next(t for t in tileset(outputs, key)["tiles"] if values(t)["name"] == name)
+    im = image_for(outputs, key, tile)
+    x0, y0, x1, y1 = im.getchannel("A").getbbox()
+    assert width[0] <= x1 - x0 <= width[1], name
+    assert height[0] <= y1 - y0 <= height[1], name
+    assert y1 == im.height, name
+
+
+def test_bench_supports_both_seat_centres(outputs):
+    tile = next(
+        t for t in tileset(outputs, "lpbar")["tiles"] if values(t)["name"] == "corridor-bench"
+    )
+    im = image_for(outputs, "lpbar", tile)
+    y = values(tile)["seatY"]
+    for centre in (16, 48):
+        assert all(im.getpixel((x, y))[3] for x in range(centre - 6, centre + 7))
+
+
+def test_mic_filter_is_at_standing_mouth_height(outputs):
+    # Standing feet y31, mouth y(5+11): 15 px above the shared floor baseline.
+    tile = next(
+        t for t in tileset(outputs, "studio")["tiles"] if values(t)["name"] == "pop-filter-mic"
+    )
+    im = image_for(outputs, "studio", tile)
+    mouth_y = im.height - 15
+    assert im.getpixel((10, mouth_y)) == palette.rgba("GREY_6")  # filter mesh centre
+    assert im.getpixel((6, mouth_y)) == palette.rgba("GREY_2")  # filter rim

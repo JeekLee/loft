@@ -9,12 +9,12 @@ from .base import Prop, part, place
 
 
 def bar_stool() -> Canvas:
-    d = part(14, 25)
-    d.rect(1, 0, 12, 4, "WOOD_10", cut=2)
-    d.hline(2, 11, 1, "TAN_3")
-    for x in (3, 10):
-        d.vline(x, 5, 24, "WOOD_7")
-    d.hline(3, 10, 15, "WOOD_7")  # foot ring
+    d = part(16, 20)
+    d.rect(0, 0, 15, 4, "WOOD_10", cut=2)
+    d.hline(2, 13, 1, "TAN_3")
+    for x in (3, 12):
+        d.vline(x, 5, 19, "WOOD_7")
+    d.hline(3, 12, 13, "WOOD_7")  # foot ring
     return place(d, 32, 32)
 
 
@@ -64,12 +64,12 @@ def leather_sofa() -> Canvas:
 
 
 def corridor_bench() -> Canvas:
-    d = part(36, 14)
-    d.rect(0, 0, 35, 4, "WOOD_9")
-    d.rect(0, 0, 35, 1, "WOOD_10")
-    d.rect(0, 5, 35, 8, "BURGUNDY_5")
-    for x in (2, 32):
-        d.rect(x, 9, x + 1, 13, "WOOD_5")
+    d = part(56, 16)
+    d.rect(0, 0, 55, 4, "WOOD_9")
+    d.rect(0, 0, 55, 1, "WOOD_10")
+    d.rect(0, 5, 55, 8, "BURGUNDY_5")
+    for x in (3, 51):
+        d.rect(x, 9, x + 1, 15, "WOOD_5")
     return place(d, 64, 32)
 
 
@@ -83,7 +83,7 @@ def desk_chair() -> Canvas:
     return place(d, 32, 32)
 
 
-BAR_STOOL = Prop("bar-stool", bar_stool, collides=True, seat_facing="up", seat_y=9)
+BAR_STOOL = Prop("bar-stool", bar_stool, collides=True, seat_facing="up", seat_y=13)
 CAFE_CHAIR_RIGHT = Prop(
     "cafe-chair-facing-right", cafe_chair, collides=True, seat_facing="right", seat_y=22
 )
@@ -96,7 +96,7 @@ CAFE_CHAIR_LEFT = Prop(
 )
 BOOTH_SOFA = Prop("booth-sofa", booth_sofa, collides=True, seat_facing="down", seat_y=48)
 CORRIDOR_BENCH = Prop(
-    "corridor-bench", corridor_bench, collides=True, seat_facing="down", seat_y=17
+    "corridor-bench", corridor_bench, collides=True, seat_facing="down", seat_y=19
 )
 LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="down", seat_y=48)
 DESK_CHAIR = Prop("desk-chair", desk_chair, collides=True, seat_facing="up", seat_y=16)

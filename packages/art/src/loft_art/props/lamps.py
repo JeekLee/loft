@@ -37,12 +37,12 @@ def rail_light() -> Canvas:
 
 
 def floor_lamp() -> Canvas:
-    d = part(12, 53)
+    d = part(12, 42)
     d.rect(0, 0, 11, 7, "PAPER_WARM", cut=2)
     d.hline(1, 10, 6, "TAN_5")
     d.hline(1, 10, 7, "TAN_5")
-    d.rect(5, 8, 6, 50, "GREY_3")
-    d.rect(1, 51, 10, 52, "GREY_3")
+    d.rect(5, 8, 6, 39, "GREY_3")
+    d.rect(1, 40, 10, 41, "GREY_3")
     return place(d, 32, 64)
 
 
