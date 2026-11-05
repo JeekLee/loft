@@ -12,7 +12,8 @@
     "test": "vitest run",
     "gen:api": "node scripts/generate-api-types.ts",
     "e2e": "playwright test",
-    "check:production-bundle": "node scripts/check-production-bundle.mjs"
+    "check:production-bundle": "node scripts/check-production-bundle.mjs",
+    "e2e:perform-voice": "playwright test --config playwright.perform-voice.config.ts"
   },
   "dependencies": {
     "@loft/protocol": "workspace:*",
