@@ -18,6 +18,7 @@ import {
 } from "@/shared/api/mocks";
 import { features } from "@/shared/config/features";
 import { t } from "@/shared/lib/i18n";
+import { tokens } from "@/shared/ui/tokens";
 import { InventoryWindow, InventorySettingsAnchor } from "./InventoryWindow";
 vi.mock("@/shared/config/features", () => ({
   features: { uiV2: true, playback: true },
@@ -92,4 +93,15 @@ it("avatar tab reuses the existing manifest editor and saves", async () => {
       t("settings.avatar.saved"),
     ),
   );
+});
+
+it("scopes token-sized avatar option targets to the inventory avatar surface", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  openInventory("avatar");
+  setup();
+  const options = await screen.findAllByRole("radio");
+  const surface = options[0]!.closest<HTMLElement>(".inventory-avatar");
+  expect(surface).not.toBeNull();
+  expect(surface?.style.getPropertyValue("--inventory-avatar-target")).toBe(tokens.target.windowControl);
+  expect(options.every((option) => option.closest(".inventory-avatar") === surface)).toBe(true);
 });
