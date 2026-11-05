@@ -1,7 +1,7 @@
 export type Packet = { rtp: number; sample: number; duration: number; data: Uint8Array<ArrayBuffer> };
 
 /** Stateful Opus must be decoded in RTP order; waiting never changes a stamped song position. */
-export function createReorderQueue(emit: (packet: Packet) => void) {
+export function createReorderQueue(emit: (packet: Packet) => void, dropped: () => void = () => {}) {
   const pending = new Map<number, { packet: Packet; at: number }>();
   const seen = new Set<number>();
   let expected: number | null = null, firstAt: number | null = null, latest = -Infinity, wait = 40;
@@ -13,7 +13,7 @@ export function createReorderQueue(emit: (packet: Packet) => void) {
       const entry = pending.get(next)!;
       if (expected !== null && next > expected && now - entry.at < wait) return;
       pending.delete(next);
-      if (expected !== null && next < expected) continue;
+      if (expected !== null && next < expected) { dropped(); continue; }
       started = true;
       expected = next + entry.packet.duration;
       emit(entry.packet);
@@ -21,19 +21,19 @@ export function createReorderQueue(emit: (packet: Packet) => void) {
   };
   return {
     push(packet: Packet, now: number) {
-      if (seen.has(packet.rtp)) return;
+      if (seen.has(packet.rtp)) { dropped(); return; }
       seen.add(packet.rtp); if (seen.size > 256) seen.delete(seen.values().next().value!);
       if (packet.rtp < latest) wait = Math.min(120, Math.max(wait, (latest - packet.rtp) / 48 + 20));
-      if (started && expected !== null && packet.rtp < expected) return;
+      if (started && expected !== null && packet.rtp < expected) { dropped(); return; }
       latest = Math.max(latest, packet.rtp);
       firstAt ??= now;
       // Invalid/wildly discontinuous timestamps cannot grow an unbounded decode backlog.
-      if (pending.size >= 128) pending.delete(Math.min(...pending.keys()));
+      if (pending.size >= 128) { pending.delete(Math.min(...pending.keys())); dropped(); }
       pending.set(packet.rtp, { packet, at: now });
     },
     pump,
     waitMs: () => wait,
-    clear() { pending.clear(); seen.clear(); expected = null; firstAt = null; latest = -Infinity; wait = 40; started = false; },
+    clear() { pending.forEach(() => dropped()); pending.clear(); seen.clear(); expected = null; firstAt = null; latest = -Infinity; wait = 40; started = false; },
   };
 }
 

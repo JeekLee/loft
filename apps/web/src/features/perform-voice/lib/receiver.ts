@@ -38,7 +38,10 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
   let timer: ReturnType<typeof setInterval> | undefined;
   let source: number | undefined;
   let reference: number | null = null, untagged = 0, decoded = 0;
-  const metadata = new Map<number, number>();
+  const metadata: { timestamp: number; sample: number; tolerance: number }[] = [];
+  const drops = { unavailable: 0, stopped: 0, inaudible: 0, unmatched: 0, missingRtp: 0, invalidDuration: 0, backlog: 0, cleared: 0, decodeError: 0, outputError: 0, ringUnavailable: 0, reorder: 0 };
+  let decoderResyncs = 0, decoderEpoch = 0;
+  const clearMetadata = () => { drops.cleared += metadata.length; metadata.length = 0; };
   let offDebug: (() => void) | undefined;
   const cleanup = new Map<string, () => void>();
   const stop = () => {
@@ -51,7 +54,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
       if (offClock) cleanup.set("audio clock", offClock);
       if (offAudibility) cleanup.set("audibility hook", offAudibility);
       if (output) { const owned = output; cleanup.set("output gain", () => owned.disconnect()); }
-      queue.clear(); metadata.clear();
+      queue.clear(); clearMetadata();
       if (decoder && decoder.state !== "closed") { const owned = decoder; cleanup.set("decoder", () => owned.close()); }
       if (ring) {
         const owned = ring;
@@ -75,13 +78,14 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
     stop(); recordClientEvent("perform_receiver_failed"); options.onError?.(error);
   };
   const queue = createReorderQueue((packet) => {
-    if (!decoder || stopped) return;
-    // Timestamp-keyed metadata remains correct even when decoder output is asynchronous.
+    if (!decoder || stopped) { drops.unavailable++; return; }
+    // WebCodecs preserves submission order, but may round output timestamps by a microsecond.
     const timestamp = Math.round(packet.rtp / 48000 * 1e6);
-    if (metadata.size >= 128) { fail(new Error("PRF-decode: backlog")); return; }
-    metadata.set(timestamp, packet.sample);
-    try { decodePacket(decoder, packet.data, packet.rtp); } catch (error) { fail(error); }
-  });
+    if (metadata.length >= 128) { drops.backlog++; fail(new Error("PRF-decode: backlog")); return; }
+    const entry = { timestamp, sample: packet.sample, tolerance: packet.duration / 48000 * 1e6 / 2 };
+    metadata.push(entry);
+    try { decodePacket(decoder, packet.data, packet.rtp); } catch (error) { drops.decodeError++; fail(error); }
+  }, () => { drops.reorder++; });
   const ready = (async () => {
     if (!clientEnv.features.perform) { stop(); return false; }
     try {
@@ -107,37 +111,48 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
         if (!stopped) margins.add(data.marginMs, data.chunks);
       };
       offAnchor = options.anchor.onMove((deltaMs) => ring?.port.postMessage({ type: "move", frames: Math.round(deltaMs * 48) }));
-      const installDecoder = () => { decoder = opusDecoder((data) => {
+      const installDecoder = () => { const epoch = ++decoderEpoch; decoder = opusDecoder((data) => {
         try {
-          const sample = metadata.get(data.timestamp); metadata.delete(data.timestamp);
-          if (stopped || !options.audibility.current()) return;
-          if (sample === undefined) return;
+          if (stopped || epoch !== decoderEpoch) { drops.stopped++; return; }
+          let index = 0;
+          const head = metadata[0];
+          if (head && Math.abs(head.timestamp - data.timestamp) > head.tolerance) {
+            decoderResyncs++;
+            index = metadata.reduce((best, entry, i) => Math.abs(entry.timestamp - data.timestamp) < Math.abs(metadata[best]!.timestamp - data.timestamp) ? i : best, 0);
+            console.debug("PRF-decode: metadata resync", { timestamp: data.timestamp, pending: metadata.length, index });
+          }
+          const entry = metadata.splice(index, 1)[0];
+          if (!entry) { drops.unmatched++; return; }
+          if (!options.audibility.current()) { drops.inaudible++; return; }
+          if (!ring) { drops.ringUnavailable++; return; }
+          const sample = entry.sample;
           const pcm = new Float32Array(data.numberOfFrames);
           data.copyTo(pcm, { planeIndex: 0, format: "f32-planar" });
           ring?.port.postMessage({ type: "chunk", target: Math.round(options.anchor.ctxTimeAt(sample / 48) * 48000), pcm }, [pcm.buffer]);
           decoded++;
-        } finally { data.close(); }
-      }, fail); };
+        } catch (error) { drops.outputError++; fail(error); }
+        finally { data.close(); }
+      }, (error) => { if (epoch === decoderEpoch) { drops.decodeError++; fail(error); } }); };
       installDecoder();
       attached = true;
       options.hooks.setReceiverTap(options.performerIdentity, "perform", (frame) => {
-        if (stopped) return;
+        if (stopped) { drops.stopped++; return; }
         const data = new Uint8Array(frame.data).slice();
         const sample = read(data);
         // A-N1: never infer a position from older frames if the SFU stripped a stamp.
         if (sample === null) { untagged++; return; }
         const md = frame.getMetadata();
         if (source !== undefined && md.synchronizationSource !== undefined && source !== md.synchronizationSource) {
-          queue.clear(); metadata.clear(); reference = null;
+          queue.clear(); clearMetadata(); reference = null;
           if (decoder?.state !== "closed") decoder?.close();
           installDecoder();
         }
         source = md.synchronizationSource ?? source;
         const rtpValue = md.rtpTimestamp;
-        if (rtpValue === undefined) return;
+        if (rtpValue === undefined) { drops.missingRtp++; return; }
         const rtp = unwrapRtp(rtpValue, reference); reference = Math.max(reference ?? rtp, rtp);
         const duration = packetSamples(data);
-        if (duration === 0) return;
+        if (duration === 0) { drops.invalidDuration++; return; }
         queue.push({ rtp, sample, data, duration }, now()); queue.pump(now());
       });
       muted = true; options.setNetEqMuted(true);
@@ -154,7 +169,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
       return true;
     } catch (error) { fail(error); return false; }
   })();
-  const stats = () => ({ ...margins.stats(), untagged, decoded, reorderWaitMs: queue.waitMs(), stopped });
+  const stats = () => ({ ...margins.stats(), untagged, decoded, decoderResyncs, pendingMetadata: metadata.length, drops: { ...drops }, dropped: untagged + Object.values(drops).reduce((a, b) => a + b, 0), reorderWaitMs: queue.waitMs(), stopped });
   if (clientEnv.features.perform && !stopped) offDebug = attachPerformDebug("receiver", stats);
   return { ready, stop, stats };
 }
