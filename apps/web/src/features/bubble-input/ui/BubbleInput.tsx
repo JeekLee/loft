@@ -106,7 +106,7 @@ export function BubbleInput() {
         className="flex min-h-10 items-center gap-2 rounded-full border border-border bg-surface-raised px-4 text-sm text-text-muted transition-colors hover:border-primary hover:text-text"
       >
         <span aria-hidden="true">💬</span>
-        {t("world.bubble.open")}
+        <span>{t("world.bubble.open")}</span>
       </button>
     );
   }

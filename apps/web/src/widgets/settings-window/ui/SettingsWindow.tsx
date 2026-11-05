@@ -10,6 +10,7 @@ import { NicknameForm } from "@/features/nickname-form";
 import { CalibrationSettingsRow } from "@/features/perform-calibration";
 import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
+import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
 import { tokens, wideLayoutQuery } from "@/shared/ui/tokens";
 import { GameWindow } from "@/shared/ui/window";
@@ -59,6 +60,7 @@ export function SettingsWindow({ onClose, onTabChange }: {
 }) {
   const { t } = useTranslation();
   const shell = useSettingsWindow();
+  const phone = usePhoneLayout() !== "desktop";
   const { data: viewer } = useViewer();
   const queryClient = useQueryClient();
   const [renamedTo, setRenamedTo] = useState<string | null>(null);
@@ -67,7 +69,7 @@ export function SettingsWindow({ onClose, onTabChange }: {
     setViewer(queryClient, next);
     setRenamedTo(next.nickname?.display ?? null);
   };
-  const tabs = (["profile", "blocks", "studio", "account"] as const).map((id) => ({ id, label: t(`settingsWindow.${id}`) }));
+  const tabs = (["profile", "blocks", "studio", "account"] as const).map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
   return <GameWindow
     title={t("settingsWindow.title")}
     kicker={t("settingsWindow.kicker")}

@@ -5,6 +5,10 @@ import type { NowPlaying, PlaybackSession } from "@/entities/playback";
 import type { World } from "@/entities/world";
 import type { SocketClient } from "@/shared/api/realtime";
 
+import { isTouchPrimary } from "@/shared/lib/media";
+import { t } from "@/shared/lib/i18n";
+import { showToast } from "@/shared/ui/toast";
+
 /** F5/F7/F6 ports. Sender owns replacing/restoring the M3 mic; stop must cancel pending start. */
 export type PerformReceiverRun = { stop(): void; drain(): void };
 export type PerformAudioPorts = {
@@ -54,6 +58,7 @@ export function bindPerformSession(
     draining.clear();
   };
   const announced = new Set<string>();
+  const blocked = new Set<string>();
   const stop = () => {
     if (!running) return;
     finish(running);
@@ -72,10 +77,20 @@ export function bindPerformSession(
     if (next?.perform && next.addedBy.userId === w.selfUserId && !announced.has(next.itemId)) {
       announced.add(next.itemId);
       perform.store.setState({ turnItemId: next.itemId });
-      audio?.requestMicPermission();
+      if (!isTouchPrimary()) audio?.requestMicPermission();
     }
     const stage = perform.store.getState().active;
     const self = stage?.performerUserId === w.selfUserId;
+    // R24: a song queued on PC can reach its turn after switching to a phone.
+    // Keep listening and the server stage; ordinary track end restores the saved spot.
+    if (stage && self && isTouchPrimary()) {
+      stop();
+      if (!blocked.has(stage.itemId)) {
+        blocked.add(stage.itemId);
+        showToast(t("perform.phoneOnly"), "info");
+      }
+      return;
+    }
     // The adder is the performer when present at item start; classify before the async player load,
     // even when PlaybackState arrives before PerformState. A late-joining absent adder is a listener.
     // Stage loss never changes an already selected mapping.

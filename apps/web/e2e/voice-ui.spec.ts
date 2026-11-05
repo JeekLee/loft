@@ -91,7 +91,7 @@ test("phone width: the mic button sits by the emote bar, touch-sized, without ov
   const box = await expectInside(mic);
   expect(box.width).toBeGreaterThanOrEqual(40);
   expect(box.height).toBeGreaterThanOrEqual(40);
-  const bar = await expectInside(page.getByRole("toolbar", { name: ko.world.emote.bar }));
+  const bar = await expectInside(page.getByRole("button", { name: ko.shell.emoteOpen, exact: true }));
   // Same row: vertically overlapping, mic to the left of the emote bar.
   expect(box.x + box.width).toBeLessThanOrEqual(bar.x);
   expect(box.y).toBeLessThan(bar.y + bar.height);

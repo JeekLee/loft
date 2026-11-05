@@ -29,3 +29,16 @@ it("opens inventory with the bag and supports arrow/Home/End toolbar navigation"
   window.removeEventListener("keydown", worldKey);
   expect(screen.getByRole("button", { name: t("world.bubble.open") }).closest("[role='toolbar']")).toBeNull();
 });
+it("hides the phone quick row while the bubble input has focus", () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  render(<QuickBar />);
+  const root = document.querySelector(".quick-bar")!;
+  const input = document.createElement("input");
+  input.setAttribute("aria-label", t("world.bubble.label"));
+  root.append(input);
+  fireEvent.focusIn(input);
+  expect(document.querySelector(".quick-bar-row")?.hasAttribute("hidden")).toBe(true);
+  fireEvent.blur(input);
+  expect(document.querySelector(".quick-bar-row")?.hasAttribute("hidden")).toBe(false);
+  vi.unstubAllGlobals();
+});

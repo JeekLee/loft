@@ -19,8 +19,7 @@ function stubViewport(wide: boolean) {
     removeEventListener: (_: string, l: () => void) => listeners.delete(l),
   };
   const matchMedia = vi.fn((query: string) => {
-    expect(query).toBe(wideLayoutQuery);
-    return mql;
+    return query === wideLayoutQuery ? mql : { ...mql, matches: false };
   });
   vi.stubGlobal("matchMedia", matchMedia);
   return (next: boolean) =>

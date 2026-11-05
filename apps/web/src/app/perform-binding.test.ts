@@ -226,3 +226,14 @@ it("forwards current listener margin reports as 122, ignores reports from a stop
   expect(s.send).toHaveBeenCalledTimes(1);
   s.off();
 });
+
+it("touch-primary never acquires mic or starts sender even for a PC-queued assignment", () => {
+  vi.stubGlobal("window", { matchMedia: (query: string) => ({ matches: query === "(pointer: coarse)" }) });
+  const s = setup();
+  s.store.setState(state => ({ state: { ...state.state!, upcoming: [{ ...item, itemId: "next" }] } }));
+  s.stage();
+  expect(s.audio.sender!.start).not.toHaveBeenCalled();
+  expect(s.audio.requestMicPermission).not.toHaveBeenCalled();
+  s.off();
+  vi.unstubAllGlobals();
+});

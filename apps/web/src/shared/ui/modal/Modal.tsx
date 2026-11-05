@@ -8,6 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
 import { getTabbables, pushOverlay } from "@/shared/ui/overlay";
 import { layer } from "@/shared/ui/tokens";
@@ -33,6 +34,7 @@ export function Modal({
   initialFocusRef,
 }: ModalProps) {
   const { t } = useTranslation();
+  const phone = usePhoneLayout() !== "desktop";
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const [container] = useState(() => document.createElement("div"));
@@ -47,6 +49,7 @@ export function Modal({
     document.body.appendChild(container);
     return pushOverlay({
       container,
+      dismissOnBack: phone,
       panel: panelRef.current!,
       baseLayer: layer.panel,
       onClose: () => onCloseRef.current(),
@@ -56,7 +59,7 @@ export function Modal({
         panelRef.current,
       returnFocus: previousFocus,
     });
-  }, [container, initialFocusRef]);
+  }, [container, initialFocusRef, phone]);
 
   return createPortal(
     <div

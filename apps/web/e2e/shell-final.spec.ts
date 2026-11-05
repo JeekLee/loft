@@ -87,7 +87,7 @@ for (const [width, height] of [[800,600], [844,390]]) test(`short viewport prese
     }, [x,y])).toBe(true);
   }
   await page.getByRole("button", { name: ko.shell.panelOpen }).click();
-  await expect(page.getByRole("button", { name: ko.shell.panelOpen })).toBeVisible();
+  await expect(page.getByRole("button", { name: height! <= 500 ? ko.shell.panelClose : ko.shell.panelOpen })).toBeVisible();
 });
 
 for (const scene of ["hall", "perform"]) for (const width of [1024, 1366, 1920]) test(`full-width ${scene} map and reachable rounded quick bar at ${width}`, async ({ page }) => {
