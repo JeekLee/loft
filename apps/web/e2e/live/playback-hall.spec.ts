@@ -38,6 +38,12 @@ test("1F hall playlist: heard on floor 1 outside rooms only; 소리 켜기 under
   test.setTimeout(240_000);
   const run = runId();
   const admin = await ApiSession.admin();
+  // Own the playlist for this scenario: interrupted runs must not make us follow an unrelated current item.
+  const before = await admin.ok<PlaybackDto>("GET", "/api/admin/hall-playlist");
+  for (const entry of new Map([...(before.nowPlaying ? [before.nowPlaying.item] : []), ...before.upcoming]
+    .map((entry) => [entry.id, entry])).values()) {
+    expect((await admin.call("DELETE", `/api/admin/hall-playlist/${entry.id}`)).status).toBe(204);
+  }
   const title = `홀 곡 ${run}`;
   const upload = await admin.uploadMp3(silentMp3(90), "hall.mp3", title);
 
@@ -49,7 +55,10 @@ test("1F hall playlist: heard on floor 1 outside rooms only; 소리 켜기 under
   await adminPage.getByRole("button", { name: t(ko.admin.hall.addLabel, { title }) }).click();
   await expect(adminPage.getByText(t(ko.admin.hall.added, { title }))).toBeVisible();
   const hall = await admin.ok<PlaybackDto>("GET", "/api/admin/hall-playlist");
-  const hallItem = hall.nowPlaying?.item.id ?? hall.upcoming.find((i) => i.title === title)?.id ?? "";
+  const ownItems = [...new Map([...(hall.nowPlaying ? [hall.nowPlaying.item] : []), ...hall.upcoming]
+    .map((entry) => [entry.id, entry])).values()];
+  expect(ownItems.map((entry) => entry.title)).toEqual([title]);
+  const hallItem = ownItems.find((entry) => entry.title === title)?.id ?? "";
   expect(hallItem).not.toBe("");
 
   try {
