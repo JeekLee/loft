@@ -161,8 +161,13 @@ it("deferred DELETE keeps confirmation on top through Escape and Tab, then displ
   fireEvent.click(within(confirmation).getByRole("button", { name: t("deleteAccount.dialog.confirm") }));
   await waitFor(() => expect(requests).toContain("DELETE /api/me"));
   await screen.findByRole("button", { name: t("deleteAccount.dialog.pending") });
+  expect(within(confirmation).getAllByRole("button").every(button => (button as HTMLButtonElement).disabled)).toBe(true);
   fireEvent.keyDown(document, { key: "Escape" });
-  for (const shiftKey of [false, true]) fireEvent.keyDown(document, { key: "Tab", shiftKey });
+  expect(confirmation.contains(document.activeElement)).toBe(true);
+  for (const shiftKey of [false, true]) {
+    fireEvent.keyDown(document, { key: "Tab", shiftKey });
+    expect(confirmation.contains(document.activeElement)).toBe(true);
+  }
   expect(screen.getByRole("alertdialog")).toBe(confirmation);
   const settings = document.querySelector(".game-window")!;
   expect(settings.closest("[inert]")).toBeTruthy();

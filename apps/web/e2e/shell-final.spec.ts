@@ -1,0 +1,91 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
+
+async function shell(page: Page, scene = "studio") {
+  await page.route("**/api/me", route => route.fulfill({ status: 401 }));
+  await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
+  await page.route("**/api/me/uploads", route => route.fulfill({ json: { items: [], usedBytes: 0, limitBytes: 209715200 } }));
+  await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
+  await expect(page.locator("canvas")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView(): { camera: unknown } } }).__LOFT_E2E__?.mapView().camera ?? null)).not.toBeNull();
+}
+async function reachable(control: Locator) {
+  await control.focus();
+  await expect(control).toBeFocused();
+  await expect.poll(() => control.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const doc = element.ownerDocument;
+    const hit = doc.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return (element === hit || element.contains(hit)) && box.top >= 0 && box.bottom <= doc.documentElement.clientHeight;
+  })).toBe(true);
+}
+for (const width of [900, 1024]) {
+  for (const kind of ["APPROVED", "REJECTED", "REVOKED", "RECOVERY"]) test(`notice action ${kind} stays reachable with open panel at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 768 });
+    let acknowledged = false;
+    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: kind === "RECOVERY" || acknowledged ? [] : [{ id: "result", kind, studioName: "한밤의 음악 작업실", reason: kind === "APPROVED" ? null : "이름을 확인해 주세요", floor: 2, slot: 1, createdAt: "2026-11-05T00:00:00Z" }] } }));
+    await page.route("**/api/me/studio/notices/*/ack", route => { acknowledged = true; return route.fulfill({ status: 204 }); });
+    await shell(page);
+    await expect(page.getByRole("button", { name: ko.shell.panelClose })).toBeVisible();
+    if (kind === "RECOVERY") await page.evaluate(() => (globalThis as unknown as { __performFixture: { recover(): void } }).__performFixture.recover());
+    const action = page.getByRole("button", { name: kind === "RECOVERY" ? ko.connection.replaced.useHere : ko.studio.notice.ack, exact: true });
+    await reachable(action);
+    const panel = (await page.locator("[data-shell-panel]").boundingBox())!;
+    const box = (await action.boundingBox())!;
+    expect(box.x + box.width).toBeLessThan(panel.x);
+    const notice = (await page.locator("[data-shell-notices]").boundingBox())!;
+    await expect.poll(() => page.evaluate(() => {
+      const view = (globalThis as unknown as { __LOFT_E2E__: { mapView(): { camera: { viewport: { y: number } } } } }).__LOFT_E2E__.mapView();
+      return view.camera.viewport.y;
+    })).toBeGreaterThanOrEqual(notice.y + notice.height);
+    await action.click();
+    await expect(action).toHaveCount(0);
+  });
+}
+for (const [width, height] of [[1366,768], [390,844]]) test(`inventory upload controls are 44px at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width: width!, height: height! });
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await shell(page);
+  await page.getByRole("button", { name: ko.inventory.title, exact: true }).click();
+  await page.getByRole("button", { name: ko.upload.open }).click();
+  const form = page.getByRole("form", { name: ko.upload.form.title });
+  await form.getByLabel(ko.upload.form.lyrics, { exact: true }).fill("[00:01]가사");
+  for (const control of await form.locator("button, input:not([hidden]):not([type=radio]), textarea, label:has(input[type=radio])").all()) {
+    await control.scrollIntoViewIfNeeded();
+    const box = (await control.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  }
+  for (const file of await form.locator("input[type=file]:not([hidden])").all()) {
+    const target = await file.evaluate(element => {
+      const style = element.ownerDocument.defaultView!.getComputedStyle(element, "::file-selector-button");
+      return { height: parseFloat(style.height), width: parseFloat(style.width) };
+    });
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    expect(target.width).toBeGreaterThanOrEqual(44);
+  }
+  await reachable(form.getByRole("button", { name: ko.upload.form.cancel }));
+});
+for (const [width, height] of [[800,600], [844,390]]) test(`short viewport preserves avatar/name and prompt at ${width}x${height}`, async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await shell(page);
+  await page.setViewportSize({ width: width!, height: height! });
+  await expect(page.getByRole("button", { name: ko.shell.panelOpen })).toBeVisible();
+  for (const [x,y] of [[176,176], [208,80]]) {
+    await page.evaluate(([x,y]) => (globalThis as unknown as { __performFixture: { boundary(x: number,y: number): void } }).__performFixture.boundary(x!,y!), [x,y]);
+    await expect.poll(() => page.evaluate(([x,y]) => {
+      const hook = (globalThis as unknown as { __LOFT_E2E__: { mapToClient(x: number,y: number): { x: number;y: number }; mapView(): { camera: { zoom:number;viewport:{x:number;y:number;width:number;height:number} };avatars:{userId:string;labelBounds:{x:number;y:number;width:number;height:number}}[];prompt:{bounds:{x:number;y:number;width:number;height:number}}|null } } }).__LOFT_E2E__;
+      const view = hook.mapView(), camera = view.camera;
+      if (!camera) return false;
+      const r = camera.viewport, p = hook.mapToClient(x!,y!);
+      const label = view.avatars.find(a => a.userId === "me")?.labelBounds;
+      const nameFits = !!label && label.x >= r.x && label.y >= r.y && label.x+label.width <= r.x+r.width && label.y+label.height <= r.y+r.height;
+      const prompt = view.prompt?.bounds;
+      const promptFits = x !== 208 || !!prompt && prompt.x >= r.x && prompt.y >= r.y && prompt.x+prompt.width <= r.x+r.width && prompt.y+prompt.height <= r.y+r.height;
+      return nameFits && promptFits && r.height >= 160 && camera.zoom >= 2 && camera.zoom <= 4 && Number.isInteger(camera.zoom) && p.y - 38 * camera.zoom >= r.y && p.y <= r.y+r.height;
+    }, [x,y])).toBe(true);
+  }
+  await page.getByRole("button", { name: ko.shell.panelOpen }).click();
+  await expect(page.getByRole("button", { name: ko.shell.panelOpen })).toBeVisible();
+});

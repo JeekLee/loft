@@ -148,3 +148,9 @@
 
 .game-shell .quick-bar-row { overflow-x: auto; }
 .game-shell .quick-bar-row > * { flex-shrink: 0; }
+
+/* Short landscape view: share the HUD row and keep the quick controls on one line. */
+.game-shell[data-compact] .quick-bar {
+  flex-direction: row;
+  align-items: center;
+}

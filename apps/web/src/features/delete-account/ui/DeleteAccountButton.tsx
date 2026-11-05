@@ -80,11 +80,16 @@ function ConfirmDeleteDialog({ nickname, onCancel, returnFocus }: { nickname: Vi
     });
   }, [container, returnFocus]);
 
+  useEffect(() => {
+    if (mutation.isPending) dialogRef.current?.focus();
+  }, [mutation.isPending]);
+
   const dialog = (
     <div className="fixed inset-0 z-10 flex items-center justify-center bg-bg/80 p-6">
       <div
         ref={dialogRef}
         role="alertdialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={bodyId}
