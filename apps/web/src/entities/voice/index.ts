@@ -26,3 +26,5 @@ export {
   useVoiceStatus,
   VoiceProvider,
 } from "./ui/voice-context";
+
+export { openMicrophoneStream } from "./lib/media-devices";

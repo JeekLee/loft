@@ -7,6 +7,7 @@ import { createCachedFetchMedia, PlaybackProvider } from "@/entities/playback";
 import { viewerQueryKey } from "@/entities/viewer";
 import { createBrowserVoice, installVoiceDebugHook, type Voice, VoiceProvider } from "@/entities/voice";
 import { createWorld, type World, WorldProvider } from "@/entities/world";
+import { CalibrationHost } from "@/features/perform-calibration";
 import { clientEnv } from "@/shared/config/client-env";
 import { features } from "@/shared/config/features";
 import { i18n } from "@/shared/lib/i18n";
@@ -108,6 +109,7 @@ export function Providers({ children, queryClient, createRealtimeClient, createV
           <VoiceProvider voice={voice}>
             <PlaybackProvider playback={playback?.session ?? null}>
               <RealtimeConnection createClient={createRealtimeClient} world={world} voice={voice} playback={playback} />
+              {clientEnv.features.perform ? <CalibrationHost now={() => Date.now()} /> : null}
               {children}
             </PlaybackProvider>
           </VoiceProvider>

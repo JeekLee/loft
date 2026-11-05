@@ -15,7 +15,7 @@ export function createBrowserInputDevices(mediaDevices: MediaDevices | undefined
     async requestPermission() {
       if (!mediaDevices || typeof mediaDevices.getUserMedia !== "function") return "unavailable";
       try {
-        const stream = await mediaDevices.getUserMedia({ audio: true });
+        const stream = await openMicrophoneStream(true, mediaDevices);
         for (const track of stream.getTracks()) track.stop();
         return "granted";
       } catch (error) {
@@ -29,4 +29,13 @@ export function createBrowserInputDevices(mediaDevices: MediaDevices | undefined
       return () => mediaDevices.removeEventListener("devicechange", listener);
     },
   };
+}
+
+/** Acquire an unpublished input stream. Call only from an explicit user action; callers stop its tracks. */
+export function openMicrophoneStream(
+  audio: boolean | MediaTrackConstraints = true,
+  mediaDevices: MediaDevices | undefined = globalThis.navigator?.mediaDevices,
+): Promise<MediaStream> {
+  if (!mediaDevices?.getUserMedia) return Promise.reject(new Error("Microphone unavailable"));
+  return mediaDevices.getUserMedia({ audio });
 }
