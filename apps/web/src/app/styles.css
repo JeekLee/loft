@@ -95,3 +95,30 @@
     }
   }
 }
+
+/* The v2 quick row scopes larger targets to the new shell only. */
+.quick-bar button, .quick-bar input { min-width: var(--quick-target); min-height: var(--quick-target); }
+.quick-bar-row [role="toolbar"] { border: none; background: transparent; padding: 0; }
+.quick-bar-row > div { border: none; background: transparent; padding: 0; }
+.quick-bar-row > div > p:empty { display: none; }
+@media (max-width: 899px) {
+  .quick-bar-row { overflow-x: auto; }
+  .quick-bar-row button { flex-shrink: 0; }
+}
+
+.quick-bar-row button[aria-keyshortcuts]::after {
+  content: attr(aria-keyshortcuts);
+  margin-inline-start: theme("spacing.1");
+  font-size: theme("fontSize.xs");
+  color: theme("colors.text.muted");
+}
+
+.game-shell [data-shell-hud] > h1 { flex-shrink: 0; }
+.game-shell [data-shell-hud] [data-display-name] { max-width: 100%; }
+.game-shell [data-shell-hud] [data-display-name] > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-shell [data-shell-hud] [data-display-name] > :last-child { flex-shrink: 0; }

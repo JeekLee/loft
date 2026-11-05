@@ -122,12 +122,12 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
       className="relative h-full min-h-0 overflow-hidden bg-bg"
     >
       <div ref={container} data-world-map-canvas className="absolute inset-0 touch-none" />
-      {studios && studio ? (
+      {!features.uiV2 && studios && studio ? (
         <p className="pointer-events-none absolute left-3 top-3 flex max-w-full items-baseline gap-2 pr-6 font-pixel text-sm text-text">
           <span className="truncate">{studio.name}</span>
           {studio.locked ? <span className="shrink-0 font-tag text-tag text-warm">{t("world.studio.locked")}</span> : null}
         </p>
-      ) : floor ? (
+      ) : !features.uiV2 && floor ? (
         <p className="pointer-events-none absolute left-3 top-3 font-pixel text-sm text-text">
           {t("world.floor", { number: floor.number })}
         </p>

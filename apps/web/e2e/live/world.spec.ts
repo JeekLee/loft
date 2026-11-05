@@ -1,3 +1,4 @@
+import { worldLocation } from "./support/settings";
 import { expect, type Page, test } from "@playwright/test";
 
 import avatarManifest from "../../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
@@ -51,7 +52,7 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
 
   // Both on floor 1, each drawing the other.
   for (const page of [a, b]) {
-    await expect(page.getByRole("region", { name: ko.world.map.region }).getByText("1층")).toBeVisible();
+    await expect(worldLocation(page).getByText("1층")).toBeVisible();
     // Contains (not equals): people from an earlier run on the same server may still be in their 10 s grace.
     await expect
       .poll(async () => (await mapView(page))?.avatars.map((v) => v.userId) ?? [], { timeout: 15_000 })
@@ -188,7 +189,7 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   await password.getByRole("button", { name: ko.world.studio.password.submit }).click();
   await expect(password).toHaveCount(0);
   await expect.poll(async () => (await mapView(a))?.mapId).toBe("studio");
-  await expect(a.getByRole("region", { name: ko.world.map.region }).getByText(studioName)).toBeVisible();
+  await expect(worldLocation(a).getByText(studioName)).toBeVisible();
   await clickDoor(a, { target: "exit" });
   await expect.poll(async () => (await mapView(a))?.mapId, { timeout: 15_000 }).toBe("floor-template");
   await admin.ok("POST", `/api/admin/studios/${allocated.studioId}/revoke`, { reason: "e2e 정리" });
@@ -220,7 +221,7 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   await a2.goto("/");
   await expect(a.getByRole("alert").getByText(ko.connection.replaced.body)).toBeVisible({ timeout: 15_000 });
   await expect(a.getByRole("button", { name: ko.connection.replaced.useHere })).toBeVisible();
-  await expect(a2.getByRole("region", { name: ko.world.map.region }).getByText("2층")).toBeVisible({ timeout: 15_000 });
+  await expect(worldLocation(a2).getByText("2층")).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await mapView(a2))?.avatars.filter((v) => v.userId === aId).length, { timeout: 15_000 }).toBe(1);
   const fromNewTab = "새 탭에서 한 말";
   await say(a2, fromNewTab);

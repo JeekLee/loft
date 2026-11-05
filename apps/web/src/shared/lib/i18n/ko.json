@@ -1,4 +1,5 @@
 {
+  "shell": { "quickBar": "빠른 조작", "talkback": "토크백", "people": "사람 {{count}}명" },
   "inventory": {
     "title": "인벤토리",
     "songs": "내 노래",

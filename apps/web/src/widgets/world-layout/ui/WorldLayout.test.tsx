@@ -148,3 +148,37 @@ describe("WorldLayout", () => {
     expect(panel()).toBeTruthy();
   });
 });
+
+
+describe("floating shell", () => {
+  it("fills the map, removes the header and collapses without replacing the player", () => {
+    const resize = stubViewport(true);
+    const mounts = vi.fn();
+    function Player() {
+      useEffect(() => { mounts(); }, []);
+      return <iframe title={names.people} />;
+    }
+    render(<WorldLayout floating header={slot(names.header)} map={slot(names.map)} controls={slot(names.controls)} panel={<Player />} summary={slot(names.people)} />);
+    expect(document.querySelector("header")).toBeNull();
+    const player = screen.getByTitle(names.people);
+    fireEvent.click(screen.getByRole("button", { name: t("world.panel.close") }));
+    expect(panel()).toBeNull();
+    expect(player.closest("aside")?.hasAttribute("inert")).toBe(true);
+    fireEvent.click(toggle()!);
+    expect(screen.getByTitle(names.people)).toBe(player);
+    resize(false);
+    expect(screen.getByTitle(names.people)).toBe(player);
+    expect(mounts).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+it("reveals performer lyrics in the phone drawer without locking its disclosure", () => {
+  stubViewport(false);
+  const { rerender } = render(<WorldLayout floating header={null} map={null} controls={null} panel={slot(names.people)} />);
+  expect(panel()).toBeNull();
+  rerender(<WorldLayout floating panelRequired header={null} map={null} controls={null} panel={slot(names.people)} />);
+  expect(panel()).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: t("world.panel.close") }));
+  expect(panel()).toBeNull();
+});

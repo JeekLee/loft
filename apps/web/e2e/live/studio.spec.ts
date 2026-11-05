@@ -6,13 +6,12 @@ import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { E2E_ADMIN_EMAIL } from "./admin-email";
 import { devLogin, fetchViewer } from "./dev-login";
 import { ApiSession, approveByName, BotSocket, revokeAllNamed } from "./live-client";
-import { openStudioSettings } from "./support/settings";
+import { worldLocation, openStudioSettings } from "./support/settings";
 import {
   avatarOf,
   bubblesOn,
   clickDoor,
   clickMap,
-  mapRegion,
   mapView,
   newPage,
   onboardThroughScreens,
@@ -130,7 +129,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   const beforeEntry = bWire.length;
   await clickDoor(a, { slot });
   await expect.poll(async () => (await mapView(a))?.mapId, { timeout: 15_000 }).toBe("studio");
-  await expect(mapRegion(a).getByText(studioName)).toBeVisible();
+  await expect(worldLocation(a).getByText(studioName)).toBeVisible();
   await expect.poll(async () => await avatarOf(b, aId)).toBeNull();
   const leftAt = bWire.findIndex((f, i) => i >= beforeEntry && f.body.case === "presenceLeft" && f.body.value.userId === aId);
   expect(leftAt, "B received A's PresenceLeft").toBeGreaterThanOrEqual(0);
@@ -176,7 +175,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   // for the password (STU-002), refuses a wrong one (STU-003) and lets the right one in.
   await pageApi(a, "PUT", "/api/me/studio/lock", { password: "4321" });
   await expect.poll(async () => (await slotOf(b, slot))?.sprite ?? "", { timeout: 15_000 }).toMatch(/^studio-door-locked/u);
-  await expect(mapRegion(a).getByText(ko.world.studio.locked)).toBeVisible({ timeout: 15_000 });
+  await expect(worldLocation(a).getByText(ko.world.studio.locked)).toBeVisible({ timeout: 15_000 });
   expect((await mapView(a))?.mapId).toBe("studio");
   await clickDoor(b, { slot });
   const dialog = b.getByRole("dialog", { name: t(ko.world.studio.password.title, { name: studioName }) });
@@ -240,7 +239,7 @@ test("capacity 8: seven bots and a browser fill a public studio, the ninth is re
   const cId = await onboardThroughScreens(c, `팔번${run}`, "eighth");
   await clickDoor(c, { target: "public-studio:1" });
   await expect.poll(async () => (await mapView(c))?.mapId, { timeout: 15_000 }).toBe("studio");
-  await expect(mapRegion(c).getByText("공개 작업실 1")).toBeVisible();
+  await expect(worldLocation(c).getByText("공개 작업실 1")).toBeVisible();
   await expect
     .poll(async () => (await mapView(c))?.avatars.map((v) => v.userId).sort(), { timeout: 15_000 })
     .toEqual([cId, ...seven.map((bot) => bot.userId)].sort());
@@ -320,7 +319,7 @@ test("a new floor once every slot is taken (5th approval on a fresh server = flo
   if (floors.length === 1 && allocated.length === 0) expect(last.floor, "fresh server: the 5th approval opens floor 3").toBe(3);
   await expect(newFloor).toBeVisible({ timeout: 15_000 });
   await newFloor.click();
-  await expect(mapRegion(e).getByText(`${top + 1}층`)).toBeVisible({ timeout: 15_000 });
+  await expect(worldLocation(e).getByText(`${top + 1}층`)).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await slotOf(e, 1))?.sprite ?? "", { timeout: 15_000 }).toMatch(/^studio-door-occupied/u);
 
   // E goes in, then gives the studio back from the settings (confirm dialog); back home E stands in the corridor
@@ -334,7 +333,7 @@ test("a new floor once every slot is taken (5th approval on a fresh server = flo
   await expect(e.getByText(ko.studio.owner.giveBack.done)).toBeVisible();
   expect((await myStudio(e)).studio).toBeNull();
   await e.goto("/");
-  await expect(mapRegion(e).getByText(`${top + 1}층`)).toBeVisible({ timeout: 15_000 });
+  await expect(worldLocation(e).getByText(`${top + 1}층`)).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await slotOf(e, 1))?.sprite ?? "", { timeout: 15_000 }).toBe("studio-door-empty");
   await expect.poll(async () => (await avatarOf(e, eId)) !== null).toBe(true);
   expect(await troubleOf(e)).toEqual([]);

@@ -29,3 +29,15 @@ export function uploadList(page: Page) {
 export async function openLogout(page: Page) {
   if (uiV2()) await openAccountDelete(page);
 }
+
+
+export function settingsEntry(page: Page, display: string) {
+  return page.getByRole("link", { name: uiV2() ? ko.settingsWindow.title : ko.home.openSettings.replace("{{display}}", display) });
+}
+export async function expectHomeIdentity(page: Page, display: string) {
+  if (uiV2()) await page.locator("[data-shell-hud]").getByText(display, { exact: true }).waitFor();
+}
+
+export function worldLocation(page: Page) {
+  return uiV2() ? page.locator("[data-shell-location]") : page.getByRole("region", { name: ko.world.map.region });
+}

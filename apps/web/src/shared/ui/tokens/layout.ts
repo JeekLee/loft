@@ -3,6 +3,7 @@
  * Below `breakpoint.panel` the right panel becomes a toggleable drawer and the map takes the full width.
  */
 export const layout = {
+  shell: { narrowSummaryTop: "176px", narrowPanelTop: "224px" },
   inventory: { slot: "88px", detail: "280px", cover: "200px" },
   window: { width: "1220px", height: "820px", navWidth: "176px" },
   breakpoint: {

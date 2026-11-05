@@ -141,7 +141,8 @@ async function clickMap(page: Page, x: number, y: number) {
 test("floor doors by slot state, the locked studio's password dialog, the studio map and leaving", async ({ page }) => {
   await page.goto("/");
   const map = page.getByRole("region", { name: ko.world.map.region });
-  await expect(map.getByText("2층")).toBeVisible();
+  const location = test.info().config.metadata.uiV2 ? page.locator("[data-shell-location]") : map;
+  await expect(location.getByText("2층", { exact: true })).toBeVisible();
 
   // Door sprites by state + plate colour (R3), the names on the plates.
   await expect
@@ -171,14 +172,14 @@ test("floor doors by slot state, the locked studio's password dialog, the studio
 
   // Inside: the studio map, its name and lock mark instead of the floor number.
   await expect.poll(async () => (await mapView(page))?.mapId).toBe("studio");
-  await expect(map.getByText("비밀 작업실")).toBeVisible();
-  await expect(map.getByText(ko.world.studio.locked)).toBeVisible();
-  await expect(map.getByText("2층")).toHaveCount(0);
+  await expect(location.getByText("비밀 작업실", { exact: true })).toBeVisible();
+  await expect(location.getByText(ko.world.studio.locked)).toBeVisible();
+  await expect(location.getByText("2층", { exact: true })).toHaveCount(0);
 
   // Leave through the glass door (a tap on it walks to the exit cell); the hint says 나가기 on the way.
   await clickMap(page, 208, 40);
   await expect.poll(async () => (await mapView(page))?.mapId).toBe("floor-template");
-  await expect(map.getByText("2층")).toBeVisible();
+  await expect(location.getByText("2층", { exact: true })).toBeVisible();
   // M6 user decision: the interaction lives in the world, with no separate HUD chip.
   await expect(map.getByRole("button")).toHaveCount(0);
 

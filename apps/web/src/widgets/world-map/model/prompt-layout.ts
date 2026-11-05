@@ -27,3 +27,20 @@ export function promptTextStyle(ink: Pick<TextMetrics, "width" | "actualBounding
     metrics: { ascent, descent, fontSize: ascent + descent },
   };
 }
+
+
+/** Move only the prompt, never the camera/canvas, around screen overlays (rectangles in map units). */
+export function avoidPromptOverlays(anchor: Point, size: { width: number; height: number }, viewport: Rect, zoom: number, blockers: readonly Rect[]): Point {
+  const initial = layoutPrompt(anchor, size, viewport, zoom);
+  const width = size.width / zoom;
+  const height = size.height / zoom;
+  const gap = 4 / zoom;
+  const xs = [initial.x, ...blockers.flatMap(b => [b.x - width - gap, b.x + b.width + gap])];
+  const ys = [initial.y, ...blockers.flatMap(b => [b.y - height - gap, b.y + b.height + gap])];
+  const candidates = xs.flatMap(x => ys.map(y => ({ x, y }))).filter(p =>
+    p.x >= viewport.x + gap && p.y >= viewport.y + gap &&
+    p.x + width <= viewport.x + viewport.width - gap && p.y + height <= viewport.y + viewport.height - gap &&
+    blockers.every(b => p.x + width <= b.x || p.x >= b.x + b.width || p.y + height <= b.y || p.y >= b.y + b.height));
+  candidates.sort((a, b) => Math.hypot(a.x - initial.x, a.y - initial.y) - Math.hypot(b.x - initial.x, b.y - initial.y));
+  return candidates[0] ?? initial;
+}

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 import { devLogin, fetchViewer, uniqueEmail } from "./dev-login";
-import { openAvatarEditor, openProfileSettings, openAccountDelete, openLogout } from "./support/settings";
+import { openAvatarEditor, openProfileSettings, openAccountDelete, openLogout, settingsEntry, expectHomeIdentity } from "./support/settings";
 
 // Live: the real server (Spring profile `e2e`, PostgreSQL) behind the Vite proxy, started by
 // playwright.live.config.ts (`corepack pnpm e2e:live` from the repo root). Google is replaced by
@@ -42,9 +42,10 @@ test("first login → nickname → avatar → connected home → rename keeps th
   expect(viewer.avatar).toMatchObject({ hairColor: "mint", accessory: "headphones" });
   const tag = viewer.nickname?.tag ?? "";
   expect(tag).toMatch(/^\d{4}$/u);
-  const settingsLink = page.getByRole("link", { name: ko.home.openSettings.replace("{{display}}", `루나#${tag}`) });
+  const settingsLink = settingsEntry(page, `루나#${tag}`);
   await expect(settingsLink).toBeVisible();
-  await expect(settingsLink).toHaveText(displayPattern("루나"));
+  if (test.info().config.metadata.uiV2) await expectHomeIdentity(page, `루나#${tag}`);
+  else await expect(settingsLink).toHaveText(displayPattern("루나"));
 
   // Settings: change the avatar, then rename (keeps the tag).
   await settingsLink.click();
