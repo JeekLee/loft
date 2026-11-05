@@ -1,8 +1,9 @@
 /// <reference lib="dom" />
-import { expect, type Page, type Browser } from "@playwright/test";
+import { expect, test, type Page, type Browser } from "@playwright/test";
 import { ClientMessageSchema, fromBinary, type ClientMessage, type ServerMessage } from "@loft/protocol";
 
 import { analyseBeat, beatMs, beepHz, clickHz, summariseErrors } from "./perform-measurement";
+import { installPerformObservers } from "./perform-trace";
 import { performMp3 } from "./perform-mp3";
 import { type ItemDto, PUBLIC, track } from "./playback-page";
 import { onboardThroughScreens, pageApi, recordWire } from "./world-page";
@@ -10,7 +11,7 @@ import { onboardThroughScreens, pageApi, recordWire } from "./world-page";
 type Chunk = { frame: number; renderFrame: number; sequence: number; pcm: Float32Array };
 type Hook = { enableSinger(): void; anchorTime(ms: number): number | null; startRecording(): Promise<void>;
   stopRecording(): void; recording(): { chunks: Chunk[]; rate: number; gaps: number } };
-type Globals = { __loftPerformTest?: Hook; __loftPerform?: { sender(): { locked?: boolean } | null; receiver(): { decoded?: number } | null };
+type Globals = { __loftPerformTest?: Hook; __loftPerform?: { sender(): { locked?: boolean } | null; receiver(): { decoded?: number; [key: string]: unknown } | null };
   __loftVoice?: { subscribedIds(): string[]; allowedIds(): string[] } };
 
 export const stage = (frames: readonly ServerMessage[]) => {
@@ -76,9 +77,23 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number) {
       beats.push({ beat, ...outcome });
     }
     const beatsNearClockAnomaly = beats.filter((beat) => clockAnomalies.some((anomaly) => Math.abs(origin + beat.clickSample - anomaly.frame) * 1000 / rate <= 50)).map((beat) => beat.beat);
-    return { gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...dsp.summariseErrors(beats.map((b) => b.errorMs)) };
+    type Trace = { type: string; at: number; ctxTime?: number; rtp?: number; sample?: number | null; timestamp?: number; marginMs?: number; [key: string]: unknown };
+    const diagnostics = (globalThis as { __loftTrace?: Trace[] }).__loftTrace ?? [];
+    const missingTimelines = beats.filter((beat) => beat.kind !== "ok").map((beat) => {
+      const ms = dsp.beatMs(beat.beat), expectedCtx = hook.anchorTime(ms)!;
+      const frames = diagnostics.filter((e) => e.type === "encoded" && e.sample != null && Math.abs(e.sample / 48 - ms) < 80);
+      return { beat: beat.beat, kind: beat.kind, frames: frames.map((frame) => {
+        const timestamp = Math.round(frame.rtp! / 48000 * 1e6);
+        return { ...frame, submitted: diagnostics.some((e) => e.type === "decode-input" && e.timestamp === timestamp),
+          decoded: diagnostics.some((e) => e.type === "decoded" && e.timestamp === timestamp),
+          placement: diagnostics.filter((e) => e.type === "ring-margin" && e.timestamp === timestamp) };
+      }), timeline: diagnostics.filter((e) => (e.ctxTime != null && e.ctxTime >= expectedCtx - 1.2 && e.ctxTime <= expectedCtx + 0.3) ||
+        ["voice-state", "lease-acquire", "lease-result", "lease-release", "anchor", "anchor-move"].includes(e.type)) };
+    });
+    return { diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...dsp.summariseErrors(beats.map((b) => b.errorMs)) };
   }, { firstBeat, lastBeat });
-  console.log("M6 alignment", JSON.stringify(result));
+  if (result.diagnostics.length) await test.info().attach("perform-trace.json", { body: JSON.stringify(result.diagnostics), contentType: "application/json" });
+  console.log("M6 alignment", JSON.stringify({ ...result, diagnostics: undefined }));
   expect(result.gaps, "contiguous final-mix recording").toBe(0);
   expect(result.beats.filter((b) => b.kind !== "ok"), "every requested beat is complete and detected").toEqual([]);
   expect(result.p95, "absolute final beep−MP3-click error p95 ms").toBeLessThanOrEqual(30);
@@ -87,18 +102,28 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number) {
 
 export async function participant(browser: Browser, baseURL: string | undefined, name: string, label: string) {
   const context = await browser.newContext({ baseURL, permissions: ["microphone", "local-network-access"] });
-  // Real-ring injection belongs to the test process, not the F7 production implementation.
-  await context.addInitScript(() => {
-    const Native = AudioWorkletNode;
-    const g = globalThis as { __loftRingTest?: { injectLate(): void } };
-    globalThis.AudioWorkletNode = class extends Native {
-      constructor(ctx: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
-        super(ctx, name, options);
-        if (name === "loft-perform-ring") g.__loftRingTest = { injectLate: () => {
-          for (let i = 0; i < 10; i++) this.port.postMessage({ type: "chunk", target: Math.round((ctx.currentTime - 0.1) * 48000), pcm: new Float32Array(960) });
-        } };
-      }
-    };
+  const diagnostics = process.env.LOFT_PERFORM_DIAGNOSTICS === "true";
+  await context.addInitScript(installPerformObservers, diagnostics);
+  if (diagnostics) await context.route(/\/ring-worklet\.js(?:\?.*)?$/u, async (route) => {
+    if (new URL(route.request().url()).searchParams.has("url")) { await route.continue(); return; }
+    const response = await route.fetch();
+    let body = await response.text();
+    const replacements = [
+      ["const out = outputs[0]?.[0];", "let diagnosticHoles = 0; const out = outputs[0]?.[0];"],
+      ["const at = currentFrame + i, slot = at % CAPACITY;", "const at = currentFrame + i, slot = at % CAPACITY; if (this.tags[slot] !== at) diagnosticHoles++;"],
+      ["this.until = currentFrame + out.length;", `this.until = currentFrame + out.length;
+        this.diagnosticHoles = (this.diagnosticHoles ?? 0) + diagnosticHoles;
+        if (currentFrame >= (this.diagnosticNext ?? 0)) {
+          this.port.postMessage({diagnostic:'render', frame:currentFrame, holes:this.diagnosticHoles});
+          this.diagnosticHoles = 0; this.diagnosticNext = currentFrame + 2400;
+        }`],
+    ];
+    for (const [from, to] of replacements) {
+      if (!body.includes(from!)) throw new Error("Diagnostic worklet seam changed");
+      body = body.replace(from!, to!);
+    }
+    // Observation only: the real ring placement/concealment/clock logic is untouched.
+    await route.fulfill({ response, body });
   });
   const page = track(await context.newPage());
   const wire = recordWire(page), sent: ClientMessage[] = [];
