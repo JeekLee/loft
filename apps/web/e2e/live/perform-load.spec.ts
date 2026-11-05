@@ -5,7 +5,7 @@ import { percentile, tickMetric } from "../load/harness";
 import { ApiSession, BotSocket } from "./live-client";
 import { silentMp3 } from "./mp3";
 import { closeOpened, playing, sample } from "./playback-page";
-import { decoded, enableSinger, locked, measure, participant, queuePerform, startCapture, uploadPerform } from "./perform-page";
+import { assertMeasurement, decoded, enableSinger, locked, measure, participant, queuePerform, startCapture, uploadPerform } from "./perform-page";
 import { clickDoor, mapView, rideTo } from "./world-page";
 
 // R26: a fifth studio holds the two real browsers; M5's 4×8 bots + hall10 stay intact.
@@ -87,6 +87,7 @@ test("perform under M5 playback load: 42 bots + two actual browsers for three mi
     const before = (await tickMetric(backend)).totals;
     const browserStarts = [a.wire.length, b.wire.length], measurementStarted = Date.now();
     measuring = true;
+    console.log("M6 load phase", JSON.stringify({ people: 44, seconds, startedAt: measurementStarted }));
     for (const bot of bots) bot.send({ case: "requestPlayback", value: {} });
     for (let round = 0; round < 2; round++) for (const { session, studio, uploadId } of queued)
       await session.ok("POST", `/api/studios/${studio}/queue`, { source: "UPLOAD", uploadId });
@@ -98,7 +99,7 @@ test("perform under M5 playback load: 42 bots + two actual browsers for three mi
       if (message.body.case === "playbackState" && (message.body.value.channelId !== `studio:${dedicated.studioId}` || message.scope?.studioId !== dedicated.studioId)) outOfScope.push(`browser${i}:playback`);
     }
     measuring = false;
-    const serverTick = await tickMetric(backend, before), alignment = await measure(b.page, 8, seconds * 2 - 2);
+    const serverTick = await tickMetric(backend, before), alignment = await measure(b.page, 8, seconds * 2 - 2, false);
     const lateness: number[] = [];
     for (const mine of receipts.values()) for (let i = 1; i < mine.length; i++) {
       const previous = mine[i - 1]!, current = mine[i]!;
@@ -114,6 +115,7 @@ test("perform under M5 playback load: 42 bots + two actual browsers for three mi
     expect(report.advances).toBeGreaterThan(100);
     expect(report.advanceLatenessMs.p99).toBeLessThan(50);
     expect(report.serverTick.windowP99Ms).toBeLessThan(20);
+    assertMeasurement(alignment);
   } finally {
     if (pinger) clearInterval(pinger);
     for (const bot of bots) bot.close();

@@ -116,3 +116,5 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 - 반주/링은 동일 SongAnchor. 공연자 D=0 에서 캡처 위치−보정값으로 stamp 하고 청중은 실제 곡 D 로 놓는다. 늦은 PCM 은 버리고 곡 중간 D/반주를 옮기지 않는다. 기준점 이동은 링과 반주가 함께 따른다.
 - R20: 청중 누적 margin 을 5초마다, late/p01<120 에 조기 보고(같은 reporter ≥4초); 곡 끝 보고 없음. D boost 는 다음 곡 경계에서만, configured D 는 바닥, effective≤1500. healthy(late0,p01≥250)는 −50, IDLE 은 reset.
 - 실제 두/세 브라우저+늦은 입장 최종 믹스 수치는 S1 보고서 M6 측정으로 관리한다. 합성 입력은 음향 보정을 제외하며 사용자 실기기 확인을 통과로 주장하지 않는다.
+
+- R30: WebCodecs 입력 메타데이터는 제출 순서 FIFO + 출력 timestamp sanity check 로 대응한다. 네이티브 출력이 −1μs 반올림될 수 있어 exact timestamp Map 조회로 정상 PCM 을 누락하면 안 된다. 불일치는 카운트한 resync 로 관측하며 Opus 링과 mp3 정밀 플레이어 모두 같은 원칙이다.

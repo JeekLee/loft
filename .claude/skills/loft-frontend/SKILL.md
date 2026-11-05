@@ -103,3 +103,5 @@ description: Use when writing or reviewing code under apps/web
 - 공연자 D=0, 청중은 해당 곡의 실제 D. 디코더 실패 시 링을 끄고 NetEq 를 복원한다. 개인 음소거/듣기 집합/연결 상태는 정렬 PCM 에도 적용한다. 마이크 상태 복원은 voice 의 공통 lease 를 사용하고 비동기 release 실패를 숨기지 않는다.
 - 가사는 맵 캔버스 **아래 별도 띠**에 예약한다(R25). 캔버스 높이를 줄여 H2b 의 발 아래 안내를 덮지 않는다. 오른쪽 패널은 유지한다.
 - F10 `e2e/live/perform.spec.ts` 는 실제 서버/LiveKit/MP3 정규화/최종 믹스를 잰다. dev-only `__loftPerformTest` 는 실제 반주 anchor 에 맞춘 합성 입력과 master 녹음용이다. 음향 보정 정확도/실기기 검증을 대신하지 않는다. 운영에서는 설치하지 않는다.
+
+- R30: WebCodecs 입력 메타데이터는 제출 순서 FIFO + 출력 timestamp sanity check 로 대응한다. 네이티브 출력이 −1μs 반올림될 수 있어 exact timestamp Map 조회로 정상 PCM 을 누락하면 안 된다. 불일치는 카운트한 resync 로 관측하며 Opus 링과 mp3 정밀 플레이어 모두 같은 원칙이다.

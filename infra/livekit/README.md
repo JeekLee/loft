@@ -105,6 +105,7 @@ M6 최종 수정에서만 웹 `VITE_FEATURE_PERFORM` / 서버 `loft.features.per
 
 - 로컬: `VITE_FEATURE_PERFORM=true corepack pnpm e2e:live` 로 실제 서버·임시 PostgreSQL·로컬 LiveKit·Chromium 회귀를 실행한다. hermetic `e2e` 는 Docker 를 쓰지 않는다.
 - 2브라우저 및 3브라우저(중간 입장 포함)의 **청중 최종 master 믹스**에서 실제 mp3 클릭과 공연자 비프를 검출한다. 각 실행 N/p50/p95/max 및 누락·부분 비프·녹음 공백을 기록하고 |오차| p95≤30ms 를 확인한다. 결과는 `docs/spikes/S1-perform-sync.md` 의 M6 측정과 `docs/load-smoke.md` 에 둔다.
+- WebCodecs 출력의 −1μs timestamp 반올림 회귀를 확인한다(F7b/R30). 제출 순서 대응과 검산/resync 를 사용하고 정상 PCM 을 exact-key 조회로 버리지 않는다.
 - 일반 음성 거리·차단·층·마이크 회귀, 부스 이동/원래 자리 복귀, 토크백 hold/끄기, 공연자 없음/단절 시 곡 지속, 다음 곡 D 자동 상승, 로그인 전 기능 게이트를 확인한다.
 - LiveKit 버전 변경 때 Opus padding 도장 보존을 확인한다. 비영 padding 은 RFC MUST 위반(KI-040)이고 E2EE 를 켜지 않는다. 도장 없는 프레임을 추측해 정렬하지 않는다.
 - 3분 부하(작업실 4×8 + 홀 10 + 실제 perform 2브라우저)의 곡 넘어감 p99<50ms·범위 밖 상태 0·오류 0·월드 틱 p99·정렬 p95 를 기록한다.
