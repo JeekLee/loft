@@ -86,7 +86,7 @@ const sameTarget = (a: InteractionTarget, b: InteractionTarget) =>
 
 /** M6 user decision: one prompt follows E's nearest target, under the avatar. */
 export function promptAnchor(map: MapModel, feet: Point, ctx: InteractionContext): Point | null {
-  return availableInteraction(map, feet, ctx) ? { x: feet.x, y: feet.y + 8 } : null;
+  return availableInteraction(map, feet, ctx) ? { x: feet.x, y: feet.y } : null;
 }
 
 /** What E does right now: stand up when seated, else the nearest target in reach. */

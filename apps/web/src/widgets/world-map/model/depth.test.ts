@@ -19,6 +19,13 @@ const prop = (over: Partial<MapProp>): MapProp => ({
 });
 
 describe("depth (y sort by the feet line)", () => {
+  it("keeps the interaction prompt above the lowest avatar's labels, bubbles and emotes", async () => {
+    for (const id of ["hall-1f", "floor-template", "studio"]) {
+      const map = await loadMap(id);
+      expect(DEPTH.prompt).toBeGreaterThan(labelDepth(map.heightPx) + 0.2);
+      expect(DEPTH.prompt).toBeGreaterThan(avatarDepth(map.heightPx));
+    }
+  });
   it("draws an avatar behind a prop whose foot line is lower, in front when its feet are lower", () => {
     const counter = prop({ bottom: 128 });
     expect(avatarDepth(127)).toBeLessThan(propDepth(counter));
