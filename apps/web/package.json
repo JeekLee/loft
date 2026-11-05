@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "gen:api": "node scripts/generate-api-types.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "check:production-bundle": "node scripts/check-production-bundle.mjs"
   },
   "dependencies": {
     "@loft/protocol": "workspace:*",
