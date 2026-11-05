@@ -38,27 +38,27 @@ def desk_set() -> Canvas:
     """Desk with laptop, MIDI keyboard, drum pads and a mug (one sprite)."""
     w = 94
     d = part(w, 34)
-    d.rect(0, 14, w - 1, 22, "GREY_3")  # top
-    d.rect(0, 23, w - 1, 25, "GREY_2")  # front edge
+    d.rect(0, 12, w - 1, 20, "GREY_3")  # top
+    d.rect(0, 21, w - 1, 23, "GREY_2")  # front edge
     for x in (2, w - 5):
-        d.rect(x, 26, x + 2, 33, "GREY_9")  # legs
+        d.rect(x, 24, x + 2, 33, "GREY_9")  # legs
     d.rect(2, 30, w - 3, 31, "GREY_9")  # crossbar
-    d.rect(34, 1, 59, 13, "GREY_4")  # laptop lid
-    d.rect(36, 3, 57, 12, "GLASS_1")
+    d.rect(34, 1, 59, 11, "GREY_4")  # laptop lid
+    d.rect(36, 3, 57, 10, "GLASS_1")
     d.rect(38, 5, 46, 6, "GLASS_3")
     d.hline(38, 52, 8, "SCREEN_BLUE")
-    d.hline(38, 48, 10, "SCREEN_BLUE")
-    d.rect(32, 14, 61, 17, "GREY_10")  # laptop base
-    d.rect(6, 15, 30, 21, "GREY_14")  # MIDI keyboard
+    d.hline(38, 48, 9, "SCREEN_BLUE")
+    d.rect(32, 12, 61, 15, "GREY_10")  # laptop base
+    d.rect(6, 13, 30, 19, "GREY_14")  # MIDI keyboard
     for x in range(7, 30, 3):
-        d.vline(x, 15, 18, "GREY_1")
-    d.hline(6, 30, 15, "GREY_3")
-    d.rect(66, 15, 86, 21, "GREY_4")  # pad controller
+        d.vline(x, 13, 16, "GREY_1")
+    d.hline(6, 30, 13, "GREY_3")
+    d.rect(66, 13, 86, 19, "GREY_4")  # pad controller
     for x, col in zip(
         range(68, 85, 4), ("RED", "AMBER", "LED_GREEN", "SKY", "MAGENTA"), strict=True
     ):
-        d.rect(x, 17, x + 2, 19, col)
-    d.rect(89, 14, 92, 18, "BONE")  # mug
+        d.rect(x, 15, x + 2, 17, col)
+    d.rect(89, 12, 92, 16, "BONE")  # mug
     return place(d, 96, 64)
 
 
