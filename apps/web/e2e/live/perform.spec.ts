@@ -4,7 +4,7 @@ import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 import { ApiSession } from "./live-client";
 import { clearPublic, closeOpened, enterPublic, leaveStudio, playbackOf, playing, PUBLIC, sample } from "./playback-page";
-import { participant as listener, decoded, enableSinger, locked, measure, queuePerform, stage, startCapture, uploadPerform, voiceIds } from "./perform-page";
+import { participant as listener, decoded, enableSinger, locked, measure, queuePerform, stage, startCapture, uploadPerform, voiceIds, sendWorldCommand, snapshotBarrier } from "./perform-page";
 import { avatarOf, blurPage } from "./world-page";
 
 test.skip(process.env.VITE_FEATURE_PERFORM !== "true", "perform live acceptance explicitly opts into the dark feature");
@@ -56,7 +56,7 @@ test("talkback holds alone permit audience → performer subscription and disabl
   const a = await listener(browser, baseURL, "가수", "talkback-a"), b = await listener(browser, baseURL, "토크백", "talkback-b");
   const wires = a.wire;
   await enterPublic(a.page); await enterPublic(b.page);
-  const upload = await uploadPerform(a.page, 35); await queuePerform(a.page, upload.id);
+  const upload = await uploadPerform(a.page, 35), item = await queuePerform(a.page, upload.id);
   await expect.poll(() => stage(wires)?.performerUserId).toBe(a.id);
   await expect.poll(() => voiceIds(a.page, "subscribedIds")).not.toContain(b.id);
   await blurPage(b.page); await b.page.keyboard.down("t");
@@ -65,6 +65,7 @@ test("talkback holds alone permit audience → performer subscription and disabl
   await expect.poll(() => voiceIds(b.page, "allowedIds")).toContain(a.id);
   await expect.poll(() => a.page.evaluate((id) => (globalThis as { __loftVoice?: { rms(id: string): number | null } }).__loftVoice?.rms(id) ?? 0, b.id),
     { message: "actual SFU talkback audio reaches performer", timeout: 12_000 }).toBeGreaterThan(0.05);
+  await expect.poll(() => a.page.evaluate((id) => (globalThis as { __loftVoice?: { publicationStatus(id: string): { subscription: string } | null } }).__loftVoice?.publicationStatus(id)?.subscription ?? null, b.id)).toBe("subscribed");
   await b.page.keyboard.up("t");
   await expect.poll(() => stage(wires)?.talkbackUserIds).not.toContain(b.id);
   await expect.poll(() => voiceIds(a.page, "subscribedIds")).not.toContain(b.id);
@@ -73,9 +74,35 @@ test("talkback holds alone permit audience → performer subscription and disabl
   await expect.poll(() => stage(wires)?.talkbackEnabled).toBe(false);
   await blurPage(b.page); await b.page.keyboard.down("t");
   await expect(b.page.getByRole("button", { name: ko.perform.talkback.button })).toBeDisabled();
-  expect(stage(wires)?.talkbackUserIds).not.toContain(b.id);
-  expect(await voiceIds(a.page, "subscribedIds")).not.toContain(b.id);
   await b.page.keyboard.up("t");
+  const sentFrom = b.sent.length, wireFrom = [a.wire.length, b.wire.length];
+  await sendWorldCommand(b.page, { case: "talkbackHold", value: { holding: true } });
+  // B's request is ordered after its forced hold. Only after B receives its actor/tick replies
+  // do we request A's baseline, so both recipients have drained any hold/hearing effects.
+  const listenerState = await snapshotBarrier(b);
+  const performerState = await snapshotBarrier(a);
+  expect(b.sent.slice(sentFrom).some((message) => message.body.case === "talkbackHold" && message.body.value.holding),
+    "the disabled hold was actually sent over the real socket").toBe(true);
+  for (const [index, peer] of [a, b].entries()) {
+    expect(peer.wire.slice(wireFrom[index]).filter((message) => message.body.case === "performState" && message.body.value.talkbackUserIds.includes(b.id)),
+      "authoritative server rejected the disabled hold (no transient acceptance before either barrier)").toEqual([]);
+  }
+  for (const state of [listenerState.stage, performerState.stage]) {
+    expect(state.itemId, "same active song, not an empty-stage negative").toBe(item.id);
+    expect(state.performerUserId).toBe(a.id);
+    expect(state.performerConnected).toBe(true);
+    expect(state.talkbackEnabled).toBe(false);
+    expect(state.talkbackUserIds, "authoritative server rejected the disabled hold").not.toContain(b.id);
+  }
+  expect(performerState.audible.audibleParticipantIds).not.toContain(b.id);
+  expect(listenerState.audible.allowedListenerIds).not.toContain(a.id);
+  expect(performerState.audible.allowedListenerIds).toContain(b.id);
+  expect(listenerState.audible.audibleParticipantIds).toContain(a.id);
+  expect(await voiceIds(a.page, "subscribedIds")).not.toContain(b.id);
+  expect(await voiceIds(b.page, "allowedIds")).not.toContain(a.id);
+  expect(await voiceIds(b.page, "subscribedIds")).toContain(a.id);
+  await expect.poll(() => a.page.evaluate((id) => (globalThis as { __loftVoice?: { publicationStatus(id: string): { subscription: string } | null } }).__loftVoice?.publicationStatus(id)?.subscription ?? null, b.id),
+    { message: "actual SFU receiver remains unsubscribed after the rejected disabled hold" }).not.toBe("subscribed");
 });
 
 test("absent performer plays normally; disconnect mid-song leaves the accompaniment timeline intact", async ({ browser, baseURL }) => {

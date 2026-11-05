@@ -2,7 +2,17 @@
 /** Browser-only observers installed before app load. All instrumentation is opt-in and test-owned. */
 export function installPerformObservers(diagnostics: boolean) {
   type Event = { type: string; at: number; ctxTime?: number; [key: string]: unknown };
-  const g = globalThis as { __loftRingTest?: { injectLate(): void }; __loftTrace?: Event[]; __loftTraceEvent?: (type: string, data: Record<string, unknown>) => void };
+  const g = globalThis as { __loftWorldSend?: (bytes: number[]) => void; __loftRingTest?: { injectLate(): void }; __loftTrace?: Event[]; __loftTraceEvent?: (type: string, data: Record<string, unknown>) => void };
+  const NativeSocket = WebSocket;
+  globalThis.WebSocket = class extends NativeSocket {
+    constructor(url: string | URL, protocols?: string | string[]) {
+      super(url, protocols);
+      if (new URL(String(url), location.href).pathname === "/ws") g.__loftWorldSend = (bytes) => {
+        if (this.readyState !== NativeSocket.OPEN) throw new Error("Real world socket is not open");
+        this.send(new Uint8Array(bytes));
+      };
+    }
+  };
   let context: BaseAudioContext | undefined, decodedTimestamp: number | undefined;
   const trace = (type: string, data: Record<string, unknown>) => {
     if (!diagnostics) return;

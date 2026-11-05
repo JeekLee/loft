@@ -1,8 +1,9 @@
 /// <reference lib="dom" />
 import { writeFile } from "node:fs/promises";
 import { expect, test, type Page, type Browser } from "@playwright/test";
-import { ClientMessageSchema, fromBinary, type ClientMessage, type ServerMessage } from "@loft/protocol";
+import { ClientMessageSchema, create, fromBinary, toBinary, type ClientMessage, type ServerMessage } from "@loft/protocol";
 
+import type { ClientBodyInit } from "./live-client";
 import { analyseBeat, beatMs, beepHz, clickHz, summariseErrors } from "./perform-measurement";
 import { installPerformObservers } from "./perform-trace";
 import { performMp3 } from "./perform-mp3";
@@ -156,4 +157,38 @@ export function assertMeasurement(result: Awaited<ReturnType<typeof measure>>) {
   expect(result.beats.filter((beat) => beat.kind !== "ok"), "every requested beat is complete and detected").toEqual([]);
   expect(result.dropoutPct, "normal-network dropout %").toBeLessThanOrEqual(2);
   expect(result.p95, "absolute final beep−MP3-click error p95 ms").toBeLessThanOrEqual(30);
+}
+
+/** Sends bytes on the application's authenticated /ws socket; bypasses only disabled UI handling. */
+export async function sendWorldCommand(page: Page, body: ClientBodyInit) {
+  const bytes = [...toBinary(ClientMessageSchema, create(ClientMessageSchema, { body }))];
+  await page.evaluate((payload) => {
+    const send = (globalThis as { __loftWorldSend?: (bytes: number[]) => void }).__loftWorldSend;
+    if (!send) throw new Error("Real world socket hook missing");
+    send(payload);
+  }, bytes);
+}
+
+/** RequestSnapshot is handled by the world actor, sends a fresh stage baseline, then a fresh
+ * audible set on the next hearing tick. FIFO delivery plus applied voice version is a barrier
+ * for commands preceding this request on the same socket, including their hearing effects.
+ */
+export async function snapshotBarrier(peer: Awaited<ReturnType<typeof participant>>) {
+  const from = peer.wire.length;
+  const old = peer.wire.findLast((message) => message.body.case === "voiceAudibleSet");
+  const version = old?.body.case === "voiceAudibleSet" ? old.body.value.version : 0n;
+  await sendWorldCommand(peer.page, { case: "requestSnapshot", value: {} });
+  const afterSnapshot = () => {
+    const fresh = peer.wire.slice(from), index = fresh.findIndex((message) => message.body.case === "snapshot");
+    return index < 0 ? [] : fresh.slice(index + 1);
+  };
+  await expect.poll(() => afterSnapshot().some((message) => message.body.case === "performState") &&
+    afterSnapshot().some((message) => message.body.case === "voiceAudibleSet" && message.body.value.version > version),
+    { message: "actor snapshot, stage baseline and subsequent fresh hearing tick delivered in order" }).toBe(true);
+  const stage = afterSnapshot().findLast((message) => message.body.case === "performState");
+  const audible = afterSnapshot().findLast((message) => message.body.case === "voiceAudibleSet");
+  if (stage?.body.case !== "performState" || audible?.body.case !== "voiceAudibleSet") throw new Error("Incomplete actor barrier");
+  const appliedVersion = () => peer.page.evaluate(() => (globalThis as { __loftVoice?: { version(): string } }).__loftVoice?.version() ?? "0");
+  await expect.poll(async () => BigInt(await appliedVersion())).toBeGreaterThanOrEqual(audible.body.value.version);
+  return { stage: stage.body.value, audible: audible.body.value };
 }
