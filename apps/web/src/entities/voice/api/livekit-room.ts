@@ -65,6 +65,7 @@ const isMicOn = (participant: Participant) => {
 
 export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioContext, encodedAudio = createEncodedAudioRegistry()): VoiceRoom {
   const perform = clientEnv.features.perform;
+  const pipelines = encodedAudio.createScope();
   const room = new Room({
     // Audio only; no video layers to adapt, and our own Web Audio graph does the mixing.
     adaptiveStream: false,
@@ -83,14 +84,14 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
     const sender = senderOf(publication);
     if (perform && sender) {
       publicationSenders.set(publication, sender);
-      encodedAudio.attachSender(sender, publication.trackName);
+      pipelines.attachSender(sender, publication.trackName);
     }
   };
   const attachReceiver = (track: RemoteTrack, publication: RemoteTrackPublication, identity: string) => {
     const receiver = receiverOf(track);
     if (perform && receiver) {
       trackReceivers.set(track, receiver);
-      encodedAudio.attachReceiver(receiver, identity, publication.trackName);
+      pipelines.attachReceiver(receiver, identity, publication.trackName);
     }
   };
   const attachExisting = () => {
@@ -145,7 +146,7 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
       // LiveKit clears track.sender before emitting LocalTrackUnpublished.
       const sender = publicationSenders.get(publication);
       publicationSenders.delete(publication);
-      if (perform && sender) encodedAudio.releaseSender(sender);
+      if (perform && sender) pipelines.releaseSender(sender);
       micChanged(room.localParticipant);
     })
     .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => {
@@ -159,7 +160,7 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
     .on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
       const receiver = trackReceivers.get(track);
       trackReceivers.delete(track);
-      if (perform && receiver) encodedAudio.releaseReceiver(receiver);
+      if (perform && receiver) pipelines.releaseReceiver(receiver);
       events.trackUnsubscribed(participant.identity, publication.trackSid);
     })
     .on(RoomEvent.ActiveSpeakersChanged, (speakers) =>
@@ -172,7 +173,7 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
       remoteSnapshot();
     })
     .on(RoomEvent.Disconnected, (reason) => {
-      if (perform) encodedAudio.disconnect();
+      if (perform) pipelines.disconnect();
       events.disconnected(toDisconnectReason(reason));
     });
 
@@ -189,7 +190,7 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
       remoteSnapshot();
     },
     disconnect() {
-      if (perform) encodedAudio.disconnect();
+      if (perform) pipelines.disconnect();
       void room.disconnect();
     },
     setSubscriptionPermissions(allowed) {

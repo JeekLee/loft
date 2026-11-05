@@ -31,7 +31,9 @@ const events = () => Object.fromEntries(["publicationsChanged", "trackSubscribed
 it("flag off preserves Room options and never touches RTP endpoints", async () => {
   vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: false });
   const registry = createEncodedAudioRegistry();
-  const attach = vi.spyOn(registry, "attachSender");
+  const pipelines = registry.createScope();
+  vi.spyOn(registry, "createScope").mockReturnValue(pipelines);
+  const attach = vi.spyOn(pipelines, "attachSender");
   const room = createLiveKitRoom(events(), {} as AudioContext, registry);
   const sdkRoom = sdk.rooms.at(-1)!;
   await room.connect("ws://test", "token");
@@ -45,11 +47,13 @@ it("flag off preserves Room options and never touches RTP endpoints", async () =
 it("flag on installs on publish/subscribe/reconnect, releases routes and disconnects pipelines", async () => {
   vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   const registry = createEncodedAudioRegistry();
-  const sender = vi.spyOn(registry, "attachSender").mockImplementation(() => {});
-  const receiver = vi.spyOn(registry, "attachReceiver").mockImplementation(() => {});
-  const release = vi.spyOn(registry, "releaseReceiver");
-  const releaseSender = vi.spyOn(registry, "releaseSender");
-  const disconnect = vi.spyOn(registry, "disconnect");
+  const pipelines = registry.createScope();
+  vi.spyOn(registry, "createScope").mockReturnValue(pipelines);
+  const sender = vi.spyOn(pipelines, "attachSender").mockImplementation(() => {});
+  const receiver = vi.spyOn(pipelines, "attachReceiver").mockImplementation(() => {});
+  const release = vi.spyOn(pipelines, "releaseReceiver");
+  const releaseSender = vi.spyOn(pipelines, "releaseSender");
+  const disconnect = vi.spyOn(pipelines, "disconnect");
   const room = createLiveKitRoom(events(), {} as AudioContext, registry);
   const sdkRoom = sdk.rooms.at(-1)!;
   await room.connect("ws://test", "token");
@@ -75,4 +79,73 @@ it("flag on installs on publish/subscribe/reconnect, releases routes and disconn
   expect(releaseSender).toHaveBeenCalledWith(endpoint);
   room.disconnect();
   expect(disconnect).toHaveBeenCalled();
+});
+
+it("stale room cleanup cannot stop replacement room pipelines or shared hooks", async () => {
+  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
+  vi.stubGlobal("RTCEncodedAudioFrame", class {
+    data: ArrayBuffer;
+    constructor(original: RTCEncodedAudioFrame) { this.data = original.data.slice(0); }
+  });
+  const endpoint = () => {
+    let input!: ReadableStreamDefaultController<RTCEncodedAudioFrame>;
+    const output: RTCEncodedAudioFrame[] = [];
+    return {
+      createEncodedStreams: vi.fn(() => ({
+        readable: new ReadableStream<RTCEncodedAudioFrame>({ start: (controller) => { input = controller; } }),
+        writable: new WritableStream<RTCEncodedAudioFrame>({ write: (frame) => { output.push(frame); } }),
+      })),
+      output,
+      push: (value: number) => input.enqueue({ data: new Uint8Array([value]).buffer } as RTCEncodedAudioFrame),
+    };
+  };
+  const registry = createEncodedAudioRegistry();
+  const senderHook = vi.fn((frame: RTCEncodedAudioFrame) => {
+    const bytes = new Uint8Array(frame.data);
+    bytes[0] = bytes[0]! + 1;
+  });
+  const receiverHook = vi.fn();
+  registry.setSenderTransform("perform", senderHook);
+  registry.setReceiverTap("alice", "perform", receiverHook);
+  const a = createLiveKitRoom(events(), {} as AudioContext, registry);
+  const sdkA = sdk.rooms.at(-1)!;
+  let resolveA!: () => void;
+  sdkA.connect.mockImplementationOnce(() => new Promise<void>((resolve) => { resolveA = resolve; }));
+  const pendingA = a.connect("ws://test", "a");
+  // A already has endpoints when its pending connection becomes stale.
+  const oldSender = endpoint();
+  sdkA.listeners.get("localTrackPublished")?.({ trackName: "perform", track: { sender: oldSender } });
+  const b = createLiveKitRoom(events(), {} as AudioContext, registry);
+  const sdkB = sdk.rooms.at(-1)!;
+  await b.connect("ws://test", "b");
+  const sender = endpoint();
+  const receiver = endpoint();
+  const local = { trackName: "perform", track: { sender } };
+  const track = { kind: "audio", receiver, mediaStreamTrack: {} };
+  const publication = { trackName: "perform", trackSid: "sid" };
+  const participant = { identity: "alice" };
+  sdkB.listeners.get("localTrackPublished")?.(local);
+  sdkB.listeners.get("trackSubscribed")?.(track, publication, participant);
+  sender.push(1);
+  receiver.push(2);
+  await vi.waitFor(() => expect(sender.output.length + receiver.output.length).toBe(2));
+  // Mirrors the session's generation-guard cleanup when A's old connect finally resolves.
+  resolveA();
+  await pendingA;
+  a.disconnect();
+  // Also exercise a delayed Disconnected event from that old SDK instance.
+  sdkA.listeners.get("disconnected")?.();
+  sender.push(3);
+  receiver.push(4);
+  await vi.waitFor(() => expect(sender.output.length + receiver.output.length).toBe(4));
+  expect(senderHook).toHaveBeenCalledTimes(2);
+  expect(receiverHook).toHaveBeenCalledTimes(2);
+  expect(new Uint8Array(sender.output[1]!.data)[0]).toBe(4);
+  expect(new Uint8Array(receiver.output[1]!.data)[0]).toBe(4);
+  sdkB.listeners.get("localTrackPublished")?.(local);
+  sdkB.listeners.get("trackSubscribed")?.(track, publication, participant);
+  expect(sender.createEncodedStreams).toHaveBeenCalledOnce();
+  expect(receiver.createEncodedStreams).toHaveBeenCalledOnce();
+  b.disconnect();
+  registry.dispose();
 });
