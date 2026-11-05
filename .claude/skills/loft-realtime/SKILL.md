@@ -57,10 +57,11 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 
 - 서버는 재생 이벤트에 `playbackId`, `startedAt`, `serverNow` 를 담는다. 클라이언트는 핑 왕복으로 시계 오프셋을 추정한다. `[pfplay-web: 클라이언트 시계 무보정, #403]`
   - 오프셋 추정: 최근 샘플 중 RTT 가 `0..5000`ms 인 것만 쓰고, RTT 최소 샘플로 `serverNow - (clientSentAt + rtt / 2)`. RTT 가 음수이거나 5000ms 초과(탭이 잠들었다 깬 경우 등)인 샘플은 버린다.
+  - 연결 직후에는 Ping 을 0.25초 간격으로 4번 더 보낸다(M5 R38, `socket-client.ts` `CLOCK_BURST_*`): 페이지 로드 중 늦게 처리된 Pong 하나(왕복이 비대칭이라 오차 최대 RTT/2)에 추정이 머물지 않게. 버스트 Ping 은 Pong 감시(“틱에 답 없는 Ping 2개”)에 세지 않는다.
   - 시간은 서버는 주입한 `java.time.Clock`, 클라이언트는 주입한 `now: () => number` 로만 다룬다. 테스트에서 고정 시계를 넣을 수 있어야 한다.
 - 재생 위치는 `0..duration` 으로 제한하고, 범위를 벗어나면 정지 후 재동기화한다. 드리프트가 임계값을 넘으면 seek 하는 **주기 보정 루프**를 둔다.
   - M5 값(R6, R7): 위치 = `songPositionMs(serverNow, startedAt, D)` = `serverNow − startedAt − D`(`shared/lib/playback/position.ts`, 음수 = 아직 시작 전, M6 공연자 경로는 D = 0). 새 곡은 서버 기준 1.5초 뒤 시작(`max(now + 1500, prevEnd + max(0, prevD − nextD))`), D 는 400–1500ms(50 단위, 기본 500), 곡 경계에서만 바뀐다. 드리프트(`shared/lib/playback/drift.ts`): 1초마다 재고 |오차| > **200ms** 면 seek, seek 뒤 3초는 재지 않음, 탭이 다시 보이면 즉시. 곡이 끝났는데 3초 안에 새 상태가 없으면 `RequestPlayback`.
-  - 200ms 아래의 어긋남은 고치지 않는다: 연결 직후 오프셋 샘플이 나쁘면(무거운 로드 중 Pong, RTT/2 오차) 그만큼 늦은 채 남을 수 있다(KI-037). mp3 의 브라우저 간 시작점 차이(≤ 50ms)도 마찬가지(KI-034).
+  - 주기 점검은 200ms 아래를 고치지 않는다. 그래서 오프셋 추정이 50ms 넘게 바뀌면 바로 50ms 임계값으로 다시 잰다(`PlaybackSession.clockOffsetChanged` → `DriftCorrector.realign`, R38, KI-037). mp3 의 브라우저 간 시작점 차이(≤ 50ms)는 고치지 않는다(KI-034).
 - 다시 로드하는 트리거는 영상 ID 가 아니라 **`playbackId`** 다(같은 곡이 연속으로 와도 다시 재생). `[pfplay-web #384]` M5 에서는 `(itemId, startedAtServerMs)` 가 그 키다(홀 플레이리스트는 같은 곡을 새 시작 시각으로 다시 튼다).
 
 ## 재연결 (클라이언트)
