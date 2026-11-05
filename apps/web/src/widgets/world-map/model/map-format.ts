@@ -33,9 +33,13 @@ export type MapProp = {
   kind: PropKind;
   /** Studio door props carry their door `slot` (floor template, M4); null otherwise. */
   slot: number | null;
+  /** Split seat furniture; the original owner carries the back part. */
+  seatPart?: "back" | "front";
+  partFacing?: SeatFacing;
+  seatOf?: number;
 };
 
-export type MapSeat = { id: string; x: number; y: number; facing: SeatFacing; group: string | null };
+export type MapSeat = { id: string; x: number; y: number; facing: SeatFacing; group: string | null; seatOf?: number | null };
 export type MapDoor = { id: number; rect: Rect; target: string; slot: number | null };
 export type MapLight = { x: number; y: number; rgb: number; radius: number; intensity: number };
 /** Where the engine writes a studio's name (floor template, paired with the door by `slot`). */
@@ -227,6 +231,9 @@ export function parseTiledMap(id: string, map: TiledMap): MapModel {
         bottom: o.y,
         kind,
         slot: typeof slot === "number" ? slot : null,
+        seatPart: property(p, "seatPart") as MapProp["seatPart"],
+        partFacing: property(p, "partFacing") as SeatFacing | undefined,
+        seatOf: typeof property(o.properties, "seatOf") === "number" ? Number(property(o.properties, "seatOf")) : undefined,
       },
     ];
   });
@@ -242,6 +249,7 @@ export function parseTiledMap(id: string, map: TiledMap): MapModel {
       y: rect.y + rect.height / 2,
       facing: SEAT_FACINGS.includes(facing as SeatFacing) ? (facing as SeatFacing) : "down",
       group: typeof group === "string" && group.length > 0 ? group : null,
+      seatOf: typeof property(o.properties, "seatOf") === "number" ? Number(property(o.properties, "seatOf")) : null,
     };
   });
 

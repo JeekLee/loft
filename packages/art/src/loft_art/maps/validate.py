@@ -66,7 +66,7 @@ KINDS: dict[str, frozenset[str]] = {
 # kind -> {property: (Tiled type, required)}; any other property is an error
 PROPERTIES: dict[str, dict[str, tuple[str, bool]]] = {
     "door": {"target": ("string", True), "slot": ("int", False)},
-    "seat": {"facing": ("string", True), "group": ("string", False)},
+    "seat": {"facing": ("string", True), "group": ("string", False), "seatOf": ("object", True)},
     "light": {"color": ("color", True), "radius": ("float", True), "intensity": ("float", True)},
     "nameplate": {"slot": ("int", True)},
 }
@@ -335,15 +335,15 @@ def _tile_objects(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
             yield f"{o.describe()}: rotated tile objects are not supported"
         tile = m.tile(o.gid)
         for p in o.properties:
-            # the only per-object property: `slot` pairs a studio door sprite with its
-            # `door` rect and `nameplate` (the engine swaps this sprite's state)
-            if p.get("name") != "slot" or not (tile and tile.name.startswith(STUDIO_DOOR)):
-                yield (
-                    f"{o.describe()}: tile objects take their properties from the tileset "
-                    f"(only {STUDIO_DOOR}* props may carry `slot`)"
-                )
-            elif p.get("type") != "int" or p.get("value") not in SLOTS:
-                yield f"{o.describe()}: slot must be an int in {SLOTS}"
+            key = p.get("name")
+            if key == "seatOf" and tile and tile.prop("seatPart") == "front":
+                if p.get("type") != "object" or not _type_ok("object", p.get("value")):
+                    yield f"{o.describe()}: seatOf must be an object reference"
+            elif key == "slot" and tile and tile.name.startswith(STUDIO_DOOR):
+                if p.get("type") != "int" or p.get("value") not in SLOTS:
+                    yield f"{o.describe()}: slot must be an int in {SLOTS}"
+            else:
+                yield f"{o.describe()}: tile object property {key!r} is not allowed"
         if tile and (o.width, o.height) != (tile.width, tile.height):
             yield (
                 f"{o.describe()} ({tile.name}): size {o.width:g}x{o.height:g} "
@@ -374,7 +374,7 @@ def _object_types(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
 def _type_ok(tiled_type: str, value: Any) -> bool:
     if tiled_type == "string":
         return isinstance(value, str)
-    if tiled_type == "int":
+    if tiled_type in ("int", "object"):
         return isinstance(value, int) and not isinstance(value, bool)
     if tiled_type == "float":
         return isinstance(value, int | float) and not isinstance(value, bool)
@@ -544,16 +544,52 @@ def _seats(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
 
 
 def seat_prop(m: TiledMap, o: MapObject) -> tuple[MapObject, Any] | None:
-    """The ``seat`` prop (tile object) under a seat object's anchor, with its tile."""
+    """Resolve only the explicitly linked owner, never overlapping bounding boxes."""
+    owner = o.prop("seatOf")
+    if not _type_ok("object", owner):
+        return None
+    owners = [p for p in m.objects if p.id == owner]
+    p = owners[0] if len(owners) == 1 and owners[0].layer == PROPS_LAYER else None
+    tile = m.tile(p.gid) if p and p.gid is not None else None
+    if p is None or tile is None or not tile.prop("seat"):
+        return None
     x, y = o.anchor()
-    for p in m.objects:
-        tile = m.tile(p.gid) if p.gid is not None else None
-        if tile is None or not tile.prop("seat"):
+    x0, y0, x1, y1 = p.rect()
+    return (p, tile) if x0 <= x < x1 and y0 <= y < y1 else None
+
+
+@rule("seat-owner")
+def _seat_owner(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
+    for o in m.of_type("seat"):
+        if seat_prop(m, o) is None:
+            yield f"{o.describe()}: seatOf must reference its containing seat prop"
+    for o in m.objects:
+        tile = m.tile(o.gid) if o.gid is not None else None
+        if tile is None or tile.prop("seatPart") != "back":
             continue
-        x0, y0, x1, y1 = p.rect()
-        if x0 <= x < x1 and y0 <= y < y1:
-            return p, tile
-    return None
+        fronts = [p for p in m.objects if p.layer == PROPS_LAYER and p.prop("seatOf") == o.id]
+        if len(fronts) != 1:
+            yield f"{o.describe()}: split seat needs exactly one front part"
+            continue
+        front = fronts[0]
+        ft = m.tile(front.gid) if front.gid is not None else None
+        if (
+            ft is None
+            or ft.prop("seatPart") != "front"
+            or ft.prop("partFacing") != tile.prop("partFacing")
+            or front.rect() != o.rect()
+        ):
+            yield f"{o.describe()}: front part must share its owner's facing and rectangle"
+    for o in m.objects:
+        tile = m.tile(o.gid) if o.gid is not None else None
+        if tile is None or tile.prop("seatPart") != "front":
+            continue
+        owner = next(
+            (p for p in m.objects if p.id == o.prop("seatOf") and p.layer == PROPS_LAYER), None
+        )
+        ot = m.tile(owner.gid) if owner and owner.gid is not None else None
+        if not _type_ok("object", o.prop("seatOf")) or ot is None or ot.prop("seatPart") != "back":
+            yield f"{o.describe()}: front part seatOf must reference a split seat back"
 
 
 @rule("seat-facing")

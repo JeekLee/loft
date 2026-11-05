@@ -237,9 +237,13 @@ x 16, and left frames are already mirrored.
 - In `sit` frames, `feet` is the seat contact point (bottom of the hips/thighs).
   **Sitting:** place the `sit` frame so `feet` = the map's `seat` point (which
   lies on the prop's seat surface, `seatY`), facing the seat's `facing`. Draw
-  the seated avatar directly above its seat prop in depth (the seat prop's sort
-  key + ε), never by its own `feet` y: the seat point is above the prop's
-  bottom edge, so sorting by feet would draw the sofa or stool over the sitter.
+  the seated avatar using its explicit `seatOf` prop's bottom edge, never its
+  own `feet` y. Unsplit furniture uses bottom + 0.5. Split furniture uses
+  bottom - 0.5, between parts at bottom - 0.75 and bottom - 0.25; these are
+  offsets in the shared y-sorted band. `seatPart: back|front` and `partFacing`
+  are tile metadata. For up-facing chairs the backrest is the nearer part;
+  otherwise the front lip / near arm is nearer. Both parts stay below a
+  standing avatar at exactly the prop bottom (and above one at bottom - 1).
 - **Deep skin tones** (`tone-4`, `tone-5`) get a 1-px `BONE` catchlight beside
   each eye so the `INK` eyes read at 1×.
 - `sing` is a standing pose with the hands raised under the chin, as if holding
@@ -355,7 +359,8 @@ The validator enforces these; rules live in `loft_art/maps/validate.py`, one
   them by slot (swap the sprite's GID for the door state, draw the name in the
   plate) without matching positions.
 - `seat` = point (or ≤ 1-tile rect) on the furniture cell, `facing`
-  (`up|down|left|right`), optional non-empty `group`; it needs a walkable
+  (`up|down|left|right`), required `seatOf` (Tiled object reference to its seat
+  prop), optional non-empty `group`; it needs a walkable
   4-neighbour, and its anchor lies on a `seat` prop within 2 px of the prop's
   seat surface (prop top + `seatY`; validator `seat-surface`).
 - Studio door sprites (`fixtures`): `studio-door-<occupied|locked|empty>` with
@@ -436,3 +441,22 @@ network). It reads the committed outputs, so run `build` first. It shows:
 The design doc's map composites are generated, never hand-edited:
 `tests/test_preview.py` fails when a map changes and `preview --docs` was not
 re-run.
+
+### Split seated furniture (M8 B2)
+
+Studio tiles 2 (`leather-sofa`) and 13 (`desk-chair`) remain available with
+unchanged images. Appended tiles 15–18 are `leather-sofa-back`,
+`leather-sofa-front`, `desk-chair-back`, `desk-chair-front`. Maps retain owner
+object ids 11 and 9, place the corresponding back tile there, and add one
+front tile object with `seatOf` referencing that owner. The front is visual
+only (`collides: false`); collision rectangles and seat anchors are unchanged.
+The validator requires every seat's explicit owner to contain it and carry
+`seat`, and every split owner to have exactly one aligned front with the
+same `partFacing`. No bounding-box ownership inference remains.
+
+The original generated outline is partitioned without outlining the cut:
+compositing the parts reconstructs the original pixels exactly, with no seam.
+Surface and floor-contact tests inspect that complete furniture composite.
+
+Studio glass policy (O2): the thin vertical pane remains in the background; adjacent avatars may overlap its transparent surface.
+The narrow edge/trim overlap at legal feet beside the pane does not read as entering a solid pillar; collision and cap behaviour remain unchanged.

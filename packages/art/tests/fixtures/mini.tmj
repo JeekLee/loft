@@ -211,6 +211,11 @@
               "name": "group",
               "type": "string",
               "value": "bar"
+            },
+            {
+              "name": "seatOf",
+              "type": "object",
+              "value": 1
             }
           ],
           "rotation": 0,

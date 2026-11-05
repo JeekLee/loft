@@ -85,6 +85,8 @@ SEATS = {
     "corridor-bench": "down",
     "leather-sofa": "down",
     "desk-chair": "up",
+    "leather-sofa-back": "down",
+    "desk-chair-back": "up",
 }
 UNDERLAYS = {"rug-large", "rug-small"}
 CEILING = {"pendant-flower", "pendant-dome", "rail-light"}
@@ -136,6 +138,10 @@ PINNED = {
         "potted-plant",
         "desk-chair",
         "mood-lamp",
+        "leather-sofa-back",
+        "leather-sofa-front",
+        "desk-chair-back",
+        "desk-chair-front",
     ],
 }
 
@@ -172,6 +178,16 @@ def image_for(outputs, key, tile):
     produced = {p: b for out in outputs.values() for p, b in out.items()}
     assert path in produced, f"{key}:{tile['image']} does not resolve to a built PNG"
     return Image.open(io.BytesIO(produced[path]))
+
+
+def furniture_image(outputs, key, tile):
+    im = image_for(outputs, key, tile)
+    v = values(tile)
+    if v.get("seatPart") == "back":
+        name = v["name"].removesuffix("-back") + "-front"
+        front = next(t for t in tileset(outputs, key)["tiles"] if values(t)["name"] == name)
+        im = Image.alpha_composite(im, image_for(outputs, key, front))
+    return im
 
 
 def test_each_generator_writes_only_its_lane(outputs):
@@ -235,7 +251,7 @@ def test_seat_y_is_on_the_seat_surface(outputs):
         v = values(tile)
         if not v.get("seat"):
             continue
-        im = image_for(outputs, key, tile)
+        im = furniture_image(outputs, key, tile)
         y = v["seatY"]
         assert 0 <= y < im.height, v["name"]
         row = [im.getpixel((x, y))[3] for x in range(im.width)]
@@ -298,9 +314,9 @@ def test_free_standing_props_stand_on_the_bottom_edge(outputs):
     row or two, so its feet sit where Tiled places the object."""
     for key, tile in all_tiles(outputs):
         v = values(tile)
-        if v["wallMounted"] or v["underlay"]:
+        if v["wallMounted"] or v["underlay"] or v.get("seatPart") == "front":
             continue
-        im = image_for(outputs, key, tile)
+        im = furniture_image(outputs, key, tile)
         bbox = im.getchannel("A").getbbox()
         assert bbox[3] >= im.height - 1, f"{key}:{v['name']} floats {im.height - bbox[3]} px"
 

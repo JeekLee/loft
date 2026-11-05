@@ -42,6 +42,8 @@ class Prop:
     footprint_x: int | None = None
     underlay: bool = False  # rugs: drawn under avatars, never y-sorted above them
     ceiling: bool = False  # hangs from the canvas top row; place over walls only
+    seat_part: str | None = None  # back | front; split furniture on one foot line
+    part_facing: str | None = None
     image_set: str | None = None  # image lives in another set's dir (shared sprite)
 
 
@@ -98,7 +100,8 @@ def tileset_outputs(set_name: str, props: Sequence[Prop]) -> dict[str, bytes]:
                 seat_facing=p.seat_facing,
                 footprint_x=p.footprint_x,
                 extra={"ceiling": p.ceiling, "underlay": p.underlay}
-                | ({"seatY": p.seat_y} if p.seat_y is not None else {}),
+                | ({"seatY": p.seat_y} if p.seat_y is not None else {})
+                | ({"seatPart": p.seat_part, "partFacing": p.part_facing} if p.seat_part else {}),
             )
         )
     out[tsj] = tileset_bytes(collection_tileset(name=set_name, tsj_path=tsj, tiles=tiles))

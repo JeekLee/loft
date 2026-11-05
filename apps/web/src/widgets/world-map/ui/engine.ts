@@ -519,7 +519,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         this.follow.y = view.y;
       }
       const seat = view.seatId ? map.seats.find((s) => s.id === view.seatId) : undefined;
-      const direction = DIRECTIONS[view.facing];
+      // The seat owns the pose direction for self and remote sitters alike.
+      const direction = seat ? seat.facing : DIRECTIONS[view.facing];
       const frame: AvatarFrameName = seat
         ? "sit"
         : view.moving
