@@ -307,3 +307,11 @@
 - 위치: `features/queue-add`, `app/perform-binding.ts`
 - 내용: `(pointer: coarse)`이며 `(any-pointer: fine)`가 없는 기기는 직접 부르기 체크박스를 비활성화하고 “공연은 PC에서 해 주세요”를 표시한다. 보정 창과 마이크·sender를 시작하지 않는다. 일반 곡 추가(내 업로드 포함), 공연 듣기와 토크백은 유지한다. PC에서 넣은 공연의 차례가 휴대폰에서 오면 sender만 막고 안내한다. 기존 프로토콜에는 공연 거절 명령이 없어 서버의 정상 곡 종료가 원래 위치를 복원할 때까지 부스에 남으며 청중에게는 보컬 없이 반주가 들린다(승인된 예외).
 - 갚는 시점: Android Chrome 실기기 체크리스트에서 내장·유선·Bluetooth 입출력 보정과 지연, 화면 꺼짐·백그라운드 복귀를 확인한 뒤 공연 지원 및 거절 경로를 재검토한다. 에뮬레이터 검증은 이 부채를 닫지 않는다.
+
+### TD-032: Android 실기기·실제 SoundCloud 검증이 남아 있다 (M9)
+
+- 상태: Open
+- 영역: test / audio
+- 내용: 물리 Android 기기 확인은 아직 남아 있다. [사용자의 실기기 확인(user's real-device check)](../.superpowers/sdd/2026-11-05-m9-soundcloud-mobile/android-checklist.md)에서 화면 꺼짐·앱 전환·복귀와 내장·유선·Bluetooth를 확인한다. TD-031의 휴대폰 공연 제한은 유지한다.
+- 내용: SoundCloud e2e는 hermetic fake만 있고 실제 soundcloud.com에 붙는 live e2e는 없다. 외부 위젯·네트워크에 의존하는 실제 재생은 사용자 스모크로 확인해야 하며 가짜 위젯 테스트 통과를 실제 서비스 검증으로 보지 않는다.
+- 갚는 시점: 사용자 실기기 체크리스트 완료 및 실제 SoundCloud 경로 스모크. 안정적인 live 검증 방법은 별도 후속 작업에서 정한다.

@@ -17,6 +17,8 @@
 | M5 | 큐와 재생 | 큐(종류별 권한), YouTube + mp3 업로드(Object Storage, 1인 200MB), 가사(LRC/텍스트), 동기 재생 + 드리프트 보정, 지금 재생 화면, 오른쪽 패널 | §5, §8 |
 | M6 | Perform | 부스 자동 이동, 공연자 목소리 싱크(S1 결과), 토크백, 공연자 화면 | §6 |
 
-순서: M0 → M1 → M2 → M2b → **M7** → M3 → M4 → M5 → M6. M7 은 M3(음성)이 UDP 를 필요로 해서 앞당겼다(ADR-0012). S1 은 M3 이후 아무 때나 병렬로 진행할 수 있다.
+| M9 | SoundCloud 전환과 휴대폰 | SoundCloud 링크 + 업로드 mp3, YouTube 제거, Android Chrome 휴대폰 화면, 백그라운드 재생·Media Session, 자리 비움·10분 유예(ADR-0018·0019). [계획](2026-11-05-m9-soundcloud-mobile.md); 사용자 실기기 확인은 별도 | §3, §5, §7, §8 |
+
+순서: M0 → M1 → M2 → M2b → **M7** → M3 → M4 → M5 → M6 → M8(화면 다듬기) → **M9**. M7 은 M3(음성)이 UDP 를 필요로 해서 앞당겼다(ADR-0012). S1 은 M3 이후 아무 때나 병렬로 진행할 수 있다.
 
 환경은 하나다(ADR-0008). M0 부터 `main` 이 `https://loft.jeeklee.com` 운영이다. M2b 까지는 집 서버에서, M7 컷오버부터는 OCI `prod-app-01` 에서 Cloudflare 터널 `loft` 로 서비스한다(ADR-0012). dev/prod 를 나누지 않는다.
