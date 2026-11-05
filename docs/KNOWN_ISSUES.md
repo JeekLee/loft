@@ -316,3 +316,57 @@
 - 증상: 알림 카드가 여러 장이면 좁은 화면(390×844)에서 맵 왼쪽 위의 힌트 버튼을 덮을 수 있다. "확인"으로 카드를 닫으면 보인다(S7 리뷰 M8).
 - 원인: 카드와 버튼이 같은 모서리를 쓴다. 모바일은 비목표(설계 §8).
 - 피하는 법: 카드를 확인해 닫는다. 화면 배치를 바꾸려면 먼저 사용자에게 묻는다(CLAUDE.md).
+
+### KI-033: 서버를 재시작하면 작업실에서 틀던 곡이 처음부터 다시 나온다 (M5)
+
+- 상태: Open
+- 영역: backend
+- 근거 파일: `apps/server/playback/playback-app/src/main/java/com/jeeklee/loft/playback/application/service/PlaybackEngine.java`(끝난 곡만 지움), `docs/adr/0015-playback-timeline-in-playback-bc.md`
+- 증상: 배포·재시작 뒤 사람들이 다시 붙으면 그때 틀던 곡이 그 자리에서 이어지지 않고 처음부터 나온다. 홀 플레이리스트도 커서가 맨 앞에서 다시 시작한다. 버전은 재시작 뒤에도 앞선 값보다 크므로(부팅 ms × 1000 + 카운터) 클라이언트가 새 상태를 버리지는 않는다.
+- 원인: 타임라인(지금 곡, 시작 시각, D)은 메모리에만 있고(ADR-0015, 판정 R2), 큐에서 곡을 지우는 것은 그 곡이 **끝날 때**다. 재시작하면 지금 곡이 큐 맨 앞에 남은 채 `IDLE` 이다.
+- 피하는 법: 받아들인다(배포는 몇 분, 곡 하나가 다시 나올 뿐). 이어 틀게 하려면 곡 시작 때 `(itemId, startedAt)` 를 채널 행에 저장하고 부팅 때 그 위치로 되살린다. 그때도 "빈 채널 = 지금 곡 끝남"(R5) 규칙과 맞춰야 한다(재시작 동안은 모두 끊김 → 유예).
+
+### KI-034: `<audio>` 로 트는 mp3 의 시작점이 브라우저마다 최대 약 50ms 다르다 (M5)
+
+- 상태: Open
+- 영역: frontend
+- 근거 파일: `apps/web/src/features/playback-player/lib/audio-element-player.ts`, upload 메타 `encoder_delay_samples`·`encoder_padding_samples`(`apps/server/upload/`)
+- 증상: 같은 곡을 Chrome 과 Firefox·Safari 가 같은 `currentTime` 으로 틀어도 들리는 소리가 수십 ms(LAME 인코더 지연 576 + 디코더 지연 529 샘플 ≈ 25ms@44.1kHz, 브라우저가 Xing/LAME 태그의 gapless 정보를 쓰는지에 따라 0–50ms) 어긋날 수 있다. 같은 브라우저끼리는 같다(라이브 e2e 는 Chromium 둘·셋).
+- 원인: 판정 R13. M5 는 큰 파일을 AudioBuffer 로 디코딩하지 않고 `<audio>` + `MediaElementAudioSourceNode` 를 쓴다. 브라우저마다 mp3 앞부분 처리가 다르다. 서버는 정규화용 값(LAME 지연·패딩)을 저장만 한다.
+- 피하는 법: 드리프트 임계값(200ms) 아래라 보정 루프는 이것을 고치지 않는다(고치려고 하면 seek 이 반복된다). M6 의 perform 곡처럼 정확해야 하는 경로는 저장된 지연·패딩으로 시작점을 맞춘다(설계 §6.2, S1).
+
+### KI-035: 업로드 곡의 읽기 URL 은 받은 사람이면 누구나 최대 1시간 쓸 수 있다 (OCI PAR) (M5)
+
+- 상태: Open
+- 영역: infra
+- 근거 파일: `apps/server/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/storage/OciObjectStore.java`, `apps/server/playback/playback-app/src/main/java/com/jeeklee/loft/playback/application/service/PlaybackMediaService.java`, `apps/web/nginx/security-headers.conf`
+- 증상: (1) 작업실을 나간 사람도 이미 받은 `audioUrl` 로 그 파일을 만료(발급 뒤 1시간, 같은 객체의 URL 은 15분 이상 남았으면 재사용하므로 실제로는 받은 때부터 15–60분)까지 내려받을 수 있다. 다른 사람에게 넘기면 그 사람도 된다. (2) 응답에 `Access-Control-Allow-Origin: *` 가 붙는다(OCI 가 정함, M5 P3 실측): 어느 사이트의 스크립트든 URL 만 알면 읽는다. (3) 서버를 재시작하면 PAR 캐시가 비어 같은 곡에 새 PAR 이 생기고, 옛 것은 만료까지 남는다(하루 한 번 정리, TD-025). (4) 개발·e2e 의 로컬 저장소는 서명 키가 부팅마다 새로(`loft.storage.local.secret` 비움) 재시작하면 옛 URL 이 403 이다 — 웹 엔진은 다시 받는다.
+- 원인: 판정 R8/R9. 객체 한정 ObjectRead PAR 은 bearer 링크다(소유자 확인 없음). 방송(`PlaybackState`)에는 URL 을 넣지 않고 청중 확인(`GET /api/playback/items/{id}/media`) 뒤에만 주므로 처음 받는 것은 막지만, 받은 뒤는 막을 수 없다. 버킷은 비공개이고 목록 권한은 없다(`BucketListingAction.Deny`).
+- 피하는 법: 받아들인다(올린 곡은 그 작업실 사람에게 들려주려고 올린 것). URL 을 로그·방송·오류 메시지에 넣지 않는다. 더 좁히려면 TTL 을 곡 길이 + 여유로 줄이거나, 같은 출처 프록시(`/media/`, P3 의 대안)로 세션을 확인한다(VM 대역폭 비용).
+
+### KI-036: 900px 미만에서 닫힌 패널 서랍 안의 YouTube 플레이어가 화면 밖에 있다 (실제 YouTube 미확인) (M5)
+
+- 상태: Open
+- 영역: frontend
+- 근거 파일: `apps/web/src/widgets/world-layout/ui/WorldLayout.tsx`(서랍), `apps/web/src/widgets/now-playing/`, `apps/web/src/features/playback-player/lib/youtube-player.ts`
+- 증상: 좁은 화면에서 오른쪽 패널(서랍)을 닫으면 지금 재생 화면이 화면 밖(off-canvas)으로 밀려나지만 YouTube 플레이어는 마운트된 채 계속 재생한다(판정 R30). 헤르메틱 e2e 는 가짜 `YT` 전역으로만 확인했다. **실제 YouTube 가 화면 밖 iframe 을 멈추거나 소리를 줄이는지, IFrame API 의 "보이는 플레이어(최소 200×200)" 조건에 걸리는지는 확인하지 않았다.**
+- 원인: YouTube 는 보이는 플레이어로만 트는 것이 정책이다(설계 §5.2). 서랍을 닫아도 음악이 끊기지 않게 하려면 플레이어를 남겨야 했다.
+- 피하는 법: 사용자 수동 확인(계획 P10): 작업실에서 실제 YouTube 링크를 넣고 창을 900px 미만으로 줄여 서랍을 닫았다 열기 — 소리가 이어지는지, 다시 열었을 때 위치가 맞는지. 멈춘다면 서랍이 닫힌 동안 "패널을 열면 영상이 나와요" 같은 안내를 두거나 작은 플레이어를 맵 위에 띄운다(UI 변경이므로 먼저 묻는다).
+
+### KI-037: 페이지를 연 직후 시작한 곡은 시계 오프셋 오차(최대 RTT/2)만큼 어긋난 채 남을 수 있다 (M5)
+
+- 상태: Open
+- 영역: realtime
+- 근거 파일: `apps/web/src/shared/api/realtime/{socket-client,clock}.ts`(Ping 5초마다, RTT 최소 샘플), `apps/web/src/shared/lib/playback/drift.ts`(임계값 200ms), `apps/web/e2e/live/playback.spec.ts`
+- 증상: 라이브 e2e(같은 기계, 2026-11-05)에서 6번 중 한두 번, 페이지를 막 다시 연 브라우저가 서버 타임라인보다 약 180–190ms 늦은 채로 곡 끝까지 갔다(다른 브라우저는 ±20ms). 드리프트 보정은 200ms 를 넘어야 seek 하므로 고치지 않는다.
+- 원인: 연결 직후에는 시계 샘플이 한두 개뿐이고, 페이지가 무거운 로드(번들·Phaser 시작) 중에 받은 Pong 은 받는 쪽에서 늦게 처리돼 RTT 가 크게(수백 ms) 잡힌다. 추정식 `serverNow − (sent + rtt/2)` 는 왕복이 대칭이라고 가정하므로 오차가 최대 RTT/2 다. 측정값(188ms) ≈ 그런 샘플 하나의 RTT/2 다. 더 좋은 샘플이 오면 기대 위치가 바뀌지만 그 차이도 200ms 아래면 seek 하지 않는다.
+- 피하는 법: 연결 직후 몇 번 빠르게 Ping 을 보내 RTT 가 작은 샘플을 먼저 모으거나(예: 0.25초 간격 5번), 오프셋이 일정 이상(예: 50ms) 바뀌면 드리프트를 바로 재고 임계값과 상관없이 맞춘다. 고칠 때까지 라이브 e2e 의 ≤150ms 비교는 이 경우에 실패할 수 있다(계획 P10 보고서).
+
+### KI-038: Playwright 의 페이지 호출과 트레이스는 사용자 제스처로 쳐서 자동 재생 막힘을 풀어 버린다 (M5)
+
+- 상태: Open
+- 영역: frontend
+- 근거 파일: `apps/web/e2e/live/playback-hall.spec.ts`, `apps/web/playwright.live.config.ts`(`--autoplay-policy=no-user-gesture-required`, `trace: "retain-on-failure"`)
+- 증상: "소리 켜기" 알약이 뜨는지 보는 시나리오에서 자동 재생이 막히지 않고 바로 재생된다. 페이지의 `navigator.userActivation.hasBeenActive` 가 입력 없이 로드 0.4초쯤 `true` 가 된다.
+- 원인: Playwright 는 `page.evaluate`, 로케이터 검사, 트레이스 스냅샷을 CDP `Runtime.callFunctionOn(userGesture: true)` 로 돌린다. 하나라도 곡이 시작되기 전에 돌면 그 문서는 사용자 활성화를 얻는다. 라이브 설정의 기본 브라우저는 아예 자동 재생 허용 플래그로 뜬다.
+- 피하는 법: 막힘을 보는 시나리오는 플래그 없는 브라우저를 따로 띄우고(`browser.browserType().launch()`), 그 파일은 `test.use({ trace: "off" })`, 로그인·온보딩은 `page.request` 로만 하고, `goto` 뒤 곡이 시작될 때까지 페이지를 건드리지 않는다(지금 6초 기다림).

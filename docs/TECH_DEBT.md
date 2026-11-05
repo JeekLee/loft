@@ -92,7 +92,7 @@
 - 내용: `prod-app-01` 의 인스턴스 주체는 `loft-backups-prod` 에 객체를 만들고·나열하고·읽을 수 있다(R7). 같은 VM 의 pfplay 프로세스·컨테이너도 인스턴스 메타데이터로 같은 자격을 얻으므로 loft DB 덤프를 읽거나 새 객체를 쓸 수 있다(덮어쓰기·삭제는 정책이 막는다). 하지만 읽기 권한을 빼도 경계는 좁아지지 않는다: pfplay 러너 사용자가 `docker` 그룹에 있어 root 와 같고, `docker exec` 로 loft 의 PostgreSQL 을 바로 읽을 수 있다. 그래서 VM 전체가 하나의 신뢰 경계이고, 정책은 그대로 둔다(R8). VM 위에서의 복구(O2 `restore-db.sh`)에는 `OBJECT_READ` 가 필요하다.
   - 범위는 덤프와 라이브 DB 보다 넓다(M7 최종 리뷰 m8): `docker` 그룹은 `docker inspect`·`exec`·볼륨으로 `/opt/loft/.env.prod`(DB 비밀번호, Google 클라이언트 시크릿, LiveKit API 키·시크릿)와 터널 자격 증명 `/opt/loft/secrets/cloudflared-loft.json` 까지 읽는다. 터널 자격 증명이 있으면 어디서든 `loft.jeeklee.com` 커넥터를 띄워 사이트를 대신 내보낼 수 있다.
   - 덜어 낸 것: 매일 백업에서 Spring Session 행을 뺀다(`backup-db.sh`, 최종 리뷰 m1). 세션 id 가 곧 쿠키라 덤프가 로그인 수단이 되지 않게. VM 에는 M7 뒤 첫 일반 배포 때 들어간다(TD-013).
-  - IMDSv1(최종 리뷰 I1): `/opc/v1/` 은 헤더 없이 인스턴스 주체 인증서를 내주므로, VM 의 웹 프로세스에 GET 하나만 보내게 하는 SSRF 로도 이 자격을 얻는다(코드 실행이 없어도). 막는 스크립트는 `infra/oci/imds.sh`(`areLegacyImdsEndpointsDisabled=true`; `--yes` 가 있어야 바꾸고, `apply.sh` 는 `--with-imds --yes` 일 때만 넘긴다). 상태: **열림 — 아직 적용하지 않았다**(공유 VM 이라 사용자 승인 대기). 적용하면 이 줄을 "닫힘(날짜), v1 404·v2 200 확인"으로 바꾼다.
+  - IMDSv1(최종 리뷰 I1): `/opc/v1/` 은 헤더 없이 인스턴스 주체 인증서를 내주므로, VM 의 웹 프로세스에 GET 하나만 보내게 하는 SSRF 로도 이 자격을 얻는다(코드 실행이 없어도). 막는 스크립트는 `infra/oci/imds.sh`(`areLegacyImdsEndpointsDisabled=true`; `--yes` 가 있어야 바꾸고, `apply.sh` 는 `--with-imds --yes` 일 때만 넘긴다). 상태: **닫힘(2026-11-05), v1 404·v2 200 확인**(사용자 승인 뒤 `infra/oci/imds.sh --yes`, 08:55 KST). 인스턴스 주체를 쓰는 OCI Java SDK 3.97.2(업로드 저장소, M5 P3)는 IMDSv2 만 부른다(`oci-java-sdk-common` 의 `/opc/v2/` + `Authorization: Bearer Oracle`, `/opc/v1` 문자열 없음 — M5 P10 에서 jar 로 확인).
   - pfplay(또는 VM)가 뚫렸다고 보면 돌릴 것: 터널 자격 증명(Cloudflare 에서 터널 토큰 재발급 → `~/work/personal/secrets/loft/cloudflared-loft.json` 교체 → 배포), Google OAuth 클라이언트 시크릿(Google 콘솔에서 재발급 → `infra/.env.prod`), LiveKit API 키·시크릿(새 값 → `infra/.env.prod`), DB 비밀번호(`ALTER ROLE … PASSWORD` 와 `infra/.env.prod` 를 함께), 그리고 모든 세션 무효화(`DELETE FROM loft.spring_session`). 바꾼 값은 다음 배포가 VM 에 쓴다. 버킷의 덤프는 지울 수 없으니(정책) 14일 수명이 지나기를 기다린다.
 - 이유: 디스크에 오래 사는 키를 두지 않는 쪽을 골랐고, 한 VM 을 두 서비스가 같이 쓰는 동안은 인스턴스 단위보다 좁게 나눌 수 없다.
 - 갚는 시점: loft 를 자기 VM 으로 옮기거나, 덤프를 VM 밖에 둔 키로 암호화할 때(예: `age` 공개 키로 암호화, 개인 키는 VM 밖). 라이브 DB 까지 떼어 내는 것은 VM 분리뿐이다(암호화는 버킷 속 덤프만 지킨다).
@@ -253,4 +253,13 @@
 - 내용: 읽기 URL(객체 한정 ObjectRead PAR, 1시간)은 서버 메모리에서 재사용한다(15분 이상 남으면). 재시작하면 캐시가 비어, 커버 N개를 보이는 목록 응답은 PAR 생성을 N번 차례로 부른다(한 번에 수십 ms, OCI 장애 때는 호출마다 최대 약 10초 — `OciClientSettings`). 같은 키의 동시 미스 두 개는 PAR 을 둘 만든다(둘 다 동작, 남는 것은 만료 뒤 하루 정리가 지운다). 옛 프로세스의 PAR 은 만료까지 남는다.
 - 이유: Loft 규모(사용자 수십, 업로드 1인 200MB)에서는 지연이 보이지 않고, PAR 은 무료이며 수 제한이 문제 되지 않는다(P3 리뷰 M6).
 - 갚는 시점: 목록 응답 지연이 보이거나 버킷의 PAR 수가 수천을 넘을 때. 키별 생성 단일화(`computeIfAbsent` 식 진행 중 future), 목록의 커버 URL 을 병렬로 만들기, 또는 커버만 같은 출처 캐시 프록시로 돌리기.
+
+### TD-026: 재생에 서버 쪽 지표가 없다 (곡 넘어감 지각은 부하 스모크만 잰다) (M5)
+
+- 상태: Open
+- 영역: backend
+- 위치: `apps/server/playback/playback-app/src/main/java/com/jeeklee/loft/playback/application/service/PlaybackEngine.java`, `apps/server/playback/playback-infra/src/main/java/com/jeeklee/loft/playback/infrastructure/scheduler/ExecutorPlaybackScheduler.java`, `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/PlaybackRequests.java`, `apps/web/e2e/load/playback-load.smoke.ts`
+- 내용: 월드 액터는 명령마다 시간을 재지만(`loft.world.command`), 재생은 곡 끝 타이머가 얼마나 늦게 돌았는지, 1초 점검이 몇 번 고쳤는지(끝났는데 재생 중, 점유 불일치), `playback-push` 대기열 깊이·버린 수(가득 차면 WARN 만), 채널 잠금 대기 시간을 재지 않는다. 지금 아는 것은 부하 스모크가 클라이언트에서 잰 "곡이 끝난 서버 시각 → 다음 상태 도착" 뿐이다(2026-11-05, 같은 기계: p99 33ms).
+- 이유: 단일 인스턴스·수십 명 규모에서 스모크 수치가 목표(p99 < 50ms)보다 한참 아래이고, M5 범위가 이미 넓다.
+- 갚는 시점: 운영에서 곡이 늦게 넘어간다는 말이 나오거나 M6(perform, 타이밍이 더 빡빡함) 전에. Micrometer 타이머 `loft.playback.advance.lateness`(예정 시각 → 처리 시각), 카운터 `loft.playback.sweep.fixed{kind}`, 게이지 `loft.playback.push.queue`. 액터가 아니므로 엔진에 `Clock` 과 같이 지표 포트를 주입한다.
 
