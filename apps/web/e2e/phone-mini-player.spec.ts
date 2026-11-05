@@ -11,7 +11,7 @@ test.use({ ...devices["Pixel 7"], viewport: { width: 412, height: 915 }, deviceS
 async function capture(page: Page, name: string) {
   if (process.env.LOFT_MF_EVIDENCE) await page.screenshot({ path: `${process.env.LOFT_MF_EVIDENCE}/${name}.png` });
 }
-async function setup(page: Page, studio: boolean, playing = true) {
+async function setup(page: Page, studio: boolean, playing = true, mini = true) {
   await page.route("**/api/me", r => r.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatar.default, onboarding: "COMPLETE" } }));
   await page.route("**/api/me/blocks", r => r.fulfill({ json: [] }));
   await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null, notices: [] } }));
@@ -38,8 +38,10 @@ async function setup(page: Page, studio: boolean, playing = true) {
   });
   await page.goto("/");
   await expect(page.locator("canvas")).toBeVisible();
-  await expect(page.locator("[data-mini-player]")).toBeVisible();
-  await expect(page.locator(".mini-labels")).toContainText(playing ? title : ko.playback.nowPlaying.empty);
+  if (mini) {
+    await expect(page.locator("[data-mini-player]")).toBeVisible();
+    await expect(page.locator(".mini-labels")).toContainText(playing ? title : "재생 중인 곡 없음");
+  }
   if (process.env.LOFT_MF_REAL_WIDGET && playing) {
     await expect.poll(() => page.evaluate(() => new Promise<number>(resolve => {
       const api = (window as unknown as { SC?: { Widget(frame: HTMLIFrameElement): { getCurrentSound(callback: (sound: { id: number }) => void): void } } }).SC;
@@ -95,11 +97,12 @@ for (const studio of [false, true]) test(`mini player and full sheet ${studio ? 
   expect(await original!.evaluate(el => el.isConnected)).toBe(true);
 });
 
-test("empty mini bar, touch gestures, emoji dismissal and reduced motion", async ({ page }) => {
-  await setup(page, false, false);
+for (const studio of [false, true]) test(`empty mini bar, touch gestures, emoji dismissal and reduced motion ${studio ? "studio" : "hall"}`, async ({ page }) => {
+  await setup(page, studio, false);
+  await expect(page.locator(".mini-labels > :first-child")).toHaveText("재생 중인 곡 없음");
   await expect(page.locator(".mini-labels")).toContainText("2");
   await expect(page.locator("[data-marquee]")).toHaveCount(0);
-  await capture(page, "mini-empty");
+  await capture(page, studio ? "mini-empty-studio" : "mini-empty");
   const bar = page.locator("[data-mini-player]");
   const bounds = (await bar.boundingBox())!;
   await bar.dispatchEvent("pointerdown", { clientY: bounds.y + 50 });
@@ -140,12 +143,28 @@ test("overflow-only marquee and quick bar share icon and label baselines", async
 
 test("desktop quick icons and labels use the same baseline", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  // Start at phone width to use the same hermetic world; resizing retains its player.
-  await page.setViewportSize({ width: 412, height: 915 });
-  await setup(page, true);
-  await page.setViewportSize({ width: 1920, height: 1080 });
+  const sent = await setup(page, true, true, false);
   await expect(page.locator(".game-shell")).not.toHaveAttribute("data-phone");
-  const buttons = [ko.voice.mic.label, ko.shell.emoteOpen, ko.world.bubble.open, ko.inventory.title].map(name => page.getByRole("button", { name, exact: true }));
+  const emotes = page.getByRole("toolbar", { name: ko.world.emote.bar, exact: true });
+  await expect(emotes.getByRole("button")).toHaveCount(6);
+  await expect(page.getByRole("button", { name: ko.shell.emoteOpen, exact: true })).toHaveCount(0);
+  const history = await page.evaluate(() => ({ length: window.history.length, state: window.history.state }));
+  await emotes.getByRole("button").first().click();
+  await expect.poll(() => sent.filter(s => s === "sendEmote").length).toBe(1);
+  await expect(page.getByTestId("modal-backdrop")).toHaveCount(0);
+  await expect(page.locator("main")).not.toHaveAttribute("inert");
+  expect(await page.evaluate(() => ({ length: window.history.length, state: window.history.state }))).toEqual(history);
+  await page.keyboard.press("Escape");
+  await expect(emotes).toBeVisible();
+  const targets = await Promise.all([emotes.getByRole("button").first(), page.getByRole("button", { name: ko.inventory.title, exact: true })].map(button => button.boundingBox()));
+  expect(Math.abs((targets[0]!.y + targets[0]!.height / 2) - (targets[1]!.y + targets[1]!.height / 2))).toBeLessThanOrEqual(1);
+  await expect.poll(() => page.evaluate(() => {
+    const view = (window as unknown as { __LOFT_E2E__?: { mapView?(): { camera: { viewport: { x: number; width: number } } } } }).__LOFT_E2E__?.mapView?.();
+    return view ? view.camera.viewport.x + view.camera.viewport.width / 2 : 0;
+  })).toBe(960);
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await capture(page, "desktop-emoji-inline-1920");
+  const buttons = [ko.voice.mic.label, ko.world.bubble.open, ko.inventory.title].map(name => page.getByRole("button", { name, exact: true }));
   const icons = await Promise.all(buttons.map(b => b.locator("svg").boundingBox()));
   expect(Math.max(...icons.map(b => b!.y)) - Math.min(...icons.map(b => b!.y))).toBeLessThanOrEqual(1);
   const labels = await Promise.all(buttons.map(b => b.locator("span").last().boundingBox()));

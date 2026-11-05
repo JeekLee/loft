@@ -91,7 +91,7 @@ describe("voice UI flag (M3 V7, ruling R17)", () => {
     flags.voice = false;
     renderApp("/");
     await home();
-    expect(screen.getByRole("button", { name: t("shell.emoteOpen") })).toBeTruthy();
+    expect(screen.getByRole("toolbar", { name: t("world.emote.bar") })).toBeTruthy();
     expect(micButton()).toBeNull();
     expect(startAudio()).toBeNull();
     await waitFor(() => expect(requests).toContain("GET /api/me"));

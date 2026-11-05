@@ -650,7 +650,7 @@
   },
   "playback": {
     "perform": "PERFORM",
-    "mini": { "mute": "이 기기에서 음소거", "unmute": "이 기기에서 소리 켜기" },
+    "mini": { "empty": "재생 중인 곡 없음", "mute": "이 기기에서 음소거", "unmute": "이 기기에서 소리 켜기" },
     "nowPlaying": {
       "region": "지금 재생",
       "empty": "큐가 비어 있어요. 곡을 추가해 보세요.",

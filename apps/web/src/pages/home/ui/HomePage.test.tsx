@@ -80,7 +80,7 @@ describe("HomePage", () => {
     expect(screen.getByText(t("shell.floorLocation", { floor: 1 }))).toBeTruthy();
     expect(screen.getByRole("complementary", { name: t("shell.panelRegion") }).textContent).toContain("솔");
     expect(screen.getByRole("button", { name: t("world.bubble.open") })).toBeTruthy();
-    expect(screen.getByRole("button", { name: t("shell.emoteOpen") })).toBeTruthy();
+    expect(screen.getByRole("toolbar", { name: t("world.emote.bar") })).toBeTruthy();
     expect(screen.queryByText(/함께 떠들고/)).toBeNull();
   });
 
