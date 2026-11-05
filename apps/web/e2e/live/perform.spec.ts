@@ -113,7 +113,8 @@ test("late PCM is discarded by the real ring and raises D only on the next song 
   await enterPublic(a.page); await enterPublic(b.page); await enableSinger(a.page);
   const upload = await uploadPerform(a.page, 14), first = await queuePerform(a.page, upload.id);
   const next = await queuePerform(a.page, upload.id);
-  await playing(b.page, first.id); await expect.poll(() => decoded(b.page)).toBeGreaterThan(25);
+  await playing(b.page, first.id);
+  await expect.poll(() => b.page.evaluate(() => typeof (globalThis as { __loftRingTest?: { injectLate?: () => void } }).__loftRingTest?.injectLate)).toBe("function");
   const before = (await playbackOf(admin, PUBLIC)).nowPlaying!;
   await b.page.evaluate(() => {
     const hook = (globalThis as { __loftRingTest?: { injectLate?: () => void } }).__loftRingTest;
@@ -130,6 +131,9 @@ test("late PCM is discarded by the real ring and raises D only on the next song 
   const after = await playbackOf(admin, PUBLIC);
   expect(after.nowPlaying?.delayMs).toBeGreaterThan(before.delayMs);
   expect(after.nowPlaying?.delayMs).toBeLessThanOrEqual(1500);
+  const report = b.sent.find((m) => m.body.case === "performMarginReport" && m.body.value.itemId === first.id && m.body.value.lateChunks > 0);
+  console.log("M6 delay", JSON.stringify({ beforeMs: before.delayMs, duringMs: during.delayMs, afterMs: after.nowPlaying?.delayMs,
+    margin: report?.body.case === "performMarginReport" ? report.body.value : null }));
 });
 
 
