@@ -9,6 +9,7 @@ import { EmoteBar } from "@/features/emote-bar";
 import { MicButton, StartAudioPill } from "@/features/mic-toggle";
 import { ReportDialogHost } from "@/features/report-user";
 import { StudioPasswordDialog } from "@/features/studio-entry";
+import { TalkbackButton } from "@/features/talkback";
 import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -17,6 +18,7 @@ import { Wordmark } from "@/shared/ui/wordmark";
 import { ConnectionIndicator } from "@/widgets/connection-indicator";
 import { HallMusicBar } from "@/widgets/hall-music-bar";
 import { NowPlaying } from "@/widgets/now-playing";
+import { PerformLyrics, PerformTurnNotice } from "@/widgets/perform-lyrics";
 import { PeoplePanel } from "@/widgets/people-panel";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
 import { WorldLayout } from "@/widgets/world-layout";
@@ -73,19 +75,22 @@ export function HomePage() {
           </>
         }
         map={<WorldMap />}
+        mapOverlay={features.perform ? <PerformLyrics /> : null}
         overlay={
           <div className="flex flex-col items-center gap-2">
             {features.voice || features.playback ? <StartAudioPill /> : null}
             {features.studios ? <StudioNoticeCards /> : null}
             <WorldNotice />
+            {features.perform ? <PerformTurnNotice /> : null}
           </div>
         }
         controls={
           <>
             {features.voice ? (
-              <div className="flex items-start justify-center gap-2">
+              <div className="flex flex-wrap items-start justify-center gap-2">
                 <MicButton />
                 <EmoteBar />
+                {features.perform ? <TalkbackButton /> : null}
               </div>
             ) : (
               <EmoteBar />

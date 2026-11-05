@@ -14,6 +14,7 @@ import {
 } from "@loft/protocol";
 import { ws } from "msw";
 
+import { type PerformMock, performStateMessage } from "./perform";
 import { emptyPlaybackState, type PlaybackMock, playbackStateMessage } from "./playback";
 import {
   MOCK_WORLD_ID,
@@ -70,6 +71,8 @@ export type MockWorldOptions = {
    * the server (plan "모델 결정"), and answer RequestPlayback (the EMPTY state where no music plays, Ruling R19).
    */
   playback?: PlaybackMock;
+  /** M6 direct full stage state after room entry and on changes. */
+  perform?: PerformMock;
 };
 
 export type MockWorld = {
@@ -248,6 +251,12 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
     const p = me();
     if (joined && p && channelOfPerson(p) === channel) pushPlayback(p);
   });
+  const pushPerform = (p: Person | undefined) => {
+    if (p?.studioId && options.perform) send(performStateMessage(options.perform.read(p.studioId), MOCK_WORLD_ID));
+  };
+  const offPerform = options.perform?.onChange((studioId) => {
+    if (joined && me()?.studioId === studioId) pushPerform(me());
+  });
   type Where = { floorId: string; studioId: string };
   const scopeKey = (w: Where) => (w.studioId ? `room:${w.studioId}` : w.floorId);
   /**
@@ -341,6 +350,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
     broadcast(from, (b) => m.left(b, person.userId, PresenceLeftReason.FLOOR_CHANGED));
     broadcast(person, (b) => m.joined(b, person));
     send(m.studioEntered(roomSnapshot(studio)));
+    pushPerform(person);
     pushPlayback(person);
     slotChanged(studio);
   };
@@ -372,6 +382,16 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
   const handle = (message: ClientMessage) => {
     const body = message.body;
     switch (body.case) {
+      case "talkbackHold": {
+        const person = me();
+        if (joined && person?.studioId) options.perform?.hold(person.studioId, self.userId, body.value.holding);
+        break;
+      }
+      case "setTalkbackEnabled": {
+        const person = me();
+        if (joined && person?.studioId) options.perform?.setEnabled(person.studioId, self.userId, body.value.enabled);
+        break;
+      }
       case "ping":
         send(m.pong(Number(body.value.clientSentAtMs), now()));
         return;
@@ -397,11 +417,15 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
         }
         joined = true;
         send(currentSnapshot(me()!));
+        pushPerform(me());
         pushPlayback(me());
         return;
       }
       case "requestSnapshot":
-        if (joined && me()) send(currentSnapshot(me()!));
+        if (joined && me()) {
+          send(currentSnapshot(me()!));
+          pushPerform(me());
+        }
         return;
       case "move": {
         const person = me();
@@ -577,6 +601,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
     },
     dispose() {
       offPlayback?.();
+      offPerform?.();
     },
   };
 }

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { bindConnectionStore, useConnectionStore } from "@/entities/connection";
+import type { Perform } from "@/entities/perform";
 import { myStudioQueryKey } from "@/entities/studio";
 import { isOnboarded, useViewer, type Viewer, viewerQueryKey } from "@/entities/viewer";
 import type { Voice } from "@/entities/voice";
@@ -10,6 +11,7 @@ import { createSocketClient, type SocketClient } from "@/shared/api/realtime";
 import { clientEnv } from "@/shared/config/client-env";
 
 import { type AppPlayback, bindPlaybackSession } from "./playback-binding";
+import { bindPerformSession, type PerformAudioPorts } from "./perform-binding";
 import { bindVoiceSession } from "./voice-binding";
 
 export type CreateRealtimeClient = () => SocketClient;
@@ -42,6 +44,8 @@ export function useRealtimeConnection(
   world: World | null = null,
   voice: Voice | null = null,
   playback: AppPlayback | null = null,
+  perform: Perform | null = null,
+  performAudio?: PerformAudioPorts,
 ): void {
   const queryClient = useQueryClient();
   const { data: viewer } = useViewer();
@@ -58,6 +62,10 @@ export function useRealtimeConnection(
     const unbindVoice = world && voice ? bindVoiceSession(voice, world, client) : () => {};
     const unbindPlayback = world && playback ? bindPlaybackSession(playback.session, world, client) : () => {};
     const detachPlayback = playback ? playback.requester.attach(client) : () => {};
+    const unbindPerform =
+      world && playback && perform
+        ? bindPerformSession(perform, world, playback.session, client, performAudio)
+        : () => {};
     let stopped = false;
     const offRejected = client.onRejected((reason) => {
       if (reason === "replaced") {
@@ -90,10 +98,11 @@ export function useRealtimeConnection(
       offRejected();
       offStudioNotice?.();
       unbind();
+      unbindPerform();
       unbindVoice();
       detachPlayback();
       unbindPlayback();
       unbindWorld();
     };
-  }, [active, createClient, queryClient, world, voice, playback]);
+  }, [active, createClient, queryClient, world, voice, playback, perform, performAudio]);
 }

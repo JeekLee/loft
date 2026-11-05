@@ -44,3 +44,4 @@ export {
   playbackStateMessage,
 } from "./playback";
 export { createUploadMock, UPLOAD_LIMIT_BYTES, type UploadItemDto, type UploadMock, type UploadMockOptions } from "./uploads";
+export { createPerformMock, type PerformMock, performStateMessage } from "./perform";

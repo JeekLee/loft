@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
+import { usePerform } from "@/entities/perform";
 import { playbackErrorKey, type PlaybackErrorKey } from "@/entities/playback";
 import { type Upload, useMyUploads } from "@/entities/upload";
 import { type AddToQueueRequest, queueApi } from "@/shared/api/playback";
@@ -215,7 +216,9 @@ export function YouTubeTab({
 function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { renderUploadForm?: RenderUploadForm }) {
   const { t } = useTranslation();
   const uploads = useMyUploads();
-  const [perform, setPerform] = useState(false);
+  const calibration = usePerform()?.calibration;
+  const [performId, setPerformId] = useState<string | null>(null);
+  const [calibrating, setCalibrating] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
   const items = uploads.data?.items ?? [];
@@ -235,21 +238,14 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
   }
 
   const addUpload = (upload: Upload) =>
-    onAdd({ source: "UPLOAD", uploadId: upload.id, ...(features.perform && perform ? { perform: true } : {}) });
+    onAdd({
+      source: "UPLOAD",
+      uploadId: upload.id,
+      ...(features.perform && performId === upload.id && upload.lyricsKind === "LRC" ? { perform: true } : {}),
+    });
 
   return (
     <div className="flex flex-col gap-3">
-      {features.perform ? (
-        <label className="flex min-h-10 items-center gap-3 text-sm text-text">
-          <input
-            type="checkbox"
-            checked={perform}
-            onChange={(event) => setPerform(event.target.checked)}
-            className="size-4 accent-primary"
-          />
-          {t("playback.add.perform")}
-        </label>
-      ) : null}
       {uploads.isPending ? (
         <p className="text-sm text-text-muted">{t("playback.add.uploadsLoading")}</p>
       ) : uploads.isError ? (
@@ -261,14 +257,44 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
       ) : (
         <ul aria-label={t("playback.add.uploadsLabel")} className="flex max-h-64 flex-col gap-1 overflow-y-auto">
           {items.map((upload) => (
-            <li key={upload.id} className="flex items-center gap-3 rounded-lg px-2 hover:bg-surface">
+            <li key={upload.id} className="flex flex-wrap items-center gap-3 rounded-lg px-2 hover:bg-surface">
               <div className="flex min-w-0 flex-1 flex-col py-1">
                 <span className="truncate text-sm text-text">{upload.title}</span>
                 <span className="text-xs tabular-nums text-text-muted">{formatSongTime(upload.durationMs)}</span>
               </div>
+              {features.perform ? (
+                <label
+                  title={upload.lyricsKind !== "LRC" ? t("perform.add.needsLrc") : undefined}
+                  className="flex min-h-10 items-center gap-2 text-sm text-text"
+                >
+                  <input
+                    type="checkbox"
+                    checked={performId === upload.id}
+                    disabled={upload.lyricsKind !== "LRC" || calibrating || pending}
+                    aria-label={t("perform.add.label", { title: upload.title })}
+                    onChange={() => {
+                      if (performId === upload.id) {
+                        setPerformId(null);
+                        return;
+                      }
+                      if (!calibration) return;
+                      if (calibration.getLatency() !== null) {
+                        setPerformId(upload.id);
+                        return;
+                      }
+                      setCalibrating(true);
+                      void calibration.open().then((saved) => {
+                        if (saved && calibration.getLatency() !== null) setPerformId(upload.id);
+                      }).catch(() => {}).finally(() => setCalibrating(false));
+                    }}
+                    className="size-4 accent-primary"
+                  />
+                  {t("playback.add.perform")}
+                </label>
+              ) : null}
               <button
                 type="button"
-                disabled={pending}
+                disabled={pending || calibrating}
                 aria-label={t("playback.add.addUpload", { title: upload.title })}
                 onClick={() => addUpload(upload)}
                 className="min-h-10 shrink-0 rounded-lg border border-border bg-surface-raised px-4 text-sm text-text hover:border-primary disabled:opacity-60"

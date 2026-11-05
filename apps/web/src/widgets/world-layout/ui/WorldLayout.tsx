@@ -11,6 +11,8 @@ type WorldLayoutProps = {
   controls: ReactNode;
   /** Overlays at the top center of the map (notices). */
   overlay?: ReactNode;
+  /** Lower map overlay, above the controls (performer lyrics). */
+  mapOverlay?: ReactNode;
   panel: ReactNode;
   /** Hall YouTube playback requires an on-screen player even below the drawer breakpoint. */
   panelRequired?: boolean;
@@ -22,7 +24,7 @@ type WorldLayoutProps = {
  * opened by a toggle (Escape or the close button closes it); a closed drawer stays mounted off-canvas (M5 ruling R30).
  * No fixed px widths: columns and the drawer width come from layout tokens.
  */
-export function WorldLayout({ header, map, controls, overlay, panel, panelRequired = false }: WorldLayoutProps) {
+export function WorldLayout({ header, map, controls, overlay, mapOverlay, panel, panelRequired = false }: WorldLayoutProps) {
   const { t } = useTranslation();
   const wide = useMediaQuery(wideLayoutQuery, true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -59,7 +61,12 @@ export function WorldLayout({ header, map, controls, overlay, panel, panelRequir
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2">{header}</header>
       <div className={`relative min-h-0 flex-1 ${wide ? "grid grid-cols-world" : "flex flex-col overflow-hidden"}`}>
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1">{map}</div>
+          <div className="relative min-h-0 flex-1">
+            {map}
+            {mapOverlay ? (
+              <div className="pointer-events-none absolute inset-x-0 bottom-32 mx-auto w-3/4">{mapOverlay}</div>
+            ) : null}
+          </div>
           {overlay ? (
             <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-4">
               <div className="pointer-events-auto">{overlay}</div>
