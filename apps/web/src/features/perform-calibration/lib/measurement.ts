@@ -43,7 +43,11 @@ export function createCalibrationMeasurement(devices: CalibrationDevices, audio:
     clicks = [];
     input?.disconnect();
     recorder?.disconnect();
-    if (recorder) { recorder.port.onmessage = null; recorder.port.close(); }
+    if (recorder) {
+      recorder.port.postMessage({ type: "stop" });
+      recorder.port.onmessage = null;
+      recorder.port.close();
+    }
     mute?.disconnect();
     keepalive?.stop();
     keepalive?.disconnect();
