@@ -6,6 +6,7 @@ import { keepAudioClockAlive, sharedAudio, type SharedAudio, type SongAnchor } f
 import { read } from "@/shared/lib/perform-audio/opus-padding";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
+import { PerformCleanupError, type CleanupFailure } from "../model/cleanup";
 import { createMarginWindow, createReorderQueue } from "../model/receiver-state";
 import { unwrapRtp } from "../model/timing";
 import { attachPerformDebug } from "./debug";
@@ -39,17 +40,36 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
   let reference: number | null = null, untagged = 0, decoded = 0;
   const metadata = new Map<number, number>();
   let offDebug: (() => void) | undefined;
+  const cleanup = new Map<string, () => void>();
   const stop = () => {
-    if (stopped) return;
-    offDebug?.();
-    stopped = true;
-    if (attached) options.hooks.setReceiverTap(options.performerIdentity, "perform", null);
-    if (timer !== undefined) clearInterval(timer);
-    offAnchor?.(); offClock?.(); offAudibility?.(); output?.disconnect(); queue.clear(); metadata.clear();
-    if (decoder?.state !== "closed") decoder?.close();
-    decoder = null;
-    if (ring) { ring.port.postMessage({ type: "stop" }); ring.port.onmessage = null; ring.disconnect(); ring.port.close(); }
-    ring = null; if (muted) options.setNetEqMuted(false);
+    if (!stopped) {
+      stopped = true;
+      if (offDebug) cleanup.set("debug hook", offDebug);
+      if (attached) cleanup.set("receiver hook", () => options.hooks.setReceiverTap(options.performerIdentity, "perform", null));
+      if (timer !== undefined) clearInterval(timer);
+      if (offAnchor) cleanup.set("anchor hook", offAnchor);
+      if (offClock) cleanup.set("audio clock", offClock);
+      if (offAudibility) cleanup.set("audibility hook", offAudibility);
+      if (output) { const owned = output; cleanup.set("output gain", () => owned.disconnect()); }
+      queue.clear(); metadata.clear();
+      if (decoder && decoder.state !== "closed") { const owned = decoder; cleanup.set("decoder", () => owned.close()); }
+      if (ring) {
+        const owned = ring;
+        cleanup.set("ring stop", () => owned.port.postMessage({ type: "stop" }));
+        cleanup.set("ring disconnect", () => owned.disconnect());
+        cleanup.set("ring port", () => { owned.port.onmessage = null; owned.port.close(); });
+      }
+      if (muted) cleanup.set("NetEq restore", () => options.setNetEqMuted(false));
+    }
+    const failures: CleanupFailure[] = [];
+    for (const [resource, dispose] of cleanup) {
+      try { dispose(); cleanup.delete(resource); }
+      catch (error) { failures.push({ resource, error }); }
+    }
+    if (failures.length) {
+      recordClientEvent("perform_receiver_cleanup_failed", { resources: failures.map((failure) => failure.resource).join(", ") });
+      options.onError?.(new PerformCleanupError(failures));
+    }
   };
   const fail = (error: unknown) => {
     stop(); recordClientEvent("perform_receiver_failed"); options.onError?.(error);

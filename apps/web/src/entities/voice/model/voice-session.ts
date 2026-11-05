@@ -68,7 +68,7 @@ export type Voice = {
   readonly store: StoreApi<VoiceState>;
   readonly encodedAudio: EncodedAudioHooks;
   publishPerformTrack(track: MediaStreamTrack): Promise<() => Promise<void>>;
-  suspendMicrophoneForPerform(): { ready: Promise<unknown>; restore(): void };
+  suspendMicrophoneForPerform(): { ready: Promise<unknown>; restore(): Promise<void> };
   /** Replace participant output gain before ducking; null restores distance gain. Personal mute still wins. */
   setGainOverride(identity: string, gain: number | null): void;
   /** Multiply received voice gains; null restores unity. */
@@ -545,9 +545,11 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
     suspendMicrophoneForPerform() {
       return suspendPerformMicrophone({ store, owner: () => selfUserId === null ? null : `${selfUserId}:${microphoneOwnerEpoch}`, set: async (enabled) => {
         const target = room;
-        if (!target || !connected) return;
+        if (!target || !connected) throw new Error("PRF-microphone: unavailable");
         const result = await target.setMicrophoneEnabled(enabled, getState().selectedInputId);
-        if (room === target) setState({ mic: enabled && result === "ok" ? "on" : "off" });
+        if (room !== target) throw new Error("PRF-microphone: room replaced");
+        if (result !== "ok") throw new Error(`PRF-microphone: ${result}`);
+        setState({ mic: enabled ? "on" : "off" });
       } });
     },
     setGainOverride(identity, gain) {

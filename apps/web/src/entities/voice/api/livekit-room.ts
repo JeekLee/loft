@@ -241,11 +241,13 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
         name: "perform", source: Track.Source.Unknown, dtx: false, red: false,
         forceStereo: false, audioPreset: { maxBitrate: 64000 },
       });
-      let stopped = false;
-      return async () => {
-        if (stopped) return;
-        stopped = true;
-        await room.localParticipant.unpublishTrack(track, false);
+      let stopped = false, pending: Promise<void> | null = null;
+      return () => {
+        if (stopped) return Promise.resolve();
+        pending ??= Promise.resolve().then(() => room.localParticipant.unpublishTrack(track, false)).then(() => {
+          stopped = true;
+        }).finally(() => { pending = null; });
+        return pending;
       };
     },
     async switchInputDevice(deviceId) {
