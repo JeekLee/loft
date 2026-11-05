@@ -7,13 +7,29 @@ import { E2E_ADMIN_EMAIL } from "./admin-email";
 import { devLogin, fetchViewer, uniqueEmail } from "./dev-login";
 import { ApiSession } from "./live-client";
 import { silentMp3 } from "./mp3";
-import { enterPublic, leaveStudio, listener, outOfScope, type PlaybackDto, playing, PUBLIC, runId, sample, SYNC_MS, t, worstGap } from "./playback-page";
+import {
+  closeOpened,
+  enterPublic,
+  leaveStudio,
+  listener,
+  outOfScope,
+  type PlaybackDto,
+  playing,
+  PUBLIC,
+  runId,
+  sample,
+  SYNC_MS,
+  t,
+  track,
+  worstGap,
+} from "./playback-page";
 import { newPage, pageApi, rideTo } from "./world-page";
 
 // Live (M5 P10): the 1F hall playlist (ruling R11) through the real server, and 소리 켜기 under Chromium's default
 // autoplay policy. Playwright's trace snapshots evaluate in the page as a user gesture (CDP userGesture), which would
 // unlock autoplay before the pill is pressed, so this file runs without tracing.
 test.use({ trace: "off" });
+test.afterEach(closeOpened);
 
 test("1F hall playlist: heard on floor 1 outside rooms only; 소리 켜기 under the default autoplay policy", async ({
   browser,
@@ -26,7 +42,7 @@ test("1F hall playlist: heard on floor 1 outside rooms only; 소리 켜기 under
   const upload = await admin.uploadMp3(silentMp3(90), "hall.mp3", title);
 
   // The admin adds it on /admin's "1층 플레이리스트" tab.
-  const adminPage = await newPage(browser, baseURL);
+  const adminPage = track(await newPage(browser, baseURL));
   await devLogin(adminPage, E2E_ADMIN_EMAIL);
   await adminPage.goto("/admin");
   await adminPage.getByRole("tab", { name: ko.admin.tabs.hall }).click();

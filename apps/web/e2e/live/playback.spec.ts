@@ -6,6 +6,7 @@ import { ApiSession, approveByName, revokeAllNamed } from "./live-client";
 import { silentMp3 } from "./mp3";
 import {
   clearPublic,
+  closeOpened,
   DRIFT_MS,
   enterPublic,
   gap,
@@ -33,6 +34,8 @@ import { clickDoor, mapView, pageApi, rideTo } from "./world-page";
 // Live (M5 P10): queue and synced playback through the real server — the playback BC's timeline, the world's audience
 // copy, the realtime pushes — and real Chromium `<audio>` elements playing generated (silent) mp3s from the local
 // object store (helpers and the sampling method in playback-page.ts). The 1F hall is playback-hall.spec.ts.
+
+test.afterEach(closeOpened);
 
 test.afterAll(async () => {
   const admin = await ApiSession.admin();

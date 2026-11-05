@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page } from "@playwright/test";
 
 import { ApiSession } from "./live-client";
 import { silentMp3 } from "./mp3";
@@ -40,8 +40,22 @@ const CAPTURE_AUDIO = () => {
   };
 };
 
+/**
+ * Contexts a scenario opened: closed after each test (`closeOpened`), so its people leave the world before the next
+ * spec (the `browser` fixture lives as long as the worker; a page left on floor 2 would be heard in voice.spec).
+ */
+const opened = new Set<BrowserContext>();
+export const track = (page: Page) => {
+  opened.add(page.context());
+  return page;
+};
+export async function closeOpened() {
+  for (const context of opened) await context.close();
+  opened.clear();
+}
+
 export async function listener(browser: Browser, baseURL: string | undefined, name: string, label: string) {
-  const page = await newPage(browser, baseURL);
+  const page = track(await newPage(browser, baseURL));
   await page.addInitScript(CAPTURE_AUDIO);
   const id = await onboardThroughScreens(page, name, label);
   return { page, id };
