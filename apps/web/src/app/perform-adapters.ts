@@ -22,6 +22,7 @@ export function createBrowserPerformAudio(
   let sender: ReturnType<typeof startPerformSender> | null = null;
   let receiver: ReturnType<typeof startPerformReceiver> | null = null;
   const listeners = new Set<() => void>();
+  const mutes = new Map<string, Set<symbol>>();
   let offVoice: (() => void) | undefined;
   let connection = 0, failedConnection: number | null = null, generation = 0, stopping = 0;
   const notify = () => { for (const listener of listeners) listener(); };
@@ -57,20 +58,40 @@ export function createBrowserPerformAudio(
     receiver: {
       start: ({ anchor, itemId, performerId, report }) => {
         const run = ++generation, failed = failureFor(run);
-        receiver = startPerformReceiver({ hooks: voice.encodedAudio, performerIdentity: performerId, itemId, anchor,
-          audibility: createPerformAudibility(voice, performerId), sendReport: report,
-          setNetEqMuted: (muted) => voice.setGainOverride(performerId, muted ? 0 : null),
+        const state = playback.store.getState();
+        const np = [state.state?.nowPlaying, state.presentedNowPlaying].find((item) => item?.item.itemId === itemId);
+        const owner = Symbol(itemId);
+        const setMuted = (muted: boolean) => {
+          const owners = mutes.get(performerId) ?? new Set<symbol>();
+          if (muted) owners.add(owner); else owners.delete(owner);
+          mutes.set(performerId, owners);
+          voice.setGainOverride(performerId, owners.size ? 0 : null);
+        };
+        const current = startPerformReceiver({ hooks: voice.encodedAudio, performerIdentity: performerId, itemId, anchor,
+          audibility: createPerformAudibility(voice, performerId, () => !!np && playback.naturalTailRemaining?.(np) != null), sendReport: report,
+          setNetEqMuted: setMuted,
           onError: () => {
-            if (generation === run) { voice.setGainOverride(performerId, null); voice.setDucking(null); }
+            if (generation === run) { setMuted(false); voice.setDucking(null); }
             failed();
           } });
+        receiver = current;
+        return {
+          drain: () => current.drain(),
+          stop: () => { current.stop(); if (receiver === current) receiver = null; },
+        };
       },
       stop: () => { generation++; receiver?.stop(); receiver = null; },
     },
   } : {};
   const active = transport ?? real;
   return {
-    anchor: () => (voice?.store.getState().status === "connected" && stopping === 0 && failedConnection !== connection && playback.alignmentAvailable() ? playback.songAnchor() : null),
+    anchor: (np) => {
+      const state = playback.store.getState();
+      const belongs = [state.presentedNowPlaying, state.state?.nowPlaying].some((item) =>
+        item?.item.itemId === np?.item.itemId && item?.startedAtServerMs === np?.startedAtServerMs);
+      return belongs && voice?.store.getState().status === "connected" && stopping === 0 && failedConnection !== connection && playback.alignmentAvailable()
+        ? playback.songAnchor(np) : null;
+    },
     onChange: (listener) => {
       listeners.add(listener);
       offVoice ??= voice?.store.subscribe((next, previous) => {

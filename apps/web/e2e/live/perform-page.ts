@@ -37,11 +37,11 @@ export async function startCapture(page: Page) {
   });
 }
 
-export async function uploadPerform(page: Page, seconds = 18) {
+export async function uploadPerform(page: Page, seconds = 18, ending = false) {
   const xsrf = (await page.context().cookies()).find((c) => c.name === "XSRF-TOKEN")?.value ?? "";
   const response = await page.request.post("/api/uploads", {
     headers: { "X-XSRF-TOKEN": xsrf },
-    multipart: { file: { name: "F10-clicks.mp3", mimeType: "audio/mpeg", buffer: performMp3(seconds) }, title: "F10 clicks",
+    multipart: { file: { name: "F10-clicks.mp3", mimeType: "audio/mpeg", buffer: performMp3(seconds, ending) }, title: "F10 clicks",
       lyricsKind: "LRC", lyrics: "[00:00.50]하나\n[00:04.50]둘\n[00:08.50]셋" },
   });
   expect(response.status(), await response.text()).toBe(201);

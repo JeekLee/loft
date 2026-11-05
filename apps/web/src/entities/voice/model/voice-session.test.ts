@@ -1176,3 +1176,18 @@ it("does not detach a replacement perform/voice track when the old publication u
   expect(s.audio.attached.has("speaker")).toBe(false);
   s.voice.dispose();
 });
+
+it("perform drain authorization survives source unpublication but closes on SFU permission revocation", async () => {
+  const h = setup(), room = await h.joined();
+  room.publish("singer"); h.voice.receiveAudibleSet(audibleSet(1, ["singer"]));
+  expect(h.voice.store.getState().audible).toEqual(["singer"]);
+  Object.assign(room.pubs[0]!, { permitted: false }); room.events.publicationsChanged();
+  expect(h.voice.store.getState().audible).toEqual([]);
+  Object.assign(room.pubs[0]!, { permitted: true }); room.events.publicationsChanged();
+  expect(h.voice.store.getState().audible).toEqual(["singer"]);
+  room.pubs.length = 0; room.events.publicationsChanged();
+  expect(h.voice.store.getState().subscribed).toEqual([]);
+  expect(h.voice.store.getState().audible).toEqual(["singer"]);
+  h.voice.worldOffline(); expect(h.voice.store.getState().audible).toEqual([]);
+  h.voice.dispose();
+});

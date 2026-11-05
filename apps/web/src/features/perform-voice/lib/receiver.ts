@@ -32,6 +32,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
   const audio = options.audio ?? sharedAudio, now = options.now ?? (() => performance.now());
   const margins = createMarginWindow(now());
   let attached = false, muted = false;
+  let draining = false;
   let stopped = false, ring: AudioWorkletNode | null = null, decoder: Decoder | null = null;
   let offAnchor: (() => void) | undefined, offClock: (() => void) | undefined, offAudibility: (() => void) | undefined;
   let output: GainNode | null = null;
@@ -136,7 +137,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
       installDecoder();
       attached = true;
       options.hooks.setReceiverTap(options.performerIdentity, "perform", (frame) => {
-        if (stopped) { drops.stopped++; return; }
+        if (stopped || draining) { drops.stopped++; return; }
         const data = new Uint8Array(frame.data).slice();
         const sample = read(data);
         // A-N1: never infer a position from older frames if the SFU stripped a stamp.
@@ -171,5 +172,14 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
   })();
   const stats = () => ({ ...margins.stats(), untagged, decoded, decoderResyncs, pendingMetadata: metadata.length, drops: { ...drops }, dropped: untagged + Object.values(drops).reduce((a, b) => a + b, 0), reorderWaitMs: queue.waitMs(), stopped });
   if (clientEnv.features.perform && !stopped) offDebug = attachPerformDebug("receiver", stats);
-  return { ready, stop, stats };
+  return { ready, stop, stats, drain: () => {
+    // Retain the ring/anchor and authorization subscription; only already received frames may drain.
+    if (!attached) { stop(); return; }
+    draining = true;
+    options.audibility.drain?.();
+    if (attached) {
+      options.hooks.setReceiverTap(options.performerIdentity, "perform", null);
+      attached = false;
+    }
+  } };
 }

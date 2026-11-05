@@ -56,7 +56,7 @@ const fakeVoice = () =>
       canPlaybackAudio: false,
       participants: {},
       muted: {},
-      subscribed: [],
+      subscribed: [], audible: [],
     })),
     refreshInputDevices: vi.fn(async () => {}),
     debugView: () => ({}),

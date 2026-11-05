@@ -21,3 +21,18 @@ it("surfaces a failed acquisition and a failed async restoration", async () => {
   await expect(scope.ready).rejects.toThrow("PRF-microphone: denied");
   await expect(scope.restore()).rejects.toThrow("restore denied");
 });
+
+it("natural draining survives source unpublication, while authorization, personal mute and disconnect still close it", async () => {
+  const { createStore } = await import("zustand/vanilla");
+  const { createPerformAudibility } = await import("./transport");
+  const store = createStore(() => ({ status: "connected", muted: {} as Record<string, true>, subscribed: ["singer"], audible: ["singer"] }));
+  let natural = false;
+  const audibility = createPerformAudibility({ store } as unknown as Voice, "singer", () => natural);
+  expect(audibility.current()).toBe(true);
+  store.setState({ subscribed: [] }); expect(audibility.current()).toBe(false);
+  natural = true; expect(audibility.current()).toBe(true); // sender unpublishes before the empty stage arrives
+  audibility.drain!(); natural = false; expect(audibility.current()).toBe(true);
+  store.setState({ muted: { singer: true } }); expect(audibility.current()).toBe(false);
+  store.setState({ muted: {}, audible: [] }); expect(audibility.current()).toBe(false); // block/revocation
+  store.setState({ audible: ["singer"], status: "reconnecting" }); expect(audibility.current()).toBe(false);
+});

@@ -195,3 +195,32 @@ it.each([false, true])("clears metadata on decoder error/reset and rejects stale
   expect(r.stats().pendingMetadata).toBe(0); expect(r.stats().drops.cleared).toBeGreaterThan(0);
   r.stop(); vi.useRealTimers();
 });
+
+it("drains already received PCM without disconnecting the ring, and authorization loss still clears it immediately", async () => {
+  vi.useFakeTimers(); const g = graph();
+  let tap: ((f: RTCEncodedAudioFrame) => void) | null = null, changed = () => {};
+  const hooks = { setSenderTransform: vi.fn(), setReceiverTap: vi.fn((_id, _name, fn) => { tap = fn; }) };
+  let audible = true; const drain = vi.fn();
+  const r = startPerformReceiver({ hooks, performerIdentity: "p", itemId: "i", anchor, audio: g.audio,
+    setNetEqMuted: vi.fn(), sendReport: vi.fn(), audibility: {
+      current: () => audible, drain, subscribe: (fn) => { changed = fn; return () => {}; },
+    } });
+  expect(await r.ready).toBe(true);
+  const oldTap = tap!;
+  oldTap({ data: stamp(new Uint8Array([0xf8, 0]), 48000).buffer,
+    getMetadata: () => ({ rtpTimestamp: 1000, synchronizationSource: 1 }) } as RTCEncodedAudioFrame);
+  await vi.advanceTimersByTimeAsync(50);
+  const ring = g.nodes.find((n) => n.port.postMessage.mock.calls.some(([m]) => m.type === "chunk"))!;
+  r.drain();
+  expect(drain).toHaveBeenCalledOnce(); expect(tap).toBeNull();
+  expect(ring.disconnect).not.toHaveBeenCalled();
+  expect(ring.port.postMessage).not.toHaveBeenCalledWith({ type: "clear" });
+  expect(ring.port.postMessage).not.toHaveBeenCalledWith({ type: "stop" });
+  audible = false; changed();
+  expect(ring.port.postMessage).toHaveBeenCalledWith({ type: "clear" });
+  const next = startPerformReceiver({ hooks, performerIdentity: "p", itemId: "next", anchor, audio: g.audio,
+    setNetEqMuted: vi.fn(), sendReport: vi.fn(), audibility: { current: () => true, subscribe: () => () => {} } });
+  expect(await next.ready).toBe(true); const nextTap = tap;
+  r.stop(); expect(ring.disconnect).toHaveBeenCalledOnce(); expect(tap).toBe(nextTap);
+  expect(tap).not.toBeNull(); next.stop(); vi.useRealTimers();
+});

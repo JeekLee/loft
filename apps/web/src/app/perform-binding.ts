@@ -6,6 +6,7 @@ import type { World } from "@/entities/world";
 import type { SocketClient } from "@/shared/api/realtime";
 
 /** F5/F7/F6 ports. Sender owns replacing/restoring the M3 mic; stop must cancel pending start. */
+export type PerformReceiverRun = { stop(): void; drain(): void };
 export type PerformAudioPorts = {
   /** Lookup the player's shared anchor; null while unavailable or after precise playback falls back. */
   anchor(nowPlaying: NowPlaying, performer: boolean): PerformSongAnchor | null;
@@ -21,7 +22,7 @@ export type PerformAudioPorts = {
       performerId: string;
       anchor: PerformSongAnchor;
       report(value: Omit<PerformMarginReport, "$typeName">): void;
-    }): void;
+    }): PerformReceiverRun | void;
     stop(): void;
   };
   setDucking(factor: number | null): void;
@@ -37,16 +38,25 @@ export function bindPerformSession(
   client: Pick<SocketClient, "onMessage" | "send">,
   audio?: PerformAudioPorts,
 ) {
-  let running: { key: string; performerId: string; self: boolean; anchor: PerformSongAnchor } | null = null;
+  type Run = { key: string; performerId: string; self: boolean; anchor: PerformSongAnchor; np: NowPlaying; studioId: string; receiver?: PerformReceiverRun | void };
+  let running: Run | null = null;
+  const draining = new Map<Run, ReturnType<typeof setTimeout>>();
+  const finish = (run: Run) => {
+    if (run.self) audio?.sender?.stop();
+    else {
+      if (run.receiver) run.receiver.stop(); else audio?.receiver?.stop();
+      if (!running || running === run || running.self) audio?.setDucking(null);
+      if (!running || running === run || running.performerId !== run.performerId) audio?.setGainOverride(run.performerId, null);
+    }
+  };
+  const cancelDrains = () => {
+    for (const [run, timer] of draining) { clearTimeout(timer); finish(run); }
+    draining.clear();
+  };
   const announced = new Set<string>();
   const stop = () => {
     if (!running) return;
-    if (running.self) audio?.sender?.stop();
-    else {
-      audio?.receiver?.stop();
-      audio?.setGainOverride(running.performerId, null);
-      audio?.setDucking(null);
-    }
+    finish(running);
     running = null;
   };
   const sync = () => {
@@ -66,15 +76,35 @@ export function bindPerformSession(
     }
     const stage = perform.store.getState().active;
     const self = stage?.performerUserId === w.selfUserId;
-    playback.setPerformDelay(stage && self ? 0 : null);
+    // The adder is the performer when present at item start; classify before the async player load,
+    // even when PlaybackState arrives before PerformState. A late-joining absent adder is a listener.
+    // Stage loss never changes an already selected mapping.
+    if (stage && self) playback.setPerformDelay(0);
+    else if (current?.item.perform && current.item.addedBy.userId === w.selfUserId) playback.setPerformDelay(0, true);
+    else playback.setPerformDelay(null);
     const key =
       stage && current ? `${stage.itemId}@${current.startedAtServerMs}:${stage.performerUserId}:${self}` : null;
     let anchor = stage && current && audio ? audio.anchor(current, self) : null;
+    const presented = p.presentedNowPlaying ?? current;
+    if (!studioId || !presented || !audio?.anchor(presented, false) ||
+      [...draining.keys()].some((run) => run.studioId !== studioId)) cancelDrains();
     if (key === running?.key && anchor === running?.anchor) return;
-    stop();
+    const old = running;
+    const remaining = old && !old.self && old.studioId === studioId && audio?.anchor(old.np, false) === old.anchor
+      ? playback.naturalTailRemaining?.(old.np) : null;
+    if (old && remaining != null && remaining > 0) {
+      running = null;
+      old.receiver?.drain();
+      const expire = () => {
+        const left = playback.naturalTailRemaining(old.np, true) ?? 0;
+        if (left > 0) { draining.set(old, setTimeout(expire, left)); return; }
+        draining.delete(old); finish(old);
+      };
+      draining.set(old, setTimeout(expire, remaining));
+    } else stop();
     anchor = stage && current && audio ? audio.anchor(current, self) : null;
     if (!stage || !current || !key || !audio || !anchor || (self ? !audio.sender : !audio.receiver)) return; // normal voice on precise-player fallback
-    running = { key, performerId: stage.performerUserId, self, anchor };
+    running = { key, performerId: stage.performerUserId, self, anchor, np: current, studioId: studioId! };
     if (self)
       audio.sender!.start({
         itemId: stage.itemId,
@@ -83,7 +113,7 @@ export function bindPerformSession(
       });
     else {
       const currentRun = running;
-      audio.receiver!.start({
+      currentRun.receiver = audio.receiver!.start({
         itemId: stage.itemId,
         performerId: stage.performerUserId,
         anchor,
@@ -125,6 +155,7 @@ export function bindPerformSession(
     offPlayback();
     offMessage();
     stop();
+    cancelDrains();
     playback.setPerformDelay(null);
     detach();
     perform.reset();

@@ -92,10 +92,12 @@ export type PlaybackSession = {
   setHallVolume(value: number): void;
   setHallMuted(muted: boolean): void;
   debugView(): PlaybackDebugView;
-  songAnchor(): import("@/shared/lib/audio").SongAnchor | null;
+  songAnchor(np?: NowPlaying): import("@/shared/lib/audio").SongAnchor | null;
   alignmentAvailable(): boolean;
-  /** F9: 0 for the performer, null to restore this item's listener delay. */
-  setPerformDelay(delayMs: number | null): void;
+  /** F9/R32: select this item's role once; later stage changes cannot retime it. */
+  setPerformDelay(delayMs: number | null, beforeStartOnly?: boolean): void;
+  /** R31/R43: remaining audible tail near natural server completion; null for an explicit early stop. */
+  naturalTailRemaining(np: NowPlaying, confirmed?: boolean): number | null;
   dispose(): void;
 };
 
@@ -125,7 +127,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
 
   /** The offset used by the last load/seek, so successive small improvements add up (M6). */
   let alignedOffset: number | null = null;
-  let performDelay: number | null = null;
+  const itemDelays = new Map<string, number>();
   /** Highest version seen per channel (kept while away: a late, older state never wins). */
   const versions = new Map<ChannelId, bigint>();
   let active: TrackPlayer | null = null;
@@ -143,7 +145,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
 
   const nowPlaying = () => getState().state?.nowPlaying ?? null;
   const expected = (np: NowPlaying) => expectedPositionMs(
-    np.item.perform && options.preciseAudio && performDelay !== null ? { ...np, delayMs: performDelay } : np,
+    np.item.perform && options.preciseAudio ? { ...np, delayMs: itemDelays.get(keyOf(np)) ?? np.delayMs } : np,
     now(), clockOffset(),
   );
   /** Server-issued instants (`expiresAt`) are compared with the server clock, not the client's. */
@@ -289,7 +291,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         return;
       }
       const player = np.item.perform && options.preciseAudio ? options.preciseAudio : audio;
-      if (player === options.preciseAudio) options.preciseAudio.prepare(np, value.media, performDelay ?? np.delayMs);
+      if (player === options.preciseAudio) options.preciseAudio.prepare(np, value.media, itemDelays.get(keyOf(np)) ?? np.delayMs);
       begin(player, value.media.audioUrl, np);
       if (player === audio) scheduleRefresh(np, value.media.expiresAt, mine);
     });
@@ -385,6 +387,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     setChannel(channelId) {
       if (channelId === getState().channelId) return;
       stopActive();
+      itemDelays.clear();
       setState({ channelId, state: null, player: "idle" });
       applyVolume();
       if (channelId !== null) {
@@ -443,12 +446,22 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     },
     mountVideo: (element) => video.mount(element),
     analyser: () => active === options.preciseAudio ? options.preciseAudio!.analyser() : audio.analyser(),
-    setPerformDelay(delayMs) {
-      performDelay = delayMs;
-      const np = activeNowPlaying;
-      if (np && active === options.preciseAudio) options.preciseAudio?.setDelay(delayMs ?? np.delayMs);
+    setPerformDelay(delayMs, beforeStartOnly = false) {
+      const np = nowPlaying();
+      if (!np || itemDelays.has(keyOf(np))) return;
+      const effective = beforeStartOnly && serverNow() >= np.startedAtServerMs ? np.delayMs : delayMs ?? np.delayMs;
+      itemDelays.set(keyOf(np), effective);
+      if (activeKey === keyOf(np) && active === options.preciseAudio) options.preciseAudio?.setDelay(effective);
+      // Only the current and outgoing item can still own audio.
+      for (const key of itemDelays.keys()) if (key !== activeKey && key !== keyOf(np)) itemDelays.delete(key);
     },
-    songAnchor: () => active === options.preciseAudio ? options.preciseAudio?.anchor() ?? null : null,
+    naturalTailRemaining: (np, confirmed = false) => confirmed || outgoingNatural && activeKey === keyOf(np) || serverNow() >= np.startedAtServerMs + np.item.durationMs - NATURAL_END_TOLERANCE_MS
+      ? Math.max(0, np.item.durationMs - expected(np)) : null,
+    songAnchor: (np) => {
+      if (active !== options.preciseAudio) return null;
+      if (!np || keyOf(np) === activeKey) return options.preciseAudio?.anchor() ?? null;
+      return options.preciseAudio?.prepareAnchor?.(np, itemDelays.get(keyOf(np)) ?? np.delayMs) ?? null;
+    },
     alignmentAvailable: () => active === options.preciseAudio && options.preciseAudio?.alignmentAvailable() === true,
     setVolume(value) {
       prefs.setVolume(value);

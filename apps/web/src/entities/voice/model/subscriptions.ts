@@ -6,6 +6,8 @@ export type RemotePublication = {
   kind: "audio" | "video" | "other";
   /** The local "want" state (`RemoteTrackPublication.isDesired`). */
   subscribed: boolean;
+  /** SFU permission revocation silences buffered perform PCM too; absent publications can still drain. */
+  permitted?: boolean;
 };
 
 export type SubscriptionChange = { sid: string; identity: string; subscribe: boolean };
