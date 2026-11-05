@@ -238,7 +238,7 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
       const microphone = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
       if (microphone) await room.localParticipant.unpublishTrack(microphone, true);
       await room.localParticipant.publishTrack(track, {
-        name: "perform", source: Track.Source.Unknown, dtx: false, red: false,
+        name: "perform", source: Track.Source.Microphone, dtx: false, red: false,
         forceStereo: false, audioPreset: { maxBitrate: 64000 },
       });
       let stopped = false, pending: Promise<void> | null = null;

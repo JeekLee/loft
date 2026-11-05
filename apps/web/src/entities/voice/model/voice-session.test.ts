@@ -1161,3 +1161,18 @@ it("restores an originally on mic exactly once when overlapping controllers rele
   expect(s.voice.store.getState().mic).toBe("on");
   s.voice.dispose();
 });
+
+it("does not detach a replacement perform/voice track when the old publication unsubscribes late", async () => {
+  const s = setup(); const r = await s.joined();
+  r.publish("speaker"); s.voice.receiveAudibleSet(audibleSet(1, ["speaker"]));
+  const oldVoice = { id: "old-voice" } as MediaStreamTrack;
+  const perform = { id: "perform" } as MediaStreamTrack;
+  r.events.trackSubscribed("speaker", "old-sid", oldVoice);
+  r.events.trackSubscribed("speaker", "perform-sid", perform);
+  expect(s.audio.attached.get("speaker")).toBe(perform);
+  r.events.trackUnsubscribed("speaker", "old-sid");
+  expect(s.audio.attached.get("speaker")).toBe(perform);
+  r.events.trackUnsubscribed("speaker", "perform-sid");
+  expect(s.audio.attached.has("speaker")).toBe(false);
+  s.voice.dispose();
+});
