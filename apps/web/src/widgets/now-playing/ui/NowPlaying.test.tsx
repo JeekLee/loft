@@ -9,7 +9,9 @@ import { createStore } from "zustand/vanilla";
 
 import {
   createCachedFetchMedia,
+  createPlaybackSession,
   type PlaybackItem,
+  type PlaybackState,
   PlaybackProvider,
   type PlaybackSession,
   type PlaybackStoreState,
@@ -59,6 +61,7 @@ const item = (over: Partial<PlaybackItem> = {}): PlaybackItem => ({
 
 function fakeSession(nowPlaying: PlaybackItem | null, player: PlayerStatus = "playing") {
   const store = createStore<PlaybackStoreState>()(() => ({
+    presentedNowPlaying: nowPlaying === null ? null : { item: nowPlaying, startedAtServerMs: START, delayMs: 0 },
     channelId: "studio:public-1",
     state:
       nowPlaying === null
@@ -90,6 +93,7 @@ function setup({
   ownerUserId = "",
   clock = { now: START + 30_000 },
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  playback,
 }: {
   nowPlaying?: PlaybackItem | null;
   player?: PlayerStatus;
@@ -97,6 +101,7 @@ function setup({
   ownerUserId?: string;
   clock?: { now: number };
   queryClient?: QueryClient;
+  playback?: PlaybackSession;
 } = {}) {
   const world = createWorld({ now: () => 0 });
   world.connected(() => {});
@@ -108,7 +113,7 @@ function setup({
       presences: [{ userId: viewer.id, displayName: "루나", tag: "1234" }],
     }),
   );
-  const session = fakeSession(nowPlaying, player);
+  const session = (playback ?? fakeSession(nowPlaying, player)) as ReturnType<typeof fakeSession>;
   queryClient.setQueryData(viewerQueryKey, viewer);
   render(
     <QueryClientProvider client={queryClient}>
@@ -125,6 +130,45 @@ function setup({
 const region = () => screen.getByRole("region", { name: t("playback.nowPlaying.region") });
 
 describe("NowPlaying", () => {
+  it.each(["next", "idle"] as const)("keeps the actual outgoing YouTube container/output until listener end on %s", async (transition) => {
+    vi.useFakeTimers();
+    let clock = START;
+    let mounted: HTMLElement | null = null;
+    let src: string | null = null;
+    let output = false;
+    const video = { load: vi.fn((value: string) => { src = value; output = false; }),
+      play: () => { output = true; }, stop: () => { src = null; output = false; },
+      mount: (element: HTMLElement | null) => { mounted = element; },
+      seek: vi.fn(), positionMs: () => null, setVolume: vi.fn(), onEvent: () => () => {}, dispose: vi.fn() };
+    const session = createPlaybackSession({ now: () => clock, clockOffset: () => 0,
+      requestPlayback: vi.fn(), fetchMedia: vi.fn(), video, audio: { ...video, analyser: () => null },
+      unlock: { report: vi.fn(), clear: vi.fn() }, storage: null });
+    session.setChannel("studio:public-1");
+    const old = { item: item({ durationMs: 1000 }), startedAtServerMs: START - 1500, delayMs: 1500 };
+    const current: PlaybackState = { channelId: "studio:public-1", version: 1n, nowPlaying: old,
+      upcoming: [], listenerDelayMs: 1500 };
+    session.receive(current);
+    setup({ playback: session, clock: { now: clock } });
+    const original = mounted!;
+    // Server ended 500 ms ago; the listener still has 1000 ms of the short song to hear.
+    const next = transition === "idle" ? null : { item: item({ itemId: "next", sourceRef: "next", title: "다음" }),
+      startedAtServerMs: START + 1000, delayMs: 1500 };
+    act(() => session.receive({ ...current, version: 2n, nowPlaying: next }));
+    expect(mounted).toBe(original);
+    expect(original.isConnected).toBe(true);
+    expect(output && src === old.item.sourceRef).toBe(true);
+    clock += 999;
+    await act(() => vi.advanceTimersByTimeAsync(999));
+    expect(original.isConnected && output).toBe(true);
+    expect(video.load).toHaveBeenCalledTimes(1);
+    clock += 1;
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(original.isConnected).toBe(false);
+    expect(output).toBe(false);
+    expect(src).toBe(transition === "idle" ? null : "next");
+    session.dispose();
+  });
+
   it("says the queue is empty when nothing plays", () => {
     setup({ nowPlaying: null });
     expect(within(region()).getByText(t("playback.nowPlaying.empty"))).toBeTruthy();
