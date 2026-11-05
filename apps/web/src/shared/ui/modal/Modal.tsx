@@ -8,7 +8,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { tokens } from "@/shared/ui/tokens";
 import { useTranslation } from "@/shared/lib/i18n";
 import { getTabbables, pushOverlay } from "@/shared/ui/overlay";
 import { layer } from "@/shared/ui/tokens";
@@ -34,7 +33,6 @@ export function Modal({
   initialFocusRef,
 }: ModalProps) {
   const { t } = useTranslation();
-  const [overGameWindow] = useState(() => document.querySelector(".game-window") !== null);
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const [container] = useState(() => document.createElement("div"));
@@ -63,7 +61,6 @@ export function Modal({
   return createPortal(
     <div
       data-testid="modal-backdrop"
-      style={overGameWindow ? { zIndex: tokens.layer.window + 1 } : undefined}
       className="fixed inset-0 z-20 flex items-center justify-center bg-bg/80 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCloseRef.current();
