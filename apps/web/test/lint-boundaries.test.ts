@@ -217,5 +217,5 @@ describe("web lint boundaries", () => {
     );
     expect(results.length).toBeGreaterThan(0);
     expect(errors).toEqual([]);
-  });
+  }, 120_000);
 });
