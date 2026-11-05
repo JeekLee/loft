@@ -231,6 +231,23 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
         return toMicResult(error);
       }
     },
+    async publishPerformTrack(track) {
+      if (!perform) throw new Error("PRF-disabled");
+      // The output adapter has one chain per identity. A muted mic publication must not
+      // race the perform subscription and replace that chain with a silent track.
+      const microphone = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
+      if (microphone) await room.localParticipant.unpublishTrack(microphone, true);
+      await room.localParticipant.publishTrack(track, {
+        name: "perform", source: Track.Source.Unknown, dtx: false, red: false,
+        forceStereo: false, audioPreset: { maxBitrate: 64000 },
+      });
+      let stopped = false;
+      return async () => {
+        if (stopped) return;
+        stopped = true;
+        await room.localParticipant.unpublishTrack(track, false);
+      };
+    },
     async switchInputDevice(deviceId) {
       try {
         await room.switchActiveDevice("audioinput", deviceId ?? "default");

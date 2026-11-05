@@ -1161,3 +1161,17 @@ it("restores an originally on mic exactly once when overlapping controllers rele
   expect(s.voice.store.getState().mic).toBe("on");
   s.voice.dispose();
 });
+
+describe("perform microphone suspension seam", () => {
+  it.each([false, true])("restores baseline %s after stop during reconnect", async (baseline) => {
+    const h = setup(); const r = await h.joined();
+    if (baseline) await h.voice.enableMic();
+    const scope = h.voice.suspendMicrophoneForPerform(); await scope.ready;
+    expect(r.setMicrophoneEnabled).toHaveBeenLastCalledWith(false, null);
+    r.events.reconnecting(); scope.restore(); await flush();
+    expect(r.setMicrophoneEnabled).toHaveBeenLastCalledWith(false, null);
+    r.events.reconnected(); await flush();
+    expect(h.voice.store.getState().mic).toBe(baseline ? "on" : "off");
+    h.voice.dispose();
+  });
+});

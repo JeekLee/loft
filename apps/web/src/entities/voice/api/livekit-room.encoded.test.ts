@@ -10,7 +10,7 @@ const sdk = vi.hoisted(() => ({ rooms: [] as FakeRoom[] }));
 type FakeRoom = {
   options: object;
   connect: ReturnType<typeof vi.fn>;
-  localParticipant: { trackPublications: Map<string, unknown> };
+  localParticipant: { trackPublications: Map<string, unknown>; getTrackPublication: ReturnType<typeof vi.fn>; publishTrack: ReturnType<typeof vi.fn>; unpublishTrack: ReturnType<typeof vi.fn> };
   remoteParticipants: Map<string, unknown>;
   listeners: Map<string, (...args: unknown[]) => void>;
 };
@@ -18,7 +18,7 @@ vi.mock("livekit-client", async (original) => {
   const actual = await original<typeof import("livekit-client")>();
   return { ...actual, Room: class {
     listeners = new Map();
-    localParticipant = { trackPublications: new Map(), getTrackPublication: () => undefined };
+    localParticipant = { trackPublications: new Map(), getTrackPublication: vi.fn<() => { track: MediaStreamTrack } | undefined>(() => undefined), publishTrack: vi.fn(async () => {}), unpublishTrack: vi.fn(async () => {}) };
     remoteParticipants = new Map();
     constructor(readonly options: FakeRoom["options"]) { sdk.rooms.push(this); }
     on(event: string, fn: (...args: unknown[]) => void) { this.listeners.set(event, fn); return this; }
@@ -148,4 +148,29 @@ it("stale room cleanup cannot stop replacement room pipelines or shared hooks", 
   expect(receiver.createEncodedStreams).toHaveBeenCalledOnce();
   b.disconnect();
   registry.dispose();
+});
+
+
+it("publishes mono perform without DTX/RED and unpublishes exactly once without stopping caller's track", async () => {
+  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
+  const room = createLiveKitRoom(events(), {} as AudioContext);
+  const track = { stop: vi.fn() } as unknown as MediaStreamTrack;
+  const cleanup = await room.publishPerformTrack!(track);
+  const local = sdk.rooms.at(-1)!.localParticipant;
+  expect(local.publishTrack).toHaveBeenCalledWith(track, expect.objectContaining({ name: "perform", dtx: false, red: false, forceStereo: false }));
+  await cleanup(); await cleanup();
+  expect(local.unpublishTrack).toHaveBeenCalledExactlyOnceWith(track, false);
+  expect(track.stop).not.toHaveBeenCalled();
+});
+
+it("removes the ordinary microphone publication before publishing perform (one remote output per identity)", async () => {
+  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
+  const room = createLiveKitRoom(events(), {} as AudioContext);
+  const local = sdk.rooms.at(-1)!.localParticipant;
+  const microphone = {} as MediaStreamTrack;
+  local.getTrackPublication.mockReturnValue({ track: microphone });
+  const cleanup = await room.publishPerformTrack!({} as MediaStreamTrack);
+  expect(local.unpublishTrack).toHaveBeenCalledWith(microphone, true);
+  expect(local.unpublishTrack.mock.invocationCallOrder[0]).toBeLessThan(local.publishTrack.mock.invocationCallOrder[0]!);
+  await cleanup();
 });
