@@ -7,22 +7,10 @@ import { clientEnv } from "@/shared/config/client-env";
 import { features } from "@/shared/config/features";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
-import type { Interaction } from "../model/interaction";
 import type { MapStatus } from "../model/map-session";
 import type { MapEngine, MapEngineOptions } from "./engine";
 
 const DOOR_NOTICE_MS = 3000;
-
-const hintKeys = {
-  seat: "world.map.hint.seat",
-  stand: "world.map.hint.stand",
-  elevator: "world.map.hint.elevator",
-  door: "world.map.hint.door",
-} as const satisfies Record<Interaction["kind"], string>;
-
-/** "들어가기" for a studio door, "나가기" for a studio's exit door (M4). */
-const hintKeyOf = (hint: Interaction) =>
-  hint.kind === "door" && hint.target === "exit" ? "world.map.hint.exit" : hintKeys[hint.kind];
 
 /** Phaser needs a real canvas; jsdom (unit tests) has none. */
 const canRunEngine = () => typeof navigator !== "undefined" && !/jsdom/i.test(navigator.userAgent);
@@ -33,16 +21,7 @@ type EngineModule = { startMapEngine: (options: MapEngineOptions) => MapEngine }
 /** The Phaser chunk, loaded on demand (not in the main bundle). */
 const loadPhaserEngine = (): Promise<EngineModule> => import("./engine");
 
-/**
- * The world map (spec §8: left side, Phaser canvas). The engine is a lazily loaded chunk that reads the
- * world store directly (positions at 20 Hz never go through React). React only shows the floor number,
- * "loading" until the floor is drawn, a load error with a retry, the interaction hint (also a button, so
- * touch and mouse users can act without the E key) and, with studios off (rule 11), the "준비 중" notice for
- * studio doors; with studios on a door enters its studio (`world.useDoor`) and inside one the studio's name
- * (and a lock mark) replaces the floor number. Doors and the
- * elevator open only on E, a click/tap on them or the hint button (user decision), never by walking onto them;
- * the engine draws an "E 또는 탭으로 열기" prompt over the one in reach.
- */
+/** The map engine owns the unified in-world interaction prompt; React owns floor/status overlays. */
 export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModule> } = {}) {
   const { t } = useTranslation();
   const world = useWorld();
@@ -57,11 +36,16 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
   const [status, setStatus] = useState<MapStatus>({ kind: "loading" });
   /** Bumped by the retry button when the engine chunk itself failed to load. */
   const [attempt, setAttempt] = useState(0);
-  const [hint, setHint] = useState<Interaction | null>(null);
   const [doorNotice, setDoorNotice] = useState(0);
   /** The prompt text the engine starts with; later language changes go through `setOpenPrompt` (no restart). */
   const openPrompt = t("world.map.openPrompt");
+  const seatPrompt = t("world.map.seatPrompt");
+  const standPrompt = t("world.map.standPrompt");
   const openPromptRef = useRef(openPrompt);
+  const seatPromptRef = useRef(seatPrompt);
+  const standPromptRef = useRef(standPrompt);
+  seatPromptRef.current = seatPrompt;
+  standPromptRef.current = standPrompt;
   openPromptRef.current = openPrompt;
 
   useEffect(() => {
@@ -78,9 +62,11 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
           world,
           onDoor: studios ? (target) => world.useDoor(target) : () => setDoorNotice((n) => n + 1),
           studios,
-          onHint: setHint,
+          onHint: () => {},
           onStatus: setStatus,
           openPrompt: openPromptRef.current,
+          seatPrompt: seatPromptRef.current,
+          standPrompt: standPromptRef.current,
           voice: voiceStore,
         });
         engine.current = started;
@@ -115,8 +101,8 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
   }, [world, loadEngine, attempt, studios, voiceStore]);
 
   useEffect(() => {
-    engine.current?.setOpenPrompt(openPrompt);
-  }, [openPrompt]);
+    engine.current?.setOpenPrompt(openPrompt, seatPrompt, standPrompt);
+  }, [openPrompt, seatPrompt, standPrompt]);
 
   const retry = () => {
     if (engine.current) engine.current.retry();
@@ -165,16 +151,6 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
             {t("world.map.retry")}
           </button>
         </div>
-      ) : null}
-      {hint ? (
-        <button
-          type="button"
-          onClick={() => engine.current?.interact()}
-          className="absolute left-3 top-10 flex min-h-10 items-center gap-2 rounded-lg border border-border bg-surface-raised px-3 text-sm text-text hover:border-primary"
-        >
-          <kbd className="rounded border border-border px-1 font-pixel text-tag">{t("world.map.interactKey")}</kbd>
-          {t(hintKeyOf(hint))}
-        </button>
       ) : null}
       <p role="status" className="pointer-events-none absolute inset-x-0 top-16 flex justify-center">
         {doorNotice > 0 ? (

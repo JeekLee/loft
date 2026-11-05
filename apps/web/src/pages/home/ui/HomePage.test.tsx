@@ -82,7 +82,7 @@ describe("HomePage", () => {
 
   it("has no temporary elevator button: the map opens the elevator at the elevator (W7)", () => {
     renderHome();
-    expect(screen.queryByRole("button", { name: t("world.map.hint.elevator") })).toBeNull();
+    expect(screen.getByRole("region", { name: t("world.map.region") }).querySelector("button")).toBeNull();
     expect(screen.getByText(t("world.map.loading"))).toBeTruthy();
   });
 });

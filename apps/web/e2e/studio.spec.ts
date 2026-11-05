@@ -179,10 +179,8 @@ test("floor doors by slot state, the locked studio's password dialog, the studio
   await clickMap(page, 208, 40);
   await expect.poll(async () => (await mapView(page))?.mapId).toBe("floor-template");
   await expect(map.getByText("2층")).toBeVisible();
-  // Back in front of the studio's door: the hint button (one of the ways to open it) is touch-sized.
-  const hint = map.getByRole("button", { name: new RegExp(ko.world.map.hint.door) });
-  await expect(hint).toBeVisible();
-  expect((await hint.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  // M6 user decision: the interaction lives in the world, with no separate HUD chip.
+  await expect(map.getByRole("button")).toHaveCount(0);
 
   // An empty door only says so (desktop width: the whole floor is in view).
   await page.setViewportSize({ width: 1600, height: 900 });

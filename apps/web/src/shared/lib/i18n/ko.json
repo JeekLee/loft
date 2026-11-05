@@ -181,15 +181,9 @@
     "map": {
       "region": "맵",
       "loading": "맵을 준비하고 있어요",
-      "interactKey": "E",
-      "hint": {
-        "seat": "앉기",
-        "stand": "일어나기",
-        "elevator": "엘리베이터 타기",
-        "door": "들어가기",
-        "exit": "나가기"
-      },
       "openPrompt": "E 또는 탭으로 열기",
+      "seatPrompt": "E 또는 탭으로 앉기",
+      "standPrompt": "E 또는 탭으로 일어나기",
       "doorNotReady": "이 방은 아직 준비 중이에요.",
       "loadFailed": "맵을 불러오지 못했어요.",
       "retry": "다시 불러오기"

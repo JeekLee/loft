@@ -125,6 +125,13 @@ describe("map controller: interactions", () => {
     expect(cases().at(-1)).toBe("stand");
   });
 
+  it("tapping the occupied seat stands up, replacing the removed HUD button", () => {
+    const { world, controller, cases } = setup({ x: 304, y: 165 });
+    world.receive(m.sit(b(2), "me", "53"));
+    controller.clickAt({ x: 304, y: 144 });
+    expect(cases().at(-1)).toBe("stand");
+  });
+
   it("does not offer a seat someone else sits on", () => {
     const { world, controller } = setup({ x: 304, y: 165 });
     world.receive(m.sit(b(2), "sol", "53"));
@@ -214,22 +221,20 @@ describe("map controller: interactions", () => {
   });
 
   it("prompts at a door or the elevator in reach and hides the prompt out of reach", () => {
-    const { controller, frames } = setup({ x: 240, y: 112 }, floor2);
-    // On studio:2's door cell: the prompt sits at the top centre of that door.
-    const door = floor2.doors.find((d) => d.target === "studio:2")!;
-    expect(controller.prompt()).toEqual({ x: door.rect.x + door.rect.width / 2, y: door.rect.y });
+    const { controller, frames } = setup({ x: 240, y: 112 }, { ...floor2, seats: [] });
+    // On studio:2's door cell: the unified prompt follows the avatar.
+    expect(controller.prompt()).toEqual({ x: 240, y: 120 });
     frames(30, { dx: 0, dy: 1 }); // a step down the corridor: out of reach
     expect(controller.prompt()).toBeNull();
 
     const atLift = setup({ x: 64, y: 112 }, floor2).controller;
-    const lift = floor2.doors.find((d) => d.target === "elevator")!;
-    expect(atLift.prompt()).toEqual({ x: lift.rect.x + lift.rect.width / 2, y: lift.rect.y });
+    expect(atLift.prompt()).toEqual({ x: 64, y: 120 });
 
-    // Seats are not doors: no prompt there (the hint button still offers sitting).
+    // Seats use the same prompt renderer.
     const seat = hall.seats[0]!;
     const atSeat = setup({ x: seat.x, y: seat.y + 8 }).controller;
     expect(atSeat.hint()?.kind).toBe("seat");
-    expect(atSeat.prompt()).toBeNull();
+    expect(atSeat.prompt()).toEqual({ x: seat.x, y: seat.y + 16 });
   });
 
   it("a click on a far seat walks there and sits on arrival; every Move chord passes the server check", () => {
