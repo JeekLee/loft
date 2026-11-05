@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jeeklee.loft.upload.application.port.ObjectStore;
 import java.net.URI;
 import java.time.Clock;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.actuate.health.Status;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /**
@@ -48,6 +50,23 @@ class StorageConfigTest {
                             .isEqualTo(URI.create(
                                     "https://ax4yxkqaarae.objectstorage.ap-chuncheon-1.oci.customer-oci.com"));
                 });
+    }
+
+    @Test
+    void ociHealthUsesBucketMetadataAndHidesItsFailure() {
+        var client = org.mockito.Mockito.mock(SdkOciStorageClient.class);
+        var properties = new StorageProperties(
+                "oci",
+                new StorageProperties.Local("", ""),
+                new StorageProperties.Oci("ns", "bucket", "ap-chuncheon-1", Duration.ofDays(1), Duration.ofDays(1)));
+        var health = new StorageConfig(properties).ociStorageHealth(client);
+        assertThat(health.health().getStatus()).isEqualTo(Status.UP);
+        org.mockito.Mockito.verify(client).checkBucket();
+        org.mockito.Mockito.doThrow(new IllegalStateException("private metadata"))
+                .when(client)
+                .checkBucket();
+        assertThat(health.health().getStatus()).isEqualTo(Status.DOWN);
+        assertThat(health.health().getDetails()).isEmpty();
     }
 
     @Test

@@ -12,7 +12,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * With {@code loft.features.playback=false} (the production default, rule 11 / ruling R16) every upload endpoint,
+ * With {@code loft.features.playback=false} (explicit override, rule 11 / ruling R16) every upload endpoint,
  * the local storage read path included, answers as if it did not exist.
  */
 @IntegrationTest

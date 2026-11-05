@@ -3,22 +3,93 @@ package com.jeeklee.loft.upload.infrastructure.storage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.jeeklee.loft.shared.exception.AbstractException;
+import com.jeeklee.loft.upload.application.service.UploadIdGenerator;
+import com.jeeklee.loft.upload.application.service.UploadMeta;
+import com.jeeklee.loft.upload.application.service.UploadService;
+import com.jeeklee.loft.upload.application.testing.InMemoryUploadRepository;
+import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
+import com.jeeklee.loft.upload.application.testing.StubMp3Probe;
+import com.jeeklee.loft.upload.domain.model.MemberId;
 import com.oracle.bmc.ClientConfiguration;
 import com.oracle.bmc.objectstorage.model.CreatePreauthenticatedRequestDetails;
 import com.oracle.bmc.objectstorage.model.PreauthenticatedRequest;
 import com.oracle.bmc.retrier.RetryConfiguration;
 import com.oracle.bmc.waiter.WaiterConfiguration;
+import com.sun.net.httpserver.HttpServer;
+import java.io.ByteArrayInputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.SplittableRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * The SDK client's request shapes and its failure budget (review P3 I1, Ruling R34): an OCI outage must end as
  * {@code UPL-008} well before Cloudflare's 100 s origin timeout, never after the SDK default of 8 attempts / 600 s.
  */
 class SdkOciStorageClientTest {
+
+    @Test
+    void anUnavailableMetadataEndpointReturnsUpl008WithinTheRequestBudget(@TempDir Path staging) throws Exception {
+        HttpServer endpoint = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        endpoint.createContext("/", exchange -> {
+            if (exchange.getRequestURI().getPath().endsWith("/region")) {
+                byte[] body = "ap-chuncheon-1".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            } else {
+                exchange.sendResponseHeaders(503, -1);
+            }
+            exchange.close();
+        });
+        endpoint.start();
+        try {
+            Clock clock = Clock.systemUTC();
+            SdkOciStorageClient client = new SdkOciStorageClient(
+                    "ns",
+                    "b",
+                    clock,
+                    SdkOciStorageClient.instancePrincipal(
+                            "ap-chuncheon-1",
+                            "http://127.0.0.1:" + endpoint.getAddress().getPort() + "/opc/v2/"));
+            OciObjectStore objects = new OciObjectStore(client, URI.create("https://example.test"), clock);
+            var service = new UploadService(
+                    new InMemoryUploadRepository(),
+                    objects,
+                    new StubMp3Probe(),
+                    new UploadIdGenerator(clock, new SplittableRandom(7)),
+                    event -> {},
+                    clock,
+                    TransactionOperations.withoutTransaction(),
+                    staging);
+            long started = System.nanoTime();
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                    Duration.ofSeconds(12),
+                    () -> assertThatThrownBy(() -> service.upload(
+                                    new MemberId("0190a000-0000-7000-8000-0000000000aa"),
+                                    new ByteArrayInputStream(Mp3Fixtures.cbr(10)),
+                                    "a.mp3",
+                                    UploadMeta.empty(),
+                                    null))
+                            .isInstanceOfSatisfying(
+                                    AbstractException.class,
+                                    failure -> assertThat(failure.errorCode().code())
+                                            .isEqualTo("UPL-008")));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(10));
+        } finally {
+            endpoint.stop(0);
+        }
+    }
 
     @Test
     void readParsAreObjectReadOnOneObjectWithoutListing() {

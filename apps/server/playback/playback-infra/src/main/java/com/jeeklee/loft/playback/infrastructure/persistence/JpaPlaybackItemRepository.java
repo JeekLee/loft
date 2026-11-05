@@ -17,6 +17,9 @@ interface JpaPlaybackItemRepository extends JpaRepository<PlaybackItemJpaEntity,
             + " where i.source = :source and i.sourceRef = :ref order by i.channelId")
     List<String> findChannelsWith(@Param("source") ItemSource source, @Param("ref") String ref);
 
+    @Query("select distinct i.sourceRef from PlaybackItemJpaEntity i where i.source = :source")
+    List<String> findSourceRefs(@Param("source") ItemSource source);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from PlaybackItemJpaEntity i where i.channelId = :channel")
     int deleteChannel(@Param("channel") String channel);

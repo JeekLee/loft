@@ -178,6 +178,30 @@ class PlaybackEngineRobustnessTest {
         assertThat(f.playing(ChannelId.HALL)).isEqualTo(items[0].id());
     }
 
+    @Test
+    void aRejectedTimerStillReturnsAndPublishesTheCommittedChange() {
+        ItemView first = f.add(ALICE, PUBLIC_1, 60_000);
+        ItemView next = f.add(ALICE, PUBLIC_1, 60_000);
+        f.scheduler.rejecting = true;
+        assertThatCode(() -> f.queue.skip(ALICE, PUBLIC_1, first.id())).doesNotThrowAnyException();
+        assertThat(f.playing(PUBLIC_1)).isEqualTo(next.id());
+        assertThat(f.publisher.last(PUBLIC_1)).isEqualTo(f.state(PUBLIC_1));
+        f.scheduler.advance(Duration.ofSeconds(62));
+        assertThat(f.state(PUBLIC_1).nowPlaying()).isNull();
+    }
+
+    @Test
+    void theSweepInitializesASlotWhoseFirstTouchFailed() {
+        ItemView item = f.add(ALICE, PUBLIC_1, 60_000);
+        PlaybackFixture restarted = new PlaybackFixture(f.clock, f.channels);
+        restarted.audience.enter(ALICE.id(), PUBLIC_1);
+        restarted.channels.failLocks(true);
+        restarted.engine.occupancyChanged(PUBLIC_1, true);
+        restarted.channels.failLocks(false);
+        restarted.scheduler.advance(Duration.ofSeconds(1));
+        assertThat(restarted.publisher.last(PUBLIC_1).nowPlaying().item().id()).isEqualTo(item.id());
+    }
+
     private void enter(Actor actor, ChannelId channel) {
         f.audience.enter(actor.id(), channel);
         f.engine.occupancyChanged(channel, true);

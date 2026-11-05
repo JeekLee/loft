@@ -47,10 +47,10 @@ policy_ensure "$prod" loft-prod-app-backups \
   "loft: $LOFT_OCI_INSTANCE may create/list/read objects in $LOFT_OCI_BACKUPS_BUCKET only (infra/oci)" \
   "$(jq -cn --arg s "$stmt" '[$s]')"
 
-# M5 P3: the server's OciObjectStore. Two statements, both pinned to the uploads bucket; nothing
+# M5 P3 / R42: objects, PARs and cheap bucket metadata health. Both statements are pinned to uploads; nothing
 # here touches loft-backups-prod (above) or any other bucket.
 up_objects="Allow dynamic-group '$LOFT_OCI_IDENTITY_DOMAIN'/'$LOFT_OCI_DYNAMIC_GROUP' to manage objects in compartment $LOFT_OCI_PROD_COMPARTMENT where all {target.bucket.name='$LOFT_OCI_UPLOADS_BUCKET', any {request.permission='OBJECT_CREATE', request.permission='OBJECT_OVERWRITE', request.permission='OBJECT_READ', request.permission='OBJECT_INSPECT', request.permission='OBJECT_DELETE'}}"
-up_pars="Allow dynamic-group '$LOFT_OCI_IDENTITY_DOMAIN'/'$LOFT_OCI_DYNAMIC_GROUP' to manage buckets in compartment $LOFT_OCI_PROD_COMPARTMENT where all {target.bucket.name='$LOFT_OCI_UPLOADS_BUCKET', request.permission='PAR_MANAGE'}"
+up_pars="Allow dynamic-group '$LOFT_OCI_IDENTITY_DOMAIN'/'$LOFT_OCI_DYNAMIC_GROUP' to manage buckets in compartment $LOFT_OCI_PROD_COMPARTMENT where all {target.bucket.name='$LOFT_OCI_UPLOADS_BUCKET', any {request.permission='PAR_MANAGE', request.permission='BUCKET_INSPECT'}}"
 policy_ensure "$prod" loft-prod-app-uploads \
-  "loft: $LOFT_OCI_INSTANCE may store/read/delete objects and manage PARs in $LOFT_OCI_UPLOADS_BUCKET only (infra/oci, M5)" \
+  "loft: $LOFT_OCI_INSTANCE may store/read/delete objects, read bucket metadata and manage PARs in $LOFT_OCI_UPLOADS_BUCKET only (infra/oci, M5)" \
   "$(jq -cn --arg a "$up_objects" --arg b "$up_pars" '[$a, $b]')"

@@ -78,7 +78,13 @@ public final class Fakes {
     }
 
     public static final class Uploads implements UploadLookup {
-        private final Map<UploadId, UploadRef> uploads = new HashMap<>();
+        private final Map<UploadId, UploadRef> uploads = new java.util.concurrent.ConcurrentHashMap<>();
+        public Runnable afterLookup = () -> {};
+
+        public void remove(UploadId id) {
+            uploads.remove(id);
+        }
+
         private volatile boolean failing;
 
         public void put(UploadId id, UploadRef upload) {
@@ -95,7 +101,9 @@ public final class Fakes {
             if (failing) {
                 throw new IllegalStateException("upload lookup failed");
             }
-            return Optional.ofNullable(uploads.get(uploadId));
+            Optional<UploadRef> result = Optional.ofNullable(uploads.get(uploadId));
+            afterLookup.run();
+            return result;
         }
     }
 

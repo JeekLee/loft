@@ -10,6 +10,7 @@ dependencies {
     // ID3v2 tags (title, artist, cover).
     implementation(libs.jaudiotagger)
     // OCI Object Storage (loft.storage.kind=oci, production): objects and read PARs, instance principal.
+    implementation(libs.spring.boot.starter.actuator)
     implementation(libs.oci.sdk.objectstorage)
     runtimeOnly(libs.oci.sdk.httpclient.jersey3)
 

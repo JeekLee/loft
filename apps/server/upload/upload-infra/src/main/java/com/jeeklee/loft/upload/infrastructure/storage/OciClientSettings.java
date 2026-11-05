@@ -11,7 +11,8 @@ import java.time.Duration;
  * Timeouts and retries of the OCI clients (review P3 I1, Ruling R34). The SDK default (8 attempts, up to 600 s, 60 s
  * read timeout) would keep an upload or a media URL request open past Cloudflare's ~100 s origin timeout during an OCI
  * outage: the browser would get a 524 instead of {@code UPL-008}, retry, and a late success could double the upload.
- * These budgets end every call in about 10 s (API calls) or 35 s (a put).
+ * These HTTP budgets end every call in about 10 s (API calls) or 35 s (a put). IMDS and federation have their own
+ * 5 s ceilings and 500 ms/1 s HTTP timeouts in {@link BoundedInstancePrincipalBuilder}.
  */
 final class OciClientSettings {
 

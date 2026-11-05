@@ -1,7 +1,7 @@
 # ADR-0015: 재생 타임라인은 playback BC 가 메모리에서 소유한다
 
 - Status: Accepted (2026-11-05, M5). 설계 §14.4 "월드 하나 = 액터 하나: 큐 변경·타이머도 월드 액터 안" 의 예외다. 실시간 상태가 서버 메모리 권위라는 ADR-0002 는 그대로다(인스턴스 하나).
-- 근거: 설계 §4.3, §5, §14.4. 계획 `docs/superpowers/plans/2026-11-05-m5-playback.md`("모델 결정", P4, P6), 오케스트레이터 판정 R2, R3, R5, R6, R9, R16, R19, R23, R24, R37(`.superpowers/sdd/2026-11-05-m5-playback/progress.md`). 액터 쪽 규칙은 ADR-0010, 작업실 = 방은 ADR-0013.
+- 근거: 설계 §4.3, §5, §14.4. 계획 `docs/superpowers/plans/2026-11-05-m5-playback.md`("모델 결정", P4, P6), 오케스트레이터 판정 R2, R3, R5, R6, R9, R16, R19, R23, R24, R37, R39–R42(`.superpowers/sdd/2026-11-05-m5-playback/progress.md`). 액터 쪽 규칙은 ADR-0010, 작업실 = 방은 ADR-0013.
 
 ## Context
 
@@ -17,13 +17,17 @@
    - 큐(작업실)는 끝난 곡을 그때 지운다. 플레이리스트(홀)는 지우지 않고 커서가 돈다.
    - 채널이 비면 지금 곡은 끝난 것으로 치고 `IDLE`, 다시 차면 다음 곡을 처음부터(R5, §5.1 "다음 곡부터").
 2. **world 는 청중만 알려 준다**(판정 R2, M5 P6). world-app 의 읽기 포트 `AudienceDirectory` 는 월드 액터가 게시하는 **불변 사본**이다(작업실 방 = `studio:<id>`, 1층 방 밖 = `hall`, 유예 중인 사람 포함 멤버, 살아 있는 연결, 홀 층 id `hallFloor()`). 액터는 **그 명령의 응답을 송신 큐에 넣기 전에** 사본을 바꾼다(입장 직후의 변경을 놓치지 않게, R3). 방·홀이 비거나 차는 것은 `OccupancyFeed` 가 액터가 아닌 `world-occupancy` 스레드에서 알리고, `playback-infra` 의 `OccupancyRelay` 가 `PlaybackEngine.occupancyChanged` 로 넘긴다. playback 코드는 액터 스레드에서 돌지 않는다.
-3. **알림만 믿지 않는다**(판정 R24 I1, R37). 엔진은 1초마다 (1) "끝났는데 재생 중" 인 채널을 넘기고 (2) 아는 채널마다 타임라인의 점유와 `ChannelAudience.isOccupied`(사본)를 비교해 다르면 청중 쪽을 적용한다. 실패한 변경은 30초까지 지수 백오프로 다시 맞춘다. 낡은 점유로 곡 끝이 오면 넘기지 않고 비운다. 설계 §14.4 "주기 점검" 의 playback 판이다.
+3. **알림만 믿지 않는다**(판정 R24 I1, R37). 엔진은 1초마다 (1) "끝났는데 재생 중" 인 채널을 넘기고 (2) 아는 채널마다 타임라인의 점유와 `ChannelAudience.isOccupied`(사본)를 비교해 다르거나 초기화가 실패한 슬롯이면 청중 쪽을 적용한다. 실패한 변경은 30초까지 지수 백오프로 다시 맞춘다. 낡은 점유로 곡 끝이 오면 넘기지 않고 비운다. 설계 §14.4 "주기 점검" 의 playback 판이다.
 4. **상태 전달 = 전체 상태, 버전, `seq = 0`**(판정 R3). `PlaybackState`(ServerMessage 90: 채널, `version`, 지금 곡, 다음 곡들, 설정 `D`)를 바뀔 때마다 그 채널의 청중 연결 모두에 직접 보낸다(`api.realtime.PlaybackPushes`, 채널 잠금 아래라 월드 송신 큐에 넣기만 하고 던지지 않는다). `version` = 부팅 ms × 1000 + 채널 카운터라 재시작 뒤에도 앞선 값보다 크다. 클라이언트는 들고 있는 상태보다 작은 버전을 버리고, 같은 버전은 들고 있을 때만 중복으로 본다(R23).
    - **기준점 뒤 한 번**: `StudioEntered`, 1층 `Snapshot`/`FloorChanged`, 1층으로 나오는 `StudioExited`(그리고 재동기 스냅샷)를 송신 큐에 넣은 직후 `WorldOutbound.Listener.baseline` 이 불리고, `api.realtime.PlaybackRequests` 가 `playback-push` 스레드에서 그 채널의 `stateOf` 를 같은 소켓 큐에 넣는다. 와이어에서 상태는 늘 기준점 뒤에 온다.
    - **`RequestPlayback`**(ClientMessage 90): 지금 채널의 상태로 답한다. 답할 수 없으면(기능 꺼짐, 채널 없음, 닫힌 채널, 읽기 실패) **빈 상태**(`channel_id ""`, 버전 0)로 답하고 `COM-400` 을 쓰지 않는다(R19).
    - 사본으로 대상을 고르므로, 들어가는 순간 경계에서는 같은 상태가 기준점 앞(범위 밖이라 클라이언트가 버림)과 뒤 양쪽에 올 수 있다. 뒤의 것이 같은 버전 이상이라 빠지는 사람이 없다. 부하 스모크는 자리 잡는 동안의 이 경계 상태를 따로 세고(`setupOutOfScope`), 아무도 움직이지 않는 동안의 범위 밖은 0 이어야 한다.
 5. **큐 변경은 HTTP, 상태는 WebSocket**(R4). 미디어 URL 은 방송에 넣지 않고 청중 확인 뒤 `GET /api/playback/items/{id}/media` 로만 준다(R9).
-6. **기능 플래그**(R16): `loft.features.playback` 이 꺼져 있으면 `OccupancyRelay` 가 구독하지 않으므로 채널 행도 타임라인도 생기지 않고, 푸시가 없고, `RequestPlayback` 은 빈 상태다.
+6. **자연 종료의 청취 꼬리**(R39): 서버는 `T + duration` 에 곡을 완료하는 계약을 유지한다. 클라이언트는 자연 종료(다음 곡 또는 IDLE) 시 나가는 mp3/YouTube 플레이어와 컨테이너를 `oldT + oldDuration + oldD` 까지 살려 마지막 D ms 를 들려준다. 명시적 skip/delete, 퇴장과 채널 변경은 즉시 멈춘다. 다음 곡의 시작 리드와 D 보정은 유지한다.
+7. **업로드 생명주기 잠금**(R40): 단일 서버의 업로드별 메모리 잠금을 추가(조회부터 채널 커밋까지)와 `UploadDeleted` 정리(참조 채널 조회부터 모든 제거까지)가 공유한다. 잠금 순서는 업로드 → 채널이다. 동시에 닫힌 채널은 나머지 정리를 막지 않는다. 복구 점검은 DB 에 남은 모든 업로드 참조를 대조해 업로드가 없으면 제거한다(미접근 채널·누락/실패 이벤트 포함). 조회 실패를 부재로 취급하지 않는다.
+8. **오디오 시계 하나**(R41): 실제 LiveKit `Room` 의 `webAudioMix.audioContext` 에 앱의 공유 48kHz 컨텍스트를 넘긴다. 음성·mp3 가 같은 컨텍스트를 쓰며 Room disconnect 가 주입받은 컨텍스트를 닫지 않는 것을 실제 SDK 경계에서 검증한다. 음성 출력의 마스터 게인 연결은 TD-028 이다.
+9. **로그인 없는 배포 증명**(R42): 별도 actuator `storage` 그룹은 local 일 때 UP, OCI 일 때 실제 인스턴스 주체로 저렴한 bucket HEAD 를 수행한다. 외부 응답은 상태만 보이고 liveness/compose 헬스체크에는 넣지 않는다. 배포는 SSH 로 서버의 비공개 주소를 포워드해 이 그룹을 확인하고, 서버 컨테이너의 환경에서 키를 읽어 고정 공개 영상의 YouTube Data API 길이를 확인한다(키/URL/오류 본문은 출력하지 않음). 실제 임베드·두 계정 청취 동기화·서랍은 사용자 확인(KI-036)이다.
+10. **기능 플래그**(R16, 최종 수정에서 기본 on): `loft.features.playback` 이 꺼져 있으면 `OccupancyRelay` 가 구독하지 않으므로 채널 행도 타임라인도 생기지 않고, 푸시가 없고, `RequestPlayback` 은 빈 상태다.
 
 ## 고려한 대안
 

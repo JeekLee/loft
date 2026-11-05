@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -88,6 +89,89 @@ public class PlaybackEngine {
     private final AtomicLong versions;
     private final ConcurrentHashMap<ChannelId, Slot> slots = new ConcurrentHashMap<>();
     private final Set<ChannelId> closed = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<UploadId, UploadLock> uploadLocks = new ConcurrentHashMap<>();
+
+    /** R40: always acquire upload before channel; retain a lock until its last waiter leaves. */
+    <T> T uploadLocked(UploadId upload, Supplier<T> operation) {
+        UploadLock lock = uploadLocks.compute(upload, (id, current) -> {
+            UploadLock next = current == null ? new UploadLock() : current;
+            next.users++;
+            return next;
+        });
+        Objects.requireNonNull(lock).lock.lock();
+        try {
+            return operation.get();
+        } finally {
+            lock.lock.unlock();
+            uploadLocks.compute(upload, (id, current) -> --lock.users == 0 ? null : lock);
+        }
+    }
+
+    private static final class UploadLock {
+        final ReentrantLock lock = new ReentrantLock();
+        int users;
+    }
+
+    /** Deletion is synchronous through every channel commit before the listener (and DELETE) returns. */
+    void removeUpload(UploadId upload) {
+        uploadLocked(upload, () -> {
+            removeUploadLocked(upload);
+            return true;
+        });
+    }
+
+    private void removeUploadLocked(UploadId upload) {
+        RuntimeException failure = null;
+        for (ChannelId channel : channelsWithUpload(upload)) {
+            try {
+                change(channel, (stored, timeline, now) -> {
+                    PlaybackChannel next = stored.removeUpload(upload);
+                    var playing = timeline.playingId();
+                    boolean removedPlaying = playing != null
+                            && stored.itemsOfUpload(upload).stream()
+                                    .anyMatch(item -> item.id().equals(playing));
+                    return Change.of(
+                            next,
+                            removedPlaying
+                                    ? timeline.onItemRemoved(
+                                            Objects.requireNonNull(playing), now, next.items(), next.delay())
+                                    : timeline.unchanged());
+                });
+            } catch (RuntimeException e) {
+                if (!closed.contains(channel)) {
+                    if (failure == null) {
+                        failure = e;
+                    } else {
+                        failure.addSuppressed(e);
+                    }
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    /** Query persisted references too: a missed event may predate this process and all its slots. */
+    private void reconcileUploads() {
+        try {
+            List<UploadId> referenced = Objects.requireNonNull(reads.execute(status -> channels.referencedUploads()));
+            for (UploadId upload : referenced) {
+                try {
+                    uploadLocked(upload, () -> {
+                        if (uploads.find(upload).isEmpty()) {
+                            removeUploadLocked(upload);
+                        }
+                        return true;
+                    });
+                } catch (RuntimeException e) {
+                    LOG.log(System.Logger.Level.WARNING, "Could not reconcile playback upload " + upload, e);
+                }
+            }
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING, "Could not read playback upload references", e);
+        }
+    }
 
     @Autowired
     public PlaybackEngine(
@@ -254,6 +338,7 @@ public class PlaybackEngine {
      * every {@link #SWEEP_PERIOD}; a no-op when the timers did their job.
      */
     public void sweep() {
+        reconcileUploads();
         long now = clock.millis();
         for (Map.Entry<ChannelId, Slot> entry : slots.entrySet()) {
             ChannelId channel = entry.getKey();
@@ -264,10 +349,9 @@ public class PlaybackEngine {
                 continue;
             }
             Boolean occupied = slot.occupied;
-            if (occupied != null
-                    && !slot.closed
+            if (!slot.closed
                     && slot.occupancyRetryAtMs <= now
-                    && occupied != audience.isOccupied(channel)) {
+                    && (occupied == null || occupied != audience.isOccupied(channel))) {
                 reconcileOccupancy(channel);
             }
         }
@@ -316,7 +400,7 @@ public class PlaybackEngine {
         return Math.min(MAX_RETRY_BACKOFF.toMillis(), SWEEP_PERIOD.toMillis() << Math.min(failures - 1, 20));
     }
 
-    /** Every channel with an item playing {@code upload}, for {@code QueueService.removeUpload}. */
+    /** Every persisted channel referencing {@code upload}; called only while holding that upload lock. */
     List<ChannelId> channelsWithUpload(UploadId upload) {
         return Objects.requireNonNull(reads.execute(status -> channels.channelsWithUpload(upload)));
     }
@@ -378,10 +462,15 @@ public class PlaybackEngine {
 
     /** After every change: exactly one timer, at the playing item's end (none when idle). */
     private void rearm(ChannelId channel, Slot slot) {
-        slot.cancelTimer();
-        NowPlaying now = slot.playing;
-        if (now != null) {
-            slot.timer = scheduler.schedule(Instant.ofEpochMilli(now.endsAtMs()), () -> due(channel));
+        try {
+            slot.cancelTimer();
+            NowPlaying now = slot.playing;
+            if (now != null) {
+                slot.timer = scheduler.schedule(Instant.ofEpochMilli(now.endsAtMs()), () -> due(channel));
+            }
+        } catch (RuntimeException e) {
+            // The change is committed. Install/publish it; the recovery sweep also checks due channels.
+            LOG.log(System.Logger.Level.WARNING, "Could not arm playback timer of " + channel, e);
         }
     }
 

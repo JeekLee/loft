@@ -33,6 +33,9 @@ public interface PlaybackChannelRepository {
     /** The channels that have an item playing upload {@code uploadId}. */
     List<ChannelId> channelsWithUpload(UploadId uploadId);
 
+    /** Distinct uploads referenced by any persisted channel, including untouched channels after restart. */
+    List<UploadId> referencedUploads();
+
     /** The stored item {@code item} in whichever channel holds it (a plain read, no lock): M5 P5's media lookup. */
     Optional<QueueItem> findItem(ItemId item);
 }

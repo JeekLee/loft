@@ -100,6 +100,13 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
     }
 
     @Override
+    public List<UploadId> referencedUploads() {
+        return items.findSourceRefs(ItemSource.UPLOAD).stream()
+                .map(UploadId::new)
+                .toList();
+    }
+
+    @Override
     public Optional<QueueItem> findItem(ItemId item) {
         return items.findById(item.uuid()).map(PlaybackItemEntityMapper::toDomain);
     }

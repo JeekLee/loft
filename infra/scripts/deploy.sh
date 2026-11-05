@@ -56,6 +56,8 @@ root="$(git rev-parse --show-toplevel)" || die "not inside a git repository"
 cd "$root"
 # shellcheck source=SCRIPTDIR/lib/server-flags.sh
 . infra/scripts/lib/server-flags.sh
+# shellcheck source=SCRIPTDIR/lib/playback-smoke.sh
+. infra/scripts/lib/playback-smoke.sh
 
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15)
 # Remote commands are built here on purpose (paths and the tag are expanded locally).
@@ -167,22 +169,35 @@ wait_stack_healthy() {
 
 # Prints the running server's feature flags (compose always passes them; application.yml binds the same names). The
 # smoke cannot see them without a session (the security chain answers before routing). Reading them is cosmetic: a
-# failure is only a warning (re-review N1). Studios or voice resolving off fails the deploy (M4 shipped studios, M3
-# voice, and the web image has both on; the env file was already checked before shipping, so this only catches a VM
+# failure is only a warning (re-review N1). Studios, voice or playback resolving off fails the deploy
+# (the shipped web image has all three on; the env file was already checked before shipping, so this only catches a VM
 # that differs). Tested: infra/scripts/test/server-flags.test.sh.
 server_flags() {
   local id status=0
   id="$(remote "$compose ${profiles[*]} ps -q server" 2>/dev/null)" || id=""
   server_flags_report "$host" "$id" || status=$?
-  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_STUDIOS and LOFT_FEATURES_VOICE must be true or unset (check $remote_dir/.env.prod)"
+  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_STUDIOS, LOFT_FEATURES_VOICE and LOFT_FEATURES_PLAYBACK must be true or unset (check $remote_dir/.env.prod)"
 }
 
 # smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
 # when the tunnel is armed.
 smoke() {
-  local tag="$1" what="$2" port ws_origin
+  local tag="$1" what="$2" port ws_origin storage_port server_id server_ip playback_value
+  # Nginx exposes only /actuator/health. Forward the private container IP separately for the storage group,
+  # keeping health group routes off the public reverse proxy and out of the compose liveness check.
+  server_id="$(remote "$compose ${profiles[*]} ps -q server")" || die "cannot find server for storage smoke"
+  [[ "$server_id" =~ ^[0-9a-f]+$ ]] || die "invalid server id for storage smoke"
+  playback_value="$(read_server_env "$host" "$server_id" | sed -n 's/^LOFT_FEATURES_PLAYBACK=//p' | tail -n 1)" \
+    || die "cannot read playback flag for storage smoke"
+  case "$(flag_state "$playback_value")" in
+    on | unset | off) ;;
+    *) die "invalid playback flag for storage smoke" ;;
+  esac
+  server_ip="$(remote "docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $server_id")" || die "cannot find server IP for storage smoke"
+  [[ "$server_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid server IP for storage smoke"
+  storage_port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
   port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-  ssh "${ssh_opts[@]}" -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$port:127.0.0.1:8088" "$host" &
+  ssh "${ssh_opts[@]}" -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$port:127.0.0.1:8088" -L "127.0.0.1:$storage_port:$server_ip:8080" "$host" &
   forward_pid=$!
   for _ in $(seq 1 30); do
     curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/" && break
@@ -192,6 +207,10 @@ smoke() {
   ws_origin="$(remote "sed -n 's/^LOFT_WS_ALLOWED_ORIGINS=//p' $remote_dir/.env.prod" | tail -n 1 | cut -d, -f1)"
   bash infra/scripts/smoke.sh "http://127.0.0.1:$port" "${ws_origin:-https://loft.jeeklee.com}" \
     || die "smoke test failed ($what is running on $host; check it or roll back)"
+  if [ "$(flag_state "$playback_value")" != off ]; then
+    storage_smoke "http://127.0.0.1:$storage_port" || die "storage smoke failed ($what is running on $host)"
+  fi
+  youtube_key_smoke "$compose ${profiles[*]}" || die "YouTube key smoke failed ($what is running on $host)"
   kill "$forward_pid" 2>/dev/null || true
   forward_pid=""
   # The smoke cannot open /ws without a session; prove the deployed web image (the same image, built here) still
@@ -327,21 +346,16 @@ done
 for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (LiveKit key pair; the server needs it once voice is on)"
 done
-# M4 studios and M3 voice: on by default (compose.prod.yml) and in the web image (apps/web/Dockerfile ARG/ENV,
+# M4 studios, M3 voice and M5 playback: on by default (compose.prod.yml) and in the web image (apps/web/Dockerfile ARG/ENV,
 # build-time). A false here would ship a server with the feature off behind a web build that shows it (voice: a mic
 # button whose token request 404s), so it is refused before anything is built or shipped. Anything but true/false
 # (any case, optionally quoted, as compose strips quotes) is refused too: Spring turns a flag on only for `true`.
-for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE; do
+for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK; do
   [ "$(env_flag_state "$(env_value "$key")")" = on ] \
     || die "$key in $env_file must be true or unset (the web image has it on at build time; turning it off needs a code change: apps/web/Dockerfile and compose.prod.yml)"
 done
 # M5 playback and uploads (Ruling R16): same rule as voice. Uploads must go to the OCI bucket in production: `local`
 # would keep them in the server container's tmp dir (lost on every deploy), so only `oci` or unset (compose default oci).
-playback_flag="$(env_value LOFT_FEATURES_PLAYBACK | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" | tr '[:upper:]' '[:lower:]')"
-case "$playback_flag" in
-  "" | true | false) ;;
-  *) die "LOFT_FEATURES_PLAYBACK in $env_file must be true or false (case-insensitive, optionally quoted), or unset for the compose default" ;;
-esac
 storage_kind="$(env_value LOFT_STORAGE_KIND | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/")"
 case "$storage_kind" in
   "" | oci) ;;

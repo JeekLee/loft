@@ -60,9 +60,9 @@ services:
       # (compose interpolates everything); the server checks them only when the flag is on.
       LOFT_VOICE_LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LOFT_VOICE_LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
-      # M5 playback and uploads (Ruling R16): off until M5's final fix wave flips this default to true (the web build
+      # M5 playback and uploads (Ruling R16): shipped on (the web build
       # has its own VITE_FEATURE_PLAYBACK). Off = no playback/upload endpoints (404), no playback pushes.
-      LOFT_FEATURES_PLAYBACK: ${LOFT_FEATURES_PLAYBACK:-false}
+      LOFT_FEATURES_PLAYBACK: ${LOFT_FEATURES_PLAYBACK:-true}
       # Uploads live in the private OCI bucket (M5 P3). The server authenticates as the VM's instance principal (policy
       # loft-prod-app-uploads, infra/oci/identity.sh), so there are no keys; none of these values are secret. The OCI
       # client is built on first use, so this file still starts on a host without an instance principal (pre-merge
@@ -76,8 +76,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # OCI readiness is checked separately by deploy.sh through the storage group (R42).
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health | grep -q UP"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/liveness | grep -q UP"]
       interval: 10s
       timeout: 5s
       retries: 6
