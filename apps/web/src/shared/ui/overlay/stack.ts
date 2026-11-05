@@ -3,6 +3,9 @@ import { getTabbables } from "./tabbable";
 
 type Overlay = {
   container: HTMLElement;
+  /** Inline sheets keep their media DOM mounted when modal ownership ends. */
+  preserveContainer?: boolean;
+  dismissOnBack?: boolean;
   panel: HTMLElement;
   baseLayer: number;
   onClose: () => void;
@@ -79,12 +82,32 @@ export function pushOverlay(overlay: Overlay): () => void {
     observer = new MutationObserver(sync);
     observer.observe(document.body, { childList: true });
   }
+  let disposed = false;
+  let ownsHistory = false;
+  const historyKey = crypto.randomUUID();
+  const onBack = () => {
+    if (!ownsHistory || top() !== entry || window.history.state?.loftOverlay === historyKey) return;
+    ownsHistory = false;
+    entry.onClose();
+  };
+  if (overlay.dismissOnBack) {
+    // StrictMode replays setup/cleanup; only the surviving registration gets an entry.
+    queueMicrotask(() => {
+      if (disposed) return;
+      window.history.pushState({ ...window.history.state, loftOverlay: historyKey }, "");
+      ownsHistory = true;
+      window.addEventListener("popstate", onBack);
+    });
+  }
   stack.push(entry);
   sync();
   const initial = entry.initialFocus();
   if (initial && !initial.matches(":disabled") && !initial.closest("[hidden],[inert]")) initial.focus();
   else entry.panel.focus();
   return () => {
+    disposed = true;
+    window.removeEventListener("popstate", onBack);
+    if (ownsHistory && window.history.state?.loftOverlay === historyKey) window.history.back();
     const index = stack.indexOf(entry);
     if (index < 0) return;
     const wasTop = top() === entry;
@@ -101,7 +124,7 @@ export function pushOverlay(overlay: Overlay): () => void {
       originalInert.get(entry.container) ?? false,
     );
     originalInert.delete(entry.container);
-    entry.container.remove();
+    if (!entry.preserveContainer) entry.container.remove();
     sync();
     if (!stack.length) {
       document.removeEventListener("keydown", onKeyDown);

@@ -1,10 +1,11 @@
-import { type CSSProperties, type KeyboardEvent, useEffect, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { EmoteBar } from "@/features/emote-bar";
 import { BubbleInput } from "@/features/bubble-input";
 import { openInventory } from "@/features/game-shell";
 import { MicButton } from "@/features/mic-toggle";
 import { TalkbackButton } from "@/features/talkback";
 import { features } from "@/shared/config/features";
+import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
 import { BagIcon } from "@/shared/ui/icons";
 import { tokens } from "@/shared/ui/tokens";
@@ -22,11 +23,15 @@ function navigate(event: KeyboardEvent<HTMLDivElement>) {
 }
 export function QuickBar() {
   const { t } = useTranslation();
+  const phone = usePhoneLayout() !== "desktop";
+  const [typing, setTyping] = useState(false);
+  const [emotesOpen, setEmotesOpen] = useState(false);
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = row.current;
     if (!element) return;
     const update = () => {
+      if (!element.parentElement?.querySelector("input")) setTyping(false);
       const buttons = [...element.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
       const active = buttons.find(button => button === document.activeElement) ?? buttons.find(button => button.tabIndex === 0) ?? buttons[0];
       buttons.forEach(button => { button.tabIndex = button === active ? 0 : -1; });
@@ -34,17 +39,26 @@ export function QuickBar() {
     };
     update();
     const observer = new MutationObserver(update);
-    observer.observe(element, { childList: true, subtree: true });
+    observer.observe(element.parentElement ?? element, { childList: true, subtree: true });
     element.addEventListener("focusin", update);
     return () => { observer.disconnect(); element.removeEventListener("focusin", update); };
   }, []);
-  return <div className="quick-bar flex max-w-full flex-col items-center gap-2" style={{ "--quick-target": tokens.target.windowControl } as CSSProperties}>
-    <div ref={row} role="toolbar" aria-label={t("shell.quickBar")} onKeyDown={navigate} className="quick-bar-row relative flex max-w-full items-start gap-2 border border-border bg-surface p-2" style={{ boxShadow: tokens.shadow.floating }}>
+  return <div data-phone-quick={phone || undefined} data-typing={phone && typing || undefined} onFocusCapture={event => { setTyping(event.target instanceof HTMLInputElement); }} onBlurCapture={event => { if (!(event.relatedTarget instanceof HTMLInputElement)) setTyping(false); }} className="quick-bar flex max-w-full flex-col items-center gap-2" style={{ "--quick-target": phone ? tokens.layout.phone.target : tokens.target.windowControl, "--quick-phone-button": tokens.layout.phone.quickButton } as CSSProperties}>
+    <div ref={row} hidden={phone && typing} role="toolbar" aria-label={t("shell.quickBar")} onKeyDown={navigate} className="quick-bar-row relative flex max-w-full items-start gap-2 border border-border bg-surface p-2" style={{ boxShadow: tokens.shadow.floating }}>
       {features.voice ? <MicButton /> : null}
-      <EmoteBar />
-      <button type="button" aria-label={t("inventory.title")} aria-keyshortcuts="I" onClick={() => openInventory()} className="flex min-h-12 shrink-0 items-center justify-center border border-border bg-surface-raised px-3 text-text hover:border-primary"><BagIcon /></button>
+      {phone ? <div className="phone-emote-control">
+        <button type="button" aria-label={t("shell.emoteOpen")} aria-expanded={emotesOpen} onClick={() => setEmotesOpen(value => !value)} className="flex min-h-12 items-center justify-center rounded-full border border-border bg-surface-raised px-3 text-text"><span aria-hidden="true">☺</span><span>{t("shell.emoteOpen")}</span></button>
+        {emotesOpen ? <div className="phone-emote-picker"><EmoteBar /></div> : null}
+      </div> : <EmoteBar />}
+      {!phone ? <>
+      <button type="button" aria-label={t("inventory.title")} aria-keyshortcuts="I" onClick={() => openInventory()} className="flex min-h-12 shrink-0 items-center justify-center border border-border bg-surface-raised px-3 text-text hover:border-primary"><BagIcon />{phone ? <span>{t("shell.bag")}</span> : null}</button>
       {features.voice && features.perform ? <TalkbackButton compact /> : null}
+      </> : null}
     </div>
     <BubbleInput />
+    {phone ? <div className="phone-quick-tail" hidden={typing}>
+      <button type="button" aria-label={t("inventory.title")} aria-keyshortcuts="I" onClick={() => openInventory()} className="flex min-h-12 shrink-0 items-center justify-center border border-border bg-surface-raised px-3 text-text hover:border-primary"><BagIcon />{phone ? <span>{t("shell.bag")}</span> : null}</button>
+      {features.voice && features.perform ? <TalkbackButton compact /> : null}
+    </div> : null}
   </div>;
 }

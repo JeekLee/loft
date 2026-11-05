@@ -1,0 +1,65 @@
+[data-phone-chrome] { display: none; }
+.game-shell[data-phone] {
+  --safe-top: max(var(--phone-top), env(safe-area-inset-top));
+  --safe-bottom: max(var(--phone-bottom), env(safe-area-inset-bottom));
+  --safe-left: max(var(--phone-gutter), env(safe-area-inset-left));
+  --safe-right: max(var(--phone-gutter), env(safe-area-inset-right));
+}
+.game-shell[data-phone] [data-shell-hud] { pointer-events: auto; top: var(--safe-top); left: var(--safe-left); padding: var(--phone-gap) var(--phone-pad); gap: var(--phone-pad); max-width: calc(100% - var(--safe-left) - var(--safe-right) - var(--shell-target) - var(--phone-gap)) !important; }
+.game-shell[data-phone] [data-shell-location] { white-space: nowrap; padding-left: var(--phone-pad); gap: var(--phone-gap); }
+.game-shell[data-phone] [data-shell-hud-host] > a { top: var(--safe-top); right: var(--safe-right); }
+.game-shell[data-phone] [data-shell-controls] { bottom: calc(var(--safe-bottom) + var(--phone-keyboard, 0px)); padding-inline: var(--safe-left); }
+.game-shell[data-phone] [data-shell-summary] { display: none; }
+.game-shell[data-phone="landscape"][data-sheet-state="peek"] [data-shell-summary] { display: flex; top: calc(var(--safe-top) + var(--shell-target) + var(--phone-pad)) !important; right: var(--safe-right); width: auto !important; }
+.game-shell[data-phone] [data-shell-panel] { border-top-color: var(--shell-primary); overscroll-behavior: contain; }
+.game-shell[data-phone] [data-phone-chrome] { display: block; flex: none; min-height: 0; }
+.game-shell[data-phone] [data-sheet-handle] { width: var(--phone-peek); max-width: 12%; height: var(--shell-line); background: var(--phone-muted); margin: var(--phone-gap) auto; }
+.game-shell[data-phone] [data-sheet-heading] { display: flex; gap: var(--phone-gap); padding: 0 var(--phone-pad) var(--phone-gap); }
+.game-shell[data-phone] [data-sheet-heading] > button { display: flex; align-items: center; justify-content: space-between; gap: var(--phone-gap); text-align: left; padding: var(--phone-gap); min-height: var(--shell-target); min-width: var(--shell-target); color: var(--shell-primary); }
+.game-shell[data-phone] [data-sheet-heading] > button:first-child { flex: 1; min-width: 0; }
+.game-shell[data-phone] [data-sheet-content] { flex: 1; min-height: 0; overflow: auto; scroll-padding: var(--phone-pad); }
+.game-shell[data-phone][data-sheet-state="peek"] [data-sheet-content] { visibility: hidden; pointer-events: none; }
+.game-shell[data-phone="portrait"] [data-shell-panel] { left: var(--safe-left); right: var(--safe-right); width: auto; bottom: calc(var(--safe-bottom) + var(--phone-peek)) !important; top: auto !important; height: var(--phone-peek); overflow: hidden; }
+.game-shell[data-phone="portrait"][data-sheet-state="half"] [data-shell-panel] { height: max(var(--phone-peek), min(var(--phone-half), calc(100% - var(--phone-map-top, var(--phone-full-top)) - var(--phone-min-map) - var(--safe-bottom) - var(--phone-peek) - var(--phone-gutter)))); }
+.game-shell[data-phone="portrait"][data-sheet-state="full"] [data-shell-panel] { top: var(--phone-full-top) !important; height: auto; }
+.game-shell[data-phone="landscape"] { --safe-top: max(var(--phone-landscape-top), env(safe-area-inset-top)); --safe-bottom: max(var(--phone-landscape-bottom), env(safe-area-inset-bottom)); --safe-left: max(var(--phone-landscape-gutter), env(safe-area-inset-left)); --safe-right: max(var(--phone-landscape-gutter), env(safe-area-inset-right)); }
+.game-shell[data-phone="landscape"] [data-shell-panel] { right: var(--safe-right); top: var(--safe-top) !important; bottom: var(--safe-bottom) !important; width: min(var(--phone-drawer), calc(100% - var(--safe-left) - var(--safe-right))); }
+.game-shell[data-phone="landscape"] [data-sheet-handle] { display: none; }
+.game-shell[data-phone="landscape"]:not([data-sheet-state="peek"]) [data-shell-hud-host] > a { right: calc(var(--safe-right) + var(--phone-drawer) + var(--phone-pad)); }
+.game-shell[data-phone] :is(button, a[href], input) { touch-action: manipulation; }
+.game-shell[data-phone] [data-shell-panel] :focus-visible { scroll-margin: var(--phone-pad); }
+@media (prefers-reduced-motion: reduce) { .game-shell[data-phone] *, .game-window * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+.game-shell[data-phone] [hidden] { display: none !important; }
+.quick-bar[data-phone-quick] { position: relative; flex-direction: row; gap: var(--phone-gap); border: var(--shell-line) solid var(--phone-border); border-radius: var(--phone-peek); padding: var(--phone-gap); background: var(--phone-bg); }
+.quick-bar[data-phone-quick] .quick-bar-row { display: contents; }
+.quick-bar[data-phone-quick] .quick-bar-row[hidden] { display: none; }
+.quick-bar[data-phone-quick] .quick-bar-row > :first-child { order: 1; }
+.quick-bar[data-phone-quick] .phone-emote-control { order: 2; }
+.quick-bar[data-phone-quick] > :nth-child(2) { order: 3; }
+.quick-bar[data-phone-quick] .phone-quick-tail { display: contents; }
+.quick-bar[data-phone-quick] .phone-quick-tail > button { order: 4; }
+.quick-bar[data-phone-quick] .phone-quick-tail > button:last-child:not([aria-keyshortcuts="I"]) { order: 5; }
+.quick-bar[data-phone-quick] .quick-bar-row > button { order: 4; }
+.quick-bar[data-phone-quick] .quick-bar-row > button:last-child:not([aria-keyshortcuts="I"]) { order: 5; }
+.quick-bar[data-phone-quick] button { width: var(--quick-phone-button); min-width: var(--quick-target); min-height: var(--quick-phone-button); padding-inline: var(--phone-gap); }
+.quick-bar[data-phone-quick] button[aria-keyshortcuts]::after { content: none; }
+.quick-bar[data-phone-quick] .phone-emote-picker { position: absolute; bottom: calc(100% + var(--phone-gap)); left: 0; max-width: 100%; padding: var(--phone-gap); border: var(--shell-line) solid var(--phone-border); background: var(--phone-bg); }
+.quick-bar[data-phone-quick] .phone-emote-picker [role="toolbar"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--phone-gap); }
+.quick-bar[data-phone-quick] > button { flex-direction: column; gap: 0; font-size: var(--phone-gutter); line-height: var(--phone-pad); }
+.quick-bar[data-phone-quick] > button > span:first-child { font-size: var(--phone-pad); }
+.quick-bar[data-phone-quick][data-typing] { width: 100%; border-radius: var(--phone-pad); }
+.quick-bar[data-phone-quick] input { font-size: var(--phone-pad); }
+
+.quick-bar[data-phone-quick] :is(.quick-bar-row, .phone-quick-tail) button { flex-direction: column; gap: 0; font-size: var(--phone-gutter); line-height: var(--phone-pad); }
+.quick-bar[data-phone-quick] .quick-bar-row button .sr-only { position: static; width: auto; height: auto; padding: 0; margin: 0; overflow: visible; clip: auto; white-space: nowrap; }
+
+.game-shell[data-phone] [data-shell-hud] [data-display-name] > :last-child { font-family: var(--phone-sans); font-size: var(--phone-small); color: var(--phone-muted); }
+.game-shell[data-phone] [data-shell-hud] [role="status"] { font-size: var(--phone-xs); }
+.game-shell[data-phone="landscape"] [data-shell-hud] > div { flex-direction: row; align-items: center; }
+
+/* The speech form is taller than the collapsed quick row; keep its focus clear. */
+.game-shell[data-phone="portrait"]:has(.quick-bar[data-typing]) [data-shell-panel] { bottom: calc(var(--safe-bottom) + var(--phone-sheet-bottom) + var(--phone-keyboard, 0px)) !important; }
+
+.game-shell[data-phone]:not([data-sheet-state="peek"]) [data-sheet-heading] > button:first-child { font-family: var(--phone-heading-font); font-size: var(--phone-heading-size); color: var(--phone-text); }
+.game-shell[data-phone="landscape"]:not([data-sheet-state="peek"]) [data-sheet-heading] > button:first-child { font-family: var(--phone-sans); font-size: var(--phone-small); }

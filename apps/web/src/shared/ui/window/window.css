@@ -151,3 +151,22 @@
   outline-offset: var(--gw-offset);
 }
 /* No entry or looping animation: reduced-motion users get the same stable frame. */
+
+.game-window-host[data-phone-window] { --gw-target: var(--gw-phone-target); }
+[data-phone-window] .game-window-position { padding: 0; filter: none; }
+[data-phone-window] .game-window { width: 100%; height: 100%; clip-path: none; padding-top: max(var(--gw-phone-top), env(safe-area-inset-top)); padding-bottom: max(var(--gw-phone-bottom), env(safe-area-inset-bottom)); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+[data-phone-window] .game-window-body { flex-direction: column; }
+[data-phone-window] .game-window-header { padding: var(--gw-small); }
+[data-phone-window] .game-window-header > div { flex-direction: column; align-items: flex-start; gap: var(--gw-gap); }
+[data-phone-window] .game-window-close kbd { display: none; }
+[data-phone-window] .game-window-tabs { flex-direction: row; width: 100%; padding: var(--gw-gap) var(--gw-small); border-right: 0; border-bottom: var(--gw-line) solid var(--gw-border); overflow-x: auto; overflow-y: hidden; }
+[data-phone-window] .game-window-tabs button { flex: 1; min-width: var(--gw-target); border-left: 0; border-bottom: var(--gw-emphasis) solid transparent; text-align: center; }
+[data-phone-window] .game-window-tabs button[aria-selected="true"] { border-bottom-color: var(--gw-primary); }
+[data-phone-window] .game-window-content { padding: var(--gw-pad) var(--gw-small); overscroll-behavior: contain; scroll-padding: var(--gw-small); }
+[data-phone-window] :is(button, a[href], input:not([type="checkbox"]):not([type="radio"]), select) { min-height: var(--gw-target); }
+[data-phone-window] input, [data-phone-window] textarea, [data-phone-window] select { font-size: var(--gw-small); }
+[data-phone-window] .inventory-library { grid-template-columns: minmax(0, 1fr); }
+[data-phone-window] .inventory-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-phone-window] .inventory-slot { width: 100%; height: auto; aspect-ratio: 1; }
+[data-phone-window] .inventory-detail { border-left: 0; padding-left: 0; border-top: var(--gw-line) solid var(--gw-border); padding-top: var(--gw-small); }
+@media (max-width: 399px) { [data-phone-window] .inventory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

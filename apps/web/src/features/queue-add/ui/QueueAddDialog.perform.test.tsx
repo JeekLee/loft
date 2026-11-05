@@ -132,3 +132,18 @@ it("surfaces unexpected calibration rejection and keeps perform off (distinct fr
   expect(checkbox.checked).toBe(false);
   expect(checkbox.disabled).toBe(false);
 });
+
+it("touch-primary disables performing and never opens calibration, but allows normal upload queueing", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(pointer: coarse)", addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  let body: unknown;
+  server.use(http.post("*/api/studios/room/queue", async ({ request }) => { body = await request.json(); return HttpResponse.json({ id: "song" }, { status: 201 }); }));
+  const { open } = setup();
+  const checkbox = await screen.findByRole("checkbox", { name: t("perform.add.label", { title: "LRC song" }) }) as HTMLInputElement;
+  expect(checkbox.disabled).toBe(true);
+  expect(screen.getAllByText(t("perform.phoneOnly")).length).toBeGreaterThan(0);
+  fireEvent.click(checkbox);
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: t("playback.add.addUpload", { title: "LRC song" }) }));
+  await waitFor(() => expect(body).toEqual({ source: "UPLOAD", uploadId: "lrc" }));
+  vi.unstubAllGlobals();
+});

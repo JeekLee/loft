@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useRef, useState } from "react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { t } from "@/shared/lib/i18n";
 import { GameWindow } from "./GameWindow";
 
@@ -107,4 +107,15 @@ it("close control returns focus and preserves preexisting inert", () => {
   expect(document.activeElement).toBe(opener);
   expect(background.hasAttribute("inert")).toBe(true);
   background.remove();
+});
+it("phone windows use horizontal tabs with matching arrow order", () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  open();
+  expect(document.querySelector("[data-phone-window]")).not.toBeNull();
+  expect(screen.getByRole("tablist").getAttribute("aria-orientation")).toBe("horizontal");
+  const one = screen.getByRole("tab", { name: text.one });
+  one.focus();
+  fireEvent.keyDown(one, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(screen.getByRole("tab", { name: text.two }));
+  vi.unstubAllGlobals();
 });

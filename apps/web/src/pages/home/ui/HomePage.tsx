@@ -45,6 +45,7 @@ export function HomePage() {
       <WorldLayout
         hud={<GameHud connection={<ConnectionIndicator />} />}
         summary={title ?? (inStudio ? studioName : floorNumber === 1 ? t("shell.hall") : t("shell.people", { count: people }))}
+        panelTitle={t(inStudio ? "shell.studioPanel" : floorNumber === 1 ? "shell.hallPanel" : "world.people.tab")}
         panelRequired={performing}
         map={insets => <WorldMap safeInsets={insets} />}
         overlay={

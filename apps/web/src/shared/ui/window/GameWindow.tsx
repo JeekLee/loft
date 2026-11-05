@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
 import { CloseIcon } from "@/shared/ui/icons";
 import { pushOverlay } from "@/shared/ui/overlay";
@@ -86,6 +87,8 @@ export function GameWindow({
   returnFocusRef,
 }: GameWindowProps) {
   const { t } = useTranslation();
+  const mode = usePhoneLayout();
+  const phone = mode !== "desktop";
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -104,15 +107,16 @@ export function GameWindow({
     document.body.append(container);
     return pushOverlay({
       container,
+      dismissOnBack: phone,
       panel: panel.current!,
       baseLayer: layer.window,
       onClose: () => closeRef.current(),
       initialFocus: () => heading.current,
       returnFocus: returnRef.current?.current ?? previous,
     });
-  }, [container]);
+  }, [container, phone]);
   return createPortal(
-    <div className="game-window-host" style={variables}>
+    <div className="game-window-host" data-phone-window={phone || undefined} style={{ ...variables, "--gw-phone-top": mode === "landscape" ? layout.phone.landscapeTop : layout.phone.top, "--gw-phone-bottom": mode === "landscape" ? layout.phone.landscapeBottom : layout.phone.bottom, "--gw-phone-target": layout.phone.target } as CSSProperties}>
       <div className="game-window-scrim" aria-hidden="true" />
       <div className="game-window-position">
         <div
@@ -145,7 +149,7 @@ export function GameWindow({
                 className="game-window-tabs"
                 role="tablist"
                 aria-label={title}
-                aria-orientation="vertical"
+                aria-orientation={phone ? "horizontal" : "vertical"}
               >
                 {tabs.map((tab, index) => (
                   <button
@@ -159,9 +163,9 @@ export function GameWindow({
                     onClick={() => onTabChange?.(tab.id)}
                     onKeyDown={(event) => {
                       let next: number;
-                      if (event.key === "ArrowDown")
+                      if (event.key === (phone ? "ArrowRight" : "ArrowDown"))
                         next = (index + 1) % tabs.length;
-                      else if (event.key === "ArrowUp")
+                      else if (event.key === (phone ? "ArrowLeft" : "ArrowUp"))
                         next = (index - 1 + tabs.length) % tabs.length;
                       else if (event.key === "Home") next = 0;
                       else if (event.key === "End") next = tabs.length - 1;

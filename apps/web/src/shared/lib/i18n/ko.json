@@ -8,7 +8,13 @@
     "floorLocation": "{{floor}}F",
     "hall": "1F / 홀",
     "talkback": "토크백",
-    "people": "사람 {{count}}명"
+    "people": "사람 {{count}}명",
+    "panelExpand": "크게 펼치기",
+    "panelHalf": "중간 높이로 접기",
+    "emoteOpen": "이모지",
+    "bag": "가방",
+    "studioPanel": "작업실",
+    "hallPanel": "홀 음악"
   },
   "inventory": {
     "title": "인벤토리",
@@ -126,7 +132,13 @@
     "studio": "작업실·Perform",
     "account": "계정·관리자",
     "google": "Google 계정",
-    "calibration": "Perform 지연 보정"
+    "calibration": "Perform 지연 보정",
+    "phone": {
+      "profile": "프로필",
+      "blocks": "차단 목록",
+      "studio": "작업실",
+      "account": "계정"
+    }
   },
   "settings": {
     "nickname": {
@@ -816,6 +828,8 @@
     "status": {
       "singing": "🎤 {{name}} 님이 부르는 중",
       "normal": "일반 곡으로 재생 중"
-    }
+    },
+    "phoneOnly": "공연은 PC에서 해 주세요",
+    "phoneOnlyDetail": "듣기, 토크백과 일반 곡 추가는 휴대폰에서도 할 수 있어요."
   }
 }
