@@ -257,13 +257,13 @@
 
 ### TD-026: 재생에 서버 쪽 지표가 없다 (곡 넘어감 지각은 부하 스모크만 잰다) (M5)
 
-- 상태: Open
+- 상태: Resolved (M6 F3, 2026-11-05)
 - 영역: backend
 - 위치: `apps/server/playback/playback-app/src/main/java/com/jeeklee/loft/playback/application/service/PlaybackEngine.java`, `apps/server/playback/playback-infra/src/main/java/com/jeeklee/loft/playback/infrastructure/scheduler/ExecutorPlaybackScheduler.java`, `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/PlaybackRequests.java`, `apps/web/e2e/load/playback-load.smoke.ts`
 - 내용: 월드 액터는 명령마다 시간을 재지만(`loft.world.command`), 재생은 곡 끝 타이머가 얼마나 늦게 돌았는지, 1초 점검이 몇 번 고쳤는지(끝났는데 재생 중, 점유 불일치), `playback-push` 대기열 깊이·버린 수(가득 차면 WARN 만), 채널 잠금 대기 시간을 재지 않는다. 지금 아는 것은 부하 스모크가 클라이언트에서 잰 "곡이 끝난 서버 시각 → 다음 상태 도착" 뿐이다(2026-11-05, 같은 기계: p99 33ms).
 - 이유: 단일 인스턴스·수십 명 규모에서 스모크 수치가 목표(p99 < 50ms)보다 한참 아래이고, M5 범위가 이미 넓다.
 - 갚는 시점: 운영에서 곡이 늦게 넘어간다는 말이 나오거나 M6(perform, 타이밍이 더 빡빡함) 전에. Micrometer 타이머 `loft.playback.advance.lateness`(예정 시각 → 처리 시각), 카운터 `loft.playback.sweep.fixed{kind}`, 게이지 `loft.playback.push.queue`. 액터가 아니므로 엔진에 `Clock` 과 같이 지표 포트를 주입한다.
-
+- 해결: `PlaybackMetrics` 포트와 `api.realtime.MicrometerPlaybackMetrics`로 곡 경계 커밋 뒤 `loft.playback.advance.lateness` 타이머, `loft.playback.channel.lock.wait` 타이머(p50/p95/p99), `loft.playback.sweep.fixed{kind=end|occupancy}` 카운터, `loft.playback.push.queue` 게이지와 `loft.playback.push.dropped` 카운터를 추가했다. `loft.playback.delay.boost`는 활성 채널 중 가장 큰 boost(ms)이며 채널·사용자별 meter를 늘리지 않는다. IDLE/close에서 boost 관측값을 지운다. 주기 점검 자체의 병렬화는 TD-027에 남긴다.
 
 ### TD-027: 복구 점검이 느린 채널 하나를 기다리면 전체가 늦어진다 (M5 최종 리뷰 M4)
 

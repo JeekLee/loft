@@ -56,6 +56,13 @@ class PerformDisabledIT {
                     .setSetTalkbackEnabled(SetTalkbackEnabled.newBuilder().setEnabled(false))
                     .build());
             a.send(ClientMessage.newBuilder()
+                    .setPerformMarginReport(PerformMarginReport.newBuilder()
+                            .setItemId("item")
+                            .setChunks(100)
+                            .setLateChunks(1)
+                            .setP01MarginMs(-1000))
+                    .build());
+            a.send(ClientMessage.newBuilder()
                     .setRequestSnapshot(RequestSnapshot.getDefaultInstance())
                     .build());
             var baseline = a.until(ServerMessage::hasSnapshot);

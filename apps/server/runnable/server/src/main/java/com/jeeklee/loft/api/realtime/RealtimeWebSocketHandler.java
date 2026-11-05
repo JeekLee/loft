@@ -2,9 +2,11 @@ package com.jeeklee.loft.api.realtime;
 
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
+import com.jeeklee.loft.protocol.v1.PerformMarginReport;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import java.time.Clock;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.socket.BinaryMessage;
@@ -34,6 +36,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
     /** M5 P6: answers RequestPlayback (the EMPTY state when playback is not served, Ruling R19). */
     private final Consumer<WebSocketSession> playback;
 
+    private final BiConsumer<WebSocketSession, PerformMarginReport> margins;
+
     /** With {@code loft.features.studios} off (tests). */
     RealtimeWebSocketHandler(
             Clock clock, RealtimeConnections connections, RealtimeLoginCheck loginCheck, WorldGateway world) {
@@ -62,6 +66,18 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
             WorldGateway world,
             boolean studios,
             Consumer<WebSocketSession> playback) {
+        this(clock, connections, loginCheck, world, studios, playback, (socket, report) -> {});
+    }
+
+    RealtimeWebSocketHandler(
+            Clock clock,
+            RealtimeConnections connections,
+            RealtimeLoginCheck loginCheck,
+            WorldGateway world,
+            boolean studios,
+            Consumer<WebSocketSession> playback,
+            BiConsumer<WebSocketSession, PerformMarginReport> margins) {
+        this.margins = margins;
         this.playback = playback;
         this.clock = clock;
         this.connections = connections;
@@ -127,6 +143,7 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
             }
             // M5 P6: the sender's channel state, or the EMPTY state (flag off, nowhere with music; Ruling R19).
             case REQUEST_PLAYBACK -> playback.accept(session);
+            case PERFORM_MARGIN_REPORT -> margins.accept(session, clientMessage.getPerformMarginReport());
         }
     }
 

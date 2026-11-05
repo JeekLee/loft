@@ -1,0 +1,42 @@
+package com.jeeklee.loft.playback.infrastructure.world;
+
+import com.jeeklee.loft.playback.application.port.PerformStages;
+import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.ItemId;
+import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.world.application.port.PerformStage;
+import com.jeeklee.loft.world.domain.model.ParticipantId;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/** R14: translate playback's member identity to world's participant identity; the world port only enqueues. */
+@Component
+public class WorldPerformStages implements PerformStages {
+    private final PerformStage stage;
+    private final boolean enabled;
+
+    public WorldPerformStages(PerformStage stage, @Value("${loft.features.perform:false}") boolean enabled) {
+        this.stage = stage;
+        this.enabled = enabled;
+    }
+
+    @Override
+    public boolean enabled() {
+        return enabled;
+    }
+
+    @Override
+    public void begin(ChannelId channel, ItemId item, MemberId performer) {
+        if (enabled) {
+            channel.studioId()
+                    .ifPresent(studio -> stage.begin(studio, item.value(), new ParticipantId(performer.value())));
+        }
+    }
+
+    @Override
+    public void end(ChannelId channel, ItemId item) {
+        if (enabled) {
+            channel.studioId().ifPresent(studio -> stage.end(studio, item.value()));
+        }
+    }
+}

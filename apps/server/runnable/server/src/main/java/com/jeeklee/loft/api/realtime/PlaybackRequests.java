@@ -1,16 +1,19 @@
 package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.identity.domain.model.UserId;
+import com.jeeklee.loft.playback.application.port.PlaybackMetrics;
+import com.jeeklee.loft.playback.application.service.PerformMarginService;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.protocol.v1.PerformMarginReport;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.Optional;
 import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -48,14 +51,29 @@ public class PlaybackRequests implements DisposableBean {
 
     private final WorldRuntime world;
     private final PlaybackEngine engine;
+    private final PerformMarginService margins;
+    private final PlaybackMetrics metrics;
     private final PlaybackMessages messages;
     private final boolean enabled;
-    private final ExecutorService pushes = new ThreadPoolExecutor(
+    private final ThreadPoolExecutor pushes = new ThreadPoolExecutor(
             1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY), daemon("playback-push"));
 
     public PlaybackRequests(WorldRuntime world, PlaybackEngine engine, PlaybackPushes pushes) {
+        this(world, engine, pushes, new PerformMarginService(engine), PlaybackMetrics.NONE);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public PlaybackRequests(
+            WorldRuntime world,
+            PlaybackEngine engine,
+            PlaybackPushes pushes,
+            PerformMarginService margins,
+            PlaybackMetrics metrics) {
         this.world = world;
         this.engine = engine;
+        this.margins = margins;
+        this.metrics = metrics;
+        metrics.pushQueue(() -> this.pushes.getQueue().size());
         this.messages = pushes.messages();
         this.enabled = pushes.enabled();
         if (enabled) {
@@ -80,6 +98,32 @@ public class PlaybackRequests implements DisposableBean {
             }
             world.outbound().direct(connection, state != null ? state : ServerMessages.emptyPlayback());
         });
+    }
+
+    /** 122 runs on the bounded playback executor, never the actor or its baseline callback. */
+    public void margin(WebSocketSession socket, PerformMarginReport report) {
+        UserId userId = RealtimeSessionAttributes.userId(socket);
+        if (!enabled || userId == null) {
+            return;
+        }
+        ParticipantId user = new ParticipantId(userId.value());
+        ConnectionId connection = new ConnectionId(socket.getId());
+        submit(
+                connection,
+                () -> world.audience().spaceOf(user).ifPresent(space -> {
+                    if (!world.audience().connections(space).contains(connection)) {
+                        return;
+                    }
+                    ChannelId channel = PlaybackPushes.channelOf(space);
+                    margins.report(
+                            channel,
+                            new MemberId(userId.value()),
+                            report.getItemId(),
+                            Integer.toUnsignedLong(report.getChunks()),
+                            Integer.toUnsignedLong(report.getLateChunks()),
+                            report.getMinMarginMs(),
+                            report.getP01MarginMs());
+                }));
     }
 
     /** On the actor thread: resolve the channel now (cheap), fetch and queue its state on {@code playback-push}. */
@@ -131,6 +175,7 @@ public class PlaybackRequests implements DisposableBean {
             });
         } catch (RejectedExecutionException e) {
             // Full (or shutting down): the client asks again (RequestPlayback) when a song ends without news.
+            metrics.pushDropped();
             log.warn("Playback push queue full; dropped the state for {}", connection);
         }
     }

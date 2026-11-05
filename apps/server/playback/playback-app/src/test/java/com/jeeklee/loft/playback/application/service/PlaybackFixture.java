@@ -45,6 +45,9 @@ final class PlaybackFixture {
     final HallPlaylistService hall;
     private int videos;
 
+    final java.util.List<String> stages = new java.util.ArrayList<>();
+    boolean performEnabled;
+
     PlaybackFixture() {
         this(new MutableClock(BOOT), new InMemoryChannels());
     }
@@ -56,7 +59,30 @@ final class PlaybackFixture {
         this.scheduler = new VirtualPlaybackScheduler(clock);
         studios.allocate(ALLOCATED_ID, OWNER.id());
         engine = new PlaybackEngine(
-                channels, audience, uploads, publisher, scheduler, clock, TransactionOperations.withoutTransaction());
+                channels,
+                audience,
+                uploads,
+                publisher,
+                scheduler,
+                clock,
+                TransactionOperations.withoutTransaction(),
+                new com.jeeklee.loft.playback.application.port.PerformStages() {
+                    @Override
+                    public boolean enabled() {
+                        return performEnabled;
+                    }
+
+                    @Override
+                    public void begin(ChannelId channel, ItemId item, MemberId performer) {
+                        stages.add("begin:" + item.value());
+                    }
+
+                    @Override
+                    public void end(ChannelId channel, ItemId item) {
+                        stages.add("end:" + item.value());
+                    }
+                },
+                com.jeeklee.loft.playback.application.port.PlaybackMetrics.NONE);
         ItemIdGenerator ids = new ItemIdGenerator(clock);
         queue = new QueueService(engine, studios, audience, uploads, youtube, ids, clock);
         hall = new HallPlaylistService(engine, uploads, youtube, ids, clock);

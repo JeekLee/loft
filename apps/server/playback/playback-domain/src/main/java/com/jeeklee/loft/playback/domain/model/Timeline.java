@@ -143,15 +143,30 @@ public record Timeline(
         if (next == null) {
             return new Transition(this, finished, finished.isPresent());
         }
-        long startedAt = nowMs + START_LEAD_MS;
-        if (lastEndMs != null) {
-            startedAt = Math.max(startedAt, lastEndMs + Math.max(0, lastDelayMs - delay.ms()));
-        }
-        NowPlaying started =
-                new NowPlaying(next.id(), startedAt, next.duration().ms(), delay.ms());
+        NowPlaying started = new NowPlaying(
+                next.id(), nextStartAt(nowMs, delay), next.duration().ms(), delay.ms());
         Timeline playing =
                 new Timeline(kind, occupied, started, new Cursor(next.id(), next.position()), lastEndMs, lastDelayMs);
         return new Transition(playing, finished, true);
+    }
+
+    /** Apply an effective delay to a newly started item, before publishing it; never used during that item. */
+    public Timeline withStartingDelay(long nowMs, ListenerDelay delay) {
+        if (nowPlaying == null) {
+            return this;
+        }
+        return new Timeline(
+                kind,
+                occupied,
+                new NowPlaying(nowPlaying.itemId(), nextStartAt(nowMs, delay), nowPlaying.durationMs(), delay.ms()),
+                cursor,
+                lastEndMs,
+                lastDelayMs);
+    }
+
+    private long nextStartAt(long nowMs, ListenerDelay delay) {
+        long startedAt = nowMs + START_LEAD_MS;
+        return lastEndMs == null ? startedAt : Math.max(startedAt, lastEndMs + Math.max(0, lastDelayMs - delay.ms()));
     }
 
     private @Nullable QueueItem next(List<QueueItem> items, @Nullable ItemId justFinished) {
