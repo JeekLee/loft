@@ -63,9 +63,12 @@ test("talkback holds alone permit audience → performer subscription and disabl
   await expect.poll(() => stage(wires)?.talkbackUserIds).toContain(b.id);
   await expect.poll(() => voiceIds(a.page, "subscribedIds")).toContain(b.id);
   await expect.poll(() => voiceIds(b.page, "allowedIds")).toContain(a.id);
+  await expect.poll(() => a.page.evaluate((id) => (globalThis as { __loftVoice?: { rms(id: string): number | null } }).__loftVoice?.rms(id) ?? 0, b.id),
+    { message: "actual SFU talkback audio reaches performer", timeout: 12_000 }).toBeGreaterThan(0.05);
   await b.page.keyboard.up("t");
   await expect.poll(() => stage(wires)?.talkbackUserIds).not.toContain(b.id);
   await expect.poll(() => voiceIds(a.page, "subscribedIds")).not.toContain(b.id);
+  await expect.poll(() => a.page.evaluate((id) => (globalThis as { __loftVoice?: { rms(id: string): number | null } }).__loftVoice?.rms(id) ?? 0, b.id)).toBeLessThan(0.005);
   await a.page.getByRole("switch", { name: ko.perform.talkback.receive }).click();
   await expect.poll(() => stage(wires)?.talkbackEnabled).toBe(false);
   await blurPage(b.page); await b.page.keyboard.down("t");
@@ -113,7 +116,7 @@ test("late PCM is discarded by the real ring and raises D only on the next song 
   await playing(b.page, first.id); await expect.poll(() => decoded(b.page)).toBeGreaterThan(25);
   const before = (await playbackOf(admin, PUBLIC)).nowPlaying!;
   await b.page.evaluate(() => {
-    const hook = (globalThis as { __loftPerform?: { injectLate?: () => void } }).__loftPerform;
+    const hook = (globalThis as { __loftRingTest?: { injectLate?: () => void } }).__loftRingTest;
     if (!hook?.injectLate) throw new Error("Dev real-ring late injection missing");
     hook.injectLate();
   });
@@ -127,4 +130,26 @@ test("late PCM is discarded by the real ring and raises D only on the next song 
   const after = await playbackOf(admin, PUBLIC);
   expect(after.nowPlaying?.delayMs).toBeGreaterThan(before.delayMs);
   expect(after.nowPlaying?.delayMs).toBeLessThanOrEqual(1500);
+});
+
+
+test("authoritative booth move locks walking and natural end restores the exact saved spot", async ({ browser, baseURL }) => {
+  test.setTimeout(50_000);
+  const admin = await ApiSession.admin(); await clearPublic(admin, PUBLIC);
+  const a = await listener(browser, baseURL, "부스가수", "booth-a"), b = await listener(browser, baseURL, "부스청중", "booth-b");
+  await enterPublic(a.page); await enterPublic(b.page);
+  const origin = await avatarOf(a.page, a.id), upload = await uploadPerform(a.page, 9);
+  const item = await queuePerform(a.page, upload.id);
+  await expect.poll(() => a.wire.some((m) => m.body.case === "stageMove")).toBe(true);
+  const moved = a.wire.findLast((m) => m.body.case === "stageMove");
+  if (moved?.body.case !== "stageMove") throw new Error("No booth move");
+  const booth = { x: moved.body.value.x, y: moved.body.value.y };
+  await expect.poll(() => avatarOf(a.page, a.id)).toMatchObject(booth);
+  await blurPage(a.page); await a.page.keyboard.down("ArrowLeft");
+  await playing(b.page, item.id);
+  await expect.poll(async () => (await sample(b.page)).pos).toBeGreaterThan(2000);
+  await a.page.keyboard.up("ArrowLeft");
+  await expect.poll(() => avatarOf(a.page, a.id)).toMatchObject(booth);
+  await expect.poll(async () => (await playbackOf(admin, PUBLIC)).nowPlaying, { timeout: 20_000 }).toBeNull();
+  await expect.poll(() => avatarOf(a.page, a.id)).toMatchObject({ x: origin!.x, y: origin!.y });
 });
