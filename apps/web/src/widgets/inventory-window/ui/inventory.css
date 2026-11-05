@@ -123,6 +123,3 @@
 .inventory-window-marker {
   display: contents;
 }
-body:has(.inventory-window-marker) > div > [data-testid="modal-backdrop"] {
-  z-index: var(--inventory-modal-layer);
-}

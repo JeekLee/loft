@@ -11,7 +11,6 @@ import {
 } from "@/features/game-shell";
 import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
-import { tokens } from "@/shared/ui/tokens";
 import { GameWindow } from "@/shared/ui/window";
 import { InventorySongs } from "./InventorySongs";
 
@@ -26,21 +25,6 @@ export function InventoryWindow({
   const { data: viewer } = useViewer();
   const client = useQueryClient();
   const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (!features.uiV2 || !inventory.open) return;
-    const previous = document.body.style.getPropertyValue(
-      "--inventory-modal-layer",
-    );
-    document.body.style.setProperty(
-      "--inventory-modal-layer",
-      String(tokens.layer.window + 1),
-    );
-    return () => {
-      if (previous)
-        document.body.style.setProperty("--inventory-modal-layer", previous);
-      else document.body.style.removeProperty("--inventory-modal-layer");
-    };
-  }, [inventory.open]);
   const tabs = [
     { id: "songs", label: t("inventory.songs") },
     { id: "avatar", label: t("inventory.avatar") },
