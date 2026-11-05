@@ -96,6 +96,20 @@ test("queue checkbox → calibration → turn notice → performer lyrics → au
     )
     .toBe(true);
   expect((await page.getByRole("switch").locator("..").boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  // H2b clamps its prompt within the canvas. Reserve space so no possible prompt position is covered by lyrics.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (globalThis as { __LOFT_E2E__?: { mapView?: () => { prompt: unknown } } }).__LOFT_E2E__?.mapView?.().prompt !=
+          null,
+      ),
+    )
+    .toBe(true);
+  const lyrics = (await page.getByRole("region", { name: ko.perform.lyrics.region }).boundingBox())!;
+  const singingCanvas = (await page.locator("canvas").boundingBox())!;
+  expect(singingCanvas.y + singingCanvas.height).toBeLessThanOrEqual(lyrics.y);
+
   await page.evaluate(() =>
     (globalThis as unknown as { __performFixture: { stage(id: string): void } }).__performFixture.stage("other"),
   );
@@ -103,6 +117,9 @@ test("queue checkbox → calibration → turn notice → performer lyrics → au
     name: ko.perform.talkback.button,
   });
   await expect(talkback).toBeVisible();
+  await expect
+    .poll(async () => (await page.locator("canvas").boundingBox())!.height)
+    .toBeGreaterThan(singingCanvas.height);
   const box = (await talkback.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(40);
   await talkback.dispatchEvent("pointerdown", { button: 0 });

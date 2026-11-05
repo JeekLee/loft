@@ -1,10 +1,19 @@
 /** Hermetic F9 integration root: real F5/F6/F8, an external SFU fake, no F7 transport yet. */
-import { create, type ServerMessage, PerformStateSchema, ServerMessageSchema, StudioKind } from "@loft/protocol";
+import {
+  create,
+  type ServerMessage,
+  PerformStateSchema,
+  ServerMessageSchema,
+  StudioKind,
+  Facing,
+  AvatarAppearanceSchema,
+} from "@loft/protocol";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 
+import { loadAvatarManifest } from "@/entities/avatar";
 import { createPerform, PerformProvider } from "@/entities/perform";
 import { PlaybackProvider, type PlaybackItem } from "@/entities/playback";
 import { createVoiceSession, VoiceProvider } from "@/entities/voice";
@@ -15,6 +24,7 @@ import { clientEnv } from "@/shared/config/client-env";
 import { CalibrationHost } from "@/features/perform-calibration";
 import { PerformLyrics, PerformTurnNotice } from "@/widgets/perform-lyrics";
 import { WorldLayout } from "@/widgets/world-layout";
+import { WorldMap } from "@/widgets/world-map";
 
 import { createBrowserPerformAudio, createBrowserPerformCalibration } from "./perform-adapters";
 import { createBrowserPlayback } from "./playback-binding";
@@ -24,10 +34,23 @@ import "./styles.css";
 if (!clientEnv.isDev) throw new Error("Test fixture is dev-only");
 const NO_YOUTUBE = "No YouTube in this fixture";
 const ROOM = "room";
+const avatarManifest = await loadAvatarManifest();
 const world = createWorld({ now: () => Date.now() });
 world.store.setState({
   status: "joined",
   selfUserId: "me",
+  worldId: "loft",
+  floor: { floorId: "1", number: 1, mapId: "studio" },
+  people: {
+    me: {
+      userId: "me",
+      name: "Me",
+      tag: "1234",
+      appearance: create(AvatarAppearanceSchema, avatarManifest.default),
+      seatId: "",
+    },
+  },
+  positions: { me: { x: 48, y: 208, facing: Facing.DOWN, moving: false } },
   studio: {
     studioId: ROOM,
     name: ROOM,
@@ -154,7 +177,7 @@ function Fixture() {
               <PerformProvider perform={perform}>
                 <WorldLayout
                   header={null}
-                  map={null}
+                  map={<WorldMap />}
                   mapOverlay={<PerformLyrics />}
                   overlay={<PerformTurnNotice />}
                   controls={<TalkbackButton />}
