@@ -26,7 +26,7 @@ export function startPerformSender(options: PerformSenderOptions) {
   let attached = false;
   let stopped = false, stream: MediaStream | null = null, input: AudioNode | null = null;
   let destination: MediaStreamAudioDestinationNode | null = null, micGain: GainNode | null = null;
-  let noise: ConstantSourceNode | null = null, offClock: (() => void) | undefined, offReconnect: (() => void) | undefined;
+  let noise: ConstantSourceNode | null = null, offClock: (() => void) | undefined;
   let mic: ReturnType<PerformVoiceTransport["suspendMicrophone"]> | undefined;
   const publications = new Set<() => Promise<void>>();
   const pendingPublications = new Set<Promise<void>>();
@@ -71,7 +71,6 @@ export function startPerformSender(options: PerformSenderOptions) {
       if (offDebug) immediate.add("debug hook", offDebug);
       if (attached) immediate.add("sender hook", () => options.transport.hooks.setSenderTransform("perform", null));
       if (timeout !== undefined) clearTimeout(timeout);
-      if (offReconnect) immediate.add("reconnect hook", offReconnect);
     }
     cleanupDone = Promise.resolve().then(async () => {
       const failures: CleanupFailure[] = await immediate.run();
@@ -181,12 +180,6 @@ export function startPerformSender(options: PerformSenderOptions) {
       const publishing = publish(); pendingPublications.add(publishing);
       await publishing; pendingPublications.delete(publishing);
       if (stopped) return false;
-      offReconnect = options.transport.onReconnect?.(() => {
-        if (stopped) return;
-        K = null;
-        const reconnecting = publish(); pendingPublications.add(reconnecting);
-        void reconnecting.catch(fail).finally(() => pendingPublications.delete(reconnecting));
-      });
       return await locked;
     } catch (error) { fail(error); return false; }
   })();

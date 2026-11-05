@@ -290,7 +290,7 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
     livekitRestarting = false;
     allowed = [];
     stopGainTicks();
-    setState({ participants: {}, subscribed: [], mic: "off" });
+    setState({ status: "off", participants: {}, subscribed: [], mic: "off" });
   };
 
   const clearRetry = () => {

@@ -4,8 +4,6 @@ export type PerformVoiceTransport = {
   hooks: EncodedAudioHooks;
   suspendMicrophone(): { ready: Promise<unknown>; restore(): void | Promise<void> };
   publishTrack(track: MediaStreamTrack): Promise<() => Promise<void>>;
-  /** Fresh RTP sender after a full reconnect: re-lock rather than reusing an old RTP offset. */
-  onReconnect?(listener: () => void): () => void;
 };
 export function createPerformVoiceTransport(voice: Voice): PerformVoiceTransport {
   return {
@@ -20,9 +18,6 @@ export function createPerformVoiceTransport(voice: Voice): PerformVoiceTransport
       };
     },
     publishTrack: (track) => voice.publishPerformTrack(track),
-    onReconnect: (listener) => voice.store.subscribe((next, prev) => {
-      if (next.status === "connected" && prev.status !== "connected") listener();
-    }),
   };
 }
 
