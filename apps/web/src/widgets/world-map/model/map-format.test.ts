@@ -38,7 +38,7 @@ describe("map format (Tiled .tmj + .tsj)", () => {
     expect(map.props.find((p) => p.name === "elevator")?.kind).toBe("wall");
     expect(map.props.find((p) => p.name === "pendant-dome")?.kind).toBe("wall");
 
-    expect(map.seats).toHaveLength(12);
+    expect(map.seats.map((seat) => seat.id)).toEqual(["52", "53", "54", "55", "56"]);
     expect(map.seats[0]).toEqual({ id: "52", x: 272, y: 137, facing: "up", group: "bar" });
     expect(map.doors.map((d) => d.target)).toEqual(["elevator", "public-studio:1", "public-studio:2"]);
     expect(map.elevators).toEqual([{ x: 32, y: 32, width: 64, height: 64 }]);
