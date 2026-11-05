@@ -104,8 +104,11 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        boolean leaving = status.getCode() == RealtimeConnections.LEAVING.getCode()
+                || status.getCode() == RealtimeConnections.UNAUTHENTICATED.getCode()
+                || connections.leavingRequested(session);
         connections.remove(session);
-        world.closed(session);
+        world.closed(session, leaving);
     }
 
     @Override

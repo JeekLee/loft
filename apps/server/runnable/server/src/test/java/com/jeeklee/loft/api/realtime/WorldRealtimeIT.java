@@ -109,6 +109,17 @@ class WorldRealtimeIT {
     }
 
     @Test
+    void intentionalExitLeavesImmediatelyWithoutAway() throws Exception {
+        Client a = joined("exit-a@example.com", "관찰");
+        Client b = joined("exit-b@example.com", "퇴장");
+        a.received.clear();
+        b.session.close(new CloseStatus(4000, "leaving"));
+        ServerMessage left = a.next(m -> m.hasPresenceLeft() || m.hasPresenceUpdated());
+        assertThat(left.getPresenceLeft().getReason()).isEqualTo(PresenceLeftReason.PRESENCE_LEFT_REASON_DISCONNECTED);
+        assertThat(left.hasPresenceLeft()).isTrue();
+    }
+
+    @Test
     void setAwayRoundTripsAsSequencedPresenceUpdates() throws Exception {
         Client a = joined("away-a@example.com", "에이");
         Client b = joined("away-b@example.com", "비이");
@@ -262,7 +273,7 @@ class WorldRealtimeIT {
     }
 
     @Test
-    void logoutClosesTheSocketWith4401AndThePresenceLeavesAfterTheGrace() throws Exception {
+    void logoutClosesTheSocketWith4401AndThePresenceLeavesImmediatelyWithoutAway() throws Exception {
         String cookie = http().devLogin("luna@example.com", "루나");
         Client luna = connect(cookie);
         luna.join();
@@ -272,8 +283,8 @@ class WorldRealtimeIT {
                 .isEqualTo(204);
 
         assertThat(luna.nextClose()).isEqualTo(RealtimeConnections.UNAUTHENTICATED);
-        sol.assertNothing(ServerMessage::hasPresenceLeft, 500); // still in the grace
-        ServerMessage left = sol.next(ServerMessage::hasPresenceLeft);
+        ServerMessage left = sol.next(m -> m.hasPresenceLeft() || m.hasPresenceUpdated());
+        assertThat(left.hasPresenceLeft()).isTrue();
         assertThat(left.getPresenceLeft().getUserId()).isEqualTo(id("luna@example.com"));
         assertThat(left.getPresenceLeft().getReason()).isEqualTo(PresenceLeftReason.PRESENCE_LEFT_REASON_DISCONNECTED);
     }

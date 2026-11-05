@@ -34,7 +34,8 @@
 
 | 종료 코드 | 뜻 | 서버 | 클라이언트 |
 |---|---|---|---|
-| 4401 `unauthenticated` | 로그인이 사라짐(로그아웃, 탈퇴, 세션 만료) | `RealtimeConnections.UNAUTHENTICATED` | 재연결하지 않고 viewer 재확인, 아직 유효하면 백오프로 재개 |
+| 4000 `leaving` | 의도적인 페이지 이탈 (`pagehide`, `persisted=false`), 즉시 `PresenceLeft(DISCONNECTED)` | `RealtimeConnections.LEAVING`, `@loft/protocol`의 `LEAVING_CLOSE_CODE` | 재연결하지 않음; bfcache와 숨김은 이 코드를 보내지 않음 |
+| 4401 `unauthenticated` | 로그인이 사라짐(로그아웃, 탈퇴, 세션 만료), 즉시 퇴장 | `RealtimeConnections.UNAUTHENTICATED` | 재연결하지 않고 viewer 재확인, 아직 유효하면 백오프로 재개 |
 | 4409 `replaced` | 같은 계정의 다른 소켓이 월드에 들어옴 | `RealtimeConnections.REPLACED` | 재연결하지 않음(`REPLACED_CLOSE_CODE`) |
 | 4500 `SESSION_NOT_RELIABLE` | 소켓이 너무 느림 | `RealtimeSendOverflow.CLOSE`, `WorldOutbound` | 백오프로 재연결, 스냅샷으로 재수화 |
 | 1008 `POLICY_VIOLATION` | 프레임 예산을 3초 넘게 계속 넘음(R34) | `RealtimeConnections.FLOODING` | 백오프로 재연결. 그 뒤 60초 동안은 Pong 이 시도 횟수를 0 으로 돌리지 않음(`POLICY_BACKOFF_HOLD_MS`): 다시 넘치는 클라이언트가 3초마다 붙지 않고 30초 상한까지 물러난다 |

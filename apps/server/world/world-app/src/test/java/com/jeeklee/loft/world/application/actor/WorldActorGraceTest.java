@@ -34,6 +34,52 @@ class WorldActorGraceTest extends WorldActorTestBase {
     }
 
     @Test
+    void intentionalExitFreesSeatAndBuildingCapacityWithoutAway() {
+        for (int i = 3; i <= settings.capacity(); i++) join(i, "c" + i);
+        outbox.clear();
+        actor.tell(new WorldCommand.Disconnect(user(2), conn("b"), true));
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class))
+                .containsExactly(new FloorEvent.PresenceLeft(user(2), LeaveReason.DISCONNECTED));
+        assertThat(eventsTo("a", FloorEvent.PresenceUpdated.class)).isEmpty();
+        join(settings.capacity() + 1, "new");
+        assertThat(lastReplyTo("new")).isInstanceOf(WorldReply.Snapshot.class);
+        walk(1, "a", 60, 100);
+        actor.tell(new WorldCommand.Sit(user(1), conn("a"), "stool-2"));
+        assertThat(presenceOf(freshSnapshot(1, "a"), 1).seatId()).isEqualTo("stool-2");
+    }
+
+    @Test
+    void intentionalExitOfAReplacedConnectionDoesNotRemoveCurrentPresence() {
+        join(2, "new-b");
+        outbox.clear();
+        actor.tell(new WorldCommand.Disconnect(user(2), conn("b"), true));
+        assertThat(presenceOf(freshSnapshot(1, "a"), 2)).isNotNull();
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class)).isEmpty();
+    }
+
+    @Test
+    void intentionalExitStillLeavesWhenThePeriodicCheckDetectedTheClosedSocketFirst() {
+        connections.close(conn("b"));
+        advance(Duration.ofSeconds(2));
+        assertThat(presenceOf(freshSnapshot(1, "a"), 2).away()).isTrue();
+        outbox.clear();
+        actor.tell(new WorldCommand.Disconnect(user(2), conn("b"), true));
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class))
+                .containsExactly(new FloorEvent.PresenceLeft(user(2), LeaveReason.DISCONNECTED));
+    }
+
+    @Test
+    void oldIntentionalExitCannotRemoveAReplacementWhoseSocketAlsoDropped() {
+        join(2, "new-b");
+        connections.close(conn("new-b"));
+        advance(Duration.ofSeconds(2));
+        outbox.clear();
+        actor.tell(new WorldCommand.Disconnect(user(2), conn("b"), true));
+        assertThat(presenceOf(freshSnapshot(1, "a"), 2).away()).isTrue();
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class)).isEmpty();
+    }
+
+    @Test
     void theDefaultGraceIsTenMinutes() {
         assertThat(settings.grace()).isEqualTo(Duration.ofMinutes(10));
     }

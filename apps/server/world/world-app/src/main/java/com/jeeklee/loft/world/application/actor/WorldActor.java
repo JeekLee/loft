@@ -357,6 +357,7 @@ public final class WorldActor {
             }
             existing.connection = c.connection();
             existing.disconnectedAt = null;
+            existing.disconnectedConnection = null;
             membershipChanged = true; // the audience copy carries connections (M5 P6)
             existing.budget = MoveBudget.empty(now);
             needsFreshAudibleSet(existing);
@@ -395,10 +396,16 @@ public final class WorldActor {
 
     private void disconnect(WorldCommand.Disconnect c, Instant now) {
         Member member = members.get(c.userId());
-        if (member == null || !c.connection().equals(member.connection)) {
+        if (member == null
+                || (!c.connection().equals(member.connection)
+                        && !(c.leaving() && c.connection().equals(member.disconnectedConnection)))) {
             return; // unknown, or a connection that was already replaced
         }
-        startGrace(member, now);
+        if (c.leaving()) {
+            remove(member, LeaveReason.DISCONNECTED);
+        } else {
+            startGrace(member, now);
+        }
     }
 
     private void leave(WorldCommand.Leave c) {
@@ -1132,6 +1139,7 @@ public final class WorldActor {
 
     private void startGrace(Member member, Instant now) {
         leaveHearing(member);
+        member.disconnectedConnection = member.connection;
         member.connection = null;
         member.disconnectedAt = now;
         changeAway(member, true);
@@ -1282,6 +1290,10 @@ public final class WorldActor {
 
         @Nullable
         Instant disconnectedAt;
+
+        /** Retained so a LEAVING callback racing the periodic check still removes only its own presence. */
+        @Nullable
+        ConnectionId disconnectedConnection;
 
         /** Distance this member may still move (token bucket, R28); emptied whenever the server places the avatar. */
         MoveBudget budget;

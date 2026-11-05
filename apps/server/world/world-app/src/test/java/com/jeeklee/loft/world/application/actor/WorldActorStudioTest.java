@@ -218,6 +218,27 @@ class WorldActorStudioTest extends WorldActorTestBase {
         assertThat(lastReplyTo("old")).isEqualTo(new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));
     }
 
+    @Test
+    void intentionalExitImmediatelyFreesTheEighthStudioSlot() {
+        load(publicStudio(2));
+        for (int i = 1; i <= 8; i++) {
+            join(i, "c" + i);
+            enter(i, "c" + i, "public-2");
+            entered("c" + i);
+        }
+        join(9, "c9");
+        enter(9, "c9", "public-2");
+        assertRejected("c9", StudioEntryError.STUDIO_FULL);
+        outbox.clear();
+        actor.tell(new WorldCommand.Disconnect(user(8), conn("c8"), true));
+        assertThat(eventsTo("c1", FloorEvent.PresenceUpdated.class)).isEmpty();
+        assertThat(eventsTo("c1", FloorEvent.PresenceLeft.class))
+                .containsExactly(new FloorEvent.PresenceLeft(user(8), LeaveReason.DISCONNECTED));
+        assertThat(actor.roomMembership().roomOf(user(8))).isEmpty();
+        enter(9, "c9", "public-2");
+        assertThat(entered("c9").snapshot().presences()).hasSize(8);
+    }
+
     // --- capacity (Review Focus 4)
 
     @Test
