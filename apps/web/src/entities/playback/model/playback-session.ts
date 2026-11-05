@@ -448,9 +448,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       if (active === options.soundcloud && activeNowPlaying !== null && getState().player === "playing") {
         const position = expected(activeNowPlaying);
         if (position >= 0 && position < activeNowPlaying.item.durationMs) {
+          // Async embeds resume only after measuring/correcting; a parallel play can echo PAUSE.
           if (active?.resync) active.resync(position);
-          else active?.seek(position);
-          active?.play();
+          else { active?.seek(position); active?.play(); }
           alignedOffset = clockOffset();
         }
       }

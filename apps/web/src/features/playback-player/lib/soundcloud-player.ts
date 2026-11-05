@@ -108,8 +108,8 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
         if (!seekEcho || now() > seekEcho.until || !seekEcho[kind]
           || typeof data?.currentPosition !== "number" || Math.abs(data.currentPosition - seekEcho.target) > 200) return false;
         seekEcho[kind] = false;
-        // Progress can be the only seek acknowledgement; settling closes the command.
-        if (kind === "progress") { seekEcho.seek = false; seekEcho.pause = false; }
+        // The widget may reply with progress before SEEK (even in the same millisecond).
+        // Each reply acknowledges independently; neither consumes the other reply.
         return true;
       };
       w.bind(events.PAUSE, () => {
@@ -150,7 +150,8 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
         if (mine !== generation || !wanted || silent || document.visibilityState === "hidden") return;
         position = { ms: actual, at: now() };
         const errorMs = actual - expected();
-        if (Math.abs(errorMs) > 200) { seek(expected()); recordClientEvent("playback_drift_corrected", { errorMs, source: "SOUNDCLOUD" }); }
+        // Only resume when correction actually seeks; redundant widget play can emit PAUSE.
+        if (Math.abs(errorMs) > 200) { seek(expected()); play(); recordClientEvent("playback_drift_corrected", { errorMs, source: "SOUNDCLOUD" }); }
       });
     },
     positionMs: () => wanted && !silent && position ? position.ms + now() - position.at : null,
