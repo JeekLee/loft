@@ -146,6 +146,7 @@ bundle_checks="$(sed -n '/^  for flag in PLAYBACK PERFORM; do$/,/^  done$/p' "$h
 [ -n "$bundle_checks" ] || { echo "missing public bundle checks" >&2; exit 1; }
 pass() { echo "$*"; }
 fail() { echo "$*" >&2; exit 2; }
+mode=deploy
 asset=/assets/index-test.js
 entry='VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"true"'
 check "public bundle has perform on" 0 "VITE_FEATURE_PERFORM=true" -- eval "$bundle_checks"

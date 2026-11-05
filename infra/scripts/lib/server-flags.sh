@@ -37,13 +37,14 @@ for entry in json.loads(sys.stdin.read()):
     print(entry)' <<<"$json"
 }
 
-# server_flags_report HOST CONTAINER_ID: prints the server's LOFT_FEATURES_* (and LOFT_STORAGE_KIND, M5) and decides.
+# server_flags_report HOST CONTAINER_ID [deploy|rollback]: prints the server's LOFT_FEATURES_* (and LOFT_STORAGE_KIND, M5) and decides.
 #   0 = studios, voice, playback and perform on; 1 = could not read the env (cosmetic: a warning, the deploy goes on); 2 = a flag resolves
 #   off or to an invalid value (the caller fails the deploy: the web image has all four on at build time).
 # Unset in the container means application.yml's default: studios/playback true, voice/perform false (a bare jar without LiveKit must
 # start). compose.prod.yml always passes all four, so an unset voice/perform only shows up on a VM that differs.
+# R35: rollback alone tolerates a missing perform entry from pre-M6 targets; a present empty/off/invalid entry fails.
 server_flags_report() {
-  local host="$1" id="$2" env flag value studios voice playback perform status=0
+  local host="$1" id="$2" mode="${3:-deploy}" env flag value studios voice playback perform status=0
   if ! env="$(read_server_env "$host" "$id")"; then
     echo "deploy: WARNING: could not read the server's feature flags on $host (container ${id:-none}); the env file check before shipping still applies" >&2
     return 1
@@ -71,7 +72,9 @@ server_flags_report() {
     *) echo "deploy: the running server has LOFT_FEATURES_PLAYBACK=$playback (playback off) while the web image has it on" >&2; status=2 ;;
   esac
   perform="$(sed -n 's/^LOFT_FEATURES_PERFORM=//p' <<<"$env" | tail -n 1)"
-  if [ "$(flag_state "$perform")" != on ]; then
+  if [ "$mode" = rollback ] && ! grep -q '^LOFT_FEATURES_PERFORM=' <<<"$env"; then
+    echo "deploy: rollback: LOFT_FEATURES_PERFORM absent in pre-M6 server env; skipping only perform flag check"
+  elif [ "$(flag_state "$perform")" != on ]; then
     echo "deploy: the running server has LOFT_FEATURES_PERFORM=${perform:-unset} (perform off) while the web image has it on" >&2
     status=2
   fi
