@@ -159,17 +159,18 @@ function FloatingWorldLayout({ map, controls, overlay, panel, hud, summary, pane
     if (!root || typeof ResizeObserver === "undefined") return;
     const measure = () => {
       const bounds = root.getBoundingClientRect();
-      const hud = root.querySelector<HTMLElement>("[data-shell-location]")?.getBoundingClientRect();
+      const hud = root.querySelector<HTMLElement>("[data-shell-hud]")?.getBoundingClientRect();
+      const location = root.querySelector<HTMLElement>("[data-shell-location]")?.getBoundingClientRect();
       const bar = controlsRef.current?.getBoundingClientRect();
       const panel = (open ? aside.current : summaryRef.current)?.getBoundingClientRect();
       const gap = parseFloat(tokens.spacing[3]);
-      const next = { top: Math.max(hud ? hud.bottom - bounds.top + gap : gap, !wide && !open && panel ? panel.bottom - bounds.top + gap : gap), left: gap,
+      const next = { top: Math.max(hud ? hud.bottom - bounds.top + gap : gap, location ? location.bottom - bounds.top + gap : gap, !wide && !open && panel ? panel.bottom - bounds.top + gap : gap), left: gap,
         right: wide && panel ? bounds.right - panel.left + gap : gap,
         bottom: !wide && open && summaryRef.current ? bounds.bottom - summaryRef.current.getBoundingClientRect().top + gap : bar ? bounds.bottom - bar.top + gap : gap };
       setInsets(previous => Object.keys(next).every(key => previous[key as keyof Insets] === next[key as keyof Insets]) ? previous : next);
     };
     const observer = new ResizeObserver(measure);
-    [root, controlsRef.current, aside.current, summaryRef.current, root.querySelector("[data-shell-location]")].forEach(element => { if (element) observer.observe(element); });
+    [root, controlsRef.current, aside.current, summaryRef.current, root.querySelector("[data-shell-location]"), root.querySelector("[data-shell-hud]")].forEach(element => { if (element) observer.observe(element); });
     measure();
     window.addEventListener("resize", measure);
     return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
