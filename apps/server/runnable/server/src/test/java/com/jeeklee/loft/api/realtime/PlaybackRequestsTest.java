@@ -106,6 +106,61 @@ class PlaybackRequestsTest {
         verify(gateway, never()).handle(any(), any());
     }
 
+    @Test
+    void margin122UsesPlaybackExecutorAndSpendsTheInboundBudget() throws Exception {
+        var space = new AudienceSpace.Room(new com.jeeklee.loft.world.application.port.RoomId("public-1"));
+        requests = requests(Optional.of(space));
+        var thread = new java.util.concurrent.atomic.AtomicReference<String>();
+        org.mockito.Mockito.doAnswer(invocation -> {
+                    thread.set(Thread.currentThread().getName());
+                    return null;
+                })
+                .when(engine)
+                .reportMargin(
+                        any(),
+                        any(),
+                        any(),
+                        org.mockito.ArgumentMatchers.anyLong(),
+                        org.mockito.ArgumentMatchers.anyLong(),
+                        org.mockito.ArgumentMatchers.anyInt(),
+                        org.mockito.ArgumentMatchers.anyInt());
+        WorldGateway gateway = mock(WorldGateway.class);
+        when(gateway.admit(any())).thenReturn(true, false);
+        var handler = new RealtimeWebSocketHandler(
+                Clock.systemUTC(),
+                RealtimeTestConnections.inline(),
+                mock(RealtimeLoginCheck.class),
+                gateway,
+                true,
+                session -> {},
+                requests::margin);
+        var report = com.jeeklee.loft.protocol.v1.PerformMarginReport.newBuilder()
+                .setItemId("item")
+                .setChunks(100)
+                .setLateChunks(1)
+                .setMinMarginMs(-10)
+                .setP01MarginMs(30)
+                .build();
+        var frame = new BinaryMessage(ClientMessage.newBuilder()
+                .setPerformMarginReport(report)
+                .build()
+                .toByteArray());
+        handler.handleMessage(socket(), frame);
+        handler.handleMessage(socket(), frame);
+        await().atMost(Duration.ofSeconds(5)).until(() -> thread.get() != null);
+        assertThat(thread.get()).startsWith("playback-push-");
+        verify(engine)
+                .reportMargin(
+                        ChannelId.studio("public-1"),
+                        new com.jeeklee.loft.playback.domain.model.MemberId(LUNA),
+                        "item",
+                        100,
+                        1,
+                        -10,
+                        30);
+        verify(gateway, never()).handle(any(), any());
+    }
+
     private PlaybackRequests requests(Optional<AudienceSpace> space) {
         WorldRuntime world = mock(WorldRuntime.class);
         when(world.outbound()).thenReturn(outbound);
@@ -127,7 +182,7 @@ class PlaybackRequestsTest {
 
             @Override
             public Set<ConnectionId> connections(AudienceSpace s) {
-                return Set.of();
+                return Set.of(new ConnectionId("s1"));
             }
         });
         PlaybackPushes pushes = mock(PlaybackPushes.class);

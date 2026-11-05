@@ -1,6 +1,8 @@
 package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.application.port.ChannelAudience;
+import com.jeeklee.loft.playback.application.port.PerformStages;
+import com.jeeklee.loft.playback.application.port.PlaybackMetrics;
 import com.jeeklee.loft.playback.application.port.PlaybackPublisher;
 import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
 import com.jeeklee.loft.playback.application.port.UploadLookup;
@@ -9,7 +11,10 @@ import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepositor
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ChannelKind;
+import com.jeeklee.loft.playback.domain.model.ItemId;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
+import com.jeeklee.loft.playback.domain.model.ListenerDelay;
+import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.playback.domain.model.NowPlaying;
 import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
 import com.jeeklee.loft.playback.domain.model.QueueItem;
@@ -84,6 +89,8 @@ public class PlaybackEngine {
     private final PlaybackPublisher publisher;
     private final PlaybackScheduler scheduler;
     private final Clock clock;
+    private final PerformStages stages;
+    private final PlaybackMetrics metrics;
     private final TransactionOperations transactions;
     private final TransactionOperations reads;
     private final AtomicLong versions;
@@ -181,7 +188,9 @@ public class PlaybackEngine {
             PlaybackPublisher publisher,
             PlaybackScheduler scheduler,
             Clock clock,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            PerformStages stages,
+            PlaybackMetrics metrics) {
         this(
                 channels,
                 audience,
@@ -190,7 +199,29 @@ public class PlaybackEngine {
                 scheduler,
                 clock,
                 template(transactionManager, false),
-                template(transactionManager, true));
+                template(transactionManager, true),
+                stages,
+                metrics);
+    }
+
+    public PlaybackEngine(
+            PlaybackChannelRepository channels,
+            ChannelAudience audience,
+            UploadLookup uploads,
+            PlaybackPublisher publisher,
+            PlaybackScheduler scheduler,
+            Clock clock,
+            PlatformTransactionManager transactionManager) {
+        this(
+                channels,
+                audience,
+                uploads,
+                publisher,
+                scheduler,
+                clock,
+                transactionManager,
+                PerformStages.DISABLED,
+                PlaybackMetrics.NONE);
     }
 
     /** With explicit transactions (tests: {@link TransactionOperations#withoutTransaction()}). */
@@ -202,7 +233,29 @@ public class PlaybackEngine {
             PlaybackScheduler scheduler,
             Clock clock,
             TransactionOperations transactions) {
-        this(channels, audience, uploads, publisher, scheduler, clock, transactions, transactions);
+        this(
+                channels,
+                audience,
+                uploads,
+                publisher,
+                scheduler,
+                clock,
+                transactions,
+                PerformStages.DISABLED,
+                PlaybackMetrics.NONE);
+    }
+
+    public PlaybackEngine(
+            PlaybackChannelRepository channels,
+            ChannelAudience audience,
+            UploadLookup uploads,
+            PlaybackPublisher publisher,
+            PlaybackScheduler scheduler,
+            Clock clock,
+            TransactionOperations transactions,
+            PerformStages stages,
+            PlaybackMetrics metrics) {
+        this(channels, audience, uploads, publisher, scheduler, clock, transactions, transactions, stages, metrics);
     }
 
     private PlaybackEngine(
@@ -213,13 +266,17 @@ public class PlaybackEngine {
             PlaybackScheduler scheduler,
             Clock clock,
             TransactionOperations transactions,
-            TransactionOperations reads) {
+            TransactionOperations reads,
+            PerformStages stages,
+            PlaybackMetrics metrics) {
         this.channels = channels;
         this.audience = audience;
         this.uploads = uploads;
         this.publisher = publisher;
         this.scheduler = scheduler;
         this.clock = clock;
+        this.stages = stages;
+        this.metrics = metrics;
         this.transactions = transactions;
         this.reads = reads;
         this.versions = new AtomicLong(clock.millis() * 1_000);
@@ -258,7 +315,7 @@ public class PlaybackEngine {
     public <T> @Nullable T change(ChannelId channel, ChannelChange<T> change) {
         while (true) {
             Slot slot = openSlot(channel);
-            slot.lock.lock();
+            lock(slot);
             try {
                 if (slot.closed) {
                     continue;
@@ -277,7 +334,7 @@ public class PlaybackEngine {
     public PlaybackStateView stateOf(ChannelId channel) {
         while (true) {
             Slot slot = openSlot(channel);
-            slot.lock.lock();
+            lock(slot);
             try {
                 if (slot.closed) {
                     continue;
@@ -317,12 +374,14 @@ public class PlaybackEngine {
     public void close(ChannelId channel) {
         closed.add(channel);
         Slot slot = slots.computeIfAbsent(channel, id -> new Slot());
-        slot.lock.lock();
+        lock(slot);
         try {
             if (slot.closed) {
                 return;
             }
             transactions.executeWithoutResult(status -> channels.delete(channel));
+            endStage(channel, slot);
+            metrics.forget(channel);
             slot.closed = true;
             slot.cancelTimer();
             slots.remove(channel, slot);
@@ -346,6 +405,9 @@ public class PlaybackEngine {
             NowPlaying playing = slot.playing;
             if (playing != null && playing.endsAtMs() <= now && slot.retryAtMs <= now) {
                 due(channel);
+                if (!Objects.equals(slot.playing, playing)) {
+                    metrics.sweepFixed("end");
+                }
                 continue;
             }
             Boolean occupied = slot.occupied;
@@ -353,6 +415,9 @@ public class PlaybackEngine {
                     && slot.occupancyRetryAtMs <= now
                     && (occupied == null || occupied != audience.isOccupied(channel))) {
                 reconcileOccupancy(channel);
+                if (!Objects.equals(slot.occupied, occupied)) {
+                    metrics.sweepFixed("occupancy");
+                }
             }
         }
     }
@@ -379,7 +444,7 @@ public class PlaybackEngine {
             LOG.log(System.Logger.Level.WARNING, "Playback channel " + channel + " could not follow its audience", e);
             return;
         }
-        slot.lock.lock();
+        lock(slot);
         try {
             slot.occupancyFailures++;
             long backoff = backoff(slot.occupancyFailures);
@@ -436,14 +501,44 @@ public class PlaybackEngine {
                 channels.save(next);
             }
             Timeline nextTimeline = outcome.transition().timeline().followCursor(next.items());
-            return new Applied<>(next, nextTimeline, outcome.result());
+            int boost = stages.enabled() ? slot.boostMs : 0;
+            if (!Objects.equals(slot.playing, nextTimeline.nowPlaying())) {
+                boost = nextTimeline.playing()
+                        ? Math.min(
+                                ListenerDelay.MAX_MS - next.delay().ms(),
+                                slot.margins.nextBoost(boost, next.delay().ms()))
+                        : 0;
+                if (nextTimeline.playing()) {
+                    int delay = Math.min(ListenerDelay.MAX_MS, next.delay().ms() + boost);
+                    nextTimeline = nextTimeline.withStartingDelay(now, new ListenerDelay(delay));
+                }
+            }
+            return new Applied<>(next, nextTimeline, boost, outcome.result());
         }));
         // Committed. Nothing below may throw: the view leaves out what it cannot look up.
         boolean changed = slot.timeline == null
                 || !applied.timeline().equals(slot.timeline)
                 || !applied.channel().equals(slot.channel);
+        if (!Objects.equals(slot.playing, applied.timeline().nowPlaying())) {
+            NowPlaying stopped = slot.playing;
+            if (stopped != null && clock.millis() >= stopped.endsAtMs()) {
+                metrics.advanceLateness(clock.millis() - stopped.endsAtMs());
+            }
+            endStage(channel, slot);
+            slot.margins = new PerformMargins(slot.lastReports);
+            NowPlaying started = applied.timeline().nowPlaying();
+            if (stages.enabled() && !channel.isHall() && started != null) {
+                QueueItem item = applied.channel().item(started.itemId());
+                if (item.perform() && audience.isInside(item.addedBy(), channel)) {
+                    stages.begin(channel, item.id(), item.addedBy());
+                    slot.stageItem = item.id();
+                }
+            }
+        }
         PlaybackStateView view =
                 changed || slot.view == null ? view(channel, applied.channel(), applied.timeline()) : null;
+        slot.boostMs = applied.boost();
+        metrics.boost(channel, slot.boostMs);
         slot.timeline = applied.timeline();
         slot.playing = applied.timeline().nowPlaying();
         slot.channel = applied.channel();
@@ -458,6 +553,54 @@ public class PlaybackEngine {
             publish(channel, view);
         }
         return applied.result();
+    }
+
+    private void lock(Slot slot) {
+        Runnable observed = metrics.lockWait();
+        slot.lock.lock();
+        observed.run();
+    }
+
+    private void endStage(ChannelId channel, Slot slot) {
+        if (slot.stageItem != null) {
+            stages.end(channel, slot.stageItem);
+            slot.stageItem = null;
+        }
+    }
+
+    /** Reports touch existing memory only: never initialize a channel or access storage. */
+    public void reportMargin(
+            ChannelId channel, MemberId reporter, String itemId, long chunks, long lateChunks, int min, int p01) {
+        if (!stages.enabled() || channel.isHall()) {
+            return;
+        }
+        Slot slot = slots.get(channel);
+        if (slot == null) {
+            return;
+        }
+        lock(slot);
+        try {
+            NowPlaying playing = slot.playing;
+            PlaybackChannel stored = slot.channel;
+            if (slot.closed
+                    || playing == null
+                    || stored == null
+                    || !playing.itemId().value().equals(itemId)
+                    || !audience.isInside(reporter, channel)) {
+                LOG.log(System.Logger.Level.DEBUG, "Ignored stale or out-of-channel perform margin report");
+                return;
+            }
+            QueueItem item = stored.item(playing.itemId());
+            if (!item.perform() || item.addedBy(reporter)) {
+                LOG.log(System.Logger.Level.DEBUG, "Ignored non-listener perform margin report");
+                return;
+            }
+            if (!slot.margins.accept(reporter, clock.millis(), chunks, lateChunks, min, p01)) {
+                LOG.log(System.Logger.Level.DEBUG, "Ignored invalid or frequent perform margin report");
+            }
+        } finally {
+            slot.lock.unlock();
+        }
     }
 
     /** After every change: exactly one timer, at the playing item's end (none when idle). */
@@ -497,7 +640,7 @@ public class PlaybackEngine {
             if (slot == null) {
                 return;
             }
-            slot.lock.lock();
+            lock(slot);
             try {
                 slot.failures++;
                 long backoff = backoff(slot.failures);
@@ -586,6 +729,7 @@ public class PlaybackEngine {
     private record Applied<T>(
             PlaybackChannel channel,
             Timeline timeline,
+            int boost,
             @Nullable T result) {}
 
     /** One channel's memory, guarded by its lock ({@link #playing} and {@link #retryAtMs} are also read by the sweep). */
@@ -605,6 +749,13 @@ public class PlaybackEngine {
 
         PlaybackScheduler.@Nullable Scheduled timer;
         boolean closed;
+        int boostMs;
+        final Map<MemberId, Long> lastReports = new java.util.HashMap<>();
+        PerformMargins margins = new PerformMargins(lastReports);
+
+        @Nullable
+        ItemId stageItem;
+
         int failures;
         volatile long retryAtMs;
 
