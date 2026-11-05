@@ -81,6 +81,19 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number) {
 
 export async function participant(browser: Browser, baseURL: string | undefined, name: string, label: string) {
   const context = await browser.newContext({ baseURL, permissions: ["microphone", "local-network-access"] });
+  // Real-ring injection belongs to the test process, not the F7 production implementation.
+  await context.addInitScript(() => {
+    const Native = AudioWorkletNode;
+    const g = globalThis as { __loftRingTest?: { injectLate(): void } };
+    globalThis.AudioWorkletNode = class extends Native {
+      constructor(ctx: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(ctx, name, options);
+        if (name === "loft-perform-ring") g.__loftRingTest = { injectLate: () => {
+          for (let i = 0; i < 10; i++) this.port.postMessage({ type: "chunk", target: Math.round((ctx.currentTime - 0.1) * 48000), pcm: new Float32Array(960) });
+        } };
+      }
+    };
+  });
   const page = track(await context.newPage());
   const wire = recordWire(page), sent: ClientMessage[] = [];
   page.on("websocket", (socket) => {

@@ -4,11 +4,13 @@ import type { Voice } from "@/entities/voice";
 import { createPerformAudibility, createPerformVoiceTransport, startPerformSender, startPerformReceiver } from "@/features/perform-voice";
 import { currentCalibrationDevices, getCalibratedLatency, openCalibration } from "@/features/perform-calibration";
 
+import { IS_PRODUCTION_BUILD } from "@/shared/config/client-env";
 import { t } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { showToast } from "@/shared/ui/toast";
 
 import type { PerformAudioPorts } from "./perform-binding";
+import { performTestInput } from "./perform-test-hooks";
 
 /** Browser composition uses the real transport; tests may replace these lifecycle ports. */
 export type PerformVoicePorts = Pick<PerformAudioPorts, "sender" | "receiver">;
@@ -42,7 +44,8 @@ export function createBrowserPerformAudio(
       start: ({ anchor, latencyMs }) => {
         const failed = failureFor(++generation);
         sender = startPerformSender({ transport: createPerformVoiceTransport(voice), anchor0: anchor,
-          calibratedLatencyMs: latencyMs, deviceId: voice.store.getState().selectedInputId, onError: failed });
+          calibratedLatencyMs: latencyMs, deviceId: voice.store.getState().selectedInputId, onError: failed,
+          ...(!IS_PRODUCTION_BUILD ? performTestInput() : undefined) });
       },
       stop: () => {
         generation++; const current = sender; sender = null;
