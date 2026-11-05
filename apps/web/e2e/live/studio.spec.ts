@@ -6,6 +6,7 @@ import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { E2E_ADMIN_EMAIL } from "./admin-email";
 import { devLogin, fetchViewer } from "./dev-login";
 import { ApiSession, approveByName, BotSocket, revokeAllNamed } from "./live-client";
+import { openStudioSettings } from "./support/settings";
 import {
   avatarOf,
   bubblesOn,
@@ -93,7 +94,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   expect((await fetchViewer(adminPage)).onboarding).toBe("COMPLETE");
 
   // A applies in the settings' studio section, then goes home: the review card.
-  await a.goto("/settings");
+  await openStudioSettings(a);
   await a.getByRole("textbox", { name: ko.studio.apply.name }).fill(studioName);
   await a.getByRole("button", { name: ko.studio.apply.submit }).click();
   await expect(a.getByText(ko.studio.review.title)).toBeVisible();
@@ -326,7 +327,7 @@ test("a new floor once every slot is taken (5th approval on a fresh server = flo
   // of that floor (out at the door) and the door is empty again.
   await clickDoor(e, { slot: 1 });
   await expect.poll(async () => (await mapView(e))?.mapId, { timeout: 15_000 }).toBe("studio");
-  await e.goto("/settings");
+  await openStudioSettings(e);
   await e.getByRole("button", { name: ko.studio.owner.giveBack.button }).click();
   const confirm = e.getByRole("dialog", { name: ko.studio.owner.giveBack.title });
   await confirm.getByRole("button", { name: ko.studio.owner.giveBack.confirm }).click();

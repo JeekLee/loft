@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 import { devLogin, fetchViewer, uniqueEmail } from "./dev-login";
+import { openAvatarEditor, openProfileSettings, openAccountDelete, openLogout } from "./support/settings";
 
 // Live: the real server (Spring profile `e2e`, PostgreSQL) behind the Vite proxy, started by
 // playwright.live.config.ts (`corepack pnpm e2e:live` from the repo root). Google is replaced by
@@ -48,12 +49,13 @@ test("first login → nickname → avatar → connected home → rename keeps th
   // Settings: change the avatar, then rename (keeps the tag).
   await settingsLink.click();
   await expect(page).toHaveURL(/\/settings$/u);
-  const avatarSection = page.getByRole("region", { name: ko.settings.avatar.heading });
+  const avatarSection = await openAvatarEditor(page);
   await avatarSection.getByText(ko.avatar.outfit.puffer, { exact: true }).click();
   await avatarSection.getByRole("button", { name: ko.settings.avatar.submit }).click();
   await expect(avatarSection.getByRole("status")).toHaveText(ko.settings.avatar.saved);
   expect((await fetchViewer(page)).avatar?.outfit).toBe("puffer");
 
+  await openProfileSettings(page);
   await page.getByRole("textbox", { name: ko.settings.nickname.newName }).fill("별빛");
   await page.getByRole("button", { name: ko.settings.nickname.submit }).click();
   await expect(page.getByRole("status").filter({ hasText: "별빛" })).toHaveText(
@@ -62,6 +64,7 @@ test("first login → nickname → avatar → connected home → rename keeps th
   expect((await fetchViewer(page)).nickname?.tag).toBe(tag);
 
   // Logout ends the session: /login, and the API is anonymous again.
+  await openLogout(page);
   await page.getByRole("button", { name: ko.logout.button }).click();
   await expect(page).toHaveURL(/\/login$/u);
   expect((await page.request.get("/api/me")).status()).toBe(401);
@@ -80,7 +83,7 @@ test("deleting the account then logging in again starts a new account", async ({
   await expect(page.getByTestId("connection-indicator")).toHaveAttribute("data-status", "open", { timeout: 15_000 });
   const before = await fetchViewer(page);
 
-  await page.goto("/settings");
+  await openAccountDelete(page);
   await page.getByRole("button", { name: ko.deleteAccount.button }).click();
   const dialog = page.getByRole("alertdialog", { name: ko.deleteAccount.dialog.title });
   await dialog.getByRole("button", { name: ko.deleteAccount.dialog.confirm }).click();
