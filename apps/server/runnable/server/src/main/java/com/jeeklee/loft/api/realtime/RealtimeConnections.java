@@ -60,6 +60,9 @@ import org.springframework.web.socket.handler.WebSocketSessionDecorator;
 @Component
 public class RealtimeConnections implements DisposableBean {
 
+    /** Intentional pagehide without bfcache: immediate DISCONNECTED leave (M9 R34). */
+    public static final CloseStatus LEAVING = new CloseStatus(4000, "leaving");
+
     /**
      * Close code for "the login behind this socket is gone" (logout, account deleted, session expired). 4401 mirrors
      * HTTP 401 in the application range 4000–4999. The client must not reconnect on it; it re-checks the session
@@ -174,6 +177,12 @@ public class RealtimeConnections implements DisposableBean {
         }
     }
 
+    /** Login revocation is intentional even when the peer fails the close handshake. */
+    public boolean leavingRequested(WebSocketSession session) {
+        Socket socket = sockets.get(session.getId());
+        return socket != null && socket.leaving;
+    }
+
     public void remove(WebSocketSession session) {
         sockets.remove(session.getId());
     }
@@ -251,6 +260,9 @@ public class RealtimeConnections implements DisposableBean {
     }
 
     private void close(Socket socket, CloseStatus status) {
+        if (status.getCode() == UNAUTHENTICATED.getCode()) {
+            socket.leaving = true;
+        }
         try {
             closer.execute(() -> closeNow(socket, status));
         } catch (RejectedExecutionException e) {
@@ -295,6 +307,7 @@ public class RealtimeConnections implements DisposableBean {
         final CloseTracking tracked;
         final ConcurrentWebSocketSessionDecorator decorated;
         volatile boolean closeFailed;
+        volatile boolean leaving;
 
         Socket(WebSocketSession raw, CloseTracking tracked, ConcurrentWebSocketSessionDecorator decorated) {
             this.raw = raw;

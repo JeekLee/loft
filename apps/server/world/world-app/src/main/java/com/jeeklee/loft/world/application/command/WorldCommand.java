@@ -43,12 +43,17 @@ public sealed interface WorldCommand {
         }
     }
 
-    /** The connection closed: the presence stays for the grace period. Ignored for a replaced connection. */
+    /** Visibility changes the current connected presence without disconnecting it. */
     record SetAway(ParticipantId userId, ConnectionId connection, boolean away) implements WorldCommand {}
 
-    record Disconnect(ParticipantId userId, ConnectionId connection) implements WorldCommand {}
+    /** Intentional exit removes immediately; unexpected socket loss keeps the away grace. */
+    record Disconnect(ParticipantId userId, ConnectionId connection, boolean leaving) implements WorldCommand {
+        public Disconnect(ParticipantId userId, ConnectionId connection) {
+            this(userId, connection, false);
+        }
+    }
 
-    /** Remove the presence now (signed out, account deleted): PresenceLeft(REMOVED). */
+    /** Remove the presence now (account deleted or explicit removal): PresenceLeft(REMOVED). */
     record Leave(ParticipantId userId) implements WorldCommand {}
 
     /**

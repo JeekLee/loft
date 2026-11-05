@@ -165,6 +165,7 @@ class RealtimeConnectionsTest {
             assertTimeoutPreemptively(Duration.ofSeconds(1), () -> async.closeHttpSession("http-a"));
             assertTimeoutPreemptively(Duration.ofSeconds(1), () -> async.closeUser(ALICE));
 
+            assertThat(async.leavingRequested(stalled)).isTrue();
             assertThat(closeEntered.await(5, TimeUnit.SECONDS)).isTrue();
             verify(stalled).close(RealtimeConnections.UNAUTHENTICATED);
         } finally {

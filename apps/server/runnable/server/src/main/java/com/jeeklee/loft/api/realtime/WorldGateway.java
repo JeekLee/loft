@@ -22,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -48,8 +49,9 @@ import org.springframework.web.socket.WebSocketSession;
  * actor; an over-long chat is answered {@code WLD-003} here. A client command the actor's full mailbox refuses ({@link
  * WorldRuntime#offer}) closes its socket with 1013.
  *
- * <p><b>Leaving.</b> A closed current socket (network drop, logout or session sweep with 4401) is a {@code Disconnect}:
- * the presence stays for the grace and then leaves (DISCONNECTED). A deleted account leaves at once (REMOVED).
+ * <p><b>Leaving.</b> An unexpectedly closed current socket (network drop) is a {@code Disconnect}:
+ * the presence stays for the grace and then leaves (DISCONNECTED). LEAVING and login revocation remove it at once
+ * (DISCONNECTED). A deleted account leaves at once (REMOVED).
  */
 @Slf4j
 @Component
@@ -147,6 +149,11 @@ public class WorldGateway implements DisposableBean {
 
     /** The socket closed (any reason). Only the user's current connection disconnects the presence. */
     public void closed(WebSocketSession socket) {
+        closed(socket, false);
+    }
+
+    /** Intentional page exit or login revocation frees membership immediately. */
+    public void closed(WebSocketSession socket, boolean leaving) {
         ConnectionId connection = new ConnectionId(socket.getId());
         outbound.closed(connection);
         queries.forget(socket.getId());
@@ -161,7 +168,7 @@ public class WorldGateway implements DisposableBean {
             if (!joined.equals(connection)) {
                 return joined; // replaced by another tab: not a disconnect
             }
-            world.tell(new WorldCommand.Disconnect(id, connection));
+            world.tell(new WorldCommand.Disconnect(id, connection, leaving));
             return null;
         });
     }
@@ -332,6 +339,7 @@ public class WorldGateway implements DisposableBean {
     }
 
     /** A deleted account leaves the world at once (its sockets are closed with 4401 by RealtimeLoginRevocation). */
+    @Order(0) // enqueue REMOVED before login revocation closes the deleted account's sockets
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onUserDeleted(UserDeletedEvent event) {
         ParticipantId user = new ParticipantId(event.userId().value());

@@ -158,3 +158,8 @@
 **문서와 커밋**
 - ADR: `docs/adr/NNNN-kebab-case-title.md`, 형식 `Status / Context / Decision / Consequences`.
 - 커밋: Conventional Commits.
+
+### WebSocket intentional exit (M9 R34)
+
+- `4000 LEAVING`: client `pagehide` with `persisted=false`, or client teardown (logout/delete), closes without reconnecting; server immediately emits `PresenceLeft(DISCONNECTED)` and frees capacity. `persisted=true` does nothing; hidden tabs and unexpected drops retain ADR-0019 away behavior.
+- Server login revocation keeps `4401 UNAUTHENTICATED` and also removes membership immediately.
