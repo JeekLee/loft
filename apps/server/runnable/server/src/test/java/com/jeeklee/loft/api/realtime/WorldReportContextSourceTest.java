@@ -35,7 +35,7 @@ class WorldReportContextSourceTest {
 
     private final WorldRuntime runtime = new WorldRuntime(
             new WorldMaps(openFloor(), openFloor(), openFloor()),
-            new WorldProperties(50, Duration.ofSeconds(10), 200, 1000, 10_000),
+            new WorldProperties(50, Duration.ofSeconds(10), 200, 1000, 10_000, Duration.ofSeconds(10)),
             (socket, message) -> {},
             socket -> {},
             Clock.systemUTC());

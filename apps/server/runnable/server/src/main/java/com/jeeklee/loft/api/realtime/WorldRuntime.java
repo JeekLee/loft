@@ -179,7 +179,10 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
                 defaults.sitsPerSecond(),
                 defaults.elevatorRidesPerSecond(),
                 defaults.seatReachPx(),
-                defaults.elevatorMarginPx());
+                defaults.elevatorMarginPx(),
+                defaults.hearing(),
+                defaults.audibleEveryTicks(),
+                properties.leaveGrace());
         this.messages = new WorldMessages(settings.worldId(), settings.hearing());
         this.outbound = new WorldOutbound(
                 messages,

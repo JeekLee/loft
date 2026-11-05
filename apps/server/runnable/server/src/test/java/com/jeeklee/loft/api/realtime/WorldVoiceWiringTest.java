@@ -58,7 +58,7 @@ class WorldVoiceWiringTest {
     private WorldRuntime runtime(boolean voice) {
         return new WorldRuntime(
                 maps(openFloor()),
-                new WorldProperties(50, Duration.ofSeconds(10), 200, 1000, 10_000),
+                new WorldProperties(50, Duration.ofSeconds(10), 200, 1000, 10_000, Duration.ofSeconds(10)),
                 (socket, message) -> sent.computeIfAbsent(socket.getId(), k -> new CopyOnWriteArrayList<>())
                         .add(message),
                 socket -> {},

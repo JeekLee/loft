@@ -53,7 +53,7 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
  */
 @IntegrationTest
 @ActiveProfiles("e2e")
-@TestPropertySource(properties = {"loft.world.capacity=3", "loft.world.grace=1s"})
+@TestPropertySource(properties = {"loft.world.capacity=3", "loft.world.grace=1s", "loft.world.leave-grace=2s"})
 class WorldRealtimeIT {
 
     @LocalServerPort
@@ -109,14 +109,29 @@ class WorldRealtimeIT {
     }
 
     @Test
-    void intentionalExitLeavesImmediatelyWithoutAway() throws Exception {
+    void intentionalExitLeavesAfterItsOwnGraceWithoutAway() throws Exception {
         Client a = joined("exit-a@example.com", "관찰");
         Client b = joined("exit-b@example.com", "퇴장");
         a.received.clear();
         b.session.close(new CloseStatus(4000, "leaving"));
+        a.assertNothing(m -> m.hasPresenceLeft() || m.hasPresenceUpdated(), 1200);
         ServerMessage left = a.next(m -> m.hasPresenceLeft() || m.hasPresenceUpdated());
         assertThat(left.getPresenceLeft().getReason()).isEqualTo(PresenceLeftReason.PRESENCE_LEFT_REASON_DISCONNECTED);
         assertThat(left.hasPresenceLeft()).isTrue();
+    }
+
+    @Test
+    void intentionalExitCanResumeSilentlyOnARealSocket() throws Exception {
+        Client a = joined("resume-a@example.com", "관찰");
+        String cookie = http().devLogin("resume-b@example.com", "복귀");
+        Client b = connect(cookie);
+        var before = b.join().getSnapshot();
+        a.next(ServerMessage::hasPresenceJoined);
+        b.session.close(new CloseStatus(4000, "leaving"));
+        a.assertNothing(m -> m.hasPresenceLeft() || m.hasPresenceUpdated(), 250);
+        Client resumed = connect(cookie);
+        assertThat(resumed.join().getSnapshot().getPresencesList()).isEqualTo(before.getPresencesList());
+        a.assertNothing(m -> m.hasPresenceLeft() || m.hasPresenceUpdated() || m.hasPresenceJoined(), 2200);
     }
 
     @Test

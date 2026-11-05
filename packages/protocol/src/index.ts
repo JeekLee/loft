@@ -8,5 +8,5 @@ export * from "../gen/ts/loft/v1/voice_pb";
 export * from "../gen/ts/loft/v1/playback_pb";
 export * from "../gen/ts/loft/v1/perform_pb";
 
-/** Intentional page exit (pagehide without bfcache): immediate DISCONNECTED leave, no away grace. */
+/** Intentional page exit (pagehide without bfcache): silent 10 s leave grace, no away; JoinWorld resumes within it (M9 R36). */
 export const LEAVING_CLOSE_CODE = 4000;

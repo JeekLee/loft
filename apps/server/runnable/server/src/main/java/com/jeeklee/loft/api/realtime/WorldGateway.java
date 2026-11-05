@@ -50,7 +50,7 @@ import org.springframework.web.socket.WebSocketSession;
  * WorldRuntime#offer}) closes its socket with 1013.
  *
  * <p><b>Leaving.</b> An unexpectedly closed current socket (network drop) is a {@code Disconnect}:
- * the presence stays for the grace and then leaves (DISCONNECTED). LEAVING and login revocation remove it at once
+ * the presence stays for the grace and then leaves (DISCONNECTED). LEAVING keeps a short silent grace; login revocation removes it at once
  * (DISCONNECTED). A deleted account leaves at once (REMOVED).
  */
 @Slf4j
@@ -149,11 +149,11 @@ public class WorldGateway implements DisposableBean {
 
     /** The socket closed (any reason). Only the user's current connection disconnects the presence. */
     public void closed(WebSocketSession socket) {
-        closed(socket, false);
+        closed(socket, false, false);
     }
 
-    /** Intentional page exit or login revocation frees membership immediately. */
-    public void closed(WebSocketSession socket, boolean leaving) {
+    /** Intentional page exit uses leave grace; login revocation frees membership immediately. */
+    public void closed(WebSocketSession socket, boolean leaving, boolean revoked) {
         ConnectionId connection = new ConnectionId(socket.getId());
         outbound.closed(connection);
         queries.forget(socket.getId());
@@ -168,7 +168,7 @@ public class WorldGateway implements DisposableBean {
             if (!joined.equals(connection)) {
                 return joined; // replaced by another tab: not a disconnect
             }
-            world.tell(new WorldCommand.Disconnect(id, connection, leaving));
+            world.tell(new WorldCommand.Disconnect(id, connection, leaving, revoked));
             return null;
         });
     }

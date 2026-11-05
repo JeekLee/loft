@@ -60,7 +60,7 @@ import org.springframework.web.socket.handler.WebSocketSessionDecorator;
 @Component
 public class RealtimeConnections implements DisposableBean {
 
-    /** Intentional pagehide without bfcache: immediate DISCONNECTED leave (M9 R34). */
+    /** Intentional pagehide without bfcache: silent 10 s leave grace, no away (M9 R36). */
     public static final CloseStatus LEAVING = new CloseStatus(4000, "leaving");
 
     /**
