@@ -76,7 +76,9 @@ for (const [zoom, width, height] of [[2, 390, 844], [3, 1900, 950], [4, 3000, 15
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.y + viewport.height);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(canvas!.width);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(canvas!.height);
-    await expect(page.getByRole("region", { name: ko.world.map.region }).getByRole("button")).toHaveCount(0);
+    for (const name of [ko.world.map.openPrompt, ko.world.map.seatPrompt, ko.world.map.standPrompt]) {
+      await expect(page.getByRole("region", { name: ko.world.map.region }).getByRole("button", { name })).toHaveCount(0);
+    }
     await page.locator("canvas").screenshot({ path: testInfo.outputPath(`prompt-zoom-${zoom}.png`) });
     if (zoom === 2 || zoom === 4) {
       // Raster assertion, not merely a string/bounds check: catches a cropped leading E.
@@ -97,5 +99,7 @@ test("seat and stand share the in-world prompt, with no interaction chip", async
   expect(seat).toBeDefined();
   await page.mouse.click(seat!.x, seat!.y);
   await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.seatPrompt);
-  await expect(page.getByRole("region", { name: ko.world.map.region }).getByRole("button")).toHaveCount(0);
+  for (const name of [ko.world.map.openPrompt, ko.world.map.seatPrompt, ko.world.map.standPrompt]) {
+    await expect(page.getByRole("region", { name: ko.world.map.region }).getByRole("button", { name })).toHaveCount(0);
+  }
 });

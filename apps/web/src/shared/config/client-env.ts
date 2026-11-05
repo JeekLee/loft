@@ -18,7 +18,7 @@ export interface ClientEnv {
  * Unfinished user-visible features stay dark in production (parallel rule 11, M4 ruling R18): each is a
  * build-time `VITE_FEATURE_<NAME>`, on only when exactly `"true"`. `.env.development` (dev server, hermetic
  * and live e2e) and `.env.test` (Vitest) turn them on; the production image turns a shipped one on in the build stage
- * of `apps/web/Dockerfile` (studios since M4, voice since M3 F1, playback since M5), never in `.env.production` (`.dockerignore` drops it).
+ * of `apps/web/Dockerfile` (studios since M4, voice since M3 F1, playback since M5, perform since M6), never in `.env.production` (`.dockerignore` drops it).
  */
 export interface ClientFeatures {
   /** M8 UI foundation, dark in production until A5. */
@@ -36,8 +36,8 @@ export interface ClientFeatures {
    */
   readonly playback: boolean;
   /**
-   * M5 ruling R12: the "공연 곡으로 추가" checkbox in the add dialog. The perform flag is stored and the PERFORM badge
-   * shows regardless; the checkbox stays hidden through M5 (M6 builds perform).
+   * M6 singing: queue checkbox, calibration, aligned voice/precise playback, lyrics and talkback.
+   * Shipped on in the production image together with the server perform flag.
    */
   readonly perform: boolean;
 }

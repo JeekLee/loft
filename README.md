@@ -27,3 +27,5 @@
 - 루트: `corepack pnpm lint`, `typecheck`, `test`, `build`. 서버: `cd apps/server && ./gradlew build integrationTest`(Docker 필요).
 - e2e(서버 없이, 화면만): `corepack pnpm --filter @loft/web e2e`.
 - 라이브 e2e(진짜 서버 + PostgreSQL, 명령 하나): `corepack pnpm e2e:live`. 임시 PostgreSQL 컨테이너를 띄우고(끝나면 지움) 서버 jar 를 만들어 `e2e` 프로필로, Vite 와 함께 빈 포트에 띄운 뒤 `apps/web/e2e/live` 를 돌린다. 시나리오: 개발용 로그인 → 온보딩 → 홈 "연결됨" + 오른쪽 위 `이름#1234` → 설정에서 이름 변경(태그 유지) → 로그아웃 → `/login`, 탈퇴 → 같은 이메일로 다시 로그인하면 새 계정. 인자는 Playwright 로 넘어간다(`corepack pnpm e2e:live --headed`). `pnpm dev` 와 운영을 건드리지 않는다.
+
+운영 이미지의 perform은 웹·서버 모두 켜져 있다. 웹은 Dockerfile 빌드 플래그, 서버는 compose 기본값으로 켜며, 맨 jar의 기본값은 false다. 첫 배포 뒤 실기기 확인은 [perform 첫 켜기 확인 목록](infra/livekit/README.md#perform-첫-켜기-확인-목록)을 따른다.

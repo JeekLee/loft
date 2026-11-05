@@ -3,6 +3,8 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/../lib/playback-smoke.sh"
+# The status SQL must remain wired into the real post-deploy/rollback smoke.
+grep -Fq 'hall_seed_smoke "$compose ${profiles[*]}"' "$here/../deploy.sh"
 container="loft-hall-seed-smoke-$$"
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 docker run -d --rm --name "$container" -e POSTGRES_USER=loft -e POSTGRES_DB=loft -e POSTGRES_PASSWORD=loft postgres:17 >/dev/null

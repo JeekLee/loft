@@ -148,13 +148,22 @@ else fail "GET /api/me/studio anonymous -> $studio (want 401 COM-401)"; fi
 # never .env.production, which .dockerignore drops); the admin route and the voice token call ship in the same chunk.
 # The token path alone does not prove voice is on: features.voice is a runtime check, so a flag-off build has it too.
 if [ -n "$asset" ]; then
-  entry="$(curl -s --max-time 10 "$base$asset")"
+  # Fetch entry and modulepreloaded shared chunks: Vite can move the inlined flags into a shared chunk.
+  entry=""
+  while IFS= read -r script; do
+    entry+="$(curl -s --max-time 10 "$base$script")"
+  done < <(curl -s --max-time 10 "$base/" | grep -o '/assets/[^"]*\.js' | sort -u)
+  # End emitted bundle fetch
   if grep -Eq 'VITE_FEATURE_STUDIOS:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_STUDIOS=true"
   else fail "$asset is built with studios off (want VITE_FEATURE_STUDIOS=true)"; fi
   if grep -q '/api/admin/studio-applications' <<<"$entry"; then pass "$asset has the admin studio screens"
   else fail "$asset lacks the admin studio screens"; fi
   if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_VOICE=true"
   else fail "$asset is built with voice off (want VITE_FEATURE_VOICE=true)"; fi
+  for flag in PLAYBACK PERFORM; do
+    if grep -Eq "VITE_FEATURE_$flag:"'[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_$flag=true"
+    else fail "$asset is built with $flag off (want VITE_FEATURE_$flag=true)"; fi
+  done
   if grep -q '/api/voice/token' <<<"$entry"; then pass "$asset has the voice client (/api/voice/token)"
   else fail "$asset lacks the voice client (/api/voice/token)"; fi
 fi

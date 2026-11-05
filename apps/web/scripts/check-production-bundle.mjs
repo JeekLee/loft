@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 // Check the emitted entry and its preloaded shared chunks. Source env files and Docker ARG
@@ -12,11 +12,16 @@ try {
     .map((match) => match[1]);
   const bundle = [entry, ...preloads].map((asset) => readFileSync(path.join(dist, asset.slice(1)), "utf8")).join("\n");
   const enabled = (flag) => new RegExp(`${flag}:["'\x60]true["'\x60]`, "u").test(bundle);
-  for (const flag of ["STUDIOS", "VOICE", "PLAYBACK"]) {
+  for (const flag of ["STUDIOS", "VOICE", "PLAYBACK", "PERFORM"]) {
     if (!enabled(`VITE_FEATURE_${flag}`)) throw new Error(`${flag} must be on`);
   }
-  if (enabled("VITE_FEATURE_PERFORM")) throw new Error("PERFORM must stay off");
-  console.log("production bundle: studios/voice/playback on; perform off");
+  const allScripts = readdirSync(path.join(dist, "assets"), { recursive: true })
+    .filter((asset) => asset.endsWith(".js"))
+    .map((asset) => readFileSync(path.join(dist, "assets", asset), "utf8")).join("\n");
+  for (const hook of ["__loftPerformTest", "__loftPerform", "__loftTraceEvent"]) {
+    if (allScripts.includes(hook)) throw new Error(`dev hook ${hook} must be absent`);
+  }
+  console.log("production bundle: studios/voice/playback/perform on; dev hooks absent");
 } catch (error) {
   console.error(`production bundle: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;

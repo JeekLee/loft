@@ -54,11 +54,10 @@ describe("feature flags per mode", () => {
     expect(read("Dockerfile")).toContain("--filter @loft/web run check:production-bundle");
   });
 
-  it("perform stays off everywhere through M5 (ruling R12): no env file, e2e config or image build sets it", () => {
-    for (const name of [".env.development", ".env.test", "playwright.config.ts", "playwright.live.config.ts", "Dockerfile"]) {
-      expect(read(name), name).not.toMatch(/VITE_FEATURE_PERFORM\s*[:=]/u);
-    }
-    expect(repo("infra/compose.prod.yml")).not.toMatch(/VITE_FEATURE_PERFORM\s*[:=]/u);
+  it("the production image turns perform on before building (M6 final rollout)", () => {
+    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_PERFORM=true$/mu);
+    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_PERFORM=\$\{VITE_FEATURE_PERFORM\}$/mu);
+    expect(repo("infra/compose.prod.yml")).toMatch(/^\s+LOFT_FEATURES_PERFORM: \$\{LOFT_FEATURES_PERFORM:-true\}$/mu);
   });
 
   it("the production image build turns studios on in the Dockerfile's build stage, before the web build", () => {
@@ -77,8 +76,8 @@ describe("feature flags per mode", () => {
     expect(compose).toMatch(/^\s+LOFT_FEATURES_VOICE: \$\{LOFT_FEATURES_VOICE:-true\}$/mu);
   });
 
-  it("deploy.sh refuses an .env.prod that turns studios, voice or playback off (the web image has them on)", () => {
-    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK; do$/mu);
+  it("deploy.sh refuses an .env.prod that turns studios, voice, playback or perform off (the web image has them on)", () => {
+    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM; do$/mu);
   });
 
   it("no .env file sets a production flag (the image build never sees them)", () => {

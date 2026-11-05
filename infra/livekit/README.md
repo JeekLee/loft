@@ -101,7 +101,7 @@ bash infra/scripts/livekit-smoke.sh            # 키는 이 체크아웃의 infr
 
 ## perform 첫 켜기 확인 목록
 
-M6 최종 수정에서만 웹 `VITE_FEATURE_PERFORM` / 서버 `loft.features.perform` 을 함께 켠다. 현재 F10 은 운영 기본값을 바꾸지 않는다. `application.yml` 의 기본 false 는 유지한다.
+M6 최종 수정은 웹 이미지 `VITE_FEATURE_PERFORM=true` / 운영 compose `LOFT_FEATURES_PERFORM=true` 를 함께 켠다. 배포는 양쪽 플래그와 공개 번들을 확인한다. `application.yml` 의 기본 false 는 유지한다.
 
 - 로컬: `VITE_FEATURE_PERFORM=true corepack pnpm e2e:live` 로 실제 서버·임시 PostgreSQL·로컬 LiveKit·Chromium 회귀를 실행한다. hermetic `e2e` 는 Docker 를 쓰지 않는다.
 - 2브라우저 및 3브라우저(중간 입장 포함)의 **청중 최종 master 믹스**에서 실제 mp3 클릭과 공연자 비프를 검출한다. 각 실행 N/p50/p95/max 및 누락·부분 비프·녹음 공백을 기록하고 |오차| p95≤30ms 를 확인한다. 결과는 `docs/spikes/S1-perform-sync.md` 의 M6 측정과 `docs/load-smoke.md` 에 둔다.
@@ -120,4 +120,4 @@ M6 최종 수정에서만 웹 `VITE_FEATURE_PERFORM` / 서버 `loft.features.per
 - [ ] 청중 토크백을 누를 때만 공연자에게 들리는지, 끄기·방 떠남·끊김 뒤 hold 가 남지 않는지 확인한다.
 - [ ] 공연자 연결을 끊어도 청중 반주가 튀지 않고 목소리만 빠지는지, 유예 안 복귀하면 부스에서 이어지는지 확인한다.
 
-실기기 결과에는 날짜·브라우저 버전·입력/출력 장치·보정 방식/값·듣기 결과를 남긴다. 운영에서 불일치가 생기면 양쪽 perform 플래그를 함께 내리고 일반 재생/음성으로 돌아간다.
+실기기 결과에는 날짜·브라우저 버전·입력/출력 장치·보정 방식/값·듣기 결과를 남긴다. 운영에서 불일치가 생기면 Dockerfile의 웹 플래그와 compose의 서버 플래그를 함께 내리는 코드 변경과 배포 검사를 조정해 일반 재생/음성으로 돌아간다. `.env.prod`에 `LOFT_FEATURES_PERFORM=false`만 두면 배포가 거절된다.

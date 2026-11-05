@@ -21,17 +21,22 @@ function check(env: string, inPreload = false) {
 }
 
 describe("production built-bundle flag smoke", () => {
-  const shipped = 'VITE_FEATURE_STUDIOS:"true",VITE_FEATURE_VOICE:"true",VITE_FEATURE_PLAYBACK:"true"';
-  it("accepts the shipped playback bundle with perform absent/off", () => {
+  const shipped = 'VITE_FEATURE_STUDIOS:"true",VITE_FEATURE_VOICE:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"true"';
+  it("accepts the shipped perform bundle", () => {
     expect(check(shipped).status).toBe(0);
-    expect(check(`${shipped},VITE_FEATURE_PERFORM:"false"`).status).toBe(0);
   });
   it("checks Vite shared chunks preloaded by the entry, including perform", () => {
     expect(check(shipped, true).status).toBe(0);
-    expect(check(`${shipped},VITE_FEATURE_PERFORM:"true"`, true).status).toBe(1);
+    expect(check(shipped.replace('VITE_FEATURE_PERFORM:"true"', 'VITE_FEATURE_PERFORM:"false"'), true).status).toBe(1);
   });
+  it.each(["__loftPerformTest", "__loftPerform", "__loftTraceEvent"])(
+    "rejects dev-only hook %s in emitted chunks", (hook) => {
+      expect(check(`${shipped},hook:"${hook}"`, true).status).toBe(1);
+    },
+  );
   it.each([shipped.replace('VITE_FEATURE_PLAYBACK:"true"', 'VITE_FEATURE_PLAYBACK:"false"'),
-    shipped.replace(',VITE_FEATURE_PLAYBACK:"true"', ''), `${shipped},VITE_FEATURE_PERFORM:"true"`])(
+    shipped.replace(',VITE_FEATURE_PLAYBACK:"true"', ''), shipped.replace('VITE_FEATURE_PERFORM:"true"', 'VITE_FEATURE_PERFORM:"false"'),
+    shipped.replace(',VITE_FEATURE_PERFORM:"true"', '')])(
     "rejects a bundle with incorrect shipped flags: %s", (env) => {
       const result = check(env);
       expect(result.status).toBe(1);
