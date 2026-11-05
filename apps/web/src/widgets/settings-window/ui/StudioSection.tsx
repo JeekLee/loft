@@ -39,7 +39,7 @@ export function StudioSection({ windowLayout = false, aside }: { windowLayout?: 
 
   if (data.studio !== null) {
     if (windowLayout) return (
-      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="settings-studio-layout grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
           {staleMessage}
           <StudioOwnerPanel studio={data.studio} onReturned={() => setReturned(true)} onStale={setStale} />
