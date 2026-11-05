@@ -59,7 +59,8 @@ export default defineConfig({
       stderr: "pipe",
       env: {
         // Also turns loft.features.studios (and voice) on: rule 11 / Ruling R18 (application-e2e.yml).
-        SPRING_PROFILES_ACTIVE: "e2e",
+        // The opt-in load uses the same local-only metrics exposure as playwright.load.config.ts.
+        SPRING_PROFILES_ACTIVE: process.env.LOFT_PERFORM_LOAD === "true" ? "dev,e2e" : "e2e",
         // Loopback only: this profile enables POST /api/dev/login, and this host also runs production.
         SERVER_ADDRESS: "127.0.0.1",
         SERVER_PORT: String(serverPort),

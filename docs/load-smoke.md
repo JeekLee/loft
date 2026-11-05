@@ -154,10 +154,18 @@ LiveKit 로그의 WARN 은 `error reading data channel` 만(구독자 수 × 5 �
 
 ## M6 perform + 재생 동시 부하
 
-명령: `LOFT_PERFORM_LOAD=true VITE_FEATURE_PERFORM=true corepack pnpm e2e:live perform-load.spec.ts`. 기존 live harness 의 임시 PostgreSQL·로컬 LiveKit·실제 서버와 Chromium 을 사용하고 끝나면 컨테이너를 지운다. 일반 `e2e:live` 에서는 이 3분 시나리오를 명시적으로 건너뛴다.
+명령: `LOFT_PERFORM_LOAD=true VITE_FEATURE_PERFORM=true corepack pnpm e2e:live perform-load.spec.ts`. 기존 live harness 의 임시 PostgreSQL·로컬 LiveKit·실제 서버와 Chromium 을 사용하고 끝나면 컨테이너를 지운다. 이 opt-in 실행만 서버를 dev,e2e 프로필로 띄워 기존 부하 도구와 같은 로컬 metrics 를 노출한다(127.0.0.1 바인딩). 일반 live 는 e2e 프로필을 유지한다. 일반 `e2e:live` 에서는 이 3분 시나리오를 명시적으로 건너뛴다.
 
 R26 에 따라 작업실 4개×8 봇 + 1층 홀10 봇(기존 M5 부하 42명)을 그대로 두고, **다섯 번째 전용 작업실에 실제 공연자/청중 브라우저 2개**를 둔다(합계44명). 각 일반 작업실 큐는 사람당 15초 mp3 두 곡, 홀은 반복 플레이리스트다. 공연자는 실제 정밀 mp3 반주 anchor 에 맞춘 합성 비프를 송출하고 청중 최종 master 믹스를 180초 동안 녹음한다.
 
 곡 경계 지각은 각 봇이 받은 다음 PlaybackState 시각 − 이전 곡의 서버 종료 시각으로 잰다(같은 호스트 시계). 측정 중 PlaybackState 채널/범위와 PerformState 작업실 범위를 검증한다. 오류/예상 밖 소켓 종료는 0, 경계 지각 p99<50ms, 월드 Tick p99<20ms 를 tripwire 로 사용한다. 정렬은 실제 녹음의 모든 요청 박자를 검출한 뒤 |오차| p95≤30ms 를 검사하고 N/p50/p95/max 를 남긴다.
 
 TD-030 의 이동 단계는 이 시나리오에서 추가하지 않았다. 배치할 때 실제 속도로 걷고 본 측정은 방 안 고정 배치다. TD-027 의 직렬 복구 점검도 그대로 남는다. 측정 결과는 F7 통합 후 이 절에 기록한다.
+
+### 03ecca20 최초 통합 실행 (실패, F7b 전)
+
+- 실제180초 위상, 봇42 + 브라우저2; 곡 경계 수신430회, 지각 p99/max34ms, 범위 밖 PlaybackState/PerformState0, 예상 밖 봇 연결 종료0.
+- 정렬은351박자 중120박자만 완전 검출(누락/부분 등65.812%). 검출된 박자 |오차| p50=0.024577ms, p95=0.040338ms, max=0.285232ms 이지만 **성공 결과가 아니다**. 약65초 이후 수신기가 사라져 목소리가 빠졌다. R30의 디코더 메타데이터 대응 결함은 F7b에서 수정 중이다.
+- 녹음 block 유실/중복0; raw currentFrame anomaly214개, ±50ms 안의 요청 박자28개. 최종 통과 실행은 원시 anomaly 목록도 아래에 남긴다.
+- 이 첫 실행의 Tick 값은 e2e 프로필에서 metrics를 열지 않아 미측정(401/NaN)이었다. opt-in load에만 dev,e2e 프로필을 적용했고 실제 Tick preflight가200/유한값으로 통과했다. 이 수정을 Tick 수치로 오인하지 않는다.
+- 장시간 미디어 trace ZIP 종료가 실패하여 load 파일만 Playwright trace를 끄고 JSON 통계/녹음 분석 결과를 보존한다. 오류 게이트는 이후 처리된 perform/encoded 실패 telemetry도 포함한다. 최종 F7b 통합 후 전체 부하를 다시 실행한다.

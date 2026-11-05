@@ -4,15 +4,24 @@ import { percentile, tickMetric } from "../load/harness";
 
 import { ApiSession, BotSocket } from "./live-client";
 import { silentMp3 } from "./mp3";
-import { closeOpened, playing, sample } from "./playback-page";
+import { clientEvents, closeOpened, playing, sample } from "./playback-page";
 import { assertMeasurement, decoded, enableSinger, locked, measure, participant, queuePerform, startCapture, uploadPerform } from "./perform-page";
 import { clickDoor, mapView, rideTo } from "./world-page";
 
 // R26: a fifth studio holds the two real browsers; M5's 4×8 bots + hall10 stay intact.
 // Opt-in because this adds three minutes to a run: LOFT_PERFORM_LOAD=true VITE_FEATURE_PERFORM=true
 // corepack pnpm e2e:live perform-load.spec.ts
+// Large three-minute media traces corrupt on context close in Chromium/Playwright; JSON evidence is retained.
+test.use({ trace: "off" });
 const enabled = process.env.LOFT_PERFORM_LOAD === "true";
 const seconds = 180;
+
+test("load metrics profile exposes real loopback Tick measurements", async () => {
+  test.skip(!enabled, "metrics exposure is opt-in for the load run only");
+  const metrics = await tickMetric(`http://127.0.0.1:${process.env.LOFT_E2E_SERVER_PORT}`);
+  expect(metrics.totals.count).toBeGreaterThan(0);
+  expect(Number.isFinite(metrics.windowP99Ms)).toBe(true);
+});
 
 test("perform under M5 playback load: 42 bots + two actual browsers for three minutes", async ({ browser, baseURL }, info) => {
   test.skip(!enabled, "explicit three-minute load run only");
@@ -85,6 +94,7 @@ test("perform under M5 playback load: 42 bots + two actual browsers for three mi
     await playing(b.page, item.id); await expect.poll(() => decoded(b.page)).toBeGreaterThan(25);
     const backend = `http://127.0.0.1:${process.env.LOFT_E2E_SERVER_PORT}`;
     const before = (await tickMetric(backend)).totals;
+    expect(Number.isFinite(before.count), "load profile exposes real Tick metrics before measurement").toBe(true);
     const browserStarts = [a.wire.length, b.wire.length], measurementStarted = Date.now();
     measuring = true;
     console.log("M6 load phase", JSON.stringify({ people: 44, seconds, startedAt: measurementStarted }));
@@ -98,6 +108,7 @@ test("perform under M5 playback load: 42 bots + two actual browsers for three mi
       if (message.body.case === "performState" && message.body.value.studioId !== dedicated.studioId) outOfScope.push(`browser${i}:perform`);
       if (message.body.case === "playbackState" && (message.body.value.channelId !== `studio:${dedicated.studioId}` || message.scope?.studioId !== dedicated.studioId)) outOfScope.push(`browser${i}:playback`);
     }
+    const measuredMs = Date.now() - measurementStarted;
     measuring = false;
     const serverTick = await tickMetric(backend, before), alignment = await measure(b.page, 8, seconds * 2 - 2, false);
     const lateness: number[] = [];
@@ -106,7 +117,10 @@ test("perform under M5 playback load: 42 bots + two actual browsers for three mi
       lateness.push(current.at - previous.start - previous.duration);
     }
     lateness.sort((a, b) => a - b);
-    const report = { seconds, measuredMs: Date.now() - measurementStarted, bots: 42, browsers: 2, studios: 5, outOfScope, errors,
+    for (const [i, participant] of [a, b].entries()) for (const name of ["perform_receiver_failed", "perform_sender_failed", "perform_audio_failed", "voice_encoded_hook_failed", "voice_encoded_stream_failed"]) {
+      errors.push(...(await clientEvents(participant.page, name)).map(() => `browser${i}:${name}`));
+    }
+    const report = { seconds, measuredMs, bots: 42, browsers: 2, studios: 5, outOfScope, errors,
       unexpectedCloses: bots.filter((bot) => bot.closed).length, advances: lateness.length,
       advanceLatenessMs: { p99: percentile(lateness, 0.99), max: lateness.at(-1) }, serverTick, alignment };
     console.log("M6 load", JSON.stringify(report));
