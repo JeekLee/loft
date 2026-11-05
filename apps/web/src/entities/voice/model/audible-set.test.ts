@@ -7,6 +7,7 @@ const message = (version: number, audible: string[], sameRoom: string[] = []) =>
   create(VoiceAudibleSetSchema, {
     version: BigInt(version),
     audibleParticipantIds: audible,
+    allowedListenerIds: audible,
     sameRoomParticipantIds: sameRoom,
     fullGainRadiusPx: 64,
     enterRadiusPx: 160,

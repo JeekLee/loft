@@ -261,6 +261,7 @@ export const worldMessages = {
         value: {
           version: BigInt(version),
           audibleParticipantIds: audible,
+          allowedListenerIds: audible,
           sameRoomParticipantIds: sameRoom,
           fullGainRadiusPx: 64,
           enterRadiusPx: 160,

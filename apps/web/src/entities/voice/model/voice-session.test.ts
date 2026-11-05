@@ -24,6 +24,7 @@ const audibleSet = (version: number, audible: string[], sameRoom: string[] = [])
   create(VoiceAudibleSetSchema, {
     version: BigInt(version),
     audibleParticipantIds: audible,
+    allowedListenerIds: audible,
     sameRoomParticipantIds: sameRoom,
     fullGainRadiusPx: 64,
     enterRadiusPx: 160,
@@ -983,5 +984,28 @@ it("applies gain overrides and ducking immediately, restores distance gain on nu
   expect(audio.gains.get("bob")).toBe(0.5);
   voice.setMuted("bob", true);
   expect(audio.gains.has("bob")).toBe(false);
+  voice.dispose();
+});
+
+it("uses field 7 for publisher permissions and field 2 for subscriptions, with no empty-list fallback", async () => {
+  const { voice, joined } = setup();
+  const room = await joined();
+  room.publish("listener");
+  room.publish("speaker");
+  voice.receiveAudibleSet(create(VoiceAudibleSetSchema, {
+    version: 1n, audibleParticipantIds: ["speaker"], allowedListenerIds: ["listener"],
+  }));
+  expect(room.permissions.at(-1)).toEqual(["listener"]);
+  expect(room.subscribedIds()).toEqual(["speaker"]);
+  voice.receiveAudibleSet(create(VoiceAudibleSetSchema, {
+    version: 2n, audibleParticipantIds: ["speaker"], allowedListenerIds: [],
+  }));
+  expect(room.permissions.at(-1)).toEqual([]);
+  expect(room.subscribedIds()).toEqual(["speaker"]);
+  room.events.reconnecting();
+  expect(room.permissions.at(-1)).toEqual([]);
+  room.events.reconnected();
+  expect(room.permissions.at(-1)).toEqual([]);
+  expect(room.subscribedIds()).toEqual(["speaker"]);
   voice.dispose();
 });
