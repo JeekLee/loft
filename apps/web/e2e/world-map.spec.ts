@@ -62,7 +62,7 @@ test("phone width: the map canvas renders the floor and the people drawer toggle
 
   const map = page.getByRole("region", { name: ko.world.map.region });
   await expect(map).toBeVisible();
-  await expect(map.getByText("1층")).toBeVisible();
+  await expect(page.getByText("1층", { exact: true })).toBeVisible();
   const canvas = map.locator("[data-world-map-canvas] canvas");
   await expect(canvas).toBeVisible();
   const box = await canvas.boundingBox();
@@ -86,6 +86,17 @@ test("phone width: the map canvas renders the floor and the people drawer toggle
   const panel = page.getByRole("complementary", { name: ko.world.panel.label });
   await expect(panel).toBeVisible();
   await expect(panel.getByText("솔")).toBeVisible();
+  if (test.info().config.metadata.uiV2) {
+    await panel.press("Enter");
+    const input = page.getByRole("textbox", { name: ko.world.bubble.label });
+    await expect(input).toBeVisible();
+    await expect.poll(async () => {
+      const drawer = (await panel.boundingBox())!;
+      const controls = (await page.locator("[data-shell-controls]").boundingBox())!;
+      return drawer.y + drawer.height <= controls.y;
+    }).toBe(true);
+    await input.press("Escape");
+  }
   await page.getByRole("button", { name: ko.world.panel.close }).click();
   await expect(panel).toHaveCount(0);
 });

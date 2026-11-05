@@ -25,22 +25,24 @@ export function isTalkbackShortcut(event: KeyboardEvent, doc: Document) {
   return doc.querySelector("[aria-modal='true']") === null;
 }
 
-export function TalkbackButton() {
+export function TalkbackButton({ compact = false }: { compact?: boolean }) {
   const perform = usePerform();
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);
   const voice = useVoice();
   const inStudio = useWorldState((s) => s.studio !== null);
   if (!features.perform || !perform || !voice || !inStudio || stage?.performerUserId === self) return null;
-  return <HoldButton key={stage?.itemId ?? "idle"} enabled={stage?.talkbackEnabled ?? false} hasStage={stage !== null} perform={perform} voice={voice} />;
+  return <HoldButton compact={compact} key={stage?.itemId ?? "idle"} enabled={stage?.talkbackEnabled ?? false} hasStage={stage !== null} perform={perform} voice={voice} />;
 }
 
 function HoldButton({
+  compact,
   enabled,
   hasStage,
   perform,
   voice,
 }: {
+  compact: boolean;
   enabled: boolean;
   hasStage: boolean;
   perform: NonNullable<ReturnType<typeof usePerform>>;
@@ -96,6 +98,7 @@ function HoldButton({
   return (
     <button
       type="button"
+      aria-label={t("perform.talkback.button")}
       aria-pressed={pressed}
       aria-disabled={!enabled}
       aria-keyshortcuts="T"
@@ -117,7 +120,7 @@ function HoldButton({
       onBlur={() => hold.release()}
       className={`min-h-10 rounded-full border border-border px-3 text-sm ${pressed ? "bg-live text-bg" : "bg-surface-raised text-text"} ${!enabled ? "opacity-60" : ""}`}
     >
-      {t("perform.talkback.button")}
+      {t(compact ? "shell.talkback" : "perform.talkback.button")}
     </button>
   );
 }

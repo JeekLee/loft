@@ -73,6 +73,7 @@ function MicToggle({ voice }: { voice: NonNullable<ReturnType<typeof useVoice>> 
     <div className="rounded-full border border-border bg-surface-raised p-1">
       <button
         type="button"
+        aria-label={t("voice.mic.label")}
         aria-pressed={view.pressed}
         aria-disabled={view.inert || undefined}
         aria-busy={view.kind === "pending" || undefined}

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { openInventory, closeInventory, closeSettings } from "@/features/game-shell";
 import { createIdentityMock, type MockViewer, mockViewers } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
@@ -16,6 +17,8 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
+  closeInventory();
+  closeSettings();
   server.resetHandlers();
 });
 afterAll(() => server.close());
@@ -63,4 +66,20 @@ describe("app routes", () => {
     expect(await screen.findByRole("region", { name: t("world.map.region") })).toBeTruthy();
     expect(router.state.location.pathname).toBe("/");
   });
+});
+
+
+it("hands settings to inventory, leaves its route, and lets the gear reopen settings", async () => {
+  const router = renderApp("/", mockViewers.onboarded());
+  const gear = await screen.findByRole("link", { name: t("settingsWindow.title") });
+  fireEvent.click(gear);
+  expect(await screen.findByRole("dialog", { name: t("settingsWindow.title") })).toBeTruthy();
+  act(() => openInventory("avatar"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  expect(screen.queryByRole("dialog", { name: t("settingsWindow.title") })).toBeNull();
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  act(() => closeInventory());
+  fireEvent.click(gear);
+  expect(await screen.findByRole("dialog", { name: t("settingsWindow.title") })).toBeTruthy();
+  expect(router.state.location.pathname).toBe("/settings");
 });

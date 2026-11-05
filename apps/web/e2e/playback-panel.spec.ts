@@ -323,12 +323,20 @@ test("hall YouTube stays visible at phone width and stops when entering a studio
     });
   });
   await page.goto("/");
+  if (test.info().config.metadata.uiV2) await page.getByRole("button", { name: ko.world.panel.open }).click();
   const stage = page.getByRole("region", { name: ko.playback.nowPlaying.video.replace("{{title}}", "홀 영상") });
   await expect(stage).toBeVisible();
   expect((await stage.boundingBox())?.height).toBeGreaterThanOrEqual(200);
   const video = page.locator('[data-fake-yt="hallvideo01"]');
   await expect(video).toBeVisible();
-  await expect(page.getByRole("button", { name: ko.world.panel.close })).toBeDisabled();
+  if (test.info().config.metadata.uiV2) {
+    await page.getByRole("button", { name: ko.world.panel.close }).click();
+    await expect(video).toBeHidden();
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __ytOutputs: { playing: boolean }[] }).__ytOutputs.at(-1)?.playing)).toBe(true);
+    await page.getByRole("button", { name: ko.world.panel.open }).click();
+    await expect(video).toBeVisible();
+    expect(await page.evaluate(() => (globalThis as unknown as { __ytPlayers: number }).__ytPlayers)).toBe(1);
+  } else await expect(page.getByRole("button", { name: ko.world.panel.close })).toBeDisabled();
   for (const state of [2, 3]) {
     const errorMs = await page.evaluate(({ state, startedAt }) => {
       const outputs = (globalThis as unknown as { __ytOutputs: {

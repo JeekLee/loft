@@ -13,6 +13,9 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 
+import { HomePage } from "@/pages/home";
+import { setViewer } from "@/entities/viewer";
+import { useConnectionStore } from "@/entities/connection";
 import { loadAvatarManifest } from "@/entities/avatar";
 import { createPerform, PerformProvider, usePerformState } from "@/entities/perform";
 import { PlaybackProvider, type PlaybackItem } from "@/entities/playback";
@@ -35,6 +38,7 @@ import "./styles.css";
 if (!clientEnv.isDev) throw new Error("Test fixture is dev-only");
 const NO_YOUTUBE = "No YouTube in this fixture";
 const ROOM = "room";
+const shellScene = new URLSearchParams(window.location.search).get("shell");
 const avatarManifest = await loadAvatarManifest();
 const world = createWorld({ now: () => Date.now() });
 world.store.setState({
@@ -140,8 +144,22 @@ bindPerformSession(
   createBrowserPerformAudio(playback, voice),
 );
 const query = new QueryClient();
+if (shellScene) {
+  setViewer(query, { id: "me", email: "luna@example.com", role: "USER", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: create(AvatarAppearanceSchema, avatarManifest.default), onboarding: "COMPLETE" });
+  useConnectionStore.getState().setStatus("open");
+  const inside = shellScene === "studio" || shellScene === "perform";
+  world.store.setState({
+    floor: { floorId: inside || shellScene === "hall" ? "1" : "2", number: shellScene === "corridor" ? 2 : 1, mapId: inside ? "studio" : shellScene === "hall" ? "hall-1f" : "floor-template" },
+    studio: inside ? world.store.getState().studio : null,
+    positions: { me: { x: inside ? 208 : 144, y: inside ? 200 : 144, facing: Facing.DOWN, moving: false } },
+  });
+  playback.setChannel(inside ? "studio:room" : shellScene === "hall" ? "hall" : null);
+}
 
 const fixture = {
+  playHall() {
+    playback.receive({ ...state({ item: { ...item, itemId: "hall-demo", source: "YOUTUBE", sourceRef: "hallvideo01", title: "홀 데모", durationMs: 213_000, perform: false }, startedAtServerMs: Date.now() - 30_000, delayMs: 500 }), channelId: "hall" });
+  },
   next() {
     playback.receive(state(null, [item]));
   },
@@ -184,7 +202,7 @@ function FixtureLayout() {
 }
 
 function Fixture() {
-  const [add, setAdd] = useState(true);
+  const [add, setAdd] = useState(!shellScene);
   return (
     <MemoryRouter>
       <QueryClientProvider client={query}>
@@ -192,7 +210,7 @@ function Fixture() {
           <VoiceProvider voice={voice}>
             <PlaybackProvider playback={playback}>
               <PerformProvider perform={perform}>
-                <FixtureLayout />
+                {shellScene ? <HomePage /> : <FixtureLayout />}
                 {add ? (
                   <QueueAddDialog
                     studioId={ROOM}

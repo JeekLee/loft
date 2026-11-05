@@ -1,3 +1,5 @@
+import { GameHud } from "@/widgets/game-hud";
+import { QuickBar } from "@/widgets/quick-bar";
 import { InventoryWindowHost } from "@/widgets/inventory-window";
 import { Link } from "react-router";
 
@@ -47,10 +49,16 @@ export function HomePage() {
   const performing = features.perform && stage !== null && stage.performerUserId === self;
   const inStudio = useWorldState((s) => s.studio !== null);
 
+  const title = usePlaybackState(s => s.presentedNowPlaying?.item.title);
+  const people = useWorldState(s => Object.keys(s.people).length);
+
   return (
     <>
       <WorldLayout
-        panelRequired={performing || (features.playback && !inStudio && hallVideo)}
+        floating={features.uiV2}
+        hud={<GameHud connection={<ConnectionIndicator />} />}
+        summary={title ?? t("shell.people", { count: people })}
+        panelRequired={performing || (!features.uiV2 && features.playback && !inStudio && hallVideo)}
         header={
           <>
             <Wordmark size="compact" as="h1" />
@@ -88,7 +96,7 @@ export function HomePage() {
             {features.perform ? <PerformTurnNotice /> : null}
           </div>
         }
-        controls={
+        controls={features.uiV2 ? <QuickBar /> :
           <>
             {features.voice ? (
               <div className="flex flex-wrap items-start justify-center gap-2">

@@ -2,10 +2,13 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState 
 
 import { useTranslation } from "@/shared/lib/i18n";
 import { useMediaQuery } from "@/shared/lib/media";
-import { wideLayoutQuery } from "@/shared/ui/tokens";
+import { tokens, wideLayoutQuery } from "@/shared/ui/tokens";
 
 type WorldLayoutProps = {
   header: ReactNode;
+  floating?: boolean;
+  hud?: ReactNode;
+  summary?: ReactNode;
   /** The map region (Phaser, W7); controls float over its bottom center. */
   map: ReactNode;
   controls: ReactNode;
@@ -22,7 +25,11 @@ type WorldLayoutProps = {
  * opened by a toggle (Escape or the close button closes it); a closed drawer stays mounted off-canvas (M5 ruling R30).
  * No fixed px widths: columns and the drawer width come from layout tokens.
  */
-export function WorldLayout({ header, map, controls, overlay, panel, panelRequired = false }: WorldLayoutProps) {
+export function WorldLayout(props: WorldLayoutProps) {
+  return props.floating ? <FloatingWorldLayout {...props} /> : <LegacyWorldLayout {...props} />;
+}
+
+function LegacyWorldLayout({ header, map, controls, overlay, panel, panelRequired = false }: WorldLayoutProps) {
   const { t } = useTranslation();
   const wide = useMediaQuery(wideLayoutQuery, true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -119,4 +126,56 @@ export function WorldLayout({ header, map, controls, overlay, panel, panelRequir
       </div>
     </div>
   );
+}
+
+
+/** The same aside and media subtree survive disclosure and breakpoint changes. */
+function FloatingWorldLayout({ map, controls, overlay, panel, hud, summary, panelRequired }: WorldLayoutProps) {
+  const { t } = useTranslation();
+  const wide = useMediaQuery(wideLayoutQuery, true);
+  const [open, setOpen] = useState(wide || panelRequired === true);
+  // A performer sees their lyrics when their turn starts; disclosure remains available afterward.
+  useEffect(() => { if (panelRequired) setOpen(true); }, [panelRequired]);
+  const id = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const aside = useRef<HTMLElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const [clearance, setClearance] = useState<number>(parseFloat(tokens.spacing[32]));
+  useEffect(() => {
+    const element = controlsRef.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const measure = () => setClearance(Math.max(parseFloat(tokens.spacing[32]), element.getBoundingClientRect().height + parseFloat(tokens.spacing[3]) * 2));
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  const close = () => { setOpen(false); toggle.current?.focus(); };
+  useEffect(() => { if (open && !wide) aside.current?.focus(); }, [open, wide]);
+  return <div className="game-shell relative h-full min-h-0 overflow-hidden">
+    <main className="absolute inset-0">{map}</main>
+    {hud}
+    {overlay ? <div className="pointer-events-none absolute inset-x-0 top-32 flex justify-center px-4" style={{ zIndex: tokens.layer.HUD }}>
+      <div className="pointer-events-auto">{overlay}</div>
+    </div> : null}
+    <div ref={controlsRef} data-shell-controls className="absolute inset-x-0 bottom-3 flex justify-center px-2" style={{ zIndex: tokens.layer.HUD }}>
+      {controls}
+    </div>
+    <div data-shell-summary className="absolute right-3 flex min-h-12 w-drawer items-center gap-2 border border-border bg-surface px-3 text-sm text-text" style={{ top: wide ? tokens.spacing[20] : tokens.layout.shell.narrowSummaryTop, zIndex: tokens.layer.panel, boxShadow: tokens.shadow.floating }}>
+      <div className="min-w-0 flex-1 truncate">{summary}</div>
+      <button ref={toggle} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}
+        className="min-h-12 shrink-0 px-2 text-primary hover:bg-surface-raised">
+        {t(open ? "world.panel.close" : "world.panel.open")}
+      </button>
+    </div>
+    <aside ref={aside} id={id} data-shell-panel tabIndex={-1} aria-label={t("world.panel.label")}
+      aria-hidden={!open || undefined} inert={!open}
+      onKeyDown={event => {
+        if (event.key === "Escape" && event.currentTarget.contains(event.target as Node)) { event.stopPropagation(); close(); }
+      }}
+      className={`absolute right-3 flex w-drawer flex-col overflow-auto border border-border bg-surface outline-none ${open ? "" : "pointer-events-none invisible"}`}
+      style={{ bottom: wide ? tokens.spacing[6] : clearance, top: wide ? tokens.spacing[32] : tokens.layout.shell.narrowPanelTop, zIndex: tokens.layer.panel, boxShadow: tokens.shadow.floating }}>
+      <div className="min-h-0 flex-1">{panel}</div>
+    </aside>
+  </div>;
 }

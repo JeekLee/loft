@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { layoutPrompt, promptTextStyle } from "./prompt-layout";
+import { layoutPrompt, promptTextStyle, avoidPromptOverlays } from "./prompt-layout";
 
 describe("interaction prompt bounds", () => {
   for (const zoom of [2, 3, 4]) {
@@ -53,4 +53,14 @@ it("reserves full ink bounds, including a negative leading bearing and font asce
     padding: { left: 19, right: 20, top: 4, bottom: 4 },
     metrics: { ascent: 12, descent: 3, fontSize: 15 },
   });
+});
+
+
+it("keeps interaction text clear of floating controls and the right panel", () => {
+  const viewport = { x: 0, y: 0, width: 960, height: 540 };
+  const size = { width: 150, height: 24 };
+  const blockers = [{ x: 740, y: 60, width: 220, height: 460 }, { x: 0, y: 470, width: 960, height: 70 }];
+  const position = avoidPromptOverlays({ x: 900, y: 500 }, size, viewport, 2, blockers);
+  expect(position.x + size.width / 2).toBeLessThanOrEqual(740);
+  expect(position.y + size.height / 2).toBeLessThanOrEqual(470);
 });

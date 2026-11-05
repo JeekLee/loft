@@ -1,7 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import { settingsTab, useSettingsWindow } from "@/features/game-shell";
+import { settingsTab, useInventoryWindow, useSettingsWindow } from "@/features/game-shell";
 import { HomePage } from "@/pages/home";
 import { routePaths, settingsTabPath } from "@/shared/config/routes";
 import { SettingsWindow } from "@/widgets/settings-window";
@@ -11,11 +11,17 @@ export function WorldSettingsRoute() {
   const location = useLocation();
   const navigate = useNavigate();
   const { openSettings, closeSettings } = useSettingsWindow();
+  const inventory = useInventoryWindow();
+  const inventoryWasOpen = useRef(inventory.open);
   const onSettingsRoute = location.pathname === routePaths.settings;
   useEffect(() => {
     if (onSettingsRoute) openSettings(settingsTab(new URLSearchParams(location.search).get("tab")));
     else closeSettings();
   }, [onSettingsRoute, location.search, openSettings, closeSettings]);
+  useEffect(() => {
+    if (onSettingsRoute && inventory.open && !inventoryWasOpen.current) void navigate(routePaths.home, { replace: true });
+    inventoryWasOpen.current = inventory.open;
+  }, [onSettingsRoute, inventory.open, navigate]);
   return <>
     <HomePage />
     <SettingsWindow onClose={() => {

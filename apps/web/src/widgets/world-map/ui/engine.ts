@@ -10,11 +10,12 @@ import {
   loadBrowserImage,
 } from "@/entities/avatar";
 import { emoteEmoji, type World, type WorldFloor, type WorldPerson, type WorldState } from "@/entities/world";
+import { features } from "@/shared/config/features";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color } from "@/shared/ui/tokens";
 
 import { frameCamera } from "../model/camera-frame";
-import { layoutPrompt, promptTextStyle } from "../model/prompt-layout";
+import { avoidPromptOverlays, layoutPrompt, promptTextStyle } from "../model/prompt-layout";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
 import { type DoorSprite, doorSpriteName, doorSprites, fitText } from "../model/doors";
 import type { Interaction } from "../model/interaction";
@@ -618,7 +619,17 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const anchor = this.session?.controller()?.prompt();
     if (!anchor || !this.prompt?.visible) return;
     const camera = this.cameras.main;
-    const position = layoutPrompt(anchor, this.prompt, camera.worldView, camera.zoom);
+    const canvas = features.uiV2 ? this.game.canvas.getBoundingClientRect() : null;
+    const blockers = canvas ? [...document.querySelectorAll<HTMLElement>("[data-shell-controls], [data-shell-hud], [data-shell-location], [data-shell-summary], [data-shell-panel]:not([inert])")].map(element => {
+      const rect = element.getBoundingClientRect();
+      return {
+        x: camera.worldView.x + (rect.left - canvas.left - camera.x) / camera.zoom,
+        y: camera.worldView.y + (rect.top - canvas.top - camera.y) / camera.zoom,
+        width: rect.width / camera.zoom,
+        height: rect.height / camera.zoom,
+      };
+    }) : [];
+    const position = blockers.length ? avoidPromptOverlays(anchor, this.prompt, camera.worldView, camera.zoom, blockers) : layoutPrompt(anchor, this.prompt, camera.worldView, camera.zoom);
     this.prompt.setPosition(position.x, position.y);
   }
 
