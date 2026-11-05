@@ -21,7 +21,7 @@ export {
   type PlaybackUnlock,
   type PlayerStatus,
 } from "./model/playback-session";
-export type { AudioTrackPlayer, FetchMedia, PlayerEvent, TrackPlayer, VideoPlayer } from "./model/ports";
+export type { AudioTrackPlayer, PreciseAudioTrackPlayer, FetchMedia, PlayerEvent, TrackPlayer, VideoPlayer } from "./model/ports";
 export { playbackErrorKey, type PlaybackErrorKey } from "./model/messages";
 export { DEFAULT_HALL_VOLUME, DEFAULT_STUDIO_VOLUME, type KeyValueStorage } from "./model/preferences";
 export { canModifyItem, type QueueStudio, type QueueViewer } from "./model/rights";

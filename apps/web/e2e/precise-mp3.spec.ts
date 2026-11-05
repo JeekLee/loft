@@ -1,0 +1,116 @@
+/// <reference lib="dom" />
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import vm from "node:vm";
+
+import { expect, test } from "@playwright/test";
+
+// lamejs's published CommonJS entry has missing globals; its bundled encoder is self-contained.
+function clickMp3(sampleRate: number) {
+  const require = createRequire(import.meta.url);
+  const sandbox = vm.createContext({});
+  vm.runInContext(readFileSync(require.resolve("lamejs/lame.all.js"), "utf8"), sandbox);
+  const encode = vm.runInContext("lamejs", sandbox) as {
+    Mp3Encoder: new (channels: number, rate: number, kbps: number) => {
+      encodeBuffer(samples: Int16Array): Int8Array; flush(): Int8Array;
+    };
+  };
+  const samples = new Int16Array(sampleRate * 2);
+  for (const pos of [sampleRate / 2, sampleRate * 1.5]) {
+    for (let n = -96; n <= 96; n++) samples[pos + n] = Math.round(24_000 * Math.cos(2 * Math.PI * 3000 * n / sampleRate) * Math.exp(-n * n / 800));
+  }
+  const encoder = new encode.Mp3Encoder(1, sampleRate, 128);
+  const chunks: Buffer[] = [];
+  for (let at = 0; at < samples.length; at += 1152) chunks.push(Buffer.from(encoder.encodeBuffer(samples.subarray(at, at + 1152))));
+  chunks.push(Buffer.from(encoder.flush()));
+  return Buffer.concat(chunks);
+}
+
+test("generated click MP3: raw decoder delay and final scheduled mix, with/without Info LAME tag", async ({ page }) => {
+  await page.route("**/api/me", (route) => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  await page.goto("/");
+  for (const sampleRate of [48000, 44100]) {
+  const mp3 = clickMp3(sampleRate);
+  const results = await page.evaluate(async ({ bytes, sampleRate }) => {
+    // Vite serves the actual production implementation for the measurement.
+    const modulePath = "/src/features/playback-player/lib/precise-mp3-player.ts";
+    const framePath = "/src/features/playback-player/lib/mp3-frames.ts";
+    const { createPreciseMp3Player } = await import(modulePath);
+    const { splitMp3 } = await import(framePath);
+    const api = globalThis as unknown as {
+      AudioDecoder: new (init: { output(data: { numberOfFrames: number; copyTo(p: Float32Array, o: { planeIndex: number; format: string }): void; close(): void }): void; error(e: unknown): void }) => {
+        configure(c: object): void; decode(c: unknown): void; flush(): Promise<void>; close(): void;
+      };
+      EncodedAudioChunk: new (init: object) => unknown;
+    };
+    const raw = new Uint8Array(bytes);
+    const output: { tagged: boolean; rawDelaySamples: number; errorsMs: number[] }[] = [];
+    for (const tagged of [false, true]) {
+      // A standards-shaped Info metadata frame carrying LAME's delay/padding fields; no encoded audio in it.
+      const header = new Uint8Array(Math.floor(144000 * 128 / sampleRate));
+      header.set([255, 251, sampleRate === 48000 ? 148 : 144, 192]);
+      header.set(new TextEncoder().encode("Info"), 21);
+      header.set([0, 0, 0, 1], 25); // frame count field present
+      header.set([0, 0, 0, splitMp3(raw).length], 29);
+      header.set(new TextEncoder().encode("LAME3.100"), 33);
+      const padding = splitMp3(raw).length * 1152 - 576 - sampleRate * 2;
+      header.set([576 >> 4, (576 & 15) << 4 | padding >> 8, padding & 255], 54);
+      const file = tagged ? new Uint8Array([...header, ...raw]) : raw;
+      const pcm: Float32Array[] = [];
+      const decoder = new api.AudioDecoder({ output(data) {
+        const plane = new Float32Array(data.numberOfFrames); data.copyTo(plane, { planeIndex: 0, format: "f32-planar" });
+        pcm.push(plane); data.close();
+      }, error(e) { throw e; } });
+      decoder.configure({ codec: "mp3", sampleRate, numberOfChannels: 1 });
+      for (const frame of splitMp3(file)) decoder.decode(new api.EncodedAudioChunk({ type: "key", data: frame.data, timestamp: Math.round(frame.sample / sampleRate * 1e6) }));
+      await decoder.flush(); decoder.close();
+      const joined = new Float32Array(pcm.reduce((n, p) => n + p.length, 0));
+      let at = 0; for (const p of pcm) { joined.set(p, at); at += p.length; }
+      let peak = 0; for (let i = sampleRate / 2 - 5000; i < sampleRate / 2 + 5000; i++) if (Math.abs(joined[i]!) > Math.abs(joined[peak]!)) peak = i;
+
+      const ctx = new AudioContext({ sampleRate: 48000 });
+      await ctx.resume();
+      const master = ctx.createGain(); master.connect(ctx.destination);
+      const worklet = `class Capture extends AudioWorkletProcessor {
+        process(inputs) { const p = inputs[0]?.[0]; if (p) this.port.postMessage({frame:currentFrame, pcm:p.slice()}); return true; }
+      } registerProcessor('capture',Capture);`;
+      const url = URL.createObjectURL(new Blob([worklet], { type: "text/javascript" }));
+      await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+      const capture = new AudioWorkletNode(ctx, "capture"); master.connect(capture); capture.connect(ctx.destination);
+      const captured: { frame: number; pcm: Float32Array }[] = [];
+      capture.port.onmessage = (e) => captured.push(e.data);
+      const clockNow = () => performance.timeOrigin + performance.now();
+      const start = clockNow() + 700;
+      const fallback = { load() {}, play() {}, seek() {}, positionMs: () => null, setVolume() {}, stop() {}, analyser: () => null,
+        onEvent: () => () => {}, dispose() {} };
+      const player = createPreciseMp3Player({ audio: { context: () => ctx, master: () => master, resume: () => ctx.resume(), isRunning: () => ctx.state === "running" },
+        fallback, now: clockNow, performanceNow: () => performance.now(), clockOffset: () => 0,
+        fetchBytes: async () => file.buffer });
+      player.prepare({ startedAtServerMs: start, delayMs: 0 }, { audioUrl: "click", encoderDelaySamples: 576,
+        encoderPaddingSamples: padding });
+      player.load("click", 0); player.play();
+      await new Promise<void>((resolve) => setTimeout(resolve, 2900));
+      const anchor = player.anchor();
+      const errorsMs: number[] = [];
+      for (const songMs of [500, 1500]) {
+        const expectedFrame = Math.round(anchor.ctxTimeAt(songMs) * 48000);
+        let best = { value: 0, frame: 0 };
+        for (const block of captured) for (let i = 0; i < block.pcm.length; i++) {
+          const frame = block.frame + i;
+          if (Math.abs(frame - expectedFrame) < 300 && Math.abs(block.pcm[i]!) > best.value) best = { value: Math.abs(block.pcm[i]!), frame };
+        }
+        if (best.value < 0.1) throw new Error("Missing click in final mix");
+        errorsMs.push((best.frame - expectedFrame) / 48);
+      }
+      output.push({ tagged, rawDelaySamples: peak - sampleRate / 2, errorsMs });
+      player.dispose(); capture.disconnect(); await ctx.close();
+    }
+    return output;
+  }, { bytes: [...mp3], sampleRate });
+  console.log("F5 MP3 measurement", sampleRate, JSON.stringify(results));
+  for (const result of results) {
+    expect(result.rawDelaySamples).toBe(1105);
+    for (const error of result.errorsMs) expect(Math.abs(error)).toBeLessThanOrEqual(1);
+  }
+  }
+});

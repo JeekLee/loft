@@ -61,7 +61,7 @@ const item = (over: Partial<PlaybackItem> = {}): PlaybackItem => ({
 
 function fakeSession(nowPlaying: PlaybackItem | null, player: PlayerStatus = "playing") {
   const store = createStore<PlaybackStoreState>()(() => ({
-    presentedNowPlaying: nowPlaying === null ? null : { item: nowPlaying, startedAtServerMs: START, delayMs: 0 },
+    alignmentAvailable: false, presentedNowPlaying: nowPlaying === null ? null : { item: nowPlaying, startedAtServerMs: START, delayMs: 0 },
     channelId: "studio:public-1",
     state:
       nowPlaying === null
@@ -252,6 +252,8 @@ describe("NowPlaying", () => {
     server.use(
       http.get("*/api/playback/items/item-1/media", () =>
         HttpResponse.json({
+          encoderDelaySamples: null,
+          encoderPaddingSamples: null,
           audioUrl: "/a.mp3",
           coverUrl: "/cover.jpg",
           lyrics: "[00:10]첫 줄\n[00:31]둘째 줄\n[00:50]셋째 줄",
@@ -294,6 +296,8 @@ describe("NowPlaying", () => {
     server.use(
       http.get("*/api/playback/items/item-1/media", () =>
         HttpResponse.json({
+          encoderDelaySamples: null,
+          encoderPaddingSamples: null,
           audioUrl: "/a.mp3",
           coverUrl: "/cover.jpg",
           lyrics: "[00:10]첫 줄",

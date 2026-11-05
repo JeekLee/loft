@@ -10,8 +10,9 @@ import {
   toPlaybackState,
 } from "@/entities/playback";
 import type { World, WorldState } from "@/entities/world";
-import { createAudioElementPlayer, createYouTubePlayer } from "@/features/playback-player";
+import { createAudioElementPlayer, createPreciseMp3Player, createYouTubePlayer } from "@/features/playback-player";
 import type { SocketClient } from "@/shared/api/realtime";
+import { clientEnv } from "@/shared/config/client-env";
 import { audioUnlock, sharedAudio } from "@/shared/lib/audio";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
@@ -128,6 +129,10 @@ export function createBrowserPlayback(options: {
     fetchMedia: options.fetchMedia ?? fetchPlaybackMedia,
     video: createYouTubePlayer(),
     audio: createAudioElementPlayer({ audio: sharedAudio }),
+    preciseAudio: clientEnv.features.perform ? createPreciseMp3Player({
+      audio: sharedAudio, fallback: createAudioElementPlayer({ audio: sharedAudio }),
+      now: options.now, clockOffset: options.clockOffset, performanceNow: () => performance.now(),
+    }) : undefined,
     unlock: audioUnlock,
     storage: browserStorage(),
   });

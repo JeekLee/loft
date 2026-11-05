@@ -178,8 +178,21 @@ class PlaybackRealtimeIT {
                 http().get("/api/playback/items/" + song.id().value() + "/media", sol.cookie);
 
         assertThat(inside.statusCode()).isEqualTo(200);
+        assertThat(inside.body()).contains("\"encoderDelaySamples\":null", "\"encoderPaddingSamples\":null");
         assertThat(inside.body()).contains("\"audioUrl\":\"").contains("/api/storage/local/uploads/");
         assertThat(outside.statusCode()).isEqualTo(403);
+
+        UploadView tagged = uploads.upload(
+                new com.jeeklee.loft.upload.domain.model.MemberId(luna.selfId),
+                new ByteArrayInputStream(Mp3Fixtures.vbr(MINUTE_FRAMES, 576, 1000)),
+                "tagged.mp3",
+                new UploadMeta("Tagged", null, null),
+                null);
+        ItemView taggedItem = queue.addUpload(actor(luna, "x"), PUBLIC_1, uploadId(tagged), false);
+        HttpResponse<String> taggedMedia =
+                http().get("/api/playback/items/" + taggedItem.id().value() + "/media", luna.cookie);
+        assertThat(taggedMedia.statusCode()).isEqualTo(200);
+        assertThat(taggedMedia.body()).contains("\"encoderDelaySamples\":576", "\"encoderPaddingSamples\":1000");
     }
 
     @Test

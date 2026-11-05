@@ -1,4 +1,6 @@
-import type { PlaybackMedia } from "./types";
+import type { SongAnchor } from "@/shared/lib/audio";
+
+import type { NowPlaying, PlaybackMedia } from "./types";
 
 /**
  * What a player reports:
@@ -43,3 +45,13 @@ export type AudioTrackPlayer = TrackPlayer & { analyser(): AnalyserNode | null }
  * from a cache: a cached URL is the one about to expire (P8 re-review N1).
  */
 export type FetchMedia = (itemId: string, options?: { fresh?: boolean }) => Promise<PlaybackMedia>;
+
+/** Optional precise adapter. The session owns selection; F7/F9 share its actual anchor and alignment state. */
+export type PreciseAudioTrackPlayer = AudioTrackPlayer & {
+  prepare(np: NowPlaying, media: PlaybackMedia, delayMs?: number): void;
+  anchor(): SongAnchor | null;
+  alignmentAvailable(): boolean;
+  onAlignmentChange(cb: (available: boolean) => void): () => void;
+  refreshAnchor(): void;
+  setDelay(delayMs: number): void;
+};

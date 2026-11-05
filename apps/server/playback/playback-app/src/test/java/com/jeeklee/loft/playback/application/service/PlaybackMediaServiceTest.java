@@ -44,7 +44,13 @@ class PlaybackMediaServiceTest {
         f.audience.enter(BOB.id(), PUBLIC_1);
         UploadId upload = f.upload(ALICE, 60_000, LyricsKind.LRC);
         ItemMedia expected = new ItemMedia(
-                "https://media.test/a.mp3", "https://media.test/a.jpg", "[00:01]la", LyricsKind.LRC, EXPIRES);
+                "https://media.test/a.mp3",
+                "https://media.test/a.jpg",
+                "[00:01]la",
+                LyricsKind.LRC,
+                EXPIRES,
+                null,
+                null);
         media.put(upload, expected);
         ItemView item = f.queue.addUpload(ALICE, PUBLIC_1, upload, false);
 
@@ -55,7 +61,7 @@ class PlaybackMediaServiceTest {
     void someoneOutsideTheChannelIsPly005AndAnAdminIsNot() {
         f.audience.enter(ALICE.id(), PUBLIC_1);
         UploadId upload = f.upload(ALICE, 60_000, LyricsKind.NONE);
-        media.put(upload, new ItemMedia("https://media.test/a.mp3", null, null, LyricsKind.NONE, EXPIRES));
+        media.put(upload, new ItemMedia("https://media.test/a.mp3", null, null, LyricsKind.NONE, EXPIRES, null, null));
         ItemView item = f.queue.addUpload(ALICE, PUBLIC_1, upload, false);
 
         assertFails(PlaybackErrorCode.NOT_INSIDE, () -> service.media(BOB, item.id()));
@@ -65,7 +71,7 @@ class PlaybackMediaServiceTest {
     @Test
     void theHallsAudienceIsTheHall() {
         UploadId upload = f.upload(ADMIN, 60_000, LyricsKind.NONE);
-        media.put(upload, new ItemMedia("https://media.test/h.mp3", null, null, LyricsKind.NONE, EXPIRES));
+        media.put(upload, new ItemMedia("https://media.test/h.mp3", null, null, LyricsKind.NONE, EXPIRES, null, null));
         ItemView item = f.hall.add(ADMIN, upload);
 
         assertFails(PlaybackErrorCode.NOT_INSIDE, () -> service.media(ALICE, item.id()));

@@ -78,6 +78,8 @@ describe("playback MSW handlers (P5 contract)", () => {
     const mock = use();
     const [up, yt] = mock.seed("studio:public-1", [{ source: "UPLOAD", sourceRef: "up-9" }, { source: "YOUTUBE" }]);
     await expect(http.get(`/api/playback/items/${up!.id}/media`)).resolves.toEqual({
+      encoderDelaySamples: null,
+      encoderPaddingSamples: null,
       audioUrl: "/mock-media/up-9.mp3",
       coverUrl: null,
       lyrics: null,

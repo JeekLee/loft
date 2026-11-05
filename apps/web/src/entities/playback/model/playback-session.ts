@@ -4,7 +4,7 @@ import { createDriftCorrector, expectedPositionMs } from "@/shared/lib/playback"
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import { HALL_CHANNEL } from "./channel";
-import type { AudioTrackPlayer, FetchMedia, PlayerEvent, TrackPlayer, VideoPlayer } from "./ports";
+import type { AudioTrackPlayer, PreciseAudioTrackPlayer, FetchMedia, PlayerEvent, TrackPlayer, VideoPlayer } from "./ports";
 import { createPlaybackPreferences, type KeyValueStorage } from "./preferences";
 import type { ChannelId, NowPlaying, PlaybackMedia, PlaybackState } from "./types";
 
@@ -36,6 +36,8 @@ export type PlaybackStoreState = {
   /** Item whose player/container is still active, including the natural outgoing audible tail (R39). */
   presentedNowPlaying: NowPlaying | null;
   player: PlayerStatus;
+  /** False until precise decode is ready, and on any media-element fallback. */
+  alignmentAvailable: boolean;
   /** Studio volume 0..1 (plan default 0.8), this browser only. */
   volume: number;
   /** Hall volume 0..1 (ruling R11 default 0.3) and mute, this browser only. */
@@ -54,6 +56,7 @@ export type PlaybackSessionOptions = {
   fetchMedia: FetchMedia;
   video: VideoPlayer;
   audio: AudioTrackPlayer;
+  preciseAudio?: PreciseAudioTrackPlayer;
   /** The shared 소리 켜기 state (`shared/lib/audio`). */
   unlock: PlaybackUnlock;
   storage: KeyValueStorage | null;
@@ -89,6 +92,10 @@ export type PlaybackSession = {
   setHallVolume(value: number): void;
   setHallMuted(muted: boolean): void;
   debugView(): PlaybackDebugView;
+  songAnchor(): import("@/shared/lib/audio").SongAnchor | null;
+  alignmentAvailable(): boolean;
+  /** F9: 0 for the performer, null to restore this item's listener delay. */
+  setPerformDelay(delayMs: number | null): void;
   dispose(): void;
 };
 
@@ -109,6 +116,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     state: null,
     presentedNowPlaying: null,
     player: "idle",
+    alignmentAvailable: false,
     volume: prefs.volume(),
     hallVolume: prefs.hallVolume(),
     hallMuted: prefs.hallMuted(),
@@ -117,6 +125,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
 
   /** The offset used by the last load/seek, so successive small improvements add up (M6). */
   let alignedOffset: number | null = null;
+  let performDelay: number | null = null;
   /** Highest version seen per channel (kept while away: a late, older state never wins). */
   const versions = new Map<ChannelId, bigint>();
   let active: TrackPlayer | null = null;
@@ -133,7 +142,10 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   const nowPlaying = () => getState().state?.nowPlaying ?? null;
-  const expected = (np: NowPlaying) => expectedPositionMs(np, now(), clockOffset());
+  const expected = (np: NowPlaying) => expectedPositionMs(
+    np.item.perform && options.preciseAudio && performDelay !== null ? { ...np, delayMs: performDelay } : np,
+    now(), clockOffset(),
+  );
   /** Server-issued instants (`expiresAt`) are compared with the server clock, not the client's. */
   const serverNow = () => now() + (clockOffset() ?? 0);
   const setPlayer = (player: PlayerStatus) => setState({ player });
@@ -163,12 +175,17 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     const value = s.channelId === HALL_CHANNEL ? (s.hallMuted ? 0 : s.hallVolume) : s.volume;
     video.setVolume(value);
     audio.setVolume(value);
+    options.preciseAudio?.setVolume(value);
   };
 
   const corrector = createDriftCorrector({
     now,
     expectedMs: () => {
       const np = activeNowPlaying;
+      if (active === options.preciseAudio && options.preciseAudio?.alignmentAvailable()) {
+        options.preciseAudio.refreshAnchor();
+        return null;
+      }
       if (np === null || active === null || getState().player !== "playing") return null;
       const position = expected(np);
       return position < 0 || position >= np.item.durationMs ? null : position;
@@ -187,7 +204,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     alignedOffset = clockOffset();
     const position = expected(np);
     corrector.noteSeek();
-    if (position < 0) {
+    if (position < 0 && player !== options.preciseAudio) {
       player.load(src, 0);
       setPlayer("waiting");
       startTimer = setTimeout(() => {
@@ -197,7 +214,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       }, -position);
       return;
     }
-    player.load(src, position);
+    player.load(src, Math.max(0, position));
     player.play();
     setPlayer("loading");
   };
@@ -276,8 +293,10 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         setPlayer("unplayable");
         return;
       }
-      begin(audio, value.media.audioUrl, np);
-      scheduleRefresh(np, value.media.expiresAt, mine);
+      const player = np.item.perform && options.preciseAudio ? options.preciseAudio : audio;
+      if (player === options.preciseAudio) options.preciseAudio.prepare(np, value.media, performDelay ?? np.delayMs);
+      begin(player, value.media.audioUrl, np);
+      if (player === audio) scheduleRefresh(np, value.media.expiresAt, mine);
     });
   };
 
@@ -347,6 +366,8 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   };
   const offVideo = video.onEvent(onPlayerEvent(video));
   const offAudio = audio.onEvent(onPlayerEvent(audio));
+  const offPrecise = options.preciseAudio?.onEvent(onPlayerEvent(options.preciseAudio));
+  const offAlignment = options.preciseAudio?.onAlignmentChange((alignmentAvailable) => setState({ alignmentAvailable }));
   // The 1 s drift check starts with the first channel, not at creation: a session StrictMode creates and drops
   // (useState initialiser run twice) never leaves an interval behind (review M5).
 
@@ -399,9 +420,11 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     visibilityChanged(visible) {
       if (!visible) return;
       if (getState().channelId !== null) requestPlayback();
+      options.preciseAudio?.refreshAnchor();
       corrector.checkNow();
     },
     clockOffsetChanged() {
+      options.preciseAudio?.refreshAnchor();
       const offset = clockOffset();
       if (offset === null) return;
       // Before the first estimate the position was computed with 0 (`expectedPositionMs`).
@@ -410,7 +433,14 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       if (handoffTimer !== null) apply();
     },
     mountVideo: (element) => video.mount(element),
-    analyser: () => audio.analyser(),
+    analyser: () => active === options.preciseAudio ? options.preciseAudio!.analyser() : audio.analyser(),
+    setPerformDelay(delayMs) {
+      performDelay = delayMs;
+      const np = activeNowPlaying;
+      if (np && active === options.preciseAudio) options.preciseAudio?.setDelay(delayMs ?? np.delayMs);
+    },
+    songAnchor: () => active === options.preciseAudio ? options.preciseAudio?.anchor() ?? null : null,
+    alignmentAvailable: () => active === options.preciseAudio && options.preciseAudio?.alignmentAvailable() === true,
     setVolume(value) {
       prefs.setVolume(value);
       setState({ volume: Math.min(1, Math.max(0, value)) });
@@ -436,6 +466,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       corrector.stop();
       offVideo();
       offAudio();
+      offPrecise?.();
+      offAlignment?.();
+      options.preciseAudio?.dispose();
       video.dispose();
       audio.dispose();
     },

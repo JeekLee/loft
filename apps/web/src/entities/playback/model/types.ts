@@ -85,6 +85,8 @@ export function toPlaybackState(wire: WirePlaybackState): PlaybackState {
 /** `GET …/media` (P5): a short-lived read URL for an upload item, never part of a broadcast (ruling R9). */
 export type PlaybackMedia = {
   audioUrl: string;
+  encoderDelaySamples: number | null;
+  encoderPaddingSamples: number | null;
   coverUrl: string | null;
   lyrics: string | null;
   lyricsKind: LyricsKind;

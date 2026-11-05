@@ -51,7 +51,7 @@ const youTube: PlaybackItem = {
 /** A playback session double: the store (a YouTube song in public studio 1) and the video port. */
 function fakePlayback() {
   const store = createStore<PlaybackStoreState>()(() => ({
-    presentedNowPlaying: { item: youTube, startedAtServerMs: 0, delayMs: 0 },
+    alignmentAvailable: false, presentedNowPlaying: { item: youTube, startedAtServerMs: 0, delayMs: 0 },
     channelId: "studio:public-1",
     state: {
       channelId: "studio:public-1",
@@ -72,7 +72,7 @@ function fakePlayback() {
 /** A session on floor 1 outside the rooms with a hall song playing. */
 function hallPlayback() {
   const store = createStore<PlaybackStoreState>()(() => ({
-    presentedNowPlaying: null,
+    alignmentAvailable: false, presentedNowPlaying: null,
     channelId: "hall",
     state: {
       channelId: "hall",

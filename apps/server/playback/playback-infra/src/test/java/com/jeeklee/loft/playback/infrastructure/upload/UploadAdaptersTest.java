@@ -59,6 +59,8 @@ class UploadAdaptersTest {
         assertThat(song.audioUrl()).isEqualTo("https://store.test/uploads/" + LUNA + "/" + SONG + ".mp3");
         assertThat(song.coverUrl()).isEqualTo("https://store.test/covers/" + SONG + "-00000000000000aa.png");
         assertThat(song.lyrics()).isEqualTo("[00:01]la");
+        assertThat(song.encoderDelaySamples()).isEqualTo(576);
+        assertThat(song.encoderPaddingSamples()).isEqualTo(1000);
         assertThat(song.lyricsKind()).isEqualTo(LyricsKind.LRC);
         assertThat(song.expiresAt()).isEqualTo(clock.instant().plus(Duration.ofHours(1)));
 
@@ -74,7 +76,7 @@ class UploadAdaptersTest {
                 new com.jeeklee.loft.upload.domain.model.UploadId(id),
                 new com.jeeklee.loft.upload.domain.model.MemberId(LUNA),
                 UploadTitle.of("노래"),
-                new AudioFacts(61_000, null, null),
+                new AudioFacts(61_000, 576, 1000),
                 1_000,
                 lyrics,
                 cover,

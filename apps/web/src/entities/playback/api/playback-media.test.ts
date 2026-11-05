@@ -21,6 +21,8 @@ describe("createCachedFetchMedia (review M4: one GET …/media per item for the 
       http.get("*/api/playback/items/item-1/media", () => {
         requests += 1;
         return HttpResponse.json({
+          encoderDelaySamples: 576,
+          encoderPaddingSamples: 1000,
           audioUrl: `/a-${requests}.mp3`,
           coverUrl: "/c.jpg",
           lyrics: null,
@@ -36,6 +38,8 @@ describe("createCachedFetchMedia (review M4: one GET …/media per item for the 
     const [a, b] = await Promise.all([fetchMedia("item-1"), fetchMedia("item-1")]);
     expect(requests).toBe(1);
     expect(a).toEqual(b);
+    expect(a.encoderDelaySamples).toBe(576);
+    expect(a.encoderPaddingSamples).toBe(1000);
     expect(queryClient.getQueryData(playbackMediaQueryKey("item-1"))).toEqual(a);
     clock.now = EXPIRES - 10 * 60_000;
     expect((await fetchMedia("item-1")).audioUrl).toBe("/a-1.mp3");

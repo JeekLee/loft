@@ -32,7 +32,9 @@ public class UploadMediaUrls implements MediaUrls {
                             media.coverUrl().map(URI::toString).orElse(null),
                             kind == LyricsKind.NONE || media.lyrics().isEmpty() ? null : media.lyrics(),
                             kind,
-                            media.expiresAt());
+                            media.expiresAt(),
+                            media.encoderDelaySamples(),
+                            media.encoderPaddingSamples());
                 });
     }
 }

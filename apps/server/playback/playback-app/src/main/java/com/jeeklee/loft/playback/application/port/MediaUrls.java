@@ -28,5 +28,7 @@ public interface MediaUrls {
             @Nullable String coverUrl,
             @Nullable String lyrics,
             LyricsKind lyricsKind,
-            Instant expiresAt) {}
+            Instant expiresAt,
+            @Nullable Integer encoderDelaySamples,
+            @Nullable Integer encoderPaddingSamples) {}
 }
