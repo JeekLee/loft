@@ -27,9 +27,10 @@ export function WorldSettingsRoute() {
     if (onSettingsRoute && inventory.open && !inventoryWasOpen.current) void navigate(routePaths.home, { replace: true });
     inventoryWasOpen.current = inventory.open;
   }, [onSettingsRoute, inventory.open, navigate]);
+  const historyOwner = onSettingsRoute ? "route" : "overlay";
   return <>
     <HomePage />
-    <SettingsWindow onClose={() => {
+    <SettingsWindow historyOwner={historyOwner} onClose={() => {
       closeSettings();
       if (onSettingsRoute) void navigate(routePaths.home, { replace: true });
     }} onTabChange={(tab) => {
