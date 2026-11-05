@@ -26,6 +26,7 @@
 - 음원은 YouTube 링크와 직접 업로드한 mp3로 시작한다.
 
 **비목표 (첫 버전에서 하지 않음)**
+- 크롬 계열 외 브라우저 지원(Safari·Firefox 포함). 사이트 전체가 Chromium 전용이다. (결정, M6, ADR-0016)
 - 여러 명 동시 실시간 합주. 브라우저 WebRTC 지연(100~300ms)으로는 불가능하다. 데스크톱 앱을 만들 때나 다시 검토한다. (결정)
 - 카메라. **음성 전용**이다. 부스 공연자 카메라도 없다. (결정)
 - 채널/서버 목록. 월드는 하나다. 사용자가 늘면 추가한다. (결정)
@@ -279,6 +280,8 @@ loft/
 - 백엔드는 **모듈러 모놀리스**: 레이어 모듈 4개(`domain` / `app` / `api` / `infra`)와 공유 커널 모듈 `shared-kernel` 안에서 바운디드 컨텍스트를 패키지로 나눈다. 레이어 규칙은 Gradle 의존성으로, BC 간 경계는 ArchUnit 테스트로 강제한다. (결정) 세부는 14장. (갱신: ADR-0001, 모듈 이름에서 `loft-` 접두사를 뺐고 공유 커널을 별도 모듈로 분리)
 
 ### 10.2 프론트엔드
+
+- 지원 브라우저: Chrome, Edge, Whale, Opera 등 Chromium 계열만. UA 대신 `RTCRtpSender.prototype.createEncodedStreams`, `RTCRtpReceiver.prototype.createEncodedStreams`, `globalThis.AudioDecoder`, `globalThis.AudioWorkletNode` 네 API가 함수인지 검사한다. 하나라도 없으면 로그인 전에 전체 화면 안내만 표시하며 로그인·API·소켓 연결을 시작하지 않는다. 이 게이트는 기능 플래그와 무관하다(ADR-0016).
 
 - React + Vite SPA (SSR 없음). 패널, 큐, 말풍선 입력 같은 일반 UI.
 - Phaser 3: 타일맵, 스프라이트 애니메이션, 카메라, 충돌. React 화면 안에 캔버스로 넣는다.

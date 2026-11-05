@@ -1,4 +1,8 @@
 {
+  "browserSupport": {
+    "title": "Chrome·Edge 같은 크롬 계열 브라우저에서 이용해 주세요",
+    "description": "Loft 는 크롬 계열 브라우저(Chrome, Edge, Whale, Opera 등)에서만 동작해요."
+  },
   "app": {
     "name": "JeekLee's Loft",
     "shortName": "Loft",
