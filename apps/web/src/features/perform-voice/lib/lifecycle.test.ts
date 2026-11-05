@@ -71,7 +71,8 @@ it("stop during microphone acquisition releases late tracks and restores baselin
   const g = graph(), acquire = deferred<MediaStream>(); const restore = vi.fn();
   const transport = { hooks: { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() }, suspendMicrophone: () => ({ ready: Promise.resolve(), restore }), publishTrack: vi.fn() };
   const s = startPerformSender({ transport, anchor0: anchor, calibratedLatencyMs: 120, audio: g.audio, openMicrophone: () => acquire.promise });
-  await Promise.resolve(); s.stop(); acquire.resolve(await g.open());
+  await Promise.resolve(); const cleanup = s.stop(); acquire.resolve(await g.open());
+  await cleanup;
   expect(await s.ready).toBe(false); expect(g.inputTrack.stop).toHaveBeenCalledOnce(); expect(transport.publishTrack).not.toHaveBeenCalled();
   expect(restore).toHaveBeenCalledOnce(); s.stop(); expect(restore).toHaveBeenCalledOnce();
 });
@@ -81,8 +82,8 @@ it("stop during publication waits for unpublish before restoring mic and never l
     publishTrack: vi.fn(() => published.promise) };
   const s = startPerformSender({ transport, anchor0: anchor, calibratedLatencyMs: 0, audio: g.audio, openMicrophone: g.open });
   await vi.waitFor(() => expect(transport.publishTrack).toHaveBeenCalledOnce());
-  s.stop(); await Promise.resolve(); expect(order).toEqual([]);
-  published.resolve(async () => { order.push("unpublish"); }); await s.ready; await Promise.resolve(); await Promise.resolve();
+  const cleanup = s.stop(); await Promise.resolve(); expect(order).toEqual([]);
+  published.resolve(async () => { order.push("unpublish"); }); await s.ready; await cleanup;
   expect(order).toEqual(["unpublish", "restore"]); expect(g.track.stop).toHaveBeenCalledOnce();
 });
 it("flag off creates no audio graph, microphone acquisition, transforms or publications", async () => {
@@ -103,5 +104,35 @@ it("awaits shared mic lease release on stop and reports restoration failure", as
   let finished = false; const cleanup = s.stop().then(() => { finished = true; });
   await Promise.resolve(); await Promise.resolve(); expect(finished).toBe(false);
   const error = new Error("lease restore denied"); reject(error); await cleanup;
-  expect(onError).toHaveBeenCalledExactlyOnceWith(error); expect(await s.ready).toBe(false);
+  expect(onError).toHaveBeenCalledOnce();
+  expect((onError.mock.calls[0]![0] as AggregateError).errors).toContain(error); expect(await s.ready).toBe(false);
+});
+it("reports each cleanup failure, continues through lease restoration, and retries failed disposals", async () => {
+  const g = graph(), onError = vi.fn(), restore = vi.fn(async () => {});
+  const unpublish = vi.fn().mockRejectedValueOnce(new Error("unpublish failed")).mockResolvedValue(undefined);
+  const hooks = { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() };
+  const transport = { hooks, suspendMicrophone: () => ({ ready: Promise.resolve(), restore }), publishTrack: vi.fn(async () => unpublish) };
+  const s = startPerformSender({ transport, anchor0: anchor, calibratedLatencyMs: 0, audio: g.audio, openMicrophone: g.open, onError });
+  await vi.waitFor(() => expect(transport.publishTrack).toHaveBeenCalledOnce());
+  hooks.setSenderTransform.mockImplementationOnce(() => { throw new Error("hook failed"); });
+  vi.mocked(g.inputTrack.stop).mockImplementationOnce(() => { throw new Error("track failed"); });
+  await s.stop();
+  expect(restore).toHaveBeenCalledOnce(); expect(g.track.stop).toHaveBeenCalledOnce();
+  expect(onError).toHaveBeenCalledOnce();
+  const failure = onError.mock.calls[0]![0] as AggregateError;
+  expect(failure.errors.map((e: Error) => e.message).sort()).toEqual(["hook failed", "track failed", "unpublish failed"]);
+  await s.stop();
+  expect(unpublish).toHaveBeenCalledTimes(2); expect(g.inputTrack.stop).toHaveBeenCalledTimes(2);
+  expect(g.track.stop).toHaveBeenCalledOnce(); expect(restore).toHaveBeenCalledOnce();
+});
+it("receiver releases NetEq and other resources despite a hook cleanup failure, then retries", async () => {
+  const g = graph(), onError = vi.fn(), mute = vi.fn();
+  const hooks = { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() };
+  const r = startPerformReceiver({ hooks, performerIdentity: "p", itemId: "i", anchor, audio: g.audio,
+    audibility: { current: () => true, subscribe: () => () => {} }, setNetEqMuted: mute, sendReport() {}, onError });
+  expect(await r.ready).toBe(true);
+  hooks.setReceiverTap.mockImplementationOnce(() => { throw new Error("tap detach failed"); });
+  r.stop(); expect(mute).toHaveBeenLastCalledWith(false); expect(g.decoders[0]!.close).toHaveBeenCalledOnce();
+  expect(onError).toHaveBeenCalledOnce(); expect((onError.mock.calls[0]![0] as AggregateError).errors).toHaveLength(1);
+  r.stop(); expect(hooks.setReceiverTap).toHaveBeenCalledTimes(3); expect(g.decoders[0]!.close).toHaveBeenCalledOnce();
 });

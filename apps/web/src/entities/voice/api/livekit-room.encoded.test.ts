@@ -174,3 +174,18 @@ it("removes the ordinary microphone publication before publishing perform (one r
   expect(local.unpublishTrack.mock.invocationCallOrder[0]).toBeLessThan(local.publishTrack.mock.invocationCallOrder[0]!);
   await cleanup();
 });
+
+it("awaits concurrent unpublish and permits retry after rejection", async () => {
+  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
+  const room = createLiveKitRoom(events(), {} as AudioContext);
+  const local = sdk.rooms.at(-1)!.localParticipant;
+  const cleanup = await room.publishPerformTrack!({} as MediaStreamTrack);
+  let reject!: (error: Error) => void;
+  local.unpublishTrack.mockImplementationOnce(() => new Promise<void>((_resolve, fail) => { reject = fail; }));
+  const first = cleanup(), second = cleanup();
+  let finished = false; void second.then(() => { finished = true; }, () => {});
+  await Promise.resolve(); expect(finished).toBe(false); expect(local.unpublishTrack).toHaveBeenCalledOnce();
+  reject(new Error("unpublish rejected"));
+  await expect(first).rejects.toThrow("unpublish rejected"); await expect(second).rejects.toThrow("unpublish rejected");
+  await cleanup(); await cleanup(); expect(local.unpublishTrack).toHaveBeenCalledTimes(2);
+});

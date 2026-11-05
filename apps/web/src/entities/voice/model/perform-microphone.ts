@@ -8,21 +8,26 @@ export function suspendPerformMicrophone<S extends State>(options: {
   const baseline = options.store.getState().mic === "on";
   const owner = options.owner();
   const ready = options.set(false);
-  let restored = false;
-  return { ready, restore() {
-    if (restored) return;
-    restored = true;
-    if (!baseline) return;
-    void ready.then(() => {
+  let restoration: Promise<void> | null = null;
+  return { ready, restore(): Promise<void> {
+    if (restoration) return restoration;
+    const resumeWhenConnected = () => new Promise<void>((resolve, reject) => {
       const resume = () => {
         const status = options.store.getState().status;
-        if (options.owner() !== owner || status === "off" || status === "replaced") { off(); return; }
+        if (options.owner() !== owner || status === "off" || status === "replaced") { off(); resolve(); return; }
         if (status !== "connected") return;
         off();
-        void options.set(true).catch(() => {});
+        Promise.resolve().then(() => options.set(true)).then(() => resolve(), reject);
       };
       const off = options.store.subscribe(resume);
       resume();
-    }).catch(() => {});
+    });
+    // A failed suspension is already observable through ready, but must not prevent
+    // an enabled baseline from being restored. Restoration has its own failure result.
+    restoration = (baseline ? ready.then(resumeWhenConnected, resumeWhenConnected) : ready.then(() => {})).catch((error: unknown) => {
+      restoration = null; // permit retry after the failed device/room operation
+      throw error;
+    });
+    return restoration;
   } };
 }

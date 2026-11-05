@@ -4,6 +4,7 @@ import { keepAudioClockAlive, sharedAudio, type SharedAudio, type SongAnchor } f
 import { stamp } from "@/shared/lib/perform-audio/opus-padding";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
+import { createCleanupGroup, PerformCleanupError, type CleanupFailure } from "../model/cleanup";
 import { captureSongSample, findMarker, markerTone, RATE, unwrapRtp } from "../model/timing";
 import { attachPerformDebug } from "./debug";
 import { decodePacket, opusDecoder, type Decoder } from "./codec";
@@ -41,22 +42,60 @@ export function startPerformSender(options: PerformSenderOptions) {
   };
   let offDebug: (() => void) | undefined;
   let cleanupDone: Promise<void> | undefined;
-  const stop = () => {
-    if (stopped) return cleanupDone ?? Promise.resolve();
-    offDebug?.();
+  let cleanupInitialized = false, immediateInitialized = false, micRestored = false;
+  const immediate = createCleanupGroup(), graph = createCleanupGroup(), published = createCleanupGroup();
+  const stop = (): Promise<void> => {
     stopped = true; lockedResolve(false);
-    if (attached) options.transport.hooks.setSenderTransform("perform", null);
-    if (timeout !== undefined) clearTimeout(timeout);
-    offReconnect?.(); clearMarkers(); offClock?.();
-    if (decoder?.state !== "closed") decoder?.close(); decoder = null; history = [];
-    input?.disconnect(); micGain?.disconnect(); noise?.stop(); noise?.disconnect();
-    for (const track of stream?.getTracks() ?? []) track.stop(); stream = null;
-    for (const track of destination?.stream.getTracks() ?? []) track.stop(); destination?.disconnect();
-    // Unpublish completes before the baseline mic is restored, including stop during pending publish.
-    cleanupDone = Promise.allSettled([...pendingPublications, ...[...publications].map((cleanup) => cleanup())]).then(() => mic?.restore()).catch((error: unknown) => {
-      recordClientEvent("perform_sender_restore_failed");
-      options.onError?.(error);
-    });
+    if (cleanupDone) return cleanupDone;
+    if (!immediateInitialized) {
+      immediateInitialized = true;
+      if (offDebug) immediate.add("debug hook", offDebug);
+      if (attached) immediate.add("sender hook", () => options.transport.hooks.setSenderTransform("perform", null));
+      if (timeout !== undefined) clearTimeout(timeout);
+      if (offReconnect) immediate.add("reconnect hook", offReconnect);
+    }
+    cleanupDone = Promise.resolve().then(async () => {
+      const failures: CleanupFailure[] = await immediate.run();
+      // Start may still own a permission request or an in-flight publication. Drain it
+      // before capturing resources so late-acquired tracks cannot escape awaited stop.
+      await ready;
+      const pending = [...pendingPublications];
+      const settled = await Promise.allSettled(pending);
+      settled.forEach((result, i) => {
+        pendingPublications.delete(pending[i]!);
+        if (result.status === "rejected") failures.push({ resource: "pending publication", error: result.reason });
+      });
+      if (!cleanupInitialized) {
+        cleanupInitialized = true;
+        if (offClock) graph.add("audio clock", offClock);
+        for (const [i, marker] of markers.entries()) {
+          graph.add(`marker ${i} stop`, () => marker.stop());
+          graph.add(`marker ${i} disconnect`, () => marker.disconnect());
+        }
+        if (decoder && decoder.state !== "closed") { const owned = decoder; graph.add("decoder", () => owned.close()); }
+        if (input) { const owned = input; graph.add("microphone graph", () => owned.disconnect()); }
+        if (micGain) { const owned = micGain; graph.add("microphone gain", () => owned.disconnect()); }
+        if (noise) {
+          const owned = noise;
+          graph.add("transport keepalive stop", () => owned.stop());
+          graph.add("transport keepalive disconnect", () => owned.disconnect());
+        }
+        for (const [i, track] of (stream?.getTracks() ?? []).entries()) graph.add(`microphone track ${i}`, () => track.stop());
+        for (const [i, track] of (destination?.stream.getTracks() ?? []).entries()) graph.add(`perform track ${i}`, () => track.stop());
+        if (destination) { const owned = destination; graph.add("destination", () => owned.disconnect()); }
+        for (const [i, dispose] of [...publications].entries()) published.add(`unpublish ${i}`, dispose);
+        history = [];
+      }
+      failures.push(...await graph.run(), ...await published.run());
+      if (mic && !micRestored) {
+        try { await mic.restore(); micRestored = true; }
+        catch (error) { failures.push({ resource: "microphone restore", error }); }
+      }
+      if (failures.length) {
+        recordClientEvent("perform_sender_cleanup_failed", { resources: failures.map((failure) => failure.resource).join(", ") });
+        options.onError?.(new PerformCleanupError(failures));
+      }
+    }).finally(() => { cleanupDone = undefined; });
     return cleanupDone;
   };
   const fail = (error: unknown) => { stop(); recordClientEvent("perform_sender_failed"); options.onError?.(error); };
@@ -110,8 +149,8 @@ export function startPerformSender(options: PerformSenderOptions) {
         ...(options.deviceId ? { deviceId: { exact: options.deviceId } } : {}),
         echoCancellation: false, noiseSuppression: false, autoGainControl: false,
       });
-      if (stopped) { for (const track of acquired.getTracks()) track.stop(); return false; }
       stream = acquired;
+      if (stopped) return false;
       input = options.createInput ? options.createInput(ctx, stream) : ctx.createMediaStreamSource(stream); micGain = ctx.createGain(); micGain.gain.value = 0;
       destination = ctx.createMediaStreamDestination(); destination.channelCount = 1; input.connect(micGain).connect(destination);
       noise = ctx.createConstantSource(); noise.offset.value = 1e-6; noise.connect(destination); noise.start();
@@ -133,13 +172,15 @@ export function startPerformSender(options: PerformSenderOptions) {
       });
       const publish = async () => {
         const cleanup = await options.transport.publishTrack(destination!.stream.getAudioTracks()[0]!);
-        if (stopped) { await cleanup(); return; }
-        publications.add(cleanup); resetLock();
+        publications.add(cleanup);
+        if (stopped) return;
+        resetLock();
       };
       const publishing = publish(); pendingPublications.add(publishing);
       await publishing; pendingPublications.delete(publishing);
       if (stopped) return false;
       offReconnect = options.transport.onReconnect?.(() => {
+        if (stopped) return;
         K = null;
         const reconnecting = publish(); pendingPublications.add(reconnecting);
         void reconnecting.catch(fail).finally(() => pendingPublications.delete(reconnecting));
