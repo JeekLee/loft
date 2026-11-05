@@ -355,12 +355,13 @@
 
 ### KI-037: 페이지를 연 직후 시작한 곡은 시계 오프셋 오차(최대 RTT/2)만큼 어긋난 채 남을 수 있다 (M5)
 
-- 상태: Open
+- 상태: Resolved (2026-11-05, M5 P10, 판정 R38)
 - 영역: realtime
 - 근거 파일: `apps/web/src/shared/api/realtime/{socket-client,clock}.ts`(Ping 5초마다, RTT 최소 샘플), `apps/web/src/shared/lib/playback/drift.ts`(임계값 200ms), `apps/web/e2e/live/playback.spec.ts`
 - 증상: 라이브 e2e(같은 기계, 2026-11-05)에서 6번 중 한두 번, 페이지를 막 다시 연 브라우저가 서버 타임라인보다 약 180–190ms 늦은 채로 곡 끝까지 갔다(다른 브라우저는 ±20ms). 드리프트 보정은 200ms 를 넘어야 seek 하므로 고치지 않는다.
 - 원인: 연결 직후에는 시계 샘플이 한두 개뿐이고, 페이지가 무거운 로드(번들·Phaser 시작) 중에 받은 Pong 은 받는 쪽에서 늦게 처리돼 RTT 가 크게(수백 ms) 잡힌다. 추정식 `serverNow − (sent + rtt/2)` 는 왕복이 대칭이라고 가정하므로 오차가 최대 RTT/2 다. 측정값(188ms) ≈ 그런 샘플 하나의 RTT/2 다. 더 좋은 샘플이 오면 기대 위치가 바뀌지만 그 차이도 200ms 아래면 seek 하지 않는다.
-- 피하는 법: 연결 직후 몇 번 빠르게 Ping 을 보내 RTT 가 작은 샘플을 먼저 모으거나(예: 0.25초 간격 5번), 오프셋이 일정 이상(예: 50ms) 바뀌면 드리프트를 바로 재고 임계값과 상관없이 맞춘다. 고칠 때까지 라이브 e2e 의 ≤150ms 비교는 이 경우에 실패할 수 있다(계획 P10 보고서).
+- 고친 것(R38): 소켓이 열리면 첫 Ping 뒤 0.25초 간격으로 4번 더 보낸다(`CLOCK_BURST_PINGS`·`CLOCK_BURST_GAP_MS`, Pong 감시는 세지 않고 닫히면 멈춘다). 오프셋 추정이 50ms 넘게 바뀌면(`PlaybackSession.clockOffsetChanged`, 바인딩이 다음 태스크에 부른다) 3초 휴지와 상관없이 바로 재서 50ms 넘게 어긋났으면 맞춘다(`DriftCorrector.realign`, `REALIGN_THRESHOLD_MS`). 고친 뒤 라이브 e2e 의 공개 작업실 시나리오는 연속 10번 넘게 ≤150ms 를 지켰다(고치기 전 약 3번에 1번 실패).
+- 피하는 법: 시계 샘플을 줄이거나 버스트를 Pong 감시에 세지 않는다. 주기 점검의 200ms 임계값만으로는 처음의 나쁜 추정이 곡 끝까지 남는다.
 
 ### KI-038: Playwright 의 페이지 호출과 트레이스는 사용자 제스처로 쳐서 자동 재생 막힘을 풀어 버린다 (M5)
 
