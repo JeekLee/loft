@@ -4,6 +4,7 @@ import {
   ClientMessageSchema,
   LyricsKind,
   PlaybackSource,
+  PlaybackItemSchema,
   PlaybackStateSchema,
   ServerMessageSchema,
   create,
@@ -59,6 +60,16 @@ const playing = () =>
   });
 
 describe("playback messages round-trip (M5 P1)", () => {
+  it("round-trips SoundCloud source and canonical credit URL", () => {
+    const original = create(PlaybackItemSchema, {
+      source: PlaybackSource.SOUNDCLOUD,
+      sourceRef: "123456",
+      sourceUrl: "https://soundcloud.com/artist/track",
+    });
+    expect(fromBinary(PlaybackItemSchema, toBinary(PlaybackItemSchema, original))).toEqual(original);
+    expect(PlaybackSource.SOUNDCLOUD).toBe(3);
+  });
+
   it("keeps every PlaybackState field", () => {
     const original = playing();
 
@@ -86,7 +97,7 @@ describe("playback messages round-trip (M5 P1)", () => {
     expect(decoded.body.case).toBe("requestPlayback");
   });
 
-  it("never carries a media URL (Ruling R9): every field is on the allow-list, the only URL is thumbnail_url", () => {
+  it("never carries a media URL (Ruling R9): every field is on the allow-list, URLs are public thumbnail and credit links", () => {
     const fields: Record<string, string[]> = {};
     const visit = (desc: DescMessage) => {
       if (fields[desc.typeName]) return;
@@ -111,6 +122,7 @@ describe("playback messages round-trip (M5 P1)", () => {
         "perform",
         "lyrics",
         "has_cover",
+        "source_url",
       ],
     });
   });
