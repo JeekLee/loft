@@ -5,7 +5,7 @@ import { sharedAudio } from "@/shared/lib/audio";
 /** Installed by the dev composition only. Synthetic input is at the captured-mic context boundary:
  * it excludes acoustic input/output latency while exercising encoder, SFU, stamps, decoder and ring.
  */
-type Chunk = { frame: number; pcm: Float32Array };
+type Chunk = { frame: number; renderFrame: number; sequence: number; pcm: Float32Array };
 export type PerformTestHook = {
   enableSinger(): void;
   input(): { openMicrophone(): Promise<MediaStream>; createInput(): AudioNode } | undefined;
@@ -21,7 +21,7 @@ export function installPerformTestHooks(playback: PlaybackSession) {
   let singer = false;
   const inputs = new Set<() => void>();
   let capture: AudioWorkletNode | undefined, silent: GainNode | undefined;
-  let chunks: Chunk[] = [], gaps = 0, nextFrame: number | undefined;
+  let chunks: Chunk[] = [], gaps = 0, nextFrame: number | undefined, nextSequence = 0;
   const hook: PerformTestHook = {
     enableSinger: () => { singer = true; },
     input: () => {
@@ -73,7 +73,7 @@ export function installPerformTestHooks(playback: PlaybackSession) {
     },
     anchorTime: (ms) => playback.songAnchor()?.ctxTimeAt(ms) ?? null,
     async startRecording() {
-      hook.stopRecording(); chunks = []; gaps = 0; nextFrame = undefined;
+      hook.stopRecording(); chunks = []; gaps = 0; nextFrame = undefined; nextSequence = 0;
       const ctx = sharedAudio.context(); await sharedAudio.resume();
       const source = PERFORM_CAPTURE_PROCESSOR;
       const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
@@ -84,7 +84,8 @@ export function installPerformTestHooks(playback: PlaybackSession) {
       capture = new AudioWorkletNode(ctx, "loft-perform-capture"); silent = ctx.createGain(); silent.gain.value = 0;
       sharedAudio.master().connect(capture); capture.connect(silent); silent.connect(ctx.destination);
       capture.port.onmessage = (event: MessageEvent<Chunk>) => {
-        if (nextFrame !== undefined && event.data.frame !== nextFrame) gaps++;
+        if ((nextFrame !== undefined && event.data.frame !== nextFrame) || event.data.sequence !== nextSequence) gaps++;
+        nextSequence = event.data.sequence + 1;
         nextFrame = event.data.frame + event.data.pcm.length;
         chunks.push(event.data);
       };
@@ -104,9 +105,9 @@ export function installPerformTestHooks(playback: PlaybackSession) {
 }
 const registered = new WeakSet<AudioContext>();
 /** Call only from the dev-only sender adapter. No production capture override. */
-export const performTestInput = () => IS_PRODUCTION_BUILD ? undefined : (window as unknown as TestWindow).__loftPerformTest?.input();
+export const performTestInput = () => IS_PRODUCTION_BUILD ? undefined : (globalThis as TestWindow).__loftPerformTest?.input();
 
 export const PERFORM_CAPTURE_PROCESSOR = `class Capture extends AudioWorkletProcessor {
-  constructor() { super(); this.stopped=false; this.port.onmessage=({data})=>{if(data.type==="stop")this.stopped=true;}; }
-  process(inputs) { if(this.stopped)return false; const pcm=inputs[0]?.[0]; if(pcm) this.port.postMessage({frame:currentFrame,pcm:pcm.slice()}); return true; }
+  constructor() { super(); this.stopped=false; this.sequence=0; this.sampleIndex=null; this.port.onmessage=({data})=>{if(data.type==="stop")this.stopped=true;}; }
+  process(inputs,outputs) { if(this.stopped)return false; const pcm=inputs[0]?.[0]??new Float32Array(outputs?.[0]?.[0]?.length??128); this.sampleIndex??=currentFrame; this.port.postMessage({frame:this.sampleIndex,renderFrame:currentFrame,sequence:this.sequence++,pcm:pcm.slice()}); this.sampleIndex+=pcm.length; return true; }
 } registerProcessor('loft-perform-capture',Capture);`;

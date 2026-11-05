@@ -7,7 +7,7 @@ import { performMp3 } from "./perform-mp3";
 import { type ItemDto, PUBLIC, track } from "./playback-page";
 import { onboardThroughScreens, pageApi, recordWire } from "./world-page";
 
-type Chunk = { frame: number; pcm: Float32Array };
+type Chunk = { frame: number; renderFrame: number; sequence: number; pcm: Float32Array };
 type Hook = { enableSinger(): void; anchorTime(ms: number): number | null; startRecording(): Promise<void>;
   stopRecording(): void; recording(): { chunks: Chunk[]; rate: number; gaps: number } };
 type Globals = { __loftPerformTest?: Hook; __loftPerform?: { sender(): { locked?: boolean } | null; receiver(): { decoded?: number } | null };
@@ -64,13 +64,19 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number) {
     const origin = chunks[0]!.frame, end = chunks.at(-1)!.frame + chunks.at(-1)!.pcm.length;
     const pcm = new Float32Array(end - origin);
     for (const chunk of chunks) pcm.set(chunk.pcm, chunk.frame - origin);
+    const clockAnomalies = chunks.slice(1).flatMap((chunk, i) => {
+      const previous = chunks[i]!, expected = previous.renderFrame + previous.pcm.length;
+      return chunk.renderFrame === expected ? [] : [{ sequence: chunk.sequence, expected, actual: chunk.renderFrame,
+        deltaFrames: chunk.renderFrame - expected, songMs: (chunk.frame / rate - hook.anchorTime(0)!) * 1000 }];
+    });
     const beats = [];
     for (let beat = firstBeat; beat <= lastBeat; beat++) {
       const expected = Math.round(hook.anchorTime(dsp.beatMs(beat))! * rate) - origin;
       const outcome = dsp.analyseBeat(pcm, rate, expected, dsp.clickHz(beat), dsp.beepHz(beat), 0.24, 0.3);
       beats.push({ beat, ...outcome });
     }
-    return { gaps, beats, ...dsp.summariseErrors(beats.map((b) => b.errorMs)) };
+    const beatsNearClockAnomaly = beats.filter((beat) => clockAnomalies.some((anomaly) => Math.abs(anomaly.songMs - dsp.beatMs(beat.beat)) <= 50)).map((beat) => beat.beat);
+    return { gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...dsp.summariseErrors(beats.map((b) => b.errorMs)) };
   }, { firstBeat, lastBeat });
   console.log("M6 alignment", JSON.stringify(result));
   expect(result.gaps, "contiguous final-mix recording").toBe(0);
