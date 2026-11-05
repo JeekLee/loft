@@ -7,7 +7,7 @@ import { TalkbackButton } from "@/features/talkback";
 import { features } from "@/shared/config/features";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
-import { BagIcon } from "@/shared/ui/icons";
+import { BagIcon, SmileIcon } from "@/shared/ui/icons";
 import { tokens } from "@/shared/ui/tokens";
 
 /** Arrow navigation supplements normal Tab, including the existing emoji toolbar. */
@@ -43,11 +43,11 @@ export function QuickBar() {
     element.addEventListener("focusin", update);
     return () => { observer.disconnect(); element.removeEventListener("focusin", update); };
   }, []);
-  return <div data-phone-quick={phone || undefined} data-typing={phone && typing || undefined} onFocusCapture={event => { setTyping(event.target instanceof HTMLInputElement); }} onBlurCapture={event => { if (!(event.relatedTarget instanceof HTMLInputElement)) setTyping(false); }} className="quick-bar flex max-w-full flex-col items-center gap-2" style={{ "--quick-target": phone ? tokens.layout.phone.target : tokens.target.windowControl, "--quick-phone-button": tokens.layout.phone.quickButton } as CSSProperties}>
+  return <div data-phone-quick={phone || undefined} data-typing={phone && typing || undefined} onFocusCapture={event => { if (event.target instanceof HTMLInputElement) setTyping(true); }} onBlurCapture={event => { if (!(event.relatedTarget instanceof Node && event.currentTarget.querySelector("[data-speech-composer]")?.contains(event.relatedTarget))) setTyping(false); }} className="quick-bar flex max-w-full flex-col items-center gap-2" style={{ "--quick-target": phone ? tokens.layout.phone.target : tokens.target.windowControl, "--quick-phone-button": tokens.layout.phone.quickButton } as CSSProperties}>
     <div ref={row} hidden={phone && typing} role="toolbar" aria-label={t("shell.quickBar")} onKeyDown={navigate} className="quick-bar-row relative flex max-w-full items-start gap-2 border border-border bg-surface p-2" style={{ boxShadow: tokens.shadow.floating }}>
       {features.voice ? <MicButton /> : null}
       {phone ? <div className="phone-emote-control">
-        <button type="button" aria-label={t("shell.emoteOpen")} aria-expanded={emotesOpen} onClick={() => setEmotesOpen(value => !value)} className="flex min-h-12 items-center justify-center rounded-full border border-border bg-surface-raised px-3 text-text"><span aria-hidden="true">☺</span><span>{t("shell.emoteOpen")}</span></button>
+        <button type="button" aria-label={t("shell.emoteOpen")} aria-expanded={emotesOpen} onClick={() => setEmotesOpen(value => !value)} className="flex min-h-12 items-center justify-center rounded-full border border-border bg-surface-raised px-3 text-text"><SmileIcon /><span>{t("shell.emoteOpen")}</span></button>
         {emotesOpen ? <div className="phone-emote-picker"><EmoteBar /></div> : null}
       </div> : <EmoteBar />}
       {!phone ? <>

@@ -41,3 +41,11 @@ export function CloseIcon(props: Props) {
     </svg>
   );
 }
+
+/** Line icons use the same viewbox, stroke and size as the shell controls. */
+export function SmileIcon(props: Props) {
+  return <svg {...defaults} {...props}><circle cx="12" cy="12" r="9" /><path d="M7 14q5 6 10 0M8 8v2M16 8v2" /></svg>;
+}
+export function SpeechIcon(props: Props) {
+  return <svg {...defaults} {...props}><path d="M3 4h18v13H9l-6 4ZM7 9h10M7 13h6" /></svg>;
+}

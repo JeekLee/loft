@@ -2,6 +2,8 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
 import { codePointLength, MAX_BUBBLE_LENGTH, useWorld } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
+import { usePhoneLayout } from "@/shared/lib/media";
+import { SpeechIcon } from "@/shared/ui/icons";
 import { createRateLimiter } from "@/shared/lib/rate-limit";
 
 /** Server limit: 2 bubbles per second per person (plan); mirrored so people see a message, not a server error. */
@@ -29,6 +31,7 @@ const clamp = (text: string) => [...text].slice(0, MAX_BUBBLE_LENGTH).join("");
  */
 export function BubbleInput() {
   const { t } = useTranslation();
+  const phone = usePhoneLayout() !== "desktop";
   const world = useWorld();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -105,7 +108,7 @@ export function BubbleInput() {
         onClick={() => setOpen(true)}
         className="flex min-h-10 items-center gap-2 rounded-full border border-border bg-surface-raised px-4 text-sm text-text-muted transition-colors hover:border-primary hover:text-text"
       >
-        <span aria-hidden="true">💬</span>
+        {phone ? <SpeechIcon /> : <span aria-hidden="true">💬</span>}
         <span>{t("world.bubble.open")}</span>
       </button>
     );
@@ -113,7 +116,7 @@ export function BubbleInput() {
 
   const length = codePointLength(text);
   return (
-    <div className="flex w-full flex-col gap-1">
+    <div data-speech-composer className="flex w-full flex-col gap-1">
       <div className="flex min-h-10 w-full items-center gap-2 rounded-full border border-primary bg-surface-raised py-1 pl-4 pr-1">
         <input
           ref={inputRef}

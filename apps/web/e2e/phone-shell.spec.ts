@@ -30,6 +30,68 @@ async function shell(page: Page, scene = "hall") {
 
 test.use({ ...devices["Pixel 7"], deviceScaleFactor: 1 });
 
+test.describe("phone review regressions", () => {
+  test.use({ viewport: { width: 412, height: 915 } });
+  test("Send tap submits the composer without revealing controls on blur", async ({ page }) => {
+    await shell(page);
+    await page.getByRole("button", { name: ko.world.bubble.open }).tap();
+    const input = page.getByRole("textbox", { name: ko.world.bubble.label });
+    await input.fill("테스트");
+    await page.getByRole("button", { name: ko.world.bubble.send }).tap();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __performFixture: { chats: string[] } }).__performFixture.chats)).toEqual(["테스트"]);
+    await page.getByRole("button", { name: ko.world.bubble.open }).tap();
+    await expect(input).toHaveValue("");
+  });
+  test("keyboard height resize preserves portrait and width rotation changes orientation", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await shell(page);
+    await page.getByRole("button", { name: ko.world.bubble.open }).tap();
+    const input = page.getByRole("textbox", { name: ko.world.bubble.label });
+    await input.fill("한글 입력");
+    await page.setViewportSize({ width: 375, height: 359 });
+    await expect.poll(() => page.evaluate(() => innerHeight)).toBe(359);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(page.locator(".game-shell")).toHaveAttribute("data-phone", "portrait");
+    await expect(input).toBeFocused();
+    await expect(page.locator(".quick-bar-row")).toBeHidden();
+    await evidence(page, "portrait-keyboard-resized");
+    await page.setViewportSize({ width: 412, height: 915 });
+    await page.setViewportSize({ width: 915, height: 412 });
+    await expect(page.locator(".game-shell")).toHaveAttribute("data-phone", "landscape");
+  });
+  test("portaled queue Modal controls have phone touch targets", async ({ page }) => {
+    await page.route("**/api/me", r => r.fulfill({ status: 401 }));
+    await page.goto("/e2e/fixtures/perform.html");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const controls = dialog.locator("button, input:not([type=checkbox]):not([type=radio]), select");
+    expect(await controls.count()).toBeGreaterThanOrEqual(5);
+    for (const control of await controls.all()) {
+      const box = (await control.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+    }
+    await evidence(page, "portrait-queue-add-modal");
+  });
+  for (const width of [375, 412]) test(`compact HUD and consistent quick icons at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 915 });
+    await shell(page, "studio");
+    await page.evaluate(() => (window as unknown as { __performFixture: { studioName(name: string): void } }).__performFixture.studioName("밤의 창가에서 함께 음악을 만드는 아주 긴 작업실"));
+    await page.evaluate(() => document.fonts.ready);
+    const hud = page.locator("[data-shell-hud]");
+    expect((await hud.boundingBox())!.height).toBeLessThanOrEqual(68);
+    const location = page.locator("[data-shell-location]");
+    const spans = await location.locator("span").all();
+    const boxes = await Promise.all(spans.map(span => span.boundingBox()));
+    expect(new Set(boxes.map(box => box!.y)).size).toBe(1);
+    for (const label of [ko.shell.emoteOpen, ko.world.bubble.open, ko.inventory.title]) {
+      const icon = page.getByRole("button", { name: label, exact: true }).locator("svg");
+      expect(await icon.boundingBox()).toMatchObject({ width: 24, height: 24 });
+    }
+    await evidence(page, `portrait-hud-long-${width}`);
+  });
+});
+
 test.describe("Pixel 7 portrait", () => {
   test.use({ viewport: { width: 412, height: 915 } });
   test("peek, nonmodal half, modal full, back, keyboard and inventory", async ({ page }) => {
@@ -180,5 +242,6 @@ test.describe("desktop layout contract", () => {
     const hud = (await page.locator("[data-shell-hud]").boundingBox())!;
     expect(hud.x).toBe(12); expect(hud.y).toBe(12);
     expect(await page.locator(".quick-bar").getAttribute("data-phone-quick")).toBeNull();
+    await evidence(page, `desktop-${width}`);
   });
 });
