@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { useTranslation } from "@/shared/lib/i18n";
 import { useMediaQuery } from "@/shared/lib/media";
@@ -152,7 +152,7 @@ function FloatingWorldLayout({ map, controls, overlay, panel, hud, summary, pane
   }, []);
   const close = () => { setOpen(false); toggle.current?.focus(); };
   useEffect(() => { if (open && !wide) aside.current?.focus(); }, [open, wide]);
-  return <div className="game-shell relative h-full min-h-0 overflow-hidden">
+  return <div className="game-shell relative h-full min-h-0 overflow-hidden" style={{ "--shell-cut": tokens.spacing[2], "--shell-line": tokens.line.hair, "--shell-primary": tokens.color.primary.DEFAULT } as CSSProperties}>
     <main className="absolute inset-0">{map}</main>
     {hud}
     {overlay ? <div className="pointer-events-none absolute inset-x-0 top-32 flex justify-center px-4" style={{ zIndex: tokens.layer.HUD }}>

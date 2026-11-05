@@ -122,3 +122,19 @@
   white-space: nowrap;
 }
 .game-shell [data-shell-hud] [data-display-name] > :last-child { flex-shrink: 0; }
+
+/* A restrained diagonal corner mark echoes the D window frame without clipping focus rings. */
+.game-shell [data-shell-hud]::after,
+.game-shell .quick-bar-row::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--shell-cut);
+  height: var(--shell-cut);
+  pointer-events: none;
+  background: linear-gradient(45deg,
+    transparent calc(50% - var(--shell-line)),
+    var(--shell-primary) 50%,
+    transparent calc(50% + var(--shell-line)));
+}
