@@ -47,14 +47,14 @@ function detect(pcm: Float32Array, rate: number, expected: number, hz: number) {
   return { onset: lo + best + adjustment, amplitude: b,
     snr: b / Math.max(1e-6, noise[Math.floor(noise.length / 2)] ?? 0) };
 }
-export type BeatResult = { kind: "ok" | "late" | "partial" | "missing"; errorMs: number; clickAmplitude: number; beepAmplitude: number };
+export type BeatResult = { kind: "ok" | "late" | "partial" | "missing"; errorMs: number; clickSample: number; beepSample: number; clickAmplitude: number; beepAmplitude: number };
 export function analyseBeat(pcm: Float32Array, rate: number, expected: number, clickFrequency: number, beepFrequency: number,
   nominalClick = 0.3, nominalBeep = 0.3): BeatResult {
   const click = detect(pcm, rate, expected, clickFrequency), beep = detect(pcm, rate, expected, beepFrequency);
   const errorMs = (beep.onset - click.onset) * 1000 / rate;
   const missing = click.amplitude < nominalClick * 0.2 || beep.amplitude < nominalBeep * 0.2 || click.snr < 8 || beep.snr < 8;
   const partial = click.amplitude < nominalClick * 0.7 || beep.amplitude < nominalBeep * 0.7;
-  return { kind: missing ? "missing" : partial ? "partial" : Math.abs(errorMs) > 50 ? "late" : "ok", errorMs,
+  return { kind: missing ? "missing" : partial ? "partial" : Math.abs(errorMs) > 50 ? "late" : "ok", errorMs, clickSample: click.onset, beepSample: beep.onset,
     clickAmplitude: click.amplitude, beepAmplitude: beep.amplitude };
 }
 export function summariseErrors(errors: readonly number[]) {

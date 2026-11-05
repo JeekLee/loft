@@ -66,7 +66,7 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number) {
     for (const chunk of chunks) pcm.set(chunk.pcm, chunk.frame - origin);
     const clockAnomalies = chunks.slice(1).flatMap((chunk, i) => {
       const previous = chunks[i]!, expected = previous.renderFrame + previous.pcm.length;
-      return chunk.renderFrame === expected ? [] : [{ sequence: chunk.sequence, expected, actual: chunk.renderFrame,
+      return chunk.renderFrame === expected ? [] : [{ frame: chunk.frame, sequence: chunk.sequence, expected, actual: chunk.renderFrame,
         deltaFrames: chunk.renderFrame - expected, songMs: (chunk.frame / rate - hook.anchorTime(0)!) * 1000 }];
     });
     const beats = [];
@@ -75,7 +75,7 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number) {
       const outcome = dsp.analyseBeat(pcm, rate, expected, dsp.clickHz(beat), dsp.beepHz(beat), 0.24, 0.3);
       beats.push({ beat, ...outcome });
     }
-    const beatsNearClockAnomaly = beats.filter((beat) => clockAnomalies.some((anomaly) => Math.abs(anomaly.songMs - dsp.beatMs(beat.beat)) <= 50)).map((beat) => beat.beat);
+    const beatsNearClockAnomaly = beats.filter((beat) => clockAnomalies.some((anomaly) => Math.abs(origin + beat.clickSample - anomaly.frame) * 1000 / rate <= 50)).map((beat) => beat.beat);
     return { gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...dsp.summariseErrors(beats.map((b) => b.errorMs)) };
   }, { firstBeat, lastBeat });
   console.log("M6 alignment", JSON.stringify(result));
