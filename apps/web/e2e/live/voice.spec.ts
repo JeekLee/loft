@@ -1,4 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { panelText } from "../shell";
 
 import avatarManifest from "../../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
@@ -131,16 +132,25 @@ async function bytesStopped(page: Page, message: string) {
 
 /** Walks `who` to a map cell (a click) and waits until its own avatar stands there. */
 async function walkTo(page: Page, id: string, target: { x: number; y: number }) {
-  await clickMap(page, target.x, target.y);
-  await expect
-    .poll(
-      async () => {
-        const self = await avatarOf(page, id);
-        return self !== null && Math.abs(self.x - target.x) <= TOLERANCE_PX && Math.abs(self.y - target.y) <= TOLERANCE_PX;
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
+  // Keep long-distance clicks off the overlay: clamping to its edge can hit a wall and stop camera progress.
+  // Restore the people panel afterward so the block/menu assertions still use the visible UI.
+  const collapse = page.getByRole("button", { name: panelText("close"), exact: true });
+  const wasOpen = await collapse.isVisible();
+  if (wasOpen) await collapse.click();
+  try {
+    await clickMap(page, target.x, target.y);
+    await expect
+      .poll(
+        async () => {
+          const self = await avatarOf(page, id);
+          return self !== null && Math.abs(self.x - target.x) <= TOLERANCE_PX && Math.abs(self.y - target.y) <= TOLERANCE_PX;
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+  } finally {
+    if (wasOpen) await page.getByRole("button", { name: panelText("open"), exact: true }).click();
+  }
 }
 
 /** `listener` behaves like a modified client towards `speakerId`: subscribes and never lets go. */
