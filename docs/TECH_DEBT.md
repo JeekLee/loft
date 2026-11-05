@@ -275,10 +275,11 @@
 
 ### TD-028: 음성 출력이 공유 마스터 게인을 거치지 않는다 (M5 최종 리뷰 M5)
 
-- 상태: Open
+- 상태: Resolved (M6 F6)
 - 영역: frontend
 - 위치: `apps/web/src/entities/voice/lib/web-audio-output.ts`
 - 내용: 받은 음성의 게인은 `ctx.destination` 에 직접 연결하고 mp3 는 `sharedAudio.master()` 로 간다. 공유 컨텍스트(R41)만으로 그래프 목적지가 같아지지는 않는다. 현재 마스터는 unity 이고 사용자용 마스터 조절이 없어 M5 청취 회귀는 아니다.
+- 해결: `createBrowserVoice` 가 `sharedAudio.master()` 를 출력 목적지로 주입한다. 단위 테스트와 실제 SDK·공유 오디오 그래프 통합 테스트가 음성 GainNode → master 연결을 확인한다.
 - 갚는 시점: M6 또는 마스터 조절을 추가하기 전. 출력 목적지를 주입해 음성도 마스터로 연결하고 실제 그래프 목적지를 검증한다.
 
 ### TD-029: 오프셋 미세 보정이 seek 직후 버퍼링을 다시 잴 수 있다 (M5 최종 리뷰 M7)

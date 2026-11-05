@@ -131,3 +131,19 @@ describe("createWebAudioOutput", () => {
     expect(ctx.close).toHaveBeenCalled();
   });
 });
+
+ it("routes voice gains to the injected master destination (TD-028)", () => {
+  vi.stubGlobal("MediaStream", FakeMediaStream);
+  const ctx = fakeContext();
+  const master = { id: "master" } as unknown as AudioNode;
+  const output = createWebAudioOutput({
+    analysers: false,
+    sharedContext: () => ctx as unknown as AudioContext,
+    destination: () => master,
+    createElement: () => ({ play: async () => {} }) as unknown as HTMLAudioElement,
+  });
+  output.attach("a", track("a"));
+  expect(ctx.gains[0]).toHaveProperty("connect");
+  expect((ctx.gains[0] as unknown as { connect: ReturnType<typeof vi.fn> }).connect).toHaveBeenCalledWith(master);
+  output.dispose();
+});

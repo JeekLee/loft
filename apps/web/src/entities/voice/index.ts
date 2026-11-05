@@ -28,3 +28,4 @@ export {
 } from "./ui/voice-context";
 
 export { openMicrophoneStream } from "./lib/media-devices";
+export type { EncodedAudioHooks } from "./model/encoded-audio";

@@ -6,6 +6,7 @@ import { nextReconnectDelay } from "@/shared/api/realtime";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import { type AudibleSet, createAudibleSetTracker } from "./audible-set";
+import { createEncodedAudioRegistry, type EncodedAudioHooks } from "./encoded-audio";
 import { distanceGain } from "./gain";
 import type {
   ActiveSpeaker,
@@ -63,6 +64,11 @@ export type VoiceDebugView = {
 
 export type Voice = {
   readonly store: StoreApi<VoiceState>;
+  readonly encodedAudio: EncodedAudioHooks;
+  /** Replace participant output gain before ducking; null restores distance gain. Personal mute still wins. */
+  setGainOverride(identity: string, gain: number | null): void;
+  /** Multiply received voice gains; null restores unity. */
+  setDucking(factor: number | null): void;
   /** The world join succeeded (JoinWorld → Snapshot): reset the version, fail closed, connect if not connected. */
   worldJoined(selfUserId: string): void;
   /** The world socket dropped: fail closed (R19) and keep LiveKit (the re-join brings a fresh set). */
@@ -114,6 +120,9 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
   const { getState, setState } = store;
   const prefs = createVoicePreferences(options.storage);
   const tracker = createAudibleSetTracker();
+  const encodedAudio = createEncodedAudioRegistry();
+  const gainOverrides = new Map<string, number>();
+  let ducking = 1;
 
   let selfUserId: string | null = null;
   /** Bumped by every connect attempt and by leave: async steps of an older attempt stop. */
@@ -246,7 +255,7 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
     for (const identity of attached) {
       const other = map[identity];
       const distance = self && other ? Math.hypot(other.x - self.x, other.y - self.y) : null;
-      const gain = muted[identity] ? 0 : distanceGain(distance, radii, current?.sameRoom.has(identity) ?? false);
+      const gain = muted[identity] ? 0 : (gainOverrides.get(identity) ?? distanceGain(distance, radii, current?.sameRoom.has(identity) ?? false)) * ducking;
       if (gains.get(identity) !== gain) {
         gains.set(identity, gain);
         audio.setGain(identity, gain);
@@ -402,7 +411,7 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
 
     let next: VoiceRoom;
     try {
-      next = await createRoom(roomEvents(owner));
+      next = await createRoom(roomEvents(owner), encodedAudio);
     } catch (error) {
       if (owner !== generation) return;
       recordClientEvent("voice_load_failed", { message: error instanceof Error ? error.message : String(error) });
@@ -465,6 +474,20 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
 
   return {
     store,
+    encodedAudio,
+    setGainOverride(identity, gain) {
+      if (gain === null) gainOverrides.delete(identity);
+      else {
+        if (!Number.isFinite(gain) || gain < 0 || gain > 1) throw new RangeError("PRF-voice: gain must be 0..1");
+        gainOverrides.set(identity, gain);
+      }
+      refreshGains();
+    },
+    setDucking(factor) {
+      if (factor !== null && (!Number.isFinite(factor) || factor < 0 || factor > 1)) throw new RangeError("PRF-voice: ducking must be 0..1");
+      ducking = factor ?? 1;
+      refreshGains();
+    },
     worldJoined(userId) {
       if (selfUserId !== userId) {
         selfUserId = userId;
@@ -588,6 +611,8 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
       offPlayback();
       offDevices();
       offPositions();
+      encodedAudio.dispose();
+      gainOverrides.clear();
       audio.dispose();
       setState({ status: "off" });
     },

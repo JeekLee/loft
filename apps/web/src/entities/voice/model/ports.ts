@@ -1,3 +1,4 @@
+import type { EncodedAudioRegistry } from "./encoded-audio";
 import type { RemotePublication } from "./subscriptions";
 
 /**
@@ -72,7 +73,7 @@ export type VoiceRoomDebug = {
 };
 
 /** May be async: the browser adapter loads `livekit-client` lazily (its own chunk, fetched on the first join). */
-export type CreateVoiceRoom = (events: VoiceRoomEvents) => VoiceRoom | Promise<VoiceRoom>;
+export type CreateVoiceRoom = (events: VoiceRoomEvents, encodedAudio: EncodedAudioRegistry) => VoiceRoom | Promise<VoiceRoom>;
 
 /** Remote audio playback: one shared AudioContext, a GainNode per participant (`../lib/web-audio-output.ts`). */
 export type AudioOutput = {
