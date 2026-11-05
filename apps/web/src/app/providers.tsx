@@ -16,6 +16,7 @@ import { i18n } from "@/shared/lib/i18n";
 import { createBrowserPerformAudio, createBrowserPerformCalibration, type PerformVoicePorts } from "./perform-adapters";
 import type { PerformAudioPorts } from "./perform-binding";
 import { type AppPlayback, createBrowserPlayback, installPlaybackDebugHook } from "./playback-binding";
+import { installPerformTrace } from "./perform-test-trace";
 import { installPerformTestHooks } from "./perform-test-hooks";
 import { createQueryClient } from "./query-client";
 import { type CreateRealtimeClient, useRealtimeConnection } from "./realtime-connection";
@@ -120,7 +121,11 @@ export function Providers({
   // Lives as long as the app, like voice; the realtime connection binds it to each socket.
   const [playback] = useState(() => createDefaultPlayback(client));
   usePlaybackDebugHook(playback);
-  useEffect(() => clientEnv.isDev && features.perform && playback ? installPerformTestHooks(playback.session) : undefined, [playback]);
+  useEffect(() => {
+    if (!clientEnv.isDev || !features.perform || !playback) return;
+    const offHook = installPerformTestHooks(playback.session), offTrace = installPerformTrace(playback.session, voice);
+    return () => { offTrace(); offHook(); };
+  }, [playback, voice]);
   const [perform] = useState(() => (features.perform ? createPerform(performCalibration ?? createBrowserPerformCalibration(voice)) : null));
   const [performAudio] = useState(() => features.perform && playback ? createBrowserPerformAudio(playback.session, voice, performVoice) : undefined);
   return (
