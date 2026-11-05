@@ -757,3 +757,12 @@ def test_hall_lower_floor_is_open_for_gathering():
     assert vector["rows"][5:7] == ["#............#", "#............#"]
     # The cafe lights remain as ambient pools on the open carpet.
     assert [o["id"] for o in layer(data, "light")["objects"]] == list(range(64, 70))
+
+
+def test_corridor_elevator_plant_is_removed():
+    data = json.loads((MAPS / "floor-template.tmj").read_text())
+    assert 17 not in [o["id"] for o in layer(data, "props")["objects"]]
+    assert 21 not in [o["id"] for o in layer(data, "collision")["objects"]]
+    assert 19 in [o["id"] for o in layer(data, "props")["objects"]]
+    vector = walk_vector(load_map(MAPS / "floor-template.tmj"))
+    assert [3, 3] not in vector["blockedCells"]
