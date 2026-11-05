@@ -50,7 +50,7 @@ export function PlayQueue() {
   const rights = { userId: viewer?.id ?? null, isAdmin: viewer?.role === "ADMIN" };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div data-play-queue className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {upcoming.length === 0 ? (
           <p className="p-2 text-sm text-text-muted">{t("playback.queue.empty")}</p>
