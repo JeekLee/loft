@@ -34,7 +34,7 @@ export function InventoryWindow({
     setSaved(false);
     inventory.openInventory(tab === "avatar" ? "avatar" : "songs");
   };
-  if (!features.uiV2 || !inventory.open) return null;
+  if (!inventory.open) return null;
   return (
     <GameWindow
       title={t("inventory.title")}
@@ -77,18 +77,8 @@ export function InventoryWindowHost() {
   const location = useLocation();
   const studioId = useWorldState((state) => state.studio?.studioId ?? null);
   useEffect(() => {
-    if (features.uiV2 && location.hash === "#my-uploads")
+    if (location.hash === "#my-uploads")
       openInventory("songs");
   }, [location.hash, location.key]);
   return <InventoryWindow studioId={studioId} />;
-}
-
-/** Legacy /settings#my-uploads remains reachable before the settings-route migration lands. */
-export function InventorySettingsAnchor() {
-  const location = useLocation();
-  useEffect(() => {
-    if (features.uiV2 && location.hash === "#my-uploads")
-      openInventory("songs");
-  }, [location.hash, location.key]);
-  return features.uiV2 ? <InventoryWindow /> : null;
 }

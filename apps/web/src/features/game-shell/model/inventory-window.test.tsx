@@ -7,10 +7,8 @@ import {
   act,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { features } from "@/shared/config/features";
 import { activeWindowStore } from "./active-window";
 import { useInventoryWindow, useInventoryShortcut } from "./inventory-window";
-vi.mock("@/shared/config/features", () => ({ features: { uiV2: true } }));
 const perform = vi.hoisted(() => ({ active: false }));
 vi.mock("@/entities/perform", () => ({
   usePerformState: () => perform.active,
@@ -20,7 +18,6 @@ afterEach(() => {
   cleanup();
   activeWindowStore.setState({ active: null });
   vi.restoreAllMocks();
-  Object.defineProperty(features, "uiV2", { value: true, configurable: true });
 });
 it("opens a typed tab and replaces settings", () => {
   activeWindowStore.getState().open({ kind: "settings", tab: "profile" });
@@ -65,14 +62,7 @@ it("ignores perform screen", () => {
   fireEvent.keyDown(window, { code: "KeyI" });
   expect(activeWindowStore.getState().active).toBeNull();
 });
-it("flag off disables shortcut and programmatic opening", () => {
-  Object.defineProperty(features, "uiV2", { value: false, configurable: true });
-  render(<Shortcut />);
-  fireEvent.keyDown(window, { code: "KeyI" });
-  const { result } = renderHook(useInventoryWindow);
-  act(() => result.current.openInventory());
-  expect(activeWindowStore.getState().active).toBeNull();
-});
+
 
 it("ignores the active performance state", () => {
   perform.active = true;

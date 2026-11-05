@@ -196,7 +196,6 @@ function FixtureLayout() {
   const stage = usePerformState((s) => s.active);
   const performing = stage?.performerUserId === "me";
   return <WorldLayout
-    header={null}
     map={<WorldMap />}
     panelRequired={performing}
     overlay={<PerformTurnNotice />}

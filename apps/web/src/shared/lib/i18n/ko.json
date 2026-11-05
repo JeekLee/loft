@@ -1,5 +1,15 @@
 {
-  "shell": { "quickBar": "빠른 조작", "panelOpen": "패널 펼치기", "panelClose": "패널 접기", "panelRegion": "음악·사람 패널", "studioLocation": "{{floor}}F / {{name}}", "floorLocation": "{{floor}}F", "hall": "1F / 홀", "talkback": "토크백", "people": "사람 {{count}}명" },
+  "shell": {
+    "quickBar": "빠른 조작",
+    "panelOpen": "패널 펼치기",
+    "panelClose": "패널 접기",
+    "panelRegion": "음악·사람 패널",
+    "studioLocation": "{{floor}}F / {{name}}",
+    "floorLocation": "{{floor}}F",
+    "hall": "1F / 홀",
+    "talkback": "토크백",
+    "people": "사람 {{count}}명"
+  },
   "inventory": {
     "title": "인벤토리",
     "songs": "내 노래",
@@ -19,7 +29,7 @@
     "selected": "선택한 노래",
     "keyboard": "방향키로 선택 · Enter로 상세 작업",
     "count": "{{count}}곡"
-},
+  },
   "browserSupport": {
     "title": "Chrome·Edge 같은 크롬 계열 브라우저에서 이용해 주세요",
     "description": "Loft 는 크롬 계열 브라우저(Chrome, Edge, Whale, Opera 등)에서만 동작해요."
@@ -51,7 +61,6 @@
     "escapeKey": "Esc"
   },
   "home": {
-    "openSettings": "설정 열기: {{display}}",
     "openAdmin": "관리자"
   },
   "login": {
@@ -120,8 +129,6 @@
     "calibration": "Perform 지연 보정"
   },
   "settings": {
-    "title": "설정",
-    "backHome": "다락방으로 돌아가기",
     "nickname": {
       "heading": "닉네임",
       "current": "지금 이름",
@@ -130,7 +137,6 @@
       "renamed": "닉네임을 {{display}} 로 바꿨어요."
     },
     "account": {
-      "heading": "계정",
       "signedInAs": "{{email}} 로 로그인했어요."
     },
     "danger": {
@@ -138,7 +144,6 @@
       "description": "계정과 닉네임이 지워지고, 되돌릴 수 없어요."
     },
     "avatar": {
-      "heading": "아바타",
       "submit": "이 모습으로 바꾸기",
       "saved": "아바타를 바꿨어요."
     },
@@ -231,10 +236,7 @@
       "rejected": "지금은 다락방에 들어갈 수 없어요."
     },
     "panel": {
-      "label": "오른쪽 패널",
-      "tabs": "패널 탭",
-      "open": "사람 목록 열기",
-      "close": "사람 목록 닫기"
+      "tabs": "패널 탭"
     },
     "people": {
       "tab": "사람",
@@ -711,25 +713,13 @@
     }
   },
   "upload": {
-    "quota": {
-      "label": "사용한 용량",
-      "value": "{{used}} / {{limit}}"
-    },
     "loading": "목록을 불러오는 중이에요",
     "loadFailed": "목록을 불러오지 못했어요. 다시 시도해 주세요.",
     "empty": "아직 올린 mp3 가 없어요.",
     "listLabel": "내 mp3",
     "open": "mp3 올리기",
     "meta": "{{duration}} · {{size}}",
-    "lyricsBadge": {
-      "TEXT": "가사",
-      "LRC": "LRC 가사"
-    },
-    "coverBadge": "커버",
-    "edit": "수정",
-    "editLabel": "{{title}} 수정",
     "remove": "삭제",
-    "removeLabel": "{{title}} 삭제",
     "form": {
       "title": "mp3 올리기",
       "file": "mp3 파일",

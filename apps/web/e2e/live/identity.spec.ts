@@ -9,7 +9,6 @@ import { openAvatarEditor, openProfileSettings, openAccountDelete, openLogout, s
 // playwright.live.config.ts (`corepack pnpm e2e:live` from the repo root). Google is replaced by
 // POST /api/dev/login; everything after the login is the production code path.
 
-const displayPattern = (name: string) => new RegExp(`^${name}#(\\d{4})$`, "u");
 
 test("first login → nickname → avatar → connected home → rename keeps the tag → logout", async ({ page }) => {
   await devLogin(page, uniqueEmail("flow"));
@@ -42,10 +41,9 @@ test("first login → nickname → avatar → connected home → rename keeps th
   expect(viewer.avatar).toMatchObject({ hairColor: "mint", accessory: "headphones" });
   const tag = viewer.nickname?.tag ?? "";
   expect(tag).toMatch(/^\d{4}$/u);
-  const settingsLink = settingsEntry(page, `루나#${tag}`);
+  const settingsLink = settingsEntry(page);
   await expect(settingsLink).toBeVisible();
-  if (test.info().config.metadata.uiV2) await expectHomeIdentity(page, `루나#${tag}`);
-  else await expect(settingsLink).toHaveText(displayPattern("루나"));
+  await expectHomeIdentity(page, `루나#${tag}`);
 
   // Settings: change the avatar, then rename (keeps the tag).
   await settingsLink.click();

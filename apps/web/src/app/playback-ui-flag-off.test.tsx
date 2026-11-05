@@ -50,7 +50,7 @@ const noPlaybackRequests = () =>
 
 describe("playback off: settings and admin as in M4", () => {
   it("settings: no 내 업로드, and the owner has no 재생 지연", async () => {
-    renderApp("/settings", mockViewers.onboarded(), { studio: { name: "밤", floor: 2, slot: 1 } });
+    renderApp("/settings?tab=studio", mockViewers.onboarded(), { studio: { name: "밤", floor: 2, slot: 1 } });
     const section = await screen.findByRole("region", { name: t("settings.studio.heading") });
     expect(await within(section).findByText("밤")).toBeTruthy();
     expect(within(section).queryByRole("slider")).toBeNull();

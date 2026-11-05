@@ -1,43 +1,38 @@
-import { test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
 import ko from "../../../src/shared/lib/i18n/ko.json" with { type: "json" };
-// Config metadata and the webServer env come from the same resolved flag.
-const uiV2 = () => test.info().config.metadata.uiV2 === true;
 
 export async function openStudioSettings(page: Page) {
-  await page.goto(uiV2() ? "/settings?tab=studio" : "/settings");
+  await page.goto("/settings?tab=studio");
 }
 export async function openAccountDelete(page: Page) {
-  await page.goto(uiV2() ? "/settings?tab=account" : "/settings");
+  await page.goto("/settings?tab=account");
 }
 export async function openAvatarEditor(page: Page) {
-  if (uiV2()) {
-    await page.goto("/#my-uploads");
-    await page.getByRole("tab", { name: ko.inventory.avatar, exact: true }).click();
-    return page.getByRole("dialog", { name: ko.inventory.title });
-  }
-  return page.getByRole("region", { name: ko.settings.avatar.heading });
+  await page.goto("/#my-uploads");
+  await page.getByRole("tab", { name: ko.inventory.avatar, exact: true }).click();
+  return page.getByRole("dialog", { name: ko.inventory.title });
 }
 export async function openProfileSettings(page: Page) {
-  if (uiV2()) await page.goto("/settings?tab=profile");
+  await page.goto("/settings?tab=profile");
 }
 export async function openUploads(page: Page) {
-  await page.goto(uiV2() ? "/#my-uploads" : "/settings");
+  await page.goto("/#my-uploads");
 }
 export function uploadList(page: Page) {
-  return page.getByRole(uiV2() ? "listbox" : "list", { name: ko.upload.listLabel });
+  return page.getByRole("listbox", { name: ko.upload.listLabel });
 }
 export async function openLogout(page: Page) {
-  if (uiV2()) await openAccountDelete(page);
+  await openAccountDelete(page);
 }
 
 
-export function settingsEntry(page: Page, display: string) {
-  return page.getByRole("link", { name: uiV2() ? ko.settingsWindow.title : ko.home.openSettings.replace("{{display}}", display) });
+export function settingsEntry(page: Page) {
+  return page.getByRole("link", { name: ko.settingsWindow.title });
 }
 export async function expectHomeIdentity(page: Page, display: string) {
-  if (uiV2()) await page.locator("[data-shell-hud]").getByText(display, { exact: true }).waitFor();
+  await page.locator("[data-shell-hud]").getByText(display, { exact: true }).waitFor();
 }
 
 export function worldLocation(page: Page) {
-  return uiV2() ? page.locator("[data-shell-location]") : page.getByRole("region", { name: ko.world.map.region });
+  return page.locator("[data-shell-location]");
 }

@@ -54,7 +54,7 @@ const home = () => screen.findByRole("region", { name: t("world.map.region") });
 describe("studios flag off", () => {
   it("settings has no 작업실 section", async () => {
     renderApp("/settings", mockViewers.onboarded());
-    await screen.findByRole("heading", { level: 1, name: t("settings.title") });
+    await screen.findByRole("dialog", { name: t("settingsWindow.title") });
     expect(screen.queryByRole("region", { name: t("settings.studio.heading") })).toBeNull();
     expect(requests).not.toContain("GET /api/me/studio");
   });

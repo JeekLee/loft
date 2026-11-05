@@ -17,11 +17,6 @@ import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
 
-// Legacy page regressions remain covered with UI v2 disabled.
-vi.mock("@/shared/config/features", async (original) => {
-  const module = await original<typeof import("@/shared/config/features")>();
-  return { features: { ...module.features, uiV2: false } };
-});
 
 const server = setupServer();
 const requests: string[] = [];
@@ -173,7 +168,7 @@ describe("onboarding: avatar step", () => {
       expect(await avatarStep()).toBeTruthy();
       expect(router.state.location.pathname).toBe("/onboarding");
       expect(screen.queryByRole("textbox", { name: t("nickname.label") })).toBeNull();
-      expect(displayNames()).toEqual(["루나#1234"]);
+      expect(displayNames()).toContain("루나#1234");
     },
   );
 
@@ -202,10 +197,11 @@ describe("settings", () => {
   it("shows the current name#tag and the signed-in email", async () => {
     renderApp("/settings", onboarded);
 
-    expect(await screen.findByRole("heading", { level: 1, name: t("settings.title") })).toBeTruthy();
-    expect(displayNames()).toEqual(["루나#1234"]);
-    expect(screen.getByText(t("settings.account.signedInAs", { email: "luna@example.com" }))).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: t("settingsWindow.title") })).toBeTruthy();
+    expect(displayNames()).toContain("루나#1234");
     expect((await renameInput()).value).toBe("루나");
+    fireEvent.click(screen.getByRole("tab", { name: t("settingsWindow.account") }));
+    expect(screen.getByText(t("settings.account.signedInAs", { email: "luna@example.com" }))).toBeTruthy();
   });
 
   it("renames and keeps the tag the server kept", async () => {
@@ -214,15 +210,16 @@ describe("settings", () => {
     fireEvent.click(screen.getByRole("button", { name: t("settings.nickname.submit") }));
 
     expect(await screen.findByText(t("settings.nickname.renamed", { display: "별빛#1234" }))).toBeTruthy();
-    expect(displayNames()).toEqual(["별빛#1234"]);
+    expect(displayNames()).toContain("별빛#1234");
     expect(mock.viewer?.nickname?.display).toBe("별빛#1234");
   });
 
   it("changes the avatar any time: starts from the current look, saves, says so", async () => {
-    const { mock } = renderApp("/settings", {
+    const { mock } = renderApp("/#my-uploads", {
       viewer: { ...mockViewers.onboarded(), avatar: { ...mockViewers.onboarded().avatar!, outfit: "hoodie" } },
     });
-    const section = await screen.findByRole("region", { name: t("settings.avatar.heading") });
+    fireEvent.click(await screen.findByRole("tab", { name: t("inventory.avatar") }));
+    const section = screen.getByRole("dialog", { name: t("inventory.title") });
     expect(((await within(section).findByRole("radio", { name: t("avatar.outfit.hoodie") })) as HTMLInputElement).checked).toBe(
       true,
     );
@@ -236,8 +233,9 @@ describe("settings", () => {
   });
 
   it("clears 'saved' as soon as the look changes again (review M3)", async () => {
-    renderApp("/settings", onboarded);
-    const section = await screen.findByRole("region", { name: t("settings.avatar.heading") });
+    renderApp("/#my-uploads", onboarded);
+    fireEvent.click(await screen.findByRole("tab", { name: t("inventory.avatar") }));
+    const section = screen.getByRole("dialog", { name: t("inventory.title") });
     fireEvent.click(await within(section).findByRole("radio", { name: t("avatar.outfit.puffer") }));
     fireEvent.click(within(section).getByRole("button", { name: t("settings.avatar.submit") }));
     expect(await within(section).findByText(t("settings.avatar.saved"))).toBeTruthy();
@@ -248,8 +246,9 @@ describe("settings", () => {
   });
 
   it("follows a refetched look from elsewhere (e.g. another tab) instead of keeping the old choice (review M4)", async () => {
-    const { queryClient } = renderApp("/settings", onboarded);
-    const section = await screen.findByRole("region", { name: t("settings.avatar.heading") });
+    const { queryClient } = renderApp("/#my-uploads", onboarded);
+    fireEvent.click(await screen.findByRole("tab", { name: t("inventory.avatar") }));
+    const section = screen.getByRole("dialog", { name: t("inventory.title") });
     expect(((await within(section).findByRole("radio", { name: t("avatar.outfit.tee") })) as HTMLInputElement).checked).toBe(true);
 
     act(() =>
@@ -267,8 +266,9 @@ describe("settings", () => {
   });
 
   it("shows avatar save errors in the settings section", async () => {
-    renderApp("/settings", onboarded);
-    const section = await screen.findByRole("region", { name: t("settings.avatar.heading") });
+    renderApp("/#my-uploads", onboarded);
+    fireEvent.click(await screen.findByRole("tab", { name: t("inventory.avatar") }));
+    const section = screen.getByRole("dialog", { name: t("inventory.title") });
     server.use(mockErrorResponse("put", "/api/me/avatar", 500, "COM-500"));
     fireEvent.click(await within(section).findByRole("button", { name: t("settings.avatar.submit") }));
 
@@ -283,7 +283,7 @@ describe("settings", () => {
   });
 
   it("logs out and lands on /login", async () => {
-    const { mock, router, queryClient } = renderApp("/settings", onboarded);
+    const { mock, router, queryClient } = renderApp("/settings?tab=account", onboarded);
     fireEvent.click(await screen.findByRole("button", { name: t("logout.button") }));
 
     expect(await loginTitle()).toBeTruthy();
@@ -294,7 +294,7 @@ describe("settings", () => {
   });
 
   it("asks before deleting the account, with irreversible wording; cancel keeps it", async () => {
-    const { mock } = renderApp("/settings", onboarded);
+    const { mock } = renderApp("/settings?tab=account", onboarded);
     const trigger = await screen.findByRole("button", { name: t("deleteAccount.button") });
     fireEvent.click(trigger);
 
@@ -312,7 +312,7 @@ describe("settings", () => {
   });
 
   it("closes the dialog with Escape", async () => {
-    renderApp("/settings", onboarded);
+    renderApp("/settings?tab=account", onboarded);
     fireEvent.click(await screen.findByRole("button", { name: t("deleteAccount.button") }));
 
     fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
@@ -320,7 +320,7 @@ describe("settings", () => {
   });
 
   it("deletes the account after confirming and lands on /login", async () => {
-    const { mock, router } = renderApp("/settings", onboarded);
+    const { mock, router } = renderApp("/settings?tab=account", onboarded);
     fireEvent.click(await screen.findByRole("button", { name: t("deleteAccount.button") }));
     const dialog = screen.getByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: t("deleteAccount.dialog.confirm") }));
@@ -332,7 +332,7 @@ describe("settings", () => {
   });
 
   it("does not pass off an expired session as a deletion: /login says nothing was deleted", async () => {
-    const { mock, router } = renderApp("/settings", onboarded);
+    const { mock, router } = renderApp("/settings?tab=account", onboarded);
     server.use(mockErrorResponse("delete", "/api/me", 401, "COM-401"));
     fireEvent.click(await screen.findByRole("button", { name: t("deleteAccount.button") }));
     fireEvent.click(
@@ -349,7 +349,7 @@ describe("settings", () => {
   });
 
   it("keeps the dialog open with an error when deleting fails", async () => {
-    renderApp("/settings", onboarded);
+    renderApp("/settings?tab=account", onboarded);
     server.use(mockErrorResponse("delete", "/api/me", 500, "COM-500"));
     fireEvent.click(await screen.findByRole("button", { name: t("deleteAccount.button") }));
     fireEvent.click(
@@ -364,8 +364,8 @@ describe("settings", () => {
   });
 
   it("links back home", async () => {
-    const { router } = renderApp("/settings", onboarded);
-    fireEvent.click(await screen.findByRole("link", { name: t("settings.backHome") }));
+    const { router } = renderApp("/settings?tab=account", onboarded);
+    fireEvent.click(await screen.findByRole("button", { name: t("common.close") }));
 
     expect(await home()).toBeTruthy();
     expect(router.state.location.pathname).toBe("/");

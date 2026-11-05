@@ -176,7 +176,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   // for the password (STU-002), refuses a wrong one (STU-003) and lets the right one in.
   await pageApi(a, "PUT", "/api/me/studio/lock", { password: "4321" });
   await expect.poll(async () => (await slotOf(b, slot))?.sprite ?? "", { timeout: 15_000 }).toMatch(/^studio-door-locked/u);
-  await expect((test.info().config.metadata.uiV2 ? worldLocation(a).getByRole("img", { name: ko.world.studio.locked }) : worldLocation(a).getByText(ko.world.studio.locked))).toBeVisible({ timeout: 15_000 });
+  await expect((worldLocation(a).getByRole("img", { name: ko.world.studio.locked }))).toBeVisible({ timeout: 15_000 });
   expect((await mapView(a))?.mapId).toBe("studio");
   await clickDoor(b, { slot });
   const dialog = b.getByRole("dialog", { name: t(ko.world.studio.password.title, { name: studioName }) });

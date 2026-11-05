@@ -54,7 +54,7 @@ describe("app routes", () => {
     expect(await screen.findByRole("region", { name: t("world.map.region") })).toBeTruthy();
   });
 
-  it("serves the settings page at /settings", async () => {
+  it("opens the settings window at /settings", async () => {
     renderApp("/settings", mockViewers.onboarded());
 
     expect(await screen.findByRole("heading", { name: t("settingsWindow.title") })).toBeTruthy();
@@ -82,4 +82,12 @@ it("hands settings to inventory, leaves its route, and lets the gear reopen sett
   fireEvent.click(gear);
   expect(await screen.findByRole("dialog", { name: t("settingsWindow.title") })).toBeTruthy();
   expect(router.state.location.pathname).toBe("/settings");
+});
+
+it.each(["/#my-uploads", "/settings#my-uploads"])("opens inventory instead of settings at %s", async (path) => {
+  const router = renderApp(path, mockViewers.onboarded());
+  const inventory = await screen.findByRole("dialog", { name: t("inventory.title") });
+  expect(inventory).toBeTruthy();
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  expect(screen.queryByRole("dialog", { name: t("settingsWindow.title") })).toBeNull();
 });

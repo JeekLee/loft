@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 import { E2E_ADMIN_EMAIL } from "./e2e/live/admin-email";
-import { uiV2Flag } from "./e2e/ui-v2";
 import { fakeToneWav } from "./e2e/live/fake-tone";
 
 // Live end-to-end run: the real server (Spring profile `e2e`, which enables POST /api/dev/login) on a
@@ -25,8 +24,7 @@ const required = (name: string): string => {
 
 export default defineConfig({
   testDir: "./e2e/live",
-  outputDir: `test-results/live-ui-v2-${uiV2Flag}`,
-  metadata: { uiV2: uiV2Flag === "true" },
+  outputDir: "test-results/live",
   // One server and one database: run the scenarios one after another.
   workers: 1,
   fullyParallel: false,
@@ -88,7 +86,6 @@ export default defineConfig({
       // Rule 11 / Ruling R18: unfinished features are on in e2e:live.
       env: {
         LOFT_DEV_BACKEND_URL: backendURL,
-        VITE_FEATURE_UI_V2: uiV2Flag,
         VITE_FEATURE_STUDIOS: "true",
         VITE_FEATURE_VOICE: "true",
         VITE_FEATURE_PLAYBACK: "true",

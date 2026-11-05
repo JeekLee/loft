@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { createWorld, WorldProvider } from "@/entities/world";
 import { MemoryRouter } from "react-router";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -16,12 +17,11 @@ import {
   createUploadMock,
   mockViewers,
 } from "@/shared/api/mocks";
-import { features } from "@/shared/config/features";
 import { t } from "@/shared/lib/i18n";
 import { tokens } from "@/shared/ui/tokens";
-import { InventoryWindow, InventorySettingsAnchor } from "./InventoryWindow";
+import { InventoryWindow, InventoryWindowHost } from "./InventoryWindow";
 vi.mock("@/shared/config/features", () => ({
-  features: { uiV2: true, playback: true },
+  features: { playback: true },
 }));
 const legacyLocation = ["/settings#my-uploads"];
 const server = setupServer();
@@ -30,7 +30,6 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   activeWindowStore.setState({ active: null });
-  Object.defineProperty(features, "uiV2", { value: true });
   vi.restoreAllMocks();
 });
 afterAll(() => server.close());
@@ -45,17 +44,12 @@ function setup(anchor = false) {
   render(
     <MemoryRouter initialEntries={legacyLocation}>
       <QueryClientProvider client={client}>
-        {anchor ? <InventorySettingsAnchor /> : <InventoryWindow />}
+        <WorldProvider world={createWorld({ now: () => 0 })}>{anchor ? <InventoryWindowHost /> : <InventoryWindow />}</WorldProvider>
       </QueryClientProvider>
     </MemoryRouter>,
   );
 }
-it("flag off renders no inventory even if store was open", () => {
-  openInventory();
-  Object.defineProperty(features, "uiV2", { value: false });
-  setup();
-  expect(screen.queryByRole("dialog")).toBeNull();
-});
+
 it("legacy settings upload anchor opens songs", async () => {
   setup(true);
   expect(

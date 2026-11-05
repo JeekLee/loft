@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
-export const panelText = (action: "open" | "close" | "label") => test.info().config.metadata.uiV2 ? ({ open: ko.shell.panelOpen, close: ko.shell.panelClose, label: ko.shell.panelRegion })[action] : ko.world.panel[action];
-export const floorText = (number: number) => test.info().config.metadata.uiV2 ? ko.shell.floorLocation.replace("{{floor}}", String(number)) : ko.world.floor.replace("{{number}}", String(number));
+export const panelText = (action: "open" | "close" | "label") => ({ open: ko.shell.panelOpen, close: ko.shell.panelClose, label: ko.shell.panelRegion })[action];
+export const floorText = (number: number) => ko.shell.floorLocation.replace("{{floor}}", String(number));
 
 /** Walk visible waypoints when safe camera framing puts a distant destination offscreen. */
 export async function clickVisibleMap(page: Page, x: number, y: number) {
@@ -13,7 +13,7 @@ export async function clickVisibleMap(page: Page, x: number, y: number) {
     const state = await read();
     expect(state?.point).toBeTruthy();
     const p = state!.point!, viewport = state!.view.camera!.viewport;
-    // The canvas origin is zero on the world screen in v2; legacy callers use their original click helper.
+    // The full-screen canvas origin is zero.
     const inside = p.x >= viewport.x + 6 && p.x <= viewport.x + viewport.width - 6 && p.y >= viewport.y + 6 && p.y <= viewport.y + viewport.height - 6;
     if (inside) { await page.mouse.click(p.x, p.y); return; }
     const old = p;

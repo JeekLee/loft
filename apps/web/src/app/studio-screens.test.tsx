@@ -20,11 +20,6 @@ import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
 
-// Legacy page regressions remain covered with UI v2 disabled.
-vi.mock("@/shared/config/features", async (original) => {
-  const module = await original<typeof import("@/shared/config/features")>();
-  return { features: { ...module.features, uiV2: false } };
-});
 
 const server = setupServer();
 const requests: string[] = [];
@@ -68,7 +63,7 @@ const location = (floor: number, slot: number) => t("studio.location", { floor, 
 
 describe("settings: 작업실", () => {
   it("without a studio shows the application form; checks name 1–20 and intro 0–200 before sending", async () => {
-    renderApp("/settings");
+    renderApp("/settings?tab=studio");
     const section = await studioSection();
     const name = await within(section).findByRole("textbox", { name: t("studio.apply.name") });
     const intro = within(section).getByRole("textbox", { name: t("studio.apply.intro") });
@@ -98,7 +93,7 @@ describe("settings: 작업실", () => {
     ["STU-010", 400, "studio.error.intro"],
     ["COM-500", 500, "studio.error.failed"],
   ] as const)("shows the server's %s", async (code, status, key) => {
-    renderApp("/settings");
+    renderApp("/settings?tab=studio");
     server.use(mockErrorResponse("post", "/api/studio-applications", status, code));
     const section = await studioSection();
     type(await within(section).findByRole("textbox", { name: t("studio.apply.name") }), "밤 작업실");
@@ -108,7 +103,7 @@ describe("settings: 작업실", () => {
   });
 
   it("applies, then shows 검토 중", async () => {
-    renderApp("/settings");
+    renderApp("/settings?tab=studio");
     const section = await studioSection();
     type(await within(section).findByRole("textbox", { name: t("studio.apply.name") }), "  밤 작업실 ");
     fireEvent.click(within(section).getByRole("button", { name: t("studio.apply.submit") }));
@@ -119,7 +114,7 @@ describe("settings: 작업실", () => {
   });
 
   it("with a pending application shows 검토 중 and no form", async () => {
-    renderApp("/settings", { application: { name: "새벽" } });
+    renderApp("/settings?tab=studio", { application: { name: "새벽" } });
     const section = await studioSection();
 
     expect(await within(section).findByText(t("studio.review.body", { name: "새벽" }))).toBeTruthy();
@@ -127,7 +122,7 @@ describe("settings: 작업실", () => {
   });
 
   it("owner: shows name and 위치, renames", async () => {
-    renderApp("/settings", { studio: { name: "원래 이름", floor: 3, slot: 2 } });
+    renderApp("/settings?tab=studio", { studio: { name: "원래 이름", floor: 3, slot: 2 } });
     const section = await studioSection();
 
     expect(await within(section).findByText(location(3, 2))).toBeTruthy();
@@ -142,7 +137,7 @@ describe("settings: 작업실", () => {
   });
 
   it("owner: locks with a 4–32 password, changes it, then unlocks", async () => {
-    renderApp("/settings", { studio: { name: "방", floor: 2, slot: 1 } });
+    renderApp("/settings?tab=studio", { studio: { name: "방", floor: 2, slot: 1 } });
     const section = await studioSection();
     const password = await within(section).findByLabelText(t("studio.owner.lock.password"));
     expect(password.getAttribute("type")).toBe("password");
@@ -174,7 +169,7 @@ describe("settings: 작업실", () => {
   });
 
   it("owner: the lock password does not stay in the mutation cache after it was saved", async () => {
-    const { queryClient } = renderApp("/settings", { studio: { name: "방", floor: 2, slot: 1 } });
+    const { queryClient } = renderApp("/settings?tab=studio", { studio: { name: "방", floor: 2, slot: 1 } });
     const section = await studioSection();
     type(await within(section).findByLabelText(t("studio.owner.lock.password")), "쉿-비밀-7319");
     fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.lock.set") }));
@@ -186,14 +181,14 @@ describe("settings: 작업실", () => {
   });
 
   it("owner: return asks first; cancel keeps it, confirm returns it and shows the form again", async () => {
-    renderApp("/settings", { studio: { name: "방", floor: 2, slot: 4 } });
+    renderApp("/settings?tab=studio", { studio: { name: "방", floor: 2, slot: 4 } });
     const section = await studioSection();
     fireEvent.click(await within(section).findByRole("button", { name: t("studio.owner.giveBack.button") }));
 
     let dialog = screen.getByRole("dialog", { name: t("studio.owner.giveBack.title") });
     expect(within(dialog).getByText(t("studio.owner.giveBack.body", { name: "방", location: location(2, 4) }))).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: t("common.close") }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: t("studio.owner.giveBack.title") })).toBeNull();
     expect(requests).not.toContain("POST /api/me/studio/return");
 
     fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.giveBack.button") }));
@@ -202,11 +197,11 @@ describe("settings: 작업실", () => {
 
     expect(await within(section).findByText(t("studio.owner.giveBack.done"))).toBeTruthy();
     expect(await within(section).findByRole("button", { name: t("studio.apply.submit") })).toBeTruthy();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: t("studio.owner.giveBack.title") })).toBeNull();
   });
 
   it("owner: STU-012 (no studio any more) says so and refetches", async () => {
-    renderApp("/settings", { studio: { name: "방", floor: 2, slot: 1 } });
+    renderApp("/settings?tab=studio", { studio: { name: "방", floor: 2, slot: 1 } });
     server.use(mockErrorResponse("put", "/api/me/studio/name", 403, "STU-012"));
     const section = await studioSection();
     type(await within(section).findByRole("textbox", { name: t("studio.owner.rename.label") }), "새 이름");
@@ -216,7 +211,7 @@ describe("settings: 작업실", () => {
     await waitFor(() => expect(requests.filter((r) => r === "GET /api/me/studio").length).toBeGreaterThan(1));
   });
   it("owner: a stale-state message outlives the panel its refetch removes (the studio was revoked)", async () => {
-    renderApp("/settings", { studio: { name: "방", floor: 2, slot: 1 } });
+    renderApp("/settings?tab=studio", { studio: { name: "방", floor: 2, slot: 1 } });
     const section = await studioSection();
     const rename = await within(section).findByRole("textbox", { name: t("studio.owner.rename.label") });
     server.use(
@@ -232,7 +227,7 @@ describe("settings: 작업실", () => {
   });
 
   it("applicant: a stale-state message outlives the form its refetch removes (a studio arrived meanwhile)", async () => {
-    renderApp("/settings");
+    renderApp("/settings?tab=studio");
     const section = await studioSection();
     const name = await within(section).findByRole("textbox", { name: t("studio.apply.name") });
     server.use(
@@ -304,7 +299,7 @@ describe("/admin", () => {
   });
 
   it("home shows the admin link to an ADMIN", async () => {
-    const { router } = renderApp("/", { viewer: admin });
+    const { router } = renderApp("/settings?tab=account", { viewer: admin });
     fireEvent.click(await screen.findByRole("link", { name: t("home.openAdmin") }));
     await screen.findByRole("heading", { level: 1, name: t("admin.title") });
     expect(router.state.location.pathname).toBe("/admin");

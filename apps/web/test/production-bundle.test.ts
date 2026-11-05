@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 const checker = fileURLToPath(new URL("../scripts/check-production-bundle.mjs", import.meta.url));
 
-function check(env: string, inPreload = false) {
+function check(env: string, inPreload = false, shell = true) {
   const dir = mkdtempSync(path.join(tmpdir(), "loft-bundle-"));
   try {
     mkdirSync(path.join(dir, "assets"));
@@ -16,6 +16,7 @@ function check(env: string, inPreload = false) {
       (inPreload ? '<link rel="modulepreload" href="/assets/shared-test.js">' : ''));
     writeFileSync(path.join(dir, "assets/index-test.js"), inPreload ? '' : `const env={${env}};`);
     if (inPreload) writeFileSync(path.join(dir, "assets/shared-test.js"), `const env={${env}};`);
+    writeFileSync(path.join(dir, "assets/shell.js"), shell ? 'const surfaces="data-shell-hud data-shell-controls inventory-window-marker settings-window-content";' : "");
     return spawnSync(process.execPath, [checker, dir], { encoding: "utf8" });
   } finally { rmSync(dir, { recursive: true }); }
 }
@@ -28,6 +29,11 @@ describe("production built-bundle flag smoke", () => {
   it("checks Vite shared chunks preloaded by the entry, including perform", () => {
     expect(check(shipped, true).status).toBe(0);
     expect(check(shipped.replace('VITE_FEATURE_PERFORM:"true"', 'VITE_FEATURE_PERFORM:"false"'), true).status).toBe(1);
+  });
+  it("rejects an image bundle missing the new shell and windows", () => {
+    const result = check(shipped, false, false);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("shipped UI surface");
   });
   it.each(["__loftPerformTest", "__loftPerform", "__loftTraceEvent"])(
     "rejects dev-only hook %s in emitted chunks", (hook) => {

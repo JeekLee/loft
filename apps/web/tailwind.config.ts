@@ -19,7 +19,6 @@ export default {
     // Layout keys extend Tailwind's defaults (not token-owned keys).
     extend: {
       screens: { panel: tokens.layout.breakpoint.panel },
-      gridTemplateColumns: tokens.layout.gridTemplateColumns,
       width: tokens.layout.width,
       minHeight: tokens.layout.minHeight,
     },
