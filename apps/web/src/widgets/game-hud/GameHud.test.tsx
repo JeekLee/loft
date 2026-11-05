@@ -24,3 +24,33 @@ it("keeps floor, Korean studio name and lock together", () => {
   expect(screen.getByText(studio.value.name)).toBeTruthy();
   expect(screen.getByRole("img", { name: t("world.studio.locked") })).toBeTruthy();
 });
+
+it("keeps identity then location in one angular HUD without the in-world wordmark", () => {
+  const { container } = render(<MemoryRouter><GameHud connection={<span role="status">{t("connection.status.open")}</span>} /></MemoryRouter>);
+  const hud = container.querySelector("[data-shell-hud]")!;
+  const location = screen.getByRole("group", { name: t("shell.floorLocation", { floor: 2 }) });
+  expect(hud.contains(location)).toBe(true);
+  expect(hud.children[0]?.contains(screen.getByText(display))).toBe(true);
+  expect(hud.children[1]).toBe(location);
+  expect(location.className).toContain("border-l");
+  expect(location.className).not.toContain("absolute");
+  expect(hud.className).not.toContain("rounded");
+  expect(screen.queryByRole("heading")).toBeNull();
+  expect(screen.queryByText("Loft")).toBeNull();
+});
+
+it("truncates long studio names while exposing the full location and lock state", () => {
+  const name = "아주 긴 이름을 가진 한밤의 음악 연습과 공연을 위한 공개 작업실";
+  studio.value = { name, locked: true };
+  render(<MemoryRouter><GameHud connection={null} /></MemoryRouter>);
+  const location = `${t("shell.floorLocation", { floor: 2 })} / ${name}`;
+  const group = screen.getByRole("group", { name: `${location} (${t("world.studio.locked")})` });
+  expect(group.title).toBe(location);
+  expect(group.className).toContain("max-w-xs");
+  expect(group.className).toContain("min-w-0");
+  expect(group.className).toContain("pointer-events-auto");
+  const label = screen.getByText(name);
+  expect(label.className).toContain("truncate");
+  expect(label.title).toBe(name);
+  expect(group.contains(screen.getByRole("img", { name: t("world.studio.locked") }))).toBe(true);
+});

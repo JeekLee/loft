@@ -113,7 +113,6 @@
   color: theme("colors.text.muted");
 }
 
-.game-shell [data-shell-hud] > h1 { flex-shrink: 0; }
 .game-shell [data-shell-hud] [data-display-name] { max-width: 100%; }
 .game-shell [data-shell-hud] [data-display-name] > :first-child {
   min-width: 0;
