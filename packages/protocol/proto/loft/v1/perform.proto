@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package loft.v1;
+
+option java_multiple_files = true;
+option java_package = "com.jeeklee.loft.protocol.v1";
+
+// ClientMessage 120: a listener holds (true) / releases (false) the talkback button.
+message TalkbackHold { bool holding = 1; }
+// ClientMessage 121: the performer turns talkback reception on/off.
+message SetTalkbackEnabled { bool enabled = 1; }
+// ClientMessage 122: a listener's ring-margin statistics for the current perform item (every 5 s while
+// performing + once at the end).
+message PerformMarginReport {
+  string item_id = 1;
+  uint32 chunks = 2;          // 20 ms chunks counted in this report window
+  uint32 late_chunks = 3;     // chunks whose margin was < 0 (dropped part already played)
+  sint32 min_margin_ms = 4;
+  sint32 p01_margin_ms = 5;
+}
+// ServerMessage 120: direct, seq 0, full state of the room's stage. Client drops version <= last applied.
+message PerformState {
+  string studio_id = 1;
+  int64 version = 2;                    // strictly increasing per room, also across restarts (boot ms × 1000 + counter)
+  string item_id = 3;                   // "" = no performance in this room
+  string performer_user_id = 4;
+  bool talkback_enabled = 5;
+  repeated string talkback_user_ids = 6; // listeners holding talkback right now (only while enabled)
+  bool performer_connected = 7;          // false while the performer is in disconnect grace
+}

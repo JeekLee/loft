@@ -445,6 +445,8 @@ class WorldOutboundTest {
         assertThat(set.getScope().getFloorId()).isEqualTo("2");
         assertThat(set.getScope().getStudioId()).isEmpty();
         assertThat(set.getVoiceAudibleSet().getVersion()).isEqualTo(7);
+        assertThat(set.getVoiceAudibleSet().getAllowedListenerIdsList())
+                .isEqualTo(set.getVoiceAudibleSet().getAudibleParticipantIdsList());
         assertThat(set.getVoiceAudibleSet().getAudibleParticipantIdsList())
                 .containsExactly(FAST_USER.value(), BLOCKED_USER.value());
         assertThat(set.getVoiceAudibleSet().getSameRoomParticipantIdsList()).isEmpty();
@@ -472,6 +474,7 @@ class WorldOutboundTest {
         assertThat(set.getScope().getStudioId()).isEqualTo("public-1");
         assertThat(set.getScope().getFloorId()).isEmpty();
         assertThat(set.getVoiceAudibleSet().getSameRoomParticipantIdsList()).containsExactly(FAST_USER.value());
+        assertThat(set.getVoiceAudibleSet().getAllowedListenerIdsList()).containsExactly(FAST_USER.value());
     }
 
     @Test
@@ -487,6 +490,8 @@ class WorldOutboundTest {
         outbound.audibleSet(new AudibleSet(SLOW_USER, slow, Set.of(FAST_USER), Set.of(), 2, FLOOR, null));
 
         await().atMost(Duration.ofSeconds(10)).until(() -> to(slow).size() == before + 3);
+        assertThat(to(slow).get(before).getVoiceAudibleSet().getAllowedListenerIdsList())
+                .isEmpty();
         assertThat(to(slow).subList(before, before + 3))
                 .extracting(ServerMessage::getBodyCase)
                 .containsExactly(

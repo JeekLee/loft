@@ -396,6 +396,8 @@ export function createWorld(options: WorldOptions): World {
     voiceAudibleSet: () => {},
     // Direct, full playback state (M5): the playback feature consumes it (P7), the world store does not.
     playbackState: () => {},
+    // Direct stage state (M6): consumed by the perform feature, not the world store.
+    performState: () => {},
     error: (error) => {
       const s = getState();
       if (s.entry?.pending) {
