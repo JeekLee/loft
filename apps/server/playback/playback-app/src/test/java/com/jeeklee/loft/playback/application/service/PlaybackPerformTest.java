@@ -108,7 +108,8 @@ class PlaybackPerformTest {
         assertThat(f.state(PUBLIC_1).nowPlaying().delayMs()).isEqualTo(1500);
         report(f.playing(PUBLIC_1), BOB, 100, 0, 250);
         finish();
-        assertThat(f.state(PUBLIC_1).nowPlaying().delayMs()).isEqualTo(1450);
+        // Stored boost decays 1100 → 1050; effective D remains capped at 1500 with configured D=500.
+        assertThat(f.state(PUBLIC_1).nowPlaying().delayMs()).isEqualTo(1500);
         f.queue.setDelay(ADMIN, PUBLIC_1, 1000);
         song(true);
         finish();
@@ -120,6 +121,44 @@ class PlaybackPerformTest {
         f.engine.occupancyChanged(PUBLIC_1, true);
         song(true);
         assertThat(f.state(PUBLIC_1).nowPlaying().delayMs()).isEqualTo(1000);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void configuredDelayRoundTripRetainsBoostAndLateReportsStillRaiseIt(boolean lateWhileRaised) {
+        var first = song(true);
+        song(true);
+        song(true);
+        song(true);
+        report(first.id(), BOB, 100, 0, 30);
+        finish();
+        assertThat(f.state(PUBLIC_1).nowPlaying().delayMs()).isEqualTo(600);
+        f.queue.setDelay(ADMIN, PUBLIC_1, 1500);
+        if (lateWhileRaised) {
+            report(f.playing(PUBLIC_1), BOB, 100, 1, 30);
+        }
+        finish();
+        assertThat(f.state(PUBLIC_1).nowPlaying().delayMs()).isEqualTo(1500);
+        f.queue.setDelay(ADMIN, PUBLIC_1, 500);
+        finish();
+        assertThat(f.state(PUBLIC_1).nowPlaying().delayMs()).isEqualTo(lateWhileRaised ? 700 : 600);
+    }
+
+    @Test
+    void storedBoostHasAnAbsolute1100MsBoundIndependentOfConfiguredDelay() {
+        f.queue.setDelay(ADMIN, PUBLIC_1, 1500);
+        var first = song(true);
+        song(true);
+        song(true);
+        song(true);
+        report(first.id(), BOB, 100, 1, Integer.MIN_VALUE);
+        finish();
+        f.queue.setDelay(ADMIN, PUBLIC_1, 400);
+        finish();
+        assertThat(f.state(PUBLIC_1).nowPlaying().delayMs()).isEqualTo(1500);
+        report(f.playing(PUBLIC_1), BOB, 100, 0, 250);
+        finish();
+        assertThat(f.state(PUBLIC_1).nowPlaying().delayMs()).isEqualTo(1450);
     }
 
     @Test
