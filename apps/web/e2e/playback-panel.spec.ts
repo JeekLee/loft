@@ -329,6 +329,21 @@ test("hall YouTube stays visible at phone width and stops when entering a studio
   const video = page.locator('[data-fake-yt="hallvideo01"]');
   await expect(video).toBeVisible();
   await expect(page.getByRole("button", { name: ko.world.panel.close })).toBeDisabled();
+  for (const state of [2, 3]) {
+    const errorMs = await page.evaluate(({ state, startedAt }) => {
+      const outputs = (globalThis as unknown as { __ytOutputs: {
+        playing: boolean; position: number; loadedAt: number; getCurrentTime(): number;
+        options: { events: { onStateChange(event: { data: number }): void } };
+      }[] }).__ytOutputs;
+      const output = outputs.at(-1)!;
+      output.position = 100;
+      output.loadedAt = Date.now();
+      output.playing = false;
+      output.options.events.onStateChange({ data: state });
+      return Math.abs(output.getCurrentTime() * 1000 - (Date.now() - startedAt - 500));
+    }, { state, startedAt: Number(hallState.nowPlaying!.startedAtServerMs) });
+    expect(errorMs).toBeLessThanOrEqual(200);
+  }
   enterStudio();
   await expect(video).toHaveCount(0);
   await expect(page.getByText(ko.playback.hall.label.replace("{{title}}", "홀 영상"))).toHaveCount(0);

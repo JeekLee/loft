@@ -5,11 +5,12 @@ import type { NowPlaying, PlaybackMedia } from "./types";
 /**
  * What a player reports:
  * - `playing`: sound is coming out (also after an unlock);
+ * - `interrupted`: the video may have been paused or moved externally; the session checks its timeline;
  * - `blocked`: the browser's autoplay policy holds it until a user gesture (소리 켜기);
  * - `unplayable`: the source failed for good (YouTube 2/5/100/101/150, a broken mp3). No client-side skip: the
  *   server timeline goes on and the next state brings the next song.
  */
-export type PlayerEvent = "playing" | "blocked" | "unplayable";
+export type PlayerEvent = "playing" | "blocked" | "unplayable" | "interrupted";
 
 /**
  * One kind of player (YouTube IFrame, `<audio>` into the shared AudioContext). The session drives it; it never
