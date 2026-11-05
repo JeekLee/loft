@@ -13,7 +13,12 @@ export function WorldSettingsRoute() {
   const { openSettings, closeSettings } = useSettingsWindow();
   const inventory = useInventoryWindow();
   const inventoryWasOpen = useRef(inventory.open);
-  const onSettingsRoute = location.pathname === routePaths.settings;
+  const uploadAnchor = location.hash === "#my-uploads";
+  const onSettingsRoute = location.pathname === routePaths.settings && !uploadAnchor;
+  useEffect(() => {
+    if (location.pathname === routePaths.settings && uploadAnchor)
+      void navigate(`${routePaths.home}#my-uploads`, { replace: true });
+  }, [location.pathname, uploadAnchor, navigate]);
   useEffect(() => {
     if (onSettingsRoute) openSettings(settingsTab(new URLSearchParams(location.search).get("tab")));
     else closeSettings();

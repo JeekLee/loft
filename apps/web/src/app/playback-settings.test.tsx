@@ -19,11 +19,6 @@ import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
 
-// Legacy page regressions remain covered with UI v2 disabled.
-vi.mock("@/shared/config/features", async (original) => {
-  const module = await original<typeof import("@/shared/config/features")>();
-  return { features: { ...module.features, uiV2: false } };
-});
 
 const server = setupServer();
 const requests: string[] = [];
@@ -45,7 +40,7 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-function renderSettings(studio: StudioMockOptions = {}, playbackOptions: PlaybackMockOptions = {}) {
+function renderSettings(studio: StudioMockOptions = {}, playbackOptions: PlaybackMockOptions = {}, path = "/settings?tab=studio") {
   const playback = createPlaybackMock(playbackOptions);
   server.use(
     ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers,
@@ -53,7 +48,7 @@ function renderSettings(studio: StudioMockOptions = {}, playbackOptions: Playbac
     ...createUploadMock({ uploads: [{ title: "내 곡", sizeBytes: 57 * 1024 * 1024 }] }).handlers,
     ...playback.handlers,
   );
-  const router = createMemoryRouter(routes, { initialEntries: ["/settings"] });
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <Providers queryClient={queryClient} createRealtimeClient={null}>
@@ -66,13 +61,11 @@ function renderSettings(studio: StudioMockOptions = {}, playbackOptions: Playbac
 const studioSection = () => screen.findByRole("region", { name: t("settings.studio.heading") });
 
 describe("settings with playback on (M5 P9)", () => {
-  it("has 내 업로드 right after 작업실, reachable as #my-uploads", async () => {
-    renderSettings();
-    const uploads = await screen.findByRole("region", { name: t("settings.uploads.heading") });
-    expect(uploads.id).toBe("my-uploads");
-    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings.indexOf(t("settings.uploads.heading"))).toBe(headings.indexOf(t("settings.studio.heading")) + 1);
-    expect(await within(uploads).findByText("57MB / 200MB")).toBeTruthy();
+  it("opens 내 노래 inventory from #my-uploads with the same upload quota", async () => {
+    renderSettings({}, {}, "/#my-uploads");
+    const uploads = await screen.findByRole("dialog", { name: t("inventory.title") });
+    expect(within(uploads).getByRole("tab", { name: t("inventory.songs") }).getAttribute("aria-selected")).toBe("true");
+    expect(await within(uploads).findByText("57 / 200 MB")).toBeTruthy();
   });
 
   it("the owner sets 재생 지연 (0.4–1.5 s, 0.05 s steps) from the studio's current D", async () => {
@@ -112,7 +105,7 @@ describe("settings with playback on (M5 P9)", () => {
     const section = await studioSection();
     await within(section).findByRole("textbox", { name: t("studio.apply.name") });
     expect(within(section).queryByRole("slider")).toBeNull();
-    await waitFor(() => expect(requests).toContain("GET /api/me/uploads"));
+    await waitFor(() => expect(requests).toContain("GET /api/me/studio"));
     expect(requests.some((r) => r.includes("/playback"))).toBe(false);
   });
 });

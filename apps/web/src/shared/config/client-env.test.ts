@@ -125,14 +125,3 @@ describe("clientEnv.isProduction", () => {
     expect(resolveFeatures({ VITE_FEATURE_PLAYBACK: "true" }).perform).toBe(false);
   });
 });
-
-describe("ui v2 rollout", () => {
-  it.each([undefined, "", "false", "1", "TRUE", "true"])(
-    "only exact true enables %s",
-    (value) => {
-      expect(resolveFeatures({ VITE_FEATURE_UI_V2: value }).uiV2).toBe(
-        value === "true",
-      );
-    },
-  );
-});

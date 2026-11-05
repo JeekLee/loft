@@ -11,7 +11,6 @@ import {
   loadBrowserImage,
 } from "@/entities/avatar";
 import { emoteEmoji, type World, type WorldFloor, type WorldPerson, type WorldState } from "@/entities/world";
-import { features } from "@/shared/config/features";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color } from "@/shared/ui/tokens";
 
@@ -628,7 +627,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const anchor = this.session?.controller()?.prompt();
     if (!anchor || !this.prompt?.visible) return;
     const camera = this.cameras.main;
-    const canvas = features.uiV2 ? this.game.canvas.getBoundingClientRect() : null;
+    const canvas = this.game.canvas.getBoundingClientRect();
     const blockers = canvas ? [...document.querySelectorAll<HTMLElement>("[data-shell-controls], [data-shell-hud], [data-shell-location], [data-shell-summary], [data-shell-panel]:not([inert])")].map(element => {
       const rect = element.getBoundingClientRect();
       return {

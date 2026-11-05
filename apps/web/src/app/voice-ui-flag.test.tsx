@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,7 +81,7 @@ function renderApp(path: string) {
 const home = () => screen.findByRole("region", { name: t("world.map.region") });
 const micButton = () => screen.queryByRole("button", { name: t("voice.mic.label") });
 const startAudio = () => screen.queryByRole("button", { name: t("voice.startAudio") });
-const settingsTitle = () => screen.findByRole("heading", { level: 1, name: t("settings.title") });
+const settingsTitle = () => screen.findByRole("dialog", { name: t("settingsWindow.title") });
 const section = (key: "settings.mic.heading" | "settings.blocks.heading") => screen.queryByRole("region", { name: t(key) });
 
 // The people tab's voice parts need a joined world (no socket here): PeoplePanel.voice.test.tsx and
@@ -122,6 +122,7 @@ describe("voice UI flag (M3 V7, ruling R17)", () => {
     renderApp("/settings");
     await settingsTitle();
     expect(section("settings.mic.heading")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: t("settingsWindow.blocks") }));
     expect(section("settings.blocks.heading")).toBeTruthy();
     expect(await screen.findByText(t("settings.blocks.empty"))).toBeTruthy();
   });

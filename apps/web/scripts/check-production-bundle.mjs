@@ -21,7 +21,10 @@ try {
   for (const hook of ["__loftPerformTest", "__loftPerform", "__loftTraceEvent"]) {
     if (allScripts.includes(hook)) throw new Error(`dev hook ${hook} must be absent`);
   }
-  console.log("production bundle: studios/voice/playback/perform on; dev hooks absent");
+  for (const surface of ["data-shell-hud", "data-shell-controls", "inventory-window-marker", "settings-window-content"]) {
+    if (!allScripts.includes(surface)) throw new Error(`shipped UI surface ${surface} must be present`);
+  }
+  console.log("production bundle: studios/voice/playback/perform on; HUD/settings/inventory shipped; dev hooks absent");
 } catch (error) {
   console.error(`production bundle: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;

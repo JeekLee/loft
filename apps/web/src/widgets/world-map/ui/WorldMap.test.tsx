@@ -64,10 +64,10 @@ describe("WorldMap", () => {
     expect(none.options().voice).toBeNull();
   });
 
-  it("is the map region with the floor number, loading until the floor is drawn (M5)", async () => {
+  it("is the map region without duplicate HUD labels, loading until the floor is drawn (M5)", async () => {
     const { options } = renderMap();
     expect(screen.getByRole("region", { name: t("world.map.region") }).hasAttribute("data-world-map-slot")).toBe(true);
-    expect(screen.getByText(t("world.floor", { number: 1 }))).toBeTruthy();
+    expect(screen.queryByText(t("world.floor", { number: 1 }))).toBeNull();
     expect(screen.getByText(t("world.map.loading"))).toBeTruthy();
     await act(async () => {});
     // The engine runs, but the floor isn't drawn yet.
@@ -174,7 +174,7 @@ describe("WorldMap", () => {
       expect(screen.queryByText(t("world.map.doorNotReady"))).toBeNull();
     });
 
-    it("inside a studio: its name and a lock mark instead of the floor number; no exit HUD chip", async () => {
+    it("inside a studio: labels belong to the HUD and doors still work", async () => {
       const { options } = renderMap(
         m.snapshot({
           studio: { studioId: "s1", name: "비밀 작업실", locked: true },
@@ -184,8 +184,8 @@ describe("WorldMap", () => {
         }),
       );
       await act(async () => {});
-      expect(screen.getByText("비밀 작업실")).toBeTruthy();
-      expect(screen.getByText(t("world.studio.locked"))).toBeTruthy();
+      expect(screen.queryByText("비밀 작업실")).toBeNull();
+      expect(screen.queryByText(t("world.studio.locked"))).toBeNull();
       expect(screen.queryByText(t("world.floor", { number: 2 }))).toBeNull();
       act(() => options().onHint({ kind: "door", target: "exit" }));
       for (const key of ["openPrompt", "seatPrompt", "standPrompt"] as const) {

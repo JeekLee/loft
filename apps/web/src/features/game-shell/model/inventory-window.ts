@@ -1,12 +1,10 @@
 import { useEffect } from "react";
 import { usePerformState } from "@/entities/perform";
-import { features } from "@/shared/config/features";
 import { activeWindowStore, useActiveWindow } from "./active-window";
 
 export type InventoryTab = "songs" | "avatar";
 export function openInventory(tab: InventoryTab = "songs") {
-  if (features.uiV2)
-    activeWindowStore.getState().open({ kind: "inventory", tab });
+  activeWindowStore.getState().open({ kind: "inventory", tab });
 }
 export function closeInventory() {
   activeWindowStore.getState().close("inventory");
@@ -14,7 +12,7 @@ export function closeInventory() {
 export function useInventoryWindow() {
   const active = useActiveWindow((state) => state.active);
   return {
-    open: features.uiV2 && active?.kind === "inventory",
+    open: active?.kind === "inventory",
     tab: (active?.kind === "inventory" && active.tab === "avatar"
       ? "avatar"
       : "songs") as InventoryTab,
@@ -26,7 +24,6 @@ export function useInventoryWindow() {
 export function useInventoryShortcut(performScreen = false) {
   const performing = usePerformState((state) => state.active !== null);
   useEffect(() => {
-    if (!features.uiV2) return;
     const onKey = (event: KeyboardEvent) => {
       if (
         performScreen ||

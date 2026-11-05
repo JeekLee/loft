@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { myStudioQueryKey } from "@/entities/studio";
 import { setViewer } from "@/entities/viewer";
@@ -14,9 +14,8 @@ import { HomePage } from "./HomePage";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
-const flags = vi.hoisted(() => ({ uiV2: true, studios: true, voice: true, playback: false, perform: false }));
+const flags = vi.hoisted(() => ({ studios: true, voice: true, playback: false, perform: false }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
-beforeEach(() => { flags.uiV2 = true; });
 afterEach(cleanup);
 
 const page = (name: string) => <p>{name}</p>;
@@ -90,13 +89,4 @@ describe("HomePage", () => {
     expect(screen.getByRole("region", { name: t("world.map.region") }).querySelector("button")).toBeNull();
     expect(screen.getByText(t("world.map.loading"))).toBeTruthy();
   });
-});
-
-
-it("keeps the original header and name link when UI v2 is off", () => {
-  flags.uiV2 = false;
-  renderHome();
-  expect(document.querySelector("header")).toBeTruthy();
-  expect(screen.getByRole("link", { name: t("home.openSettings", { display: "루나#0427" }) }).textContent).toBe("루나#0427");
-  expect(screen.queryByRole("toolbar", { name: t("shell.quickBar") })).toBeNull();
 });

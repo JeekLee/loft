@@ -127,23 +127,13 @@ const mapView = (page: Page) =>
   page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?: () => unknown } }).__LOFT_E2E__?.mapView?.() as View | null ?? null);
 /** Clicks a map pixel (the camera follows the viewer, so it is computed right before the click). */
 async function clickMap(page: Page, x: number, y: number) {
-  if (test.info().config.metadata.uiV2) return clickVisibleMap(page, x, y);
-  const point = await page.evaluate(
-    ([px, py]) =>
-      (globalThis as { __LOFT_E2E__?: { mapToClient?: (x: number, y: number) => { x: number; y: number } | null } }).__LOFT_E2E__?.mapToClient?.(
-        px!,
-        py!,
-      ) ?? null,
-    [x, y],
-  );
-  expect(point).not.toBeNull();
-  await page.mouse.click(point!.x, point!.y);
+  return clickVisibleMap(page, x, y);
 }
 
 test("floor doors by slot state, the locked studio's password dialog, the studio map and leaving", async ({ page }) => {
   await page.goto("/");
   const map = page.getByRole("region", { name: ko.world.map.region });
-  const location = test.info().config.metadata.uiV2 ? page.locator("[data-shell-location]") : map;
+  const location = page.locator("[data-shell-location]");
   await expect(location.getByText(floorText(2), { exact: true })).toBeVisible();
 
   // Door sprites by state + plate colour (R3), the names on the plates.
@@ -175,8 +165,8 @@ test("floor doors by slot state, the locked studio's password dialog, the studio
   // Inside: the studio map, its name and lock mark instead of the floor number.
   await expect.poll(async () => (await mapView(page))?.mapId).toBe("studio");
   await expect(location.getByText("비밀 작업실", { exact: true })).toBeVisible();
-  await expect(test.info().config.metadata.uiV2 ? location.getByRole("img", { name: ko.world.studio.locked }) : location.getByText(ko.world.studio.locked)).toBeVisible();
-  await expect(location.getByText(floorText(2), { exact: true })).toHaveCount(test.info().config.metadata.uiV2 ? 1 : 0);
+  await expect(location.getByRole("img", { name: ko.world.studio.locked })).toBeVisible();
+  await expect(location.getByText(floorText(2), { exact: true })).toHaveCount(1);
 
   // Leave through the glass door (a tap on it walks to the exit cell); the hint says 나가기 on the way.
   await clickMap(page, 208, 40);

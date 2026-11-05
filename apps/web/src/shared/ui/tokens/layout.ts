@@ -3,16 +3,12 @@
  * Below `breakpoint.panel` the right panel becomes a toggleable drawer and the map takes the full width.
  */
 export const layout = {
-  shell: { collapsedWidth: "18rem", narrowSummaryTop: "176px", narrowPanelTop: "224px" },
+  shell: { collapsedWidth: "18rem", narrowSummaryTop: "176px" },
   inventory: { slot: "88px", detail: "280px", cover: "200px" },
   window: { width: "1220px", height: "820px", navWidth: "176px" },
   breakpoint: {
     /** Wide enough for the map plus the side panel. */
     panel: "900px",
-  },
-  gridTemplateColumns: {
-    /** Map (fluid) | side panel (fluid between 16rem and 24rem). */
-    world: "minmax(0, 1fr) minmax(16rem, 24rem)",
   },
   width: {
     /** The drawer below the breakpoint: most of a phone screen, never wider than the desktop panel. */

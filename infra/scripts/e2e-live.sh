@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 # Live end-to-end run (Playwright against the real server). From the repo root:
 #   corepack pnpm e2e:live [playwright args...]      (e.g. --headed, --debug, a spec path)
-# UI v2 modes (also use CHOKIDAR_USEPOLLING=true on hosts with limited inotify):
-#   VITE_FEATURE_UI_V2=false corepack pnpm e2e:live
-#   VITE_FEATURE_UI_V2=true corepack pnpm e2e:live
-# Hermetic: VITE_FEATURE_UI_V2=false (or true) corepack pnpm --filter @loft/web e2e
-# Default follows apps/web/.env.development; Playwright passes the resolved flag to Vite.
+# Use CHOKIDAR_USEPOLLING=true on hosts with limited inotify. The UI has one mode.
 # Starts a throwaway PostgreSQL container (random 127.0.0.1 port, removed on exit) and a throwaway LiveKit
 # (livekit-server v1.13.11 --dev on host networking, bound to 127.0.0.1 on free ports, an API key/secret generated
 # for this run and never printed, removed on exit), builds the server

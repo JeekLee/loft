@@ -17,7 +17,6 @@ describe("tailwind theme", () => {
   it("takes the responsive layout (breakpoint, shell columns, drawer width) from tokens", () => {
     const extend = (theme as { extend?: Record<string, unknown> }).extend ?? {};
     expect(extend.screens).toEqual({ panel: tokens.layout.breakpoint.panel });
-    expect(extend.gridTemplateColumns).toEqual(tokens.layout.gridTemplateColumns);
     expect(extend.width).toEqual(tokens.layout.width);
   });
 

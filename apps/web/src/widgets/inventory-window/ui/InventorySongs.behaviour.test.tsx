@@ -9,7 +9,7 @@ import { queueApi } from "@/shared/api/playback";
 import { createPlaybackMock, createUploadMock, type UploadMockOptions } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
-import { MyUploadsManager } from "./MyUploadsManager";
+import { InventorySongs } from "./InventorySongs";
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -38,7 +38,7 @@ function setup(options: UploadMockOptions = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MyUploadsManager />
+      <InventorySongs studioId={null} />
     </QueryClientProvider>,
   );
   return { uploads, requests };
@@ -51,17 +51,16 @@ const openForm = async () => {
 const chooseMp3 = (form: HTMLElement, file: File) =>
   fireEvent.change(within(form).getByLabelText(t("upload.form.file")), { target: { files: [file] } });
 
-describe("settings 내 업로드", () => {
-  it("shows the quota as 57MB / 200MB and my mp3s with length and size", async () => {
+describe("inventory 내 노래", () => {
+  it("shows bag weight and song length and size", async () => {
     setup({ uploads: [{ title: "첫 곡", durationMs: 83_000, sizeBytes: 57 * MB, lyricsKind: "LRC" }] });
-    expect(await screen.findByText("57MB / 200MB")).toBeTruthy();
-    const bar = screen.getByRole("progressbar", { name: t("upload.quota.label") });
+    expect(await screen.findByText("57 / 200 MB")).toBeTruthy();
+    const bar = screen.getByRole("progressbar", { name: t("inventory.weight") });
     expect(bar.getAttribute("value")).toBe(String(57 * MB));
     expect(bar.getAttribute("max")).toBe(String(200 * MB));
-    const list = screen.getByRole("list", { name: t("upload.listLabel") });
+    const list = screen.getByRole("listbox", { name: t("upload.listLabel") });
     expect(within(list).getByText("첫 곡")).toBeTruthy();
-    expect(within(list).getByText(/1:23 · 57MB/u)).toBeTruthy();
-    expect(within(list).getByText(t("upload.lyricsBadge.LRC"))).toBeTruthy();
+    expect(within(list).getByRole("option").getAttribute("aria-label")).toContain("1:23 · 57MB");
   });
 
   it("refuses a file over 20 MiB before sending anything", async () => {
@@ -98,8 +97,8 @@ describe("settings 내 업로드", () => {
     expect(requests).toEqual(["POST /api/uploads"]);
     expect(uploads.items()[0]).toMatchObject({ title: "새 곡", lyricsKind: "LRC" });
     await waitFor(() => {
-      const titles = within(screen.getByRole("list", { name: t("upload.listLabel") }))
-        .getAllByRole("listitem")
+      const titles = within(screen.getByRole("listbox", { name: t("upload.listLabel") }))
+        .getAllByRole("option")
         .map((li) => li.textContent);
       expect(titles[0]).toContain("새 곡");
       expect(titles[1]).toContain("옛 곡");
@@ -182,7 +181,7 @@ describe("settings 내 업로드", () => {
     await queueApi.add("public-1", { source: "UPLOAD", uploadId: "u1" });
     requests.length = 0;
 
-    fireEvent.click(await screen.findByRole("button", { name: t("upload.removeLabel", { title: "지울 곡" }) }));
+    fireEvent.click(await screen.findByRole("button", { name: t("upload.remove") }));
     const dialog = screen.getByRole("dialog", { name: t("upload.delete.title", { title: "지울 곡" }) });
     expect(within(dialog).getByText(t("upload.delete.body"))).toBeTruthy();
     expect(requests).toEqual([]);
@@ -196,7 +195,7 @@ describe("settings 내 업로드", () => {
 
   it("cancelling the confirm dialog keeps the upload", async () => {
     const { requests } = setup({ uploads: [{ id: "u1", title: "남길 곡" }] });
-    fireEvent.click(await screen.findByRole("button", { name: t("upload.removeLabel", { title: "남길 곡" }) }));
+    fireEvent.click(await screen.findByRole("button", { name: t("upload.remove") }));
     fireEvent.click(screen.getByRole("button", { name: t("upload.delete.cancel") }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(requests).toEqual([]);
@@ -208,7 +207,7 @@ describe("settings 내 업로드", () => {
       lyrics: { u1: "[00:01]하나" },
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: t("upload.editLabel", { title: "옛 제목" }) }));
+    fireEvent.click(await screen.findByRole("button", { name: t("inventory.edit") }));
     const dialog = screen.getByRole("dialog");
     const lyrics = (await within(dialog).findByLabelText(t("upload.form.lyrics"))) as HTMLTextAreaElement;
     expect(lyrics.value).toBe("[00:01]하나");
@@ -224,7 +223,7 @@ describe("settings 내 업로드", () => {
 
   it("replaces the cover", async () => {
     const { uploads, requests } = setup({ uploads: [{ id: "u1", title: "곡" }] });
-    fireEvent.click(await screen.findByRole("button", { name: t("upload.editLabel", { title: "곡" }) }));
+    fireEvent.click(await screen.findByRole("button", { name: t("inventory.edit") }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText(t("upload.form.coverReplace")), {
       target: { files: [new File([new Uint8Array(4)], "c.png", { type: "image/png" })] },
@@ -236,7 +235,7 @@ describe("settings 내 업로드", () => {
 
   it("refuses an empty title in the editor without sending", async () => {
     const { requests } = setup({ uploads: [{ id: "u1", title: "곡" }] });
-    fireEvent.click(await screen.findByRole("button", { name: t("upload.editLabel", { title: "곡" }) }));
+    fireEvent.click(await screen.findByRole("button", { name: t("inventory.edit") }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText(t("upload.form.songTitle")), { target: { value: "  " } });
     fireEvent.click(within(dialog).getByRole("button", { name: t("upload.editor.save") }));
@@ -272,7 +271,7 @@ describe("settings 내 업로드", () => {
         return HttpResponse.json({});
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: t("upload.editLabel", { title: "곡" }) }));
+    fireEvent.click(await screen.findByRole("button", { name: t("inventory.edit") }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText(t("upload.form.songTitle")), { target: { value: "새 곡" } });
     fireEvent.click(within(dialog).getByRole("button", { name: t("upload.editor.save") }));

@@ -126,14 +126,15 @@ for (const width of [390, 1280]) test(`right-panel performer/listener lyrics and
   await expect.poll(() => page.evaluate(() =>
     (window as unknown as { __performFixture: { transport(): { unpublished: number } } }).__performFixture.transport().unpublished,
   )).toBe(1);
-  if (width < 900) await page.getByRole("button", { name: ko.world.panel.open }).click();
+  // The performer turn opens the panel; switching to listener preserves disclosure.
+  await expect(page.getByRole("button", { name: ko.shell.panelClose })).toBeVisible();
   const panel = page.getByRole("complementary");
   await expect(panel.getByLabel(ko.playback.nowPlaying.lyrics)).toBeVisible();
   await expect(panel.getByRole("switch")).toHaveCount(0);
   const listenerFont = await panel.getByLabel(ko.playback.nowPlaying.lyrics).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(performerFont).toBeGreaterThan(listenerFont);
   await expect(panel.getByText(ko.perform.status.singing.replace("{{name}}", "Me"))).toBeVisible();
-  if (width < 900) await page.getByRole("button", { name: ko.world.panel.close }).click();
+  if (width < 900) await page.getByRole("button", { name: ko.shell.panelClose }).click();
   const talkback = page.getByRole("button", {
     name: ko.perform.talkback.button,
   });

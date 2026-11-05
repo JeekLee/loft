@@ -1,7 +1,7 @@
 import { clickVisibleMap, panelText, floorText } from "../shell";
 import { worldLocation } from "./support/settings";
 import { fromBinary, type ServerMessage, ServerMessageSchema } from "@loft/protocol";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page } from "@playwright/test";
 
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
@@ -93,10 +93,7 @@ export const avatarOf = async (page: Page, userId: string) => (await mapView(pag
 
 /** Clicks the map at a map pixel (the camera follows the viewer, so the screen point is computed right before). */
 export async function clickMap(page: Page, x: number, y: number) {
-  if (test.info().config.metadata.uiV2) return clickVisibleMap(page, x, y);
-  const point = await page.evaluate(([px, py]) => (globalThis as E2E).__LOFT_E2E__?.mapToClient?.(px, py) ?? null, [x, y] as const);
-  expect(point, "map is drawn").not.toBeNull();
-  await page.mouse.click(point?.x ?? 0, point?.y ?? 0);
+  return clickVisibleMap(page, x, y);
 }
 
 /** Clicks the middle of the first door whose target (or slot) matches: the viewer walks there and opens it. */

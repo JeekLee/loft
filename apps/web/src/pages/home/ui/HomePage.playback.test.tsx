@@ -129,7 +129,7 @@ function renderHome({ playback = null }: { playback?: PlaybackSession | null } =
   return { enterStudio };
 }
 
-const panel = () => screen.getByRole("complementary", { name: t("world.panel.label") });
+const panel = () => screen.getByRole("complementary", { name: t("shell.panelRegion") });
 
 describe("HomePage right panel with playback on (M5 P8)", () => {
   it("outside a studio: only the 사람 tab, no now playing", () => {
@@ -150,18 +150,19 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     expect(strip.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("shows a hall YouTube player at least 200px high and keeps its narrow drawer on screen", () => {
+  it("shows a hall YouTube player at least 200px high and hides it when collapsed", () => {
     stubViewport(false);
     const { session, mountVideo } = fakePlayback();
     session.store.setState({ channelId: "hall" });
     renderHome({ playback: session });
+    fireEvent.click(screen.getByRole("button", { name: t("shell.panelOpen") }));
     const video = screen.getByRole("region", { name: t("playback.nowPlaying.video", { title: youTube.title }) });
     expect(video.className).toContain("min-h-video");
     expect(mountVideo).toHaveBeenCalledWith(video);
     expect(video.closest("aside")?.getAttribute("aria-hidden")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: t("world.panel.close") }));
-    expect(video.closest("aside")?.className).not.toContain("translate-x-full");
-    expect(screen.getByRole("progressbar")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: t("shell.panelClose") }));
+    expect(video.closest("aside")?.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getByRole("progressbar", { hidden: true })).toBeTruthy();
     expect(screen.queryByRole("button", { name: t("playback.nowPlaying.skip") })).toBeNull();
   });
 
@@ -174,7 +175,8 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
   });
 
   it("inside a studio: now playing on top and the 큐 / 사람 tabs", () => {
-    const { enterStudio } = renderHome();
+    const { session } = fakePlayback();
+    const { enterStudio } = renderHome({ playback: session });
     enterStudio();
     expect(panel().querySelector("section")?.getAttribute("aria-label")).toBe(t("playback.nowPlaying.region"));
     expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"]);
@@ -186,7 +188,7 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     const { session, mountVideo } = fakePlayback();
     const { enterStudio } = renderHome({ playback: session });
     enterStudio();
-    const toggle = screen.getByRole("button", { name: t("world.panel.open") });
+    const toggle = screen.getByRole("button", { name: t("shell.panelOpen") });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(mountVideo).toHaveBeenCalledTimes(1);
     const container = mountVideo.mock.calls[0]![0] as HTMLElement;
@@ -194,7 +196,7 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     expect(container.closest("aside")?.getAttribute("aria-hidden")).toBe("true");
 
     fireEvent.click(toggle);
-    fireEvent.click(screen.getByRole("button", { name: t("world.panel.close") }));
+    fireEvent.click(screen.getByRole("button", { name: t("shell.panelClose") }));
     expect(mountVideo).toHaveBeenCalledTimes(1);
     expect(mountVideo).not.toHaveBeenCalledWith(null);
     expect(container.isConnected).toBe(true);

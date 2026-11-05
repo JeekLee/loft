@@ -1,11 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 
 import { clearViewerSession, type ViewerNickname } from "@/entities/viewer";
 import { isApiError } from "@/shared/api/http";
-import { features } from "@/shared/config/features";
 import { pushOverlay } from "@/shared/ui/overlay";
 import { layer } from "@/shared/ui/tokens";
 import { loginNoticePath, routePaths } from "@/shared/config/routes";
@@ -70,7 +69,6 @@ function ConfirmDeleteDialog({ nickname, onCancel, returnFocus }: { nickname: Vi
   const pending = useRef(mutation.isPending);
   pending.current = mutation.isPending;
   useEffect(() => {
-    if (!features.uiV2) return;
     document.body.append(container);
     return pushOverlay({
       container,
@@ -82,28 +80,6 @@ function ConfirmDeleteDialog({ nickname, onCancel, returnFocus }: { nickname: Vi
     });
   }, [container, returnFocus]);
 
-  // Escape cancels; Tab stays inside the dialog (modal).
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (features.uiV2) return; // The shared stack owns keyboard input in the game window.
-    if (event.key === "Escape" && !mutation.isPending) {
-      event.stopPropagation();
-      onCancel();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? [])];
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (!first || !last) return;
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
-
   const dialog = (
     <div className="fixed inset-0 z-10 flex items-center justify-center bg-bg/80 p-6">
       <div
@@ -112,7 +88,6 @@ function ConfirmDeleteDialog({ nickname, onCancel, returnFocus }: { nickname: Vi
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={bodyId}
-        onKeyDown={onKeyDown}
         className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-danger bg-surface-raised p-6"
       >
         <h2 id={titleId} className="text-lg font-semibold text-text">
@@ -149,5 +124,5 @@ function ConfirmDeleteDialog({ nickname, onCancel, returnFocus }: { nickname: Vi
       </div>
     </div>
   );
-  return features.uiV2 ? createPortal(dialog, container) : dialog;
+  return createPortal(dialog, container);
 }

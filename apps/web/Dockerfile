@@ -17,6 +17,7 @@ RUN --mount=type=cache,target=/pnpm/store \
     corepack pnpm install --frozen-lockfile --ignore-scripts --filter "@loft/web..."
 COPY packages/protocol packages/protocol
 COPY apps/web apps/web
+# M8 ships one UI shell without a rollout flag.
 # Production feature flags (parallel rule 11). Set here, never in apps/web/.env.production: .dockerignore drops every
 # .env.* from the build context, so such a file would change local builds but not this image (M4 final review I2).
 # Studios shipped in M4, voice in M3 (ruling R24), playback in M5, perform in M6. compose.prod.yml defaults the server to the same, and deploy.sh refuses

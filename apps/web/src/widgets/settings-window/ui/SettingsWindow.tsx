@@ -62,7 +62,7 @@ export function SettingsWindow({ onClose, onTabChange }: {
   const { data: viewer } = useViewer();
   const queryClient = useQueryClient();
   const [renamedTo, setRenamedTo] = useState<string | null>(null);
-  if (!features.uiV2 || !shell.open || !isOnboarded(viewer)) return null;
+  if (!shell.open || !isOnboarded(viewer)) return null;
   const renamed = (next: Viewer) => {
     setViewer(queryClient, next);
     setRenamedTo(next.nickname?.display ?? null);

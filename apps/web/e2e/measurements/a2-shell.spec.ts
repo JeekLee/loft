@@ -59,7 +59,6 @@ test.skip(!evidence, "Manual A2 screenshot matrix");
 test.use({ launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] } });
 for (const [width, height] of [[1920,1080], [1366,768], [1024,768], [390,844]] as const) {
   for (const scene of ["hall", "corridor", "studio", "perform"]) test(`${scene} ${width}`, async ({ page }) => {
-    test.skip(!test.info().config.metadata.uiV2 && (scene !== "hall" || width !== 1920), "Flag-off hall reference only");
     await page.setViewportSize({ width, height });
     await page.route("**/api/me", route => route.fulfill({ status: 401 }));
     await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
@@ -73,15 +72,14 @@ for (const [width, height] of [[1920,1080], [1366,768], [1024,768], [390,844]] a
     await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapStats(): { frames: number } } }).__LOFT_E2E__?.mapStats().frames ?? 0)).toBeGreaterThan(5);
     if (scene === "hall") await page.evaluate(() => (globalThis as unknown as { __performFixture: { playHall(): void } }).__performFixture.playHall());
     if (scene === "perform") await page.evaluate(() => (globalThis as unknown as { __performFixture: { stage(): void } }).__performFixture.stage());
-    const uiV2 = test.info().config.metadata.uiV2;
-    if (width < 900 && uiV2 && await page.getByRole("button", { name: panelText("open") }).count()) await page.getByRole("button", { name: panelText("open") }).click();
+    if (width < 900 && await page.getByRole("button", { name: panelText("open") }).count()) await page.getByRole("button", { name: panelText("open") }).click();
     if (scene === "studio") {
       const talkback = page.getByRole("button", { name: ko.perform.talkback.button });
       await talkback.scrollIntoViewIfNeeded();
       await expect(talkback).toBeVisible();
     }
     if (scene === "perform") await expect(page.getByRole("complementary").getByRole("region", { name: ko.perform.lyrics.region })).toBeVisible();
-    if (uiV2 && (scene === "studio" || scene === "perform")) {
+    if (scene === "studio" || scene === "perform") {
       const panel = page.locator("[data-shell-panel]");
       const controls = panel.locator("button");
       const measured = [];
@@ -94,8 +92,8 @@ for (const [width, height] of [[1920,1080], [1366,768], [1024,768], [390,844]] a
       }
       console.log("A2 panel targets", JSON.stringify({ scene, width, controls: measured }));
     }
-    await page.screenshot({ path: `${evidence}/${uiV2 ? "on" : "off"}-${scene}-open-${width}.png` });
-    if (uiV2) {
+    await page.screenshot({ path: `${evidence}/shell-${scene}-open-${width}.png` });
+    {
       await page.getByRole("button", { name: panelText("close") }).click();
       await expect(page.getByRole("complementary")).toHaveCount(0);
       await page.screenshot({ path: `${evidence}/on-${scene}-collapsed-${width}.png` });
@@ -104,7 +102,6 @@ for (const [width, height] of [[1920,1080], [1366,768], [1024,768], [390,844]] a
 }
 
 for (const [width, height] of [[390,844],[900,768],[1024,768],[1366,768],[1920,1080]] as const) for (const scene of ["hall", "studio"]) test(`safe boundary ${scene} ${width}`, async ({ page }) => {
-  test.skip(!test.info().config.metadata.uiV2, "v2 geometry");
   await page.setViewportSize({ width, height });
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));

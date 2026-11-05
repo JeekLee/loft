@@ -2,7 +2,7 @@ import { type Insets, zeroInsets } from "@/shared/lib/geometry";
 import { useEffect, useRef, useState } from "react";
 
 import { useVoice } from "@/entities/voice";
-import { useWorld, useWorldState } from "@/entities/world";
+import { useWorld } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
 import { clientEnv } from "@/shared/config/client-env";
 import { features } from "@/shared/config/features";
@@ -30,8 +30,6 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets }: { loadEngine?:
   const world = useWorld();
   /** M3 V7: the engine draws speaking rings from this store by subscription (null with voice off). */
   const voiceStore = useVoice()?.store ?? null;
-  const floor = useWorldState((s) => s.floor);
-  const studio = useWorldState((s) => s.studio);
   /** Rule 11: M4 studios stay dark (M2 "준비 중" doors) unless the flag is on. Fixed for the page's life. */
   const [studios] = useState(() => features.studios);
   const container = useRef<HTMLDivElement>(null);
@@ -128,16 +126,6 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets }: { loadEngine?:
       className="relative h-full min-h-0 overflow-hidden bg-bg"
     >
       <div ref={container} data-world-map-canvas className="absolute inset-0 touch-none" />
-      {!features.uiV2 && studios && studio ? (
-        <p className="pointer-events-none absolute left-3 top-3 flex max-w-full items-baseline gap-2 pr-6 font-pixel text-sm text-text">
-          <span className="truncate">{studio.name}</span>
-          {studio.locked ? <span className="shrink-0 font-tag text-tag text-warm">{t("world.studio.locked")}</span> : null}
-        </p>
-      ) : !features.uiV2 && floor ? (
-        <p className="pointer-events-none absolute left-3 top-3 font-pixel text-sm text-text">
-          {t("world.floor", { number: floor.number })}
-        </p>
-      ) : null}
       {status.kind === "loading" ? (
         <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-text-muted">
           {t("world.map.loading")}
