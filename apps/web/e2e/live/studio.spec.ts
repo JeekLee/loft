@@ -156,8 +156,11 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   await expect.poll(async () => (await mapView(b))?.mapId, { timeout: 15_000 }).toBe("studio");
   await expect.poll(async () => (await avatarOf(b, aId)) !== null).toBe(true);
   await expect.poll(async () => (await avatarOf(a, bId)) !== null).toBe(true);
-  // The right panel lists the studio's people (only them).
-  const studioPeople = b.getByRole("complementary", { name: ko.world.panel.label }).getByRole("list", { name: ko.world.people.listLabelStudio });
+  // The right panel lists the studio's people (only them). With M5 playback on, the queue tab is the default inside
+  // a studio (plan P8): the people tab first.
+  const panel = b.getByRole("complementary", { name: ko.world.panel.label });
+  await panel.getByRole("tab", { name: new RegExp(`^${ko.world.people.tab}`, "u") }).click();
+  const studioPeople = panel.getByRole("list", { name: ko.world.people.listLabelStudio });
   await expect(studioPeople.getByText(`주인${run}`, { exact: true })).toBeVisible();
   await expect(studioPeople.getByRole("listitem")).toHaveCount(2);
   const together = "같이 있으니 들려요";
