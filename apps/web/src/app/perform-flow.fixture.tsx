@@ -14,7 +14,7 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 
 import { loadAvatarManifest } from "@/entities/avatar";
-import { createPerform, PerformProvider } from "@/entities/perform";
+import { createPerform, PerformProvider, usePerformState } from "@/entities/perform";
 import { PlaybackProvider, type PlaybackItem } from "@/entities/playback";
 import { createVoiceSession, VoiceProvider } from "@/entities/voice";
 import { createWorld, WorldProvider } from "@/entities/world";
@@ -23,6 +23,7 @@ import { TalkbackButton } from "@/features/talkback";
 import { clientEnv } from "@/shared/config/client-env";
 import { CalibrationHost } from "@/features/perform-calibration";
 import { PerformLyrics, PerformTurnNotice } from "@/widgets/perform-lyrics";
+import { NowPlaying } from "@/widgets/now-playing";
 import { WorldLayout } from "@/widgets/world-layout";
 import { WorldMap } from "@/widgets/world-map";
 
@@ -169,6 +170,19 @@ const fixture = {
 };
 Object.assign(window, { __performFixture: fixture });
 
+function FixtureLayout() {
+  const stage = usePerformState((s) => s.active);
+  const performing = stage?.performerUserId === "me";
+  return <WorldLayout
+    header={null}
+    map={<WorldMap />}
+    panelRequired={performing}
+    overlay={<PerformTurnNotice />}
+    controls={<TalkbackButton />}
+    panel={<NowPlaying media={performing ? <PerformLyrics /> : undefined} />}
+  />;
+}
+
 function Fixture() {
   const [add, setAdd] = useState(true);
   return (
@@ -178,14 +192,7 @@ function Fixture() {
           <VoiceProvider voice={voice}>
             <PlaybackProvider playback={playback}>
               <PerformProvider perform={perform}>
-                <WorldLayout
-                  header={null}
-                  map={<WorldMap />}
-                  mapOverlay={<PerformLyrics />}
-                  overlay={<PerformTurnNotice />}
-                  controls={<TalkbackButton />}
-                  panel={null}
-                />
+                <FixtureLayout />
                 {add ? (
                   <QueueAddDialog
                     studioId={ROOM}

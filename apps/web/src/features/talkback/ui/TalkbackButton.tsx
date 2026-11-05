@@ -30,16 +30,19 @@ export function TalkbackButton() {
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);
   const voice = useVoice();
-  if (!features.perform || !perform || !voice || !stage || stage.performerUserId === self) return null;
-  return <HoldButton key={stage.itemId} enabled={stage.talkbackEnabled} perform={perform} voice={voice} />;
+  const inStudio = useWorldState((s) => s.studio !== null);
+  if (!features.perform || !perform || !voice || !inStudio || stage?.performerUserId === self) return null;
+  return <HoldButton key={stage?.itemId ?? "idle"} enabled={stage?.talkbackEnabled ?? false} hasStage={stage !== null} perform={perform} voice={voice} />;
 }
 
 function HoldButton({
   enabled,
+  hasStage,
   perform,
   voice,
 }: {
   enabled: boolean;
+  hasStage: boolean;
   perform: NonNullable<ReturnType<typeof usePerform>>;
   voice: NonNullable<ReturnType<typeof useVoice>>;
 }) {
@@ -96,7 +99,7 @@ function HoldButton({
       aria-pressed={pressed}
       aria-disabled={!enabled}
       aria-keyshortcuts="T"
-      title={t(enabled ? "perform.talkback.hint" : "perform.talkback.disabled")}
+      title={t(enabled ? "perform.talkback.hint" : hasStage ? "perform.talkback.disabled" : "perform.talkback.noPerform")}
       onPointerDown={(event) => {
         if (!enabled || event.button !== 0) return;
         event.preventDefault();

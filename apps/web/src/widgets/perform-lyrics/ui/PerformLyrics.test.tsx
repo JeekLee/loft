@@ -95,7 +95,7 @@ describe("performer lyrics panel", () => {
     s.setTime(3000);
     expect(screen.getByText("1")).toBeTruthy();
     s.setTime(4000);
-    expect(screen.getByText("First").className).toContain("text-2xl");
+    expect(screen.getByText("First").className).toContain("text-3xl");
     expect(screen.getByText("Second")).toBeTruthy();
     expect(screen.getByText("Third")).toBeTruthy();
     expect(screen.getByText(t("perform.talkback.holder", { name: "Luna" }))).toBeTruthy();

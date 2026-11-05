@@ -1,5 +1,9 @@
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 
+import { usePerformState } from "@/entities/perform";
+import { useWorldState } from "@/entities/world";
+import { features } from "@/shared/config/features";
+import { PerformLyrics } from "@/widgets/perform-lyrics";
 import { usePlaybackState } from "@/entities/playback";
 import { useTranslation } from "@/shared/lib/i18n";
 import { NowPlaying } from "@/widgets/now-playing";
@@ -15,6 +19,9 @@ type Tab = (typeof TABS)[number];
  */
 export function StudioPanel() {
   const { t } = useTranslation();
+  const stage = usePerformState((s) => s.active);
+  const self = useWorldState((s) => s.selfUserId);
+  const performing = features.perform && stage !== null && stage.performerUserId === self;
   const [tab, setTab] = useState<Tab>("queue");
   const queueCount = usePlaybackState((s) => s.state?.upcoming.length ?? 0);
   const peopleCount = usePeopleCount();
@@ -33,7 +40,7 @@ export function StudioPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <NowPlaying />
+      <NowPlaying media={performing ? <PerformLyrics /> : undefined} />
       <div role="tablist" aria-label={t("world.panel.tabs")} className="flex border-b border-border px-2">
         {TABS.map((key) => (
           <button
