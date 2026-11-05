@@ -42,8 +42,27 @@ export function startPerformSender(options: PerformSenderOptions) {
   };
   let offDebug: (() => void) | undefined;
   let cleanupDone: Promise<void> | undefined;
-  let cleanupInitialized = false, immediateInitialized = false, micRestored = false;
+  let immediateInitialized = false, micRestored = false;
   const immediate = createCleanupGroup(), graph = createCleanupGroup(), published = createCleanupGroup();
+  const captureGraph = () => {
+    if (offClock) graph.add("audio clock", offClock);
+    for (const [i, marker] of markers.entries()) {
+      graph.add(`marker ${i} stop`, () => marker.stop());
+      graph.add(`marker ${i} disconnect`, () => marker.disconnect());
+    }
+    if (decoder && decoder.state !== "closed") { const owned = decoder; graph.add("decoder", () => owned.close()); }
+    if (input) { const owned = input; graph.add("microphone graph", () => owned.disconnect()); }
+    if (micGain) { const owned = micGain; graph.add("microphone gain", () => owned.disconnect()); }
+    if (noise) {
+      const owned = noise;
+      graph.add("transport keepalive stop", () => owned.stop());
+      graph.add("transport keepalive disconnect", () => owned.disconnect());
+    }
+    for (const [i, track] of (stream?.getTracks() ?? []).entries()) graph.add(`microphone track ${i}`, () => track.stop());
+    for (const [i, track] of (destination?.stream.getTracks() ?? []).entries()) graph.add(`perform track ${i}`, () => track.stop());
+    if (destination) { const owned = destination; graph.add("destination", () => owned.disconnect()); }
+    history = [];
+  };
   const stop = (): Promise<void> => {
     stopped = true; lockedResolve(false);
     if (cleanupDone) return cleanupDone;
@@ -56,8 +75,10 @@ export function startPerformSender(options: PerformSenderOptions) {
     }
     cleanupDone = Promise.resolve().then(async () => {
       const failures: CleanupFailure[] = await immediate.run();
-      // Start may still own a permission request or an in-flight publication. Drain it
-      // before capturing resources so late-acquired tracks cannot escape awaited stop.
+      const attempted = new Set<string>();
+      captureGraph(); failures.push(...await graph.run(attempted));
+      // Stop current capture promptly, then drain pending acquisition/publication and
+      // dispose any late resources before awaiting baseline restoration.
       await ready;
       const pending = [...pendingPublications];
       const settled = await Promise.allSettled(pending);
@@ -65,28 +86,9 @@ export function startPerformSender(options: PerformSenderOptions) {
         pendingPublications.delete(pending[i]!);
         if (result.status === "rejected") failures.push({ resource: "pending publication", error: result.reason });
       });
-      if (!cleanupInitialized) {
-        cleanupInitialized = true;
-        if (offClock) graph.add("audio clock", offClock);
-        for (const [i, marker] of markers.entries()) {
-          graph.add(`marker ${i} stop`, () => marker.stop());
-          graph.add(`marker ${i} disconnect`, () => marker.disconnect());
-        }
-        if (decoder && decoder.state !== "closed") { const owned = decoder; graph.add("decoder", () => owned.close()); }
-        if (input) { const owned = input; graph.add("microphone graph", () => owned.disconnect()); }
-        if (micGain) { const owned = micGain; graph.add("microphone gain", () => owned.disconnect()); }
-        if (noise) {
-          const owned = noise;
-          graph.add("transport keepalive stop", () => owned.stop());
-          graph.add("transport keepalive disconnect", () => owned.disconnect());
-        }
-        for (const [i, track] of (stream?.getTracks() ?? []).entries()) graph.add(`microphone track ${i}`, () => track.stop());
-        for (const [i, track] of (destination?.stream.getTracks() ?? []).entries()) graph.add(`perform track ${i}`, () => track.stop());
-        if (destination) { const owned = destination; graph.add("destination", () => owned.disconnect()); }
-        for (const [i, dispose] of [...publications].entries()) published.add(`unpublish ${i}`, dispose);
-        history = [];
-      }
-      failures.push(...await graph.run(), ...await published.run());
+      captureGraph();
+      for (const [i, dispose] of [...publications].entries()) published.add(`unpublish ${i}`, dispose);
+      failures.push(...await graph.run(attempted), ...await published.run());
       if (mic && !micRestored) {
         try { await mic.restore(); micRestored = true; }
         catch (error) { failures.push({ resource: "microphone restore", error }); }

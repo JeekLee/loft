@@ -83,6 +83,7 @@ it("stop during publication waits for unpublish before restoring mic and never l
   const s = startPerformSender({ transport, anchor0: anchor, calibratedLatencyMs: 0, audio: g.audio, openMicrophone: g.open });
   await vi.waitFor(() => expect(transport.publishTrack).toHaveBeenCalledOnce());
   const cleanup = s.stop(); await Promise.resolve(); expect(order).toEqual([]);
+  await vi.waitFor(() => expect(g.track.stop).toHaveBeenCalledOnce());
   published.resolve(async () => { order.push("unpublish"); }); await s.ready; await cleanup;
   expect(order).toEqual(["unpublish", "restore"]); expect(g.track.stop).toHaveBeenCalledOnce();
 });

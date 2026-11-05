@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-// Real F5/F6/F8 integration, fake external SFU, F7 transport still absent.
+// Real F5/F6/F7/F8 integration; external SFU port is fake (real RTP is measured separately).
 function accompaniment() {
   const require = createRequire(import.meta.url);
   const sandbox = vm.createContext({});
@@ -24,7 +24,7 @@ function accompaniment() {
   return Buffer.concat(chunks);
 }
 test.skip(process.env.VITE_FEATURE_PERFORM !== "true", "F9 is opt-in until the M6 rollout");
-test.use({ viewport: { width: 390, height: 844 } });
+test.use({ viewport: { width: 390, height: 844 }, launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] } });
 test("queue checkbox → calibration → turn notice → performer lyrics → audience talkback at phone width", async ({
   page,
 }) => {
@@ -95,6 +95,9 @@ test("queue checkbox → calibration → turn notice → performer lyrics → au
       ),
     )
     .toBe(true);
+  await expect.poll(() => page.evaluate(() =>
+    (window as unknown as { __performFixture: { transport(): { published: number } } }).__performFixture.transport().published,
+  )).toBe(1);
   expect((await page.getByRole("switch").locator("..").boundingBox())!.height).toBeGreaterThanOrEqual(40);
   // H2b clamps its prompt within the canvas. Reserve space so no possible prompt position is covered by lyrics.
   await expect
@@ -113,6 +116,9 @@ test("queue checkbox → calibration → turn notice → performer lyrics → au
   await page.evaluate(() =>
     (globalThis as unknown as { __performFixture: { stage(id: string): void } }).__performFixture.stage("other"),
   );
+  await expect.poll(() => page.evaluate(() =>
+    (window as unknown as { __performFixture: { transport(): { unpublished: number } } }).__performFixture.transport().unpublished,
+  )).toBe(1);
   const talkback = page.getByRole("button", {
     name: ko.perform.talkback.button,
   });

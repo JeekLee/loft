@@ -123,7 +123,7 @@ describe("perform binding against F5/F6/F7/F8 ports", () => {
       report: expect.any(Function),
     });
     expect(s.audio.setDucking).toHaveBeenCalledWith(0.4);
-    expect(s.audio.setGainOverride).toHaveBeenCalledWith("other", 0);
+    expect(s.audio.setGainOverride).not.toHaveBeenCalled();
     s.world.store.setState({ status: "offline" });
     expect(s.audio.receiver!.stop).toHaveBeenCalledTimes(1);
     expect(s.audio.setDucking).toHaveBeenLastCalledWith(null);
