@@ -163,10 +163,8 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   expect(door).toBeDefined();
   await clickMap(a, (door?.x ?? 0) + (door?.width ?? 0) / 2, (door?.y ?? 0) + (door?.height ?? 0) / 2);
   await expect(a.getByText(ko.world.studio.error.empty)).toBeVisible({ timeout: 15_000 });
-  // Standing on it, the "E or tap to open" prompt is drawn over that door (doors never open by walking on).
-  await expect
-    .poll(async () => (await mapView(a))?.prompt ?? null)
-    .toEqual({ x: Math.round((door?.x ?? 0) + (door?.width ?? 0) / 2), y: Math.round(door?.y ?? 0) - 2 });
+  // M6: all interactions share the in-world prompt under the avatar.
+  await expect.poll(async () => (await mapView(a))?.prompt?.text).toBe(ko.world.map.openPrompt);
 
   // A door the real server answers (M4 S8, review S6 M5): an admin allocates a studio to someone else and its owner
   // locks it, while A stands on floor 2. A sees the door turn locked live (SlotUpdated), opens it: the server says

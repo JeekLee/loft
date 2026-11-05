@@ -84,29 +84,12 @@ const sameTarget = (a: InteractionTarget, b: InteractionTarget) =>
   (a.kind !== "seat" || a.seatId === (b as { seatId: string }).seatId) &&
   (a.kind !== "door" || a.target === (b as { target: string }).target);
 
-/**
- * Where the small "E 또는 탭으로 열기" prompt sits (user decision: doors and the elevator open only on E, a click/tap
- * on them or the hint button, never by walking onto them): over the nearest door or elevator in reach, whatever E
- * would pick (a nearer seat must not hide it, review W9 M6) — the top centre of that door, or of the elevator's
- * door (else its area) nearest the feet. Null when none is in reach or while seated.
- */
+/** M6 user decision: one prompt follows E's nearest target, under the avatar. */
 export function promptAnchor(map: MapModel, feet: Point, ctx: InteractionContext): Point | null {
-  if (ctx.seatedOn !== null) return null;
-  const target = inReach(map, feet, ctx)
-    .filter((f) => f.target.kind === "door" || f.target.kind === "elevator")
-    .sort((a, b) => a.distance - b.distance)[0]?.target;
-  if (!target) return null;
-  const topCentre = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y });
-  const nearest = (rects: Rect[]) =>
-    rects.reduce<Rect | null>((best, r) => (best === null || distanceToRect(r, feet) < distanceToRect(best, feet) ? r : best), null);
-  const rect =
-    target.kind === "door"
-      ? nearest(map.doors.filter((d) => d.target === target.target).map((d) => d.rect))
-      : (nearest(map.doors.filter((d) => d.target === "elevator").map((d) => d.rect)) ?? nearest(map.elevators));
-  return rect ? topCentre(rect) : null;
+  return availableInteraction(map, feet, ctx) ? { x: feet.x, y: feet.y + 8 } : null;
 }
 
-/** What E (or a tap on the hint) does right now: stand up when seated, else the nearest target in reach. */
+/** What E does right now: stand up when seated, else the nearest target in reach. */
 export function availableInteraction(map: MapModel, feet: Point, ctx: InteractionContext): Interaction | null {
   if (ctx.seatedOn !== null) return { kind: "stand" };
   const found = inReach(map, feet, ctx).sort((a, b) => a.distance - b.distance);

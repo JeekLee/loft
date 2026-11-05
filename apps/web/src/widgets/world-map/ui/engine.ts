@@ -14,6 +14,7 @@ import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color } from "@/shared/ui/tokens";
 
 import { frameCamera } from "../model/camera-frame";
+import { layoutPrompt } from "../model/prompt-layout";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
 import { type DoorSprite, doorSpriteName, doorSprites, fitText } from "../model/doors";
 import type { Interaction } from "../model/interaction";
@@ -35,8 +36,10 @@ export type MapEngineOptions = {
   onDoor: (target: string) => void;
   onHint: (hint: Interaction | null) => void;
   onStatus: (status: MapStatus) => void;
-  /** The "E or tap to open" prompt drawn over a door or the elevator in reach (i18n, from React). */
+  /** Translated labels for the shared in-world interaction prompt. */
   openPrompt: string;
+  seatPrompt?: string;
+  standPrompt?: string;
   /** Rule 11 (M4 studios flag): door sprites and name plates follow the floor's slots. Off = M2 (all doors as placed). */
   studios?: boolean;
   /** M3 V7: the voice store, for the `live` speaking ring (me and people I hear); null/absent = voice off. */
@@ -44,7 +47,7 @@ export type MapEngineOptions = {
 };
 
 export type MapEngine = {
-  /** Same as the E key (the on-map hint button). */
+  /** Same as the E key. */
   interact(): void;
   /** Loads the floor again after a failure. */
   retry(): void;
@@ -53,7 +56,7 @@ export type MapEngine = {
   /** What the scene draws right now (e2e: `window.__LOFT_E2E__.mapView()`). */
   inspect(): MapView;
   /** Changes the "E or tap to open" prompt text (language change) without restarting the game. */
-  setOpenPrompt(text: string): void;
+  setOpenPrompt(text: string, seat?: string, stand?: string): void;
   /** A map pixel → page (client) coordinates, for e2e clicks; null before the floor is drawn. */
   toClient(point: { x: number; y: number }): { x: number; y: number } | null;
   destroy(): void;
@@ -64,8 +67,8 @@ export type MapView = {
   mapId: string | null;
   /** How the map sits in the canvas (M2b R4): zoom and the camera viewport in canvas pixels; null before a floor. */
   camera: { zoom: number; viewport: { x: number; y: number; width: number; height: number } } | null;
-  /** Where the "E or tap to open" prompt is drawn (map pixels), null while hidden. */
-  prompt: { x: number; y: number } | null;
+  /** Unified prompt position (map pixels), rendered text and screen bounds; null while hidden. */
+  prompt: { x: number; y: number; text: string; bounds: { x: number; y: number; width: number; height: number } } | null;
   /** `speaking`: the `live` ring is drawn around the avatar (M3 V7). */
   avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null; speaking: boolean }[];
   elevators: { x: number; y: number; width: number; height: number }[];
@@ -136,7 +139,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private readonly missingSprites = new Set<string>();
   private readonly lookTextures = new Map<string, Promise<void>>();
   private readonly follow = { x: 0, y: 0 };
-  /** Over the door or elevator in reach (doors never open by walking onto them, only E / tap / hint). */
+  /** Under the avatar for the nearest interaction (doors never open by walking onto them, only E / tap). */
   private prompt: Phaser.GameObjects.Text | null = null;
   /** Camera zoom: texts are sized in screen pixels (scale 1 / zoom), so tags stay 10 px at any zoom. */
   private zoom = 1;
@@ -149,13 +152,15 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   }
 
   create() {
+    this.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => this.positionPrompt());
     this.makeLightTexture();
     this.makeVignetteTextures();
     this.prompt = this.makeText(10, {
       backgroundColor: color.surface.raised,
-      padding: { x: 4, y: 2 },
+      padding: { x: 8, y: 4 },
     })
       .setText(this.options.openPrompt)
+      .setOrigin(0, 0)
       .setDepth(DEPTH.labels + 1)
       .setVisible(false);
     this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
@@ -478,8 +483,13 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     if (!controller || !map || controller.map !== map) return;
 
     const anchor = controller.prompt();
-    if (anchor) this.prompt?.setPosition(Math.round(anchor.x), Math.round(anchor.y) - 2).setVisible(true);
-    else this.prompt?.setVisible(false);
+    if (anchor && this.prompt) {
+      const kind = controller.hint()?.kind;
+      this.prompt.setText(kind === "seat" ? (this.options.seatPrompt ?? this.options.openPrompt)
+        : kind === "stand" ? (this.options.standPrompt ?? this.options.openPrompt) : this.options.openPrompt);
+      this.prompt.setVisible(true);
+      this.positionPrompt();
+    } else this.prompt?.setVisible(false);
 
     const state = this.options.world.store.getState();
     if (this.doorObjects.size > 0 && state.slots !== this.appliedSlots) this.applySlots(state.slots, map);
@@ -600,6 +610,15 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     plate.setText(fitText(door.name, rect.width * this.zoom, measure));
   }
 
+  /** Camera follow runs during pre-render, after update: clamp again using its final viewport. */
+  private positionPrompt() {
+    const anchor = this.session?.controller()?.prompt();
+    if (!anchor || !this.prompt?.visible) return;
+    const camera = this.cameras.main;
+    const position = layoutPrompt(anchor, this.prompt, camera.worldView, camera.zoom);
+    this.prompt.setPosition(position.x, position.y);
+  }
+
   inspect(): MapView {
     const map = this.map;
     return {
@@ -615,7 +634,14 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
             },
           }
         : null,
-      prompt: this.prompt?.visible ? { x: this.prompt.x, y: this.prompt.y } : null,
+      prompt: this.prompt?.visible ? {
+        x: this.prompt.x, y: this.prompt.y, text: this.prompt.text,
+        bounds: {
+          x: this.cameras.main.x + (this.prompt.x - this.cameras.main.worldView.x) * this.zoom,
+          y: this.cameras.main.y + (this.prompt.y - this.cameras.main.worldView.y) * this.zoom,
+          width: this.prompt.width, height: this.prompt.height,
+        },
+      } : null,
       avatars: [...this.avatars].map(([userId, a]) => ({
         userId,
         name: a.label.text,
@@ -635,8 +661,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     };
   }
 
-  setOpenPrompt(text: string) {
-    this.prompt?.setText(text);
+  setOpenPrompt(text: string, seat?: string, stand?: string) {
+    this.options.openPrompt = text;
+    this.options.seatPrompt = seat;
+    this.options.standPrompt = stand;
   }
 
   toClient(point: { x: number; y: number }) {
@@ -690,7 +718,7 @@ export function startMapEngine(options: MapEngineOptions): MapEngine {
     stats: () => scene.stats(),
     inspect: () => scene.inspect(),
     toClient: (point) => scene.toClient(point),
-    setOpenPrompt: (text) => scene.setOpenPrompt(text),
+    setOpenPrompt: (text, seat, stand) => scene.setOpenPrompt(text, seat, stand),
     destroy: () => {
       scene.dispose();
       game.destroy(true);

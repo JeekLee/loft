@@ -94,20 +94,13 @@ describe("WorldMap", () => {
     expect(options().openPrompt).toBe(t("world.map.openPrompt"));
   });
 
-  it("shows what E would do as a button (touch and mouse too) that interacts", async () => {
-    const { engine, options } = renderMap();
+  it("never renders a separate interaction HUD chip", async () => {
+    const { options } = renderMap();
     await act(async () => {});
-    act(() => options().onHint({ kind: "seat", seatId: "52" }));
-    const button = screen.getByRole("button", { name: `${t("world.map.interactKey")}${t("world.map.hint.seat")}` });
-    fireEvent.click(button);
-    expect(engine.interact).toHaveBeenCalledTimes(1);
-
-    act(() => options().onHint({ kind: "elevator" }));
-    // The hint button is one of the three ways to open the elevator (E, a click/tap on it, this button).
-    fireEvent.click(screen.getByRole("button", { name: /엘리베이터/ }));
-    expect(engine.interact).toHaveBeenCalledTimes(2);
-    act(() => options().onHint(null));
-    expect(screen.queryByRole("button")).toBeNull();
+    for (const hint of [{ kind: "seat", seatId: "52" }, { kind: "stand" }, { kind: "elevator" }] as const) {
+      act(() => options().onHint(hint));
+      expect(screen.queryByRole("button")).toBeNull();
+    }
   });
 
   it("flag off (rule 11): a studio door is not ready yet, then the notice clears; the engine draws no door states", async () => {
@@ -148,7 +141,7 @@ describe("WorldMap", () => {
       });
       expect(loadEngine).toHaveBeenCalledTimes(1);
       expect(engine.destroy).not.toHaveBeenCalled();
-      expect(engine.setOpenPrompt).toHaveBeenLastCalledWith("E or tap to open");
+      expect(engine.setOpenPrompt).toHaveBeenLastCalledWith("E or tap to open", t("world.map.seatPrompt"), t("world.map.standPrompt"));
     } finally {
       await act(async () => {
         await i18n.changeLanguage("ko");
@@ -176,7 +169,7 @@ describe("WorldMap", () => {
       expect(screen.queryByText(t("world.map.doorNotReady"))).toBeNull();
     });
 
-    it("inside a studio: its name and a lock mark instead of the floor number; the exit hint says 나가기", async () => {
+    it("inside a studio: its name and a lock mark instead of the floor number; no exit HUD chip", async () => {
       const { options } = renderMap(
         m.snapshot({
           studio: { studioId: "s1", name: "비밀 작업실", locked: true },
@@ -190,7 +183,7 @@ describe("WorldMap", () => {
       expect(screen.getByText(t("world.studio.locked"))).toBeTruthy();
       expect(screen.queryByText(t("world.floor", { number: 2 }))).toBeNull();
       act(() => options().onHint({ kind: "door", target: "exit" }));
-      expect(screen.getByRole("button", { name: `${t("world.map.interactKey")}${t("world.map.hint.exit")}` })).toBeTruthy();
+      expect(screen.queryByRole("button")).toBeNull();
     });
   });
 });

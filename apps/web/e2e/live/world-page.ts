@@ -14,7 +14,7 @@ import { devLogin, fetchViewer, uniqueEmail } from "./dev-login";
 export type MapView = {
   mapId: string | null;
   camera: { viewport: { x: number } } | null;
-  prompt: { x: number; y: number } | null;
+  prompt: { x: number; y: number; text: string } | null;
   avatars: { userId: string; name: string; x: number; y: number; bubble: string | null; emote: string | null }[];
   elevators: { x: number; y: number; width: number; height: number }[];
   doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];

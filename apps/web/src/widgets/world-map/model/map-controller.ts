@@ -25,13 +25,13 @@ export type MapController = {
   readonly map: MapModel;
   /** One rendering frame: predicts the viewer's avatar from the keys or the click path and sends Moves. */
   frame(dtMs: number, keys: KeyDirection): void;
-  /** E key / hint tap. */
+  /** E key. */
   interact(): void;
   /** Click or tap at a map pixel: interact with what is there (walking to it first) or walk to that cell. */
   clickAt(point: Point): void;
   /** What E would do now (for the on-map hint). */
   hint(): Interaction | null;
-  /** Map pixel where the "E or tap to open" prompt goes: a door or the elevator in reach; null otherwise. */
+  /** Map pixel under the avatar for the nearest interaction prompt; null out of reach. */
   prompt(): Point | null;
   selfView(): AvatarView;
   /** Another person's avatar, 100 ms behind (interpolated); null when unknown. */
@@ -51,14 +51,14 @@ const FACINGS: Record<SeatFacing, Facing> = {
  * click/tap paths by A*) and reported with `world.sendMove`; the server's echo of it is ignored, only a
  * PositionCorrection (the store moves the barrier) or a fresh Snapshot moves it (client.proto Move barrier
  * rule). Other people are interpolated from PositionsBatch. Interactions use the server's reach rules. Doors and
- * the elevator never fire by walking onto them (user decision): only E, a click/tap on them or the hint button.
+ * the elevator never fire by walking onto them (user decision): only E, a click/tap on them.
  * High-frequency state is read with `store.subscribe`, never through React.
  */
 export function createMapController(options: {
   world: World;
   map: MapModel;
   now: () => number;
-  /** A studio, public-studio or exit door was used (E, click/tap or the hint button). */
+  /** A studio, public-studio or exit door was used (E, click/tap). */
   onDoor: (target: string) => void;
 }): MapController {
   const { world, map, now, onDoor } = options;
@@ -223,7 +223,10 @@ export function createMapController(options: {
       const target = hitTarget(map, point);
       const ctx = context();
       if (target) {
-        if (target.kind === "seat" && ctx.seatedOn === target.seatId) return;
+        if (target.kind === "seat" && ctx.seatedOn === target.seatId) {
+          perform({ kind: "stand" });
+          return;
+        }
         if (ctx.seatedOn === null && canInteract(map, self, target, ctx)) {
           // Here already: stop (if walking) and interact once the stop is reported.
           path = [];
