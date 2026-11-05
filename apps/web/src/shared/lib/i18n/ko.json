@@ -755,6 +755,7 @@
   "perform": {
     "add": {
       "needsLrc": "LRC 가사가 있는 곡만 부를 수 있어요",
+      "calibrationFailed": "소리 맞추기를 열지 못했어요. 다시 시도해 주세요",
       "label": "{{title}} · 직접 부르기 (perform)"
     },
     "turn": "곧 부를 차례예요. 이어폰을 꽂아 주세요. 반주가 마이크로 들어가지 않게요.",

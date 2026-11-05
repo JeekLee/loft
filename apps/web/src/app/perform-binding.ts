@@ -11,11 +11,11 @@ export type PerformAudioPorts = {
   anchor(nowPlaying: NowPlaying, performer: boolean): PerformSongAnchor | null;
   /** Adapters notify anchor readiness/fallback changes that do not change PlaybackState. */
   onChange?(listener: () => void): () => void;
-  sender: {
+  sender?: {
     start(options: { itemId: string; anchor: PerformSongAnchor; latencyMs: number }): void;
     stop(): void;
   };
-  receiver: {
+  receiver?: {
     start(options: {
       itemId: string;
       performerId: string;
@@ -41,9 +41,9 @@ export function bindPerformSession(
   const announced = new Set<string>();
   const stop = () => {
     if (!running) return;
-    if (running.self) audio?.sender.stop();
+    if (running.self) audio?.sender?.stop();
     else {
-      audio?.receiver.stop();
+      audio?.receiver?.stop();
       audio?.setGainOverride(running.performerId, null);
       audio?.setDucking(null);
     }
@@ -66,22 +66,23 @@ export function bindPerformSession(
     }
     const stage = perform.store.getState().active;
     const self = stage?.performerUserId === w.selfUserId;
+    playback.setPerformDelay(stage && self ? 0 : null);
     const key =
       stage && current ? `${stage.itemId}@${current.startedAtServerMs}:${stage.performerUserId}:${self}` : null;
     const anchor = stage && current && audio ? audio.anchor(current, self) : null;
     if (key === running?.key && anchor === running?.anchor) return;
     stop();
-    if (!stage || !current || !key || !audio || !anchor) return; // normal voice on precise-player fallback
+    if (!stage || !current || !key || !audio || !anchor || (self ? !audio.sender : !audio.receiver)) return; // normal voice on precise-player fallback
     running = { key, performerId: stage.performerUserId, self, anchor };
     if (self)
-      audio.sender.start({
+      audio.sender!.start({
         itemId: stage.itemId,
         anchor,
         latencyMs: perform.calibration?.getLatency() ?? 0,
       });
     else {
       const currentRun = running;
-      audio.receiver.start({
+      audio.receiver!.start({
         itemId: stage.itemId,
         performerId: stage.performerUserId,
         anchor,
@@ -123,6 +124,7 @@ export function bindPerformSession(
     offPlayback();
     offMessage();
     stop();
+    playback.setPerformDelay(null);
     detach();
     perform.reset();
   };

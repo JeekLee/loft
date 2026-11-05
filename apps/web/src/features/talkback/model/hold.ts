@@ -1,35 +1,60 @@
+import { MicLeaseRestoreError, type MicLease, type MicLeaseResult } from "@/entities/voice";
+
+/** Controllers own their UI/server hold; the persistent voice session owns all device arbitration. */
 export function createTalkbackHold(mic: {
-  isOn(): boolean;
-  enable(): Promise<unknown>;
-  disable(): Promise<void>;
+  acquire(): Promise<MicLease>;
   send(holding: boolean): void;
+  feedback(result: Exclude<MicLeaseResult, "on">, phase: "enable" | "restore"): void;
 }) {
-  let lease: { restoreOn: boolean } | null = null;
+  let current: { lease: MicLease | null } | null = null;
   let pending = Promise.resolve();
+  const track = (task: Promise<void>) => {
+    pending = Promise.all([pending, task]).then(() => {});
+  };
+  const restore = async (lease: MicLease) => {
+    try {
+      await lease.release();
+    } catch (error) {
+      mic.feedback(error instanceof MicLeaseRestoreError ? error.result : "error", "restore");
+    }
+  };
   return {
     press() {
-      if (lease) return;
-      const current = { restoreOn: false };
-      lease = current;
+      if (current) return;
+      const owner = { lease: null as MicLease | null };
+      current = owner;
       mic.send(true);
-      // Serialize device operations: an earlier release must finish before the next hold opens the mic.
-      pending = pending
-        .then(async () => {
-          current.restoreOn = mic.isOn();
-          if (!current.restoreOn) await mic.enable();
-        })
-        .catch(() => {});
+      track(
+        (async () => {
+          let lease: MicLease;
+          try {
+            lease = await mic.acquire();
+          } catch {
+            if (current === owner) {
+              current = null;
+              mic.send(false);
+            }
+            mic.feedback("error", "enable");
+            return;
+          }
+          if (lease.result !== "on") {
+            if (current === owner) {
+              current = null;
+              mic.send(false);
+            }
+            mic.feedback(lease.result, "enable");
+            await restore(lease);
+          } else if (current !== owner) await restore(lease);
+          else owner.lease = lease;
+        })(),
+      );
     },
     release() {
-      if (!lease) return;
-      const current = lease;
-      lease = null;
+      if (!current) return;
+      const owner = current;
+      current = null;
       mic.send(false);
-      pending = pending
-        .then(async () => {
-          if (!current.restoreOn) await mic.disable();
-        })
-        .catch(() => {});
+      if (owner.lease) track(restore(owner.lease));
     },
     settled: () => pending,
   };

@@ -158,7 +158,8 @@ function fakeDevices(initial: InputDevice[] = [{ deviceId: "default", label: "" 
     permission: "granted" as "granted" | "denied" | "unavailable",
     available: () => devices.isAvailable,
     requestPermission: vi.fn(async () => {
-      if (devices.permission === "granted") devices.list = devices.list.map((d, i) => ({ ...d, label: d.label || `Mic ${i}` }));
+      if (devices.permission === "granted")
+        devices.list = devices.list.map((d, i) => ({ ...d, label: d.label || `Mic ${i}` }));
       return devices.permission;
     }),
     async listDevices() {
@@ -238,7 +239,21 @@ function setup(overrides: Partial<VoiceSessionOptions> = {}, seed: Record<string
     await flush();
     return room();
   };
-  return { voice, timers, control, rooms, room, audio, devices, storage, positions, tokens, fetchToken, onUnauthorized, joined };
+  return {
+    voice,
+    timers,
+    control,
+    rooms,
+    room,
+    audio,
+    devices,
+    storage,
+    positions,
+    tokens,
+    fetchToken,
+    onUnauthorized,
+    joined,
+  };
 }
 
 describe("voice session: connection lifecycle", () => {
@@ -992,14 +1007,22 @@ it("uses field 7 for publisher permissions and field 2 for subscriptions, with n
   const room = await joined();
   room.publish("listener");
   room.publish("speaker");
-  voice.receiveAudibleSet(create(VoiceAudibleSetSchema, {
-    version: 1n, audibleParticipantIds: ["speaker"], allowedListenerIds: ["listener"],
-  }));
+  voice.receiveAudibleSet(
+    create(VoiceAudibleSetSchema, {
+      version: 1n,
+      audibleParticipantIds: ["speaker"],
+      allowedListenerIds: ["listener"],
+    }),
+  );
   expect(room.permissions.at(-1)).toEqual(["listener"]);
   expect(room.subscribedIds()).toEqual(["speaker"]);
-  voice.receiveAudibleSet(create(VoiceAudibleSetSchema, {
-    version: 2n, audibleParticipantIds: ["speaker"], allowedListenerIds: [],
-  }));
+  voice.receiveAudibleSet(
+    create(VoiceAudibleSetSchema, {
+      version: 2n,
+      audibleParticipantIds: ["speaker"],
+      allowedListenerIds: [],
+    }),
+  );
   expect(room.permissions.at(-1)).toEqual([]);
   expect(room.subscribedIds()).toEqual(["speaker"]);
   room.events.reconnecting();
@@ -1008,4 +1031,133 @@ it("uses field 7 for publisher permissions and field 2 for subscriptions, with n
   expect(room.permissions.at(-1)).toEqual([]);
   expect(room.subscribedIds()).toEqual(["speaker"]);
   voice.dispose();
+});
+
+describe("persistent microphone leases (R23)", () => {
+  it("keeps a new item hold on across delayed old permission and restores the original off baseline last", async () => {
+    const s = setup();
+    const r = await s.joined();
+    let resolve!: (result: MicResult) => void;
+    r.setMicrophoneEnabled.mockImplementationOnce(
+      () =>
+        new Promise<MicResult>((done) => {
+          resolve = done;
+        }),
+    );
+    const a = s.voice.acquireMicLease("talkback");
+    await flush();
+    const b = s.voice.acquireMicLease("talkback");
+    resolve("ok");
+    const first = await a;
+    await first.release();
+    const second = await b;
+    expect(second.result).toBe("on");
+    expect(s.voice.store.getState().mic).toBe("on");
+    await second.release();
+    expect(s.voice.store.getState().mic).toBe("off");
+    s.voice.dispose();
+  });
+  it("carries an originally on baseline across talkback and perform suspension", async () => {
+    const s = setup();
+    await s.joined();
+    await s.voice.enableMic();
+    const talk = await s.voice.acquireMicLease("talkback");
+    const perform = await s.voice.acquireMicLease("perform", "suspend");
+    expect(s.voice.store.getState().mic).toBe("off");
+    await talk.release();
+    expect(s.voice.store.getState().mic).toBe("off");
+    await perform.release();
+    expect(s.voice.store.getState().mic).toBe("on");
+    s.voice.dispose();
+  });
+  it("returns typed denial / rejection and explicitly rejects failed restoration", async () => {
+    const s = setup();
+    const r = await s.joined();
+    s.control.micResults.push("denied");
+    expect((await s.voice.acquireMicLease("talkback")).result).toBe("denied");
+    r.setMicrophoneEnabled.mockRejectedValueOnce(new Error("device failed"));
+    expect((await s.voice.acquireMicLease("talkback")).result).toBe("error");
+    const lease = await s.voice.acquireMicLease("talkback");
+    r.setMicrophoneEnabled.mockRejectedValueOnce(new Error("restore failed"));
+    await expect(lease.release()).rejects.toThrow("restore");
+    s.voice.dispose();
+  });
+  it("invalidates pending leases on session teardown instead of restoring into a new room", async () => {
+    const s = setup();
+    const r = await s.joined();
+    let resolve!: (result: MicResult) => void;
+    r.setMicrophoneEnabled.mockImplementationOnce(
+      () =>
+        new Promise<MicResult>((done) => {
+          resolve = done;
+        }),
+    );
+    const pending = s.voice.acquireMicLease("talkback");
+    await flush();
+    s.voice.leave();
+    resolve("ok");
+    const lease = await pending;
+    expect(lease.result).toBe("unavailable");
+    await s.joined();
+    await lease.release();
+    expect(s.voice.store.getState().mic).toBe("off");
+    s.voice.dispose();
+  });
+});
+
+it("keeps user intent across permission already pending when a perform lease arrives", async () => {
+  const s = setup();
+  const r = await s.joined();
+  let resolve!: (result: MicResult) => void;
+  r.setMicrophoneEnabled.mockImplementationOnce(
+    () =>
+      new Promise<MicResult>((done) => {
+        resolve = done;
+      }),
+  );
+  const userEnable = s.voice.enableMic();
+  const performing = s.voice.acquireMicLease("perform", "suspend");
+  resolve("ok");
+  await userEnable;
+  const lease = await performing;
+  expect(s.voice.store.getState().mic).toBe("off");
+  await lease.release();
+  expect(s.voice.store.getState().mic).toBe("on");
+  s.voice.dispose();
+});
+
+it("does not report successful settlement when the device returns a typed restoration failure", async () => {
+  const s = setup(); const room = await s.joined();
+  const lease = await s.voice.acquireMicLease("talkback");
+  room.setMicrophoneEnabled.mockResolvedValueOnce("error");
+  await expect(lease.release()).rejects.toMatchObject({ result: "error" });
+  await expect(lease.release()).rejects.toMatchObject({ result: "error" });
+  s.voice.dispose();
+});
+
+it("finishes an old restoration before applying a newer owner and preserves the original off baseline", async () => {
+  const s = setup(); const room = await s.joined();
+  const first = await s.voice.acquireMicLease("talkback");
+  let complete!: (result: MicResult) => void;
+  room.setMicrophoneEnabled.mockImplementationOnce(() => new Promise<MicResult>((done) => { complete = done; }));
+  const restoring = first.release(); await flush();
+  const pending = s.voice.acquireMicLease("talkback");
+  complete("ok"); await restoring; const next = await pending;
+  expect(s.voice.store.getState().mic).toBe("on");
+  await next.release(); expect(s.voice.store.getState().mic).toBe("off");
+  s.voice.dispose();
+});
+
+it("restores an originally on mic exactly once when overlapping controllers release concurrently", async () => {
+  const s = setup(); const room = await s.joined(); await s.voice.enableMic();
+  const first = await s.voice.acquireMicLease("talkback");
+  const second = await s.voice.acquireMicLease("perform", "suspend");
+  const third = await s.voice.acquireMicLease("talkback");
+  let complete!: (result: MicResult) => void;
+  room.setMicrophoneEnabled.mockImplementationOnce(() => new Promise<MicResult>((done) => { complete = done; }));
+  const releaseThird = third.release(); await flush();
+  const releases = Promise.all([releaseThird, second.release(), first.release()]);
+  complete("ok"); await releases;
+  expect(s.voice.store.getState().mic).toBe("on");
+  s.voice.dispose();
 });

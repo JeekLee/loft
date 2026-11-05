@@ -23,6 +23,7 @@ import type {
 } from "./ports";
 import { createVoicePreferences } from "./preferences";
 import { reconcileSubscriptions } from "./subscriptions";
+import { createMicLeases, type MicLease, type MicLeaseMode, MicLeaseRestoreError } from "./mic-leases";
 import { createVoiceStore, idleParticipant, type MicState, type VoiceParticipant, type VoiceState } from "./voice-store";
 
 /** Gain refresh period: ~10 Hz from the 20 Hz world positions (plan V6). */
@@ -80,6 +81,8 @@ export type Voice = {
   leave(): void;
   /** Turns the mic on (asks for permission the first time). Resolves to the resulting state. */
   enableMic(): Promise<MicState>;
+  /** Newest lease owns capture/suspension; last release restores the user baseline; default perform mode is suspend. */
+  acquireMicLease(owner: "talkback" | "perform", mode?: MicLeaseMode): Promise<MicLease>;
   disableMic(): Promise<void>;
   /** `null` = browser default. Persisted; switches a live mic. */
   selectInputDevice(deviceId: string | null): Promise<void>;
@@ -279,6 +282,7 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
   // ---- connection ----
 
   const resetRoomState = () => {
+    micLeases.reset();
     for (const identity of [...attached]) detach(identity);
     room = null;
     connected = false;
@@ -472,6 +476,58 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
     previous?.disconnect();
   };
 
+  const enableMicImpl = async (): Promise<MicState> => {
+    const r = room;
+    if (r === null || !connected) return getState().mic;
+    if (!devices.available()) {
+      setState({ mic: "unavailable" });
+      return "unavailable";
+    }
+    setState({ mic: "pending" });
+    let deviceId = getState().selectedInputId;
+    let result = await r.setMicrophoneEnabled(true, deviceId);
+    if (result === "not_found" && deviceId !== null) {
+      recordClientEvent("voice_input_device_gone");
+      prefs.setInputDevice(null);
+      setState({ selectedInputId: null });
+      deviceId = null;
+      result = await r.setMicrophoneEnabled(true, null);
+    }
+    if (room !== r) return getState().mic;
+    const mic: MicState =
+      result === "ok" ? "on" : result === "denied" ? "denied" : result === "not_found" ? "unavailable" : "error";
+    recordClientEvent("voice_mic", { result });
+    if (mic !== "on") await r.setMicrophoneEnabled(false, deviceId);
+    if (room !== r) return getState().mic;
+    setState({ mic });
+    if (mic === "on") void refreshDevices();
+    return mic;
+  };
+  const enableMic = async (): Promise<MicState> => {
+    const owner = generation;
+    try {
+      return await enableMicImpl();
+    } catch {
+      if (owner !== generation) return getState().mic;
+      recordClientEvent("voice_mic", { result: "error" });
+      setState({ mic: "error" });
+      return "error";
+    }
+  };
+  const disableMic = async () => {
+    const r = room;
+    if (getState().mic === "on" || getState().mic === "pending") setState({ mic: "off" });
+    if (r !== null) {
+      const result = await r.setMicrophoneEnabled(false, getState().selectedInputId);
+      if (result !== "ok")
+        throw new MicLeaseRestoreError(
+          result === "denied" ? "denied" : result === "not_found" ? "unavailable" : "error",
+        );
+    }
+  };
+
+  const micLeases = createMicLeases({ state: () => getState().mic, enable: enableMic, disable: disableMic });
+
   return {
     store,
     encodedAudio,
@@ -523,36 +579,9 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
       disconnectRoom();
       setState({ status: "off" });
     },
-    async enableMic() {
-      const r = room;
-      if (r === null || !connected) return getState().mic;
-      if (!devices.available()) {
-        setState({ mic: "unavailable" });
-        return "unavailable";
-      }
-      setState({ mic: "pending" });
-      let deviceId = getState().selectedInputId;
-      let result = await r.setMicrophoneEnabled(true, deviceId);
-      if (result === "not_found" && deviceId !== null) {
-        recordClientEvent("voice_input_device_gone");
-        prefs.setInputDevice(null);
-        setState({ selectedInputId: null });
-        deviceId = null;
-        result = await r.setMicrophoneEnabled(true, null);
-      }
-      if (room !== r) return getState().mic;
-      const mic: MicState = result === "ok" ? "on" : result === "denied" ? "denied" : result === "not_found" ? "unavailable" : "error";
-      recordClientEvent("voice_mic", { result });
-      if (mic !== "on") void r.setMicrophoneEnabled(false, deviceId);
-      setState({ mic });
-      if (mic === "on") void refreshDevices();
-      return mic;
-    },
-    async disableMic() {
-      const r = room;
-      if (getState().mic === "on" || getState().mic === "pending") setState({ mic: "off" });
-      if (r !== null) await r.setMicrophoneEnabled(false, getState().selectedInputId);
-    },
+    enableMic: () => micLeases.setUserEnabled(true),
+    disableMic: async () => { await micLeases.setUserEnabled(false); },
+    acquireMicLease: (owner, mode) => micLeases.acquire(owner, mode),
     async selectInputDevice(deviceId) {
       prefs.setInputDevice(deviceId);
       setState({ selectedInputId: deviceId });

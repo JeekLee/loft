@@ -1,8 +1,28 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import vm from "node:vm";
+
 import { expect, test } from "@playwright/test";
 
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-// F9 ports use fakes until F5/F7/F8 merge; real production components, CSS, dialogs and binding.
+// Real F5/F6/F8 integration, fake external SFU, F7 transport still absent.
+function accompaniment() {
+  const require = createRequire(import.meta.url);
+  const sandbox = vm.createContext({});
+  vm.runInContext(readFileSync(require.resolve("lamejs/lame.all.js"), "utf8"), sandbox);
+  const encoder = vm.runInContext("new lamejs.Mp3Encoder(1, 48000, 128)", sandbox) as {
+    encodeBuffer(samples: Int16Array): Int8Array;
+    flush(): Int8Array;
+  };
+  const samples = new Int16Array(48000 * 8);
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.round(1000 * Math.sin((2 * Math.PI * 440 * i) / 48000));
+  const chunks: Buffer[] = [];
+  for (let i = 0; i < samples.length; i += 1152)
+    chunks.push(Buffer.from(encoder.encodeBuffer(samples.subarray(i, i + 1152))));
+  chunks.push(Buffer.from(encoder.flush()));
+  return Buffer.concat(chunks);
+}
 test.skip(process.env.VITE_FEATURE_PERFORM !== "true", "F9 is opt-in until the M6 rollout");
 test.use({ viewport: { width: 390, height: 844 } });
 test("queue checkbox → calibration → turn notice → performer lyrics → audience talkback at phone width", async ({
@@ -15,7 +35,7 @@ test("queue checkbox → calibration → turn notice → performer lyrics → au
           {
             id: "lrc",
             title: "Test song",
-            durationMs: 60000,
+            durationMs: 8000,
             sizeBytes: 1000,
             lyricsKind: "LRC",
             hasCover: false,
@@ -42,14 +62,18 @@ test("queue checkbox → calibration → turn notice → performer lyrics → au
       },
     }),
   );
+  const mp3 = accompaniment();
+  await page.route("**/test.mp3", (route) => route.fulfill({ contentType: "audio/mpeg", body: mp3 }));
   await page.goto("/e2e/fixtures/perform.html");
   await page.getByRole("tab", { name: ko.playback.add.uploadsTab }).click();
   await page.getByRole("checkbox").click();
   const calibration = page.getByRole("dialog", {
-    name: ko.playback.add.perform,
+    name: ko.performCalibration.title,
   });
   await expect(calibration).toBeVisible();
-  await calibration.getByRole("button", { name: ko.playback.add.submit }).click();
+  await calibration.getByRole("button", { name: ko.performCalibration.skip }).click();
+  await expect(calibration.getByText(ko.performCalibration.estimate)).toBeVisible();
+  await calibration.getByRole("button", { name: ko.common.close }).click();
   await expect(page.getByRole("checkbox")).toBeChecked();
   await page
     .getByRole("button", {
@@ -64,6 +88,13 @@ test("queue checkbox → calibration → turn notice → performer lyrics → au
   );
   await expect(page.getByRole("region", { name: ko.perform.lyrics.region })).toBeVisible();
   await expect(page.getByRole("switch")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (globalThis as unknown as { __performFixture: { aligned(): boolean } }).__performFixture.aligned(),
+      ),
+    )
+    .toBe(true);
   expect((await page.getByRole("switch").locator("..").boundingBox())!.height).toBeGreaterThanOrEqual(40);
   await page.evaluate(() =>
     (globalThis as unknown as { __performFixture: { stage(id: string): void } }).__performFixture.stage("other"),

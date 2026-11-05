@@ -9,6 +9,7 @@ import { type AddToQueueRequest, queueApi } from "@/shared/api/playback";
 import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
+import { recordClientEvent } from "@/shared/lib/telemetry";
 import { formatSongTime } from "@/shared/lib/playback";
 import { buttonClass } from "@/shared/ui/button";
 import { Modal } from "@/shared/ui/modal";
@@ -219,6 +220,7 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
   const calibration = usePerform()?.calibration;
   const [performId, setPerformId] = useState<string | null>(null);
   const [calibrating, setCalibrating] = useState(false);
+  const [calibrationFailed, setCalibrationFailed] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
   const items = uploads.data?.items ?? [];
@@ -273,6 +275,7 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
                     disabled={upload.lyricsKind !== "LRC" || calibrating || pending}
                     aria-label={t("perform.add.label", { title: upload.title })}
                     onChange={() => {
+                      setCalibrationFailed(false);
                       if (performId === upload.id) {
                         setPerformId(null);
                         return;
@@ -285,7 +288,10 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
                       setCalibrating(true);
                       void calibration.open().then((saved) => {
                         if (saved && calibration.getLatency() !== null) setPerformId(upload.id);
-                      }).catch(() => {}).finally(() => setCalibrating(false));
+                      }).catch(() => {
+                        recordClientEvent("perform_calibration_open_failed");
+                        setCalibrationFailed(true);
+                      }).finally(() => setCalibrating(false));
                     }}
                     className="size-4 accent-primary"
                   />
@@ -306,6 +312,7 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
         </ul>
       )}
       <Problem problem={problem} />
+      {calibrationFailed ? <p role="alert" className="text-sm text-danger">{t("perform.add.calibrationFailed")}</p> : null}
       <p role="status" className="text-sm text-live empty:hidden">
         {uploaded ? t("playback.add.newUploadDone") : null}
       </p>

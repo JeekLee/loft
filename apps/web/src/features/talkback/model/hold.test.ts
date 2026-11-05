@@ -1,74 +1,76 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { MicLeaseRestoreError, type MicLeaseResult } from "@/entities/voice";
+
 import { createTalkbackHold } from "./hold";
 
-describe("talkback mic lease", () => {
-  it("opens while held and restores off, even when permission resolves after release", async () => {
-    let done!: () => void;
-    const enable = vi.fn(
+describe("talkback lease controller", () => {
+  it("releases a lease arriving after stage teardown without reasserting the server/UI hold", async () => {
+    let complete!: (lease: { result: "on"; release(): Promise<void> }) => void;
+    const acquire = vi.fn(
       () =>
-        new Promise<void>((resolve) => {
-          done = resolve;
+        new Promise<{ result: "on"; release(): Promise<void> }>((done) => {
+          complete = done;
         }),
     );
-    const disable = vi.fn(async () => {});
     const send = vi.fn();
-    const hold = createTalkbackHold({
-      isOn: () => false,
-      enable,
-      disable,
-      send,
-    });
+    const release = vi.fn(async () => {});
+    const hold = createTalkbackHold({ acquire, send, feedback: vi.fn() });
     hold.press();
     hold.press();
-    expect(send.mock.calls).toEqual([[true]]);
     hold.release();
-    await Promise.resolve();
-    done();
+    complete({ result: "on", release });
     await hold.settled();
+    expect(acquire).toHaveBeenCalledTimes(1);
     expect(send.mock.calls).toEqual([[true], [false]]);
-    expect(disable).toHaveBeenCalled();
+    expect(release).toHaveBeenCalledTimes(1);
   });
-  it("preserves an already open mic and sends a single release", async () => {
-    const disable = vi.fn(async () => {});
+  it.each(["denied", "unavailable", "error"] as const)(
+    "releases server hold and reports %s capture failure",
+    async (result: MicLeaseResult) => {
+      const feedback = vi.fn();
+      const send = vi.fn();
+      const release = vi.fn(async () => {});
+      const hold = createTalkbackHold({ acquire: async () => ({ result, release }), send, feedback });
+      hold.press();
+      await hold.settled();
+      hold.release();
+      expect(send.mock.calls).toEqual([[true], [false]]);
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(feedback).toHaveBeenCalledWith(result, "enable");
+    },
+  );
+  it("handles rejected acquisition and failed restoration explicitly", async () => {
+    const feedback = vi.fn();
     const send = vi.fn();
-    const hold = createTalkbackHold({
-      isOn: () => true,
-      enable: async () => {},
-      disable,
-      send,
-    });
+    const acquire = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("capture failed"))
+      .mockResolvedValueOnce({
+        result: "on",
+        release: async () => {
+          throw new Error("restore failed");
+        },
+      });
+    const hold = createTalkbackHold({ acquire, send, feedback });
     hold.press();
-    hold.release();
+    await hold.settled();
+    expect(feedback).toHaveBeenCalledWith("error", "enable");
+    hold.press();
+    await hold.settled();
     hold.release();
     await hold.settled();
-    expect(disable).not.toHaveBeenCalled();
-    expect(send.mock.calls).toEqual([[true], [false]]);
+    expect(feedback).toHaveBeenCalledWith("error", "restore");
+    expect(send.mock.calls).toEqual([[true], [false], [true], [false]]);
   });
 });
 
-it("serializes rapid release/repress so an old restoration cannot turn off the new hold", async () => {
-  let on = false;
-  const operations: string[] = [];
+it("preserves permission-specific feedback when restoration returns a typed failure", async () => {
+  const feedback = vi.fn();
   const hold = createTalkbackHold({
-    isOn: () => on,
-    enable: async () => {
-      on = true;
-      operations.push("on");
-    },
-    disable: async () => {
-      on = false;
-      operations.push("off");
-    },
-    send: () => {},
+    acquire: async () => ({ result: "on", release: async () => { throw new MicLeaseRestoreError("denied"); } }),
+    send: () => {}, feedback,
   });
-  hold.press();
-  hold.release();
-  hold.press();
-  await hold.settled();
-  expect(on).toBe(true);
-  hold.release();
-  await hold.settled();
-  expect(on).toBe(false);
-  expect(operations).toEqual(["on", "off", "on", "off"]);
+  hold.press(); await hold.settled(); hold.release(); await hold.settled();
+  expect(feedback).toHaveBeenCalledWith("denied", "restore");
 });

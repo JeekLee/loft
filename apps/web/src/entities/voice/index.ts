@@ -29,3 +29,4 @@ export {
 
 export { openMicrophoneStream } from "./lib/media-devices";
 export type { EncodedAudioHooks } from "./model/encoded-audio";
+export { type MicLease, type MicLeaseResult, type MicLeaseMode, MicLeaseRestoreError } from "./model/mic-leases";

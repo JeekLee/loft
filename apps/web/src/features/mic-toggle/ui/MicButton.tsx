@@ -42,14 +42,18 @@ function MicToggle({ voice }: { voice: NonNullable<ReturnType<typeof useVoice>> 
 
   const toggle = async () => {
     if (view.inert) return;
-    if (view.pressed) {
-      await voice.disableMic();
-      return;
+    try {
+      if (view.pressed) {
+        await voice.disableMic();
+        return;
+      }
+      const result = await voice.enableMic();
+      if (result === "denied") showToast(t("voice.mic.toast.denied"), "error");
+      else if (result === "unavailable") showToast(t("voice.mic.toast.unavailable"), "error");
+      else if (result === "error") showToast(t("voice.mic.toast.error"), "error");
+    } catch {
+      showToast(t("voice.mic.toast.error"), "error");
     }
-    const result = await voice.enableMic();
-    if (result === "denied") showToast(t("voice.mic.toast.denied"), "error");
-    else if (result === "unavailable") showToast(t("voice.mic.toast.unavailable"), "error");
-    else if (result === "error") showToast(t("voice.mic.toast.error"), "error");
   };
   const toggleRef = useRef(toggle);
   toggleRef.current = toggle;

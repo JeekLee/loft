@@ -13,6 +13,7 @@ import { clientEnv } from "@/shared/config/client-env";
 import { features } from "@/shared/config/features";
 import { i18n } from "@/shared/lib/i18n";
 
+import { createBrowserPerformAudio, createBrowserPerformCalibration, type PerformVoicePorts } from "./perform-adapters";
 import type { PerformAudioPorts } from "./perform-binding";
 import { type AppPlayback, createBrowserPlayback, installPlaybackDebugHook } from "./playback-binding";
 import { createQueryClient } from "./query-client";
@@ -26,8 +27,8 @@ interface ProvidersProps {
   createRealtimeClient?: CreateRealtimeClient | null;
   /** Tests pass their own (or `null`); the app creates the LiveKit one when `features.voice` is on. */
   createVoice?: CreateVoice;
-  /** F5/F6/F7/F8 adapters; absent until those units are integrated. */
-  performAudio?: PerformAudioPorts;
+  /** F7 transport remains injectable until it merges; F5/F6/F8 use their real modules. */
+  performVoice?: PerformVoicePorts;
   performCalibration?: PerformCalibration;
 }
 
@@ -105,7 +106,7 @@ export function Providers({
   queryClient,
   createRealtimeClient,
   createVoice = createDefaultVoice,
-  performAudio,
+  performVoice,
   performCalibration,
 }: ProvidersProps) {
   const [client] = useState(() => queryClient ?? createQueryClient());
@@ -118,7 +119,8 @@ export function Providers({
   // Lives as long as the app, like voice; the realtime connection binds it to each socket.
   const [playback] = useState(() => createDefaultPlayback(client));
   usePlaybackDebugHook(playback);
-  const [perform] = useState(() => (features.perform ? createPerform(performCalibration) : null));
+  const [perform] = useState(() => (features.perform ? createPerform(performCalibration ?? createBrowserPerformCalibration(voice)) : null));
+  const [performAudio] = useState(() => features.perform && playback ? createBrowserPerformAudio(playback.session, voice, performVoice) : undefined);
   return (
     <QueryClientProvider client={client}>
       <I18nextProvider i18n={i18n}>

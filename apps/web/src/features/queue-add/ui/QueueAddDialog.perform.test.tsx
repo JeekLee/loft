@@ -120,3 +120,15 @@ describe("perform queue add", () => {
     expect(checkbox.checked).toBe(false);
   });
 });
+
+it("surfaces unexpected calibration rejection and keeps perform off (distinct from cancellation)", async () => {
+  const s = setup();
+  s.open.mockRejectedValueOnce(new Error("calibration device failed"));
+  const checkbox = (await screen.findByRole("checkbox", {
+    name: t("perform.add.label", { title: "LRC song" }),
+  })) as HTMLInputElement;
+  fireEvent.click(checkbox);
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(t("perform.add.calibrationFailed")));
+  expect(checkbox.checked).toBe(false);
+  expect(checkbox.disabled).toBe(false);
+});
