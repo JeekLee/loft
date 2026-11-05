@@ -797,17 +797,17 @@ export interface components {
         HallAddRequest: {
             /**
              * Format: int32
-             * @description YOUTUBE without a server API key: measured preview length; ignored when the server knows it
+             * @description SOUNDCLOUD (required, 1 s-20 min) or YOUTUBE without a server API key: measured preview length; ignored when the server knows it
              */
             durationMs?: number;
             /**
-             * @description UPLOAD (default) or YOUTUBE
+             * @description UPLOAD (default), YOUTUBE or SOUNDCLOUD
              * @enum {string}
              */
-            source?: "YOUTUBE" | "UPLOAD";
+            source?: "YOUTUBE" | "UPLOAD" | "SOUNDCLOUD";
             /** @description UPLOAD: one of the caller's own uploads */
             uploadId?: string;
-            /** @description YOUTUBE: the video link */
+            /** @description SOUNDCLOUD: public track link; YOUTUBE: the video link */
             url?: string;
         };
         MyStudio: {
@@ -916,10 +916,12 @@ export interface components {
             lyricsKind: "NONE" | "TEXT" | "LRC";
             perform: boolean;
             /** @enum {string} */
-            source: "YOUTUBE" | "UPLOAD";
-            /** @description YouTube video id or upload id */
+            source: "YOUTUBE" | "UPLOAD" | "SOUNDCLOUD";
+            /** @description SoundCloud numeric track id, YouTube video id or upload id */
             sourceRef: string;
-            /** @description YouTube only; null for an upload */
+            /** @description Canonical SoundCloud permalink for the credit link; null for other sources */
+            sourceUrl: string | null;
+            /** @description SoundCloud or YouTube public thumbnail; null for an upload */
             thumbnailUrl: string | null;
             title: string;
         };
@@ -951,16 +953,16 @@ export interface components {
         QueueAddRequest: {
             /**
              * Format: int32
-             * @description YOUTUBE without a server API key: the length the adder's player measured, 1 s-20 min; ignored when the server knows it
+             * @description SOUNDCLOUD (required, 1 s-20 min) or YOUTUBE without a server API key: the length the adder's player measured, 1 s-20 min; ignored when the server knows it
              */
             durationMs?: number;
             /** @description UPLOAD: an M6 perform song (needs LRC lyrics); default false */
             perform?: boolean;
             /** @enum {string} */
-            source: "YOUTUBE" | "UPLOAD";
+            source: "YOUTUBE" | "UPLOAD" | "SOUNDCLOUD";
             /** @description UPLOAD: one of the caller's own uploads */
             uploadId?: string;
-            /** @description YOUTUBE: the video link (watch, youtu.be, shorts, music, embed) */
+            /** @description SOUNDCLOUD: public track link; YOUTUBE: the video link (watch, youtu.be, shorts, music, embed) */
             url?: string;
         };
         ReportContext: {
