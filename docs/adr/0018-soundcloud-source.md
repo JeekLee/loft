@@ -8,7 +8,7 @@
 
 플래너가 실제 Galaxy 휴대폰에서 화면을 끄고도 SoundCloud 음악이 이어지는 것을 확인했다. Android 백그라운드 재생을 위해 작업실 큐와 1층 홀에 SoundCloud 링크 출처를 추가한다. YouTube는 이 단계에서 유지하고 S2에서 코드와 저장된 항목을 제거한다.
 
-서버는 API 키 없이 공개 oEmbed를 호출한다. 공개 트랙 permalink만 허용하고 모바일·www 호스트는 soundcloud.com으로 정규화한다. 짧은 on.soundcloud.com 링크는 서버가 리다이렉트 한 번만 받아 같은 규칙으로 목적지를 다시 검사한다. 사용자 페이지·세트·비공개·시크릿 링크는 거절한다. oEmbed html은 전체가 URL 인코딩된 문자열이 아니므로 iframe src의 url 파라미터만 디코딩한다. 그 안의 숫자 트랙 id를 sourceRef에, 정규 permalink를 sourceUrl에 저장한다. 제목은 `<author_name> - <title>`이며 저자가 비면 제목만 쓴다. 기존 제목 길이 한도로 자른다(R19). 썸네일은 oEmbed 값을 쓴다.
+서버는 API 키 없이 공개 oEmbed를 호출한다. 공개 트랙 permalink만 허용하고 모바일·www 호스트는 soundcloud.com으로 정규화한다. 짧은 on.soundcloud.com 링크는 서버가 리다이렉트 한 번만 받아 같은 규칙으로 목적지를 다시 검사한다. 사용자 페이지·세트·비공개·시크릿 링크는 거절한다. oEmbed html은 전체가 URL 인코딩된 문자열이 아니므로 iframe src의 url 파라미터만 디코딩한다. 그 안의 숫자 트랙 id를 sourceRef에, 정규 permalink를 sourceUrl에 저장한다. 제목은 oEmbed 제목 끝의 ` by <author_name>`을 저자 앞뒤 공백 제거·대소문자 무시로 정확히 일치할 때 한 번만 제거한 뒤 `<author_name> - <title>`이며 저자가 비면 제목만 쓴다. 기존 제목 길이 한도로 자른다(R19). 썸네일은 oEmbed 값을 쓴다.
 
 연결·응답 본문 전체에 3초 제한을 두며 자동 리다이렉트와 재시도는 하지 않는다(기존 키 없는 YouTube oEmbed와 동일). 짧은 링크는 해석과 oEmbed에 각각 한 번이므로 최악 약 6초다. 401·403·404 또는 트랙 id 없음은 PLY-014 "이 링크는 추가할 수 없어요", 시간 초과·5xx·I/O는 PLY-015 일시 오류다. 테스트는 설정 가능한 엔드포인트와 가짜 HTTP 서버를 쓴다.
 

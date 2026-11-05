@@ -96,7 +96,16 @@ public class QueueService {
         if (durationMs.isEmpty()) throw ExceptionCreator.create(PlaybackErrorCode.DURATION_OUT_OF_RANGE);
         SongDuration duration = SongDuration.ofMillis(durationMs.getAsInt());
         SoundCloudMetadata.TrackInfo info = soundcloud.lookup(SoundCloudUrl.parse(url));
-        String title = info.author().isBlank() ? info.title() : info.author().strip() + " - " + info.title();
+        String author = info.author().strip();
+        String title = info.title().strip();
+        if (!author.isEmpty()) {
+            String suffix = " by " + author;
+            int suffixStart = title.length() - suffix.length();
+            if (suffixStart >= 0 && title.regionMatches(true, suffixStart, suffix, 0, suffix.length())) {
+                title = title.substring(0, suffixStart).stripTrailing();
+            }
+            title = author + " - " + title;
+        }
         return new QueueItem(
                 ids.next(),
                 channel,

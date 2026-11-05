@@ -9,6 +9,8 @@ import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class SoundCloudQueueTest {
     @Test
@@ -20,6 +22,30 @@ class SoundCloudQueueTest {
         assertThat(item.title()).isEqualTo("Artist - Track");
         assertThat(item.durationMs()).isEqualTo(123000);
         assertThat(item.perform()).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "WHATISMA HAPPINESS (Prod. by Add Blessed) by Small Kidd,Small Kidd,Small Kidd - WHATISMA HAPPINESS (Prod. by Add Blessed)",
+        "Bassagong X BLNK - SlotMachine (prod.BLNK) by Legitgoons,Legitgoons,Legitgoons - Bassagong X BLNK - SlotMachine (prod.BLNK)",
+        "Track,Artist,Artist - Track",
+        "Track by Someone Else,Artist,Artist - Track by Someone Else",
+        "  Track by ARTIST  ,  Artist  ,Artist - Track",
+        "Track by Artist by Artist,Artist,Artist - Track by Artist"
+    })
+    void stripsExactlyOneTrailingMatchingAuthor(String title, String author, String expected) {
+        PlaybackFixture f = new PlaybackFixture();
+        SoundCloudMetadata metadata = url -> new SoundCloudMetadata.TrackInfo("123", url.value(), title, author, null);
+        assertThat(QueueService.soundCloudItem(
+                                ALICE,
+                                PUBLIC_1,
+                                "https://soundcloud.com/a/b",
+                                OptionalInt.of(1000),
+                                metadata,
+                                new ItemIdGenerator(f.clock),
+                                f.clock)
+                        .title())
+                .isEqualTo(expected);
     }
 
     @Test
