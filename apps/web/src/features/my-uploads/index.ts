@@ -11,3 +11,5 @@ export {
 export { MyUploadsManager } from "./ui/MyUploadsManager";
 export { QuotaBar } from "./ui/QuotaBar";
 export { UploadForm } from "./ui/UploadForm";
+export { EditUploadDialog } from "./ui/EditUploadDialog";
+export { DeleteUploadDialog } from "./ui/DeleteUploadDialog";

@@ -1,4 +1,24 @@
 {
+  "inventory": {
+    "title": "인벤토리",
+    "songs": "내 노래",
+    "avatar": "아바타",
+    "heading": "내 노래 보관함",
+    "hint": "커버를 골라 노래를 관리하세요.",
+    "weight": "가방 무게",
+    "capacity": "{{used}} / {{limit}} MB",
+    "remaining": "{{size}} MB 남음",
+    "edit": "가사 수정",
+    "enqueue": "큐에 넣기",
+    "queued": "큐에 넣었어요.",
+    "noQueue": "작업실 안에서 큐에 넣을 수 있어요.",
+    "lyrics": "가사 {{value}}",
+    "yes": "있음",
+    "no": "없음",
+    "selected": "선택한 노래",
+    "keyboard": "방향키로 선택 · Enter로 상세 작업",
+    "count": "{{count}}곡"
+},
   "browserSupport": {
     "title": "Chrome·Edge 같은 크롬 계열 브라우저에서 이용해 주세요",
     "description": "Loft 는 크롬 계열 브라우저(Chrome, Edge, Whale, Opera 등)에서만 동작해요."

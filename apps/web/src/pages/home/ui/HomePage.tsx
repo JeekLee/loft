@@ -1,3 +1,4 @@
+import { InventoryWindowHost } from "@/widgets/inventory-window";
 import { Link } from "react-router";
 
 import { HALL_CHANNEL, usePlaybackState } from "@/entities/playback";
@@ -115,6 +116,7 @@ export function HomePage() {
           )
         }
       />
+      {features.uiV2 ? <InventoryWindowHost /> : null}
       <ElevatorDialog />
       {features.studios ? <StudioPasswordDialog /> : null}
       {features.voice ? (
