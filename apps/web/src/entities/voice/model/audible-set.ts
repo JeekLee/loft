@@ -1,9 +1,10 @@
 import type { VoiceAudibleSet } from "@loft/protocol";
 
-/** The applied form of a `VoiceAudibleSet` (`voice.proto`): who I may hear and who may hear me (ruling R18). */
+/** The applied form of a `VoiceAudibleSet` (`voice.proto`): who I may hear and who may hear me (M6: independent sets). */
 export type AudibleSet = {
   version: bigint;
   audible: ReadonlySet<string>;
+  allowed: ReadonlySet<string>;
   /** Subset of `audible` heard at gain 1 (same studio, M4+). */
   sameRoom: ReadonlySet<string>;
   radii: { fullGainRadiusPx: number; enterRadiusPx: number; leaveRadiusPx: number };
@@ -14,6 +15,7 @@ export function toAudibleSet(message: VoiceAudibleSet): AudibleSet {
   return {
     version: message.version,
     audible,
+    allowed: new Set(message.allowedListenerIds),
     sameRoom: new Set(message.sameRoomParticipantIds.filter((id) => audible.has(id))),
     radii: {
       fullGainRadiusPx: message.fullGainRadiusPx,

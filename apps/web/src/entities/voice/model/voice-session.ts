@@ -104,9 +104,9 @@ const NO_RETRY_STATUSES = new Set([401, 403]);
 /**
  * The voice session (M3 V6): one LiveKit connection bound to the world session, enforcing rulings R18/R19.
  *
- * - **Allow list = subscriptions = the latest `VoiceAudibleSet` S** (S is symmetric: who I hear = who may hear me).
- *   `setSubscriptionPermissions([])` (nobody) is set before connecting, again right after, and before any mic
- *   publish. Each newer set allows exactly S and subscribes exactly S minus my personal mutes.
+ * - **Permissions use field 7; subscriptions use field 2** of the latest `VoiceAudibleSet` (M6 asymmetric hearing).
+ *   `setSubscriptionPermissions([])` (nobody) is set before connecting and again right after, before any mic
+ *   publish. Empty allowed lists stay empty (R10); personal mutes only affect subscriptions.
  * - **Fail closed** (R19): on world socket loss, after every (re)join or floor change until the first set, and during
  *   a LiveKit full reconnect, nobody is allowed and nothing is subscribed. After a full reconnect the current set is
  *   applied again if the world socket stayed up meanwhile (it is still the authority's latest word; the server only
@@ -225,7 +225,7 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
   /** Allow list and subscriptions from the current state (open with `current`, closed without). */
   const applyGate = () => {
     if (room !== null && connected) {
-      setPermissions(current === null || livekitRestarting ? [] : [...current.audible]);
+      setPermissions(current === null || livekitRestarting ? [] : [...current.allowed]);
     }
     reconcile();
   };
