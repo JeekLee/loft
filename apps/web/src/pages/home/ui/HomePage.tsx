@@ -16,7 +16,7 @@ import { QuickBar } from "@/widgets/quick-bar";
 import { InventoryWindowHost } from "@/widgets/inventory-window";
 import { ConnectionIndicator } from "@/widgets/connection-indicator";
 import { HallMusicBar } from "@/widgets/hall-music-bar";
-import { NowPlaying } from "@/widgets/now-playing";
+import { MiniPlayer, NowPlaying } from "@/widgets/now-playing";
 import { PerformTurnNotice } from "@/widgets/perform-lyrics";
 import { PeoplePanel } from "@/widgets/people-panel";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
@@ -45,6 +45,7 @@ export function HomePage() {
       <WorldLayout
         hud={<GameHud connection={<ConnectionIndicator />} />}
         summary={title ?? (inStudio ? studioName : floorNumber === 1 ? t("shell.hall") : t("shell.people", { count: people }))}
+        miniPlayer={onOpen => <MiniPlayer onOpen={onOpen} />}
         panelTitle={t(inStudio ? "shell.studioPanel" : floorNumber === 1 ? "shell.hallPanel" : "world.people.tab")}
         panelRequired={performing}
         map={insets => <WorldMap safeInsets={insets} />}
@@ -64,7 +65,7 @@ export function HomePage() {
             <StudioPanel />
           ) : (
             // Floor 1 outside the rooms: the hall strip on top (it hides itself elsewhere).
-            <div className="flex h-full min-h-0 flex-col">
+            <div data-floor-panel className="flex h-full min-h-0 flex-col">
               {hallPlaying ? <NowPlaying hall /> : null}
               <HallMusicBar />
               <div className="min-h-0 flex-1">

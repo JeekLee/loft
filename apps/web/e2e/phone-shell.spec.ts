@@ -7,14 +7,6 @@ import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 async function evidence(page: Page, name: string) {
   if (!process.env.LOFT_S5_EVIDENCE) return;
-  const state = await page.locator(".game-shell").getAttribute("data-sheet-state");
-  if (state === "half" && await page.locator("[data-shell-panel]").isVisible()) await expect.poll(() => page.evaluate(() => {
-    const hook = (window as unknown as { __LOFT_E2E__?: { mapToClient(x: number, y: number): { x: number; y: number }; mapView(): { camera: { zoom: number; viewport: { y: number; height: number } }; avatars: { x: number; y: number }[] } } }).__LOFT_E2E__;
-    const view = hook?.mapView(), avatar = view?.avatars[0];
-    if (!view || !avatar || !hook) return false;
-    const foot = hook.mapToClient(avatar.x, avatar.y), r = view.camera.viewport;
-    return foot.y <= r.y + r.height && foot.y - 38 * view.camera.zoom >= r.y;
-  }), { timeout: 15000 }).toBe(true);
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await page.screenshot({ path: `${process.env.LOFT_S5_EVIDENCE}/${name}.png` });
 }
@@ -94,24 +86,19 @@ test.describe("phone review regressions", () => {
 
 test.describe("Pixel 7 portrait", () => {
   test.use({ viewport: { width: 412, height: 915 } });
-  test("peek, nonmodal half, modal full, back, keyboard and inventory", async ({ page }) => {
+  test("mini bar, full sheet, back, keyboard and inventory", async ({ page }) => {
     await shell(page);
     const root = page.locator(".game-shell");
-    await expect(root).toHaveAttribute("data-sheet-state", "peek");
-    await evidence(page, "portrait-hall-sheet-peek");
+    await expect(root).toHaveAttribute("data-sheet-state", "collapsed");
+    await evidence(page, "portrait-hall-mini-empty");
     await page.getByRole("button", { name: ko.shell.panelOpen }).click();
-    await expect(root).toHaveAttribute("data-sheet-state", "half");
-    await expect(page.locator("main")).not.toHaveAttribute("inert");
-    await expect(page.locator(".quick-bar")).toBeVisible();
-    await evidence(page, "portrait-hall-sheet-half");
-    await page.getByRole("button", { name: ko.shell.panelExpand }).click();
+    await expect(root).toHaveAttribute("data-sheet-state", "full");
     await expect(page.getByRole("dialog")).toHaveAttribute("aria-modal", "true");
     await expect(page.locator("main")).toHaveAttribute("inert");
+    await expect(page.locator("[data-person-name]").first()).toBeInViewport();
     await evidence(page, "portrait-hall-sheet-full");
     await page.goBack();
-    await expect(root).toHaveAttribute("data-sheet-state", "half");
-    await page.getByRole("button", { name: ko.shell.panelClose }).click();
-    await expect(root).toHaveAttribute("data-sheet-state", "peek");
+    await expect(root).toHaveAttribute("data-sheet-state", "collapsed");
     await page.getByRole("button", { name: ko.world.bubble.open }).click();
     const input = page.getByRole("textbox", { name: ko.world.bubble.label });
     await expect(input).toBeFocused();
@@ -168,25 +155,25 @@ test.describe("Pixel 7 portrait", () => {
 
 test.describe("phone landscape", () => {
   test.use({ viewport: { width: 915, height: 412 } });
-  for (const scene of ["hall", "studio"]) test(`uses a side drawer with safe camera and touch-sized controls in ${scene}`, async ({ page }) => {
+  for (const scene of ["hall", "studio"]) test(`uses a full sheet with touch-sized controls in ${scene}`, async ({ page }) => {
     await shell(page, scene);
-    await evidence(page, `landscape-${scene}-drawer-closed`);
+    await evidence(page, `landscape-${scene}-mini`);
     await expect(page.locator(".game-shell")).toHaveAttribute("data-phone", "landscape");
     await page.getByRole("button", { name: ko.shell.panelOpen }).click();
     const drawer = (await page.locator("[data-shell-panel]").boundingBox())!;
-    expect(drawer.width).toBe(344);
-    expect(drawer.x).toBeGreaterThan(500);
+    expect(drawer.width).toBe(915);
+    expect(drawer.x).toBe(0);
     const quick = (await page.locator(".quick-bar").boundingBox())!;
-    expect(quick.x + quick.width).toBeLessThan(drawer.x);
-    await evidence(page, `landscape-${scene}-drawer-open`);
+    expect(quick.y + quick.height).toBeLessThanOrEqual(412);
+    await evidence(page, `landscape-${scene}-full`);
     await page.getByRole("button", { name: ko.shell.panelClose }).click();
-    await expect(page.locator("[data-shell-panel]")).toBeHidden();
+    await expect(page.locator(".game-shell")).toHaveAttribute("data-sheet-state", "collapsed");
   });
 });
 
 test.describe("real phone route and map input", () => {
   test.use({ viewport: { width: 412, height: 915 } });
-  test("enters hall, settings fills screen, half permits map taps, HUD does not move, enters studio", async ({ page }) => {
+  test("enters hall, settings fills screen, collapsed bar permits map taps, HUD does not move, enters studio", async ({ page }) => {
     await page.route("**/api/me", r => r.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default, onboarding: "COMPLETE" } }));
     await page.route("**/api/me/blocks", r => r.fulfill({ json: [] }));
     await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null, notices: [] } }));
@@ -213,12 +200,6 @@ test.describe("real phone route and map input", () => {
     await evidence(page, "portrait-settings");
     await page.getByRole("button", { name: ko.common.close, exact: true }).click();
     await expect(page.locator(".game-window")).toHaveCount(0);
-    await page.getByRole("button", { name: ko.shell.panelOpen }).click();
-    await expect.poll(() => page.evaluate(() => {
-      const hook = (window as unknown as { __LOFT_E2E__: { mapView(): { camera: { viewport: { y: number; height: number } } } } }).__LOFT_E2E__;
-      const view = hook.mapView().camera.viewport;
-      return Math.abs(view.y + view.height - document.querySelector("[data-shell-panel]")!.getBoundingClientRect().top) <= 12;
-    })).toBe(true);
     await clickVisibleMap(page, 176, 144);
     await expect.poll(() => moves).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__: { mapView(): { avatars: { x: number }[] } } }).__LOFT_E2E__.mapView().avatars[0]!.x)).toBe(176);
@@ -226,7 +207,7 @@ test.describe("real phone route and map input", () => {
     await page.locator("[data-shell-location]").tap();
     await page.getByRole("button", { name: ko.shell.emoteOpen }).tap();
     expect(await page.evaluate(() => (window as unknown as { __LOFT_E2E__: { mapView(): { avatars: { x: number }[] } } }).__LOFT_E2E__.mapView().avatars[0]!.x)).toBe(176);
-    await page.getByRole("button", { name: ko.shell.panelClose }).click();
+    await page.keyboard.press("Escape");
     await clickVisibleMap(page, 112, 112);
     await expect(page.getByText("공개 작업실 1", { exact: true }).first()).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: ko.shell.panelOpen }).click();

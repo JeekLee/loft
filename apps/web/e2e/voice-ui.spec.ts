@@ -89,8 +89,8 @@ test("phone width: the mic button sits by the emote bar, touch-sized, without ov
   await expect(mic).toHaveAttribute("data-state", "voiceUnavailable");
   await expect(mic).toHaveAttribute("aria-pressed", "false");
   const box = await expectInside(mic);
-  expect(box.width).toBeGreaterThanOrEqual(40);
-  expect(box.height).toBeGreaterThanOrEqual(40);
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
   const bar = await expectInside(page.getByRole("button", { name: ko.shell.emoteOpen, exact: true }));
   // Same row: vertically overlapping, mic to the left of the emote bar.
   expect(box.x + box.width).toBeLessThanOrEqual(bar.x);
@@ -101,13 +101,13 @@ test("phone width: the mic button sits by the emote bar, touch-sized, without ov
 test("phone width: the people drawer's ⋯ menu opens inside the screen with touch-sized items", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: panelText("open") }).click();
-  const drawer = page.getByRole("complementary", { name: panelText("label") });
+  const drawer = page.getByRole("dialog", { name: panelText("label") });
   await expect(drawer.getByText("솔", { exact: true })).toBeVisible();
   // No menu on my own row.
   await expect(drawer.getByRole("button", { name: ko.world.people.menu.open.replace("{{name}}", "루나") })).toHaveCount(0);
   const trigger = drawer.getByRole("button", { name: ko.world.people.menu.open.replace("{{name}}", "솔") });
   const triggerBox = await expectInside(trigger);
-  expect(triggerBox.height).toBeGreaterThanOrEqual(40);
+  expect(triggerBox.height).toBeGreaterThanOrEqual(44);
   await trigger.tap();
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
@@ -116,7 +116,7 @@ test("phone width: the people drawer's ⋯ menu opens inside the screen with tou
   await expect(items).toHaveText([ko.world.people.menu.mute, ko.world.people.menu.block, ko.world.people.menu.report]);
   for (const item of await items.all()) {
     const itemBox = await expectInside(item);
-    expect(itemBox.height).toBeGreaterThanOrEqual(40);
+    expect(itemBox.height).toBeGreaterThanOrEqual(44);
   }
   await noHorizontalScroll(page);
   // Escape closes the menu (not the drawer) and returns the focus.

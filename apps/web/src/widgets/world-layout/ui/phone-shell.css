@@ -10,28 +10,22 @@
 .game-shell[data-phone] [data-shell-hud-host] > a { top: var(--safe-top); right: var(--safe-right); }
 .game-shell[data-phone] [data-shell-controls] { bottom: calc(var(--safe-bottom) + var(--phone-keyboard, 0px)); padding-inline: var(--safe-left); }
 .game-shell[data-phone] [data-shell-summary] { display: none; }
-.game-shell[data-phone="landscape"][data-sheet-state="peek"] [data-shell-summary] { display: flex; top: calc(var(--safe-top) + var(--shell-target) + var(--phone-pad)) !important; right: var(--safe-right); width: auto !important; }
 .game-shell[data-phone] [data-shell-panel] { border-top-color: var(--shell-primary); overscroll-behavior: contain; }
 .game-shell[data-phone] [data-phone-chrome] { display: block; flex: none; min-height: 0; }
-.game-shell[data-phone] [data-sheet-handle] { width: var(--phone-peek); max-width: 12%; height: var(--shell-line); background: var(--phone-muted); margin: var(--phone-gap) auto; }
+.game-shell[data-phone] [data-sheet-handle] { width: var(--phone-mini-height); max-width: 12%; height: var(--shell-line); background: var(--phone-muted); margin: var(--phone-gap) auto; }
 .game-shell[data-phone] [data-sheet-heading] { display: flex; gap: var(--phone-gap); padding: 0 var(--phone-pad) var(--phone-gap); }
 .game-shell[data-phone] [data-sheet-heading] > button { display: flex; align-items: center; justify-content: space-between; gap: var(--phone-gap); text-align: left; padding: var(--phone-gap); min-height: var(--shell-target); min-width: var(--shell-target); color: var(--shell-primary); }
 .game-shell[data-phone] [data-sheet-heading] > button:first-child { flex: 1; min-width: 0; }
 .game-shell[data-phone] [data-sheet-content] { flex: 1; min-height: 0; overflow: auto; scroll-padding: var(--phone-pad); }
-.game-shell[data-phone][data-sheet-state="peek"] [data-sheet-content] { visibility: hidden; pointer-events: none; }
-.game-shell[data-phone="portrait"] [data-shell-panel] { left: var(--safe-left); right: var(--safe-right); width: auto; bottom: calc(var(--safe-bottom) + var(--phone-peek)) !important; top: auto !important; height: var(--phone-peek); overflow: hidden; }
-.game-shell[data-phone="portrait"][data-sheet-state="half"] [data-shell-panel] { height: max(var(--phone-peek), min(var(--phone-half), calc(100% - var(--phone-map-top, var(--phone-full-top)) - var(--phone-min-map) - var(--safe-bottom) - var(--phone-peek) - var(--phone-gutter)))); }
-.game-shell[data-phone="portrait"][data-sheet-state="full"] [data-shell-panel] { top: var(--phone-full-top) !important; height: auto; }
+.game-shell[data-phone][data-sheet-state="collapsed"] [data-sheet-content] { visibility: hidden; pointer-events: none; }
 .game-shell[data-phone="landscape"] { --safe-top: max(var(--phone-landscape-top), env(safe-area-inset-top)); --safe-bottom: max(var(--phone-landscape-bottom), env(safe-area-inset-bottom)); --safe-left: max(var(--phone-landscape-gutter), env(safe-area-inset-left)); --safe-right: max(var(--phone-landscape-gutter), env(safe-area-inset-right)); }
-.game-shell[data-phone="landscape"] [data-shell-panel] { right: var(--safe-right); top: var(--safe-top) !important; bottom: var(--safe-bottom) !important; width: min(var(--phone-drawer), calc(100% - var(--safe-left) - var(--safe-right))); }
 .game-shell[data-phone="landscape"] [data-sheet-handle] { display: none; }
-.game-shell[data-phone="landscape"]:not([data-sheet-state="peek"]) [data-shell-hud-host] > a { right: calc(var(--safe-right) + var(--phone-drawer) + var(--phone-pad)); }
 .game-shell[data-phone] :is(button, a[href], input) { touch-action: manipulation; }
 .game-shell[data-phone] [data-shell-panel] :focus-visible { scroll-margin: var(--phone-pad); }
 @media (prefers-reduced-motion: reduce) { .game-shell[data-phone] *, .game-window * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
 .game-shell[data-phone] [hidden] { display: none !important; }
-.quick-bar[data-phone-quick] { position: relative; flex-direction: row; gap: var(--phone-gap); border: var(--shell-line) solid var(--phone-border); border-radius: var(--phone-peek); padding: var(--phone-gap); background: var(--phone-bg); }
+.quick-bar[data-phone-quick] { position: relative; flex-direction: row; gap: var(--phone-gap); border: var(--shell-line) solid var(--phone-border); border-radius: var(--phone-mini-height); padding: var(--phone-gap); background: var(--phone-bg); }
 .quick-bar[data-phone-quick] .quick-bar-row { display: contents; }
 .quick-bar[data-phone-quick] .quick-bar-row[hidden] { display: none; }
 .quick-bar[data-phone-quick] .quick-bar-row > :first-child { order: 1; }
@@ -44,8 +38,6 @@
 .quick-bar[data-phone-quick] .quick-bar-row > button:last-child:not([aria-keyshortcuts="I"]) { order: 5; }
 .quick-bar[data-phone-quick] button { width: var(--quick-phone-button); min-width: var(--quick-target); min-height: var(--quick-phone-button); padding-inline: var(--phone-gap); }
 .quick-bar[data-phone-quick] button[aria-keyshortcuts]::after { content: none; }
-.quick-bar[data-phone-quick] .phone-emote-picker { position: absolute; bottom: calc(100% + var(--phone-gap)); left: 0; max-width: 100%; padding: var(--phone-gap); border: var(--shell-line) solid var(--phone-border); background: var(--phone-bg); }
-.quick-bar[data-phone-quick] .phone-emote-picker [role="toolbar"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--phone-gap); }
 .quick-bar[data-phone-quick] > button { flex-direction: column; gap: 0; font-size: var(--phone-gutter); line-height: var(--phone-pad); }
 .quick-bar[data-phone-quick] > button > span:first-child { font-size: var(--phone-pad); }
 .quick-bar[data-phone-quick][data-typing] { width: 100%; border-radius: var(--phone-pad); }
@@ -59,10 +51,10 @@
 .game-shell[data-phone="landscape"] [data-shell-hud] > div { flex-direction: row; align-items: center; }
 
 /* The speech form is taller than the collapsed quick row; keep its focus clear. */
-.game-shell[data-phone="portrait"]:has(.quick-bar[data-typing]) [data-shell-panel] { bottom: calc(var(--safe-bottom) + var(--phone-sheet-bottom) + var(--phone-keyboard, 0px)) !important; }
+.game-shell[data-phone="portrait"][data-sheet-state="collapsed"]:has(.quick-bar[data-typing]) [data-shell-panel] { bottom: calc(var(--safe-bottom) + var(--phone-sheet-bottom) + var(--phone-keyboard, 0px)) !important; }
 
-.game-shell[data-phone]:not([data-sheet-state="peek"]) [data-sheet-heading] > button:first-child { font-family: var(--phone-heading-font); font-size: var(--phone-heading-size); color: var(--phone-text); }
-.game-shell[data-phone="landscape"]:not([data-sheet-state="peek"]) [data-sheet-heading] > button:first-child { font-family: var(--phone-sans); font-size: var(--phone-small); }
+.game-shell[data-phone]:not([data-sheet-state="collapsed"]) [data-sheet-heading] > button:first-child { font-family: var(--phone-heading-font); font-size: var(--phone-heading-size); color: var(--phone-text); }
+.game-shell[data-phone="landscape"]:not([data-sheet-state="collapsed"]) [data-sheet-heading] > button:first-child { font-family: var(--phone-sans); font-size: var(--phone-small); }
 
 /* Compact identity card: retain the name grid and a single location line. */
 .game-shell[data-phone="portrait"] [data-shell-hud] > div { flex-shrink: 0; gap: var(--shell-cut); }
@@ -82,4 +74,40 @@
 .game-shell[data-phone="portrait"] [data-studio-panel] > [role="tabpanel"] { overflow: auto; }
 .game-shell[data-phone="portrait"] [data-play-queue] { height: auto; min-height: 100%; }
 .game-shell[data-phone="portrait"] [data-play-queue] > :first-child { flex: none; }
-.game-shell[data-phone="portrait"][data-sheet-state="half"] [data-studio-panel] [data-now-playing] { gap: calc(var(--phone-gap) / 2); padding: calc(var(--phone-gap) / 2); }
+/* The collapsed bar and full sheet share the same mounted media subtree. */
+.game-shell[data-phone][data-sheet-state="full"] [data-shell-panel] { inset: 0 !important; width: auto; height: auto; padding-top: env(safe-area-inset-top); padding-bottom: calc(var(--safe-bottom) + var(--phone-mini-height)); }
+.game-shell[data-phone][data-sheet-state="collapsed"] [data-shell-panel] { left: var(--safe-left); right: var(--safe-right); top: auto !important; bottom: calc(var(--safe-bottom) + var(--phone-mini-height)) !important; width: auto; height: var(--phone-mini-height); overflow: hidden; }
+.game-shell[data-phone][data-sheet-state="collapsed"] [data-sheet-handle] { display: none; }
+.game-shell[data-phone] [data-sheet-content] > div { min-height: 0; }
+.game-shell[data-phone] [data-sheet-content] [role="tabpanel"] { flex: 1; min-height: 0; overflow: auto; }
+.game-shell[data-phone] [role="tab"] { min-height: var(--shell-target); }
+.game-shell[data-phone] [data-mini-host] { height: 100%; }
+.game-shell[data-phone] [data-sheet-heading] { touch-action: pan-x; }
+.quick-bar[data-phone-quick] { align-items: center; }
+.quick-bar[data-phone-quick] :is(.quick-bar-row, .phone-quick-tail, .phone-emote-control) button,
+.quick-bar[data-phone-quick] > button { display: flex; flex-direction: column; align-items: center; justify-content: center; height: var(--quick-phone-button); padding-block: 0; gap: 0; }
+.quick-bar[data-phone-quick] button > :is(svg, span[aria-hidden="true"]) { display: block; width: var(--phone-icon); height: var(--phone-icon); line-height: var(--phone-icon); }
+.quick-bar[data-phone-quick] button > span:not([aria-hidden="true"]) { line-height: var(--phone-pad); }
+.game-shell[data-phone] [data-sheet-heading][hidden] { display: none; }
+.game-shell[data-phone] [data-phone-chrome] { touch-action: pan-x; }
+
+.quick-bar[data-phone-quick] .quick-bar-row > div:first-child { padding: 0; border: 0; }
+.quick-bar:not([data-phone-quick]) { flex-direction: row; align-items: center; }
+.quick-bar:not([data-phone-quick]) .quick-bar-row { display: contents; }
+.quick-bar:not([data-phone-quick]) :is(.quick-bar-row, .phone-emote-control) > div:first-child { padding: 0; border: 0; }
+.quick-bar:not([data-phone-quick]) button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: var(--quick-target); min-height: var(--quick-phone-button); gap: 0; font-size: var(--quick-font); }
+.quick-bar:not([data-phone-quick]) button > svg { width: var(--quick-icon); height: var(--quick-icon); flex-shrink: 0; }
+.quick-bar:not([data-phone-quick]) button > span { line-height: var(--quick-icon); }
+.quick-bar:not([data-phone-quick]) button .sr-only { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: nowrap; }
+.game-shell[data-phone="landscape"] [data-studio-panel]:has([data-now-playing]),
+.game-shell[data-phone="landscape"] [data-floor-panel]:has([data-now-playing]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100% !important; min-height: 0 !important; }
+.game-shell[data-phone="landscape"] [data-now-playing] { grid-column: 1; grid-row: 1 / -1; overflow: auto; }
+.game-shell[data-phone="landscape"] [data-studio-panel] > :is([role="tablist"], [role="tabpanel"]),
+.game-shell[data-phone="landscape"] [data-floor-panel] > :last-child { grid-column: 2; }
+.game-shell[data-phone="landscape"] [data-floor-panel] > :last-child { grid-row: 1 / -1; }
+.game-shell[data-phone][data-sheet-state="collapsed"] [data-phone-chrome] { height: 100%; }
+.quick-bar:not([data-phone-quick]) button { position: relative; }
+.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts]::after { position: absolute; top: var(--quick-shortcut-gap); right: var(--quick-shortcut-gap); margin: 0; }
+.game-shell[data-phone] [data-shell-panel] :is(button, input[type="range"], a[href]) { min-height: var(--shell-target); min-width: var(--shell-target); }
+
+.game-shell[data-phone] [data-studio-panel] { height: 100% !important; min-height: 0 !important; }

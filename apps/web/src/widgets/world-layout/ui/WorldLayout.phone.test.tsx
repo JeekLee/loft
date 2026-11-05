@@ -13,25 +13,17 @@ function setup(landscape = false) {
   const view = render(<WorldLayout map={<button>{text.map}</button>} hud={<button>{text.hud}</button>} controls={<button>{text.quick}</button>} summary={text.summary} panel={<><Player /><button>{text.last}</button></>} />);
   return { ...view, mounts };
 }
-it("starts at peek; half stays nonmodal; full isolates and traps; Escape returns to half without remount", () => {
-  setup();
+it("opens directly from the mini bar to a full sheet and closes without remounting", () => {
+  const { mounts } = setup();
   const player = screen.getByTitle("player");
-  expect(document.querySelector("[data-sheet-state]")?.getAttribute("data-sheet-state")).toBe("peek");
+  expect(document.querySelector("[data-sheet-state]")?.getAttribute("data-sheet-state")).toBe("collapsed");
   fireEvent.click(screen.getByRole("button", { name: t("shell.panelOpen") }));
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByText("map").closest("[inert]")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: t("shell.panelExpand") }));
-  const dialog = screen.getByRole("dialog");
+  expect(screen.getByRole("dialog").getAttribute("aria-modal")).toBe("true");
   expect(screen.getByText("map").closest("[inert]")).not.toBeNull();
-  expect(screen.getByText("quick").closest("[inert]")).not.toBeNull();
-  const first = dialog.querySelector("button")!;
-  screen.getByText("last").focus();
-  fireEvent.keyDown(screen.getByText("last"), { key: "Tab" });
-  expect(document.activeElement).toBe(first);
-  fireEvent.keyDown(first, { key: "Escape" });
+  fireEvent.keyDown(screen.getByText("last"), { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByText("map").closest("[inert]")).toBeNull();
   expect(screen.getByTitle("player")).toBe(player);
+  expect(mounts).toHaveBeenCalledTimes(1);
 });
 it("keeps the landscape drawer player mounted across disclosure", () => {
   const { mounts } = setup(true);

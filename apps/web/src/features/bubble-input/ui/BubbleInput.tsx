@@ -2,7 +2,6 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
 import { codePointLength, MAX_BUBBLE_LENGTH, useWorld } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
-import { usePhoneLayout } from "@/shared/lib/media";
 import { SpeechIcon } from "@/shared/ui/icons";
 import { createRateLimiter } from "@/shared/lib/rate-limit";
 
@@ -31,7 +30,6 @@ const clamp = (text: string) => [...text].slice(0, MAX_BUBBLE_LENGTH).join("");
  */
 export function BubbleInput() {
   const { t } = useTranslation();
-  const phone = usePhoneLayout() !== "desktop";
   const world = useWorld();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -108,7 +106,7 @@ export function BubbleInput() {
         onClick={() => setOpen(true)}
         className="flex min-h-10 items-center gap-2 rounded-full border border-border bg-surface-raised px-4 text-sm text-text-muted transition-colors hover:border-primary hover:text-text"
       >
-        {phone ? <SpeechIcon /> : <span aria-hidden="true">💬</span>}
+        <SpeechIcon />
         <span>{t("world.bubble.open")}</span>
       </button>
     );

@@ -85,18 +85,14 @@ test("phone width: the map canvas renders the floor and the people drawer toggle
 
   const toggle = page.getByRole("button", { name: panelText("open") });
   await toggle.click();
-  const panel = page.getByRole("complementary", { name: panelText("label") });
+  const panel = page.getByRole("dialog", { name: panelText("label") });
   await expect(panel).toBeVisible();
   await expect(panel.getByText("솔")).toBeVisible();
   {
-    await panel.press("Enter");
+    await page.getByRole("button", { name: ko.world.bubble.open }).click();
     const input = page.getByRole("textbox", { name: ko.world.bubble.label });
     await expect(input).toBeVisible();
-    await expect.poll(async () => {
-      const drawer = (await panel.boundingBox())!;
-      const controls = (await page.locator("[data-shell-controls]").boundingBox())!;
-      return drawer.y + drawer.height <= controls.y;
-    }).toBe(true);
+    await expect(input).toBeInViewport();
     await input.press("Escape");
   }
   await page.getByRole("button", { name: panelText("close") }).click();
