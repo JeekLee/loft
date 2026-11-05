@@ -246,7 +246,9 @@ describe("NowPlaying", () => {
 
   it("an unplayable song says so", () => {
     setup({ player: "unplayable" });
-    expect(within(region()).getByText(t("playback.nowPlaying.unplayable"))).toBeTruthy();
+    const status = within(region()).getByText(t("playback.nowPlaying.unplayable"));
+    expect(status).toBeTruthy();
+    expect(status.className).not.toContain("absolute");
   });
 
   it.each([false, true])("mp3 cover and LRC lyrics follow position (hall=%s)", async (hall) => {

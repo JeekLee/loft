@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import { createDriftCorrector, expectedPositionMs } from "@/shared/lib/playback";
+import { createDriftCorrector, DRIFT_THRESHOLD_MS, expectedPositionMs } from "@/shared/lib/playback";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import { HALL_CHANNEL } from "./channel";
@@ -343,6 +343,20 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   const onPlayerEvent = (player: TrackPlayer) => (event: PlayerEvent) => {
     if (player !== active) return;
     switch (event) {
+      case "interrupted": {
+        const np = activeNowPlaying;
+        if (player !== video || np === null || getState().player === "waiting") return;
+        const position = expected(np);
+        if (position < 0 || position >= np.item.durationMs) return;
+        const actual = player.positionMs();
+        if (actual !== null && Math.abs(actual - position) <= DRIFT_THRESHOLD_MS) return;
+        // User actions bypass drift's quiet period; our seek's callbacks are suppressed by the adapter.
+        corrector.noteSeek();
+        alignedOffset = clockOffset();
+        player.seek(position);
+        player.play();
+        return;
+      }
       case "playing":
         unlock.clear(UNLOCK_SOURCE);
         setPlayer("playing");

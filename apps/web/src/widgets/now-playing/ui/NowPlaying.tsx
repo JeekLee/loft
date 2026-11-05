@@ -66,7 +66,7 @@ function Playing({ nowPlaying, player, now, hall }: { nowPlaying: NowPlayingStat
         {status !== null ? (
           <p
             role="status"
-            className="absolute inset-x-2 bottom-2 rounded-lg bg-bg px-3 py-2 text-center text-sm text-text opacity-90"
+            className="mt-2 rounded-lg bg-bg px-3 py-2 text-center text-sm text-text"
           >
             {status}
           </p>

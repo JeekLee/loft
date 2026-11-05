@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { PlayerEvent } from "@/entities/playback";
+import { createPlaybackSession, type AudioTrackPlayer, type PlayerEvent } from "@/entities/playback";
 
 import { loadYouTubeApi, resetYouTubeApiForTests, YOUTUBE_API_SRC } from "./youtube-api";
 import { BLOCKED_AFTER_MS, createYouTubePlayer, UNPLAYABLE_ERRORS, YOUTUBE_HOST } from "./youtube-player";
@@ -22,6 +22,7 @@ class FakeYTPlayer {
   calls: string[] = [];
   state = -1;
   time = 0;
+  playingAt = 0;
   constructor(
     public readonly element: HTMLElement,
     public readonly options: Options,
@@ -31,15 +32,18 @@ class FakeYTPlayer {
   cueVideoById(arg: { videoId: string; startSeconds: number }) {
     this.calls.push(`cue ${arg.videoId} ${arg.startSeconds}`);
     this.state = 5;
+    this.time = arg.startSeconds;
   }
   playVideo() {
     this.calls.push("play");
   }
   seekTo(seconds: number, allowSeekAhead: boolean) {
     this.calls.push(`seek ${seconds} ${allowSeekAhead}`);
+    this.time = seconds;
+    this.playingAt = Date.now();
   }
   getCurrentTime() {
-    return this.time;
+    return this.time + (this.state === 1 ? (Date.now() - this.playingAt) / 1000 : 0);
   }
   getPlayerState() {
     return this.state;
@@ -57,6 +61,8 @@ class FakeYTPlayer {
     this.options.events.onReady();
   }
   change(state: number) {
+    this.time = this.getCurrentTime();
+    this.playingAt = Date.now();
     this.state = state;
     this.options.events.onStateChange({ data: state });
   }
@@ -120,7 +126,7 @@ describe("YouTube player adapter (plan P7)", () => {
     expect(container.contains(yt.element)).toBe(true);
     expect(yt.options.host).toBe(YOUTUBE_HOST);
     expect(YOUTUBE_HOST).toBe("https://www.youtube-nocookie.com");
-    expect(yt.options.playerVars).toEqual({ controls: 0, disablekb: 1, playsinline: 1, rel: 0 });
+    expect(yt.options.playerVars).toEqual({ controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1 });
   });
 
   it("cues at the start position once ready, then plays", async () => {
@@ -185,15 +191,16 @@ describe("YouTube player adapter (plan P7)", () => {
     expect(events).toEqual(["playing"]);
   });
 
-  it("resumes after an outside pause while it should be playing", async () => {
-    const { player, yt } = await mounted();
+  it("reports an outside pause so the session can resume at the timeline", async () => {
+    const { player, yt, events } = await mounted();
     yt.ready();
     player.load("abcdefghijk", 0);
     player.play();
     yt.change(1);
     yt.calls = [];
     yt.change(2);
-    expect(yt.calls).toEqual(["play"]);
+    expect(events).toEqual(["playing", "interrupted"]);
+    expect(yt.calls).toEqual([]);
   });
 
   it("after a false blocked (slow buffering) it plays by itself and still resumes an outside pause (review M6)", async () => {
@@ -206,7 +213,7 @@ describe("YouTube player adapter (plan P7)", () => {
     yt.change(1);
     yt.calls = [];
     yt.change(2);
-    expect(yt.calls).toEqual(["play"]);
+    expect(events).toEqual(["blocked", "playing", "interrupted"]);
   });
 
   it.each([2, 5, 100, 101, 150])("error %i → unplayable (no client-side skip)", async (code) => {
@@ -239,5 +246,94 @@ describe("YouTube player adapter (plan P7)", () => {
     player.mount(document.createElement("div"));
     await vi.advanceTimersByTimeAsync(0);
     expect(FakeYTPlayer.instances).toHaveLength(2);
+  });
+});
+
+
+describe.each(["hall", "studio:public-1"])("shared YouTube timeline guard (%s)", (channel) => {
+  async function running() {
+    const { player, yt } = await mounted();
+    const session = createPlaybackSession({
+      now: () => Date.now(), clockOffset: () => 0, video: player,
+      audio: { ...player, analyser: () => null } as AudioTrackPlayer,
+      fetchMedia: vi.fn(), requestPlayback: vi.fn(),
+      unlock: { report: vi.fn(), clear: vi.fn() }, storage: null,
+    });
+    yt.ready();
+    session.setChannel(channel);
+    session.receive({ channelId: channel, version: 1n, listenerDelayMs: 500, upcoming: [], nowPlaying: {
+      startedAtServerMs: Date.now() - 10_500, delayMs: 500,
+      item: { itemId: "guard", source: "YOUTUBE", sourceRef: "abcdefghijk", title: "song", durationMs: 60_000,
+        addedBy: { userId: "a", name: "A" }, perform: false, lyrics: "NONE", hasCover: false, thumbnailUrl: null },
+    } });
+    yt.change(1);
+    yt.calls = [];
+    return { player, yt, session };
+  }
+
+  it("a user pause immediately seeks to the timeline and resumes", async () => {
+    const { yt, session } = await running();
+    yt.time = 3;
+    yt.change(2);
+    expect(yt.calls).toEqual(["seek 10 true", "play"]);
+    yt.change(1);
+    expect(yt.getCurrentTime()).toBe(10);
+    session.dispose();
+  });
+
+  it.each([3, 1])("a user seek with state %s immediately restores the timeline", async (state) => {
+    const { yt, session } = await running();
+    yt.time = 40;
+    yt.change(state);
+    expect(yt.calls).toEqual(["seek 10 true", "play"]);
+    yt.change(1);
+    expect(Math.abs(yt.getCurrentTime() * 1000 - 10_000)).toBeLessThanOrEqual(200);
+    session.dispose();
+  });
+
+  it("a seek without any state callback is corrected by the bounded position check", async () => {
+    const { yt, session } = await running();
+    yt.time = 40;
+    await vi.advanceTimersByTimeAsync(250);
+    expect(yt.calls).toEqual(["seek 10.25 true", "play"]);
+    session.dispose();
+  });
+
+  it("does not repeatedly seek while our own correction is still buffering", async () => {
+    const { yt, session, player } = await running();
+    player.seek(10_000);
+    yt.change(3);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(yt.calls).toEqual(["seek 10 true"]);
+    yt.change(1);
+    expect(yt.calls).toEqual(["seek 10 true", "seek 14 true", "play"]);
+    session.dispose();
+  });
+
+  it("a pause during an own seek cannot remain suppressed after the settle deadline", async () => {
+    const { yt, session, player } = await running();
+    player.seek(10_000);
+    yt.change(2);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(yt.calls).toContain("seek 13 true");
+    expect(yt.calls).toContain("play");
+    session.dispose();
+  });
+
+  it("our own seek's buffering/playing callbacks do not start a guard loop, and stop stays stopped", async () => {
+    const { yt, session, player } = await running();
+    player.seek(10_000);
+    yt.change(3);
+    yt.change(2);
+    yt.change(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(yt.calls).toEqual(["seek 10 true"]);
+    session.setChannel(null);
+    yt.calls = [];
+    yt.change(2);
+    yt.change(1);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(yt.calls).toEqual([]);
+    session.dispose();
   });
 });
