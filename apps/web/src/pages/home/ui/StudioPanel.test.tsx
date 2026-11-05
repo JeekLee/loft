@@ -36,7 +36,7 @@ function setup() {
     }),
   );
   const store = createStore<PlaybackStoreState>()(() => ({
-    presentedNowPlaying: null,
+    alignmentAvailable: false, presentedNowPlaying: null,
     channelId: "studio:public-1",
     state: null,
     player: "idle",

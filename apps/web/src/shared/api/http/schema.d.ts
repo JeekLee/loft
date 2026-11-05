@@ -919,6 +919,10 @@ export interface components {
         PlaybackMedia: {
             audioUrl: string;
             coverUrl: string | null;
+            /** Format: int32 */
+            encoderDelaySamples: number | null;
+            /** Format: int32 */
+            encoderPaddingSamples: number | null;
             /**
              * Format: date-time
              * @description When the URLs stop working

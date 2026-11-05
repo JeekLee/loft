@@ -315,6 +315,8 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
         if (item.source !== "UPLOAD") return fail(404, "PLY-007");
         return HttpResponse.json({
           audioUrl: mediaUrl(item),
+          encoderDelaySamples: null,
+          encoderPaddingSamples: null,
           coverUrl: null,
           lyrics: null,
           lyricsKind: item.lyricsKind,

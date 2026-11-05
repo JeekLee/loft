@@ -25,7 +25,7 @@ const song = (title: string): PlaybackItem => ({
 
 function setup(over: Partial<PlaybackStoreState> = {}) {
   const store: StoreApi<PlaybackStoreState> = createStore<PlaybackStoreState>()(() => ({
-    presentedNowPlaying: null,
+    alignmentAvailable: false, presentedNowPlaying: null,
     channelId: "hall",
     state: {
       channelId: "hall",

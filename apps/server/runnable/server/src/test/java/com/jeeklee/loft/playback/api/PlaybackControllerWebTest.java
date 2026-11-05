@@ -418,7 +418,9 @@ class PlaybackControllerWebTest {
                             "https://media.test/a.jpg",
                             "[00:01.00]la",
                             LyricsKind.LRC,
-                            EXPIRES));
+                            EXPIRES,
+                            null,
+                            null));
             String item = JsonPath.read(
                     addUpload(luna, upload, false)
                             .andExpect(status().isCreated())
@@ -434,7 +436,9 @@ class PlaybackControllerWebTest {
                     .andExpect(jsonPath("$.lyrics").value("[00:01.00]la"))
                     .andExpect(jsonPath("$.lyricsKind").value("LRC"))
                     .andExpect(jsonPath("$.expiresAt").value("2026-01-01T01:00:00Z"))
-                    .andExpect(jsonPath("$.length()").value(5));
+                    .andExpect(jsonPath("$.encoderDelaySamples").value(org.hamcrest.Matchers.nullValue()))
+                    .andExpect(jsonPath("$.encoderPaddingSamples").value(org.hamcrest.Matchers.nullValue()))
+                    .andExpect(jsonPath("$.length()").value(7));
 
             User outsider = login("바깥");
             expectError(

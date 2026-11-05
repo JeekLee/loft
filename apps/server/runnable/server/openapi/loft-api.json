@@ -3655,6 +3655,14 @@
           "coverUrl" : {
             "type" : [ "string", "null" ]
           },
+          "encoderDelaySamples" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "encoderPaddingSamples" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "expiresAt" : {
             "type" : "string",
             "format" : "date-time",
@@ -3669,7 +3677,7 @@
             "enum" : [ "NONE", "TEXT", "LRC" ]
           }
         },
-        "required" : [ "audioUrl", "coverUrl", "expiresAt", "lyrics", "lyricsKind" ]
+        "required" : [ "audioUrl", "coverUrl", "encoderDelaySamples", "encoderPaddingSamples", "expiresAt", "lyrics", "lyricsKind" ]
       },
       "PositionRequest" : {
         "type" : "object",

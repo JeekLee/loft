@@ -73,7 +73,9 @@ public class UploadQueries {
                     cover.map(ReadUrl::uri),
                     upload.lyrics().text(),
                     upload.lyrics().kind(),
-                    expiresAt);
+                    expiresAt,
+                    upload.audio().encoderDelaySamples(),
+                    upload.audio().encoderPaddingSamples());
         });
     }
 

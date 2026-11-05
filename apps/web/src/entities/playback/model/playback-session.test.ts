@@ -119,6 +119,8 @@ function setup(over: Partial<PlaybackSessionOptions> = {}) {
     async (itemId: string): Promise<PlaybackMedia> => {
       mediaCount += 1;
       return {
+        encoderDelaySamples: null,
+        encoderPaddingSamples: null,
         audioUrl: `https://media.test/${itemId}.mp3?v=${mediaCount}`,
         coverUrl: null,
         lyrics: null,
@@ -740,7 +742,7 @@ describe("PlaybackSession: media URL refresh", () => {
     const server = vi.fn(async (itemId: string): Promise<PlaybackMedia> => {
       served += 1;
       // expiresAt is a server time: 10 min after the server's now.
-      return { audioUrl: `https://media.test/${itemId}.mp3?v=${served}`, coverUrl: null, lyrics: null, lyricsKind: "NONE", expiresAt: t.now() + 5000 + 10 * 60_000 };
+      return { encoderDelaySamples: null, encoderPaddingSamples: null, audioUrl: `https://media.test/${itemId}.mp3?v=${served}`, coverUrl: null, lyrics: null, lyricsKind: "NONE", expiresAt: t.now() + 5000 + 10 * 60_000 };
     });
     // Worst case: the cache judges freshness on the plain client clock (5 s behind the server).
     t = setup({ fetchMedia: createCachedFetchMedia(queryClient, () => t.now(), server) });
@@ -828,4 +830,33 @@ describe("PlaybackSession: video mount and debug view", () => {
     expect(t.video.calls).toContain("dispose");
     expect(t.audio.calls).toContain("dispose");
   });
+});
+
+it("selects precise for every perform upload, prebuffers before start, shares its anchor and exposes fallback state", async () => {
+  vi.useFakeTimers();
+  const fake = new FakePlayer(() => 0);
+  const anchor = { ctxTimeAt: () => 0, songPosAt: () => 0, onMove: () => () => {} };
+  let alignmentChanged: (available: boolean) => void = vi.fn();
+  const precise = Object.assign(fake, {
+    prepare: vi.fn(), anchor: () => anchor, alignmentAvailable: () => true, refreshAnchor: vi.fn(), setDelay: vi.fn(),
+    onAlignmentChange(cb: (available: boolean) => void) { alignmentChanged = cb; return () => {}; },
+  });
+  const h = setup({ preciseAudio: precise });
+  try {
+    h.session.setChannel(STUDIO);
+    h.session.receive(state({ nowPlaying: { item: item({ source: "UPLOAD", perform: true }), startedAtServerMs: h.now() + 1500, delayMs: 500 } }));
+    await h.advance(0);
+    expect(precise.prepare).toHaveBeenCalledWith(expect.objectContaining({ delayMs: 500 }), expect.anything(), 500);
+    expect(fake.calls).toContain("play");
+    expect(h.audio.calls).not.toContain("play");
+    expect(h.session.songAnchor()).toBe(anchor);
+    h.session.setPerformDelay(0);
+    expect(precise.setDelay).toHaveBeenCalledWith(0);
+    h.session.setPerformDelay(null);
+    expect(precise.setDelay).toHaveBeenLastCalledWith(500);
+    alignmentChanged(true);
+    expect(h.session.store.getState().alignmentAvailable).toBe(true);
+    alignmentChanged(false);
+    expect(h.session.store.getState().alignmentAvailable).toBe(false);
+  } finally { h.session.dispose(); vi.useRealTimers(); }
 });

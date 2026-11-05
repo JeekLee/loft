@@ -13,6 +13,8 @@ import type { LyricsKind, PlaybackMedia } from "../model/types";
  */
 export type PlaybackMediaDto = {
   audioUrl: string;
+  encoderDelaySamples: number | null;
+  encoderPaddingSamples: number | null;
   coverUrl: string | null;
   lyrics: string | null;
   lyricsKind: LyricsKind;
@@ -21,6 +23,8 @@ export type PlaybackMediaDto = {
 
 export const toPlaybackMedia = (dto: PlaybackMediaDto): PlaybackMedia => ({
   audioUrl: dto.audioUrl,
+  encoderDelaySamples: dto.encoderDelaySamples,
+  encoderPaddingSamples: dto.encoderPaddingSamples,
   coverUrl: dto.coverUrl,
   lyrics: dto.lyrics,
   lyricsKind: dto.lyricsKind,

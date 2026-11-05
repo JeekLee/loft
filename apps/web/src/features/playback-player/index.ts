@@ -9,3 +9,4 @@ export {
   YOUTUBE_HOST,
   type YouTubePlayerOptions,
 } from "./lib/youtube-player";
+export { createPreciseMp3Player, type PreciseMp3Player } from "./lib/precise-mp3-player";

@@ -21,10 +21,22 @@ public record PlaybackMediaResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LyricsKind lyricsKind,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "When the URLs stop working")
-        Instant expiresAt) {
+        Instant expiresAt,
+
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+        Integer encoderDelaySamples,
+
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+        Integer encoderPaddingSamples) {
 
     public static PlaybackMediaResponse of(ItemMedia media) {
         return new PlaybackMediaResponse(
-                media.audioUrl(), media.coverUrl(), media.lyrics(), media.lyricsKind(), media.expiresAt());
+                media.audioUrl(),
+                media.coverUrl(),
+                media.lyrics(),
+                media.lyricsKind(),
+                media.expiresAt(),
+                media.encoderDelaySamples(),
+                media.encoderPaddingSamples());
     }
 }
