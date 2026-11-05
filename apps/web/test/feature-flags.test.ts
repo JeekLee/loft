@@ -22,6 +22,12 @@ const buildStageBeforeBuild = () => {
  * defaults the server to the same (deploy.sh refuses `false` in `.env.prod`). Playback ships with M5.
  */
 describe("feature flags per mode", () => {
+  it("M8 UI v2 is enabled only in development and test until A5", () => {
+    expect(read(".env.development")).toMatch(/^VITE_FEATURE_UI_V2=true$/mu);
+    expect(read(".env.test")).toMatch(/^VITE_FEATURE_UI_V2=true$/mu);
+    expect(buildStageBeforeBuild()).not.toMatch(/VITE_FEATURE_UI_V2/u);
+    expect(repo("infra/compose.prod.yml")).not.toMatch(/VITE_FEATURE_UI_V2/u);
+  });
   it("dev (pnpm dev, hermetic e2e, e2e:live) and vitest turn studios on", () => {
     expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIOS=true$/mu);
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIOS=true$/mu);

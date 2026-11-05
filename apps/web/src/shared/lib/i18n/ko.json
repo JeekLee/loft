@@ -26,7 +26,8 @@
   },
   "common": {
     "close": "닫기",
-    "dismiss": "알림 닫기"
+    "dismiss": "알림 닫기",
+    "escapeKey": "Esc"
   },
   "home": {
     "openSettings": "설정 열기: {{display}}",

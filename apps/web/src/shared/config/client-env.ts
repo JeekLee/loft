@@ -21,6 +21,8 @@ export interface ClientEnv {
  * of `apps/web/Dockerfile` (studios since M4, voice since M3 F1, playback since M5), never in `.env.production` (`.dockerignore` drops it).
  */
 export interface ClientFeatures {
+  /** M8 UI foundation, dark in production until A5. */
+  readonly uiV2: boolean;
   /** M4 studio screens: settings 작업실, home notice cards, `/admin`. */
   readonly studios: boolean;
   /**
@@ -41,6 +43,7 @@ export interface ClientFeatures {
 }
 
 export interface RawClientEnv {
+  readonly VITE_FEATURE_UI_V2?: string;
   readonly VITE_WS_URL?: string;
   readonly VITE_FEATURE_STUDIOS?: string;
   readonly VITE_FEATURE_VOICE?: string;
@@ -50,6 +53,7 @@ export interface RawClientEnv {
 
 export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
   return {
+    uiV2: raw.VITE_FEATURE_UI_V2 === "true",
     studios: raw.VITE_FEATURE_STUDIOS === "true",
     voice: raw.VITE_FEATURE_VOICE === "true",
     playback: raw.VITE_FEATURE_PLAYBACK === "true",
