@@ -331,7 +331,7 @@
      "type": "",
      "visible": true,
      "x": 32,
-     "y": 70,
+     "y": 96,
      "width": 32,
      "height": 64,
      "gid": 3009
@@ -355,7 +355,7 @@
      "type": "",
      "visible": true,
      "x": 56,
-     "y": 88,
+     "y": 96,
      "width": 32,
      "height": 64,
      "gid": 3002
@@ -379,7 +379,7 @@
      "type": "",
      "visible": true,
      "x": 168,
-     "y": 88,
+     "y": 96,
      "width": 32,
      "height": 64,
      "gid": 3002
@@ -921,7 +921,7 @@
      "type": "light",
      "visible": true,
      "x": 120,
-     "y": 172,
+     "y": 184,
      "width": 0,
      "height": 0,
      "point": true,

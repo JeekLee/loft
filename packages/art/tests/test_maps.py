@@ -151,6 +151,10 @@ def seat_bad_facing(d):
     prop(obj(d, "seat"), "facing")["value"] = "north"
 
 
+def seat_wrong_chair_facing(d):
+    prop(obj(d, "seat"), "facing")["value"] = "down"
+
+
 def seat_no_facing(d):
     obj(d, "seat")["properties"] = [{"name": "group", "type": "string", "value": "bar"}]
 
@@ -375,6 +379,7 @@ BAD_CASES = {
     "door_missing_target": (door_missing_target, "properties"),
     "door_on_wall": (door_on_wall, "doors"),
     "seat_bad_facing": (seat_bad_facing, "seats"),
+    "seat_wrong_chair_facing": (seat_wrong_chair_facing, "seat-facing"),
     "seat_no_facing": (seat_no_facing, "properties"),
     "seat_boxed_in": (seat_boxed_in, "seats"),
     "seat_too_big": (seat_too_big, "seats"),
@@ -766,3 +771,25 @@ def test_corridor_elevator_plant_is_removed():
     assert 19 in [o["id"] for o in layer(data, "props")["objects"]]
     vector = walk_vector(load_map(MAPS / "floor-template.tmj"))
     assert [3, 3] not in vector["blockedCells"]
+
+
+@pytest.mark.parametrize("name", REAL)
+def test_each_seat_facing_matches_its_position_matched_chair(tmp_path, name):
+    data = json.loads((MAPS / f"{name}.tmj").read_text())
+    for seat in layer(data, "seat")["objects"]:
+        bad = copy.deepcopy(data)
+        changed = next(o for o in layer(bad, "seat")["objects"] if o["id"] == seat["id"])
+        original = prop(changed, "facing")["value"]
+        prop(changed, "facing")["value"] = "down" if original == "up" else "up"
+        errors = v.validate_file(write_map(tmp_path, bad, name))
+        matching = [e for e in errors if e.rule == "seat-facing"]
+        assert len(matching) == 1
+        assert "seatFacing" in str(matching[0])
+
+
+def test_studio_floor_contacts_match_collision_bottoms():
+    m = load_map(MAPS / "studio.tmj")
+    for prop_id, collision_name in [(4, "bookshelf"), (6, "speaker L"), (8, "speaker R")]:
+        p = next(o for o in m.objects if o.id == prop_id)
+        collision = next(o for o in m.of_type("collision") if o.raw.get("name") == collision_name)
+        assert p.y == collision.y + collision.height == 96

@@ -119,7 +119,7 @@ describe("map controller: interactions", () => {
     controller.interact();
     expect(cases().at(-1)).toBe("sit");
     world.receive(m.sit(b(2), "me", "53"));
-    expect(controller.selfView()).toMatchObject({ x: 304, y: 137, seatId: "53", facing: Facing.UP });
+    expect(controller.selfView()).toMatchObject({ x: 304, y: 141, seatId: "53", facing: Facing.UP });
     expect(controller.hint()).toEqual({ kind: "stand" });
     controller.interact();
     expect(cases().at(-1)).toBe("stand");
@@ -144,7 +144,7 @@ describe("map controller: interactions", () => {
     world.receive(m.sit(b(2), "me", "53"));
     frames(3, { dx: 0, dy: 1 });
     expect(controller.selfView().seatId).toBe("");
-    expect(controller.selfView().y).toBeGreaterThan(137);
+    expect(controller.selfView().y).toBeGreaterThan(141);
     // Still on the stool: nothing reported yet (the server refuses a Move that ends inside furniture).
     expect(moves()).toEqual([]);
     frames(20, { dx: 0, dy: 1 });
@@ -153,7 +153,7 @@ describe("map controller: interactions", () => {
     expect(first).toMatchObject({ moving: true });
     expect(walk.insideCollision(first)).toBe(false);
     // The first Move is a valid stand-up move from the seat point; every later chord passes too.
-    const sentPoints = [{ x: 304, y: 137 }, ...moves()];
+    const sentPoints = [{ x: 304, y: 141 }, ...moves()];
     for (let i = 1; i < sentPoints.length; i++) expect(walk.canMove(sentPoints[i - 1]!, sentPoints[i]!)).toBe(true);
   });
 
@@ -260,7 +260,7 @@ describe("map controller: remote avatars", () => {
     expect(controller.remoteView("sol")?.x).toBeCloseTo(277);
 
     world.receive(m.sit(b(4), "sol", "52"));
-    expect(controller.remoteView("sol")).toMatchObject({ x: 272, y: 137, seatId: "52" });
+    expect(controller.remoteView("sol")).toMatchObject({ x: 272, y: 141, seatId: "52" });
   });
 
   it("forgets people who left", () => {

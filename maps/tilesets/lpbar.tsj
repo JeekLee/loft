@@ -542,7 +542,7 @@
         {
           "name": "seatY",
           "type": "int",
-          "value": 9
+          "value": 13
         },
         {
           "name": "underlay",
@@ -1322,7 +1322,7 @@
         {
           "name": "seatY",
           "type": "int",
-          "value": 17
+          "value": 19
         },
         {
           "name": "underlay",

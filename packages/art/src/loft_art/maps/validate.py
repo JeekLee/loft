@@ -556,6 +556,22 @@ def seat_prop(m: TiledMap, o: MapObject) -> tuple[MapObject, Any] | None:
     return None
 
 
+@rule("seat-facing")
+def _seat_facing(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
+    """Match the seat anchor to its chair prop, never to a rug or nearby table."""
+    for o in m.of_type("seat"):
+        found = seat_prop(m, o)
+        if found is None:
+            continue  # seat-surface reports missing furniture
+        p, tile = found
+        expected = tile.prop("seatFacing")
+        if o.prop("facing") != expected:
+            yield (
+                f"{o.describe()}: facing {o.prop('facing')!r} must match "
+                f"{p.describe()} ({tile.name}) seatFacing {expected!r}"
+            )
+
+
 @rule("seat-surface")
 def _seat_surface(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     """A seat sits on a seat prop, at its seat surface: the sit frame's `feet`
