@@ -18,3 +18,8 @@ export type LoginNotice = (typeof loginNotices)[number];
 export function loginNoticePath(notice: LoginNotice): string {
   return `${routePaths.login}?notice=${notice}`;
 }
+
+/** Shareable UI v2 system-settings tab address. */
+export function settingsTabPath(tab: string): string {
+  return `${routePaths.settings}?${new URLSearchParams({ tab })}`;
+}

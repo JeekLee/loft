@@ -105,6 +105,19 @@
       "submit": "이 모습으로 들어가기"
     }
   },
+  "settingsWindow": {
+    "kicker": "SYSTEM",
+    "profileHeading": "내 프로필",
+    "saveHint": "변경 사항은 각 항목에서 저장해요.",
+    "closeHint": "닫으면 다시 월드로",
+    "title": "시스템 설정",
+    "profile": "프로필·마이크",
+    "blocks": "차단 목록",
+    "studio": "작업실·Perform",
+    "account": "계정·관리자",
+    "google": "Google 계정",
+    "calibration": "Perform 지연 보정"
+  },
   "settings": {
     "title": "설정",
     "backHome": "다락방으로 돌아가기",

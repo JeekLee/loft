@@ -92,3 +92,18 @@ describe("Modal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+it("stacks a nested settings modal above GameWindow and restores its focus", async () => {
+  const { GameWindow } = await import("@/shared/ui/window");
+  const { tokens } = await import("@/shared/ui/tokens");
+  const closeWindow = vi.fn();
+  render(<GameWindow title={text.title} onClose={closeWindow}><Harness /></GameWindow>);
+  const trigger = open();
+  const backdrop = screen.getByTestId("modal-backdrop");
+  expect(Number(backdrop.style.zIndex)).toBeGreaterThan(tokens.layer.window);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByTestId("modal-backdrop")).toBeNull();
+  expect(closeWindow).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(trigger);
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});
