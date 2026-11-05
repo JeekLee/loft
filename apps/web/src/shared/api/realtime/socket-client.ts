@@ -1,6 +1,7 @@
 import {
   type ClientMessage,
   ClientMessageSchema,
+  LEAVING_CLOSE_CODE,
   create,
   fromBinary,
   type ServerMessage,
@@ -64,7 +65,7 @@ export type SocketClient = {
    * the client already wants to be connected.
    */
   resume(): void;
-  /** Closes the socket and cancels any pending reconnect or ping. */
+  /** Leaves immediately (4000 LEAVING) and cancels any pending reconnect or ping. */
   disconnect(): void;
   /** Decoded server messages (Pong included). Returns an unsubscribe function. */
   onMessage(handler: (message: ServerMessage) => void): () => void;
@@ -310,8 +311,8 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
       socket = null;
       if (ws) {
         ws.onopen = ws.onmessage = ws.onclose = null;
-        ws.close();
-        recordClientEvent("socket_closed", { code: 1000 });
+        ws.close(LEAVING_CLOSE_CODE, "leaving");
+        recordClientEvent("socket_closed", { code: LEAVING_CLOSE_CODE });
       }
       statusListeners.emit("closed");
     },

@@ -109,10 +109,17 @@ export function useRealtimeConnection(
       }
       sendAway();
     };
+    const onPageHide = (event: PageTransitionEvent) => {
+      if (event.persisted) return; // bfcache keeps the session; backgrounding remains away
+      stopped = true;
+      client.disconnect(); // LEAVING, with reconnect and ping timers cancelled
+    };
+    window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibility);
     client.connect();
     return () => {
       stopped = true;
+      window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibility);
       offVisibilityStatus();
       useConnectionStore.setState({ replaced: null });

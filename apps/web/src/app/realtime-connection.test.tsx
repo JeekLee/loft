@@ -79,6 +79,14 @@ async function settled(queryClient: QueryClient) {
 }
 
 describe("useRealtimeConnection", () => {
+  it.each([false, true])("pagehide persisted=%s leaves only on intentional exit", async (persisted) => {
+    const { socket } = setup(mockViewers.onboarded());
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    act(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted })));
+    if (persisted) expect(socket.disconnect).not.toHaveBeenCalled();
+    else expect(socket.disconnect).toHaveBeenCalledTimes(1);
+  });
+
   it("sends visibility away state, rehydrates on return and keeps the hidden socket running", async () => {
     const { socket, hook } = setup(mockViewers.onboarded());
     await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
