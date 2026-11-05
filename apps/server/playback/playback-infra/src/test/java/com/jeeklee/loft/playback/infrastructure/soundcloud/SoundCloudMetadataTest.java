@@ -1,0 +1,122 @@
+package com.jeeklee.loft.playback.infrastructure.soundcloud;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.jeeklee.loft.playback.domain.model.SoundCloudUrl;
+import com.jeeklee.loft.shared.exception.AbstractException;
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class SoundCloudMetadataTest {
+    private static final SoundCloudUrl TRACK = SoundCloudUrl.parse("https://soundcloud.com/artist/track");
+    private static final String BODY = """
+            {"title":"Track", "author_name":"Artist", "thumbnail_url":"https://i1.sndcdn.com/cover.jpg",
+            "html":"<iframe src='https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F12345'></iframe>"}
+            """;
+
+    private static OEmbedSoundCloudMetadata client(FakeSoundCloudServer server) {
+        return new OEmbedSoundCloudMetadata(
+                new SoundCloudHttp(Duration.ofMillis(300)), server.url("/oembed"), server.url(""));
+    }
+
+    @Test
+    void readsPublicMetadataAndEncodedTrackId() throws Exception {
+        try (var server = new FakeSoundCloudServer()) {
+            server.answer(200, BODY);
+            var info = client(server).lookup(TRACK);
+            assertThat(info.id()).isEqualTo("12345");
+            assertThat(info.title()).isEqualTo("Track");
+            assertThat(info.author()).isEqualTo("Artist");
+            assertThat(info.thumbnailUrl()).isEqualTo("https://i1.sndcdn.com/cover.jpg");
+            assertThat(info.permalink()).isEqualTo(TRACK.value());
+            assertThat(server.requests().getFirst().getRawQuery())
+                    .contains("format=json", "url=https%3A%2F%2Fsoundcloud.com%2Fartist%2Ftrack");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {401, 403, 404})
+    void privateOrUnknownIsPermanent(int status) throws Exception {
+        try (var server = new FakeSoundCloudServer()) {
+            server.answer(status, "{}");
+            assertCode(() -> client(server).lookup(TRACK), "PLY-014");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "", "null"})
+    void missingIdIsPermanent(String body) throws Exception {
+        try (var server = new FakeSoundCloudServer()) {
+            server.answer(200, body);
+            assertCode(() -> client(server).lookup(TRACK), "PLY-014");
+        }
+    }
+
+    @Test
+    void upstreamFailureIsTransient() throws Exception {
+        try (var server = new FakeSoundCloudServer()) {
+            server.answer(503, "{}");
+            assertCode(() -> client(server).lookup(TRACK), "PLY-015");
+            assertThat(server.requests()).hasSize(1);
+        }
+    }
+
+    @Test
+    void timeoutAndDrippingBodyHaveAHardDeadline() throws Exception {
+        try (var server = new FakeSoundCloudServer()) {
+            server.answer(200, BODY);
+            server.delay(1000);
+            long start = System.nanoTime();
+            assertCode(() -> client(server).lookup(TRACK), "PLY-015");
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+            server.delay(0);
+            server.drip(true);
+            start = System.nanoTime();
+            assertCode(() -> client(server).lookup(TRACK), "PLY-015");
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+        }
+    }
+
+    @Test
+    void resolvesExactlyOneWhitelistedRedirect() throws Exception {
+        try (var shortServer = new FakeSoundCloudServer();
+                var embedServer = new FakeSoundCloudServer()) {
+            shortServer.answer(302, "{}");
+            shortServer.redirect("https://m.soundcloud.com/artist/track?si=share");
+            embedServer.answer(200, BODY);
+            var client = new OEmbedSoundCloudMetadata(
+                    new SoundCloudHttp(Duration.ofMillis(500)), embedServer.url("/oembed"), shortServer.url(""));
+            var info = client.lookup(SoundCloudUrl.parse("https://on.soundcloud.com/abc"));
+            assertThat(info.permalink()).isEqualTo(TRACK.value());
+            assertThat(shortServer.requests()).hasSize(1);
+            assertThat(embedServer.requests()).hasSize(1);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://evil.example/a/b",
+                "https://on.soundcloud.com/second",
+                "https://soundcloud.com/a/sets/x",
+                "https://soundcloud.com/a/b/s-secret"
+            })
+    void rejectsRedirectChainsAndNonTracks(String target) throws Exception {
+        try (var server = new FakeSoundCloudServer()) {
+            server.answer(302, "{}");
+            server.redirect(target);
+            assertCode(() -> client(server).lookup(SoundCloudUrl.parse("https://on.soundcloud.com/abc")), "PLY-014");
+            assertThat(server.requests()).hasSize(1);
+        }
+    }
+
+    private static void assertCode(Runnable action, String code) {
+        assertThatThrownBy(action::run)
+                .isInstanceOfSatisfying(
+                        AbstractException.class,
+                        e -> assertThat(e.errorCode().code()).isEqualTo(code));
+    }
+}

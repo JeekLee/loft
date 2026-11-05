@@ -3409,12 +3409,12 @@
           "durationMs" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "YOUTUBE without a server API key: measured preview length; ignored when the server knows it"
+            "description" : "SOUNDCLOUD (required, 1 s-20 min) or YOUTUBE without a server API key: measured preview length; ignored when the server knows it"
           },
           "source" : {
             "type" : "string",
-            "description" : "UPLOAD (default) or YOUTUBE",
-            "enum" : [ "YOUTUBE", "UPLOAD" ]
+            "description" : "UPLOAD (default), YOUTUBE or SOUNDCLOUD",
+            "enum" : [ "YOUTUBE", "UPLOAD", "SOUNDCLOUD" ]
           },
           "uploadId" : {
             "type" : "string",
@@ -3422,7 +3422,7 @@
           },
           "url" : {
             "type" : "string",
-            "description" : "YOUTUBE: the video link"
+            "description" : "SOUNDCLOUD: public track link; YOUTUBE: the video link"
           }
         }
       },
@@ -3638,21 +3638,25 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "YOUTUBE", "UPLOAD" ]
+            "enum" : [ "YOUTUBE", "UPLOAD", "SOUNDCLOUD" ]
           },
           "sourceRef" : {
             "type" : "string",
-            "description" : "YouTube video id or upload id"
+            "description" : "SoundCloud numeric track id, YouTube video id or upload id"
+          },
+          "sourceUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "Canonical SoundCloud permalink for the credit link; null for other sources"
           },
           "thumbnailUrl" : {
             "type" : [ "string", "null" ],
-            "description" : "YouTube only; null for an upload"
+            "description" : "SoundCloud or YouTube public thumbnail; null for an upload"
           },
           "title" : {
             "type" : "string"
           }
         },
-        "required" : [ "addedBy", "durationMs", "hasCover", "id", "lyricsKind", "perform", "source", "sourceRef", "thumbnailUrl", "title" ]
+        "required" : [ "addedBy", "durationMs", "hasCover", "id", "lyricsKind", "perform", "source", "sourceRef", "sourceUrl", "thumbnailUrl", "title" ]
       },
       "PlaybackMedia" : {
         "type" : "object",
@@ -3705,7 +3709,7 @@
           "durationMs" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "YOUTUBE without a server API key: the length the adder's player measured, 1 s-20 min; ignored when the server knows it"
+            "description" : "SOUNDCLOUD (required, 1 s-20 min) or YOUTUBE without a server API key: the length the adder's player measured, 1 s-20 min; ignored when the server knows it"
           },
           "perform" : {
             "type" : "boolean",
@@ -3713,7 +3717,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "YOUTUBE", "UPLOAD" ]
+            "enum" : [ "YOUTUBE", "UPLOAD", "SOUNDCLOUD" ]
           },
           "uploadId" : {
             "type" : "string",
@@ -3721,7 +3725,7 @@
           },
           "url" : {
             "type" : "string",
-            "description" : "YOUTUBE: the video link (watch, youtu.be, shorts, music, embed)"
+            "description" : "SOUNDCLOUD: public track link; YOUTUBE: the video link (watch, youtu.be, shorts, music, embed)"
           }
         },
         "required" : [ "source" ]

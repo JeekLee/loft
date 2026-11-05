@@ -7,17 +7,17 @@ import org.jspecify.annotations.Nullable;
 /** Hall adds use the studio's YouTube duration rules, or one of the admin's own uploads. */
 @Schema(name = "HallAddRequest")
 public record HallAddRequest(
-        @Schema(description = "UPLOAD (default) or YOUTUBE") @Nullable
+        @Schema(description = "UPLOAD (default), YOUTUBE or SOUNDCLOUD") @Nullable
         ItemSource source,
 
         @Schema(description = "UPLOAD: one of the caller's own uploads") @Nullable
         String uploadId,
 
-        @Schema(description = "YOUTUBE: the video link") @Nullable
+        @Schema(description = "SOUNDCLOUD: public track link; YOUTUBE: the video link") @Nullable
         String url,
 
         @Schema(
                 description =
-                        "YOUTUBE without a server API key: measured preview length; ignored when the server knows it")
+                        "SOUNDCLOUD (required, 1 s-20 min) or YOUTUBE without a server API key: measured preview length; ignored when the server knows it")
         @Nullable
         Integer durationMs) {}

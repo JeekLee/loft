@@ -17,7 +17,9 @@ public record PlaybackItemResponse(
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ItemSource source,
 
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "YouTube video id or upload id")
+        @Schema(
+                requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "SoundCloud numeric track id, YouTube video id or upload id")
         String sourceRef,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
@@ -26,14 +28,21 @@ public record PlaybackItemResponse(
         @Schema(
                 requiredMode = Schema.RequiredMode.REQUIRED,
                 nullable = true,
-                description = "YouTube only; null for an upload")
+                description = "SoundCloud or YouTube public thumbnail; null for an upload")
         @Nullable
         String thumbnailUrl,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) PlaybackAddedByResponse addedBy,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean perform,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LyricsKind lyricsKind,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasCover) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasCover,
+
+        @Schema(
+                requiredMode = Schema.RequiredMode.REQUIRED,
+                nullable = true,
+                description = "Canonical SoundCloud permalink for the credit link; null for other sources")
+        @Nullable
+        String sourceUrl) {
 
     public static PlaybackItemResponse of(ItemView item) {
         return new PlaybackItemResponse(
@@ -46,6 +55,7 @@ public record PlaybackItemResponse(
                 new PlaybackAddedByResponse(item.addedBy().value(), item.addedByName()),
                 item.perform(),
                 item.lyrics(),
-                item.hasCover());
+                item.hasCover(),
+                item.sourceUrl());
     }
 }

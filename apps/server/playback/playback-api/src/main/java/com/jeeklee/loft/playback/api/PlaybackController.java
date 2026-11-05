@@ -10,6 +10,7 @@ import com.jeeklee.loft.playback.api.response.PlaybackResponse;
 import com.jeeklee.loft.playback.application.service.ItemView;
 import com.jeeklee.loft.playback.application.service.PlaybackMediaService;
 import com.jeeklee.loft.playback.application.service.QueueService;
+import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
@@ -45,6 +46,16 @@ public class PlaybackController implements PlaybackApi {
         ChannelId channel = PlaybackIds.studio(studioId);
         // @Valid has refused a null source already.
         ItemView item = switch (Objects.requireNonNull(request.source())) {
+            case SOUNDCLOUD -> {
+                if (Boolean.TRUE.equals(request.perform())) {
+                    throw ExceptionCreator.create(PlaybackErrorCode.PERFORM_NEEDS_LRC);
+                }
+                yield queue.addSoundCloud(
+                        actor.get(),
+                        channel,
+                        required(request.url()),
+                        request.durationMs() == null ? OptionalInt.empty() : OptionalInt.of(request.durationMs()));
+            }
             case YOUTUBE -> {
                 String url = required(request.url());
                 Integer durationMs = request.durationMs();

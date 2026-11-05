@@ -9,13 +9,13 @@ import org.junit.jupiter.api.Test;
 class PlaybackErrorCodeTest {
 
     @Test
-    void codesArePlyPrefixedUniqueAndNumberedOneToThirteen() {
+    void codesArePlyPrefixedUniqueAndNumberedOneToFifteen() {
         assertThat(Arrays.stream(PlaybackErrorCode.values()).map(PlaybackErrorCode::code))
                 .allMatch(code -> code.matches("^PLY-\\d{3}$"))
                 .doesNotHaveDuplicates()
                 .containsExactly(
                         "PLY-001", "PLY-002", "PLY-003", "PLY-004", "PLY-005", "PLY-006", "PLY-007", "PLY-008",
-                        "PLY-009", "PLY-010", "PLY-011", "PLY-012", "PLY-013");
+                        "PLY-009", "PLY-010", "PLY-011", "PLY-012", "PLY-013", "PLY-014", "PLY-015");
     }
 
     @Test

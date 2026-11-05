@@ -81,6 +81,23 @@ class QueueServiceIT {
     HallPlaylistService contextHall;
 
     @Test
+    void soundCloudPersistsAcrossReloadAndReorder() {
+        Server server = new Server();
+        ItemView item = server.queue.addSoundCloud(
+                actor(901), PUBLIC_1, "https://m.soundcloud.com/artist/track?si=1", OptionalInt.of(120000));
+        assertThat(item.sourceRef()).isEqualTo("12345");
+        assertThat(item.title()).isEqualTo("Artist - Track");
+        assertThat(item.sourceUrl()).isEqualTo("https://soundcloud.com/artist/track");
+        QueueItem stored = repository.findItem(item.id()).orElseThrow();
+        assertThat(stored.sourceUrl()).isEqualTo(item.sourceUrl());
+        assertThat(stored.withPosition(10).sourceUrl()).isEqualTo(item.sourceUrl());
+        assertThat(new Server(false).engine.stateOf(PUBLIC_1).upcoming()).anySatisfy(reloaded -> {
+            assertThat(reloaded.id()).isEqualTo(item.id());
+            assertThat(reloaded.sourceUrl()).isEqualTo(item.sourceUrl());
+        });
+    }
+
+    @Test
     void theStudioAdapterKnowsThePublicStudiosAndNothingElse() {
         assertThat(studios.studio("public-1")).isPresent();
         assertThat(studios.studio("public-2")).isPresent();
@@ -308,7 +325,16 @@ class QueueServiceIT {
             };
             engine = new PlaybackEngine(
                     repository, audience, uploads, (channel, state) -> {}, scheduler, clock, transactionManager);
-            queue = new QueueService(engine, studios, audience, uploads, youtube, new ItemIdGenerator(clock), clock);
+            queue = new QueueService(
+                    engine,
+                    studios,
+                    audience,
+                    uploads,
+                    youtube,
+                    url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
+                            "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
+                    new ItemIdGenerator(clock),
+                    clock);
         }
 
         ItemView add(Actor actor, int durationMs) {

@@ -11,9 +11,10 @@ import org.jspecify.annotations.Nullable;
  * One song in a channel: a studio queue entry or a hall playlist entry ({@code playback_item}).
  *
  * @param position sort key inside the channel (unique per channel); smaller plays first
- * @param sourceRef the {@link VideoId} or {@link UploadId} value
+ * @param sourceRef the SoundCloud numeric track id, {@link VideoId} or {@link UploadId} value
  * @param title shown title, 1–200 code points
- * @param thumbnailUrl YouTube items only ({@link VideoId#thumbnailUrl()})
+ * @param thumbnailUrl public SoundCloud or YouTube thumbnail
+ * @param sourceUrl canonical SoundCloud permalink for the credit link; null for other sources
  * @param addedByName the adder's display name when they added it (ruling R17: renames do not follow)
  * @param perform an M6 perform song: an uploaded mp3 with LRC lyrics only ({@code PLY-008})
  */
@@ -30,7 +31,37 @@ public record QueueItem(
         MemberId addedBy,
         String addedByName,
         boolean perform,
-        Instant createdAt) {
+        Instant createdAt,
+        @Nullable String sourceUrl) {
+
+    public QueueItem(
+            ItemId id,
+            ChannelId channelId,
+            long position,
+            ItemSource source,
+            String sourceRef,
+            String title,
+            SongDuration duration,
+            @Nullable String thumbnailUrl,
+            MemberId addedBy,
+            String addedByName,
+            boolean perform,
+            Instant createdAt) {
+        this(
+                id,
+                channelId,
+                position,
+                source,
+                sourceRef,
+                title,
+                duration,
+                thumbnailUrl,
+                addedBy,
+                addedByName,
+                perform,
+                createdAt,
+                null);
+    }
 
     public static final int MAX_TITLE_CODE_POINTS = 200;
     public static final int MAX_NAME_CODE_POINTS = 64;
@@ -82,7 +113,8 @@ public record QueueItem(
                 addedBy,
                 addedByName,
                 perform,
-                createdAt);
+                createdAt,
+                sourceUrl);
     }
 
     public boolean addedBy(MemberId member) {

@@ -59,6 +59,7 @@ final class PlaybackMessages {
                 .setItemId(item.id().value())
                 .setSource(
                         switch (item.source()) {
+                            case SOUNDCLOUD -> PlaybackSource.PLAYBACK_SOURCE_SOUNDCLOUD;
                             case YOUTUBE -> PlaybackSource.PLAYBACK_SOURCE_YOUTUBE;
                             case UPLOAD -> PlaybackSource.PLAYBACK_SOURCE_UPLOAD;
                         })
@@ -75,6 +76,8 @@ final class PlaybackMessages {
                             case LRC -> LyricsKind.LYRICS_KIND_LRC;
                         })
                 .setHasCover(item.hasCover());
+        String sourceUrl = item.sourceUrl();
+        if (sourceUrl != null) builder.setSourceUrl(sourceUrl);
         String thumbnail = item.thumbnailUrl();
         if (thumbnail != null) {
             builder.setThumbnailUrl(thumbnail);

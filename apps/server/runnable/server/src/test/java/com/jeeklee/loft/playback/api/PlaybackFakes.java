@@ -139,13 +139,21 @@ class PlaybackFakes {
                 audience,
                 id -> Optional.ofNullable(uploads.get(id)),
                 youtube,
+                url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
+                        "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
                 new ItemIdGenerator(clock),
                 clock);
     }
 
     private HallPlaylistService newHall(PlaybackEngine engine) {
         return new HallPlaylistService(
-                engine, id -> Optional.ofNullable(uploads.get(id)), youtube, new ItemIdGenerator(clock), clock);
+                engine,
+                id -> Optional.ofNullable(uploads.get(id)),
+                youtube,
+                url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
+                        "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
+                new ItemIdGenerator(clock),
+                clock);
     }
 
     private static <T> T proxy(HotSwappableTargetSource target, Class<T> type) {

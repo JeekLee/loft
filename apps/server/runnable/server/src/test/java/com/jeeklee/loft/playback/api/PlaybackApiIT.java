@@ -2,6 +2,8 @@ package com.jeeklee.loft.playback.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jeeklee.loft.playback.application.port.ChannelAudience;
+import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
 import java.net.http.HttpResponse;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * The playback HTTP endpoints on the real app (M5 P5): real sessions and security chain, PostgreSQL, the identity
@@ -22,6 +25,12 @@ import org.springframework.test.context.TestPropertySource;
 @ActiveProfiles("e2e")
 @TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
 class PlaybackApiIT {
+
+    @MockitoBean
+    SoundCloudMetadata soundcloud;
+
+    @MockitoBean
+    ChannelAudience audience;
 
     @LocalServerPort
     int port;
@@ -101,6 +110,92 @@ class PlaybackApiIT {
                 400,
                 "COM-400");
         assertCode(http.get("/api/playback/items/" + UUID.randomUUID() + "/media", admin), 404, "PLY-007");
+    }
+
+    @Test
+    void soundCloudQueueAndHallContract() {
+        org.mockito.Mockito.when(
+                        audience.isInside(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(true);
+        org.mockito.Mockito.when(soundcloud.lookup(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(call -> {
+                    var url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class);
+                    return new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
+                            "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg");
+                });
+        String luna = http.devLogin("soundcloud@example.com", "음악");
+        String body = sc("https://m.soundcloud.com/artist/track?si=1", ",\"durationMs\":120000");
+        var added = http.send("POST", "/api/studios/public-2/queue", luna, body, true);
+        assertThat(added.statusCode()).as(added.body()).isEqualTo(201);
+        assertThat(added.body())
+                .contains(
+                        "\"source\":\"SOUNDCLOUD\"",
+                        "\"sourceRef\":\"12345\"",
+                        "\"sourceUrl\":\"https://soundcloud.com/artist/track\"",
+                        "\"title\":\"Artist - Track\"",
+                        "\"durationMs\":120000");
+        assertCode(http.send("POST", "/api/admin/hall-playlist", luna, body, true), 403, "COM-403");
+        var hall = http.send("POST", "/api/admin/hall-playlist", admin, body, true);
+        assertThat(hall.statusCode()).as(hall.body()).isEqualTo(201);
+        assertThat(hall.body()).contains("\"sourceUrl\":\"https://soundcloud.com/artist/track\"");
+        // Restore the shared hall so the original empty-hall test remains independent.
+        String id = com.jayway.jsonpath.JsonPath.read(hall.body(), "$.id");
+        assertThat(http.send("DELETE", "/api/admin/hall-playlist/" + id, admin, null, true)
+                        .statusCode())
+                .isEqualTo(204);
+    }
+
+    @Test
+    void soundCloudInvalidPrivateAndLengthFailures() {
+        org.mockito.Mockito.when(
+                        audience.isInside(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(true);
+        String luna = http.devLogin("soundcloud-validation@example.com", "검사");
+        for (String duration : new String[] {"", ",\"durationMs\":999", ",\"durationMs\":1200001"}) {
+            assertCode(
+                    http.send(
+                            "POST",
+                            "/api/studios/public-1/queue",
+                            luna,
+                            sc("https://soundcloud.com/a/b", duration),
+                            true),
+                    400,
+                    "PLY-003");
+        }
+        assertCode(
+                http.send(
+                        "POST",
+                        "/api/studios/public-1/queue",
+                        luna,
+                        sc("https://soundcloud.com/a/sets/b", ",\"durationMs\":1000"),
+                        true),
+                400,
+                "PLY-014");
+        org.mockito.Mockito.when(soundcloud.lookup(org.mockito.ArgumentMatchers.any()))
+                .thenThrow(com.jeeklee.loft.shared.exception.ExceptionCreator.create(
+                        com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode.INVALID_SOUNDCLOUD_URL));
+        assertCode(
+                http.send(
+                        "POST",
+                        "/api/studios/public-1/queue",
+                        luna,
+                        sc("https://soundcloud.com/a/private", ",\"durationMs\":1000"),
+                        true),
+                400,
+                "PLY-014");
+        assertCode(
+                http.send(
+                        "POST",
+                        "/api/studios/public-1/queue",
+                        luna,
+                        sc("https://soundcloud.com/a/b", ",\"durationMs\":1000,\"perform\":true"),
+                        true),
+                400,
+                "PLY-008");
+    }
+
+    private static String sc(String url, String duration) {
+        return "{\"source\":\"SOUNDCLOUD\",\"url\":\"" + url + "\"" + duration + "}";
     }
 
     private static String youtube() {

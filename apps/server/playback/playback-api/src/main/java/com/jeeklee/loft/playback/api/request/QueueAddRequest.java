@@ -14,12 +14,16 @@ public record QueueAddRequest(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @NotNull
         ItemSource source,
 
-        @Schema(description = "YOUTUBE: the video link (watch, youtu.be, shorts, music, embed)") @Nullable
+        @Schema(
+                description =
+                        "SOUNDCLOUD: public track link; YOUTUBE: the video link (watch, youtu.be, shorts, music, embed)")
+        @Nullable
         String url,
 
         @Schema(
-                description = "YOUTUBE without a server API key: the length the adder's player measured, 1 s-20 min;"
-                        + " ignored when the server knows it")
+                description =
+                        "SOUNDCLOUD (required, 1 s-20 min) or YOUTUBE without a server API key: the length the adder's player measured, 1 s-20 min;"
+                                + " ignored when the server knows it")
         @Nullable
         Integer durationMs,
 

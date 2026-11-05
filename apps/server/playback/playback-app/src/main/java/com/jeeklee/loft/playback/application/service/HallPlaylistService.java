@@ -1,5 +1,6 @@
 package com.jeeklee.loft.playback.application.service;
 
+import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.playback.application.port.UploadLookup;
 import com.jeeklee.loft.playback.application.port.YouTubeMetadata;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine.Change;
@@ -28,14 +29,21 @@ public class HallPlaylistService {
     private final PlaybackEngine engine;
     private final UploadLookup uploads;
     private final YouTubeMetadata youtube;
+    private final SoundCloudMetadata soundcloud;
     private final ItemIdGenerator ids;
     private final Clock clock;
 
     public HallPlaylistService(
-            PlaybackEngine engine, UploadLookup uploads, YouTubeMetadata youtube, ItemIdGenerator ids, Clock clock) {
+            PlaybackEngine engine,
+            UploadLookup uploads,
+            YouTubeMetadata youtube,
+            SoundCloudMetadata soundcloud,
+            ItemIdGenerator ids,
+            Clock clock) {
         this.engine = engine;
         this.uploads = uploads;
         this.youtube = youtube;
+        this.soundcloud = soundcloud;
         this.ids = ids;
         this.clock = clock;
     }
@@ -61,6 +69,16 @@ public class HallPlaylistService {
             throw ExceptionCreator.create(PlaybackErrorCode.UPLOAD_NOT_FOUND);
         }
         return add(admin, uploadId);
+    }
+
+    public ItemView addSoundCloud(Actor admin, String url, OptionalInt durationMs) {
+        requireAdmin(admin);
+        QueueItem item = QueueService.soundCloudItem(admin, ChannelId.HALL, url, durationMs, soundcloud, ids, clock);
+        QueueItem stored = engine.change(ChannelId.HALL, (current, timeline, now) -> {
+            PlaybackChannel next = current.add(item, timeline.playingId());
+            return new Change<>(next, timeline.onItemAdded(now, next.items(), next.delay()), next.item(item.id()));
+        });
+        return engine.itemView(Objects.requireNonNull(stored));
     }
 
     public ItemView addYouTube(Actor admin, String url, OptionalInt clientDurationMs) {
