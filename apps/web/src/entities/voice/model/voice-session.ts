@@ -144,6 +144,7 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
   let gainsDirty = false;
   const gains = new Map<string, number>();
   const attached = new Set<string>();
+  const attachedSids = new Map<string, string>();
 
   setState({ selectedInputId: prefs.inputDevice(), canPlaybackAudio: audio.canPlayback() });
 
@@ -245,6 +246,7 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
 
   function detach(identity: string) {
     if (!attached.delete(identity)) return;
+    attachedSids.delete(identity);
     audio.detach(identity);
     gains.delete(identity);
   }
@@ -324,15 +326,17 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
           return;
         }
         attached.add(identity);
+        attachedSids.set(identity, sid);
         // A new chain starts silent: forget the cached gain so the next refresh sets it.
         gains.delete(identity);
         audio.attach(identity, track);
         syncSubscribedState();
         refreshGains();
       },
-      trackUnsubscribed: (identity: string) => {
+      trackUnsubscribed: (identity: string, sid: string) => {
         if (!live()) return;
-        detach(identity);
+        // Replacing microphone-source voice <-> perform can deliver the old unsubscribe last.
+        if (attachedSids.get(identity) === sid) detach(identity);
         syncSubscribedState();
       },
       participantLeft: (identity: string) => {

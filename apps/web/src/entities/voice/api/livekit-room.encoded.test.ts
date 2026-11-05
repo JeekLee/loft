@@ -157,7 +157,7 @@ it("publishes mono perform without DTX/RED and unpublishes exactly once without 
   const track = { stop: vi.fn() } as unknown as MediaStreamTrack;
   const cleanup = await room.publishPerformTrack!(track);
   const local = sdk.rooms.at(-1)!.localParticipant;
-  expect(local.publishTrack).toHaveBeenCalledWith(track, expect.objectContaining({ name: "perform", dtx: false, red: false, forceStereo: false }));
+  expect(local.publishTrack).toHaveBeenCalledWith(track, expect.objectContaining({ name: "perform", source: "microphone", dtx: false, red: false, forceStereo: false }));
   await cleanup(); await cleanup();
   expect(local.unpublishTrack).toHaveBeenCalledExactlyOnceWith(track, false);
   expect(track.stop).not.toHaveBeenCalled();

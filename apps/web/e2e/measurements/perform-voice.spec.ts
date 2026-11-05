@@ -14,7 +14,7 @@ const key = randomBytes(12).toString("hex"), secret = randomBytes(32).toString("
 const token = (identity: string) => {
   const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ iss: key, sub: identity, nbf: Math.floor(Date.now() / 1000) - 10,
-    exp: Math.floor(Date.now() / 1000) + 300, video: { room: "alignment", roomJoin: true, canPublish: true, canSubscribe: true } })}`;
+    exp: Math.floor(Date.now() / 1000) + 300, video: { room: "alignment", roomJoin: true, canPublish: true, canSubscribe: true, canPublishSources: ["microphone"], canPublishData: false, canUpdateOwnMetadata: false } })}`;
   return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
 };
 test.beforeAll(async () => {
@@ -39,7 +39,7 @@ type Harness = {
   audio: { context(): AudioContext; master(): GainNode };
   ctx: AudioContext;
   hooks: object;
-  room: { publications(): { sid: string }[]; setSubscribed(sid: string, value: boolean): void; disconnect(): void; publishPerformTrack(track: MediaStreamTrack): Promise<() => Promise<void>> };
+  room: { publications(): { sid: string }[]; setSubscribed(sid: string, value: boolean): void; disconnect(): void; setMicrophoneEnabled(enabled: boolean, deviceId: string | null): Promise<string>; publishPerformTrack(track: MediaStreamTrack): Promise<() => Promise<void>> };
   anchor: { ctxTimeAt(p: number): number };
   perform: { startPerformSender(options: object): Sender; startPerformReceiver(options: object): Receiver };
   neteq: GainNode;
@@ -48,6 +48,8 @@ type Harness = {
   receiver?: Receiver;
   captured: { frame: number; pcm: Float32Array }[];
   reports: object[];
+  localNames: string[];
+  remoteNames: string[];
 };
 declare global { interface Window { performHarness: Harness } }
 
@@ -57,6 +59,12 @@ for (const latencyMs of [0, 120]) test(`real LiveKit: two-page final click/beep 
   const listener = await browser.newPage({ permissions: ["local-network-access"] });
   const epoch = Date.now() + 6500;
   for (const [page, identity, delay] of [[singer, "singer", 0], [listener, "listener", 500]] as const) {
+    const access = token(identity);
+    // Exact least-privilege video grants of LiveKitTokenIssuer; never log the signed token.
+    expect(JSON.parse(Buffer.from(access.split(".")[1]!, "base64url").toString()).video).toEqual({
+      room: "alignment", roomJoin: true, canPublish: true, canSubscribe: true,
+      canPublishSources: ["microphone"], canPublishData: false, canUpdateOwnMetadata: false,
+    });
     await page.route("**/perform-test", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Perform audio measurement</title>" }));
     await page.goto("/perform-test");
     await page.evaluate(async ({ identity, delay, epoch, url, token }) => {
@@ -73,7 +81,16 @@ for (const latencyMs of [0, 120]) test(`real LiveKit: two-page final click/beep 
       const ctx = sharedAudio.context() as AudioContext; await sharedAudio.resume();
       keepAudioClockAlive(ctx); await new Promise((r) => setTimeout(r, 150));
       const anchor = createSongAnchor({ context: ctx, now: () => performance.timeOrigin + performance.now(), performanceNow: () => performance.now(), clockOffset: () => 0, startedAtServerMs: epoch, delayMs: delay });
-      const hooks = createEncodedAudioRegistry(); const neteq = ctx.createGain(); neteq.connect(sharedAudio.master());
+      const hooks = createEncodedAudioRegistry();
+      const localNames: string[] = [], remoteNames: string[] = [];
+      const createScope = hooks.createScope;
+      hooks.createScope = () => {
+        const scope = createScope(), sender = scope.attachSender, receiver = scope.attachReceiver;
+        scope.attachSender = (endpoint: unknown, name: string) => { localNames.push(name); sender(endpoint, name); };
+        scope.attachReceiver = (endpoint: unknown, identity: string, name: string) => { remoteNames.push(name); receiver(endpoint, identity, name); };
+        return scope;
+      };
+      const neteq = ctx.createGain(); neteq.connect(sharedAudio.master());
       const events = {
         publicationsChanged: () => { for (const p of room.publications()) room.setSubscribed(p.sid, true); },
         trackSubscribed: (_identity: string, _sid: string, track: MediaStreamTrack) => { ctx.createMediaStreamSource(new MediaStream([track])).connect(neteq); },
@@ -83,8 +100,8 @@ for (const latencyMs of [0, 120]) test(`real LiveKit: two-page final click/beep 
       const allowed = [identity === "singer" ? "listener" : "singer"];
       room.setSubscriptionPermissions(allowed);
       await room.connect(url, token); room.setSubscriptionPermissions(allowed);
-      window.performHarness = { audio: sharedAudio, ctx, hooks, room, anchor, perform, neteq, captured: [], reports: [] };
-    }, { identity, delay, epoch, url: `ws://127.0.0.1:${port}`, token: token(identity) });
+      window.performHarness = { audio: sharedAudio, ctx, hooks, room, anchor, perform, neteq, captured: [], reports: [], localNames, remoteNames };
+    }, { identity, delay, epoch, url: `ws://127.0.0.1:${port}`, token: access });
   }
   await listener.evaluate(async () => {
     const h = window.performHarness;
@@ -103,12 +120,18 @@ for (const latencyMs of [0, 120]) test(`real LiveKit: two-page final click/beep 
     });
     if (!await h.receiver.ready) throw new Error("receiver setup failed");
   });
+  // A normal microphone is already published. Perform must replace it, then restore it.
+  expect(await singer.evaluate(() => window.performHarness.room.setMicrophoneEnabled(true, null))).toBe("ok");
+  await expect.poll(() => listener.evaluate(() => window.performHarness.room.publications().length)).toBe(1);
   const locked = await singer.evaluate(async ({ latencyMs }) => {
     const h = window.performHarness;
     h.input = h.ctx.createGain();
     const unusedStream = h.ctx.createMediaStreamDestination();
     h.sender = h.perform.startPerformSender({
-      transport: { hooks: h.hooks, suspendMicrophone: () => ({ ready: Promise.resolve(), restore() {} }), publishTrack: (t: MediaStreamTrack) => h.room.publishPerformTrack(t) },
+      transport: { hooks: h.hooks, suspendMicrophone: () => ({
+        ready: h.room.setMicrophoneEnabled(false, null).then((value) => { if (value !== "ok") throw new Error("mic suspension failed"); }),
+        restore: async () => { if (await h.room.setMicrophoneEnabled(true, null) !== "ok") throw new Error("mic restoration failed"); },
+      }), publishTrack: (t: MediaStreamTrack) => h.room.publishPerformTrack(t) },
       anchor0: h.anchor, calibratedLatencyMs: latencyMs, audio: h.audio,
       // Method-error test: inject at the captured-mic AudioContext boundary. Another synthetic
       // MediaStream loop would add its own uncalibrated 18 ms input-device delay (F10's scope).
@@ -117,6 +140,10 @@ for (const latencyMs of [0, 120]) test(`real LiveKit: two-page final click/beep 
     return { ready: await h.sender.ready, stats: h.sender.stats() };
   }, { latencyMs });
   expect(locked.ready, JSON.stringify(locked.stats)).toBe(true);
+  await expect.poll(() => listener.evaluate(() => ({
+    count: window.performHarness.room.publications().length,
+    namedPerform: window.performHarness.remoteNames.includes("perform"),
+  }))).toEqual({ count: 1, namedPerform: true });
   for (const [page, frequency, offset] of [[singer, 2400, latencyMs], [listener, 600, 0]] as const) {
     await page.evaluate(async ({ frequency, offset }) => {
       const path = "/src/features/perform-voice/model/timing.ts"; const { markerTone } = await import(path);
@@ -144,14 +171,58 @@ for (const latencyMs of [0, 120]) test(`real LiveKit: two-page final click/beep 
       if (!click || !beep) throw new Error(`missing final-mix tone ${beat}: ${JSON.stringify(h.receiver!.stats())}`);
       errors.push((beep.offset - click.offset) / 48);
     }
-    const stats = h.receiver!.stats(); h.receiver!.stop(); h.room.disconnect();
+    const stats = h.receiver!.stats(); h.receiver!.stop();
     return { errors, stats, reports: h.reports };
   });
-  await singer.evaluate(async () => { const h = window.performHarness; await h.sender!.stop(); h.room.disconnect(); });
+  await singer.evaluate(async () => { const h = window.performHarness; await h.sender!.stop();
+    if (h.localNames.filter((name) => name === "perform").length !== 1 || h.localNames.filter((name) => name !== "perform").length !== 2)
+      throw new Error("ordinary microphone was not replaced/restored exactly once"); });
+  await expect.poll(() => listener.evaluate(() => window.performHarness.room.publications().length)).toBe(1);
+  await singer.evaluate(() => window.performHarness.room.disconnect());
+  await listener.evaluate(() => window.performHarness.room.disconnect());
   const absolute = result.errors.map(Math.abs).sort((a, b) => a - b);
   const p95 = absolute[Math.ceil(absolute.length * 0.95) - 1]!;
   console.log(JSON.stringify({ latencyMs, errorsMs: result.errors, p95Ms: p95, receiver: result.stats }));
   expect(result.stats.decoded).toBeGreaterThan(100); expect(result.reports.length).toBeGreaterThan(0);
   expect(p95).toBeLessThanOrEqual(5);
   await singer.close(); await listener.close();
+});
+
+test("production-shaped grants reject unknown source; probe same-source microphone publications", async ({ browser }) => {
+  const page = await browser.newPage({ permissions: ["local-network-access"] });
+  await page.route("**/grant-probe", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Grant probe</title>" }));
+  await page.goto("/grant-probe");
+  const result = await page.evaluate(async ({ url, token }) => {
+    // This probe intentionally uses the native SDK to check whether duplicate sources are allowed.
+    // Application publication still goes through the entity adapter and always replaces the old mic.
+    const sdkPath = "/node_modules/.vite/deps/livekit-client.js";
+    const { Room, Track } = await import(sdkPath);
+    const ctx = new AudioContext({ sampleRate: 48000 }); await ctx.resume();
+    const room = new Room({ webAudioMix: { audioContext: ctx }, adaptiveStream: false, dynacast: false });
+    room.localParticipant.setTrackSubscriptionPermissions(false, []);
+    const tracks: MediaStreamTrack[] = [];
+    const makeTrack = () => {
+      const destination = ctx.createMediaStreamDestination(); const track = destination.stream.getAudioTracks()[0]!;
+      tracks.push(track); return track;
+    };
+    try {
+      await room.connect(url, token, { autoSubscribe: false });
+      let unknownDenied = false;
+      try { await room.localParticipant.publishTrack(makeTrack(), { name: "unknown-probe", source: Track.Source.Unknown }); }
+      catch { unknownDenied = true; }
+      await room.localParticipant.publishTrack(makeTrack(), { name: "mic-a", source: Track.Source.Microphone });
+      let secondAccepted = true;
+      try { await room.localParticipant.publishTrack(makeTrack(), { name: "mic-b", source: Track.Source.Microphone }); }
+      catch { secondAccepted = false; }
+      const publications = [...room.localParticipant.trackPublications.values()] as { trackName: string; source: string }[];
+      return { unknownDenied, secondAccepted, names: publications.map((p) => p.trackName), sources: publications.map((p) => p.source) };
+    } finally {
+      await room.disconnect(); tracks.forEach((track) => track.stop()); await ctx.close();
+    }
+  }, { url: `ws://127.0.0.1:${port}`, token: token("grant-probe") });
+  expect(result.unknownDenied).toBe(true);
+  expect(result.sources).toEqual(result.secondAccepted ? ["microphone", "microphone"] : ["microphone"]);
+  expect(result.names).toEqual(result.secondAccepted ? ["mic-a", "mic-b"] : ["mic-a"]);
+  console.log("LiveKit restricted-grant source probe", JSON.stringify(result));
+  await page.close();
 });
