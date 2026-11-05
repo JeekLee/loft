@@ -97,6 +97,7 @@ public final class WorldMessages {
                 .setVoiceAudibleSet(VoiceAudibleSet.newBuilder()
                         .setVersion(set.version())
                         .addAllAudibleParticipantIds(ids(set.audible()))
+                        .addAllAllowedListenerIds(ids(set.audible()))
                         .addAllSameRoomParticipantIds(ids(set.sameRoom()))
                         .setFullGainRadiusPx(px(hearing.fullGainPx()))
                         .setEnterRadiusPx(px(hearing.enterPx()))
@@ -451,7 +452,14 @@ public final class WorldMessages {
             case LEAVE_STUDIO -> Decoded.of(new WorldCommand.LeaveStudio(user, connection));
             // EnterStudio may need a password check off the actor first (StudioEntry). RequestPlayback is not a world
             // command (M5: answered by the playback adapter).
-            case PING, JOIN_WORLD, ENTER_STUDIO, REQUEST_PLAYBACK, BODY_NOT_SET ->
+            case PING,
+                    JOIN_WORLD,
+                    ENTER_STUDIO,
+                    REQUEST_PLAYBACK,
+                    TALKBACK_HOLD,
+                    SET_TALKBACK_ENABLED,
+                    PERFORM_MARGIN_REPORT,
+                    BODY_NOT_SET ->
                 throw new IllegalArgumentException("Not a decodable world command: " + message.getBodyCase());
         };
     }

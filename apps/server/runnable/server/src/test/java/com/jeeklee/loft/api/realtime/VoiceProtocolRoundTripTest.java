@@ -23,6 +23,7 @@ class VoiceProtocolRoundTripTest {
                         .setVersion(3)
                         .addAudibleParticipantIds("u2")
                         .addAudibleParticipantIds("u7")
+                        .addAllowedListenerIds("u7")
                         .addSameRoomParticipantIds("u7")
                         .setFullGainRadiusPx(64)
                         .setEnterRadiusPx(160)
@@ -48,14 +49,15 @@ class VoiceProtocolRoundTripTest {
 
         assertThat(decoded.getAudibleParticipantIdsList()).isEmpty();
         assertThat(decoded.getSameRoomParticipantIdsList()).isEmpty();
+        assertThat(decoded.getAllowedListenerIdsList()).isEmpty();
         assertThat(decoded.getVersion()).isEqualTo(1);
     }
 
     /** Same message and bytes as packages/protocol/test/voice.test.ts. */
     @Test
     void voiceAudibleSetMatchesTheGoldenBytesSharedWithTs() throws Exception {
-        String golden = "1209" + "0a046c6f6674" + "1a0131" + "c20212" + "0803" + "12027532" + "1a027532" + "2040"
-                + "28a001" + "30c001";
+        String golden = "1209" + "0a046c6f6674" + "1a0131" + "c20216" + "0803" + "12027532" + "1a027532" + "2040"
+                + "28a001" + "30c001" + "3a027532";
         ServerMessage message = ServerMessage.newBuilder()
                 .setSeq(0)
                 .setScope(FLOOR_1)
@@ -63,6 +65,7 @@ class VoiceProtocolRoundTripTest {
                         .setVersion(3)
                         .addAudibleParticipantIds("u2")
                         .addSameRoomParticipantIds("u2")
+                        .addAllowedListenerIds("u2")
                         .setFullGainRadiusPx(64)
                         .setEnterRadiusPx(160)
                         .setLeaveRadiusPx(192))

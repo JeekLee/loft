@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package loft.v1;
 
+import "loft/v1/perform.proto";
 import "loft/v1/playback.proto";
 import "loft/v1/studio.proto";
 import "loft/v1/world.proto";
@@ -28,6 +29,10 @@ message ClientMessage {
     LeaveStudio leave_studio = 61;
     // M5 playback (90–119).
     RequestPlayback request_playback = 90;
+    // M6 perform (120–149, perform.proto).
+    TalkbackHold talkback_hold = 120;
+    SetTalkbackEnabled set_talkback_enabled = 121;
+    PerformMarginReport perform_margin_report = 122;
   }
 }
 

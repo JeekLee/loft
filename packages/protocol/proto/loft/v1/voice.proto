@@ -40,4 +40,9 @@ message VoiceAudibleSet {
   uint32 enter_radius_px = 5;
   // Distance (px) beyond which a participant leaves the audible set; gain reaches 0 here.
   uint32 leave_radius_px = 6;
+  // M6: who may subscribe to this listener's own tracks (publisher-side permission, M3 R18). The client sets
+  // setTrackSubscriptionPermissions from THIS list. Outside a performance it equals audible_participant_ids
+  // (symmetric hearing). The server always fills it from M6 on; there is no fallback to field 2 (web and server
+  // ship together).
+  repeated string allowed_listener_ids = 7;
 }
