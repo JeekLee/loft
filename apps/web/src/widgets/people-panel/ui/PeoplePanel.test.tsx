@@ -60,7 +60,9 @@ describe("PeoplePanel", () => {
     act(() => world.receive(update(true, 2n)));
     const row = screen.getByRole("button", { name: /솔.*자리 비움/ });
     expect(within(row).getByText(t("world.people.away"))).toBeTruthy();
-    expect(row.querySelector("[data-person-name]")?.className).toContain("text-text-muted");
+    expect(within(row).getByText("솔").className).toContain("text-text");
+    expect(within(row).getByText("솔").className).not.toContain("text-text-muted");
+    expect(within(row).getByText("솔").className).toContain("font-sans");
     expect(world.store.getState().people.u2?.away).toBe(true);
     act(() => world.receive(update(false, 3n)));
     expect(screen.queryByText(t("world.people.away"))).toBeNull();

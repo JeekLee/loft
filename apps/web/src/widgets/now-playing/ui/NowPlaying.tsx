@@ -39,7 +39,7 @@ export function NowPlaying({ now = systemNow, hall = false, media }: { now?: () 
   const player = usePlaybackState((s) => s.player);
 
   return (
-    <section aria-label={t("playback.nowPlaying.region")} className="flex flex-col gap-3 border-b border-border p-3">
+    <section data-now-playing aria-label={t("playback.nowPlaying.region")} className="flex flex-col gap-3 border-b border-border p-3">
       {nowPlaying === null ? (
         media ?? <div className="flex items-center gap-3">
           <LpArt spinning={false} className="size-16 shrink-0 opacity-60" />

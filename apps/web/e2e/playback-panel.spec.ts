@@ -352,6 +352,20 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     const frame = page.locator('iframe[src*="w.soundcloud.com"]');
     await expect(frame).toHaveCount(1);
     const original = await frame.elementHandle();
+    if (viewport.width === 412) {
+      // Scrolling to either list must not scroll the required widget out of the now-playing area.
+      for (const full of [false, true]) {
+        if (full) await page.getByRole("button", { name: ko.shell.panelExpand }).click();
+        await page.getByRole("button", { name: ko.playback.queue.add }).scrollIntoViewIfNeeded();
+        await expect(frame).toBeInViewport({ ratio: 1 });
+        expect((await frame.boundingBox())!.height).toBeGreaterThan(0);
+        await page.getByRole("tab", { name: /사람/ }).click();
+        await page.locator("[data-person-name]").last().scrollIntoViewIfNeeded();
+        await expect(frame).toBeInViewport({ ratio: 1 });
+        await page.getByRole("tab", { name: /큐/ }).click();
+      }
+      await page.goBack();
+    }
     await expect.poll(() => page.evaluate(() => (window as unknown as { __scWidgets: { playing: boolean }[] }).__scWidgets?.[0]?.playing)).toBe(true);
     await page.evaluate(() => (window as unknown as { __scWidgets: { pause(): void }[] }).__scWidgets[0]!.pause());
     await expect.poll(() => page.evaluate(() => (window as unknown as { __scWidgets: { playing: boolean }[] }).__scWidgets[0]!.playing)).toBe(true);

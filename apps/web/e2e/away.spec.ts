@@ -48,7 +48,8 @@ test("away name tag and people text follow visibility; return requests a fresh s
       document.dispatchEvent(new Event("visibilitychange"));
     }, value);
     await visibility("hidden");
-    await expect.poll(drawn).toMatchObject({ alpha: 0.5, awayLabel: ko.world.people.away });
+    await expect.poll(drawn).toMatchObject({ name: "루나", alpha: 0.5, awayLabel: ko.world.people.away });
+    await expect(observer.getByRole("button", { name: /루나.*자리 비움/ }).locator("[data-person-name]")).toHaveText("루나");
     await expect(observer.getByText(ko.world.people.away, { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("away-avatar-people.png") });
     const requestsBefore = received.filter(c => c === "requestPlayback").length;

@@ -154,6 +154,11 @@ test.describe("Pixel 7 portrait", () => {
     await page.getByRole("tab", { name: ko.playback.add.uploadsTab }).click();
     await expect(page.getByRole("checkbox")).toBeDisabled();
     await expect(page.getByText(ko.perform.phoneOnly)).toBeVisible();
+    const row = page.getByRole("list", { name: ko.playback.add.uploadsLabel }).locator("li").first();
+    const title = row.getByText("밤의 연습", { exact: true });
+    expect((await title.boundingBox())!.width / (await row.boundingBox())!.width).toBeGreaterThanOrEqual(0.6);
+    const notice = row.getByText(ko.perform.phoneOnly);
+    expect((await notice.boundingBox())!.y).toBeGreaterThan((await row.getByRole("checkbox").boundingBox())!.y);
     await evidence(page, "portrait-perform-pc-only");
     await page.getByRole("button", { name: ko.playback.add.addUpload.replace("{{title}}", "밤의 연습") }).click();
     await expect.poll(() => posted).toEqual({ source: "UPLOAD", uploadId: "lrc" });

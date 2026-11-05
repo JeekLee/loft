@@ -70,3 +70,11 @@
 .game-shell[data-phone="portrait"] [data-shell-hud] [role="status"] { white-space: nowrap; line-height: var(--phone-pad); padding: 0; border: 0; background: transparent; }
 .quick-bar[data-phone-quick] button > svg { width: var(--phone-icon); height: var(--phone-icon); flex-shrink: 0; }
 .game-shell[data-phone="landscape"] .quick-bar[data-phone-quick] button { width: auto; min-height: var(--quick-target); flex-direction: row; gap: var(--phone-gap); }
+
+/* Keep the playing widget above independently scrolling studio lists. The DOM and iframe stay mounted. */
+.game-shell[data-phone="portrait"] [data-sheet-content]:has([data-studio-panel]) { overflow: hidden; }
+.game-shell[data-phone="portrait"] [data-studio-panel] { height: 100% !important; min-height: 0 !important; }
+.game-shell[data-phone="portrait"] [data-studio-panel] > :is([data-now-playing], [role="tablist"]) { flex-shrink: 0; }
+.game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--phone-gap); padding: var(--phone-gap); }
+.game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] > :first-child,
+.game-shell[data-phone="portrait"] [data-studio-panel] [data-now-playing] > :last-child { grid-column: 1 / -1; }
