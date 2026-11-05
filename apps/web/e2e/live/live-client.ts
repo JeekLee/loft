@@ -143,7 +143,7 @@ export class BotSocket {
   private readonly socket: WebSocket;
   closed = false;
 
-  private constructor(session: ApiSession) {
+  private constructor(session: ApiSession, onFrame?: (message: ServerMessage, at: number) => void) {
     this.socket = new WebSocket(`${backendURL.replace(/^http/u, "ws")}/ws`, {
       headers: { cookie: session.cookieHeader(), origin: pageOrigin },
     } as never);
@@ -164,6 +164,7 @@ export class BotSocket {
       }
       if (message.body.case === "positionCorrection") this.corrections++;
       this.frames.push(message);
+      onFrame?.(message, Date.now());
     };
     this.socket.onclose = () => {
       this.closed = true;
@@ -174,8 +175,8 @@ export class BotSocket {
    * Opens a socket for `session` and waits for its join snapshot (floor 1). A walk waits two ticks before its first
    * Move (a placement starts with an empty move budget, final review M24, like the load harness).
    */
-  static async join(session: ApiSession): Promise<BotSocket> {
-    const bot = new BotSocket(session);
+  static async join(session: ApiSession, onFrame?: (message: ServerMessage, at: number) => void): Promise<BotSocket> {
+    const bot = new BotSocket(session, onFrame);
     await expect.poll(() => bot.userId, { timeout: 15_000 }).not.toBe("");
     return bot;
   }

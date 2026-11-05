@@ -179,3 +179,7 @@ graph LR
   world --> studio
   upload --> identity
 ```
+
+## M6 웹 오디오와 무대 연결
+
+[ADR-0017](adr/0017-perform-decode-and-stage-ownership.md): world 무대 → PerformState/StageMove → 웹 perform store; playback → 정밀 mp3 플레이어/SongAnchor → perform 송수신. 음성 연결·publisher 권한·개인 음소거·공통 mic lease 는 voice 세션이 소유한다. 정렬 수신도 같은 듣기 권한을 따르며 모든 음성/반주는 공유 master 로 간다. 별도 BC 나 영속 무대 테이블은 없다. 실측과 한계는 [S1 M6 측정](spikes/S1-perform-sync.md), KI-040–043에 둔다. TD-026/028은 해결, TD-027 복구 점검 직렬화는 미해결이다.
