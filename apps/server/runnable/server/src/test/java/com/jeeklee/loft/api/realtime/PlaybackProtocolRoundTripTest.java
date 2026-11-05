@@ -70,6 +70,18 @@ class PlaybackProtocolRoundTripTest {
     }
 
     @Test
+    void soundCloudSurvivesBinaryRoundTrip() throws Exception {
+        PlaybackItem item = PlaybackItem.newBuilder()
+                .setSource(PlaybackSource.PLAYBACK_SOURCE_SOUNDCLOUD)
+                .setSourceRef("12345")
+                .setSourceUrl("https://soundcloud.com/artist/track")
+                .setThumbnailUrl("https://i1.sndcdn.com/art.jpg")
+                .build();
+        assertThat(PlaybackItem.parseFrom(item.toByteArray())).isEqualTo(item);
+        assertThat(item.getSourceValue()).isEqualTo(3);
+    }
+
+    @Test
     void playbackStateSurvivesBinaryRoundTrip() throws Exception {
         ServerMessage message = playing();
 
@@ -127,7 +139,7 @@ class PlaybackProtocolRoundTripTest {
 
     /**
      * Ruling R9: media URLs are never broadcast. Every field under PlaybackState is on this allow-list; a new one
-     * must be added here on purpose (and must not be a media locator). The only URL is the public thumbnail.
+     * must be added here on purpose (and must not be a media locator). URLs are public thumbnails and credit permalinks.
      */
     @Test
     void playbackStateFieldsAreOnTheAllowList() {
@@ -153,7 +165,8 @@ class PlaybackProtocolRoundTripTest {
                                         "added_by_name",
                                         "perform",
                                         "lyrics",
-                                        "has_cover")));
+                                        "has_cover",
+                                        "source_url")));
     }
 
     private static void collectFields(Descriptor descriptor, Map<String, List<String>> out) {

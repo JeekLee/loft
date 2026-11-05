@@ -116,6 +116,10 @@ loft:
   playback:
     hall-seed:
       video-ids: ${LOFT_PLAYBACK_HALL_SEED_VIDEO_IDS:}
+    soundcloud:
+      oembed-url: https://soundcloud.com/oembed
+      short-url: https://on.soundcloud.com
+      timeout: 3s
     youtube:
       # YouTube Data API v3 key (ruling R10): with it the server knows each video's duration, embeddability and age
       # restriction; without it (empty) it asks oEmbed for the title and takes the adder's measured duration. A

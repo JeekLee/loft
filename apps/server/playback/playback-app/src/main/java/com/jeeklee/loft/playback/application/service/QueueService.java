@@ -1,6 +1,7 @@
 package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.application.port.ChannelAudience;
+import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.playback.application.port.StudioDirectoryView;
 import com.jeeklee.loft.playback.application.port.StudioDirectoryView.StudioRef;
 import com.jeeklee.loft.playback.application.port.UploadLookup;
@@ -17,6 +18,7 @@ import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
 import com.jeeklee.loft.playback.domain.model.QueueItem;
 import com.jeeklee.loft.playback.domain.model.SongDuration;
+import com.jeeklee.loft.playback.domain.model.SoundCloudUrl;
 import com.jeeklee.loft.playback.domain.model.StudioKindView;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import com.jeeklee.loft.playback.domain.model.VideoId;
@@ -48,6 +50,7 @@ public class QueueService {
     private final ChannelAudience audience;
     private final UploadLookup uploads;
     private final YouTubeMetadata youtube;
+    private final SoundCloudMetadata soundcloud;
     private final ItemIdGenerator ids;
     private final Clock clock;
 
@@ -57,6 +60,7 @@ public class QueueService {
             ChannelAudience audience,
             UploadLookup uploads,
             YouTubeMetadata youtube,
+            SoundCloudMetadata soundcloud,
             ItemIdGenerator ids,
             Clock clock) {
         this.engine = engine;
@@ -64,6 +68,7 @@ public class QueueService {
         this.audience = audience;
         this.uploads = uploads;
         this.youtube = youtube;
+        this.soundcloud = soundcloud;
         this.ids = ids;
         this.clock = clock;
     }
@@ -91,6 +96,40 @@ public class QueueService {
         // Permission before input (ruling R26): someone outside learns nothing about their link.
         PlaybackPermissions.checkAdd(audience.isInside(actor.id(), channel));
         return add(channel, youTubeItem(actor, channel, url, clientDurationMs, youtube, ids, clock));
+    }
+
+    public ItemView addSoundCloud(Actor actor, ChannelId channel, String url, OptionalInt durationMs) {
+        studio(channel);
+        PlaybackPermissions.checkAdd(audience.isInside(actor.id(), channel));
+        return add(channel, soundCloudItem(actor, channel, url, durationMs, soundcloud, ids, clock));
+    }
+
+    static QueueItem soundCloudItem(
+            Actor actor,
+            ChannelId channel,
+            String url,
+            OptionalInt durationMs,
+            SoundCloudMetadata soundcloud,
+            ItemIdGenerator ids,
+            Clock clock) {
+        if (durationMs.isEmpty()) throw ExceptionCreator.create(PlaybackErrorCode.DURATION_OUT_OF_RANGE);
+        SongDuration duration = SongDuration.ofMillis(durationMs.getAsInt());
+        SoundCloudMetadata.TrackInfo info = soundcloud.lookup(SoundCloudUrl.parse(url));
+        String title = info.author().isBlank() ? info.title() : info.author().strip() + " - " + info.title();
+        return new QueueItem(
+                ids.next(),
+                channel,
+                0,
+                ItemSource.SOUNDCLOUD,
+                info.id(),
+                QueueItem.title(title, info.id()),
+                duration,
+                info.thumbnailUrl(),
+                actor.id(),
+                actor.name(),
+                false,
+                clock.instant(),
+                info.permalink());
     }
 
     /** Shared validation and construction for studio and hall YouTube adds (metadata I/O before the channel lock). */

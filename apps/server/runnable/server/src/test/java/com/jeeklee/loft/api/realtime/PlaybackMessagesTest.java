@@ -90,6 +90,31 @@ class PlaybackMessagesTest {
     }
 
     @Test
+    void mapsSoundCloudAndItsCreditLink() throws Exception {
+        ItemView track = new ItemView(
+                new ItemId("0190a000-0000-7000-8000-00000000000c"),
+                ItemSource.SOUNDCLOUD,
+                "12345",
+                "Artist - Track",
+                10000,
+                "https://i1.sndcdn.com/art.jpg",
+                new MemberId(LUNA),
+                "루나",
+                false,
+                LyricsKind.NONE,
+                false,
+                "https://soundcloud.com/artist/track");
+        ServerMessage encoded = messages.state(new PlaybackStateView(ChannelId.HALL, 1, null, List.of(track), 500));
+        PlaybackItem item = ServerMessage.parseFrom(encoded.toByteArray())
+                .getPlaybackState()
+                .getUpcoming(0);
+        assertThat(item.getSource()).isEqualTo(PlaybackSource.PLAYBACK_SOURCE_SOUNDCLOUD);
+        assertThat(item.getSourceRef()).isEqualTo("12345");
+        assertThat(item.getSourceUrl()).isEqualTo(track.sourceUrl());
+        assertThat(item.getThumbnailUrl()).isEqualTo(track.thumbnailUrl());
+    }
+
+    @Test
     void anIdleHallStateHasNoNowPlayingAndTheFloorOneScope() {
         ServerMessage message = messages.state(new PlaybackStateView(ChannelId.HALL, 5, null, List.of(), 500));
 

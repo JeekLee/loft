@@ -40,12 +40,19 @@ public class AdminHallPlaylistController implements AdminHallPlaylistApi {
     public ResponseEntity<PlaybackItemResponse> addToHallPlaylist(HallAddRequest request) {
         ItemSource source = request.source() == null ? ItemSource.UPLOAD : request.source();
         var admin = actor.get();
-        var item = source == ItemSource.YOUTUBE
-                ? hall.addYouTube(
+        var item = source == ItemSource.SOUNDCLOUD
+                ? hall.addSoundCloud(
                         admin,
                         required(request.url()),
                         request.durationMs() == null ? OptionalInt.empty() : OptionalInt.of(request.durationMs()))
-                : hall.add(admin, source, required(request.uploadId()));
+                : source == ItemSource.YOUTUBE
+                        ? hall.addYouTube(
+                                admin,
+                                required(request.url()),
+                                request.durationMs() == null
+                                        ? OptionalInt.empty()
+                                        : OptionalInt.of(request.durationMs()))
+                        : hall.add(admin, source, required(request.uploadId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(PlaybackItemResponse.of(item));
     }
 

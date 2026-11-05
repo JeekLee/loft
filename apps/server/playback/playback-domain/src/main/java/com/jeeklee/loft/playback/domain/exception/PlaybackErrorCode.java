@@ -18,7 +18,9 @@ public enum PlaybackErrorCode implements ErrorCode {
     YOUTUBE_UNAVAILABLE("PLY-011", "YouTube could not be reached", ErrorType.SERVICE_UNAVAILABLE),
     HALL_NEEDS_UPLOAD("PLY-012", "The hall playlist takes admin uploads or YouTube links only", ErrorType.BAD_REQUEST),
     /** An unknown upload or someone else's (ruling R26). */
-    UPLOAD_NOT_FOUND("PLY-013", "Upload not found", ErrorType.NOT_FOUND);
+    UPLOAD_NOT_FOUND("PLY-013", "Upload not found", ErrorType.NOT_FOUND),
+    INVALID_SOUNDCLOUD_URL("PLY-014", "이 링크는 추가할 수 없어요", ErrorType.BAD_REQUEST),
+    SOUNDCLOUD_UNAVAILABLE("PLY-015", "SoundCloud에 연결할 수 없어요. 잠시 후 다시 시도해 주세요", ErrorType.SERVICE_UNAVAILABLE);
 
     private final String code;
     private final String message;

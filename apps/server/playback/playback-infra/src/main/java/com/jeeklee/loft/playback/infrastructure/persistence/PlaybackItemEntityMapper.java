@@ -24,7 +24,8 @@ final class PlaybackItemEntityMapper {
                 item.addedBy().uuid(),
                 item.addedByName(),
                 item.perform(),
-                item.createdAt());
+                item.createdAt(),
+                item.sourceUrl());
     }
 
     static QueueItem toDomain(PlaybackItemJpaEntity row) {
@@ -40,6 +41,7 @@ final class PlaybackItemEntityMapper {
                 MemberId.of(row.addedByUserId()),
                 row.addedByName(),
                 row.perform(),
-                row.createdAt());
+                row.createdAt(),
+                row.sourceUrl());
     }
 }

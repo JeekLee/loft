@@ -84,8 +84,24 @@ final class PlaybackFixture {
                 },
                 com.jeeklee.loft.playback.application.port.PlaybackMetrics.NONE);
         ItemIdGenerator ids = new ItemIdGenerator(clock);
-        queue = new QueueService(engine, studios, audience, uploads, youtube, ids, clock);
-        hall = new HallPlaylistService(engine, uploads, youtube, ids, clock);
+        queue = new QueueService(
+                engine,
+                studios,
+                audience,
+                uploads,
+                youtube,
+                url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
+                        "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
+                ids,
+                clock);
+        hall = new HallPlaylistService(
+                engine,
+                uploads,
+                youtube,
+                url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
+                        "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
+                ids,
+                clock);
     }
 
     long now() {

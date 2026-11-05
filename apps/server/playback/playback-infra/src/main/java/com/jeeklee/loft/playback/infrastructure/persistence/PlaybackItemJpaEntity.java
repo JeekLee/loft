@@ -33,6 +33,9 @@ class PlaybackItemJpaEntity {
     @Column(name = "source_ref", nullable = false, updatable = false, length = 64)
     private String sourceRef;
 
+    @Column(name = "source_url", updatable = false, length = 512)
+    private @Nullable String sourceUrl;
+
     @Column(name = "title", nullable = false, updatable = false, length = 200)
     private String title;
 
@@ -69,7 +72,8 @@ class PlaybackItemJpaEntity {
             UUID addedByUserId,
             String addedByName,
             boolean perform,
-            Instant createdAt) {
+            Instant createdAt,
+            @Nullable String sourceUrl) {
         this.id = id;
         this.channelId = channelId;
         this.position = position;
@@ -82,6 +86,7 @@ class PlaybackItemJpaEntity {
         this.addedByName = addedByName;
         this.perform = perform;
         this.createdAt = createdAt;
+        this.sourceUrl = sourceUrl;
     }
 
     UUID id() {
@@ -106,6 +111,11 @@ class PlaybackItemJpaEntity {
 
     String sourceRef() {
         return sourceRef;
+    }
+
+    @Nullable
+    String sourceUrl() {
+        return sourceUrl;
     }
 
     String title() {

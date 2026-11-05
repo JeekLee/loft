@@ -48,7 +48,15 @@ class HallPlaylistSeederTest {
         boolean crashAfterAdd;
 
         TrackingHall(PlaybackFixture f) {
-            super(f.engine, f.uploads, f.youtube, new ItemIdGenerator(f.clock), f.clock);
+            super(
+                    f.engine,
+                    f.uploads,
+                    f.youtube,
+                    url -> {
+                        throw new UnsupportedOperationException();
+                    },
+                    new ItemIdGenerator(f.clock),
+                    f.clock);
         }
 
         @Override
@@ -95,7 +103,14 @@ class HallPlaylistSeederTest {
             }
             return f.youtube.lookup(video);
         };
-        var hall = new HallPlaylistService(f.engine, f.uploads, metadata, new ItemIdGenerator(f.clock), f.clock);
+        var hall = new HallPlaylistService(
+                f.engine,
+                f.uploads,
+                metadata,
+                url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
+                        "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
+                new ItemIdGenerator(f.clock),
+                f.clock);
         var seeder = new HallPlaylistSeeder(hall, ledger, () -> Optional.of(ADMIN));
 
         seeder.seed(ids);
