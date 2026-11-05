@@ -87,7 +87,7 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
         const decoded = diagnostics.find((e) => e.type === "decoded" && e.timestamp != null && Math.abs(e.timestamp - timestamp) <= 2);
         return { ...frame, submitted: diagnostics.some((e) => e.type === "decode-input" && e.timestamp === timestamp),
           decoded: !!decoded, decodedTimestamp: decoded?.timestamp, timestampDeltaUs: decoded?.timestamp == null ? null : decoded.timestamp - timestamp,
-          placement: diagnostics.filter((e) => e.type === "ring-margin" && e.timestamp === timestamp) };
+          placement: diagnostics.filter((e) => e.type === "ring-margin" && e.timestamp != null && Math.abs(e.timestamp - timestamp) <= 2) };
       }), timeline: diagnostics.filter((e) => (e.ctxTime != null && e.ctxTime >= expectedCtx - 1.2 && e.ctxTime <= expectedCtx + 0.3) ||
         ["voice-state", "lease-acquire", "lease-result", "lease-release", "anchor", "anchor-move"].includes(e.type)) };
     });
