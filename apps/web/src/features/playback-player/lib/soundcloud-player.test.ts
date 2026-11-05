@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PlayerEvent } from "@/entities/playback";
+import { createPlaybackSession, type PlayerEvent } from "@/entities/playback";
 import { createSoundCloudPlayer } from "./soundcloud-player";
 import type { SCNamespace, SCSound } from "./soundcloud-api";
 
@@ -107,14 +107,71 @@ describe("SoundCloud listener player", () => {
     expect(f.events).toContain("interrupted");
     f.player.dispose();
   });
-  it("closes the seek expectation when progress settles before a SEEK echo", async () => {
-    const f = await setup();
-    f.widget.seekTo.mockImplementation(() => {});
-    f.player.seek(13000);
-    f.emit("PLAY_PROGRESS", 13000);
-    f.emit("SEEK", 13000);
-    expect(f.events).toContain("interrupted");
-    f.player.dispose();
+  it.each(["progress-first", "seek-first"])("settles both own acknowledgements with the real session: %s", async (order) => {
+    vi.useFakeTimers();
+    const f = fake();
+    const player = createSoundCloudPlayer({ loadApi: async () => f.api, now: () => Date.now() });
+    const events: PlayerEvent[] = [];
+    player.onEvent(e => events.push(e));
+    f.widget.play.mockImplementation(() => { setTimeout(() => f.emit("PLAY"), 10); });
+    let actual = 20000, measuredAt = Date.now();
+    f.widget.getPosition.mockImplementation(cb => { setTimeout(() => cb(actual + Date.now() - measuredAt), 5); });
+    f.widget.seekTo.mockImplementation(ms => {
+      actual = ms; measuredAt = Date.now();
+      setTimeout(() => {
+        const replies = order === "progress-first" ? ["PLAY_PROGRESS", "SEEK"] : ["SEEK", "PLAY_PROGRESS"];
+        for (const event of replies) f.emit(event, ms);
+        f.emit("PAUSE"); f.emit("PLAY");
+      }, 10);
+    });
+    const audio = { load() {}, play() {}, seek() {}, positionMs: () => null, setVolume() {}, stop() {},
+      onEvent: () => () => {}, dispose() {}, analyser: () => null };
+    const requestPlayback = vi.fn();
+    const session = createPlaybackSession({ now: () => Date.now(), clockOffset: () => 0, requestPlayback,
+      fetchMedia: vi.fn(), soundcloud: player, audio, unlock: { report() {}, clear() {} }, storage: null });
+    session.mountSoundCloud(document.createElement("div"));
+    session.setChannel("hall");
+    session.receive({ channelId: "hall", version: 1n, upcoming: [], listenerDelayMs: 0, nowPlaying: {
+      item: { itemId: "sc", source: "SOUNDCLOUD", sourceRef: "381831614", title: "test", durationMs: 120000,
+        thumbnailUrl: null, addedBy: { userId: "me", name: "me" }, perform: false, lyrics: "NONE", hasCover: false },
+      startedAtServerMs: Date.now() - 20000, delayMs: 0,
+    } });
+    try {
+      await vi.advanceTimersByTimeAsync(0); f.emit("READY");
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(f.widget.seekTo).toHaveBeenCalledTimes(1);
+      expect(f.widget.play).toHaveBeenCalledTimes(1);
+      expect(events).not.toContain("interrupted");
+      expect(session.store.getState().player).toBe("playing");
+      // Unrelated actions still recover immediately, including inside the echo expiry.
+      f.emit("PAUSE");
+      expect(f.widget.seekTo).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(20);
+      f.emit("SEEK", 80000);
+      expect(f.widget.seekTo).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(20);
+      const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+      session.visibilityChanged(false);
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(f.widget.seekTo).toHaveBeenCalledTimes(3);
+      f.emit("PAUSE");
+      expect(f.widget.seekTo).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(20);
+      actual -= 4000;
+      visibility.mockReturnValue("visible"); session.visibilityChanged(true);
+      expect(f.widget.play).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(5);
+      expect(f.widget.seekTo).toHaveBeenCalledTimes(5);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(f.widget.seekTo).toHaveBeenCalledTimes(5);
+      expect(f.widget.play).toHaveBeenCalledTimes(5);
+      expect(events.filter(e => e === "interrupted")).toHaveLength(3);
+      expect(requestPlayback).toHaveBeenCalledTimes(2);
+      session.visibilityChanged(true);
+      await vi.advanceTimersByTimeAsync(20);
+      expect(f.widget.seekTo).toHaveBeenCalledTimes(5);
+      expect(f.widget.play).toHaveBeenCalledTimes(5);
+    } finally { session.dispose(); }
   });
   it("does not consume a seek echo at a different position", async () => {
     const f = await setup();
