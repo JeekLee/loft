@@ -20,6 +20,12 @@ description: Use when writing or reviewing code under apps/web
 - 주요 경로: `src/app/`(진입, providers, styles), `src/entities/world/`(월드 store·seq·스냅샷, `createWorld`/`bindWorldSession`/`useWorld`/`useWorldState`), `src/shared/ui/modal/`(접근 가능한 모달: 나머지 `body` 자식 `inert`, 포커스 가둠·복귀, Esc), `src/shared/ui/tokens/layout.ts`(반응형 셸: 900px 미만은 패널이 서랍), `src/pages/home/`, `src/shared/config/client-env.ts`, `src/shared/ui/tokens/`, `src/shared/lib/i18n/{index.ts,ko.json}`, `src/shared/lib/telemetry/`, `src/shared/api/realtime/`, `test/lint-boundaries.test.ts`, `e2e/`.
 - 프로토콜 타입은 `@loft/protocol`(`packages/protocol`)에서 가져온다. 손으로 복제하지 않는다.
 
+## 지원 브라우저
+
+- 사이트 전체는 Chromium 계열(Chrome, Edge, Whale, Opera 등) 전용이다. Safari·Firefox는 지원하지 않는다(설계 §3·§10.2, ADR-0016).
+- UA를 검사하지 않는다. `shared/lib/browser-support.ts`에서 `RTCRtpSender.prototype.createEncodedStreams`, `RTCRtpReceiver.prototype.createEncodedStreams`, `AudioDecoder`, `AudioWorkletNode`를 검사하고, 하나라도 없으면 app의 라우터·providers보다 먼저 안내만 표시한다. 게이트는 플래그 없이 적용한다.
+- 새 필수 브라우저 API를 사용하면 게이트 검사 목록과 테스트·설계 §10.2를 함께 갱신한다. jsdom/스토리는 주입한 globals로 테스트한다.
+
 ## 구조
 
 - FSD 레이어 `app > pages > widgets > features > entities > shared`. 위 레이어만 아래 레이어를 import 한다. Vite SPA 라서 `pages` 를 그대로 쓴다.

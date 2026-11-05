@@ -4,6 +4,8 @@
 
 - 설계: [docs/superpowers/specs/2026-11-04-loft-design.md](docs/superpowers/specs/2026-11-04-loft-design.md)
 
+지원 브라우저: Chrome, Edge, Whale, Opera 등 Chromium 계열. 필수 API가 없으면 로그인 전에 안내를 표시한다(Safari·Firefox 미지원, [ADR-0016](docs/adr/0016-chromium-only.md)).
+
 ## 로컬 실행
 
 필요: Node 24, Java 21, Docker. pnpm 10 은 `corepack pnpm` 으로 쓴다. `pnpm dev` 는 안에서 `pnpm` 을 다시 부르므로 `corepack enable` 을 권장한다. 처음 한 번 `corepack pnpm install`.
