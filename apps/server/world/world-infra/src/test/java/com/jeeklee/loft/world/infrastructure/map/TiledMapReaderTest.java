@@ -131,7 +131,7 @@ class TiledMapReaderTest {
         assertThat(hall.elevators()).containsExactly(new Area(32, 32, 64, 64));
         assertThat(hall.seats()).extracting(Seat::id).containsExactly("52", "53", "54", "55", "56");
         // seat id = Tiled object id as a decimal string (R25), the point as placed, facing and group from properties
-        assertThat(hall.seat("52")).contains(new Seat("52", new WorldPoint(272, 137), Facing.UP, "bar"));
+        assertThat(hall.seat("52")).contains(new Seat("52", new WorldPoint(272, 141), Facing.UP, "bar"));
         assertThat(hall.seat("61")).isEmpty();
         for (int row = 5; row <= 6; row++) {
             for (int column = 1; column <= 12; column++) {
