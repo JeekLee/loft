@@ -22,13 +22,15 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
   - **작업실 연결(M4 S5)**: 층(2층 이상)과 작업실 목록은 시작 때 `api.realtime.StudioWorldFeed` 가 `StudioDirectory` 로 읽어 `LoadDirectory` 로 넣는다(웹 서버보다 먼저). 이후 studio 이벤트(AFTER_COMMIT)는 `world-infra` 의 `StudioEventRelay` 가 **한 스레드에서 차례로** 처리한다: 바뀐 작업실은 이벤트 내용이 아니라 그 순간 목록을 다시 읽어 `StudioChanged`(없으면 `StudioClosed`)로 넣으므로 마지막에 들어간 것이 늘 최신 커밋 상태다. 다시 읽기가 실패하면(DB 순단) 같은 스레드에서 1·2·4·8·16초 뒤 다시 읽고, 5분마다 목록 전체를 같은 스레드에서 다시 읽어 `StudioFeed.reload` → `LoadDirectory`(멱등)로 맞춘다 — 실패한 잠금이 문을 열어 둔 채 남지 않게(M4 최종 리뷰 M1). 리스너는 트랜잭션 밖 이벤트도 받는다(`fallbackExecution`). 비밀번호가 있는 `EnterStudio` 는 `StudioEntryRequests` 가 작은 bounded 풀(소켓마다 한 번에 하나, 넘치면 `WLD-004`)에서 `StudioPasswords` 로 확인하고 결과(`EntryGrant`)만 액터에 넣는다. 비밀번호는 로그에 남기지 않는다. 실시간 알림 `StudioNotice` 는 그 사용자의 열린 소켓 모두에 직접(seq 0) 간다(`WorldOutbound.toUser`). `loft.features.studios`(M4 최종 수정에서 운영 기본 켬, `deploy.sh` 는 `false` 를 거절한다)가 꺼져 있으면 층은 목록에서 오지만 작업실·알림·`FloorsChanged` 는 클라이언트에 닿지 않고 `EnterStudio`/`LeaveStudio` 는 `COM-400` 이다.
   - **작업실 = 액터 안의 방(M4, ADR-0013)**: 작업실 내부는 따로 액터가 아니라 같은 액터의 방이다. 범위 `Scope{world_id, studio_id}`(floor_id 비움), 맵 `studio`, 방마다 단조 seq(방이 비었다 다시 열려도 이어 센다, `RoomRegistry`). 위치·말풍선·이모지·사람 목록·스냅샷은 층과 같은 기계(`FloorState`)로 방 안에서만 오간다(방 → 복도, 복도 → 방, 방 A → 방 B 모두 안 감). 들어가기는 한 명령 안에서 층에 `PresenceLeft(FLOOR_CHANGED)` → 방에 `PresenceJoined` → 본인에게 직접 `StudioEntered`(방 스냅샷, seq 0), 나가기·회수·반납은 반대로 `StudioExited`(층 스냅샷)이다. 들어가는 사람은 자기 `PresenceJoined` 를 `StudioEntered` 보다 먼저 받을 수 있다: 스냅샷이 덮으므로(`Snapshot.seq` ≥ 그 seq) 클라이언트는 들어가는 중 받은 그 범위의 이벤트를 버린다. 정원 8 은 유예 중인 사람을 센다. 층 문 상태는 `StudioSlotUpdated`(층 seq), 방의 이름·잠금은 `StudioUpdated`(방 seq), 엘리베이터 목록 변화는 `FloorsChanged`(seq 0, ≤1/s). 잠금 확인(BCrypt)은 액터 밖, 결과 `EntryGrant` 의 `lockVersion` 이 지금과 다르면 거절(`STU-002`). 부스는 이동 검증에서 막힘(M6 까지). 검증: `StudioRealtimeIT`, 라이브 `apps/web/e2e/live/studio.spec.ts`(와이어 장벽), `corepack pnpm load:smoke:studios`(범위 밖 프레임 0).
   - 액터가 처리하는 명령은 모두 `WorldMetrics` 포트로 시간을 잰다(`loft.world.command{command=Tick|Move|…}`, p50/p95/p99, `api.realtime.MicrometerWorldMetrics`). 액터는 시계를 읽지 않는다(측정 시간은 레지스트리의 것). `dev` 프로필에서 `/actuator/metrics/loft.world.command?tag=command:Tick`.
-- 큐 변경처럼 DB 에 저장되는 명령은 액터 안에서 저장이 성공한 뒤에 이벤트를 내보낸다.
+  - **재생은 예외(M5, ADR-0015)**: 재생 타임라인(지금 곡·시작 서버 시각·D)과 큐 변경은 액터가 아니라 `playback` BC 의 `PlaybackEngine`(채널마다 잠금 + 메모리 `Timeline`, 변경마다 자기 트랜잭션, 곡 끝 타이머 + 1초 점검)이 소유한다. 액터는 청중만 내준다: world-app `AudienceDirectory`(방 = `studio:<id>`, 1층 방 밖 = `hall`, 유예 포함 멤버·살아 있는 연결·`hallFloor()` 의 불변 사본)를 **그 명령의 응답을 송신 큐에 넣기 전에** 게시하고(입장 직후의 상태 변경을 놓치지 않게), 방·홀이 비거나 차는 것은 `OccupancyFeed` 로 액터가 아닌 `world-occupancy` 스레드에서 알린다. playback 코드·DB 는 액터 스레드에서 부르지 않는다. 엔진의 1초 점검이 점유를 사본과 다시 맞춘다(알림만 믿지 않는다, R37).
+- 큐 변경처럼 DB 에 저장되는 명령은 액터 안에서 저장이 성공한 뒤에 이벤트를 내보낸다. (재생 큐는 위 예외: 엔진이 커밋 뒤 상태를 낸다.)
 - 위치는 초당 10~20회, 변경분만 보낸다. (§10.3)
 
 ## 이벤트와 순번
 
 - 모든 서버→클라이언트 이벤트는 범위(월드 또는 작업실)별 **단조 증가 `seq`** 를 가진다. 클라이언트는 빈 번호나 역전을 발견하면 **스냅샷을 다시 받는다**. 재연결도 이벤트 재생이 아니라 스냅샷 재수화로 처리한다. `[pfplay-web·platform: seq 없음, 순서 역전]`
   - 직접 응답(`Pong`, `Error`, `Snapshot`, `FloorChanged`, `FloorList`, `PositionCorrection`)과 듣는 사람별 직접 메시지 `VoiceAudibleSet`(M3, 40번, 전체 집합 + `version`: 서버는 월드 전체에서 단조 증가하는 번호를 쓰고, 클라이언트는 연결·`JoinWorld`·층 이동마다 마지막 적용 번호를 0 으로 되돌린 뒤 `version ≤ 마지막 적용` 을 버림)은 `seq = 0`, 브로드캐스트 이벤트는 `seq ≥ 1`. **예외: `ChatBubble`·`Emote` 는 층 방송이지만 `seq = 0`**(M3 Ruling R3, `FloorEvent.sequenced() == false`, `FloorBroadcast` 가 seq ≠ 0 이면 거부). **작업실 방 안에서도 같다**(M4 Ruling R12: 방 seq 를 쓰지 않는다): 보낸 사람과 차단 쌍인 사람을 빼고 보내므로(`FloorBroadcast.excluded`, `recipients` 에 이미 빠져 있음) 순번이 있으면 빈 번호가 생긴다. 상태가 아니라 스냅샷과 무관하다. 스냅샷은 본문 `Snapshot.seq` 를 기준점으로 담고, 층 브로드캐스트는 보낸 사람을 포함해 그 층의 입장한 모든 연결로 간다(ADR-0004, `server.proto` 주석). 클라이언트는 `seq = 0` 을 순번 검사에서 제외한다. (`docs/adr/0004-protobuf-websocket-protocol.md`)
+  - **`PlaybackState`(M5, ServerMessage 90)는 seq 0 직접 메시지인 전체 상태 + `version`** 이다(R3): 채널(`studio:<id>`·`hall`), 지금 곡(`startedAtServerMs`, 그 곡의 `delayMs`), 다음 곡들, 설정 D. 범위는 작업실 `Scope{world, studio_id}` / 홀 `Scope{world, floor_id "1"}`. `version` 은 채널마다 엄격히 증가하고 재시작 뒤에도 앞선 값보다 크다(부팅 ms × 1000 + 카운터). 클라이언트는 들고 있는 것보다 **작은** 버전을 버리고, 같은 버전은 상태를 들고 있을 때만 중복으로 조용히 버린다(들고 있지 않으면 적용, R23). 보내는 때: 바뀔 때마다 그 채널 청중의 연결 모두(`api.realtime.PlaybackPushes`, 채널 잠금 아래라 송신 큐에 넣기만), 기준점(`StudioEntered`, 1층 `Snapshot`/`FloorChanged`, 1층으로 나오는 `StudioExited`, 재동기 스냅샷)을 큐에 넣은 **직후** 같은 소켓으로 한 번(`WorldOutbound.Listener.baseline` → `api.realtime.PlaybackRequests`, `playback-push` 스레드에서 `stateOf`), 그리고 클라이언트 `RequestPlayback`(ClientMessage 90)의 답. 답할 수 없으면(기능 꺼짐, 채널 없음·닫힘, 읽기 실패) **빈 상태**(`channel_id ""`, 버전 0)로 답하고 `COM-400` 을 쓰지 않는다(R19: `COM-400` 은 상관 id 가 없어 진행 중인 입장을 끝낸다, KI-030). 웹은 빈 상태 = "여기서는 아무것도 안 나옴". 사본으로 대상을 고르므로 들어가는 경계에서는 같은 상태가 기준점 앞(범위 밖, 버림)에도 올 수 있다: 클라이언트는 현재 채널이 아닌 상태를 `playback_state_out_of_scope` 로 기록하고 버린다. 미디어 URL 은 방송에 넣지 않는다(R9, `GET /api/playback/items/{id}/media`).
 - 상태 전이는 **하나의 이벤트**로 보낸다. 예: 분양 회수는 `StudioRevoked(studioId, prevOwner, reason)` 하나로 보내고, 큐 비우기·잠금 해제·주인 제거를 별도 이벤트로 쪼개지 않는다. 클라이언트가 중간 상태를 보지 않게 한다. `[pfplay-platform: EXIT + 등급 변경 분리 문제]`
 - 아웃박스는 첫 버전에서 쓰지 않는다. 이유: 단일 프로세스 안에서 직접 전달하고, 유실은 `seq` + 스냅샷으로 복구하며, 프로세스가 죽으면 모든 연결이 끊겨 어차피 재수화한다. pfplay 의 유실은 인스턴스 간 Redis pub/sub 과 키 만료에서 왔다. 다중 인스턴스로 가면 다시 검토한다. (`docs/adr/0003-no-outbox-in-v1.md`)
 - **정확성은 주기 점검으로 보장한다**: 액터가 주기적으로 불변식(유예가 지난 끊긴 세션, 끝났는데 진행 중인 재생, 정원 초과, 분양 DB 상태와 메모리 상태의 불일치)을 검사하고 고친다. 판정은 클라이언트 신호가 아니라 실제 살아 있는 WebSocket 세션 기준이다. `[pfplay-platform ADR-008/009, 재생 11시간 정지 사례]`
@@ -56,8 +58,10 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 - 서버는 재생 이벤트에 `playbackId`, `startedAt`, `serverNow` 를 담는다. 클라이언트는 핑 왕복으로 시계 오프셋을 추정한다. `[pfplay-web: 클라이언트 시계 무보정, #403]`
   - 오프셋 추정: 최근 샘플 중 RTT 가 `0..5000`ms 인 것만 쓰고, RTT 최소 샘플로 `serverNow - (clientSentAt + rtt / 2)`. RTT 가 음수이거나 5000ms 초과(탭이 잠들었다 깬 경우 등)인 샘플은 버린다.
   - 시간은 서버는 주입한 `java.time.Clock`, 클라이언트는 주입한 `now: () => number` 로만 다룬다. 테스트에서 고정 시계를 넣을 수 있어야 한다.
-- 재생 위치는 `0..duration` 으로 제한하고, 범위를 벗어나면 정지 후 재동기화한다. 드리프트가 임계값(예: 1초)을 넘으면 seek 하는 **주기 보정 루프**를 둔다.
-- 다시 로드하는 트리거는 영상 ID 가 아니라 **`playbackId`** 다(같은 곡이 연속으로 와도 다시 재생). `[pfplay-web #384]`
+- 재생 위치는 `0..duration` 으로 제한하고, 범위를 벗어나면 정지 후 재동기화한다. 드리프트가 임계값을 넘으면 seek 하는 **주기 보정 루프**를 둔다.
+  - M5 값(R6, R7): 위치 = `songPositionMs(serverNow, startedAt, D)` = `serverNow − startedAt − D`(`shared/lib/playback/position.ts`, 음수 = 아직 시작 전, M6 공연자 경로는 D = 0). 새 곡은 서버 기준 1.5초 뒤 시작(`max(now + 1500, prevEnd + max(0, prevD − nextD))`), D 는 400–1500ms(50 단위, 기본 500), 곡 경계에서만 바뀐다. 드리프트(`shared/lib/playback/drift.ts`): 1초마다 재고 |오차| > **200ms** 면 seek, seek 뒤 3초는 재지 않음, 탭이 다시 보이면 즉시. 곡이 끝났는데 3초 안에 새 상태가 없으면 `RequestPlayback`.
+  - 200ms 아래의 어긋남은 고치지 않는다: 연결 직후 오프셋 샘플이 나쁘면(무거운 로드 중 Pong, RTT/2 오차) 그만큼 늦은 채 남을 수 있다(KI-037). mp3 의 브라우저 간 시작점 차이(≤ 50ms)도 마찬가지(KI-034).
+- 다시 로드하는 트리거는 영상 ID 가 아니라 **`playbackId`** 다(같은 곡이 연속으로 와도 다시 재생). `[pfplay-web #384]` M5 에서는 `(itemId, startedAtServerMs)` 가 그 키다(홀 플레이리스트는 같은 곡을 새 시작 시각으로 다시 튼다).
 
 ## 재연결 (클라이언트)
 
@@ -69,7 +73,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 
 | 무엇 | 경로·명령 |
 |---|---|
-| proto 정의 | `packages/protocol/proto/loft/v1/{common,world,client,server,studio,voice}.proto` |
+| proto 정의 | `packages/protocol/proto/loft/v1/{common,world,client,server,studio,voice,playback}.proto` |
 | buf 설정 | `packages/protocol/buf.yaml`(lint `STANDARD`, breaking `FILE`), `buf.gen.yaml` |
 | TS 코드 생성 | `pnpm --filter @loft/protocol generate` |
 | 프로토콜 테스트 / lint | `pnpm --filter @loft/protocol test`, `pnpm --filter @loft/protocol lint` (`buf lint`) |
@@ -85,6 +89,9 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 | 부하 스모크(가짜 클라이언트 50개, 틱 시간·PositionsBatch 지연) | 루트 `corepack pnpm load:smoke` (`apps/web/e2e/load/world-load.smoke.ts`, 방법·최근 수치 `docs/load-smoke.md`) |
 | 작업실 부하 스모크(작업실 4개 × 8 + 복도 10명, 범위 밖 프레임) | 루트 `corepack pnpm load:smoke:studios` (`apps/web/e2e/load/studio-load.smoke.ts`) |
 | 라이브 e2e 작업실(분양·와이어 장벽·잠금·정원·새 층·반납) | 루트 `corepack pnpm e2e:live` (`apps/web/e2e/live/studio.spec.ts`) |
+| 라이브 e2e 재생(두 브라우저 ≤ 150ms, 늦게 들어옴, 드리프트, 건너뛰기, 다시 들어옴, 회수 / 1층 홀·2층 조용함·소리 켜기) | 루트 `corepack pnpm e2e:live e2e/live/playback.spec.ts e2e/live/playback-hall.spec.ts` (테스트 훅 `window.__loftPlayback`, 개발 빌드만) |
+| 재생 부하 스모크(작업실 4개 × 8 + 홀 10명, 짧은 곡 3분: 곡 넘어감 지각·범위 밖 상태·합의) | 루트 `corepack pnpm load:smoke:playback` (`apps/web/e2e/load/playback-load.smoke.ts`) |
+| 서버 재생 IT | `cd apps/server && ./gradlew :runnable:server:integrationTest --tests '*PlaybackRealtime*'` |
 
 ## 참고 문서
 
@@ -94,6 +101,7 @@ WebSocket + Protobuf 프로토콜, 월드 액터, 이벤트와 순번, 스냅샷
 - `docs/adr/0013-studio-as-room-of-world-actor.md` — 작업실 = 월드 액터의 방, 목록 사본, 잠금 확인
 - `docs/adr/0010-world-actor-and-ticks.md` — 월드 액터, 20Hz 틱, 층 seq·스냅샷, 이동 예산, 유예·정원·속도 제한, 송신 큐, 4409
 - `docs/adr/0014-voice-hearing-set-and-publisher-permissions.md` — 듣기 집합(대칭, 반경, 5Hz), 발행자 쪽 구독 권한, fail closed, M6 제약
+- `docs/adr/0015-playback-timeline-in-playback-bc.md` — 재생 타임라인은 playback BC 의 메모리, 청중 사본·점유 알림, `PlaybackState` 전달 규칙
 - `docs/load-smoke.md` — 부하 스모크 실행법과 수치
 - `docs/CONTEXT_MAP.md` — BC 관계(`world`, `studio`, `playback`, `voice`)
 - `docs/KNOWN_ISSUES.md`

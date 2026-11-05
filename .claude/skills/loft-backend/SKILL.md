@@ -70,6 +70,9 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 - 도메인 이벤트는 애그리거트의 상태 전이 메서드 안에서 등록하고 유스케이스가 꺼내 발행한다. 이벤트는 소비자가 다시 조회할 필요가 없도록 **필요한 상태를 담는다**(이전 값과 새 값). `[pfplay-platform ADR-004, 릴레이 재조회 문제]`
 - 커밋 후 리스너에서 DB 를 쓰면 `REQUIRES_NEW`. `[pfplay-platform KNOWN_ISSUES D-1]`
 - 아웃박스는 쓰지 않는다(이유와 재검토 조건: `docs/adr/0003-no-outbox-in-v1.md`, `loft-realtime`).
+- **재생·업로드(M5)**:
+  - `playback` 의 타임라인은 `PlaybackEngine` 의 채널 잠금 아래에서만 바뀐다(ADR-0015). 잠금 아래에서는 저장(자기 트랜잭션)과 메모리 전이만 하고, 외부 I/O(YouTube 정보, 업로드 조회)는 잠금 밖·앞에서 한다. `PlaybackPublisher` 구현은 큐에 넣고 바로 돌아가며 던지지 않는다(R24). 곡 끝은 `PlaybackScheduler` 포트, 시간은 주입한 `Clock` 만 — 테스트는 가상 시계·가상 스케줄러로 돈다. 큐는 끝난 곡을 끝날 때 지운다(재시작하면 지금 곡이 처음부터, KI-033).
+  - `upload` 는 검사(형식·길이·용량, 사용자 잠금)를 마친 뒤 객체를 먼저 저장하고 행을 커밋한다. 객체 삭제는 커밋 뒤 대기열(`upload_object_removals`)로, 실패하면 다음 정리에서 다시. OCI 호출은 짧은 제한(연결·읽기 타임아웃, ~10초 안 최대 3번, 넘으면 `UPL-008`, R34)을 둔다 — SDK 기본 재시도(~600초)는 Cloudflare 제한을 넘긴다. 읽기 URL(PAR)은 응답의 `GET …/media` 에서만 주고 로그·이벤트·방송에 넣지 않는다(KI-035).
 
 ## 예외와 API
 

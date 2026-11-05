@@ -17,7 +17,7 @@ M7(운영을 집 서버에서 OCI 로 이전)의 OCI 기반 작업. 무엇이 �
 | 동적 그룹 | `loft-prod-app` (`instance.id = '<prod-app-01>'`) | Default 아이덴티티 도메인 | `identity.sh` |
 | VM 백업 정책 | `loft-prod-app-backups` | `prod` | `identity.sh` |
 | VM 업로드 정책 | `loft-prod-app-uploads`(M5 P3, 2026-11-04 22:26Z 생성) | `prod` | `identity.sh` |
-| IMDSv2 만 | `prod-app-01` 인스턴스 옵션 `areLegacyImdsEndpointsDisabled=true`(레거시 `/opc/v1/` 끔). 헤더 없는 v1 은 GET 하나짜리 SSRF 로 인스턴스 주체를 내준다(M7 최종 리뷰 I1, TD-008). 재부팅 없음. pfplay 와 같은 VM 이라 사용자 승인 뒤 `apply.sh --with-imds --yes`(또는 `imds.sh --yes`)로만 적용. **아직 적용하지 않았다** | `prod` | `imds.sh` |
+| IMDSv2 만 | `prod-app-01` 인스턴스 옵션 `areLegacyImdsEndpointsDisabled=true`(레거시 `/opc/v1/` 끔). 헤더 없는 v1 은 GET 하나짜리 SSRF 로 인스턴스 주체를 내준다(M7 최종 리뷰 I1, TD-008). 재부팅 없음. pfplay 와 같은 VM 이라 사용자 승인 뒤 `apply.sh --with-imds --yes`(또는 `imds.sh --yes`)로만 적용. **적용함(2026-11-05 08:55 KST, `imds.sh --yes`; v1 404·v2 200 확인)** | `prod` | `imds.sh` |
 
 정책 문장:
 
