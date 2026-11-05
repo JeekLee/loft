@@ -39,7 +39,7 @@ describe("map format (Tiled .tmj + .tsj)", () => {
     expect(map.props.find((p) => p.name === "pendant-dome")?.kind).toBe("wall");
 
     expect(map.seats.map((seat) => seat.id)).toEqual(["52", "53", "54", "55", "56"]);
-    expect(map.seats[0]).toEqual({ id: "52", x: 272, y: 141, facing: "up", group: "bar" });
+    expect(map.seats[0]).toEqual({ id: "52", x: 272, y: 141, facing: "up", group: "bar", seatOf: 19 });
     expect(map.doors.map((d) => d.target)).toEqual(["elevator", "public-studio:1", "public-studio:2"]);
     expect(map.elevators).toEqual([{ x: 32, y: 32, width: 64, height: 64 }]);
     expect(map.lights[1]).toEqual({ x: 344, y: 34, rgb: 0xffa94d, radius: 96, intensity: 0.7 });
@@ -93,4 +93,22 @@ describe("map format (Tiled .tmj + .tsj)", () => {
     await expect(loadMap("nope", async () => "{")).rejects.toThrow();
     expect(urls).toEqual(["/assets/art/maps/nope.json"]);
   });
+});
+
+
+it("resolves every seat to its explicit prop and both split parts", async () => {
+  for (const id of ["hall-1f", "floor-template", "studio"]) {
+    const map = await loadTestMap(id);
+    for (const seat of map.seats) {
+      const owner = map.props.find((p) => p.id === seat.seatOf)!;
+      expect(owner.kind).toBe("standing");
+      if (id === "studio") {
+        expect(owner.seatPart).toBe("back");
+        expect(owner.partFacing).toBe(seat.facing);
+        const front = map.props.find((p) => p.seatOf === owner.id)!;
+        expect(front.seatPart).toBe("front");
+        expect(front.partFacing).toBe(seat.facing);
+      }
+    }
+  }
 });

@@ -74,3 +74,29 @@ describe("depth (y sort by the feet line)", () => {
     );
   });
 });
+
+describe("explicit seat ownership and split furniture", () => {
+  const seat = { id: "s", x: 16, y: 112, facing: "down" as const, group: null, seatOf: 7 };
+  it("uses the linked chair even when a larger overlapping prop sorts lower", () => {
+    const owner = prop({ id: 7 });
+    const overlapping = prop({ id: 8, bottom: 192, height: 96 });
+    expect(seatedDepth({ tile: 32, props: [overlapping, owner] }, seat)).toBe(propDepth(owner) + 0.5);
+  });
+  it("never guesses ownership from a containing bounding box", () => {
+    expect(seatedDepth({ tile: 32, props: [prop({ bottom: 192 })] }, seat)).toBe(avatarDepth(128) + 0.5);
+  });
+  it.each(["down", "up", "left", "right"] as const)("places the %s sitter between its parts", (facing) => {
+    const back = prop({ id: 7, seatPart: "back", partFacing: facing });
+    const front = prop({ id: 8, seatOf: 7, seatPart: "front", partFacing: facing });
+    const depth = seatedDepth({ tile: 32, props: [front, back] }, { ...seat, facing });
+    expect(depth).toBe(avatarDepth(128) - 0.5);
+    expect(propDepth(facing === "up" ? front : back)).toBeLessThan(depth);
+    expect(propDepth(facing === "up" ? back : front)).toBeGreaterThan(depth);
+    for (const part of [front, back]) {
+      expect(avatarDepth(127)).toBeLessThan(propDepth(part));
+      expect(avatarDepth(128)).toBeGreaterThan(propDepth(part));
+      expect(avatarDepth(129)).toBeGreaterThan(propDepth(part));
+      expect(labelDepth(0)).toBeGreaterThan(propDepth(part));
+    }
+  });
+});

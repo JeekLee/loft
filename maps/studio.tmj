@@ -394,7 +394,7 @@
      "y": 128,
      "width": 32,
      "height": 32,
-     "gid": 3014
+     "gid": 3018
     },
     {
      "id": 10,
@@ -418,7 +418,7 @@
      "y": 224,
      "width": 64,
      "height": 64,
-     "gid": 3003
+     "gid": 3016
     },
     {
      "id": 12,
@@ -491,6 +491,44 @@
      "width": 32,
      "height": 64,
      "gid": 3006
+    },
+    {
+     "id": 51,
+     "name": "leather-sofa-front",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 32,
+     "y": 224,
+     "width": 64,
+     "height": 64,
+     "gid": 3017,
+     "properties": [
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 11
+      }
+     ]
+    },
+    {
+     "id": 52,
+     "name": "desk-chair-front",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 128,
+     "y": 128,
+     "width": 32,
+     "height": 32,
+     "gid": 3019,
+     "properties": [
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 9
+      }
+     ]
     }
    ],
    "opacity": 1,
@@ -822,6 +860,11 @@
        "name": "group",
        "type": "string",
        "value": "desk"
+      },
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 9
       }
      ]
     },
@@ -846,6 +889,11 @@
        "name": "group",
        "type": "string",
        "value": "sofa"
+      },
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 11
       }
      ]
     },
@@ -870,6 +918,11 @@
        "name": "group",
        "type": "string",
        "value": "sofa"
+      },
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 11
       }
      ]
     }
@@ -1126,7 +1179,7 @@
   }
  ],
  "nextlayerid": 11,
- "nextobjectid": 51,
+ "nextobjectid": 53,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.11.2",

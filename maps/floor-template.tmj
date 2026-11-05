@@ -830,6 +830,11 @@
        "name": "group",
        "type": "string",
        "value": "bench"
+      },
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 18
       }
      ]
     },
@@ -854,6 +859,11 @@
        "name": "group",
        "type": "string",
        "value": "bench"
+      },
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 18
       }
      ]
     }

@@ -30,23 +30,20 @@ export function propDepth(prop: MapProp): number {
       return DEPTH.underlay;
     case "wall":
       return DEPTH.wall;
-    case "standing":
-      return DEPTH.sorted + prop.bottom;
+    case "standing": {
+      // The backrest is nearest the viewer for an up-facing sitter. Other
+      // facings put the seat lip / near arm in front. Keep both below
+      // the foot line so a standing avatar at exactly that y stays in front.
+      const nearer = prop.partFacing === "up" ? prop.seatPart === "back" : prop.seatPart === "front";
+      return avatarDepth(prop.bottom) + (prop.seatPart ? (nearer ? -0.25 : -0.75) : 0);
+    }
   }
 }
 
-/**
- * A seated avatar is drawn just above the seat prop under its seat point (M2a: "a seated avatar is drawn just
- * above its seat prop"); with no prop there, just above the seat cell's foot line.
- */
+/** Seat ownership is explicit; overlapping rugs, desks and props never choose the depth. */
 export function seatedDepth(map: Pick<MapModel, "props" | "tile">, seat: MapSeat): number {
-  let under: MapProp | null = null;
-  for (const p of map.props) {
-    if (p.kind !== "standing") continue;
-    if (seat.x < p.x || seat.x >= p.x + p.width || seat.y < p.y || seat.y >= p.bottom) continue;
-    if (!under || p.bottom > under.bottom) under = p;
-  }
-  if (under) return propDepth(under) + 0.5;
+  const owner = map.props.find((p) => p.id === seat.seatOf && p.kind === "standing");
+  if (owner) return avatarDepth(owner.bottom) + (owner.seatPart === "back" ? -0.5 : 0.5);
   return avatarDepth((Math.floor(seat.y / map.tile) + 1) * map.tile) + 0.5;
 }
 

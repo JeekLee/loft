@@ -815,6 +815,11 @@
        "name": "group",
        "type": "string",
        "value": "bar"
+      },
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 19
       }
      ]
     },
@@ -839,6 +844,11 @@
        "name": "group",
        "type": "string",
        "value": "bar"
+      },
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 20
       }
      ]
     },
@@ -863,6 +873,11 @@
        "name": "group",
        "type": "string",
        "value": "bar"
+      },
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 21
       }
      ]
     },
@@ -887,6 +902,11 @@
        "name": "group",
        "type": "string",
        "value": "bar"
+      },
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 22
       }
      ]
     },
@@ -911,6 +931,11 @@
        "name": "group",
        "type": "string",
        "value": "bar"
+      },
+      {
+       "name": "seatOf",
+       "type": "object",
+       "value": 23
       }
      ]
     }

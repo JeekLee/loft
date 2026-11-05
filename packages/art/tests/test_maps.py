@@ -411,6 +411,7 @@ BAD_CASES = {
     "studio_door_bad_slot": (studio_door_bad_slot, "tile-objects"),
     "firstgid_overlap": (firstgid_overlap, "tilesets"),
     "firstgid_no_headroom": (firstgid_no_headroom, "tilesets"),
+    "seat_owner": (lambda d: obj(d, "seat")["properties"].pop(), "seat-owner"),
     "seat_floating": (seat_floating, "seat-surface"),
     "seat_off_furniture": (seat_off_furniture, "seat-surface"),
     "booth_as_point": (booth_as_point, "object-types"),
@@ -793,3 +794,47 @@ def test_studio_floor_contacts_match_collision_bottoms():
         p = next(o for o in m.objects if o.id == prop_id)
         collision = next(o for o in m.of_type("collision") if o.raw.get("name") == collision_name)
         assert p.y == collision.y + collision.height == 96
+
+
+@pytest.mark.parametrize("owner", [None, 9999, 5, True, "9"])
+def test_seat_owner_rejects_missing_dangling_nonseat_and_bad_types(tmp_path, owner):
+    d = real("studio")
+    s = obj(d, "seat")
+    s["properties"] = [p for p in s["properties"] if p["name"] != "seatOf"]
+    if owner is not None:
+        s["properties"].append({"name": "seatOf", "type": "object", "value": owner})
+    assert "seat-owner" in rules_failing(write_map(tmp_path, d, "studio"))
+
+
+def test_seat_owner_cannot_point_at_another_seat_prop(tmp_path):
+    d = real("studio")
+    s = obj(d, "seat")
+    s["properties"] = [p for p in s["properties"] if p["name"] != "seatOf"]
+    s["properties"].append({"name": "seatOf", "type": "object", "value": 11})
+    assert "seat-owner" in rules_failing(write_map(tmp_path, d, "studio"))
+
+
+@pytest.mark.parametrize("fault", ["missing", "duplicate", "misaligned", "orphan", "wrong-facing"])
+def test_split_front_requires_one_aligned_owner(tmp_path, fault):
+    d = real("studio")
+    props = layer(d, "props")["objects"]
+    front = next(p for p in props if p["name"] == "leather-sofa-front")
+    if fault == "missing":
+        props.remove(front)
+    elif fault == "duplicate":
+        props.append({**front, "id": 999})
+    elif fault == "misaligned":
+        front["x"] += 1
+    elif fault == "orphan":
+        prop(front, "seatOf")["value"] = 999
+    else:
+        # A chair-front tile is not the sofa's matching part.
+        front["gid"] = next(p["gid"] for p in props if p["name"] == "desk-chair-front")
+    assert "seat-owner" in rules_failing(write_map(tmp_path, d, "studio"))
+
+
+def test_seat_owner_reference_must_be_unambiguous(tmp_path):
+    d = real("studio")
+    props = layer(d, "props")["objects"]
+    props.append(copy.deepcopy(next(p for p in props if p["id"] == 9)))
+    assert "seat-owner" in rules_failing(write_map(tmp_path, d, "studio"))

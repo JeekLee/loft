@@ -28,6 +28,10 @@ TILES = (
     replace(decor.POTTED_PLANT, image_set="lpbar"),
     seating.DESK_CHAIR,
     lamps.MOOD_LAMP,
+    seating.LEATHER_SOFA_BACK,
+    seating.LEATHER_SOFA_FRONT,
+    seating.DESK_CHAIR_BACK,
+    seating.DESK_CHAIR_FRONT,
 )
 
 
