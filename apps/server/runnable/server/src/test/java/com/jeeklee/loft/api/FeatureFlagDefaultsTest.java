@@ -36,11 +36,11 @@ class FeatureFlagDefaultsTest {
 
     @ParameterizedTest
     @CsvSource({
-        "application.yml, ${LOFT_FEATURES_PLAYBACK:false}",
+        "application.yml, ${LOFT_FEATURES_PLAYBACK:true}",
         "application-dev.yml, true",
         "application-e2e.yml, true"
     })
-    void playbackStaysOffInProductionAndIsOnInDevAndE2e(String file, String expected) throws IOException {
+    void playbackIsOnInProductionWithAnEscapeHatchAndOnInDevAndE2e(String file, String expected) throws IOException {
         assertThat(property(file, "loft.features.playback")).isEqualTo(expected);
     }
 

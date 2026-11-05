@@ -62,11 +62,11 @@ check() { # check NAME EXPECTED_STATUS EXPECTED_OUTPUT_REGEX -- command...
 check "the fake reproduces N1 for the old argv" 64 "unclosed action" -- \
   ssh "${ssh_opts[@]}" fake-vm docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$FAKE_CONTAINER"
 
-export FAKE_ENV_JSON='["PATH=/usr/bin","LOFT_FEATURES_STUDIOS=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PLAYBACK=false","LOFT_STORAGE_KIND=oci","LOFT_DB_PASSWORD=x y"]'
+export FAKE_ENV_JSON='["PATH=/usr/bin","LOFT_FEATURES_STUDIOS=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PLAYBACK=true","LOFT_STORAGE_KIND=oci","LOFT_DB_PASSWORD=x y"]'
 check "reads the env through ssh as KEY=VALUE lines" 0 "^LOFT_FEATURES_STUDIOS=true$" -- read_server_env fake-vm "$FAKE_CONTAINER"
 check "values with spaces survive" 0 "^LOFT_DB_PASSWORD=x y$" -- read_server_env fake-vm "$FAKE_CONTAINER"
-check "both on: prints both flags, status 0" 0 "server LOFT_FEATURES_VOICE=true" -- server_flags_report fake-vm "$FAKE_CONTAINER"
-check "prints the playback flag (M5)" 0 "server LOFT_FEATURES_PLAYBACK=false" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+check "all on: prints shipped flags, status 0" 0 "server LOFT_FEATURES_VOICE=true" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+check "prints the playback flag (M5)" 0 "server LOFT_FEATURES_PLAYBACK=true" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 check "prints the storage kind (M5)" 0 "server LOFT_STORAGE_KIND=oci" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 
 export FAKE_ENV_JSON='["LOFT_FEATURES_VOICE=TRUE"]'
@@ -85,6 +85,15 @@ check "voice false: status 2 (the deploy fails)" 2 "voice off" -- server_flags_r
 export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIOS=true"]'
 check "voice unset on the server = the application.yml default (off): status 2" 2 "voice off" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 
+for value in false yes; do
+  export FAKE_ENV_JSON="[\"LOFT_FEATURES_STUDIOS=true\",\"LOFT_FEATURES_VOICE=true\",\"LOFT_FEATURES_PLAYBACK=$value\"]"
+  check "playback $value refuses deploy" 2 "playback off" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+done
+export FAKE_ENV_JSON='["LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PLAYBACK=TRUE"]'
+check "playback TRUE is on" 0 "server LOFT_FEATURES_PLAYBACK=TRUE" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+export FAKE_ENV_JSON='["LOFT_FEATURES_VOICE=true"]'
+check "playback unset uses the shipped application default" 0 "server LOFT_FEATURES_PLAYBACK=unset" -- server_flags_report fake-vm "$FAKE_CONTAINER"
+
 check "an unreadable env is only a warning (status 1)" 1 "WARNING: could not read" -- server_flags_report fake-vm ffff0000
 check "no container id is only a warning (status 1)" 1 "WARNING: could not read" -- server_flags_report fake-vm ""
 
@@ -92,7 +101,7 @@ check "flag_state quoted TRUE" 0 "^on$" -- flag_state '"TRUE"'
 check "flag_state 'false'" 0 "^off$" -- flag_state "'false'"
 check "flag_state empty = unset" 0 "^unset$" -- flag_state ""
 check "flag_state yes" 0 "^invalid$" -- flag_state yes
-# The env file (.env.prod) side: unset means the compose default, which is true for both flags.
+# The env file (.env.prod) side: unset means the compose default, which is true for all shipped flags.
 check "env_flag_state unset" 0 "^on$" -- env_flag_state ""
 check "env_flag_state false" 0 "^off$" -- env_flag_state FALSE
 

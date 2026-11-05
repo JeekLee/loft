@@ -236,14 +236,15 @@
 - 이유: 대안(mp3agic 2017, Tika 는 무겁다)이 더 낫지 않다. 사용처가 `FileMp3Probe.readTag` 한 곳뿐이라 바꾸기 쉽다.
 - 갚는 시점: jaudiotagger 에 보안 문제가 알려지거나, 유지되는 대체 라이브러리가 나오거나, 태그 읽기 범위를 넓힐 때. `readTag` 뒤에서 바꾼다.
 
-### TD-024: 객체 저장소와 DB 를 맞추는 정리 작업이 없다 (M5)
+### TD-024: 객체·DB 및 커밋 뒤 정리 실패를 맞추는 복구가 일부 없다 (M5)
 
-- 상태: Open
+- 상태: Open (업로드 재생 참조 복구는 2026-11-05 최종 수정에서 해결, 아래)
 - 영역: backend
-- 위치: `apps/server/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/service/UploadService.java`(`upload`, `replaceCover`), `apps/server/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/cleanup/ObjectRemovalSweeper.java`
-- 내용: 업로드는 객체를 먼저 저장하고 행을 나중에 커밋한다. 그 사이에 프로세스가 죽으면 어떤 행도 대기열도 모르는 객체가 버킷에 남는다(M5 P2 리뷰 M7). 버킷은 비공개이고 용량은 DB 행으로 세므로 사용자에게는 보이지 않고, 저장 비용만 든다.
-- 이유: 드물고 해가 없다. 정리하려면 버킷 목록(OCI ListObjects)과 DB 를 비교하는 작업이 필요한데 그 어댑터는 M5 P3 에서 생긴다.
-- 갚는 시점: M5 P3(OCI 어댑터) 이후 또는 M5 P10. 하루 한 번 `uploads/`·`covers/` 접두어 객체 중 하루보다 오래됐고 어떤 행도 가리키지 않는 것을 지운다(`Upload.uploadOf` 로 키 → 업로드를 찾는다).
+- 위치: `apps/server/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/service/UploadService.java`(`upload`, `replaceCover`), `apps/server/upload/upload-infra/src/main/java/com/jeeklee/loft/upload/infrastructure/cleanup/ObjectRemovalSweeper.java`, `apps/server/playback/playback-infra/src/main/java/com/jeeklee/loft/playback/infrastructure/{upload/UploadQueueCleanup,studio/StudioQueueCleanup}.java`
+- 내용: (1) PUT 뒤 DB 커밋 전에 프로세스가 죽으면 어떤 행도 대기열도 모르는 비공개 객체가 남는다(P2 M7, 저장 비용). (2) P6 리뷰 M4 에서 미룬 커밋 뒤 정리 실패도 이 항목에 포함한다: 회수·반납 이벤트의 채널 삭제가 DB 장애로 실패하면 이전 작업실의 채널·항목 행이 남는다. 새 분양은 새 작업실 id 를 쓰므로 재사용되지는 않지만 단순 저장 비용만의 문제라고 보지는 않는다. 현재 리스너는 로그만 남기며 재시도·작업실 존재 대조가 없다.
+- 해결한 부분: 업로드 삭제 뒤 큐/홀 정리 실패·이벤트 누락으로 남던 죽은 참조는 R40 복구 점검으로 해결했다. 점검이 메모리 슬롯뿐 아니라 DB 의 모든 업로드 참조를 조회하고, 업로드가 실제로 없으면 업로드 → 채널 잠금 순서로 제거한다. 조회 오류는 삭제로 간주하지 않고 다음 점검에서 재시도한다. `UploadDeletionRaceTest` 는 누락 이벤트/재시작 뒤 미접근 홀, 실패한 정리 뒤 회복을 검증한다. 성공 이벤트와 추가가 경합하던 I2 는 별도 원자성 문제였으며 같은 수정에서 잠금으로 막았다.
+- 이유: 단일 인스턴스 M5 에서는 낮은 빈도의 저장소 고아·옛 작업실 행 복구를 이월한다(P6 M4 수용). 업로드 재생 참조 복구는 더 이상 이월하지 않는다.
+- 갚는 시점: M6 전 또는 `Clearing the queue of studio … failed` 로그/저장소 고아 누적이 보이면. 하루 이상 된 `uploads/`·`covers/` 객체와 DB 를 대조하고, 없어진 작업실의 채널 행을 재시도 가능한 작업/존재 대조로 정리한다. P3/P10 은 이미 끝났으므로 과거 단계로 상환 시점을 두지 않는다.
 
 ### TD-025: OCI 읽기 PAR 캐시가 프로세스마다이고 첫 목록에서 PAR 을 하나씩 만든다 (M5)
 
@@ -263,3 +264,35 @@
 - 이유: 단일 인스턴스·수십 명 규모에서 스모크 수치가 목표(p99 < 50ms)보다 한참 아래이고, M5 범위가 이미 넓다.
 - 갚는 시점: 운영에서 곡이 늦게 넘어간다는 말이 나오거나 M6(perform, 타이밍이 더 빡빡함) 전에. Micrometer 타이머 `loft.playback.advance.lateness`(예정 시각 → 처리 시각), 카운터 `loft.playback.sweep.fixed{kind}`, 게이지 `loft.playback.push.queue`. 액터가 아니므로 엔진에 `Clock` 과 같이 지표 포트를 주입한다.
 
+
+### TD-027: 복구 점검이 느린 채널 하나를 기다리면 전체가 늦어진다 (M5 최종 리뷰 M4)
+
+- 상태: Open
+- 영역: backend
+- 위치: `PlaybackEngine.sweep`, `ExecutorPlaybackScheduler.every`
+- 내용: 점검은 채널 잠금·DB 작업과 업로드 참조 복구를 순서대로 수행하고 중복 실행을 막는다. 느린 조회/채널 하나가 뒤 채널의 복구를 지연시킨다. 정상 곡 끝 타이머는 독립 실행된다.
+- 갚는 시점: M6 의 더 엄격한 타이밍 전에. 제한된 병렬 복구와 슬롯별 진행 중 가드를 도입하고 점검 지연을 측정한다(TD-026).
+
+### TD-028: 음성 출력이 공유 마스터 게인을 거치지 않는다 (M5 최종 리뷰 M5)
+
+- 상태: Open
+- 영역: frontend
+- 위치: `apps/web/src/entities/voice/lib/web-audio-output.ts`
+- 내용: 받은 음성의 게인은 `ctx.destination` 에 직접 연결하고 mp3 는 `sharedAudio.master()` 로 간다. 공유 컨텍스트(R41)만으로 그래프 목적지가 같아지지는 않는다. 현재 마스터는 unity 이고 사용자용 마스터 조절이 없어 M5 청취 회귀는 아니다.
+- 갚는 시점: M6 또는 마스터 조절을 추가하기 전. 출력 목적지를 주입해 음성도 마스터로 연결하고 실제 그래프 목적지를 검증한다.
+
+### TD-029: 오프셋 미세 보정이 seek 직후 버퍼링을 다시 잴 수 있다 (M5 최종 리뷰 M7)
+
+- 상태: Open
+- 영역: frontend
+- 위치: `apps/web/src/shared/lib/playback/drift.ts`(`realign`), KI-037
+- 내용: R38 의 즉시 보정은 3초 휴지를 건너뛴다. 버스트 Pong 이 로드/seek 직후 오면 버퍼링을 오차로 보고 다시 seek 할 수 있다. 조기 시계 보정과 ≤150ms 라이브 기준은 유지해야 한다.
+- 갚는 시점: M6 전 또는 반복 seek 관측 시. 오프셋 이동과 버퍼링을 구분하거나 준비 완료 때 대기 중인 미세 점검을 합쳐 실행한다.
+
+### TD-030: 재생 부하 측정 중 청중 이동을 검증하지 않는다 (M5 최종 리뷰 M9)
+
+- 상태: Open
+- 영역: test
+- 위치: `apps/web/e2e/load/playback-load.smoke.ts`, `docs/load-smoke.md`
+- 내용: 초기 입장 때 기준점 전 상태는 별도 집계하고, 범위 밖 0 및 지각 p99 측정은 정지한 봇으로 수행한다. 따라서 반복 입장·퇴장·엘리베이터 이동 중 채널 범위의 정확성은 그 수치로 입증되지 않는다.
+- 갚는 시점: M6 전 부하 하네스 확장. 정지 지각 측정을 유지하고 이동 단계를 추가해 각 기준점 전 허용 경계와 이후 올바른 채널 상태/범위 밖 0 을 구분해 검증한다.

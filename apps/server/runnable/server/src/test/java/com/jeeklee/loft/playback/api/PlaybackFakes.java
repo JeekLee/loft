@@ -189,6 +189,16 @@ class PlaybackFakes {
         }
 
         @Override
+        public List<UploadId> referencedUploads() {
+            return channels.values().stream()
+                    .flatMap(c -> c.items().stream())
+                    .filter(i -> i.source() == com.jeeklee.loft.playback.domain.model.ItemSource.UPLOAD)
+                    .map(i -> new UploadId(i.sourceRef()))
+                    .distinct()
+                    .toList();
+        }
+
+        @Override
         public Optional<QueueItem> findItem(ItemId item) {
             return channels.values().stream()
                     .flatMap(c -> c.items().stream())

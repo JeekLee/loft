@@ -49,6 +49,14 @@ class HealthIT {
     }
 
     @Test
+    void storageGroupIsPublicStatusOnlyAndLocalIsUp() {
+        ResponseEntity<Map<String, Object>> response =
+                rest.exchange("/actuator/health/storage", HttpMethod.GET, null, new ParameterizedTypeReference<>() {});
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).containsExactlyEntriesOf(Map.of("status", "UP"));
+    }
+
+    @Test
     void flywayApplied() throws Exception {
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(

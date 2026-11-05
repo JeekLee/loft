@@ -124,8 +124,10 @@ public class QueueService {
     public ItemView addUpload(Actor actor, ChannelId channel, UploadId uploadId, boolean perform) {
         studio(channel);
         PlaybackPermissions.checkAdd(audience.isInside(actor.id(), channel));
-        QueueItem item = uploadItem(actor, channel, uploadId, perform, ids, clock, uploads);
-        return add(channel, item);
+        return engine.uploadLocked(uploadId, () -> {
+            QueueItem item = uploadItem(actor, channel, uploadId, perform, ids, clock, uploads);
+            return add(channel, item);
+        });
     }
 
     /** Removes an item; removing the playing item moves on (a skip). */
@@ -180,16 +182,7 @@ public class QueueService {
 
     /** An upload was deleted: its items leave every channel (the hall too); where it plays, the next item starts. */
     public void removeUpload(UploadId uploadId) {
-        for (ChannelId channel : engine.channelsWithUpload(uploadId)) {
-            engine.change(channel, (stored, timeline, now) -> {
-                PlaybackChannel next = stored.removeUpload(uploadId);
-                ItemId playing = timeline.playingId();
-                if (playing == null || stored.itemsOfUpload(uploadId).stream().noneMatch(i -> i.id().equals(playing))) {
-                    return Change.of(next, timeline.unchanged());
-                }
-                return Change.of(next, timeline.onItemRemoved(playing, now, next.items(), next.delay()));
-            });
-        }
+        engine.removeUpload(uploadId);
     }
 
     private ItemView add(ChannelId channel, QueueItem item) {

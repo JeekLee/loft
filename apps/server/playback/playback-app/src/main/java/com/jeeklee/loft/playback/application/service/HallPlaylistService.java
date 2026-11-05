@@ -57,12 +57,14 @@ public class HallPlaylistService {
 
     public ItemView add(Actor admin, UploadId uploadId) {
         requireAdmin(admin);
-        QueueItem item = QueueService.uploadItem(admin, ChannelId.HALL, uploadId, false, ids, clock, uploads);
-        QueueItem stored = engine.change(ChannelId.HALL, (current, timeline, now) -> {
-            PlaybackChannel next = current.add(item, timeline.playingId());
-            return new Change<>(next, timeline.onItemAdded(now, next.items(), next.delay()), next.item(item.id()));
+        return engine.uploadLocked(uploadId, () -> {
+            QueueItem item = QueueService.uploadItem(admin, ChannelId.HALL, uploadId, false, ids, clock, uploads);
+            QueueItem stored = engine.change(ChannelId.HALL, (current, timeline, now) -> {
+                PlaybackChannel next = current.add(item, timeline.playingId());
+                return new Change<>(next, timeline.onItemAdded(now, next.items(), next.delay()), next.item(item.id()));
+            });
+            return engine.itemView(Objects.requireNonNull(stored));
         });
-        return engine.itemView(Objects.requireNonNull(stored));
     }
 
     /** Removes an item; removing the playing one plays the item after it. */

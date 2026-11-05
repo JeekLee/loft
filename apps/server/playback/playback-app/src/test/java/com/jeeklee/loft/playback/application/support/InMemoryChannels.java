@@ -18,6 +18,7 @@ public final class InMemoryChannels implements PlaybackChannelRepository {
     private final Map<ChannelId, PlaybackChannel> channels = new ConcurrentHashMap<>();
     private final AtomicInteger locks = new AtomicInteger();
     private volatile boolean failing;
+    public Runnable afterUploadQuery = () -> {};
 
     /** From now on every {@link #lock} throws (a database outage) until set back. */
     public void failLocks(boolean fail) {
@@ -55,10 +56,22 @@ public final class InMemoryChannels implements PlaybackChannelRepository {
 
     @Override
     public List<ChannelId> channelsWithUpload(UploadId uploadId) {
-        return channels.values().stream()
+        List<ChannelId> result = channels.values().stream()
                 .filter(c -> !c.itemsOfUpload(uploadId).isEmpty())
                 .map(PlaybackChannel::id)
                 .sorted(java.util.Comparator.comparing(ChannelId::value))
+                .toList();
+        afterUploadQuery.run();
+        return result;
+    }
+
+    @Override
+    public List<UploadId> referencedUploads() {
+        return channels.values().stream()
+                .flatMap(c -> c.items().stream())
+                .filter(i -> i.source() == com.jeeklee.loft.playback.domain.model.ItemSource.UPLOAD)
+                .map(i -> new UploadId(i.sourceRef()))
+                .distinct()
                 .toList();
     }
 

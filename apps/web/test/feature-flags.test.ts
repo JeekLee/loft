@@ -70,8 +70,8 @@ describe("feature flags per mode", () => {
     expect(compose).toMatch(/^\s+LOFT_FEATURES_VOICE: \$\{LOFT_FEATURES_VOICE:-true\}$/mu);
   });
 
-  it("deploy.sh refuses an .env.prod that turns studios or voice off (the web image has them on)", () => {
-    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE; do$/mu);
+  it("deploy.sh refuses an .env.prod that turns studios, voice or playback off (the web image has them on)", () => {
+    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK; do$/mu);
   });
 
   it("no .env file sets a production flag (the image build never sees them)", () => {

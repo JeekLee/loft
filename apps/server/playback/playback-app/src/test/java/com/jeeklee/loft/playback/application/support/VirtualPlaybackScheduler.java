@@ -21,6 +21,7 @@ public final class VirtualPlaybackScheduler implements PlaybackScheduler {
     private long sequence;
     private long earlyMs;
     private boolean losing;
+    public boolean rejecting;
 
     public VirtualPlaybackScheduler(MutableClock clock) {
         this.clock = clock;
@@ -38,6 +39,9 @@ public final class VirtualPlaybackScheduler implements PlaybackScheduler {
 
     @Override
     public synchronized Scheduled schedule(Instant at, Runnable task) {
+        if (rejecting) {
+            throw new java.util.concurrent.RejectedExecutionException("shutting down");
+        }
         if (losing) {
             return () -> {};
         }

@@ -8,6 +8,8 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.actuate.health.Health;
+import org.springframework.boot.actuate.health.HealthIndicator;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -77,6 +79,26 @@ class StorageConfig {
                 client::started,
                 properties.oci().parCleanupFirstDelay(),
                 properties.oci().parCleanupInterval());
+    }
+
+    @Bean(name = "storageHealthIndicator")
+    @ConditionalOnProperty(name = KIND, havingValue = "local", matchIfMissing = true)
+    HealthIndicator localStorageHealth() {
+        return () -> Health.up().build();
+    }
+
+    @Bean(name = "storageHealthIndicator")
+    @ConditionalOnProperty(name = KIND, havingValue = "oci")
+    HealthIndicator ociStorageHealth(SdkOciStorageClient client) {
+        return () -> {
+            try {
+                client.checkBucket();
+                return Health.up().build();
+            } catch (RuntimeException e) {
+                // Public health is status only, even for authenticated users: no bucket, principal or exception.
+                return Health.down().build();
+            }
+        };
     }
 
     private static StorageProperties.Oci requireOci(StorageProperties.Oci oci) {

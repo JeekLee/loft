@@ -10,6 +10,7 @@ import com.oracle.bmc.objectstorage.model.PreauthenticatedRequestSummary;
 import com.oracle.bmc.objectstorage.requests.CreatePreauthenticatedRequestRequest;
 import com.oracle.bmc.objectstorage.requests.DeleteObjectRequest;
 import com.oracle.bmc.objectstorage.requests.DeletePreauthenticatedRequestRequest;
+import com.oracle.bmc.objectstorage.requests.HeadBucketRequest;
 import com.oracle.bmc.objectstorage.requests.ListPreauthenticatedRequestsRequest;
 import com.oracle.bmc.objectstorage.requests.PutObjectRequest;
 import com.oracle.bmc.objectstorage.responses.ListPreauthenticatedRequestsResponse;
@@ -69,10 +70,17 @@ class SdkOciStorageClient implements OciStorageClient, DisposableBean {
 
     /** The production factory for {@code region}: instance principal, {@link OciClientSettings} budgets. */
     static ClientFactory instancePrincipal(String region) {
+        return instancePrincipal(region, null);
+    }
+
+    static ClientFactory instancePrincipal(String region, @Nullable String metadataBaseUrl) {
         Region r = Region.fromRegionId(region);
         return () -> {
-            InstancePrincipalsAuthenticationDetailsProvider auth =
-                    InstancePrincipalsAuthenticationDetailsProvider.builder().build();
+            var builder = new BoundedInstancePrincipalBuilder();
+            if (metadataBaseUrl != null) {
+                builder.metadataBaseUrl(metadataBaseUrl);
+            }
+            InstancePrincipalsAuthenticationDetailsProvider auth = builder.build();
             ObjectStorageClient api = ObjectStorageClient.builder()
                     .region(r)
                     .configuration(OciClientSettings.apiCalls())
@@ -116,6 +124,16 @@ class SdkOciStorageClient implements OciStorageClient, DisposableBean {
         lastFailureAt = null;
         clients = c;
         return c;
+    }
+
+    /** Bucket HEAD checks the actual instance principal and bucket permission without listing/reading objects. */
+    void checkBucket() {
+        clients()
+                .api()
+                .headBucket(HeadBucketRequest.builder()
+                        .namespaceName(namespace)
+                        .bucketName(bucket)
+                        .build());
     }
 
     @Override
