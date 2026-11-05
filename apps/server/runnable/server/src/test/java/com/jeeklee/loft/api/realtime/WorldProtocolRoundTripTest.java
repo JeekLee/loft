@@ -28,6 +28,7 @@ import com.jeeklee.loft.protocol.v1.Scope;
 import com.jeeklee.loft.protocol.v1.SendChat;
 import com.jeeklee.loft.protocol.v1.SendEmote;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.protocol.v1.SetAway;
 import com.jeeklee.loft.protocol.v1.Sit;
 import com.jeeklee.loft.protocol.v1.SitState;
 import com.jeeklee.loft.protocol.v1.Snapshot;
@@ -81,6 +82,9 @@ class WorldProtocolRoundTripTest {
                         .setSit(Sit.newBuilder().setSeatId("stool-3"))
                         .build(),
                 ClientMessage.newBuilder().setStand(Stand.getDefaultInstance()).build(),
+                ClientMessage.newBuilder()
+                        .setSetAway(SetAway.newBuilder().setAway(true))
+                        .build(),
                 ClientMessage.newBuilder()
                         .setRequestSnapshot(RequestSnapshot.getDefaultInstance())
                         .build(),

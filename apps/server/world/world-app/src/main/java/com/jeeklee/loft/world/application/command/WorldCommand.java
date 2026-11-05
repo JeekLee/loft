@@ -44,6 +44,8 @@ public sealed interface WorldCommand {
     }
 
     /** The connection closed: the presence stays for the grace period. Ignored for a replaced connection. */
+    record SetAway(ParticipantId userId, ConnectionId connection, boolean away) implements WorldCommand {}
+
     record Disconnect(ParticipantId userId, ConnectionId connection) implements WorldCommand {}
 
     /** Remove the presence now (signed out, account deleted): PresenceLeft(REMOVED). */

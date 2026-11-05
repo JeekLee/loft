@@ -85,7 +85,12 @@ class WorldActorAudienceTest extends WorldActorTestBase {
     void the_grace_keeps_someone_in_the_audience_without_a_connection_and_a_reconnect_brings_the_new_one() {
         join(1, "a");
         enter(1, "a");
+        actor.tell(new WorldCommand.SetAway(user(1), conn("a"), true));
+        assertThat(actor.audience().members(PUBLIC_2)).containsExactly(user(1));
+        assertThat(actor.audience().connections(PUBLIC_2)).containsExactly(conn("a"));
+        assertThat(presenceOf(freshSnapshot(1, "a"), 1).away()).isTrue();
         actor.tell(new WorldCommand.Disconnect(user(1), conn("a")));
+        advance(Duration.ofMinutes(9));
 
         assertThat(actor.audience().members(PUBLIC_2)).containsExactly(user(1));
         assertThat(actor.audience().connections(PUBLIC_2)).isEmpty();

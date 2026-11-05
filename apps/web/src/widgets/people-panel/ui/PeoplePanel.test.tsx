@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Facing } from "@loft/protocol";
+import { Facing, create, ServerMessageSchema } from "@loft/protocol";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Profiler } from "react";
@@ -51,6 +51,22 @@ const person = (name: string) =>
   screen.getByRole("button", { name: new RegExp(`^${name}(#\\d{4})?(${t("world.people.self")})?$`) });
 
 describe("PeoplePanel", () => {
+  it("marks away people with readable text and restores the normal name on return", () => {
+    const { world } = setup();
+    const update = (away: boolean, seq: bigint) => create(ServerMessageSchema, {
+      seq, scope: { worldId: "loft", floorId: "1" },
+      body: { case: "presenceUpdated", value: { userId: "u2", displayName: "솔", tag: "1111", away } },
+    });
+    act(() => world.receive(update(true, 2n)));
+    const row = screen.getByRole("button", { name: /솔.*자리 비움/ });
+    expect(within(row).getByText(t("world.people.away"))).toBeTruthy();
+    expect(row.querySelector("[data-person-name]")?.className).toContain("text-text-muted");
+    expect(world.store.getState().people.u2?.away).toBe(true);
+    act(() => world.receive(update(false, 3n)));
+    expect(screen.queryByText(t("world.people.away"))).toBeNull();
+    expect(person("솔")).toBeTruthy();
+  });
+
   it("has only the 사람 tab outside a studio, with the floor's head count", () => {
     setup();
     const tabs = screen.getAllByRole("tab");

@@ -88,7 +88,7 @@ public record WorldSettings(
                 new FloorId("1"),
                 50,
                 Duration.ofMillis(50),
-                Duration.ofSeconds(10),
+                Duration.ofMinutes(10),
                 Duration.ofSeconds(1),
                 MovementRules.defaults(),
                 2,

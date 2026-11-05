@@ -16,6 +16,7 @@ import com.jeeklee.loft.protocol.v1.PresenceLeftReason;
 import com.jeeklee.loft.protocol.v1.SendChat;
 import com.jeeklee.loft.protocol.v1.SendEmote;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.protocol.v1.SetAway;
 import com.jeeklee.loft.protocol.v1.Sit;
 import com.jeeklee.loft.protocol.v1.UseElevator;
 import com.jeeklee.loft.support.IntegrationTest;
@@ -105,6 +106,29 @@ class WorldRealtimeIT {
                 });
         probe.session.close();
         world.tell(new WorldCommand.Leave(new ParticipantId(probeId))); // no grace left behind for the next test
+    }
+
+    @Test
+    void setAwayRoundTripsAsSequencedPresenceUpdates() throws Exception {
+        Client a = joined("away-a@example.com", "에이");
+        Client b = joined("away-b@example.com", "비이");
+        long baseline = a.next(ServerMessage::hasPresenceJoined).getSeq();
+        b.send(ClientMessage.newBuilder()
+                .setSetAway(SetAway.newBuilder().setAway(true))
+                .build());
+        ServerMessage away = a.next(ServerMessage::hasPresenceUpdated);
+        assertThat(away.getPresenceUpdated().getAway()).isTrue();
+        assertThat(away.getScope().getFloorId()).isEqualTo("1");
+        assertThat(away.getSeq()).isEqualTo(baseline + 1);
+        b.send(ClientMessage.newBuilder()
+                .setSetAway(SetAway.newBuilder().setAway(true))
+                .build());
+        b.send(ClientMessage.newBuilder()
+                .setSetAway(SetAway.newBuilder().setAway(false))
+                .build());
+        ServerMessage back = a.next(ServerMessage::hasPresenceUpdated);
+        assertThat(back.getPresenceUpdated().getAway()).isFalse();
+        assertThat(back.getSeq()).isEqualTo(away.getSeq() + 1);
     }
 
     @Test

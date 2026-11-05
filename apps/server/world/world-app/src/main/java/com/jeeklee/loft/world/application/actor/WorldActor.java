@@ -307,6 +307,10 @@ public final class WorldActor {
         switch (command) {
             case WorldCommand.Join c -> join(c, now);
             case WorldCommand.Disconnect c -> disconnect(c, now);
+            case WorldCommand.SetAway c -> {
+                Member member = caller(c.userId(), c.connection());
+                if (member != null) changeAway(member, c.away());
+            }
             case WorldCommand.Leave c -> leave(c);
             case WorldCommand.Move c -> move(c, now);
             case WorldCommand.UseElevator c -> useElevator(c, now);
@@ -356,8 +360,8 @@ public final class WorldActor {
             membershipChanged = true; // the audience copy carries connections (M5 P6)
             existing.budget = MoveBudget.empty(now);
             needsFreshAudibleSet(existing);
-            if (!existing.presence.profile().equals(c.profile())) {
-                existing.presence = existing.presence.withProfile(c.profile());
+            if (!existing.presence.profile().equals(c.profile()) || existing.presence.away()) {
+                existing.presence = existing.presence.withProfile(c.profile()).withAway(false);
                 broadcast(floorOf(existing), new FloorEvent.PresenceUpdated(c.userId(), c.profile()));
             }
             FloorState at = floorOf(existing);
@@ -581,7 +585,7 @@ public final class WorldActor {
             return;
         }
         member.presence = member.presence.withProfile(c.profile());
-        broadcast(floorOf(member), new FloorEvent.PresenceUpdated(c.userId(), c.profile()));
+        broadcast(floorOf(member), new FloorEvent.PresenceUpdated(c.userId(), c.profile(), member.presence.away()));
     }
 
     private void tick(Instant now) {
@@ -1118,10 +1122,19 @@ public final class WorldActor {
         return member;
     }
 
+    private void changeAway(Member member, boolean away) {
+        if (member.presence.away() == away) return;
+        member.presence = member.presence.withAway(away);
+        broadcast(
+                member.floor,
+                new FloorEvent.PresenceUpdated(member.presence.userId(), member.presence.profile(), away));
+    }
+
     private void startGrace(Member member, Instant now) {
         leaveHearing(member);
         member.connection = null;
         member.disconnectedAt = now;
+        changeAway(member, true);
         stages.stageDisconnected(member, now);
         membershipChanged = true; // M5 P6: no live connection in the audience copy
         if (member.presence.moving()) {

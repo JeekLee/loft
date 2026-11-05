@@ -15,34 +15,49 @@ public record Presence(
         WorldPoint position,
         Facing facing,
         boolean moving,
-        @Nullable String seatId) {
+        @Nullable String seatId,
+        boolean away) {
+
+    public Presence(
+            ParticipantId userId,
+            Profile profile,
+            WorldPoint position,
+            Facing facing,
+            boolean moving,
+            @Nullable String seatId) {
+        this(userId, profile, position, facing, moving, seatId, false);
+    }
+
+    public Presence withAway(boolean value) {
+        return new Presence(userId, profile, position, facing, moving, seatId, value);
+    }
 
     public boolean seated() {
         return seatId != null;
     }
 
     public Presence withProfile(Profile newProfile) {
-        return new Presence(userId, newProfile, position, facing, moving, seatId);
+        return new Presence(userId, newProfile, position, facing, moving, seatId, away);
     }
 
     public Presence movedTo(WorldPoint newPosition, Facing newFacing, boolean nowMoving) {
-        return new Presence(userId, profile, newPosition, newFacing, nowMoving, seatId);
+        return new Presence(userId, profile, newPosition, newFacing, nowMoving, seatId, away);
     }
 
     public Presence stopped() {
-        return new Presence(userId, profile, position, facing, false, seatId);
+        return new Presence(userId, profile, position, facing, false, seatId, away);
     }
 
     public Presence seatedOn(Seat seat) {
-        return new Presence(userId, profile, seat.point(), seat.facing(), false, seat.id());
+        return new Presence(userId, profile, seat.point(), seat.facing(), false, seat.id(), away);
     }
 
     public Presence standing() {
-        return new Presence(userId, profile, position, facing, moving, null);
+        return new Presence(userId, profile, position, facing, moving, null, away);
     }
 
     /** Arrives at {@code spawn} (of another floor), standing still and facing down. */
     public Presence arrivedAt(WorldPoint spawn) {
-        return new Presence(userId, profile, spawn, Facing.DOWN, false, null);
+        return new Presence(userId, profile, spawn, Facing.DOWN, false, null, away);
     }
 }

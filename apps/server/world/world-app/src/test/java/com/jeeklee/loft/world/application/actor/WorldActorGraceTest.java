@@ -34,23 +34,29 @@ class WorldActorGraceTest extends WorldActorTestBase {
     }
 
     @Test
-    void theDefaultGraceIsTenSeconds() {
-        assertThat(settings.grace()).isEqualTo(Duration.ofSeconds(10));
+    void theDefaultGraceIsTenMinutes() {
+        assertThat(settings.grace()).isEqualTo(Duration.ofMinutes(10));
     }
 
     @Test
     void aReconnectWithinTheGraceResumesTheSamePresenceSilently() {
         actor.tell(new WorldCommand.Disconnect(user(2), conn("b")));
-        advance(Duration.ofSeconds(9));
+        advance(Duration.ofMinutes(9));
+        Presence away = presenceOf(freshSnapshot(1, "a"), 2);
+        assertThat(away.away()).isTrue();
+        assertThat(away.seatId()).isEqualTo("stool-2");
+        assertThat(away.position()).isEqualTo(STOOL_2);
 
         join(2, "b2");
 
         Presence resumed = presenceOf(snapshotOf("b2"), 2);
         assertThat(resumed.position()).isEqualTo(STOOL_2);
         assertThat(resumed.seatId()).isEqualTo("stool-2");
-        assertThat(eventsTo("a")).isEmpty();
-        advance(Duration.ofSeconds(5));
-        assertThat(eventsTo("a")).isEmpty();
+        assertThat(resumed.away()).isFalse();
+        assertThat(eventsTo("a", FloorEvent.PresenceUpdated.class)).hasSize(2);
+        assertThat(eventsTo("a", FloorEvent.PresenceJoined.class)).isEmpty();
+        advance(Duration.ofMinutes(5));
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class)).isEmpty();
     }
 
     @Test
@@ -65,12 +71,13 @@ class WorldActorGraceTest extends WorldActorTestBase {
     @Test
     void afterTheGraceThePresenceLeavesAsDisconnected() {
         actor.tell(new WorldCommand.Disconnect(user(2), conn("b")));
-        advance(Duration.ofSeconds(9));
-        assertThat(eventsTo("a")).isEmpty();
+        advance(Duration.ofMinutes(9));
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class)).isEmpty();
 
-        advance(Duration.ofSeconds(2));
+        advance(Duration.ofMinutes(2));
 
-        assertThat(eventsTo("a")).containsExactly(new FloorEvent.PresenceLeft(user(2), LeaveReason.DISCONNECTED));
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class))
+                .containsExactly(new FloorEvent.PresenceLeft(user(2), LeaveReason.DISCONNECTED));
         assertThat(freshSnapshot(1, "a").presences())
                 .extracting(Presence::userId)
                 .containsExactly(user(1));
@@ -79,7 +86,7 @@ class WorldActorGraceTest extends WorldActorTestBase {
     @Test
     void comingBackAfterTheGraceIsAFreshJoin() {
         actor.tell(new WorldCommand.Disconnect(user(2), conn("b")));
-        advance(Duration.ofSeconds(11));
+        advance(Duration.ofMinutes(11));
 
         join(2, "b2");
 
@@ -108,7 +115,7 @@ class WorldActorGraceTest extends WorldActorTestBase {
         actor.tell(new WorldCommand.Disconnect(user(1), conn("a")));
         tick();
 
-        assertThat(eventsTo("b"))
+        assertThat(eventsTo("b", FloorEvent.PositionsBatch.class))
                 .containsExactly(new FloorEvent.PositionsBatch(
                         List.of(new PositionUpdate(user(1), new WorldPoint(48, 60), Facing.RIGHT, false))));
     }
@@ -119,7 +126,8 @@ class WorldActorGraceTest extends WorldActorTestBase {
 
         actor.tell(new WorldCommand.Join(user(1), profile("new-name"), conn("a2")));
 
-        assertThat(eventsTo("b")).containsExactly(new FloorEvent.PresenceUpdated(user(1), profile("new-name")));
+        assertThat(eventsTo("b", FloorEvent.PresenceUpdated.class)).hasSize(2);
+        assertThat(eventsTo("b")).last().isEqualTo(new FloorEvent.PresenceUpdated(user(1), profile("new-name")));
         assertThat(presenceOf(snapshotOf("a2"), 1).position()).isEqualTo(SPAWN_A);
     }
 
@@ -130,10 +138,10 @@ class WorldActorGraceTest extends WorldActorTestBase {
         actor.tell(new WorldCommand.SendChat(user(1), conn("a"), "hi"));
         assertThat(eventsTo("b")).isEmpty(); // no longer a recipient
 
-        advance(Duration.ofSeconds(9));
+        advance(Duration.ofMinutes(9));
         assertThat(eventsTo("a", FloorEvent.PresenceLeft.class)).isEmpty();
 
-        advance(Duration.ofSeconds(2));
+        advance(Duration.ofMinutes(2));
         assertThat(eventsTo("a", FloorEvent.PresenceLeft.class))
                 .containsExactly(new FloorEvent.PresenceLeft(user(2), LeaveReason.DISCONNECTED));
     }

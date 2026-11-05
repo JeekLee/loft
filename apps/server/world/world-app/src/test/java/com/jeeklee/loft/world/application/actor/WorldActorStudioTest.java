@@ -230,6 +230,8 @@ class WorldActorStudioTest extends WorldActorTestBase {
         }
         actor.tell(new WorldCommand.Disconnect(user(8), conn("c8")));
         connections.close(conn("c8"));
+        advance(Duration.ofMinutes(9));
+        assertThat(presenceOf(freshSnapshot(1, "c1"), 8).away()).isTrue();
         join(9, "c9");
 
         enter(9, "c9", "public-2");
@@ -241,6 +243,27 @@ class WorldActorStudioTest extends WorldActorTestBase {
         advance(settings.grace().plusSeconds(1)); // the grace ends: a place frees up
         enter(9, "c9", "public-2");
         assertThat(entered("c9").snapshot().presences()).hasSize(8);
+    }
+
+    @Test
+    void connectedAwayKeepsRoomHearingAndExitsStillAwayWithScopedUpdates() {
+        load(publicStudio(2));
+        join(1, "a");
+        join(2, "b");
+        join(3, "corridor");
+        enter(1, "a", "public-2");
+        enter(2, "b", "public-2");
+        cycleHearing();
+        outbox.clear();
+        actor.tell(new WorldCommand.SetAway(user(1), conn("a"), true));
+        cycleHearing();
+        assertThat(outbox.audibleSets()).isEmpty();
+        assertThat(eventsTo("b", FloorEvent.PresenceUpdated.class)).hasSize(1);
+        assertThat(eventsTo("corridor", FloorEvent.PresenceUpdated.class)).isEmpty();
+        assertThat(actor.roomMembership().roomOf(user(1))).contains(PUBLIC_2);
+        assertThat(presenceOf(freshSnapshot(2, "b"), 1).away()).isTrue();
+        leave(1, "a");
+        assertThat(presenceOf(exited("a").snapshot(), 1).away()).isTrue();
     }
 
     // --- scope (Review Focus 1)

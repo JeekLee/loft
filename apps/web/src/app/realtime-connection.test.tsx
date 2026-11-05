@@ -20,6 +20,7 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   server.resetHandlers();
 });
 afterAll(() => server.close());
@@ -78,6 +79,29 @@ async function settled(queryClient: QueryClient) {
 }
 
 describe("useRealtimeConnection", () => {
+  it("sends visibility away state, rehydrates on return and keeps the hidden socket running", async () => {
+    const { socket, hook } = setup(mockViewers.onboarded());
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    act(() => socket.emitStatus("open"));
+    socket.send.mockClear();
+    visibility.mockReturnValue("hidden");
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(socket.send).toHaveBeenLastCalledWith(expect.objectContaining({ body: { case: "setAway", value: expect.objectContaining({ away: true }) } }));
+    expect(socket.disconnect).not.toHaveBeenCalled();
+    act(() => { socket.emitStatus("closed"); socket.emitStatus("open"); });
+    expect(socket.send).toHaveBeenLastCalledWith(expect.objectContaining({ body: { case: "setAway", value: expect.objectContaining({ away: true }) } }));
+    socket.send.mockClear();
+    visibility.mockReturnValue("visible");
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(socket.send.mock.calls.map(([m]) => m.body.case)).toEqual(["requestSnapshot", "setAway"]);
+    expect(socket.send).toHaveBeenLastCalledWith(expect.objectContaining({ body: { case: "setAway", value: expect.objectContaining({ away: false }) } }));
+    hook.unmount();
+    socket.send.mockClear();
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(socket.send).not.toHaveBeenCalled();
+  });
+
   it("does not connect before login", async () => {
     const { queryClient, createClient } = setup(null);
 

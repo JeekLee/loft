@@ -53,6 +53,7 @@ world.store.setState({
       tag: "1234",
       appearance: create(AvatarAppearanceSchema, avatarManifest.default),
       seatId: "",
+      away: false,
     },
   },
   positions: { me: { x: 48, y: 208, facing: Facing.DOWN, moving: false } },

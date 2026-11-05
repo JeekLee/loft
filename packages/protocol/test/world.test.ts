@@ -35,6 +35,8 @@ const appearance = { skin: "skin-2", hairStyle: "bob", hairColor: "black", outfi
 describe("world client messages round-trip", () => {
   const bodies: ClientBody[] = [
     { case: "joinWorld", value: {} },
+    { case: "setAway", value: { away: true } },
+    { case: "setAway", value: { away: false } },
     { case: "move", value: { x: 320, y: -48, facing: Facing.LEFT, moving: true, inputSeq: 9 } },
     { case: "useElevator", value: { floorId: "2" } },
     { case: "sendChat", value: { text: "안녕 👋" } },
@@ -75,6 +77,7 @@ describe("world server messages round-trip", () => {
               facing: Facing.DOWN,
               moving: false,
               seatId: "sofa-1",
+              away: true,
             },
           ],
         },
@@ -87,6 +90,7 @@ describe("world server messages round-trip", () => {
     expect(decoded.body.value.seq).toBe(17n);
     expect(decoded.body.value.presences[0]?.appearance?.hairColor).toBe("black");
     expect(decoded.body.value.presences[0]?.seatId).toBe("sofa-1");
+    expect(decoded.body.value.presences[0]?.away).toBe(true);
   });
 
   // Floor broadcasts: seq >= 1.
@@ -194,4 +198,15 @@ describe("world wire bytes (pinned with the Java ProtocolRoundTripTest)", () => 
       "1209" + "0a046c6f6674" + "1a0131" + "b2010a" + "088001" + "10c001" + "1801" + "2009",
     );
   });
+});
+
+// Fixed numbers protect the additive M9 contract against accidental renumbering.
+it("uses client oneof 150 for SetAway", () => {
+  const { original } = roundTripClient({ body: { case: "setAway", value: { away: true } } });
+  expect(hex(toBinary(ClientMessageSchema, original))).toBe("b209020801");
+});
+it("round-trips sequenced away updates", () => {
+  const { original, decoded } = roundTripServer({ seq: 9n, scope: { worldId: "loft", floorId: "1" },
+    body: { case: "presenceUpdated", value: { userId: "b", displayName: "B", away: true } } });
+  expect(decoded).toEqual(original);
 });

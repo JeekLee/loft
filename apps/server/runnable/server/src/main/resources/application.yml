@@ -150,7 +150,8 @@ loft:
     # JoinWorld gets WLD-001 and the socket stays open but not joined.
     capacity: 50
     # How long a dropped connection keeps its avatar before it leaves (a reconnect within it resumes silently).
-    grace: 10s
+    # Disconnected away presences retain seats/capacity for this long.
+    grace: 10m
     # Messages queued for one socket before it counts as behind (WorldOutbound): its floor events are dropped and it
     # gets a fresh Snapshot once its queue has drained. 200 is about 10 s of 20 Hz position batches.
     resync-depth: 200

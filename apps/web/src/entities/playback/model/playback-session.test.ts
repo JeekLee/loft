@@ -374,7 +374,7 @@ describe("PlaybackSession: playing in sync", () => {
     expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual([]);
   });
 
-  it("checks drift at once when the tab is visible again, and asks for the state", () => {
+  it.each(["visible", "reconnect"])("checks drift at once on %s, and asks for the state", (reason) => {
     t = setup();
     session = t.session;
     session.setChannel(STUDIO);
@@ -382,7 +382,8 @@ describe("PlaybackSession: playing in sync", () => {
     t.video.emit("playing");
     t.video.play();
     t.video.drift = 4000;
-    session.visibilityChanged(true);
+    if (reason === "visible") session.visibilityChanged(true);
+    else session.worldJoined();
     expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 5000"]);
     expect(t.requests).toHaveLength(2);
   });

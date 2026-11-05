@@ -119,7 +119,7 @@ message PresenceJoined {
 // Why a presence left a floor.
 enum PresenceLeftReason {
   PRESENCE_LEFT_REASON_UNSPECIFIED = 0;
-  // The connection dropped and the 10 s grace period expired.
+  // The connection dropped and the 10 min away grace period expired.
   PRESENCE_LEFT_REASON_DISCONNECTED = 1;
   // Took the elevator to another floor.
   PRESENCE_LEFT_REASON_FLOOR_CHANGED = 2;
@@ -133,13 +133,15 @@ message PresenceLeft {
   PresenceLeftReason reason = 2;
 }
 
-// Someone changed their nickname or avatar while in the world. Floor-scoped broadcast. Carries the
-// full current name, tag and appearance (replace, not merge).
+// Someone changed their nickname, avatar or away state. Floor/room-scoped broadcast.
+// Carries the full current name, tag, appearance and away state (replace, not merge).
 message PresenceUpdated {
   string user_id = 1;
   string display_name = 2;
   string tag = 3;
   AvatarAppearance appearance = 4;
+  // Full replacement of away state, scoped and sequenced like profile updates.
+  bool away = 5;
 }
 
 // Direct reply to UseElevator (envelope seq 0, scope = the new floor). The embedded snapshot replaces

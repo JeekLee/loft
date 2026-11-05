@@ -33,6 +33,8 @@ message ClientMessage {
     TalkbackHold talkback_hold = 120;
     SetTalkbackEnabled set_talkback_enabled = 121;
     PerformMarginReport perform_margin_report = 122;
+    // M9 away presence (150–179).
+    SetAway set_away = 150;
   }
 }
 
@@ -46,7 +48,7 @@ message Ping {
 // PresenceJoined (sent to every joined connection on the floor, the joiner included) and only then
 // takes the Snapshot, so Snapshot.seq >= that event's seq and the Snapshot already contains the
 // joiner; the joiner's next floor event is exactly Snapshot.seq + 1.
-// A JoinWorld within the 10 s disconnect grace period (reconnect) resumes the same presence: same
+// A JoinWorld within the 10 min disconnect grace period (reconnect) resumes the same presence: same
 // floor, position and seat, no PresenceJoined/Left, answered with a direct Snapshot of that floor.
 // Joining while already joined just re-sends the Snapshot. A full building (capacity) gets a direct
 // Error instead and the socket stays open but not joined.
@@ -115,3 +117,8 @@ message RequestSnapshot {}
 
 // Ask for the elevator's floor list; answered with a direct FloorList.
 message ListFloors {}
+
+// Explicit visibility state; movement and chat do not clear away. Idempotent.
+message SetAway {
+  bool away = 1;
+}

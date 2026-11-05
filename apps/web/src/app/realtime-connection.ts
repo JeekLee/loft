@@ -1,3 +1,4 @@
+import { ClientMessageSchema, create } from "@loft/protocol";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -90,9 +91,30 @@ export function useRealtimeConnection(
         }
       });
     });
+    // Visibility never pauses reconnects. A live socket refreshes its snapshot on return.
+    let socketOpen = false;
+    const sendAway = () => client.send(create(ClientMessageSchema, {
+      body: { case: "setAway", value: { away: document.visibilityState === "hidden" } },
+    }));
+    const offVisibilityStatus = client.onStatus((status) => {
+      socketOpen = status === "open";
+      if (socketOpen && world) sendAway(); // world binding already sent JoinWorld on this open
+    });
+    const onVisibility = () => {
+      if (!socketOpen || !world) return;
+      if (document.visibilityState === "visible") {
+        // JoinWorld belongs to socket opens: rapid app switching must not spend its 1/s admission budget
+        // or restart voice. The current membership resumes through the existing snapshot response path.
+        client.send(create(ClientMessageSchema, { body: { case: "requestSnapshot", value: {} } }));
+      }
+      sendAway();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     client.connect();
     return () => {
       stopped = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      offVisibilityStatus();
       useConnectionStore.setState({ replaced: null });
       client.disconnect();
       offRejected();
