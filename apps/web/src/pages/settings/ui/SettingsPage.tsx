@@ -1,3 +1,4 @@
+import { InventorySettingsAnchor } from "@/widgets/inventory-window";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -45,6 +46,7 @@ export function SettingsPage() {
           {t("settings.backHome")}
         </Link>
       </header>
+      {features.uiV2 ? <InventorySettingsAnchor /> : null}
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
         <h1 className="font-pixel text-xl text-text">{t("settings.title")}</h1>
         <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
