@@ -169,3 +169,9 @@ TD-030 의 이동 단계는 이 시나리오에서 추가하지 않았다. 배�
 - 녹음 block 유실/중복0; raw currentFrame anomaly214개, ±50ms 안의 요청 박자28개. 최종 통과 실행은 원시 anomaly 목록도 아래에 남긴다.
 - 이 첫 실행의 Tick 값은 e2e 프로필에서 metrics를 열지 않아 미측정(401/NaN)이었다. opt-in load에만 dev,e2e 프로필을 적용했고 실제 Tick preflight가200/유한값으로 통과했다. 이 수정을 Tick 수치로 오인하지 않는다.
 - 장시간 미디어 trace ZIP 종료가 실패하여 load 파일만 Playwright trace를 끄고 JSON 통계/녹음 분석 결과를 보존한다. 오류 게이트는 이후 처리된 perform/encoded 실패 telemetry도 포함한다. 최종 F7b 통합 후 전체 부하를 다시 실행한다.
+
+### F7b 최종 통과 실행 (294457f1)
+
+실제 측정 위상 180680ms (목표 180000ms), 작업실 4×8 봇 + 홀10 + 다섯째 작업실의 실제 브라우저2 = 44명(R26). 곡 경계 수신 430회, 지각 p99/max 29/29ms (<50ms), 범위 밖 PlaybackState/PerformState 0, 오류 0, 예상 밖 연결 종료 0다. 월드 Tick p99 0.05ms, max 0.2ms (Micrometer 최근 약2분 window), 측정 위상 평균 0.02ms다. 반주/음성은 351/351박자 완전 검출, dropout0%, absolute p50/p95/max 0.014033/0.048309/1.321043ms다. 수신 decoded 9099 chunks, unmatched0/resync0/backlog0/reorder-drop0다. 봇은 기존 M5처럼 월드/재생 와이어 부하이며 44개의 SFU 오디오 발행자를 뜻하지 않는다.
+
+녹음 sequence 유실/중복0, raw clock anomalies277개와 nearby 박자28개는 [S1 M6 측정](spikes/S1-perform-sync.md)의 전체 목록으로 관리한다. raw metadata를 실패에서 제외해도 파형·dropout·오차 검사는 엄격히 유지한다. TD-030 이동 단계와 TD-027 직렬 복구 점검은 미해결이다.
