@@ -12,10 +12,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class SoundCloudMetadataTest {
     private static final SoundCloudUrl TRACK = SoundCloudUrl.parse("https://soundcloud.com/artist/track");
-    private static final String BODY = """
-            {"title":"Track", "author_name":"Artist", "thumbnail_url":"https://i1.sndcdn.com/cover.jpg",
-            "html":"<iframe src='https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F12345'></iframe>"}
-            """;
+    private static final String BODY = body("579996300");
+
+    private static String body(String id) {
+        return """
+                {"title":"Track", "author_name":"Artist", "thumbnail_url":"https://i1.sndcdn.com/cover.jpg",
+                "html":"<iframe width=\\"100%\\" height=\\"400\\" scrolling=\\"no\\" frameborder=\\"no\\" allow=\\"autoplay; encrypted-media\\" src=\\"https://w.soundcloud.com/player/?visual=true&url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2FTRACK_ID&show_artwork=true\\"></iframe>"}
+                """.replace("TRACK_ID", id);
+    }
 
     private static OEmbedSoundCloudMetadata client(FakeSoundCloudServer server) {
         return new OEmbedSoundCloudMetadata(
@@ -36,18 +40,38 @@ class SoundCloudMetadataTest {
         }
     }
 
-    @Test
-    void readsPublicMetadataAndEncodedTrackId() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"579996300", "465026904"})
+    void readsPublicMetadataAndEncodedTrackId(String id) throws Exception {
         try (var server = new FakeSoundCloudServer()) {
-            server.answer(200, BODY);
+            server.answer(200, body(id));
             var info = client(server).lookup(TRACK);
-            assertThat(info.id()).isEqualTo("12345");
+            assertThat(info.id()).isEqualTo(id);
             assertThat(info.title()).isEqualTo("Track");
             assertThat(info.author()).isEqualTo("Artist");
             assertThat(info.thumbnailUrl()).isEqualTo("https://i1.sndcdn.com/cover.jpg");
             assertThat(info.permalink()).isEqualTo(TRACK.value());
             assertThat(server.requests().getFirst().getRawQuery())
                     .contains("format=json", "url=https%3A%2F%2Fsoundcloud.com%2Fartist%2Ftrack");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "abc", "123abc", "123/extra", "123?secret_token=x", "123456789012345678901", "%ZZ"})
+    void oddTrackIdsArePermanent(String id) throws Exception {
+        try (var server = new FakeSoundCloudServer()) {
+            server.answer(200, body(id));
+            assertCode(() -> client(server).lookup(TRACK), "PLY-014");
+        }
+    }
+
+    @Test
+    void acceptsAlreadyDecodedTrackUrl() throws Exception {
+        try (var server = new FakeSoundCloudServer()) {
+            server.answer(
+                    200,
+                    BODY.replace("https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F", "https://api.soundcloud.com/tracks/"));
+            assertThat(client(server).lookup(TRACK).id()).isEqualTo("579996300");
         }
     }
 

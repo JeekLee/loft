@@ -19,3 +19,18 @@ dependencies {
 
     testImplementation(testFixtures(project(":upload:upload-app")))
 }
+
+// Real-network smoke is opt-in; default build/check/integrationTest stay hermetic.
+tasks.named<Test>("test") {
+    useJUnitPlatform { excludeTags("external") }
+}
+
+tasks.register<Test>("externalTest") {
+    description = "Checks real public SoundCloud oEmbed responses (requires network)."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform { includeTags("external") }
+    outputs.upToDateWhen { false }
+    testLogging { events("passed", "failed"); showStandardStreams = true }
+}
