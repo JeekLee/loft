@@ -745,3 +745,15 @@ def test_conformance_vector_lists_object_cells():
         assert (x, y) not in walkable  # on the (colliding) bench
         assert [s["point"][0] // 32, s["point"][1] // 32] == s["cell"]
         assert s["facing"] in ("up", "down", "left", "right")
+
+
+def test_hall_lower_floor_is_open_for_gathering():
+    """H3: retain the hall footprint and bar while clearing the lower carpet."""
+    data = json.loads((MAPS / "hall-1f.tmj").read_text())
+    assert (data["width"], data["height"]) == (14, 8)
+    assert [o["id"] for o in layer(data, "props")["objects"]] == list(range(1, 24))
+    assert [o["id"] for o in layer(data, "seat")["objects"]] == list(range(52, 57))
+    vector = walk_vector(load_map(MAPS / "hall-1f.tmj"))
+    assert vector["rows"][5:7] == ["#............#", "#............#"]
+    # The cafe lights remain as ambient pools on the open carpet.
+    assert [o["id"] for o in layer(data, "light")["objects"]] == list(range(64, 70))

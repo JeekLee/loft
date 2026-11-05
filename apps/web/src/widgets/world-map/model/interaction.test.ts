@@ -26,8 +26,8 @@ describe("interaction proximity (server rules R25)", () => {
   it("offers the nearest free seat within reach", () => {
     // Bar stool seat 52 at (272,137); standing in the cell below it, near its top edge.
     expect(availableInteraction(hall, { x: 272, y: 165 }, none)).toEqual({ kind: "seat", seatId: "52" });
-    // Lower down, the booth seat 58 (272,208) is the nearest.
-    expect(availableInteraction(hall, { x: 272, y: 190 }, none)).toEqual({ kind: "seat", seatId: "58" });
+    // H3: the lower carpet has no sofa seats and is outside bar-stool reach.
+    expect(availableInteraction(hall, { x: 272, y: 190 }, none)).toBeNull();
   });
 
   it("skips seats someone else sits on", () => {

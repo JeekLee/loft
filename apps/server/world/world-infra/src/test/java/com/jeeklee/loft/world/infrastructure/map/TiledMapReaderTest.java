@@ -129,10 +129,15 @@ class TiledMapReaderTest {
         // spawn rect (128,128) 64x32 → the centres of the two cells it covers (M2b: the frame shifted it 32 px right)
         assertThat(hall.spawns()).containsExactly(new WorldPoint(144, 144), new WorldPoint(176, 144));
         assertThat(hall.elevators()).containsExactly(new Area(32, 32, 64, 64));
-        assertThat(hall.seats()).hasSize(12);
+        assertThat(hall.seats()).extracting(Seat::id).containsExactly("52", "53", "54", "55", "56");
         // seat id = Tiled object id as a decimal string (R25), the point as placed, facing and group from properties
         assertThat(hall.seat("52")).contains(new Seat("52", new WorldPoint(272, 137), Facing.UP, "bar"));
-        assertThat(hall.seat("61")).contains(new Seat("61", new WorldPoint(112, 182), Facing.LEFT, "cafe-1"));
+        assertThat(hall.seat("61")).isEmpty();
+        for (int row = 5; row <= 6; row++) {
+            for (int column = 1; column <= 12; column++) {
+                assertThat(hall.isBlocked(new Cell(column, row))).isFalse();
+            }
+        }
         assertThat(hall.doors())
                 .containsExactly(
                         new Door("46", "elevator", new Area(32, 96, 64, 32), null),
