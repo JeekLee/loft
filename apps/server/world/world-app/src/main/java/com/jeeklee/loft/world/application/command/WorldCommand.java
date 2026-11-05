@@ -142,6 +142,14 @@ public sealed interface WorldCommand {
     /** Leave the current studio through its exit door. */
     record LeaveStudio(ParticipantId userId, ConnectionId connection) implements WorldCommand {}
 
+    record BeginStage(String studioId, String itemId, ParticipantId performer) implements WorldCommand {}
+
+    record EndStage(String studioId, String itemId) implements WorldCommand {}
+
+    record TalkbackHold(ParticipantId userId, ConnectionId connection, boolean holding) implements WorldCommand {}
+
+    record SetTalkbackEnabled(ParticipantId userId, ConnectionId connection, boolean enabled) implements WorldCommand {}
+
     /**
      * 20 Hz: flush accepted moves as one PositionsBatch per floor; every {@code audibleEveryTicks}-th tick also
      * recompute audible sets of floors that changed.

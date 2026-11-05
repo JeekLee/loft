@@ -15,6 +15,7 @@ springdoc:
 
 loft:
   features:
+    perform: true
     voice: true
     studios: true
     # M5 playback (ruling R16).

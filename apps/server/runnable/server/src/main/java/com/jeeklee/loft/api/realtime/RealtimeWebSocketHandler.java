@@ -107,8 +107,17 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
         switch (clientMessage.getBodyCase()) {
             case PING -> send(session, ServerMessages.pong(clientMessage.getPing(), clock));
             case BODY_NOT_SET -> rejectInvalid(session, "client message without a known body");
-            case JOIN_WORLD, MOVE, USE_ELEVATOR, SEND_CHAT, SEND_EMOTE, SIT, STAND, REQUEST_SNAPSHOT, LIST_FLOORS ->
-                world.handle(session, clientMessage);
+            case JOIN_WORLD,
+                    MOVE,
+                    USE_ELEVATOR,
+                    SEND_CHAT,
+                    SEND_EMOTE,
+                    SIT,
+                    STAND,
+                    REQUEST_SNAPSHOT,
+                    LIST_FLOORS,
+                    TALKBACK_HOLD,
+                    SET_TALKBACK_ENABLED -> world.handle(session, clientMessage);
             case ENTER_STUDIO, LEAVE_STUDIO -> {
                 if (studios) {
                     world.handle(session, clientMessage);

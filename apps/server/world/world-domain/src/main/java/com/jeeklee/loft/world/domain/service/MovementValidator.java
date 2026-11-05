@@ -26,6 +26,14 @@ import com.jeeklee.loft.world.domain.model.WorldPoint;
 public final class MovementValidator {
 
     public MoveVerdict check(FloorMap map, WorldPoint from, WorldPoint to, MoveBudget budget, boolean fromSeat) {
+        return check(map, from, to, budget, fromSeat, false);
+    }
+
+    public MoveVerdict check(
+            FloorMap map, WorldPoint from, WorldPoint to, MoveBudget budget, boolean fromSeat, boolean performer) {
+        if (performer && map.booths().stream().noneMatch(b -> b.contains(from) && b.contains(to))) {
+            return MoveVerdict.BLOCKED;
+        }
         if (!map.contains(to)) {
             return MoveVerdict.OUT_OF_BOUNDS;
         }
@@ -36,7 +44,7 @@ public final class MovementValidator {
             return MoveVerdict.BLOCKED;
         }
         for (Area booth : map.booths()) {
-            if (booth.contains(to) || (!booth.contains(from) && booth.intersects(from, to))) {
+            if (!performer && (booth.contains(to) || (!booth.contains(from) && booth.intersects(from, to)))) {
                 return MoveVerdict.BLOCKED; // closed until M6 opens the booth for a performance
             }
         }

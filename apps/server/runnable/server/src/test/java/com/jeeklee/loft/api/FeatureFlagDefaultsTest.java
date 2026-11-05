@@ -44,6 +44,16 @@ class FeatureFlagDefaultsTest {
         assertThat(property(file, "loft.features.playback")).isEqualTo(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "application.yml, ${LOFT_FEATURES_PERFORM:false}",
+        "application-dev.yml, true",
+        "application-e2e.yml, true"
+    })
+    void performIsDarkInProductionAndOnInDevelopment(String file, String expected) throws IOException {
+        assertThat(property(file, "loft.features.perform")).isEqualTo(expected);
+    }
+
     @org.junit.jupiter.api.Test
     void theYouTubeKeyIsEmptyByDefault() throws IOException {
         assertThat(property("application.yml", "loft.playback.youtube.api-key")).isEqualTo("${LOFT_YOUTUBE_API_KEY:}");

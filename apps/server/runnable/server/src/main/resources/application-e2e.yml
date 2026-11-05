@@ -18,6 +18,7 @@ server:
 
 loft:
   features:
+    perform: true
     # M3 voice and safety endpoints (ruling R17).
     voice: true
     # M4 studios (on in production too since the M4 final fix wave, application.yml).

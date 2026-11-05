@@ -228,6 +228,23 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
     }
 
     @Override
+    public void roomBaseline(
+            ConnectionId to, WorldReply reply, com.jeeklee.loft.world.application.port.PerformState state) {
+        Outlet outlet = outlets.get(to);
+        if (outlet == null) return;
+        synchronized (outlet) {
+            outlet.offer(messages.reply(reply), Kind.BASELINE);
+            outlet.offer(messages.performState(state), Kind.DIRECT);
+        }
+        listener.baseline(outlet.user, to);
+    }
+
+    @Override
+    public void performState(com.jeeklee.loft.world.application.port.PerformState state) {
+        for (ConnectionId to : state.recipients()) direct(to, messages.performState(state));
+    }
+
+    @Override
     public void audibleSet(AudibleSet update) {
         if (!voice) {
             return; // R17: voice is dark, nothing on the wire
