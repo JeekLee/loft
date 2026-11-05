@@ -1,3 +1,4 @@
+import { type Insets } from "@/shared/lib/geometry";
 import { Facing, StudioSlotState } from "@loft/protocol";
 import Phaser from "phaser";
 
@@ -33,6 +34,7 @@ import { startLoading } from "../model/texture-load";
 
 export type MapEngineOptions = {
   parent: HTMLElement;
+  safeInsets?: Insets;
   world: World;
   onDoor: (target: string) => void;
   onHint: (hint: Interaction | null) => void;
@@ -48,6 +50,7 @@ export type MapEngineOptions = {
 };
 
 export type MapEngine = {
+  setSafeInsets(insets: Insets): void;
   /** Same as the E key. */
   interact(): void;
   /** Loads the floor again after a failure. */
@@ -375,6 +378,11 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
    * it fits is centred (the viewport is the map, the rest of the canvas is the `bg` colour), an axis where it does
    * not follows the viewer, clamped to the map so no void shows. The viewport also clips lights and the night tint.
    */
+  setSafeInsets(insets: Insets) {
+    this.options.safeInsets = insets;
+    if (this.sys.isActive()) this.fitCamera();
+  }
+
   private fitCamera() {
     const camera = this.cameras.main;
     const map = this.map;
@@ -382,6 +390,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const { zoom, viewport } = frameCamera(
       { viewW: this.scale.width, viewH: this.scale.height },
       { mapW: map.widthPx, mapH: map.heightPx },
+      this.options.safeInsets,
     );
     camera.setViewport(viewport.x, viewport.y, viewport.width, viewport.height);
     camera.setZoom(zoom);
@@ -737,6 +746,7 @@ export function startMapEngine(options: MapEngineOptions): MapEngine {
     scene,
   });
   return {
+    setSafeInsets: (insets) => scene.setSafeInsets(insets),
     interact: () => scene.interact(),
     retry: () => scene.retry(),
     stats: () => scene.stats(),

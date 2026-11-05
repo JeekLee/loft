@@ -138,3 +138,13 @@
     var(--shell-primary) 50%,
     transparent calc(50% + var(--shell-line)));
 }
+
+.game-shell [data-shell-panel] :is(button, a[href], input, select, textarea, [role="tab"]) {
+  min-height: var(--shell-target);
+  min-width: var(--shell-target);
+}
+
+.game-shell [data-shell-panel] > div { flex: none; min-height: 100%; }
+
+.game-shell .quick-bar-row { overflow-x: auto; }
+.game-shell .quick-bar-row > * { flex-shrink: 0; }

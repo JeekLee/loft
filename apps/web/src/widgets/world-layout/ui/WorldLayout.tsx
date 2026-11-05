@@ -1,3 +1,4 @@
+import { type Insets, zeroInsets } from "@/shared/lib/geometry";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { useTranslation } from "@/shared/lib/i18n";
@@ -10,7 +11,7 @@ type WorldLayoutProps = {
   hud?: ReactNode;
   summary?: ReactNode;
   /** The map region (Phaser, W7); controls float over its bottom center. */
-  map: ReactNode;
+  map: ReactNode | ((insets: Insets) => ReactNode);
   controls: ReactNode;
   /** Overlays at the top center of the map (notices). */
   overlay?: ReactNode;
@@ -67,7 +68,7 @@ function LegacyWorldLayout({ header, map, controls, overlay, panel, panelRequire
       <div className={`relative min-h-0 flex-1 ${wide ? "grid grid-cols-world" : "flex flex-col overflow-hidden"}`}>
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="relative flex min-h-0 flex-1 flex-col">
-            <div className="relative min-h-0 flex-1">{map}</div>
+            <div className="relative min-h-0 flex-1">{typeof map === "function" ? map(zeroInsets) : map}</div>
           </div>
           {overlay ? (
             <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-4">
@@ -139,6 +140,9 @@ function FloatingWorldLayout({ map, controls, overlay, panel, hud, summary, pane
   const id = useId();
   const toggle = useRef<HTMLButtonElement>(null);
   const aside = useRef<HTMLElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const [insets, setInsets] = useState<Insets>(zeroInsets);
   const controlsRef = useRef<HTMLDivElement>(null);
   const [clearance, setClearance] = useState<number>(parseFloat(tokens.spacing[32]));
   useEffect(() => {
@@ -150,31 +154,51 @@ function FloatingWorldLayout({ map, controls, overlay, panel, hud, summary, pane
     measure();
     return () => observer.disconnect();
   }, []);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const bounds = root.getBoundingClientRect();
+      const hud = root.querySelector<HTMLElement>("[data-shell-location]")?.getBoundingClientRect();
+      const bar = controlsRef.current?.getBoundingClientRect();
+      const panel = (open ? aside.current : summaryRef.current)?.getBoundingClientRect();
+      const gap = parseFloat(tokens.spacing[3]);
+      const next = { top: Math.max(hud ? hud.bottom - bounds.top + gap : gap, !wide && !open && panel ? panel.bottom - bounds.top + gap : gap), left: gap,
+        right: wide && panel ? bounds.right - panel.left + gap : gap,
+        bottom: !wide && open && summaryRef.current ? bounds.bottom - summaryRef.current.getBoundingClientRect().top + gap : bar ? bounds.bottom - bar.top + gap : gap };
+      setInsets(previous => Object.keys(next).every(key => previous[key as keyof Insets] === next[key as keyof Insets]) ? previous : next);
+    };
+    const observer = new ResizeObserver(measure);
+    [root, controlsRef.current, aside.current, summaryRef.current, root.querySelector("[data-shell-location]")].forEach(element => { if (element) observer.observe(element); });
+    measure();
+    window.addEventListener("resize", measure);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, [open, wide, clearance]);
   const close = () => { setOpen(false); toggle.current?.focus(); };
   useEffect(() => { if (open && !wide) aside.current?.focus(); }, [open, wide]);
-  return <div className="game-shell relative h-full min-h-0 overflow-hidden" style={{ "--shell-cut": tokens.spacing[2], "--shell-line": tokens.line.hair, "--shell-primary": tokens.color.primary.DEFAULT } as CSSProperties}>
-    <main className="absolute inset-0">{map}</main>
+  return <div ref={rootRef} className="game-shell relative h-full min-h-0 overflow-hidden" style={{ "--shell-target": tokens.target.windowControl, "--shell-cut": tokens.spacing[2], "--shell-line": tokens.line.hair, "--shell-primary": tokens.color.primary.DEFAULT } as CSSProperties}>
+    <main className="absolute inset-0">{typeof map === "function" ? map(insets) : map}</main>
     {hud}
     {overlay ? <div className="pointer-events-none absolute inset-x-0 top-32 flex justify-center px-4" style={{ zIndex: tokens.layer.HUD }}>
       <div className="pointer-events-auto">{overlay}</div>
     </div> : null}
-    <div ref={controlsRef} data-shell-controls className="absolute inset-x-0 bottom-3 flex justify-center px-2" style={{ zIndex: tokens.layer.HUD }}>
+    <div ref={controlsRef} data-shell-controls className="absolute inset-x-0 bottom-3 flex justify-center px-2" style={{ right: wide ? insets.right : 0, zIndex: tokens.layer.HUD }}>
       {controls}
     </div>
-    <div data-shell-summary className="absolute right-3 flex min-h-12 w-drawer items-center gap-2 border border-border bg-surface px-3 text-sm text-text" style={{ top: wide ? tokens.spacing[20] : tokens.layout.shell.narrowSummaryTop, zIndex: tokens.layer.panel, boxShadow: tokens.shadow.floating }}>
+    <div ref={summaryRef} data-shell-summary className="absolute right-3 flex min-h-12 items-center gap-2 border border-border bg-surface px-3 text-sm text-text" style={{ width: wide ? (open ? tokens.layout.width.drawer : tokens.layout.shell.collapsedWidth) : tokens.layout.width.drawer, top: wide ? tokens.spacing[20] : open ? `calc(50% - ${tokens.spacing[12]})` : tokens.layout.shell.narrowSummaryTop, zIndex: tokens.layer.panel, boxShadow: tokens.shadow.floating }}>
       <div className="min-w-0 flex-1 truncate">{summary}</div>
       <button ref={toggle} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}
         className="min-h-12 shrink-0 px-2 text-primary hover:bg-surface-raised">
-        {t(open ? "world.panel.close" : "world.panel.open")}
+        {t(open ? "shell.panelClose" : "shell.panelOpen")}
       </button>
     </div>
-    <aside ref={aside} id={id} data-shell-panel tabIndex={-1} aria-label={t("world.panel.label")}
+    <aside ref={aside} id={id} data-shell-panel tabIndex={-1} aria-label={t("shell.panelRegion")}
       aria-hidden={!open || undefined} inert={!open}
       onKeyDown={event => {
         if (event.key === "Escape" && event.currentTarget.contains(event.target as Node)) { event.stopPropagation(); close(); }
       }}
       className={`absolute right-3 flex w-drawer flex-col overflow-auto border border-border bg-surface outline-none ${open ? "" : "pointer-events-none invisible"}`}
-      style={{ bottom: wide ? tokens.spacing[6] : clearance, top: wide ? tokens.spacing[32] : tokens.layout.shell.narrowPanelTop, zIndex: tokens.layer.panel, boxShadow: tokens.shadow.floating }}>
+      style={{ bottom: wide ? tokens.spacing[6] : clearance, top: wide ? tokens.spacing[32] : "50%", zIndex: tokens.layer.panel, boxShadow: tokens.shadow.floating }}>
       <div className="min-h-0 flex-1">{panel}</div>
     </aside>
   </div>;

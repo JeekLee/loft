@@ -1,3 +1,4 @@
+import { panelText } from "./shell";
 import {
   ClientMessageSchema,
   create,
@@ -211,8 +212,8 @@ for (const [duration, oldD, nextD] of [[2000, 400, 400], [2000, 1500, 1500], [20
 test("the studio drawer: now playing, the queue with my rights, 곡 추가 with a measured YouTube preview, 사람", async ({ page }) => {
   await serveStudio(page, item("now", "밤의 노래", "other", "솔", { lyrics: LyricsKind.LRC }));
   await page.goto("/");
-  await page.getByRole("button", { name: ko.world.panel.open }).click();
-  const drawer = page.getByRole("complementary", { name: ko.world.panel.label });
+  await page.getByRole("button", { name: panelText("open") }).click();
+  const drawer = page.getByRole("complementary", { name: panelText("label") });
 
   // Now playing: an mp3 with LRC lyrics, someone else's song (no skip for me in a public studio), the progress.
   const nowPlaying = drawer.getByRole("region", { name: ko.playback.nowPlaying.region });
@@ -266,7 +267,7 @@ test("the studio drawer: now playing, the queue with my rights, 곡 추가 with 
 test("a studio YouTube song gets its visible player while the drawer is closed (ruling R30)", async ({ page }) => {
   await serveStudio(page, item("yt", "영상 곡", "other", "솔", { source: PlaybackSource.YOUTUBE, sourceRef: "dQw4w9WgXcQ", durationMs: 213_000 }));
   await page.goto("/");
-  const toggle = page.getByRole("button", { name: ko.world.panel.open });
+  const toggle = page.getByRole("button", { name: panelText("open") });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   // The fake IFrame API replaced the player's host with this element inside the (off-canvas) drawer.
   const player = page.locator("[data-fake-yt]");
@@ -274,10 +275,10 @@ test("a studio YouTube song gets its visible player while the drawer is closed (
   const box = (await player.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(200);
   // Closed drawer: hidden from assistive tech; opening and closing it keeps the same player.
-  await expect(page.getByRole("complementary", { name: ko.world.panel.label })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: panelText("label") })).toHaveCount(0);
   await toggle.click();
   await expect(page.getByRole("region", { name: ko.playback.nowPlaying.region })).toBeVisible();
-  await page.getByRole("button", { name: ko.world.panel.close }).click();
+  await page.getByRole("button", { name: panelText("close") }).click();
   await expect(player).toHaveCount(1);
   expect(await page.evaluate(() => (globalThis as unknown as { __ytPlayers: number }).__ytPlayers)).toBe(1);
   expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -323,20 +324,20 @@ test("hall YouTube stays visible at phone width and stops when entering a studio
     });
   });
   await page.goto("/");
-  if (test.info().config.metadata.uiV2) await page.getByRole("button", { name: ko.world.panel.open }).click();
+  if (test.info().config.metadata.uiV2) await page.getByRole("button", { name: panelText("open") }).click();
   const stage = page.getByRole("region", { name: ko.playback.nowPlaying.video.replace("{{title}}", "홀 영상") });
   await expect(stage).toBeVisible();
   expect((await stage.boundingBox())?.height).toBeGreaterThanOrEqual(200);
   const video = page.locator('[data-fake-yt="hallvideo01"]');
   await expect(video).toBeVisible();
   if (test.info().config.metadata.uiV2) {
-    await page.getByRole("button", { name: ko.world.panel.close }).click();
+    await page.getByRole("button", { name: panelText("close") }).click();
     await expect(video).toBeHidden();
     await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __ytOutputs: { playing: boolean }[] }).__ytOutputs.at(-1)?.playing)).toBe(true);
-    await page.getByRole("button", { name: ko.world.panel.open }).click();
+    await page.getByRole("button", { name: panelText("open") }).click();
     await expect(video).toBeVisible();
     expect(await page.evaluate(() => (globalThis as unknown as { __ytPlayers: number }).__ytPlayers)).toBe(1);
-  } else await expect(page.getByRole("button", { name: ko.world.panel.close })).toBeDisabled();
+  } else await expect(page.getByRole("button", { name: panelText("close") })).toBeDisabled();
   for (const state of [2, 3]) {
     const errorMs = await page.evaluate(({ state, startedAt }) => {
       const outputs = (globalThis as unknown as { __ytOutputs: {

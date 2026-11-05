@@ -1,3 +1,4 @@
+import { panelText } from "../shell";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
@@ -56,7 +57,7 @@ window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady();
 const evidence = process.env.A2_EVIDENCE_PATH;
 test.skip(!evidence, "Manual A2 screenshot matrix");
 test.use({ launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] } });
-for (const [width, height] of [[1920,1080], [1366,768], [390,844]] as const) {
+for (const [width, height] of [[1920,1080], [1366,768], [1024,768], [390,844]] as const) {
   for (const scene of ["hall", "corridor", "studio", "perform"]) test(`${scene} ${width}`, async ({ page }) => {
     test.skip(!test.info().config.metadata.uiV2 && (scene !== "hall" || width !== 1920), "Flag-off hall reference only");
     await page.setViewportSize({ width, height });
@@ -73,18 +74,69 @@ for (const [width, height] of [[1920,1080], [1366,768], [390,844]] as const) {
     if (scene === "hall") await page.evaluate(() => (globalThis as unknown as { __performFixture: { playHall(): void } }).__performFixture.playHall());
     if (scene === "perform") await page.evaluate(() => (globalThis as unknown as { __performFixture: { stage(): void } }).__performFixture.stage());
     const uiV2 = test.info().config.metadata.uiV2;
-    if (width < 900 && uiV2 && await page.getByRole("button", { name: ko.world.panel.open }).count()) await page.getByRole("button", { name: ko.world.panel.open }).click();
+    if (width < 900 && uiV2 && await page.getByRole("button", { name: panelText("open") }).count()) await page.getByRole("button", { name: panelText("open") }).click();
     if (scene === "studio") {
       const talkback = page.getByRole("button", { name: ko.perform.talkback.button });
       await talkback.scrollIntoViewIfNeeded();
       await expect(talkback).toBeVisible();
     }
     if (scene === "perform") await expect(page.getByRole("complementary").getByRole("region", { name: ko.perform.lyrics.region })).toBeVisible();
+    if (uiV2 && (scene === "studio" || scene === "perform")) {
+      const panel = page.locator("[data-shell-panel]");
+      const controls = panel.locator("button");
+      const measured = [];
+      for (const control of await controls.all()) {
+        if (!await control.isVisible()) continue;
+        const box = await control.boundingBox();
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+        expect(box!.width).toBeGreaterThanOrEqual(44);
+        measured.push({ name: await control.getAttribute("aria-label") ?? await control.textContent(), width: box!.width, height: box!.height });
+      }
+      console.log("A2 panel targets", JSON.stringify({ scene, width, controls: measured }));
+    }
     await page.screenshot({ path: `${evidence}/${uiV2 ? "on" : "off"}-${scene}-open-${width}.png` });
-    if (uiV2 && (scene === "hall" || scene === "corridor")) {
-      await page.getByRole("button", { name: ko.world.panel.close }).click();
+    if (uiV2) {
+      await page.getByRole("button", { name: panelText("close") }).click();
       await expect(page.getByRole("complementary")).toHaveCount(0);
       await page.screenshot({ path: `${evidence}/on-${scene}-collapsed-${width}.png` });
     }
   });
 }
+
+for (const [width, height] of [[390,844],[900,768],[1024,768],[1366,768],[1920,1080]] as const) for (const scene of ["hall", "studio"]) test(`safe boundary ${scene} ${width}`, async ({ page }) => {
+  test.skip(!test.info().config.metadata.uiV2, "v2 geometry");
+  await page.setViewportSize({ width, height });
+  await page.route("**/api/me", route => route.fulfill({ status: 401 }));
+  await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
+  await expect(page.locator("canvas")).toBeVisible();
+  if (width < 900) await page.getByRole("button", { name: panelText("open") }).click();
+  for (const open of [true, false]) {
+    if (!open) await page.getByRole("button", { name: panelText("close") }).click();
+    for (const [x,y, prompt] of (scene === "hall" ? [[400,165,true], [400,240,false], [400,184,true]] : [[240,96,false],[208,80,true],[48,232,true]]) as [number,number,boolean][]) {
+      await page.evaluate(([x,y]) => (globalThis as unknown as { __performFixture: { boundary(x: number,y: number): void } }).__performFixture.boundary(x!,y!), [x,y]);
+      await expect.poll(() => page.evaluate(([x,y]) => {
+        const h = (globalThis as unknown as { __LOFT_E2E__?: { mapToClient(x: number,y: number): {x:number;y:number}; mapView(): {camera:{zoom:number;viewport:{x:number;y:number;width:number;height:number}};prompt: {bounds:{x:number;y:number;width:number;height:number}}|null;avatars:{x:number;y:number}[]} } }).__LOFT_E2E__;
+        if (!h) return false;
+        const v=h.mapView(), p=h.mapToClient(x!,y!), r=v.camera?.viewport, z=v.camera?.zoom;
+        if (!r || !z || !v.avatars.some(a=>Math.abs(a.x-x!)<1 && Math.abs(a.y-y!)<1)) return false;
+        return p.x-12*z>=r.x && p.x+12*z<=r.x+r.width && p.y-24*z>=r.y && p.y<=r.y+r.height;
+      },[x,y])).toBe(true);
+      if (prompt) await expect.poll(() => page.evaluate(() => {
+        const v=(globalThis as unknown as {__LOFT_E2E__?:{mapView():{camera:{viewport:{x:number;y:number;width:number;height:number}};prompt:{bounds:{x:number;y:number;width:number;height:number}}|null}}}).__LOFT_E2E__?.mapView();
+        const b=v?.prompt?.bounds,r=v?.camera.viewport;
+        return !!b && !!r && b.x>=r.x && b.y>=r.y && b.x+b.width<=r.x+r.width && b.y+b.height<=r.y+r.height;
+      })).toBe(true);
+    }
+    const panel = open ? await page.locator("[data-shell-panel]").boundingBox() : null;
+    const bar = await page.locator("[data-shell-controls]").boundingBox();
+    if (panel) expect(width < 900 ? panel.y + panel.height : bar!.x+bar!.width).toBeLessThanOrEqual(width < 900 ? bar!.y : panel.x);
+    for (const button of await page.locator(".quick-bar-row button").all()) {
+      await button.focus();
+      const target = (await button.boundingBox())!;
+      expect(target.x).toBeGreaterThanOrEqual(bar!.x);
+      expect(target.x + target.width, await button.getAttribute("aria-label") ?? await button.textContent() ?? undefined).toBeLessThanOrEqual(bar!.x + bar!.width);
+    }
+  }
+});

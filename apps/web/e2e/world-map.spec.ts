@@ -1,3 +1,4 @@
+import { panelText, floorText } from "./shell";
 import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
 import { expect, test } from "@playwright/test";
 
@@ -62,7 +63,7 @@ test("phone width: the map canvas renders the floor and the people drawer toggle
 
   const map = page.getByRole("region", { name: ko.world.map.region });
   await expect(map).toBeVisible();
-  await expect(page.getByText("1층", { exact: true })).toBeVisible();
+  await expect(page.getByText(floorText(1), { exact: true })).toBeVisible();
   const canvas = map.locator("[data-world-map-canvas] canvas");
   await expect(canvas).toBeVisible();
   const box = await canvas.boundingBox();
@@ -81,9 +82,9 @@ test("phone width: the map canvas renders the floor and the people drawer toggle
     .toBe(true);
   await expect(page.getByText(ko.world.map.loading)).toHaveCount(0);
 
-  const toggle = page.getByRole("button", { name: ko.world.panel.open });
+  const toggle = page.getByRole("button", { name: panelText("open") });
   await toggle.click();
-  const panel = page.getByRole("complementary", { name: ko.world.panel.label });
+  const panel = page.getByRole("complementary", { name: panelText("label") });
   await expect(panel).toBeVisible();
   await expect(panel.getByText("솔")).toBeVisible();
   if (test.info().config.metadata.uiV2) {
@@ -97,7 +98,7 @@ test("phone width: the map canvas renders the floor and the people drawer toggle
     }).toBe(true);
     await input.press("Escape");
   }
-  await page.getByRole("button", { name: ko.world.panel.close }).click();
+  await page.getByRole("button", { name: panelText("close") }).click();
   await expect(panel).toHaveCount(0);
 });
 
@@ -124,6 +125,7 @@ test("M2b framing: whole-number zoom, the hall centred where it fits, followed w
   await expect
     .poll(async () => {
       const { box, cam } = await centred();
+      if (test.info().config.metadata.uiV2) return cam.viewport.x >= 12 && cam.viewport.y >= 140 && cam.viewport.x + cam.viewport.width < box.width - 250 && cam.viewport.y + cam.viewport.height < box.height - 100;
       const leftOver = (box.width - cam.viewport.width) / 2;
       const topOver = (box.height - cam.viewport.height) / 2;
       return (
@@ -142,7 +144,7 @@ test("M2b framing: whole-number zoom, the hall centred where it fits, followed w
   await expect
     .poll(async () => {
       const { box, cam } = await centred();
-      return cam.zoom === 2 && cam.viewport.x === 0 && Math.abs(cam.viewport.width - box.width) <= 1;
+      return cam.zoom === 2 && cam.viewport.x === (test.info().config.metadata.uiV2 ? 12 : 0) && Math.abs(cam.viewport.width - (box.width - (test.info().config.metadata.uiV2 ? 24 : 0))) <= 1;
     })
     .toBe(true);
 });

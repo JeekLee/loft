@@ -1,3 +1,4 @@
+import { panelText, floorText } from "../shell";
 import type { ServerMessage } from "@loft/protocol";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -158,7 +159,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   await expect.poll(async () => (await avatarOf(a, bId)) !== null).toBe(true);
   // The right panel lists the studio's people (only them). With M5 playback on, the queue tab is the default inside
   // a studio (plan P8): the people tab first.
-  const panel = b.getByRole("complementary", { name: ko.world.panel.label });
+  const panel = b.getByRole("complementary", { name: panelText("label") });
   await panel.getByRole("tab", { name: new RegExp(`^${ko.world.people.tab}`, "u") }).click();
   const studioPeople = panel.getByRole("list", { name: ko.world.people.listLabelStudio });
   await expect(studioPeople.getByText(`주인${run}`, { exact: true })).toBeVisible();
@@ -175,7 +176,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   // for the password (STU-002), refuses a wrong one (STU-003) and lets the right one in.
   await pageApi(a, "PUT", "/api/me/studio/lock", { password: "4321" });
   await expect.poll(async () => (await slotOf(b, slot))?.sprite ?? "", { timeout: 15_000 }).toMatch(/^studio-door-locked/u);
-  await expect(worldLocation(a).getByText(ko.world.studio.locked)).toBeVisible({ timeout: 15_000 });
+  await expect((test.info().config.metadata.uiV2 ? worldLocation(a).getByRole("img", { name: ko.world.studio.locked }) : worldLocation(a).getByText(ko.world.studio.locked))).toBeVisible({ timeout: 15_000 });
   expect((await mapView(a))?.mapId).toBe("studio");
   await clickDoor(b, { slot });
   const dialog = b.getByRole("dialog", { name: t(ko.world.studio.password.title, { name: studioName }) });
@@ -319,7 +320,7 @@ test("a new floor once every slot is taken (5th approval on a fresh server = flo
   if (floors.length === 1 && allocated.length === 0) expect(last.floor, "fresh server: the 5th approval opens floor 3").toBe(3);
   await expect(newFloor).toBeVisible({ timeout: 15_000 });
   await newFloor.click();
-  await expect(worldLocation(e).getByText(`${top + 1}층`)).toBeVisible({ timeout: 15_000 });
+  await expect(worldLocation(e).getByText(floorText(top + 1))).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await slotOf(e, 1))?.sprite ?? "", { timeout: 15_000 }).toMatch(/^studio-door-occupied/u);
 
   // E goes in, then gives the studio back from the settings (confirm dialog); back home E stands in the corridor
@@ -333,7 +334,7 @@ test("a new floor once every slot is taken (5th approval on a fresh server = flo
   await expect(e.getByText(ko.studio.owner.giveBack.done)).toBeVisible();
   expect((await myStudio(e)).studio).toBeNull();
   await e.goto("/");
-  await expect(worldLocation(e).getByText(`${top + 1}층`)).toBeVisible({ timeout: 15_000 });
+  await expect(worldLocation(e).getByText(floorText(top + 1))).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await slotOf(e, 1))?.sprite ?? "", { timeout: 15_000 }).toBe("studio-door-empty");
   await expect.poll(async () => (await avatarOf(e, eId)) !== null).toBe(true);
   expect(await troubleOf(e)).toEqual([]);
