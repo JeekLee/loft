@@ -54,7 +54,8 @@ function Section({ title, children, danger = false }: { title: string; children:
   </section>;
 }
 
-export function SettingsWindow({ onClose, onTabChange }: {
+export function SettingsWindow({ onClose, onTabChange, historyOwner }: {
+  historyOwner?: "overlay" | "route";
   onClose?: () => void;
   onTabChange?: (tab: SettingsTab) => void;
 }) {
@@ -71,6 +72,7 @@ export function SettingsWindow({ onClose, onTabChange }: {
   };
   const tabs = (["profile", "blocks", "studio", "account"] as const).map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
   return <GameWindow
+    historyOwner={historyOwner}
     title={t("settingsWindow.title")}
     kicker={t("settingsWindow.kicker")}
     footer={

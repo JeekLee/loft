@@ -25,6 +25,8 @@ export type GameWindowProps = {
   activeTab?: string;
   onTabChange?: (id: string) => void;
   onClose: () => void;
+  /** Route-backed windows already have a browser entry; only local windows push one. */
+  historyOwner?: "overlay" | "route";
   returnFocusRef?: RefObject<HTMLElement | null>;
 };
 const {
@@ -84,6 +86,7 @@ export function GameWindow({
   activeTab,
   onTabChange,
   onClose,
+  historyOwner = "overlay",
   returnFocusRef,
 }: GameWindowProps) {
   const { t } = useTranslation();
@@ -107,14 +110,14 @@ export function GameWindow({
     document.body.append(container);
     return pushOverlay({
       container,
-      dismissOnBack: phone,
+      dismissOnBack: phone && historyOwner === "overlay",
       panel: panel.current!,
       baseLayer: layer.window,
       onClose: () => closeRef.current(),
       initialFocus: () => heading.current,
       returnFocus: returnRef.current?.current ?? previous,
     });
-  }, [container, phone]);
+  }, [container, phone, historyOwner]);
   return createPortal(
     <div className="game-window-host" data-phone-window={phone || undefined} style={{ ...variables, "--gw-phone-top": mode === "landscape" ? layout.phone.landscapeTop : layout.phone.top, "--gw-phone-bottom": mode === "landscape" ? layout.phone.landscapeBottom : layout.phone.bottom, "--gw-phone-target": layout.phone.target } as CSSProperties}>
       <div className="game-window-scrim" aria-hidden="true" />
