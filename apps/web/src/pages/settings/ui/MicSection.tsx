@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 
 import { useInputDevices, useMicState, useVoice } from "@/entities/voice";
+import { CalibrationSettingsRow } from "@/features/perform-calibration";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 
@@ -82,6 +83,7 @@ export function MicSection() {
           </button>
         </div>
       )}
+      <CalibrationSettingsRow />
     </div>
   );
 }

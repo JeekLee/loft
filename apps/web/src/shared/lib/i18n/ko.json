@@ -3,6 +3,22 @@
     "title": "Chrome·Edge 같은 크롬 계열 브라우저에서 이용해 주세요",
     "description": "Loft 는 크롬 계열 브라우저(Chrome, Edge, Whale, Opera 등)에서만 동작해요."
   },
+  "performCalibration": {
+    "title": "소리 맞추기",
+    "instruction": "이어폰을 끼고, 한쪽을 마이크 가까이 대 주세요",
+    "start": "시작",
+    "measuring": "딸깍 소리가 8번 나요. 잠시 기다려 주세요",
+    "success": "지연 {{ms}}ms 로 맞췄어요",
+    "failed": "소리를 잡지 못했어요. 이어폰을 마이크에 더 가까이 대고 다시 해 주세요",
+    "retry": "다시 시도",
+    "skip": "건너뛰기",
+    "estimate": "정확하지 않을 수 있어요",
+    "row": "perform 소리 맞추기",
+    "value": "{{ms}}ms",
+    "unset": "아직 맞추지 않았어요",
+    "recalibrate": "다시 맞추기",
+    "saveFailed": "보정값을 저장하지 못했어요. 브라우저의 저장 공간 설정을 확인해 주세요"
+  },
   "app": {
     "name": "JeekLee's Loft",
     "shortName": "Loft",
