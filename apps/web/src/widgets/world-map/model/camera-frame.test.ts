@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { frameCamera } from "./camera-frame";
+import { frameCamera, horizontalFollowOffset } from "./camera-frame";
 
 /** Today's hall (12×7 tiles) and the framed one B1 ships (14×8); the rule must not care which. */
 const HALL = { mapW: 384, mapH: 224 };
@@ -103,15 +103,32 @@ describe("shell safe framing", () => {
     it(`centres or follows within ${width}px with right inset ${right} and map width ${map.mapW}`, () => {
       const insets = { top: 160, right, bottom: 140, left: 12 };
       const height = width === 1920 ? 1080 : 768;
-      const safeW = width - right - 12, safeH = height - 300;
+      const safeW = width, safeH = height - 300;
       const result = frameCamera({ viewW: width, viewH: height }, map, insets);
       const zoom = Math.max(2, Math.min(4, Math.floor(Math.min(safeW / map.mapW, safeH / map.mapH))));
       expect(result.zoom).toBe(zoom);
-      expect(result.viewport).toEqual({ x: 12 + Math.floor(Math.max(0, safeW - map.mapW * zoom) / 2), y: 160 + Math.floor(Math.max(0, safeH - map.mapH * zoom) / 2), width: Math.min(safeW, map.mapW * zoom), height: Math.min(safeH, map.mapH * zoom) });
+      expect(result.viewport).toEqual({ x: Math.floor(Math.max(0, safeW - map.mapW * zoom) / 2), y: 160 + Math.floor(Math.max(0, safeH - map.mapH * zoom) / 2), width: Math.min(safeW, map.mapW * zoom), height: Math.min(safeH, map.mapH * zoom) });
       expect(result.follow).toEqual({ x: map.mapW * zoom > safeW, y: map.mapH * zoom > safeH });
     });
   }
   it("zero insets preserve the original calculation", () => {
     expect(frameCamera({ viewW: 1366, viewH: 768 }, HALL, { top: 0, right: 0, bottom: 0, left: 0 })).toEqual(frameCamera({ viewW: 1366, viewH: 768 }, HALL));
+  });
+});
+
+describe("horizontal panel avoidance", () => {
+  for (const width of [1024, 1366, 1920]) for (const right of [312, 408]) {
+    it(`keeps full avatar bounds before the panel at ${width}/${right}`, () => {
+      const frame = frameCamera({ viewW: width, viewH: 1080 }, FRAMED_HALL, { top: 160, bottom: 140, left: 12, right });
+      for (const avatarX of [32, 224, 416]) {
+        const offset = horizontalFollowOffset(frame, 448, avatarX, width - right);
+        const screenRight = frame.viewport.x + frame.viewport.width / 2 + (16 + offset) * frame.zoom;
+        expect(screenRight).toBeLessThanOrEqual(width - right);
+      }
+    });
+  }
+  it("retains a centred fitting map until the avatar needs clearance", () => {
+    const frame = frameCamera({ viewW: 1920, viewH: 1080 }, FRAMED_HALL);
+    expect(horizontalFollowOffset(frame, 448, 144, 1500)).toBe(144 - 224);
   });
 });

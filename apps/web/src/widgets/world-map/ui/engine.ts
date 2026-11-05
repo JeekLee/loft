@@ -14,7 +14,7 @@ import { emoteEmoji, type World, type WorldFloor, type WorldPerson, type WorldSt
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color } from "@/shared/ui/tokens";
 
-import { frameCamera } from "../model/camera-frame";
+import { frameCamera, horizontalFollowOffset } from "../model/camera-frame";
 import { avoidPromptOverlays, layoutPrompt, promptTextStyle } from "../model/prompt-layout";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
 import { type DoorSprite, doorSpriteName, doorSprites, fitText } from "../model/doors";
@@ -213,7 +213,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.prompt ??= this.makeText(10, { backgroundColor: color.surface.raised })
       .setOrigin(0, 0).setDepth(DEPTH.prompt).setVisible(false);
     this.fitCamera();
-    this.cameras.main.startFollow(this.follow, true, 0.2, 0.2);
+    this.cameras.main.startFollow(this.follow, true, 1, 0.2);
   }
 
   clear() {
@@ -372,11 +372,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     }
   }
 
-  /**
-   * Frames the floor (M2b R4, `frameCamera`): the largest whole zoom (2..4) at which the map fits; an axis where
-   * it fits is centred (the viewport is the map, the rest of the canvas is the `bg` colour), an axis where it does
-   * not follows the viewer, clamped to the map so no void shows. The viewport also clips lights and the night tint.
-   */
+  /** Full-width framing with vertical shell clearance; horizontal follow offset protects the local avatar. */
   setSafeInsets(insets: Insets) {
     this.options.safeInsets = insets;
     if (this.sys.isActive()) this.fitCamera();
@@ -393,7 +389,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     );
     camera.setViewport(viewport.x, viewport.y, viewport.width, viewport.height);
     camera.setZoom(zoom);
-    camera.setBounds(0, 0, map.widthPx, map.heightPx);
+    // Allow horizontal panel avoidance beyond the normal map clamp. Vertical bounds stay unchanged.
+    camera.setBounds(-map.widthPx, 0, map.widthPx * 3, map.heightPx);
     camera.setRoundPixels(true);
     if (zoom !== this.zoom) {
       this.zoom = zoom;
@@ -526,6 +523,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       if (isSelf) {
         this.follow.x = view.x;
         this.follow.y = view.y;
+        const frame = frameCamera({ viewW: this.scale.width, viewH: this.scale.height }, { mapW: map.widthPx, mapH: map.heightPx }, this.options.safeInsets);
+        this.cameras.main.setFollowOffset(horizontalFollowOffset(frame, map.widthPx, view.x, this.scale.width - (this.options.safeInsets?.right ?? 0)), 0);
       }
       const seat = view.seatId ? map.seats.find((s) => s.id === view.seatId) : undefined;
       // The seat owns the pose direction for self and remote sitters alike.
