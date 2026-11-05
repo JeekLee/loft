@@ -48,3 +48,24 @@ describe("actual perform ring processor", () => {
     h.send({ type: "stop" }); expect(h.render(2176).alive).toBe(false);
   });
 });
+
+it("moves pending PCM backwards into an exact future interval and removes the old slot", () => {
+  const h = harness();
+  h.send({ type: "chunk", target: 5000, pcm: new Float32Array([0.1, 0.2, 0.3, 0.4]) });
+  h.send({ type: "move", frames: -1000 });
+  const out = h.render(3999, 6).out;
+  expect([...out]).toEqual([0, ...new Float32Array([0.1, 0.2, 0.3, 0.4]), 0]);
+  expect(h.render(5000).out.every((sample) => sample === 0)).toBe(true);
+});
+it("re-places already-rendered history after signed moves while the render clock stays monotonic", () => {
+  const h = harness(); const pcm = new Float32Array(960).fill(0.2); pcm[0] = 0.7;
+  h.send({ type: "chunk", target: 1000, pcm });
+  expect(h.render(1000, 960).out).toEqual(pcm); // history has actually sounded, render cursor 1960
+  h.send({ type: "move", frames: 1920 }); // retained history moves to 2920
+  h.send({ type: "move", frames: -480 }); // now restored at 2440, still ahead of the cursor
+  h.render(1960, 479);
+  const out = h.render(2439, 962).out;
+  expect(out[0]).not.toBeCloseTo(0.7);
+  expect(out.slice(1, 961)).toEqual(pcm);
+  expect(out[961]).toBeCloseTo(0.7); // the next frame is concealment, repeating the chunk's first sample
+});
