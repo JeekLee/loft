@@ -1,9 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 
 import { clearViewerSession, type ViewerNickname } from "@/entities/viewer";
 import { isApiError } from "@/shared/api/http";
+import { features } from "@/shared/config/features";
+import { pushOverlay } from "@/shared/ui/overlay";
+import { layer } from "@/shared/ui/tokens";
 import { loginNoticePath, routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
@@ -30,12 +34,12 @@ export function DeleteAccountButton({ nickname }: DeleteAccountButtonProps) {
       <button ref={triggerRef} type="button" onClick={() => setOpen(true)} className={buttonClass("danger")}>
         {t("deleteAccount.button")}
       </button>
-      {open ? <ConfirmDeleteDialog nickname={nickname} onCancel={close} /> : null}
+      {open ? <ConfirmDeleteDialog nickname={nickname} onCancel={close} returnFocus={triggerRef.current} /> : null}
     </>
   );
 }
 
-function ConfirmDeleteDialog({ nickname, onCancel }: { nickname: ViewerNickname; onCancel: () => void }) {
+function ConfirmDeleteDialog({ nickname, onCancel, returnFocus }: { nickname: ViewerNickname; onCancel: () => void; returnFocus: HTMLElement | null }) {
   const { t } = useTranslation();
   const titleId = useId();
   const bodyId = useId();
@@ -59,8 +63,28 @@ function ConfirmDeleteDialog({ nickname, onCancel }: { nickname: ViewerNickname;
     },
   });
 
+  const [container] = useState(() => document.createElement("div"));
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const cancel = useRef(onCancel);
+  cancel.current = onCancel;
+  const pending = useRef(mutation.isPending);
+  pending.current = mutation.isPending;
+  useEffect(() => {
+    if (!features.uiV2) return;
+    document.body.append(container);
+    return pushOverlay({
+      container,
+      panel: dialogRef.current!,
+      baseLayer: layer.panel,
+      onClose: () => { if (!pending.current) cancel.current(); },
+      initialFocus: () => cancelRef.current,
+      returnFocus,
+    });
+  }, [container, returnFocus]);
+
   // Escape cancels; Tab stays inside the dialog (modal).
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (features.uiV2) return; // The shared stack owns keyboard input in the game window.
     if (event.key === "Escape" && !mutation.isPending) {
       event.stopPropagation();
       onCancel();
@@ -80,7 +104,7 @@ function ConfirmDeleteDialog({ nickname, onCancel }: { nickname: ViewerNickname;
     }
   };
 
-  return (
+  const dialog = (
     <div className="fixed inset-0 z-10 flex items-center justify-center bg-bg/80 p-6">
       <div
         ref={dialogRef}
@@ -105,6 +129,7 @@ function ConfirmDeleteDialog({ nickname, onCancel }: { nickname: ViewerNickname;
         <div className="flex justify-end gap-3">
           <button
             type="button"
+            ref={cancelRef}
             autoFocus
             onClick={onCancel}
             disabled={mutation.isPending}
@@ -124,4 +149,5 @@ function ConfirmDeleteDialog({ nickname, onCancel }: { nickname: ViewerNickname;
       </div>
     </div>
   );
+  return features.uiV2 ? createPortal(dialog, container) : dialog;
 }

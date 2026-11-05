@@ -133,3 +133,15 @@ it("account deletion still calls DELETE only after explicit confirmation", async
   fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: t("deleteAccount.dialog.confirm") }));
   await waitFor(() => expect(requests).toContain("DELETE /api/me"));
 });
+it("delete confirmation owns the shared stack and document Escape returns to settings", async () => {
+  start("/settings?tab=account");
+  const trigger = await screen.findByRole("button", { name: t("deleteAccount.button") });
+  trigger.focus();
+  fireEvent.click(trigger);
+  const confirmation = screen.getByRole("alertdialog");
+  expect(confirmation.closest("body > div")?.hasAttribute("inert")).toBe(false);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByRole("dialog", { name: t("settingsWindow.title") })).toBeTruthy();
+  expect(document.activeElement).toBe(trigger);
+});
