@@ -83,17 +83,24 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       const start = clockNow() + 700;
       const fallback = { load() {}, play() {}, seek() {}, positionMs: () => null, setVolume() {}, stop() {}, analyser: () => null,
         onEvent: () => () => {}, dispose() {} };
+      let offset = 0;
       const player = createPreciseMp3Player({ audio: { context: () => ctx, master: () => master, resume: () => ctx.resume(), isRunning: () => ctx.state === "running" },
-        fallback, now: clockNow, performanceNow: () => performance.now(), clockOffset: () => 0,
+        fallback, now: clockNow, performanceNow: () => performance.now(), clockOffset: () => offset,
         fetchBytes: async () => file.buffer });
-      player.prepare({ startedAtServerMs: start, delayMs: 0 }, { audioUrl: "click", encoderDelaySamples: 576,
+      player.prepare({ startedAtServerMs: start, delayMs: 0, item: { durationMs: splitMp3(raw).length * 1152 / sampleRate * 1000 } }, { audioUrl: "click", encoderDelaySamples: 576,
         encoderPaddingSamples: padding });
       player.load("click", 0); player.play();
-      await new Promise<void>((resolve) => setTimeout(resolve, 2900));
+      await new Promise<void>((resolve) => setTimeout(resolve, 1400));
       const anchor = player.anchor();
+      const firstExpected = anchor.ctxTimeAt(500);
+      if (tagged) {
+        offset = sampleRate === 48000 ? -40 : 40;
+        player.refreshAnchor();
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 1500));
       const errorsMs: number[] = [];
       for (const songMs of [500, 1500]) {
-        const expectedFrame = Math.round(anchor.ctxTimeAt(songMs) * 48000);
+        const expectedFrame = Math.round((songMs === 500 ? firstExpected : anchor.ctxTimeAt(songMs)) * 48000);
         let best = { value: 0, frame: 0 };
         for (const block of captured) for (let i = 0; i < block.pcm.length; i++) {
           const frame = block.frame + i;
