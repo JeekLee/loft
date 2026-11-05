@@ -26,6 +26,7 @@ function renderMap(snapshot = m.snapshot({ seq: 1, selfUserId: "me", presences: 
   world.connected(() => {});
   world.receive(snapshot);
   const engine = {
+    setSafeInsets: vi.fn(),
     interact: vi.fn(),
     retry: vi.fn(),
     stats: vi.fn(),

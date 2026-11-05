@@ -30,6 +30,7 @@ export function QuickBar() {
       const buttons = [...element.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
       const active = buttons.find(button => button === document.activeElement) ?? buttons.find(button => button.tabIndex === 0) ?? buttons[0];
       buttons.forEach(button => { button.tabIndex = button === active ? 0 : -1; });
+      if (active === document.activeElement) active?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     };
     update();
     const observer = new MutationObserver(update);

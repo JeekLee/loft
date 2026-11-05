@@ -1,6 +1,7 @@
+import { clickVisibleMap, panelText, floorText } from "../shell";
 import { worldLocation } from "./support/settings";
 import { fromBinary, type ServerMessage, ServerMessageSchema } from "@loft/protocol";
-import { type Browser, expect, type Page } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
@@ -92,15 +93,10 @@ export const avatarOf = async (page: Page, userId: string) => (await mapView(pag
 
 /** Clicks the map at a map pixel (the camera follows the viewer, so the screen point is computed right before). */
 export async function clickMap(page: Page, x: number, y: number) {
+  if (test.info().config.metadata.uiV2) return clickVisibleMap(page, x, y);
   const point = await page.evaluate(([px, py]) => (globalThis as E2E).__LOFT_E2E__?.mapToClient?.(px, py) ?? null, [x, y] as const);
   expect(point, "map is drawn").not.toBeNull();
-  // The v2 panel floats over the canvas: use its disclosure before clicking covered map cells.
-  const panel = page.locator("[data-shell-panel]:not([inert])");
-  const box = await panel.count() ? await panel.boundingBox() : null;
-  const covered = point && box && point.x >= box.x && point.x <= box.x + box.width && point.y >= box.y && point.y <= box.y + box.height;
-  if (covered) await page.getByRole("button", { name: ko.world.panel.close }).click();
   await page.mouse.click(point?.x ?? 0, point?.y ?? 0);
-  if (covered) await page.getByRole("button", { name: ko.world.panel.open }).click();
 }
 
 /** Clicks the middle of the first door whose target (or slot) matches: the viewer walks there and opens it. */
@@ -136,7 +132,7 @@ export async function newPage(browser: Browser, baseURL: string | undefined) {
 }
 
 export const peopleList = (page: Page) =>
-  page.getByRole("complementary", { name: ko.world.panel.label }).getByRole("list", { name: ko.world.people.listLabel });
+  page.getByRole("complementary", { name: panelText("label") }).getByRole("list", { name: ko.world.people.listLabel });
 
 export const mapRegion = (page: Page) => page.getByRole("region", { name: ko.world.map.region });
 
@@ -149,7 +145,7 @@ export async function rideTo(page: Page, number: number, expectEmptySlots?: numb
   }
   await button.click();
   await expect(dialog).toHaveCount(0);
-  await expect(worldLocation(page).getByText(`${number}층`)).toBeVisible();
+  await expect(worldLocation(page).getByText(floorText(number))).toBeVisible();
   await expect.poll(async () => (await mapView(page))?.mapId).toBe(number === 1 ? "hall-1f" : "floor-template");
 }
 

@@ -1,3 +1,4 @@
+import { panelText } from "./shell";
 import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
@@ -99,8 +100,8 @@ test("phone width: the mic button sits by the emote bar, touch-sized, without ov
 
 test("phone width: the people drawer's ⋯ menu opens inside the screen with touch-sized items", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: ko.world.panel.open }).click();
-  const drawer = page.getByRole("complementary", { name: ko.world.panel.label });
+  await page.getByRole("button", { name: panelText("open") }).click();
+  const drawer = page.getByRole("complementary", { name: panelText("label") });
   await expect(drawer.getByText("솔", { exact: true })).toBeVisible();
   // No menu on my own row.
   await expect(drawer.getByRole("button", { name: ko.world.people.menu.open.replace("{{name}}", "루나") })).toHaveCount(0);

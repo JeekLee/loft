@@ -161,10 +161,14 @@ describe("floating shell", () => {
     render(<WorldLayout floating header={slot(names.header)} map={slot(names.map)} controls={slot(names.controls)} panel={<Player />} summary={slot(names.people)} />);
     expect(document.querySelector("header")).toBeNull();
     const player = screen.getByTitle(names.people);
-    fireEvent.click(screen.getByRole("button", { name: t("world.panel.close") }));
-    expect(panel()).toBeNull();
+    const disclosure = screen.getByRole("button", { name: t("shell.panelClose") });
+    expect(disclosure.getAttribute("aria-expanded")).toBe("true");
+    expect(disclosure.getAttribute("aria-controls")).toBe(player.closest("aside")?.id);
+    fireEvent.click(screen.getByRole("button", { name: t("shell.panelClose") }));
+    expect(screen.queryByRole("complementary", { name: t("shell.panelRegion") })).toBeNull();
     expect(player.closest("aside")?.hasAttribute("inert")).toBe(true);
-    fireEvent.click(toggle()!);
+    expect(screen.getByRole("button", { name: t("shell.panelOpen") }).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: t("shell.panelOpen") }));
     expect(screen.getByTitle(names.people)).toBe(player);
     resize(false);
     expect(screen.getByTitle(names.people)).toBe(player);
@@ -176,9 +180,9 @@ describe("floating shell", () => {
 it("reveals performer lyrics in the phone drawer without locking its disclosure", () => {
   stubViewport(false);
   const { rerender } = render(<WorldLayout floating header={null} map={null} controls={null} panel={slot(names.people)} />);
-  expect(panel()).toBeNull();
+  expect(screen.queryByRole("complementary", { name: t("shell.panelRegion") })).toBeNull();
   rerender(<WorldLayout floating panelRequired header={null} map={null} controls={null} panel={slot(names.people)} />);
-  expect(panel()).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: t("world.panel.close") }));
-  expect(panel()).toBeNull();
+  expect(screen.getByRole("complementary", { name: t("shell.panelRegion") })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: t("shell.panelClose") }));
+  expect(screen.queryByRole("complementary", { name: t("shell.panelRegion") })).toBeNull();
 });

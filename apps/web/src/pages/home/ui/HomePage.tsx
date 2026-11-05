@@ -49,6 +49,8 @@ export function HomePage() {
   const performing = features.perform && stage !== null && stage.performerUserId === self;
   const inStudio = useWorldState((s) => s.studio !== null);
 
+  const studioName = useWorldState(s => s.studio?.name);
+  const floorNumber = useWorldState(s => s.floor?.number);
   const title = usePlaybackState(s => s.presentedNowPlaying?.item.title);
   const people = useWorldState(s => Object.keys(s.people).length);
 
@@ -57,7 +59,7 @@ export function HomePage() {
       <WorldLayout
         floating={features.uiV2}
         hud={<GameHud connection={<ConnectionIndicator />} />}
-        summary={title ?? t("shell.people", { count: people })}
+        summary={title ?? (inStudio ? studioName : floorNumber === 1 ? t("shell.hall") : t("shell.people", { count: people }))}
         panelRequired={performing || (!features.uiV2 && features.playback && !inStudio && hallVideo)}
         header={
           <>
@@ -87,7 +89,7 @@ export function HomePage() {
             </div>
           </>
         }
-        map={<WorldMap />}
+        map={insets => <WorldMap safeInsets={insets} />}
         overlay={
           <div className="flex flex-col items-center gap-2">
             {features.voice || features.playback ? <StartAudioPill /> : null}

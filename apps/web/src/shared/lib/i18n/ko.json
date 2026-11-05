@@ -1,5 +1,5 @@
 {
-  "shell": { "quickBar": "빠른 조작", "talkback": "토크백", "people": "사람 {{count}}명" },
+  "shell": { "quickBar": "빠른 조작", "panelOpen": "패널 펼치기", "panelClose": "패널 접기", "panelRegion": "음악·사람 패널", "studioLocation": "{{floor}}F / {{name}}", "floorLocation": "{{floor}}F", "hall": "1F / 홀", "talkback": "토크백", "people": "사람 {{count}}명" },
   "inventory": {
     "title": "인벤토리",
     "songs": "내 노래",

@@ -97,3 +97,21 @@ describe("frameCamera (R4)", () => {
     expect(frameCamera({ viewW: 800, viewH: 600 }, { mapW: 0, mapH: 0 }).zoom).toBe(4);
   });
 });
+
+describe("shell safe framing", () => {
+  for (const map of [FRAMED_HALL, { mapW: 256, mapH: 256 }]) for (const width of [900, 1024, 1366, 1920]) for (const right of [312, 408]) {
+    it(`centres or follows within ${width}px with right inset ${right} and map width ${map.mapW}`, () => {
+      const insets = { top: 160, right, bottom: 140, left: 12 };
+      const height = width === 1920 ? 1080 : 768;
+      const safeW = width - right - 12, safeH = height - 300;
+      const result = frameCamera({ viewW: width, viewH: height }, map, insets);
+      const zoom = Math.max(2, Math.min(4, Math.floor(Math.min(safeW / map.mapW, safeH / map.mapH))));
+      expect(result.zoom).toBe(zoom);
+      expect(result.viewport).toEqual({ x: 12 + Math.floor(Math.max(0, safeW - map.mapW * zoom) / 2), y: 160 + Math.floor(Math.max(0, safeH - map.mapH * zoom) / 2), width: Math.min(safeW, map.mapW * zoom), height: Math.min(safeH, map.mapH * zoom) });
+      expect(result.follow).toEqual({ x: map.mapW * zoom > safeW, y: map.mapH * zoom > safeH });
+    });
+  }
+  it("zero insets preserve the original calculation", () => {
+    expect(frameCamera({ viewW: 1366, viewH: 768 }, HALL, { top: 0, right: 0, bottom: 0, left: 0 })).toEqual(frameCamera({ viewW: 1366, viewH: 768 }, HALL));
+  });
+});

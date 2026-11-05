@@ -52,7 +52,7 @@ async function start(page: Page, x: number, y: number) {
 
 for (const [zoom, width, height] of [[2, 390, 844], [3, 1900, 950], [4, 3000, 1500]] as const) {
   test(`complete prompt stays inside canvas and camera at zoom ${zoom}, at the map edge`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height });
+    await page.setViewportSize({ width, height: test.info().config.metadata.uiV2 && zoom === 3 ? 1100 : height });
     const decorate = await start(page, 1, 112); // Within elevator reach, against the left edge of the map.
     await expect.poll(async () => (await view(page))?.camera?.zoom).toBe(zoom);
     await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.openPrompt);
@@ -83,7 +83,7 @@ for (const [zoom, width, height] of [[2, 390, 844], [3, 1900, 950], [4, 3000, 15
     if (zoom === 2 || zoom === 4) {
       // Raster assertion, not merely a string/bounds check: catches a cropped leading E.
       expect(await page.screenshot({ clip: { x: canvas!.x + bounds.x, y: canvas!.y + bounds.y,
-        width: bounds.width, height: bounds.height } })).toMatchSnapshot(`prompt-text-zoom-${zoom}.png`);
+        width: bounds.width, height: bounds.height } })).toMatchSnapshot(`prompt-text-${test.info().config.metadata.uiV2 ? "v2-" : ""}zoom-${zoom}.png`);
     }
   });
 }

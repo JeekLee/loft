@@ -23,6 +23,7 @@ export function StudioPanel() {
   const self = useWorldState((s) => s.selfUserId);
   const performing = features.perform && stage !== null && stage.performerUserId === self;
   const [tab, setTab] = useState<Tab>("queue");
+  const playing = usePlaybackState(s => s.presentedNowPlaying !== null);
   const queueCount = usePlaybackState((s) => s.state?.upcoming.length ?? 0);
   const peopleCount = usePeopleCount();
   const baseId = useId();
@@ -39,8 +40,8 @@ export function StudioPanel() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <NowPlaying media={performing ? <PerformLyrics /> : undefined} />
+    <div className="flex h-full min-h-0 flex-col" style={features.uiV2 ? { height: "auto", minHeight: "100%" } : undefined}>
+      {!features.uiV2 || playing || performing ? <NowPlaying media={performing ? <PerformLyrics /> : undefined} /> : null}
       <div role="tablist" aria-label={t("world.panel.tabs")} className="flex border-b border-border px-2">
         {TABS.map((key) => (
           <button

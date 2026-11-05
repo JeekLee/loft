@@ -61,9 +61,10 @@ function setup() {
 }
 
 describe("StudioPanel (inside a studio, playback on)", () => {
-  it("shows now playing on top and the 큐 / 사람 tabs below, 큐 selected first", () => {
+  it("shows one idle message with the 큐 / 사람 tabs, 큐 selected first", () => {
     setup();
-    expect(screen.getByRole("region", { name: t("playback.nowPlaying.region") })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: t("playback.nowPlaying.region") })).toBeNull();
+    expect(screen.getAllByText(t("playback.queue.empty"))).toHaveLength(1);
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"]);
     expect(tabs[0]?.textContent).toContain(t("playback.queue.tab"));

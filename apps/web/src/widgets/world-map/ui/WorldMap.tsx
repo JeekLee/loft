@@ -1,3 +1,4 @@
+import { type Insets, zeroInsets } from "@/shared/lib/geometry";
 import { useEffect, useRef, useState } from "react";
 
 import { useVoice } from "@/entities/voice";
@@ -22,7 +23,9 @@ type EngineModule = { startMapEngine: (options: MapEngineOptions) => MapEngine }
 const loadPhaserEngine = (): Promise<EngineModule> => import("./engine");
 
 /** The map engine owns the unified in-world interaction prompt; React owns floor/status overlays. */
-export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModule> } = {}) {
+export function WorldMap({ loadEngine, safeInsets = zeroInsets }: { loadEngine?: () => Promise<EngineModule>; safeInsets?: Insets } = {}) {
+  const insetsRef = useRef(safeInsets);
+  insetsRef.current = safeInsets;
   const { t } = useTranslation();
   const world = useWorld();
   /** M3 V7: the engine draws speaking rings from this store by subscription (null with voice off). */
@@ -59,6 +62,7 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
         if (cancelled) return;
         started = startMapEngine({
           parent,
+          safeInsets: insetsRef.current,
           world,
           onDoor: studios ? (target) => world.useDoor(target) : () => setDoorNotice((n) => n + 1),
           studios,
@@ -103,6 +107,8 @@ export function WorldMap({ loadEngine }: { loadEngine?: () => Promise<EngineModu
   useEffect(() => {
     engine.current?.setOpenPrompt(openPrompt, seatPrompt, standPrompt);
   }, [openPrompt, seatPrompt, standPrompt]);
+
+  useEffect(() => { engine.current?.setSafeInsets?.(safeInsets); }, [safeInsets]);
 
   const retry = () => {
     if (engine.current) engine.current.retry();
