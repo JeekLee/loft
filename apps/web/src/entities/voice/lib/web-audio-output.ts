@@ -19,12 +19,14 @@ export type WebAudioOutputOptions = {
    * the app, so `dispose()` never closes it.
    */
   sharedContext?: () => AudioContext;
+  /** App output bus; browser composition injects sharedAudio.master() (TD-028). */
+  destination?: () => AudioNode;
   createElement?: () => HTMLAudioElement;
 };
 
 /**
  * Remote voice playback (plan V6 4): one shared `AudioContext`, per participant
- * `MediaStreamSource(original track) → GainNode → destination` (+ an `AnalyserNode` tap for the e2e hook, taken
+ * `MediaStreamSource(original track) → GainNode → injected output bus` (+ an `AnalyserNode` tap for the e2e hook, taken
  * before the gain: "received" audio). The original `MediaStreamTrack` is used as is, never replaced or wrapped.
  * The context is created lazily; while the browser keeps it suspended (no user gesture yet) `canPlayback()` is false.
  */
@@ -69,7 +71,7 @@ export function createWebAudioOutput(options: WebAudioOutputOptions): AudioOutpu
       const source = ctx.createMediaStreamSource(stream);
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      source.connect(gain).connect(ctx.destination);
+      source.connect(gain).connect(options.destination?.() ?? ctx.destination);
       let analyser: AnalyserNode | null = null;
       let samples: Float32Array<ArrayBuffer> | null = null;
       if (options.analysers) {

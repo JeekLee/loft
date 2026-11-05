@@ -2,17 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { WebAudioOutputOptions } from "./web-audio-output";
 
-const seen = vi.hoisted(() => ({ options: null as WebAudioOutputOptions | null, context: { kind: "shared-48k" },
-  createRoom: null as ((events: never) => unknown) | null, sdkRoom: vi.fn(() => ({})) }));
+const seen = vi.hoisted(() => ({ options: null as WebAudioOutputOptions | null, context: { kind: "shared-48k" }, master: { kind: "master" },
+  createRoom: null as ((events: never, hooks: never) => unknown) | null, sdkRoom: vi.fn(() => ({})) }));
 
-vi.mock("@/shared/lib/audio", () => ({ sharedAudio: { context: () => seen.context } }));
+vi.mock("@/shared/lib/audio", () => ({ sharedAudio: { context: () => seen.context, master: () => seen.master } }));
 vi.mock("./web-audio-output", () => ({
   createWebAudioOutput: (options: WebAudioOutputOptions) => {
     seen.options = options;
     return { onPlaybackChange: () => () => {}, canPlayback: () => true };
   },
 }));
-vi.mock("../model/voice-session", () => ({ createVoiceSession: (options: { createRoom: (events: never) => unknown }) => {
+vi.mock("../model/voice-session", () => ({ createVoiceSession: (options: { createRoom: (events: never, hooks: never) => unknown }) => {
   seen.createRoom = options.createRoom;
   return {};
 } }));
@@ -24,7 +24,9 @@ describe("createBrowserVoice", () => {
     createBrowserVoice({ positions: {} as never, onUnauthorized: () => {}, debug: false, random: Math.random });
     expect(seen.options?.sharedContext?.()).toBe(seen.context);
     const events = {} as never;
-    await seen.createRoom?.(events);
-    expect(seen.sdkRoom).toHaveBeenCalledWith(events, seen.context);
+    const hooks = {} as never;
+    expect(seen.options?.destination?.()).toBe(seen.master);
+    await seen.createRoom?.(events, hooks);
+    expect(seen.sdkRoom).toHaveBeenCalledWith(events, seen.context, hooks);
   });
 });

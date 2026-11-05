@@ -960,3 +960,28 @@ describe("voice session: debug view (window.__loftVoice)", () => {
     expect(view.publicationStatus("a")).toEqual(status);
   });
 });
+
+it("applies gain overrides and ducking immediately, restores distance gain on null", async () => {
+  const { voice, joined, audio } = setup();
+  const room = await joined();
+  room.publish("alice");
+  room.publish("bob");
+  voice.receiveAudibleSet(audibleSet(1, ["alice", "bob"], ["alice", "bob"]));
+  room.deliver("alice");
+  room.deliver("bob");
+  expect(audio.gains.get("alice")).toBe(1);
+  voice.setDucking(0.4);
+  expect(audio.gains.get("alice")).toBe(0.4);
+  voice.setGainOverride("alice", 0);
+  expect(audio.gains.get("alice")).toBe(0);
+  expect(audio.gains.get("bob")).toBe(0.4);
+  voice.setGainOverride("alice", null);
+  expect(audio.gains.get("alice")).toBe(0.4);
+  voice.setDucking(null);
+  expect(audio.gains.get("alice")).toBe(1);
+  voice.setGainOverride("bob", 0.5);
+  expect(audio.gains.get("bob")).toBe(0.5);
+  voice.setMuted("bob", true);
+  expect(audio.gains.has("bob")).toBe(false);
+  voice.dispose();
+});

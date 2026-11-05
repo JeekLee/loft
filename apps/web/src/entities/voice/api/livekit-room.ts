@@ -2,6 +2,7 @@ import {
   DisconnectReason,
   MediaDeviceFailure,
   type Participant,
+  type LocalTrackPublication,
   RemoteParticipant,
   type RemoteTrack,
   type RemoteTrackPublication,
@@ -11,8 +12,9 @@ import {
   type TrackPublication,
 } from "livekit-client";
 
-import { IS_PRODUCTION_BUILD } from "@/shared/config/client-env";
+import { clientEnv, IS_PRODUCTION_BUILD } from "@/shared/config/client-env";
 
+import { createEncodedAudioRegistry, type EncodedAudioEndpoint } from "../model/encoded-audio";
 import type { MicResult, VoiceDisconnectReason, VoiceRoom, VoiceRoomEvents } from "../model/ports";
 import type { RemotePublication } from "../model/subscriptions";
 
@@ -23,7 +25,8 @@ import type { RemotePublication } from "../model/subscriptions";
  *
  * Audio is not attached here: the session routes `track.mediaStreamTrack` through its own Web Audio graph, so
  * LiveKit creates no `<audio>` elements and the raw track stays reachable (plan S1 note: M6 may need encoded
- * insertable streams; nothing here enables E2EE or changes codecs).
+ * insertable streams). With perform enabled every RTP endpoint has a pass-through transform (KI-019);
+ * session hooks can then stamp or copy audio frames without taking over the pipeline.
  */
 
 const NO_REJOIN: ReadonlySet<DisconnectReason> = new Set([
@@ -60,7 +63,8 @@ const isMicOn = (participant: Participant) => {
   return mic !== undefined && !mic.isMuted;
 };
 
-export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioContext): VoiceRoom {
+export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioContext, encodedAudio = createEncodedAudioRegistry()): VoiceRoom {
+  const perform = clientEnv.features.perform;
   const room = new Room({
     // Audio only; no video layers to adapt, and our own Web Audio graph does the mixing.
     adaptiveStream: false,
@@ -70,6 +74,34 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
     webAudioMix: { audioContext },
     // Keep LiveKit's reconnection (signal resume, then full reconnect); the session rejoins after it gives up.
   });
+
+  const publicationSenders = new WeakMap<LocalTrackPublication, EncodedAudioEndpoint>();
+  const trackReceivers = new WeakMap<RemoteTrack, EncodedAudioEndpoint>();
+  const senderOf = (publication: LocalTrackPublication) => publication.track?.sender as EncodedAudioEndpoint | undefined;
+  const receiverOf = (track: RemoteTrack) => track.receiver as EncodedAudioEndpoint | undefined;
+  const attachSender = (publication: LocalTrackPublication) => {
+    const sender = senderOf(publication);
+    if (perform && sender) {
+      publicationSenders.set(publication, sender);
+      encodedAudio.attachSender(sender, publication.trackName);
+    }
+  };
+  const attachReceiver = (track: RemoteTrack, publication: RemoteTrackPublication, identity: string) => {
+    const receiver = receiverOf(track);
+    if (perform && receiver) {
+      trackReceivers.set(track, receiver);
+      encodedAudio.attachReceiver(receiver, identity, publication.trackName);
+    }
+  };
+  const attachExisting = () => {
+    if (!perform) return;
+    for (const publication of room.localParticipant.trackPublications.values()) attachSender(publication);
+    for (const participant of room.remoteParticipants.values()) {
+      for (const publication of participant.trackPublications.values()) {
+        if (publication.track) attachReceiver(publication.track, publication, participant.identity);
+      }
+    }
+  };
 
   const micChanged = (participant: Participant) => events.micChanged(participant.identity, isMicOn(participant));
 
@@ -105,35 +137,59 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
     .on(RoomEvent.TrackUnpublished, (_publication, participant) => micChanged(participant))
     .on(RoomEvent.TrackMuted, (_publication, participant) => micChanged(participant))
     .on(RoomEvent.TrackUnmuted, (_publication, participant) => micChanged(participant))
-    .on(RoomEvent.LocalTrackPublished, () => micChanged(room.localParticipant))
-    .on(RoomEvent.LocalTrackUnpublished, () => micChanged(room.localParticipant))
+    .on(RoomEvent.LocalTrackPublished, (publication) => {
+      attachSender(publication);
+      micChanged(room.localParticipant);
+    })
+    .on(RoomEvent.LocalTrackUnpublished, (publication) => {
+      // LiveKit clears track.sender before emitting LocalTrackUnpublished.
+      const sender = publicationSenders.get(publication);
+      publicationSenders.delete(publication);
+      if (perform && sender) encodedAudio.releaseSender(sender);
+      micChanged(room.localParticipant);
+    })
     .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => {
+      attachReceiver(track, publication, participant.identity);
       if (track.kind !== Track.Kind.Audio) {
         publication.setSubscribed(false);
         return;
       }
       events.trackSubscribed(participant.identity, publication.trackSid, track.mediaStreamTrack);
     })
-    .on(RoomEvent.TrackUnsubscribed, (_track, publication, participant) =>
-      events.trackUnsubscribed(participant.identity, publication.trackSid),
-    )
+    .on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+      const receiver = trackReceivers.get(track);
+      trackReceivers.delete(track);
+      if (perform && receiver) encodedAudio.releaseReceiver(receiver);
+      events.trackUnsubscribed(participant.identity, publication.trackSid);
+    })
     .on(RoomEvent.ActiveSpeakersChanged, (speakers) =>
       events.activeSpeakers(speakers.map((p) => ({ identity: p.identity, level: p.audioLevel }))),
     )
     .on(RoomEvent.Reconnecting, () => events.reconnecting())
     .on(RoomEvent.Reconnected, () => {
+      attachExisting();
       events.reconnected();
       remoteSnapshot();
     })
-    .on(RoomEvent.Disconnected, (reason) => events.disconnected(toDisconnectReason(reason)));
+    .on(RoomEvent.Disconnected, (reason) => {
+      if (perform) encodedAudio.disconnect();
+      events.disconnected(toDisconnectReason(reason));
+    });
 
   return {
     async connect(url, token) {
-      await room.connect(url, token, { autoSubscribe: false });
+      await room.connect(url, token, {
+        autoSubscribe: false,
+        // livekit-client 2.23.0 reads rtcConfig from RoomConnectOptions, not RoomOptions.
+        // The Chromium option is missing in lib.dom. Omit it entirely when disabled (R6).
+        ...(perform ? { rtcConfig: { encodedInsertableStreams: true } as RTCConfiguration } : {}),
+      });
+      attachExisting();
       micChanged(room.localParticipant);
       remoteSnapshot();
     },
     disconnect() {
+      if (perform) encodedAudio.disconnect();
       void room.disconnect();
     },
     setSubscriptionPermissions(allowed) {

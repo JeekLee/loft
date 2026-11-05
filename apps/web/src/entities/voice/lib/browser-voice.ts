@@ -28,8 +28,8 @@ const defaultSchedule = (fn: () => void, ms: number) => {
 };
 
 /** `livekit-client` in its own chunk, loaded on the first voice join: with the flag off it is never fetched. */
-const createLazyLiveKitRoom: CreateVoiceRoom = async (events) =>
-  (await import("../api/livekit-room")).createLiveKitRoom(events, sharedAudio.context());
+const createLazyLiveKitRoom: CreateVoiceRoom = async (events, encodedAudio) =>
+  (await import("../api/livekit-room")).createLiveKitRoom(events, sharedAudio.context(), encodedAudio);
 
 /** The voice session with the real adapters (LiveKit, Web Audio, `navigator.mediaDevices`, `localStorage`). */
 export function createBrowserVoice(options: BrowserVoiceOptions): Voice {
@@ -37,7 +37,7 @@ export function createBrowserVoice(options: BrowserVoiceOptions): Voice {
     createRoom: createLazyLiveKitRoom,
     fetchToken: fetchVoiceToken,
     // M5 R13: one 48 kHz AudioContext for the whole app (voice and playback).
-    audio: createWebAudioOutput({ analysers: options.debug, sharedContext: () => sharedAudio.context() }),
+    audio: createWebAudioOutput({ analysers: options.debug, sharedContext: () => sharedAudio.context(), destination: () => sharedAudio.master() }),
     devices: createBrowserInputDevices(),
     storage: browserStorage(),
     positions: options.positions,

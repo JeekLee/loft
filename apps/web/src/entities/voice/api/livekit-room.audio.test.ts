@@ -29,7 +29,7 @@ it("the real SDK Room shares the sole 48 kHz context with voice and mp3, and dis
   vi.stubGlobal("MediaStream", class { constructor(readonly tracks: MediaStreamTrack[]) {} });
   const element = () => ({ addEventListener: vi.fn(), play: vi.fn(async () => {}), pause: vi.fn(),
     removeAttribute: vi.fn(), load: vi.fn(), paused: false }) as unknown as HTMLAudioElement;
-  const voice = createWebAudioOutput({ analysers: false, sharedContext: () => sharedAudio.context(), createElement: element });
+  const voice = createWebAudioOutput({ analysers: false, sharedContext: () => sharedAudio.context(), destination: () => sharedAudio.master(), createElement: element });
   const mp3 = createAudioElementPlayer({ audio: sharedAudio, createElement: element });
   voice.attach("remote", { id: "remote" } as MediaStreamTrack);
   voice.setGain("remote", 1);
@@ -46,6 +46,11 @@ it("the real SDK Room shares the sole 48 kHz context with voice and mp3, and dis
   // SDK's public simulation puts it in the connected lifecycle without a network/SFU.
   await room.simulateParticipants({ publish: { audio: false, video: false }, participants: { count: 1 } });
   await adapter.startAudio();
+  // Assert the real voice graph edge, not just context identity: source → voice gain → shared master.
+  const sourceNode = contexts[0]!.createMediaStreamSource.mock.results[0]!.value;
+  const voiceGain = sourceNode.connect.mock.calls[0]![0] as { connect: ReturnType<typeof vi.fn> };
+  expect(voiceGain.connect).toHaveBeenCalledWith(sharedAudio.master());
+  expect(voiceGain.connect).not.toHaveBeenCalledWith(contexts[0]!.destination);
   expect(contexts).toHaveLength(1);
   expect(contexts[0]?.options).toEqual({ sampleRate: 48_000 });
   expect(room.options.webAudioMix).toEqual({ audioContext: sharedAudio.context() });
