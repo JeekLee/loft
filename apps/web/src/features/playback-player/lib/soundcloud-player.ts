@@ -1,6 +1,7 @@
 import type { PlayerEvent, VideoPlayer } from "@/entities/playback";
+import { soundCloudSnippet } from "@/shared/lib/soundcloud";
 import { recordClientEvent } from "@/shared/lib/telemetry";
-import { loadSoundCloudApi, soundCloudSnippet, soundCloudWidgetUrl, type SCNamespace, type SCWidget } from "./soundcloud-api";
+import { loadSoundCloudApi, soundCloudWidgetUrl, type SCNamespace, type SCWidget } from "./soundcloud-api";
 
 export type SoundCloudPlayerOptions = { loadApi?: () => Promise<SCNamespace>; now?: () => number };
 /** One visible classic widget. Session owns the timeline; this adapter measures async drift against its last seek. */
@@ -15,7 +16,10 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
   let pending: { src: string; start: number } | null = null;
   let anchor = { position: 0, at: 0 };
   let ready = false, wanted = false, silent = false;
-  let volume = 1, quietUntil = 0, ownSeekUntil = 0;
+  let volume = 1, quietUntil = 0;
+  // Echo expectations expire independently of the three-second drift quiet period.
+  let seekEcho: { target: number; until: number; seek: boolean; progress: boolean; pause: boolean } | null = null;
+  let playEchoUntil: number | null = null;
   let position: { ms: number; at: number } | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   let blocked: ReturnType<typeof setTimeout> | null = null;
@@ -25,8 +29,11 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
   const expected = () => Math.max(0, anchor.position + (wanted ? now() - anchor.at : 0));
   const seek = (ms: number) => {
     anchor = { position: ms, at: now() }; position = null;
-    quietUntil = ownSeekUntil = now() + 3000;
-    if (ready && !silent) widget?.seekTo(ms);
+    quietUntil = now() + 3000;
+    if (ready && !silent && widget) {
+      seekEcho = { target: ms, until: now() + 500, seek: true, progress: true, pause: true };
+      widget.seekTo(ms);
+    }
   };
   const fail = (event: "snippet" | "unplayable") => {
     if (silent) return;
@@ -43,10 +50,11 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     if (!ready || !widget) return;
     clearBlocked();
     blocked = setTimeout(() => { blocked = null; emit("blocked"); }, 1500);
+    playEchoUntil = now() + 500;
     widget.play();
   };
   const destroy = () => {
-    generation++; ready = false;
+    generation++; ready = false; seekEcho = null; playEchoUntil = null;
     clearBlocked();
     if (timer) clearInterval(timer); timer = null;
     if (readiness) clearTimeout(readiness); readiness = null;
@@ -87,15 +95,30 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       w.bind(events.PLAY, () => {
         if (mine !== generation) return;
         if (silent || !wanted) { w.pause(); return; }
+        const own = playEchoUntil !== null && now() <= playEchoUntil;
+        playEchoUntil = null;
+        if (own && seekEcho) seekEcho.pause = false;
         clearBlocked(); emit("playing");
       });
       const interrupted = () => {
-        if (mine !== generation || !wanted || silent || !ready || now() < ownSeekUntil) return;
+        if (mine !== generation || !wanted || silent || !ready) return;
         position = null; emit("interrupted");
       };
-      w.bind(events.PAUSE, interrupted);
+      const consumeSeekEcho = (kind: "seek" | "progress", data?: { currentPosition: number }) => {
+        if (!seekEcho || now() > seekEcho.until || !seekEcho[kind]
+          || typeof data?.currentPosition !== "number" || Math.abs(data.currentPosition - seekEcho.target) > 200) return false;
+        seekEcho[kind] = false;
+        // Progress can be the only seek acknowledgement; settling closes the command.
+        if (kind === "progress") { seekEcho.seek = false; seekEcho.pause = false; }
+        return true;
+      };
+      w.bind(events.PAUSE, () => {
+        if (seekEcho?.pause && now() <= seekEcho.until) { seekEcho.pause = false; return; }
+        interrupted();
+      });
       w.bind(events.FINISH, interrupted);
-      w.bind(events.SEEK, interrupted);
+      w.bind(events.SEEK, data => { if (!consumeSeekEcho("seek", data)) interrupted(); });
+      w.bind(events.PLAY_PROGRESS, data => { consumeSeekEcho("progress", data); });
       timer = setInterval(() => {
         // Hidden/throttled timers never seek. The session resynchronizes immediately on return.
         if (!ready || !wanted || silent || document.visibilityState === "hidden" || now() < quietUntil) return;
