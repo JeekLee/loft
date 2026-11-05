@@ -109,7 +109,7 @@ it("programmatic opening restores trigger focus on close", async () => {
 it("profile reuses microphone permission and device selection without enabling the mic", async () => {
   const store = createStore<VoiceState>()(() => ({
     status: "connected", mic: "off", inputDevices: [{ deviceId: "usb", label: "" }],
-    selectedInputId: null, canPlaybackAudio: true, participants: {}, muted: {}, subscribed: [],
+    selectedInputId: null, canPlaybackAudio: true, participants: {}, muted: {}, audible: [], subscribed: [],
   }));
   const voice = {
     store, debugView: vi.fn(() => ({})), refreshInputDevices: vi.fn(async () => {}),
