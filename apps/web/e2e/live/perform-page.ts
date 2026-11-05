@@ -52,7 +52,7 @@ export async function queuePerform(page: Page, uploadId: string, perform = true,
 }
 
 /** Compute on-page, return only beat outcomes/statistics, never megabytes of PCM through the protocol. */
-export async function measure(page: Page, firstBeat: number, lastBeat: number) {
+export async function measure(page: Page, firstBeat: number, lastBeat: number, validate = true) {
   // Serve this pure test module through Vite; it never enters the app/production module graph.
   const result = await page.evaluate(async ({ firstBeat, lastBeat }) => {
     const modulePath = "/e2e/live/perform-measurement.ts";
@@ -84,19 +84,20 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number) {
       const frames = diagnostics.filter((e) => e.type === "encoded" && e.sample != null && Math.abs(e.sample / 48 - ms) < 80);
       return { beat: beat.beat, kind: beat.kind, frames: frames.map((frame) => {
         const timestamp = Math.round(frame.rtp! / 48000 * 1e6);
+        const decoded = diagnostics.find((e) => e.type === "decoded" && e.timestamp != null && Math.abs(e.timestamp - timestamp) <= 2);
         return { ...frame, submitted: diagnostics.some((e) => e.type === "decode-input" && e.timestamp === timestamp),
-          decoded: diagnostics.some((e) => e.type === "decoded" && e.timestamp === timestamp),
+          decoded: !!decoded, decodedTimestamp: decoded?.timestamp, timestampDeltaUs: decoded?.timestamp == null ? null : decoded.timestamp - timestamp,
           placement: diagnostics.filter((e) => e.type === "ring-margin" && e.timestamp === timestamp) };
       }), timeline: diagnostics.filter((e) => (e.ctxTime != null && e.ctxTime >= expectedCtx - 1.2 && e.ctxTime <= expectedCtx + 0.3) ||
         ["voice-state", "lease-acquire", "lease-result", "lease-release", "anchor", "anchor-move"].includes(e.type)) };
     });
-    return { diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...dsp.summariseErrors(beats.map((b) => b.errorMs)) };
+    const complete = beats.filter((beat) => beat.kind === "ok");
+    const stats = complete.length ? dsp.summariseErrors(complete.map((beat) => beat.errorMs)) : { n: 0, p50: null, p95: null, max: null };
+    return { requestedN: beats.length, dropoutPct: 100 * (beats.length - complete.length) / beats.length, diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...stats };
   }, { firstBeat, lastBeat });
   if (result.diagnostics.length) await test.info().attach("perform-trace.json", { body: JSON.stringify(result.diagnostics), contentType: "application/json" });
   console.log("M6 alignment", JSON.stringify({ ...result, diagnostics: undefined }));
-  expect(result.gaps, "contiguous final-mix recording").toBe(0);
-  expect(result.beats.filter((b) => b.kind !== "ok"), "every requested beat is complete and detected").toEqual([]);
-  expect(result.p95, "absolute final beep−MP3-click error p95 ms").toBeLessThanOrEqual(30);
+  if (validate) assertMeasurement(result);
   return result;
 }
 
@@ -135,4 +136,11 @@ export async function participant(browser: Browser, baseURL: string | undefined,
   });
   const id = await onboardThroughScreens(page, name, label);
   return { page, id, wire, sent };
+}
+
+export function assertMeasurement(result: Awaited<ReturnType<typeof measure>>) {
+  expect(result.gaps, "no lost or duplicated final-mix capture blocks").toBe(0);
+  expect(result.beats.filter((beat) => beat.kind !== "ok"), "every requested beat is complete and detected").toEqual([]);
+  expect(result.dropoutPct, "normal-network dropout %").toBeLessThanOrEqual(2);
+  expect(result.p95, "absolute final beep−MP3-click error p95 ms").toBeLessThanOrEqual(30);
 }

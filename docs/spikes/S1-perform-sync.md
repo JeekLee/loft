@@ -444,4 +444,6 @@ M6 F10 은 시제품이 아닌 실제 앱(로그인·월드/재생 서버·임�
 
 120BPM 실제 mp3 클릭(500–1550Hz, 8박 순환)과 공연자 자신의 반주 anchor 에 예약한 합성 비프(2000–4100Hz)를 30ms Hann 정합 필터·포물선 보간으로 찾는다. 검색은 기대 박자 ±200ms 이고 주파수는 4초마다 돌아온다. 신호를 현재 실행 중앙값으로 정규화하지 않는다. 명시한 nominal amplitude 의 20% 미만 또는 SNR<8 은 missing, 70% 미만은 partial, |오차|>50ms 는 late 로 분류한다. 요청한 모든 박자의 검출/완전성을 별도로 통과해야 하고 |오차|의 nearest-rank p50/p95/max/N 을 기록한다. 누락을 빼서 p95 를 좋게 보이지 않는다.
 
-합성 입력은 F7 의 captured-mic AudioContext 경계에 넣으므로 음향 출력/마이크/보정 오차를 제외한다. F8 acoustic loopback 과 사용자의 내장/USB 마이크·유선/Bluetooth 확인을 이 결과로 대체하지 않는다(KI-041). 실제 수치는 F7 통합 후 측정하여 이 절에 기록한다.
+합성 입력은 F7 의 captured-mic AudioContext 경계에 넣으므로 음향 출력/마이크/보정 오차를 제외한다. F8 acoustic loopback 과 사용자의 내장/USB 마이크·유선/Bluetooth 확인을 이 결과로 대체하지 않는다(KI-041). 녹음 연속성은 R29 에 따라 worklet 자체의 callback sequence 와 sample index 로 확인한다. 모든 콜백 PCM(무음 포함)을 보존하고 MessagePort 유실/중복은 실패다. Chromium raw currentFrame 의 ±128 프레임 반복/건너뜀은 별도 진단으로 목록과 개수를 남긴다. 검출된 클릭 시작점이 clock anomaly 의 ±50ms 안에 있는 박자도 센다.
+
+03ecca20 통합 중 발견한 결함(R30): 늦게 입장한 C 에서 정상 도장 패킷을 제출/디코드했지만 출력 timestamp 가 입력보다 1μs 작아 메타데이터 exact-key 조회에 실패했다. 격리 3회에서 B dropout 은 0/13,0/13,0/13, C 는 1/13,1/13,0/13(합계 2/39=5.128%)이었다. 늦은 도착이 아니라 디코드 후 링 배치 전의 유효 PCM 누락이다. F7b 에서 FIFO + timestamp 검산/카운트한 resync 로 고친 뒤 최종 실측을 다시 한다. 이 실패를 성공 측정으로 세지 않는다.
