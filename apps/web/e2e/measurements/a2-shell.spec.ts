@@ -99,13 +99,17 @@ for (const [width, height] of [[390,844],[900,768],[1024,768],[1366,768],[1920,1
       })).toBe(true);
     }
     const panel = open ? await page.locator("[data-shell-panel]").boundingBox() : null;
-    const bar = await page.locator("[data-shell-controls]").boundingBox();
-    if (panel) expect(width < 900 ? panel.y + panel.height : bar!.x+bar!.width).toBeLessThanOrEqual(width < 900 ? bar!.y : panel.x);
+    // The phone row uses display: contents; measure the visible buttons rather than the full-width control layer.
+    const boxes = (await Promise.all((await page.locator(".quick-bar-row button").all()).map(button => button.boundingBox()))).filter(box => box !== null);
+    expect(boxes.length).toBeGreaterThan(0);
+    const bar = { x: Math.min(...boxes.map(box => box.x)), y: Math.min(...boxes.map(box => box.y)),
+      right: Math.max(...boxes.map(box => box.x + box.width)) };
+    if (panel) expect(width < 900 ? panel.y + panel.height : bar.right).toBeLessThanOrEqual(width < 900 ? bar.y : panel.x);
     for (const button of await page.locator(".quick-bar-row button").all()) {
       await button.focus();
       const target = (await button.boundingBox())!;
-      expect(target.x).toBeGreaterThanOrEqual(bar!.x);
-      expect(target.x + target.width, await button.getAttribute("aria-label") ?? await button.textContent() ?? undefined).toBeLessThanOrEqual(bar!.x + bar!.width);
+      expect(target.x).toBeGreaterThanOrEqual(bar.x);
+      expect(target.x + target.width, await button.getAttribute("aria-label") ?? await button.textContent() ?? undefined).toBeLessThanOrEqual(bar.right);
     }
   }
 });
