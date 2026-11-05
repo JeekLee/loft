@@ -12,8 +12,9 @@ import java.util.regex.Pattern;
 
 /** No API key and no implicit redirects. One bounded request per step, as with SoundCloud oEmbed. */
 final class OEmbedSoundCloudMetadata implements SoundCloudMetadata {
-    private static final Pattern TRACK =
-            Pattern.compile("https?://api\\.soundcloud\\.com/tracks/([0-9]{1,20})(?=[^0-9]|$)");
+    private static final Pattern TRACK = Pattern.compile("^https?://api\\.soundcloud\\.com/tracks/([0-9]{1,20})$");
+    private static final Pattern IFRAME_SRC =
+            Pattern.compile("<iframe\\b[^>]*?\\bsrc\\s*=\\s*([\"'])(.*?)\\1", Pattern.CASE_INSENSITIVE);
     private final SoundCloudHttp http;
     private final URI oembedUrl;
     private final URI shortUrl;
@@ -46,22 +47,35 @@ final class OEmbedSoundCloudMetadata implements SoundCloudMetadata {
         }
         if (response.status() / 100 != 2) throw SoundCloudHttp.unavailable("oEmbed", "upstream error");
         JsonNode body = response.body();
-        String html;
-        try {
-            html = URLDecoder.decode(body.path("html").asText(""), StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException e) {
-            throw SoundCloudHttp.notPlayable();
-        }
-        Matcher match = TRACK.matcher(html);
-        if (!match.find()) throw SoundCloudHttp.notPlayable();
+        String id = trackId(body.path("html").asText(""));
         String thumbnail = body.path("thumbnail_url").asText("");
         // Keep response-controlled strings within the persisted column size.
         if (thumbnail.length() > 512) thumbnail = "";
         return new TrackInfo(
-                match.group(1),
+                id,
                 canonical.value(),
                 body.path("title").asText(""),
                 body.path("author_name").asText(""),
                 thumbnail.isEmpty() ? null : thumbnail);
+    }
+
+    private static String trackId(String html) {
+        Matcher iframe = IFRAME_SRC.matcher(html);
+        if (!iframe.find()) throw SoundCloudHttp.notPlayable();
+        try {
+            String query = URI.create(iframe.group(2).replace("&amp;", "&")).getRawQuery();
+            if (query == null) throw SoundCloudHttp.notPlayable();
+            for (String parameter : query.split("&")) {
+                if (!parameter.startsWith("url=")) continue;
+                // HTML itself is not URL-encoded (for example width="100%").
+                String trackUrl = URLDecoder.decode(parameter.substring(4), StandardCharsets.UTF_8);
+                Matcher track = TRACK.matcher(trackUrl);
+                if (!track.matches()) throw SoundCloudHttp.notPlayable();
+                return track.group(1);
+            }
+        } catch (IllegalArgumentException e) {
+            throw SoundCloudHttp.notPlayable();
+        }
+        throw SoundCloudHttp.notPlayable();
     }
 }
