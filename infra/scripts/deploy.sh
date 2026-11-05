@@ -377,8 +377,16 @@ remote_arch="$(remote uname -m)" || die "cannot ssh to $host"
 if [ "$testing" = 1 ]; then
   marker tunnel-armed
   [ "$REPLY" = 0 ] || die "testing mode refused: $host:$remote_dir/state/tunnel-armed exists (the VM is public prod)"
-else
+elif [ "${LOFT_DEPLOY_REEXEC:-0}" != 1 ]; then
+  before_pull="$(git rev-parse HEAD)"
   git pull --ff-only
+  if [ "$(git rev-parse HEAD)" != "$before_pull" ]; then
+    # Bash has already loaded functions from the old checkout. Restart to load the pulled code and helpers;
+    # the inherited marker skips a second pull so this invocation can re-exec at most once.
+    note "HEAD changed after pull; restarting the updated deploy script..."
+    export LOFT_DEPLOY_REEXEC=1
+    exec bash "$root/infra/scripts/deploy.sh" "$@"
+  fi
 fi
 
 commit="$(git rev-parse --short HEAD)"
