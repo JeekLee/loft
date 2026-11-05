@@ -226,7 +226,11 @@ M6 확인: 정렬 링도 위 공간 경계와 차단/개인 음소거를 따른�
 
 ### 휴대폰 화면 (M9)
 
-승인 기준: 폭 767px 이하 또는 높이 500px 이하에서 세로는 peek → half → full 아래 시트, 가로는 옆 서랍을 쓴다. 층·작업실 이름은 HUD 한 줄에 남고 퀵바는 시트 아래에 유지하되 말풍선 입력 중에는 접는다. half는 지도 탭 이동을 허용하고 full만 배경 inert·포커스 가두기를 적용하며 Esc·뒤로로 접는다. 창은 전체 화면, 인벤토리는 3–4열이고 터치 대상은 최소 44px(기본 48px), 안전 영역을 따른다. 데스크톱은 기존 화면을 유지한다. [승인 세로 모음](assets/m9/portrait-contact-sheet.png), [세로 half](assets/m9/portrait-hall-sheet-half.png), [가로 서랍](assets/m9/landscape-studio-drawer-open.png), [설정](assets/m9/portrait-settings.png), [인벤토리](assets/m9/portrait-inventory.png), [공연 안내](assets/m9/portrait-perform-pc-only.png) 및 같은 폴더의 1배 PNG가 기준이다. 탭 이동을 쓰고 조이스틱은 없다(R13). 터치 주입력(`pointer: coarse`이고 `any-pointer: fine` 없음) 기기는 직접 부르기 선택·보정·공연 마이크·sender를 막고 “공연은 PC에서 해 주세요”를 보이되 일반 곡 추가·듣기·토크백은 유지한다. 이미 배정된 공연은 sender 없이 정상 곡 종료 때 위치를 복원한다(R14·R24·R24b). [승인 목업 폴더](assets/m9/)를 따른다.
+승인 기준(2026-11-06 Galaxy 실기기 피드백): 폭 767px 이하 또는 높이 500px 이하에서는 **접힌 미니 플레이어 / 화면 전체 시트** 두 상태만 쓴다. 미니 바 탭·위로 드래그로 열고, 시트 상단 아래로 드래그·꺾쇠·Esc·Android 뒤로로 접는다. 전체 시트는 배경 지도·HUD를 inert로 두고 포커스를 가두되 하단 퀵바는 사용 가능하다. 이모지 선택기는 공유 overlay stack으로 시트 위에 열리고, 선택하면 전송 후 닫히며 Esc·뒤로·바깥 탭으로도 닫힌다. 시트와 선택기는 각자 소유한 history entry만 소비하며 설정 같은 route 창의 history와 섞지 않는다. 시트를 접거나 화면 방향을 바꿔도 재생 인스턴스·SoundCloud iframe은 마운트된 채 유지한다.
+
+미니 바는 왼쪽 정사각형 커버(SoundCloud thumbnailUrl / 업로드 커버 / 기존 LP), 가운데 제목·아티스트 두 줄, 오른쪽 이 기기 음소거 버튼 하나, 맨 아래 서버 타임라인 진행선을 보인다. SoundCloud 저장 제목은 첫 ` - `에서 저자·제목으로 나누고 업로드는 제목 전체·추가한 사람을 쓴다. 넘치는 줄만 독립 marquee로 움직이며 reduced-motion에서는 정적 말줄임이다. 음소거는 홀·작업실의 기존 로컬 볼륨 설정만 바꾸며 공유 재생 위치를 바꾸지 않는다. 재생 중인 곡이 없으면 같은 바에 “재생 중인 곡 없음”과 사람 수를 표시한다. 전체 시트에는 홀·복도의 사람 탭, 작업실의 큐·사람 탭과 실제 목록을 보이고 목록이 스크롤될 공간을 확보한다. 가로 화면의 재생·목록은 두 열로 나눈다.
+
+층·작업실 이름은 HUD 한 줄에 남는다. 퀵바의 마이크·이모지·말하기·가방은 휴대폰과 데스크톱에서 같은 아이콘 박스·라벨 줄·중앙선을 쓰고, 입력 중에는 휴대폰 퀵 동작을 접는다. 창은 전체 화면, 인벤토리는 3–4열, 터치 대상은 최소 44px(기본 48px), 안전 영역을 따른다. Midnight Studio 토큰과 Galmuri/Pretendard를 유지한다. [최신 세로 모음](assets/m9/portrait-contact-sheet.png), [홀 미니](assets/m9/portrait-hall-mini.png), [전체 사람 시트](assets/m9/portrait-hall-sheet-full.png), [작업실 큐](assets/m9/portrait-studio-queue.png), [작업실 사람](assets/m9/portrait-studio-people.png), [이모지](assets/m9/portrait-emoji-overlay.png), [가로 전체 시트](assets/m9/landscape-studio-full.png), [설정](assets/m9/portrait-settings.png), [인벤토리](assets/m9/portrait-inventory.png)가 기준이다. 탭 이동을 쓰고 조이스틱은 없다(R13). 터치 주입력(`pointer: coarse`이고 `any-pointer: fine` 없음) 기기는 직접 부르기 선택·보정·공연 마이크·sender를 막고 “공연은 PC에서 해 주세요”를 보이되 일반 곡 추가·듣기·토크백은 유지한다. 이미 배정된 공연은 sender 없이 정상 곡 종료 때 위치를 복원한다(R14·R24·R24b).
 
 ### 기본 화면
 

@@ -63,10 +63,9 @@ test("inventory Back and nested Modal Back keep separate ownership", async ({ pa
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("full sheet Back returns to half", async ({ page }) => {
+test("full sheet Back returns to mini bar", async ({ page }) => {
   await page.getByRole("button", { name: ko.shell.panelOpen }).tap();
-  await page.getByRole("button", { name: ko.shell.panelExpand }).tap();
   await expect(page.locator(".game-shell")).toHaveAttribute("data-sheet-state", "full");
   await page.goBack();
-  await expect(page.locator(".game-shell")).toHaveAttribute("data-sheet-state", "half");
+  await expect(page.locator(".game-shell")).toHaveAttribute("data-sheet-state", "collapsed");
 });

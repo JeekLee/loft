@@ -191,7 +191,7 @@ test("the studio drawer: now playing, the queue with my rights, 곡 추가 with 
   await serveStudio(page, item("now", "밤의 노래", "other", "솔", { lyrics: LyricsKind.LRC }));
   await page.goto("/");
   await page.getByRole("button", { name: panelText("open") }).click();
-  const drawer = page.getByRole("complementary", { name: panelText("label") });
+  const drawer = page.getByRole("dialog", { name: panelText("label") });
 
   // Now playing: an mp3 with LRC lyrics, someone else's song (no skip for me in a public studio), the progress.
   const nowPlaying = drawer.getByRole("region", { name: ko.playback.nowPlaying.region });
@@ -211,8 +211,8 @@ test("the studio drawer: now playing, the queue with my rights, 곡 추가 with 
   await expect(theirs.getByRole("button")).toHaveCount(0);
   for (const button of await mine.getByRole("button").all()) {
     const box = (await button.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(40);
-    expect(box.width).toBeGreaterThanOrEqual(40);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
   }
   await expect(mine.getByRole("button")).toHaveCount(2);
 
@@ -223,7 +223,7 @@ test("the studio drawer: now playing, the queue with my rights, 곡 추가 with 
     await route.fulfill({ status: 201, json: { id: "new" } });
   });
   const add = drawer.getByRole("button", { name: ko.playback.queue.add });
-  expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await add.click();
   const dialog = page.getByRole("dialog", { name: ko.playback.add.title });
   await dialog.getByRole("textbox", { name: ko.playback.soundcloud.label }).fill("https://soundcloud.com/artist/dQw4w9WgXcQ");
@@ -354,8 +354,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     const original = await frame.elementHandle();
     if (viewport.width === 412) {
       // Scrolling to either list must not scroll the required widget out of the now-playing area.
-      for (const full of [false, true]) {
-        if (full) await page.getByRole("button", { name: ko.shell.panelExpand }).click();
+      {
         const queueTitle = page.getByRole("list", { name: ko.playback.queue.listLabel }).getByText("내 곡", { exact: true });
         await queueTitle.scrollIntoViewIfNeeded();
         await expect(queueTitle).toBeInViewport();
@@ -368,7 +367,6 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
         await expect(frame).toBeInViewport({ ratio: 1 });
         await page.getByRole("tab", { name: /큐/ }).click();
       }
-      await page.goBack();
     }
     await expect.poll(() => page.evaluate(() => (window as unknown as { __scWidgets: { playing: boolean }[] }).__scWidgets?.[0]?.playing)).toBe(true);
     await page.evaluate(() => (window as unknown as { __scWidgets: { pause(): void }[] }).__scWidgets[0]!.pause());
@@ -383,7 +381,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     let posted: unknown;
     await page.route("**/api/studios/public-1/queue", route => { posted = route.request().postDataJSON(); return route.fulfill({ status: 201, json: { id: "new-sc" } }); });
     await page.getByRole("button", { name: ko.playback.queue.add }).click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByTestId("modal-backdrop").getByRole("dialog");
     await dialog.getByRole("tab", { name: ko.playback.soundcloud.label }).click();
     await dialog.getByRole("textbox", { name: ko.playback.soundcloud.label }).fill("https://soundcloud.com/forss/flickermood");
     await expect(dialog.getByText("Hermetic SoundCloud")).toBeVisible();

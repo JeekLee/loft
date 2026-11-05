@@ -10,6 +10,7 @@ import { tokens, wideLayoutQuery } from "@/shared/ui/tokens";
 type WorldLayoutProps = {
   hud?: ReactNode;
   summary?: ReactNode;
+  miniPlayer?: (onOpen: () => void) => ReactNode;
   panelTitle?: ReactNode;
   /** The map region (Phaser, W7); controls float over its bottom center. */
   map: ReactNode | ((insets: Insets) => ReactNode);
@@ -22,45 +23,31 @@ type WorldLayoutProps = {
 };
 
 /** The same aside and media subtree survive disclosure and breakpoint changes. */
-export function WorldLayout({ map, controls, overlay, panel, hud, summary, panelTitle, panelRequired }: WorldLayoutProps) {
+export function WorldLayout({ map, controls, overlay, panel, hud, summary, panelTitle, panelRequired, miniPlayer }: WorldLayoutProps) {
   const { t } = useTranslation();
   const wide = useMediaQuery(wideLayoutQuery, true);
   const mode = usePhoneLayout();
   const phone = mode !== "desktop";
-  const [sheet, setSheet] = useState<"peek" | "half" | "full">("peek");
+  const [sheet, setSheet] = useState<"collapsed" | "full">("collapsed");
   const sheetRef = useRef(sheet);
   sheetRef.current = sheet;
-  const historyId = useId();
   const changeSheet = (next: typeof sheet) => {
-    const rank = { peek: 0, half: 1, full: 2 };
-    if (next === sheetRef.current) return;
-    const previous = sheetRef.current;
     sheetRef.current = next;
     setSheet(next);
-    if (rank[next] > rank[previous]) window.history.pushState({ ...window.history.state, loftSheet: { id: historyId, state: next } }, "");
-    else if (window.history.state?.loftSheet?.id === historyId) window.history.go(rank[next] - rank[previous]);
   };
-  useEffect(() => {
-    if (!phone) return;
-    const onBack = () => {
-      const entry = window.history.state?.loftSheet;
-      const next = entry?.id === historyId ? entry.state as typeof sheet : "peek";
-      sheetRef.current = next;
-      setSheet(next);
-    };
-    window.addEventListener("popstate", onBack);
-    return () => window.removeEventListener("popstate", onBack);
-  }, [phone, historyId]);
   const [desktopOpen, setOpen] = useState(wide || panelRequired === true);
-  const open = phone ? sheet !== "peek" : desktopOpen;
-  const full = mode === "portrait" && sheet === "full";
+  const open = phone ? sheet !== "collapsed" : desktopOpen;
+  const full = phone && sheet === "full";
   // A performer sees their lyrics when their turn starts; disclosure remains available afterward.
   useEffect(() => {
     if (!panelRequired) return;
     setOpen(true);
-    if (phone && sheetRef.current === "peek") changeSheet("half");
+    if (phone && sheetRef.current === "collapsed") changeSheet("full");
   }, [panelRequired, phone]);
   const id = useId();
+  const dragStart = useRef<number | null>(null);
+  const dragged = useRef(false);
+  const wasFull = useRef(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const aside = useRef<HTMLElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -150,52 +137,66 @@ export function WorldLayout({ map, controls, overlay, panel, hud, summary, panel
     window.visualViewport?.addEventListener("resize", measure);
     return () => { observer.disconnect(); window.removeEventListener("resize", measure); window.visualViewport?.removeEventListener("resize", measure); };
   }, [open, wide, clearance, compact, phone, mode, sheet, full, noticeFrame.top, noticeFrame.maxHeight]);
-  const close = () => { if (phone) changeSheet(full ? "half" : "peek"); else setOpen(false); toggle.current?.focus(); };
+  const expand = () => changeSheet("full");
+  const close = () => { if (phone) changeSheet("collapsed"); else setOpen(false); toggle.current?.focus(); };
   const closeRef = useRef(close);
   closeRef.current = close;
   useEffect(() => {
     if (!full || !rootRef.current || !aside.current) return;
     const container = rootRef.current.closest<HTMLElement>("body > *")!;
-    return pushOverlay({ container, panel: aside.current, preserveContainer: true,
+    return pushOverlay({ container, panel: rootRef.current, preserveContainer: true, dismissOnBack: true,
       baseLayer: tokens.layer.panel, onClose: () => closeRef.current(), initialFocus: () => aside.current,
       returnFocus: toggle.current });
   }, [full]);
-  useEffect(() => { if (open && (phone || !wide)) aside.current?.focus(); }, [open, wide, phone]);
+  useEffect(() => {
+    if (open && (phone || !wide)) aside.current?.focus();
+    if (phone && !open && wasFull.current) rootRef.current?.querySelector<HTMLButtonElement>("[data-mini-player] button")?.focus();
+    wasFull.current = full;
+  }, [open, wide, phone, full]);
   return <div ref={rootRef} data-phone={phone ? mode : undefined} data-sheet-state={phone ? sheet : undefined} data-compact={!phone && compact || undefined} className="game-shell relative h-full min-h-0 overflow-hidden" style={{ "--shell-target": phone ? tokens.layout.phone.target : tokens.target.windowControl,
       "--phone-icon": tokens.spacing[6], "--phone-top": tokens.layout.phone.top, "--phone-bottom": tokens.layout.phone.bottom, "--phone-gutter": tokens.layout.phone.gutter,
       "--phone-landscape-gutter": tokens.layout.phone.landscapeGutter, "--phone-landscape-top": tokens.layout.phone.landscapeTop, "--phone-landscape-bottom": tokens.layout.phone.landscapeBottom,
-      "--phone-peek": tokens.layout.phone.peek, "--phone-half": tokens.layout.phone.half, "--phone-sheet-bottom": tokens.layout.phone.sheetBottom, "--phone-full-top": tokens.layout.phone.fullTop, "--phone-drawer": tokens.layout.phone.drawer,
+      "--phone-mini-height": tokens.layout.phone.miniHeight, "--phone-sheet-bottom": tokens.layout.phone.sheetBottom,
       "--phone-heading-font": tokens.font.family.pixel.join(","), "--phone-heading-size": tokens.font.size.xl[0], "--phone-text": tokens.color.text.DEFAULT, "--phone-min-map": tokens.layout.shell.minMapHeight, "--phone-sans": tokens.font.family.sans.join(","), "--phone-small": tokens.font.size.sm[0], "--phone-xs": tokens.font.size.xs[0], "--phone-bg": tokens.color.surface.DEFAULT, "--phone-border": tokens.color.border.DEFAULT, "--phone-muted": tokens.color.text.muted, "--phone-gap": tokens.spacing[2], "--phone-pad": tokens.spacing[4], "--shell-cut": tokens.spacing[2], "--shell-line": tokens.line.hair, "--shell-primary": tokens.color.primary.DEFAULT } as CSSProperties}>
     <main inert={full} className="absolute inset-0">{typeof map === "function" ? map({ ...insets, right: (phone ? mode === "landscape" : wide) && open ? insets.right : 0 }) : map}</main>
     <div data-shell-hud-host inert={full} className="contents">{hud}</div>
     {overlay ? <div ref={noticesRef} inert={full} data-shell-notices className="absolute flex justify-center overflow-auto" style={{ left: insets.left, right: insets.right, top: noticeFrame.top, maxHeight: noticeFrame.maxHeight || undefined, zIndex: tokens.layer.HUD }}>
       <div className="min-w-0 w-full max-w-md">{overlay}</div>
     </div> : null}
-    <div ref={controlsRef} inert={full} data-shell-controls className="absolute inset-x-0 bottom-3 flex justify-center px-2" style={{ right: controlsRight, zIndex: tokens.layer.HUD }}>
+    <div ref={controlsRef} data-shell-controls className="absolute inset-x-0 bottom-3 flex justify-center px-2" style={{ right: controlsRight, zIndex: full ? tokens.layer.panel + 1 : tokens.layer.HUD }}>
       {controls}
     </div>
-    <div ref={summaryRef} hidden={phone && (mode === "portrait" || open)} inert={full} data-shell-summary className="absolute right-3 flex min-h-12 items-center gap-2 border border-border bg-surface px-3 text-sm text-text" style={{ width: compact ? tokens.layout.shell.collapsedWidth : wide ? (open ? tokens.layout.width.drawer : tokens.layout.shell.collapsedWidth) : tokens.layout.width.drawer, top: compact ? tokens.spacing[16] : wide ? tokens.spacing[20] : open ? `calc(50% - ${tokens.spacing[12]})` : tokens.layout.shell.narrowSummaryTop, zIndex: tokens.layer.panel, boxShadow: tokens.shadow.floating }}>
+    <div ref={summaryRef} hidden={phone} inert={full} data-shell-summary className="absolute right-3 flex min-h-12 items-center gap-2 border border-border bg-surface px-3 text-sm text-text" style={{ width: compact ? tokens.layout.shell.collapsedWidth : wide ? (open ? tokens.layout.width.drawer : tokens.layout.shell.collapsedWidth) : tokens.layout.width.drawer, top: compact ? tokens.spacing[16] : wide ? tokens.spacing[20] : open ? `calc(50% - ${tokens.spacing[12]})` : tokens.layout.shell.narrowSummaryTop, zIndex: tokens.layer.panel, boxShadow: tokens.shadow.floating }}>
       <div className="min-w-0 flex-1 truncate">{summary}</div>
-      <button ref={phone ? undefined : toggle} type="button" aria-expanded={open} aria-controls={id} onClick={() => phone ? changeSheet("half") : setOpen(value => !value)}
+      <button ref={phone ? undefined : toggle} type="button" aria-expanded={open} aria-controls={id} onClick={() => phone ? changeSheet("full") : setOpen(value => !value)}
         className="min-h-12 shrink-0 px-2 text-primary hover:bg-surface-raised">
         {t(open ? "shell.panelClose" : "shell.panelOpen")}
       </button>
     </div>
     <aside ref={aside} id={id} data-shell-panel tabIndex={-1} aria-label={t("shell.panelRegion")}
       role={full ? "dialog" : phone && !open ? "group" : undefined} aria-modal={full || undefined}
-      aria-hidden={!open && mode !== "portrait" || undefined} inert={!open && mode !== "portrait"}
+      aria-hidden={!open && !phone || undefined} inert={!open && !phone}
       onKeyDown={event => {
         if (!full && event.key === "Escape" && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) { event.stopPropagation(); close(); }
       }}
-      className={`absolute right-3 flex w-drawer flex-col overflow-auto border border-border bg-surface outline-none ${open || mode === "portrait" ? "" : "pointer-events-none invisible"}`}
+      className={`absolute right-3 flex w-drawer flex-col overflow-auto border border-border bg-surface outline-none ${open || phone ? "" : "pointer-events-none invisible"}`}
       style={{ bottom: wide ? tokens.spacing[6] : clearance, top: wide ? tokens.spacing[32] : "50%", zIndex: tokens.layer.panel, boxShadow: tokens.shadow.floating }}>
-      <div data-phone-chrome hidden={!phone}>
+      <div data-phone-chrome hidden={!phone} onClickCapture={event => {
+        if (dragged.current) { event.preventDefault(); event.stopPropagation(); dragged.current = false; }
+      }} onPointerCancel={() => { dragStart.current = null; }} onPointerDown={event => { dragged.current = false; dragStart.current = event.clientY; }} onPointerUp={event => {
+        if (dragStart.current === null) return;
+        const distance = event.clientY - dragStart.current;
+        dragStart.current = null;
+        if (Math.abs(distance) >= 32) { dragged.current = true; changeSheet(distance < 0 ? "full" : "collapsed"); }
+      }}>
         <div data-sheet-handle aria-hidden="true" />
-        <div data-sheet-heading>
-          <button ref={phone ? toggle : undefined} type="button" aria-expanded={open} aria-controls={`${id}-content`} aria-label={t(open ? "shell.panelClose" : "shell.panelOpen")} onClick={() => open ? changeSheet("peek") : changeSheet("half")}>
+        {phone && miniPlayer ? <div data-mini-host hidden={open}>
+          {miniPlayer(expand)}
+        </div> : null}
+        <div data-sheet-heading hidden={!open && !!miniPlayer}>
+          <button ref={phone ? toggle : undefined} type="button" aria-expanded={open} aria-controls={`${id}-content`} aria-label={t(open ? "shell.panelClose" : "shell.panelOpen")} onClick={() => open ? changeSheet("collapsed") : changeSheet("full")}>
             <span className="min-w-0 flex-1 truncate">{(open ? panelTitle : undefined) ?? summary ?? t("shell.panelRegion")}</span><svg aria-hidden="true" className="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d={open ? "m6 9 6 6 6-6" : "m6 15 6-6 6 6"} /></svg>
           </button>
-          {open && mode === "portrait" ? <button type="button" aria-label={t(full ? "shell.panelHalf" : "shell.panelExpand")} onClick={() => changeSheet(full ? "half" : "full")}><span aria-hidden="true">{full ? "↙" : "↗"}</span></button> : null}
         </div>
       </div>
       <div id={`${id}-content`} data-sheet-content aria-hidden={phone && !open || undefined} inert={phone && !open} className="min-h-0 flex-1">{panel}</div>

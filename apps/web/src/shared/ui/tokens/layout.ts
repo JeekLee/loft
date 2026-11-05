@@ -4,7 +4,7 @@
  */
 export const layout = {
   shell: { minMapHeight: "160px", compactHeight: "480px", collapsedWidth: "18rem", narrowSummaryTop: "176px" },
-  phone: { top: "32px", bottom: "24px", gutter: "12px", landscapeGutter: "32px", landscapeTop: "16px", landscapeBottom: "20px", peek: "88px", half: "504px", sheetBottom: "112px", fullTop: "112px", drawer: "344px", quickButton: "56px", target: "48px" },
+  phone: { top: "32px", bottom: "24px", gutter: "12px", landscapeGutter: "32px", landscapeTop: "16px", landscapeBottom: "20px", miniHeight: "88px", sheetBottom: "112px", quickButton: "56px", target: "48px" },
   inventory: { slot: "88px", detail: "280px", cover: "200px" },
   window: { width: "1220px", height: "820px", navWidth: "176px" },
   breakpoint: {
