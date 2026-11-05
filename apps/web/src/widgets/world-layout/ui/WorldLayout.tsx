@@ -36,6 +36,7 @@ export function WorldLayout({ map, controls, overlay, panel, hud, summary, panel
   const [compact, setCompact] = useState(false);
   const [locationLeft, setLocationLeft] = useState(0);
   const controlsRef = useRef<HTMLDivElement>(null);
+  const [controlsRight, setControlsRight] = useState(0);
   const [clearance, setClearance] = useState<number>(parseFloat(tokens.spacing[32]));
   useEffect(() => {
     const element = controlsRef.current;
@@ -56,6 +57,13 @@ export function WorldLayout({ map, controls, overlay, panel, hud, summary, panel
       const bar = controlsRef.current?.getBoundingClientRect();
       const panel = (open ? aside.current : summaryRef.current)?.getBoundingClientRect();
       const gap = parseFloat(tokens.spacing[3]);
+      const content = controlsRef.current?.firstElementChild;
+      const naturalWidth = content ? Math.max(...[...content.children].map(child => (child as HTMLElement).scrollWidth), content.getBoundingClientRect().width) : 0;
+      // Centre on the full viewport unless the open panel would cover controls.
+      // In that case shift left only by the overlap, retaining 44px targets and scrolling.
+      const overlap = wide && open && panel && content && bar && bar.top < panel.bottom
+        ? Math.max(0, bounds.left + bounds.width / 2 + naturalWidth / 2 - panel.left + gap) : 0;
+      setControlsRight(Math.ceil(Math.min(overlap * 2, panel ? bounds.right - panel.left + gap : 0)));
       const short = bounds.height < parseFloat(tokens.layout.shell.compactHeight);
       setCompact(short);
       setLocationLeft(hud ? hud.right - bounds.left + gap : gap);
@@ -87,12 +95,12 @@ export function WorldLayout({ map, controls, overlay, panel, hud, summary, panel
   const close = () => { setOpen(false); toggle.current?.focus(); };
   useEffect(() => { if (open && !wide) aside.current?.focus(); }, [open, wide]);
   return <div ref={rootRef} data-compact={compact || undefined} className="game-shell relative h-full min-h-0 overflow-hidden" style={{ "--shell-target": tokens.target.windowControl, "--shell-location-left": compact ? `${locationLeft}px` : tokens.spacing[3], "--shell-location-top": compact ? tokens.spacing[3] : `calc(${tokens.spacing[24]} + ${tokens.spacing[4]})`, "--shell-cut": tokens.spacing[2], "--shell-line": tokens.line.hair, "--shell-primary": tokens.color.primary.DEFAULT } as CSSProperties}>
-    <main className="absolute inset-0">{typeof map === "function" ? map(insets) : map}</main>
+    <main className="absolute inset-0">{typeof map === "function" ? map({ ...insets, right: wide && open ? insets.right : 0 }) : map}</main>
     {hud}
     {overlay ? <div ref={noticesRef} data-shell-notices className="absolute flex justify-center overflow-auto" style={{ left: insets.left, right: insets.right, top: noticeFrame.top, maxHeight: noticeFrame.maxHeight || undefined, zIndex: tokens.layer.HUD }}>
       <div className="min-w-0 w-full max-w-md">{overlay}</div>
     </div> : null}
-    <div ref={controlsRef} data-shell-controls className="absolute inset-x-0 bottom-3 flex justify-center px-2" style={{ right: wide ? insets.right : 0, zIndex: tokens.layer.HUD }}>
+    <div ref={controlsRef} data-shell-controls className="absolute inset-x-0 bottom-3 flex justify-center px-2" style={{ right: controlsRight, zIndex: tokens.layer.HUD }}>
       {controls}
     </div>
     <div ref={summaryRef} data-shell-summary className="absolute right-3 flex min-h-12 items-center gap-2 border border-border bg-surface px-3 text-sm text-text" style={{ width: compact ? tokens.layout.shell.collapsedWidth : wide ? (open ? tokens.layout.width.drawer : tokens.layout.shell.collapsedWidth) : tokens.layout.width.drawer, top: compact ? tokens.spacing[16] : wide ? tokens.spacing[20] : open ? `calc(50% - ${tokens.spacing[12]})` : tokens.layout.shell.narrowSummaryTop, zIndex: tokens.layer.panel, boxShadow: tokens.shadow.floating }}>

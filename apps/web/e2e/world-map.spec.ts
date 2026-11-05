@@ -125,7 +125,7 @@ test("M2b framing: whole-number zoom, the hall centred where it fits, followed w
   await expect
     .poll(async () => {
       const { box, cam } = await centred();
-      return cam.viewport.x >= 12 && cam.viewport.y >= 140 && cam.viewport.x + cam.viewport.width < box.width - 250 && cam.viewport.y + cam.viewport.height < box.height - 100;
+      return Math.abs(cam.viewport.x + cam.viewport.width / 2 - box.width / 2) <= 1 && cam.viewport.y >= 140 && cam.viewport.y + cam.viewport.height < box.height - 100;
     })
     .toBe(true);
 
@@ -134,7 +134,7 @@ test("M2b framing: whole-number zoom, the hall centred where it fits, followed w
   await expect
     .poll(async () => {
       const { box, cam } = await centred();
-      return cam.zoom === 2 && cam.viewport.x === 12 && Math.abs(cam.viewport.width - (box.width - 24)) <= 1;
+      return cam.zoom === 2 && cam.viewport.x === 0 && Math.abs(cam.viewport.width - box.width) <= 1;
     })
     .toBe(true);
 });

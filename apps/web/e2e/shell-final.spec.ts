@@ -89,3 +89,36 @@ for (const [width, height] of [[800,600], [844,390]]) test(`short viewport prese
   await page.getByRole("button", { name: ko.shell.panelOpen }).click();
   await expect(page.getByRole("button", { name: ko.shell.panelOpen })).toBeVisible();
 });
+
+for (const scene of ["hall", "perform"]) for (const width of [1024, 1366, 1920]) test(`full-width ${scene} map and reachable rounded quick bar at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1080 });
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await shell(page, scene);
+  const avatarX = scene === "hall" ? 400 : 208;
+  for (const open of [true, false]) {
+    if (!open) await page.getByRole("button", { name: ko.shell.panelClose }).click();
+    await expect.poll(() => page.evaluate(() => {
+      const view = (globalThis as unknown as { __LOFT_E2E__: { mapView(): { camera: { viewport: { x: number; width: number } } } } }).__LOFT_E2E__.mapView();
+      return view.camera.viewport.x + view.camera.viewport.width / 2;
+    })).toBe(width / 2);
+    const bar = page.locator(".quick-bar");
+    if (width >= 1366 || !open) {
+      const box = (await bar.boundingBox())!;
+      expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+    }
+    for (const button of await bar.locator("button").all()) {
+      await reachable(button);
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      if (open) expect(box.x + box.width).toBeLessThanOrEqual((await page.locator("[data-shell-panel]").boundingBox())!.x);
+      expect(await button.evaluate(el => getComputedStyle(el).borderRadius)).not.toBe("0px");
+    }
+    await page.evaluate(x => (globalThis as unknown as { __performFixture: { boundary(x: number, y: number): void } }).__performFixture.boundary(x, 176), avatarX);
+    if (open) await expect.poll(() => page.evaluate(x => {
+      const hook = (globalThis as unknown as { __LOFT_E2E__: { mapToClient(x: number, y: number): { x: number }; mapView(): { camera: { zoom: number } } } }).__LOFT_E2E__;
+      return hook.mapToClient(x, 176).x + 16 * hook.mapView().camera.zoom;
+    }, avatarX)).toBeLessThanOrEqual((await page.locator("[data-shell-panel]").boundingBox())!.x);
+  }
+});

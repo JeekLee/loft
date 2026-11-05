@@ -124,8 +124,7 @@
 .game-shell [data-shell-hud] [data-display-name] > :last-child { flex-shrink: 0; }
 
 /* A restrained diagonal corner mark echoes the D window frame without clipping focus rings. */
-.game-shell [data-shell-hud]::after,
-.game-shell .quick-bar-row::after {
+.game-shell [data-shell-hud]::after {
   content: "";
   position: absolute;
   top: 0;
@@ -154,3 +153,7 @@
   flex-direction: row;
   align-items: center;
 }
+
+/* Floating map actions share the speech pill's radius. Padding contains the
+   2px focus outline plus its 2px offset inside the scrolling row. */
+.quick-bar-row, .quick-bar button { border-radius: theme("borderRadius.full"); }
