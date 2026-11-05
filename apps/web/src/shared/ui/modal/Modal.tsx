@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -11,7 +12,8 @@ import { createPortal } from "react-dom";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
 import { getTabbables, pushOverlay } from "@/shared/ui/overlay";
-import { layer } from "@/shared/ui/tokens";
+import "./modal.css";
+import { tokens, layer } from "@/shared/ui/tokens";
 
 type ModalProps = {
   title: string;
@@ -64,6 +66,8 @@ export function Modal({
   return createPortal(
     <div
       data-testid="modal-backdrop"
+      data-phone-modal={phone || undefined}
+      style={{ "--modal-target": tokens.layout.phone.target, "--modal-input-size": tokens.font.size.base[0] } as CSSProperties}
       className="fixed inset-0 z-20 flex items-center justify-center bg-bg/80 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCloseRef.current();

@@ -1,0 +1,2 @@
+[data-phone-modal] :is(button, a[href], input:not([type="checkbox"]):not([type="radio"]), select, textarea) { min-height: var(--modal-target); min-width: var(--modal-target); touch-action: manipulation; }
+[data-phone-modal] :is(input, select, textarea) { font-size: var(--modal-input-size); }

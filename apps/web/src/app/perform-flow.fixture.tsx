@@ -41,6 +41,8 @@ const ROOM = "room";
 const shellScene = new URLSearchParams(window.location.search).get("shell");
 const avatarManifest = await loadAvatarManifest();
 const world = createWorld({ now: () => Date.now() });
+const chats: string[] = [];
+world.connected(message => { if (message.body.case === "sendChat") chats.push(message.body.value.text); });
 world.store.setState({
   status: "joined",
   selfUserId: "me",
@@ -158,6 +160,8 @@ if (shellScene) {
 }
 
 const fixture = {
+  chats,
+  studioName(name: string) { world.store.setState(s => ({ studio: s.studio ? { ...s.studio, name } : null })); },
   recover() {
     useConnectionStore.setState({ replaced: { useHere: () => useConnectionStore.setState({ replaced: null }) } });
   },

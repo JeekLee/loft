@@ -25,6 +25,6 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     // Rule 11 / Ruling R18: features are on in the hermetic e2e (production builds set their flags in apps/web/Dockerfile).
-    env: { VITE_FEATURE_STUDIOS: "true", VITE_FEATURE_PLAYBACK: "true" },
+    env: { VITE_FEATURE_STUDIOS: "true", VITE_FEATURE_PLAYBACK: "true", VITE_FEATURE_PERFORM: "true" },
   },
 });

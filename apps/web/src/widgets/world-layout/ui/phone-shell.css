@@ -63,3 +63,10 @@
 
 .game-shell[data-phone]:not([data-sheet-state="peek"]) [data-sheet-heading] > button:first-child { font-family: var(--phone-heading-font); font-size: var(--phone-heading-size); color: var(--phone-text); }
 .game-shell[data-phone="landscape"]:not([data-sheet-state="peek"]) [data-sheet-heading] > button:first-child { font-family: var(--phone-sans); font-size: var(--phone-small); }
+
+/* Compact identity card: retain the name grid and a single location line. */
+.game-shell[data-phone="portrait"] [data-shell-hud] > div { flex-shrink: 0; gap: var(--shell-cut); }
+.game-shell[data-phone="portrait"] [data-shell-hud] [data-display-name] { align-items: center; white-space: nowrap; line-height: var(--phone-icon); }
+.game-shell[data-phone="portrait"] [data-shell-hud] [role="status"] { white-space: nowrap; line-height: var(--phone-pad); padding: 0; border: 0; background: transparent; }
+.quick-bar[data-phone-quick] button > svg { width: var(--phone-icon); height: var(--phone-icon); flex-shrink: 0; }
+.game-shell[data-phone="landscape"] .quick-bar[data-phone-quick] button { width: auto; min-height: var(--quick-target); flex-direction: row; gap: var(--phone-gap); }
