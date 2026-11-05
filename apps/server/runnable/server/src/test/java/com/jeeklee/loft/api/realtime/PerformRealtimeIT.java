@@ -85,6 +85,10 @@ class PerformRealtimeIT {
         b.drain();
         c.drain();
         stage.begin(studio, "item", new ParticipantId(a.selfId));
+        var moved = a.next(ServerMessage::hasStageMove);
+        assertThat(moved.getSeq()).isZero();
+        assertThat(moved.getStageMove().getX()).isBetween(224, 287);
+        assertThat(moved.getStageMove().getY()).isBetween(64, 223);
         var state = a.next(m ->
                         m.hasPerformState() && m.getPerformState().getItemId().equals("item"))
                 .getPerformState();
@@ -157,6 +161,9 @@ class PerformRealtimeIT {
         assertThat(resumed.y).isEqualTo(position.getY());
 
         stage.end(studio, "item");
+        var returned = resumed.next(ServerMessage::hasStageMove).getStageMove();
+        assertThat(returned.getX()).isEqualTo(savedX);
+        assertThat(returned.getY()).isEqualTo(savedY);
         var ended = resumed.next(
                 m -> m.hasPerformState() && m.getPerformState().getItemId().isEmpty());
         assertThat(ended.getPerformState().getVersion()).isGreaterThan(state.getVersion());

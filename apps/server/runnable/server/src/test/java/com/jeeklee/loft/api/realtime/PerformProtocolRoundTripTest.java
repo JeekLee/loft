@@ -13,6 +13,19 @@ import org.junit.jupiter.api.Test;
 
 class PerformProtocolRoundTripTest {
     @Test
+    void stageMoveKeepsSignedCoordinatesFacingAndTag() throws Exception {
+        var message = ServerMessage.newBuilder()
+                .setStageMove(com.jeeklee.loft.protocol.v1.StageMove.newBuilder()
+                        .setX(-240)
+                        .setY(144)
+                        .setFacing(com.jeeklee.loft.protocol.v1.Facing.FACING_LEFT))
+                .build();
+        assertThat(ServerMessage.parseFrom(message.toByteArray())).isEqualTo(message);
+        assertThat(message.getSeq()).isZero();
+        assertThat(message.getBodyCase().getNumber()).isEqualTo(121);
+    }
+
+    @Test
     void clientMessagesKeepTheirFieldsAndReservedNumbers() throws Exception {
         for (boolean value : new boolean[] {true, false}) {
             assertClient(

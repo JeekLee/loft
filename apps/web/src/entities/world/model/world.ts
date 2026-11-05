@@ -121,11 +121,13 @@ export type WorldState = {
   /**
    * Move input bookkeeping for the map's prediction (W7), the barrier rule of `client.proto` Move:
    * `lastSent` = highest Move.input_seq sent on this connection (1, 2, … from 1 per connection);
-   * `barrier` = `lastSent` when the last correction was applied. Inputs <= barrier are never replayed.
+   * `barrier` = `lastSent` when the last correction or StageMove was applied. Inputs <= barrier are never replayed.
    */
   input: { lastSent: number; barrier: number };
   /** Number of Snapshots applied (FloorChanged included): the map re-reads its own position when it changes. */
   snapshots: number;
+  /** Authoritative stage resets, including when no input has been sent since the previous reset. */
+  stageMoves: number;
 };
 
 export type WorldMove = { x: number; y: number; facing: Facing; moving: boolean };
@@ -212,6 +214,7 @@ const initialState = (): WorldState => ({
   notice: null,
   input: { lastSent: 0, barrier: 0 },
   snapshots: 0,
+  stageMoves: 0,
 });
 
 const defaultSchedule = (fn: () => void, ms: number) => {
@@ -434,6 +437,16 @@ export function createWorld(options: WorldOptions): World {
             slots: f.slots.map(toSlot),
           })),
         },
+      });
+    },
+    stageMove: (move) => {
+      const { selfUserId, positions, input, stageMoves } = getState();
+      if (selfUserId === null) return;
+      const facing = move.facing === Facing.UNSPECIFIED ? (positions[selfUserId]?.facing ?? Facing.DOWN) : move.facing;
+      setState({
+        positions: { ...positions, [selfUserId]: { x: move.x, y: move.y, facing, moving: false } },
+        input: { lastSent: input.lastSent, barrier: input.lastSent },
+        stageMoves: stageMoves + 1,
       });
     },
     positionCorrection: (correction) => {

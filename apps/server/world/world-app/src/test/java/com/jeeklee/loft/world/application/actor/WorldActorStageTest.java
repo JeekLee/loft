@@ -58,7 +58,9 @@ class WorldActorStageTest extends WorldActorTestBase {
         assertThat(state().recipients()).containsExactly(conn("a"), conn("b"), conn("c"));
         Presence at = presenceOf(freshSnapshot(1, "a"), 1);
         assertThat(BOOTH.contains(at.position())).isTrue();
-        assertThat(repliesTo("a")).anyMatch(WorldReply.PositionCorrection.class::isInstance);
+        assertThat(repliesTo("a")).anyMatch(WorldReply.StageMove.class::isInstance);
+        assertThat(repliesTo("b")).noneMatch(WorldReply.StageMove.class::isInstance);
+        assertThat(repliesTo("c")).noneMatch(WorldReply.StageMove.class::isInstance);
         tick();
         assertThat(eventsTo("b"))
                 .anyMatch(e -> e instanceof com.jeeklee.loft.world.domain.event.FloorEvent.PositionsBatch);

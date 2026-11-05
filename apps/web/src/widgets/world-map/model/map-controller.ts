@@ -49,7 +49,7 @@ const FACINGS: Record<SeatFacing, Facing> = {
 /**
  * The map's behaviour without the engine (W7): the viewer's avatar is predicted locally (keys at 4 tiles/s,
  * click/tap paths by A*) and reported with `world.sendMove`; the server's echo of it is ignored, only a
- * PositionCorrection (the store moves the barrier) or a fresh Snapshot moves it (client.proto Move barrier
+ * PositionCorrection (the store moves the barrier), StageMove or a fresh Snapshot moves it (client.proto Move barrier
  * rule). Other people are interpolated from PositionsBatch. Interactions use the server's reach rules. Doors and
  * the elevator never fire by walking onto them (user decision): only E, a click/tap on them.
  * High-frequency state is read with `store.subscribe`, never through React.
@@ -125,6 +125,7 @@ export function createMapController(options: {
   const unsubscribe = store.subscribe((state, previous) => {
     const fresh =
       state.input.barrier !== previous.input.barrier ||
+      state.stageMoves !== previous.stageMoves ||
       state.snapshots !== previous.snapshots ||
       state.selfUserId !== previous.selfUserId;
     const id = state.selfUserId;

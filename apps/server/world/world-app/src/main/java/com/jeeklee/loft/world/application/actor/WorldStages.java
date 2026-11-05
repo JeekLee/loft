@@ -106,8 +106,7 @@ final class WorldStages {
         member.budget = MoveBudget.empty(now);
         room.dirty.add(member);
         room.hearingChanged = true;
-        if (member.connection != null)
-            reply.accept(member.connection, new WorldReply.PositionCorrection(point, facing, 0));
+        if (member.connection != null) reply.accept(member.connection, new WorldReply.StageMove(point, facing));
     }
 
     @Nullable

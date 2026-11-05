@@ -59,7 +59,9 @@ class PerformDisabledIT {
                     .setRequestSnapshot(RequestSnapshot.getDefaultInstance())
                     .build());
             var baseline = a.until(ServerMessage::hasSnapshot);
-            assertThat(baseline).noneMatch(m -> m.hasPerformState() || m.hasError() || m.hasPositionCorrection());
+            assertThat(baseline)
+                    .noneMatch(
+                            m -> m.hasPerformState() || m.hasError() || m.hasStageMove() || m.hasPositionCorrection());
             var hearing = a.next(ServerMessage::hasVoiceAudibleSet).getVoiceAudibleSet();
             assertThat(hearing.getAudibleParticipantIdsList()).containsExactly(b.selfId);
             assertThat(hearing.getAllowedListenerIdsList()).isEqualTo(hearing.getAudibleParticipantIdsList());

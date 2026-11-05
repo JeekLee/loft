@@ -30,6 +30,8 @@ public sealed interface WorldReply {
      * A move was rejected: the authoritative position. {@code lastInputSeq} is the rejected Move's input seq so
      * the client can drop its predictions up to it.
      */
+    record StageMove(WorldPoint position, Facing facing) implements WorldReply {}
+
     record PositionCorrection(WorldPoint position, Facing facing, long lastInputSeq) implements WorldReply {}
 
     /** A command was refused; nothing changed. {@code code} is a {@code WLD-} or (studio entry) {@code STU-} code. */

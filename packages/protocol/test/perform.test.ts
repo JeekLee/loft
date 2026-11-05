@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ClientMessageSchema, ServerMessageSchema, PerformStateSchema, create, fromBinary, toBinary } from "../src/index";
+import { Facing, ClientMessageSchema, ServerMessageSchema, PerformStateSchema, create, fromBinary, toBinary } from "../src/index";
 
 describe("perform protocol", () => {
+  it("round trips direct stage moves with signed coordinates and facing at server tag 121", () => {
+    const message = create(ServerMessageSchema, { body: { case: "stageMove", value: { x: -240, y: 144, facing: Facing.LEFT } } });
+    expect(fromBinary(ServerMessageSchema, toBinary(ServerMessageSchema, message))).toEqual(message);
+    expect(message.body.case).toBe("stageMove");
+    expect(message.seq).toBe(0n);
+    expect(Array.from(toBinary(ServerMessageSchema, message).slice(0, 2))).toEqual([0xca, 0x07]);
+  });
   it("round trips talkback holds and releases", () => {
     for (const holding of [true, false]) {
       const message = create(ClientMessageSchema, { body: { case: "talkbackHold", value: { holding } } });
