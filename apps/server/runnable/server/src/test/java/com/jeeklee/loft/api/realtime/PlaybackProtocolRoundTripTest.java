@@ -30,7 +30,7 @@ class PlaybackProtocolRoundTripTest {
             + "1a24" + "0a1c" + "0a026931" + "1002" + "1a027531" + "220174" + "28e807" + "3a0161" + "420162" + "4801"
             + "5003" + "5801"
             + "10d209" + "18f403"
-            + "221c" + "0a026932" + "1001" + "1a027631" + "220179" + "28d00f" + "32027468" + "3a0161" + "420162"
+            + "221c" + "0a026932" + "1003" + "1a027631" + "220179" + "28d00f" + "32027468" + "3a0161" + "420162"
             + "5001"
             + "28c203";
 
@@ -57,7 +57,7 @@ class PlaybackProtocolRoundTripTest {
                                 .setDelayMs(500))
                         .addUpcoming(PlaybackItem.newBuilder()
                                 .setItemId("i2")
-                                .setSource(PlaybackSource.PLAYBACK_SOURCE_YOUTUBE)
+                                .setSource(PlaybackSource.PLAYBACK_SOURCE_SOUNDCLOUD)
                                 .setSourceRef("v1")
                                 .setTitle("y")
                                 .setDurationMs(2000)

@@ -41,7 +41,7 @@ describe("toPlaybackState (wire → app)", () => {
       channelId: "hall",
       version: 1_730_000_000_000_001n,
       nowPlaying: { item: wireItem(), startedAtServerMs: 1_730_000_000_000n, delayMs: 500 },
-      upcoming: [wireItem({ itemId: "i2", source: WirePlaybackSource.YOUTUBE, thumbnailUrl: "https://i.ytimg.com/x.jpg" })],
+      upcoming: [wireItem({ itemId: "i2", source: WirePlaybackSource.SOUNDCLOUD, thumbnailUrl: "https://i1.sndcdn.com/x.jpg" })],
       listenerDelayMs: 700,
     }));
     expect(state).toEqual({
@@ -64,7 +64,7 @@ describe("toPlaybackState (wire → app)", () => {
         startedAtServerMs: 1_730_000_000_000,
         delayMs: 500,
       },
-      upcoming: [expect.objectContaining({ itemId: "i2", source: "YOUTUBE", thumbnailUrl: "https://i.ytimg.com/x.jpg" })],
+      upcoming: [expect.objectContaining({ itemId: "i2", source: "SOUNDCLOUD", thumbnailUrl: "https://i1.sndcdn.com/x.jpg" })],
       listenerDelayMs: 700,
     });
   });

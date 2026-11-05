@@ -80,7 +80,7 @@ class PlaybackMediaServiceTest {
     }
 
     @Test
-    void aYouTubeItemHasNoMedia() {
+    void aSoundCloudItemHasNoMedia() {
         f.audience.enter(ALICE.id(), PUBLIC_1);
         ItemView item = f.add(ALICE, PUBLIC_1, 60_000);
 

@@ -17,9 +17,7 @@ public record PlaybackItemResponse(
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ItemSource source,
 
-        @Schema(
-                requiredMode = Schema.RequiredMode.REQUIRED,
-                description = "SoundCloud numeric track id, YouTube video id or upload id")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "SoundCloud numeric track id or upload id")
         String sourceRef,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
@@ -28,7 +26,7 @@ public record PlaybackItemResponse(
         @Schema(
                 requiredMode = Schema.RequiredMode.REQUIRED,
                 nullable = true,
-                description = "SoundCloud or YouTube public thumbnail; null for an upload")
+                description = "SoundCloud public thumbnail; null for an upload")
         @Nullable
         String thumbnailUrl,
 

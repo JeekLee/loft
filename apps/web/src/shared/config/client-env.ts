@@ -30,7 +30,7 @@ export interface ClientFeatures {
    */
   readonly voice: boolean;
   /**
-   * M5 queue and synced playback (ruling R16): the playback engine (`entities/playback`: state, sync, YouTube and
+   * M5 queue and synced playback (ruling R16): the playback engine (`entities/playback`: state, sync, SoundCloud and
    * mp3 players, hall music) and every playback screen. Off: no playback code runs, no audio, no `RequestPlayback`.
    */
   readonly playback: boolean;

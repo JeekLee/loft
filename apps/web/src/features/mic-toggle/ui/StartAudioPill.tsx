@@ -5,7 +5,7 @@ import { useTranslation } from "@/shared/lib/i18n";
 /**
  * "소리 켜기" over the map while the browser blocks playback (plan default): one press resumes it. One pill for voice
  * and M5 music: it shows while voice **or** the shared audio-unlock state (playback) is blocked, and the click resumes
- * the music first (synchronously, inside the gesture: AudioContext, YouTube `playVideo`), then voice.
+ * the music first (synchronously, inside the gesture: AudioContext, SoundCloud `playVideo`), then voice.
  */
 export function StartAudioPill() {
   const { t } = useTranslation();

@@ -20,7 +20,6 @@ export default {
     extend: {
       screens: { panel: tokens.layout.breakpoint.panel },
       width: tokens.layout.width,
-      minHeight: tokens.layout.minHeight,
     },
   },
   plugins: [],

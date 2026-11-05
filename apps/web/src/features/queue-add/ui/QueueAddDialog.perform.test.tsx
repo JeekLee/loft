@@ -56,7 +56,7 @@ function setup() {
     <MemoryRouter>
       <QueryClientProvider client={client}>
         <PerformProvider perform={perform}>
-          <QueueAddDialog studioId={ROOM} onClose={close} loadYouTubeApi={vi.fn()} />
+          <QueueAddDialog studioId={ROOM} onClose={close} />
         </PerformProvider>
       </QueryClientProvider>
     </MemoryRouter>,

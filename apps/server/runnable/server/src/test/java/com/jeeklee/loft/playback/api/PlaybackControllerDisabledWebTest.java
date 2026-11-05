@@ -63,7 +63,7 @@ class PlaybackControllerDisabledWebTest {
                         .session(luna)
                         .with(PlaybackControllerWebTest.xsrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"source\":\"YOUTUBE\",\"url\":\"https://youtu.be/dQw4w9WgXcQ\"}"))
+                        .content("{\"source\":\"SOUNDCLOUD\",\"url\":\"https://soundcloud.com/artist/dQw4w9WgXcQ\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("COM-404"));
         mvc.perform(put("/api/studios/public-1/playback/delay")

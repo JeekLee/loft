@@ -24,7 +24,7 @@ export function PlaybackProvider({ playback, children }: { playback: PlaybackSes
   return <PlaybackContext.Provider value={playback}>{children}</PlaybackContext.Provider>;
 }
 
-/** The playback engine (`mountVideo`, `analyser`, volumes, `store`), or `null` when playback is off. */
+/** The playback engine (`mountSoundCloud`, `analyser`, volumes, `store`), or `null` when playback is off. */
 export function usePlayback(): PlaybackSession | null {
   return useContext(PlaybackContext);
 }

@@ -22,6 +22,7 @@ import { PlaybackProvider, type PlaybackItem } from "@/entities/playback";
 import { createVoiceSession, VoiceProvider } from "@/entities/voice";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { QueueAddDialog } from "@/features/queue-add";
+import { loadSoundCloudApi } from "@/features/playback-player";
 import { TalkbackButton } from "@/features/talkback";
 import { clientEnv } from "@/shared/config/client-env";
 import { CalibrationHost } from "@/features/perform-calibration";
@@ -36,7 +37,6 @@ import { bindPerformSession } from "./perform-binding";
 import "./styles.css";
 
 if (!clientEnv.isDev) throw new Error("Test fixture is dev-only");
-const NO_YOUTUBE = "No YouTube in this fixture";
 const ROOM = "room";
 const shellScene = new URLSearchParams(window.location.search).get("shell");
 const avatarManifest = await loadAvatarManifest();
@@ -170,7 +170,7 @@ const fixture = {
     world.receive(create(ServerMessageSchema, { scope: { worldId: "loft", floorId: current.studio ? "" : current.floor!.floorId, studioId: current.studio?.studioId ?? "" }, body: { case: "snapshot", value: { seq: current.seq + 1n, selfUserId: "me", floor: current.floor!, studio: current.studio ?? undefined, presences: [{ userId: "me", displayName: "루나", tag: "1234", x, y, facing: Facing.DOWN, appearance: create(AvatarAppearanceSchema, avatarManifest.default) }] } } }));
   },
   playHall() {
-    playback.receive({ ...state({ item: { ...item, itemId: "hall-demo", source: "YOUTUBE", sourceRef: "hallvideo01", title: "홀 데모", durationMs: 213_000, perform: false }, startedAtServerMs: Date.now() - 30_000, delayMs: 500 }), channelId: "hall" });
+    playback.receive({ ...state({ item: { ...item, itemId: "hall-demo", source: "SOUNDCLOUD", sourceRef: "hallvideo01", title: "홀 데모", durationMs: 213_000, perform: false }, startedAtServerMs: Date.now() - 30_000, delayMs: 500 }), channelId: "hall" });
   },
   next() {
     playback.receive(state(null, [item]));
@@ -225,9 +225,7 @@ function Fixture() {
                 {add ? (
                   <QueueAddDialog
                     studioId={ROOM}
-                    loadYouTubeApi={async () => {
-                      throw new Error(NO_YOUTUBE);
-                    }}
+                    loadSoundCloudApi={loadSoundCloudApi}
                     onClose={() => setAdd(false)}
                   />
                 ) : null}

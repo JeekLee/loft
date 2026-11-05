@@ -23,12 +23,12 @@ const codeOf = async (promise: Promise<unknown>) => {
 };
 
 describe("queueApi against the P5 contract (mock)", () => {
-  it("adds a YouTube link with its measured duration and an upload, then moves, skips and deletes", async () => {
+  it("adds a SoundCloud link with its measured duration and an upload, then moves, skips and deletes", async () => {
     let t = 1_000_000;
     const mock = createPlaybackMock({ now: () => t, self: { userId: "me", name: "루나" } });
     server.use(...mock.handlers);
-    const yt = await queueApi.add("public-1", { source: "YOUTUBE", url: "https://youtu.be/dQw4w9WgXcQ", durationMs: 90_000 });
-    expect(yt).toMatchObject({ source: "YOUTUBE", sourceRef: "dQw4w9WgXcQ", durationMs: 90_000, addedBy: { userId: "me" } });
+    const yt = await queueApi.add("public-1", { source: "SOUNDCLOUD", url: "https://soundcloud.com/artist/dQw4w9WgXcQ", durationMs: 90_000 });
+    expect(yt).toMatchObject({ source: "SOUNDCLOUD", sourceRef: "293", durationMs: 90_000, addedBy: { userId: "me" } });
     const a = await queueApi.add("public-1", { source: "UPLOAD", uploadId: "up-1" });
     const b = await queueApi.add("public-1", { source: "UPLOAD", uploadId: "up-2" });
     expect(mock.dto("studio:public-1").upcoming.map((i) => i.id)).toEqual([a.id, b.id]);
@@ -47,9 +47,9 @@ describe("queueApi against the P5 contract (mock)", () => {
 
   it("surfaces the server's error codes", async () => {
     server.use(...createPlaybackMock({ inside: () => false }).handlers);
-    expect(await codeOf(queueApi.add("public-1", { source: "YOUTUBE", url: "https://youtu.be/dQw4w9WgXcQ" }))).toBe("403 PLY-005");
+    expect(await codeOf(queueApi.add("public-1", { source: "SOUNDCLOUD", url: "https://soundcloud.com/artist/dQw4w9WgXcQ", durationMs: 10000 }))).toBe("403 PLY-005");
     server.use(...createPlaybackMock().handlers);
-    expect(await codeOf(queueApi.add("public-1", { source: "YOUTUBE", url: "https://example.com" }))).toBe("400 PLY-001");
+    expect(await codeOf(queueApi.add("public-1", { source: "SOUNDCLOUD", url: "https://example.com", durationMs: 10000 }))).toBe("400 PLY-014");
   });
 });
 

@@ -1,7 +1,6 @@
 package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.application.port.UploadLookup.UploadRef;
-import com.jeeklee.loft.playback.application.port.YouTubeMetadata.VideoInfo;
 import com.jeeklee.loft.playback.application.support.Fakes;
 import com.jeeklee.loft.playback.application.support.InMemoryChannels;
 import com.jeeklee.loft.playback.application.support.MutableClock;
@@ -11,10 +10,8 @@ import com.jeeklee.loft.playback.domain.model.ItemId;
 import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.playback.domain.model.UploadId;
-import com.jeeklee.loft.playback.domain.model.VideoId;
 import java.time.Instant;
 import java.util.OptionalInt;
-import java.util.OptionalLong;
 import java.util.UUID;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -38,7 +35,6 @@ final class PlaybackFixture {
     final Fakes.Audience audience = new Fakes.Audience();
     final Fakes.Studios studios = new Fakes.Studios();
     final Fakes.Uploads uploads = new Fakes.Uploads();
-    final Fakes.YouTube youtube = new Fakes.YouTube();
     final Fakes.Publisher publisher = new Fakes.Publisher();
     final PlaybackEngine engine;
     final QueueService queue;
@@ -89,7 +85,6 @@ final class PlaybackFixture {
                 studios,
                 audience,
                 uploads,
-                youtube,
                 url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
                         "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
                 ids,
@@ -97,7 +92,6 @@ final class PlaybackFixture {
         hall = new HallPlaylistService(
                 engine,
                 uploads,
-                youtube,
                 url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
                         "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
                 ids,
@@ -108,16 +102,15 @@ final class PlaybackFixture {
         return clock.millis();
     }
 
-    /** A new playable video of {@code durationMs} known to the fake Data API. */
+    /** A distinct public track URL for each fixture item. */
     String video(long durationMs) {
         String id = String.format("vid%08d", ++videos);
-        youtube.put(new VideoId(id), new VideoInfo("Video " + videos, OptionalLong.of(durationMs)));
-        return "https://youtu.be/" + id;
+        return "https://soundcloud.com/artist/" + id;
     }
 
-    /** {@code actor} adds a new video of {@code durationMs} to {@code channel} (they must be inside). */
+    /** {@code actor} adds a measured track to {@code channel} (they must be inside). */
     ItemView add(Actor actor, ChannelId channel, long durationMs) {
-        return queue.addYouTube(actor, channel, video(durationMs), OptionalInt.empty());
+        return queue.addSoundCloud(actor, channel, video(durationMs), OptionalInt.of((int) durationMs));
     }
 
     UploadId upload(Actor owner, long durationMs, LyricsKind lyrics) {

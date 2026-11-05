@@ -7,34 +7,12 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
 cat >"$work/bin/curl" <<'FAKE'
 #!/usr/bin/env bash
-if [ "${1:-}" = --config ]; then
-  config="$(cat)"
-  [[ "$*" != *"$LOFT_YOUTUBE_API_KEY"* ]] || exit 99
-  [[ "$config" = *"key=$LOFT_YOUTUBE_API_KEY"* ]] || exit 98
-  [[ "$config" = *'id=dQw4w9WgXcQ'* ]] || exit 97
-fi
 printf '%s' "$FAKE_RESPONSE"
 if [[ " $* " = *' --write-out '* ]]; then printf '\n%s' "${FAKE_HTTP_STATUS:-200}"; fi
 exit "${FAKE_STATUS:-0}"
 FAKE
 chmod +x "$work/bin/curl"
 export PATH="$work/bin:$PATH"
-remote() { [ "$*" = 'fake-compose exec -T server sh -s' ] || return 88; sh; }
-export LOFT_YOUTUBE_API_KEY=test-secret-never-print
-export FAKE_RESPONSE='{"items":[{"id":"dQw4w9WgXcQ","contentDetails":{"duration":"PT3M33S"}}]}'
-out="$(youtube_key_smoke fake-compose)"
-[[ "$out" = 'deploy: YouTube Data API PASS (duration 213 s)' ]]
-[[ "$out" != *"$LOFT_YOUTUBE_API_KEY"* ]]
-for FAKE_RESPONSE in '{"error":{"message":"test-secret-never-print"}}' '{"items":[]}' '{"items":[{"id":"wrong","contentDetails":{"duration":"PT3M33S"}}]}' '{"items":[{"id":"dQw4w9WgXcQ","contentDetails":{"duration":"live"}}]}'; do
-  export FAKE_RESPONSE
-  if out="$(youtube_key_smoke fake-compose 2>&1)"; then exit 1; fi
-  [[ "$out" = 'deploy: YouTube Data API FAIL' ]]
-done
-export FAKE_STATUS=22 FAKE_RESPONSE=test-secret-never-print
-if out="$(youtube_key_smoke fake-compose 2>&1)"; then exit 1; fi
-[[ "$out" = 'deploy: YouTube Data API FAIL' ]]
-unset LOFT_YOUTUBE_API_KEY
-[[ "$(youtube_key_smoke fake-compose)" = 'deploy: YouTube Data API skipped (key unset)' ]]
 export FAKE_STATUS=0 FAKE_RESPONSE='{"status":"UP"}'
 [[ "$(storage_smoke http://forward)" = 'deploy: storage PASS' ]]
 for FAKE_RESPONSE in '{"status":"DOWN"}' '{"status":"UP","components":{"secret":"hidden"}}' bad; do
@@ -93,8 +71,7 @@ bash() { return 0; }
 docker() { return 1; }
 kill() { :; }
 storage_smoke() { echo "storage $1 ${2:-missing-mode}" >>"$smoke_calls"; }
-youtube_key_smoke() { echo "youtube $1" >>"$smoke_calls"; }
-hall_seed_smoke() { echo "hall $1" >>"$smoke_calls"; }
+hall_playlist_smoke() { echo "hall $1" >>"$smoke_calls"; }
 # env flag parsing is production code, too.
 source "$here/../lib/server-flags.sh"
 # The smoke must probe storage in either mode.
@@ -103,7 +80,6 @@ mode=rollback
 smoke old-tag 'older rollback image'
 grep -q '^storage http://127.0.0.1:31234 deploy$' "$smoke_calls"
 grep -q '^storage http://127.0.0.1:31234 rollback$' "$smoke_calls"
-[ "$(grep -c '^youtube fake-compose' "$smoke_calls")" = 2 ]
 [ "$(grep -c '^hall fake-compose' "$smoke_calls")" = 2 ]
 grep -q -- '-L 127.0.0.1:31234:172.18.0.4:8080' "$ssh_calls"
 echo 'deploy playback smoke wiring: all checks passed'

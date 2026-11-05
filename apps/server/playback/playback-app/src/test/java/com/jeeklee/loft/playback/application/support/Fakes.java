@@ -4,14 +4,11 @@ import com.jeeklee.loft.playback.application.port.ChannelAudience;
 import com.jeeklee.loft.playback.application.port.PlaybackPublisher;
 import com.jeeklee.loft.playback.application.port.StudioDirectoryView;
 import com.jeeklee.loft.playback.application.port.UploadLookup;
-import com.jeeklee.loft.playback.application.port.YouTubeMetadata;
 import com.jeeklee.loft.playback.application.service.PlaybackStateView;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.playback.domain.model.StudioKindView;
 import com.jeeklee.loft.playback.domain.model.UploadId;
-import com.jeeklee.loft.playback.domain.model.VideoId;
-import com.jeeklee.loft.shared.exception.AbstractException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import org.jspecify.annotations.Nullable;
 
 /** Hand-written fakes of playback's ports. */
 public final class Fakes {
@@ -104,39 +100,6 @@ public final class Fakes {
             Optional<UploadRef> result = Optional.ofNullable(uploads.get(uploadId));
             afterLookup.run();
             return result;
-        }
-    }
-
-    /** Answers from a map; an unknown video or a configured error code is thrown. */
-    public static final class YouTube implements YouTubeMetadata {
-        private final Map<VideoId, VideoInfo> videos = new HashMap<>();
-        private final List<VideoId> lookups = new ArrayList<>();
-        private @Nullable AbstractException failure;
-
-        public void put(VideoId id, VideoInfo info) {
-            videos.put(id, info);
-        }
-
-        public void failWith(AbstractException e) {
-            failure = e;
-        }
-
-        public List<VideoId> lookups() {
-            return lookups;
-        }
-
-        @Override
-        public VideoInfo lookup(VideoId video) {
-            lookups.add(video);
-            if (failure != null) {
-                throw failure;
-            }
-            VideoInfo info = videos.get(video);
-            if (info == null) {
-                throw com.jeeklee.loft.shared.exception.ExceptionCreator.create(
-                        com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode.VIDEO_NOT_PLAYABLE);
-            }
-            return info;
         }
     }
 

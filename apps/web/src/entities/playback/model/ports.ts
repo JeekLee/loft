@@ -7,17 +7,17 @@ import type { NowPlaying, PlaybackMedia } from "./types";
  * - `playing`: sound is coming out (also after an unlock);
  * - `interrupted`: the video may have been paused or moved externally; the session checks its timeline;
  * - `blocked`: the browser's autoplay policy holds it until a user gesture (소리 켜기);
- * - `unplayable`: the source failed for good (YouTube 2/5/100/101/150, a broken mp3). No client-side skip: the
+ * - `unplayable`: the source failed for good (a failed embed or broken mp3). No client-side skip: the
  *   server timeline goes on and the next state brings the next song.
  */
 export type PlayerEvent = "playing" | "blocked" | "unplayable" | "interrupted" | "snippet";
 
 /**
- * One kind of player (YouTube IFrame, `<audio>` into the shared AudioContext). The session drives it; it never
+ * One kind of player (SoundCloud widget, `<audio>` into the shared AudioContext). The session drives it; it never
  * decides what to play or when.
  */
 export type TrackPlayer = {
-  /** Prepares `src` (video id, media URL) paused at `startMs`; replaces whatever was loaded. */
+  /** Prepares `src` (track id, media URL) paused at `startMs`; replaces whatever was loaded. */
   load(src: string, startMs: number): void;
   /** Starts (or resumes) playback. Must be callable inside a user gesture (the 소리 켜기 click). */
   play(): void;
@@ -36,7 +36,7 @@ export type TrackPlayer = {
 
 /** Embedded players render into the persistent now-playing panel container. */
 export type VideoPlayer = TrackPlayer & {
-  /** The container to render the visible player in (YouTube ≥ 200 px, SoundCloud 166 px); `null` when the panel unmounts. */
+  /** The container to render the visible player in (SoundCloud 166 px); `null` when the panel unmounts. */
   mount(element: HTMLElement | null): void;
 };
 

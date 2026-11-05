@@ -60,7 +60,6 @@ final class PlaybackMessages {
                 .setSource(
                         switch (item.source()) {
                             case SOUNDCLOUD -> PlaybackSource.PLAYBACK_SOURCE_SOUNDCLOUD;
-                            case YOUTUBE -> PlaybackSource.PLAYBACK_SOURCE_YOUTUBE;
                             case UPLOAD -> PlaybackSource.PLAYBACK_SOURCE_UPLOAD;
                         })
                 .setSourceRef(item.sourceRef())

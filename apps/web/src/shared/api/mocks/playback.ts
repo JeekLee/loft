@@ -17,13 +17,13 @@ import { errorBody } from "./identity";
  * Fake of the P5 playback HTTP contract (plan P5) for tests and the dev mocks, and the source of the mock
  * `PlaybackState` push (P1 `ServerMessage.playback_state`). In memory, one timeline per channel: a song starts 1.5 s
  * after it is due, D is fixed per song at its start, a queue drops played songs, the hall playlist loops. Permission
- * rules are the server's (P4); the mock checks only what the web must show (PLY-001/005/007/009, admin 403).
+ * rules are the server's (P4); the mock checks only what the web must show (PLY-014/005/007/009, admin 403).
  * The HTTP DTOs are hand-written until P5's OpenAPI entries land in `schema.d.ts`; the push is the generated
  * `loft.v1.PlaybackState`.
  */
 export type PlaybackItemDto = {
   id: string;
-  source: "YOUTUBE" | "UPLOAD" | "SOUNDCLOUD";
+  source: "UPLOAD" | "SOUNDCLOUD";
   sourceRef: string;
   sourceUrl?: string | null;
   title: string;
@@ -87,9 +87,8 @@ type Channel = {
 };
 
 const START_LEAD_MS = 1500;
-const YOUTUBE_ID = /(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/u;
 
-const SOURCES = { SOUNDCLOUD: PlaybackSource.SOUNDCLOUD, YOUTUBE: PlaybackSource.YOUTUBE, UPLOAD: PlaybackSource.UPLOAD } as const;
+const SOURCES = { SOUNDCLOUD: PlaybackSource.SOUNDCLOUD, UPLOAD: PlaybackSource.UPLOAD } as const;
 const LYRICS = { NONE: LyricsKind.NONE, TEXT: LyricsKind.TEXT, LRC: LyricsKind.LRC } as const;
 
 const toWireItem = (item: PlaybackItemDto): PlaybackItem =>
@@ -280,21 +279,8 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
       if (!inside(studioId) && !isAdmin()) return fail(403, "PLY-005");
       const body = (await request.json()) as
         | { source: "SOUNDCLOUD"; url: string; durationMs: number }
-        | { source: "YOUTUBE"; url: string; durationMs?: number }
         | { source: "UPLOAD"; uploadId: string; perform?: boolean };
       if (body.source === "SOUNDCLOUD") return addSoundCloud(studioChannel(studioId), body.url, body.durationMs);
-      if (body.source === "YOUTUBE") {
-        const videoId = YOUTUBE_ID.exec(body.url)?.[1];
-        if (!videoId) return fail(400, "PLY-001");
-        const item = newItem({
-          source: "YOUTUBE",
-          sourceRef: videoId,
-          title: `YouTube ${videoId}`,
-          durationMs: body.durationMs ?? 213_000,
-          thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-        });
-        return HttpResponse.json(add(studioChannel(studioId), item), { status: 201 });
-      }
       const known = uploadItem(body.uploadId);
       if (known === null) return fail(404, "PLY-013");
       const item = newItem({ ...known, perform: body.perform ?? false });
@@ -341,13 +327,7 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
       if (!isAdmin()) return fail(403, "COM-403");
       const { uploadId, source, url, durationMs } = (await request.json()) as { uploadId?: string; source?: string; url?: string; durationMs?: number };
       if (source === "SOUNDCLOUD") return addSoundCloud("hall", url ?? "", durationMs);
-      if (source === "YOUTUBE") {
-        const id = YOUTUBE_ID.exec(url ?? "")?.[1];
-        if (!id) return fail(400, "PLY-001");
-        return HttpResponse.json(add("hall", newItem({ source: "YOUTUBE", sourceRef: id,
-          title: `YouTube ${id}`, durationMs: durationMs ?? 213_000 })), { status: 201 });
-      }
-      if (typeof uploadId !== "string") return fail(400, "PLY-012");
+      if (typeof uploadId !== "string") return fail(400, "COM-400");
       const known = uploadItem(uploadId);
       if (known === null) return fail(404, "PLY-013");
       return HttpResponse.json(add("hall", newItem(known)), { status: 201 });

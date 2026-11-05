@@ -6,8 +6,6 @@ import com.jeeklee.loft.playback.application.port.ChannelAudience;
 import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
 import com.jeeklee.loft.playback.application.port.StudioDirectoryView;
 import com.jeeklee.loft.playback.application.port.UploadLookup;
-import com.jeeklee.loft.playback.application.port.YouTubeMetadata;
-import com.jeeklee.loft.playback.application.port.YouTubeMetadata.VideoInfo;
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
 import com.jeeklee.loft.playback.application.service.Actor;
 import com.jeeklee.loft.playback.application.service.HallPlaylistService;
@@ -31,7 +29,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -48,7 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * The playback BC on the real schema (Flyway V8, renumbered at merge): queues survive a restart, reorders stay
  * consistent, concurrent adds never share a position, and a revoked studio loses its queue. Engines are built by
- * hand on the context's repository and transactions (everyone inside, a fake YouTube): no new Spring context
+ * hand on the context's repository and transactions (everyone inside, a fake SoundCloud): no new Spring context
  * (KI-008).
  */
 @IntegrationTest
@@ -257,7 +254,7 @@ class QueueServiceIT {
                                 ids.next(),
                                 channel,
                                 0,
-                                com.jeeklee.loft.playback.domain.model.ItemSource.YOUTUBE,
+                                com.jeeklee.loft.playback.domain.model.ItemSource.SOUNDCLOUD,
                                 "dQw4w9WgXcQ",
                                 "song " + i,
                                 new com.jeeklee.loft.playback.domain.model.SongDuration(60_000),
@@ -311,7 +308,6 @@ class QueueServiceIT {
                 }
             };
             UploadLookup uploads = id -> Optional.empty();
-            YouTubeMetadata youtube = video -> new VideoInfo("Video " + video.value(), OptionalLong.empty());
             PlaybackScheduler scheduler = new PlaybackScheduler() {
                 @Override
                 public Scheduled schedule(java.time.Instant at, Runnable task) {
@@ -330,7 +326,6 @@ class QueueServiceIT {
                     studios,
                     audience,
                     uploads,
-                    youtube,
                     url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
                             "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
                     new ItemIdGenerator(clock),
@@ -338,7 +333,8 @@ class QueueServiceIT {
         }
 
         ItemView add(Actor actor, int durationMs) {
-            return queue.addYouTube(actor, PUBLIC_1, "https://youtu.be/dQw4w9WgXcQ", OptionalInt.of(durationMs));
+            return queue.addSoundCloud(
+                    actor, PUBLIC_1, "https://soundcloud.com/artist/dQw4w9WgXcQ", OptionalInt.of(durationMs));
         }
     }
 }

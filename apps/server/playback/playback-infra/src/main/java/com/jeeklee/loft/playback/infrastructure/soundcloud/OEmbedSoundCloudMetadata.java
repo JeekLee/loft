@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** No API key and no implicit redirects. One bounded request per step, as with YouTube oEmbed. */
+/** No API key and no implicit redirects. One bounded request per step, as with SoundCloud oEmbed. */
 final class OEmbedSoundCloudMetadata implements SoundCloudMetadata {
     private static final Pattern TRACK =
             Pattern.compile("https?://api\\.soundcloud\\.com/tracks/([0-9]{1,20})(?=[^0-9]|$)");

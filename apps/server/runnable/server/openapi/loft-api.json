@@ -112,7 +112,7 @@
                 }
               }
             },
-            "description" : "PLY-001/002/003: invalid, unplayable or invalid-length YouTube; PLY-012: unsupported source; COM-400: malformed body"
+            "description" : "PLY-014: invalid or unavailable track; PLY-003: invalid length; COM-400: malformed body"
           },
           "401" : {
             "content" : {
@@ -179,7 +179,7 @@
           "session" : [ ],
           "xsrf" : [ ]
         } ],
-        "summary" : "Append a YouTube link or an admin upload to the hall playlist",
+        "summary" : "Append a SoundCloud link or an admin upload to the hall playlist",
         "tags" : [ "admin-playback" ]
       }
     },
@@ -1858,7 +1858,7 @@
                 }
               }
             },
-            "description" : "PLY-007: no such item, a YouTube item, or the upload is gone"
+            "description" : "PLY-007: no such item, a SoundCloud item, or the upload is gone"
           },
           "429" : {
             "content" : {
@@ -2362,7 +2362,7 @@
                 }
               }
             },
-            "description" : "PLY-001: not a YouTube video link; PLY-002: the video cannot be played; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs LRC lyrics; COM-400: malformed body"
+            "description" : "PLY-014: invalid or unavailable track; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs LRC lyrics; COM-400: malformed body"
           },
           "401" : {
             "content" : {
@@ -2432,14 +2432,14 @@
                 }
               }
             },
-            "description" : "PLY-011: YouTube could not be reached"
+            "description" : "PLY-015: SoundCloud could not be reached"
           }
         },
         "security" : [ {
           "session" : [ ],
           "xsrf" : [ ]
         } ],
-        "summary" : "Queue a YouTube link or one of the caller's uploads; it starts at once when nothing plays",
+        "summary" : "Queue a SoundCloud link or one of the caller's uploads; it starts at once when nothing plays",
         "tags" : [ "playback" ]
       }
     },
@@ -3409,12 +3409,12 @@
           "durationMs" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "SOUNDCLOUD (required, 1 s-20 min) or YOUTUBE without a server API key: measured preview length; ignored when the server knows it"
+            "description" : "SOUNDCLOUD: required length measured by the adder widget, 1 s-20 min"
           },
           "source" : {
             "type" : "string",
-            "description" : "UPLOAD (default), YOUTUBE or SOUNDCLOUD",
-            "enum" : [ "YOUTUBE", "UPLOAD", "SOUNDCLOUD" ]
+            "description" : "UPLOAD (default) or SOUNDCLOUD",
+            "enum" : [ "UPLOAD", "SOUNDCLOUD" ]
           },
           "uploadId" : {
             "type" : "string",
@@ -3422,7 +3422,7 @@
           },
           "url" : {
             "type" : "string",
-            "description" : "SOUNDCLOUD: public track link; YOUTUBE: the video link"
+            "description" : "SOUNDCLOUD: public track link"
           }
         }
       },
@@ -3638,11 +3638,11 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "YOUTUBE", "UPLOAD", "SOUNDCLOUD" ]
+            "enum" : [ "UPLOAD", "SOUNDCLOUD" ]
           },
           "sourceRef" : {
             "type" : "string",
-            "description" : "SoundCloud numeric track id, YouTube video id or upload id"
+            "description" : "SoundCloud numeric track id or upload id"
           },
           "sourceUrl" : {
             "type" : [ "string", "null" ],
@@ -3650,7 +3650,7 @@
           },
           "thumbnailUrl" : {
             "type" : [ "string", "null" ],
-            "description" : "SoundCloud or YouTube public thumbnail; null for an upload"
+            "description" : "SoundCloud public thumbnail; null for an upload"
           },
           "title" : {
             "type" : "string"
@@ -3709,7 +3709,7 @@
           "durationMs" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "SOUNDCLOUD (required, 1 s-20 min) or YOUTUBE without a server API key: the length the adder's player measured, 1 s-20 min; ignored when the server knows it"
+            "description" : "SOUNDCLOUD: required length measured by the adder widget, 1 s-20 min; ignored for uploads"
           },
           "perform" : {
             "type" : "boolean",
@@ -3717,7 +3717,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "YOUTUBE", "UPLOAD", "SOUNDCLOUD" ]
+            "enum" : [ "UPLOAD", "SOUNDCLOUD" ]
           },
           "uploadId" : {
             "type" : "string",
@@ -3725,7 +3725,7 @@
           },
           "url" : {
             "type" : "string",
-            "description" : "SOUNDCLOUD: public track link; YOUTUBE: the video link (watch, youtu.be, shorts, music, embed)"
+            "description" : "SOUNDCLOUD: public track link"
           }
         },
         "required" : [ "source" ]

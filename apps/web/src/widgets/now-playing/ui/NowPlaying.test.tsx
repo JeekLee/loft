@@ -47,7 +47,7 @@ const START = 1_000_000;
 
 const item = (over: Partial<PlaybackItem> = {}): PlaybackItem => ({
   itemId: "item-1",
-  source: "YOUTUBE",
+  source: "SOUNDCLOUD",
   sourceRef: "dQw4w9WgXcQ",
   title: "밤의 노래",
   durationMs: 213_000,
@@ -80,11 +80,10 @@ function fakeSession(nowPlaying: PlaybackItem | null, player: PlayerStatus = "pl
   }));
   return {
     store,
-    mountVideo: vi.fn(),
     mountSoundCloud: vi.fn(),
     analyser: vi.fn(() => null),
     setVolume: vi.fn((v: number) => store.setState({ volume: v })),
-  } as unknown as PlaybackSession & { mountVideo: ReturnType<typeof vi.fn>; setVolume: ReturnType<typeof vi.fn> };
+  } as unknown as PlaybackSession & { mountSoundCloud: ReturnType<typeof vi.fn>; setVolume: ReturnType<typeof vi.fn> };
 }
 
 function setup({
@@ -150,10 +149,10 @@ describe("NowPlaying", () => {
   it.each([null, item()])("shows performer lyrics in the media area including the pre-song lead", (nowPlaying) => {
     setup({ nowPlaying, media: <p>{t("perform.lyrics.ready")}</p> });
     expect(within(region()).getByText(t("perform.lyrics.ready"))).toBeTruthy();
-    expect(screen.queryByLabelText(t("playback.nowPlaying.video", { title: item().title }))).toBeNull();
+    expect(screen.queryByLabelText(t("playback.soundcloud.player", { title: item().title }))).toBeNull();
   });
 
-  it.each(["next", "idle"] as const)("keeps the actual outgoing YouTube container/output until listener end on %s", async (transition) => {
+  it.each(["next", "idle"] as const)("keeps the actual outgoing SoundCloud container/output until listener end on %s", async (transition) => {
     vi.useFakeTimers();
     let clock = START;
     let mounted: HTMLElement | null = null;
@@ -164,7 +163,7 @@ describe("NowPlaying", () => {
       mount: (element: HTMLElement | null) => { mounted = element; },
       seek: vi.fn(), positionMs: () => null, setVolume: vi.fn(), onEvent: () => () => {}, dispose: vi.fn() };
     const session = createPlaybackSession({ now: () => clock, clockOffset: () => 0,
-      requestPlayback: vi.fn(), fetchMedia: vi.fn(), video, audio: { ...video, analyser: () => null },
+      requestPlayback: vi.fn(), fetchMedia: vi.fn(), soundcloud: video, audio: { ...video, analyser: () => null },
       unlock: { report: vi.fn(), clear: vi.fn() }, storage: null });
     session.setChannel("studio:public-1");
     const old = { item: item({ durationMs: 1000 }), startedAtServerMs: START - 1500, delayMs: 1500 };
@@ -198,11 +197,10 @@ describe("NowPlaying", () => {
     expect(screen.queryByRole("button", { name: /건너뛰기/u })).toBeNull();
   });
 
-  it("YouTube: mounts the player in a visible ≥ 200 px container and shows title, adder and m:ss / m:ss", () => {
+  it("SoundCloud: mounts the player in a visible classic widget container and shows title, adder and m:ss / m:ss", () => {
     const { session } = setup();
-    const video = screen.getByRole("region", { name: t("playback.nowPlaying.video", { title: "밤의 노래" }) });
-    expect(session.mountVideo).toHaveBeenCalledWith(video);
-    expect(video.className).toContain("min-h-video");
+    const video = screen.getByRole("region", { name: t("playback.soundcloud.player", { title: "밤의 노래" }) });
+    expect(session.mountSoundCloud).toHaveBeenCalledWith(video);
     expect(within(region()).getByText("밤의 노래")).toBeTruthy();
     expect(within(region()).getByText(t("playback.nowPlaying.addedBy", { name: "루나" }))).toBeTruthy();
     expect(within(region()).getByText("0:30 / 3:33")).toBeTruthy();
@@ -214,7 +212,7 @@ describe("NowPlaying", () => {
   it("releases the video container when it unmounts", () => {
     const { session } = setup();
     cleanup();
-    expect(session.mountVideo).toHaveBeenLastCalledWith(null);
+    expect(session.mountSoundCloud).toHaveBeenLastCalledWith(null);
   });
 
   it("advances the progress with the clock", () => {
@@ -295,7 +293,7 @@ describe("NowPlaying", () => {
     clock.now += 2000;
     act(() => vi.advanceTimersByTime(500));
     expect(current()?.textContent).toBe("둘째 줄");
-    expect(screen.queryByRole("region", { name: /YouTube/u })).toBeNull();
+    expect(screen.queryByRole("region", { name: /SoundCloud/u })).toBeNull();
   });
 
   it("mp3 with text lyrics: a scrolling lyrics box", async () => {

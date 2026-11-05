@@ -105,9 +105,9 @@ describe("playback mock: channel REST for settings and admin (P5 contract)", () 
     expect(await codeOf(hallPlaylistApi.add("nope"))).toBe("404 PLY-013");
   });
 
-  it("refuses a non-upload hall item (PLY-012)", async () => {
+  it("refuses a non-upload hall item (COM-400)", async () => {
     const playback = createPlaybackMock({ isAdmin: () => true });
     server.use(...playback.handlers);
-    expect(await codeOf(http.post("/api/admin/hall-playlist", { url: "https://youtu.be/dQw4w9WgXcQ" }))).toBe("400 PLY-012");
+    expect(await codeOf(http.post("/api/admin/hall-playlist", { url: "https://soundcloud.com/artist/dQw4w9WgXcQ" }))).toBe("400 COM-400");
   });
 });

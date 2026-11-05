@@ -62,7 +62,7 @@ expect_security_headers() {
     "content-security-policy: default-src 'self'" \
     "connect-src 'self' wss://loft.jeeklee.com wss://lk.loft.jeeklee.com https://lk.loft.jeeklee.com https://ax4yxkqaarae.objectstorage.ap-chuncheon-1.oci.customer-oci.com;" \
     "media-src 'self' blob: https://ax4yxkqaarae.objectstorage.ap-chuncheon-1.oci.customer-oci.com;" \
-    "frame-src https://www.youtube-nocookie.com;" \
+    "frame-src https://w.soundcloud.com;" \
     "frame-ancestors 'none'"; do
     # Exactly one copy: nginx owns these headers and hides Spring Security's.
     [ "$(grep -ciF -- "$h" <<<"$headers")" = 1 ] && pass "$path has '$h'" || fail "$path: '$h' missing or duplicated"

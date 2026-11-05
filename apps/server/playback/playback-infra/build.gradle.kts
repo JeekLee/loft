@@ -14,7 +14,7 @@ dependencies {
     implementation(project(":world:world-app"))
     // Upload lookups, media URLs and UploadDeleted (CONTEXT_MAP: playback -> upload, M5 P6).
     implementation(project(":upload:upload-app"))
-    // YouTube Data API and oEmbed responses are JSON.
+    // SoundCloud oEmbed responses are JSON.
     implementation(libs.jackson.databind)
 
     testImplementation(testFixtures(project(":upload:upload-app")))

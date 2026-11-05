@@ -20,15 +20,12 @@ import com.jeeklee.loft.identity.api.support.IdentityTestConfig;
 import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;
 import com.jeeklee.loft.playback.application.port.UploadLookup.UploadRef;
-import com.jeeklee.loft.playback.application.port.YouTubeMetadata.VideoInfo;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.playback.domain.model.UploadId;
-import com.jeeklee.loft.playback.domain.model.VideoId;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
-import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,12 +88,6 @@ class PlaybackControllerWebTest {
     void reset() {
         users.clear();
         fakes.reset();
-        fakes.youtube.videos.put(new VideoId("dQw4w9WgXcQ"), new VideoInfo("Never", OptionalLong.of(213_000)));
-        fakes.youtube.videos.put(new VideoId("aaaaaaaaaaa"), new VideoInfo("Unknown length", OptionalLong.empty()));
-        for (int i = 0; i < 10; i++) {
-            fakes.youtube.videos.put(
-                    new VideoId(String.format("vid%08d", i)), new VideoInfo("Song " + i, OptionalLong.of(60_000)));
-        }
     }
 
     /** A signed-in, onboarded user (a fresh account each time, so rate budgets never carry over). */
@@ -139,7 +130,7 @@ class PlaybackControllerWebTest {
                     mvc.perform(post("/api/studios/public-1/queue")
                             .session(luna.session())
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(youtube("https://youtu.be/dQw4w9WgXcQ"))),
+                            .content(soundcloud("https://soundcloud.com/artist/dQw4w9WgXcQ"))),
                     403,
                     "COM-403");
         }
@@ -182,19 +173,19 @@ class PlaybackControllerWebTest {
         }
 
         @Test
-        void addingAYouTubeLinkReturnsTheItemAndStartsIt() throws Exception {
+        void addingASoundCloudLinkReturnsTheItemAndStartsIt() throws Exception {
             User luna = insidePublic1("루나");
             MvcResult added = send(
                             post("/api/studios/public-1/queue"),
                             luna,
-                            youtube("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+                            soundcloud("https://soundcloud.com/artist/track"))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.id").isString())
-                    .andExpect(jsonPath("$.source").value("YOUTUBE"))
-                    .andExpect(jsonPath("$.sourceRef").value("dQw4w9WgXcQ"))
-                    .andExpect(jsonPath("$.title").value("Never"))
+                    .andExpect(jsonPath("$.source").value("SOUNDCLOUD"))
+                    .andExpect(jsonPath("$.sourceRef").value("12345"))
+                    .andExpect(jsonPath("$.title").value("Artist - Track"))
                     .andExpect(jsonPath("$.durationMs").value(213_000))
-                    .andExpect(jsonPath("$.thumbnailUrl").value("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"))
+                    .andExpect(jsonPath("$.thumbnailUrl").value("https://i1.sndcdn.com/art.jpg"))
                     .andExpect(jsonPath("$.addedBy.userId").value(luna.id()))
                     .andExpect(jsonPath("$.addedBy.name").value("루나"))
                     .andExpect(jsonPath("$.perform").value(false))
@@ -215,47 +206,63 @@ class PlaybackControllerWebTest {
         void withoutAKnownDurationTheBrowsersMeasureIsUsedAndNoneIsPly003() throws Exception {
             User luna = insidePublic1("루나");
             expectError(
-                    send(post("/api/studios/public-1/queue"), luna, youtube("https://youtu.be/aaaaaaaaaaa")),
+                    send(
+                            post("/api/studios/public-1/queue"),
+                            luna,
+                            "{\"source\":\"SOUNDCLOUD\",\"url\":\"https://soundcloud.com/artist/track\"}"),
                     400,
                     "PLY-003");
             send(
                             post("/api/studios/public-1/queue"),
                             luna,
-                            "{\"source\":\"YOUTUBE\",\"url\":\"https://youtu.be/aaaaaaaaaaa\",\"durationMs\":95000}")
+                            "{\"source\":\"SOUNDCLOUD\",\"url\":\"https://soundcloud.com/artist/aaaaaaaaaaa\",\"durationMs\":95000}")
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.durationMs").value(95_000));
             expectError(
                     send(
                             post("/api/studios/public-1/queue"),
                             luna,
-                            "{\"source\":\"YOUTUBE\",\"url\":\"https://youtu.be/aaaaaaaaaaa\",\"durationMs\":1300000}"),
+                            "{\"source\":\"SOUNDCLOUD\",\"url\":\"https://soundcloud.com/artist/aaaaaaaaaaa\",\"durationMs\":1300000}"),
                     400,
                     "PLY-003");
         }
 
         @Test
-        void youTubeRefusalsAreTheirCodes() throws Exception {
+        void soundCloudRefusalsAreTheirCodes() throws Exception {
             User luna = insidePublic1("루나");
             expectError(
-                    send(post("/api/studios/public-1/queue"), luna, youtube("https://example.com/watch?v=dQw4w9WgXcQ")),
+                    send(
+                            post("/api/studios/public-1/queue"),
+                            luna,
+                            soundcloud("https://example.com/watch?v=dQw4w9WgXcQ")),
                     400,
-                    "PLY-001");
+                    "PLY-014");
             expectError(
-                    send(post("/api/studios/public-1/queue"), luna, youtube("https://youtu.be/bbbbbbbbbbb")),
+                    send(
+                            post("/api/studios/public-1/queue"),
+                            luna,
+                            soundcloud("https://soundcloud.com/artist/bbbbbbbbbbb")),
                     400,
-                    "PLY-002");
-            fakes.youtube.down = true;
+                    "PLY-014");
+
+            fakes.metadataDown = true;
             expectError(
-                    send(post("/api/studios/public-1/queue"), luna, youtube("https://youtu.be/dQw4w9WgXcQ")),
+                    send(
+                            post("/api/studios/public-1/queue"),
+                            luna,
+                            soundcloud("https://soundcloud.com/artist/dQw4w9WgXcQ")),
                     503,
-                    "PLY-011");
+                    "PLY-015");
         }
 
         @Test
         void addingFromOutsideIsPly005() throws Exception {
             User luna = login("루나");
             expectError(
-                    send(post("/api/studios/public-1/queue"), luna, youtube("https://youtu.be/dQw4w9WgXcQ")),
+                    send(
+                            post("/api/studios/public-1/queue"),
+                            luna,
+                            soundcloud("https://soundcloud.com/artist/dQw4w9WgXcQ")),
                     403,
                     "PLY-005");
         }
@@ -264,11 +271,17 @@ class PlaybackControllerWebTest {
         void aSixthWaitingSongIsPly004() throws Exception {
             User luna = insidePublic1("루나");
             for (int i = 0; i < 6; i++) { // one plays, five wait
-                send(post("/api/studios/public-1/queue"), luna, youtube(String.format("https://youtu.be/vid%08d", i)))
+                send(
+                                post("/api/studios/public-1/queue"),
+                                luna,
+                                soundcloud(String.format("https://soundcloud.com/artist/vid%08d", i)))
                         .andExpect(status().isCreated());
             }
             expectError(
-                    send(post("/api/studios/public-1/queue"), luna, youtube("https://youtu.be/vid00000006")),
+                    send(
+                            post("/api/studios/public-1/queue"),
+                            luna,
+                            soundcloud("https://soundcloud.com/artist/vid00000006")),
                     409,
                     "PLY-004");
         }
@@ -312,7 +325,7 @@ class PlaybackControllerWebTest {
         void aMalformedBodyIsCom400() throws Exception {
             User luna = insidePublic1("루나");
             expectError(send(post("/api/studios/public-1/queue"), luna, "{\"source\":\"UPLOAD\"}"), 400, "COM-400");
-            expectError(send(post("/api/studios/public-1/queue"), luna, "{\"source\":\"YOUTUBE\"}"), 400, "COM-400");
+            expectError(send(post("/api/studios/public-1/queue"), luna, "{\"source\":\"SOUNDCLOUD\"}"), 400, "COM-400");
             expectError(
                     send(post("/api/studios/public-1/queue"), luna, "{\"source\":\"SPOTIFY\",\"url\":\"x\"}"),
                     400,
@@ -451,7 +464,7 @@ class PlaybackControllerWebTest {
         }
 
         @Test
-        void aYouTubeOrUnknownItemHasNoMedia() throws Exception {
+        void aSoundCloudOrUnknownItemHasNoMedia() throws Exception {
             User luna = insidePublic1("루나");
             String video = addVideo(luna, 0);
             expectError(
@@ -519,30 +532,30 @@ class PlaybackControllerWebTest {
         }
 
         @Test
-        void theHallAcceptsYouTubeAndRejectsInvalidOrUnplayableLinks() throws Exception {
+        void theHallAcceptsSoundCloudAndRejectsInvalidOrUnplayableLinks() throws Exception {
             User boss = loginAdmin();
-            String url = "https://youtu.be/dQw4w9WgXcQ";
-            fakes.youtube.videos.put(new VideoId("dQw4w9WgXcQ"), new VideoInfo("Hall video", OptionalLong.of(60_000)));
+            String url = "https://soundcloud.com/artist/dQw4w9WgXcQ";
+
             send(
                             post("/api/admin/hall-playlist"),
                             boss,
-                            "{\"source\":\"YOUTUBE\",\"url\":\"" + url + "\",\"durationMs\":1}")
+                            "{\"source\":\"SOUNDCLOUD\",\"url\":\"" + url + "\",\"durationMs\":60000}")
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.durationMs").value(60_000));
             expectError(
                     send(
                             post("/api/admin/hall-playlist"),
                             boss,
-                            "{\"source\":\"YOUTUBE\",\"url\":\"https://example.com\"}"),
+                            "{\"source\":\"SOUNDCLOUD\",\"url\":\"https://example.com\",\"durationMs\":60000}"),
                     400,
-                    "PLY-001");
+                    "PLY-014");
             expectError(
                     send(
                             post("/api/admin/hall-playlist"),
                             boss,
-                            "{\"source\":\"YOUTUBE\",\"url\":\"https://youtu.be/abcdefghijk\"}"),
+                            "{\"source\":\"SOUNDCLOUD\",\"url\":\"https://soundcloud.com/artist/abcdefghijk\",\"durationMs\":60000}"),
                     400,
-                    "PLY-002");
+                    "PLY-014");
             expectError(
                     send(post("/api/admin/hall-playlist"), boss, "{\"uploadId\":\"" + UUID.randomUUID() + "\"}"),
                     404,
@@ -559,9 +572,9 @@ class PlaybackControllerWebTest {
         void theEleventhAddInAMinuteIs429() throws Exception {
             User luna = insidePublic1("루나");
             for (int i = 0; i < 10; i++) {
-                expectError(send(post("/api/studios/public-1/queue"), luna, youtube("not a link")), 400, "PLY-001");
+                expectError(send(post("/api/studios/public-1/queue"), luna, soundcloud("not a link")), 400, "PLY-014");
             }
-            expectError(send(post("/api/studios/public-1/queue"), luna, youtube("not a link")), 429, "COM-429")
+            expectError(send(post("/api/studios/public-1/queue"), luna, soundcloud("not a link")), 429, "COM-429")
                     .andExpect(header().exists("Retry-After"));
         }
 
@@ -644,7 +657,7 @@ class PlaybackControllerWebTest {
         MvcResult result = send(
                         post("/api/studios/public-1/queue"),
                         user,
-                        youtube(String.format("https://youtu.be/vid%08d", n)))
+                        soundcloud(String.format("https://soundcloud.com/artist/vid%08d", n)))
                 .andExpect(status().isCreated())
                 .andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
@@ -665,8 +678,8 @@ class PlaybackControllerWebTest {
         return mvc.perform(request);
     }
 
-    private static String youtube(String url) {
-        return "{\"source\":\"YOUTUBE\",\"url\":\"" + url + "\"}";
+    private static String soundcloud(String url) {
+        return "{\"source\":\"SOUNDCLOUD\",\"url\":\"" + url + "\",\"durationMs\":213000}";
     }
 
     private static ResultActions expectError(ResultActions result, int status, String code) throws Exception {

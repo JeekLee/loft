@@ -17,11 +17,7 @@ vi.mock("@/features/playback-player", () => ({
     getDuration(cb: (ms: number) => void) { cb(120000); },
     getCurrentSound(cb: (s: object) => void) { cb({ title: "Track" }); },
   }), { Events: { READY: "ready", ERROR: "error" } }) }),
-  loadYouTubeApi: () => Promise.resolve({ Player: class {
-    constructor(_element: HTMLElement, options: { events: { onReady(): void } }) { queueMicrotask(() => options.events.onReady()); }
-    getDuration() { return 213; }
-    destroy() {}
-  } }),
+
 }));
 
 const server = setupServer();
@@ -118,25 +114,25 @@ describe("admin 1층 플레이리스트 (playback on)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(playback.dto("hall").nowPlaying?.item).toMatchObject({ source: "SOUNDCLOUD", durationMs: 120000, sourceUrl: "https://soundcloud.com/a/b" });
   });
-  it("adds a YouTube link with the measured preview duration and leaves server errors in the dialog", async () => {
+  it("adds a SoundCloud link with the measured preview duration and leaves server errors in the dialog", async () => {
     const { playback } = setup();
     openTab(t("admin.tabs.hall"));
-    fireEvent.click(await screen.findByRole("button", { name: t("admin.hall.addYouTube") }));
+    fireEvent.click(await screen.findByRole("button", { name: t("admin.hall.addSoundCloud") }));
     const dialog = screen.getByRole("dialog");
-    const input = within(dialog).getByRole("textbox", { name: t("playback.add.urlLabel") });
+    const input = within(dialog).getByRole("textbox", { name: t("playback.soundcloud.label") });
     fireEvent.change(input, { target: { value: "https://example.com" } });
-    expect(within(dialog).getByRole("alert").textContent).toBe(t("playback.error.notYouTube"));
-    fireEvent.change(input, { target: { value: "https://youtu.be/dQw4w9WgXcQ" } });
+    expect(within(dialog).getByRole("alert").textContent).toBe(t("playback.soundcloud.invalid"));
+    fireEvent.change(input, { target: { value: "https://soundcloud.com/artist/dQw4w9WgXcQ" } });
     await waitFor(() => expect((within(dialog).getByRole("button", { name: t("playback.add.submit") }) as HTMLButtonElement).disabled).toBe(false));
-    server.use(http.post("*/api/admin/hall-playlist", () => HttpResponse.json({ code: "PLY-002", message: "unplayable" }, { status: 400 })));
+    server.use(http.post("*/api/admin/hall-playlist", () => HttpResponse.json({ code: "PLY-014", message: "unplayable" }, { status: 400 })));
     fireEvent.click(within(dialog).getByRole("button", { name: t("playback.add.submit") }));
-    expect((await within(dialog).findByRole("alert")).textContent).toBe(t("playback.error.unplayableVideo"));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(t("playback.soundcloud.invalid"));
     server.resetHandlers();
     // Restore the real mock handlers after the one refused request.
     server.use(...playback.handlers);
     fireEvent.click(within(dialog).getByRole("button", { name: t("playback.add.submit") }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(playback.dto("hall").nowPlaying?.item).toMatchObject({ source: "YOUTUBE", durationMs: 213_000 });
+    expect(playback.dto("hall").nowPlaying?.item).toMatchObject({ source: "SOUNDCLOUD", durationMs: 120_000 });
   });
 
   it("starts empty with the hint, adds from my uploads, orders and deletes", async () => {

@@ -10,7 +10,6 @@ import com.jeeklee.loft.playback.application.port.PlaybackMembers;
 import com.jeeklee.loft.playback.application.port.PlaybackScheduler;
 import com.jeeklee.loft.playback.application.port.StudioDirectoryView;
 import com.jeeklee.loft.playback.application.port.UploadLookup;
-import com.jeeklee.loft.playback.application.port.YouTubeMetadata;
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
 import com.jeeklee.loft.playback.application.service.HallPlaylistService;
 import com.jeeklee.loft.playback.application.service.ItemIdGenerator;
@@ -26,7 +25,6 @@ import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
 import com.jeeklee.loft.playback.domain.model.QueueItem;
 import com.jeeklee.loft.playback.domain.model.StudioKindView;
 import com.jeeklee.loft.playback.domain.model.UploadId;
-import com.jeeklee.loft.playback.domain.model.VideoId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.time.Duration;
@@ -46,17 +44,28 @@ import org.springframework.transaction.support.TransactionOperations;
 /**
  * Playback's use cases, real, over in-memory fakes of their ports for the web slice tests: the caller's name and
  * role come from identity's in-memory users ({@code IdentityTestConfig}), the audience, studios, uploads, media and
- * YouTube are set by the test. Timers never fire.
+ * SoundCloud are set by the test. Timers never fire.
  */
 @TestConfiguration(proxyBeanMethods = false)
 class PlaybackFakes {
+
+    boolean metadataDown;
+
+    private com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo metadata(
+            com.jeeklee.loft.playback.domain.model.SoundCloudUrl url) {
+        if (metadataDown) throw ExceptionCreator.create(PlaybackErrorCode.SOUNDCLOUD_UNAVAILABLE);
+        if (url.value().endsWith("/bbbbbbbbbbb") || url.value().endsWith("/abcdefghijk")) {
+            throw ExceptionCreator.create(PlaybackErrorCode.INVALID_SOUNDCLOUD_URL);
+        }
+        return new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
+                "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg");
+    }
 
     final Channels channels = new Channels();
     final Audience audience = new Audience();
     final Studios studios = new Studios();
     final Map<UploadId, UploadLookup.UploadRef> uploads = new ConcurrentHashMap<>();
     final Map<UploadId, ItemMedia> media = new ConcurrentHashMap<>();
-    final YouTube youtube = new YouTube();
 
     private final Clock clock;
     private final HotSwappableTargetSource queueTarget;
@@ -74,13 +83,12 @@ class PlaybackFakes {
      * lifetime, so each test gets a new engine (and services on it) behind the same beans.
      */
     void reset() {
+        metadataDown = false;
         channels.channels.clear();
         audience.inside.clear();
         studios.allocated.clear();
         uploads.clear();
         media.clear();
-        youtube.videos.clear();
-        youtube.down = false;
         PlaybackEngine engine = newEngine();
         queueTarget.swap(newQueue(engine));
         hallTarget.swap(newHall(engine));
@@ -138,22 +146,14 @@ class PlaybackFakes {
                 studios,
                 audience,
                 id -> Optional.ofNullable(uploads.get(id)),
-                youtube,
-                url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
-                        "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
+                this::metadata,
                 new ItemIdGenerator(clock),
                 clock);
     }
 
     private HallPlaylistService newHall(PlaybackEngine engine) {
         return new HallPlaylistService(
-                engine,
-                id -> Optional.ofNullable(uploads.get(id)),
-                youtube,
-                url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
-                        "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
-                new ItemIdGenerator(clock),
-                clock);
+                engine, id -> Optional.ofNullable(uploads.get(id)), this::metadata, new ItemIdGenerator(clock), clock);
     }
 
     private static <T> T proxy(HotSwappableTargetSource target, Class<T> type) {
@@ -248,24 +248,6 @@ class PlaybackFakes {
                 return Optional.of(new StudioRef(StudioKindView.PUBLIC, null));
             }
             return Optional.ofNullable(allocated.get(studioId));
-        }
-    }
-
-    /** Known videos answer; unknown ones are PLY-002; {@code down} is PLY-011. */
-    static final class YouTube implements YouTubeMetadata {
-        final Map<VideoId, VideoInfo> videos = new ConcurrentHashMap<>();
-        volatile boolean down;
-
-        @Override
-        public VideoInfo lookup(VideoId video) {
-            if (down) {
-                throw ExceptionCreator.create(PlaybackErrorCode.YOUTUBE_UNAVAILABLE);
-            }
-            VideoInfo info = videos.get(video);
-            if (info == null) {
-                throw ExceptionCreator.create(PlaybackErrorCode.VIDEO_NOT_PLAYABLE);
-            }
-            return info;
         }
     }
 }

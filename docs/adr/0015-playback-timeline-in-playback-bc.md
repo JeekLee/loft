@@ -41,3 +41,5 @@
 - 2026-11-05 M6 F3에서 서버 재생 지표를 추가해 TD-026을 해결했다: `MicrometerPlaybackMetrics`가 곡 넘어감 지각, 채널 잠금 대기, 점검 복구, 푸시 대기열·드롭과 D boost를 기록한다. 클라이언트 부하 측정은 `docs/load-smoke.md`에 남긴다. 직렬 복구 점검의 한계는 Open인 TD-027로 별도 추적한다.
 - M6(perform)는 같은 타임라인 위에 공연자 경로(`D = 0`)를 더한다. 타임라인을 액터로 옮기더라도 `PlaybackState` 의 뜻은 바꾸지 않는다.
 - 검증: P4 가상 시계 테스트(타임라인 수학, 동시 끝·건너뛰기, 버전), `WorldActorAudienceTest`(사본이 응답보다 먼저 바뀜), `PlaybackRealtimeIT`(진짜 소켓), 라이브 e2e `apps/web/e2e/live/playback*.spec.ts`(두 브라우저 같은 위치, 늦게 들어옴, 드리프트, 건너뛰기, 모두 나갔다 들어옴, 홀, 회수), `corepack pnpm load:smoke:playback`.
+
+> M9: YouTube 제거, ADR-0018. 배포 시 서버가 재시작되어 메모리 타임라인은 사라진다(KI-033). 삭제된 현재 항목을 복원하지 않고 남은 첫 항목부터 시작하며, 남은 항목이나 청중이 없으면 IDLE이다.

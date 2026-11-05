@@ -64,13 +64,6 @@ class ValuesTest {
     }
 
     @Test
-    void videoIdsAreElevenUrlSafeCharactersAndGiveAnYtimgThumbnail() {
-        assertThat(new VideoId("a-b_C123456").thumbnailUrl())
-                .isEqualTo("https://i.ytimg.com/vi/a-b_C123456/hqdefault.jpg");
-        assertFails(PlaybackErrorCode.INVALID_YOUTUBE_URL, () -> new VideoId("a/b_C123456"));
-    }
-
-    @Test
     void titlesAreStrippedAndCut() {
         assertThat(QueueItem.title("  hello ", "x")).isEqualTo("hello");
         assertThat(QueueItem.title("   ", "fallback")).isEqualTo("fallback");
@@ -79,22 +72,22 @@ class ValuesTest {
 
     @Test
     void performIsForUploadsOnly() {
-        QueueItem youtube = Items.song(ChannelId.HALL, 1, 5_000);
+        QueueItem soundcloud = Items.song(ChannelId.HALL, 1, 5_000);
 
         assertFails(
                 PlaybackErrorCode.PERFORM_NEEDS_LRC,
                 () -> new QueueItem(
-                        youtube.id(),
-                        youtube.channelId(),
+                        soundcloud.id(),
+                        soundcloud.channelId(),
                         1,
-                        ItemSource.YOUTUBE,
+                        ItemSource.SOUNDCLOUD,
                         "dQw4w9WgXcQ",
                         "t",
-                        youtube.duration(),
+                        soundcloud.duration(),
                         null,
                         Items.ALICE,
                         "alice",
                         true,
-                        youtube.createdAt()));
+                        soundcloud.createdAt()));
     }
 }

@@ -66,16 +66,12 @@ final class SoundCloudHttp {
             response = sent.get(remaining(deadline), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
             sent.cancel(true);
-            throw unavailable(what, "TimeoutException");
+            throw unavailable(what, e);
         } catch (ExecutionException e) {
-            throw unavailable(
-                    what,
-                    e.getCause() == null
-                            ? "ExecutionException"
-                            : e.getCause().getClass().getSimpleName());
+            throw unavailable(what, e.getCause() == null ? e : e.getCause());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw unavailable(what, "interrupted");
+            throw unavailable(what, e);
         }
         InputStream body = response.body();
         if (response.statusCode() / 100 != 2) {
@@ -90,19 +86,15 @@ final class SoundCloudHttp {
             byte[] bytes = read.get(remaining(deadline), TimeUnit.NANOSECONDS);
             return new Response(response.statusCode(), json.readTree(bytes), "");
         } catch (TimeoutException e) {
-            throw unavailable(what, "TimeoutException (body)");
+            throw unavailable(what, e);
         } catch (ExecutionException e) {
-            throw unavailable(
-                    what,
-                    e.getCause() == null
-                            ? "ExecutionException"
-                            : e.getCause().getClass().getSimpleName());
+            throw unavailable(what, e.getCause() == null ? e : e.getCause());
         } catch (IOException e) {
             // Broken JSON. Only the exception type is logged (never the URI).
-            throw unavailable(what, e.getClass().getSimpleName());
+            throw unavailable(what, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw unavailable(what, "interrupted");
+            throw unavailable(what, e);
         } finally {
             // Unblocks a reader still waiting for a dripping body.
             closeQuietly(body);
@@ -131,6 +123,13 @@ final class SoundCloudHttp {
         } catch (IOException e) {
             // Nothing to do: the response is abandoned.
         }
+    }
+
+    static RuntimeException unavailable(String what, Throwable cause) {
+        LOG.log(
+                System.Logger.Level.WARNING,
+                "SoundCloud " + what + " unavailable: " + cause.getClass().getSimpleName());
+        return ExceptionCreator.create(PlaybackErrorCode.SOUNDCLOUD_UNAVAILABLE, cause);
     }
 
     static RuntimeException unavailable(String what, String reason) {

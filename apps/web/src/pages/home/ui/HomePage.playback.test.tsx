@@ -22,7 +22,7 @@ import { t } from "@/shared/lib/i18n";
 import { HomePage } from "./HomePage";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
-vi.mock("@/features/playback-player", () => ({ loadYouTubeApi: () => new Promise(() => {}) }));
+vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
 // One flags object the tests flip: HomePage reads `features.playback` when it renders.
 const flags = vi.hoisted(() => ({ studios: true, voice: true, playback: true, perform: false }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
@@ -35,9 +35,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const youTube: PlaybackItem = {
+const scTrack: PlaybackItem = {
   itemId: "yt-1",
-  source: "YOUTUBE",
+  source: "SOUNDCLOUD",
   sourceRef: "dQw4w9WgXcQ",
   title: "영상 곡",
   durationMs: 213_000,
@@ -48,15 +48,15 @@ const youTube: PlaybackItem = {
   hasCover: false,
 };
 
-/** A playback session double: the store (a YouTube song in public studio 1) and the video port. */
+/** A playback session double: the store (a SoundCloud song in public studio 1) and the video port. */
 function fakePlayback() {
   const store = createStore<PlaybackStoreState>()(() => ({
-    alignmentAvailable: false, presentedNowPlaying: { item: youTube, startedAtServerMs: 0, delayMs: 0 },
+    alignmentAvailable: false, presentedNowPlaying: { item: scTrack, startedAtServerMs: 0, delayMs: 0 },
     channelId: "studio:public-1",
     state: {
       channelId: "studio:public-1",
       version: 1n,
-      nowPlaying: { item: youTube, startedAtServerMs: 0, delayMs: 0 },
+      nowPlaying: { item: scTrack, startedAtServerMs: 0, delayMs: 0 },
       upcoming: [],
       listenerDelayMs: 500,
     },
@@ -65,19 +65,19 @@ function fakePlayback() {
     hallVolume: 0.3,
     hallMuted: false,
   }));
-  const mountVideo = vi.fn();
-  return { session: { store, mountVideo, analyser: () => null } as unknown as PlaybackSession, mountVideo };
+  const mountSoundCloud = vi.fn();
+  return { session: { store, mountSoundCloud, analyser: () => null } as unknown as PlaybackSession, mountSoundCloud };
 }
 
 /** A session on floor 1 outside the rooms with a hall song playing. */
 function hallPlayback() {
   const store = createStore<PlaybackStoreState>()(() => ({
-    alignmentAvailable: false, presentedNowPlaying: { item: { ...youTube, itemId: "h1", source: "UPLOAD", title: "홀 곡" }, startedAtServerMs: 0, delayMs: 500 },
+    alignmentAvailable: false, presentedNowPlaying: { item: { ...scTrack, itemId: "h1", source: "UPLOAD", title: "홀 곡" }, startedAtServerMs: 0, delayMs: 500 },
     channelId: "hall",
     state: {
       channelId: "hall",
       version: 1n,
-      nowPlaying: { item: { ...youTube, itemId: "h1", source: "UPLOAD", title: "홀 곡" }, startedAtServerMs: 0, delayMs: 500 },
+      nowPlaying: { item: { ...scTrack, itemId: "h1", source: "UPLOAD", title: "홀 곡" }, startedAtServerMs: 0, delayMs: 500 },
       upcoming: [],
       listenerDelayMs: 500,
     },
@@ -150,15 +150,14 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     expect(strip.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("shows a hall YouTube player at least 200px high and hides it when collapsed", () => {
+  it("shows a hall SoundCloud player classic widget high and hides it when collapsed", () => {
     stubViewport(false);
-    const { session, mountVideo } = fakePlayback();
+    const { session, mountSoundCloud } = fakePlayback();
     session.store.setState({ channelId: "hall" });
     renderHome({ playback: session });
     fireEvent.click(screen.getByRole("button", { name: t("shell.panelOpen") }));
-    const video = screen.getByRole("region", { name: t("playback.nowPlaying.video", { title: youTube.title }) });
-    expect(video.className).toContain("min-h-video");
-    expect(mountVideo).toHaveBeenCalledWith(video);
+    const video = screen.getByRole("region", { name: t("playback.soundcloud.player", { title: scTrack.title }) });
+    expect(mountSoundCloud).toHaveBeenCalledWith(video);
     expect(video.closest("aside")?.getAttribute("aria-hidden")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: t("shell.panelClose") }));
     expect(video.closest("aside")?.getAttribute("aria-hidden")).toBe("true");
@@ -167,11 +166,11 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
   });
 
   it("hides the hall now-playing area on upper floors", () => {
-    const { session, mountVideo } = fakePlayback();
+    const { session, mountSoundCloud } = fakePlayback();
     session.store.setState({ channelId: null, state: null, presentedNowPlaying: null });
     renderHome({ playback: session });
     expect(screen.queryByRole("region", { name: t("playback.nowPlaying.region") })).toBeNull();
-    expect(mountVideo).not.toHaveBeenCalled();
+    expect(mountSoundCloud).not.toHaveBeenCalled();
   });
 
   it("inside a studio: now playing on top and the 큐 / 사람 tabs", () => {
@@ -183,22 +182,22 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     expect(screen.getByRole("button", { name: t("playback.queue.add") })).toBeTruthy();
   });
 
-  it("below 900px a studio YouTube song gets its player with the drawer closed, and keeps it across open and close (R30)", () => {
+  it("below 900px a studio SoundCloud song gets its player with the drawer closed, and keeps it across open and close (R30)", () => {
     stubViewport(false);
-    const { session, mountVideo } = fakePlayback();
+    const { session, mountSoundCloud } = fakePlayback();
     const { enterStudio } = renderHome({ playback: session });
     enterStudio();
     const toggle = screen.getByRole("button", { name: t("shell.panelOpen") });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(mountVideo).toHaveBeenCalledTimes(1);
-    const container = mountVideo.mock.calls[0]![0] as HTMLElement;
+    expect(mountSoundCloud).toHaveBeenCalledTimes(1);
+    const container = mountSoundCloud.mock.calls[0]![0] as HTMLElement;
     expect(container.isConnected).toBe(true);
     expect(container.closest("aside")?.getAttribute("aria-hidden")).toBe("true");
 
     fireEvent.click(toggle);
     fireEvent.click(screen.getByRole("button", { name: t("shell.panelClose") }));
-    expect(mountVideo).toHaveBeenCalledTimes(1);
-    expect(mountVideo).not.toHaveBeenCalledWith(null);
+    expect(mountSoundCloud).toHaveBeenCalledTimes(1);
+    expect(mountSoundCloud).not.toHaveBeenCalledWith(null);
     expect(container.isConnected).toBe(true);
   });
 });

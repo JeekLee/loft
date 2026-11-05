@@ -41,11 +41,11 @@ class PlaybackMessagesTest {
                 true);
         ItemView video = new ItemView(
                 new ItemId("0190a000-0000-7000-8000-00000000000b"),
-                ItemSource.YOUTUBE,
+                ItemSource.SOUNDCLOUD,
                 "dQw4w9WgXcQ",
                 "영상",
                 200_000,
-                "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                "https://i1.sndcdn.com/cover.jpg",
                 new MemberId(LUNA),
                 "루나",
                 false,
@@ -84,8 +84,8 @@ class PlaybackMessagesTest {
         assertThat(playing.getHasCover()).isTrue();
         assertThat(state.getUpcomingList()).hasSize(1);
         PlaybackItem next = state.getUpcoming(0);
-        assertThat(next.getSource()).isEqualTo(PlaybackSource.PLAYBACK_SOURCE_YOUTUBE);
-        assertThat(next.getThumbnailUrl()).isEqualTo("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
+        assertThat(next.getSource()).isEqualTo(PlaybackSource.PLAYBACK_SOURCE_SOUNDCLOUD);
+        assertThat(next.getThumbnailUrl()).isEqualTo("https://i1.sndcdn.com/cover.jpg");
         assertThat(next.getLyrics()).isEqualTo(com.jeeklee.loft.protocol.v1.LyricsKind.LYRICS_KIND_NONE);
     }
 

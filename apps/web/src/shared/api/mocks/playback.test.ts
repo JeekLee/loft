@@ -30,7 +30,7 @@ const codeOf = async (promise: Promise<unknown>) => {
 };
 
 describe("playback MSW handlers (P5 contract)", () => {
-  it("an empty studio channel, then a YouTube add starts 1.5 s later", async () => {
+  it("an empty studio channel, then a SoundCloud add starts 1.5 s later", async () => {
     use();
     await expect(http.get<PlaybackDto>("/api/studios/public-1/playback")).resolves.toEqual({
       channelId: "studio:public-1",
@@ -40,20 +40,20 @@ describe("playback MSW handlers (P5 contract)", () => {
       listenerDelayMs: 500,
     });
     const item = await http.post<PlaybackItemDto>("/api/studios/public-1/queue", {
-      source: "YOUTUBE",
-      url: "https://youtu.be/dQw4w9WgXcQ",
+      source: "SOUNDCLOUD",
+      url: "https://soundcloud.com/artist/dQw4w9WgXcQ",
       durationMs: 200_000,
     });
-    expect(item).toMatchObject({ source: "YOUTUBE", sourceRef: "dQw4w9WgXcQ", addedBy: { userId: "u1", name: "지크" } });
+    expect(item).toMatchObject({ source: "SOUNDCLOUD", sourceRef: "293", addedBy: { userId: "u1", name: "지크" } });
     const state = await http.get<PlaybackDto>("/api/studios/public-1/playback");
     expect(state.nowPlaying).toMatchObject({ item: { id: item.id }, startedAtServerMs: clock + 1500, delayMs: 500 });
     expect(state.version).toBe(1);
   });
 
-  it("errors the web shows: PLY-001 bad link, PLY-005 outside, PLY-007 stale skip, PLY-009 bad D", async () => {
+  it("errors the web shows: PLY-014 bad link, PLY-005 outside, PLY-007 stale skip, PLY-009 bad D", async () => {
     use({ inside: (id) => id === "public-1" });
-    expect(await codeOf(http.post("/api/studios/public-1/queue", { source: "YOUTUBE", url: "https://example.com" }))).toBe(
-      "400 PLY-001",
+    expect(await codeOf(http.post("/api/studios/public-1/queue", { source: "SOUNDCLOUD", url: "https://example.com" }))).toBe(
+      "400 PLY-014",
     );
     expect(await codeOf(http.post("/api/studios/public-2/queue", { source: "UPLOAD", uploadId: "x" }))).toBe("403 PLY-005");
     expect(await codeOf(http.post("/api/studios/public-1/playback/skip", { itemId: "nope" }))).toBe("404 PLY-007");
@@ -74,9 +74,9 @@ describe("playback MSW handlers (P5 contract)", () => {
     expect(mock.dto("studio:public-1").nowPlaying).toBeNull();
   });
 
-  it("media URL for an upload item (expiresAt ISO), 404 PLY-007 for YouTube", async () => {
+  it("media URL for an upload item (expiresAt ISO), 404 PLY-007 for SoundCloud", async () => {
     const mock = use();
-    const [up, yt] = mock.seed("studio:public-1", [{ source: "UPLOAD", sourceRef: "up-9" }, { source: "YOUTUBE" }]);
+    const [up, yt] = mock.seed("studio:public-1", [{ source: "UPLOAD", sourceRef: "up-9" }, { source: "SOUNDCLOUD" }]);
     await expect(http.get(`/api/playback/items/${up!.id}/media`)).resolves.toEqual({
       encoderDelaySamples: null,
       encoderPaddingSamples: null,

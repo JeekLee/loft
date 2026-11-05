@@ -54,7 +54,6 @@ export type PlaybackSessionOptions = {
   /** Sends `RequestPlayback` (ruling R3). */
   requestPlayback: () => void;
   fetchMedia: FetchMedia;
-  video: VideoPlayer;
   soundcloud?: VideoPlayer;
   audio: AudioTrackPlayer;
   preciseAudio?: PreciseAudioTrackPlayer;
@@ -85,8 +84,7 @@ export type PlaybackSession = {
    * checks the position at once with the finer threshold (ruling R38, KI-037).
    */
   clockOffsetChanged(): void;
-  /** The now-playing panel's container for the YouTube player (P8). */
-  mountVideo(element: HTMLElement | null): void;
+  /** The now-playing panel's container for the SoundCloud player (P8). */
   mountSoundCloud(element: HTMLElement | null): void;
   /** The mp3 analyser for the visualiser (P8). */
   analyser(): AnalyserNode | null;
@@ -107,13 +105,13 @@ const UNLOCK_SOURCE = "playback";
 const keyOf = (np: NowPlaying) => `${np.item.itemId}@${np.startedAtServerMs}`;
 
 /**
- * The web playback engine (plan P7): plays the current channel's song at `serverNow − startedAt − D` on the YouTube
+ * The web playback engine (plan P7): plays the current channel's song at `serverNow − startedAt − D` on the SoundCloud
  * or the mp3 player, keeps it there (drift correction), and never decides what plays — the server's timeline does.
  * A song reloads when its `(itemId, startedAt)` changes (a playlist plays the same item again with a new start), not
  * when only the queue changed. Unplayable songs are shown and waited out; the next state brings the next song.
  */
 export function createPlaybackSession(options: PlaybackSessionOptions): PlaybackSession {
-  const { now, clockOffset, requestPlayback, fetchMedia, video, audio, unlock } = options;
+  const { now, clockOffset, requestPlayback, fetchMedia, audio, unlock } = options;
   const prefs = createPlaybackPreferences(options.storage);
   const store = createStore<PlaybackStoreState>()(() => ({
     channelId: null,
@@ -177,7 +175,6 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   const applyVolume = () => {
     const s = getState();
     const value = s.channelId === HALL_CHANNEL ? (s.hallMuted ? 0 : s.hallVolume) : s.volume;
-    video.setVolume(value);
     options.soundcloud?.setVolume(value);
     audio.setVolume(value);
     options.preciseAudio?.setVolume(value);
@@ -288,10 +285,6 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       else setPlayer("unplayable");
       return;
     }
-    if (np.item.source === "YOUTUBE") {
-      begin(video, np.item.sourceRef, np);
-      return;
-    }
     setPlayer("loading");
     const result = mediaResult ?? fetchMedia(np.item.itemId).then(
       (media): PreparedMedia => ({ media }), (error: unknown): PreparedMedia => ({ error }),
@@ -344,7 +337,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     startItem(np);
   };
 
-  /** Inside the 소리 켜기 click: jump to where everyone is and play (YouTube `playVideo`, `<audio>.play()`). */
+  /** Inside the 소리 켜기 click: jump to where everyone is and play (SoundCloud `play`, `<audio>.play()`). */
   const resumeInGesture = () => {
     const np = activeNowPlaying;
     if (active === null || np === null) return;
@@ -360,7 +353,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     switch (event) {
       case "interrupted": {
         const np = activeNowPlaying;
-        if ((player !== video && player !== options.soundcloud) || np === null || getState().player === "waiting") return;
+        if (player !== options.soundcloud || np === null || getState().player === "waiting") return;
         const position = expected(np);
         if (position < 0 || position >= np.item.durationMs) return;
         const actual = player.positionMs();
@@ -392,7 +385,6 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         return;
     }
   };
-  const offVideo = video.onEvent(onPlayerEvent(video));
   const offSoundCloud = options.soundcloud?.onEvent(onPlayerEvent(options.soundcloud));
   const offAudio = audio.onEvent(onPlayerEvent(audio));
   const offPrecise = options.preciseAudio?.onEvent(onPlayerEvent(options.preciseAudio));
@@ -479,7 +471,6 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       }
       if (handoffTimer !== null) apply();
     },
-    mountVideo: (element) => video.mount(element),
     mountSoundCloud: (element) => options.soundcloud?.mount(element),
     analyser: () => active === options.preciseAudio ? options.preciseAudio!.analyser() : audio.analyser(),
     setPerformDelay(delayMs, beforeStartOnly = false) {
@@ -522,13 +513,11 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     dispose() {
       stopActive();
       corrector.stop();
-      offVideo();
       offSoundCloud?.();
       offAudio();
       offPrecise?.();
       offAlignment?.();
       options.preciseAudio?.dispose();
-      video.dispose();
       options.soundcloud?.dispose();
       audio.dispose();
     },
