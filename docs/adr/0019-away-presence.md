@@ -15,9 +15,9 @@ Presence의 `away`는 연결과 별개인 상태다. 연결된 클라이언트�
 
 웹은 아바타를 50%로 흐리게 하고 기존 이름표 아래에 “자리 비움”을 표시한다. 사람 목록에는 흐린 이름과 같은 문구를 표시하여 색에만 의존하지 않는다. 보이는 상태로 돌아왔을 때 소켓이 살아 있으면 `RequestSnapshot`으로 스냅샷을 다시 받는다. 빠른 앱 전환으로 `JoinWorld`의 초당 1회 입장 예산을 쓰거나 음성 세션을 재시작하지 않게 한다. 소켓 재접속은 기존 `JoinWorld` 입장 흐름을 따른다. 재생 세션의 `worldJoined`·`visibilityChanged` 경로에서 `RequestPlayback`과 현재 타임라인 오차 보정을 실행한다. 숨겨진 동안에도 재접속 백오프는 계속 돈다.
 
-## M9 R34: 의도적인 페이지 이탈
+## M9 R34 → R36: 의도적인 페이지 이탈
 
-`pagehide`의 `persisted=false`(탭 닫기·새로고침·외부 탐색)는 `4000 LEAVING`으로 소켓을 닫고 재접속하지 않으며 즉시 `PresenceLeft(DISCONNECTED)`로 퇴장한다. 좌석·작업실 슬롯·건물 정원도 즉시 반환한다. `persisted=true`(bfcache)는 퇴장하지 않는다. 로그아웃·계정 삭제의 기존 `4401` 종료도 즉시 퇴장한다. away 유예는 숨김·백그라운드 및 예기치 않은 소켓 손실에만 적용한다. 운영의 10분 유예는 유지하되 라이브 e2e 서버는 `LOFT_WORLD_GRACE=20s`로 실행하여 pagehide를 생략하는 브라우저 컨텍스트 종료를 정리한다.
+`pagehide`의 `persisted=false`(탭 닫기·새로고침·외부 탐색)는 `4000 LEAVING`으로 소켓을 닫고 재접속하지 않는다. R34의 즉시 퇴장은 새로고침 시 1층으로 돌아가는 회귀를 만들어 R36으로 수정했다: 별도 설정 `loft.world.leave-grace`(기본 **10초**) 동안 away 방송 없이 같은 층·위치·좌석·작업실과 정원을 유지한다. 이 안의 `JoinWorld`는 `PresenceJoined/Left` 없이 조용히 재개하고, 만료하면 `PresenceLeft(DISCONNECTED)`를 한 번 보내며 좌석·작업실 슬롯·건물 정원을 반환한다. `persisted=true`(bfcache)는 퇴장하지 않는다. 로그아웃·계정 삭제의 기존 `4401` 종료는 즉시 퇴장한다. 10분 away 유예(`loft.world.grace`)는 숨김·백그라운드 및 예기치 않은 소켓 손실에만 적용한다. 두 소켓 손실 경로 모두 hearing은 즉시 제외하고 복귀 후 재구성한다. 라이브 e2e 서버는 pagehide를 생략하는 컨텍스트 종료를 정리하도록 `LOFT_WORLD_GRACE=20s`로 실행하지만 leave grace는 운영과 같은 10초를 유지해 새로고침·닫힌 탭의 정원 반환을 검증한다.
 
 ## 비용과 제약
 
