@@ -68,6 +68,7 @@ export default defineConfig({
         // Context.close can bypass pagehide: expire those unexpected drops between specs (R34).
         // Production keeps application.yml's 10 minutes.
         LOFT_WORLD_GRACE: "20s",
+        // R36: leave-grace stays at application.yml's production 10 s for intentional-exit.spec.
         LOFT_DB_URL: required("LOFT_E2E_DB_URL"),
         LOFT_DB_USER: process.env.LOFT_E2E_DB_USER ?? "loft",
         LOFT_DB_PASSWORD: process.env.LOFT_E2E_DB_PASSWORD ?? "loft",
