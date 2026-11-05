@@ -14,7 +14,7 @@ export function trimDecodedChunk(start: number, frames: number, delay: number, s
 
 // Audio WebCodecs is not yet in TypeScript's DOM library. Keep the browser adapter's surface local and injectable.
 export type DecodedAudio = {
-  numberOfFrames: number; numberOfChannels: number; sampleRate: number;
+  numberOfFrames: number; numberOfChannels: number; sampleRate: number; timestamp?: number;
   copyTo(destination: Float32Array, options: { planeIndex: number; format: "f32-planar" }): void;
   close(): void;
 };
@@ -69,11 +69,14 @@ export function createPreciseMp3Player(options: {
   let analyser: AnalyserNode | null = null;
   let volume = 1;
   let generation = 0;
+  let decoderEpoch = 0;
+  let expectedDurationMs = 0;
   let fallbackMode = false;
   let playing = false;
   let frames: Mp3Frame[] = [];
   let nextFrame = 0;
   let decodedSample = 0;
+  let decodedOutputFrames = 0;
   let songSamples = 0;
   let delay = 0;
   let rate = 48000;
@@ -99,14 +102,46 @@ export function createPreciseMp3Player(options: {
     source.onended = () => { scheduled.delete(entry); source.disconnect(); };
     source.start(Math.max(ctx.currentTime, when), offset);
   };
-  const rebaseFuture = () => {
-    const ctx = audio.context();
-    // Preserve the chunk already sounding. Rebase future chunks together with F7's ring.
-    for (const entry of [...scheduled]) {
-      if (entry.when <= ctx.currentTime) continue;
-      entry.source.stop(); entry.source.disconnect(); scheduled.delete(entry);
-      schedule(entry.buffer, entry.songMs);
-    }
+  const realignDecoder = () => {
+    if (fallbackMode || frames.length === 0) return;
+    clearSources();
+    pending = [];
+    const epoch = ++decoderEpoch;
+    try {
+      const mine = generation;
+      try { decoder?.close(); } catch { /* an errored decoder may already be closed */ }
+      const targetSample = Math.max(0, anchor!.songPosAt(audio.context().currentTime)) / 1000 * rate + delay;
+      let targetFrame = 0;
+      while (targetFrame + 1 < frames.length && frames[targetFrame + 1]!.sample <= targetSample) targetFrame++;
+      // Layer III main_data_begin reaches 511 bytes; twelve earlier frames also prime the synthesis filter.
+      nextFrame = Math.max(0, targetFrame - 12);
+      decodedSample = frames[nextFrame]!.sample;
+      decodedOutputFrames = 0;
+      decoder = codecs.create({
+        output(data) {
+          try {
+            if (mine !== generation || epoch !== decoderEpoch || fallbackMode) return;
+            decodedOutputFrames += data.numberOfFrames;
+            const start = data.timestamp === undefined ? decodedSample : Math.round(data.timestamp * rate / 1e6);
+            const part = trimDecodedChunk(start, data.numberOfFrames, delay, songSamples);
+            decodedSample = start + data.numberOfFrames;
+            if (part.length === 0 || (part.songSample + part.length) / data.sampleRate * 1000 <= anchor!.songPosAt(audio.context().currentTime)) return;
+            const buffer = audio.context().createBuffer(data.numberOfChannels, part.length, data.sampleRate);
+            for (let channel = 0; channel < data.numberOfChannels; channel++) {
+              const plane = new Float32Array(data.numberOfFrames);
+              data.copyTo(plane, { planeIndex: channel, format: "f32-planar" });
+              buffer.copyToChannel(plane.subarray(part.offset, part.offset + part.length), channel);
+            }
+            const songMs = part.songSample / data.sampleRate * 1000;
+            if (playing) schedule(buffer, songMs); else pending.push({ buffer, songMs });
+          } catch (error) { if (mine === generation && epoch === decoderEpoch) fail(error); }
+          finally { data.close(); }
+        },
+        error(error) { if (mine === generation && epoch === decoderEpoch) fail(error); },
+      });
+      decoder.configure({ codec: "mp3", sampleRate: rate, numberOfChannels: (frames[0]!.data[3]! >> 6) === 3 ? 1 : 2 });
+      if (!fallbackMode) aligned(true);
+    } catch (error) { fail(error); }
   };
   const pump = () => {
     if (!playing || fallbackMode || !decoder || !anchor) return;
@@ -123,9 +158,30 @@ export function createPreciseMp3Player(options: {
         // Flush once, including the decoder's last delayed output.
         nextFrame++;
         const mine = generation;
-        void decoder.flush().catch((error: unknown) => { if (mine === generation) fail(error); });
+        const epoch = decoderEpoch;
+        void decoder.flush().then(() => {
+          if (mine === generation && epoch === decoderEpoch && (decodedOutputFrames === 0 || decodedSample < frames.at(-1)!.sample + frames.at(-1)!.samples)) {
+            fail(new Error("MP3 decoder returned a short stream"));
+          }
+        }).catch((error: unknown) => { if (mine === generation && epoch === decoderEpoch) fail(error); });
       }
     } catch (error) { fail(error); }
+  };
+  const startFallbackAtDeadline = () => {
+    if (fallbackStart !== null) clearTimeout(fallbackStart);
+    fallbackStart = null;
+    if (!playing || !fallbackMode || !anchor) return;
+    // Recheck the authoritative output clock on every attempt, including after gesture resume.
+    const position = anchor.songPosAt(audio.context().currentTime);
+    if (position < 0) {
+      fallbackStart = setTimeout(() => {
+        fallbackStart = null;
+        startFallbackAtDeadline();
+      }, -position);
+      return;
+    }
+    fallback.seek(position);
+    fallback.play();
   };
   const fail = (error: unknown) => {
     if (fallbackMode) return;
@@ -142,15 +198,12 @@ export function createPreciseMp3Player(options: {
     if (media) {
       fallback.load(media.audioUrl, Math.max(0, anchor?.songPosAt(audio.context().currentTime) ?? 0));
       fallback.setVolume(volume);
-      if (playing) {
-        const waitMs = Math.max(0, -anchor!.songPosAt(audio.context().currentTime));
-        if (waitMs === 0) fallback.play();
-        else fallbackStart = setTimeout(() => { fallbackStart = null; fallback.play(); }, waitMs);
-      }
+      startFallbackAtDeadline();
     }
   };
   const stop = () => {
     generation++;
+    decoderEpoch++;
     playing = false;
     if (fallbackStart) clearTimeout(fallbackStart);
     fallbackStart = null;
@@ -172,12 +225,16 @@ export function createPreciseMp3Player(options: {
     prepare(np, value, delayMs = np.delayMs) {
       stop();
       media = value;
+      expectedDurationMs = np.item.durationMs;
       fallbackMode = false;
       const ctx = audio.context();
       stopKeepAlive = keepAudioClockAlive(ctx);
       anchor = createSongAnchor({ context: ctx, now: options.now, performanceNow: options.performanceNow,
         clockOffset: options.clockOffset, startedAtServerMs: np.startedAtServerMs, delayMs });
-      offMove = anchor.onMove(rebaseFuture);
+      offMove = anchor.onMove(() => {
+        if (fallbackMode) { startFallbackAtDeadline(); return; }
+        if (decoder) { realignDecoder(); pump(); }
+      });
     },
     load(src) {
       if (!anchor || !media) throw new Error("prepare must precede load");
@@ -203,39 +260,22 @@ export function createPreciseMp3Player(options: {
         delay = (media!.encoderDelaySamples ?? 576) + MP3_DECODER_DELAY_SAMPLES;
         const last = frames.at(-1)!;
         songSamples = last.sample + last.samples - (media!.encoderDelaySamples ?? 576) - (media!.encoderPaddingSamples ?? 0);
-        nextFrame = 0; decodedSample = 0;
+        const encodedDurationMs = (last.sample + last.samples) / rate * 1000;
+        if (songSamples <= 0 || encodedDurationMs + 1 < expectedDurationMs) {
+          throw new Error("MP3 is shorter than the authoritative item");
+        }
         codecs = (options.codecs ?? browserCodecs)();
-        decoder = codecs.create({
-          output(data) {
-            try {
-              if (mine !== generation || fallbackMode) return;
-              const part = trimDecodedChunk(decodedSample, data.numberOfFrames, delay, songSamples);
-              decodedSample += data.numberOfFrames;
-              if (part.length === 0 || (part.songSample + part.length) / data.sampleRate * 1000 <= anchor!.songPosAt(audio.context().currentTime)) return;
-              const buffer = audio.context().createBuffer(data.numberOfChannels, part.length, data.sampleRate);
-              for (let channel = 0; channel < data.numberOfChannels; channel++) {
-                const plane = new Float32Array(data.numberOfFrames);
-                data.copyTo(plane, { planeIndex: channel, format: "f32-planar" });
-                buffer.copyToChannel(plane.subarray(part.offset, part.offset + part.length), channel);
-              }
-              const songMs = part.songSample / data.sampleRate * 1000;
-              if (playing) schedule(buffer, songMs); else pending.push({ buffer, songMs });
-            } catch (error) { if (mine === generation) fail(error); }
-            finally { data.close(); }
-          },
-          error(error) { if (mine === generation) fail(error); },
-        });
-        decoder.configure({ codec: "mp3", sampleRate: rate, numberOfChannels: (frames[0]!.data[3]! >> 6) === 3 ? 1 : 2 });
-        aligned(true);
+        realignDecoder();
+        if (fallbackMode) return;
         timer = setInterval(pump, 100);
         pump();
       }).catch((error: unknown) => { if (mine === generation) fail(error); });
     },
     play() {
       playing = true;
-      if (fallbackMode) { fallback.play(); return; }
       const mine = generation;
       const resumed = audio.resume();
+      if (fallbackMode) startFallbackAtDeadline();
       // Chromium may keep resume() pending, rather than rejecting it, until the next user gesture.
       void Promise.resolve().then(() => {
         if (mine === generation && !audio.isRunning()) emit("blocked");
@@ -244,14 +284,17 @@ export function createPreciseMp3Player(options: {
         if (mine !== generation) return;
         anchor?.refresh();
         if (!audio.isRunning()) { emit("blocked"); return; }
+        if (fallbackMode) { startFallbackAtDeadline(); return; }
         pump(); emit("playing");
       }, () => { if (mine === generation) emit("blocked"); });
     },
     seek(ms) {
       if (fallbackMode) { fallback.seek(ms); return; }
-      // Server timeline remains authoritative. Already-decoded chunks are repositioned, not given another clock.
+      // R15: seek rebuilds around the authoritative anchor, never an independent song position.
+      const before = decoderEpoch;
       anchor?.refresh();
-      rebaseFuture();
+      if (decoderEpoch === before && decoder) realignDecoder();
+      pump();
     },
     positionMs: () => fallbackMode ? fallback.positionMs() : playing && audio.isRunning() && anchor ? anchor.songPosAt(audio.context().currentTime) : null,
     setVolume(value) { volume = value; if (gain) gain.gain.value = value; fallback.setVolume(value); },
