@@ -53,7 +53,10 @@ export function startPerformSender(options: PerformSenderOptions) {
     for (const track of stream?.getTracks() ?? []) track.stop(); stream = null;
     for (const track of destination?.stream.getTracks() ?? []) track.stop(); destination?.disconnect();
     // Unpublish completes before the baseline mic is restored, including stop during pending publish.
-    cleanupDone = Promise.allSettled([...pendingPublications, ...[...publications].map((cleanup) => cleanup())]).then(() => mic?.restore());
+    cleanupDone = Promise.allSettled([...pendingPublications, ...[...publications].map((cleanup) => cleanup())]).then(() => mic?.restore()).catch((error: unknown) => {
+      recordClientEvent("perform_sender_restore_failed");
+      options.onError?.(error);
+    });
     return cleanupDone;
   };
   const fail = (error: unknown) => { stop(); recordClientEvent("perform_sender_failed"); options.onError?.(error); };
