@@ -1,4 +1,4 @@
-/** Hermetic F9 integration root: real F5/F6/F8, an external SFU fake, no F7 transport yet. */
+/** Hermetic F9 integration root: real F5/F6/F8, an external SFU fake, real F7 transport graph. */
 import {
   create,
   type ServerMessage,
@@ -75,6 +75,7 @@ const item: PlaybackItem = {
 };
 const playback = createBrowserPlayback({ now: () => Date.now(), clockOffset: () => 0 }).session;
 playback.setChannel("studio:room");
+let published = 0, unpublished = 0;
 const voice = createVoiceSession({
   positions: world.store,
   createRoom: () => ({
@@ -85,6 +86,7 @@ const voice = createVoiceSession({
     setSubscribed: () => {},
     setMicrophoneEnabled: async () => "ok",
     switchInputDevice: async () => {},
+    publishPerformTrack: async () => { published++; return async () => { unpublished++; }; },
     startAudio: async () => {},
   }),
   fetchToken: async () => ({ token: "fixture", url: "wss://fixture" }),
@@ -163,6 +165,7 @@ const fixture = {
   },
   sent,
   aligned: () => playback.alignmentAvailable(),
+  transport: () => ({ published, unpublished }),
 };
 Object.assign(window, { __performFixture: fixture });
 

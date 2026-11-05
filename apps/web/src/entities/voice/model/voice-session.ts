@@ -8,7 +8,6 @@ import { recordClientEvent } from "@/shared/lib/telemetry";
 import { type AudibleSet, createAudibleSetTracker } from "./audible-set";
 import { createEncodedAudioRegistry, type EncodedAudioHooks } from "./encoded-audio";
 import { distanceGain } from "./gain";
-import { suspendPerformMicrophone } from "./perform-microphone";
 import type {
   ActiveSpeaker,
   AudioOutput,
@@ -68,7 +67,6 @@ export type Voice = {
   readonly store: StoreApi<VoiceState>;
   readonly encodedAudio: EncodedAudioHooks;
   publishPerformTrack(track: MediaStreamTrack): Promise<() => Promise<void>>;
-  suspendMicrophoneForPerform(): { ready: Promise<unknown>; restore(): Promise<void> };
   /** Replace participant output gain before ducking; null restores distance gain. Personal mute still wins. */
   setGainOverride(identity: string, gain: number | null): void;
   /** Multiply received voice gains; null restores unity. */
@@ -131,7 +129,6 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
   let ducking = 1;
 
   let selfUserId: string | null = null;
-  let microphoneOwnerEpoch = 0;
   /** Bumped by every connect attempt and by leave: async steps of an older attempt stop. */
   let generation = 0;
   let room: VoiceRoom | null = null;
@@ -542,16 +539,6 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
       if (room !== target) { await cleanup(); throw new Error("PRF-voice: room replaced"); }
       return cleanup;
     },
-    suspendMicrophoneForPerform() {
-      return suspendPerformMicrophone({ store, owner: () => selfUserId === null ? null : `${selfUserId}:${microphoneOwnerEpoch}`, set: async (enabled) => {
-        const target = room;
-        if (!target || !connected) throw new Error("PRF-microphone: unavailable");
-        const result = await target.setMicrophoneEnabled(enabled, getState().selectedInputId);
-        if (room !== target) throw new Error("PRF-microphone: room replaced");
-        if (result !== "ok") throw new Error(`PRF-microphone: ${result}`);
-        setState({ mic: enabled ? "on" : "off" });
-      } });
-    },
     setGainOverride(identity, gain) {
       if (gain === null) gainOverrides.delete(identity);
       else {
@@ -594,7 +581,6 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
       applyGate();
     },
     leave() {
-      microphoneOwnerEpoch++;
       selfUserId = null;
       current = null;
       tracker.reset();
@@ -656,7 +642,6 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
       };
     },
     dispose() {
-      microphoneOwnerEpoch++;
       selfUserId = null;
       current = null;
       disconnectRoom();

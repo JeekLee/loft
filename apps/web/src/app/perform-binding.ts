@@ -92,7 +92,7 @@ export function bindPerformSession(
         },
       });
       audio.setDucking(0.4);
-      audio.setGainOverride(stage.performerUserId, 0);
+      // Receiver owns NetEq mute only after aligned setup succeeds.
     }
   };
   const detach = perform.attach(

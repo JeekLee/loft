@@ -6,6 +6,8 @@ import { createStore } from "zustand/vanilla";
 import type { PlaybackSession } from "@/entities/playback";
 import type { Voice, VoiceState } from "@/entities/voice";
 import { CalibrationHost } from "@/features/perform-calibration";
+import { startPerformReceiver, startPerformSender } from "@/features/perform-voice";
+import { showToast } from "@/shared/ui/toast";
 import { sharedAudio } from "@/shared/lib/audio";
 import { t } from "@/shared/lib/i18n";
 
@@ -15,6 +17,11 @@ vi.mock("@/shared/config/client-env", async (load) => {
   const actual = await load<typeof import("@/shared/config/client-env")>();
   return { ...actual, clientEnv: { ...actual.clientEnv, features: { ...actual.clientEnv.features, perform: true } } };
 });
+vi.mock("@/features/perform-voice", async (load) => {
+  const actual = await load<typeof import("@/features/perform-voice")>();
+  return { ...actual, startPerformSender: vi.fn(), startPerformReceiver: vi.fn() };
+});
+vi.mock("@/shared/ui/toast", async (load) => ({ ...await load<typeof import("@/shared/ui/toast")>(), showToast: vi.fn() }));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -69,5 +76,37 @@ it("looks up the shared F5 anchor and delegates F6 gains/permission, with F7 alo
   expect(voice.requestMicPermission).toHaveBeenCalledTimes(1);
   expect(audio.sender).toBe(transport.sender);
   expect(audio.receiver).toBe(transport.receiver);
-  expect(createBrowserPerformAudio(playback, voice).receiver).toBeUndefined();
+  expect(createBrowserPerformAudio(playback, voice).receiver).toBeDefined();
+});
+
+
+it("connects real F7 lifecycle ports to F5 anchor, F6 hooks, R23 lease, mute ownership and failure feedback", async () => {
+  const anchor = { ctxTimeAt: () => 1, songPosAt: () => 0, onMove: () => () => {} };
+  const playback = { alignmentAvailable: () => true, songAnchor: () => anchor } as unknown as PlaybackSession;
+  const release = vi.fn(async () => {});
+  const voice = { store: createStore(() => ({ selectedInputId: "selected", status: "connected", subscribed: ["other"], muted: {} })),
+    encodedAudio: { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() },
+    acquireMicLease: vi.fn(async () => ({ result: "on", release })), publishPerformTrack: vi.fn(),
+    setGainOverride: vi.fn(), setDucking: vi.fn() } as unknown as Voice;
+  const senderStop = vi.fn(async () => {}), receiverStop = vi.fn();
+  vi.mocked(startPerformSender).mockReturnValue({ ready: Promise.resolve(true), stop: senderStop, stats: () => ({ locked: true, k: 1, stamped: 0, stopped: false }) });
+  vi.mocked(startPerformReceiver).mockReturnValue({ ready: Promise.resolve(true), stop: receiverStop,
+    stats: () => ({ chunks: 0, lateChunks: 0, minMarginMs: 0, p01MarginMs: 0, decoded: 0, untagged: 0, reorderWaitMs: 40, stopped: false }) });
+  const audio = createBrowserPerformAudio(playback, voice);
+  audio.sender!.start({ itemId: "song", anchor, latencyMs: 120 });
+  const sent = vi.mocked(startPerformSender).mock.calls.at(-1)![0];
+  expect(sent.anchor0).toBe(anchor); expect(sent.calibratedLatencyMs).toBe(120); expect(sent.deviceId).toBe("selected");
+  const mic = sent.transport.suspendMicrophone(); await mic.ready; await mic.restore();
+  expect(voice.acquireMicLease).toHaveBeenCalledWith("perform", "suspend"); expect(release).toHaveBeenCalledOnce();
+  const report = vi.fn(); audio.receiver!.start({ itemId: "song", performerId: "other", anchor, report });
+  const received = vi.mocked(startPerformReceiver).mock.calls.at(-1)![0];
+  expect(received.anchor).toBe(anchor); expect(received.hooks).toBe(voice.encodedAudio); expect(received.sendReport).toBe(report);
+  expect(received.audibility.current()).toBe(true);
+  expect(voice.setGainOverride).not.toHaveBeenCalled();
+  received.setNetEqMuted(true); received.setNetEqMuted(false);
+  expect(voice.setGainOverride).toHaveBeenNthCalledWith(1, "other", 0); expect(voice.setGainOverride).toHaveBeenNthCalledWith(2, "other", null);
+  received.onError!(new Error("decoder failed"));
+  expect(voice.setDucking).toHaveBeenCalledWith(null); expect(voice.setGainOverride).toHaveBeenLastCalledWith("other", null);
+  expect(showToast).toHaveBeenCalledWith(t("voice.mic.toast.error"), "error");
+  audio.sender!.stop(); audio.receiver!.stop(); expect(senderStop).toHaveBeenCalledOnce(); expect(receiverStop).toHaveBeenCalledOnce();
 });
