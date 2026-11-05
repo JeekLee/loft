@@ -54,7 +54,7 @@ describe("app routes", () => {
   it("serves the settings page at /settings", async () => {
     renderApp("/settings", mockViewers.onboarded());
 
-    expect(await screen.findByRole("heading", { name: t("settings.title") })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: t("settingsWindow.title") })).toBeTruthy();
   });
 
   it("sends unknown paths home", async () => {

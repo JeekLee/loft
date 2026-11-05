@@ -14,9 +14,7 @@ import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { Wordmark } from "@/shared/ui/wordmark";
 
-import { BlockListSection } from "./BlockListSection";
-import { MicSection } from "./MicSection";
-import { StudioSection } from "./StudioSection";
+import { BlockListSection, MicSection, StudioSection } from "@/widgets/settings-window";
 
 /**
  * Current `이름#1234`, rename, avatar, (voice on: 마이크, 차단 목록), (studios on: 작업실), (playback on: 내 업로드), logout and

@@ -10,8 +10,7 @@ import { type Voice, VoiceProvider, type VoiceState } from "@/entities/voice";
 import { createModerationMock, type ModerationMockOptions } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
-import { BlockListSection } from "./BlockListSection";
-import { MicSection } from "./MicSection";
+import { BlockListSection, MicSection } from "@/widgets/settings-window";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 

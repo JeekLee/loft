@@ -10,7 +10,7 @@ import { buttonClass } from "@/shared/ui/button";
  * the note that device names show only after the mic permission, with "권한 허용" until it is granted — the
  * browser prompt only, the mic stays off. Renders nothing without a voice session.
  */
-export function MicSection() {
+export function MicSection({ calibration = true }: { calibration?: boolean }) {
   const { t } = useTranslation();
   const voice = useVoice();
   const { devices, selectedId } = useInputDevices();
@@ -83,7 +83,7 @@ export function MicSection() {
           </button>
         </div>
       )}
-      <CalibrationSettingsRow />
+      {calibration ? <CalibrationSettingsRow /> : null}
     </div>
   );
 }

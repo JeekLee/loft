@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useMyStudio } from "@/entities/studio";
 import { StudioDelaySetting } from "@/features/playback-delay";
@@ -14,7 +14,7 @@ import { formatStudioTime } from "@/shared/lib/studio";
  * A stale-state message (the studio went or came meanwhile) is held here, because the refetch it triggers may
  * replace the panel or form that got it (final review M16).
  */
-export function StudioSection() {
+export function StudioSection({ windowLayout = false, aside }: { windowLayout?: boolean; aside?: ReactNode }) {
   const { t } = useTranslation();
   const { data, isError } = useMyStudio();
   const [returned, setReturned] = useState(false);
@@ -27,16 +27,29 @@ export function StudioSection() {
     );
 
   if (data === undefined) {
-    return isError ? (
+    const status = isError ? (
       <p role="alert" className="text-sm text-danger">
         {t("studio.loadFailed")}
       </p>
     ) : (
       <p className="text-sm text-text-muted">{t("studio.loading")}</p>
     );
+    return windowLayout ? <div className="flex flex-col gap-6">{status}{aside}</div> : status;
   }
 
   if (data.studio !== null) {
+    if (windowLayout) return (
+      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          {staleMessage}
+          <StudioOwnerPanel studio={data.studio} onReturned={() => setReturned(true)} onStale={setStale} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-6 border-l border-border pl-5">
+          {features.playback ? <StudioDelaySetting studioId={data.studio.id} /> : null}
+          {aside}
+        </div>
+      </div>
+    );
     return (
       <div className="flex flex-col gap-4">
         {staleMessage}
@@ -63,6 +76,7 @@ export function StudioSection() {
       ) : (
         <StudioApplicationForm onStale={setStale} />
       )}
+      {windowLayout ? aside : null}
     </div>
   );
 }

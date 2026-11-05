@@ -19,6 +19,12 @@ import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
 
+// Legacy page regressions remain covered with UI v2 disabled.
+vi.mock("@/shared/config/features", async (original) => {
+  const module = await original<typeof import("@/shared/config/features")>();
+  return { features: { ...module.features, uiV2: false } };
+});
+
 const server = setupServer();
 const requests: string[] = [];
 

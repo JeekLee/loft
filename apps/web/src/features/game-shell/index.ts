@@ -10,3 +10,4 @@ export {
   useInventoryShortcut,
   type InventoryTab,
 } from "./model/inventory-window";
+export { useSettingsWindow, openSettings, closeSettings, settingsTab, type SettingsTab } from "./model/settings-window";
