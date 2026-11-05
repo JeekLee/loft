@@ -437,3 +437,11 @@ node approaches/_fd-common/summary.mjs               # results/fixed-delay-SUMMA
 | 공연자 쪽 믹스 | `performer-mix/fix1/`(`SUMMARY.md`, `ANALYSIS.json`), `performer-mix/fix1-red-probe/`, D=0 실행(폐기) `performer-mix/SUMMARY.md` |
 
 이 보고서의 그림 1·2·5 는 위 `pooled.png` 를 그대로 복사했다(`naive-livekit/c4-…`, `fixed-delay-native/c3-…`, `performer-mix/fix1/start-D500-hard/c3-…`). 그림 3·4 는 `fixed-delay-decode*/…/run-N/meta.json` 의 `listener.reports.ring.marginsMs` 로 새로 그렸다.
+
+## 10. M6 측정
+
+M6 F10 은 시제품이 아닌 실제 앱(로그인·월드/재생 서버·임시 PostgreSQL·로컬 LiveKit)의 정밀 mp3 반주, 송출 K-lock/도장, WebCodecs 수신과 링, 공통 SongAnchor 및 LAME 정규화를 함께 잰다. 명령은 `VITE_FEATURE_PERFORM=true corepack pnpm e2e:live perform.spec.ts` 이다. 2브라우저 1회, 3브라우저 1회(B와 중간 입장 C 각각)의 청중 최종 master 믹스를 48kHz AudioWorklet 으로 녹음하고 프레임 연속성을 검사한다.
+
+120BPM 실제 mp3 클릭(500–1550Hz, 8박 순환)과 공연자 자신의 반주 anchor 에 예약한 합성 비프(2000–4100Hz)를 30ms Hann 정합 필터·포물선 보간으로 찾는다. 검색은 기대 박자 ±200ms 이고 주파수는 4초마다 돌아온다. 신호를 현재 실행 중앙값으로 정규화하지 않는다. 명시한 nominal amplitude 의 20% 미만 또는 SNR<8 은 missing, 70% 미만은 partial, |오차|>50ms 는 late 로 분류한다. 요청한 모든 박자의 검출/완전성을 별도로 통과해야 하고 |오차|의 nearest-rank p50/p95/max/N 을 기록한다. 누락을 빼서 p95 를 좋게 보이지 않는다.
+
+합성 입력은 F7 의 captured-mic AudioContext 경계에 넣으므로 음향 출력/마이크/보정 오차를 제외한다. F8 acoustic loopback 과 사용자의 내장/USB 마이크·유선/Bluetooth 확인을 이 결과로 대체하지 않는다(KI-041). 실제 수치는 F7 통합 후 측정하여 이 절에 기록한다.

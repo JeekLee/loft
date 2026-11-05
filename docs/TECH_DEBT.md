@@ -265,6 +265,8 @@
 - 갚는 시점: 운영에서 곡이 늦게 넘어간다는 말이 나오거나 M6(perform, 타이밍이 더 빡빡함) 전에. Micrometer 타이머 `loft.playback.advance.lateness`(예정 시각 → 처리 시각), 카운터 `loft.playback.sweep.fixed{kind}`, 게이지 `loft.playback.push.queue`. 액터가 아니므로 엔진에 `Clock` 과 같이 지표 포트를 주입한다.
 - 해결: `PlaybackMetrics` 포트와 `api.realtime.MicrometerPlaybackMetrics`로 곡 경계 커밋 뒤 `loft.playback.advance.lateness` 타이머, `loft.playback.channel.lock.wait` 타이머(p50/p95/p99), `loft.playback.sweep.fixed{kind=end|occupancy}` 카운터, `loft.playback.push.queue` 게이지와 `loft.playback.push.dropped` 카운터를 추가했다. `loft.playback.delay.boost`는 활성 채널 중 가장 큰 boost(ms)이며 채널·사용자별 meter를 늘리지 않는다. IDLE/close에서 boost 관측값을 지운다. 주기 점검 자체의 병렬화는 TD-027에 남긴다.
 
+- M6 F10 확인: 서버 지표 구현/검증은 F3 보고서, 브라우저+재생 부하 측정은 `docs/load-smoke.md` 로 추적한다.
+
 ### TD-027: 복구 점검이 느린 채널 하나를 기다리면 전체가 늦어진다 (M5 최종 리뷰 M4)
 
 - 상태: Open
@@ -279,7 +281,7 @@
 - 영역: frontend
 - 위치: `apps/web/src/entities/voice/lib/web-audio-output.ts`
 - 내용: 받은 음성의 게인은 `ctx.destination` 에 직접 연결하고 mp3 는 `sharedAudio.master()` 로 간다. 공유 컨텍스트(R41)만으로 그래프 목적지가 같아지지는 않는다. 현재 마스터는 unity 이고 사용자용 마스터 조절이 없어 M5 청취 회귀는 아니다.
-- 해결: `createBrowserVoice` 가 `sharedAudio.master()` 를 출력 목적지로 주입한다. 단위 테스트와 실제 SDK·공유 오디오 그래프 통합 테스트가 음성 GainNode → master 연결을 확인한다.
+- 해결: `createBrowserVoice` 가 `sharedAudio.master()` 를 출력 목적지로 주입한다. F10 최종 믹스 녹음도 이 master 를 탭한다. 단위 테스트와 실제 SDK·공유 오디오 그래프 통합 테스트가 음성 GainNode → master 연결을 확인한다.
 - 갚는 시점: M6 또는 마스터 조절을 추가하기 전. 출력 목적지를 주입해 음성도 마스터로 연결하고 실제 그래프 목적지를 검증한다.
 
 ### TD-029: 오프셋 미세 보정이 seek 직후 버퍼링을 다시 잴 수 있다 (M5 최종 리뷰 M7)

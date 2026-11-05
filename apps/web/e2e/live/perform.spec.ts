@@ -1,0 +1,103 @@
+import { expect, test } from "@playwright/test";
+
+import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
+
+import { ApiSession } from "./live-client";
+import { clearPublic, closeOpened, enterPublic, leaveStudio, playbackOf, playing, PUBLIC, sample } from "./playback-page";
+import { participant as listener, decoded, enableSinger, locked, measure, queuePerform, stage, startCapture, uploadPerform, voiceIds } from "./perform-page";
+import { avatarOf, blurPage } from "./world-page";
+
+test.skip(process.env.VITE_FEATURE_PERFORM !== "true", "perform live acceptance explicitly opts into the dark feature");
+test.afterEach(closeOpened);
+
+for (const lateJoiner of [false, true]) test(`perform ${lateJoiner ? "three browsers with late join" : "two browsers"}: actual MP3 and final voice mix, booth and return`, async ({ browser, baseURL }, info) => {
+  test.setTimeout(120_000);
+  const admin = await ApiSession.admin(); await clearPublic(admin, PUBLIC);
+  const a = await listener(browser, baseURL, "공연자", "perform-a");
+  const b = await listener(browser, baseURL, "청중비", "perform-b");
+  const aWire = a.wire, bWire = b.wire;
+  await enterPublic(a.page); await enterPublic(b.page);
+  await enableSinger(a.page); await startCapture(b.page);
+  const origin = await avatarOf(a.page, a.id);
+  const upload = await uploadPerform(a.page, 24), item = await queuePerform(a.page, upload.id);
+  await expect.poll(() => stage(bWire)?.performerUserId).toBe(a.id);
+  await expect.poll(() => aWire.some((m) => m.body.case === "stageMove")).toBe(true);
+  const moved = aWire.findLast((m) => m.body.case === "stageMove");
+  if (moved?.body.case !== "stageMove") throw new Error("No authoritative booth move");
+  const booth = { x: moved.body.value.x, y: moved.body.value.y };
+  await expect.poll(() => avatarOf(a.page, a.id)).toMatchObject(booth);
+  expect(booth).not.toEqual({ x: origin!.x, y: origin!.y });
+  await expect.poll(() => locked(a.page), { timeout: 12_000 }).toBe(true);
+  await blurPage(a.page); await a.page.keyboard.down("ArrowLeft");
+  await playing(b.page, item.id); await expect.poll(() => decoded(b.page)).toBeGreaterThan(50);
+  await a.page.keyboard.up("ArrowLeft");
+  await expect.poll(() => avatarOf(a.page, a.id)).toMatchObject(booth);
+  let c: Awaited<ReturnType<typeof listener>> | undefined;
+  if (lateJoiner) {
+    c = await listener(browser, baseURL, "청중씨", "perform-c");
+    await enterPublic(c.page); await startCapture(c.page);
+    await playing(c.page, item.id); await expect.poll(() => decoded(c!.page)).toBeGreaterThan(25);
+  }
+  // Wait on the actual timeline, leaving the stage/anchor alive for measurement.
+  const first = Math.max(4, Math.ceil(((await sample(c?.page ?? b.page)).pos ?? 0) / 500) + 2);
+  const last = Math.min(first + 12, 42);
+  expect(last - first).toBeGreaterThanOrEqual(6);
+  await expect.poll(async () => (await sample(b.page)).pos, { timeout: 20_000 }).toBeGreaterThan(500 + last * 500 + 200);
+  const measurements = [{ listener: "B", ...await measure(b.page, first, last) }];
+  if (c) measurements.push({ listener: "C late join", ...await measure(c.page, first, last) });
+  await info.attach("alignment.json", { body: JSON.stringify(measurements, null, 2), contentType: "application/json" });
+  await expect.poll(async () => (await playbackOf(admin, PUBLIC)).nowPlaying, { timeout: 30_000 }).toBeNull();
+  await expect.poll(() => avatarOf(a.page, a.id)).toMatchObject({ x: origin!.x, y: origin!.y });
+});
+
+test("talkback holds alone permit audience → performer subscription and disabled holds are ignored", async ({ browser, baseURL }) => {
+  test.setTimeout(90_000);
+  const admin = await ApiSession.admin(); await clearPublic(admin, PUBLIC);
+  const a = await listener(browser, baseURL, "가수", "talkback-a"), b = await listener(browser, baseURL, "토크백", "talkback-b");
+  const wires = a.wire;
+  await enterPublic(a.page); await enterPublic(b.page);
+  const upload = await uploadPerform(a.page, 35); await queuePerform(a.page, upload.id);
+  await expect.poll(() => stage(wires)?.performerUserId).toBe(a.id);
+  await expect.poll(() => voiceIds(a.page, "subscribedIds")).not.toContain(b.id);
+  await blurPage(b.page); await b.page.keyboard.down("t");
+  await expect.poll(() => stage(wires)?.talkbackUserIds).toContain(b.id);
+  await expect.poll(() => voiceIds(a.page, "subscribedIds")).toContain(b.id);
+  await expect.poll(() => voiceIds(b.page, "allowedIds")).toContain(a.id);
+  await b.page.keyboard.up("t");
+  await expect.poll(() => stage(wires)?.talkbackUserIds).not.toContain(b.id);
+  await expect.poll(() => voiceIds(a.page, "subscribedIds")).not.toContain(b.id);
+  await a.page.getByRole("switch", { name: ko.perform.talkback.receive }).click();
+  await expect.poll(() => stage(wires)?.talkbackEnabled).toBe(false);
+  await blurPage(b.page); await b.page.keyboard.down("t");
+  await expect(b.page.getByRole("button", { name: ko.perform.talkback.button })).toBeDisabled();
+  expect(stage(wires)?.talkbackUserIds).not.toContain(b.id);
+  expect(await voiceIds(a.page, "subscribedIds")).not.toContain(b.id);
+  await b.page.keyboard.up("t");
+});
+
+test("absent performer plays normally; disconnect mid-song leaves the accompaniment timeline intact", async ({ browser, baseURL }) => {
+  test.setTimeout(90_000);
+  const admin = await ApiSession.admin(); await clearPublic(admin, PUBLIC);
+  const a = await listener(browser, baseURL, "떠난가수", "absent-a"), b = await listener(browser, baseURL, "남은청중", "absent-b");
+  const frames = b.wire;
+  await enterPublic(a.page); await enterPublic(b.page);
+  const upload = await uploadPerform(a.page, 15);
+  const lead = await queuePerform(a.page, upload.id, false), absent = await queuePerform(a.page, upload.id);
+  await leaveStudio(a.page);
+  await playing(b.page, absent.id, 30_000);
+  expect(stage(frames)?.itemId ?? "").toBe("");
+  expect((await sample(b.page)).item).not.toBe(lead.id);
+  await enterPublic(a.page);
+  await enableSinger(a.page);
+  const active = await queuePerform(a.page, upload.id);
+  await playing(b.page, active.id, 30_000);
+  await expect.poll(() => stage(frames)?.performerUserId).toBe(a.id);
+  const before = await playbackOf(admin, PUBLIC), position = await sample(b.page);
+  await a.page.context().close();
+  await expect.poll(() => stage(frames)?.performerConnected).toBe(false);
+  await expect.poll(() => voiceIds(b.page, "subscribedIds")).not.toContain(a.id);
+  await expect.poll(async () => (await sample(b.page)).pos).toBeGreaterThan(position.pos! + 1500);
+  const after = await playbackOf(admin, PUBLIC);
+  expect(after.nowPlaying?.item.id).toBe(active.id);
+  expect(after.nowPlaying?.startedAtServerMs).toBe(before.nowPlaying?.startedAtServerMs);
+});

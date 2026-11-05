@@ -96,3 +96,10 @@ description: Use when writing or reviewing code under apps/web
 - Vitest, 테스트 파일은 소스 옆(`*.test.ts`). 통합은 MSW. Playwright e2e 는 시나리오 선정 정책을 문서로 둔다. e2e 용 연결 상태 훅을 노출한다(`window.__LOFT_E2E__`). `[pfplay-web]`
 - `recordClientEvent`(연결, 끊김, 재수화, 범위 밖 이벤트, 드리프트 보정, 디코딩 실패)를 처음부터 넣는다. 실시간 버그 진단에 결정적이었다. `[pfplay-web]`
 - husky(`.husky/`): pre-commit 에 lint-staged(`lint-staged.config.js`: 스테이지된 `apps/web` 파일 eslint, `.proto` 변경 시 buf lint), pre-push 에 `pnpm -r typecheck` + `pnpm -r test`, commit-msg 에 commitlint.
+
+## M6 perform 검증과 화면
+
+- perform 표시 mp3 는 공연자 유무와 무관하게 정밀 WebCodecs 경로다. LAME 메타+Chromium 529 샘플 지연을 정규화하고 반주/링이 같은 SongAnchor 를 쓴다. anchor 는 getOutputTimestamp 로 매핑하며 20ms 초과 이동을 양방향으로 적용한다. seek 는 서버 anchor 재정렬일 뿐 사용자 탐색이 아니다.
+- 공연자 D=0, 청중은 해당 곡의 실제 D. 디코더 실패 시 링을 끄고 NetEq 를 복원한다. 개인 음소거/듣기 집합/연결 상태는 정렬 PCM 에도 적용한다. 마이크 상태 복원은 voice 의 공통 lease 를 사용하고 비동기 release 실패를 숨기지 않는다.
+- 가사는 맵 캔버스 **아래 별도 띠**에 예약한다(R25). 캔버스 높이를 줄여 H2b 의 발 아래 안내를 덮지 않는다. 오른쪽 패널은 유지한다.
+- F10 `e2e/live/perform.spec.ts` 는 실제 서버/LiveKit/MP3 정규화/최종 믹스를 잰다. dev-only `__loftPerformTest` 는 실제 반주 anchor 에 맞춘 합성 입력과 master 녹음용이다. 음향 보정 정확도/실기기 검증을 대신하지 않는다. 운영에서는 설치하지 않는다.
