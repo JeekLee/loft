@@ -28,7 +28,8 @@ const defaultSchedule = (fn: () => void, ms: number) => {
 };
 
 /** `livekit-client` in its own chunk, loaded on the first voice join: with the flag off it is never fetched. */
-const createLazyLiveKitRoom: CreateVoiceRoom = async (events) => (await import("../api/livekit-room")).createLiveKitRoom(events);
+const createLazyLiveKitRoom: CreateVoiceRoom = async (events) =>
+  (await import("../api/livekit-room")).createLiveKitRoom(events, sharedAudio.context());
 
 /** The voice session with the real adapters (LiveKit, Web Audio, `navigator.mediaDevices`, `localStorage`). */
 export function createBrowserVoice(options: BrowserVoiceOptions): Voice {

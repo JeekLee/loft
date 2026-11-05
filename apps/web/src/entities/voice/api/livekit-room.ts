@@ -13,7 +13,7 @@ import {
 
 import { IS_PRODUCTION_BUILD } from "@/shared/config/client-env";
 
-import type { CreateVoiceRoom, MicResult, VoiceDisconnectReason, VoiceRoom, VoiceRoomEvents } from "../model/ports";
+import type { MicResult, VoiceDisconnectReason, VoiceRoom, VoiceRoomEvents } from "../model/ports";
 import type { RemotePublication } from "../model/subscriptions";
 
 /**
@@ -60,11 +60,14 @@ const isMicOn = (participant: Participant) => {
   return mic !== undefined && !mic.isMuted;
 };
 
-export const createLiveKitRoom: CreateVoiceRoom = (events: VoiceRoomEvents): VoiceRoom => {
+export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioContext): VoiceRoom {
   const room = new Room({
     // Audio only; no video layers to adapt, and our own Web Audio graph does the mixing.
     adaptiveStream: false,
     dynacast: false,
+    // R41: the SDK borrows the app context; it must neither create nor close another one.
+    // Tracks are never attached here, so only our custom voice graph produces output.
+    webAudioMix: { audioContext },
     // Keep LiveKit's reconnection (signal resume, then full reconnect); the session rejoins after it gives up.
   });
 
@@ -196,4 +199,4 @@ export const createLiveKitRoom: CreateVoiceRoom = (events: VoiceRoomEvents): Voi
           },
         },
   };
-};
+}
