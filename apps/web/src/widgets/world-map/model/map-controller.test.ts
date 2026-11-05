@@ -188,14 +188,14 @@ describe("map controller: interactions", () => {
   });
 
   it("walking over door cells opens nothing (user decision: no walk-on triggers); E there does", () => {
-    // Floor 2, row 3: the corridor in front of the studio doors (cells 4, 7, 10, 13); a wall at cell 3.
+    // Floor 2, row 3: the corridor in front of the studio doors (cells 4, 7, 10, 13); the elevator is reachable to the west (H3 plant removed).
     const { world, controller, frames, notices } = setup({ x: 176, y: 112 }, floor2);
     frames(120, { dx: 1, dy: 0 }); // east over studio:2, studio:3, studio:4
-    frames(240, { dx: -1, dy: 0 }); // back west over every door to the wall, standing on studio:1
+    frames(240, { dx: -1, dy: 0 }); // back west over every door to the left frame, standing on the elevator
     expect(notices).toEqual([]);
-    expect(Math.floor(controller.selfView().x / 32)).toBe(4);
+    expect(Math.floor(controller.selfView().x / 32)).toBe(1);
     controller.interact();
-    expect(notices).toEqual(["studio:1"]);
+    expect(world.store.getState().elevator.open).toBe(true);
 
     // The elevator door (cells 1–2 of row 3), walked onto from the row below: no dialog until E.
     const lift = setup({ x: 48, y: 144 }, floor2);
@@ -204,7 +204,7 @@ describe("map controller: interactions", () => {
     expect(lift.world.store.getState().elevator.open).toBe(false);
     lift.controller.interact();
     expect(lift.world.store.getState().elevator.open).toBe(true);
-    expect(world.store.getState().elevator.open).toBe(false);
+    expect(notices).toEqual([]);
   });
 
   it("a click path that crosses door cells neither stops nor says 'not yet'; a click on the elevator opens it on arrival", () => {

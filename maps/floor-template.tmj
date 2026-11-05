@@ -528,18 +528,6 @@
      "gid": 1015
     },
     {
-     "id": 17,
-     "name": "potted-plant",
-     "rotation": 0,
-     "type": "",
-     "visible": true,
-     "x": 96,
-     "y": 128,
-     "width": 32,
-     "height": 32,
-     "gid": 2025
-    },
-    {
      "id": 18,
      "name": "corridor-bench",
      "rotation": 0,
@@ -585,17 +573,6 @@
      "y": 0,
      "width": 480,
      "height": 96
-    },
-    {
-     "id": 21,
-     "name": "plant",
-     "rotation": 0,
-     "type": "collision",
-     "visible": true,
-     "x": 96,
-     "y": 96,
-     "width": 32,
-     "height": 32
     },
     {
      "id": 22,
