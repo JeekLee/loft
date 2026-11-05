@@ -871,3 +871,23 @@ it("selects precise for every perform upload, prebuffers before start, shares it
     expect(h.session.store.getState().alignmentAvailable).toBe(false);
   } finally { h.session.dispose(); vi.useRealTimers(); }
 });
+
+
+describe("background mp3 timing", () => {
+  it("a throttled start callback seeks to the current clock instead of playing from zero", async () => {
+    t = setup(); session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(-1500, { source: "UPLOAD" }));
+    await vi.advanceTimersByTimeAsync(0);
+    session.visibilityChanged(false);
+    // Wall clock advances while background timers are frozen, then a delayed callback runs.
+    await t.advance(10_000);
+    expect(t.audio.calls).toContain("seek 8500");
+    expect(t.audio.calls).toContain("play");
+    expect(t.audio.calls).not.toContain("stop");
+    t.audio.emit("playing");
+    t.audio.drift = -4000;
+    session.visibilityChanged(true);
+    expect(t.audio.calls.at(-1)).toBe("seek 8500");
+  });
+});

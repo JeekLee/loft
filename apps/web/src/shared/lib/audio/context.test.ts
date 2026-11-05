@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
 import { createSharedAudio, SHARED_SAMPLE_RATE } from "./context";
@@ -58,4 +59,16 @@ describe("createSharedAudio (ruling R13)", () => {
     await audio.resume();
     expect(audio.isRunning()).toBe(true);
   });
+});
+
+it("does not suspend or close the shared context when the page is hidden", async () => {
+  const context = Object.assign(new FakeContext(), { suspend: vi.fn(), close: vi.fn() });
+  const audio = createSharedAudio({ create: () => context as unknown as AudioContext });
+  await audio.resume();
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(context.suspend).not.toHaveBeenCalled();
+  expect(context.close).not.toHaveBeenCalled();
+  expect(audio.isRunning()).toBe(true);
+  Reflect.deleteProperty(document, "visibilityState");
 });

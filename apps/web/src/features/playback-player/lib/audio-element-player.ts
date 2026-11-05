@@ -4,20 +4,18 @@ import { recordClientEvent } from "@/shared/lib/telemetry";
 
 export type AudioElementPlayerOptions = {
   audio: SharedAudio;
+  output?: "element" | "shared-context";
   createElement?: () => HTMLAudioElement;
 };
 
 type Graph = { source: MediaElementAudioSourceNode; gain: GainNode; analyser: AnalyserNode };
 
-/**
- * The mp3 adapter (ruling R13): one `<audio crossorigin="anonymous">` whose output goes through
- * `MediaElementAudioSourceNode → GainNode → shared master` in the app's 48 kHz AudioContext, with an `AnalyserNode`
- * tap for the visualiser. A refused `play()` (NotAllowedError) or a context the browser keeps suspended (the element
- * would play into silence) is `blocked`; play() resumes the shared context inside the same call so the 소리 켜기
- * click unlocks both. A media error is `unplayable`.
+/** Output is chosen before element creation: a MediaElementSource cannot be detached to restore native output.
+ * Normal playback uses native media for Android background playback; perform fallback keeps the shared graph.
  */
 export function createAudioElementPlayer(options: AudioElementPlayerOptions): AudioTrackPlayer {
   const { audio } = options;
+  const shared = options.output === "shared-context";
   const createElement = options.createElement ?? (() => new Audio());
   const listeners = new Set<(event: PlayerEvent) => void>();
   let element: HTMLAudioElement | null = null;
@@ -35,20 +33,24 @@ export function createAudioElementPlayer(options: AudioElementPlayerOptions): Au
     const el = createElement();
     el.crossOrigin = "anonymous";
     el.preload = "auto";
+    el.setAttribute("playsinline", "");
+    if (!shared) { el.volume = volume; el.muted = volume === 0; }
     el.addEventListener("error", () => {
       if (!loaded) return;
       recordClientEvent("playback_audio_error", {});
       emit("unplayable");
     });
-    const ctx = audio.context();
-    const source = ctx.createMediaElementSource(el);
-    const gain = ctx.createGain();
-    gain.gain.value = volume;
-    const analyser = ctx.createAnalyser();
-    source.connect(gain);
-    gain.connect(audio.master());
-    source.connect(analyser);
-    graph = { source, gain, analyser };
+    if (shared) {
+      const ctx = audio.context();
+      const source = ctx.createMediaElementSource(el);
+      const gain = ctx.createGain();
+      gain.gain.value = volume;
+      const analyser = ctx.createAnalyser();
+      source.connect(gain);
+      gain.connect(audio.master());
+      source.connect(analyser);
+      graph = { source, gain, analyser };
+    }
     element = el;
     return el;
   };
@@ -66,11 +68,11 @@ export function createAudioElementPlayer(options: AudioElementPlayerOptions): Au
     play() {
       const el = ensure();
       const mine = generation;
-      const resumed = audio.resume();
+      const resumed = shared ? audio.resume() : Promise.resolve();
       Promise.all([resumed, el.play()]).then(
         () => {
           if (mine !== generation) return;
-          blocked = !audio.isRunning();
+          blocked = shared && !audio.isRunning();
           emit(blocked ? "blocked" : "playing");
         },
         (error: unknown) => {
@@ -97,6 +99,7 @@ export function createAudioElementPlayer(options: AudioElementPlayerOptions): Au
     setVolume(value) {
       volume = value;
       if (graph) graph.gain.gain.value = value;
+      if (!shared && element) { element.volume = value; element.muted = value === 0; }
     },
     stop() {
       generation += 1;
