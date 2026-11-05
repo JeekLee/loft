@@ -11,7 +11,7 @@ import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
 
-// The production build: VITE_FEATURE_PLAYBACK unset (ruling R16) — settings and admin are M4's.
+// Explicit flag-off coverage: settings and admin retain their pre-playback screens.
 vi.mock("@/shared/config/features", () => ({ features: { studios: true, voice: false, playback: false, perform: false } }));
 
 const server = setupServer();

@@ -19,7 +19,7 @@ const buildStageBeforeBuild = () => {
  * (all `vite` serve = mode development, or mode test). The production image turns a feature on in the Dockerfile's
  * build stage — never in `.env.production`, which `.dockerignore` (`**\/.env.*`) drops from the image build context
  * (M4 final review I2). M4 shipped studios and M3 voice (ruling R24): both on in the image, and compose.prod.yml
- * defaults the server to the same (deploy.sh refuses `false` in `.env.prod`).
+ * defaults the server to the same (deploy.sh refuses `false` in `.env.prod`). Playback ships with M5.
  */
 describe("feature flags per mode", () => {
   it("dev (pnpm dev, hermetic e2e, e2e:live) and vitest turn studios on", () => {
@@ -42,9 +42,10 @@ describe("feature flags per mode", () => {
     expect(read("playwright.live.config.ts")).toMatch(/VITE_FEATURE_PLAYBACK: "true"/u);
   });
 
-  it("the production build keeps playback off (M5 turns it on in its last fix PR)", () => {
-    expect(read("Dockerfile")).not.toMatch(/VITE_FEATURE_PLAYBACK\s*[:=]/u);
-    expect(repo("infra/compose.prod.yml")).not.toMatch(/VITE_FEATURE_PLAYBACK\s*[:=]/u);
+  it("the production image turns playback on before the web build (M5 final rollout)", () => {
+    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_PLAYBACK=true$/mu);
+    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_PLAYBACK=\$\{VITE_FEATURE_PLAYBACK\}$/mu);
+    expect(read("Dockerfile")).toContain("--filter @loft/web run check:production-bundle");
   });
 
   it("perform stays off everywhere through M5 (ruling R12): no env file, e2e config or image build sets it", () => {

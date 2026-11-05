@@ -1,0 +1,41 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+const checker = fileURLToPath(new URL("../scripts/check-production-bundle.mjs", import.meta.url));
+
+function check(env: string, inPreload = false) {
+  const dir = mkdtempSync(path.join(tmpdir(), "loft-bundle-"));
+  try {
+    mkdirSync(path.join(dir, "assets"));
+    writeFileSync(path.join(dir, "index.html"), '<script type="module" src="/assets/index-test.js"></script>' +
+      (inPreload ? '<link rel="modulepreload" href="/assets/shared-test.js">' : ''));
+    writeFileSync(path.join(dir, "assets/index-test.js"), inPreload ? '' : `const env={${env}};`);
+    if (inPreload) writeFileSync(path.join(dir, "assets/shared-test.js"), `const env={${env}};`);
+    return spawnSync(process.execPath, [checker, dir], { encoding: "utf8" });
+  } finally { rmSync(dir, { recursive: true }); }
+}
+
+describe("production built-bundle flag smoke", () => {
+  const shipped = 'VITE_FEATURE_STUDIOS:"true",VITE_FEATURE_VOICE:"true",VITE_FEATURE_PLAYBACK:"true"';
+  it("accepts the shipped playback bundle with perform absent/off", () => {
+    expect(check(shipped).status).toBe(0);
+    expect(check(`${shipped},VITE_FEATURE_PERFORM:"false"`).status).toBe(0);
+  });
+  it("checks Vite shared chunks preloaded by the entry, including perform", () => {
+    expect(check(shipped, true).status).toBe(0);
+    expect(check(`${shipped},VITE_FEATURE_PERFORM:"true"`, true).status).toBe(1);
+  });
+  it.each([shipped.replace('VITE_FEATURE_PLAYBACK:"true"', 'VITE_FEATURE_PLAYBACK:"false"'),
+    shipped.replace(',VITE_FEATURE_PLAYBACK:"true"', ''), `${shipped},VITE_FEATURE_PERFORM:"true"`])(
+    "rejects a bundle with incorrect shipped flags: %s", (env) => {
+      const result = check(env);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("production bundle");
+    },
+  );
+});
