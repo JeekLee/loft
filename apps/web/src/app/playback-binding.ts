@@ -10,11 +10,13 @@ import {
   toPlaybackState,
 } from "@/entities/playback";
 import type { World, WorldState } from "@/entities/world";
-import { createAudioElementPlayer, createPreciseMp3Player, createYouTubePlayer } from "@/features/playback-player";
+import { bindPlaybackMediaSession, createAudioElementPlayer, createPreciseMp3Player, createYouTubePlayer } from "@/features/playback-player";
 import type { SocketClient } from "@/shared/api/realtime";
 import { clientEnv } from "@/shared/config/client-env";
 import { audioUnlock, sharedAudio } from "@/shared/lib/audio";
 import { recordClientEvent } from "@/shared/lib/telemetry";
+
+const browserMediaFetchers = new WeakMap<PlaybackSession, FetchMedia>();
 
 type PlaybackLifecycle = Pick<PlaybackSession, "setChannel" | "receive" | "worldJoined" | "visibilityChanged" | "clockOffsetChanged">;
 
@@ -63,14 +65,18 @@ export function createPlaybackRequester(): PlaybackRequester {
  * Bind after `bindWorldSession`, so a StudioEntered has moved the world before the state that follows it arrives.
  */
 export function bindPlaybackSession(
-  playback: PlaybackLifecycle,
+  playback: PlaybackLifecycle & Partial<Pick<PlaybackSession, "store" | "setVolume" | "setHallMuted">>,
   world: World,
   client: Pick<SocketClient, "onMessage" | "onClockOffset">,
   visibility: VisibilitySource = document,
 ): () => void {
+  const media = playback.store && playback.setVolume && playback.setHallMuted
+    ? bindPlaybackMediaSession({ store: playback.store, setVolume: playback.setVolume, setHallMuted: playback.setHallMuted },
+      () => world.store.getState().studio?.name ?? "studio", browserMediaFetchers.get(playback as PlaybackSession) ?? fetchPlaybackMedia) : null;
   playback.setChannel(channelOf(world.store.getState()));
   const offWorld = world.store.subscribe((state: WorldState, previous: WorldState) => {
     playback.setChannel(channelOf(state));
+    media?.refresh();
     if (state.status === "joined" && previous.status === "joining") playback.worldJoined();
   });
 
@@ -95,6 +101,7 @@ export function bindPlaybackSession(
   visibility.addEventListener("visibilitychange", onVisibility);
 
   return () => {
+    media?.dispose();
     offWorld();
     offMessage();
     offOffset();
@@ -112,7 +119,7 @@ const browserStorage = () => {
   }
 };
 
-/** The playback session with the real players (YouTube IFrame, `<audio>` into the shared 48 kHz context). */
+/** The playback session with the real players (YouTube IFrame, native `<audio>`; perform uses the shared 48 kHz context). */
 export type AppPlayback = { session: PlaybackSession; requester: PlaybackRequester };
 
 export function createBrowserPlayback(options: {
@@ -128,14 +135,15 @@ export function createBrowserPlayback(options: {
     requestPlayback: () => requester.request(),
     fetchMedia: options.fetchMedia ?? fetchPlaybackMedia,
     video: createYouTubePlayer(),
-    audio: createAudioElementPlayer({ audio: sharedAudio }),
+    audio: createAudioElementPlayer({ audio: sharedAudio, output: "element" }),
     preciseAudio: clientEnv.features.perform ? createPreciseMp3Player({
-      audio: sharedAudio, fallback: createAudioElementPlayer({ audio: sharedAudio }),
+      audio: sharedAudio, fallback: createAudioElementPlayer({ audio: sharedAudio, output: "shared-context" }),
       now: options.now, clockOffset: options.clockOffset, performanceNow: () => performance.now(),
     }) : undefined,
     unlock: audioUnlock,
     storage: browserStorage(),
   });
+  browserMediaFetchers.set(session, options.fetchMedia ?? fetchPlaybackMedia);
   return { session, requester };
 }
 

@@ -211,6 +211,11 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       setPlayer("waiting");
       startTimer = setTimeout(() => {
         startTimer = null;
+        // Timers may run late in a hidden tab: position comes from the clock, never timer elapsed time.
+        const current = expected(np);
+        if (current >= np.item.durationMs) { setPlayer("idle"); requestPlayback(); return; }
+        if (current > 0) player.seek(current);
+        corrector.noteSeek();
         player.play();
         setPlayer("loading");
       }, -position);

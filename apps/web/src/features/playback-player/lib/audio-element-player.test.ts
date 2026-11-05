@@ -21,6 +21,9 @@ class FakeElement {
   src = "";
   crossOrigin: string | null = null;
   preload = "";
+  volume = 1;
+  muted = false;
+  setAttribute = vi.fn();
   currentTime = 0;
   paused = true;
   playResult: Promise<void> = Promise.resolve();
@@ -47,7 +50,7 @@ class FakeElement {
   }
 }
 
-function setup() {
+function setup(output: "element" | "shared-context" = "shared-context") {
   let running = false;
   const element = new FakeElement();
   const source = new FakeNode();
@@ -68,7 +71,7 @@ function setup() {
     isRunning: () => running,
     resume,
   };
-  const player = createAudioElementPlayer({ audio, createElement: () => element as unknown as HTMLAudioElement });
+  const player = createAudioElementPlayer({ audio, output, createElement: () => element as unknown as HTMLAudioElement });
   const events: PlayerEvent[] = [];
   player.onEvent((e) => events.push(e));
   return {
@@ -174,5 +177,27 @@ describe("<audio> player into the shared AudioContext (ruling R13)", () => {
     expect(t.element.src).toBe("");
     t.element.dispatch("error");
     expect(t.events).toEqual([]);
+  });
+});
+
+describe("normal mp3 background output", () => {
+  it("never creates a MediaElementSource and uses element volume/mute, even before load", async () => {
+    const t = setup("element");
+    t.player.setVolume(0.3);
+    t.player.load("a.mp3", 0);
+    expect(t.context.createMediaElementSource).not.toHaveBeenCalled();
+    expect(t.element.volume).toBe(0.3);
+    expect(t.element.preload).toBe("auto");
+    expect(t.element.setAttribute).toHaveBeenCalledWith("playsinline", "");
+    t.player.setVolume(0);
+    expect(t.element.muted).toBe(true);
+    t.player.setVolume(0.8);
+    expect(t.element.volume).toBe(0.8);
+    expect(t.element.muted).toBe(false);
+    t.player.play();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.resume).not.toHaveBeenCalled();
+    expect(t.events).toEqual(["playing"]);
+    expect(t.player.analyser()).toBeNull();
   });
 });

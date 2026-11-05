@@ -18,7 +18,7 @@ vi.mock("@/features/playback-player", () => {
 });
 
 describe("one AudioContext for the app (M5 R13, review I2)", () => {
-  it("the mp3 player plays into sharedAudio, the context voice is given (entities/voice browser-voice test)", () => {
+  it("the mp3 adapter receives sharedAudio for its optional perform output", () => {
     const playback = createBrowserPlayback({ now: () => 0, clockOffset: () => null });
     expect(seen.audio).toBe(sharedAudio);
     playback.session.dispose();
