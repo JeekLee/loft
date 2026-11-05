@@ -64,6 +64,7 @@ message ServerMessage {
     PlaybackState playback_state = 90;
     // M6 perform (120–149, perform.proto). Direct, full state, versioned; always seq 0.
     PerformState perform_state = 120;
+    StageMove stage_move = 121;
   }
 }
 

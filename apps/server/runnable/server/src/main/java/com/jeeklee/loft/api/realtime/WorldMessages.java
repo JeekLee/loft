@@ -187,6 +187,12 @@ public final class WorldMessages {
                 r.floors().forEach(f -> list.addFloors(summary(f)));
                 message.setScope(worldScope()).setFloorList(list);
             }
+            case WorldReply.StageMove r ->
+                message.setScope(worldScope())
+                        .setStageMove(com.jeeklee.loft.protocol.v1.StageMove.newBuilder()
+                                .setX(r.position().x())
+                                .setY(r.position().y())
+                                .setFacing(facing(r.facing())));
             case WorldReply.PositionCorrection r ->
                 message.setScope(worldScope())
                         .setPositionCorrection(PositionCorrection.newBuilder()

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package loft.v1;
 
+import "loft/v1/world.proto";
+
 option java_multiple_files = true;
 option java_package = "com.jeeklee.loft.protocol.v1";
 
@@ -27,4 +29,13 @@ message PerformState {
   bool talkback_enabled = 5;
   repeated string talkback_user_ids = 6; // listeners holding talkback right now (only while enabled)
   bool performer_connected = 7;          // false while the performer is in disconnect grace
+}
+
+// ServerMessage 121: direct, seq 0, only to the participant moved by the stage: begin into the booth,
+// end back to savedSpot. The client drops pending inputs and its local path, resets prediction and snaps
+// itself. Other participants see the move through the normal PositionsBatch.
+message StageMove {
+  sint32 x = 1;
+  sint32 y = 2;
+  Facing facing = 3;
 }

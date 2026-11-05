@@ -1,4 +1,4 @@
-import { type ClientMessage, Facing } from "@loft/protocol";
+import { type ClientMessage, Facing, create, ServerMessageSchema } from "@loft/protocol";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createWorld } from "@/entities/world";
@@ -280,5 +280,49 @@ describe("map controller: studio booth (M4)", () => {
     controller.clickAt({ x: 256, y: 144 });
     frames(120);
     expect(controller.selfView().x).toBeLessThan(224);
+  });
+});
+
+const stageStudio = await loadMap("studio");
+describe("stage authoritative moves through the real world store", () => {
+  const stageMove = (x: number, y: number, facing = Facing.LEFT) => create(ServerMessageSchema, {
+    body: { case: "stageMove", value: { x, y, facing } },
+  });
+
+  it("snaps a stationary performer into the booth and returns it even when the input barrier cannot change", () => {
+    const { world, controller, frames, moves } = setup({ x: 208, y: 112 }, stageStudio);
+    world.receive(stageMove(240, 144));
+    expect(controller.selfView()).toMatchObject({ x: 240, y: 144, facing: Facing.LEFT, moving: false });
+    frames(30);
+    expect(moves()).toHaveLength(0);
+    world.receive(stageMove(208, 112, Facing.DOWN));
+    expect(controller.selfView()).toMatchObject({ x: 208, y: 112, facing: Facing.DOWN, moving: false });
+    frames(30);
+    expect(moves()).toHaveLength(0);
+  });
+
+  it("drops a pending path and old corrections but accepts corrections for later inputs", () => {
+    const { world, controller, frames, moves } = setup();
+    frames(10, { dx: 1, dy: 0 });
+    const corrected = moves().at(-1)!.inputSeq;
+    world.receive(m.correction(144, 144, corrected));
+    controller.clickAt({ x: 48, y: 144 });
+    frames(3);
+    const oldLast = world.store.getState().input.lastSent;
+    world.receive(stageMove(240, 144));
+    expect(world.store.getState().input.barrier).toBe(oldLast);
+    expect(controller.selfView()).toMatchObject({ x: 240, y: 144, moving: false });
+    const count = moves().length;
+    frames(60);
+    expect(controller.selfView()).toMatchObject({ x: 240, y: 144, moving: false });
+    expect(moves()).toHaveLength(count);
+    world.receive(m.correction(48, 144, oldLast));
+    expect(controller.selfView().x).toBe(240);
+    world.receive(stageMove(144, 144));
+    frames(10, { dx: 1, dy: 0 });
+    const newLast = moves().at(-1)!.inputSeq;
+    expect(newLast).toBeGreaterThan(oldLast);
+    world.receive(m.correction(152, 144, newLast));
+    expect(controller.selfView()).toMatchObject({ x: 152, y: 144 });
   });
 });
