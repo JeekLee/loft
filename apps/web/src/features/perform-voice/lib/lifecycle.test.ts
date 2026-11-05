@@ -91,3 +91,17 @@ it("flag off creates no audio graph, microphone acquisition, transforms or publi
   const s = startPerformSender({ transport, anchor0: anchor, calibratedLatencyMs: 0, audio: g.audio, openMicrophone: g.open });
   expect(await s.ready).toBe(false); expect(g.open).not.toHaveBeenCalled(); expect(transport.publishTrack).not.toHaveBeenCalled();
 });
+it("awaits shared mic lease release on stop and reports restoration failure", async () => {
+  const g = graph(); let reject!: (error: Error) => void;
+  const release = new Promise<void>((_resolve, fail) => { reject = fail; });
+  const onError = vi.fn();
+  const transport = { hooks: { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() },
+    suspendMicrophone: () => ({ ready: Promise.resolve(), restore: () => release }),
+    publishTrack: vi.fn(async () => async () => {}) };
+  const s = startPerformSender({ transport, anchor0: anchor, calibratedLatencyMs: 0, audio: g.audio, openMicrophone: g.open, onError });
+  await vi.waitFor(() => expect(transport.publishTrack).toHaveBeenCalledOnce());
+  let finished = false; const cleanup = s.stop().then(() => { finished = true; });
+  await Promise.resolve(); await Promise.resolve(); expect(finished).toBe(false);
+  const error = new Error("lease restore denied"); reject(error); await cleanup;
+  expect(onError).toHaveBeenCalledExactlyOnceWith(error); expect(await s.ready).toBe(false);
+});
