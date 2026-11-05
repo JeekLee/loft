@@ -2,6 +2,7 @@ package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.application.port.HallSeedAdmin;
 import com.jeeklee.loft.playback.application.port.HallSeedLedger;
+import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import java.util.List;
 import java.util.OptionalInt;
@@ -47,7 +48,17 @@ public class HallPlaylistSeeder {
                         OptionalInt.empty(),
                         () -> ledger.record(SEED_KEY, id, "added"));
             } catch (AbstractException e) {
-                // Validation/YouTube failures are terminal for this seed. Storage/process failures abort and resume.
+                boolean permanent = e.errorCode() == PlaybackErrorCode.INVALID_YOUTUBE_URL
+                        || e.errorCode() == PlaybackErrorCode.VIDEO_NOT_PLAYABLE
+                        || e.errorCode() == PlaybackErrorCode.DURATION_OUT_OF_RANGE;
+                if (!permanent) {
+                    // Stop at the pending id to preserve configured order when the next startup resumes (R16).
+                    LOG.log(
+                            System.Logger.Level.WARNING,
+                            "Hall seed: pending video " + id + " ("
+                                    + e.errorCode().code() + "); retrying next startup");
+                    return;
+                }
                 ledger.record(SEED_KEY, id, "skipped");
                 LOG.log(
                         System.Logger.Level.WARNING,

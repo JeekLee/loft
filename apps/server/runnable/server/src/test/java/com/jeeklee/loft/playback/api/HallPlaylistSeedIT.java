@@ -23,6 +23,7 @@ import com.jeeklee.loft.support.LoftHttp;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -85,6 +86,38 @@ class HallPlaylistSeedIT {
         hall.state(admin).upcoming().forEach(item -> hall.remove(admin, item.id()));
         seed.seed(ids);
         assertThat(hall.state(admin).upcoming()).isEmpty();
+    }
+
+    @Test
+    void transientMetadataOutageResumesCommittedPrefixWithoutSkippedReceiptsOrDuplicates() {
+        new LoftHttp(port).devLogin("owner@example.com", "사장님");
+        var admin = admins.find().orElseThrow();
+        var seed = new HallPlaylistSeeder(hall, ledger, admins);
+        List<String> ids = List.of("first000001", "second00001", "third000001");
+        var outage = new AtomicBoolean(true);
+        when(youtube.lookup(any())).thenAnswer(call -> {
+            VideoId id = call.getArgument(0);
+            if (outage.get() && id.value().equals("second00001")) {
+                throw ExceptionCreator.create(PlaybackErrorCode.YOUTUBE_UNAVAILABLE);
+            }
+            return new VideoInfo(id.value(), OptionalLong.of(60_000));
+        });
+
+        seed.seed(ids);
+
+        assertThat(ledger.completed(HallPlaylistSeeder.SEED_KEY)).isFalse();
+        assertThat(ledger.attempted(HallPlaylistSeeder.SEED_KEY, ids.get(0))).isTrue();
+        assertThat(ledger.attempted(HallPlaylistSeeder.SEED_KEY, ids.get(1))).isFalse();
+        assertThat(ledger.attempted(HallPlaylistSeeder.SEED_KEY, ids.get(2))).isFalse();
+        assertThat(hall.state(admin).upcoming()).extracting(ItemView::sourceRef).containsExactly(ids.getFirst());
+        outage.set(false);
+        seed.seed(ids);
+        seed.seed(ids);
+
+        assertThat(ledger.completed(HallPlaylistSeeder.SEED_KEY)).isTrue();
+        assertThat(hall.state(admin).upcoming()).extracting(ItemView::sourceRef).containsExactlyElementsOf(ids);
+        // The engine keeps a published state across tests; clear through its normal path before DB cleanup.
+        hall.state(admin).upcoming().forEach(item -> hall.remove(admin, item.id()));
     }
 
     @Test
