@@ -252,8 +252,8 @@ class StudioRealtimeIT {
 
         AllocatedStudio fifth = approve(new MemberId(UUID.randomUUID().toString()), "작업실 5");
 
-        // No sleep (S5 M3): hints from the first four may come first, but FloorAdded always raises one more within
-        // the hint period, so following hints until the list shows floor 3 ends, and floor 3 comes only from it.
+        // FloorAdded and StudioChanged are relayed independently: seeing floor 3 alone can precede its slot.
+        // Follow hints until both the floor and its occupied first slot have arrived (R18), without a sleep.
         assertThat(fifth.location().floor().value()).isEqualTo(3);
         Optional<FloorSummary> listed = Optional.empty();
         for (int hints = 0; listed.isEmpty(); hints++) {
@@ -263,6 +263,8 @@ class StudioRealtimeIT {
             sol.listFloors();
             listed = sol.next(ServerMessage::hasFloorList).getFloorList().getFloorsList().stream()
                     .filter(f -> f.getFloorId().equals("3"))
+                    .filter(f -> f.getSlotsCount() > 0
+                            && f.getSlots(0).getState() == StudioSlotState.STUDIO_SLOT_STATE_OCCUPIED)
                     .findFirst();
         }
         FloorSummary floorThree = listed.orElseThrow();
