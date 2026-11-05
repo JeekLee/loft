@@ -65,7 +65,7 @@ export type SocketClient = {
    * the client already wants to be connected.
    */
   resume(): void;
-  /** Leaves immediately (4000 LEAVING) and cancels any pending reconnect or ping. */
+  /** Closes with 4000 LEAVING (silent server leave grace) and cancels pending reconnect or ping. */
   disconnect(): void;
   /** Decoded server messages (Pong included). Returns an unsubscribe function. */
   onMessage(handler: (message: ServerMessage) => void): () => void;

@@ -357,6 +357,7 @@ public final class WorldActor {
             }
             existing.connection = c.connection();
             existing.disconnectedAt = null;
+            existing.leaving = false;
             existing.disconnectedConnection = null;
             membershipChanged = true; // the audience copy carries connections (M5 P6)
             existing.budget = MoveBudget.empty(now);
@@ -398,12 +399,14 @@ public final class WorldActor {
         Member member = members.get(c.userId());
         if (member == null
                 || (!c.connection().equals(member.connection)
-                        && !(c.leaving() && c.connection().equals(member.disconnectedConnection)))) {
+                        && !((c.leaving() || c.revoked()) && c.connection().equals(member.disconnectedConnection)))) {
             return; // unknown, or a connection that was already replaced
         }
-        if (c.leaving()) {
+        if (c.revoked()) {
             remove(member, LeaveReason.DISCONNECTED);
-        } else {
+        } else if (c.leaving()) {
+            startGrace(member, now, true);
+        } else if (member.connection != null) {
             startGrace(member, now);
         }
     }
@@ -788,7 +791,9 @@ public final class WorldActor {
             }
             Instant since = member.disconnectedAt;
             if (since != null
-                    && !Duration.between(since, now).minus(settings.grace()).isNegative()) {
+                    && !Duration.between(since, now)
+                            .minus(member.leaving ? settings.leaveGrace() : settings.grace())
+                            .isNegative()) {
                 remove(member, LeaveReason.DISCONNECTED);
             }
         }
@@ -1138,11 +1143,16 @@ public final class WorldActor {
     }
 
     private void startGrace(Member member, Instant now) {
+        startGrace(member, now, false);
+    }
+
+    private void startGrace(Member member, Instant now, boolean leaving) {
         leaveHearing(member);
-        member.disconnectedConnection = member.connection;
+        if (member.connection != null) member.disconnectedConnection = member.connection;
         member.connection = null;
-        member.disconnectedAt = now;
-        changeAway(member, true);
+        if (member.disconnectedAt == null) member.disconnectedAt = now;
+        member.leaving = leaving;
+        changeAway(member, !leaving);
         stages.stageDisconnected(member, now);
         membershipChanged = true; // M5 P6: no live connection in the audience copy
         if (member.presence.moving()) {
@@ -1291,7 +1301,9 @@ public final class WorldActor {
         @Nullable
         Instant disconnectedAt;
 
-        /** Retained so a LEAVING callback racing the periodic check still removes only its own presence. */
+        boolean leaving;
+
+        /** Retained so a late close callback can refine only its own disconnect grace. */
         @Nullable
         ConnectionId disconnectedConnection;
 

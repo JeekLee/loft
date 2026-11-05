@@ -219,7 +219,28 @@ class WorldActorStudioTest extends WorldActorTestBase {
     }
 
     @Test
-    void intentionalExitImmediatelyFreesTheEighthStudioSlot() {
+    void intentionalExitResumesTheSameStudioSilently() {
+        load(publicStudio(2));
+        join(1, "a");
+        join(2, "b");
+        enter(1, "a", "public-2");
+        enter(2, "b", "public-2");
+        var before = entered("b").snapshot();
+        outbox.clear();
+        actor.tell(new WorldCommand.Disconnect(user(2), conn("b"), true));
+        advance(Duration.ofSeconds(9));
+        join(2, "b2");
+        var resumed = entered("b2").snapshot();
+        assertThat(resumed.studio()).isEqualTo(before.studio());
+        assertThat(presenceOf(resumed, 2)).isEqualTo(presenceOf(before, 2));
+        assertThat(actor.roomMembership().roomOf(user(2))).contains(PUBLIC_2);
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class)).isEmpty();
+        assertThat(eventsTo("a", FloorEvent.PresenceJoined.class)).isEmpty();
+        assertThat(eventsTo("a", FloorEvent.PresenceUpdated.class)).isEmpty();
+    }
+
+    @Test
+    void intentionalExitFreesTheEighthStudioSlotAfterLeaveGrace() {
         load(publicStudio(2));
         for (int i = 1; i <= 8; i++) {
             join(i, "c" + i);
@@ -231,6 +252,11 @@ class WorldActorStudioTest extends WorldActorTestBase {
         assertRejected("c9", StudioEntryError.STUDIO_FULL);
         outbox.clear();
         actor.tell(new WorldCommand.Disconnect(user(8), conn("c8"), true));
+        advance(Duration.ofSeconds(9));
+        assertThat(actor.roomMembership().roomOf(user(8))).contains(PUBLIC_2);
+        enter(9, "c9", "public-2");
+        assertRejected("c9", StudioEntryError.STUDIO_FULL);
+        advance(Duration.ofSeconds(2));
         assertThat(eventsTo("c1", FloorEvent.PresenceUpdated.class)).isEmpty();
         assertThat(eventsTo("c1", FloorEvent.PresenceLeft.class))
                 .containsExactly(new FloorEvent.PresenceLeft(user(8), LeaveReason.DISCONNECTED));

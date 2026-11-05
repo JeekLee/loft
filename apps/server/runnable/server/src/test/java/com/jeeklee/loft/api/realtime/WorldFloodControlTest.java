@@ -121,7 +121,7 @@ class WorldFloodControlTest {
                         List.of(),
                         List.of(),
                         0)),
-                new WorldProperties(50, Duration.ofSeconds(10), 200, 1000, mailboxCapacity),
+                new WorldProperties(50, Duration.ofSeconds(10), 200, 1000, mailboxCapacity, Duration.ofSeconds(10)),
                 (socket, message) -> sent.computeIfAbsent(socket.getId(), k -> new CopyOnWriteArrayList<>())
                         .add(message),
                 socket -> {},

@@ -12,7 +12,8 @@ import java.time.Duration;
  * @param entryFloor the floor a join lands on
  * @param capacity people in the building at once, presences in their grace period included
  * @param tickPeriod position batching period (50 ms = 20 Hz)
- * @param grace how long a disconnected presence stays
+ * @param grace how long an unexpected disconnect stays away
+ * @param leaveGrace how long an intentional exit can silently resume (10 s)
  * @param checkPeriod how often the periodic check runs (bounds how late a grace expiry is seen)
  * @param chatPerSecond speech bubbles per user per second (sliding window)
  * @param emotesPerSecond emotes per user per second (sliding window)
@@ -38,12 +39,49 @@ public record WorldSettings(
         double seatReachPx,
         int elevatorMarginPx,
         HearingRange hearing,
-        int audibleEveryTicks) {
+        int audibleEveryTicks,
+        Duration leaveGrace) {
 
     public WorldSettings {
         if (audibleEveryTicks < 1) {
             throw new IllegalArgumentException("audibleEveryTicks must be >= 1");
         }
+    }
+
+    /** Settings with the production intentional-exit grace. */
+    public WorldSettings(
+            String worldId,
+            FloorId entryFloor,
+            int capacity,
+            Duration tickPeriod,
+            Duration grace,
+            Duration checkPeriod,
+            MovementRules movement,
+            int chatPerSecond,
+            int emotesPerSecond,
+            int sitsPerSecond,
+            int elevatorRidesPerSecond,
+            double seatReachPx,
+            int elevatorMarginPx,
+            HearingRange hearing,
+            int audibleEveryTicks) {
+        this(
+                worldId,
+                entryFloor,
+                capacity,
+                tickPeriod,
+                grace,
+                checkPeriod,
+                movement,
+                chatPerSecond,
+                emotesPerSecond,
+                sitsPerSecond,
+                elevatorRidesPerSecond,
+                seatReachPx,
+                elevatorMarginPx,
+                hearing,
+                audibleEveryTicks,
+                Duration.ofSeconds(10));
     }
 
     /** Settings with the default hearing range and cadence. */

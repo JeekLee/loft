@@ -34,10 +34,16 @@ class WorldActorGraceTest extends WorldActorTestBase {
     }
 
     @Test
-    void intentionalExitFreesSeatAndBuildingCapacityWithoutAway() {
+    void intentionalExitKeepsSeatAndCapacityUntilLeaveGraceWithoutAway() {
         for (int i = 3; i <= settings.capacity(); i++) join(i, "c" + i);
         outbox.clear();
         actor.tell(new WorldCommand.Disconnect(user(2), conn("b"), true));
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class)).isEmpty();
+        advance(Duration.ofSeconds(9));
+        assertThat(presenceOf(freshSnapshot(1, "a"), 2).seatId()).isEqualTo("stool-2");
+        assertThat(eventsTo("a", FloorEvent.PresenceUpdated.class)).isEmpty();
+        actor.tell(new WorldCommand.Disconnect(user(2), conn("b"), true)); // duplicate close cannot extend the grace
+        advance(Duration.ofSeconds(2));
         assertThat(eventsTo("a", FloorEvent.PresenceLeft.class))
                 .containsExactly(new FloorEvent.PresenceLeft(user(2), LeaveReason.DISCONNECTED));
         assertThat(eventsTo("a", FloorEvent.PresenceUpdated.class)).isEmpty();
@@ -46,6 +52,23 @@ class WorldActorGraceTest extends WorldActorTestBase {
         walk(1, "a", 60, 100);
         actor.tell(new WorldCommand.Sit(user(1), conn("a"), "stool-2"));
         assertThat(presenceOf(freshSnapshot(1, "a"), 1).seatId()).isEqualTo("stool-2");
+        advance(Duration.ofMinutes(1));
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class)).hasSize(1);
+    }
+
+    @Test
+    void intentionalExitResumesTheSameSeatSilentlyWithinTenSeconds() {
+        actor.tell(new WorldCommand.Disconnect(user(2), conn("b"), true));
+        advance(Duration.ofSeconds(9));
+        join(2, "b2");
+        Presence resumed = presenceOf(snapshotOf("b2"), 2);
+        assertThat(resumed.position()).isEqualTo(STOOL_2);
+        assertThat(resumed.seatId()).isEqualTo("stool-2");
+        assertThat(resumed.away()).isFalse();
+        advance(Duration.ofSeconds(12));
+        assertThat(eventsTo("a", FloorEvent.PresenceUpdated.class)).isEmpty();
+        assertThat(eventsTo("a", FloorEvent.PresenceJoined.class)).isEmpty();
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class)).isEmpty();
     }
 
     @Test
@@ -58,12 +81,14 @@ class WorldActorGraceTest extends WorldActorTestBase {
     }
 
     @Test
-    void intentionalExitStillLeavesWhenThePeriodicCheckDetectedTheClosedSocketFirst() {
+    void intentionalExitUsesLeaveGraceWhenThePeriodicCheckDetectedTheClosedSocketFirst() {
         connections.close(conn("b"));
         advance(Duration.ofSeconds(2));
         assertThat(presenceOf(freshSnapshot(1, "a"), 2).away()).isTrue();
         outbox.clear();
         actor.tell(new WorldCommand.Disconnect(user(2), conn("b"), true));
+        assertThat(eventsTo("a", FloorEvent.PresenceLeft.class)).isEmpty();
+        advance(Duration.ofSeconds(11));
         assertThat(eventsTo("a", FloorEvent.PresenceLeft.class))
                 .containsExactly(new FloorEvent.PresenceLeft(user(2), LeaveReason.DISCONNECTED));
     }
@@ -82,6 +107,7 @@ class WorldActorGraceTest extends WorldActorTestBase {
     @Test
     void theDefaultGraceIsTenMinutes() {
         assertThat(settings.grace()).isEqualTo(Duration.ofMinutes(10));
+        assertThat(settings.leaveGrace()).isEqualTo(Duration.ofSeconds(10));
     }
 
     @Test

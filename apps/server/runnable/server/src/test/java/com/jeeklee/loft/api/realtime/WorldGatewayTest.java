@@ -60,7 +60,7 @@ class WorldGatewayTest {
                         List.of(),
                         List.of(),
                         0)),
-                new WorldProperties(capacity, Duration.ofSeconds(10), 200, 1000, 10_000),
+                new WorldProperties(capacity, Duration.ofSeconds(10), 200, 1000, 10_000, Duration.ofSeconds(10)),
                 (socket, message) -> sent.computeIfAbsent(socket.getId(), k -> new CopyOnWriteArrayList<>())
                         .add(message),
                 socket -> {},

@@ -46,8 +46,13 @@ public sealed interface WorldCommand {
     /** Visibility changes the current connected presence without disconnecting it. */
     record SetAway(ParticipantId userId, ConnectionId connection, boolean away) implements WorldCommand {}
 
-    /** Intentional exit removes immediately; unexpected socket loss keeps the away grace. */
-    record Disconnect(ParticipantId userId, ConnectionId connection, boolean leaving) implements WorldCommand {
+    /** Intentional exit keeps a short silent grace; revoked logins leave immediately. */
+    record Disconnect(ParticipantId userId, ConnectionId connection, boolean leaving, boolean revoked)
+            implements WorldCommand {
+        public Disconnect(ParticipantId userId, ConnectionId connection, boolean leaving) {
+            this(userId, connection, leaving, false);
+        }
+
         public Disconnect(ParticipantId userId, ConnectionId connection) {
             this(userId, connection, false);
         }

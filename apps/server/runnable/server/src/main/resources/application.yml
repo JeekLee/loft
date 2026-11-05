@@ -145,6 +145,8 @@ loft:
     # How long a dropped connection keeps its avatar before it leaves (a reconnect within it resumes silently).
     # Disconnected away presences retain seats/capacity for this long.
     grace: 10m
+    # Intentional page exit (including reload): silent resume before expiry, no away (M9 R36).
+    leave-grace: 10s
     # Messages queued for one socket before it counts as behind (WorldOutbound): its floor events are dropped and it
     # gets a fresh Snapshot once its queue has drained. 200 is about 10 s of 20 Hz position batches.
     resync-depth: 200
