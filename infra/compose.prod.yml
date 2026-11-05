@@ -35,6 +35,9 @@ services:
       LOFT_WS_ALLOWED_ORIGINS: ${LOFT_WS_ALLOWED_ORIGINS:?set LOFT_WS_ALLOWED_ORIGINS in infra/.env.prod}
       # Trust X-Forwarded-* from nginx (the only way in) for scheme/host/redirects.
       SERVER_FORWARD_HEADERS_STRATEGY: framework
+      # R45: retained compose must enable liveness on older rollback images too. Probes contain only availability
+      # state; the separate OCI storage group is checked by deploy smoke, never by container liveness.
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
       # Google login (ADR-0009). Required: compose stops here with this message instead of starting a server
       # that fails at boot (application.yml has no defaults). Values never appear in the repo or logs.
       LOFT_GOOGLE_CLIENT_ID: ${LOFT_GOOGLE_CLIENT_ID:?set LOFT_GOOGLE_CLIENT_ID in infra/.env.prod (Google OAuth client id)}

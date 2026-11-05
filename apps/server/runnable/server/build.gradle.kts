@@ -76,11 +76,15 @@ val contextMap = rootProject.layout.projectDirectory.file("../../docs/CONTEXT_MA
 // OpenApiDevIT compares the served API description with this committed file (the web generates its TS types
 // from it). An input too, so editing the file re-runs the check.
 val openApiSpec = layout.projectDirectory.file("openapi/loft-api.json")
+// R45 rollback compatibility boots the pre-fix YAML with the retained compose probe environment.
+val prodCompose = rootProject.layout.projectDirectory.file("../../infra/compose.prod.yml")
 tasks.withType<Test>().configureEach {
     inputs.file(contextMap).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("contextMap")
     systemProperty("loft.contextMap", contextMap.asFile.absolutePath)
     inputs.file(openApiSpec).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("openApiSpec")
     systemProperty("loft.openapiSpec", openApiSpec.asFile.absolutePath)
+    inputs.file(prodCompose).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("prodCompose")
+    systemProperty("loft.prodCompose", prodCompose.asFile.absolutePath)
 }
 
 // Rewrites openapi/loft-api.json from the running app (dev profile, Testcontainers PostgreSQL; needs Docker, no
