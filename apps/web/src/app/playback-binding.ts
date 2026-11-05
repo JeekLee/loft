@@ -15,7 +15,7 @@ import type { SocketClient } from "@/shared/api/realtime";
 import { audioUnlock, sharedAudio } from "@/shared/lib/audio";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
-type PlaybackLifecycle = Pick<PlaybackSession, "setChannel" | "receive" | "worldJoined" | "visibilityChanged">;
+type PlaybackLifecycle = Pick<PlaybackSession, "setChannel" | "receive" | "worldJoined" | "visibilityChanged" | "clockOffsetChanged">;
 
 /** The part of `document` the binding uses (tests pass a fake). */
 export type VisibilitySource = {
@@ -64,7 +64,7 @@ export function createPlaybackRequester(): PlaybackRequester {
 export function bindPlaybackSession(
   playback: PlaybackLifecycle,
   world: World,
-  client: Pick<SocketClient, "onMessage">,
+  client: Pick<SocketClient, "onMessage" | "onClockOffset">,
   visibility: VisibilitySource = document,
 ): () => void {
   playback.setChannel(channelOf(world.store.getState()));
@@ -79,12 +79,25 @@ export function bindPlaybackSession(
     playback.receive(toPlaybackState(message.body.value));
   });
 
+  // Ruling R38: a moved offset estimate re-checks the position. The connection store gets the value from its own
+  // listener, which may run after this one: look on the next task, when both have run.
+  let offsetTimer: ReturnType<typeof setTimeout> | null = null;
+  const offOffset = client.onClockOffset(() => {
+    if (offsetTimer !== null) return;
+    offsetTimer = setTimeout(() => {
+      offsetTimer = null;
+      playback.clockOffsetChanged();
+    }, 0);
+  });
+
   const onVisibility = () => playback.visibilityChanged(visibility.visibilityState === "visible");
   visibility.addEventListener("visibilitychange", onVisibility);
 
   return () => {
     offWorld();
     offMessage();
+    offOffset();
+    if (offsetTimer !== null) clearTimeout(offsetTimer);
     visibility.removeEventListener("visibilitychange", onVisibility);
     playback.setChannel(null);
   };

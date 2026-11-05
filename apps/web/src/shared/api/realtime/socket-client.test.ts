@@ -12,6 +12,8 @@ import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import { nextReconnectDelay } from "./backoff";
 import {
+  CLOCK_BURST_GAP_MS,
+  CLOCK_BURST_PINGS,
   createSocketClient,
   REPLACED_CLOSE_CODE,
   type SocketRejection,
@@ -139,16 +141,60 @@ describe("createSocketClient", () => {
     expect(statuses).toEqual(["connecting", "open"]);
   });
 
-  it("sends a Ping with now() on open and every ping interval", () => {
+  it("sends a Ping with now() on open, a burst of 4 more 250 ms apart (ruling R38), then one every ping interval", () => {
     const { client } = setup();
     client.connect();
     latest().open();
 
     expect(latest().sentPings()).toEqual([1_000n]);
+    for (let i = 1; i <= CLOCK_BURST_PINGS; i += 1) {
+      clock += CLOCK_BURST_GAP_MS;
+      vi.advanceTimersByTime(CLOCK_BURST_GAP_MS);
+    }
+    expect(latest().sentPings()).toEqual([1_000n, 1_250n, 1_500n, 1_750n, 2_000n]);
 
     clock = 6_000;
-    vi.advanceTimersByTime(5000);
-    expect(latest().sentPings()).toEqual([1_000n, 6_000n]);
+    vi.advanceTimersByTime(5000 - CLOCK_BURST_PINGS * CLOCK_BURST_GAP_MS);
+    expect(latest().sentPings()).toEqual([1_000n, 1_250n, 1_500n, 1_750n, 2_000n, 6_000n]);
+  });
+
+  it("the burst's small-RTT sample wins over a slow first Pong (ruling R38, KI-037)", () => {
+    const { client } = setup();
+    const offsets: number[] = [];
+    client.onClockOffset((o) => offsets.push(o));
+    client.connect();
+    latest().open();
+
+    // The page was busy loading: the first Pong is handled 380 ms after the Ping (server at 1_010 → offset off by 180).
+    clock = 1_380;
+    latest().receive(pong(1_000, 1_010));
+    // A burst Ping at 1_380 + … is answered within 4 ms; the server clock equals the client's here.
+    clock = 1_500;
+    vi.advanceTimersByTime(250);
+    const sent = Number(latest().sentPings().at(-1));
+    clock = sent + 4;
+    latest().receive(pong(sent, sent + 2));
+
+    expect(offsets).toEqual([-180, 0]);
+  });
+
+  it("burst Pings do not count toward the Pong watchdog, and closing the socket stops the burst", () => {
+    const { client, statuses } = setup();
+    client.connect();
+    const ws = latest();
+    ws.open();
+    clock += 5000;
+    vi.advanceTimersByTime(5000); // the burst and one interval Ping, nothing answered
+    expect(statuses.at(-1)).toBe("open");
+    expect(ws.sentPings()).toHaveLength(CLOCK_BURST_PINGS + 2);
+
+    client.disconnect();
+    client.connect();
+    const next = latest();
+    next.open();
+    next.serverClose(1006);
+    vi.advanceTimersByTime(CLOCK_BURST_PINGS * CLOCK_BURST_GAP_MS);
+    expect(next.sentPings()).toHaveLength(1);
   });
 
   it("estimates the clock offset from Pong replies and notifies listeners", () => {

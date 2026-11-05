@@ -8,6 +8,8 @@ import type { AudioTrackPlayer, FetchMedia, PlayerEvent, TrackPlayer, VideoPlaye
 import { createPlaybackPreferences, type KeyValueStorage } from "./preferences";
 import type { ChannelId, NowPlaying, PlaybackState } from "./types";
 
+/** Ruling R38: an offset estimate that moves by more than this re-checks the position at once. */
+export const OFFSET_REALIGN_MS = 50;
 /** Ruling R3: a song that ended here with no new state within this long makes the client ask (`RequestPlayback`). */
 export const ENDED_REQUEST_AFTER_MS = 3000;
 /** Plan P7: a media URL is refreshed this long before it expires. */
@@ -70,6 +72,11 @@ export type PlaybackSession = {
   worldJoined(): void;
   /** Tab visibility: visible again = ask for the state and measure drift at once (ruling R7). */
   visibilityChanged(visible: boolean): void;
+  /**
+   * The clock offset estimate changed (a new Pong). When it moved by more than 50 ms since the last one, the position
+   * is checked at once with the finer threshold (ruling R38, KI-037).
+   */
+  clockOffsetChanged(): void;
   /** The now-playing panel's container for the YouTube player (P8). */
   mountVideo(element: HTMLElement | null): void;
   /** The mp3 analyser for the visualiser (P8). */
@@ -103,6 +110,8 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   }));
   const { getState, setState } = store;
 
+  /** The offset estimate the last `clockOffsetChanged` saw (`null` before any). */
+  let lastOffset: number | null = null;
   /** Highest version seen per channel (kept while away: a late, older state never wins). */
   const versions = new Map<ChannelId, bigint>();
   let active: TrackPlayer | null = null;
@@ -343,6 +352,14 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       if (!visible) return;
       if (getState().channelId !== null) requestPlayback();
       corrector.checkNow();
+    },
+    clockOffsetChanged() {
+      const offset = clockOffset();
+      if (offset === null) return;
+      // Before the first estimate the position was computed with 0 (`expectedPositionMs`).
+      const moved = Math.abs(offset - (lastOffset ?? 0));
+      lastOffset = offset;
+      if (moved > OFFSET_REALIGN_MS) corrector.realign();
     },
     mountVideo: (element) => video.mount(element),
     analyser: () => audio.analyser(),

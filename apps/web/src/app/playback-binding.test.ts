@@ -22,6 +22,7 @@ function fakePlayback() {
     receive: vi.fn(),
     worldJoined: vi.fn(),
     visibilityChanged: vi.fn(),
+    clockOffsetChanged: vi.fn(),
   } satisfies Partial<PlaybackSession>;
 }
 
@@ -32,10 +33,15 @@ const playbackStateMessage = (wire: Parameters<typeof create<typeof PlaybackStat
 function setup() {
   const world = createWorld({ now: () => 0 });
   const handlers = new Set<(message: ServerMessage) => void>();
+  const offsetHandlers = new Set<(offsetMs: number) => void>();
   const client = {
     onMessage: (handler: (message: ServerMessage) => void) => {
       handlers.add(handler);
       return () => void handlers.delete(handler);
+    },
+    onClockOffset: (handler: (offsetMs: number) => void) => {
+      offsetHandlers.add(handler);
+      return () => void offsetHandlers.delete(handler);
     },
   };
   const playback = fakePlayback();
@@ -61,7 +67,8 @@ function setup() {
     visibility.visible = visible;
     visibility.listeners.forEach((l) => l());
   };
-  return { world, playback, deliver, join, unbind, handlers, setVisible, visibility };
+  const offset = (ms: number) => offsetHandlers.forEach((h) => h(ms));
+  return { world, playback, deliver, join, unbind, handlers, setVisible, visibility, offset };
 }
 
 describe("bindPlaybackSession", () => {
@@ -158,5 +165,23 @@ describe("createPlaybackRequester", () => {
     detach();
     requester.request();
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the session about a new clock offset on the next task (after the connection store has it), ruling R38", () => {
+    vi.useFakeTimers();
+    try {
+      const { playback, offset, unbind } = setup();
+      offset(-188);
+      offset(-3);
+      expect(playback.clockOffsetChanged).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(0);
+      expect(playback.clockOffsetChanged).toHaveBeenCalledTimes(1);
+      offset(0);
+      unbind();
+      vi.advanceTimersByTime(0);
+      expect(playback.clockOffsetChanged).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

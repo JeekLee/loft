@@ -386,6 +386,44 @@ describe("PlaybackSession: playing in sync", () => {
   });
 });
 
+describe("PlaybackSession: clock offset updates (ruling R38)", () => {
+  it("a noisy first offset then a good one: the player seeks once to the right position", async () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    // The first Pong came back slowly during page load: the estimate is 188 ms off.
+    t.setOffset(-188);
+    session.clockOffsetChanged();
+    session.receive(t.playingAt(5000));
+    expect(t.video.calls[0]).toBe("load dQw4w9WgXcQ 4812");
+    t.video.emit("playing");
+    t.video.play();
+    await t.advance(500);
+    // A burst Pong with a small RTT wins: the estimate moves by 188 ms (> 50) and the drift is checked at once,
+    // although 188 ms is under the periodic 200 ms threshold and the 3 s quiet after the load is not over.
+    t.setOffset(0);
+    session.clockOffsetChanged();
+    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 5500"]);
+    // Small moves of the estimate and the periodic checks leave it alone.
+    t.setOffset(10);
+    session.clockOffsetChanged();
+    await t.advance(10_000);
+    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 5500"]);
+    expect(recordClientEvent).toHaveBeenCalledWith("playback_drift_corrected", { errorMs: -188, channelId: STUDIO });
+  });
+
+  it("does nothing while nothing plays", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    t.setOffset(-500);
+    session.clockOffsetChanged();
+    t.setOffset(0);
+    session.clockOffsetChanged();
+    expect(t.video.calls).toEqual([]);
+  });
+});
+
 describe("PlaybackSession: places (plan P7 scope)", () => {
   it("leaving the room for a 2nd-floor hallway stops the music", () => {
     t = setup();
