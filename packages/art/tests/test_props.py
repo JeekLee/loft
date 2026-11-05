@@ -426,3 +426,14 @@ def test_mic_filter_is_at_standing_mouth_height(outputs):
     mouth_y = im.height - 15
     assert im.getpixel((10, mouth_y)) == palette.rgba("GREY_6")  # filter mesh centre
     assert im.getpixel((6, mouth_y)) == palette.rgba("GREY_2")  # filter rim
+
+
+def test_desk_body_height_without_laptop(outputs):
+    tile = next(t for t in tileset(outputs, "studio")["tiles"] if values(t)["name"] == "desk-set")
+    im = image_for(outputs, "studio", tile)
+    # The left 6 px contain the table edge and its leg, with no desktop gear.
+    # Measure outlined tabletop to floor independently of the complete bbox.
+    body = im.getchannel("A").crop((0, 0, 6, im.height)).getbbox()
+    assert body is not None
+    assert body[3] == im.height
+    assert 24 <= body[3] - body[1] <= 30
