@@ -1,3 +1,4 @@
+import { mockSoundCloud } from "./soundcloud";
 import { panelText } from "./shell";
 import {
   ClientMessageSchema,
@@ -159,6 +160,11 @@ async function serveStudio(page: Page, nowPlaying: ReturnType<typeof item>, time
         sendState();
       } else if (body.case === "requestPlayback") {
         sendState();
+      } else if (body.case === "ping") {
+        // Match this fixture's browser clock, including page.clock's fixed-time boundary tests.
+        send(create(ServerMessageSchema, { body: { case: "pong", value: {
+          clientSentAtMs: body.value.clientSentAtMs, serverNowMs: body.value.clientSentAtMs,
+        } } }));
       }
     });
   });
@@ -360,3 +366,78 @@ test("hall YouTube keeps playing across panel disclosure and stops when entering
   await expect(video).toHaveCount(0);
   await expect(page.getByText(ko.playback.hall.label.replace("{{title}}", "홀 영상"))).toHaveCount(0);
 });
+
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915 }]) {
+  test(`SoundCloud visible player, listener lock, collapse and add at ${viewport.width}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await mockSoundCloud(page);
+    await serveStudio(page, item("sc", "Artist - Track", ME, "루나", {
+      source: PlaybackSource.SOUNDCLOUD, sourceRef: "293", sourceUrl: "https://soundcloud.com/forss/flickermood",
+    }));
+    await page.goto("/");
+    await expect(page.locator('iframe[src*="w.soundcloud.com"]')).toHaveCount(1);
+    const open = page.getByRole("button", { name: panelText("open") });
+    if (await open.isVisible()) await open.click();
+    const credit = page.getByRole("link", { name: "SoundCloud에서 듣기 · Artist - Track" });
+    await expect(credit).toBeVisible();
+    await expect(credit).toHaveAttribute("href", "https://soundcloud.com/forss/flickermood");
+    await expect(credit).toHaveAttribute("rel", "noopener noreferrer");
+    const frame = page.locator('iframe[src*="w.soundcloud.com"]');
+    await expect(frame).toHaveCount(1);
+    const original = await frame.elementHandle();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __scWidgets: { playing: boolean }[] }).__scWidgets?.[0]?.playing)).toBe(true);
+    await page.evaluate(() => (window as unknown as { __scWidgets: { pause(): void }[] }).__scWidgets[0]!.pause());
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __scWidgets: { playing: boolean }[] }).__scWidgets[0]!.playing)).toBe(true);
+    await page.getByRole("button", { name: panelText("close") }).click();
+    expect(await original!.evaluate(el => el.isConnected)).toBe(true);
+    await open.click();
+    expect(await original!.evaluate(el => el.isConnected)).toBe(true);
+    if (process.env.LOFT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.LOFT_EVIDENCE_DIR}/studio-${viewport.width}.png` });
+    let posted: unknown;
+    await page.route("**/api/studios/public-1/queue", route => { posted = route.request().postDataJSON(); return route.fulfill({ status: 201, json: { id: "new-sc" } }); });
+    await page.getByRole("button", { name: ko.playback.queue.add }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("tab", { name: ko.playback.soundcloud.label }).click();
+    await dialog.getByRole("textbox", { name: ko.playback.soundcloud.label }).fill("https://soundcloud.com/forss/flickermood");
+    await expect(dialog.getByText("Hermetic SoundCloud")).toBeVisible();
+    if (process.env.LOFT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.LOFT_EVIDENCE_DIR}/add-${viewport.width}.png` });
+    await dialog.getByRole("button", { name: ko.playback.add.submit, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(posted).toEqual({ source: "SOUNDCLOUD", url: "https://soundcloud.com/forss/flickermood", durationMs: 213000 });
+  });
+}
+
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915 }]) {
+  test(`SoundCloud hall strip and widget at ${viewport.width}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await mockSoundCloud(page);
+    const hallState = create(PlaybackStateSchema, {
+      channelId: "hall", version: 1n, listenerDelayMs: 500,
+      nowPlaying: { item: item("hall-sc", "Artist - Hall track", ME, "루나", {
+        source: PlaybackSource.SOUNDCLOUD, sourceRef: "293", sourceUrl: "https://soundcloud.com/forss/flickermood",
+      }), startedAtServerMs: BigInt(Date.now() - 10000), delayMs: 500 },
+    });
+    await page.routeWebSocket(/\/ws$/, ws => {
+      const send = (message: ServerMessage) => ws.send(Buffer.from(toBinary(ServerMessageSchema, message)));
+      const push = () => send(create(ServerMessageSchema, { scope: { worldId: "loft", floorId: "1" }, body: { case: "playbackState", value: hallState } }));
+      ws.onMessage(data => {
+        if (typeof data === "string") return;
+        const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
+        if (body.case === "joinWorld") {
+          send(create(ServerMessageSchema, { scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: {
+            seq: 1n, selfUserId: ME, floor: { floorId: "1", number: 1, mapId: "floor-1" }, presences: [person(ME, "루나", 208)],
+          } } }));
+          push();
+        } else if (body.case === "requestPlayback") push();
+        else answerPing(ws, data);
+      });
+    });
+    await page.goto("/");
+    await expect(page.locator('iframe[src*="w.soundcloud.com"]')).toHaveCount(1);
+    const open = page.getByRole("button", { name: panelText("open") });
+    if (await open.isVisible()) await open.click();
+    await expect(page.getByRole("link", { name: "SoundCloud에서 듣기 · Artist - Hall track" })).toBeVisible();
+    await expect(page.getByText(ko.playback.hall.label.replace("{{title}}", "Artist - Hall track"), { exact: true }).first()).toBeVisible();
+    if (process.env.LOFT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.LOFT_EVIDENCE_DIR}/hall-${viewport.width}.png` });
+  });
+}

@@ -6,8 +6,9 @@ import { http } from "../http";
  */
 export type QueueItemDto = {
   id: string;
-  source: "YOUTUBE" | "UPLOAD";
+  source: "YOUTUBE" | "UPLOAD" | "SOUNDCLOUD";
   sourceRef: string;
+  sourceUrl?: string | null;
   title: string;
   durationMs: number;
   thumbnailUrl: string | null;
@@ -23,6 +24,7 @@ export type QueueItemDto = {
  * `VITE_FEATURE_PERFORM`, ruling R12).
  */
 export type AddToQueueRequest =
+  | { source: "SOUNDCLOUD"; url: string; durationMs: number }
   | { source: "YOUTUBE"; url: string; durationMs?: number }
   | { source: "UPLOAD"; uploadId: string; perform?: boolean };
 

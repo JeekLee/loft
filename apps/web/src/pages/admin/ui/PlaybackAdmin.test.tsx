@@ -12,6 +12,11 @@ import { t } from "@/shared/lib/i18n";
 import { AdminPage } from "./AdminPage";
 
 vi.mock("@/features/playback-player", () => ({
+  loadSoundCloudApi: () => Promise.resolve({ Widget: Object.assign(() => ({
+    bind(event: string, cb: () => void) { if (event === "ready") queueMicrotask(cb); }, unbind() {}, pause() {},
+    getDuration(cb: (ms: number) => void) { cb(120000); },
+    getCurrentSound(cb: (s: object) => void) { cb({ title: "Track" }); },
+  }), { Events: { READY: "ready", ERROR: "error" } }) }),
   loadYouTubeApi: () => Promise.resolve({ Player: class {
     constructor(_element: HTMLElement, options: { events: { onReady(): void } }) { queueMicrotask(() => options.events.onReady()); }
     getDuration() { return 213; }
@@ -103,6 +108,16 @@ describe("admin 공개 작업실 (playback on)", () => {
 });
 
 describe("admin 1층 플레이리스트 (playback on)", () => {
+  it("adds SoundCloud with the shared preview/measure flow", async () => {
+    const { playback } = setup();
+    openTab(t("admin.tabs.hall"));
+    fireEvent.click(await screen.findByRole("button", { name: t("admin.hall.addSoundCloud") }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "https://soundcloud.com/a/b" } });
+    await screen.findByText("Track");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: t("playback.add.submit") }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(playback.dto("hall").nowPlaying?.item).toMatchObject({ source: "SOUNDCLOUD", durationMs: 120000, sourceUrl: "https://soundcloud.com/a/b" });
+  });
   it("adds a YouTube link with the measured preview duration and leaves server errors in the dialog", async () => {
     const { playback } = setup();
     openTab(t("admin.tabs.hall"));

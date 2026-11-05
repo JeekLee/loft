@@ -40,15 +40,15 @@ describe("Content-Security-Policy (apps/web/nginx/security-headers.conf)", () =>
   it("plays uploads and shows covers from the OCI media host only", () => {
     const directives = csp();
     expect(directives.get("media-src")).toEqual(["'self'", "blob:", MEDIA_ORIGIN]);
-    expect(directives.get("img-src")).toEqual(["'self'", "data:", "blob:", "https://i.ytimg.com", MEDIA_ORIGIN]);
+    expect(directives.get("img-src")).toEqual(["'self'", "data:", "blob:", "https://i.ytimg.com", "https://i1.sndcdn.com", MEDIA_ORIGIN]);
   });
 
-  it("allows the YouTube IFrame API and its privacy-enhanced player, nothing more", () => {
+  it("allows the YouTube and SoundCloud API scripts and their official players only", () => {
     const directives = csp();
     // iframe_api and the www-widgetapi.js it loads are both on www.youtube.com (checked 2026-11-05).
-    expect(directives.get("script-src")).toEqual(["'self'", "https://www.youtube.com"]);
+    expect(directives.get("script-src")).toEqual(["'self'", "https://www.youtube.com", "https://w.soundcloud.com"]);
     // The player is built with host www.youtube-nocookie.com (features/playback-player, queue-add preview).
-    expect(directives.get("frame-src")).toEqual(["https://www.youtube-nocookie.com"]);
+    expect(directives.get("frame-src")).toEqual(["https://www.youtube-nocookie.com", "https://w.soundcloud.com"]);
   });
 
   it("keeps the rest locked down", () => {

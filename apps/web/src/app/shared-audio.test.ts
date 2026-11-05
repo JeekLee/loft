@@ -10,6 +10,7 @@ vi.mock("@/features/playback-player", () => {
   const player = () => ({ onEvent: () => () => {}, setVolume: () => {}, dispose: () => {}, stop: () => {} });
   return {
     createYouTubePlayer: player,
+    createSoundCloudPlayer: player,
     createAudioElementPlayer: (options: { audio: unknown }) => {
       seen.audio = options.audio;
       return player();

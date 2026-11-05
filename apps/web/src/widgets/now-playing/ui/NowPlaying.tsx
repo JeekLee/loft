@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ChangeEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ChangeEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from "react";
 
 import { useClockOffset } from "@/entities/connection";
 import { PerformStatus } from "@/entities/perform";
@@ -58,12 +58,12 @@ function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; 
   const { item } = nowPlaying;
   const position = useSongPosition(nowPlaying, now);
   const status =
-    player === "unplayable" ? t("playback.nowPlaying.unplayable") : player === "waiting" ? t("playback.nowPlaying.waiting") : null;
+    player === "snippet" ? t("playback.soundcloud.snippet") : player === "unplayable" ? t("playback.nowPlaying.unplayable") : player === "waiting" ? t("playback.nowPlaying.waiting") : null;
 
   return (
     <>
       <div className="relative">
-        {media ?? (item.source === "YOUTUBE" ? <VideoStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} now={now} />)}
+        {media ?? (item.source === "SOUNDCLOUD" ? <SoundCloudStage item={item} /> : item.source === "YOUTUBE" ? <VideoStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} now={now} />)}
         {status !== null ? (
           <p
             role="status"
@@ -100,6 +100,27 @@ function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; 
       {!hall ? <Controls nowPlaying={nowPlaying} /> : null}
     </>
   );
+}
+
+function SoundCloudStage({ item }: { item: PlaybackItem }) {
+  const { t } = useTranslation();
+  const playback = usePlayback();
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!element || !playback) return;
+    playback.mountSoundCloud(element);
+    return () => playback.mountSoundCloud(null);
+  }, [element, playback]);
+  return <div className="flex flex-col gap-2">
+    <div className="relative overflow-hidden rounded-lg bg-bg">
+      <div ref={setElement} role="region" aria-label={t("playback.soundcloud.player", { title: item.title })} />
+      <div aria-hidden="true" data-testid="soundcloud-shield" className="absolute inset-0 z-10" />
+    </div>
+    {item.sourceUrl ? <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer"
+      className="min-h-12 break-words text-sm text-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-primary">
+      {t("playback.soundcloud.credit", { title: item.title })}
+    </a> : null}
+  </div>;
 }
 
 /** The YouTube player's visible container: handed to the engine while mounted, released on unmount. */

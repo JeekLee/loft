@@ -80,7 +80,7 @@ export async function startDevMocks(): Promise<void> {
   });
   if (params.has("music")) {
     playback.seed("hall", [{ source: "UPLOAD", sourceRef: "hall-demo", title: "홀 데모", durationMs: 30_000 }]);
-    playback.seed("studio:public-1", [{ source: "YOUTUBE", sourceRef: "dQw4w9WgXcQ", title: "데모 영상", durationMs: 213_000 }]);
+    playback.seed("studio:public-1", [{ source: "SOUNDCLOUD", sourceRef: "293", sourceUrl: "https://soundcloud.com/forss/flickermood", title: "Forss - Flickermood", durationMs: 213_000 }]);
   }
   const worker = setupWorker(
     ...identity.handlers,

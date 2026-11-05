@@ -892,3 +892,34 @@ describe("background mp3 timing", () => {
     expect(t.audio.calls.at(-1)).toBe("seek 8500");
   });
 });
+
+describe("PlaybackSession SoundCloud", () => {
+  it("selects the widget, restores timeline on listener actions and re-seeks on visibility return", async () => {
+    const sc = new FakePlayer(() => t.now());
+    t = setup({ soundcloud: sc }); session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(12000, { source: "SOUNDCLOUD", sourceRef: "293" }));
+    expect(sc.calls).toContain("load 293 12000");
+    expect(t.fetchMedia).not.toHaveBeenCalled();
+    sc.emit("playing");
+    await t.advance(1000);
+    sc.emit("interrupted");
+    expect(sc.calls).toContain("seek 13000");
+    expect(sc.calls.at(-1)).toBe("play");
+    await t.advance(1000);
+    sc.emit("playing");
+    session.visibilityChanged(true);
+    expect(sc.calls).toContain("seek 14000");
+  });
+  it.each(["snippet", "unplayable"] as const)("waits out %s without fetching or skipping", (event) => {
+    const sc = new FakePlayer(() => t.now());
+    t = setup({ soundcloud: sc }); session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(10000, { source: "SOUNDCLOUD" }));
+    sc.emit(event);
+    expect(session.store.getState().player).toBe(event);
+    expect(t.fetchMedia).not.toHaveBeenCalled();
+    session.visibilityChanged(true);
+    expect(sc.calls.filter(c => c === "play")).toHaveLength(1);
+  });
+});
