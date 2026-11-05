@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { HALL_CHANNEL, usePlaybackState } from "@/entities/playback";
 import { DisplayName, isOnboarded, useViewer } from "@/entities/viewer";
 import { useWorldState } from "@/entities/world";
 import { BubbleInput } from "@/features/bubble-input";
@@ -15,6 +16,7 @@ import { Toaster } from "@/shared/ui/toast";
 import { Wordmark } from "@/shared/ui/wordmark";
 import { ConnectionIndicator } from "@/widgets/connection-indicator";
 import { HallMusicBar } from "@/widgets/hall-music-bar";
+import { NowPlaying } from "@/widgets/now-playing";
 import { PeoplePanel } from "@/widgets/people-panel";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
 import { WorldLayout } from "@/widgets/world-layout";
@@ -34,11 +36,14 @@ import { StudioPanel } from "./StudioPanel";
 export function HomePage() {
   const { t } = useTranslation();
   const { data: viewer } = useViewer();
+  const hallPlaying = usePlaybackState((s) => s.channelId === HALL_CHANNEL && s.presentedNowPlaying !== null);
+  const hallVideo = usePlaybackState((s) => s.channelId === HALL_CHANNEL && s.presentedNowPlaying?.item.source === "YOUTUBE");
   const inStudio = useWorldState((s) => s.studio !== null);
 
   return (
     <>
       <WorldLayout
+        panelRequired={features.playback && !inStudio && hallVideo}
         header={
           <>
             <Wordmark size="compact" as="h1" />
@@ -96,6 +101,7 @@ export function HomePage() {
           ) : (
             // Floor 1 outside the rooms: the hall strip on top (it hides itself elsewhere).
             <div className="flex h-full min-h-0 flex-col">
+              {hallPlaying ? <NowPlaying hall /> : null}
               <HallMusicBar />
               <div className="min-h-0 flex-1">
                 <PeoplePanel />

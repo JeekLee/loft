@@ -52,6 +52,11 @@ class UserRepositoryImpl implements UserRepository {
     }
 
     @Override
+    public Optional<User> findByEmail(String email) {
+        return jpa.findFirstByEmailIgnoreCaseOrderByCreatedAtAsc(email).map(UserEntityMapper::toDomain);
+    }
+
+    @Override
     public Optional<User> findByGoogleSubject(String googleSubject) {
         return jpa.findByGoogleSubject(googleSubject).map(UserEntityMapper::toDomain);
     }

@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 /**
- * The ground-floor hall's playlist (channel {@code hall}, ruling R11): the admin's own uploaded mp3s, looping.
+ * The ground-floor hall's playlist (channel {@code hall}, ruling R11): YouTube links and the admin's own uploaded mp3s, looping.
  * {@link AdminHallPlaylistController} implements it. Every call needs an admin: the session's {@code ROLE_ADMIN} and
  * the stored role (the security chain, KI-005); anyone else gets 403 {@code COM-403}, also while
  * {@code loft.features.playback} is off (then an admin gets 404). Rate limits as for studio queues.
@@ -51,12 +51,13 @@ public interface AdminHallPlaylistApi {
     @RateLimited(key = "playback-add", permits = 10, windowSeconds = 60)
     @Operation(
             operationId = "addToHallPlaylist",
-            summary = "Append one of the admin's uploads to the hall playlist",
+            summary = "Append a YouTube link or an admin upload to the hall playlist",
             security = @SecurityRequirement(name = "session"))
     @ApiResponse(responseCode = "201", description = "The new item")
     @ApiResponse(
             responseCode = "400",
-            description = "PLY-012: not an uploaded mp3; COM-400: malformed body",
+            description =
+                    "PLY-001/002/003: invalid, unplayable or invalid-length YouTube; PLY-012: unsupported source; COM-400: malformed body",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "401",

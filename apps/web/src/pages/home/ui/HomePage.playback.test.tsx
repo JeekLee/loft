@@ -72,7 +72,7 @@ function fakePlayback() {
 /** A session on floor 1 outside the rooms with a hall song playing. */
 function hallPlayback() {
   const store = createStore<PlaybackStoreState>()(() => ({
-    alignmentAvailable: false, presentedNowPlaying: null,
+    alignmentAvailable: false, presentedNowPlaying: { item: { ...youTube, itemId: "h1", source: "UPLOAD", title: "홀 곡" }, startedAtServerMs: 0, delayMs: 500 },
     channelId: "hall",
     state: {
       channelId: "hall",
@@ -86,7 +86,7 @@ function hallPlayback() {
     hallVolume: 0.3,
     hallMuted: false,
   }));
-  return { store, setHallMuted: vi.fn(), setHallVolume: vi.fn() } as unknown as PlaybackSession;
+  return { store, analyser: () => null, setHallMuted: vi.fn(), setHallVolume: vi.fn() } as unknown as PlaybackSession;
 }
 
 /** Below 900px (the drawer layout) or wide. */
@@ -144,9 +144,33 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     renderHome({ playback: hallPlayback() });
     const strip = screen.getByRole("region", { name: t("playback.hall.region") });
     expect(panel().contains(strip)).toBe(true);
+    expect(screen.getByRole("progressbar")).toBeTruthy();
     expect(strip.textContent).toContain(t("playback.hall.label", { title: "홀 곡" }));
     const tab = screen.getByRole("tab");
     expect(strip.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows a hall YouTube player at least 200px high and keeps its narrow drawer on screen", () => {
+    stubViewport(false);
+    const { session, mountVideo } = fakePlayback();
+    session.store.setState({ channelId: "hall" });
+    renderHome({ playback: session });
+    const video = screen.getByRole("region", { name: t("playback.nowPlaying.video", { title: youTube.title }) });
+    expect(video.className).toContain("min-h-video");
+    expect(mountVideo).toHaveBeenCalledWith(video);
+    expect(video.closest("aside")?.getAttribute("aria-hidden")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: t("world.panel.close") }));
+    expect(video.closest("aside")?.className).not.toContain("translate-x-full");
+    expect(screen.getByRole("progressbar")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t("playback.nowPlaying.skip") })).toBeNull();
+  });
+
+  it("hides the hall now-playing area on upper floors", () => {
+    const { session, mountVideo } = fakePlayback();
+    session.store.setState({ channelId: null, state: null, presentedNowPlaying: null });
+    renderHome({ playback: session });
+    expect(screen.queryByRole("region", { name: t("playback.nowPlaying.region") })).toBeNull();
+    expect(mountVideo).not.toHaveBeenCalled();
   });
 
   it("inside a studio: now playing on top and the 큐 / 사람 tabs", () => {

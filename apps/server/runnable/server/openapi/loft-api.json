@@ -112,7 +112,7 @@
                 }
               }
             },
-            "description" : "PLY-012: not an uploaded mp3; COM-400: malformed body"
+            "description" : "PLY-001/002/003: invalid, unplayable or invalid-length YouTube; PLY-012: unsupported source; COM-400: malformed body"
           },
           "401" : {
             "content" : {
@@ -179,7 +179,7 @@
           "session" : [ ],
           "xsrf" : [ ]
         } ],
-        "summary" : "Append one of the admin's uploads to the hall playlist",
+        "summary" : "Append a YouTube link or an admin upload to the hall playlist",
         "tags" : [ "admin-playback" ]
       }
     },
@@ -3406,17 +3406,25 @@
       "HallAddRequest" : {
         "type" : "object",
         "properties" : {
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "YOUTUBE without a server API key: measured preview length; ignored when the server knows it"
+          },
           "source" : {
             "type" : "string",
-            "description" : "UPLOAD (default); anything else is refused with PLY-012",
+            "description" : "UPLOAD (default) or YOUTUBE",
             "enum" : [ "YOUTUBE", "UPLOAD" ]
           },
           "uploadId" : {
             "type" : "string",
-            "description" : "One of the caller's own uploads"
+            "description" : "UPLOAD: one of the caller's own uploads"
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "YOUTUBE: the video link"
           }
-        },
-        "required" : [ "uploadId" ]
+        }
       },
       "MyStudio" : {
         "type" : "object",

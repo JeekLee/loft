@@ -22,6 +22,11 @@ public interface UserRepository {
                 .toList();
     }
 
+    /** Case-insensitive email lookup for the configured bootstrap administrator. */
+    default Optional<User> findByEmail(String email) {
+        return Optional.empty();
+    }
+
     Optional<User> findByGoogleSubject(String googleSubject);
 
     /** Tags in use with the nickname name key {@code nameKey} (see {@code NicknameName.key()}), by any user. */

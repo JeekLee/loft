@@ -41,3 +41,22 @@ assert 0 < seconds <= 1200
 print(seconds)' <<<"$response" 2>/dev/null)" || { echo 'deploy: YouTube Data API FAIL' >&2; return 1; }
   echo "deploy: YouTube Data API PASS (duration $duration s)"
 }
+
+# H1: no public endpoint. Read only counts and seed receipts through the existing deployment SSH/DB access.
+hall_seed_smoke() {
+  local compose_command="$1"
+  remote "$compose_command exec -T postgres sh -s" <<'REMOTE'
+set +x
+set -eu
+psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At <<'SQL'
+SELECT 'deploy: hall playlist count=' || count(*) FROM loft.playback_item WHERE channel_id = 'hall';
+SELECT CASE WHEN to_regclass('loft.hall_playlist_seeds') IS NULL THEN 'false' ELSE 'true' END AS has_seed_tables \gset
+\if :has_seed_tables
+SELECT 'deploy: hall seed=' || CASE WHEN EXISTS (SELECT 1 FROM loft.hall_playlist_seeds WHERE seed_key = 'hall-youtube-v1') THEN 'completed' ELSE 'pending (see Hall seed startup log)' END;
+SELECT 'deploy: hall seed skipped video=' || video_id FROM loft.hall_playlist_seed_receipts WHERE seed_key = 'hall-youtube-v1' AND outcome = 'skipped' ORDER BY attempted_at, video_id;
+\else
+SELECT 'deploy: hall seed unavailable (older rollback schema)';
+\endif
+SQL
+REMOTE
+}

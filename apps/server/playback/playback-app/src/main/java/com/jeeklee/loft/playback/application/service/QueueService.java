@@ -90,6 +90,18 @@ public class QueueService {
         studio(channel);
         // Permission before input (ruling R26): someone outside learns nothing about their link.
         PlaybackPermissions.checkAdd(audience.isInside(actor.id(), channel));
+        return add(channel, youTubeItem(actor, channel, url, clientDurationMs, youtube, ids, clock));
+    }
+
+    /** Shared validation and construction for studio and hall YouTube adds (metadata I/O before the channel lock). */
+    static QueueItem youTubeItem(
+            Actor actor,
+            ChannelId channel,
+            String url,
+            OptionalInt clientDurationMs,
+            YouTubeMetadata youtube,
+            ItemIdGenerator ids,
+            Clock clock) {
         VideoId video = YouTubeUrl.parse(url);
         VideoInfo info = youtube.lookup(video);
         OptionalLong known = info.durationMs();
@@ -101,7 +113,7 @@ public class QueueService {
         } else {
             throw ExceptionCreator.create(PlaybackErrorCode.DURATION_OUT_OF_RANGE);
         }
-        QueueItem item = new QueueItem(
+        return new QueueItem(
                 ids.next(),
                 channel,
                 0,
@@ -114,7 +126,6 @@ public class QueueService {
                 actor.name(),
                 false,
                 clock.instant());
-        return add(channel, item);
     }
 
     /**
