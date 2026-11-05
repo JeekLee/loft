@@ -8,6 +8,7 @@ import { createPerform, PerformProvider } from "@/entities/perform";
 import { type Voice, VoiceProvider, type VoiceState } from "@/entities/voice";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { t } from "@/shared/lib/i18n";
+import { clearToasts, toastStore } from "@/shared/ui/toast";
 
 import { TalkbackButton } from "./TalkbackButton";
 
@@ -16,6 +17,7 @@ const flag = vi.hoisted(() => ({ perform: true }));
 vi.mock("@/shared/config/features", () => ({ features: flag }));
 afterEach(() => {
   cleanup();
+  clearToasts();
   flag.perform = true;
 });
 function setup(on = false) {
@@ -42,7 +44,17 @@ function setup(on = false) {
   const disableMic = vi.fn(async () => {
     store.setState({ mic: "off" });
   });
-  const voice = { store, enableMic, disableMic } as unknown as Voice;
+  const acquireMicLease = vi.fn(async () => {
+    const baseline = store.getState().mic === "on";
+    if (!baseline) await enableMic();
+    return {
+      result: "on" as const,
+      release: async () => {
+        if (!baseline) await disableMic();
+      },
+    };
+  });
+  const voice = { store, enableMic, disableMic, acquireMicLease } as unknown as Voice;
   const view = render(
     <WorldProvider world={world}>
       <VoiceProvider voice={voice}>
@@ -53,7 +65,7 @@ function setup(on = false) {
       </VoiceProvider>
     </WorldProvider>,
   );
-  return { ...view, perform, world, stage, store, hold, enableMic, disableMic };
+  return { ...view, perform, world, stage, store, hold, enableMic, disableMic, acquireMicLease };
 }
 
 describe("talkback hold UI", () => {
@@ -111,4 +123,23 @@ describe("talkback hold UI", () => {
     act(() => s.perform.receive({ ...s.stage, version: 3n }));
     expect(screen.queryByRole("button")).toBeNull();
   });
+});
+
+it("rejected capture clears pressed/server hold and reuses M3 feedback", async () => {
+  const s = setup();
+  s.acquireMicLease.mockRejectedValueOnce(new Error("capture failed"));
+  fireEvent.keyDown(window, { code: "KeyT" });
+  await waitFor(() => expect(screen.getByRole("button").getAttribute("aria-pressed")).toBe("false"));
+  expect(s.hold.mock.calls).toEqual([[true], [false]]);
+  expect(toastStore.getState().toasts.at(-1)?.message).toBe(t("voice.mic.toast.error"));
+});
+
+it("failed restoration is surfaced through M3 feedback after releasing the hold", async () => {
+  const s = setup();
+  s.disableMic.mockRejectedValueOnce(new Error("restore failed"));
+  fireEvent.keyDown(window, { code: "KeyT" });
+  await waitFor(() => expect(s.enableMic).toHaveBeenCalledTimes(1));
+  fireEvent.keyUp(window, { code: "KeyT" });
+  await waitFor(() => expect(toastStore.getState().toasts.at(-1)?.message).toBe(t("voice.mic.toast.error")));
+  expect(s.hold.mock.calls).toEqual([[true], [false]]);
 });

@@ -5,6 +5,8 @@ import { useVoice } from "@/entities/voice";
 import { useWorldState } from "@/entities/world";
 import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
+import { recordClientEvent } from "@/shared/lib/telemetry";
+import { showToast } from "@/shared/ui/toast";
 
 import { createTalkbackHold } from "../model/hold";
 
@@ -46,15 +48,17 @@ function HoldButton({
   const hold = useMemo(
     () =>
       createTalkbackHold({
-        isOn: () => voice.store.getState().mic === "on",
-        enable: () => voice.enableMic(),
-        disable: () => voice.disableMic(),
+        acquire: () => voice.acquireMicLease("talkback"),
+        feedback: (result, phase) => {
+          recordClientEvent("perform_talkback_mic_failed", { result, phase });
+          showToast(t(`voice.mic.toast.${result}`), "error");
+        },
         send: (holding) => {
           perform.hold(holding);
           setPressed(holding);
         },
       }),
-    [perform, voice],
+    [perform, voice, t],
   );
   useEffect(() => {
     const down = (event: KeyboardEvent) => {

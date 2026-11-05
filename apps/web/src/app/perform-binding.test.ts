@@ -42,6 +42,7 @@ function setup() {
     volume: 0.8,
     hallVolume: 0.3,
     hallMuted: false,
+    alignmentAvailable: true,
   }));
   let receive!: (message: ServerMessage) => void;
   const send = vi.fn();
@@ -62,10 +63,11 @@ function setup() {
     getLatency: () => 120,
     open: async () => true,
   });
+  const setPerformDelay = vi.fn();
   const off = bindPerformSession(
     perform,
     world,
-    { store } as PlaybackSession,
+    { store, setPerformDelay } as unknown as PlaybackSession,
     {
       send,
       onMessage: (handler) => {
@@ -91,28 +93,30 @@ function setup() {
         },
       }),
     );
-  return { world, store, audio, perform, off, stage, send, anchor };
+  return { world, store, audio, perform, off, stage, send, anchor, setPerformDelay };
 }
 
 describe("perform binding against F5/F6/F7/F8 ports", () => {
   it("starts the sender with the SAME anchor and calibration, stops on empty state and restores through sender.stop", () => {
     const s = setup();
     s.stage();
-    expect(s.audio.sender.start).toHaveBeenCalledWith({
+    expect(s.setPerformDelay).toHaveBeenLastCalledWith(0);
+    expect(s.audio.sender!.start).toHaveBeenCalledWith({
       itemId: "song",
       anchor: s.anchor,
       latencyMs: 120,
     });
     s.stage("me", "song", 2n);
-    expect(s.audio.sender.start).toHaveBeenCalledTimes(1);
+    expect(s.audio.sender!.start).toHaveBeenCalledTimes(1);
     s.stage("me", "", 3n);
-    expect(s.audio.sender.stop).toHaveBeenCalledTimes(1);
+    expect(s.setPerformDelay).toHaveBeenLastCalledWith(null);
+    expect(s.audio.sender!.stop).toHaveBeenCalledTimes(1);
     s.off();
   });
   it("starts the audience ring and applies 0.4 ducking / NetEq zero, restores on disconnect", () => {
     const s = setup();
     s.stage("other");
-    expect(s.audio.receiver.start).toHaveBeenCalledWith({
+    expect(s.audio.receiver!.start).toHaveBeenCalledWith({
       itemId: "song",
       performerId: "other",
       anchor: s.anchor,
@@ -121,7 +125,7 @@ describe("perform binding against F5/F6/F7/F8 ports", () => {
     expect(s.audio.setDucking).toHaveBeenCalledWith(0.4);
     expect(s.audio.setGainOverride).toHaveBeenCalledWith("other", 0);
     s.world.store.setState({ status: "offline" });
-    expect(s.audio.receiver.stop).toHaveBeenCalledTimes(1);
+    expect(s.audio.receiver!.stop).toHaveBeenCalledTimes(1);
     expect(s.audio.setDucking).toHaveBeenLastCalledWith(null);
     expect(s.audio.setGainOverride).toHaveBeenLastCalledWith("other", null);
     expect(s.perform.store.getState().active).toBeNull();
@@ -130,12 +134,12 @@ describe("perform binding against F5/F6/F7/F8 ports", () => {
   it("waits for item identity to match and stops when playback advances", () => {
     const s = setup();
     s.stage("me", "future");
-    expect(s.audio.sender.start).not.toHaveBeenCalled();
+    expect(s.audio.sender!.start).not.toHaveBeenCalled();
     s.stage("me", "song", 2n);
     s.store.setState({
       state: { ...s.store.getState().state!, nowPlaying: null },
     });
-    expect(s.audio.sender.stop).toHaveBeenCalledTimes(1);
+    expect(s.audio.sender!.stop).toHaveBeenCalledTimes(1);
     s.off();
   });
   it("announces each own next perform item once, asks permission, and serializes talkback commands", () => {
@@ -169,7 +173,7 @@ describe("perform binding against F5/F6/F7/F8 ports", () => {
     const s = setup();
     vi.mocked(s.audio.anchor).mockReturnValue(null);
     s.stage("other");
-    expect(s.audio.receiver.start).not.toHaveBeenCalled();
+    expect(s.audio.receiver!.start).not.toHaveBeenCalled();
     expect(s.audio.setGainOverride).not.toHaveBeenCalled();
     s.off();
   });
@@ -199,18 +203,18 @@ it("stops the ring on a precise-player fallback and restarts against the shared 
   s.stage("other");
   vi.mocked(s.audio.anchor).mockReturnValue(null);
   s.store.setState({ player: "loading" });
-  expect(s.audio.receiver.stop).toHaveBeenCalledTimes(1);
+  expect(s.audio.receiver!.stop).toHaveBeenCalledTimes(1);
   expect(s.audio.setGainOverride).toHaveBeenLastCalledWith("other", null);
   vi.mocked(s.audio.anchor).mockReturnValue(s.anchor);
   s.store.setState({ player: "playing" });
-  expect(s.audio.receiver.start).toHaveBeenCalledTimes(2);
+  expect(s.audio.receiver!.start).toHaveBeenCalledTimes(2);
   s.off();
 });
 
 it("forwards current listener margin reports as 122, ignores reports from a stopped ring", () => {
   const s = setup();
   s.stage("other");
-  const options = vi.mocked(s.audio.receiver.start).mock.calls[0]![0];
+  const options = vi.mocked(s.audio.receiver!.start).mock.calls[0]![0];
   const report = { itemId: "song", chunks: 250, lateChunks: 1, minMarginMs: -5, p01MarginMs: 90 };
   expect(options).toHaveProperty("report");
   (options as typeof options & { report(value: typeof report): void }).report(report);

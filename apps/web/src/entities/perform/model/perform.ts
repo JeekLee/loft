@@ -1,17 +1,15 @@
 import type { PerformState } from "@loft/protocol";
 import { createStore } from "zustand/vanilla";
 
+import type { SongAnchor } from "@/shared/lib/audio";
+
 /** F8 adapter: open resolves true only after a measured or estimated device value was saved. */
 export type PerformCalibration = {
   getLatency(): number | null;
   open(): Promise<boolean>;
 };
 /** The F5 anchor instance must be shared by accompaniment and F7; never make another timeline here. */
-export interface PerformSongAnchor {
-  ctxTimeAt(songPosMs: number): number;
-  songPosAt(ctxTime: number): number;
-  onMove(cb: (deltaMs: number) => void): () => void;
-}
+export type PerformSongAnchor = SongAnchor;
 export type PerformView = {
   studioId: string | null;
   stage: PerformState | null;
