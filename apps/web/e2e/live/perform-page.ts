@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { writeFile } from "node:fs/promises";
 import { expect, test, type Page, type Browser } from "@playwright/test";
 import { ClientMessageSchema, fromBinary, type ClientMessage, type ServerMessage } from "@loft/protocol";
 
@@ -91,11 +92,23 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
       }), timeline: diagnostics.filter((e) => (e.ctxTime != null && e.ctxTime >= expectedCtx - 1.2 && e.ctxTime <= expectedCtx + 0.3) ||
         ["voice-state", "lease-acquire", "lease-result", "lease-release", "anchor", "anchor-move"].includes(e.type)) };
     });
+    const inputTimes = new Set(diagnostics.filter((event) => event.type === "decode-input").map((event) => event.timestamp));
+    const placedTimes = new Set(diagnostics.filter((event) => event.type === "ring-margin").map((event) => event.timestamp));
+    const roundedTimes = diagnostics.filter((event) => event.type === "decoded" && event.timestamp != null && !inputTimes.has(event.timestamp) &&
+      (inputTimes.has(event.timestamp - 1) || inputTimes.has(event.timestamp + 1))).map((event) => event.timestamp);
+    const traceSummary = { nativeRoundedOutputs: roundedTimes.length, roundedOutputsPlaced: roundedTimes.filter((timestamp) => placedTimes.has(timestamp)).length,
+      encodedFrames: diagnostics.filter((event) => event.type === "encoded").length,
+      decodedChunks: diagnostics.filter((event) => event.type === "decoded").length,
+      ringPlacements: diagnostics.filter((event) => event.type === "ring-placement").length };
     const complete = beats.filter((beat) => beat.kind === "ok");
     const stats = complete.length ? dsp.summariseErrors(complete.map((beat) => beat.errorMs)) : { n: 0, p50: null, p95: null, max: null };
-    return { requestedN: beats.length, dropoutPct: 100 * (beats.length - complete.length) / beats.length, diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...stats };
+    return { traceSummary, requestedN: beats.length, dropoutPct: 100 * (beats.length - complete.length) / beats.length, diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...stats };
   }, { firstBeat, lastBeat });
-  if (result.diagnostics.length) await test.info().attach("perform-trace.json", { body: JSON.stringify(result.diagnostics), contentType: "application/json" });
+  if (result.diagnostics.length) {
+    const tracePath = test.info().outputPath(`perform-trace-${test.info().attachments.length}.json`);
+    await writeFile(tracePath, JSON.stringify(result.diagnostics));
+    await test.info().attach("perform-trace.json", { path: tracePath, contentType: "application/json" });
+  }
   console.log("M6 alignment", JSON.stringify({ ...result, diagnostics: undefined }));
   if (validate) assertMeasurement(result);
   return result;
