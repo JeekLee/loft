@@ -1,4 +1,5 @@
 import { panelText } from "../shell";
+import { mockSoundCloud } from "../soundcloud";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
@@ -20,40 +21,6 @@ function accompaniment() {
   chunks.push(Buffer.from(encoder.flush()));
   return Buffer.concat(chunks);
 }
-const FAKE_YT = `
-window.YT = {
-  Player: class {
-    constructor(el, options) {
-      window.__ytPlayers = (window.__ytPlayers || 0) + 1;
-      this.options = options;
-      this.playing = false;
-      this.loadedAt = 0;
-      this.position = 0;
-      const frame = document.createElement("div");
-      frame.dataset.fakeYt = options.videoId || "";
-      this.frame = frame;
-      window.__ytOutputs = window.__ytOutputs || [];
-      window.__ytOutputs.push(this);
-      frame.style.width = "100%";
-      frame.style.height = "100%";
-      el.replaceWith(frame);
-      setTimeout(() => options.events.onReady && options.events.onReady(), 50);
-    }
-    getDuration() { return 213; }
-    getPlayerState() { return this.playing ? 1 : 2; }
-    getCurrentTime() { return this.position + (this.playing ? (Date.now() - this.loadedAt) / 1000 : 0); }
-    cueVideoById(value) { this.frame.dataset.fakeYt = value.videoId; this.position = value.startSeconds; this.playing = false; }
-    playVideo() { this.loadedAt = Date.now(); this.playing = true; this.options.events.onStateChange?.({data:1}); }
-    seekTo(value) { this.position = value; this.loadedAt = Date.now(); }
-    setVolume() {}
-    stopVideo() { this.playing = false; }
-    destroy() { this.frame.remove(); this.playing = false; }
-  },
-};
-window.onSoundCloudIframeAPIReady && window.onSoundCloudIframeAPIReady();
-`;
-
-
 const evidence = process.env.A2_EVIDENCE_PATH;
 test.skip(!evidence, "Manual A2 screenshot matrix");
 test.use({ launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] } });
@@ -66,13 +33,17 @@ for (const [width, height] of [[1920,1080], [1366,768], [1024,768], [390,844]] a
     await page.route("**/api/playback/items/*/media", route => route.fulfill({ json: { audioUrl: "/test.mp3", coverUrl: null, lyricsKind: "LRC", lyrics: "[00:00]함께 부르는 노래\n[00:05]오늘도 Loft에서\n[00:10]다음 줄", expiresAt: new Date(Date.now()+3600000).toISOString() } }));
     const mp3 = accompaniment();
     await page.route("**/test.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: mp3 }));
-    await page.route("https://www.soundcloud.com/iframe_api", route => route.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
+    await mockSoundCloud(page);
     await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
     await expect(page.locator("canvas")).toBeVisible();
     await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapStats(): { frames: number } } }).__LOFT_E2E__?.mapStats().frames ?? 0)).toBeGreaterThan(5);
-    if (scene === "hall") await page.evaluate(() => (globalThis as unknown as { __performFixture: { playHall(): void } }).__performFixture.playHall());
+    if (scene === "hall") {
+      await page.evaluate(() => (globalThis as unknown as { __performFixture: { playHall(): void } }).__performFixture.playHall());
+      await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __scWidgets?: { playing: boolean }[] }).__scWidgets?.[0]?.playing)).toBe(true);
+    }
     if (scene === "perform") await page.evaluate(() => (globalThis as unknown as { __performFixture: { stage(): void } }).__performFixture.stage());
     if (width < 900 && await page.getByRole("button", { name: panelText("open") }).count()) await page.getByRole("button", { name: panelText("open") }).click();
+    if (scene === "hall") await expect(page.locator('iframe[src*="tracks%2F103"]')).toBeVisible();
     if (scene === "studio") {
       const talkback = page.getByRole("button", { name: ko.perform.talkback.button });
       await talkback.scrollIntoViewIfNeeded();
@@ -106,6 +77,7 @@ for (const [width, height] of [[390,844],[900,768],[1024,768],[1366,768],[1920,1
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await mockSoundCloud(page);
   await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
   await expect(page.locator("canvas")).toBeVisible();
   if (width < 900) await page.getByRole("button", { name: panelText("open") }).click();

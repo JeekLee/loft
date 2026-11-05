@@ -129,7 +129,7 @@ final class SoundCloudHttp {
         LOG.log(
                 System.Logger.Level.WARNING,
                 "SoundCloud " + what + " unavailable: " + cause.getClass().getSimpleName());
-        return ExceptionCreator.create(PlaybackErrorCode.SOUNDCLOUD_UNAVAILABLE, cause);
+        return ExceptionCreator.create(PlaybackErrorCode.SOUNDCLOUD_UNAVAILABLE, new SanitizedUpstreamFailure(cause));
     }
 
     static RuntimeException unavailable(String what, String reason) {

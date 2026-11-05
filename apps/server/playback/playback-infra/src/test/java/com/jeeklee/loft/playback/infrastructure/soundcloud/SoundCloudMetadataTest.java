@@ -23,12 +23,15 @@ class SoundCloudMetadataTest {
     }
 
     @Test
-    void invalidJsonKeepsOriginalCauseWithoutExposingIt() throws Exception {
+    void invalidJsonKeepsSanitizedCauseTypeWithoutExposingIt() throws Exception {
         try (var server = new FakeSoundCloudServer()) {
             server.answer(200, "{broken secret response");
             assertThatThrownBy(() -> client(server).lookup(TRACK))
                     .isInstanceOf(AbstractException.class)
-                    .hasCauseInstanceOf(java.io.IOException.class)
+                    .hasCauseInstanceOf(SanitizedUpstreamFailure.class)
+                    .satisfies(e -> assertThat(e.getCause())
+                            .hasMessage("com.fasterxml.jackson.core.JsonParseException")
+                            .hasNoCause())
                     .hasMessageNotContaining("secret");
         }
     }
