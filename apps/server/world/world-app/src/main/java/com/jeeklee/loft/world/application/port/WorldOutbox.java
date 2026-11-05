@@ -10,6 +10,14 @@ import com.jeeklee.loft.world.domain.model.ConnectionId;
  */
 public interface WorldOutbox {
 
+    void performState(PerformState state);
+
+    /** A room baseline and its stage must be queued together before other baseline observers run. */
+    default void roomBaseline(ConnectionId to, WorldReply reply, PerformState state) {
+        reply(to, reply);
+        performState(state);
+    }
+
     /** A direct reply to one connection (wire seq 0). */
     void reply(ConnectionId to, WorldReply reply);
 

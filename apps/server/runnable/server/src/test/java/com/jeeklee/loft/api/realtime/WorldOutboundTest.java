@@ -127,6 +127,52 @@ class WorldOutboundTest {
     }
 
     @Test
+    void roomBaselineQueuesStageBeforeThePlaybackObserverCanEnqueue() {
+        var messages = new WorldMessages("loft");
+        List<ServerMessage> wire = new java.util.ArrayList<>();
+        WorldOutbound[] holder = new WorldOutbound[1];
+        holder[0] = new WorldOutbound(
+                messages,
+                (socket, message) -> wire.add(message),
+                Runnable::run,
+                RESYNC_DEPTH,
+                CLOSE_DEPTH,
+                new WorldOutbound.Listener() {
+                    @Override
+                    public void resync(ParticipantId user, ConnectionId connection) {}
+
+                    @Override
+                    public void overflow(WebSocketSession socket) {}
+
+                    @Override
+                    public void baseline(ParticipantId user, ConnectionId connection) {
+                        holder[0].direct(
+                                connection,
+                                ServerMessage.newBuilder()
+                                        .setPlaybackState(
+                                                com.jeeklee.loft.protocol.v1.PlaybackState.getDefaultInstance())
+                                        .build());
+                    }
+                },
+                true,
+                true);
+        ConnectionId to = holder[0].open(socket("stage"), FAST_USER);
+        var info = new FloorInfo(FLOOR, 1, "studio");
+        var snapshot = new FloorSnapshot(1, FAST_USER, info, List.of(), List.of(), null);
+        var stage = new com.jeeklee.loft.world.application.port.PerformState(
+                "room", 1001, "item", FAST_USER.value(), true, Set.of(), true, List.of(to));
+        holder[0].roomBaseline(to, new WorldReply.Snapshot(snapshot), stage);
+        assertThat(wire)
+                .extracting(ServerMessage::getBodyCase)
+                .containsExactly(
+                        ServerMessage.BodyCase.SNAPSHOT,
+                        ServerMessage.BodyCase.PERFORM_STATE,
+                        ServerMessage.BodyCase.PLAYBACK_STATE);
+        assertThat(wire.get(1).getScope().getStudioId()).isEqualTo("room");
+        assertThat(wire.get(1).getSeq()).isZero();
+    }
+
+    @Test
     void repliesAndBroadcastsReachTheirSocketsInOrder() {
         ConnectionId a = outbound.open(socket("a"), SLOW_USER);
         ConnectionId b = outbound.open(socket("b"), FAST_USER);

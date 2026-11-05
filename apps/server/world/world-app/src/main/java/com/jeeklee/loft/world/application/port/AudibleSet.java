@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
  * @param listener whose set this is
  * @param connection the listener's current connection (Ruling R19: nobody in the disconnect grace is sent a set)
  * @param audible who the listener hears, never the listener
+ * @param allowed who may subscribe to the listener's own tracks; outside a stage this equals audible
  * @param sameRoom the members of {@code audible} in the listener's room (heard at full gain); empty in the open
  * @param version monotonic, >= 1
  * @param floor the listener's floor when the set was computed (for a studio room, as in {@link FloorBroadcast}, the
@@ -25,13 +26,27 @@ public record AudibleSet(
         ParticipantId listener,
         ConnectionId connection,
         Set<ParticipantId> audible,
+        Set<ParticipantId> allowed,
         Set<ParticipantId> sameRoom,
         long version,
         FloorId floor,
         @Nullable RoomId room) {
 
+    /** Symmetric hearing outside a performance. */
+    public AudibleSet(
+            ParticipantId listener,
+            ConnectionId connection,
+            Set<ParticipantId> audible,
+            Set<ParticipantId> sameRoom,
+            long version,
+            FloorId floor,
+            @Nullable RoomId room) {
+        this(listener, connection, audible, audible, sameRoom, version, floor, room);
+    }
+
     public AudibleSet {
         audible = Set.copyOf(audible);
+        allowed = Set.copyOf(allowed);
         sameRoom = Set.copyOf(sameRoom);
         if (version < 1) {
             throw new IllegalArgumentException("Audible set version starts at 1");

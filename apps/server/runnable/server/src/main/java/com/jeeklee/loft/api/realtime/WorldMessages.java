@@ -97,11 +97,26 @@ public final class WorldMessages {
                 .setVoiceAudibleSet(VoiceAudibleSet.newBuilder()
                         .setVersion(set.version())
                         .addAllAudibleParticipantIds(ids(set.audible()))
-                        .addAllAllowedListenerIds(ids(set.audible()))
+                        .addAllAllowedListenerIds(ids(set.allowed()))
                         .addAllSameRoomParticipantIds(ids(set.sameRoom()))
                         .setFullGainRadiusPx(px(hearing.fullGainPx()))
                         .setEnterRadiusPx(px(hearing.enterPx()))
                         .setLeaveRadiusPx(px(hearing.leavePx())))
+                .build();
+    }
+
+    public ServerMessage performState(com.jeeklee.loft.world.application.port.PerformState state) {
+        return ServerMessage.newBuilder()
+                .setSeq(0)
+                .setScope(studioScope(state.studioId()))
+                .setPerformState(com.jeeklee.loft.protocol.v1.PerformState.newBuilder()
+                        .setStudioId(state.studioId())
+                        .setVersion(state.version())
+                        .setItemId(state.itemId())
+                        .setPerformerUserId(state.performerUserId())
+                        .setTalkbackEnabled(state.talkbackEnabled())
+                        .addAllTalkbackUserIds(ids(state.talkbackUserIds()))
+                        .setPerformerConnected(state.performerConnected()))
                 .build();
     }
 
@@ -446,20 +461,19 @@ public final class WorldMessages {
                         ? Decoded.rejected(WorldErrorCode.UNKNOWN_SEAT)
                         : Decoded.of(new WorldCommand.Sit(user, connection, seat));
             }
+            case TALKBACK_HOLD ->
+                Decoded.of(new WorldCommand.TalkbackHold(
+                        user, connection, message.getTalkbackHold().getHolding()));
+            case SET_TALKBACK_ENABLED ->
+                Decoded.of(new WorldCommand.SetTalkbackEnabled(
+                        user, connection, message.getSetTalkbackEnabled().getEnabled()));
             case STAND -> Decoded.of(new WorldCommand.Stand(user, connection));
             case REQUEST_SNAPSHOT -> Decoded.of(new WorldCommand.RequestSnapshot(user, connection));
             case LIST_FLOORS -> Decoded.of(new WorldCommand.ListFloors(connection));
             case LEAVE_STUDIO -> Decoded.of(new WorldCommand.LeaveStudio(user, connection));
             // EnterStudio may need a password check off the actor first (StudioEntry). RequestPlayback is not a world
             // command (M5: answered by the playback adapter).
-            case PING,
-                    JOIN_WORLD,
-                    ENTER_STUDIO,
-                    REQUEST_PLAYBACK,
-                    TALKBACK_HOLD,
-                    SET_TALKBACK_ENABLED,
-                    PERFORM_MARGIN_REPORT,
-                    BODY_NOT_SET ->
+            case PING, JOIN_WORLD, ENTER_STUDIO, REQUEST_PLAYBACK, PERFORM_MARGIN_REPORT, BODY_NOT_SET ->
                 throw new IllegalArgumentException("Not a decodable world command: " + message.getBodyCase());
         };
     }

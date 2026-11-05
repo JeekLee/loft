@@ -208,6 +208,8 @@ public class WorldGateway implements DisposableBean {
             join(socket, user, connection);
             return;
         }
+        if ((kind == ClientMessage.BodyCase.TALKBACK_HOLD || kind == ClientMessage.BodyCase.SET_TALKBACK_ENABLED)
+                && !connection.equals(current.get(user))) return;
         if (!connection.equals(current.get(user))) {
             // Not joined (never, refused for capacity, or replaced by another tab): the actor would only refuse it.
             outbound.reply(connection, new WorldReply.Rejected(WorldErrorCode.NOT_JOINED));

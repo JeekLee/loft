@@ -41,8 +41,20 @@ public final class RecordingOutbox implements WorldOutbox {
     }
 
     @Override
+    public void performState(com.jeeklee.loft.world.application.port.PerformState state) {
+        log.add(state);
+    }
+
+    @Override
     public void audibleSet(AudibleSet update) {
         log.add(update);
+    }
+
+    public List<com.jeeklee.loft.world.application.port.PerformState> performStates() {
+        return log.stream()
+                .filter(com.jeeklee.loft.world.application.port.PerformState.class::isInstance)
+                .map(com.jeeklee.loft.world.application.port.PerformState.class::cast)
+                .toList();
     }
 
     /** Every audible set sent, in order. */

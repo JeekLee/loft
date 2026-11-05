@@ -54,7 +54,7 @@ import org.springframework.web.socket.WebSocketSession;
 @Slf4j
 @Component
 @EnableConfigurationProperties({WorldProperties.class, FeatureProperties.class})
-public class WorldRuntime implements SmartLifecycle {
+public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.application.port.PerformStage {
 
     /** The actor's queue: unbounded for the actor's own tick and check, bounded for client commands by {@link #offer}. */
     private final LinkedBlockingQueue<Runnable> queue = new LinkedBlockingQueue<>();
@@ -90,7 +90,8 @@ public class WorldRuntime implements SmartLifecycle {
                 clock,
                 new MicrometerWorldMetrics(meters),
                 features.studios(),
-                features.voice());
+                features.voice(),
+                features.perform());
     }
 
     /** The same wiring without metrics (tests). */
@@ -150,6 +151,19 @@ public class WorldRuntime implements SmartLifecycle {
             WorldMetrics metrics,
             boolean studios,
             boolean voice) {
+        this(maps, properties, sender, closeSlow, clock, metrics, studios, voice, false);
+    }
+
+    WorldRuntime(
+            WorldMaps maps,
+            WorldProperties properties,
+            WorldOutbound.Sender sender,
+            Consumer<WebSocketSession> closeSlow,
+            Clock clock,
+            WorldMetrics metrics,
+            boolean studios,
+            boolean voice,
+            boolean perform) {
         this.mailboxCapacity = properties.mailboxCapacity();
         WorldSettings defaults = WorldSettings.defaults();
         WorldSettings settings = new WorldSettings(
@@ -198,8 +212,18 @@ public class WorldRuntime implements SmartLifecycle {
                 voice);
         // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
         // migration seeds floor 2, so it always exists).
-        this.actor =
-                new WorldActor(settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics, occupancy);
+        this.actor = new WorldActor(
+                settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics, occupancy, perform);
+    }
+
+    @Override
+    public void begin(String studioId, String itemId, ParticipantId performer) {
+        tell(new WorldCommand.BeginStage(studioId, itemId, performer));
+    }
+
+    @Override
+    public void end(String studioId, String itemId) {
+        tell(new WorldCommand.EndStage(studioId, itemId));
     }
 
     /**

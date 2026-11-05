@@ -6,6 +6,7 @@ import com.jeeklee.loft.world.application.port.AudienceDirectory;
 import com.jeeklee.loft.world.application.port.AudienceSpace;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.OccupancyFeed;
+import com.jeeklee.loft.world.application.port.PerformState;
 import com.jeeklee.loft.world.application.port.RoomId;
 import com.jeeklee.loft.world.application.port.RoomMembership;
 import com.jeeklee.loft.world.application.port.Whereabouts;
@@ -35,6 +36,7 @@ import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.PositionUpdate;
 import com.jeeklee.loft.world.domain.model.Presence;
 import com.jeeklee.loft.world.domain.model.Seat;
+import com.jeeklee.loft.world.domain.model.Stage;
 import com.jeeklee.loft.world.domain.model.StudioEntry;
 import com.jeeklee.loft.world.domain.model.StudioExitReason;
 import com.jeeklee.loft.world.domain.model.StudioInfo;
@@ -46,6 +48,7 @@ import com.jeeklee.loft.world.domain.service.HearingRule;
 import com.jeeklee.loft.world.domain.service.MoveBudget;
 import com.jeeklee.loft.world.domain.service.MoveVerdict;
 import com.jeeklee.loft.world.domain.service.MovementValidator;
+import com.jeeklee.loft.world.domain.service.StageHearing;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -95,6 +98,7 @@ public final class WorldActor {
     /** The FloorsChanged hint goes out at most this often (M4 plan S4). */
     static final Duration FLOORS_HINT_PERIOD = Duration.ofSeconds(1);
 
+    private final WorldStages stages;
     private final WorldSettings settings;
     private final WorldOutbox outbox;
     private final WorldConnections connections;
@@ -171,6 +175,21 @@ public final class WorldActor {
             Executor mailbox,
             WorldMetrics metrics,
             Executor occupancyEvents) {
+        this(settings, maps, outbox, connections, scheduler, clock, mailbox, metrics, occupancyEvents, false);
+    }
+
+    public WorldActor(
+            WorldSettings settings,
+            WorldMaps maps,
+            WorldOutbox outbox,
+            WorldConnections connections,
+            WorldScheduler scheduler,
+            Clock clock,
+            Executor mailbox,
+            WorldMetrics metrics,
+            Executor occupancyEvents,
+            boolean perform) {
+        this.stages = new WorldStages(perform, clock, rooms, members, this::reply, this::broadcast, pending::add);
         this.roomRegistry = new RoomRegistry(occupancyEvents, maps.hall().id());
         this.metrics = metrics;
         this.settings = settings;
@@ -247,13 +266,22 @@ public final class WorldActor {
                 membershipChanged = false;
                 publishMembership();
             }
-            for (Object out : pending) {
+            for (int index = 0; index < pending.size(); index++) {
+                Object out = pending.get(index);
                 if (out instanceof FloorBroadcast broadcast) {
                     outbox.broadcast(broadcast);
+                } else if (out instanceof PerformState state) {
+                    outbox.performState(state);
                 } else if (out instanceof AudibleSet audible) {
                     outbox.audibleSet(audible);
                 } else if (out instanceof Addressed(ConnectionId to, WorldReply reply)) {
-                    outbox.reply(to, reply);
+                    if ((reply instanceof WorldReply.Snapshot || reply instanceof WorldReply.StudioEntered)
+                            && index + 1 < pending.size()
+                            && pending.get(index + 1) instanceof PerformState state
+                            && state.recipients().equals(List.of(to))) {
+                        outbox.roomBaseline(to, reply, state);
+                        index++;
+                    } else outbox.reply(to, reply);
                 }
             }
         } catch (RuntimeException e) {
@@ -299,6 +327,10 @@ public final class WorldActor {
             case WorldCommand.FloorAdded c -> ensureFloor(c.floor());
             case WorldCommand.EnterStudio c -> enterStudio(c, now);
             case WorldCommand.LeaveStudio c -> leaveStudio(c, now);
+            case WorldCommand.BeginStage c -> stages.beginStage(c, now);
+            case WorldCommand.EndStage c -> stages.endStage(c.studioId(), c.itemId(), now);
+            case WorldCommand.TalkbackHold c -> stages.talkback(c, now);
+            case WorldCommand.SetTalkbackEnabled c -> stages.setTalkback(c);
             case WorldCommand.Tick c -> tick(now);
             case WorldCommand.PeriodicCheck c -> periodicCheck(now);
         }
@@ -317,6 +349,7 @@ public final class WorldActor {
             // the first (the adapter closes the old socket). Either way the same presence carries on.
             if (!c.connection().equals(existing.connection)) {
                 leaveHearing(existing); // a new voice client: no pair state carries over (R19)
+                stages.releaseHolder(existing, now);
             }
             existing.connection = c.connection();
             existing.disconnectedAt = null;
@@ -334,6 +367,7 @@ public final class WorldActor {
                     studio == null
                             ? new WorldReply.Snapshot(snapshot(at, c.userId()))
                             : new WorldReply.StudioEntered(studio.info(), snapshot(at, c.userId())));
+            if (stages.isPerformer(existing)) stages.stageChanged(at);
             return;
         }
         if (members.size() >= settings.capacity()) {
@@ -380,7 +414,8 @@ public final class WorldActor {
         MoveBudget budget = member.budget.refilledAt(now, settings.movement());
         member.budget = budget;
         boolean fromSeat = current.seated() || atSeatPoint(floor, current.position());
-        MoveVerdict verdict = validator.check(floor.map, current.position(), c.position(), budget, fromSeat);
+        MoveVerdict verdict = validator.check(
+                floor.map, current.position(), c.position(), budget, fromSeat, stages.isPerformer(member));
         if (verdict != MoveVerdict.ACCEPTED) {
             reply(
                     c.connection(),
@@ -474,6 +509,7 @@ public final class WorldActor {
             return;
         }
         FloorState floor = floorOf(member);
+        if (stages.isPerformer(member)) return;
         Seat seat = floor.map.seat(c.seatId()).orElse(null);
         if (seat == null) {
             reply(c.connection(), new WorldReply.Rejected(WorldErrorCode.UNKNOWN_SEAT));
@@ -562,6 +598,7 @@ public final class WorldActor {
             broadcast(floor, new FloorEvent.PositionsBatch(positions));
         }
         if (++ticks % settings.audibleEveryTicks() == 0) {
+            stages.expireTalkback(now);
             recomputeAudibleSets();
         }
         hintFloorsChanged(now);
@@ -594,11 +631,15 @@ public final class WorldActor {
             for (int i = 0; i < connected.size(); i++) {
                 Member member = connected.get(i);
                 Hearer listener = hearers.get(i);
-                Set<ParticipantId> next = HearingRule.audibleOf(listener.id(), floor.pairs);
-                if (!member.freshAudibleSet && next.equals(member.audible)) {
+                Set<ParticipantId> peers = HearingRule.audibleOf(listener.id(), floor.pairs);
+                Stage stage = stages.stageOf(floor);
+                Set<ParticipantId> next = StageHearing.audible(listener.id(), peers, stage);
+                Set<ParticipantId> allowed = StageHearing.allowed(listener.id(), peers, stage);
+                if (!member.freshAudibleSet && next.equals(member.audible) && allowed.equals(member.allowed)) {
                     continue;
                 }
                 member.audible = next;
+                member.allowed = allowed;
                 member.freshAudibleSet = false;
                 Set<ParticipantId> sameRoom = new HashSet<>();
                 if (listener.room() != null) {
@@ -612,6 +653,7 @@ public final class WorldActor {
                         member.presence.userId(),
                         connections.get(i),
                         next,
+                        allowed,
                         sameRoom,
                         ++audibleVersion,
                         floor.map.id(),
@@ -636,11 +678,12 @@ public final class WorldActor {
         FloorState floor = member.floor;
         floor.pairs = floor.pairs.stream().filter(p -> !p.contains(id)).collect(Collectors.toUnmodifiableSet());
         for (Member other : floor.members.values()) {
-            if (other != member && other.audible.contains(id)) {
+            if (other != member && (other.audible.contains(id) || other.allowed.contains(id))) {
                 other.freshAudibleSet = true;
             }
         }
         member.audible = Set.of();
+        member.allowed = Set.of();
         floor.hearingChanged = true;
     }
 
@@ -900,6 +943,7 @@ public final class WorldActor {
         ParticipantId userId = member.presence.userId();
         FloorState room = floorOf(member);
         FloorState floor = Objects.requireNonNull(floors.get(studio.info().floor()), "studio floor");
+        stages.stageDeparted(member);
         broadcast(room, new FloorEvent.PresenceLeft(userId, LeaveReason.FLOOR_CHANGED));
         leaveHearing(member);
         room.members.remove(userId);
@@ -1078,6 +1122,7 @@ public final class WorldActor {
         leaveHearing(member);
         member.connection = null;
         member.disconnectedAt = now;
+        stages.stageDisconnected(member, now);
         membershipChanged = true; // M5 P6: no live connection in the audience copy
         if (member.presence.moving()) {
             member.presence = member.presence.stopped();
@@ -1088,6 +1133,7 @@ public final class WorldActor {
     private void remove(Member member, LeaveReason reason) {
         ParticipantId userId = member.presence.userId();
         FloorState floor = floorOf(member);
+        stages.stageDeparted(member);
         leaveHearing(member);
         floor.members.remove(userId);
         floor.dirty.remove(member);
@@ -1179,6 +1225,15 @@ public final class WorldActor {
 
     private void reply(ConnectionId connection, WorldReply reply) {
         pending.add(new Addressed(connection, reply));
+        FloorSnapshot baseline = switch (reply) {
+            case WorldReply.StudioEntered e -> e.snapshot();
+            case WorldReply.Snapshot e -> e.snapshot();
+            default -> null;
+        };
+        if (baseline != null && baseline.studio() != null) {
+            FloorState room = rooms.get(baseline.studio().studioId());
+            if (room != null) stages.baseline(room, connection);
+        }
     }
 
     private record Addressed(ConnectionId to, WorldReply reply) {}
@@ -1187,7 +1242,7 @@ public final class WorldActor {
      * Per-floor state: its seq, members in arrival order, and who moved since the last tick. A studio room ({@code room}
      * set, M4) is the same machinery with its own scope and seq.
      */
-    private static final class FloorState {
+    static final class FloorState {
         final FloorMap map;
         final @Nullable RoomId room;
         long seq;
@@ -1205,7 +1260,7 @@ public final class WorldActor {
     }
 
     /** One person in the world: the presence others see plus what only the actor needs. */
-    private final class Member {
+    final class Member {
         Presence presence;
         FloorState floor;
         /** Null while in the disconnect grace. */
@@ -1227,6 +1282,8 @@ public final class WorldActor {
 
         /** The last audible set sent for this member (change detection only; the hysteresis is the floor's pairs). */
         Set<ParticipantId> audible = Set.of();
+
+        Set<ParticipantId> allowed = Set.of();
         /** Send the next audible set even if unchanged (joined, reconnected, elevator, snapshot request). */
         boolean freshAudibleSet;
 
