@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { useTranslation } from "@/shared/lib/i18n";
 import { CloseIcon } from "@/shared/ui/icons";
+import { pushOverlay } from "@/shared/ui/overlay";
 import { tokens } from "@/shared/ui/tokens";
 import "./window.css";
 
@@ -25,8 +26,6 @@ export type GameWindowProps = {
   onClose: () => void;
   returnFocusRef?: RefObject<HTMLElement | null>;
 };
-const selector =
-  "a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]";
 const {
   color,
   spacing,
@@ -97,63 +96,20 @@ export function GameWindow({
   returnRef.current = returnFocusRef;
   const selected = tabs?.find((tab) => tab.id === activeTab) ?? tabs?.[0];
   const tabId = (tab: string) => `${id}-tab-${tab}`;
-  const focusable = () =>
-    [...(panel.current?.querySelectorAll<HTMLElement>(selector) ?? [])].filter(
-      (element) =>
-        element.tabIndex >= 0 &&
-        !element.closest("[hidden],[inert]") &&
-        element.getAttribute("aria-disabled") !== "true",
-    );
   useEffect(() => {
     const previous =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
     document.body.append(container);
-    const isolated = new Set<Element>();
-    const isolate = () => {
-      for (const child of document.body.children)
-        if (child !== container && !child.hasAttribute("inert")) {
-          child.setAttribute("inert", "");
-          isolated.add(child);
-        }
-    };
-    isolate();
-    heading.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (container.hasAttribute("inert") || event.defaultPrevented) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeRef.current();
-      }
-      if (event.key === "Tab") {
-        const items = focusable();
-        const first = items[0];
-        const last = items.at(-1);
-        if (!first || !last) {
-          event.preventDefault();
-          heading.current?.focus();
-          return;
-        }
-        if (!items.includes(document.activeElement as HTMLElement)) {
-          event.preventDefault();
-          (event.shiftKey ? last : first).focus();
-        } else if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      isolated.forEach((element) => element.removeAttribute("inert"));
-      container.remove();
-      (returnRef.current?.current ?? previous)?.focus();
-    };
+    return pushOverlay({
+      container,
+      panel: panel.current!,
+      baseLayer: layer.window,
+      onClose: () => closeRef.current(),
+      initialFocus: () => heading.current,
+      returnFocus: returnRef.current?.current ?? previous,
+    });
   }, [container]);
   return createPortal(
     <div className="game-window-host" style={variables}>
