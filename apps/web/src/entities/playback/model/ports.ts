@@ -51,6 +51,8 @@ export type FetchMedia = (itemId: string, options?: { fresh?: boolean }) => Prom
 export type PreciseAudioTrackPlayer = AudioTrackPlayer & {
   prepare(np: NowPlaying, media: PlaybackMedia, delayMs?: number): void;
   anchor(): SongAnchor | null;
+  /** Prepare the next shared mapping without replacing the outgoing source (perform tail overlap). */
+  prepareAnchor?(np: NowPlaying, delayMs: number): SongAnchor;
   alignmentAvailable(): boolean;
   onAlignmentChange(cb: (available: boolean) => void): () => void;
   refreshAnchor(): void;

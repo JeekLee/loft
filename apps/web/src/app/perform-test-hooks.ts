@@ -7,7 +7,7 @@ import { sharedAudio } from "@/shared/lib/audio";
  */
 type Chunk = { frame: number; renderFrame: number; sequence: number; pcm: Float32Array };
 export type PerformTestHook = {
-  enableSinger(): void;
+  enableSinger(endingToneMs?: number): void;
   input(): { openMicrophone(): Promise<MediaStream>; createInput(): AudioNode } | undefined;
   anchorTime(songMs: number): number | null;
   startRecording(): Promise<void>;
@@ -18,12 +18,12 @@ type TestWindow = { __loftPerformTest?: PerformTestHook };
 export function installPerformTestHooks(playback: PlaybackSession) {
   if (IS_PRODUCTION_BUILD) return () => {};
   const w = window as unknown as TestWindow;
-  let singer = false;
+  let singer = false, endingToneMs: number | undefined;
   const inputs = new Set<() => void>();
   let capture: AudioWorkletNode | undefined, silent: GainNode | undefined;
   let chunks: Chunk[] = [], gaps = 0, nextFrame: number | undefined, nextSequence = 0;
   const hook: PerformTestHook = {
-    enableSinger: () => { singer = true; },
+    enableSinger: (ending) => { singer = true; endingToneMs = ending; },
     input: () => {
       if (!singer) return undefined;
       let timer: ReturnType<typeof setInterval> | undefined, input: GainNode | undefined;
@@ -46,23 +46,31 @@ export function installPerformTestHooks(playback: PlaybackSession) {
       createInput: () => {
         const ctx = sharedAudio.context();
         input = ctx.createGain();
-        let item: string | null = null, scheduled = -1;
+        let item: string | null = null, scheduled = -1, endingScheduled = false;
+        const tone = (at: number, frequency: number) => {
+          const buffer = ctx.createBuffer(1, 1440, 48000), pcm = buffer.getChannelData(0);
+          for (let i = 0; i < pcm.length; i++) pcm[i] = 0.3 * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / 1439)) * Math.sin(2 * Math.PI * frequency * i / 48000);
+          const source = ctx.createBufferSource(); source.buffer = buffer; source.connect(input!);
+          sources.add(source); source.onended = () => { sources.delete(source); source.disconnect(); };
+          source.start(at);
+        };
         const schedule = () => {
           const anchor = playback.songAnchor(), state = playback.store.getState().state?.nowPlaying;
           if (!anchor || !state) return;
-          if (item !== state.item.itemId) { item = state.item.itemId; scheduled = -1; }
+          if (item !== state.item.itemId) { item = state.item.itemId; scheduled = -1; endingScheduled = false; }
           // Only future beats, using the performer's actual mutable F5 accompaniment anchor.
           for (let beat = Math.max(scheduled + 1, 0); beat < state.item.durationMs / 500 - 1; beat++) {
             const at = anchor.ctxTimeAt(500 + beat * 500);
             if (at > ctx.currentTime + 0.25) break;
             scheduled = beat;
             if (at < ctx.currentTime + 0.025) continue;
-            const buffer = ctx.createBuffer(1, 1440, 48000), pcm = buffer.getChannelData(0);
-            const frequency = 2000 + beat % 8 * 300;
-            for (let i = 0; i < pcm.length; i++) pcm[i] = 0.3 * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / 1439)) * Math.sin(2 * Math.PI * frequency * i / 48000);
-            const source = ctx.createBufferSource(); source.buffer = buffer; source.connect(input!);
-            sources.add(source); source.onended = () => { sources.delete(source); source.disconnect(); };
-            source.start(at);
+            tone(at, 2000 + beat % 8 * 300);
+          }
+          if (endingToneMs !== undefined && !endingScheduled) {
+            const at = anchor.ctxTimeAt(endingToneMs);
+            if (at <= ctx.currentTime + 0.25 && at >= ctx.currentTime + 0.025) {
+              endingScheduled = true; tone(at, 3200);
+            }
           }
         };
         if (timer !== undefined) clearInterval(timer);

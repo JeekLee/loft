@@ -25,7 +25,7 @@ function fakeVoice(canPlaybackAudio: boolean) {
     canPlaybackAudio,
     participants: {},
     muted: {},
-    subscribed: [],
+    subscribed: [], audible: [],
   }));
   return { store, startAudio: vi.fn(async () => store.setState({ canPlaybackAudio: true })) };
 }

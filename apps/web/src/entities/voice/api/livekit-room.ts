@@ -163,6 +163,7 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
       if (perform && receiver) pipelines.releaseReceiver(receiver);
       events.trackUnsubscribed(participant.identity, publication.trackSid);
     })
+    .on(RoomEvent.TrackSubscriptionPermissionChanged, () => events.publicationsChanged())
     .on(RoomEvent.ActiveSpeakersChanged, (speakers) =>
       events.activeSpeakers(speakers.map((p) => ({ identity: p.identity, level: p.audioLevel }))),
     )
@@ -208,6 +209,7 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
             sid: publication.trackSid,
             kind: kindOf(publication),
             subscribed: publication.isDesired,
+            permitted: publication.permissionStatus !== "not_allowed",
           });
         }
       }

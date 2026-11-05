@@ -235,3 +235,20 @@ it("moves song position backward beyond already-decoded PCM and rebuilds it with
   expect(moved).toHaveBeenCalledWith(expect.closeTo(4000));
   h.player.dispose();
 });
+
+it("prepares an incoming shared anchor without moving/stopping outgoing scheduled sources, then adopts that exact mapping", async () => {
+  const h = harness(); h.player.load("mp3", 0); h.player.play(); await vi.advanceTimersByTimeAsync(0);
+  const old = h.player.anchor()!, sources = [...h.sources];
+  const np = { item: { itemId: "next", durationMs: 5000 }, startedAtServerMs: 108000, delayMs: 1500 } as NowPlaying;
+  const incoming = h.player.prepareAnchor(np, 1500);
+  expect(incoming).not.toBe(old); expect(incoming.ctxTimeAt(0)).toBeCloseTo(19.5);
+  expect(h.player.anchor()).toBe(old);
+  expect(sources.every((source) => source.stop.mock.calls.length === 0)).toBe(true);
+  h.move(40); expect(incoming.ctxTimeAt(0)).toBeCloseTo(19.54);
+  const count = h.sources.length; h.ctx.currentTime = 19.4;
+  h.player.prepare(np, { audioUrl: "mp3", encoderDelaySamples: 576, encoderPaddingSamples: 1000 } as PlaybackMedia, 1500);
+  expect(h.player.anchor()).toBe(incoming);
+  h.player.load("mp3", 0); h.player.play(); await vi.advanceTimersByTimeAsync(0);
+  expect(h.sources[count]!.start.mock.calls[0]![0]).toBeCloseTo(incoming.ctxTimeAt(0));
+  h.player.dispose();
+});

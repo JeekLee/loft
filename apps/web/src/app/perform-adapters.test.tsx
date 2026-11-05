@@ -55,6 +55,7 @@ it("reads the F8 device-pair storage and opens the real host; cancellation stays
 it("looks up the shared F5 anchor and delegates F6 gains/permission, with F7 alone remaining injectable", () => {
   const anchor = { ctxTimeAt: () => 1, songPosAt: () => 0, onMove: () => () => {} };
   const playback = {
+    store: createStore(() => ({ presentedNowPlaying: { item: { itemId: "song" }, startedAtServerMs: 0 } })),
     alignmentAvailable: vi.fn(() => true),
     songAnchor: vi.fn(() => anchor),
   } as unknown as PlaybackSession;
@@ -66,9 +67,9 @@ it("looks up the shared F5 anchor and delegates F6 gains/permission, with F7 alo
   } as unknown as Voice;
   const transport = { sender: { start: vi.fn(), stop: vi.fn() }, receiver: { start: vi.fn(), stop: vi.fn() } };
   const audio = createBrowserPerformAudio(playback, voice, transport);
-  expect(audio.anchor({} as never, false)).toBe(anchor);
+  expect(audio.anchor({ item: { itemId: "song" }, startedAtServerMs: 0 } as never, false)).toBe(anchor);
   vi.mocked(playback.alignmentAvailable).mockReturnValue(false);
-  expect(audio.anchor({} as never, false)).toBeNull();
+  expect(audio.anchor({ item: { itemId: "song" }, startedAtServerMs: 0 } as never, false)).toBeNull();
   audio.setDucking(0.4);
   audio.setGainOverride("performer", 0);
   audio.requestMicPermission();
@@ -83,15 +84,15 @@ it("looks up the shared F5 anchor and delegates F6 gains/permission, with F7 alo
 
 it("connects real F7 lifecycle ports to F5 anchor, F6 hooks, R23 lease, mute ownership and failure feedback", async () => {
   const anchor = { ctxTimeAt: () => 1, songPosAt: () => 0, onMove: () => () => {} };
-  const playback = { alignmentAvailable: () => true, songAnchor: () => anchor } as unknown as PlaybackSession;
+  const playback = { store: createStore(() => ({ presentedNowPlaying: null, state: null })), alignmentAvailable: () => true, songAnchor: () => anchor } as unknown as PlaybackSession;
   const release = vi.fn(async () => {});
-  const voice = { store: createStore(() => ({ selectedInputId: "selected", status: "connected", subscribed: ["other"], muted: {} })),
+  const voice = { store: createStore(() => ({ selectedInputId: "selected", status: "connected", subscribed: ["other"], audible: ["other"], muted: {} })),
     encodedAudio: { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() },
     acquireMicLease: vi.fn(async () => ({ result: "on", release })), publishPerformTrack: vi.fn(),
     setGainOverride: vi.fn(), setDucking: vi.fn() } as unknown as Voice;
   const senderStop = vi.fn(async () => {}), receiverStop = vi.fn();
   vi.mocked(startPerformSender).mockReturnValue({ ready: Promise.resolve(true), stop: senderStop, stats: () => ({ locked: true, k: 1, stamped: 0, stopped: false }) });
-  vi.mocked(startPerformReceiver).mockReturnValue({ ready: Promise.resolve(true), stop: receiverStop,
+  vi.mocked(startPerformReceiver).mockReturnValue({ ready: Promise.resolve(true), stop: receiverStop, drain: vi.fn(),
     stats: () => ({ chunks: 0, lateChunks: 0, minMarginMs: 0, p01MarginMs: 0, decoded: 0, untagged: 0, decoderResyncs: 0, pendingMetadata: 0, dropped: 0,
       drops: { unavailable: 0, stopped: 0, inaudible: 0, unmatched: 0, missingRtp: 0, invalidDuration: 0, backlog: 0, cleared: 0, decodeError: 0, outputError: 0, ringUnavailable: 0, reorder: 0 }, reorderWaitMs: 40, stopped: false }) });
   const audio = createBrowserPerformAudio(playback, voice);

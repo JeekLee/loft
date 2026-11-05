@@ -200,6 +200,8 @@ export function createVoiceSession(options: VoiceSessionOptions): Voice {
   };
 
   const syncSubscribedState = () => {
+    const revoked = new Set(room?.publications().filter((p) => p.kind === "audio" && p.permitted === false).map((p) => p.identity));
+    setState({ audible: [...wanted()].filter((identity) => !revoked.has(identity)) });
     if (room === null) {
       if (getState().subscribed.length > 0) setState({ subscribed: [] });
       return;

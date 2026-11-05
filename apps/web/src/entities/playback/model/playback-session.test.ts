@@ -864,7 +864,7 @@ it("selects precise for every perform upload, prebuffers before start, shares it
     h.session.setPerformDelay(0);
     expect(precise.setDelay).toHaveBeenCalledWith(0);
     h.session.setPerformDelay(null);
-    expect(precise.setDelay).toHaveBeenLastCalledWith(500);
+    expect(precise.setDelay).toHaveBeenLastCalledWith(0);
     alignmentChanged(true);
     expect(h.session.store.getState().alignmentAvailable).toBe(true);
     alignmentChanged(false);

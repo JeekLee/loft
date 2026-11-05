@@ -41,6 +41,7 @@ function browserCodecs(): Mp3Codecs {
 export type PreciseMp3Player = AudioTrackPlayer & {
   prepare(np: NowPlaying, media: PlaybackMedia, delayMs?: number): void;
   anchor(): SongAnchor | null;
+  prepareAnchor(np: NowPlaying, delayMs: number): SongAnchor;
   alignmentAvailable(): boolean;
   onAlignmentChange(cb: (available: boolean) => void): () => void;
   refreshAnchor(): void;
@@ -58,6 +59,19 @@ export function createPreciseMp3Player(options: {
   const events = new Set<(event: PlayerEvent) => void>();
   const alignmentListeners = new Set<(available: boolean) => void>();
   let anchor: ManagedSongAnchor | null = null;
+  const anchors = new Map<string, ManagedSongAnchor>();
+  const prepareAnchor = (np: NowPlaying, delayMs: number) => {
+    const key = `${np.item.itemId}@${np.startedAtServerMs}`;
+    let mapping = anchors.get(key);
+    if (!mapping) {
+      mapping = createSongAnchor({ context: audio.context(), now: options.now, performanceNow: options.performanceNow,
+        clockOffset: options.clockOffset, startedAtServerMs: np.startedAtServerMs, delayMs });
+      anchors.set(key, mapping);
+      // Only an outgoing and an incoming song can own aligned audio simultaneously.
+      for (const [oldKey, old] of anchors) if (anchors.size > 2 && old !== anchor && oldKey !== key) anchors.delete(oldKey);
+    }
+    return mapping;
+  };
   let media: PlaybackMedia | null = null;
   let decoder: Mp3Decoder | null = null;
   let controller: AbortController | null = null;
@@ -222,6 +236,7 @@ export function createPreciseMp3Player(options: {
   };
   const offFallback = fallback.onEvent((event) => { if (fallbackMode) emit(event); });
   return {
+    prepareAnchor,
     prepare(np, value, delayMs = np.delayMs) {
       stop();
       media = value;
@@ -229,8 +244,7 @@ export function createPreciseMp3Player(options: {
       fallbackMode = false;
       const ctx = audio.context();
       stopKeepAlive = keepAudioClockAlive(ctx);
-      anchor = createSongAnchor({ context: ctx, now: options.now, performanceNow: options.performanceNow,
-        clockOffset: options.clockOffset, startedAtServerMs: np.startedAtServerMs, delayMs });
+      anchor = prepareAnchor(np, delayMs);
       offMove = anchor.onMove(() => {
         if (fallbackMode) { startFallbackAtDeadline(); return; }
         if (decoder) { realignDecoder(); pump(); }
@@ -304,7 +318,7 @@ export function createPreciseMp3Player(options: {
     anchor: () => anchor,
     alignmentAvailable: () => anchor !== null && decoder !== null && !fallbackMode,
     onAlignmentChange(cb) { alignmentListeners.add(cb); return () => { alignmentListeners.delete(cb); }; },
-    refreshAnchor: () => anchor?.refresh(),
+    refreshAnchor: () => { for (const mapping of anchors.values()) mapping.refresh(); },
     setDelay: (delayMs) => anchor?.setDelay(delayMs),
     dispose() { stop(); offFallback(); gain?.disconnect(); analyser?.disconnect(); fallback.dispose(); events.clear(); alignmentListeners.clear(); },
   };

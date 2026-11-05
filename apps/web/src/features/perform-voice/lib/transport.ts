@@ -21,13 +21,15 @@ export function createPerformVoiceTransport(voice: Voice): PerformVoiceTransport
   };
 }
 
-export type PerformAudibility = { current(): boolean; subscribe(listener: () => void): () => void };
+export type PerformAudibility = { current(): boolean; drain?(): void; subscribe(listener: () => void): () => void };
 /** Aligned PCM obeys the same personal mute, hearing set and disconnect gates as ordinary voice. */
-export function createPerformAudibility(voice: Voice, identity: string): PerformAudibility {
+export function createPerformAudibility(voice: Voice, identity: string, canDrain: () => boolean = () => false): PerformAudibility {
+  let draining = false;
   return {
+    drain: () => { draining = true; },
     current: () => {
       const state = voice.store.getState();
-      return state.status === "connected" && !state.muted[identity] && state.subscribed.includes(identity);
+      return state.status === "connected" && !state.muted[identity] && state.audible.includes(identity) && (draining || canDrain() ? state.audible : state.subscribed).includes(identity);
     },
     subscribe: (listener) => voice.store.subscribe(listener),
   };

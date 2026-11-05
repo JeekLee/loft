@@ -39,6 +39,8 @@ export type VoiceState = {
   muted: Readonly<Record<string, true>>;
   /** Ids whose audio I am subscribed to right now. */
   subscribed: readonly string[];
+  /** Authorized hearing identities, independent of publication lifetime (perform tail drain). */
+  audible: readonly string[];
 };
 
 export const initialVoiceState = (): VoiceState => ({
@@ -50,6 +52,7 @@ export const initialVoiceState = (): VoiceState => ({
   participants: {},
   muted: {},
   subscribed: [],
+  audible: [],
 });
 
 export const createVoiceStore = (): StoreApi<VoiceState> => createStore<VoiceState>()(initialVoiceState);

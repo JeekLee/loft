@@ -28,7 +28,7 @@ function fakeVoice(state: Partial<VoiceState> = {}) {
     canPlaybackAudio: true,
     participants: {},
     muted: {},
-    subscribed: [],
+    subscribed: [], audible: [],
     ...state,
   }));
   const voice = {

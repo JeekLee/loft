@@ -109,7 +109,7 @@ describe("perform binding against F5/F6/F7/F8 ports", () => {
     s.stage("me", "song", 2n);
     expect(s.audio.sender!.start).toHaveBeenCalledTimes(1);
     s.stage("me", "", 3n);
-    expect(s.setPerformDelay).toHaveBeenLastCalledWith(null);
+    expect(s.setPerformDelay).toHaveBeenLastCalledWith(0, true);
     expect(s.audio.sender!.stop).toHaveBeenCalledTimes(1);
     s.off();
   });

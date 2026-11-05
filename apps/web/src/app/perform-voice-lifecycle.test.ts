@@ -65,7 +65,7 @@ function setup(self = true) {
   const anchor = { ctxTimeAt: () => 10, songPosAt: () => 0, onMove: vi.fn(() => vi.fn()) };
   const world = createWorld({ now: () => 0 });
   world.store.setState({ status: "joined", selfUserId: "me", studio: { studioId: "room" } as never });
-  const np = { item: { itemId: "song", perform: true }, startedAtServerMs: 1000, delayMs: 500 };
+  const np = { item: { itemId: "song", perform: true, addedBy: { userId: self ? "me" : "other" } }, startedAtServerMs: 1000, delayMs: 500 };
   const store = createStore<PlaybackStoreState>()(() => ({ state: { channelId: "studio:room", nowPlaying: np, upcoming: [] }, alignmentAvailable: true }) as unknown as PlaybackStoreState);
   const playback = { store, alignmentAvailable: () => true, songAnchor: () => anchor, setPerformDelay() {} } as unknown as PlaybackSession;
   let receive!: (m: ServerMessage) => void;
