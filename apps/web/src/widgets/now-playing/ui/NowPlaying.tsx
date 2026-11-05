@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ChangeEvent, useCallback, useEffect, useState } from "react";
+import { type ChangeEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { useClockOffset } from "@/entities/connection";
 import { PerformStatus } from "@/entities/perform";
@@ -34,7 +34,7 @@ const systemNow = () => Date.now();
  * it, the progress `m:ss / m:ss`, 건너뛰기 (only with the right, ruling R15) and the volume (this browser, 80 %).
  * `now` is injectable for tests; positions follow the server timeline, not the player.
  */
-export function NowPlaying({ now = systemNow, hall = false }: { now?: () => number; hall?: boolean }) {
+export function NowPlaying({ now = systemNow, hall = false, media }: { now?: () => number; hall?: boolean; media?: ReactNode }) {
   const { t } = useTranslation();
   const nowPlaying = usePlaybackState((s) => s.presentedNowPlaying);
   const player = usePlaybackState((s) => s.player);
@@ -42,18 +42,18 @@ export function NowPlaying({ now = systemNow, hall = false }: { now?: () => numb
   return (
     <section aria-label={t("playback.nowPlaying.region")} className="flex flex-col gap-3 border-b border-border p-3">
       {nowPlaying === null ? (
-        <div className="flex items-center gap-3">
+        media ?? <div className="flex items-center gap-3">
           <LpArt spinning={false} className="size-16 shrink-0 opacity-60" />
           <p className="text-sm text-text-muted">{t("playback.nowPlaying.empty")}</p>
         </div>
       ) : (
-        <Playing hall={hall} key={`${nowPlaying.item.itemId}@${nowPlaying.startedAtServerMs}`} nowPlaying={nowPlaying} player={player} now={now} />
+        <Playing media={media} hall={hall} key={`${nowPlaying.item.itemId}@${nowPlaying.startedAtServerMs}`} nowPlaying={nowPlaying} player={player} now={now} />
       )}
     </section>
   );
 }
 
-function Playing({ nowPlaying, player, now, hall }: { nowPlaying: NowPlayingState; player: string; now: () => number; hall: boolean }) {
+function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; nowPlaying: NowPlayingState; player: string; now: () => number; hall: boolean }) {
   const { t } = useTranslation();
   const { item } = nowPlaying;
   const position = useSongPosition(nowPlaying, now);
@@ -63,7 +63,7 @@ function Playing({ nowPlaying, player, now, hall }: { nowPlaying: NowPlayingStat
   return (
     <>
       <div className="relative">
-        {item.source === "YOUTUBE" ? <VideoStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} now={now} />}
+        {media ?? (item.source === "YOUTUBE" ? <VideoStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} now={now} />)}
         {status !== null ? (
           <p
             role="status"

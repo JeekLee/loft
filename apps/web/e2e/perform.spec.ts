@@ -25,9 +25,11 @@ function accompaniment() {
 }
 test.skip(process.env.VITE_FEATURE_PERFORM !== "true", "F9 is opt-in until the M6 rollout");
 test.use({ viewport: { width: 390, height: 844 }, launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] } });
-test("queue checkbox → calibration → turn notice → performer lyrics → audience talkback at phone width", async ({
+for (const width of [390, 1280]) test(`right-panel performer/listener lyrics and talkback at ${width}px`, async ({
   page,
 }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await page.route("**/api/me", (route) => route.fulfill({ status: 401 }));
   await page.route("**/api/me/uploads", (route) =>
     route.fulfill({
       json: {
@@ -83,6 +85,7 @@ test("queue checkbox → calibration → turn notice → performer lyrics → au
   await expect.poll(() => posted).toEqual({ source: "UPLOAD", uploadId: "lrc", perform: true });
   await page.evaluate(() => (globalThis as unknown as { __performFixture: { next(): void } }).__performFixture.next());
   await expect(page.getByText(ko.perform.turn)).toBeVisible();
+  const beforeCanvas = (await page.locator("canvas").boundingBox())!;
   await page.evaluate(() =>
     (globalThis as unknown as { __performFixture: { stage(): void } }).__performFixture.stage(),
   );
@@ -99,7 +102,7 @@ test("queue checkbox → calibration → turn notice → performer lyrics → au
     (window as unknown as { __performFixture: { transport(): { published: number } } }).__performFixture.transport().published,
   )).toBe(1);
   expect((await page.getByRole("switch").locator("..").boundingBox())!.height).toBeGreaterThanOrEqual(40);
-  // H2b clamps its prompt within the canvas. Reserve space so no possible prompt position is covered by lyrics.
+  // Lyrics live entirely in the panel; H2b retains its full canvas viewport.
   await expect
     .poll(() =>
       page.evaluate(
@@ -109,9 +112,13 @@ test("queue checkbox → calibration → turn notice → performer lyrics → au
       ),
     )
     .toBe(true);
+  await expect(page.getByRole("region", { name: ko.perform.lyrics.region }).getByText("3", { exact: true })).toBeVisible();
+  const performerFont = await page.getByRole("region", { name: ko.perform.lyrics.region }).locator("p").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   const lyrics = (await page.getByRole("region", { name: ko.perform.lyrics.region }).boundingBox())!;
   const singingCanvas = (await page.locator("canvas").boundingBox())!;
-  expect(singingCanvas.y + singingCanvas.height).toBeLessThanOrEqual(lyrics.y);
+  expect(singingCanvas).toEqual(beforeCanvas);
+  await expect(page.getByRole("complementary").getByRole("region", { name: ko.perform.lyrics.region })).toBeVisible();
+  expect(lyrics.width).toBeLessThan(singingCanvas.width);
 
   await page.evaluate(() =>
     (globalThis as unknown as { __performFixture: { stage(id: string): void } }).__performFixture.stage("other"),
@@ -119,21 +126,33 @@ test("queue checkbox → calibration → turn notice → performer lyrics → au
   await expect.poll(() => page.evaluate(() =>
     (window as unknown as { __performFixture: { transport(): { unpublished: number } } }).__performFixture.transport().unpublished,
   )).toBe(1);
+  if (width < 900) await page.getByRole("button", { name: ko.world.panel.open }).click();
+  const panel = page.getByRole("complementary");
+  await expect(panel.getByLabel(ko.playback.nowPlaying.lyrics)).toBeVisible();
+  await expect(panel.getByRole("switch")).toHaveCount(0);
+  const listenerFont = await panel.getByLabel(ko.playback.nowPlaying.lyrics).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(performerFont).toBeGreaterThan(listenerFont);
+  await expect(panel.getByText(ko.perform.status.singing.replace("{{name}}", "Me"))).toBeVisible();
+  if (width < 900) await page.getByRole("button", { name: ko.world.panel.close }).click();
   const talkback = page.getByRole("button", {
     name: ko.perform.talkback.button,
   });
   await expect(talkback).toBeVisible();
   await expect
     .poll(async () => (await page.locator("canvas").boundingBox())!.height)
-    .toBeGreaterThan(singingCanvas.height);
+    .toBe(singingCanvas.height);
   const box = (await talkback.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(40);
+  await page.keyboard.down("t");
+  await expect(talkback).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.up("t");
+  await expect(talkback).toHaveAttribute("aria-pressed", "false");
   await talkback.dispatchEvent("pointerdown", { button: 0 });
   await talkback.dispatchEvent("pointerup", { button: 0 });
   await expect
     .poll(() =>
       page.evaluate(() => (globalThis as unknown as { __performFixture: { sent: string[] } }).__performFixture.sent),
     )
-    .toEqual(["talkbackHold", "talkbackHold"]);
+    .toEqual(["talkbackHold", "talkbackHold", "talkbackHold", "talkbackHold"]);
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 });

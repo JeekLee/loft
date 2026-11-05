@@ -1,6 +1,7 @@
 import { InventoryWindowHost } from "@/widgets/inventory-window";
 import { Link } from "react-router";
 
+import { usePerformState } from "@/entities/perform";
 import { HALL_CHANNEL, usePlaybackState } from "@/entities/playback";
 import { DisplayName, isOnboarded, useViewer } from "@/entities/viewer";
 import { useWorldState } from "@/entities/world";
@@ -19,7 +20,7 @@ import { Wordmark } from "@/shared/ui/wordmark";
 import { ConnectionIndicator } from "@/widgets/connection-indicator";
 import { HallMusicBar } from "@/widgets/hall-music-bar";
 import { NowPlaying } from "@/widgets/now-playing";
-import { PerformLyrics, PerformTurnNotice } from "@/widgets/perform-lyrics";
+import { PerformTurnNotice } from "@/widgets/perform-lyrics";
 import { PeoplePanel } from "@/widgets/people-panel";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
 import { WorldLayout } from "@/widgets/world-layout";
@@ -41,12 +42,15 @@ export function HomePage() {
   const { data: viewer } = useViewer();
   const hallPlaying = usePlaybackState((s) => s.channelId === HALL_CHANNEL && s.presentedNowPlaying !== null);
   const hallVideo = usePlaybackState((s) => s.channelId === HALL_CHANNEL && s.presentedNowPlaying?.item.source === "YOUTUBE");
+  const stage = usePerformState((s) => s.active);
+  const self = useWorldState((s) => s.selfUserId);
+  const performing = features.perform && stage !== null && stage.performerUserId === self;
   const inStudio = useWorldState((s) => s.studio !== null);
 
   return (
     <>
       <WorldLayout
-        panelRequired={features.playback && !inStudio && hallVideo}
+        panelRequired={performing || (features.playback && !inStudio && hallVideo)}
         header={
           <>
             <Wordmark size="compact" as="h1" />
@@ -76,7 +80,6 @@ export function HomePage() {
           </>
         }
         map={<WorldMap />}
-        mapOverlay={features.perform ? <PerformLyrics /> : null}
         overlay={
           <div className="flex flex-col items-center gap-2">
             {features.voice || features.playback ? <StartAudioPill /> : null}

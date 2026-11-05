@@ -35,7 +35,7 @@ function setup(on = false) {
   const hold = vi.fn();
   perform.attach(hold, () => {});
   const world = createWorld({ now: () => 0 });
-  world.store.setState({ selfUserId: "me" });
+  world.store.setState({ selfUserId: "me", studio: { studioId: "room" } as NonNullable<ReturnType<typeof world.store.getState>["studio"]> });
   const store = createStore<VoiceState>()(() => ({ mic: on ? "on" : "off" }) as VoiceState);
   const enableMic = vi.fn(async () => {
     store.setState({ mic: "on" });
@@ -112,13 +112,17 @@ describe("talkback hold UI", () => {
     fireEvent.keyDown(window, { code: "KeyT" });
     expect(s.hold.mock.calls).toHaveLength(2);
   });
-  it("hides for performer, empty state and flag off", () => {
+  it("hides for performer and flag off, disables without a stage", () => {
     const s = setup();
     act(() => s.world.store.setState({ selfUserId: "other" }));
     expect(screen.queryByRole("button")).toBeNull();
     act(() => s.world.store.setState({ selfUserId: "me" }));
     act(() => s.perform.receive({ ...s.stage, version: 2n, itemId: "" }));
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("button").getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button").title).toBe(t("perform.talkback.noPerform"));
+    fireEvent.keyDown(window, { code: "KeyT" });
+    fireEvent.pointerDown(screen.getByRole("button"), { button: 0 });
+    expect(s.hold).not.toHaveBeenCalled();
     flag.perform = false;
     act(() => s.perform.receive({ ...s.stage, version: 3n }));
     expect(screen.queryByRole("button")).toBeNull();
@@ -142,4 +146,10 @@ it("failed restoration is surfaced through M3 feedback after releasing the hold"
   fireEvent.keyUp(window, { code: "KeyT" });
   await waitFor(() => expect(toastStore.getState().toasts.at(-1)?.message).toBe(t("voice.mic.toast.error")));
   expect(s.hold.mock.calls).toEqual([[true], [false]]);
+});
+
+it("hides outside studios even when stage state exists", () => {
+  const s = setup();
+  act(() => s.world.store.setState({ studio: null }));
+  expect(screen.queryByRole("button")).toBeNull();
 });

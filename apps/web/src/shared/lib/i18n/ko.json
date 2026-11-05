@@ -803,6 +803,7 @@
       "button": "토크백 (꾹 누르기)",
       "hint": "T 를 꾹 누르는 동안 말할 수 있어요",
       "disabled": "공연자가 토크백을 껐어요",
+      "noPerform": "공연 중일 때만 쓸 수 있어요",
       "receive": "토크백 받기",
       "holder": "🎙 {{name}} 님이 말하는 중",
       "someone": "청중"

@@ -42,9 +42,9 @@ function Lyrics({ now }: { now: () => number }) {
   return (
     <section
       aria-label={t("perform.lyrics.region")}
-      className="pointer-events-auto w-full rounded-lg border border-border bg-surface/95 p-4 text-center shadow-lg"
+      className="flex min-h-64 w-full flex-col justify-center gap-3 rounded-lg bg-bg p-4 text-center"
     >
-      <p className="min-h-10 text-2xl font-semibold text-text" aria-live="off">
+      <p className="min-h-10 text-3xl font-semibold text-text" aria-live="off">
         {countdown !== null
           ? t("perform.lyrics.countdown", { count: countdown })
           : (lines[index]?.text ?? t("perform.lyrics.ready"))}

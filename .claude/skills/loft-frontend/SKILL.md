@@ -101,7 +101,7 @@ description: Use when writing or reviewing code under apps/web
 
 - perform 표시 mp3 는 공연자 유무와 무관하게 정밀 WebCodecs 경로다. LAME 메타+Chromium 529 샘플 지연을 정규화하고 반주/링이 같은 SongAnchor 를 쓴다. anchor 는 getOutputTimestamp 로 매핑하며 20ms 초과 이동을 양방향으로 적용한다. seek 는 서버 anchor 재정렬일 뿐 사용자 탐색이 아니다.
 - 공연자 D=0, 청중은 해당 곡의 실제 D. 디코더 실패 시 링을 끄고 NetEq 를 복원한다. 개인 음소거/듣기 집합/연결 상태는 정렬 PCM 에도 적용한다. 마이크 상태 복원은 voice 의 공통 lease 를 사용하고 비동기 release 실패를 숨기지 않는다.
-- 가사는 맵 캔버스 **아래 별도 띠**에 예약한다(R25). 캔버스 높이를 줄여 H2b 의 발 아래 안내를 덮지 않는다. 오른쪽 패널은 유지한다.
+- 가사는 오른쪽 패널의 지금 재생 영역에 둔다(2026-11-05 M6 사용자 결정, R25 대체). 공연자에게는 큰 현재 줄·다음 줄·카운트다운·토크백 받기 스위치를, 청중에게는 기존 커버 + LRC를 보인다. 맵 위·아래 띠 없이 캔버스 크기와 H2b 안내를 유지한다. 900px 미만 공연자 서랍은 공연 동안 열린다. 토크백 버튼은 작업실 밖에서 숨기고, 공연이 없으면 이유 툴팁과 함께 비활성이다.
 - F10 `e2e/live/perform.spec.ts` 는 실제 서버/LiveKit/MP3 정규화/최종 믹스를 잰다. dev-only `__loftPerformTest` 는 실제 반주 anchor 에 맞춘 합성 입력과 master 녹음용이다. 음향 보정 정확도/실기기 검증을 대신하지 않는다. 운영에서는 설치하지 않는다.
 
 - R30: WebCodecs 입력 메타데이터는 제출 순서 FIFO + 출력 timestamp sanity check 로 대응한다. 네이티브 출력이 −1μs 반올림될 수 있어 exact timestamp Map 조회로 정상 PCM 을 누락하면 안 된다. 불일치는 카운트한 resync 로 관측하며 Opus 링과 mp3 정밀 플레이어 모두 같은 원칙이다.

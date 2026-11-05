@@ -95,6 +95,7 @@ function setup({
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   playback,
   hall = false,
+  media,
 }: {
   nowPlaying?: PlaybackItem | null;
   player?: PlayerStatus;
@@ -104,6 +105,7 @@ function setup({
   queryClient?: QueryClient;
   playback?: PlaybackSession;
   hall?: boolean;
+  media?: import("react").ReactNode;
 } = {}) {
   const world = createWorld({ now: () => 0 });
   world.connected(() => {});
@@ -121,7 +123,7 @@ function setup({
     <QueryClientProvider client={queryClient}>
       <WorldProvider world={world}>
         <PlaybackProvider playback={session}>
-          <NowPlaying now={() => clock.now} hall={hall} />
+          <NowPlaying now={() => clock.now} hall={hall} media={media} />
         </PlaybackProvider>
       </WorldProvider>
     </QueryClientProvider>,
@@ -132,6 +134,12 @@ function setup({
 const region = () => screen.getByRole("region", { name: t("playback.nowPlaying.region") });
 
 describe("NowPlaying", () => {
+  it.each([null, item()])("shows performer lyrics in the media area including the pre-song lead", (nowPlaying) => {
+    setup({ nowPlaying, media: <p>{t("perform.lyrics.ready")}</p> });
+    expect(within(region()).getByText(t("perform.lyrics.ready"))).toBeTruthy();
+    expect(screen.queryByLabelText(t("playback.nowPlaying.video", { title: item().title }))).toBeNull();
+  });
+
   it.each(["next", "idle"] as const)("keeps the actual outgoing YouTube container/output until listener end on %s", async (transition) => {
     vi.useFakeTimers();
     let clock = START;

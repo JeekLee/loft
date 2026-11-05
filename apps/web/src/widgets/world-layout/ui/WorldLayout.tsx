@@ -11,10 +11,8 @@ type WorldLayoutProps = {
   controls: ReactNode;
   /** Overlays at the top center of the map (notices). */
   overlay?: ReactNode;
-  /** Lower map card, above controls; reserves canvas space so in-world prompts cannot be covered. */
-  mapOverlay?: ReactNode;
   panel: ReactNode;
-  /** Hall YouTube playback requires an on-screen player even below the drawer breakpoint. */
+  /** Keep hall video or the performer lyrics visible below the drawer breakpoint. */
   panelRequired?: boolean;
 };
 
@@ -24,7 +22,7 @@ type WorldLayoutProps = {
  * opened by a toggle (Escape or the close button closes it); a closed drawer stays mounted off-canvas (M5 ruling R30).
  * No fixed px widths: columns and the drawer width come from layout tokens.
  */
-export function WorldLayout({ header, map, controls, overlay, mapOverlay, panel, panelRequired = false }: WorldLayoutProps) {
+export function WorldLayout({ header, map, controls, overlay, panel, panelRequired = false }: WorldLayoutProps) {
   const { t } = useTranslation();
   const wide = useMediaQuery(wideLayoutQuery, true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -63,11 +61,6 @@ export function WorldLayout({ header, map, controls, overlay, mapOverlay, panel,
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="relative flex min-h-0 flex-1 flex-col">
             <div className="relative min-h-0 flex-1">{map}</div>
-            {mapOverlay ? (
-              // H2b keeps its below-avatar prompt inside the canvas. Give the lyrics their own lower band instead
-              // of painting over that viewport; empty:hidden returns the full canvas when PerformLyrics is inert.
-              <div className="pointer-events-none mx-auto mb-32 w-3/4 shrink-0 empty:hidden">{mapOverlay}</div>
-            ) : null}
           </div>
           {overlay ? (
             <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-4">
