@@ -34,7 +34,7 @@
 
 | 종료 코드 | 뜻 | 서버 | 클라이언트 |
 |---|---|---|---|
-| 4000 `leaving` | 의도적인 페이지 이탈 (`pagehide`, `persisted=false`), 즉시 `PresenceLeft(DISCONNECTED)` | `RealtimeConnections.LEAVING`, `@loft/protocol`의 `LEAVING_CLOSE_CODE` | 재연결하지 않음; bfcache와 숨김은 이 코드를 보내지 않음 |
+| 4000 `leaving` | 의도적인 페이지 이탈 (`pagehide`, `persisted=false`), 10초 조용한 leave 유예 후 `PresenceLeft(DISCONNECTED)` (M9 R36) | `RealtimeConnections.LEAVING`, `@loft/protocol`의 `LEAVING_CLOSE_CODE` | 재연결하지 않음; bfcache와 숨김은 이 코드를 보내지 않음 |
 | 4401 `unauthenticated` | 로그인이 사라짐(로그아웃, 탈퇴, 세션 만료), 즉시 퇴장 | `RealtimeConnections.UNAUTHENTICATED` | 재연결하지 않고 viewer 재확인, 아직 유효하면 백오프로 재개 |
 | 4409 `replaced` | 같은 계정의 다른 소켓이 월드에 들어옴 | `RealtimeConnections.REPLACED` | 재연결하지 않음(`REPLACED_CLOSE_CODE`) |
 | 4500 `SESSION_NOT_RELIABLE` | 소켓이 너무 느림 | `RealtimeSendOverflow.CLOSE`, `WorldOutbound` | 백오프로 재연결, 스냅샷으로 재수화 |
