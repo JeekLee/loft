@@ -12,7 +12,7 @@ option java_package = "com.jeeklee.loft.protocol.v1";
 // `hall` (audience = the people on floor 1 outside any studio). Floors 2+ outside studios have no channel.
 //
 // No media URL is ever broadcast (M5 Ruling R9): an upload's short-lived read URL is fetched over HTTP after
-// an audience check. The only URL here is the public YouTube thumbnail.
+// an audience check. URLs here are public thumbnails and SoundCloud credit permalinks.
 
 // Client → server: "send me the state of my current channel". Used after a reconnect, when the tab wakes up
 // and when a song ended but no new state arrived within 3 s. Answered with a direct PlaybackState of the
@@ -29,6 +29,8 @@ enum PlaybackSource {
   PLAYBACK_SOURCE_YOUTUBE = 1;
   // An uploaded mp3; source_ref = the upload id.
   PLAYBACK_SOURCE_UPLOAD = 2;
+  // A public SoundCloud track; source_ref = the numeric track id.
+  PLAYBACK_SOURCE_SOUNDCLOUD = 3;
 }
 
 // Lyrics attached to an uploaded mp3 (fetched over HTTP with the media URL, never broadcast).
@@ -64,6 +66,8 @@ message PlaybackItem {
   LyricsKind lyrics = 10;
   // The upload has a cover image (fetched over HTTP); false for YouTube.
   bool has_cover = 11;
+  // Canonical SoundCloud permalink for the credit link, empty for uploads.
+  string source_url = 12;
 }
 
 // The song playing now on the server's clock. Listeners play it at position
