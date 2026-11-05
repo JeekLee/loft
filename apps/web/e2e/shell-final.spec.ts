@@ -106,14 +106,26 @@ for (const scene of ["hall", "perform"]) for (const width of [1024, 1366, 1920])
       const box = (await bar.boundingBox())!;
       expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThanOrEqual(1);
     }
-    for (const button of await bar.locator("button").all()) {
-      await reachable(button);
-      const box = (await button.boundingBox())!;
+    const buttons = bar.locator("button");
+    expect(await buttons.count()).toBeGreaterThan(0);
+    for (const button of await buttons.all()) await reachable(button);
+    // Read static geometry together: per-button protocol round trips used up the
+    // test budget at large WebGL viewport sizes without finding an occlusion.
+    const geometry = await buttons.evaluateAll(elements => {
+      const panel = document.querySelector("[data-shell-panel]")!.getBoundingClientRect();
+      return elements.map(element => {
+        const box = element.getBoundingClientRect();
+        return { width: box.width, height: box.height, left: box.left, right: box.right,
+          panelLeft: panel.left, radius: getComputedStyle(element).borderRadius };
+      });
+    });
+    for (const box of geometry) {
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      if (open) expect(box.x + box.width).toBeLessThanOrEqual((await page.locator("[data-shell-panel]").boundingBox())!.x);
-      expect(await button.evaluate(el => getComputedStyle(el).borderRadius)).not.toBe("0px");
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      if (open) expect(box.right).toBeLessThanOrEqual(box.panelLeft);
+      expect(box.radius).not.toBe("0px");
     }
     await page.evaluate(x => (globalThis as unknown as { __performFixture: { boundary(x: number, y: number): void } }).__performFixture.boundary(x, 176), avatarX);
     if (open) await expect.poll(() => page.evaluate(x => {

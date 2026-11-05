@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 5173;
+const port = Number(process.env.LOFT_E2E_PORT ?? 5173);
 const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
@@ -10,6 +10,8 @@ export default defineConfig({
   // e2e/load with playwright.load.config.ts.
   testIgnore: ["live/**", "load/**", "measurements/**"],
   fullyParallel: true,
+  // Concurrent WebGL scenes compete with other Orca worktrees on this host.
+  workers: 2,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "github" : "list",

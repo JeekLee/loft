@@ -2,6 +2,7 @@ import { panelText, floorText } from "./shell";
 import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
 import { expect, test } from "@playwright/test";
 
+import hallMap from "../public/assets/art/maps/hall-1f.json" with { type: "json" };
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
@@ -121,11 +122,23 @@ test("M2b framing: whole-number zoom, the hall centred where it fits, followed w
     const cam = (await camera(page))!;
     return { box, cam };
   };
-  // Desktop: the map fits both axes, so the viewport is the zoomed map, centred, with the dark bg around it.
+  // A6 centres on the full canvas; A7's smaller HUD determines the vertical safe area.
+  // Measure the visible shell instead of retaining the old HUD's 140px top margin.
   await expect
     .poll(async () => {
       const { box, cam } = await centred();
-      return Math.abs(cam.viewport.x + cam.viewport.width / 2 - box.width / 2) <= 1 && cam.viewport.y >= 140 && cam.viewport.y + cam.viewport.height < box.height - 100;
+      const hud = (await page.locator("[data-shell-hud]").boundingBox())!;
+      const controls = (await page.locator("[data-shell-controls]").boundingBox())!;
+      const top = hud.y + hud.height - box.y + 12;
+      const safeHeight = controls.y - box.y - 12 - top;
+      const mapWidth = hallMap.width * hallMap.tilewidth;
+      const mapHeight = hallMap.height * hallMap.tileheight;
+      const zoom = Math.max(2, Math.min(4, Math.floor(Math.min(box.width / mapWidth, safeHeight / mapHeight))));
+      return cam.zoom === zoom
+        && cam.viewport.x === Math.floor((box.width - mapWidth * zoom) / 2)
+        && cam.viewport.width === mapWidth * zoom
+        && cam.viewport.y === top + Math.floor(Math.max(0, safeHeight - mapHeight * zoom) / 2)
+        && cam.viewport.height === Math.min(safeHeight, mapHeight * zoom);
     })
     .toBe(true);
 
