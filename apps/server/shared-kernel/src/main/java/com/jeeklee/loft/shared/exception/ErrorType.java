@@ -14,7 +14,7 @@ public enum ErrorType {
     INTERNAL(500),
     /**
      * An outside service the request needs (an external API, object storage) could not be reached; the client may
-     * retry (e.g. {@code PLY-011} YouTube metadata, {@code UPL-008} upload storage).
+     * retry (e.g. {@code PLY-015} SoundCloud metadata, {@code UPL-008} upload storage).
      */
     SERVICE_UNAVAILABLE(503);
 

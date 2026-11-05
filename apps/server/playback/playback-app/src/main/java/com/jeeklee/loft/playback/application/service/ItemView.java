@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * An item as clients see it (proto {@code PlaybackItem}, HTTP {@code ItemDto}). Never carries a media URL (ruling
  * R9): uploads are fetched through the audience-checked media endpoint.
  *
- * @param lyrics and {@code hasCover}: an upload's current values (NONE/false for YouTube or a vanished upload)
+ * @param lyrics and {@code hasCover}: an upload's current values (NONE/false for SoundCloud or a vanished upload)
  */
 public record ItemView(
         ItemId id,

@@ -11,17 +11,13 @@ import static com.jeeklee.loft.playback.application.service.PlaybackFixture.PUBL
 import static com.jeeklee.loft.playback.application.service.PlaybackFixture.PUBLIC_2;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.jeeklee.loft.playback.application.port.YouTubeMetadata.VideoInfo;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
 import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.UploadId;
-import com.jeeklee.loft.playback.domain.model.VideoId;
-import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Duration;
 import java.util.OptionalInt;
-import java.util.OptionalLong;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -39,87 +35,38 @@ class QueueServiceTest {
     }
 
     @Nested
-    class AddYouTube {
-
-        @Test
-        void storesTheVideoWithTheAddersNameSnapshotAndAnYtimgThumbnail() {
-            f.youtube.put(new VideoId("dQw4w9WgXcQ"), new VideoInfo("  Never Gonna  ", OptionalLong.of(213_000)));
-
-            ItemView item = f.queue.addYouTube(
-                    ALICE, PUBLIC_1, "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1", OptionalInt.of(5_000));
-
-            assertThat(item.source()).isEqualTo(ItemSource.YOUTUBE);
-            assertThat(item.sourceRef()).isEqualTo("dQw4w9WgXcQ");
-            assertThat(item.title()).isEqualTo("Never Gonna");
-            // The Data API's duration wins over the browser's.
-            assertThat(item.durationMs()).isEqualTo(213_000);
-            assertThat(item.thumbnailUrl()).isEqualTo("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
-            assertThat(item.addedBy()).isEqualTo(ALICE.id());
-            assertThat(item.addedByName()).isEqualTo("앨리스#0001");
-            assertThat(item.lyrics()).isEqualTo(LyricsKind.NONE);
-            assertThat(item.perform()).isFalse();
-        }
+    class AddSoundCloud {
 
         @Test
         void withoutAnApiDurationTheAddersMeasuredDurationIsUsedAndChecked() {
-            f.youtube.put(new VideoId("dQw4w9WgXcQ"), new VideoInfo("t", OptionalLong.empty()));
-            String url = "https://youtu.be/dQw4w9WgXcQ";
+            String url = "https://soundcloud.com/artist/dQw4w9WgXcQ";
 
             assertFails(
                     PlaybackErrorCode.DURATION_OUT_OF_RANGE,
-                    () -> f.queue.addYouTube(ALICE, PUBLIC_1, url, OptionalInt.empty()));
+                    () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, url, OptionalInt.empty()));
             assertFails(
                     PlaybackErrorCode.DURATION_OUT_OF_RANGE,
-                    () -> f.queue.addYouTube(ALICE, PUBLIC_1, url, OptionalInt.of(999)));
+                    () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, url, OptionalInt.of(999)));
             assertFails(
                     PlaybackErrorCode.DURATION_OUT_OF_RANGE,
-                    () -> f.queue.addYouTube(ALICE, PUBLIC_1, url, OptionalInt.of(20 * 60_000 + 1)));
+                    () -> f.queue.addSoundCloud(ALICE, PUBLIC_1, url, OptionalInt.of(20 * 60_000 + 1)));
             assertThat(f.queue
-                            .addYouTube(ALICE, PUBLIC_1, url, OptionalInt.of(200_000))
+                            .addSoundCloud(ALICE, PUBLIC_1, url, OptionalInt.of(200_000))
                             .durationMs())
                     .isEqualTo(200_000);
-        }
-
-        @Test
-        void anApiDurationOutOfRangeIsPly003() {
-            f.youtube.put(new VideoId("dQw4w9WgXcQ"), new VideoInfo("live", OptionalLong.of(0)));
-
-            assertFails(
-                    PlaybackErrorCode.DURATION_OUT_OF_RANGE,
-                    () -> f.queue.addYouTube(ALICE, PUBLIC_1, "https://youtu.be/dQw4w9WgXcQ", OptionalInt.empty()));
         }
 
         @Test
         void someoneOutsideWithABadLinkIsPly005First() {
             assertFails(
                     PlaybackErrorCode.NOT_INSIDE,
-                    () -> f.queue.addYouTube(ALICE, PUBLIC_2, "not a link", OptionalInt.empty()));
+                    () -> f.queue.addSoundCloud(ALICE, PUBLIC_2, "not a link", OptionalInt.of(60_000)));
         }
 
         @Test
-        void aBadLinkIsPly001WithoutAskingYouTube() {
-            assertFails(
-                    PlaybackErrorCode.INVALID_YOUTUBE_URL,
-                    () -> f.queue.addYouTube(ALICE, PUBLIC_1, "https://vimeo.com/123", OptionalInt.empty()));
-            assertThat(f.youtube.lookups()).isEmpty();
-        }
-
-        @Test
-        void unplayableAndUnreachableComeFromTheMetadataPort() {
-            assertFails(
-                    PlaybackErrorCode.VIDEO_NOT_PLAYABLE,
-                    () -> f.queue.addYouTube(ALICE, PUBLIC_1, "https://youtu.be/xxxxxxxxxxx", OptionalInt.empty()));
-            f.youtube.failWith(ExceptionCreator.create(PlaybackErrorCode.YOUTUBE_UNAVAILABLE));
-            assertFails(
-                    PlaybackErrorCode.YOUTUBE_UNAVAILABLE,
-                    () -> f.queue.addYouTube(ALICE, PUBLIC_1, "https://youtu.be/xxxxxxxxxxx", OptionalInt.empty()));
-        }
-
-        @Test
-        void someoneOutsideIsPly005WithoutAskingYouTube() {
+        void someoneOutsideIsPly005WithoutAskingSoundCloud() {
             assertFails(PlaybackErrorCode.NOT_INSIDE, () -> f.add(ALICE, PUBLIC_2, 10_000));
             assertFails(PlaybackErrorCode.NOT_INSIDE, () -> f.add(ADMIN, PUBLIC_1, 10_000));
-            assertThat(f.youtube.lookups()).isEmpty();
         }
 
         @Test

@@ -3,7 +3,7 @@ package com.jeeklee.loft.playback.domain.model;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Test items: YouTube or upload, any adder, a fixed creation time. */
+/** Test items: SoundCloud or upload, any adder, a fixed creation time. */
 public final class Items {
 
     public static final MemberId ALICE = new MemberId("00000000-0000-7000-8000-00000000000a");
@@ -22,7 +22,7 @@ public final class Items {
                 ItemId.of(UUID.randomUUID()),
                 channel,
                 position,
-                ItemSource.YOUTUBE,
+                ItemSource.SOUNDCLOUD,
                 "dQw4w9WgXcQ",
                 "song " + position,
                 new SongDuration(durationMs),

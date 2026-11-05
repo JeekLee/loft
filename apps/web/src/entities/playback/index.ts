@@ -1,5 +1,5 @@
 // M5 P7: the web playback engine. An entity, not a feature: P8's now-playing panel and queue (widgets) and P9's hall
-// bar read it. The players themselves (YouTube IFrame, <audio>) are adapters in `features/playback-player`, wired by
+// bar read it. The players themselves (SoundCloud IFrame, <audio>) are adapters in `features/playback-player`, wired by
 // the composition root.
 export {
   createCachedFetchMedia,

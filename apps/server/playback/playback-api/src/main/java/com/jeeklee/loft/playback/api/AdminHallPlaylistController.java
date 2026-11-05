@@ -45,14 +45,7 @@ public class AdminHallPlaylistController implements AdminHallPlaylistApi {
                         admin,
                         required(request.url()),
                         request.durationMs() == null ? OptionalInt.empty() : OptionalInt.of(request.durationMs()))
-                : source == ItemSource.YOUTUBE
-                        ? hall.addYouTube(
-                                admin,
-                                required(request.url()),
-                                request.durationMs() == null
-                                        ? OptionalInt.empty()
-                                        : OptionalInt.of(request.durationMs()))
-                        : hall.add(admin, source, required(request.uploadId()));
+                : hall.add(admin, PlaybackIds.upload(required(request.uploadId())));
         return ResponseEntity.status(HttpStatus.CREATED).body(PlaybackItemResponse.of(item));
     }
 

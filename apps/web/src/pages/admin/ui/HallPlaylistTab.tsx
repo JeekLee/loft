@@ -5,8 +5,8 @@ import { Link } from "react-router";
 import { playbackErrorKey, type PlaybackErrorKey } from "@/entities/playback";
 import { useMyUploads } from "@/entities/upload";
 import { DelayField, formatDelaySeconds } from "@/features/playback-delay";
-import { loadSoundCloudApi, loadYouTubeApi } from "@/features/playback-player";
-import { SoundCloudTab, YouTubeTab } from "@/features/queue-add";
+import { loadSoundCloudApi } from "@/features/playback-player";
+import { SoundCloudTab } from "@/features/queue-add";
 import { type AddToQueueRequest, hallPlaylistApi } from "@/shared/api/playback";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -24,7 +24,7 @@ type Change =
 
 /**
  * 1층 플레이리스트 (M5 P9, ruling R11): the hall's looping playlist — the song now playing, then the rest in order with
- * 위로 / 아래로 / 삭제; YouTube 링크 추가 or 내 업로드에서 추가; D.
+ * 위로 / 아래로 / 삭제; SoundCloud 링크 추가 or 내 업로드에서 추가; D.
  */
 export function HallPlaylistTab() {
   const { t } = useTranslation();
@@ -33,8 +33,7 @@ export function HallPlaylistTab() {
   const uploads = useMyUploads();
   const [flash, setFlash] = useFlash();
   const [addingSoundCloud, setAddingSoundCloud] = useState(false);
-  const [addingYouTube, setAddingYouTube] = useState(false);
-  const [youTubeProblem, setYouTubeProblem] = useState<PlaybackErrorKey | null>(null);
+  const [linkProblem, setLinkProblem] = useState<PlaybackErrorKey | null>(null);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: adminQueryKeys.hallPlaylist });
   const change = useMutation({
     mutationFn: (c: Change) =>
@@ -52,21 +51,11 @@ export function HallPlaylistTab() {
     onSettled: refresh,
   });
 
-  const addYouTube = useMutation({
-    mutationFn: (body: AddToQueueRequest) => hallPlaylistApi.addYouTube(body),
-    onMutate: () => setYouTubeProblem(null),
-    onSuccess: () => {
-      setAddingYouTube(false);
-      refresh();
-    },
-    onError: (error) => setYouTubeProblem(playbackErrorKey(error)),
-  });
-
   const addSoundCloud = useMutation({
     mutationFn: (body: AddToQueueRequest) => hallPlaylistApi.addSoundCloud(body),
-    onMutate: () => setYouTubeProblem(null),
+    onMutate: () => setLinkProblem(null),
     onSuccess: () => { setAddingSoundCloud(false); refresh(); },
-    onError: (error) => setYouTubeProblem(playbackErrorKey(error)),
+    onError: (error) => setLinkProblem(playbackErrorKey(error)),
   });
 
   const add = (uploadId: string, title: string) => change.mutate({ kind: "add", uploadId, title });
@@ -86,35 +75,14 @@ export function HallPlaylistTab() {
     <div className="flex flex-col gap-4">
       <p className="text-sm text-text-muted">{t("admin.hall.lead")}</p>
       <Flash message={flash} />
-      <button
-        type="button"
-        onClick={() => {
-          setYouTubeProblem(null);
-          setAddingYouTube(true);
-        }}
-        className="min-h-10 self-start rounded-lg border border-border px-3 text-sm text-text hover:border-primary"
-      >
-        {t("admin.hall.addYouTube")}
-      </button>
-      <button type="button" onClick={() => { setYouTubeProblem(null); setAddingSoundCloud(true); }}
+      <button type="button" onClick={() => { setLinkProblem(null); setAddingSoundCloud(true); }}
         className="min-h-12 self-start rounded-lg border border-border px-3 text-sm text-text hover:border-primary">
         {t("admin.hall.addSoundCloud")}
       </button>
       {addingSoundCloud ? <Modal title={t("admin.hall.addSoundCloud")} onClose={() => setAddingSoundCloud(false)}>
-        <SoundCloudTab loadApi={loadSoundCloudApi} pending={addSoundCloud.isPending} problem={youTubeProblem}
-          onAdd={(body) => addSoundCloud.mutate(body)} clearProblem={() => setYouTubeProblem(null)} />
+        <SoundCloudTab loadApi={loadSoundCloudApi} pending={addSoundCloud.isPending} problem={linkProblem}
+          onAdd={(body) => addSoundCloud.mutate(body)} clearProblem={() => setLinkProblem(null)} />
       </Modal> : null}
-      {addingYouTube ? (
-        <Modal title={t("admin.hall.addYouTube")} onClose={() => setAddingYouTube(false)}>
-          <YouTubeTab
-            loadApi={loadYouTubeApi}
-            pending={addYouTube.isPending}
-            problem={youTubeProblem}
-            onAdd={(body) => addYouTube.mutate(body)}
-            clearProblem={() => setYouTubeProblem(null)}
-          />
-        </Modal>
-      ) : null}
       {data === undefined ? (
         state.isError ? (
           <p role="alert" className="text-sm text-danger">

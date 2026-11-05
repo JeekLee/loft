@@ -44,8 +44,6 @@ services:
       LOFT_GOOGLE_CLIENT_SECRET: ${LOFT_GOOGLE_CLIENT_SECRET:?set LOFT_GOOGLE_CLIENT_SECRET in infra/.env.prod (Google OAuth client secret)}
       # First ADMIN (verified Google email, case-insensitive). Empty = nobody.
       LOFT_ADMIN_BOOTSTRAP_EMAIL: ${LOFT_ADMIN_BOOTSTRAP_EMAIL:-}
-      # H1: one-shot seed through the admin add path; empty override disables it.
-      LOFT_PLAYBACK_HALL_SEED_VIDEO_IDS: ${LOFT_PLAYBACK_HALL_SEED_VIDEO_IDS-7flT87wBzJg,RoIaRjN5u0M,zNn1T3V5jfQ,XM83V4BD1Bw,UAW7tpx2heI,CxuZkSePZUU,g5cVE-i5wHI,OMOGaugKpzs,pC6tPEaAiYU,tI-5uv4wryI}
       # M3 voice and safety (Ruling R17, on since M3 shipped, R24). Production's source of truth: application.yml stays
       # false so a bare jar without LiveKit starts. deploy.sh refuses LOFT_FEATURES_VOICE=false in .env.prod: the web
       # image has voice on at build time (VITE_FEATURE_VOICE, apps/web/Dockerfile), and turning it off needs both changed.
@@ -78,8 +76,6 @@ services:
       LOFT_STORAGE_OCI_NAMESPACE: ${LOFT_STORAGE_OCI_NAMESPACE:-ax4yxkqaarae}
       LOFT_STORAGE_OCI_BUCKET: ${LOFT_STORAGE_OCI_BUCKET:-loft-uploads-prod}
       LOFT_STORAGE_OCI_REGION: ${LOFT_STORAGE_OCI_REGION:-ap-chuncheon-1}
-      # YouTube Data API v3 key (Ruling R10). A secret, only in .env.prod. Empty = oEmbed + the adder's measured length.
-      LOFT_YOUTUBE_API_KEY: ${LOFT_YOUTUBE_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

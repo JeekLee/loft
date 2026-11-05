@@ -50,7 +50,7 @@ window.YT = {
     destroy() { this.frame.remove(); this.playing = false; }
   },
 };
-window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady();
+window.onSoundCloudIframeAPIReady && window.onSoundCloudIframeAPIReady();
 `;
 
 
@@ -66,7 +66,7 @@ for (const [width, height] of [[1920,1080], [1366,768], [1024,768], [390,844]] a
     await page.route("**/api/playback/items/*/media", route => route.fulfill({ json: { audioUrl: "/test.mp3", coverUrl: null, lyricsKind: "LRC", lyrics: "[00:00]함께 부르는 노래\n[00:05]오늘도 Loft에서\n[00:10]다음 줄", expiresAt: new Date(Date.now()+3600000).toISOString() } }));
     const mp3 = accompaniment();
     await page.route("**/test.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: mp3 }));
-    await page.route("https://www.youtube.com/iframe_api", route => route.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
+    await page.route("https://www.soundcloud.com/iframe_api", route => route.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
     await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
     await expect(page.locator("canvas")).toBeVisible();
     await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapStats(): { frames: number } } }).__LOFT_E2E__?.mapStats().frames ?? 0)).toBeGreaterThan(5);

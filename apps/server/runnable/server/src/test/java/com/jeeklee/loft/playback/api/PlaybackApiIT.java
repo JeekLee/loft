@@ -48,7 +48,7 @@ class PlaybackApiIT {
     @Test
     void anonymousCallsAre401() {
         assertCode(http.get("/api/studios/public-1/playback", null), 401, "COM-401");
-        assertCode(http.send("POST", "/api/studios/public-1/queue", null, youtube(), true), 401, "COM-401");
+        assertCode(http.send("POST", "/api/studios/public-1/queue", null, soundcloud(), true), 401, "COM-401");
         assertCode(http.get("/api/playback/items/" + UUID.randomUUID() + "/media", null), 401, "COM-401");
         assertCode(http.get("/api/admin/hall-playlist", null), 401, "COM-401");
     }
@@ -85,7 +85,7 @@ class PlaybackApiIT {
         String luna = http.devLogin("luna@example.com", "루나");
 
         assertCode(http.get("/api/studios/public-1/playback", luna), 403, "PLY-005");
-        assertCode(http.send("POST", "/api/studios/public-1/queue", luna, youtube(), true), 403, "PLY-005");
+        assertCode(http.send("POST", "/api/studios/public-1/queue", luna, soundcloud(), true), 403, "PLY-005");
         assertCode(http.get("/api/studios/" + UUID.randomUUID() + "/playback", luna), 404, "PLY-010");
     }
 
@@ -105,7 +105,7 @@ class PlaybackApiIT {
                         "POST",
                         "/api/admin/hall-playlist",
                         admin,
-                        "{\"source\":\"YOUTUBE\",\"uploadId\":\"" + UUID.randomUUID() + "\"}",
+                        "{\"source\":\"SOUNDCLOUD\",\"uploadId\":\"" + UUID.randomUUID() + "\"}",
                         true),
                 400,
                 "COM-400");
@@ -198,8 +198,8 @@ class PlaybackApiIT {
         return "{\"source\":\"SOUNDCLOUD\",\"url\":\"" + url + "\"" + duration + "}";
     }
 
-    private static String youtube() {
-        return "{\"source\":\"YOUTUBE\",\"url\":\"https://youtu.be/dQw4w9WgXcQ\"}";
+    private static String soundcloud() {
+        return "{\"source\":\"SOUNDCLOUD\",\"url\":\"https://soundcloud.com/artist/dQw4w9WgXcQ\"}";
     }
 
     private static void assertCode(HttpResponse<String> response, int status, String code) {

@@ -10,7 +10,7 @@ import {
   toPlaybackState,
 } from "@/entities/playback";
 import type { World, WorldState } from "@/entities/world";
-import { bindPlaybackMediaSession, createAudioElementPlayer, createPreciseMp3Player, createSoundCloudPlayer, createYouTubePlayer } from "@/features/playback-player";
+import { bindPlaybackMediaSession, createAudioElementPlayer, createPreciseMp3Player, createSoundCloudPlayer } from "@/features/playback-player";
 import type { SocketClient } from "@/shared/api/realtime";
 import { clientEnv } from "@/shared/config/client-env";
 import { audioUnlock, sharedAudio } from "@/shared/lib/audio";
@@ -119,7 +119,7 @@ const browserStorage = () => {
   }
 };
 
-/** The playback session with the real players (YouTube IFrame, native `<audio>`; perform uses the shared 48 kHz context). */
+/** The playback session with the real players (SoundCloud IFrame, native `<audio>`; perform uses the shared 48 kHz context). */
 export type AppPlayback = { session: PlaybackSession; requester: PlaybackRequester };
 
 export function createBrowserPlayback(options: {
@@ -134,7 +134,6 @@ export function createBrowserPlayback(options: {
     clockOffset: options.clockOffset,
     requestPlayback: () => requester.request(),
     fetchMedia: options.fetchMedia ?? fetchPlaybackMedia,
-    video: createYouTubePlayer(),
     soundcloud: createSoundCloudPlayer(),
     audio: createAudioElementPlayer({ audio: sharedAudio, output: "element" }),
     preciseAudio: clientEnv.features.perform ? createPreciseMp3Player({

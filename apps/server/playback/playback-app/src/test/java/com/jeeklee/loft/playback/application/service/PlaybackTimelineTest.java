@@ -307,6 +307,23 @@ class PlaybackTimelineTest {
     }
 
     @Test
+    void deployRestartWithRemovedCurrentItemStartsRemainingItemOrIdles() {
+        enter(ALICE, PUBLIC_1);
+        ItemView removed = f.add(ALICE, PUBLIC_1, 60_000);
+        ItemView remaining = f.add(ALICE, PUBLIC_1, 60_000);
+        assertThat(f.playing(PUBLIC_1)).isEqualTo(removed.id());
+        // Migration runs while the old server is stopped; only the durable channel survives deploy.
+        f.channels.save(f.channels.stored(PUBLIC_1).remove(removed.id()));
+        PlaybackFixture restarted = new PlaybackFixture(new MutableClock(f.clock.instant()), f.channels);
+        restarted.audience.enter(ALICE.id(), PUBLIC_1);
+        assertThat(restarted.playing(PUBLIC_1)).isEqualTo(remaining.id());
+        f.channels.save(f.channels.stored(PUBLIC_1).remove(remaining.id()));
+        PlaybackFixture empty = new PlaybackFixture(new MutableClock(f.clock.instant()), f.channels);
+        empty.audience.enter(ALICE.id(), PUBLIC_1);
+        assertThat(empty.state(PUBLIC_1).nowPlaying()).isNull();
+    }
+
+    @Test
     void aFreshEngineWhoseAudienceIsAlreadyInsidePlaysOnTheFirstLook() {
         enter(ALICE, PUBLIC_1);
         ItemView first = f.add(ALICE, PUBLIC_1, 60_000);

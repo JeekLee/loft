@@ -12,7 +12,7 @@ import {
 import { useViewer } from "@/entities/viewer";
 import { useWorldState } from "@/entities/world";
 import { UploadForm } from "@/features/my-uploads";
-import { loadSoundCloudApi, loadYouTubeApi } from "@/features/playback-player";
+import { loadSoundCloudApi } from "@/features/playback-player";
 import { QueueAddDialog } from "@/features/queue-add";
 import { queueApi } from "@/shared/api/playback";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -25,7 +25,7 @@ const EMPTY: readonly PlaybackItem[] = [];
 /**
  * The 큐 tab inside a studio (plan P8 default): the upcoming songs with title, who added it, length and PERFORM; 위로 /
  * 아래로 / 삭제 per item only where I have the right (ruling R15: public studio = the adder and admins, allocated =
- * anyone inside; no drag and drop); "곡 추가 (YouTube 링크 · mp3)" at the bottom. The list is the `PlaybackState`
+ * anyone inside; no drag and drop); "곡 추가 (SoundCloud 링크 · mp3)" at the bottom. The list is the `PlaybackState`
  * push (`entities/playback`); a change goes over HTTP and comes back to everyone as the next push.
  */
 export function PlayQueue() {
@@ -123,7 +123,7 @@ export function PlayQueue() {
         <QueueAddDialog
           studioId={studio.studioId}
           onClose={() => setAdding(false)}
-          loadYouTubeApi={loadYouTubeApi} loadSoundCloudApi={loadSoundCloudApi}
+          loadSoundCloudApi={loadSoundCloudApi}
           renderUploadForm={({ onUploaded, onCancel }) => <UploadForm onUploaded={onUploaded} onCancel={onCancel} />}
         />
       ) : null}

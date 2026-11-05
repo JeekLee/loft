@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { MemoryRouter } from "react-router";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { createUploadMock, errorBody } from "@/shared/api/mocks";
+import { createUploadMock } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
-import type { PreviewApi, PreviewPlayerOptions } from "../model/youtube-preview";
 import { QueueAddDialog } from "./QueueAddDialog";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
@@ -23,26 +22,13 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-/** A fake `YT` namespace: each player reports `duration` seconds once ready (0 = unknown), or an error code. */
-function fakeYT({ duration = 213, error }: { duration?: number; error?: number } = {}) {
-  const players: { element: HTMLElement; options: PreviewPlayerOptions; destroyed: boolean }[] = [];
-  const api: PreviewApi = {
-    Player: class {
-      private readonly record;
-      constructor(element: HTMLElement, options: PreviewPlayerOptions) {
-        this.record = { element, options, destroyed: false };
-        players.push(this.record);
-        queueMicrotask(() => (error === undefined ? options.events.onReady() : options.events.onError({ data: error })));
-      }
-      getDuration() {
-        return duration;
-      }
-      destroy() {
-        this.record.destroyed = true;
-      }
-    },
-  };
-  return { api, players, load: vi.fn(() => Promise.resolve(api)) };
+function fakeSoundCloud() {
+  const Widget = Object.assign(() => ({
+    bind(event: string, cb: () => void) { if (event === "ready") queueMicrotask(cb); }, unbind() {}, pause() {},
+    getDuration(cb: (n: number) => void) { cb(120000); },
+    getCurrentSound(cb: (sound: object) => void) { cb({ title: "SC title" }); },
+  }), { Events: { READY: "ready", ERROR: "error" } });
+  return async () => ({ Widget });
 }
 
 const FAKE_UPLOADED = "fake-uploaded";
@@ -51,134 +37,77 @@ const FAKE_CANCEL = "fake-cancel";
 type RenderUploadForm = NonNullable<Parameters<typeof QueueAddDialog>[0]["renderUploadForm"]>;
 
 function setup({
-  yt = fakeYT(),
   uploads = createUploadMock(),
   renderUploadForm,
-  sc,
-}: { sc?: import("../model/soundcloud-preview").LoadSoundCloudPreviewApi; yt?: ReturnType<typeof fakeYT>; uploads?: ReturnType<typeof createUploadMock>; renderUploadForm?: RenderUploadForm } = {}) {
+  sc = fakeSoundCloud(),
+}: { sc?: import("../model/soundcloud-preview").LoadSoundCloudPreviewApi; uploads?: ReturnType<typeof createUploadMock>; renderUploadForm?: RenderUploadForm } = {}) {
   server.use(...uploads.handlers);
   const onClose = vi.fn();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
-        <QueueAddDialog studioId={STUDIO} onClose={onClose} loadYouTubeApi={yt.load} loadSoundCloudApi={sc} renderUploadForm={renderUploadForm} />
+        <QueueAddDialog studioId={STUDIO} onClose={onClose} loadSoundCloudApi={sc} renderUploadForm={renderUploadForm} />
       </QueryClientProvider>
     </MemoryRouter>,
   );
-  return { onClose, yt };
+  return { onClose };
 }
 
 const STUDIO = "public-1";
-const urlInput = () => screen.getByRole("textbox", { name: t("playback.add.urlLabel") });
 const addButton = () => screen.getByRole("button", { name: t("playback.add.submit") });
-const paste = (url: string) => fireEvent.change(urlInput(), { target: { value: url } });
 
-describe("QueueAddDialog — YouTube 링크", () => {
-  it("previews the pasted video in a visible ≥ 200 px player, measures it, and posts the url with durationMs", async () => {
-    let body: unknown = null;
-    server.use(
-      http.post("*/api/studios/public-1/queue", async ({ request }) => {
-        body = await request.json();
-        return HttpResponse.json({ id: "i1" }, { status: 201 });
-      }),
-    );
-    const { onClose, yt } = setup();
-    expect(screen.getByRole("tab", { name: t("playback.add.youtubeTab") }).getAttribute("aria-selected")).toBe("true");
-    expect((addButton() as HTMLButtonElement).disabled).toBe(true);
-    paste("https://youtu.be/dQw4w9WgXcQ");
-    const preview = await screen.findByRole("region", { name: t("playback.add.preview") });
-    expect(preview.className).toContain("min-h-video");
-    await screen.findByText(t("playback.add.duration", { duration: "3:33" }));
-    expect(yt.players[0]?.options.videoId).toBe("dQw4w9WgXcQ");
-    expect(yt.players[0]?.options.host).toBe("https://www.youtube-nocookie.com");
-    expect(preview.contains(yt.players[0]!.element)).toBe(true);
-    fireEvent.click(addButton());
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(body).toEqual({ source: "YOUTUBE", url: "https://youtu.be/dQw4w9WgXcQ", durationMs: 213_000 });
-    cleanup();
-    expect(yt.players[0]?.destroyed).toBe(true);
-  });
-
-  it("keeps 추가 off while measuring, and posts without durationMs when the length stays unknown", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
-    let body: unknown = null;
-    server.use(
-      http.post("*/api/studios/public-1/queue", async ({ request }) => {
-        body = await request.json();
-        return HttpResponse.json({ id: "i1" }, { status: 201 });
-      }),
-    );
-    setup({ yt: fakeYT({ duration: 0 }) });
-    paste("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-    await act(async () => {});
-    expect(screen.getByText(t("playback.add.measuring"))).toBeTruthy();
-    expect((addButton() as HTMLButtonElement).disabled).toBe(true);
-    await act(async () => vi.advanceTimersByTime(6000));
-    expect((addButton() as HTMLButtonElement).disabled).toBe(false);
-    vi.useRealTimers();
-    fireEvent.click(addButton());
-    await waitFor(() => expect(body).toEqual({ source: "YOUTUBE", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }));
-  });
-
-  it("says a link is not YouTube before posting anything", () => {
+describe("QueueAddDialog — SoundCloud default and form behavior", () => {
+  it("selects the link tab by default and preserves two-tab keyboard navigation", () => {
     setup();
-    paste("https://example.com/song");
-    expect(screen.getByRole("alert").textContent).toBe(t("playback.error.notYouTube"));
-    expect((addButton() as HTMLButtonElement).disabled).toBe(true);
+    const [link, uploads] = screen.getAllByRole("tab");
+    expect(link!.getAttribute("aria-selected")).toBe("true");
+    expect(link!.textContent).toBe(t("playback.soundcloud.label"));
+    expect(uploads!.tabIndex).toBe(-1);
+    fireEvent.keyDown(link!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(uploads);
+    expect(uploads!.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(uploads!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(link);
+    fireEvent.keyDown(link!, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(uploads);
   });
 
-  it("a video YouTube refuses to embed (preview error 150) says it cannot be played", async () => {
-    setup({ yt: fakeYT({ error: 150 }) });
-    paste("https://youtu.be/dQw4w9WgXcQ");
-    expect((await screen.findByRole("alert")).textContent).toBe(t("playback.error.unplayableVideo"));
-    expect((addButton() as HTMLButtonElement).disabled).toBe(true);
+  it("rejects an invalid link before posting and closes after a measured add", async () => {
+    let posted: unknown;
+    server.use(http.post("*/api/studios/public-1/queue", async ({ request }) => {
+      posted = await request.json();
+      return HttpResponse.json({ id: "new" }, { status: 201 });
+    }));
+    const { onClose } = setup();
+    const input = screen.getByRole("textbox", { name: t("playback.soundcloud.label") });
+    fireEvent.change(input, { target: { value: "https://example.com/song" } });
+    expect(screen.getByRole("alert").textContent).toBe(t("playback.soundcloud.invalid"));
+    expect(addButton()).toHaveProperty("disabled", true);
+    expect(posted).toBeUndefined();
+    fireEvent.change(input, { target: { value: "https://soundcloud.com/a/b" } });
+    await screen.findByText("SC title");
+    fireEvent.click(addButton());
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(posted).toEqual({ source: "SOUNDCLOUD", url: "https://soundcloud.com/a/b", durationMs: 120000 });
   });
 
   it.each([
-    [400, "PLY-001", "playback.error.notYouTube"],
-    [400, "PLY-002", "playback.error.unplayableVideo"],
     [400, "PLY-003", "playback.error.badDuration"],
     [409, "PLY-004", "playback.error.queueFull"],
     [403, "PLY-005", "playback.error.notInside"],
     [429, "COM-429", "playback.error.tooMany"],
-  ] as const)("shows the server's %d %s in the dialog", async (status, code, key) => {
-    server.use(http.post("*/api/studios/public-1/queue", () => HttpResponse.json(errorBody(code), { status })));
+  ] as const)("keeps %s/%s inline and clears it when the link changes", async (status, code, key) => {
+    server.use(http.post("*/api/studios/public-1/queue", () => HttpResponse.json({ code }, { status })));
     const { onClose } = setup();
-    paste("https://youtu.be/dQw4w9WgXcQ");
-    await screen.findByText(t("playback.add.duration", { duration: "3:33" }));
+    const input = screen.getByRole("textbox", { name: t("playback.soundcloud.label") });
+    fireEvent.change(input, { target: { value: "https://soundcloud.com/a/b" } });
+    await screen.findByText("SC title");
     fireEvent.click(addButton());
     expect((await screen.findByRole("alert")).textContent).toBe(t(key));
     expect(onClose).not.toHaveBeenCalled();
-  });
-});
-
-describe("QueueAddDialog — review fixes", () => {
-  it("a server error for one link goes away when the link changes (M1)", async () => {
-    server.use(http.post("*/api/studios/public-1/queue", () => HttpResponse.json(errorBody("PLY-002"), { status: 400 })));
-    setup();
-    paste("https://youtu.be/dQw4w9WgXcQ");
-    await screen.findByText(t("playback.add.duration", { duration: "3:33" }));
-    fireEvent.click(addButton());
-    expect((await screen.findByRole("alert")).textContent).toBe(t("playback.error.unplayableVideo"));
-    paste("https://youtu.be/aaaaaaaaaaa");
+    fireEvent.change(input, { target: { value: "https://soundcloud.com/a/c" } });
     expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("the tabs follow the WAI-ARIA pattern: arrow keys move and focus, only the selected tab is in the tab order (M7)", () => {
-    setup();
-    const [youtube, soundcloud, uploads] = screen.getAllByRole("tab");
-    expect(youtube!.tabIndex).toBe(0);
-    expect(uploads!.tabIndex).toBe(-1);
-    fireEvent.keyDown(youtube!, { key: "ArrowRight" });
-    expect(document.activeElement).toBe(soundcloud);
-    fireEvent.keyDown(soundcloud!, { key: "ArrowRight" });
-    expect(uploads!.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(uploads);
-    fireEvent.keyDown(uploads!, { key: "ArrowRight" });
-    expect(youtube!.getAttribute("aria-selected")).toBe("true");
-    fireEvent.keyDown(youtube!, { key: "ArrowLeft" });
-    expect(uploads!.getAttribute("aria-selected")).toBe("true");
   });
 });
 

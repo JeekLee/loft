@@ -21,7 +21,7 @@ import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" wi
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 // Hermetic (no server, VITE_FEATURE_PLAYBACK=true): M5 P8's studio panel at phone width (390×844), where the right
-// panel is a drawer. /ws puts me straight into public studio 1 and pushes its PlaybackState; the YouTube IFrame API is
+// panel is a drawer. /ws puts me straight into public studio 1 and pushes its PlaybackState; the SoundCloud IFrame API is
 // a fake script (a real player needs the network) whose preview reports a 213 s video.
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -47,39 +47,6 @@ const item = (itemId: string, title: string, addedByUserId: string, addedByName:
   lyrics: LyricsKind.NONE,
   ...over,
 });
-
-const FAKE_YT = `
-window.YT = {
-  Player: class {
-    constructor(el, options) {
-      window.__ytPlayers = (window.__ytPlayers || 0) + 1;
-      this.options = options;
-      this.playing = false;
-      this.loadedAt = 0;
-      this.position = 0;
-      const frame = document.createElement("div");
-      frame.dataset.fakeYt = options.videoId || "";
-      this.frame = frame;
-      window.__ytOutputs = window.__ytOutputs || [];
-      window.__ytOutputs.push(this);
-      frame.style.width = "100%";
-      frame.style.height = "100%";
-      el.replaceWith(frame);
-      setTimeout(() => options.events.onReady && options.events.onReady(), 50);
-    }
-    getDuration() { return 213; }
-    getPlayerState() { return this.playing ? 1 : 2; }
-    getCurrentTime() { return this.position + (this.playing ? (Date.now() - this.loadedAt) / 1000 : 0); }
-    cueVideoById(value) { this.frame.dataset.fakeYt = value.videoId; this.position = value.startSeconds; this.playing = false; }
-    playVideo() { this.loadedAt = Date.now(); this.playing = true; this.options.events.onStateChange?.({data:1}); }
-    seekTo(value) { this.position = value; this.loadedAt = Date.now(); }
-    setVolume() {}
-    stopVideo() { this.playing = false; }
-    destroy() { this.frame.remove(); this.playing = false; }
-  },
-};
-window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady();
-`;
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/me", (route) =>
@@ -111,7 +78,7 @@ test.beforeEach(async ({ page }) => {
       },
     }),
   );
-  await page.route("https://www.youtube.com/iframe_api", (route) => route.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
+  await mockSoundCloud(page);
 });
 
 /** /ws: puts me in public studio 1 and pushes its PlaybackState with `nowPlaying` (also on RequestPlayback). */
@@ -178,16 +145,16 @@ async function serveStudio(page: Page, nowPlaying: ReturnType<typeof item>, time
 
 for (const [duration, oldD, nextD] of [[2000, 400, 400], [2000, 1500, 1500], [2000, 1500, 400], [1000, 1500, 400]] as const) {
   for (const transition of ["next", "idle"]) {
-    test(`natural YouTube ${transition}: ${duration} ms, D ${oldD}→${nextD}, preserves actual adapter output/container (R39)`, async ({ page }) => {
+    test(`natural SoundCloud ${transition}: ${duration} ms, D ${oldD}→${nextD}, preserves actual adapter output/container (R39)`, async ({ page }) => {
       const start = Date.now();
       await page.clock.setFixedTime(new Date(start));
       const startedAt = start - oldD;
       const push = await serveStudio(page, item("old", "끝까지 듣는 곡", ME, "루나", {
-        source: PlaybackSource.YOUTUBE, sourceRef: "old-video", durationMs: duration,
+        source: PlaybackSource.SOUNDCLOUD, sourceRef: "101", durationMs: duration,
       }), { startedAtServerMs: startedAt, delayMs: oldD });
       await page.goto("/");
-      const video = page.locator('[data-fake-yt="old-video"]');
-      // Start the real YouTube adapter, then deliver the server's natural boundary while D remains audible.
+      const video = page.locator('iframe[src*="tracks%2F101"]');
+      // Start the real SoundCloud adapter, then deliver the server's natural boundary while D remains audible.
       await expect(video).toHaveCount(1);
       await page.clock.install({ time: new Date(start - 1000) });
       await page.clock.pauseAt(new Date(start));
@@ -196,17 +163,22 @@ for (const [duration, oldD, nextD] of [[2000, 400, 400], [2000, 1500, 1500], [20
       await expect(video).toHaveCount(1);
       const original = await video.elementHandle();
       push(transition === "idle" ? undefined : create(PlaybackStateSchema, { nowPlaying: {
-        item: item("next", "다음 곡", ME, "루나", { source: PlaybackSource.YOUTUBE, sourceRef: "next-video" }),
+        item: item("next", "다음 곡", ME, "루나", { source: PlaybackSource.SOUNDCLOUD, sourceRef: "102" }),
         startedAtServerMs: BigInt(startedAt + duration + 1500 + Math.max(0, oldD - nextD)), delayMs: nextD,
       } }).nowPlaying);
       await expect(page.getByText("전환 확인", { exact: true })).toHaveCount(1);
-      const audible = () => page.evaluate(() => (globalThis as unknown as { __ytOutputs: {
-        playing: boolean; frame: { isConnected: boolean; dataset: { fakeYt: string } }; getCurrentTime(): number;
-      }[] }).__ytOutputs.filter((output) => output.playing && output.frame.isConnected)
-        .map((output) => ({ source: output.frame.dataset.fakeYt, position: output.getCurrentTime() * 1000 })));
-      expect(await audible()).toEqual([{ source: "old-video", position: boundary }]);
+      const audible = () => page.evaluate(async () => {
+        const widgets = (globalThis as unknown as { __scWidgets: {
+          playing: boolean; frame: HTMLIFrameElement; getPosition(cb: (ms: number) => void): void;
+        }[] }).__scWidgets.filter(output => output.playing && output.frame.isConnected);
+        return Promise.all(widgets.map(async output => ({
+          source: /tracks%2F(\d+)/u.exec(output.frame.src)?.[1],
+          position: await new Promise<number>(resolve => output.getPosition(resolve)),
+        })));
+      });
+      expect(await audible()).toEqual([{ source: "101", position: boundary }]);
       await page.clock.runFor(duration - boundary - 1);
-      expect(await audible()).toEqual([{ source: "old-video", position: duration - 1 }]);
+      expect(await audible()).toEqual([{ source: "101", position: duration - 1 }]);
       expect(await original!.evaluate((element) => (element as unknown as { isConnected: boolean }).isConnected)).toBe(true);
       await page.clock.runFor(1);
       expect(await audible()).toEqual([]);
@@ -215,7 +187,7 @@ for (const [duration, oldD, nextD] of [[2000, 400, 400], [2000, 1500, 1500], [20
   }
 }
 
-test("the studio drawer: now playing, the queue with my rights, 곡 추가 with a measured YouTube preview, 사람", async ({ page }) => {
+test("the studio drawer: now playing, the queue with my rights, 곡 추가 with a measured SoundCloud preview, 사람", async ({ page }) => {
   await serveStudio(page, item("now", "밤의 노래", "other", "솔", { lyrics: LyricsKind.LRC }));
   await page.goto("/");
   await page.getByRole("button", { name: panelText("open") }).click();
@@ -254,13 +226,11 @@ test("the studio drawer: now playing, the queue with my rights, 곡 추가 with 
   expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(40);
   await add.click();
   const dialog = page.getByRole("dialog", { name: ko.playback.add.title });
-  await dialog.getByRole("textbox", { name: ko.playback.add.urlLabel }).fill("https://youtu.be/dQw4w9WgXcQ");
-  const preview = dialog.getByRole("region", { name: ko.playback.add.preview });
+  await dialog.getByRole("textbox", { name: ko.playback.soundcloud.label }).fill("https://soundcloud.com/artist/dQw4w9WgXcQ");
   await expect(dialog.getByText("길이 3:33")).toBeVisible();
-  expect((await preview.boundingBox())!.height).toBeGreaterThanOrEqual(200);
   await dialog.getByRole("button", { name: ko.playback.add.submit, exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  expect(posted).toEqual({ source: "YOUTUBE", url: "https://youtu.be/dQw4w9WgXcQ", durationMs: 213_000 });
+  expect(posted).toEqual({ source: "SOUNDCLOUD", url: "https://soundcloud.com/artist/dQw4w9WgXcQ", durationMs: 213_000 });
 
   // 사람: the room's people.
   await drawer.getByRole("tab", { name: new RegExp(ko.world.people.tab, "u") }).click();
@@ -270,17 +240,17 @@ test("the studio drawer: now playing, the queue with my rights, 곡 추가 with 
   expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("a studio YouTube song stays mounted while the panel is collapsed", async ({ page }) => {
-  await serveStudio(page, item("yt", "영상 곡", "other", "솔", { source: PlaybackSource.YOUTUBE, sourceRef: "dQw4w9WgXcQ", durationMs: 213_000 }));
+test("a studio SoundCloud song stays mounted while the panel is collapsed", async ({ page }) => {
+  await serveStudio(page, item("yt", "영상 곡", "other", "솔", { source: PlaybackSource.SOUNDCLOUD, sourceRef: "104", durationMs: 213_000 }));
   await page.goto("/");
   const toggle = page.getByRole("button", { name: panelText("open") });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   // The collapsed panel hides the player while preserving its output and instance.
-  const player = page.locator("[data-fake-yt]");
+  const player = page.locator('iframe[src*="w.soundcloud.com"]');
   await expect(player).toHaveCount(1);
   await expect(player).toBeHidden();
   const box = (await player.boundingBox())!;
-  expect(box.height).toBeGreaterThanOrEqual(200);
+  expect(box.height).toBeGreaterThanOrEqual(166);
   // Closed drawer: hidden from assistive tech; opening and closing it keeps the same player.
   await expect(page.getByRole("complementary", { name: panelText("label") })).toHaveCount(0);
   await toggle.click();
@@ -289,15 +259,15 @@ test("a studio YouTube song stays mounted while the panel is collapsed", async (
   await page.getByRole("button", { name: panelText("close") }).click();
   await expect(player).toHaveCount(1);
   await expect(player).toBeHidden();
-  expect(await page.evaluate(() => (globalThis as unknown as { __ytPlayers: number }).__ytPlayers)).toBe(1);
+  expect(await page.evaluate(() => (globalThis as unknown as { __scWidgets: unknown[] }).__scWidgets.length)).toBe(1);
   expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("hall YouTube keeps playing across panel disclosure and stops when entering a studio", async ({ page }) => {
+test("hall SoundCloud keeps playing across panel disclosure and stops when entering a studio", async ({ page }) => {
   const hallState = create(PlaybackStateSchema, {
     channelId: "hall", version: 1n, listenerDelayMs: 500,
     nowPlaying: { item: item("hall-yt", "홀 영상", ME, "루나", {
-      source: PlaybackSource.YOUTUBE, sourceRef: "hallvideo01",
+      source: PlaybackSource.SOUNDCLOUD, sourceRef: "103",
     }), startedAtServerMs: BigInt(Date.now() - 10_000), delayMs: 500 },
   });
   let enterStudio = () => {};
@@ -334,33 +304,25 @@ test("hall YouTube keeps playing across panel disclosure and stops when entering
   });
   await page.goto("/");
   await page.getByRole("button", { name: panelText("open") }).click();
-  const stage = page.getByRole("region", { name: ko.playback.nowPlaying.video.replace("{{title}}", "홀 영상") });
+  const stage = page.getByRole("region", { name: ko.playback.soundcloud.player.replace("{{title}}", "홀 영상") });
   await expect(stage).toBeVisible();
-  expect((await stage.boundingBox())?.height).toBeGreaterThanOrEqual(200);
-  const video = page.locator('[data-fake-yt="hallvideo01"]');
+  expect((await stage.boundingBox())?.height).toBeGreaterThanOrEqual(166);
+  const video = page.locator('iframe[src*="tracks%2F103"]');
   await expect(video).toBeVisible();
   {
     await page.getByRole("button", { name: panelText("close") }).click();
     await expect(video).toBeHidden();
-    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __ytOutputs: { playing: boolean }[] }).__ytOutputs.at(-1)?.playing)).toBe(true);
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __scWidgets: { playing: boolean }[] }).__scWidgets.at(-1)?.playing)).toBe(true);
     await page.getByRole("button", { name: panelText("open") }).click();
     await expect(video).toBeVisible();
-    expect(await page.evaluate(() => (globalThis as unknown as { __ytPlayers: number }).__ytPlayers)).toBe(1);
+    expect(await page.evaluate(() => (globalThis as unknown as { __scWidgets: unknown[] }).__scWidgets.length)).toBe(1);
   }
-  for (const state of [2, 3]) {
-    const errorMs = await page.evaluate(({ state, startedAt }) => {
-      const outputs = (globalThis as unknown as { __ytOutputs: {
-        playing: boolean; position: number; loadedAt: number; getCurrentTime(): number;
-        options: { events: { onStateChange(event: { data: number }): void } };
-      }[] }).__ytOutputs;
-      const output = outputs.at(-1)!;
-      output.position = 100;
-      output.loadedAt = Date.now();
-      output.playing = false;
-      output.options.events.onStateChange({ data: state });
-      return Math.abs(output.getCurrentTime() * 1000 - (Date.now() - startedAt - 500));
-    }, { state, startedAt: Number(hallState.nowPlaying!.startedAtServerMs) });
-    expect(errorMs).toBeLessThanOrEqual(200);
+  for (const event of ["PAUSE", "SEEK"]) {
+    await page.evaluate(event => {
+      const output = (window as unknown as { __scWidgets: { emit(name: string): void }[] }).__scWidgets[0]!;
+      output.emit(event);
+    }, event);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __scWidgets: { playing: boolean }[] }).__scWidgets[0]!.playing)).toBe(true);
   }
   enterStudio();
   await expect(video).toHaveCount(0);

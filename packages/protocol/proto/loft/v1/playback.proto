@@ -25,8 +25,8 @@ message RequestPlayback {}
 // Where a queue item's audio comes from.
 enum PlaybackSource {
   PLAYBACK_SOURCE_UNSPECIFIED = 0;
-  // A YouTube video; source_ref = the 11-character video id, played in a visible youtube-nocookie embed.
-  PLAYBACK_SOURCE_YOUTUBE = 1;
+  reserved 1;
+  reserved "PLAYBACK_SOURCE_YOUTUBE";
   // An uploaded mp3; source_ref = the upload id.
   PLAYBACK_SOURCE_UPLOAD = 2;
   // A public SoundCloud track; source_ref = the numeric track id.
@@ -37,7 +37,7 @@ enum PlaybackSource {
 enum LyricsKind {
   // Read as NONE.
   LYRICS_KIND_UNSPECIFIED = 0;
-  // No lyrics. The server always sets it for YouTube items.
+  // No lyrics. The server always sets it for SoundCloud items.
   LYRICS_KIND_NONE = 1;
   // Plain text.
   LYRICS_KIND_TEXT = 2;
@@ -50,13 +50,13 @@ message PlaybackItem {
   // Queue item id (UUID v7).
   string item_id = 1;
   PlaybackSource source = 2;
-  // YouTube video id or upload id, by source.
+  // SoundCloud numeric track id or upload id, by source.
   string source_ref = 3;
   // 1..100 code points.
   string title = 4;
   // 1 s .. 20 min.
   uint32 duration_ms = 5;
-  // Public YouTube thumbnail (https://i.ytimg.com/...); empty for uploads (see has_cover). Never a media URL.
+  // Public SoundCloud thumbnail (https://i1.sndcdn.com/...); empty for uploads (see has_cover). Never a media URL.
   string thumbnail_url = 6;
   string added_by_user_id = 7;
   // The adder's display name when the item was added (a snapshot; renames do not update it).
@@ -64,7 +64,7 @@ message PlaybackItem {
   // Marked for perform (M6). Only uploads with LRC lyrics may be.
   bool perform = 9;
   LyricsKind lyrics = 10;
-  // The upload has a cover image (fetched over HTTP); false for YouTube.
+  // The upload has a cover image (fetched over HTTP); false for SoundCloud.
   bool has_cover = 11;
   // Canonical SoundCloud permalink for the credit link, empty for uploads.
   string source_url = 12;

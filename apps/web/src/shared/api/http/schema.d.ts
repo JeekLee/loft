@@ -14,7 +14,7 @@ export interface paths {
         /** The hall's playback state (channelId hall) */
         get: operations["getHallPlaylist"];
         put?: never;
-        /** Append a YouTube link or an admin upload to the hall playlist */
+        /** Append a SoundCloud link or an admin upload to the hall playlist */
         post: operations["addToHallPlaylist"];
         delete?: never;
         options?: never;
@@ -511,7 +511,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Queue a YouTube link or one of the caller's uploads; it starts at once when nothing plays */
+        /** Queue a SoundCloud link or one of the caller's uploads; it starts at once when nothing plays */
         post: operations["addToQueue"];
         delete?: never;
         options?: never;
@@ -797,17 +797,17 @@ export interface components {
         HallAddRequest: {
             /**
              * Format: int32
-             * @description SOUNDCLOUD (required, 1 s-20 min) or YOUTUBE without a server API key: measured preview length; ignored when the server knows it
+             * @description SOUNDCLOUD: required length measured by the adder widget, 1 s-20 min
              */
             durationMs?: number;
             /**
-             * @description UPLOAD (default), YOUTUBE or SOUNDCLOUD
+             * @description UPLOAD (default) or SOUNDCLOUD
              * @enum {string}
              */
-            source?: "YOUTUBE" | "UPLOAD" | "SOUNDCLOUD";
+            source?: "UPLOAD" | "SOUNDCLOUD";
             /** @description UPLOAD: one of the caller's own uploads */
             uploadId?: string;
-            /** @description SOUNDCLOUD: public track link; YOUTUBE: the video link */
+            /** @description SOUNDCLOUD: public track link */
             url?: string;
         };
         MyStudio: {
@@ -916,12 +916,12 @@ export interface components {
             lyricsKind: "NONE" | "TEXT" | "LRC";
             perform: boolean;
             /** @enum {string} */
-            source: "YOUTUBE" | "UPLOAD" | "SOUNDCLOUD";
-            /** @description SoundCloud numeric track id, YouTube video id or upload id */
+            source: "UPLOAD" | "SOUNDCLOUD";
+            /** @description SoundCloud numeric track id or upload id */
             sourceRef: string;
             /** @description Canonical SoundCloud permalink for the credit link; null for other sources */
             sourceUrl: string | null;
-            /** @description SoundCloud or YouTube public thumbnail; null for an upload */
+            /** @description SoundCloud public thumbnail; null for an upload */
             thumbnailUrl: string | null;
             title: string;
         };
@@ -953,16 +953,16 @@ export interface components {
         QueueAddRequest: {
             /**
              * Format: int32
-             * @description SOUNDCLOUD (required, 1 s-20 min) or YOUTUBE without a server API key: the length the adder's player measured, 1 s-20 min; ignored when the server knows it
+             * @description SOUNDCLOUD: required length measured by the adder widget, 1 s-20 min; ignored for uploads
              */
             durationMs?: number;
             /** @description UPLOAD: an M6 perform song (needs LRC lyrics); default false */
             perform?: boolean;
             /** @enum {string} */
-            source: "YOUTUBE" | "UPLOAD" | "SOUNDCLOUD";
+            source: "UPLOAD" | "SOUNDCLOUD";
             /** @description UPLOAD: one of the caller's own uploads */
             uploadId?: string;
-            /** @description SOUNDCLOUD: public track link; YOUTUBE: the video link (watch, youtu.be, shorts, music, embed) */
+            /** @description SOUNDCLOUD: public track link */
             url?: string;
         };
         ReportContext: {
@@ -1284,7 +1284,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlaybackItem"];
                 };
             };
-            /** @description PLY-001/002/003: invalid, unplayable or invalid-length YouTube; PLY-012: unsupported source; COM-400: malformed body */
+            /** @description PLY-014: invalid or unavailable track; PLY-003: invalid length; COM-400: malformed body */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2682,7 +2682,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PLY-007: no such item, a YouTube item, or the upload is gone */
+            /** @description PLY-007: no such item, a SoundCloud item, or the upload is gone */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3061,7 +3061,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlaybackItem"];
                 };
             };
-            /** @description PLY-001: not a YouTube video link; PLY-002: the video cannot be played; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs LRC lyrics; COM-400: malformed body */
+            /** @description PLY-014: invalid or unavailable track; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs LRC lyrics; COM-400: malformed body */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3117,7 +3117,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PLY-011: YouTube could not be reached */
+            /** @description PLY-015: SoundCloud could not be reached */
             503: {
                 headers: {
                     [name: string]: unknown;

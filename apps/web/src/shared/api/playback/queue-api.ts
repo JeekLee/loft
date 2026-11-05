@@ -6,7 +6,7 @@ import { http } from "../http";
  */
 export type QueueItemDto = {
   id: string;
-  source: "YOUTUBE" | "UPLOAD" | "SOUNDCLOUD";
+  source: "UPLOAD" | "SOUNDCLOUD";
   sourceRef: string;
   sourceUrl?: string | null;
   title: string;
@@ -18,21 +18,16 @@ export type QueueItemDto = {
   hasCover: boolean;
 };
 
-/**
- * `POST /api/studios/{studioId}/queue`: a YouTube link (with the length the adder's browser measured, when it did:
- * a server without a Data API key needs it, ruling R10) or one of my uploads (`perform` only behind
- * `VITE_FEATURE_PERFORM`, ruling R12).
- */
+/** SoundCloud links require a widget-measured duration; uploads reference the caller's library. */
 export type AddToQueueRequest =
   | { source: "SOUNDCLOUD"; url: string; durationMs: number }
-  | { source: "YOUTUBE"; url: string; durationMs?: number }
   | { source: "UPLOAD"; uploadId: string; perform?: boolean };
 
 const studioPath = (studioId: string) => `/api/studios/${encodeURIComponent(studioId)}`;
 
 /**
  * M5 studio queue REST (P5). Changes come back to everyone as a `PlaybackState` push, so nothing here is cached.
- * Errors: the plan's PLY-001…007/011 and 429 `COM-429` (add 10/min, change 30/min).
+ * Errors: PLY-003…007/014/015 and 429 `COM-429` (add 10/min, change 30/min).
  */
 export const queueApi = {
   add: (studioId: string, body: AddToQueueRequest) => http.post<QueueItemDto>(`${studioPath(studioId)}/queue`, body),

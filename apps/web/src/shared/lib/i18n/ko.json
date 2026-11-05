@@ -584,9 +584,9 @@
       "more": "더 보기"
     },
     "hall": {
-      "addYouTube": "YouTube 링크 추가",
+      "addSoundCloud": "SoundCloud 링크 추가",
       "lead": "1층(작업실 밖)에 있는 모두가 같은 위치로 들어요. 끝나면 처음부터 반복해요.",
-      "empty": "SoundCloud·YouTube 링크나 mp3로 홀 플레이리스트를 채워 보세요",
+      "empty": "SoundCloud 링크나 mp3로 홀 플레이리스트를 채워 보세요",
       "nowPlaying": "지금 재생",
       "listLabel": "1층 플레이리스트",
       "moveUp": "{{title}} 위로",
@@ -597,8 +597,7 @@
       "addLabel": "{{title}} 플레이리스트에 추가",
       "added": "{{title}} 을(를) 플레이리스트에 넣었어요.",
       "noUploads": "올린 mp3 가 없어요. 설정의 \"내 업로드\"에서 먼저 올려 주세요.",
-      "delaySaved": "1층: 재생 지연을 {{seconds}}초로 바꿨어요. 다음 곡부터 적용돼요.",
-      "addSoundCloud": "SoundCloud 링크 추가"
+      "delaySaved": "1층: 재생 지연을 {{seconds}}초로 바꿨어요. 다음 곡부터 적용돼요."
     }
   },
   "voice": {
@@ -663,7 +662,6 @@
       "skip": "건너뛰기",
       "skipLabel": "{{title}} 건너뛰기",
       "volume": "볼륨",
-      "video": "YouTube 영상: {{title}}",
       "cover": "{{title}} 커버",
       "lyrics": "가사",
       "instrumental": "♪"
@@ -677,18 +675,13 @@
       "moveUp": "{{title}} 위로",
       "moveDown": "{{title}} 아래로",
       "remove": "{{title}} 삭제",
-      "add": "곡 추가 (YouTube · SoundCloud · mp3)"
+      "add": "곡 추가 (SoundCloud · mp3)"
     },
     "add": {
       "title": "곡 추가",
       "tabs": "곡을 넣을 방법",
-      "youtubeTab": "YouTube 링크",
       "uploadsTab": "내 업로드",
-      "urlLabel": "YouTube 주소",
-      "urlPlaceholder": "https://www.youtube.com/watch?v=…",
-      "urlHint": "주소를 붙여 넣으면 영상이 맞는지 아래에서 확인할 수 있어요.",
-      "preview": "영상 미리 보기",
-      "measuring": "영상 길이를 확인하는 중이에요",
+      "measuring": "곡 길이를 확인하는 중이에요",
       "duration": "길이 {{duration}}",
       "submit": "추가",
       "pending": "추가하는 중…",
@@ -704,18 +697,14 @@
       "newUploadDone": "올렸어요. 목록에서 골라 추가해 주세요."
     },
     "error": {
-      "notYouTube": "YouTube 주소가 아니에요. 영상 주소를 확인해 주세요.",
-      "unplayableVideo": "이 영상은 재생할 수 없어요",
       "badDuration": "1초에서 20분 사이의 곡만 넣을 수 있어요. 길이를 알 수 없는 곡도 넣을 수 없어요.",
       "queueFull": "큐가 가득 찼거나 내가 넣은 곡이 이미 5곡이에요.",
       "notInside": "작업실 안에서만 곡을 넣고 바꿀 수 있어요.",
       "forbidden": "이 곡은 넣은 사람이나 관리자만 바꿀 수 있어요.",
       "gone": "이미 끝났거나 지워진 곡이에요.",
-      "youtubeDown": "YouTube 정보를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.",
       "tooMany": "잠시 후 다시 시도해 주세요",
       "generic": "요청을 처리하지 못했어요. 다시 시도해 주세요.",
       "badDelay": "재생 지연은 0.4초에서 1.5초 사이, 0.05초 단위로만 정할 수 있어요.",
-      "notUpload": "홀 플레이리스트에는 관리자 업로드 mp3나 SoundCloud·YouTube 링크를 넣을 수 있어요.",
       "uploadGone": "업로드를 찾을 수 없어요"
     },
     "hall": {

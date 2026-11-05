@@ -18,7 +18,7 @@ import { PlayQueue } from "./PlayQueue";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 // The dialog's preview loads the real IFrame API through this loader: never in tests.
-vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}), loadYouTubeApi: () => new Promise(() => {}) }));
+vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));

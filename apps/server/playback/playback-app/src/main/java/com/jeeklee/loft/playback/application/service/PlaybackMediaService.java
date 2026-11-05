@@ -30,13 +30,13 @@ public class PlaybackMediaService {
     }
 
     /**
-     * {@code PLY-007} for an unknown item, a YouTube item or an upload that is gone; {@code PLY-005} for someone
+     * {@code PLY-007} for an unknown item, a SoundCloud item or an upload that is gone; {@code PLY-005} for someone
      * outside the item's channel.
      *
      * <p>Order, on purpose (review P5 M4): the item is looked up first (unknown: 404), then the audience (403), then
      * the source and the media (404). An outsider can tell an existing item id (403) from an unknown one (404); item
      * ids are random UUID v7, so that reveals nothing guessable. Do not move the source or media checks before the
-     * audience check: an outsider would then learn which items are YouTube songs and which uploads still exist.
+     * audience check: an outsider would then learn which items are SoundCloud songs and which uploads still exist.
      */
     public ItemMedia media(Actor actor, ItemId itemId) {
         QueueItem item = channels.findItem(itemId).orElseThrow(PlaybackMediaService::notFound);

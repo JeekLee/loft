@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ChangeEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { type ChangeEvent, type ReactNode, useCallback, useLayoutEffect, useState } from "react";
 
 import { useClockOffset } from "@/entities/connection";
 import { PerformStatus } from "@/entities/perform";
@@ -28,8 +28,7 @@ import { LrcLyrics, TextLyrics } from "./Lyrics";
 const systemNow = () => Date.now();
 
 /**
- * 지금 재생, the top of the right panel inside a studio (plan P8, "사용자에게 보이는 기본값"): YouTube in a visible
- * 16:9 player (≥ 200 px high, the engine renders into it via `mountVideo`); an mp3 as its cover (or the LP art) with
+ * 지금 재생, the top of the right panel inside a studio (plan P8, "사용자에게 보이는 기본값"): SoundCloud in its visible classic widget; an mp3 as its cover (or the LP art) with
  * LRC lyrics (current line highlighted), text lyrics (slow scroll) or a bar visualizer. Under it the title, who added
  * it, the progress `m:ss / m:ss`, 건너뛰기 (only with the right, ruling R15) and the volume (this browser, 80 %).
  * `now` is injectable for tests; positions follow the server timeline, not the player.
@@ -63,7 +62,7 @@ function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; 
   return (
     <>
       <div className="relative">
-        {media ?? (item.source === "SOUNDCLOUD" ? <SoundCloudStage item={item} /> : item.source === "YOUTUBE" ? <VideoStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} now={now} />)}
+        {media ?? (item.source === "SOUNDCLOUD" ? <SoundCloudStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} now={now} />)}
         {status !== null ? (
           <p
             role="status"
@@ -121,28 +120,6 @@ function SoundCloudStage({ item }: { item: PlaybackItem }) {
       {t("playback.soundcloud.credit", { title: item.title })}
     </a> : null}
   </div>;
-}
-
-/** The YouTube player's visible container: handed to the engine while mounted, released on unmount. */
-function VideoStage({ item }: { item: PlaybackItem }) {
-  const { t } = useTranslation();
-  const playback = usePlayback();
-  const [element, setElement] = useState<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (element === null || playback === null) return;
-    playback.mountVideo(element);
-    return () => playback.mountVideo(null);
-  }, [element, playback]);
-
-  return (
-    <div
-      ref={setElement}
-      role="region"
-      aria-label={t("playback.nowPlaying.video", { title: item.title })}
-      className="aspect-video min-h-video w-full overflow-hidden rounded-lg bg-bg"
-    />
-  );
 }
 
 /** An mp3: cover (or LP art) beside its lyrics or the visualizer. Cover and lyrics come from `GET …/media`. */

@@ -43,19 +43,18 @@ class HallPlaylistServiceTest {
     }
 
     @Test
-    void adminsCanAddYouTubeWithTheSameValidationAsStudioQueues() {
+    void adminsCanAddSoundCloudWithTheSameValidationAsStudioQueues() {
         String url = f.video(60_000);
-        ItemView item = f.hall.add(ADMIN, ItemSource.YOUTUBE, url);
-        assertThat(item.source()).isEqualTo(ItemSource.YOUTUBE);
+        ItemView item = f.hall.addSoundCloud(ADMIN, url, java.util.OptionalInt.of(60_000));
+        assertThat(item.source()).isEqualTo(ItemSource.SOUNDCLOUD);
         assertThat(item.durationMs()).isEqualTo(60_000);
         assertThat(f.hall.state(ADMIN).upcoming()).extracting(ItemView::id).containsExactly(item.id());
-        assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.hall.add(ALICE, ItemSource.YOUTUBE, url));
         assertFails(
-                PlaybackErrorCode.INVALID_YOUTUBE_URL,
-                () -> f.hall.add(ADMIN, ItemSource.YOUTUBE, "https://example.com"));
+                PlaybackErrorCode.NOT_ALLOWED,
+                () -> f.hall.addSoundCloud(ALICE, url, java.util.OptionalInt.of(60_000)));
         assertFails(
-                PlaybackErrorCode.VIDEO_NOT_PLAYABLE,
-                () -> f.hall.add(ADMIN, ItemSource.YOUTUBE, "https://youtu.be/abcdefghijk"));
+                PlaybackErrorCode.INVALID_SOUNDCLOUD_URL,
+                () -> f.hall.addSoundCloud(ADMIN, "https://example.com", java.util.OptionalInt.of(60_000)));
     }
 
     @Test
@@ -63,7 +62,8 @@ class HallPlaylistServiceTest {
         UploadId alices = f.upload(ALICE, 60_000, LyricsKind.NONE);
 
         assertFails(PlaybackErrorCode.UPLOAD_NOT_FOUND, () -> f.hall.add(ADMIN, alices));
-        assertFails(PlaybackErrorCode.UPLOAD_NOT_FOUND, () -> f.hall.add(ADMIN, ItemSource.UPLOAD, "not-an-id"));
+        assertFails(
+                PlaybackErrorCode.UPLOAD_NOT_FOUND, () -> f.hall.add(ADMIN, UploadId.of(java.util.UUID.randomUUID())));
     }
 
     @Test

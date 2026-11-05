@@ -60,7 +60,7 @@ class PlaybackPerformTest {
     }
 
     @Test
-    void noBeginForNormalYoutubeAbsentAdderOrDisabledFlag() {
+    void noBeginForNormalSoundCloudAbsentAdderOrDisabledFlag() {
         song(false);
         finish();
         f.add(ALICE, PUBLIC_1, 10_000);

@@ -56,15 +56,6 @@ public class PlaybackController implements PlaybackApi {
                         required(request.url()),
                         request.durationMs() == null ? OptionalInt.empty() : OptionalInt.of(request.durationMs()));
             }
-            case YOUTUBE -> {
-                String url = required(request.url());
-                Integer durationMs = request.durationMs();
-                yield queue.addYouTube(
-                        actor.get(),
-                        channel,
-                        url,
-                        durationMs == null ? OptionalInt.empty() : OptionalInt.of(durationMs));
-            }
             case UPLOAD -> {
                 String uploadId = required(request.uploadId());
                 yield queue.addUpload(

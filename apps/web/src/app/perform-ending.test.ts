@@ -46,7 +46,7 @@ async function setup(self: boolean, delayMs = 500, activeStage = true) {
   const playback = createPlaybackSession({
     now: () => now, clockOffset: () => 0, requestPlayback: () => {},
     fetchMedia: async () => ({ audioUrl: "media", expiresAt: 100000, coverUrl: null, lyrics: "", lyricsKind: "LRC", encoderDelaySamples: null, encoderPaddingSamples: null }),
-    video: player(), audio: player(), preciseAudio: precise,
+    soundcloud: player(), audio: player(), preciseAudio: precise,
     unlock: { report: () => {}, clear: () => {} }, storage: null,
   });
   const item = {

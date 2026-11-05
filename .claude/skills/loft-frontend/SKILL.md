@@ -50,7 +50,7 @@ description: Use when writing or reviewing code under apps/web
   - 오른쪽 고정 패널. 작업실 **안**: 위에 지금 재생 화면, 곡 제목, 추가한 사람, 진행 바 / 아래 **큐·사람** 탭. 작업실 **밖**: **사람** 탭만(`widgets/people-panel`, 지금 재생·큐 없음).
   - 반응형 준비(사용자 결정, 설계 §8): 고정 px 너비 금지, 900px 미만은 패널이 서랍, 터치 대상 ≥ 40px, 탭 이동이 1급. hermetic e2e 가 390×844 를 확인한다.
   - 문·엘리베이터는 **밟아도 열리지 않는다**(사용자 결정, §8): `E` 또는 물체 자체 클릭·탭으로 연다. M6 사용자 결정으로 왼쪽 위 힌트 버튼은 제거했다. 문·엘리베이터·출구·좌석은 하나의 엔진 안내 컴포넌트로, E가 고르는 가장 가까운 상호작용을 아바타 아래에 표시한다(`world.map.openPrompt`/`seatPrompt`/`standPrompt`). `promptAnchor`와 `layoutPrompt`가 위치를 정하며 줌 2–4에서 전체 텍스트가 뷰포트 안에 남는다. 부스에는 안내가 없다. 언어 변경은 `engine.setOpenPrompt`로 적용한다.
-  - 큐 항목: 곡 제목, 추가한 사람, perform 곡에 **PERFORM** 표시. 맨 아래 "곡 추가 (YouTube 링크 · mp3)".
+  - 큐 항목: 곡 제목, 추가한 사람, perform 곡에 **PERFORM** 표시. 맨 아래 "곡 추가 (SoundCloud 링크 · mp3)".
   - 공연자에게는 지금 재생 화면(가사)을 크게. 데스크톱 우선, 모바일은 비목표.
 - 설계 문서와 `docs/superpowers/specs/assets/` 에 없는 UI 변경은 먼저 묻고, 반영 후 문서를 갱신한다. `[playground]`
 
@@ -89,7 +89,7 @@ description: Use when writing or reviewing code under apps/web
 
 ## 플레이어
 
-- YouTube 자동 재생 차단 감지: 준비 후 일정 시간(예: 1.5초) 안에 재생이 시작되지 않으면 클릭 유도 화면. 외부 원인 일시정지는 자동 재개를 시도한다. `[pfplay-web]`
+- SoundCloud 자동 재생 차단 감지: 준비 후 일정 시간(예: 1.5초) 안에 재생이 시작되지 않으면 클릭 유도 화면. 외부 원인 일시정지는 자동 재개를 시도한다. `[pfplay-web]`
 
 ## 테스트와 관측
 

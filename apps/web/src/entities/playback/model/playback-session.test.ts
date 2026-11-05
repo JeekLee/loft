@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -41,6 +42,7 @@ class FakePlayer {
     this.drift = 0;
     if (this.playingSince !== null) this.playingSince = this.clock();
   }
+  resync(ms: number) { this.seek(ms); }
   positionMs() {
     if (this.playingSince === null) return null;
     return this.startMs + (this.clock() - this.playingSince) + this.drift;
@@ -74,7 +76,7 @@ class FakePlayer {
 
 const item = (over: Partial<PlaybackItem> = {}): PlaybackItem => ({
   itemId: "item-1",
-  source: "YOUTUBE",
+  source: "SOUNDCLOUD",
   sourceRef: "dQw4w9WgXcQ",
   title: "곡",
   durationMs: 180_000,
@@ -135,7 +137,7 @@ function setup(over: Partial<PlaybackSessionOptions> = {}) {
     clockOffset: () => offset,
     requestPlayback: () => requests.push(now),
     fetchMedia,
-    video: video as unknown as VideoPlayer,
+    soundcloud: video as unknown as VideoPlayer,
     audio: audio as unknown as AudioTrackPlayer,
     unlock,
     storage,
@@ -354,37 +356,40 @@ describe("PlaybackSession: playing in sync", () => {
     t = setup();
     session = t.session;
     session.setChannel(STUDIO);
-    session.receive(t.playingAt(5000));
-    t.video.emit("playing");
-    t.video.play();
-    t.video.drift = 250;
+    session.receive(t.playingAt(5000, { source: "UPLOAD" }));
+    await t.advance(0);
+    t.audio.emit("playing");
+    t.audio.play();
+    t.audio.drift = 250;
     await t.advance(3000);
-    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 8000"]);
+    expect(t.audio.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 8000"]);
   });
 
   it("leaves +150 ms alone", async () => {
     t = setup();
     session = t.session;
     session.setChannel(STUDIO);
-    session.receive(t.playingAt(5000));
-    t.video.emit("playing");
-    t.video.play();
-    t.video.drift = 150;
+    session.receive(t.playingAt(5000, { source: "UPLOAD" }));
+    await t.advance(0);
+    t.audio.emit("playing");
+    t.audio.play();
+    t.audio.drift = 150;
     await t.advance(10_000);
-    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual([]);
+    expect(t.audio.calls.filter((c) => c.startsWith("seek"))).toEqual([]);
   });
 
-  it.each(["visible", "reconnect"])("checks drift at once on %s, and asks for the state", (reason) => {
+  it.each(["visible", "reconnect"])("checks drift at once on %s, and asks for the state", async (reason) => {
     t = setup();
     session = t.session;
     session.setChannel(STUDIO);
-    session.receive(t.playingAt(5000));
-    t.video.emit("playing");
-    t.video.play();
-    t.video.drift = 4000;
+    session.receive(t.playingAt(5000, { source: "UPLOAD" }));
+    await t.advance(0);
+    t.audio.emit("playing");
+    t.audio.play();
+    t.audio.drift = 4000;
     if (reason === "visible") session.visibilityChanged(true);
     else session.worldJoined();
-    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 5000"]);
+    expect(t.audio.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 5000"]);
     expect(t.requests).toHaveLength(2);
   });
 });
@@ -410,7 +415,7 @@ describe("PlaybackSession: natural listener ends (R39)", () => {
     },
   );
 
-  it.each(["YOUTUBE", "UPLOAD"] as const)("keeps %s output through every natural audible boundary", async (source) => {
+  it.each(["SOUNDCLOUD", "UPLOAD"] as const)("keeps %s output through every natural audible boundary", async (source) => {
     for (const [durationMs, oldD, nextD, idle] of [
       [10_000, 400, 400, false], [10_000, 1500, 1500, false],
       [10_000, 1500, 400, false], [10_000, 400, 400, true],
@@ -423,7 +428,7 @@ describe("PlaybackSession: natural listener ends (R39)", () => {
       const old = { item: item({ source, durationMs }), startedAtServerMs, delayMs: oldD };
       session.receive(state({ nowPlaying: old }));
       await t.advance(0);
-      const output = source === "YOUTUBE" ? t.video : t.audio;
+      const output = source === "SOUNDCLOUD" ? t.video : t.audio;
       if (oldD < durationMs) {
         await t.advance(oldD);
         await t.advance(durationMs - oldD);
@@ -438,12 +443,12 @@ describe("PlaybackSession: natural listener ends (R39)", () => {
       if (oldD >= durationMs) await t.advance(oldD - durationMs);
       await t.advance(Math.min(oldD, durationMs) - 1);
       expect(output.positionMs(), `${source}: last audible sample`).toBe(durationMs - 1);
-      expect(output.src).toBe(source === "YOUTUBE" ? old.item.sourceRef : "https://media.test/item-1.mp3?v=1");
+      expect(output.src).toBe(source === "SOUNDCLOUD" ? old.item.sourceRef : "https://media.test/item-1.mp3?v=1");
       await t.advance(1);
       expect(output.calls).toContain("stop");
       expect(output.positionMs()).toBeNull();
       if (idle) expect(output.src).toBeNull();
-      else expect(output.src).toBe(source === "YOUTUBE" ? "next" : "https://media.test/next.mp3?v=2");
+      else expect(output.src).toBe(source === "SOUNDCLOUD" ? "next" : "https://media.test/next.mp3?v=2");
       session.dispose();
     }
   });
@@ -469,20 +474,21 @@ describe("PlaybackSession: natural listener ends (R39)", () => {
 });
 
 describe("PlaybackSession: clock offset updates (ruling R38)", () => {
-  it("accumulates small offset improvements from the last player alignment (M6)", () => {
+  it("accumulates small offset improvements from the last player alignment (M6)", async () => {
     t = setup();
     session = t.session;
     session.setChannel(STUDIO);
     t.setOffset(-188);
     session.clockOffsetChanged();
-    session.receive(t.playingAt(5000));
-    t.video.emit("playing");
+    session.receive(t.playingAt(5000, { source: "UPLOAD" }));
+    await t.advance(0);
+    t.audio.emit("playing");
     for (const offset of [-145, -100, -60, -20]) {
       t.setOffset(offset);
       session.clockOffsetChanged();
     }
-    expect(t.video.positionMs()).toBe(4980);
-    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 4900", "seek 4980"]);
+    expect(t.audio.positionMs()).toBe(4980);
+    expect(t.audio.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 4900", "seek 4980"]);
   });
 
   it("a noisy first offset then a good one: the player seeks once to the right position", async () => {
@@ -492,21 +498,22 @@ describe("PlaybackSession: clock offset updates (ruling R38)", () => {
     // The first Pong came back slowly during page load: the estimate is 188 ms off.
     t.setOffset(-188);
     session.clockOffsetChanged();
-    session.receive(t.playingAt(5000));
-    expect(t.video.calls[0]).toBe("load dQw4w9WgXcQ 4812");
-    t.video.emit("playing");
-    t.video.play();
+    session.receive(t.playingAt(5000, { source: "UPLOAD" }));
+    await t.advance(0);
+    expect(t.audio.calls[0]).toBe("load https://media.test/item-1.mp3?v=1 4812");
+    t.audio.emit("playing");
+    t.audio.play();
     await t.advance(500);
     // A burst Pong with a small RTT wins: the estimate moves by 188 ms (> 50) and the drift is checked at once,
     // although 188 ms is under the periodic 200 ms threshold and the 3 s quiet after the load is not over.
     t.setOffset(0);
     session.clockOffsetChanged();
-    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 5500"]);
+    expect(t.audio.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 5500"]);
     // Small moves of the estimate and the periodic checks leave it alone.
     t.setOffset(10);
     session.clockOffsetChanged();
     await t.advance(10_000);
-    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 5500"]);
+    expect(t.audio.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 5500"]);
     expect(recordClientEvent).toHaveBeenCalledWith("playback_drift_corrected", { errorMs: -188, channelId: STUDIO });
   });
 
@@ -542,10 +549,10 @@ describe("PlaybackSession: places (plan P7 scope)", () => {
     expect(t.audio.volume).toBe(0.3);
   });
 
-  it("plays YouTube in the hall through the existing video adapter and stops on studio entry", async () => {
+  it("plays SoundCloud in the hall through the existing video adapter and stops on studio entry", async () => {
     t = setup(); session = t.session;
     session.setChannel(HALL_CHANNEL);
-    session.receive(t.playingAt(1000, { source: "YOUTUBE" }, 1n, HALL_CHANNEL));
+    session.receive(t.playingAt(1000, { source: "SOUNDCLOUD" }, 1n, HALL_CHANNEL));
     await t.advance(0);
     expect(t.video.volume).toBe(0.3);
     expect(session.store.getState().player).not.toBe("unplayable");
@@ -820,7 +827,7 @@ describe("PlaybackSession: video mount and debug view", () => {
     t = setup();
     session = t.session;
     const el = {} as HTMLElement;
-    session.mountVideo(el);
+    session.mountSoundCloud(el);
     expect(t.video.mounted).toBe(el);
   });
 

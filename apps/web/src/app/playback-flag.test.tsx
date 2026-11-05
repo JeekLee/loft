@@ -40,11 +40,11 @@ function renderProviders() {
 }
 
 describe("VITE_FEATURE_PLAYBACK (ruling R16)", () => {
-  it("off: no playback session, no YouTube script, no test hook", () => {
+  it("off: no playback session, no SoundCloud script, no test hook", () => {
     flags.playback = false;
     const { playback } = renderProviders();
     expect(playback()).toBeNull();
-    expect(document.querySelector('script[src*="youtube"]')).toBeNull();
+    expect(document.querySelector('script[src*="soundcloud"]')).toBeNull();
     expect("__loftPlayback" in window).toBe(false);
   });
 
@@ -53,7 +53,7 @@ describe("VITE_FEATURE_PLAYBACK (ruling R16)", () => {
     const { playback } = renderProviders();
     expect(playback()).not.toBeNull();
     expect(playback()?.store.getState()).toMatchObject({ channelId: null, player: "idle" });
-    expect(document.querySelector('script[src*="youtube"]')).toBeNull();
+    expect(document.querySelector('script[src*="soundcloud"]')).toBeNull();
     const hook = (window as { __loftPlayback?: { channelId(): string | null; positionMs(): number | null } }).__loftPlayback;
     expect(hook?.channelId()).toBeNull();
     expect(hook?.positionMs()).toBeNull();

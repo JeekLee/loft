@@ -62,13 +62,13 @@ public interface PlaybackApi {
     @RateLimited(key = "playback-add", permits = 10, windowSeconds = 60)
     @Operation(
             operationId = "addToQueue",
-            summary = "Queue a YouTube link or one of the caller's uploads; it starts at once when nothing plays",
+            summary = "Queue a SoundCloud link or one of the caller's uploads; it starts at once when nothing plays",
             security = @SecurityRequirement(name = "session"))
     @ApiResponse(responseCode = "201", description = "The new item")
     @ApiResponse(
             responseCode = "400",
             description =
-                    "PLY-001: not a YouTube video link; PLY-002: the video cannot be played; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs LRC lyrics; COM-400: malformed body",
+                    "PLY-014: invalid or unavailable track; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs LRC lyrics; COM-400: malformed body",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "401",
@@ -88,7 +88,7 @@ public interface PlaybackApi {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "503",
-            description = "PLY-011: YouTube could not be reached",
+            description = "PLY-015: SoundCloud could not be reached",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<PlaybackItemResponse> addToQueue(
             @PathVariable String studioId, @Valid @RequestBody QueueAddRequest request);
@@ -210,7 +210,7 @@ public interface PlaybackApi {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "404",
-            description = "PLY-007: no such item, a YouTube item, or the upload is gone",
+            description = "PLY-007: no such item, a SoundCloud item, or the upload is gone",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     PlaybackMediaResponse getItemMedia(@PathVariable String itemId);
 }

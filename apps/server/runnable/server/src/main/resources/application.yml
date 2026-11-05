@@ -114,17 +114,10 @@ loft:
     # suppresses pushes and answers RequestPlayback with an empty state (R19).
     playback: ${LOFT_FEATURES_PLAYBACK:true}
   playback:
-    hall-seed:
-      video-ids: ${LOFT_PLAYBACK_HALL_SEED_VIDEO_IDS:}
     soundcloud:
       oembed-url: https://soundcloud.com/oembed
       short-url: https://on.soundcloud.com
       timeout: 3s
-    youtube:
-      # YouTube Data API v3 key (ruling R10): with it the server knows each video's duration, embeddability and age
-      # restriction; without it (empty) it asks oEmbed for the title and takes the adder's measured duration. A
-      # secret: only in infra/.env.prod and the VM's /opt/loft/.env.prod, never committed or logged.
-      api-key: ${LOFT_YOUTUBE_API_KEY:}
   realtime:
     # Cross-origin WebSocket handshakes to accept (comma-separated). Same-origin is always allowed.
     # Empty by default: any launch without LOFT_WS_ALLOWED_ORIGINS accepts same-origin only. The Vite

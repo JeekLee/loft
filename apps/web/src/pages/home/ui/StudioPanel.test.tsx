@@ -16,7 +16,7 @@ import { t } from "@/shared/lib/i18n";
 import { StudioPanel } from "./StudioPanel";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
-vi.mock("@/features/playback-player", () => ({ loadYouTubeApi: () => new Promise(() => {}) }));
+vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
 
 afterEach(cleanup);
 
@@ -51,7 +51,7 @@ function setup() {
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <WorldProvider world={world}>
-          <PlaybackProvider playback={{ store, mountVideo: vi.fn() } as unknown as PlaybackSession}>
+          <PlaybackProvider playback={{ store, mountSoundCloud: vi.fn() } as unknown as PlaybackSession}>
             <StudioPanel />
           </PlaybackProvider>
         </WorldProvider>

@@ -23,6 +23,17 @@ class SoundCloudMetadataTest {
     }
 
     @Test
+    void invalidJsonKeepsOriginalCauseWithoutExposingIt() throws Exception {
+        try (var server = new FakeSoundCloudServer()) {
+            server.answer(200, "{broken secret response");
+            assertThatThrownBy(() -> client(server).lookup(TRACK))
+                    .isInstanceOf(AbstractException.class)
+                    .hasCauseInstanceOf(java.io.IOException.class)
+                    .hasMessageNotContaining("secret");
+        }
+    }
+
+    @Test
     void readsPublicMetadataAndEncodedTrackId() throws Exception {
         try (var server = new FakeSoundCloudServer()) {
             server.answer(200, BODY);
