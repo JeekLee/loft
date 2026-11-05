@@ -170,12 +170,13 @@ wait_stack_healthy() {
 # Prints the running server's feature flags (compose always passes them; application.yml binds the same names). The
 # smoke cannot see them without a session (the security chain answers before routing). Reading them is cosmetic: a
 # failure is only a warning (re-review N1). Studios, voice, playback or perform resolving off fails the deploy
+# R35: rollback permits only an absent perform entry on pre-M6 targets; all other flag checks still apply.
 # (the shipped web image has all four on; the env file was already checked before shipping, so this only catches a VM
 # that differs). Tested: infra/scripts/test/server-flags.test.sh.
 server_flags() {
   local id status=0
   id="$(remote "$compose ${profiles[*]} ps -q server" 2>/dev/null)" || id=""
-  server_flags_report "$host" "$id" || status=$?
+  server_flags_report "$host" "$id" "$mode" || status=$?
   [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_STUDIOS, LOFT_FEATURES_VOICE, LOFT_FEATURES_PLAYBACK and LOFT_FEATURES_PERFORM must be true in the container (check $remote_dir/.env.prod)"
 }
 
@@ -199,7 +200,7 @@ smoke() {
   done
   note "smoke test via ssh forward 127.0.0.1:$port -> $host:127.0.0.1:8088..."
   ws_origin="$(remote "sed -n 's/^LOFT_WS_ALLOWED_ORIGINS=//p' $remote_dir/.env.prod" | tail -n 1 | cut -d, -f1)"
-  bash infra/scripts/smoke.sh "http://127.0.0.1:$port" "${ws_origin:-https://loft.jeeklee.com}" \
+  bash infra/scripts/smoke.sh "http://127.0.0.1:$port" "${ws_origin:-https://loft.jeeklee.com}" "$mode" \
     || die "smoke test failed ($what is running on $host; check it or roll back)"
   # Normal deploy always requires storage proof. R45 permits only a missing group on an older rollback image.
   storage_smoke "http://127.0.0.1:$storage_port" "$mode" || die "storage smoke failed ($what is running on $host)"
@@ -217,7 +218,7 @@ smoke() {
   fi
   if [ "$armed" = 1 ]; then
     note "public smoke test..."
-    bash infra/scripts/smoke.sh https://loft.jeeklee.com \
+    bash infra/scripts/smoke.sh https://loft.jeeklee.com https://loft.jeeklee.com "$mode" \
       || die "public smoke test failed ($what is running on $host; check it or roll back)"
   fi
 }
@@ -290,6 +291,7 @@ if [ "$mode" = rollback ]; then
   remote "set -e; umask 077; f=$remote_dir/.env.prod; { grep -v '^LOFT_IMAGE_TAG=' \$f; echo LOFT_IMAGE_TAG=$rollback_tag; } >\$f.tmp && chmod 0600 \$f.tmp && mv -f \$f.tmp \$f"
   up_stack
   wait_stack_healthy
+  server_flags
   smoke "$rollback_tag" "rolled-back $rollback_tag"
   report
   note "rolled back to $rollback_tag. The next normal deploy runs main's SHA again."

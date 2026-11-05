@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # HTTP smoke test of a running prod stack (through nginx), e.g. after deploy or a loft-verify run.
-#   bash infra/scripts/smoke.sh [base-url] [public-origin]
+#   bash infra/scripts/smoke.sh [base-url] [public-origin] [deploy|rollback]
 # Defaults: http://127.0.0.1:8088 and https://loft.jeeklee.com (the public origin: OAuth redirect_uri host,
 # WebSocket Origin). On a plain-http base (local nginx port) requests that depend on the public host carry
 # what the Cloudflare tunnel adds (Host, CF-Connecting-IP, X-Forwarded-Proto: https).
@@ -9,6 +9,8 @@ set -euo pipefail
 
 base="${1:-http://127.0.0.1:8088}"
 origin="${2:-https://loft.jeeklee.com}"
+mode="${3:-deploy}"
+case "$mode" in deploy | rollback) ;; *) echo "smoke: invalid mode $mode" >&2; exit 1 ;; esac
 public_host="${origin#*://}"
 failures=0
 
@@ -162,6 +164,8 @@ if [ -n "$asset" ]; then
   else fail "$asset is built with voice off (want VITE_FEATURE_VOICE=true)"; fi
   for flag in PLAYBACK PERFORM; do
     if grep -Eq "VITE_FEATURE_$flag:"'[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_$flag=true"
+    elif [ "$flag" = PERFORM ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_PERFORM:' <<<"$entry"; then
+      pass "rollback: VITE_FEATURE_PERFORM absent in pre-M6 bundle; skipping only perform flag check"
     else fail "$asset is built with $flag off (want VITE_FEATURE_$flag=true)"; fi
   done
   if grep -q '/api/voice/token' <<<"$entry"; then pass "$asset has the voice client (/api/voice/token)"
