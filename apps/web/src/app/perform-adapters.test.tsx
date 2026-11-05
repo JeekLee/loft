@@ -59,6 +59,7 @@ it("looks up the shared F5 anchor and delegates F6 gains/permission, with F7 alo
     songAnchor: vi.fn(() => anchor),
   } as unknown as PlaybackSession;
   const voice = {
+    store: createStore(() => ({ status: "connected" })),
     setGainOverride: vi.fn(),
     setDucking: vi.fn(),
     requestMicPermission: vi.fn(async () => "granted"),

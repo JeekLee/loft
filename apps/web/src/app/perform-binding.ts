@@ -9,7 +9,7 @@ import type { SocketClient } from "@/shared/api/realtime";
 export type PerformAudioPorts = {
   /** Lookup the player's shared anchor; null while unavailable or after precise playback falls back. */
   anchor(nowPlaying: NowPlaying, performer: boolean): PerformSongAnchor | null;
-  /** Adapters notify anchor readiness/fallback changes that do not change PlaybackState. */
+  /** Adapters notify SFU readiness, failed starts and anchor/fallback changes independently of PlaybackState. */
   onChange?(listener: () => void): () => void;
   sender?: {
     start(options: { itemId: string; anchor: PerformSongAnchor; latencyMs: number }): void;
@@ -69,9 +69,10 @@ export function bindPerformSession(
     playback.setPerformDelay(stage && self ? 0 : null);
     const key =
       stage && current ? `${stage.itemId}@${current.startedAtServerMs}:${stage.performerUserId}:${self}` : null;
-    const anchor = stage && current && audio ? audio.anchor(current, self) : null;
+    let anchor = stage && current && audio ? audio.anchor(current, self) : null;
     if (key === running?.key && anchor === running?.anchor) return;
     stop();
+    anchor = stage && current && audio ? audio.anchor(current, self) : null;
     if (!stage || !current || !key || !audio || !anchor || (self ? !audio.sender : !audio.receiver)) return; // normal voice on precise-player fallback
     running = { key, performerId: stage.performerUserId, self, anchor };
     if (self)

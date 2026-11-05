@@ -19,31 +19,66 @@ export function createBrowserPerformAudio(
 ): PerformAudioPorts {
   let sender: ReturnType<typeof startPerformSender> | null = null;
   let receiver: ReturnType<typeof startPerformReceiver> | null = null;
-  const failed = () => {
+  const listeners = new Set<() => void>();
+  let offVoice: (() => void) | undefined;
+  let connection = 0, failedConnection: number | null = null, generation = 0, stopping = 0;
+  const notify = () => { for (const listener of listeners) listener(); };
+  const feedback = () => {
     recordClientEvent("perform_audio_failed");
     showToast(t("voice.mic.toast.error"), "error");
+  };
+  const failureFor = (run: number) => {
+    const epoch = connection;
+    let reported = false;
+    return () => {
+      if (!reported) { reported = true; feedback(); }
+      if (generation !== run || epoch !== connection) return;
+      failedConnection = connection;
+      notify(); // null anchor clears the binding's running key without a retry loop
+    };
   };
   const real: PerformVoicePorts = voice ? {
     sender: {
       start: ({ anchor, latencyMs }) => {
+        const failed = failureFor(++generation);
         sender = startPerformSender({ transport: createPerformVoiceTransport(voice), anchor0: anchor,
           calibratedLatencyMs: latencyMs, deviceId: voice.store.getState().selectedInputId, onError: failed });
       },
-      stop: () => { const current = sender; sender = null; void current?.stop().catch(failed); },
+      stop: () => {
+        generation++; const current = sender; sender = null;
+        if (!current) return;
+        stopping++;
+        void current.stop().catch(feedback).finally(() => { stopping--; notify(); });
+      },
     },
     receiver: {
       start: ({ anchor, itemId, performerId, report }) => {
+        const run = ++generation, failed = failureFor(run);
         receiver = startPerformReceiver({ hooks: voice.encodedAudio, performerIdentity: performerId, itemId, anchor,
           audibility: createPerformAudibility(voice, performerId), sendReport: report,
           setNetEqMuted: (muted) => voice.setGainOverride(performerId, muted ? 0 : null),
-          onError: () => { voice.setGainOverride(performerId, null); voice.setDucking(null); failed(); } });
+          onError: () => {
+            if (generation === run) { voice.setGainOverride(performerId, null); voice.setDucking(null); }
+            failed();
+          } });
       },
-      stop: () => { receiver?.stop(); receiver = null; },
+      stop: () => { generation++; receiver?.stop(); receiver = null; },
     },
   } : {};
   const active = transport ?? real;
   return {
-    anchor: () => (playback.alignmentAvailable() ? playback.songAnchor() : null),
+    anchor: () => (voice?.store.getState().status === "connected" && stopping === 0 && failedConnection !== connection && playback.alignmentAvailable() ? playback.songAnchor() : null),
+    onChange: (listener) => {
+      listeners.add(listener);
+      offVoice ??= voice?.store.subscribe((next, previous) => {
+        if (next.status === previous.status) return;
+        connection++; failedConnection = null; notify();
+      });
+      return () => {
+        listeners.delete(listener);
+        if (!listeners.size) { offVoice?.(); offVoice = undefined; }
+      };
+    },
     sender: active.sender,
     receiver: active.receiver,
     setDucking: (factor) => voice?.setDucking(factor),
