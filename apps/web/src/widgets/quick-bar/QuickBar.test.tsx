@@ -13,6 +13,8 @@ vi.mock("@/features/talkback", () => ({ TalkbackButton: () => null }));
 afterEach(cleanup);
 it("opens inventory with the bag and supports arrow/Home/End toolbar navigation", () => {
   render(<QuickBar />);
+  expect(screen.getByRole("button", { name: t("world.emote.bar") })).toBeTruthy();
+  expect(document.querySelector(".phone-emote-control")).toBeNull();
   const bag = screen.getByRole("button", { name: t("inventory.title") });
   fireEvent.click(bag);
   expect(open).toHaveBeenCalledTimes(1);

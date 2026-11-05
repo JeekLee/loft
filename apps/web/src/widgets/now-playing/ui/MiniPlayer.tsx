@@ -55,7 +55,7 @@ export function MiniPlayer({ onOpen }: { onOpen: () => void }) {
   const media = useQuery({ ...playbackMediaQueryOptions(item?.itemId ?? "", serverNow), enabled: item?.source === "UPLOAD" && item.hasCover });
   const cover = item?.source === "SOUNDCLOUD" ? item.thumbnailUrl : media.data?.coverUrl;
   const [failedCover, setFailedCover] = useState<string | null>(null);
-  const labels = item ? miniPlayerLabels(item) : { title: t("playback.nowPlaying.empty"), artist: t("shell.people", { count: people }) };
+  const labels = item ? miniPlayerLabels(item) : { title: t("playback.mini.empty"), artist: t("shell.people", { count: people }) };
   const previousVolume = useRef(0.8);
   return <div data-mini-player className="mini-player" style={{ "--mini-gap": tokens.spacing[3], "--mini-pad": tokens.spacing[2], "--mini-cover": tokens.spacing[12], "--mini-target": tokens.layout.phone.target, "--mini-muted": tokens.color.text.muted, "--mini-line": tokens.spacing[1] } as CSSProperties}>
     <button type="button" onClick={onOpen} aria-expanded={false} aria-label={t("shell.panelOpen")} className="mini-open">

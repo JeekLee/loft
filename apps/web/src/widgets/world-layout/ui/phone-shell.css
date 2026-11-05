@@ -111,3 +111,6 @@
 .game-shell[data-phone] [data-shell-panel] :is(button, input[type="range"], a[href]) { min-height: var(--shell-target); min-width: var(--shell-target); }
 
 .game-shell[data-phone] [data-studio-panel] { height: 100% !important; min-height: 0 !important; }
+
+/* Leave room for the six inline emoji targets beside the open desktop panel. */
+.quick-bar:not([data-phone-quick]) { gap: var(--quick-shortcut-gap); }
