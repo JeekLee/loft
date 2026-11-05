@@ -170,6 +170,6 @@ policy_ensure() {
     log "  current:  $current"
     log "  expected: $statements"
     run ocx iam policy update --policy-id "$(jq -r .id <<<"$existing")" \
-      --statements "$statements" --force >/dev/null
+      --statements "$statements" --version-date "" --force >/dev/null
   fi
 }
