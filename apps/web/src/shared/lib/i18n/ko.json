@@ -642,7 +642,7 @@
       "submit": "추가",
       "pending": "추가하는 중…",
       "added": "큐에 추가했어요",
-      "perform": "공연 곡으로 추가 (PERFORM)",
+      "perform": "직접 부르기 (perform)",
       "uploadsLabel": "내 mp3",
       "uploadsLoading": "목록을 불러오는 중이에요",
       "uploadsFailed": "목록을 불러오지 못했어요. 다시 시도해 주세요.",
@@ -750,6 +750,31 @@
       "storage": "저장소에 문제가 있어요. 잠시 후 다시 시도해 주세요.",
       "tooMany": "잠시 후 다시 시도해 주세요",
       "generic": "요청을 처리하지 못했어요. 다시 시도해 주세요."
+    }
+  },
+  "perform": {
+    "add": {
+      "needsLrc": "LRC 가사가 있는 곡만 부를 수 있어요",
+      "label": "{{title}} · 직접 부르기 (perform)"
+    },
+    "turn": "곧 부를 차례예요. 이어폰을 꽂아 주세요. 반주가 마이크로 들어가지 않게요.",
+    "dismiss": "닫기",
+    "lyrics": {
+      "region": "공연자 가사",
+      "countdown": "{{count}}",
+      "ready": "노래를 준비해 주세요"
+    },
+    "talkback": {
+      "button": "토크백 (꾹 누르기)",
+      "hint": "T 를 꾹 누르는 동안 말할 수 있어요",
+      "disabled": "공연자가 토크백을 껐어요",
+      "receive": "토크백 받기",
+      "holder": "🎙 {{name}} 님이 말하는 중",
+      "someone": "청중"
+    },
+    "status": {
+      "singing": "🎤 {{name}} 님이 부르는 중",
+      "normal": "일반 곡으로 재생 중"
     }
   }
 }

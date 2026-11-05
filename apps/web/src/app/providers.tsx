@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 
 import { useConnectionStore } from "@/entities/connection";
+import { createPerform, type Perform, type PerformCalibration, PerformProvider } from "@/entities/perform";
 import { createCachedFetchMedia, PlaybackProvider } from "@/entities/playback";
 import { viewerQueryKey } from "@/entities/viewer";
 import { createBrowserVoice, installVoiceDebugHook, type Voice, VoiceProvider } from "@/entities/voice";
@@ -12,6 +13,7 @@ import { clientEnv } from "@/shared/config/client-env";
 import { features } from "@/shared/config/features";
 import { i18n } from "@/shared/lib/i18n";
 
+import type { PerformAudioPorts } from "./perform-binding";
 import { type AppPlayback, createBrowserPlayback, installPlaybackDebugHook } from "./playback-binding";
 import { createQueryClient } from "./query-client";
 import { type CreateRealtimeClient, useRealtimeConnection } from "./realtime-connection";
@@ -24,6 +26,9 @@ interface ProvidersProps {
   createRealtimeClient?: CreateRealtimeClient | null;
   /** Tests pass their own (or `null`); the app creates the LiveKit one when `features.voice` is on. */
   createVoice?: CreateVoice;
+  /** F5/F6/F7/F8 adapters; absent until those units are integrated. */
+  performAudio?: PerformAudioPorts;
+  performCalibration?: PerformCalibration;
 }
 
 /** Builds the voice session for a world (`null`: voice off). */
@@ -63,13 +68,17 @@ function RealtimeConnection({
   world,
   voice,
   playback,
+  perform,
+  performAudio,
 }: {
   createClient: CreateRealtimeClient | null | undefined;
   world: World;
   voice: Voice | null;
   playback: AppPlayback | null;
+  perform: Perform | null;
+  performAudio?: PerformAudioPorts;
 }) {
-  useRealtimeConnection(createClient, world, voice, playback);
+  useRealtimeConnection(createClient, world, voice, playback, perform, performAudio);
   return null;
 }
 
@@ -91,7 +100,14 @@ function usePlaybackDebugHook(playback: AppPlayback | null) {
  * lives as long as the app: the person stays in the world while on settings (the server's 10 s grace
  * only starts when the socket closes), and a new socket re-joins it.
  */
-export function Providers({ children, queryClient, createRealtimeClient, createVoice = createDefaultVoice }: ProvidersProps) {
+export function Providers({
+  children,
+  queryClient,
+  createRealtimeClient,
+  createVoice = createDefaultVoice,
+  performAudio,
+  performCalibration,
+}: ProvidersProps) {
   const [client] = useState(() => queryClient ?? createQueryClient());
   // The real clock is injected here (composition root) and nowhere else.
   const [world] = useState(() => createWorld({ now: () => Date.now() }));
@@ -102,15 +118,25 @@ export function Providers({ children, queryClient, createRealtimeClient, createV
   // Lives as long as the app, like voice; the realtime connection binds it to each socket.
   const [playback] = useState(() => createDefaultPlayback(client));
   usePlaybackDebugHook(playback);
+  const [perform] = useState(() => (features.perform ? createPerform(performCalibration) : null));
   return (
     <QueryClientProvider client={client}>
       <I18nextProvider i18n={i18n}>
         <WorldProvider world={world}>
           <VoiceProvider voice={voice}>
             <PlaybackProvider playback={playback?.session ?? null}>
-              <RealtimeConnection createClient={createRealtimeClient} world={world} voice={voice} playback={playback} />
-              {clientEnv.features.perform ? <CalibrationHost now={() => Date.now()} /> : null}
-              {children}
+              <PerformProvider perform={perform}>
+                <RealtimeConnection
+                  createClient={createRealtimeClient}
+                  world={world}
+                  voice={voice}
+                  playback={playback}
+                  perform={perform}
+                  performAudio={performAudio}
+                />
+                {clientEnv.features.perform ? <CalibrationHost now={() => Date.now()} /> : null}
+                {children}
+              </PerformProvider>
             </PlaybackProvider>
           </VoiceProvider>
         </WorldProvider>

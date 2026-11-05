@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ChangeEvent, useCallback, useEffect, useState } from "react";
 
 import { useClockOffset } from "@/entities/connection";
+import { PerformStatus } from "@/entities/perform";
 import {
   canModifyItem,
   type NowPlaying as NowPlayingState,
@@ -79,6 +80,7 @@ function Playing({ nowPlaying, player, now, hall }: { nowPlaying: NowPlayingStat
           </p>
           {item.perform ? <PerformBadge /> : null}
         </div>
+        {item.perform ? <PerformStatus itemId={item.itemId} name={item.addedBy.name} /> : null}
         {!hall ? <p className="truncate text-xs text-text-muted">{t("playback.nowPlaying.addedBy", { name: item.addedBy.name })}</p> : null}
       </div>
       <div className="flex flex-col gap-1">
