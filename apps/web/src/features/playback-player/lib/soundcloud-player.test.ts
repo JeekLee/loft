@@ -5,15 +5,15 @@ import { createSoundCloudPlayer } from "./soundcloud-player";
 import type { SCNamespace, SCSound } from "./soundcloud-api";
 
 function fake() {
-  const callbacks = new Map<string, () => void>();
+  const callbacks = new Map<string, (data?: { currentPosition: number }) => void>();
   const sound: SCSound = { duration: 120000, full_duration: 120000 };
-  const widget = { bind: vi.fn((event: string, cb: () => void) => callbacks.set(event, cb)), unbind: vi.fn(),
+  const widget = { bind: vi.fn((event: string, cb: (data?: { currentPosition: number }) => void) => callbacks.set(event, cb)), unbind: vi.fn(),
     load: vi.fn(), play: vi.fn(() => callbacks.get("PLAY")?.()), pause: vi.fn(() => callbacks.get("PAUSE")?.()),
-    seekTo: vi.fn(() => callbacks.get("SEEK")?.()), setVolume: vi.fn(),
+    seekTo: vi.fn((ms: number) => callbacks.get("SEEK")?.({ currentPosition: ms })), setVolume: vi.fn(),
     getCurrentSound: vi.fn((cb: (s: SCSound) => void) => cb(sound)), getDuration: vi.fn((cb: (n: number) => void) => cb(120000)),
     getPosition: vi.fn((cb: (n: number) => void) => cb(0)) };
-  const Widget = Object.assign(vi.fn(() => widget), { Events: Object.fromEntries(["READY", "PLAY", "PAUSE", "SEEK", "FINISH", "ERROR"].map((x) => [x, x])) });
-  return { widget, sound, emit: (event: string) => callbacks.get(event)?.(), api: { Widget } as unknown as SCNamespace };
+  const Widget = Object.assign(vi.fn(() => widget), { Events: Object.fromEntries(["READY", "PLAY", "PAUSE", "SEEK", "FINISH", "ERROR", "PLAY_PROGRESS"].map((x) => [x, x])) });
+  return { widget, sound, emit: (event: string, currentPosition?: number) => callbacks.get(event)?.(currentPosition === undefined ? undefined : { currentPosition }), api: { Widget } as unknown as SCNamespace };
 }
 async function setup() {
   vi.useFakeTimers();
@@ -56,10 +56,81 @@ describe("SoundCloud listener player", () => {
   it("ignores PAUSE echoed by its own seek without a session feedback loop", async () => {
     const f = await setup();
     f.widget.seekTo.mockClear();
-    f.widget.seekTo.mockImplementation(() => { f.emit("SEEK"); f.emit("PAUSE"); });
+    f.widget.seekTo.mockImplementation((ms) => { f.emit("SEEK", ms); f.emit("PAUSE"); });
     f.player.onEvent(event => { if (event === "interrupted") { f.player.seek(15000); f.player.play(); } });
     expect(() => f.player.seek(13000)).not.toThrow();
     expect(f.widget.seekTo).toHaveBeenCalledTimes(1);
+    f.player.dispose();
+  });
+  it.each([false, true])("reverts an external pause after one second, hidden=%s", async (hidden) => {
+    const f = await setup();
+    if (hidden) vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    f.player.onEvent(event => { if (event === "interrupted") { f.player.seek(13000); f.player.play(); } });
+    await vi.advanceTimersByTimeAsync(1000);
+    f.emit("PAUSE");
+    expect(f.widget.seekTo).toHaveBeenCalledTimes(2);
+    expect(f.widget.play).toHaveBeenCalledTimes(2);
+    if (hidden) {
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(f.widget.seekTo).toHaveBeenCalledTimes(2);
+    }
+    f.player.dispose();
+  });
+  it("reverts an external seek one second after a drift correction", async () => {
+    const f = await setup();
+    await vi.advanceTimersByTimeAsync(3000);
+    f.player.onEvent(event => { if (event === "interrupted") { f.player.seek(16000); f.player.play(); } });
+    await vi.advanceTimersByTimeAsync(1000);
+    f.emit("SEEK", 80000);
+    expect(f.widget.seekTo).toHaveBeenCalledTimes(3);
+    expect(f.widget.play).toHaveBeenCalledTimes(3);
+    f.player.dispose();
+  });
+  it("consumes delayed matching seek/progress echoes without recursive calls", async () => {
+    const f = await setup();
+    f.widget.seekTo.mockImplementation(ms => { setTimeout(() => { f.emit("SEEK", ms); f.emit("PLAY_PROGRESS", ms); }, 100); });
+    f.widget.play.mockImplementation(() => { setTimeout(() => f.emit("PLAY"), 100); });
+    f.player.onEvent(event => { if (event === "interrupted") { f.player.seek(13000); f.player.play(); } });
+    f.player.seek(13000); f.player.play();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(f.widget.seekTo).toHaveBeenCalledTimes(2);
+    expect(f.widget.play).toHaveBeenCalledTimes(2);
+    expect(f.events).not.toContain("interrupted");
+    // A consumed expectation cannot swallow a second seek, even at the same position.
+    f.emit("SEEK", 13000);
+    expect(f.widget.seekTo).toHaveBeenCalledTimes(3);
+    f.player.dispose();
+  });
+  it("reverts a pause immediately after our play is acknowledged", async () => {
+    const f = await setup();
+    f.emit("PAUSE");
+    expect(f.events).toContain("interrupted");
+    f.player.dispose();
+  });
+  it("closes the seek expectation when progress settles before a SEEK echo", async () => {
+    const f = await setup();
+    f.widget.seekTo.mockImplementation(() => {});
+    f.player.seek(13000);
+    f.emit("PLAY_PROGRESS", 13000);
+    f.emit("SEEK", 13000);
+    expect(f.events).toContain("interrupted");
+    f.player.dispose();
+  });
+  it("does not consume a seek echo at a different position", async () => {
+    const f = await setup();
+    f.widget.seekTo.mockImplementation(() => {});
+    f.player.seek(13000);
+    f.emit("SEEK", 80000);
+    expect(f.events).toContain("interrupted");
+    f.player.dispose();
+  });
+  it("expires unacknowledged seek expectations quickly", async () => {
+    const f = await setup();
+    f.widget.seekTo.mockImplementation(() => {});
+    f.player.seek(13000);
+    await vi.advanceTimersByTimeAsync(501);
+    f.emit("SEEK", 13000);
+    expect(f.events).toContain("interrupted");
     f.player.dispose();
   });
   it("seeks then plays the timeline and scales volume", async () => {

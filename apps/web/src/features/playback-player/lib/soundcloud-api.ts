@@ -1,10 +1,8 @@
 /** Minimal public Widget API. All getters are asynchronous postMessage calls (milliseconds). */
-export type SCSound = {
-  id?: number; title?: string; permalink_url?: string; artwork_url?: string | null;
-  user?: { username?: string }; policy?: string; duration?: number; full_duration?: number;
-};
+import type { SCSound } from "@/shared/lib/soundcloud";
+export type { SCSound } from "@/shared/lib/soundcloud";
 export type SCWidget = {
-  bind(event: string, listener: () => void): void;
+  bind(event: string, listener: (data?: { currentPosition: number }) => void): void;
   unbind(event: string): void;
   load(url: string, options: Record<string, unknown>): void;
   play(): void; pause(): void; seekTo(ms: number): void; setVolume(volume: number): void;
@@ -12,7 +10,7 @@ export type SCWidget = {
   getDuration(cb: (ms: number) => void): void;
   getCurrentSound(cb: (sound: SCSound) => void): void;
 };
-export type SCNamespace = { Widget: ((iframe: HTMLIFrameElement) => SCWidget) & { Events: Record<"READY" | "PLAY" | "PAUSE" | "SEEK" | "FINISH" | "ERROR", string> } };
+export type SCNamespace = { Widget: ((iframe: HTMLIFrameElement) => SCWidget) & { Events: Record<"READY" | "PLAY" | "PAUSE" | "SEEK" | "FINISH" | "ERROR" | "PLAY_PROGRESS", string> } };
 export const SOUNDCLOUD_API_SRC = "https://w.soundcloud.com/player/api.js";
 let promise: Promise<SCNamespace> | null = null;
 export function loadSoundCloudApi(): Promise<SCNamespace> {
@@ -36,9 +34,6 @@ export function loadSoundCloudApi(): Promise<SCNamespace> {
   });
   return promise;
 }
-/** R22: tolerate up to 1 s of encoder/rounding differences even when full_duration is present. */
-export const soundCloudSnippet = (sound: SCSound) => sound.policy === "SNIP"
-  || (typeof sound.duration === "number" && typeof sound.full_duration === "number" && sound.full_duration - sound.duration > 1000);
 export const SOUNDCLOUD_WIDGET_OPTIONS = {
   auto_play: false, visual: false, show_comments: false, show_user: true, show_reposts: false,
   show_teaser: false, hide_related: true, sharing: false, buying: false, download: false, single_active: false,

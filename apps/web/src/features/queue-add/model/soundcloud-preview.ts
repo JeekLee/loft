@@ -1,7 +1,8 @@
 import { useLayoutEffect, useState } from "react";
+import { soundCloudSnippet, type SCSound } from "@/shared/lib/soundcloud";
 
 /** Structural port injected by the app/admin composition, keeping features independent. */
-export type SoundCloudPreviewSound = { title?: string; artwork_url?: string | null; policy?: string; duration?: number; full_duration?: number };
+export type SoundCloudPreviewSound = SCSound;
 export type SoundCloudPreviewWidget = {
   bind(event: string, cb: () => void): void; unbind(event: string): void;
   pause(): void; getDuration(cb: (ms: number) => void): void;
@@ -40,7 +41,7 @@ export function useSoundCloudPreview(url: string | null, element: HTMLElement | 
         w.pause();
         w.getCurrentSound((sound) => {
           if (cancelled || done) return;
-          if (sound.policy === "SNIP" || typeof sound.duration === "number" && typeof sound.full_duration === "number" && sound.full_duration - sound.duration > 1000) {
+          if (soundCloudSnippet(sound)) {
             finish({ kind: "snippet" }); return;
           }
           w.getDuration((duration) => finish(!Number.isFinite(duration) || duration < 1000 || duration > 1200000
