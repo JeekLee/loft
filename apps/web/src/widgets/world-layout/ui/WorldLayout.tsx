@@ -34,7 +34,6 @@ export function WorldLayout({ map, controls, overlay, panel, hud, summary, panel
   const noticesRef = useRef<HTMLDivElement>(null);
   const [noticeFrame, setNoticeFrame] = useState({ top: 0, maxHeight: 0 });
   const [compact, setCompact] = useState(false);
-  const [locationLeft, setLocationLeft] = useState(0);
   const controlsRef = useRef<HTMLDivElement>(null);
   const [controlsRight, setControlsRight] = useState(0);
   const [clearance, setClearance] = useState<number>(parseFloat(tokens.spacing[32]));
@@ -53,7 +52,6 @@ export function WorldLayout({ map, controls, overlay, panel, hud, summary, panel
     const measure = () => {
       const bounds = root.getBoundingClientRect();
       const hud = root.querySelector<HTMLElement>("[data-shell-hud]")?.getBoundingClientRect();
-      const location = root.querySelector<HTMLElement>("[data-shell-location]")?.getBoundingClientRect();
       const bar = controlsRef.current?.getBoundingClientRect();
       const panel = (open ? aside.current : summaryRef.current)?.getBoundingClientRect();
       const gap = parseFloat(tokens.spacing[3]);
@@ -66,8 +64,7 @@ export function WorldLayout({ map, controls, overlay, panel, hud, summary, panel
       setControlsRight(Math.ceil(Math.min(overlap * 2, panel ? bounds.right - panel.left + gap : 0)));
       const short = bounds.height < parseFloat(tokens.layout.shell.compactHeight);
       setCompact(short);
-      setLocationLeft(hud ? hud.right - bounds.left + gap : gap);
-      const baseTop = Math.max(hud ? hud.bottom - bounds.top + gap : gap, location ? location.bottom - bounds.top + gap : gap);
+      const baseTop = hud ? hud.bottom - bounds.top + gap : gap;
       const bottom = bar ? bounds.bottom - bar.top + gap : gap;
       const minimum = parseFloat(tokens.layout.shell.minMapHeight);
       const panelBottom = !wide && open && summaryRef.current ? bounds.bottom - summaryRef.current.getBoundingClientRect().top + gap : bottom;
@@ -87,14 +84,14 @@ export function WorldLayout({ map, controls, overlay, panel, hud, summary, panel
       setInsets(previous => Object.keys(next).every(key => previous[key as keyof Insets] === next[key as keyof Insets]) ? previous : next);
     };
     const observer = new ResizeObserver(measure);
-    [root, noticesRef.current, controlsRef.current, aside.current, summaryRef.current, root.querySelector("[data-shell-location]"), root.querySelector("[data-shell-hud]")].forEach(element => { if (element) observer.observe(element); });
+    [root, noticesRef.current, controlsRef.current, aside.current, summaryRef.current, root.querySelector("[data-shell-hud]")].forEach(element => { if (element) observer.observe(element); });
     measure();
     window.addEventListener("resize", measure);
     return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
   }, [open, wide, clearance, compact, noticeFrame.top, noticeFrame.maxHeight]);
   const close = () => { setOpen(false); toggle.current?.focus(); };
   useEffect(() => { if (open && !wide) aside.current?.focus(); }, [open, wide]);
-  return <div ref={rootRef} data-compact={compact || undefined} className="game-shell relative h-full min-h-0 overflow-hidden" style={{ "--shell-target": tokens.target.windowControl, "--shell-location-left": compact ? `${locationLeft}px` : tokens.spacing[3], "--shell-location-top": compact ? tokens.spacing[3] : `calc(${tokens.spacing[24]} + ${tokens.spacing[4]})`, "--shell-cut": tokens.spacing[2], "--shell-line": tokens.line.hair, "--shell-primary": tokens.color.primary.DEFAULT } as CSSProperties}>
+  return <div ref={rootRef} data-compact={compact || undefined} className="game-shell relative h-full min-h-0 overflow-hidden" style={{ "--shell-target": tokens.target.windowControl, "--shell-cut": tokens.spacing[2], "--shell-line": tokens.line.hair, "--shell-primary": tokens.color.primary.DEFAULT } as CSSProperties}>
     <main className="absolute inset-0">{typeof map === "function" ? map({ ...insets, right: wide && open ? insets.right : 0 }) : map}</main>
     {hud}
     {overlay ? <div ref={noticesRef} data-shell-notices className="absolute flex justify-center overflow-auto" style={{ left: insets.left, right: insets.right, top: noticeFrame.top, maxHeight: noticeFrame.maxHeight || undefined, zIndex: tokens.layer.HUD }}>
