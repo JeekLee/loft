@@ -3,6 +3,7 @@
  * Below `breakpoint.panel` the right panel becomes a toggleable drawer and the map takes the full width.
  */
 export const layout = {
+  window: { width: "1220px", height: "820px", navWidth: "176px" },
   breakpoint: {
     /** Wide enough for the map plus the side panel. */
     panel: "900px",

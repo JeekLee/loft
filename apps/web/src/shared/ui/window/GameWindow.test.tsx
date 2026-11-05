@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useRef, useState } from "react";
+import { afterEach, expect, it } from "vitest";
+import { t } from "@/shared/lib/i18n";
+import { GameWindow } from "./GameWindow";
+
+afterEach(cleanup);
+const text = {
+  open: "open",
+  title: "제목",
+  one: "one",
+  two: "two",
+  last: "last",
+};
+function Harness() {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState("one");
+  const opener = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button ref={opener} onClick={() => setOpen(true)}>
+        {text.open}
+      </button>
+      {open && (
+        <GameWindow
+          title={text.title}
+          onClose={() => setOpen(false)}
+          returnFocusRef={opener}
+          tabs={[
+            { id: text.one, label: text.one },
+            { id: text.two, label: text.two },
+          ]}
+          activeTab={tab}
+          onTabChange={setTab}
+        >
+          <button>{text.last}</button>
+        </GameWindow>
+      )}
+    </>
+  );
+}
+function open() {
+  render(<Harness />);
+  const opener = screen.getByText(text.open);
+  opener.focus();
+  fireEvent.click(opener);
+  return opener;
+}
+it("labels dialog and panel, focuses title and isolates background", () => {
+  open();
+  const dialog = screen.getByRole("dialog", { name: text.title });
+  expect(dialog.getAttribute("aria-modal")).toBe("true");
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { name: text.title }),
+  );
+  expect(screen.getByText(text.open).closest("[inert]")).not.toBeNull();
+  expect(dialog.closest("[inert]")).toBeNull();
+  expect(screen.getByRole("tabpanel", { name: text.one })).toBeTruthy();
+});
+it("cycles Tab from title and both boundaries and restores opener on Escape", () => {
+  const opener = open();
+  const title = screen.getByRole("heading");
+  const close = screen.getByRole("button", { name: t("common.close") });
+  const last = screen.getByText(text.last);
+  fireEvent.keyDown(title, { key: "Tab" });
+  expect(document.activeElement).toBe(close);
+  last.focus();
+  fireEvent.keyDown(last, { key: "Tab" });
+  expect(document.activeElement).toBe(close);
+  fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(last);
+  fireEvent.keyDown(last, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(opener);
+  expect(opener.closest("[inert]")).toBeNull();
+});
+it("uses roving vertical tabs with wrapping arrows and Home/End", () => {
+  open();
+  const one = screen.getByRole("tab", { name: text.one });
+  const two = screen.getByRole("tab", { name: text.two });
+  expect(screen.getByRole("tablist").getAttribute("aria-orientation")).toBe(
+    "vertical",
+  );
+  expect(two.tabIndex).toBe(-1);
+  one.focus();
+  fireEvent.keyDown(one, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(two);
+  expect(two.getAttribute("aria-selected")).toBe("true");
+  expect(one.tabIndex).toBe(-1);
+  expect(screen.getByRole("tabpanel", { name: text.two })).toBeTruthy();
+  fireEvent.keyDown(two, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(one);
+  fireEvent.keyDown(one, { key: "End" });
+  expect(document.activeElement).toBe(two);
+  fireEvent.keyDown(two, { key: "Home" });
+  expect(document.activeElement).toBe(one);
+  fireEvent.keyDown(one, { key: "ArrowUp" });
+  expect(document.activeElement).toBe(two);
+});
+it("close control returns focus and preserves preexisting inert", () => {
+  const background = document.createElement("aside");
+  background.setAttribute("inert", "");
+  document.body.append(background);
+  const opener = open();
+  fireEvent.click(screen.getByRole("button", { name: t("common.close") }));
+  expect(document.activeElement).toBe(opener);
+  expect(background.hasAttribute("inert")).toBe(true);
+  background.remove();
+});

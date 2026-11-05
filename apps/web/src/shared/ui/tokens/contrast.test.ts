@@ -31,6 +31,9 @@ describe("contrastRatio", () => {
 describe("WCAG AA contrast of the required pairs", () => {
   // Ratios at the time of writing: 15.14, 7.36, 6.52, 13.41, 5.75, 5.75.
   const pairs: [string, string, string][] = [
+    ["primary on surface", color.primary.DEFAULT, color.surface.DEFAULT],
+    ["text on raised", color.text.DEFAULT, color.surface.raised],
+    ["muted on raised", color.text.muted, color.surface.raised],
     ["text on bg", color.text.DEFAULT, color.bg],
     ["textMuted on bg", color.text.muted, color.bg],
     ["textMuted on surface", color.text.muted, color.surface.DEFAULT],
