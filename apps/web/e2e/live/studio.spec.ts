@@ -327,13 +327,15 @@ test("a new floor once every slot is taken (5th approval on a fresh server = flo
   // of that floor (out at the door) and the door is empty again.
   await clickDoor(e, { slot: 1 });
   await expect.poll(async () => (await mapView(e))?.mapId, { timeout: 15_000 }).toBe("studio");
-  await openStudioSettings(e);
+  // Use the real SPA settings link: page.goto is now an intentional leave (R34), which starts back in the hall.
+  await e.getByRole("link", { name: ko.settingsWindow.title }).click();
+  await e.getByRole("tab", { name: ko.settingsWindow.studio, exact: true }).click();
   await e.getByRole("button", { name: ko.studio.owner.giveBack.button }).click();
   const confirm = e.getByRole("dialog", { name: ko.studio.owner.giveBack.title });
   await confirm.getByRole("button", { name: ko.studio.owner.giveBack.confirm }).click();
   await expect(e.getByText(ko.studio.owner.giveBack.done)).toBeVisible();
   expect((await myStudio(e)).studio).toBeNull();
-  await e.goto("/");
+  await e.getByRole("button", { name: ko.common.close, exact: true }).click();
   await expect(worldLocation(e).getByText(floorText(top + 1))).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await slotOf(e, 1))?.sprite ?? "", { timeout: 15_000 }).toBe("studio-door-empty");
   await expect.poll(async () => (await avatarOf(e, eId)) !== null).toBe(true);
