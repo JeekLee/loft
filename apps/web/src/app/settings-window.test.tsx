@@ -3,6 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createStore } from "zustand/vanilla";
 import { type Voice, type VoiceState } from "@/entities/voice";
+import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -144,4 +145,33 @@ it("delete confirmation owns the shared stack and document Escape returns to set
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(screen.getByRole("dialog", { name: t("settingsWindow.title") })).toBeTruthy();
   expect(document.activeElement).toBe(trigger);
+});
+
+it("deferred DELETE keeps confirmation on top through Escape and Tab, then displays the API error", async () => {
+  start("/settings?tab=account");
+  let finish!: () => void;
+  const deferred = new Promise<void>((resolve) => { finish = resolve; });
+  server.use(http.delete("*/api/me", async () => {
+    await deferred;
+    return HttpResponse.json({ code: "COM-500" }, { status: 500 });
+  }));
+  fireEvent.click(await screen.findByRole("button", { name: t("deleteAccount.button") }));
+  const confirmation = screen.getByRole("alertdialog", { name: t("deleteAccount.dialog.title") });
+  expect(confirmation.textContent).toContain(t("deleteAccount.dialog.body", { display: "루나#1234" }));
+  fireEvent.click(within(confirmation).getByRole("button", { name: t("deleteAccount.dialog.confirm") }));
+  await waitFor(() => expect(requests).toContain("DELETE /api/me"));
+  await screen.findByRole("button", { name: t("deleteAccount.dialog.pending") });
+  fireEvent.keyDown(document, { key: "Escape" });
+  for (const shiftKey of [false, true]) fireEvent.keyDown(document, { key: "Tab", shiftKey });
+  expect(screen.getByRole("alertdialog")).toBe(confirmation);
+  const settings = document.querySelector(".game-window")!;
+  expect(settings.closest("[inert]")).toBeTruthy();
+  expect(settings.contains(document.activeElement)).toBe(false);
+  expect(activeWindowStore.getState().active?.kind).toBe("settings");
+  await act(async () => finish());
+  expect((await within(confirmation).findByRole("alert")).textContent).toBe(t("deleteAccount.dialog.failed"));
+  expect(screen.getByRole("alertdialog")).toBe(confirmation);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByRole("dialog", { name: t("settingsWindow.title") })).toBeTruthy();
 });

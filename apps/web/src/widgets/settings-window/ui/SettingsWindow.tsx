@@ -18,9 +18,31 @@ import { BlockListSection } from "./BlockListSection";
 import { MicSection } from "./MicSection";
 import { StudioSection } from "./StudioSection";
 
-const compactStyles = `@media not all and ${wideLayoutQuery} {
+const compactStyles = `
+.settings-window-content :is(button, input, select, textarea, a[href]) {
+  min-height: ${tokens.target.windowControl};
+}
+.settings-window-content :is(button, a[href]) {
+  min-width: ${tokens.target.windowControl};
+}
+@media not all and ${wideLayoutQuery} {
   .game-window:has(.settings-window-content) .game-window-content {
     padding: ${tokens.spacing[3]};
+  }
+  .settings-window-content > section,
+  .settings-window-content > div > section {
+    padding-inline: ${tokens.spacing[2]};
+  }
+  .settings-window-content form div:has(> input) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .settings-window-content form div:has(> input) > input {
+    flex: none;
+  }
+  .settings-studio-layout > div:last-child {
+    border-left: none;
+    padding-left: 0;
   }
 }`;
 
