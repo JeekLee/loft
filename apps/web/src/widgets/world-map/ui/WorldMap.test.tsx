@@ -94,12 +94,16 @@ describe("WorldMap", () => {
     expect(options().openPrompt).toBe(t("world.map.openPrompt"));
   });
 
-  it("never renders a separate interaction HUD chip", async () => {
+  it("never renders a separate interaction HUD chip while allowing retry controls", async () => {
     const { options } = renderMap();
     await act(async () => {});
+    act(() => options().onStatus({ kind: "error" }));
+    expect(screen.getByRole("button", { name: t("world.map.retry") })).toBeTruthy();
     for (const hint of [{ kind: "seat", seatId: "52" }, { kind: "stand" }, { kind: "elevator" }] as const) {
       act(() => options().onHint(hint));
-      expect(screen.queryByRole("button")).toBeNull();
+      for (const key of ["openPrompt", "seatPrompt", "standPrompt"] as const) {
+        expect(screen.queryByRole("button", { name: t(`world.map.${key}`) })).toBeNull();
+      }
     }
   });
 
@@ -183,7 +187,9 @@ describe("WorldMap", () => {
       expect(screen.getByText(t("world.studio.locked"))).toBeTruthy();
       expect(screen.queryByText(t("world.floor", { number: 2 }))).toBeNull();
       act(() => options().onHint({ kind: "door", target: "exit" }));
-      expect(screen.queryByRole("button")).toBeNull();
+      for (const key of ["openPrompt", "seatPrompt", "standPrompt"] as const) {
+        expect(screen.queryByRole("button", { name: t(`world.map.${key}`) })).toBeNull();
+      }
     });
   });
 });

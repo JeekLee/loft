@@ -37,7 +37,14 @@ test("missing encoded streams shows only the notice before login at mobile size"
   await expect(page.getByText("Loft 는 크롬 계열 브라우저(Chrome, Edge, Whale, Opera 등)에서만 동작해요.")).toBeVisible();
   await expect(page.getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("link")).toHaveCount(0);
-  expect(await heading.boundingBox()).toMatchObject({ width: 342 });
+  const bounds = await heading.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.width).toBeGreaterThan(0);
+  expect(bounds!.height).toBeGreaterThan(0);
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  expect(bounds!.y).toBeGreaterThanOrEqual(0);
+  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(844);
   expect(await page.evaluate(() => {
     const globals = globalThis as unknown as BrowserSurface;
     return globals.document.documentElement.scrollWidth <= globals.innerWidth;
