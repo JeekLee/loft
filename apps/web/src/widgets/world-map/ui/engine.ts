@@ -628,7 +628,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     if (!anchor || !this.prompt?.visible) return;
     const camera = this.cameras.main;
     const canvas = this.game.canvas.getBoundingClientRect();
-    const blockers = canvas ? [...document.querySelectorAll<HTMLElement>("[data-shell-controls], [data-shell-hud], [data-shell-location], [data-shell-summary], [data-shell-panel]:not([inert])")].map(element => {
+    const blockers = canvas ? [...document.querySelectorAll<HTMLElement>("[data-shell-notices], [data-shell-controls], [data-shell-hud], [data-shell-location], [data-shell-summary], [data-shell-panel]:not([inert])")].map(element => {
       const rect = element.getBoundingClientRect();
       return {
         x: camera.worldView.x + (rect.left - canvas.left - camera.x) / camera.zoom,

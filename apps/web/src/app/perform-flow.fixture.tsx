@@ -157,6 +157,9 @@ if (shellScene) {
 }
 
 const fixture = {
+  recover() {
+    useConnectionStore.setState({ replaced: { useHere: () => useConnectionStore.setState({ replaced: null }) } });
+  },
   boundary(x: number, y: number) {
     const current = world.store.getState();
     world.receive(create(ServerMessageSchema, { scope: { worldId: "loft", floorId: current.studio ? "" : current.floor!.floorId, studioId: current.studio?.studioId ?? "" }, body: { case: "snapshot", value: { seq: current.seq + 1n, selfUserId: "me", floor: current.floor!, studio: current.studio ?? undefined, presences: [{ userId: "me", displayName: "루나", tag: "1234", x, y, facing: Facing.DOWN, appearance: create(AvatarAppearanceSchema, avatarManifest.default) }] } } }));

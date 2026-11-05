@@ -16,6 +16,7 @@ import { tokens } from "@/shared/ui/tokens";
 import "./inventory.css";
 
 const vars = {
+  "--inv-target": tokens.target.windowControl,
   "--inv-slot": tokens.layout.inventory.slot,
   "--inv-detail": tokens.layout.inventory.detail,
   "--inv-cover": tokens.layout.inventory.cover,

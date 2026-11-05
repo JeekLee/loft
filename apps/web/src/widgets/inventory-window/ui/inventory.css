@@ -130,3 +130,11 @@
   min-width: var(--inventory-avatar-target);
   justify-content: center;
 }
+
+/* Shared forms keep their original sizing outside the inventory. */
+.inventory-songs form :is(button, input:not([type="radio"]), textarea, select),
+.inventory-songs form label:has(input[type="radio"]),
+.inventory-songs form input::file-selector-button {
+  min-height: var(--inv-target);
+  min-width: var(--inv-target);
+}

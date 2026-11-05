@@ -48,7 +48,7 @@ function onKeyDown(event: KeyboardEvent) {
   const last = items.at(-1);
   if (!first || !last) {
     event.preventDefault();
-    active.initialFocus()?.focus();
+    active.panel.focus();
     return;
   }
   if (!items.includes(document.activeElement as HTMLElement)) {
@@ -81,7 +81,9 @@ export function pushOverlay(overlay: Overlay): () => void {
   }
   stack.push(entry);
   sync();
-  entry.initialFocus()?.focus();
+  const initial = entry.initialFocus();
+  if (initial && !initial.matches(":disabled") && !initial.closest("[hidden],[inert]")) initial.focus();
+  else entry.panel.focus();
   return () => {
     const index = stack.indexOf(entry);
     if (index < 0) return;
