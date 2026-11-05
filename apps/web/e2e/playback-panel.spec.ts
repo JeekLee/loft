@@ -281,7 +281,7 @@ test("hall SoundCloud keeps playing across panel disclosure and stops when enter
       }) : hallState },
     }));
     const snapshot = {
-      seq: 1n, selfUserId: ME, floor: { floorId: "1", number: 1, mapId: "floor-1" },
+      seq: 1n, selfUserId: ME, floor: { floorId: "1", number: 1, mapId: "hall-1f" },
       presences: [person(ME, "루나", 208)],
     };
     enterStudio = () => {
@@ -359,7 +359,8 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     expect(await original!.evaluate(el => el.isConnected)).toBe(true);
     await open.click();
     expect(await original!.evaluate(el => el.isConnected)).toBe(true);
-    if (process.env.LOFT_EVIDENCE_DIR) await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapStats(): { frames: number } } }).__LOFT_E2E__?.mapStats().frames ?? 0)).toBeGreaterThan(5);
+    if (process.env.LOFT_EVIDENCE_DIR) await expect(page.locator("canvas")).toBeVisible();
+    if (process.env.LOFT_EVIDENCE_DIR) await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapStats?(): { frames: number } } }).__LOFT_E2E__?.mapStats?.().frames ?? 0)).toBeGreaterThan(5);
     if (process.env.LOFT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.LOFT_EVIDENCE_DIR}/studio-${viewport.width}.png` });
     let posted: unknown;
     await page.route("**/api/studios/public-1/queue", route => { posted = route.request().postDataJSON(); return route.fulfill({ status: 201, json: { id: "new-sc" } }); });
@@ -393,7 +394,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
         const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
         if (body.case === "joinWorld") {
           send(create(ServerMessageSchema, { scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: {
-            seq: 1n, selfUserId: ME, floor: { floorId: "1", number: 1, mapId: "floor-1" }, presences: [person(ME, "루나", 208)],
+            seq: 1n, selfUserId: ME, floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [person(ME, "루나", 208)],
           } } }));
           push();
         } else if (body.case === "requestPlayback") push();
@@ -407,7 +408,8 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await expect(page.getByRole("link", { name: "SoundCloud에서 듣기 · Artist - Hall track" })).toBeVisible();
     await expect(page.getByText(ko.playback.hall.label.replace("{{title}}", "Artist - Hall track"), { exact: true }).first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __scWidgets?: { playing: boolean }[] }).__scWidgets?.[0]?.playing)).toBe(true);
-    if (process.env.LOFT_EVIDENCE_DIR) await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapStats(): { frames: number } } }).__LOFT_E2E__?.mapStats().frames ?? 0)).toBeGreaterThan(5);
+    if (process.env.LOFT_EVIDENCE_DIR) await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView?(): { mapId: string | null } } }).__LOFT_E2E__?.mapView?.().mapId)).toBe("hall-1f");
+    if (process.env.LOFT_EVIDENCE_DIR) await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapStats?(): { frames: number } } }).__LOFT_E2E__?.mapStats?.().frames ?? 0)).toBeGreaterThan(5);
     if (process.env.LOFT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.LOFT_EVIDENCE_DIR}/hall-${viewport.width}.png` });
   });
 }
