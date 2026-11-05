@@ -11,6 +11,7 @@ const PlaybackContext = createContext<PlaybackSession | null>(null);
 const inertStore = createStore<PlaybackStoreState>()(() => ({
   channelId: null,
   state: null,
+  presentedNowPlaying: null,
   player: "idle",
   volume: DEFAULT_STUDIO_VOLUME,
   hallVolume: DEFAULT_HALL_VOLUME,

@@ -386,7 +386,102 @@ describe("PlaybackSession: playing in sync", () => {
   });
 });
 
+describe("PlaybackSession: natural listener ends (R39)", () => {
+  it.each([249, 250, 251].flatMap((beforeEnd) => ["idle", "next"].map((transition) => ({ beforeEnd, transition }))))(
+    "R43: $transition at $beforeEnd ms before the estimated server end uses the 250 ms boundary", async ({ beforeEnd, transition }) => {
+      t = setup();
+      session = t.session;
+      session.setChannel(STUDIO);
+      session.receive(t.playingAt(10_000 - 500 - beforeEnd, { durationMs: 10_000 }));
+      session.receive(transition === "idle" ? state({ version: 2n }) : t.playingAt(-2000, { itemId: "next" }, 2n));
+      if (beforeEnd > 250) {
+        expect(t.video.calls).toContain("stop");
+        expect(t.video.positionMs()).toBeNull();
+      } else {
+        expect(t.video.calls).not.toContain("stop");
+        await t.advance(500 + beforeEnd - 1);
+        expect(t.video.positionMs()).toBe(9999);
+        await t.advance(1);
+        expect(t.video.calls).toContain("stop");
+      }
+    },
+  );
+
+  it.each(["YOUTUBE", "UPLOAD"] as const)("keeps %s output through every natural audible boundary", async (source) => {
+    for (const [durationMs, oldD, nextD, idle] of [
+      [10_000, 400, 400, false], [10_000, 1500, 1500, false],
+      [10_000, 1500, 400, false], [10_000, 400, 400, true],
+      [10_000, 1500, 1500, true], [1000, 1500, 400, false], [1000, 1500, 1500, true],
+    ] as const) {
+      t = setup();
+      session = t.session;
+      session.setChannel(STUDIO);
+      const startedAtServerMs = t.now();
+      const old = { item: item({ source, durationMs }), startedAtServerMs, delayMs: oldD };
+      session.receive(state({ nowPlaying: old }));
+      await t.advance(0);
+      const output = source === "YOUTUBE" ? t.video : t.audio;
+      if (oldD < durationMs) {
+        await t.advance(oldD);
+        await t.advance(durationMs - oldD);
+      } else await t.advance(durationMs);
+      const next = { item: item({ source, itemId: "next", sourceRef: "next" }),
+        startedAtServerMs: startedAtServerMs + durationMs + 1500 + Math.max(0, oldD - nextD), delayMs: nextD };
+      session.receive(state({ version: 2n, nowPlaying: idle ? null : next, listenerDelayMs: nextD }));
+      await t.advance(0);
+      expect(output.src, `${source}: old source at server end`).not.toBeNull();
+      expect(output.calls).not.toContain("stop");
+      if (!idle && source === "UPLOAD") expect(t.fetchMedia).toHaveBeenCalledWith("next");
+      if (oldD >= durationMs) await t.advance(oldD - durationMs);
+      await t.advance(Math.min(oldD, durationMs) - 1);
+      expect(output.positionMs(), `${source}: last audible sample`).toBe(durationMs - 1);
+      expect(output.src).toBe(source === "YOUTUBE" ? old.item.sourceRef : "https://media.test/item-1.mp3?v=1");
+      await t.advance(1);
+      expect(output.calls).toContain("stop");
+      expect(output.positionMs()).toBeNull();
+      if (idle) expect(output.src).toBeNull();
+      else expect(output.src).toBe(source === "YOUTUBE" ? "next" : "https://media.test/next.mp3?v=2");
+      session.dispose();
+    }
+  });
+
+  it.each(["skip", "delete", "channel", "exit", "flag"] as const)("%s stops immediately, including during an outgoing tail", async (action) => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    session.receive(t.playingAt(9000, { durationMs: 10_000 }));
+    if (action === "skip" || action === "delete") {
+      // Removed before T+duration: an explicit interruption, even with a future next start.
+      session.receive(action === "delete" ? state({ version: 2n }) : t.playingAt(-2000, { itemId: "next" }, 2n));
+    } else {
+      await t.advance(500);
+      session.receive(state({ version: 2n }));
+      if (action === "channel") session.setChannel(HALL_CHANNEL);
+      if (action === "exit") session.setChannel(null);
+      if (action === "flag") session.receive(state({ channelId: "", version: 0n }));
+    }
+    expect(t.video.calls).toContain("stop");
+    expect(t.video.positionMs()).toBeNull();
+  });
+});
+
 describe("PlaybackSession: clock offset updates (ruling R38)", () => {
+  it("accumulates small offset improvements from the last player alignment (M6)", () => {
+    t = setup();
+    session = t.session;
+    session.setChannel(STUDIO);
+    t.setOffset(-188);
+    session.clockOffsetChanged();
+    session.receive(t.playingAt(5000));
+    t.video.emit("playing");
+    for (const offset of [-145, -100, -60, -20]) {
+      t.setOffset(offset);
+      session.clockOffsetChanged();
+    }
+    expect(t.video.positionMs()).toBe(4980);
+    expect(t.video.calls.filter((c) => c.startsWith("seek"))).toEqual(["seek 4900", "seek 4980"]);
+  });
+
   it("a noisy first offset then a good one: the player seeks once to the right position", async () => {
     t = setup();
     session = t.session;

@@ -35,7 +35,7 @@ const systemNow = () => Date.now();
  */
 export function NowPlaying({ now = systemNow }: { now?: () => number }) {
   const { t } = useTranslation();
-  const nowPlaying = usePlaybackState((s) => s.state?.nowPlaying ?? null);
+  const nowPlaying = usePlaybackState((s) => s.presentedNowPlaying);
   const player = usePlaybackState((s) => s.player);
 
   return (

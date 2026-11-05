@@ -6,10 +6,12 @@ import { recordClientEvent } from "@/shared/lib/telemetry";
 import { HALL_CHANNEL } from "./channel";
 import type { AudioTrackPlayer, FetchMedia, PlayerEvent, TrackPlayer, VideoPlayer } from "./ports";
 import { createPlaybackPreferences, type KeyValueStorage } from "./preferences";
-import type { ChannelId, NowPlaying, PlaybackState } from "./types";
+import type { ChannelId, NowPlaying, PlaybackMedia, PlaybackState } from "./types";
 
 /** Ruling R38: an offset estimate that moves by more than this re-checks the position at once. */
 export const OFFSET_REALIGN_MS = 50;
+/** R43: tolerate clock-estimate error at the server end; the wire has no completion reason. */
+const NATURAL_END_TOLERANCE_MS = 250;
 /** Ruling R3: a song that ended here with no new state within this long makes the client ask (`RequestPlayback`). */
 export const ENDED_REQUEST_AFTER_MS = 3000;
 /** Plan P7: a media URL is refreshed this long before it expires. */
@@ -31,6 +33,8 @@ export type PlaybackStoreState = {
   channelId: ChannelId | null;
   /** The latest state of that channel, `null` until the server sends one. */
   state: PlaybackState | null;
+  /** Item whose player/container is still active, including the natural outgoing audible tail (R39). */
+  presentedNowPlaying: NowPlaying | null;
   player: PlayerStatus;
   /** Studio volume 0..1 (plan default 0.8), this browser only. */
   volume: number;
@@ -73,8 +77,8 @@ export type PlaybackSession = {
   /** Tab visibility: visible again = ask for the state and measure drift at once (ruling R7). */
   visibilityChanged(visible: boolean): void;
   /**
-   * The clock offset estimate changed (a new Pong). When it moved by more than 50 ms since the last one, the position
-   * is checked at once with the finer threshold (ruling R38, KI-037).
+   * The clock offset estimate changed (a new Pong). Movement of more than 50 ms since the last player alignment
+   * checks the position at once with the finer threshold (ruling R38, KI-037).
    */
   clockOffsetChanged(): void;
   /** The now-playing panel's container for the YouTube player (P8). */
@@ -103,6 +107,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   const store = createStore<PlaybackStoreState>()(() => ({
     channelId: null,
     state: null,
+    presentedNowPlaying: null,
     player: "idle",
     volume: prefs.volume(),
     hallVolume: prefs.hallVolume(),
@@ -110,12 +115,17 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   }));
   const { getState, setState } = store;
 
-  /** The offset estimate the last `clockOffsetChanged` saw (`null` before any). */
-  let lastOffset: number | null = null;
+  /** The offset used by the last load/seek, so successive small improvements add up (M6). */
+  let alignedOffset: number | null = null;
   /** Highest version seen per channel (kept while away: a late, older state never wins). */
   const versions = new Map<ChannelId, bigint>();
   let active: TrackPlayer | null = null;
   let activeKey: string | null = null;
+  let activeNowPlaying: NowPlaying | null = null;
+  let outgoingNatural = false;
+  let handoffTimer: ReturnType<typeof setTimeout> | null = null;
+  type PreparedMedia = { media: PlaybackMedia } | { error: unknown };
+  let prepared: { key: string; result: Promise<PreparedMedia> } | null = null;
   /** Bumped whenever the loaded song changes: late async results (media URLs) for an older song are ignored. */
   let generation = 0;
   let startTimer: ReturnType<typeof setTimeout> | null = null;
@@ -135,11 +145,16 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     clearTimer(startTimer);
     clearTimer(endTimer);
     clearTimer(refreshTimer);
-    startTimer = endTimer = refreshTimer = null;
+    clearTimer(handoffTimer);
+    startTimer = endTimer = refreshTimer = handoffTimer = null;
+    prepared = null;
     generation += 1;
     active?.stop();
     active = null;
     activeKey = null;
+    activeNowPlaying = null;
+    outgoingNatural = false;
+    setState({ presentedNowPlaying: null });
     unlock.clear(UNLOCK_SOURCE);
   };
 
@@ -153,19 +168,23 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   const corrector = createDriftCorrector({
     now,
     expectedMs: () => {
-      const np = nowPlaying();
+      const np = activeNowPlaying;
       if (np === null || active === null || getState().player !== "playing") return null;
       const position = expected(np);
       return position < 0 || position >= np.item.durationMs ? null : position;
     },
     actualMs: () => active?.positionMs() ?? null,
-    seek: (ms) => active?.seek(ms),
+    seek: (ms) => {
+      active?.seek(ms);
+      alignedOffset = clockOffset();
+    },
     onCorrected: (errorMs) => recordClientEvent("playback_drift_corrected", { errorMs, channelId: getState().channelId }),
   });
 
   /** Loads `src` on `player` at the expected position; before the start, cues at 0 and plays on time. */
   const begin = (player: TrackPlayer, src: string, np: NowPlaying) => {
     active = player;
+    alignedOffset = clockOffset();
     const position = expected(np);
     corrector.noteSeek();
     if (position < 0) {
@@ -202,6 +221,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
           }
           const position = Math.max(0, expected(np));
           corrector.noteSeek();
+          alignedOffset = clockOffset();
           audio.load(media.audioUrl, position);
           if (getState().player !== "waiting") audio.play();
           scheduleRefresh(np, media.expiresAt, mine);
@@ -217,8 +237,11 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   };
 
   const startItem = (np: NowPlaying) => {
+    const mediaResult = prepared?.key === keyOf(np) ? prepared.result : null;
     stopActive();
     activeKey = keyOf(np);
+    activeNowPlaying = np;
+    setState({ presentedNowPlaying: np });
     const mine = generation;
     const position = expected(np);
     // Ruling R3: when the song is over here and no new state came within 3 s, ask.
@@ -243,38 +266,63 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       return;
     }
     setPlayer("loading");
-    fetchMedia(np.item.itemId).then(
-      (media) => {
-        if (mine !== generation) return;
-        begin(audio, media.audioUrl, np);
-        scheduleRefresh(np, media.expiresAt, mine);
-      },
-      (error: unknown) => {
-        if (mine !== generation) return;
-        recordClientEvent("playback_media_failed", { itemId: np.item.itemId, reason: String(error) });
-        setPlayer("unplayable");
-      },
+    const result = mediaResult ?? fetchMedia(np.item.itemId).then(
+      (media): PreparedMedia => ({ media }), (error: unknown): PreparedMedia => ({ error }),
     );
+    result.then((value) => {
+      if (mine !== generation) return;
+      if ("error" in value) {
+        recordClientEvent("playback_media_failed", { itemId: np.item.itemId, reason: String(value.error) });
+        setPlayer("unplayable");
+        return;
+      }
+      begin(audio, value.media.audioUrl, np);
+      scheduleRefresh(np, value.media.expiresAt, mine);
+    });
   };
 
   const apply = () => {
     const np = nowPlaying();
+    if (np !== null && keyOf(np) === activeKey) return;
+    const old = activeNowPlaying;
+    const serverEnd = old === null ? 0 : old.startedAtServerMs + old.item.durationMs;
+    // R39/R43: state has no completion reason. At/near the estimated server end preserve the listener's tail;
+    // earlier removal interrupts immediately. Once confirmed, clock refinements only move the audible deadline.
+    const natural = old !== null && (outgoingNatural || serverNow() >= serverEnd - NATURAL_END_TOLERANCE_MS);
+    if (natural && expected(old) < old.item.durationMs) {
+      outgoingNatural = true;
+      // Prepare the next media without loading over the outgoing source (same-kind adapters are reused).
+      if (np?.item.source === "UPLOAD" && prepared?.key !== keyOf(np)) {
+        prepared = {
+          key: keyOf(np),
+          result: fetchMedia(np.item.itemId).then(
+            (media): PreparedMedia => ({ media }), (error: unknown): PreparedMedia => ({ error }),
+          ),
+        };
+      } else if (np?.item.source !== "UPLOAD") prepared = null;
+      clearTimer(handoffTimer);
+      handoffTimer = setTimeout(() => {
+        handoffTimer = null;
+        apply();
+      }, old.item.durationMs - expected(old));
+      return;
+    }
     if (np === null) {
       stopActive();
       setPlayer("idle");
       return;
     }
-    if (keyOf(np) === activeKey) return;
     startItem(np);
   };
 
   /** Inside the 소리 켜기 click: jump to where everyone is and play (YouTube `playVideo`, `<audio>.play()`). */
   const resumeInGesture = () => {
-    const np = nowPlaying();
+    const np = activeNowPlaying;
     if (active === null || np === null) return;
     const position = expected(np);
     if (position >= 0) active.seek(position);
     active.play();
+    alignedOffset = clockOffset();
     corrector.noteSeek();
   };
 
@@ -357,9 +405,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       const offset = clockOffset();
       if (offset === null) return;
       // Before the first estimate the position was computed with 0 (`expectedPositionMs`).
-      const moved = Math.abs(offset - (lastOffset ?? 0));
-      lastOffset = offset;
+      const moved = Math.abs(offset - (alignedOffset ?? 0));
       if (moved > OFFSET_REALIGN_MS) corrector.realign();
+      if (handoffTimer !== null) apply();
     },
     mountVideo: (element) => video.mount(element),
     analyser: () => audio.analyser(),
@@ -381,7 +429,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     debugView: () => ({
       positionMs: () => active?.positionMs() ?? null,
       channelId: () => getState().channelId,
-      itemId: () => nowPlaying()?.item.itemId ?? null,
+      itemId: () => activeNowPlaying?.item.itemId ?? null,
     }),
     dispose() {
       stopActive();

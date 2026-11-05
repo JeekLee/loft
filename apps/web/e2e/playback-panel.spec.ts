@@ -50,18 +50,28 @@ window.YT = {
     constructor(el, options) {
       window.__ytPlayers = (window.__ytPlayers || 0) + 1;
       this.options = options;
+      this.playing = false;
+      this.loadedAt = 0;
+      this.position = 0;
       const frame = document.createElement("div");
       frame.dataset.fakeYt = options.videoId || "";
+      this.frame = frame;
+      window.__ytOutputs = window.__ytOutputs || [];
+      window.__ytOutputs.push(this);
       frame.style.width = "100%";
       frame.style.height = "100%";
       el.replaceWith(frame);
       setTimeout(() => options.events.onReady && options.events.onReady(), 50);
     }
     getDuration() { return 213; }
-    getPlayerState() { return -1; }
-    getCurrentTime() { return 0; }
-    cueVideoById() {} playVideo() {} seekTo() {} setVolume() {} stopVideo() {}
-    destroy() {}
+    getPlayerState() { return this.playing ? 1 : 2; }
+    getCurrentTime() { return this.position + (this.playing ? (Date.now() - this.loadedAt) / 1000 : 0); }
+    cueVideoById(value) { this.frame.dataset.fakeYt = value.videoId; this.position = value.startSeconds; this.playing = false; }
+    playVideo() { this.loadedAt = Date.now(); this.playing = true; this.options.events.onStateChange?.({data:1}); }
+    seekTo(value) { this.position = value; this.loadedAt = Date.now(); }
+    setVolume() {}
+    stopVideo() { this.playing = false; }
+    destroy() { this.frame.remove(); this.playing = false; }
   },
 };
 window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady();
@@ -101,14 +111,17 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** /ws: puts me in public studio 1 and pushes its PlaybackState with `nowPlaying` (also on RequestPlayback). */
-async function serveStudio(page: Page, nowPlaying: ReturnType<typeof item>) {
+async function serveStudio(page: Page, nowPlaying: ReturnType<typeof item>, timeline = {
+  startedAtServerMs: Date.now() - 30_000, delayMs: 500,
+}) {
+  let push = () => {};
   const state = create(PlaybackStateSchema, {
     channelId: "studio:public-1",
     version: 5n,
     nowPlaying: {
       item: nowPlaying,
-      startedAtServerMs: BigInt(Date.now() - 30_000),
-      delayMs: 500,
+      startedAtServerMs: BigInt(timeline.startedAtServerMs),
+      delayMs: timeline.delayMs,
     },
     upcoming: [item("a", "내 곡", ME, "루나"), item("b", "남의 곡", "other", "솔", { perform: true })],
     listenerDelayMs: 500,
@@ -117,6 +130,7 @@ async function serveStudio(page: Page, nowPlaying: ReturnType<typeof item>) {
     const send = (message: ServerMessage) => ws.send(Buffer.from(toBinary(ServerMessageSchema, message)));
     const sendState = () =>
       send(create(ServerMessageSchema, { scope: { worldId: "loft", studioId: "public-1" }, body: { case: "playbackState", value: state } }));
+    push = sendState;
     ws.onMessage((data) => {
       if (typeof data === "string") return;
       const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
@@ -145,6 +159,51 @@ async function serveStudio(page: Page, nowPlaying: ReturnType<typeof item>) {
       }
     });
   });
+  return (np: typeof state.nowPlaying) => {
+    state.version += 1n;
+    state.nowPlaying = np;
+    state.upcoming = create(PlaybackStateSchema, { upcoming: [item("observed", "전환 확인", ME, "루나")] }).upcoming;
+    push();
+  };
+}
+
+for (const [duration, oldD, nextD] of [[2000, 400, 400], [2000, 1500, 1500], [2000, 1500, 400], [1000, 1500, 400]] as const) {
+  for (const transition of ["next", "idle"]) {
+    test(`natural YouTube ${transition}: ${duration} ms, D ${oldD}→${nextD}, preserves actual adapter output/container (R39)`, async ({ page }) => {
+      const start = Date.now();
+      await page.clock.setFixedTime(new Date(start));
+      const startedAt = start - oldD;
+      const push = await serveStudio(page, item("old", "끝까지 듣는 곡", ME, "루나", {
+        source: PlaybackSource.YOUTUBE, sourceRef: "old-video", durationMs: duration,
+      }), { startedAtServerMs: startedAt, delayMs: oldD });
+      await page.goto("/");
+      const video = page.locator('[data-fake-yt="old-video"]');
+      // Start the real YouTube adapter, then deliver the server's natural boundary while D remains audible.
+      await expect(video).toHaveCount(1);
+      await page.clock.install({ time: new Date(start - 1000) });
+      await page.clock.pauseAt(new Date(start));
+      const boundary = Math.max(100, duration - oldD);
+      await page.clock.runFor(boundary);
+      await expect(video).toHaveCount(1);
+      const original = await video.elementHandle();
+      push(transition === "idle" ? undefined : create(PlaybackStateSchema, { nowPlaying: {
+        item: item("next", "다음 곡", ME, "루나", { source: PlaybackSource.YOUTUBE, sourceRef: "next-video" }),
+        startedAtServerMs: BigInt(startedAt + duration + 1500 + Math.max(0, oldD - nextD)), delayMs: nextD,
+      } }).nowPlaying);
+      await expect(page.getByText("전환 확인", { exact: true })).toHaveCount(1);
+      const audible = () => page.evaluate(() => (globalThis as unknown as { __ytOutputs: {
+        playing: boolean; frame: { isConnected: boolean; dataset: { fakeYt: string } }; getCurrentTime(): number;
+      }[] }).__ytOutputs.filter((output) => output.playing && output.frame.isConnected)
+        .map((output) => ({ source: output.frame.dataset.fakeYt, position: output.getCurrentTime() * 1000 })));
+      expect(await audible()).toEqual([{ source: "old-video", position: boundary }]);
+      await page.clock.runFor(duration - boundary - 1);
+      expect(await audible()).toEqual([{ source: "old-video", position: duration - 1 }]);
+      expect(await original!.evaluate((element) => (element as unknown as { isConnected: boolean }).isConnected)).toBe(true);
+      await page.clock.runFor(1);
+      expect(await audible()).toEqual([]);
+      expect(await original!.evaluate((element) => (element as unknown as { isConnected: boolean }).isConnected)).toBe(false);
+    });
+  }
 }
 
 test("the studio drawer: now playing, the queue with my rights, 곡 추가 with a measured YouTube preview, 사람", async ({ page }) => {
