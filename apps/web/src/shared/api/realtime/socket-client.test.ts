@@ -47,11 +47,11 @@ class FakeWebSocket {
     this.sent.push(data);
   }
 
-  close() {
+  close = vi.fn((code = 1000) => {
     if (this.readyState === FakeWebSocket.CLOSED) return;
     this.readyState = FakeWebSocket.CLOSED;
-    this.onclose?.({ code: 1000 } as CloseEvent);
-  }
+    this.onclose?.({ code } as CloseEvent);
+  });
 
   // test helpers
   open() {
@@ -189,6 +189,7 @@ describe("createSocketClient", () => {
     expect(ws.sentPings()).toHaveLength(CLOCK_BURST_PINGS + 2);
 
     client.disconnect();
+    expect(FakeWebSocket.instances.at(-1)?.close).toHaveBeenCalledWith(4000, "leaving");
     client.connect();
     const next = latest();
     next.open();
