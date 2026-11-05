@@ -96,6 +96,14 @@ const DEFAULT_PING_INTERVAL_MS = 5000;
  * mistaken for a dead socket: each throttled tick sends a Ping that is answered before the next one.
  */
 const MAX_UNANSWERED_PINGS = 2;
+/**
+ * Ruling R38 (KI-037): right after the socket opens, this many extra Pings follow the first one, this far apart, so the
+ * offset estimate (min RTT of the last 8) does not rest on one Pong handled late while the page was still loading.
+ * They are not counted by the Pong watchdog (its "2 unanswered at a tick" rule is about the interval Pings), and 5
+ * Pings in a second are far inside the server's inbound budget (60/s, burst 30).
+ */
+export const CLOCK_BURST_PINGS = 4;
+export const CLOCK_BURST_GAP_MS = 250;
 /** Only the most recent samples feed the offset estimate. */
 const MAX_CLOCK_SAMPLES = 8;
 const WS_OPEN = 1;
@@ -138,6 +146,7 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
   let holdBackoffUntil = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let pingTimer: ReturnType<typeof setInterval> | null = null;
+  let burstTimer: ReturnType<typeof setTimeout> | null = null;
   let samples: ClockSample[] = [];
   /** Pings sent on the current socket since its last Pong (see `MAX_UNANSWERED_PINGS`). */
   let unansweredPings = 0;
@@ -145,6 +154,8 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
   const stopPing = () => {
     if (pingTimer !== null) clearInterval(pingTimer);
     pingTimer = null;
+    if (burstTimer !== null) clearTimeout(burstTimer);
+    burstTimer = null;
   };
 
   const sendRaw = (message: ClientMessage) => {
@@ -155,8 +166,9 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
     socket.send(toBinary(ClientMessageSchema, message));
   };
 
-  const ping = () => {
-    unansweredPings += 1;
+  /** `counted`: the Pong watchdog counts it (interval Pings); the clock burst's are not counted. */
+  const ping = (counted = true) => {
+    if (counted) unansweredPings += 1;
     sendRaw(create(ClientMessageSchema, { body: { case: "ping", value: { clientSentAtMs: BigInt(now()) } } }));
   };
 
@@ -217,6 +229,15 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
       recordClientEvent("socket_open");
       statusListeners.emit("open");
       ping();
+      const burst = (left: number) => {
+        burstTimer = setTimeout(() => {
+          burstTimer = null;
+          if (socket !== ws) return;
+          ping(false);
+          if (left > 1) burst(left - 1);
+        }, CLOCK_BURST_GAP_MS);
+      };
+      burst(CLOCK_BURST_PINGS);
       pingTimer = setInterval(() => {
         if (socket !== ws) return;
         if (unansweredPings >= MAX_UNANSWERED_PINGS) {

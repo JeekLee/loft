@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createDriftCorrector, DRIFT_CHECK_INTERVAL_MS, DRIFT_QUIET_AFTER_SEEK_MS, DRIFT_THRESHOLD_MS } from "./drift";
+import {
+  createDriftCorrector,
+  DRIFT_CHECK_INTERVAL_MS,
+  DRIFT_QUIET_AFTER_SEEK_MS,
+  DRIFT_THRESHOLD_MS,
+  REALIGN_THRESHOLD_MS,
+} from "./drift";
 
 /** A player whose position runs with the fake clock from `offset` ms ahead of the expected one. */
 function setup(initialErrorMs: number) {
@@ -127,3 +133,27 @@ describe("DriftCorrector (ruling R7)", () => {
     expect(t.seeks).toHaveLength(1);
   });
 });
+
+describe("realign (ruling R38: the clock offset estimate moved)", () => {
+  it("seeks above 50 ms at once, even inside the quiet period after a seek", () => {
+    const t = setup(0);
+    t.corrector.noteSeek();
+    t.setError(-188);
+    t.corrector.realign();
+    expect(t.seeks).toEqual([t.expected()]);
+    expect(t.corrections).toEqual([-188]);
+  });
+
+  it("leaves 50 ms or less alone", () => {
+    const t = setup(REALIGN_THRESHOLD_MS);
+    t.corrector.realign();
+    t.setError(-REALIGN_THRESHOLD_MS);
+    t.corrector.realign();
+    expect(t.seeks).toEqual([]);
+  });
+
+  it("is finer than the periodic check (which keeps the 200 ms threshold)", () => {
+    expect(REALIGN_THRESHOLD_MS).toBeLessThan(DRIFT_THRESHOLD_MS);
+  });
+});
+
