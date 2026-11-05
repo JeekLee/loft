@@ -11,7 +11,7 @@ type WorldLayoutProps = {
   controls: ReactNode;
   /** Overlays at the top center of the map (notices). */
   overlay?: ReactNode;
-  /** Lower map overlay, above the controls (performer lyrics). */
+  /** Lower map card, above controls; reserves canvas space so in-world prompts cannot be covered. */
   mapOverlay?: ReactNode;
   panel: ReactNode;
   /** Hall YouTube playback requires an on-screen player even below the drawer breakpoint. */
@@ -61,10 +61,12 @@ export function WorldLayout({ header, map, controls, overlay, mapOverlay, panel,
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2">{header}</header>
       <div className={`relative min-h-0 flex-1 ${wide ? "grid grid-cols-world" : "flex flex-col overflow-hidden"}`}>
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1">
-            {map}
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <div className="relative min-h-0 flex-1">{map}</div>
             {mapOverlay ? (
-              <div className="pointer-events-none absolute inset-x-0 bottom-32 mx-auto w-3/4">{mapOverlay}</div>
+              // H2b keeps its below-avatar prompt inside the canvas. Give the lyrics their own lower band instead
+              // of painting over that viewport; empty:hidden returns the full canvas when PerformLyrics is inert.
+              <div className="pointer-events-none mx-auto mb-32 w-3/4 shrink-0 empty:hidden">{mapOverlay}</div>
             ) : null}
           </div>
           {overlay ? (
