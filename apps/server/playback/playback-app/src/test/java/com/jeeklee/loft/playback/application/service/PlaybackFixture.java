@@ -59,7 +59,7 @@ final class PlaybackFixture {
                 channels, audience, uploads, publisher, scheduler, clock, TransactionOperations.withoutTransaction());
         ItemIdGenerator ids = new ItemIdGenerator(clock);
         queue = new QueueService(engine, studios, audience, uploads, youtube, ids, clock);
-        hall = new HallPlaylistService(engine, uploads, ids, clock);
+        hall = new HallPlaylistService(engine, uploads, youtube, ids, clock);
     }
 
     long now() {

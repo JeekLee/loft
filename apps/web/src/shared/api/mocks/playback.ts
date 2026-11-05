@@ -328,7 +328,13 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
     http.get("*/api/admin/hall-playlist", () => (isAdmin() ? HttpResponse.json(dto("hall")) : fail(403, "COM-403"))),
     http.post("*/api/admin/hall-playlist", async ({ request }) => {
       if (!isAdmin()) return fail(403, "COM-403");
-      const { uploadId } = (await request.json()) as { uploadId?: string };
+      const { uploadId, source, url, durationMs } = (await request.json()) as { uploadId?: string; source?: string; url?: string; durationMs?: number };
+      if (source === "YOUTUBE") {
+        const id = YOUTUBE_ID.exec(url ?? "")?.[1];
+        if (!id) return fail(400, "PLY-001");
+        return HttpResponse.json(add("hall", newItem({ source: "YOUTUBE", sourceRef: id,
+          title: `YouTube ${id}`, durationMs: durationMs ?? 213_000 })), { status: 201 });
+      }
       if (typeof uploadId !== "string") return fail(400, "PLY-012");
       const known = uploadItem(uploadId);
       if (known === null) return fail(404, "PLY-013");

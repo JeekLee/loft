@@ -129,7 +129,7 @@ function Problem({ problem }: { problem: PlaybackErrorKey | null }) {
   ) : null;
 }
 
-function YouTubeTab({
+export function YouTubeTab({
   loadApi,
   pending,
   problem,

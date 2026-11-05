@@ -33,7 +33,7 @@ const systemNow = () => Date.now();
  * it, the progress `m:ss / m:ss`, 건너뛰기 (only with the right, ruling R15) and the volume (this browser, 80 %).
  * `now` is injectable for tests; positions follow the server timeline, not the player.
  */
-export function NowPlaying({ now = systemNow }: { now?: () => number }) {
+export function NowPlaying({ now = systemNow, hall = false }: { now?: () => number; hall?: boolean }) {
   const { t } = useTranslation();
   const nowPlaying = usePlaybackState((s) => s.presentedNowPlaying);
   const player = usePlaybackState((s) => s.player);
@@ -46,13 +46,13 @@ export function NowPlaying({ now = systemNow }: { now?: () => number }) {
           <p className="text-sm text-text-muted">{t("playback.nowPlaying.empty")}</p>
         </div>
       ) : (
-        <Playing key={`${nowPlaying.item.itemId}@${nowPlaying.startedAtServerMs}`} nowPlaying={nowPlaying} player={player} now={now} />
+        <Playing hall={hall} key={`${nowPlaying.item.itemId}@${nowPlaying.startedAtServerMs}`} nowPlaying={nowPlaying} player={player} now={now} />
       )}
     </section>
   );
 }
 
-function Playing({ nowPlaying, player, now }: { nowPlaying: NowPlayingState; player: string; now: () => number }) {
+function Playing({ nowPlaying, player, now, hall }: { nowPlaying: NowPlayingState; player: string; now: () => number; hall: boolean }) {
   const { t } = useTranslation();
   const { item } = nowPlaying;
   const position = useSongPosition(nowPlaying, now);
@@ -79,7 +79,7 @@ function Playing({ nowPlaying, player, now }: { nowPlaying: NowPlayingState; pla
           </p>
           {item.perform ? <PerformBadge /> : null}
         </div>
-        <p className="truncate text-xs text-text-muted">{t("playback.nowPlaying.addedBy", { name: item.addedBy.name })}</p>
+        {!hall ? <p className="truncate text-xs text-text-muted">{t("playback.nowPlaying.addedBy", { name: item.addedBy.name })}</p> : null}
       </div>
       <div className="flex flex-col gap-1">
         <progress
@@ -95,7 +95,7 @@ function Playing({ nowPlaying, player, now }: { nowPlaying: NowPlayingState; pla
           })}
         </p>
       </div>
-      <Controls nowPlaying={nowPlaying} />
+      {!hall ? <Controls nowPlaying={nowPlaying} /> : null}
     </>
   );
 }

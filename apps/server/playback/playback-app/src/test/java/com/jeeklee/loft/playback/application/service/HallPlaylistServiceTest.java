@@ -43,12 +43,19 @@ class HallPlaylistServiceTest {
     }
 
     @Test
-    void onlyUploadsGoInTheHallPlaylist() {
+    void adminsCanAddYouTubeWithTheSameValidationAsStudioQueues() {
+        String url = f.video(60_000);
+        ItemView item = f.hall.add(ADMIN, ItemSource.YOUTUBE, url);
+        assertThat(item.source()).isEqualTo(ItemSource.YOUTUBE);
+        assertThat(item.durationMs()).isEqualTo(60_000);
+        assertThat(f.hall.state(ADMIN).upcoming()).extracting(ItemView::id).containsExactly(item.id());
+        assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.hall.add(ALICE, ItemSource.YOUTUBE, url));
         assertFails(
-                PlaybackErrorCode.HALL_NEEDS_UPLOAD,
-                () -> f.hall.add(ADMIN, ItemSource.YOUTUBE, "https://youtu.be/dQw4w9WgXcQ"));
-        UploadId u = f.upload(ADMIN, 60_000, LyricsKind.NONE);
-        assertThat(f.hall.add(ADMIN, ItemSource.UPLOAD, u.value()).sourceRef()).isEqualTo(u.value());
+                PlaybackErrorCode.INVALID_YOUTUBE_URL,
+                () -> f.hall.add(ADMIN, ItemSource.YOUTUBE, "https://example.com"));
+        assertFails(
+                PlaybackErrorCode.VIDEO_NOT_PLAYABLE,
+                () -> f.hall.add(ADMIN, ItemSource.YOUTUBE, "https://youtu.be/abcdefghijk"));
     }
 
     @Test

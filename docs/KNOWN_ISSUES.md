@@ -349,6 +349,7 @@
 - 상태: Open
 - 영역: frontend
 - 근거 파일: `apps/web/src/widgets/world-layout/ui/WorldLayout.tsx`(서랍), `apps/web/src/widgets/now-playing/`, `apps/web/src/features/playback-player/lib/youtube-player.ts`
+- H1: 1층 홀 YouTube 는 이 문제를 상속하지 않는다. 홀 동영상 재생 중에는 서랍을 열린 상태로 유지해 플레이어를 화면 안에 둔다. 작업실의 기존 동작은 아래와 같다.
 - 증상: 좁은 화면에서 오른쪽 패널(서랍)을 닫으면 지금 재생 화면이 화면 밖(off-canvas)으로 밀려나지만 YouTube 플레이어는 마운트된 채 계속 재생한다(판정 R30). 헤르메틱 e2e 는 가짜 `YT` 전역으로만 확인했다. **실제 YouTube 가 화면 밖 iframe 을 멈추거나 소리를 줄이는지, IFrame API 의 "보이는 플레이어(최소 200×200)" 조건에 걸리는지는 확인하지 않았다.**
 - 원인: YouTube 는 보이는 플레이어로만 트는 것이 정책이다(설계 §5.2). 서랍을 닫아도 음악이 끊기지 않게 하려면 플레이어를 남겨야 했다.
 - 피하는 법: 사용자 수동 확인(계획 P10): 작업실에서 실제 YouTube 링크를 넣고 창을 900px 미만으로 줄여 서랍을 닫았다 열기 — 소리가 이어지는지, 다시 열었을 때 위치가 맞는지. 멈춘다면 서랍이 닫힌 동안 "패널을 열면 영상이 나와요" 같은 안내를 두거나 작은 플레이어를 맵 위에 띄운다(UI 변경이므로 먼저 묻는다).

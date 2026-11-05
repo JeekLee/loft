@@ -1,14 +1,23 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { MemoryRouter } from "react-router";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createPlaybackMock, createStudioMock, createUploadMock, type UploadMockOptions } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
 import { AdminPage } from "./AdminPage";
+
+vi.mock("@/features/playback-player", () => ({
+  loadYouTubeApi: () => Promise.resolve({ Player: class {
+    constructor(_element: HTMLElement, options: { events: { onReady(): void } }) { queueMicrotask(() => options.events.onReady()); }
+    getDuration() { return 213; }
+    destroy() {}
+  } }),
+}));
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -94,6 +103,27 @@ describe("admin 공개 작업실 (playback on)", () => {
 });
 
 describe("admin 1층 플레이리스트 (playback on)", () => {
+  it("adds a YouTube link with the measured preview duration and leaves server errors in the dialog", async () => {
+    const { playback } = setup();
+    openTab(t("admin.tabs.hall"));
+    fireEvent.click(await screen.findByRole("button", { name: t("admin.hall.addYouTube") }));
+    const dialog = screen.getByRole("dialog");
+    const input = within(dialog).getByRole("textbox", { name: t("playback.add.urlLabel") });
+    fireEvent.change(input, { target: { value: "https://example.com" } });
+    expect(within(dialog).getByRole("alert").textContent).toBe(t("playback.error.notYouTube"));
+    fireEvent.change(input, { target: { value: "https://youtu.be/dQw4w9WgXcQ" } });
+    await waitFor(() => expect((within(dialog).getByRole("button", { name: t("playback.add.submit") }) as HTMLButtonElement).disabled).toBe(false));
+    server.use(http.post("*/api/admin/hall-playlist", () => HttpResponse.json({ code: "PLY-002", message: "unplayable" }, { status: 400 })));
+    fireEvent.click(within(dialog).getByRole("button", { name: t("playback.add.submit") }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(t("playback.error.unplayableVideo"));
+    server.resetHandlers();
+    // Restore the real mock handlers after the one refused request.
+    server.use(...playback.handlers);
+    fireEvent.click(within(dialog).getByRole("button", { name: t("playback.add.submit") }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(playback.dto("hall").nowPlaying?.item).toMatchObject({ source: "YOUTUBE", durationMs: 213_000 });
+  });
+
   it("starts empty with the hint, adds from my uploads, orders and deletes", async () => {
     const { playback } = setup({
       uploads: [

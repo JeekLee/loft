@@ -12,6 +12,8 @@ type WorldLayoutProps = {
   /** Overlays at the top center of the map (notices). */
   overlay?: ReactNode;
   panel: ReactNode;
+  /** Hall YouTube playback requires an on-screen player even below the drawer breakpoint. */
+  panelRequired?: boolean;
 };
 
 /**
@@ -20,7 +22,7 @@ type WorldLayoutProps = {
  * opened by a toggle (Escape or the close button closes it); a closed drawer stays mounted off-canvas (M5 ruling R30).
  * No fixed px widths: columns and the drawer width come from layout tokens.
  */
-export function WorldLayout({ header, map, controls, overlay, panel }: WorldLayoutProps) {
+export function WorldLayout({ header, map, controls, overlay, panel, panelRequired = false }: WorldLayoutProps) {
   const { t } = useTranslation();
   const wide = useMediaQuery(wideLayoutQuery, true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -36,7 +38,10 @@ export function WorldLayout({ header, map, controls, overlay, panel }: WorldLayo
     if (drawerOpen) drawerRef.current?.focus();
   }, [drawerOpen]);
 
+  const visible = drawerOpen || panelRequired;
+
   const closeDrawer = () => {
+    if (panelRequired) return;
     setDrawerOpen(false);
     toggleRef.current?.focus();
   };
@@ -63,11 +68,11 @@ export function WorldLayout({ header, map, controls, overlay, panel }: WorldLayo
           <div className="absolute inset-x-0 bottom-3 flex justify-center px-4">
             <div className="flex w-full max-w-xl flex-col items-center gap-2">{controls}</div>
           </div>
-          {!wide ? (
+          {!wide && !panelRequired ? (
             <button
               ref={toggleRef}
               type="button"
-              aria-expanded={drawerOpen}
+              aria-expanded={visible}
               aria-controls={panelId}
               onClick={() => setDrawerOpen((open) => !open)}
               className="absolute right-3 top-3 min-h-10 rounded-lg border border-border bg-surface-raised px-4 text-sm text-text hover:border-primary"
@@ -89,16 +94,17 @@ export function WorldLayout({ header, map, controls, overlay, panel }: WorldLayo
             id={panelId}
             tabIndex={-1}
             aria-label={t("world.panel.label")}
-            aria-hidden={drawerOpen ? undefined : true}
-            inert={!drawerOpen}
+            aria-hidden={visible ? undefined : true}
+            inert={!visible}
             onKeyDown={onDrawerKeyDown}
             className={`absolute inset-y-0 right-0 z-10 flex w-drawer flex-col border-l border-border bg-surface shadow-lg outline-none transition-transform motion-reduce:transition-none ${
-              drawerOpen ? "" : "pointer-events-none translate-x-full"
+              visible ? "" : "pointer-events-none translate-x-full"
             }`}
           >
             <div className="flex justify-end border-b border-border p-1">
               <button
                 type="button"
+                disabled={panelRequired}
                 onClick={closeDrawer}
                 className="min-h-10 rounded-lg px-4 text-sm text-text-muted hover:text-text"
               >

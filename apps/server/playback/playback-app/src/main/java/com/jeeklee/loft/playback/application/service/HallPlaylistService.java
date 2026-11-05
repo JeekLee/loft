@@ -1,6 +1,7 @@
 package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.application.port.UploadLookup;
+import com.jeeklee.loft.playback.application.port.YouTubeMetadata;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine.Change;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
@@ -13,11 +14,12 @@ import com.jeeklee.loft.playback.domain.model.UploadId;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import java.util.Objects;
+import java.util.OptionalInt;
 import org.springframework.stereotype.Service;
 
 /**
  * The ground-floor hall's playlist (channel {@code hall}, ruling R11): admins only ({@code PLY-006}; the HTTP layer
- * already guards {@code /api/admin/**}), uploaded mp3s only ({@code PLY-012}) and only the admin's own uploads
+ * already guards {@code /api/admin/**}), YouTube links and uploaded mp3s and only the admin's own uploads
  * ({@code PLY-013} otherwise, like a studio queue). It loops; nothing is deleted when played.
  */
 @Service
@@ -25,12 +27,15 @@ public class HallPlaylistService {
 
     private final PlaybackEngine engine;
     private final UploadLookup uploads;
+    private final YouTubeMetadata youtube;
     private final ItemIdGenerator ids;
     private final Clock clock;
 
-    public HallPlaylistService(PlaybackEngine engine, UploadLookup uploads, ItemIdGenerator ids, Clock clock) {
+    public HallPlaylistService(
+            PlaybackEngine engine, UploadLookup uploads, YouTubeMetadata youtube, ItemIdGenerator ids, Clock clock) {
         this.engine = engine;
         this.uploads = uploads;
+        this.youtube = youtube;
         this.ids = ids;
         this.clock = clock;
     }
@@ -40,9 +45,12 @@ public class HallPlaylistService {
         return engine.stateOf(ChannelId.HALL);
     }
 
-    /** Adds an item by source: anything but an upload is {@code PLY-012}. */
+    /** Adds an upload or YouTube link; the same path is used by the one-shot startup seed. */
     public ItemView add(Actor admin, ItemSource source, String sourceRef) {
         requireAdmin(admin);
+        if (source == ItemSource.YOUTUBE) {
+            return addYouTube(admin, sourceRef, OptionalInt.empty());
+        }
         if (source != ItemSource.UPLOAD) {
             throw ExceptionCreator.create(PlaybackErrorCode.HALL_NEEDS_UPLOAD);
         }
@@ -53,6 +61,22 @@ public class HallPlaylistService {
             throw ExceptionCreator.create(PlaybackErrorCode.UPLOAD_NOT_FOUND);
         }
         return add(admin, uploadId);
+    }
+
+    public ItemView addYouTube(Actor admin, String url, OptionalInt clientDurationMs) {
+        return addYouTube(admin, url, clientDurationMs, () -> {});
+    }
+
+    /** The optional seed receipt joins the engine's add transaction; normal admin adds have no receipt. */
+    public ItemView addYouTube(Actor admin, String url, OptionalInt clientDurationMs, Runnable receipt) {
+        requireAdmin(admin);
+        QueueItem item = QueueService.youTubeItem(admin, ChannelId.HALL, url, clientDurationMs, youtube, ids, clock);
+        QueueItem stored = engine.change(ChannelId.HALL, (current, timeline, now) -> {
+            PlaybackChannel next = current.add(item, timeline.playingId());
+            receipt.run();
+            return new Change<>(next, timeline.onItemAdded(now, next.items(), next.delay()), next.item(item.id()));
+        });
+        return engine.itemView(Objects.requireNonNull(stored));
     }
 
     public ItemView add(Actor admin, UploadId uploadId) {

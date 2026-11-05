@@ -541,6 +541,17 @@ describe("PlaybackSession: places (plan P7 scope)", () => {
     expect(t.audio.volume).toBe(0.3);
   });
 
+  it("plays YouTube in the hall through the existing video adapter and stops on studio entry", async () => {
+    t = setup(); session = t.session;
+    session.setChannel(HALL_CHANNEL);
+    session.receive(t.playingAt(1000, { source: "YOUTUBE" }, 1n, HALL_CHANNEL));
+    await t.advance(0);
+    expect(t.video.volume).toBe(0.3);
+    expect(session.store.getState().player).not.toBe("unplayable");
+    session.setChannel(STUDIO);
+    expect(t.video.calls.at(-1)).toBe("stop");
+  });
+
   it("hall mute and volume are remembered in this browser", async () => {
     t = setup();
     session = t.session;

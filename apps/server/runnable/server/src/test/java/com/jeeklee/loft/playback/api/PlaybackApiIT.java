@@ -99,7 +99,7 @@ class PlaybackApiIT {
                         "{\"source\":\"YOUTUBE\",\"uploadId\":\"" + UUID.randomUUID() + "\"}",
                         true),
                 400,
-                "PLY-012");
+                "COM-400");
         assertCode(http.get("/api/playback/items/" + UUID.randomUUID() + "/media", admin), 404, "PLY-007");
     }
 

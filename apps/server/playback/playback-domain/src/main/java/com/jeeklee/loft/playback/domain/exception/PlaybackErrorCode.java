@@ -16,7 +16,7 @@ public enum PlaybackErrorCode implements ErrorCode {
     INVALID_DELAY("PLY-009", "Delay must be 400-1500 ms in steps of 50", ErrorType.BAD_REQUEST),
     CHANNEL_NOT_FOUND("PLY-010", "Channel not found", ErrorType.NOT_FOUND),
     YOUTUBE_UNAVAILABLE("PLY-011", "YouTube could not be reached", ErrorType.SERVICE_UNAVAILABLE),
-    HALL_NEEDS_UPLOAD("PLY-012", "The hall playlist takes uploaded mp3s only", ErrorType.BAD_REQUEST),
+    HALL_NEEDS_UPLOAD("PLY-012", "The hall playlist takes admin uploads or YouTube links only", ErrorType.BAD_REQUEST),
     /** An unknown upload or someone else's (ruling R26). */
     UPLOAD_NOT_FOUND("PLY-013", "Upload not found", ErrorType.NOT_FOUND);
 

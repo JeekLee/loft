@@ -145,7 +145,7 @@ class PlaybackFakes {
 
     private HallPlaylistService newHall(PlaybackEngine engine) {
         return new HallPlaylistService(
-                engine, id -> Optional.ofNullable(uploads.get(id)), new ItemIdGenerator(clock), clock);
+                engine, id -> Optional.ofNullable(uploads.get(id)), youtube, new ItemIdGenerator(clock), clock);
     }
 
     private static <T> T proxy(HotSwappableTargetSource target, Class<T> type) {

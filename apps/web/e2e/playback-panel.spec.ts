@@ -13,6 +13,8 @@ import {
 } from "@loft/protocol";
 import { expect, type Page, test } from "@playwright/test";
 
+import { answerPing } from "./pong";
+
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
@@ -279,4 +281,55 @@ test("a studio YouTube song gets its visible player while the drawer is closed (
   await expect(player).toHaveCount(1);
   expect(await page.evaluate(() => (globalThis as unknown as { __ytPlayers: number }).__ytPlayers)).toBe(1);
   expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("hall YouTube stays visible at phone width and stops when entering a studio", async ({ page }) => {
+  const hallState = create(PlaybackStateSchema, {
+    channelId: "hall", version: 1n, listenerDelayMs: 500,
+    nowPlaying: { item: item("hall-yt", "홀 영상", ME, "루나", {
+      source: PlaybackSource.YOUTUBE, sourceRef: "hallvideo01",
+    }), startedAtServerMs: BigInt(Date.now() - 10_000), delayMs: 500 },
+  });
+  let enterStudio = () => {};
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    const send = (message: ServerMessage) => ws.send(Buffer.from(toBinary(ServerMessageSchema, message)));
+    let inside = false;
+    const pushState = () => send(create(ServerMessageSchema, {
+      scope: { worldId: "loft", floorId: inside ? "" : "1", studioId: inside ? "public-1" : "" },
+      body: { case: "playbackState", value: inside ? create(PlaybackStateSchema, {
+        channelId: "studio:public-1", version: 2n, listenerDelayMs: 500,
+      }) : hallState },
+    }));
+    const snapshot = {
+      seq: 1n, selfUserId: ME, floor: { floorId: "1", number: 1, mapId: "floor-1" },
+      presences: [person(ME, "루나", 208)],
+    };
+    enterStudio = () => {
+      inside = true;
+      send(create(ServerMessageSchema, { scope: { worldId: "loft", studioId: "public-1" }, body: {
+        case: "studioEntered", value: { studio, snapshot: { ...snapshot, studio,
+          floor: { floorId: "1", number: 1, mapId: "studio" } } },
+      } }));
+      pushState();
+    };
+    ws.onMessage((data) => {
+      if (typeof data === "string") return;
+      const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
+      if (body.case === "joinWorld") {
+        send(create(ServerMessageSchema, { scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: snapshot } }));
+        pushState();
+      } else if (body.case === "requestPlayback") pushState();
+      else answerPing(ws, data);
+    });
+  });
+  await page.goto("/");
+  const stage = page.getByRole("region", { name: ko.playback.nowPlaying.video.replace("{{title}}", "홀 영상") });
+  await expect(stage).toBeVisible();
+  expect((await stage.boundingBox())?.height).toBeGreaterThanOrEqual(200);
+  const video = page.locator('[data-fake-yt="hallvideo01"]');
+  await expect(video).toBeVisible();
+  await expect(page.getByRole("button", { name: ko.world.panel.close })).toBeDisabled();
+  enterStudio();
+  await expect(video).toHaveCount(0);
+  await expect(page.getByText(ko.playback.hall.label.replace("{{title}}", "홀 영상"))).toHaveCount(0);
 });

@@ -1,5 +1,5 @@
 import { http } from "../http";
-import type { QueueItemDto } from "./queue-api";
+import type { AddToQueueRequest, QueueItemDto } from "./queue-api";
 
 /**
  * `PlaybackDto` of the P5 contract: a channel's state over REST (the admin page, settings; the world screen reads the
@@ -21,7 +21,7 @@ type Signal = { signal?: AbortSignal };
 
 /**
  * M5 channel REST (P5) beyond the queue: a studio's state and its D (owner of an allocated studio, ruling R29; admins for
- * public ones), and the admin's 1층 hall playlist (uploads only, PLY-012/013). Errors: PLY-005…013, 429 `COM-429`.
+ * public ones), and the admin's 1층 hall playlist (YouTube links or admin uploads, PLY-001…003/012/013). Errors: PLY-005…013, 429 `COM-429`.
  */
 export const studioPlaybackApi = {
   /** `GET /api/studios/{id}/playback`: people inside, the owner (R29), admins (public studios). */
@@ -34,6 +34,7 @@ export const hallPlaylistApi = {
   state: ({ signal }: Signal = {}) => http.get<PlaybackDto>(hallPath, { signal }),
   /** `POST {uploadId}` → 201: one of my (the admin's) uploads. */
   add: (uploadId: string) => http.post<QueueItemDto>(hallPath, { uploadId }),
+  addYouTube: (body: AddToQueueRequest) => http.post<QueueItemDto>(hallPath, body),
   remove: (itemId: string) => http.delete(`${hallPath}/${encodeURIComponent(itemId)}`),
   move: (itemId: string, index: number) => http.put<void>(`${hallPath}/${encodeURIComponent(itemId)}/position`, { index }),
   setDelay: (delayMs: number) => http.put<void>(`${hallPath}/delay`, { delayMs }),

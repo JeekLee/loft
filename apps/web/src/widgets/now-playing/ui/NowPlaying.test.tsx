@@ -94,6 +94,7 @@ function setup({
   clock = { now: START + 30_000 },
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   playback,
+  hall = false,
 }: {
   nowPlaying?: PlaybackItem | null;
   player?: PlayerStatus;
@@ -102,6 +103,7 @@ function setup({
   clock?: { now: number };
   queryClient?: QueryClient;
   playback?: PlaybackSession;
+  hall?: boolean;
 } = {}) {
   const world = createWorld({ now: () => 0 });
   world.connected(() => {});
@@ -119,7 +121,7 @@ function setup({
     <QueryClientProvider client={queryClient}>
       <WorldProvider world={world}>
         <PlaybackProvider playback={session}>
-          <NowPlaying now={() => clock.now} />
+          <NowPlaying now={() => clock.now} hall={hall} />
         </PlaybackProvider>
       </WorldProvider>
     </QueryClientProvider>,
@@ -247,7 +249,7 @@ describe("NowPlaying", () => {
     expect(within(region()).getByText(t("playback.nowPlaying.unplayable"))).toBeTruthy();
   });
 
-  it("mp3 with a cover and LRC lyrics: the cover, and the current line follows the position", async () => {
+  it.each([false, true])("mp3 cover and LRC lyrics follow position (hall=%s)", async (hall) => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     server.use(
       http.get("*/api/playback/items/item-1/media", () =>
@@ -262,7 +264,7 @@ describe("NowPlaying", () => {
         }),
       ),
     );
-    const { clock } = setup({ nowPlaying: item({ source: "UPLOAD", sourceRef: "up-1", lyrics: "LRC", hasCover: true }) });
+    const { clock } = setup({ hall, nowPlaying: item({ source: "UPLOAD", sourceRef: "up-1", lyrics: "LRC", hasCover: true }) });
     const cover = await screen.findByRole("img", { name: t("playback.nowPlaying.cover", { title: "밤의 노래" }) });
     expect(cover.getAttribute("src")).toBe("/cover.jpg");
     const current = () => screen.getByRole("list", { name: t("playback.nowPlaying.lyrics") }).querySelector('[aria-current="true"]');

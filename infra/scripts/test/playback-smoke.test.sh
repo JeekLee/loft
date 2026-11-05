@@ -94,6 +94,7 @@ docker() { return 1; }
 kill() { :; }
 storage_smoke() { echo "storage $1 ${2:-missing-mode}" >>"$smoke_calls"; }
 youtube_key_smoke() { echo "youtube $1" >>"$smoke_calls"; }
+hall_seed_smoke() { echo "hall $1" >>"$smoke_calls"; }
 # env flag parsing is production code, too.
 source "$here/../lib/server-flags.sh"
 # The smoke must probe storage in either mode.
@@ -103,5 +104,6 @@ smoke old-tag 'older rollback image'
 grep -q '^storage http://127.0.0.1:31234 deploy$' "$smoke_calls"
 grep -q '^storage http://127.0.0.1:31234 rollback$' "$smoke_calls"
 [ "$(grep -c '^youtube fake-compose' "$smoke_calls")" = 2 ]
+[ "$(grep -c '^hall fake-compose' "$smoke_calls")" = 2 ]
 grep -q -- '-L 127.0.0.1:31234:172.18.0.4:8080' "$ssh_calls"
 echo 'deploy playback smoke wiring: all checks passed'

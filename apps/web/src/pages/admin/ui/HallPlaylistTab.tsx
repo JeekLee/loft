@@ -1,13 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router";
 
-import { playbackErrorKey } from "@/entities/playback";
+import { playbackErrorKey, type PlaybackErrorKey } from "@/entities/playback";
 import { useMyUploads } from "@/entities/upload";
 import { DelayField, formatDelaySeconds } from "@/features/playback-delay";
-import { hallPlaylistApi } from "@/shared/api/playback";
+import { loadYouTubeApi } from "@/features/playback-player";
+import { YouTubeTab } from "@/features/queue-add";
+import { type AddToQueueRequest, hallPlaylistApi } from "@/shared/api/playback";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { formatSongTime } from "@/shared/lib/playback";
+import { Modal } from "@/shared/ui/modal";
 
 import { adminQueryKeys, hallPlaylistQuery } from "../api/admin.queries";
 import { Flash, useFlash } from "./Flash";
@@ -20,7 +24,7 @@ type Change =
 
 /**
  * 1층 플레이리스트 (M5 P9, ruling R11): the hall's looping playlist — the song now playing, then the rest in order with
- * 위로 / 아래로 / 삭제; 내 업로드에서 추가 (the admin's own mp3s only); D. Ships empty with a hint.
+ * 위로 / 아래로 / 삭제; YouTube 링크 추가 or 내 업로드에서 추가; D.
  */
 export function HallPlaylistTab() {
   const { t } = useTranslation();
@@ -28,6 +32,8 @@ export function HallPlaylistTab() {
   const state = useQuery(hallPlaylistQuery());
   const uploads = useMyUploads();
   const [flash, setFlash] = useFlash();
+  const [addingYouTube, setAddingYouTube] = useState(false);
+  const [youTubeProblem, setYouTubeProblem] = useState<PlaybackErrorKey | null>(null);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: adminQueryKeys.hallPlaylist });
   const change = useMutation({
     mutationFn: (c: Change) =>
@@ -43,6 +49,16 @@ export function HallPlaylistTab() {
     },
     onError: (error) => setFlash({ tone: "error", text: t(playbackErrorKey(error)) }),
     onSettled: refresh,
+  });
+
+  const addYouTube = useMutation({
+    mutationFn: (body: AddToQueueRequest) => hallPlaylistApi.addYouTube(body),
+    onMutate: () => setYouTubeProblem(null),
+    onSuccess: () => {
+      setAddingYouTube(false);
+      refresh();
+    },
+    onError: (error) => setYouTubeProblem(playbackErrorKey(error)),
   });
 
   const add = (uploadId: string, title: string) => change.mutate({ kind: "add", uploadId, title });
@@ -62,6 +78,27 @@ export function HallPlaylistTab() {
     <div className="flex flex-col gap-4">
       <p className="text-sm text-text-muted">{t("admin.hall.lead")}</p>
       <Flash message={flash} />
+      <button
+        type="button"
+        onClick={() => {
+          setYouTubeProblem(null);
+          setAddingYouTube(true);
+        }}
+        className="min-h-10 self-start rounded-lg border border-border px-3 text-sm text-text hover:border-primary"
+      >
+        {t("admin.hall.addYouTube")}
+      </button>
+      {addingYouTube ? (
+        <Modal title={t("admin.hall.addYouTube")} onClose={() => setAddingYouTube(false)}>
+          <YouTubeTab
+            loadApi={loadYouTubeApi}
+            pending={addYouTube.isPending}
+            problem={youTubeProblem}
+            onAdd={(body) => addYouTube.mutate(body)}
+            clearProblem={() => setYouTubeProblem(null)}
+          />
+        </Modal>
+      ) : null}
       {data === undefined ? (
         state.isError ? (
           <p role="alert" className="text-sm text-danger">

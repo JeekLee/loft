@@ -274,11 +274,6 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       return;
     }
     if (np.item.source === "YOUTUBE") {
-      if (getState().channelId === HALL_CHANNEL) {
-        // Ruling R11: the hall has no visible player, so it plays uploads only.
-        setPlayer("unplayable");
-        return;
-      }
       begin(video, np.item.sourceRef, np);
       return;
     }

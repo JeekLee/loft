@@ -7,7 +7,10 @@ import com.jeeklee.loft.playback.api.response.PlaybackItemResponse;
 import com.jeeklee.loft.playback.api.response.PlaybackResponse;
 import com.jeeklee.loft.playback.application.service.HallPlaylistService;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
+import com.jeeklee.loft.shared.exception.CommonErrorCode;
+import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.util.Objects;
+import java.util.OptionalInt;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,10 +39,14 @@ public class AdminHallPlaylistController implements AdminHallPlaylistApi {
     @Override
     public ResponseEntity<PlaybackItemResponse> addToHallPlaylist(HallAddRequest request) {
         ItemSource source = request.source() == null ? ItemSource.UPLOAD : request.source();
-        // @Valid has refused a null uploadId already.
-        String uploadId = Objects.requireNonNull(request.uploadId());
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(PlaybackItemResponse.of(hall.add(actor.get(), source, uploadId)));
+        var admin = actor.get();
+        var item = source == ItemSource.YOUTUBE
+                ? hall.addYouTube(
+                        admin,
+                        required(request.url()),
+                        request.durationMs() == null ? OptionalInt.empty() : OptionalInt.of(request.durationMs()))
+                : hall.add(admin, source, required(request.uploadId()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(PlaybackItemResponse.of(item));
     }
 
     @Override
@@ -58,5 +65,12 @@ public class AdminHallPlaylistController implements AdminHallPlaylistApi {
     public ResponseEntity<Void> setHallDelay(DelayRequest request) {
         hall.setDelay(actor.get(), Objects.requireNonNull(request.delayMs()));
         return ResponseEntity.noContent().build();
+    }
+
+    private static String required(@org.jspecify.annotations.Nullable String value) {
+        if (value == null) {
+            throw ExceptionCreator.create(CommonErrorCode.INVALID_REQUEST);
+        }
+        return value;
     }
 }

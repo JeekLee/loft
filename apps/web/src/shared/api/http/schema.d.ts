@@ -14,7 +14,7 @@ export interface paths {
         /** The hall's playback state (channelId hall) */
         get: operations["getHallPlaylist"];
         put?: never;
-        /** Append one of the admin's uploads to the hall playlist */
+        /** Append a YouTube link or an admin upload to the hall playlist */
         post: operations["addToHallPlaylist"];
         delete?: never;
         options?: never;
@@ -796,12 +796,19 @@ export interface components {
         };
         HallAddRequest: {
             /**
-             * @description UPLOAD (default); anything else is refused with PLY-012
+             * Format: int32
+             * @description YOUTUBE without a server API key: measured preview length; ignored when the server knows it
+             */
+            durationMs?: number;
+            /**
+             * @description UPLOAD (default) or YOUTUBE
              * @enum {string}
              */
             source?: "YOUTUBE" | "UPLOAD";
-            /** @description One of the caller's own uploads */
-            uploadId: string;
+            /** @description UPLOAD: one of the caller's own uploads */
+            uploadId?: string;
+            /** @description YOUTUBE: the video link */
+            url?: string;
         };
         MyStudio: {
             /**
@@ -1275,7 +1282,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlaybackItem"];
                 };
             };
-            /** @description PLY-012: not an uploaded mp3; COM-400: malformed body */
+            /** @description PLY-001/002/003: invalid, unplayable or invalid-length YouTube; PLY-012: unsupported source; COM-400: malformed body */
             400: {
                 headers: {
                     [name: string]: unknown;

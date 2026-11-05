@@ -204,6 +204,7 @@ smoke() {
   # Normal deploy always requires storage proof. R45 permits only a missing group on an older rollback image.
   storage_smoke "http://127.0.0.1:$storage_port" "$mode" || die "storage smoke failed ($what is running on $host)"
   youtube_key_smoke "$compose ${profiles[*]}" || die "YouTube key smoke failed ($what is running on $host)"
+  hall_seed_smoke "$compose ${profiles[*]}" || die "hall seed smoke failed ($what is running on $host)"
   kill "$forward_pid" 2>/dev/null || true
   forward_pid=""
   # The smoke cannot open /ws without a session; prove the deployed web image (the same image, built here) still

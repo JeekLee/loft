@@ -519,15 +519,30 @@ class PlaybackControllerWebTest {
         }
 
         @Test
-        void theHallTakesUploadsOnly() throws Exception {
+        void theHallAcceptsYouTubeAndRejectsInvalidOrUnplayableLinks() throws Exception {
             User boss = loginAdmin();
+            String url = "https://youtu.be/dQw4w9WgXcQ";
+            fakes.youtube.videos.put(new VideoId("dQw4w9WgXcQ"), new VideoInfo("Hall video", OptionalLong.of(60_000)));
+            send(
+                            post("/api/admin/hall-playlist"),
+                            boss,
+                            "{\"source\":\"YOUTUBE\",\"url\":\"" + url + "\",\"durationMs\":1}")
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.durationMs").value(60_000));
             expectError(
                     send(
                             post("/api/admin/hall-playlist"),
                             boss,
-                            "{\"source\":\"YOUTUBE\",\"uploadId\":\"" + UUID.randomUUID() + "\"}"),
+                            "{\"source\":\"YOUTUBE\",\"url\":\"https://example.com\"}"),
                     400,
-                    "PLY-012");
+                    "PLY-001");
+            expectError(
+                    send(
+                            post("/api/admin/hall-playlist"),
+                            boss,
+                            "{\"source\":\"YOUTUBE\",\"url\":\"https://youtu.be/abcdefghijk\"}"),
+                    400,
+                    "PLY-002");
             expectError(
                     send(post("/api/admin/hall-playlist"), boss, "{\"uploadId\":\"" + UUID.randomUUID() + "\"}"),
                     404,

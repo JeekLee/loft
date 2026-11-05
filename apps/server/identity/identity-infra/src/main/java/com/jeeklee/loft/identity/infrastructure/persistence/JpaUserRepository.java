@@ -8,6 +8,8 @@ import org.springframework.data.repository.query.Param;
 
 interface JpaUserRepository extends JpaRepository<UserJpaEntity, String> {
 
+    Optional<UserJpaEntity> findFirstByEmailIgnoreCaseOrderByCreatedAtAsc(String email);
+
     Optional<UserJpaEntity> findByGoogleSubject(String googleSubject);
 
     @Query("select u.nicknameTag from UserJpaEntity u where u.nicknameKey = :nameKey")
