@@ -19,7 +19,7 @@ export type WorldStudio = {
 };
 
 /** One door on the current floor (`StudioSlot`), keyed by its map `slot`. */
-export type WorldSlot = { slot: number; state: StudioSlotState; name: string; studioId: string; online: number };
+export type WorldSlot = { slot: number; state: StudioSlotState; name: string; studioId: string; online: number; plateColor?: string; intro?: string; photoVersion?: number };
 
 /**
  * An EnterStudio in progress. `askPassword` = the server said the studio is locked (STU-002): the password
@@ -59,6 +59,9 @@ export const toSlot = (slot: StudioSlot): WorldSlot => ({
   name: slot.name,
   studioId: slot.studioId,
   online: slot.online,
+  plateColor: slot.plateColor,
+  intro: slot.intro,
+  photoVersion: Number(slot.photoVersion),
 });
 
 /** What a map door means (`door.target` of the Tiled maps). */

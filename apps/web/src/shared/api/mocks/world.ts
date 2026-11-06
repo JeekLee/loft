@@ -52,6 +52,9 @@ export type MockStudio = {
   slot: number;
   kind: StudioKind;
   password?: string;
+  plateColor?: string;
+  intro?: string;
+  photoVersion?: number;
 };
 
 export type MockWorldOptions = {
@@ -170,9 +173,10 @@ const distanceToRect = (r: { x: number; y: number; width: number; height: number
 export const defaultStudios = (self: MockWorldUser): MockStudio[] => [
   { studioId: "public-1", name: "공개 작업실 1", ownerUserId: "", floorId: "1", slot: 1, kind: StudioKind.PUBLIC },
   { studioId: "public-2", name: "공개 작업실 2", ownerUserId: "", floorId: "1", slot: 2, kind: StudioKind.PUBLIC },
-  { studioId: "s-sol", name: "솔의 방", ownerUserId: "bot-sol", floorId: "2", slot: 1, kind: StudioKind.ALLOCATED },
+  { studioId: "s-sol", name: "솔의 방", plateColor: "SKY", intro: "새벽까지 천천히, 같이 곡을 만들어요.", photoVersion: 1, ownerUserId: "bot-sol", floorId: "2", slot: 1, kind: StudioKind.ALLOCATED },
   {
     studioId: "s-secret",
+    plateColor: "PINK", intro: "오늘은 조용히 작업해요.", photoVersion: 1,
     name: "비밀 작업실",
     ownerUserId: "bot-garam",
     floorId: "2",
@@ -297,6 +301,9 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
         name: s.name,
         studioId: s.studioId,
         online: inRoom(s.studioId).length,
+        plateColor: s.plateColor,
+        intro: s.intro,
+        photoVersion: s.photoVersion,
       }));
   const snapshot = (floorId: string) => ({
     floorId,

@@ -24,6 +24,8 @@ export const color = {
     /** Text and icons on a primary fill. */
     on: "#15121d",
   },
+  /** M12 art-palette plate fills; INK is `bg`. */
+  doorPlate: { VIOLET: "#b46cff", MINT: "#5ee3a1", AMBER: "#ffb454", PINK: "#ff5c8a", SKY: "#6e96e6", ORANGE: "#ff8c3c", LEAF: "#6eba78", BONE: "#ece6dc" },
   /** PERFORM badge and emphasis. */
   accent: "#ff5c8a",
   warm: "#ffb454",

@@ -1,0 +1,68 @@
+import { create, ServerMessageSchema, toBinary, ClientMessageSchema, fromBinary, StudioSlotState } from "@loft/protocol";
+import { expect, test } from "./hermetic-fixtures";
+import { answerPing } from "./pong";
+import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
+import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
+const mockDoorPhotoPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAUklEQVR4nGPMm/aMAQlM/BaGzH0btQCZ23RlDjKXiYECMEQ1M/7vsUHm4w8hhjt5VLN5iGpmfPPsDjIffwihpb8h6meKNLOQFEJo6W+I+pkizQChJx15jYZ0NAAAAABJRU5ErkJggg==", "base64");
+type Bounds = { x: number; y: number; width: number; height: number };
+type MapView = { mapId: string | null; slots: { sprite: string; photoKey: string | null; photoRect: Bounds | null }[];
+  prompt: { bounds: Bounds } | null; doorIntro: { text: string; fullText: string; bounds: Bounds } | null };
+
+for (const width of [1920, 412]) {
+  test(`customized corridor photo, plate, intro and live replacement at ${width}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: width === 412 ? 915 : 1080 });
+    await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default } }));
+    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+    const photoRequests: string[] = [];
+    await page.route("**/api/studios/*/door-photo?*", route => {
+      photoRequests.push(route.request().url());
+      return route.fulfill({ contentType: "image/png", body: Buffer.from(mockDoorPhotoPng) });
+    });
+    const slot = { slot: 1, studioId: "sky", name: "새벽작업실", state: StudioSlotState.OCCUPIED, plateColor: "SKY", intro: "새벽까지 천천히, 같이 곡을 만들어요.", photoVersion: 1n };
+    let update!: (version: bigint, intro?: string) => void;
+    await page.routeWebSocket(/\/ws$/, ws => {
+      const send = (message: Parameters<typeof create<typeof ServerMessageSchema>>[1]) => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, message))));
+      let seq = 1n;
+      update = (photoVersion, intro = slot.intro) => send({ scope: { worldId: "loft", floorId: "2" }, seq: ++seq, body: { case: "studioSlotUpdated", value: { slot: { ...slot, photoVersion, intro } } } });
+      ws.onMessage(data => {
+        if (typeof data === "string" || answerPing(ws, data)) return;
+        if (fromBinary(ClientMessageSchema, new Uint8Array(data)).body.case === "joinWorld") send({ scope: { worldId: "loft", floorId: "2" }, body: { case: "snapshot", value: {
+          seq, selfUserId: "me", floor: { floorId: "2", number: 2, mapId: "floor-template" },
+          presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatarManifest.default, x: 144, y: 112 }],
+          slots: [slot, { slot: 2, studioId: "mint", name: "LOFT 7", state: StudioSlotState.OCCUPIED, intro: "가벼운 잼과 데모를 나눠요." },
+            { slot: 3, studioId: "secret", name: "비밀 작업실", state: StudioSlotState.LOCKED, plateColor: "PINK", photoVersion: 1n, intro: "오늘은 조용히 작업해요." }, { slot: 4, state: StudioSlotState.EMPTY }],
+        } } });
+      });
+    });
+    const view = () => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?(): MapView } }).__LOFT_E2E__?.mapView?.());
+    await page.goto("/");
+    await expect.poll(async () => (await view())?.slots[0]?.photoKey).toBe("door-photo:sky:1");
+    expect((await view())?.slots.map(s => s.sprite)).toEqual(["studio-door-occupied-sky", "studio-door-occupied-mint", "studio-door-locked-pink", "studio-door-empty"]);
+    expect((await view())?.slots[0]?.photoRect).toEqual({ x: 134, y: 50, width: 20, height: 20 });
+    await expect.poll(async () => (await view())?.doorIntro?.fullText).toBe(slot.intro);
+    const report = page.getByRole("button", { name: ko.world.map.reportDoorPhoto, exact: true });
+    // Native keyboard/touch action overlays the canvas label. Its K5 callback is deliberately unconnected here.
+    await report.focus();
+    await page.keyboard.press("Enter");
+    expect((await view())?.mapId).toBe("floor-template");
+    await report.blur();
+    const rendered = (await view())!;
+    const pill = rendered.doorIntro!.bounds;
+    const prompt = rendered.prompt!.bounds;
+    expect(pill.x).toBeGreaterThanOrEqual(0);
+    expect(pill.x + pill.width).toBeLessThanOrEqual(width);
+    expect(pill.y + pill.height <= prompt.y || prompt.y + prompt.height <= pill.y).toBe(true);
+    await page.screenshot({ path: info.outputPath(`door-corridor-${width}.png`) });
+    update(2n, "아주 긴 소개입니다. ".repeat(8));
+    await expect.poll(async () => (await view())?.slots[0]?.photoKey).toBe("door-photo:sky:2");
+    await expect.poll(async () => (await view())?.doorIntro?.text.endsWith("…")).toBe(true);
+    await page.screenshot({ path: info.outputPath(`door-intro-long-${width}.png`) });
+    update(0n, "소개만 남아요");
+    await expect.poll(async () => (await view())?.slots[0]?.photoKey).toBeNull();
+    await expect(report).toBeHidden();
+    expect((await view())?.doorIntro?.fullText).toBe("소개만 남아요");
+    update(0n, "");
+    await expect.poll(async () => (await view())?.doorIntro).toBeNull();
+    expect(photoRequests.filter(url => url.includes("/sky/")).length).toBe(2);
+  });
+}

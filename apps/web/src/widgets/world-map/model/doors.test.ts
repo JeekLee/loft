@@ -59,3 +59,21 @@ describe("nameplate text", () => {
     expect(fitText("abc", 5, width)).toBe("…");
   });
 });
+
+describe("M12 customized doors", () => {
+  it.each(["VIOLET", "MINT", "AMBER", "PINK", "SKY", "ORANGE", "LEAF", "BONE"])("uses explicit %s on any slot", (colour) => {
+    const suffix = colour === "VIOLET" ? "" : `-${colour.toLowerCase()}`;
+    expect(doorSpriteName(2, StudioSlotState.OCCUPIED, colour)).toBe(`studio-door-occupied${suffix}`);
+    expect(doorSpriteName(1, StudioSlotState.LOCKED, colour)).toBe(`studio-door-locked${suffix}`);
+    expect(doorSpriteName(1, StudioSlotState.EMPTY, colour)).toBe("studio-door-empty");
+  });
+  it("reads the photo rect from the selected tile metadata", async () => {
+    const map = await loadTestMap("floor-template");
+    const door = doorSprites(map)[0]!;
+    expect(door.photoRect(StudioSlotState.OCCUPIED, "SKY")).toEqual({ x: 6, y: 18, width: 20, height: 20 });
+    const gid = door.gidOf(StudioSlotState.OCCUPIED, "SKY")!;
+    const tilePhotoRects = new Map(map.tilePhotoRects).set(gid, { x: 2, y: 3, width: 4, height: 5 });
+    expect(doorSprites({ ...map, tilePhotoRects })[0]!.photoRect(StudioSlotState.OCCUPIED, "SKY")).toEqual({ x: 2, y: 3, width: 4, height: 5 });
+    expect(door.photoRect(StudioSlotState.EMPTY)).toBeNull();
+  });
+});

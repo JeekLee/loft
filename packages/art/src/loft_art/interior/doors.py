@@ -22,8 +22,18 @@ from ..recolor import recolor
 W, H = 32, 64
 PLATE = (5, 6, 26, 13)  # x0, y0, x1, y1 of a studio nameplate
 PLATE_CENTER = (15, 9)
-PLATE_COLORS = ("violet", "mint", "amber", "pink")
-_PLATE_PALETTE = {"violet": "VIOLET", "mint": "MINT", "amber": "AMBER", "pink": "PINK"}
+PHOTO_RECT = (6, 18, 20, 20)  # x, y, width, height inside the one-pixel frame
+PLATE_COLORS = ("violet", "mint", "amber", "pink", "sky", "orange", "leaf", "bone")
+_PLATE_PALETTE = {
+    "violet": "VIOLET",
+    "mint": "MINT",
+    "amber": "AMBER",
+    "pink": "PINK",
+    "sky": "SKY",
+    "orange": "ORANGE",
+    "leaf": "LEAF_3",
+    "bone": "BONE",
+}
 DOOR_STATES = ("occupied", "locked", "empty")
 
 
@@ -44,6 +54,8 @@ def studio_door(state: str, plate: str = "violet") -> Canvas:
         c.rect(PLATE[0] + 1, PLATE[1] + 1, PLATE[2] - 1, PLATE[3] - 1, "GREY_3")
         return outline(c)
     _leaf(c, "WOOD_7", "WOOD_8", 38)
+    c.rect(5, 17, 26, 38, "OUTLINE")
+    c.rect(6, 18, 25, 37, "WOOD_8")
     c.rect(*PLATE, "VIOLET", cut=1)
     if state == "locked":
         cx = W // 2
@@ -56,6 +68,16 @@ def studio_door(state: str, plate: str = "violet") -> Canvas:
     if plate != "violet":
         sprite = recolor(sprite, {"VIOLET": _PLATE_PALETTE[plate]})
     return sprite
+
+
+def validate_photo_window(canvas: Canvas) -> None:
+    """Refuse a filled door whose published photo area lacks its OUTLINE frame."""
+    x, y, width, height = PHOTO_RECT
+    for yy in range(y - 1, y + height + 1):
+        for xx in range(x - 1, x + width + 1):
+            if xx in (x - 1, x + width) or yy in (y - 1, y + height):
+                if canvas.get(xx, yy) != "OUTLINE":
+                    raise ValueError("door photo window frame must be one pixel of OUTLINE")
 
 
 _DIGITS = {

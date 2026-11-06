@@ -75,6 +75,8 @@ export type MapModel = {
   tileGids: ReadonlyMap<string, number>;
   /** Image of every named tile (`tileGids` values), placed on the map or not (e.g. door state sprites). */
   tileImages: ReadonlyMap<number, TileImage>;
+  /** Photo area in sprite pixels, published by the art pipeline. */
+  tilePhotoRects?: ReadonlyMap<number, Rect>;
 };
 
 type TiledProperty = { name: string; type?: string; value: unknown };
@@ -188,6 +190,7 @@ export function parseTiledMap(id: string, map: TiledMap): MapModel {
 
   const tileGids = new Map<string, number>();
   const tileImages = new Map<number, TileImage>();
+  const tilePhotoRects = new Map<number, Rect>();
   for (const { firstgid, set } of sets) {
     for (const entry of set.tiles ?? []) {
       const name = property(entry.properties, "name");
@@ -195,6 +198,14 @@ export function parseTiledMap(id: string, map: TiledMap): MapModel {
       const gid = firstgid + entry.id;
       tileGids.set(`${set.name}/${name}`, gid);
       tileImages.set(gid, imageOf(gid).image);
+      const raw = property(entry.properties, "photoRect");
+      if (typeof raw === "string") {
+        const parts = raw.split(",").map(Number);
+        const [x, y, width, height] = parts;
+        if (parts.length === 4 && parts.every(Number.isFinite) && x! >= 0 && y! >= 0 && width! > 0 && height! > 0) {
+          tilePhotoRects.set(gid, { x: x!, y: y!, width: width!, height: height! });
+        }
+      }
     }
   }
 
@@ -298,5 +309,6 @@ export function parseTiledMap(id: string, map: TiledMap): MapModel {
     booths: objects("booth").map(rectOf),
     tileGids,
     tileImages,
+    tilePhotoRects,
   };
 }

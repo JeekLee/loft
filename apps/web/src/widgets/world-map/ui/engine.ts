@@ -16,6 +16,7 @@ import { t } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color, font, presenceOpacity } from "@/shared/ui/tokens";
 
+import { createDoorPhotos, layoutDoorIntro, visibleDoorIntro } from "../model/door-photo";
 import { attachNotificationBadge } from "../model/notification-badge";
 
 import { frameCamera, horizontalFollowOffset, pixelAlignedScroll } from "../model/camera-frame";
@@ -41,6 +42,8 @@ export type MapEngineOptions = {
   safeInsets?: Insets;
   world: World;
   onDoor: (target: string) => void;
+  /** K5 owns the report form; absent callback leaves the action unconnected. */
+  onReportDoorPhoto?: (studioId: string, photoVersion: number) => void;
   onHint: (hint: Interaction | null) => void;
   onStatus: (status: MapStatus) => void;
   /** Translated labels for the shared in-world interaction prompt. */
@@ -89,12 +92,13 @@ export type MapView = {
   elevators: { x: number; y: number; width: number; height: number }[];
   doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
   /** M4: each slotted studio door as drawn: sprite name and the name plate text (empty when none). */
-  slots: { slot: number; sprite: string; nameplate: string }[];
+  doorIntro: { studioId: string; text: string; fullText: string; photoVersion: number; bounds: ScreenBounds } | null;
+  slots: { slot: number; sprite: string; nameplate: string; photoKey: string | null; photoRect: ScreenBounds | null }[];
 };
 
 type ScreenBounds = { x: number; y: number; width: number; height: number };
 
-type DoorObjects = { sprite: DoorSprite; image: Phaser.GameObjects.Image; plate: Phaser.GameObjects.Text | null; name: string; spriteName: string };
+type DoorObjects = { sprite: DoorSprite; image: Phaser.GameObjects.Image; plate: Phaser.GameObjects.Text | null; name: string; spriteName: string; photo: Phaser.GameObjects.Image | null };
 
 /** Frame interval numbers, plus `workMs*` = time spent in the scene's own update per frame. */
 export type MapStats = {
@@ -152,6 +156,12 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private readonly avatars = new Map<string, AvatarObjects>();
   /** M4 (studios on): the floor's slotted doors and plates; refreshed when `state.slots` changes. */
   private readonly doorObjects = new Map<number, DoorObjects>();
+  private readonly photos = createDoorPhotos({
+    load: (key, url, signal) => this.loadDoorPhoto(key, url, signal),
+    release: key => { if (this.textures?.exists(key)) this.textures.remove(key); },
+    show: (slot, key) => this.showDoorPhoto(slot, key),
+  });
+  private intro: { background: Phaser.GameObjects.Graphics; text: Phaser.GameObjects.Text; report: Phaser.GameObjects.Text; button: HTMLButtonElement; description: HTMLParagraphElement; data: ReturnType<typeof visibleDoorIntro>; slot: number; layoutKey: string; width: number; height: number; x: number; y: number } | null = null;
   private appliedSlots: WorldState["slots"] | null = null;
   /** Door sprite names already reported missing (once each, review S6 M3). */
   private readonly missingSprites = new Set<string>();
@@ -181,6 +191,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       const aligned = pixelAlignedScroll(camera.getWorldPoint(0, 0),
         { x: camera.scrollX, y: camera.scrollY }, camera.zoom);
       camera.setScroll(aligned.x, aligned.y);
+      this.updateDoorIntro();
       this.positionPrompt();
     });
     this.makeLightTexture();
@@ -218,6 +229,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   }
 
   dispose() {
+    this.photos.clear();
+    this.destroyIntro();
     this.boardBadge?.destroy();
     this.boardBadge = null;
     this.session?.dispose();
@@ -246,6 +259,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   }
 
   clear() {
+    this.photos.clear();
+    this.destroyIntro();
     this.map = null;
     this.prompt?.setVisible(false);
     this.boardBadge?.destroy();
@@ -298,14 +313,11 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   /** Every state sprite of the map's slotted doors (only the empty one is placed on the map). */
   private doorStateImages(map: MapModel): TileImage[] {
-    const states = [StudioSlotState.EMPTY, StudioSlotState.OCCUPIED, StudioSlotState.LOCKED];
-    return doorSprites(map).flatMap((door) =>
-      states.flatMap((state) => {
-        const gid = door.gidOf(state);
-        const image = gid === null ? undefined : map.tileImages.get(gid);
-        return image ? [image] : [];
-      }),
-    );
+    if (!map.props.some(prop => prop.slot !== null)) return [];
+    return [...map.tileGids].flatMap(([name, gid]) => {
+      const image = name.startsWith("fixtures/studio-door-") ? map.tileImages.get(gid) : undefined;
+      return image ? [image] : [];
+    });
   }
 
   private loadTileTextures(map: MapModel, extra: TileImage[] = []): Promise<void> {
@@ -404,7 +416,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
               .setDepth(DEPTH.wall + 0.5)
           : null;
         if (plate) this.mapObjects.push(plate);
-        this.doorObjects.set(door.slot, { sprite: door, image: object, plate, name: "", spriteName: prop.name });
+        this.doorObjects.set(door.slot, { sprite: door, image: object, plate, name: "", spriteName: prop.name, photo: null });
       }
     }
     // Floor number on the floor template's sign plate (art ships it blank, R7).
@@ -671,6 +683,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       }
     }
     // Names have now moved to their current rendered positions; never use last frame's bounds.
+    this.updateDoorIntro();
     this.positionPrompt();
   }
 
@@ -680,8 +693,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     for (const door of this.doorObjects.values()) {
       const slot = slots[door.sprite.slot];
       const state = slot?.state ?? StudioSlotState.EMPTY;
-      const name = doorSpriteName(door.sprite.slot, state);
-      const gid = door.sprite.gidOf(state);
+      const name = doorSpriteName(door.sprite.slot, state, slot?.plateColor);
+      const gid = door.sprite.gidOf(state, slot?.plateColor);
       const image = gid === null ? undefined : map.tileImages.get(gid);
       const key = image ? tileKey(image) : null;
       if (image?.kind === "image" && key && this.textures.exists(key)) {
@@ -692,7 +705,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         this.missingSprites.add(name);
         recordClientEvent("world_door_sprite_missing", { name, mapId: map.id, reason: gid === null ? "no-tile" : "no-texture" });
       }
-      door.name = state === StudioSlotState.EMPTY ? "" : (slot?.name ?? "");
+      const filled = state === StudioSlotState.OCCUPIED || state === StudioSlotState.LOCKED;
+      door.name = filled ? slot?.name ?? "" : "";
+      door.plate?.setColor(filled ? color.bg : color.text.DEFAULT);
+      this.photos.set(door.sprite.slot, slot?.studioId ?? "", filled ? slot?.photoVersion ?? 0 : 0);
       this.writePlate(door);
     }
   }
@@ -709,18 +725,113 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     plate.setText(fitText(door.name, rect.width * this.zoom, measure));
   }
 
+  /** Fetch ourselves: Phaser's loader logs image failures; a missing photo is an ordinary blank window. */
+  private async loadDoorPhoto(key: string, url: string, signal: AbortSignal): Promise<boolean> {
+    let objectUrl: string | null = null;
+    try {
+      const response = await fetch(url, { credentials: "same-origin", signal });
+      if (!response.ok) return false;
+      objectUrl = URL.createObjectURL(await response.blob());
+      const image = new Image();
+      image.src = objectUrl;
+      await image.decode();
+      if (signal.aborted || !this.sys.isActive()) return false;
+      const texture = this.textures.addImage(key, image);
+      texture?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      return !!texture;
+    } catch { return false; }
+    finally { if (objectUrl) URL.revokeObjectURL(objectUrl); }
+  }
+
+  private showDoorPhoto(slotNumber: number, key: string | null) {
+    const door = this.doorObjects.get(slotNumber);
+    if (!door) return;
+    door.photo?.destroy();
+    door.photo = null;
+    const slot = this.options.world.store.getState().slots[slotNumber];
+    const rect = slot ? door.sprite.photoRect(slot.state, slot.plateColor) : null;
+    if (!key || !rect) return;
+    const prop = door.sprite.prop;
+    door.photo = this.add.image(prop.x + rect.x, prop.y + rect.y, key).setOrigin(0)
+      .setDisplaySize(rect.width, rect.height).setDepth(propDepth(prop) + 0.1);
+  }
+
+  private destroyIntro() {
+    if (!this.intro) return;
+    this.intro.background.destroy(); this.intro.text.destroy(); this.intro.report.destroy();
+    this.intro.button.remove(); this.intro.description.remove(); this.intro = null;
+  }
+
+  private updateDoorIntro() {
+    const hint = this.session?.controller()?.hint() ?? null;
+    const slotNumber = hint?.kind === "door" ? Number(hint.target.split(":")[1]) : 0;
+    const data = visibleDoorIntro(hint, this.options.world.store.getState().slots[slotNumber]);
+    const door = this.doorObjects.get(slotNumber);
+    if (!data || !door) { this.destroyIntro(); return; }
+    if (!this.intro) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.doorPhotoReport = "";
+      // Canvas owns the visible pixel text; the native control supplies keyboard and screen-reader access.
+      Object.assign(button.style, { position: "absolute", opacity: "0", width: "44px", height: "44px" });
+      const description = document.createElement("p");
+      description.className = "sr-only";
+      description.id = "loft-door-intro";
+      button.setAttribute("aria-describedby", description.id);
+      this.options.parent.append(button, description);
+      button.addEventListener("click", event => {
+        event.stopPropagation();
+        const current = this.intro?.data;
+        if (current && current.photoVersion > 0) this.options.onReportDoorPhoto?.(current.studioId, current.photoVersion);
+      });
+      this.intro = { background: this.add.graphics().setDepth(DEPTH.prompt - 1),
+        text: this.makeText(10).setOrigin(0, 0.5).setDepth(DEPTH.prompt),
+        report: this.makeText(10, { color: color.text.muted }).setOrigin(0.5).setDepth(DEPTH.prompt),
+        button, description, data, slot: slotNumber, layoutKey: "", width: 0, height: 0, x: 0, y: 0 };
+    }
+    const pill = this.intro;
+    pill.data = data; pill.slot = slotNumber;
+    const hasPhoto = data.photoVersion > 0;
+    const camera = this.cameras.main;
+    const maxText = Math.max(0, Math.min(this.scale.width <= 767 ? 250 : 280, camera.width - 32 - 16 - (hasPhoto ? 52 : 0)));
+    const reportLabel = t("world.map.reportDoorPhoto");
+    const layoutKey = JSON.stringify([data.intro, hasPhoto, this.zoom, maxText, reportLabel]);
+    if (pill.layoutKey !== layoutKey) {
+      pill.layoutKey = layoutKey;
+      pill.description.textContent = data.intro;
+      pill.button.setAttribute("aria-label", reportLabel);
+      pill.button.title = data.intro;
+      pill.button.hidden = !hasPhoto;
+      pill.report.setText(reportLabel).setVisible(hasPhoto).setScale(1 / this.zoom);
+      pill.text.setScale(1 / this.zoom);
+      pill.text.setText(fitText(data.intro, maxText, text => { pill.text.setText(text); return pill.text.width; }));
+      pill.width = 16 + (data.intro ? pill.text.width : 0) + (hasPhoto ? (data.intro ? 8 : 0) + 44 : 0);
+      pill.height = hasPhoto ? 54 : 25;
+    }
+    const point = layoutDoorIntro({ x: door.sprite.prop.x + door.sprite.prop.width / 2, y: door.sprite.prop.y }, pill, camera.worldView, this.zoom, this.overlayBlockers());
+    pill.x = point.x; pill.y = point.y;
+    const { x, y } = point;
+    pill.background.clear().fillStyle(hex(color.surface.raised)).lineStyle(1 / this.zoom, hex(document.activeElement === pill.button ? color.primary.DEFAULT : color.border.DEFAULT));
+    pill.background.fillRect(x, y, pill.width / this.zoom, pill.height / this.zoom).strokeRect(x, y, pill.width / this.zoom, pill.height / this.zoom);
+    pill.text.setPosition(x + 8 / this.zoom, y + pill.height / 2 / this.zoom);
+    const buttonX = x + (pill.width - 52) / this.zoom;
+    pill.report.setPosition(buttonX + 22 / this.zoom, y + pill.height / 2 / this.zoom);
+    if (hasPhoto && data.intro) pill.background.lineStyle(1 / this.zoom, hex(color.text.muted)).lineBetween(buttonX, y + 5 / this.zoom, buttonX, y + (pill.height - 5) / this.zoom);
+    const canvas = this.game.canvas.getBoundingClientRect();
+    const parent = this.options.parent.getBoundingClientRect();
+    Object.assign(pill.button.style, { left: `${canvas.left - parent.left + camera.x + (buttonX - camera.worldView.x) * this.zoom}px`,
+      top: `${canvas.top - parent.top + camera.y + (y - camera.worldView.y) * this.zoom + 5}px` });
+  }
+
   private interactionFeedback() {
     const notice = this.options.world.store.getState().notice;
     return notice?.anchor && (notice.expiresAt ?? 0) > this.options.world.now() ? notice : null;
   }
 
-  /** Camera follow runs during pre-render, after update: clamp again using its final viewport. */
-  private positionPrompt() {
-    const anchor = this.interactionFeedback()?.anchor ?? this.session?.controller()?.prompt();
-    if (!anchor || !this.prompt?.visible) return;
+  private overlayBlockers() {
     const camera = this.cameras.main;
     const canvas = this.game.canvas.getBoundingClientRect();
-    const blockers = canvas ? [...document.querySelectorAll<HTMLElement>("[data-shell-notices], [data-shell-controls], [data-shell-hud], [data-shell-location], [data-shell-summary], [data-shell-panel]:not([inert])")].map(element => {
+    return canvas ? [...document.querySelectorAll<HTMLElement>("[data-shell-notices], [data-shell-controls], [data-shell-hud], [data-shell-location], [data-shell-summary], [data-shell-panel]:not([inert])")].map(element => {
       const rect = element.getBoundingClientRect();
       return {
         x: camera.worldView.x + (rect.left - canvas.left - camera.x) / camera.zoom,
@@ -729,6 +840,14 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         height: rect.height / camera.zoom,
       };
     }) : [];
+  }
+
+  /** Camera follow runs during pre-render, after update: clamp again using its final viewport. */
+  private positionPrompt() {
+    const anchor = this.interactionFeedback()?.anchor ?? this.session?.controller()?.prompt();
+    if (!anchor || !this.prompt?.visible) return;
+    const camera = this.cameras.main;
+    const blockers = this.overlayBlockers();
     if (this.interactionFeedback()) {
       // Text getBounds() includes inverse zoom scale and is already in map coordinates.
       // Keep the remembered object anchor, moving only the pill around current names.
@@ -736,6 +855,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         if (avatar.label.visible) blockers.push(avatar.label.getBounds());
       }
     }
+    if (this.intro?.data) blockers.push({ x: this.intro.x, y: this.intro.y, width: this.intro.width / this.zoom, height: this.intro.height / this.zoom });
     const position = blockers.length ? avoidPromptOverlays(anchor, this.prompt, camera.worldView, camera.zoom, blockers) : layoutPrompt(anchor, this.prompt, camera.worldView, camera.zoom);
     this.prompt.setPosition(position.x, position.y);
   }
@@ -792,10 +912,16 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       })),
       elevators: map ? map.elevators.map((r) => ({ ...r })) : [],
       doors: map ? map.doors.map((d) => ({ target: d.target, slot: d.slot, ...d.rect })) : [],
+      doorIntro: this.intro?.data ? { ...this.intro.data, text: this.intro.text.text, fullText: this.intro.data.intro,
+        bounds: { x: this.cameras.main.x + (this.intro.x - this.cameras.main.worldView.x) * this.zoom,
+          y: this.cameras.main.y + (this.intro.y - this.cameras.main.worldView.y) * this.zoom,
+          width: this.intro.width, height: this.intro.height } } : null,
       slots: [...this.doorObjects.values()].map((d) => ({
         slot: d.sprite.slot,
         sprite: d.spriteName,
         nameplate: d.plate?.text ?? "",
+        photoKey: d.photo?.texture.key ?? null,
+        photoRect: d.photo ? { x: d.photo.x, y: d.photo.y, width: d.photo.displayWidth, height: d.photo.displayHeight } : null,
       })),
     };
   }

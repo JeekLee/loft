@@ -136,3 +136,17 @@ for (const fromBoard of [true, false]) {
     expect(screen.queryByRole("region", { name: t("studio.notice.region") })).toBeNull();
   });
 }
+
+it("shows a customized plate chip and full intro below the allocated name only", () => {
+  const { world } = setup();
+  act(() => openBoard("studios"));
+  act(() => world.receive(m.floorList([
+    { floorId: "1", number: 1, online: 0 },
+    { floorId: "2", number: 2, online: 0, slots: [{ slot: 1, studioId: "s", name: "Sky room", state: 2, plateColor: "SKY", intro: "Full studio introduction" }] },
+  ], [{ slot: 1, name: "Public", state: 2, intro: "Private data", studioId: "public-1" }])));
+  expect(screen.getByText("Full studio introduction").tagName).toBe("P");
+  const row = screen.getByText(/Sky room/).closest("li")!;
+  expect(row.querySelector("[data-plate-color=SKY]")).toBeTruthy();
+  expect(screen.queryByText("Private data")).toBeNull();
+  expect(within(row).queryByRole("button")).toBeNull();
+});

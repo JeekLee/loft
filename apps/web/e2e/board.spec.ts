@@ -27,7 +27,7 @@ async function start(page: Page, state = "form") {
       if (body.case === "joinWorld") send({ scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: { seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatarManifest.default, x: 176, y: 112 }] } } });
       if (body.case === "listFloors") send({ body: { case: "floorList", value: { floors: [
         { floorId: "1", number: 1, online: 5 },
-        { floorId: "2", number: 2, online: 3, slots: [{ slot: 1, state: StudioSlotState.OCCUPIED, name: "달빛 믹스룸", online: 2 }, { slot: 2, state: StudioSlotState.LOCKED, name: "밤의 피아노", online: 1 }, { slot: 3, state: StudioSlotState.EMPTY }, { slot: 4, state: StudioSlotState.EMPTY }] },
+        { floorId: "2", number: 2, online: 3, slots: [{ slot: 1, state: StudioSlotState.OCCUPIED, name: "달빛 믹스룸", online: 2, plateColor: "SKY", intro: "새벽까지 천천히, 같이 곡을 만들어요." }, { slot: 2, state: StudioSlotState.LOCKED, name: "밤의 피아노", online: 1 }, { slot: 3, state: StudioSlotState.EMPTY }, { slot: 4, state: StudioSlotState.EMPTY }] },
       ], publicStudios: [{ slot: 1, state: StudioSlotState.OCCUPIED, name: "공개 작업실 1", online: 3 }, { slot: 2, state: StudioSlotState.OCCUPIED, name: "공개 작업실 2", online: 2 }] } } });
     });
   });
@@ -57,6 +57,8 @@ for (const width of [1920, 412]) {
     await expect(board.getByText(/공개 작업실 1/)).toBeVisible();
     await expect(board.getByText(/비어있음/)).toHaveCount(2);
     await expect(board.getByText(ko.board.locked)).toBeVisible();
+    await expect(board.getByText("새벽까지 천천히, 같이 곡을 만들어요.")).toBeVisible();
+    await expect(board.locator("[data-plate-color=SKY]")).toBeVisible();
     await page.screenshot({ path: info.outputPath(`board-studios-${width}.png`) });
     await board.getByRole("tab", { name: ko.board.apply, exact: true }).click();
     await expect(board.getByRole("textbox", { name: ko.studio.apply.name })).toBeVisible();
