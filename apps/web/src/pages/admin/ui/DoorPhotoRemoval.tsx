@@ -36,6 +36,7 @@ export function DoorPhotoRemoval({ studioId, name, version, changed = false, sho
       {version > 0 ? (
         <button
           type="button"
+          disabled={remove.isPending}
           onClick={() => { remove.reset(); setConfirm(true); }}
           className={`${buttonClass("danger")} min-h-10`}
         >
