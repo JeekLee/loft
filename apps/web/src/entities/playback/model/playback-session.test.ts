@@ -966,7 +966,7 @@ it("keeps native output alive at natural completion while awaiting a new server 
   t.session.dispose(); base.session.dispose();
 });
 
-it("R19: a short hidden early item keeps output alive at actual completion and requests after its actual end", async () => {
+it("1 Hz R19: a short hidden early item keeps output alive at actual completion and requests after its actual end", async () => {
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   const keepAlive = vi.fn(); const base = setup();
   const t = setup({ audio: Object.assign(base.audio, { keepAlive }) });
@@ -975,7 +975,8 @@ it("R19: a short hidden early item keeps output alive at actual completion and r
   await t.advance(999); expect(keepAlive).toHaveBeenLastCalledWith(false);
   await t.advance(1); expect(keepAlive).toHaveBeenLastCalledWith(true);
   const before = t.requests.length;
-  await t.advance(3000); expect(t.requests.length).toBe(before + 1);
+  for (let tick = 0; tick < 3; tick++) await t.advance(1000);
+  expect(t.requests.length).toBe(before + 1);
   t.session.dispose(); base.session.dispose(); vi.restoreAllMocks();
 });
 
@@ -1045,7 +1046,8 @@ describe("M10 recovery", () => {
     await t.advance(10000); const before = t.video.calls.length;
     session.recover("focus"); expect(t.video.calls).toHaveLength(before);
   });
-  it("retries transient failures with per-item exponential backoff and no timer loop", async () => {
+  it("retries transient failures with per-item exponential backoff at 1 Hz hidden ticks and no timer loop", async () => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     session.receive(t.playingAt(10000)); t.video.emit("transient");
     session.recover("focus"); const count = () => t.video.calls.filter(c => c.startsWith("load ")).length;
     expect(count()).toBe(2); t.video.emit("transient");
@@ -1053,7 +1055,9 @@ describe("M10 recovery", () => {
     await t.advance(1); session.recover("focus"); expect(count()).toBe(3); t.video.emit("transient");
     await t.advance(2000); session.recover("focus"); expect(count()).toBe(3);
     await t.advance(2000); session.recover("focus"); expect(count()).toBe(4);
-    t.video.emit("transient"); await t.advance(60000); expect(count()).toBe(4);
+    t.video.emit("transient");
+    for (let tick = 0; tick < 60; tick++) await t.advance(1000);
+    expect(count()).toBe(4);
     t.video.emit("playing"); t.video.emit("transient"); session.recover("focus"); expect(count()).toBe(5);
   });
   it("recovers old loading and equal-version states without re-applying them", async () => {

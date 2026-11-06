@@ -22,8 +22,8 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     ...(process.env.LOFT_E2E_WEBKIT === "1" ? [
-      { name: "webkit-desktop", use: { ...devices["Desktop Safari"] }, testMatch: ["browser-support.spec.ts", "login.spec.ts", "home.spec.ts", "capability-phone-smoke.spec.ts", "soundcloud-hidden.spec.ts"] },
-      { name: "webkit-iphone", use: { ...devices["iPhone 15"] }, testMatch: ["browser-support.spec.ts", "login.spec.ts", "home.spec.ts", "capability-phone-smoke.spec.ts", "phone-ios-layout.spec.ts", "soundcloud-hidden.spec.ts"] },
+      { name: "webkit-desktop", use: { ...devices["Desktop Safari"] }, testMatch: ["browser-support.spec.ts", "login.spec.ts", "home.spec.ts", "capability-phone-smoke.spec.ts", "soundcloud-hidden.spec.ts", "ios-background.spec.ts"] },
+      { name: "webkit-iphone", use: { ...devices["iPhone 15"] }, testMatch: ["browser-support.spec.ts", "login.spec.ts", "home.spec.ts", "capability-phone-smoke.spec.ts", "phone-ios-layout.spec.ts", "soundcloud-hidden.spec.ts", "ios-background.spec.ts"] },
     ] : []),
   ],
   webServer: {

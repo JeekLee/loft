@@ -313,7 +313,7 @@ it("pauses READY and PLAY budgets while hidden and reports a retryable READY tim
   player.mount(document.createElement("div")); player.load("123", 0); player.play();
   await vi.advanceTimersByTimeAsync(5000);
   visibility.mockReturnValue("hidden"); document.dispatchEvent(new Event("visibilitychange"));
-  await vi.advanceTimersByTimeAsync(60000); expect(events).toEqual([]);
+  for (let tick = 0; tick < 60; tick++) await vi.advanceTimersByTimeAsync(1000); expect(events).toEqual([]);
   visibility.mockReturnValue("visible"); document.dispatchEvent(new Event("visibilitychange"));
   await vi.advanceTimersByTimeAsync(9999); expect(events).toEqual([]);
   await vi.advanceTimersByTimeAsync(1); expect(events).toEqual(["transient"]);
@@ -324,7 +324,7 @@ it("pauses READY and PLAY budgets while hidden and reports a retryable READY tim
   const callback = f.widget.load.mock.calls.at(-1)![1].callback as () => void; callback();
   await vi.advanceTimersByTimeAsync(500);
   visibility.mockReturnValue("hidden"); document.dispatchEvent(new Event("visibilitychange"));
-  await vi.advanceTimersByTimeAsync(60000); expect(events).not.toContain("blocked");
+  for (let tick = 0; tick < 60; tick++) await vi.advanceTimersByTimeAsync(1000); expect(events).not.toContain("blocked");
   visibility.mockReturnValue("visible"); document.dispatchEvent(new Event("visibilitychange"));
   await vi.advanceTimersByTimeAsync(999); expect(events).not.toContain("blocked");
   await vi.advanceTimersByTimeAsync(1); expect(events.at(-1)).toBe("blocked"); player.dispose();

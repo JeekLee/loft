@@ -165,8 +165,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   );
   /** Server-issued instants (`expiresAt`) are compared with the server clock, not the client's. */
   const serverNow = () => now() + (clockOffset() ?? 0);
+  let retainedSoundCloud = false;
   const setPlayer = (player: PlayerStatus) => {
-    audio.keepAlive?.(player !== "idle" && getState().channelId !== null &&
+    audio.keepAlive?.(!retainedSoundCloud && (active !== options.soundcloud || player === "waiting") && player !== "idle" && getState().channelId !== null &&
       (player !== "playing" || active === options.preciseAudio && options.preciseAudio?.isAudible?.() === false));
     if (player !== getState().player) { statusSince = now(); pointerUsed = false; }
     setState({ player });
@@ -187,7 +188,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     const remaining = Math.max(0, leadMs) + Math.max(0, np.item.durationMs - Math.max(0, position));
     continuityTimer = setTimeout(() => {
       continuityTimer = null;
-      if (mine === generation && getState().channelId !== null) audio.keepAlive?.(true);
+      if (mine === generation && !retainedSoundCloud && active !== options.soundcloud && getState().channelId !== null) audio.keepAlive?.(true);
     }, remaining);
     endTimer = setTimeout(() => {
       endTimer = null;
@@ -209,8 +210,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     if (position < activeNowPlaying.item.durationMs) notePosition(position);
   };
   let retainedAudio = false;
-  const stopActive = (preserveAudio = false, transitioning = false) => {
-    audio.keepAlive?.(transitioning);
+  const stopActive = (preserveAudio = false, transitioning = false, preserveSoundCloud = false) => {
     clearTimer(startTimer);
     clearTimer(endTimer);
     clearTimer(continuityTimer);
@@ -223,13 +223,16 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     earlyHiddenStart = false; loadedSrc = null; playbackAt = null;
     const stopped = active;
     active = null; // Stop callbacks belong to the outgoing source, including audibility changes.
-    if (preserveAudio && stopped === audio && audio.prepareNext) retainedAudio = true;
+    if (retainedSoundCloud) { options.soundcloud?.stop(); retainedSoundCloud = false; }
+    if (preserveSoundCloud && stopped === options.soundcloud && stopped) retainedSoundCloud = true;
+    else if (preserveAudio && stopped === audio && audio.prepareNext) retainedAudio = true;
     else stopped?.stop();
     if (!preserveAudio && retainedAudio) { audio.stop(); retainedAudio = false; }
     active = null;
     activeKey = null;
     activeNowPlaying = null;
     outgoingNatural = false;
+    audio.keepAlive?.(transitioning && !retainedSoundCloud);
     setState({ presentedNowPlaying: null, soundCloudMetadata: null });
     unlock.clear(UNLOCK_SOURCE);
   };
@@ -286,6 +289,12 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
 
   /** Loads/cues at the timeline position; only hidden native/widget starts bypass the lead timer. */
   const begin = (player: TrackPlayer, src: string, np: NowPlaying) => {
+    if (player === options.soundcloud) {
+      // Relinquish native ownership before the async widget PLAY. Starting a silent loop
+      // after that call can pause the widget on iOS; waiting for PLAY races its PAUSE echo.
+      audio.keepAlive?.(false);
+      audio.stop(); retainedAudio = false;
+    }
     active = player; loadedSrc = src;
     alignedOffset = clockOffset();
     const position = expected(np);
@@ -339,14 +348,14 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
 
   const startItem = (np: NowPlaying, natural = false) => {
     const mediaResult = prepared?.key === keyOf(np) ? prepared.result : null;
-    stopActive(natural, true);
+    const position = expected(np);
+    stopActive(natural, true, np.item.source === "UPLOAD" && !np.item.perform && position < np.item.durationMs);
     transientFailure = false;
     statusSince = now(); pointerUsed = false;
     activeKey = keyOf(np);
     activeNowPlaying = np;
     setState({ presentedNowPlaying: np });
     const mine = generation;
-    const position = expected(np);
     armCompletion(Math.max(0, position), Math.max(0, -position));
     if (position >= np.item.durationMs) {
       clearTimer(continuityTimer); continuityTimer = null;
@@ -459,7 +468,14 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   let observingPointer = false;
 
   const onPlayerEvent = (player: TrackPlayer) => (event: PlayerEvent, positionMs?: number) => {
-    if (player !== active) return;
+    if (player !== active) {
+      if (retainedSoundCloud && player === options.soundcloud && event === "ended") {
+        // The retained tail can finish during a slow mp3 fetch. Only then may silent native output take over.
+        player.pause?.(); retainedSoundCloud = false;
+        setPlayer(getState().player);
+      }
+      return;
+    }
     if ((event === "interrupted" || event === "ended") && (getState().player === "snippet" || getState().player === "unplayable" && !transientFailure)) return;
     switch (event) {
       case "ended":
@@ -470,6 +486,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
             transientFailure = true; setPlayer("unplayable"); recover("early-ended"); return;
           }
         }
+        if (player === options.soundcloud) player.pause?.();
         audio.keepAlive?.(true);
         playbackAt = null;
         armCompletion(activeNowPlaying?.item.durationMs ?? 0);
@@ -493,6 +510,11 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         return;
       }
       case "playing":
+        if (retainedSoundCloud && player === audio) {
+          // Desktop can overlap; iOS has already paused SC when native play acquired the session.
+          // The old widget is no longer the active owner, so its PAUSE is never an OS interruption.
+          options.soundcloud?.pause?.(); retainedSoundCloud = false;
+        }
         if (getState().player === "snippet" || getState().player === "unplayable" && !transientFailure) return;
         nextRecoveryAt = 0; recoveryDelay = 2000; transientFailure = false;
         notePosition(positionMs ?? player.positionMs() ?? playbackPosition + (playbackAt === null ? 0 : now() - playbackAt));
