@@ -4357,7 +4357,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF */
+            /** @description PLY-005: not inside; PLY-006: queue permission refused; COM-403: CSRF */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4587,7 +4587,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF */
+            /** @description PLY-005: not inside; PLY-006: queue permission refused; COM-403: CSRF */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4659,7 +4659,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF */
+            /** @description PLY-005: not inside; PLY-006: queue permission refused; COM-403: CSRF */
             403: {
                 headers: {
                     [name: string]: unknown;

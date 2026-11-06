@@ -3544,7 +3544,7 @@
                 }
               }
             },
-            "description" : "PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF"
+            "description" : "PLY-005: not inside; PLY-006: queue permission refused; COM-403: CSRF"
           },
           "404" : {
             "content" : {
@@ -3853,7 +3853,7 @@
                 }
               }
             },
-            "description" : "PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF"
+            "description" : "PLY-005: not inside; PLY-006: queue permission refused; COM-403: CSRF"
           },
           "404" : {
             "content" : {
@@ -3954,7 +3954,7 @@
                 }
               }
             },
-            "description" : "PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF"
+            "description" : "PLY-005: not inside; PLY-006: queue permission refused; COM-403: CSRF"
           },
           "404" : {
             "content" : {

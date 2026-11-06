@@ -30,10 +30,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 /**
  * A studio's queue and synced playback (M5 plan P5; ruling R4: changes over HTTP, the state also over WebSocket).
  * {@link PlaybackController} implements it. Adding needs the caller inside the studio; removing, moving and skipping
- * someone else's song in a public studio is the adder's and the admins' only, in an allocated studio anyone
- * inside's (§4.2.1, ruling R15); the delay is the owner's (allocated) or the admins' (public). Admins act on public
- * studios from outside. Rate limits (ruling R14): add 10/min, remove·move·skip 30/min together, delay 10/min; media
- * 60/min. Behind
+ * items follows PlaybackPermissions: public studios keep adder/admin rights, allocated studios follow their queue
+ * policy (§4.2.1, M12 ruling R15). Queue policy is allocated-owner-only; delay is the owner's (allocated) or admins'
+ * (public). Admins act on public studios from outside. Rate limits: add 10/min, remove·move·skip 30/min together,
+ * queue policy 30/min, delay 10/min, media 60/min. Behind
  * {@code loft.features.playback} (off: 404).
  */
 @Tag(name = "playback", description = "Studio queues, synced playback and uploaded items' media")
@@ -142,7 +142,7 @@ public interface PlaybackApi {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "403",
-            description = "PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF",
+            description = "PLY-005: not inside; PLY-006: queue permission refused; COM-403: CSRF",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "404",
@@ -167,7 +167,7 @@ public interface PlaybackApi {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "403",
-            description = "PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF",
+            description = "PLY-005: not inside; PLY-006: queue permission refused; COM-403: CSRF",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "404",
@@ -193,7 +193,7 @@ public interface PlaybackApi {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "403",
-            description = "PLY-005: not inside; PLY-006: someone else's song in a public studio; COM-403: CSRF",
+            description = "PLY-005: not inside; PLY-006: queue permission refused; COM-403: CSRF",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "404",

@@ -10,7 +10,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A channel's stored state (aggregate): its listener delay setting and its items in play order. What is playing
+ * A channel's stored state (aggregate): its delay and queue policy settings and its items in play order. What is playing
  * right now is not here — that is the in-memory {@link Timeline} (ruling R2); methods that must leave the playing
  * item alone take its id as {@code playing}.
  *
@@ -142,7 +142,7 @@ public record PlaybackChannel(ChannelId id, ListenerDelay delay, List<QueueItem>
         return new PlaybackChannel(id, newDelay, items, queuePolicy);
     }
 
-    /** No items; the delay setting stays. */
+    /** No items; the channel settings stay. */
     public PlaybackChannel cleared() {
         return new PlaybackChannel(id, delay, List.of(), queuePolicy);
     }
