@@ -19,7 +19,13 @@ export default defineConfig({
     baseURL,
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    ...(process.env.LOFT_E2E_WEBKIT === "1" ? [
+      { name: "webkit-desktop", use: { ...devices["Desktop Safari"] }, testMatch: ["browser-support.spec.ts", "login.spec.ts", "home.spec.ts", "capability-phone-smoke.spec.ts"] },
+      { name: "webkit-iphone", use: { ...devices["iPhone 15"] }, testMatch: ["browser-support.spec.ts", "login.spec.ts", "home.spec.ts", "capability-phone-smoke.spec.ts"] },
+    ] : []),
+  ],
   webServer: {
     command: `vite --port ${port} --strictPort`,
     url: baseURL,

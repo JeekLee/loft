@@ -11,6 +11,7 @@ import { createWorld, type World, WorldProvider } from "@/entities/world";
 import { CalibrationHost } from "@/features/perform-calibration";
 import { clientEnv } from "@/shared/config/client-env";
 import { features } from "@/shared/config/features";
+import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { i18n } from "@/shared/lib/i18n";
 
 import { createBrowserPerformAudio, createBrowserPerformCalibration, type PerformVoicePorts } from "./perform-adapters";
@@ -40,7 +41,7 @@ export type CreateVoice = (world: World, queryClient: QueryClient) => Voice | nu
 
 /** Real clock, randomness, LiveKit and Web Audio are injected here. Off (no voice code runs) unless `features.voice`. */
 const createDefaultVoice: CreateVoice = (world, queryClient) =>
-  features.voice
+  features.voice && detectBrowserSupport(globalThis).voice.supported
     ? createBrowserVoice({
         positions: world.store,
         // 401/403 from the token endpoint: re-check the session; a 401 there sends the guard to /login.

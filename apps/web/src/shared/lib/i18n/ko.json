@@ -37,8 +37,10 @@
     "count": "{{count}}곡"
   },
   "browserSupport": {
-    "title": "Chrome·Edge 같은 크롬 계열 브라우저에서 이용해 주세요",
-    "description": "Loft 는 크롬 계열 브라우저(Chrome, Edge, Whale, Opera 등)에서만 동작해요."
+    "title": "이 브라우저에서는 Loft를 이용할 수 없어요",
+    "description": "최신 브라우저에서 다시 열어 주세요. WebSocket과 AudioContext가 필요해요.",
+    "voiceUnavailable": "이 브라우저에서는 음성을 사용할 수 없어요",
+    "performListenUnavailable": "이 브라우저에서는 공연 목소리와 반주가 정확히 맞지 않을 수 있어요"
   },
   "performCalibration": {
     "title": "소리 맞추기",
@@ -839,7 +841,7 @@
       "singing": "🎤 {{name}} 님이 부르는 중",
       "normal": "일반 곡으로 재생 중"
     },
-    "phoneOnly": "공연은 PC에서 해 주세요",
+    "phoneOnly": "공연은 PC 크롬 계열 브라우저에서 할 수 있어요",
     "phoneOnlyDetail": "듣기, 토크백과 일반 곡 추가는 휴대폰에서도 할 수 있어요."
   },
   "board": {

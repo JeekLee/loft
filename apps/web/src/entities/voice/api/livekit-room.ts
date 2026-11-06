@@ -12,6 +12,7 @@ import {
   type TrackPublication,
 } from "livekit-client";
 
+import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { clientEnv, IS_PRODUCTION_BUILD } from "@/shared/config/client-env";
 
 import { createEncodedAudioRegistry, type EncodedAudioEndpoint } from "../model/encoded-audio";
@@ -65,6 +66,8 @@ const isMicOn = (participant: Participant) => {
 
 export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioContext, encodedAudio = createEncodedAudioRegistry()): VoiceRoom {
   const perform = clientEnv.features.perform;
+  const capabilities = detectBrowserSupport(globalThis);
+  const legacy = perform && capabilities.perform.encodedStreams;
   const pipelines = encodedAudio.createScope();
   const room = new Room({
     // Audio only; no video layers to adapt, and our own Web Audio graph does the mixing.
@@ -82,14 +85,14 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
   const receiverOf = (track: RemoteTrack) => track.receiver as EncodedAudioEndpoint | undefined;
   const attachSender = (publication: LocalTrackPublication) => {
     const sender = senderOf(publication);
-    if (perform && sender) {
+    if (legacy && sender) {
       publicationSenders.set(publication, sender);
       pipelines.attachSender(sender, publication.trackName);
     }
   };
   const attachReceiver = (track: RemoteTrack, publication: RemoteTrackPublication, identity: string) => {
     const receiver = receiverOf(track);
-    if (perform && receiver) {
+    if (perform && capabilities.performListen.path === "encoded-streams" && receiver) {
       trackReceivers.set(track, receiver);
       pipelines.attachReceiver(receiver, identity, publication.trackName);
     }
@@ -183,8 +186,8 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
       await room.connect(url, token, {
         autoSubscribe: false,
         // livekit-client 2.23.0 reads rtcConfig from RoomConnectOptions, not RoomOptions.
-        // The Chromium option is missing in lib.dom. Omit it entirely when disabled (R6).
-        ...(perform ? { rtcConfig: { encodedInsertableStreams: true } as RTCConfiguration } : {}),
+        // This PC-wide legacy option requires BOTH endpoints; standard/fallback voice must omit it (M13 R2).
+        ...(legacy ? { rtcConfig: { encodedInsertableStreams: true } as RTCConfiguration } : {}),
       });
       attachExisting();
       micChanged(room.localParticipant);

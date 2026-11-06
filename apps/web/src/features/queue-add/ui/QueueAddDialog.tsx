@@ -8,6 +8,7 @@ import { type Upload, useMyUploads } from "@/entities/upload";
 import { type AddToQueueRequest, queueApi } from "@/shared/api/playback";
 import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
+import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { useTranslation } from "@/shared/lib/i18n";
 import { useTouchPrimary } from "@/shared/lib/media";
 import { recordClientEvent } from "@/shared/lib/telemetry";
@@ -127,6 +128,7 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
   const uploads = useMyUploads();
   const calibration = usePerform()?.calibration;
   const touchPrimary = useTouchPrimary();
+  const performUnavailable = touchPrimary || !detectBrowserSupport(globalThis).perform.supported;
   const [performId, setPerformId] = useState<string | null>(null);
   const [calibrating, setCalibrating] = useState(false);
   const [calibrationFailed, setCalibrationFailed] = useState(false);
@@ -152,7 +154,7 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
     onAdd({
       source: "UPLOAD",
       uploadId: upload.id,
-      ...(features.perform && !touchPrimary && performId === upload.id && upload.lyricsKind === "LRC" ? { perform: true } : {}),
+      ...(features.perform && !performUnavailable && performId === upload.id && upload.lyricsKind === "LRC" ? { perform: true } : {}),
     });
 
   return (
@@ -182,10 +184,10 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
                   <input
                     type="checkbox"
                     checked={performId === upload.id}
-                    disabled={touchPrimary || upload.lyricsKind !== "LRC" || calibrating || pending}
+                    disabled={performUnavailable || upload.lyricsKind !== "LRC" || calibrating || pending}
                     aria-label={t("perform.add.label", { title: upload.title })}
                     onChange={() => {
-                      if (touchPrimary) return;
+                      if (performUnavailable) return;
                       setCalibrationFailed(false);
                       if (performId === upload.id) {
                         setPerformId(null);
@@ -207,7 +209,7 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
                     className="size-4 accent-primary"
                   />
                   {t("playback.add.perform")}
-                  {touchPrimary ? <span data-upload-notice className="text-sm text-text-muted">{t("perform.phoneOnly")}</span> : null}
+                  {performUnavailable ? <span data-upload-notice className="text-sm text-text-muted">{t("perform.phoneOnly")}</span> : null}
                 </label>
               ) : null}
               <button

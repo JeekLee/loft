@@ -18,6 +18,6 @@ WebCodecs 출력은 제출 순서 FIFO 로 입력 메타데이터와 대응하�
 
 ## 대가와 검증 범위
 
-Chromium 기능 게이트는 로그인 전에 적용한다(ADR-0016). encoded stream 변환은 perform 플래그 뒤에 있으며 E2EE 와 함께 쓰지 않는다. padding 에 비영 값을 쓰는 것은 RFC 6716 인코더 MUST 위반이다. SFU 가 도장을 지우면 해당 프레임은 링에서 제외한다. RTP ↔ 곡 위치 데이터 채널 방식은 향후 대안이다.
+사이트 진입은 core API만 검사하고, 공연·음성·공연 청취는 기능별로 판정한다(ADR-0021). 청중은 legacy encoded stream 또는 RTCRtpScriptTransform을 사용하며, 정렬이 불가능하면 일반 mp3/NetEq로 듣는다. encoded stream 변환은 perform 플래그 뒤에 있으며 E2EE 와 함께 쓰지 않는다. padding 에 비영 값을 쓰는 것은 RFC 6716 인코더 MUST 위반이다. SFU 가 도장을 지우면 해당 프레임은 링에서 제외한다. RTP ↔ 곡 위치 데이터 채널 방식은 향후 대안이다.
 
 S1 의 공연자 반주+목소리 혼합 방식은 상향 손실이 반주까지 깨뜨리고 시작 시 목소리가 빠져 채택하지 않았다. 합성 가수의 실제 서버+LiveKit 최종 믹스 p95 ≤30ms 검증과 수치는 [S1 M6 측정](../spikes/S1-perform-sync.md), [부하 스모크](../load-smoke.md)에 둔다. 음향 루프백 보정과 USB/내장 마이크, 유선/Bluetooth 실기기 정확도는 별도 확인 대상이다. 재시작하면 메모리 무대는 닫히고 곡은 playback 재시작 정책을 따른다.

@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
 
 import { useVoice, type Voice } from "@/entities/voice";
 
 import { Providers } from "./providers";
+
+beforeEach(stubChromiumCapabilities);
 
 const flags = vi.hoisted(() => ({ voice: false }));
 vi.mock("@/shared/config/features", () => ({
@@ -58,4 +61,12 @@ describe("VITE_FEATURE_VOICE (ruling R17)", () => {
     const hook = (window as { __loftVoice?: { subscribedIds(): string[] } }).__loftVoice;
     expect(hook?.subscribedIds()).toEqual([]);
   });
+});
+
+it("missing voice capability creates no LiveKit session even when voice is enabled", () => {
+  flags.voice = true;
+  vi.stubGlobal("RTCPeerConnection", undefined);
+  const { voice, tokenFetches } = renderProviders();
+  expect(voice()).toBeNull();
+  expect(tokenFetches()).toEqual([]);
 });

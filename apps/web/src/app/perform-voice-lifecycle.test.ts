@@ -1,5 +1,7 @@
 import { create, PerformStateSchema, ServerMessageSchema, type ServerMessage } from "@loft/protocol";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
+
 import { createStore } from "zustand/vanilla";
 
 import { createPerform } from "@/entities/perform";
@@ -12,6 +14,8 @@ import { showToast } from "@/shared/ui/toast";
 
 import { createBrowserPerformAudio } from "./perform-adapters";
 import { bindPerformSession } from "./perform-binding";
+
+beforeEach(stubChromiumCapabilities);
 
 vi.mock("@/shared/ui/toast", async (load) => ({ ...await load<typeof import("@/shared/ui/toast")>(), showToast: vi.fn() }));
 const finalizers: (() => void)[] = [];

@@ -4,13 +4,16 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { MemoryRouter } from "react-router";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeEach, afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
 
 import { createPerform, PerformProvider } from "@/entities/perform";
 import { createUploadMock } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
 import { QueueAddDialog } from "./QueueAddDialog";
+
+beforeEach(stubChromiumCapabilities);
 
 vi.mock("@/shared/config/features", () => ({ features: { perform: true } }));
 const ROOM = "room";
@@ -146,4 +149,14 @@ it("touch-primary disables performing and never opens calibration, but allows no
   fireEvent.click(screen.getByRole("button", { name: t("playback.add.addUpload", { title: "LRC song" }) }));
   await waitFor(() => expect(body).toEqual({ source: "UPLOAD", uploadId: "lrc" }));
   vi.unstubAllGlobals();
+});
+
+it("missing performing APIs disables the mark and skips calibration on desktop", async () => {
+  vi.stubGlobal("RTCRtpSender", undefined);
+  const { open } = setup();
+  const checkbox = await screen.findByRole("checkbox", { name: t("perform.add.label", { title: "LRC song" }) }) as HTMLInputElement;
+  expect(checkbox.disabled).toBe(true);
+  expect(screen.getAllByText(t("perform.phoneOnly")).length).toBeGreaterThan(0);
+  fireEvent.click(checkbox);
+  expect(open).not.toHaveBeenCalled();
 });

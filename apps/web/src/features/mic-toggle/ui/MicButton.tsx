@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { useMicState, useParticipantMic, useVoice, useVoiceStatus } from "@/entities/voice";
 import { useWorldState } from "@/entities/world";
+import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { useTranslation } from "@/shared/lib/i18n";
 import { showToast } from "@/shared/ui/toast";
 
@@ -27,7 +28,9 @@ const tone: Record<MicButtonKind, string> = {
  * review V7 M8). While I speak the button gets the `live` ring. Renders nothing without a voice session.
  */
 export function MicButton() {
+  const { t } = useTranslation();
   const voice = useVoice();
+  if (!detectBrowserSupport(globalThis).voice.supported) return <p role="status" className="text-sm text-text-muted">{t("browserSupport.voiceUnavailable")}</p>;
   if (voice === null) return null;
   return <MicToggle voice={voice} />;
 }

@@ -1,13 +1,12 @@
 import { I18nextProvider } from "react-i18next";
 
 import { i18n, useTranslation } from "@/shared/lib/i18n";
-import { Wordmark } from "@/shared/ui/wordmark";
 
 function Notice() {
   const { t } = useTranslation();
   return (
     <main className="hero-glow flex min-h-full flex-col items-center justify-center gap-10 bg-bg px-6 py-16 text-center">
-      <Wordmark as="span" />
+      <span className="text-2xl font-semibold text-text">{t("app.name")}</span>
       <div className="flex max-w-lg flex-col gap-4">
         <h1 className="text-2xl font-semibold text-text">{t("browserSupport.title")}</h1>
         <p className="text-base text-text-muted">{t("browserSupport.description")}</p>

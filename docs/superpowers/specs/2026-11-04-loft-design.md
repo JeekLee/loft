@@ -25,10 +25,10 @@
 - 큐에 곡을 넣을 때 perform으로 표시하면, 곡을 넣은 본인이 녹음 부스에서 곡에 맞춰 부르고 작업실 사람들은 반주와 목소리가 맞게 듣는다. perform은 **직접 업로드한 mp3 + LRC 가사** 조합에서만 가능하다.
 - 음원은 SoundCloud 링크와 직접 업로드한 mp3를 쓴다. (M9)
 
-Android Chrome 휴대폰을 지원한다. iPhone은 Chromium 기능 게이트로 계속 막힌다(ADR-0016). (M9)
+Android Chrome과 iPhone Safari를 지원한다. 브라우저 이름 대신 기능별 API를 검사하며 로그인·걷기·음성·음악 듣기를 허용한다(ADR-0021, M13).
 
 **비목표 (첫 버전에서 하지 않음)**
-- 크롬 계열 외 브라우저 지원(Safari·Firefox 포함). 사이트 전체가 Chromium 전용이다. (결정, M6, ADR-0016)
+- 휴대폰 또는 legacy encoded stream 송신 API가 없는 브라우저에서 직접 공연하기. 공연 송신은 PC Chromium 경로를 유지한다(M13, ADR-0021).
 - 여러 명 동시 실시간 합주. 브라우저 WebRTC 지연(100~300ms)으로는 불가능하다. 데스크톱 앱을 만들 때나 다시 검토한다. (결정)
 - 카메라. **음성 전용**이다. 부스 공연자 카메라도 없다. (결정)
 - 채널/서버 목록. 월드는 하나다. 사용자가 늘면 추가한다. (결정)
@@ -156,6 +156,8 @@ M6 확인: 정렬 링도 위 공간 경계와 차단/개인 음소거를 따른�
 - 기본 볼륨 30%. 오른쪽 지금 재생 영역에 SoundCloud 위젯 또는 mp3 커버·가사, 제목·진행 바와 “♪ 1층 음악 · <제목>”, 로컬 음소거·볼륨을 둔다. 관리자 화면의 “1층 플레이리스트”에서 추가·정렬·삭제한다. (M9)
 
 ## 6. Perform
+
+M13: 청중은 receiver `createEncodedStreams`가 없으면 `RTCRtpScriptTransform`으로 위치를 추출할 수 있다. Chromium은 기존 경로를 우선하며, 표준 수신 변환에서는 PC 단위 `encodedInsertableStreams`를 설정하지 않는다. 두 경로 모두 없으면 일반 mp3/NetEq로 듣고 정렬을 보장하지 않는다는 안내를 표시한다(ADR-0021).
 
 ### 6.1 흐름
 
@@ -332,7 +334,7 @@ loft/
 
 ### 10.2 프론트엔드
 
-- 지원 브라우저: Chrome, Edge, Whale, Opera 등 Chromium 계열만. UA 대신 `RTCRtpSender.prototype.createEncodedStreams`, `RTCRtpReceiver.prototype.createEncodedStreams`, `globalThis.AudioDecoder`, `globalThis.AudioWorkletNode` 네 API가 함수인지 검사한다. 하나라도 없으면 로그인 전에 전체 화면 안내만 표시하며 로그인·API·소켓 연결을 시작하지 않는다. 이 게이트는 기능 플래그와 무관하다(ADR-0016).
+- 지원 정책(M13, ADR-0021): UA 대신 주입 가능한 기능 검사를 쓴다. core(WebSocket, AudioContext)가 없을 때만 로그인·API·소켓 전에 전체 안내한다. voice(RTCPeerConnection, mediaDevices.getUserMedia)가 없으면 음성만 안내한다. performListen(receiver createEncodedStreams 또는 RTCRtpScriptTransform + AudioDecoder + AudioWorkletNode)이 없으면 일반 mp3/NetEq와 정렬 불가 안내를 쓴다. perform(sender·receiver createEncodedStreams + AudioDecoder + AudioWorkletNode)은 M9의 휴대폰 제한과 함께 공연 진입을 제한한다. 코덱 실패는 실행 중 기존 fallback으로 처리한다.
 
 - React + Vite SPA (SSR 없음). 패널, 큐, 말풍선 입력 같은 일반 UI.
 - Phaser 3: 타일맵, 스프라이트 애니메이션, 카메라, 충돌. React 화면 안에 캔버스로 넣는다.

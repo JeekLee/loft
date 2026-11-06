@@ -1,6 +1,6 @@
 # ADR-0016: 크롬 계열 전용
 
-- 상태: 승인
+- 상태: 대체됨 → [ADR-0021](0021-capability-based-browser-support.md)
 - 날짜: 2026-11-05
 - 근거: M6 사용자 결정 2, S1 perform 싱크 시제품
 

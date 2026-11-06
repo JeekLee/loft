@@ -6,6 +6,7 @@ import type { World } from "@/entities/world";
 import type { SocketClient } from "@/shared/api/realtime";
 
 import { isTouchPrimary } from "@/shared/lib/media";
+import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { t } from "@/shared/lib/i18n";
 import { showToast } from "@/shared/ui/toast";
 
@@ -77,13 +78,13 @@ export function bindPerformSession(
     if (next?.perform && next.addedBy.userId === w.selfUserId && !announced.has(next.itemId)) {
       announced.add(next.itemId);
       perform.store.setState({ turnItemId: next.itemId });
-      if (!isTouchPrimary()) audio?.requestMicPermission();
+      if (!isTouchPrimary() && detectBrowserSupport(globalThis).perform.supported) audio?.requestMicPermission();
     }
     const stage = perform.store.getState().active;
     const self = stage?.performerUserId === w.selfUserId;
     // R24: a song queued on PC can reach its turn after switching to a phone.
     // Keep listening and the server stage; ordinary track end restores the saved spot.
-    if (stage && self && isTouchPrimary()) {
+    if (stage && self && (isTouchPrimary() || !detectBrowserSupport(globalThis).perform.supported)) {
       stop();
       if (!blocked.has(stage.itemId)) {
         blocked.add(stage.itemId);
@@ -118,7 +119,7 @@ export function bindPerformSession(
       draining.set(old, setTimeout(expire, remaining));
     } else stop();
     anchor = stage && current && audio ? audio.anchor(current, self) : null;
-    if (!stage || !current || !key || !audio || !anchor || (self ? !audio.sender : !audio.receiver)) return; // normal voice on precise-player fallback
+    if ((!self && !detectBrowserSupport(globalThis).performListen.supported) || !stage || !current || !key || !audio || !anchor || (self ? !audio.sender : !audio.receiver)) return; // normal voice on precise-player fallback
     running = { key, performerId: stage.performerUserId, self, anchor, np: current, studioId: studioId! };
     if (self)
       audio.sender!.start({

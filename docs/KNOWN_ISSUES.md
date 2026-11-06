@@ -460,6 +460,15 @@
 - 원인: 사용자별 서버 마지막 확인 시각을 쓰되 라이브 push와 주기 polling은 없다. 앱 시작·1층 도착·창 포커스 때 다시 조회한다.
 - 피하는 법: 최신 상태가 필요하면 창에 다시 포커스하거나 게시판 공지 탭을 연다. 공지 수정은 점을 다시 켜지 않으므로 새 알림이 필요하면 새 공지를 작성한다.
 
+### KI-051: Linux Playwright WebKit의 추출 라이브러리와 WPE 변환 API 한계 (M13)
+
+- 상태: Open
+- 영역: frontend
+- 근거 파일: `apps/web/playwright.config.ts`, `docs/adr/0021-capability-based-browser-support.md`
+- 증상: 이 호스트에서 WebKit을 바로 실행하면 시스템 라이브러리가 없어 실패할 수 있다. WPE에서는 공연 정렬 대신 일반 재생 안내가 나온다.
+- 원인: webkit-2370의 시스템 의존성을 sudo 없이 추출해 설치했으며 Linux WPE WebKit 27.2는 RTCRtpScriptTransform을 제공하지 않는다. iOS 18.7 Safari의 API 표면과 다르다.
+- 피하는 법: WebKit 실행 전에 `source /home/jeek_lee/work/personal/loft/.superpowers/sdd/2026-11-06-m13-ios/webkit-env.sh` 후 `CHOKIDAR_USEPOLLING=true corepack pnpm e2e:webkit`를 실행한다. 일반 호스트에서는 프로젝트가 기본 비활성(`LOFT_E2E_WEBKIT=1`로 활성)이다. iPhone 에뮬레이션으로 실제 iPhone의 표준 변환·백그라운드 동작을 증명했다고 주장하지 않는다.
+
 ### KI-052: 작업실 소파는 카메라 쪽 등받이 뒤에서 위를 향해 앉는다
 
 - 상태: Resolved (2026-11-06, M11b N2 Rework 3)

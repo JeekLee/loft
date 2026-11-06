@@ -16,6 +16,7 @@ import {
 import { useQueueRights } from "@/features/queue-rights";
 import { useWorldState } from "@/entities/world";
 import { queueApi } from "@/shared/api/playback";
+import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { useTranslation } from "@/shared/lib/i18n";
 import { formatSongTime } from "@/shared/lib/playback";
 
@@ -78,6 +79,7 @@ function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; 
           </p>
           {item.perform ? <PerformBadge /> : null}
         </div>
+        {item.perform && !detectBrowserSupport(globalThis).performListen.supported ? <p role="status" className="text-sm text-text-muted">{t("browserSupport.performListenUnavailable")}</p> : null}
         {item.perform ? <PerformStatus itemId={item.itemId} name={item.addedBy.name} /> : null}
         {!hall ? <p className="truncate text-xs text-text-muted">{t("playback.nowPlaying.addedBy", { name: item.addedBy.name })}</p> : null}
       </div>
