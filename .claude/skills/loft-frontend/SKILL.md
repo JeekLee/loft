@@ -105,3 +105,9 @@ description: Use when writing or reviewing code under apps/web
 - F10 `e2e/live/perform.spec.ts` 는 실제 서버/LiveKit/MP3 정규화/최종 믹스를 잰다. dev-only `__loftPerformTest` 는 실제 반주 anchor 에 맞춘 합성 입력과 master 녹음용이다. 음향 보정 정확도/실기기 검증을 대신하지 않는다. 운영에서는 설치하지 않는다.
 
 - R30: WebCodecs 입력 메타데이터는 제출 순서 FIFO + 출력 timestamp sanity check 로 대응한다. 네이티브 출력이 −1μs 반올림될 수 있어 exact timestamp Map 조회로 정상 PCM 을 누락하면 안 된다. 불일치는 카운트한 resync 로 관측하며 Opus 링과 mp3 정밀 플레이어 모두 같은 원칙이다.
+
+## 월드 알림 배지
+
+- `widgets/world-map/model/notification-badge.ts`의 `attachNotificationBadge`를 재사용한다. 대상 스프라이트의 실제 렌더 경계(투명 여백은 `bounds` 소스로 제외), 깊이, 파괴 이벤트와 표시 boolean/함수, visual, Phaser tween factory를 넘긴다. 기본 앵커는 왼쪽 위이며 네 모서리를 지원한다.
+- 기존 렌더 패스에서 `update(zoom, reducedMotion)`를 호출한다. 화면 크기는 줌 2–4에서 고정, 깊이는 대상 +0.1, 1.4초 밝기/후광 맥동만 사용한다. 숨김·줄인 동작이면 tween을 파괴하고 줄인 동작은 최대 밝기로 정지한다. 대상/맵/씬 파괴 시 `destroy()`로 정리하며 별도 RAF 루프를 만들지 않는다.
+- 현재 용도는 게시판 왼쪽 위 모서리의 `!` 배지뿐이다. 상호작용 프롬프트에는 배지나 여백을 넣지 않는다. 상세: `apps/web/src/widgets/world-map/README.md`.

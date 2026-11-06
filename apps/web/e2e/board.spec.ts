@@ -83,21 +83,19 @@ for (const width of [1920, 412]) {
   }
 }
 
-test("quest cue pulses, respects live reduced motion, and is removed on acknowledgement", async ({ page }) => {
+test("board corner badge pulses, respects live reduced motion, and clears on acknowledgement", async ({ page }) => {
   await start(page);
-  const marker = page.getByRole("img", { name: ko.world.map.unreadNotice });
-  await expect(marker).toBeVisible();
-  await expect(marker).toHaveText("!");
-  const pulse = () => page.evaluate(() => (window as unknown as { __LOFT_E2E__: { mapView(): { boardMarker: { alpha: number; pulsing: boolean } } } }).__LOFT_E2E__.mapView().boardMarker);
+  await expect(page.locator(".quest-prompt-marker")).toHaveCount(0);
+  const pulse = () => page.evaluate(() => (window as unknown as { __LOFT_E2E__: { mapView(): { boardMarker: { alpha: number; pulsing: boolean; x: number; y: number } } } }).__LOFT_E2E__.mapView().boardMarker);
   await expect.poll(async () => (await pulse()).pulsing).toBe(true);
+  expect(await pulse()).toMatchObject({ x: 160, y: 37 }); // Visible frame, after the texture’s transparent top margin.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(async () => (await pulse()).pulsing).toBe(false);
   expect((await pulse()).alpha).toBe(1);
-  expect(await marker.evaluate(element => getComputedStyle(element).animationName)).toBe("none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect.poll(async () => (await pulse()).pulsing).toBe(true);
   await page.keyboard.press("e");
   await expect.poll(() => dot(page)).toBe(false);
   await expect.poll(async () => (await pulse()).pulsing).toBe(false);
-  await expect(marker).toBeHidden();
+  await expect(page.locator(".quest-prompt-marker")).toHaveCount(0);
 });
