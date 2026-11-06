@@ -8,7 +8,11 @@ public interface StudioRegularsRepository {
 
     StudioRegulars find(StudioId id);
 
-    void save(StudioRegulars regulars);
+    /** Inserts only this member; a duplicate preserves its original timestamp. */
+    void insert(StudioId studio, MemberId member, java.time.Instant addedAt);
+
+    /** Deletes only this member; absent rows are idempotent. */
+    void remove(StudioId studio, MemberId member);
 
     void deleteMember(MemberId member);
 }

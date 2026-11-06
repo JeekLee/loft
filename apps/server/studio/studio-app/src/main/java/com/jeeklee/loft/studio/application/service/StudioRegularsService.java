@@ -30,7 +30,8 @@ public class StudioRegularsService {
 
     @Transactional(readOnly = true)
     public boolean isRegular(StudioId studio, MemberId member) {
-        return regulars.find(studio).members().containsKey(member);
+        return regulars.find(studio).members().containsKey(member)
+                && members.namesOf(List.of(member)).containsKey(member);
     }
 
     @Transactional(readOnly = true)
@@ -55,7 +56,7 @@ public class StudioRegularsService {
     @Transactional
     public List<Regular> add(MemberId owner, @Nullable String nickname, @Nullable String userId) {
         var id = owned(owner);
-        var current = regulars.lock(id);
+        var current = purgeDeleted(regulars.lock(id));
         if (!owned(owner).equals(id)) throw ExceptionCreator.create(StudioErrorCode.INVALID_STATE);
         if ((nickname == null) == (userId == null)) throw ExceptionCreator.create(StudioErrorCode.INVALID_REGULAR);
         MemberId target;
@@ -75,21 +76,36 @@ public class StudioRegularsService {
             if (!members.namesOf(List.of(target)).containsKey(target))
                 throw ExceptionCreator.create(StudioErrorCode.REGULAR_NOT_FOUND);
         }
-        regulars.save(current.add(owner, target, clock.instant()));
+        var updated = current.add(owner, target, clock.instant());
+        regulars.insert(
+                id, target, java.util.Objects.requireNonNull(updated.members().get(target)));
         return regularsOf(id);
     }
 
     @Transactional
     public void remove(MemberId owner, MemberId member) {
         var id = owned(owner);
-        var current = regulars.lock(id);
+        purgeDeleted(regulars.lock(id));
         if (!owned(owner).equals(id)) throw ExceptionCreator.create(StudioErrorCode.INVALID_STATE);
-        regulars.save(current.remove(member));
+        regulars.remove(id, member);
     }
 
     @Transactional
     public void deleteMember(MemberId member) {
         regulars.deleteMember(member);
+    }
+
+    /** Account cleanup may race an insert, so inert rows never participate in the cap and are purged on writes. */
+    private StudioRegulars purgeDeleted(StudioRegulars stored) {
+        var existing = members.namesOf(stored.members().keySet());
+        var live = stored;
+        for (MemberId member : stored.members().keySet()) {
+            if (!existing.containsKey(member)) {
+                regulars.remove(stored.studioId(), member);
+                live = live.remove(member);
+            }
+        }
+        return live;
     }
 
     private StudioId owned(MemberId owner) {

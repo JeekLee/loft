@@ -174,11 +174,16 @@ class StudioApiIT {
                 STUDIO_ID,
                 post(admin, "/api/admin/studio-applications/" + appId + "/approve", null)
                         .body());
-        for (int n = 0; n < 49; n++)
+        for (int n = 0; n < 49; n++) {
+            String email = "cap-existing-" + n + "@example.com";
+            http.devLogin(email, "기존단골" + n);
+            String member =
+                    users.findByGoogleSubject("dev:" + email).orElseThrow().id().value();
             jdbc.update(
                     "insert into loft.studio_regular(studio_id,member_id,added_at) values (?,?::uuid,now())",
                     studioId,
-                    java.util.UUID.randomUUID().toString());
+                    member);
+        }
         var a = java.util.concurrent.CompletableFuture.supplyAsync(
                 () -> post(owner, "/api/me/studio/regulars", "{\"userId\":\"" + first + "\"}"));
         var b = java.util.concurrent.CompletableFuture.supplyAsync(

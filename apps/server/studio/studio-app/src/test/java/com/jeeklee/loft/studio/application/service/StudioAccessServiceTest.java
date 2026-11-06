@@ -69,14 +69,18 @@ class StudioAccessServiceTest {
                 return find(id);
             }
 
-            public void save(com.jeeklee.loft.studio.domain.model.StudioRegulars value) {}
+            public void insert(StudioId studio, MemberId member, Instant at) {}
+
+            public void remove(StudioId studio, MemberId member) {}
 
             public void deleteMember(MemberId member) {}
         };
         var members = new com.jeeklee.loft.studio.application.port.StudioMembers() {
             public Map<MemberId, com.jeeklee.loft.studio.application.port.MemberName> namesOf(
                     java.util.Collection<MemberId> ids) {
-                return Map.of();
+                return ids.contains(GUEST)
+                        ? Map.of(GUEST, new com.jeeklee.loft.studio.application.port.MemberName("손님", "1234"))
+                        : Map.of();
             }
 
             public boolean isAdmin(MemberId member) {
