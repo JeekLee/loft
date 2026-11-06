@@ -44,7 +44,7 @@ export function QuickBar() {
     element.addEventListener("focusin", update);
     return () => { observer.disconnect(); element.removeEventListener("focusin", update); };
   }, []);
-  return <div data-phone-quick={phone || undefined} data-typing={phone && typing || undefined} onFocusCapture={event => { if (event.target instanceof HTMLInputElement) setTyping(true); }} onBlurCapture={event => { if (!(event.relatedTarget instanceof Node && event.currentTarget.querySelector("[data-speech-composer]")?.contains(event.relatedTarget))) setTyping(false); }} className="quick-bar flex max-w-full flex-col items-center gap-2" style={{ "--quick-icon": tokens.spacing[6], "--quick-shortcut-gap": tokens.spacing[1], "--quick-font": tokens.font.size.sm[0], "--quick-target": phone ? tokens.layout.phone.target : tokens.target.windowControl, "--quick-phone-button": tokens.layout.phone.quickButton } as CSSProperties}>
+  return <div data-phone-quick={phone || undefined} data-typing={phone && typing || undefined} onFocusCapture={event => { if (event.target instanceof HTMLInputElement) setTyping(true); }} onBlurCapture={event => { if (!(event.relatedTarget instanceof Node && event.currentTarget.querySelector("[data-speech-composer]")?.contains(event.relatedTarget))) setTyping(false); }} className="quick-bar flex max-w-full flex-col items-center gap-2" style={{ "--quick-icon": tokens.spacing[6], "--quick-shortcut-gap": tokens.spacing[1], "--quick-font": tokens.font.size.xs[0], "--quick-button-bg": tokens.color.surface.raised, "--quick-shadow": tokens.shadow.floating, "--quick-desktop-button": tokens.spacing[12], "--quick-target": phone ? tokens.layout.phone.target : tokens.target.windowControl, "--quick-phone-button": tokens.layout.phone.quickButton } as CSSProperties}>
     <div ref={row} hidden={phone && typing} role="toolbar" aria-label={t("shell.quickBar")} onKeyDown={navigate} className="quick-bar-row relative flex max-w-full items-start gap-2 border border-border bg-surface p-2" style={{ boxShadow: tokens.shadow.floating }}>
       {features.voice ? <MicButton /> : null}
       {phone ? <div className="phone-emote-control">
@@ -53,7 +53,7 @@ export function QuickBar() {
       </div> : <EmoteBar />}
       {!phone ? <>
       <button type="button" aria-label={t("inventory.title")} aria-keyshortcuts="I" onClick={() => openInventory()} className="flex min-h-12 shrink-0 items-center justify-center border border-border bg-surface-raised px-3 text-text hover:border-primary"><BagIcon /><span>{t("shell.bag")}</span></button>
-      {features.voice && features.perform ? <TalkbackButton compact /> : null}
+      {features.voice && features.perform ? <TalkbackButton compact labelled /> : null}
       </> : null}
     </div>
     <BubbleInput />

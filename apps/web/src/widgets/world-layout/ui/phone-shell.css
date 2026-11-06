@@ -92,13 +92,25 @@
 .game-shell[data-phone] [data-phone-chrome] { touch-action: pan-x; }
 
 .quick-bar[data-phone-quick] .quick-bar-row > div:first-child { padding: 0; border: 0; }
-.quick-bar:not([data-phone-quick]) { flex-direction: row; align-items: center; }
+/* Desktop owns the pill: display:contents on the row must not discard its surface. */
+.quick-bar:not([data-phone-quick]) { flex-direction: row; align-items: center; gap: var(--quick-shortcut-gap); padding: var(--phone-gap); border: var(--shell-line) solid var(--phone-border); border-radius: var(--phone-mini-height); background: var(--phone-bg); box-shadow: var(--quick-shadow); }
 .quick-bar:not([data-phone-quick]) .quick-bar-row { display: contents; }
-.quick-bar:not([data-phone-quick]) :is(.quick-bar-row, .phone-emote-control) > div:first-child { padding: 0; border: 0; }
-.quick-bar:not([data-phone-quick]) button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: var(--quick-target); min-height: var(--quick-phone-button); gap: 0; font-size: var(--quick-font); }
+.quick-bar:not([data-phone-quick]) .quick-bar-row > div { padding: 0; border: 0; }
+.quick-bar:not([data-phone-quick]) .quick-bar-row > div:first-child { order: 1; }
+.quick-bar:not([data-phone-quick]) .quick-bar-row > div:has([role="toolbar"]) { order: 2; }
+.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts="I"] { order: 3; }
+.quick-bar:not([data-phone-quick]) > :is(button, [data-speech-composer]) { order: 4; }
+.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts="T"] { order: 5; }
+.quick-bar:not([data-phone-quick]) [role="toolbar"] [role="toolbar"] { display: flex; gap: var(--quick-shortcut-gap); }
+.quick-bar:not([data-phone-quick]) [role="toolbar"] [role="toolbar"] + [aria-hidden="true"] { display: none; }
+.quick-bar:not([data-phone-quick]) button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; width: var(--quick-desktop-button); height: var(--quick-desktop-button); min-width: var(--quick-desktop-button); min-height: var(--quick-desktop-button); padding: 0; gap: 0; border: var(--shell-line) solid var(--phone-border); border-radius: var(--phone-mini-height); font-size: var(--quick-font); }
+.quick-bar:not([data-phone-quick]) button:not([aria-pressed="true"]):not([data-state="pending"]) { background-color: var(--quick-button-bg); }
+.quick-bar:not([data-phone-quick]) [role="toolbar"] [role="toolbar"] button { font-size: var(--quick-icon); }
 .quick-bar:not([data-phone-quick]) button > svg { width: var(--quick-icon); height: var(--quick-icon); flex-shrink: 0; }
-.quick-bar:not([data-phone-quick]) button > span { line-height: var(--quick-icon); }
-.quick-bar:not([data-phone-quick]) button .sr-only { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: nowrap; }
+.quick-bar:not([data-phone-quick]) button > span { line-height: var(--phone-pad); white-space: nowrap; }
+.quick-bar:not([data-phone-quick]) button .sr-only { position: static; width: auto; height: auto; padding: 0; margin: 0; overflow: visible; clip: auto; white-space: nowrap; }
+/* Hints occupy the same top-right corner, away from the shared label line. */
+.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts]::after { content: attr(aria-keyshortcuts); position: absolute; top: var(--quick-shortcut-gap); right: var(--quick-shortcut-gap); margin: 0; font-size: var(--quick-font); line-height: 1; color: var(--phone-muted); }
 .game-shell[data-phone="landscape"] [data-studio-panel]:has([data-now-playing]),
 .game-shell[data-phone="landscape"] [data-floor-panel]:has([data-now-playing]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100% !important; min-height: 0 !important; }
 .game-shell[data-phone="landscape"] [data-now-playing] { grid-column: 1; grid-row: 1 / -1; overflow: auto; }
@@ -106,18 +118,10 @@
 .game-shell[data-phone="landscape"] [data-floor-panel] > :last-child { grid-column: 2; }
 .game-shell[data-phone="landscape"] [data-floor-panel] > :last-child { grid-row: 1 / -1; }
 .game-shell[data-phone][data-sheet-state="collapsed"] [data-phone-chrome] { height: 100%; }
-.quick-bar:not([data-phone-quick]) button { position: relative; }
-/* Shortcut and label participate in layout; neither can paint over the other. */
-.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts] { display: grid; grid-template-columns: auto auto; column-gap: var(--quick-shortcut-gap); padding-inline: var(--quick-shortcut-gap); }
-.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts] > svg { grid-column: 1 / -1; justify-self: center; }
-.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts] > span { grid-column: 1; grid-row: 2; }
-.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts]::after { position: static; grid-column: 2; grid-row: 2; margin: 0; }
 .game-shell[data-phone] [data-shell-panel] :is(button, input[type="range"], a[href]) { min-height: var(--shell-target); min-width: var(--shell-target); }
 
 .game-shell[data-phone] [data-studio-panel] { height: 100% !important; min-height: 0 !important; }
 
-/* Leave room for the six inline emoji targets beside the open desktop panel. */
-.quick-bar:not([data-phone-quick]) { gap: var(--quick-shortcut-gap); }
 
 .global-notice-host { padding-top: max(var(--phone-pad, 0px), env(safe-area-inset-top)); padding-bottom: max(var(--phone-pad, 0px), env(safe-area-inset-bottom)); padding-left: max(var(--phone-pad, 0px), env(safe-area-inset-left)); padding-right: max(var(--phone-pad, 0px), env(safe-area-inset-right)); }
 .centre-notice { pointer-events: none; animation: notice-arrive 160ms ease-out; }
