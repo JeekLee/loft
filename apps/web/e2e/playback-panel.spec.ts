@@ -182,7 +182,8 @@ for (const [duration, oldD, nextD] of [[2000, 400, 400], [2000, 1500, 1500], [20
       expect(await original!.evaluate((element) => (element as unknown as { isConnected: boolean }).isConnected)).toBe(true);
       await page.clock.runFor(1);
       expect(await audible()).toEqual([]);
-      expect(await original!.evaluate((element) => (element as unknown as { isConnected: boolean }).isConnected)).toBe(transition === "next");
+      // R23: idle releases output; the hidden engine host/iframe belongs to the channel.
+      expect(await original!.evaluate((element) => (element as unknown as { isConnected: boolean }).isConnected)).toBe(true);
       if (transition === "next") {
         await page.clock.runFor(1500);
         expect(await audible()).toEqual([{ source: "102", position: 0 }]);

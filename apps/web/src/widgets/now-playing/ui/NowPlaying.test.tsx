@@ -16,7 +16,10 @@ import {
   type PlaybackSession,
   type PlaybackStoreState,
   type PlayerStatus,
+  type PlayerEvent,
+  type PlaybackMedia,
 } from "@/entities/playback";
+import { createSoundCloudPlayer, type SCNamespace, type SCWidget } from "@/features/playback-player";
 import { type Viewer, viewerQueryKey } from "@/entities/viewer";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { mockViewers, worldMessages as m } from "@/shared/api/mocks";
@@ -191,7 +194,7 @@ describe("NowPlaying", () => {
     expect(video.load).toHaveBeenCalledTimes(1);
     clock += 1;
     await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(original.isConnected).toBe(transition === "next");
+    expect(original.isConnected).toBe(true);
     expect(output).toBe(false);
     expect(src).toBe(transition === "idle" ? null : "next");
     session.dispose();
@@ -392,3 +395,97 @@ it("flag off preserves legacy skip for restricted studios without a regular look
   await act(async () => {});
   expect(requests.filter(r => r === "GET /api/studios/public-1")).toHaveLength(0);
 });
+
+it.each(["delayed", "failed", "replacement", "channel exit", "disposal"] as const)(
+  "final review: retains real hidden SC through pending upload media (%s)", async (transition) => {
+    vi.useFakeTimers();
+    const callbacks = new Map<string, (data?: { currentPosition: number }) => void>();
+    let audible = false;
+    const widget: SCWidget = {
+      bind: (event, callback) => { callbacks.set(event, callback); },
+      unbind: event => { callbacks.delete(event); },
+      play: () => { audible = true; callbacks.get("PLAY")?.(); },
+      pause: () => { audible = false; },
+      seekTo() {}, setVolume() {}, getPosition() {}, getDuration() {}, load() {},
+      getCurrentSound: callback => callback({ duration: 213000, full_duration: 213000 }),
+    };
+    const Widget: SCNamespace["Widget"] = Object.assign(() => widget, { Events: {
+      READY: "READY", PLAY: "PLAY", PAUSE: "PAUSE", SEEK: "SEEK", FINISH: "FINISH", ERROR: "ERROR", PLAY_PROGRESS: "PLAY_PROGRESS",
+    } });
+    const sc = createSoundCloudPlayer({ now: () => START + 30000, loadApi: async () => ({ Widget }) });
+    const audioListeners = new Set<(event: PlayerEvent) => void>();
+    const audio = {
+      load: vi.fn(), play: vi.fn(), stop() {}, seek() {}, setVolume() {}, positionMs: () => null, analyser: () => null,
+      onEvent: (listener: (event: PlayerEvent) => void) => { audioListeners.add(listener); return () => { audioListeners.delete(listener); }; },
+      dispose() {}, keepAlive: vi.fn(),
+    };
+    let resolveMedia!: (media: PlaybackMedia) => void;
+    let rejectMedia!: (error: Error) => void;
+    const media = new Promise<PlaybackMedia>((resolve, reject) => { resolveMedia = resolve; rejectMedia = reject; });
+    const session = createPlaybackSession({ now: () => START + 30000, clockOffset: () => 0, requestPlayback() {},
+      fetchMedia: () => media, soundcloud: sc, audio, storage: null, unlock: { clear() {}, report() {} } });
+    session.setChannel("studio:public-1");
+    const state: PlaybackState = { channelId: "studio:public-1", version: 1n,
+      nowPlaying: { item: item({ sourceRef: "123" }), startedAtServerMs: START, delayMs: 0 }, upcoming: [], listenerDelayMs: 0 };
+    session.receive(state);
+    setup({ playback: session });
+    try {
+      await act(async () => { await Promise.resolve(); });
+      act(() => callbacks.get("READY")?.());
+      expect(audible).toBe(true);
+      expect(session.store.getState().player).toBe("playing");
+      const host = document.querySelector("[data-soundcloud-engine]")!;
+      const frame = host.querySelector("iframe")!;
+      expect(frame.getAttribute("aria-hidden")).toBe("true");
+      expect(frame.hasAttribute("inert")).toBe(true);
+      expect(frame.tabIndex).toBe(-1);
+      expect(frame.style.pointerEvents).toBe("none");
+      expect(frame.style.opacity).toBe("0");
+      expect(frame.style.width).toBe("320px");
+      expect(frame.style.height).toBe("166px");
+      act(() => session.receive({ ...state, version: 2n, nowPlaying: {
+        item: item({ itemId: "upload", source: "UPLOAD", sourceRef: "upload", lyrics: "NONE", hasCover: false }),
+        startedAtServerMs: START + 30000, delayMs: 0,
+      } }));
+      expect(session.store.getState().player).toBe("loading");
+      expect(audible, "outgoing SC must remain audible while upload URL is pending").toBe(true);
+      expect(document.querySelectorAll("[data-soundcloud-engine] iframe")).toHaveLength(1);
+      expect(document.querySelector("[data-soundcloud-engine]")).toBe(host);
+      expect(frame.isConnected).toBe(true);
+      expect(audio.keepAlive).toHaveBeenLastCalledWith(false);
+      if (transition === "channel exit" || transition === "disposal") {
+        act(() => transition === "channel exit" ? session.setChannel(null) : session.dispose());
+        expect(audible).toBe(false);
+        expect(frame.isConnected).toBe(false);
+        expect(callbacks.has("FINISH")).toBe(false);
+        if (transition === "channel exit") expect(host.isConnected).toBe(false);
+      } else if (transition === "failed") {
+        await act(async () => rejectMedia(new Error("network failed")));
+        expect(session.store.getState().player).toBe("unplayable");
+        expect(audible).toBe(true);
+        expect(audio.keepAlive).toHaveBeenLastCalledWith(false);
+        act(() => callbacks.get("FINISH")?.());
+        expect(audible).toBe(false);
+        expect(audio.keepAlive).toHaveBeenLastCalledWith(true);
+      } else {
+        if (transition === "delayed") {
+          await act(() => vi.advanceTimersByTimeAsync(5000));
+          expect(audible).toBe(true);
+          expect(frame.isConnected).toBe(true);
+          expect(audio.load).not.toHaveBeenCalled();
+        }
+        await act(async () => resolveMedia({ audioUrl: "/upload.mp3", coverUrl: null, lyrics: null, lyricsKind: "NONE",
+          expiresAt: START + 3600000, encoderDelaySamples: null, encoderPaddingSamples: null }));
+        expect(audio.load).toHaveBeenCalledWith("/upload.mp3", 0, true);
+        expect(audible, "loading/asking native play is not yet audible output").toBe(true);
+        act(() => audioListeners.forEach(listener => listener("playing")));
+        expect(audible).toBe(false);
+        expect(session.store.getState().player).toBe("playing");
+        expect(audio.keepAlive).toHaveBeenLastCalledWith(false);
+        expect(frame.isConnected).toBe(true);
+      }
+    } finally {
+      act(() => session.dispose());
+    }
+  },
+);

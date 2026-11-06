@@ -42,6 +42,7 @@ function setup(over: Partial<PlaybackStoreState> = {}) {
   }));
   const session = {
     store,
+    mountSoundCloud: vi.fn(),
     setHallMuted: vi.fn((muted: boolean) => store.setState({ hallMuted: muted })),
     setHallVolume: vi.fn((value: number) => store.setState({ hallVolume: value })),
   };

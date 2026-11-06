@@ -82,7 +82,7 @@ function setup({ upcoming, viewer = ME as Viewer, ownerUserId = "", queuePolicy 
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <WorldProvider world={world}>
-          <PlaybackProvider playback={{ store } as unknown as PlaybackSession}>
+          <PlaybackProvider playback={{ store, mountSoundCloud: vi.fn() } as unknown as PlaybackSession}>
             <Panel />
           </PlaybackProvider>
         </WorldProvider>
