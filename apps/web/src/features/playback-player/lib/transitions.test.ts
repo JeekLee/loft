@@ -46,7 +46,8 @@ it.each(["UPLOAD", "SOUNDCLOUD"] as const)("prepares the next native slot and co
   if (nextSource === "UPLOAD") expect(elements.find(el => el.src === "second.mp3")!.paused).toBe(true);
   expect(outgoing.pause).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(500);
-  expect(outgoing.pause).not.toHaveBeenCalled();
+  if (nextSource === "UPLOAD") expect(outgoing.pause).not.toHaveBeenCalled();
+  else expect(outgoing.paused).toBe(true);
   expect(loop.paused).toBe(false);
   expect(session.store.getState().player).toBe("waiting");
   await vi.advanceTimersByTimeAsync(1000);
@@ -54,7 +55,7 @@ it.each(["UPLOAD", "SOUNDCLOUD"] as const)("prepares the next native slot and co
   expect(loop.paused).toBe(true);
   // Explicit cross-source change with a delayed URL: native loop must cover the fetch.
   session.receive(state("third", "UPLOAD", Date.now() - 500, 3n));
-  expect(loop.paused).toBe(false);
+  expect(loop.paused).toBe(nextSource === "SOUNDCLOUD");
   (resolveMedia as unknown as (m: PlaybackMedia) => void)(media("third"));
   await vi.advanceTimersByTimeAsync(0);
   expect(loop.paused).toBe(true);
@@ -62,4 +63,67 @@ it.each(["UPLOAD", "SOUNDCLOUD"] as const)("prepares the next native slot and co
   session.receive({ ...state("third", "UPLOAD", Date.now(), 4n), nowPlaying: null });
   expect(loop.paused).toBe(true);
   session.dispose(); expect(elements.every(el => el.paused)).toBe(true);
+});
+
+it("one media session transfers mp3 → delayed SC PLAY → mp3 without recovering our pauses", async () => {
+  vi.useFakeTimers(); vi.setSystemTime(100000);
+  vi.stubGlobal("URL", class extends URL { static override createObjectURL = vi.fn(() => "blob:silent"); static override revokeObjectURL = vi.fn(); });
+  let owner: { pause(): void } | null = null;
+  const take = (source: { pause(): void }) => { if (owner !== source) owner?.pause(); owner = source; };
+  class SingleSessionElement extends EventTarget {
+    src = ""; currentTime = 0; paused = true; ended = false; muted = false; volume = 1;
+    setAttribute() {} removeAttribute() { this.src = ""; } load() {}
+    play = vi.fn(async () => { take(this); this.paused = false; });
+    pause = vi.fn(() => { this.paused = true; this.dispatchEvent(new Event("pause")); });
+  }
+  const elements: SingleSessionElement[] = [];
+  const audio = createAudioElementPlayer({ audio: {} as SharedAudio, createElement: () => {
+    const el = new SingleSessionElement(); elements.push(el); return el as unknown as HTMLAudioElement;
+  } });
+  const callbacks = new Map<string, () => void>();
+  const widget = { bind: (event: string, cb: () => void) => callbacks.set(event, cb), unbind: (event: string) => callbacks.delete(event),
+    load() {}, seekTo() {}, setVolume() {}, getPosition() {},
+    getCurrentSound: (cb: (sound: { duration: number; full_duration: number }) => void) => cb({ duration: 3000, full_duration: 3000 }),
+    play: vi.fn(() => { take(widget); callbacks.get("PLAY")?.(); }), pause: vi.fn(() => callbacks.get("PAUSE")?.()) };
+  const { createSoundCloudPlayer } = await import("./soundcloud-player");
+  const Widget = Object.assign(() => widget, { Events: Object.fromEntries(["READY", "PLAY", "PAUSE", "SEEK", "FINISH", "ERROR", "PLAY_PROGRESS"].map(e => [e, e])) });
+  const sc = createSoundCloudPlayer({ loadApi: async () => ({ Widget }) as unknown as import("./soundcloud-api").SCNamespace });
+  sc.mount(document.createElement("div"));
+  const fetchMedia = vi.fn(async () => ({ audioUrl: "song.mp3", expiresAt: Date.now() + 600000 } as PlaybackMedia));
+  const session = createPlaybackSession({ audio, soundcloud: sc, now: () => Date.now(), clockOffset: () => 0, fetchMedia,
+    requestPlayback() {}, storage: null, unlock: { clear() {}, report() {} } });
+  const state = (source: "UPLOAD" | "SOUNDCLOUD", version: bigint): PlaybackState => ({ channelId: "studio:test", version, listenerDelayMs: 0, upcoming: [],
+    nowPlaying: { startedAtServerMs: Date.now(), delayMs: 0, item: { itemId: String(version), source, sourceRef: "123", title: "song",
+      durationMs: 3000, perform: false, hasCover: false, thumbnailUrl: null, lyrics: "NONE", addedBy: { userId: "me", name: "me" } } } });
+  session.setChannel("studio:test"); session.receive(state("UPLOAD", 1n)); await vi.advanceTimersByTimeAsync(0);
+  expect(session.store.getState().player).toBe("playing");
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  session.receive(state("SOUNDCLOUD", 2n)); await vi.advanceTimersByTimeAsync(0);
+  // READY arrives after 10 hidden ticks; even completion timers cannot steal the widget's session.
+  for (let i = 0; i < 10; i++) await vi.advanceTimersByTimeAsync(1000);
+  callbacks.get("READY")?.();
+  expect(widget.play).toHaveBeenCalledTimes(1);
+  expect(session.store.getState().player).toBe("playing");
+  expect(elements.every(el => el.paused)).toBe(true);
+  for (let i = 0; i < 5; i++) await vi.advanceTimersByTimeAsync(1000);
+  expect(widget.play).toHaveBeenCalledTimes(1);
+  let finish: (media: PlaybackMedia) => void = () => {};
+  fetchMedia.mockImplementationOnce(() => new Promise<PlaybackMedia>(resolve => { finish = resolve; }));
+  const pauses = widget.pause.mock.calls.length;
+  const loop = elements.find(el => el.src.startsWith("blob:"))!;
+  const loopPlays = loop.play.mock.calls.length;
+  session.receive(state("UPLOAD", 3n)); await vi.advanceTimersByTimeAsync(0);
+  expect(widget.pause).toHaveBeenCalledTimes(pauses);
+  expect(loop.play).toHaveBeenCalledTimes(loopPlays);
+  callbacks.get("FINISH")?.();
+  expect(loop.paused).toBe(false); // old SC finished while bytes are still pending
+  expect(widget.play).toHaveBeenCalledTimes(1);
+  finish({ audioUrl: "next.mp3", expiresAt: Date.now() + 600000 } as PlaybackMedia);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(session.store.getState().player).toBe("playing");
+  expect(fetchMedia).toHaveBeenCalledTimes(2);
+  expect(widget.play).toHaveBeenCalledTimes(1);
+  expect(widget.pause).toHaveBeenCalled();
+  expect(elements.filter(el => !el.paused)).toHaveLength(1);
+  visibility.mockRestore(); session.dispose();
 });

@@ -294,3 +294,27 @@ it("reports only unrequested native pause/stalled and prolonged waiting, clearin
   t.player.pause!(); t.element.dispatch("pause"); t.player.stop(); t.element.dispatch("stalled");
   expect(t.events.filter(e => e === "interrupted")).toHaveLength(3); t.player.dispose();
 });
+
+it("transfers explicit ownership before another native source pauses the old source", async () => {
+  const elements: FakeElement[] = [];
+  let audible: FakeElement | null = null;
+  const player = createAudioElementPlayer({ audio: {} as SharedAudio, createElement: () => {
+    const el = new FakeElement();
+    el.play.mockImplementation(async () => {
+      if (audible && audible !== el && !audible.paused) { audible.paused = true; audible.dispatch("pause"); }
+      audible = el; el.paused = false;
+    });
+    elements.push(el); return el as unknown as HTMLAudioElement;
+  } });
+  const events: PlayerEvent[] = []; player.onEvent(e => events.push(e));
+  player.load("first.mp3", 0); player.play(); await vi.advanceTimersByTimeAsync(0);
+  player.keepAlive!(true); await vi.advanceTimersByTimeAsync(0);
+  expect(events).not.toContain("interrupted");
+  player.load("second.mp3", 0, true); player.play(); await vi.advanceTimersByTimeAsync(0);
+  expect(events).not.toContain("interrupted");
+  // A delayed pause notification from the outgoing slot is still owned by that slot.
+  elements[0]!.dispatch("pause"); expect(events).not.toContain("interrupted");
+  const current = elements.find(el => el.src === "second.mp3")!;
+  current.paused = true; current.dispatch("pause"); expect(events.at(-1)).toBe("interrupted");
+  player.dispose();
+});

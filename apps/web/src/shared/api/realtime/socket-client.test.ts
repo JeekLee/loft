@@ -536,6 +536,18 @@ describe("createSocketClient", () => {
       client.disconnect();
     });
 
+    it("keeps the 45 s threshold and awake-probe grace with hidden 1 Hz ticks", () => {
+      visibility("hidden");
+      const { client } = setup(); client.connect(); const ws = latest(); ws.open();
+      const second = () => { clock += 1000; vi.advanceTimersByTime(1000); };
+      for (let i = 0; i < 45; i++) second();
+      expect(ws.close).not.toHaveBeenCalled(); // fresh probe, never evidence from a frozen page
+      for (let i = 0; i < 4; i++) second();
+      expect(ws.close).not.toHaveBeenCalled();
+      second(); vi.advanceTimersByTime(1);
+      expect(ws.close).toHaveBeenCalledOnce(); client.disconnect();
+    });
+
     it("measures hidden liveness from the latest Pong", () => {
       visibility("hidden");
       const { client } = setup();

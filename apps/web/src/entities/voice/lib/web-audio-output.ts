@@ -1,3 +1,5 @@
+import { configureAudioSession } from "@/shared/lib/audio";
+
 import type { AudioOutput } from "../model/ports";
 
 type Chain = {
@@ -41,6 +43,7 @@ export function createWebAudioOutput(options: WebAudioOutputOptions): AudioOutpu
   const notify = () => listeners.forEach((listener) => listener());
   const ensureContext = () => {
     if (context === null) {
+      configureAudioSession();
       context = createContext();
       context.addEventListener("statechange", notify);
       notify();

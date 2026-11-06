@@ -18,7 +18,7 @@ export function createAudioElementPlayer(options: AudioElementPlayerOptions): Au
   return createSingleElementPlayer(options);
 }
 
-function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTrackPlayer {
+function createSingleElementPlayer(options: AudioElementPlayerOptions, ownsOutput = () => true): AudioTrackPlayer {
   const { audio } = options;
   const shared = options.output === "shared-context";
   const createElement = options.createElement ?? (() => new Audio());
@@ -48,12 +48,12 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
       recordClientEvent("playback_audio_error", {});
       emit(el.error?.code === 2 ? "transient" : "unplayable");
     });
-    el.addEventListener("pause", () => { if (wanted && loaded && el.paused && !el.ended) { clearWaiting(); emit("interrupted"); } });
-    el.addEventListener("stalled", () => { if (wanted && loaded) { clearWaiting(); emit("interrupted"); } });
+    el.addEventListener("pause", () => { if (ownsOutput() && wanted && loaded && el.paused && !el.ended) { clearWaiting(); emit("interrupted"); } });
+    el.addEventListener("stalled", () => { if (ownsOutput() && wanted && loaded) { clearWaiting(); emit("interrupted"); } });
     el.addEventListener("waiting", () => {
-      if (!wanted || !loaded || waitingTimer !== null) return;
+      if (!ownsOutput() || !wanted || !loaded || waitingTimer !== null) return;
       const mine = generation;
-      waitingTimer = setTimeout(() => { waitingTimer = null; if (mine === generation && wanted && loaded) emit("interrupted"); }, 3000);
+      waitingTimer = setTimeout(() => { waitingTimer = null; if (mine === generation && ownsOutput() && wanted && loaded) emit("interrupted"); }, 3000);
     });
     el.addEventListener("playing", clearWaiting);
     el.addEventListener("canplay", clearWaiting);
@@ -92,7 +92,7 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
       const resumed = shared ? audio.resume() : Promise.resolve();
       Promise.all([resumed, el.play()]).then(
         () => {
-          if (mine !== generation) return;
+          if (mine !== generation || !ownsOutput() || !wanted) return;
           blocked = shared && !audio.isRunning();
           emit(blocked ? "blocked" : "playing", el.currentTime * 1000);
         },
@@ -163,6 +163,9 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
 function createNativePlayer(options: AudioElementPlayerOptions): AudioTrackPlayer {
   const listeners = new Set<(event: PlayerEvent, positionMs?: number) => void>();
   const slots: { player: AudioTrackPlayer; src: string | null }[] = [];
+  // The requested owner changes BEFORE play(): iOS can synchronously pause the previous source.
+  // Outgoing slots may finish naturally on browsers that allow overlap, but no longer recover.
+  let owner: number | null = null;
   let current = 0;
   let loaded = false;
   let preserveTail = false;
@@ -173,7 +176,7 @@ function createNativePlayer(options: AudioElementPlayerOptions): AudioTrackPlaye
   let loopGeneration = 0;
   const slot = (index: number) => {
     if (!slots[index]) {
-      const player = createSingleElementPlayer(options);
+      const player = createSingleElementPlayer(options, () => owner === index);
       player.setVolume(volume);
       player.onEvent((event, positionMs) => {
         if (index !== current || !loaded) return;
@@ -191,6 +194,7 @@ function createNativePlayer(options: AudioElementPlayerOptions): AudioTrackPlaye
   const keepAlive = (enabled: boolean) => {
     if (!enabled) { loopGeneration++; keeping = false; loop?.pause(); return; }
     if (keeping) return;
+    owner = null;
     keeping = true;
     const mine = ++loopGeneration;
     if (!loop) {
@@ -224,13 +228,13 @@ function createNativePlayer(options: AudioElementPlayerOptions): AudioTrackPlaye
       else { next.player.load(src, startMs); next.src = src; }
       current = nextIndex; loaded = true;
     },
-    play: () => slot(current).player.play(),
+    play() { owner = current; slot(current).player.play(); },
     pause: () => slot(current).player.pause?.(),
     seek: ms => slot(current).player.seek(ms),
     positionMs: () => loaded ? slot(current).player.positionMs() : null,
     setVolume(value) { volume = value; slots.forEach(s => s.player.setVolume(value)); },
     keepAlive,
-    stop() { loaded = false; slots.forEach(s => { s.player.stop(); s.src = null; }); },
+    stop() { owner = null; loaded = false; slots.forEach(s => { s.player.stop(); s.src = null; }); },
     analyser: () => null,
     onEvent(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     dispose() {
