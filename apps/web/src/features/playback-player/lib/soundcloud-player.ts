@@ -19,6 +19,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
   let pending: { src: string; start: number } | null = null;
   let anchor = { position: 0, at: 0 };
   let ready = false, wanted = false, silent = false;
+  let retained = false;
   let volume = 1, quietUntil = 0;
   // Echo expectations expire independently of the three-second drift quiet period.
   let seekEcho: { target: number; until: number; seek: boolean; progress: boolean; pause: boolean } | null = null;
@@ -64,7 +65,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     emit(event);
   };
   const play = () => {
-    if (silent) return;
+    if (silent || retained) return;
     if (!wanted) anchor = { position: anchor.position, at: now() };
     wanted = true;
     if (!ready || !widget) return;
@@ -116,7 +117,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       clearBlocked(); emit("playing", expected());
     });
     const interrupted = () => {
-      if (mine !== generation || !wanted || silent || !ready) return;
+      if (mine !== generation || !wanted || retained || silent || !ready) return;
       position = null; emit("interrupted");
     };
     const consumeSeekEcho = (kind: "seek" | "progress", data?: { currentPosition: number }) => {
@@ -141,9 +142,9 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     w.bind(events.PLAY_PROGRESS, data => { if (mine === generation) consumeSeekEcho("progress", data); });
     timer = setInterval(() => {
       // Hidden/throttled timers never seek. The session resynchronizes immediately on return.
-      if (!ready || !wanted || silent || document.visibilityState === "hidden" || now() < quietUntil) return;
+      if (!ready || !wanted || retained || silent || document.visibilityState === "hidden" || now() < quietUntil) return;
       w.getPosition((ms) => {
-        if (mine !== generation || !wanted || silent || document.visibilityState === "hidden" || now() < quietUntil) return;
+        if (mine !== generation || !wanted || retained || silent || document.visibilityState === "hidden" || now() < quietUntil) return;
         position = { ms, at: now() };
         const errorMs = ms - expected();
         if (Math.abs(errorMs) > 200) { seek(expected()); play(); recordClientEvent("playback_drift_corrected", { errorMs, source: "SOUNDCLOUD" }); }
@@ -179,7 +180,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       destroy(); container = element; create();
     },
     load(src, startMs) {
-      wanted = false; silent = false; reset();
+      retained = false; wanted = false; silent = false; reset();
       pending = { src, start: startMs }; anchor = { position: startMs, at: now() }; position = null; create();
     },
     play,
@@ -190,7 +191,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       const mine = generation;
       if (!ready || !widget || silent) return;
       widget.getPosition((actual) => {
-        if (mine !== generation || !wanted || silent || document.visibilityState === "hidden") return;
+        if (mine !== generation || !wanted || retained || silent || document.visibilityState === "hidden") return;
         position = { ms: actual, at: now() };
         const errorMs = actual - expected();
         // Only resume when correction actually seeks; redundant widget play can emit PAUSE.
@@ -200,6 +201,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     positionMs: () => wanted && !silent && position ? position.ms + now() - position.at : null,
     setVolume(value) { volume = Math.min(1, Math.max(0, value)); if (ready) widget?.setVolume(Math.round(volume * 100)); },
     stop() { wanted = false; pending = null; reset(); position = null; },
+    relinquishOwnership() { retained = true; clearBlocked(); },
     onBeforePlay(cb) { beforePlayListeners.add(cb); return () => beforePlayListeners.delete(cb); },
     onMetadata(cb) { metadataListeners.add(cb); return () => metadataListeners.delete(cb); },
     onEvent(cb) { listeners.add(cb); return () => listeners.delete(cb); },

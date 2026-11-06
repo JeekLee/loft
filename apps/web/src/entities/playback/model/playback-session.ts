@@ -225,7 +225,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     const stopped = active;
     active = null; // Stop callbacks belong to the outgoing source, including audibility changes.
     if (retainedSoundCloud) { options.soundcloud?.stop(); retainedSoundCloud = false; }
-    if (preserveSoundCloud && stopped === options.soundcloud && stopped) retainedSoundCloud = true;
+    if (preserveSoundCloud && stopped === options.soundcloud && stopped && soundcloudOwnsOutput && getState().player === "playing") {
+      retainedSoundCloud = true; options.soundcloud?.relinquishOwnership?.();
+    }
     else if (preserveAudio && stopped === audio && audio.prepareNext) retainedAudio = true;
     else stopped?.stop();
     if (!preserveAudio && retainedAudio) { audio.stop(); retainedAudio = false; }
