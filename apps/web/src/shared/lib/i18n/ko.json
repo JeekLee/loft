@@ -851,6 +851,7 @@
     "renameLabel": "새 작업실 이름",
     "counter": "{{count}} / {{max}}",
     "lockHeading": "비밀번호 잠금",
+    "lockSet": "잠금 설정",
     "unlock": "잠금 해제",
     "giveBack": "작업실 반납",
     "confirmReturn": "반납하기",
