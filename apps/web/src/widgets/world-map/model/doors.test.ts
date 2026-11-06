@@ -77,3 +77,13 @@ describe("M12 customized doors", () => {
     expect(door.photoRect(StudioSlotState.EMPTY)).toBeNull();
   });
 });
+
+it("flag off selects the original unframed door and slot default despite customization", async () => {
+  const { doorPresentation } = await import("./doors");
+  const presentation = doorPresentation(false, 1, StudioSlotState.OCCUPIED, "SKY");
+  expect(presentation).toMatchObject({ sprite: "studio-door-occupied-legacy", textColor: "#ece6f5", depth: 3, showPhoto: false });
+  expect(doorPresentation(true, 1, StudioSlotState.OCCUPIED, "SKY")).toMatchObject({ sprite: "studio-door-occupied-sky", textColor: "#15121d", showPhoto: true });
+  expect(doorPresentation(true, 1, StudioSlotState.EMPTY, "SKY").depth).toBe(3);
+  const { DEPTH } = await import("./depth");
+  expect(doorPresentation(true, 1, StudioSlotState.OCCUPIED, "SKY").depth).toBeGreaterThan(DEPTH.night);
+});

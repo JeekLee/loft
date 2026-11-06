@@ -125,3 +125,9 @@ describe("clientEnv.isProduction", () => {
     expect(resolveFeatures({ VITE_FEATURE_PLAYBACK: "true" }).perform).toBe(false);
   });
 });
+
+it("studio management stays off unless its own flag is exactly true", () => {
+  expect(resolveFeatures({}).studioManagement).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_MGMT: "1" }).studioManagement).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_MGMT: "true" }).studioManagement).toBe(true);
+});

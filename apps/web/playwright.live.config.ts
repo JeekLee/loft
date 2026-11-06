@@ -90,7 +90,7 @@ export default defineConfig({
       // Rule 11 / Ruling R18: unfinished features are on in e2e:live.
       env: {
         LOFT_DEV_BACKEND_URL: backendURL,
-        VITE_FEATURE_STUDIOS: "true",
+        VITE_FEATURE_STUDIOS: "true", VITE_FEATURE_STUDIO_MGMT: "true",
         VITE_FEATURE_VOICE: "true",
         VITE_FEATURE_PLAYBACK: "true",
       },

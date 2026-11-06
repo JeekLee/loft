@@ -23,7 +23,7 @@ import { frameCamera, horizontalFollowOffset, pixelAlignedScroll } from "../mode
 import { avoidPromptOverlays, layoutPrompt, promptTextStyle } from "../model/prompt-layout";
 import { layoutNameTag } from "../model/name-tag";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
-import { type DoorSprite, doorSpriteName, doorSprites, fitText } from "../model/doors";
+import { type DoorSprite, doorPresentation, doorSprites, fitText } from "../model/doors";
 import type { Interaction } from "../model/interaction";
 import type { MapModel, TileImage } from "../model/map-format";
 import { createMapSession, type MapRenderer, type MapSession, type MapStatus } from "../model/map-session";
@@ -55,6 +55,7 @@ export type MapEngineOptions = {
   standPrompt?: string;
   /** Rule 11 (M4 studios flag): door sprites and name plates follow the floor's slots. Off = M2 (all doors as placed). */
   studios?: boolean;
+  studioManagement?: boolean;
   /** M3 V7: the voice store, for the `live` speaking ring (me and people I hear); null/absent = voice off. */
   voice?: SpeakingSource | null;
 };
@@ -693,12 +694,13 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     for (const door of this.doorObjects.values()) {
       const slot = slots[door.sprite.slot];
       const state = slot?.state ?? StudioSlotState.EMPTY;
-      const name = doorSpriteName(door.sprite.slot, state, slot?.plateColor);
-      const gid = door.sprite.gidOf(state, slot?.plateColor);
+      const presentation = doorPresentation(this.options.studioManagement === true, door.sprite.slot, state, slot?.plateColor);
+      const name = presentation.sprite;
+      const gid = door.sprite.gidOf(state, slot?.plateColor, this.options.studioManagement === true);
       const image = gid === null ? undefined : map.tileImages.get(gid);
       const key = image ? tileKey(image) : null;
       if (image?.kind === "image" && key && this.textures.exists(key)) {
-        door.image.setTexture(key).setDisplaySize(door.sprite.prop.width, door.sprite.prop.height);
+        door.image.setTexture(key).setDisplaySize(door.sprite.prop.width, door.sprite.prop.height).setDepth(presentation.depth);
         door.spriteName = name;
       } else if (!this.missingSprites.has(name)) {
         // The door keeps its previous sprite; say so instead of showing a wrong state silently.
@@ -707,8 +709,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       }
       const filled = state === StudioSlotState.OCCUPIED || state === StudioSlotState.LOCKED;
       door.name = filled ? slot?.name ?? "" : "";
-      door.plate?.setColor(filled ? color.bg : color.text.DEFAULT);
-      this.photos.set(door.sprite.slot, slot?.studioId ?? "", filled ? slot?.photoVersion ?? 0 : 0);
+      door.plate?.setColor(presentation.textColor).setDepth(presentation.depth + 0.5);
+      this.photos.set(door.sprite.slot, slot?.studioId ?? "", presentation.showPhoto ? slot?.photoVersion ?? 0 : 0);
       this.writePlate(door);
     }
   }
@@ -753,7 +755,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     if (!key || !rect) return;
     const prop = door.sprite.prop;
     door.photo = this.add.image(prop.x + rect.x, prop.y + rect.y, key).setOrigin(0)
-      .setDisplaySize(rect.width, rect.height).setDepth(propDepth(prop) + 0.1);
+      .setDisplaySize(rect.width, rect.height).setDepth(door.image.depth + 0.1);
   }
 
   private destroyIntro() {
@@ -763,6 +765,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   }
 
   private updateDoorIntro() {
+    if (!this.options.studioManagement) { this.destroyIntro(); return; }
     const hint = this.session?.controller()?.hint() ?? null;
     const slotNumber = hint?.kind === "door" ? Number(hint.target.split(":")[1]) : 0;
     const data = visibleDoorIntro(hint, this.options.world.store.getState().slots[slotNumber]);

@@ -137,6 +137,19 @@ def fixture_tiles() -> list[SpriteTile]:
                     photoRect=",".join(map(str, doors.PHOTO_RECT)),
                 )
             )
+    # R25: retain the exact pre-M12 door art while the management flag is off.
+    for state in ("occupied", "locked"):
+        for plate in doors.PLATE_COLORS[:4]:
+            suffix = "" if plate == "violet" else f"-{plate}"
+            name = f"studio-door-{state}{suffix}-legacy"
+            tiles.append(
+                _sprite(
+                    name,
+                    "fixture",
+                    doors.studio_door(state, plate, customized=False),
+                    doorState=state,
+                )
+            )
     return tiles
 
 
