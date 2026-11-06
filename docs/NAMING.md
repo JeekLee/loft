@@ -17,6 +17,15 @@
 | 게시판 | bulletin board (`bulletin` BC) | 1층 홀의 공지·작업실 목록·신청 창 |
 | 공지 | `Notice`, `NoticeReader` (`bulletin`) | 게시판 공지와 사용자별 마지막 확인 시각. M4 분양 결과 알림 `StudioNotice`와 구별 |
 | 작업실 컴퓨터 | studio computer | 작업실 안 주인 관리 / 읽기 전용 작업실 정보 창 |
+| 문 사진 | `DoorPhoto`, `DoorPhotoStore`, `StudioDoorService` | 원본을 보내지 않는 20×20 팔레트 PNG, 객체 키·버전 |
+| 명판 색 | `DoorPlateColor` | 8색 enum, null은 칸 번호 기본색 |
+| 한 줄 소개 | `DoorIntro`, `doorIntro` | 공개 문/게시판용 0–80 코드 포인트, NFC·한 줄 |
+| 작업실 소개 | `StudioIntro` | 신청 심사용 0–200 코드 포인트, 여러 줄. `DoorIntro`와 별개 |
+| 단골 | `StudioRegulars`, `StudioRegularsService`, `viewerIsRegular` | 주인만 관리하는 최대 50명, 잠금 비밀번호 면제 |
+| 내보내기 | `KickFromStudio`, `KickResult`, `StudioExitReason.KICKED` | 주인이 방 안의 다른 사람을 문 앞으로 이동, 성공은 직접 응답 |
+| 입장 금지 | ban (`StudioBanService`, `StudioBanRepository`, `studio_ban`) | 별도 `StudioBan` 도메인 타입은 없음. 0/10/30/60분 중 양수만 저장, 관리자는 금지 면제 |
+| 큐 권한 | `QueuePolicy`, `queuePolicy` / wire `queue_policy` | 누구나 `ANYONE` / 주인과 단골만 `OWNER_AND_REGULARS`, playback 소유 |
+| 신고 대상 | `ReportSubject`, `ReportStudioId`, `ReportSubjectView` | `MEMBER` 또는 `DOOR_PHOTO`; 사진 대상 주인·버전은 서버가 정함 |
 | 비어있음 | `EMPTY` (칸 상태) | 게시판·엘리베이터의 미분양 칸 UI 표시. 배정 규칙의 “빈 칸”은 설명 문구 |
 | 신청 | `StudioApplication` | 분양 신청 애그리거트 |
 | 회수 / 반납 | revoke (`StudioRevoked`) / return (`StudioReturned`) | 관리자가 거둬감 / 주인이 스스로 돌려줌 |
@@ -92,6 +101,8 @@
   | `MOD-005` | 400 | 사유가 `OTHER` 인데 설명이 없음(공백만 포함) | `POST /api/reports` |
   | `MOD-006` | 400 | 신고 설명이 500자(코드 포인트)를 넘음 | `POST /api/reports` |
   | `MOD-007` | 400 | 이전 페이지가 준 것이 아닌 커서 | `GET /api/admin/reports` |
+  | `MOD-008` | 404 | 신고할 현재 문 사진 없음(공개·종료 작업실 포함) | `POST /api/reports` 문 사진 대상 |
+  | `MOD-009` | 400 | 신고 대상 형식 오류·사람/사진 대상 혼합 | `POST /api/reports` |
   | `WLD-001` | 409 | 건물 정원(50명, 유예 중인 사람 포함)이 찼다 | `JoinWorld` (소켓은 열린 채 입장 안 됨, R9) |
   | `WLD-002` | 400 | 월드에 입장하지 않았거나 이 연결이 그 사용자의 현재 연결이 아니다 | 입장 전·교체된 탭의 월드 명령 |
   | `WLD-003` | 400 | 말풍선이 공백 제거 후 1–80 코드 포인트가 아니다 | `SendChat` |
@@ -117,12 +128,24 @@
   | `STU-012` | 403 | 작업실 주인이 아니다 / 내 작업실이 없다 | 반납, 이름 바꾸기, 잠그기, 잠금 풀기 |
   | `STU-013` | 409 | 상태가 맞지 않다(대기 중이 아닌 신청 승인·반려, 분양 중이 아닌 작업실·공개 작업실 회수) | 승인, 반려, 회수 |
   | `STU-014` | 400 | 사유가 앞뒤 공백 제거 후 1–200 코드 포인트가 아니다 | 반려, 회수 |
+  | `STU-015` | 400 | 한 줄 소개가 정규화 후 80 코드 포인트 초과 | `PUT /api/me/studio/door-intro` |
+  | `STU-016` | 400 | 20×20 불투명 팔레트 PNG가 아님 | `PUT /api/me/studio/door-photo` |
+  | `STU-017` | 400 | 처리된 PNG 본문이 16 KiB 초과 | 같음(본문을 한도 + 1바이트까지만 읽음) |
+  | `STU-018` | 404 | 현재 문 사진 없음·버전 불일치 | `GET /api/studios/{id}/door-photo?v=` |
+  | `STU-020` | 409 | 단골 50명 한도 | 단골 추가 |
+  | `STU-021` | 400 | 주인이 자신을 단골로 추가 | 단골 추가 |
+  | `STU-022` | 404 | 정확히 일치하는 이름#태그 또는 사용자 id 없음 | 단골 추가 |
+  | `STU-023` | 400 | nickname/userId 중 정확히 하나가 아니거나 잘못된 값 | 단골 추가 |
+  | `STU-024` | 403 | 유효한 입장 금지(관리자 제외) | `EnterStudio`, `retry_after_minutes` 올림 |
+  | `STU-025` | 403 | 내보내기 권한·대상 거절 또는 금지 저장 실패 | `KickFromStudio`, 실패 시 이동하지 않음 |
+  | `STU-026` | 400 | 금지 시간이 0/10/30/60분이 아님 | `KickFromStudio` |
+  | `STU-027` | 429 | 주인당 내보내기 10회/분 초과 | `KickFromStudio` |
   | `PLY-001` | — | Retired: YouTube 제거(M9), 번호 재사용 금지 | — |
   | `PLY-002` | — | Retired: YouTube 제거(M9), 번호 재사용 금지 | — |
   | `PLY-003` | 400 | 곡 길이가 1초–20분 밖(SoundCloud 위젯이 잰 필수 길이를 안 보냄 포함; API 키 없음, M9 R6) | 큐에 추가 |
   | `PLY-004` | 409 | 큐가 가득 참(대기 50곡, 홀 50곡) 또는 내 대기 곡이 이미 5곡(지금 곡은 세지 않음) | 큐·홀에 추가 |
   | `PLY-005` | 403 | 그 작업실 안에 있지 않다(추가·변경·조회; 예외: 내 곡 삭제·건너뛰기, 공개 작업실의 관리자, 분양 작업실 주인의 조회·D 변경(판정 R29)). 입력 검사(`PLY-014`·`PLY-009`)보다 먼저 본다(R26) | 큐 |
-  | `PLY-006` | 403 | 권한 없음(공개 작업실의 남의 곡 삭제·순서·건너뛰기, D 변경 권한 없음, 홀은 관리자만) | 큐, D, 홀 |
+  | `PLY-006` | 403 | 권한 없음(공개 작업실의 남의 곡 삭제·순서·건너뛰기, 분양 작업실 OWNER_AND_REGULARS에서 비주인·비단골의 남의 곡 삭제·건너뛰기 및 모든 순서 변경, D·큐 권한 변경 권한 없음, 홀은 관리자만) | 큐, D, 홀 |
   | `PLY-007` | 404 | 없는 큐 항목(이미 끝났거나 지워짐, 건너뛰려던 곡이 이미 바뀜, 지금 곡 옮기기) | 큐·홀 |
   | `PLY-008` | 400 | perform 은 LRC 가사가 붙은 업로드 mp3 에만 | 큐에 업로드 추가 |
   | `PLY-009` | 400 | D 가 400–1500ms(50 단위) 밖 | D 변경 |
@@ -140,6 +163,8 @@
   | `UPL-006` | 400 | 제목이 앞뒤 공백 제거 후 1–100 코드 포인트가 아님(ID3·파일 이름에서 온 제목은 100자로 자른다) | 업로드, `PATCH /api/uploads/{id}` |
   | `UPL-007` | 400 | 커버가 jpg/png/webp(바이트로 판정)가 아니거나 2MB 초과 | 업로드, `PUT /api/uploads/{id}/cover` |
   | `UPL-008` | 503 | 저장소 오류(다시 시도). DB 행은 남지 않는다 | 업로드, 커버 바꾸기, 읽기 URL 서명 |
+
+  M12 할당 범위 중 `STU-019`, `STU-028`·`029`는 미사용이며 구현된 에러가 아니다. 큐 권한 거절은 기존 `PLY-005`(방 밖)·`PLY-006`(권한 없음)을 쓴다.
 
   게시판 공지(bulletin, M11; 작업실 분양 결과 `StudioNotice`와 별개):
 

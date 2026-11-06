@@ -14,11 +14,11 @@ BC 는 정확히 9개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 |---|---|
 | `identity` | 계정, Google 로그인, 닉네임(`이름#1234`), 사용자 역할(관리자 권한), 세션·온보딩 게이트 |
 | `world` | 건물, 층, 위치 |
-| `studio` | 작업실, 분양(신청·승인·회수·반납), 잠금 |
-| `playback` | 큐, 재생 타임라인, perform |
-| `upload` | 사용자별 mp3 업로드(가사·커버·용량), 객체 저장소 |
+| `studio` | 작업실, 분양(신청·승인·회수·반납), 잠금, 문 꾸밈, 단골·입장 금지 |
+| `playback` | 큐·큐 권한, 재생 타임라인, perform |
+| `upload` | 사용자별 mp3 업로드(가사·커버·용량), 작은 이미지 객체, 객체 저장소 |
 | `voice` | LiveKit 입장 토큰, 참가자 제거(구독 강제는 발화자 브라우저의 발행자 쪽 구독 권한, ADR-0014) |
-| `moderation` | 개인 음소거, 차단, 신고 |
+| `moderation` | 개인 음소거, 차단, 사람·문 사진 신고 |
 | `admin` | 관리자 화면용 유스케이스 |
 | `bulletin` | 1층 게시판 공지, 사용자별 공지 확인 시각 |
 
@@ -85,6 +85,8 @@ M6 F2: 작업실 무대(공연자, 부스 이동·복귀, 토크백, 비대칭 �
 - 액터·틱·순번·이동 예산·유예·정원·속도 제한·송신 큐·4409 의 결정은 ADR-0010 에 모았다.
 - Protobuf 변환(`WorldMessages`), WebSocket 라우팅(`WorldGateway`: 소켓 하나 = 사람 하나, 4409, identity 이벤트 → `UpdateProfile`/`Leave`), 소켓별 송신 큐(`WorldOutbound`), 액터·스레드 조립(`WorldRuntime`)은 `com.jeeklee.loft.api.realtime`(W5)에서 한다.
 
+M12 K2의 입장·내보내기도 기존 `world → studio` 간선을 쓴다. 실시간 조립 루트 `StudioEntryRequests`가 액터에 입장 전 상태를 먼저 확인하고, bounded 입장 실행기에서 `StudioPasswords.check` → `StudioDirectoryAdapter` → `StudioAccessService.admit`를 호출한다. 비밀번호가 빈 요청도 같은 경로로 비관리자 금지 → 주인/단골 → 열림/잠금 순서를 검사하고 액터가 위치·정원을 최종 검사한다. DB/BCrypt I/O는 액터 밖이다. `KickFromStudio`는 액터에서 주인·같은 방 대상·시간·10회/분을 확인한 뒤 world-app `StudioBans` → world-infra `StudioBanAdapter` → studio-app `StudioBanService`로 양수 금지를 비동기 커밋한다. 완료 시 같은 방문인지 다시 확인하고 문 앞으로 이동, 직접 `KickResult`, 대상에게 `StudioExited(KICKED, ban_until_ms)`·복도 스냅샷을 보낸다. 실패하면 이동하지 않고 거절한다. 관리자도 내보낼 수 있지만 금지는 입장을 막지 않는다.
+
 ## studio (M4 S2 에서 구현)
 
 허용 방향 `studio → identity`, `studio → upload`(M12 K1, R5). 문 사진 저장 포트 `DoorPhotoStore`는 studio-infra가 upload-app의 `ImageObjects`로 구현한다. 객체 삭제 의도는 작업실 변경과 같은 트랜잭션에서 upload의 기존 삭제 대기열에 기록한다(R20). upload의 `image_write_intents`는 저장 전 독립 커밋하고 참조 저장과 함께 지워, 롤백 정리 실패도 sweeper가 1시간 유예 뒤 복구한다. 사용자는 studio 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 신청자·주인 이름이 필요해지면(M4 S3) `studio-app` 에 포트를 두고 `studio-infra` 가 `identity-app` 으로 구현한다. 세부는 계획 `docs/superpowers/plans/2026-11-05-m4-studios.md` S2.
@@ -94,6 +96,13 @@ M6 F2: 작업실 무대(공연자, 부스 이동·복귀, 토크백, 비대칭 �
 - **application** `studio.application`: 포트 `repository.StudioRepository`·`StudioApplicationRepository`·`StudioFloorRepository`·`StudioNoticeRepository`(애그리거트마다 하나), `port.PasswordHasher`, `port.StudioRandomPort`. 유스케이스 `StudioApplicationService.submit`, `StudioAllocationService.approve/reject/revoke/returnStudio/rename/lock/unlock`(승인은 `studio_floor` 2층 행 `FOR UPDATE` 로 직렬화), `StudioQueries.directory/floors/mine/pendingApplications/allocated`, `StudioNoticeService.notices/ackNotice`, `StudioAccessService.checkPassword`(액터 밖 BCrypt, (작업실, 사용자)당 10분에 5번 실패 후 `RateLimited`, 메모리 카운터). 이벤트 `event.*`(`StudioApplicationSubmitted`·`Approved`·`Rejected`, `StudioAllocated`, `StudioRevoked`, `StudioReturned`, `FloorAdded`, `StudioRenamed`, `StudioLockChanged`)는 트랜잭션 안에서 발행하고 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(ADR-0003).
 - **infrastructure** `studio.infrastructure`: 테이블 `studio_floor`(2층 시드), `studio`(공개 작업실 2행 시드, 부분 유니크 `(floor, slot)`·`owner_id` WHERE `status='ALLOCATED'`), `studio_application`(부분 유니크 `applicant_id` WHERE `PENDING`), `studio_notice`(Flyway `V6__studio.sql`), `StudioJpaConfig`, JPA 엔티티·손 매퍼·`*RepositoryImpl`, `crypto.BCryptPasswordHasher`(SHA-256 → Base64 → BCrypt, 72바이트 한계 때문), `random.StudioSecureRandomAdapter`.
 - **S3 추가**: `studio-app` 포트 `port.StudioMembers`(이름·태그, 없는 계정은 빠짐) ← `studio-infra` 의 `member.IdentityStudioMembers`(`identity-app` 의 `UserRepository`, Gradle `studio-infra → identity-app`), 관리자 목록 `service.StudioAdminQueries`. **api** `studio.api`(모듈 `studio-api`): `MyStudioApi` ← `MyStudioController`(`/api/me/studio` 계열, `/api/studio-applications`), `AdminStudioApi` ← `AdminStudioController`(`/api/admin/studio-applications`, `/api/admin/studios`), OpenAPI 보정 `StudioApiGroupConfig`. 모두 `@StudioFeature`(`loft.features.studios`, M4 최종 수정부터 운영 기본 true, 끄면 매핑 없음 404). `/api/admin/**` 권한은 identity 의 `SecurityConfig` 가 본다(세션 `ROLE_ADMIN` 과 저장된 역할 둘 다, `CurrentAdminAuthorizationManager`, KI-005).
+
+M12 K1/K2 추가:
+
+- **domain/application:** 문 값 `DoorPlateColor`·`DoorIntro`·`DoorPhoto`, `StudioDoorService`·`DoorPhotoValidator`, 커밋 뒤 `StudioDoorChanged` → 기존 `StudioEventRelay` → 슬롯/층 목록 사진 버전·명판·소개 갱신. `StudioRegulars`(최대 50명), `StudioRegularsService`·`StudioBanService`, `StudioRegularsRepository`·`StudioBanRepository`는 studio 소유다. 단골 exact-name 조회와 현재 관리자 역할은 `StudioMembers` → identity-app으로 읽는다. 목록은 주인만 보며 `GET /api/studios/{id}`에는 단골 전체 목록 대신 호출자의 `viewerIsRegular`를 담는다.
+- **영속:** `V14__studio_regulars_bans.sql`의 `studio_regular(studio_id, member_id, added_at)`·`studio_ban(studio_id, member_id, until)`는 각각 `(studio_id, member_id)` PK, member 인덱스, BC 간 FK 없음. 단골 쓰기는 studio 행 잠금 + 차등 INSERT/DELETE, 탈퇴 cleanup과 경합해 남은 행도 계정 존재 검사로 권한·한도에서 제외하고 다음 쓰기에 정리한다(R21). 반납·회수 이력은 남으며 새 분양 id에는 승계하지 않는다.
+- **문 관련 열:** `V15__studio_door.sql`은 `studio.plate_color`(nullable 8색), `door_intro`(기본 빈 문자열), `door_photo_key`(nullable), `door_photo_version`(기본 0)와 체크 제약을 더한다. `studio_door_photo_versions` 시퀀스는 롤백에도 버전을 재사용하지 않는다. 사진 삭제 후에도 DB 카운터는 유지하되 DTO에 사진 없음은 버전 0으로 노출한다. upload 소유 복구 저널도 같은 V15에 있지만 BC 소유는 upload다.
+- **API:** 주인 문 꾸밈 `/api/me/studio/door-photo`·`door-plate`·`door-intro`, 주인 단골 `/api/me/studio/regulars`, 세션 인증 사진 읽기 `/api/studios/{id}/door-photo?v=`, 관리자 사진 삭제 `/api/admin/studios/{id}/door-photo`. PNG 검증·사진 참조는 studio, 객체 수명주기는 upload가 맡는다.
 
 ## moderation (M3 V3 에서 구현)
 
@@ -105,7 +114,9 @@ M6 F2: 작업실 무대(공연자, 부스 이동·복귀, 토크백, 비대칭 �
 - **domain** `moderation.domain`(불변 record, `@CheckReturnValue`): `Block`(애그리거트, 키 = (blocker, blocked), 자기 차단 `MOD-001`, 1인 200명 `MOD-003`)(판정 R8: 차단은 양방향이지만 저장은 방향 있는 행 — 월드가 쌍을 만든다), `Report`(애그리거트, 대상 `ReportSubject` = `MEMBER` / `DOOR_PHOTO` + `ReportStudioId` + 서버가 읽은 사진 버전, `ReportId` UUID v7, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 공백 제거 후 1–500 코드 포인트·`OTHER` 면 필수 `MOD-005`/`MOD-006`, 자기 신고 `MOD-004`), `ReportContext`(상대 닉네임 스냅샷·시각, 알면 층·두 사람 위치), `ModerationErrorCode`(`MOD-001`–`009`).
 - **application** `moderation.application`: 포트 `repository.BlockRepository`(쓰기 + 같은 차단자의 추가를 직렬화하는 `lockBlocksOf`), `repository.ReportRepository`, 조회 `dao.BlockDao`(차단 목록 최신순), `dao.ReportDao`(최신순 키셋 `ReportCursor`), `port.Members`, `port.ReportContextSource`(신고 맥락), `port.ReportableDoorPhotos`(주인·현재 사진/작업실 메타데이터). 유스케이스 `BlockService.block/unblock`(멱등, 실제로 바뀔 때만 `event.UserBlocked`/`UserUnblocked` 발행 — 받는 쪽은 `@TransactionalEventListener(AFTER_COMMIT)`), `blockedBy`, `blockedIdsOf`(그 사람이 한 차단 id, 월드 입장 때 읽음 — M3 V5. 월드는 차단자별로 들고 양쪽 방향을 모두 막는다), `forget`(`REQUIRES_NEW`), `ReportService.file/fileDoorPhoto`, `ReportAdminService.page`(현재 ADMIN 만, 기본 20·최대 100).
 - **infrastructure** `moderation.infrastructure`: `blocks`·`reports` 테이블(Flyway `V7__moderation.sql`. BC 를 넘는 FK 없음), `persistence.BlockJpaEntity`/`ReportJpaEntity` + `ModerationJpaConfig`, `BlockRepositoryImpl`(PostgreSQL 트랜잭션 advisory lock 으로 200 상한), `ReportRepositoryImpl`(맥락은 jsonb, `ReportEntityMapper`), `identity.IdentityMembers`, `identity.AccountDeletionCleanup`(`UserDeletedEvent` AFTER_COMMIT → 그 사람의 차단 양방향 삭제. 신고는 남긴다), `context.SnapshotReportContextSource`(닉네임 + 시각; 운영에서는 조립 루트의 `@Primary` `api.realtime.WorldReportContextSource` 가 층·위치까지 담는다, M3 V5).
-- **api** `moderation.api`: `BlockApi` ← `BlockController`(`GET /api/me/blocks`, `PUT`/`DELETE /api/me/blocks/{userId}`), `ReportApi` ← `ReportController`(`POST /api/reports` → 201 `{id}`), `AdminReportApi` ← `AdminReportController`(`GET /api/admin/reports?cursor=&limit=` → `{items, nextCursor}`), `ModerationApiGroupConfig`. 세 컨트롤러는 `loft.features.voice=true` 일 때만 생긴다(판정 R17, 운영 기본 꺼짐 → 404). 로그인·온보딩·CSRF 는 다른 `/api/**` 와 같다. 속도 제한(판정 R11): 차단·해제 합쳐 20/분, 신고 5/10분.
+- **api** `moderation.api`: `BlockApi` ← `BlockController`(`GET /api/me/blocks`, `PUT`/`DELETE /api/me/blocks/{userId}`), `ReportApi` ← `ReportController`(`POST /api/reports` → 201 `{id}`), `AdminReportApi` ← `AdminReportController`(`GET /api/admin/reports?cursor=&limit=` → `{items, nextCursor}`), `ModerationApiGroupConfig`. 세 컨트롤러는 `loft.features.voice=true` 일 때만 생긴다(판정 R17, 꺼지면 404). 로그인·온보딩·CSRF 는 다른 `/api/**` 와 같다. 속도 제한(판정 R11): 차단·해제 합쳐 20/분, 신고 5/10분.
+
+M12 K5의 `V17__moderation_report_subject.sql`은 `reports.subject_kind`·`subject_studio_id`·`subject_photo_version`와 대상 조합 체크를 추가한다. 기존 nullable kind는 `MEMBER`로 읽는다. 사진 신고 요청은 `subject: {kind: "DOOR_PHOTO", studioId}`이며 주인·버전은 서버가 조회한다. `ReportSubjectView`는 신고 당시 버전과 현재 버전을 함께 반환한다. 현재 사진만 제공하며 교체된 사진의 증거 보관은 하지 않는다(TD-035). 사진 삭제는 moderation이 수행하지 않고 studio의 관리자 API가 맡는다.
 
 ## voice (M3 V4 에서 구현)
 
@@ -132,6 +143,8 @@ M6 F3: `playback-app`의 `PerformStages` 포트를 `playback-infra.world.WorldPe
 - **application** `playback.application`: 포트 `repository.PlaybackChannelRepository`(채널 행 `FOR UPDATE` 잠금 + 곡), `port.ChannelAudience`, `port.StudioDirectoryView`, `port.UploadLookup`, `port.PlaybackPublisher`(채널 잠금 아래 버전 순서로 불림: 큐에 넣고 바로 돌아간다), `port.PlaybackScheduler`(곡 끝 타이머), `port.SoundCloudMetadata`, `port.PlaybackMembers`(호출자 이름·역할, M5 P5), `port.MediaUrls`(업로드 곡의 짧게 사는 읽기 URL·가사, `playback-infra` 의 `upload.UploadMediaUrls` 가 upload-app `UploadQueries.media` 로 구현, M5 P6). 유스케이스 `service.PlaybackEngine`(채널마다 잠금 + 메모리 `Timeline`, 변경마다 자기 트랜잭션, 커밋 뒤 실패하지 않는 상태 만들기(업로드 정보 조회 실패는 빼고 보냄)·타이머 다시 걸기·버전·발행. 곡 끝 타이머만 믿지 않는다: 모든 변경 뒤 다시 걸고, 1초마다 "끝났는데 재생 중"인 채널을 넘기는 점검(실패하면 30초까지 지수 백오프). 점유도 알림만 믿지 않는다(M5 P6 판정 R37): 같은 점검이 아는 채널마다 타임라인의 점유와 `ChannelAudience.isOccupied` 를 비교해 다르면 청중 쪽을 적용하고, 실패한 점유 변경은 같은 백오프로 다시 맞춘다. 낡은 점유로 곡 끝이 오면 넘기지 않고 비운다. 첫 조회는 저장소를 읽기만 한다. 닫힌(회수·반납) 채널은 그 실행 동안 `PLY-010`), `service.QueueService`(작업실 큐), `service.HallPlaylistService`(홀, 관리자), `service.PlaybackActors`(HTTP 호출자 → `Actor`), `service.PlaybackMediaService`(미디어 URL: 그 채널 청중·관리자만, R9). 결과 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터).
 - **infrastructure** `playback.infrastructure`: 테이블 `playback_channel`·`playback_item`(Flyway `V8__playback.sql`, `(channel_id, position)` 유니크는 deferrable), `persistence.PlaybackJpaConfig`, JPA 엔티티·손 매퍼·`PlaybackChannelRepositoryImpl`, `soundcloud.SoundCloudConfig`(공개 oEmbed, API 키 없음, 연결·본문 전체 3초, PLY-014/015), `scheduler.ExecutorPlaybackScheduler`(타이머 스레드 하나 → 가상 스레드), `studio.*`, `world.*`, `upload.*`(M5 P6).
 
+M12 K2Q의 `QueuePolicy`는 studio가 아닌 **playback** 소유다. `V16__playback_queue_policy.sql`은 `playback_channel.queue_policy NOT NULL DEFAULT 'ANYONE'` 및 `ANYONE`/`OWNER_AND_REGULARS` 체크를 추가한다. `StudioDirectoryView` → `PlaybackStudioDirectory` → studio-app `StudioRegularsService.isRegular`로 현재 단골 여부를 읽는다(기존 `playback → studio`). `PlaybackPermissions`는 제한 정책에서 남의 곡 삭제·건너뛰기와 모든 순서 변경을 방 안 주인·단골로 제한하고, 자기 곡 삭제·건너뛰기 및 공개 작업실 규칙은 유지한다. 주인 전용 `PUT /api/studios/{id}/playback/queue-policy`는 204, HTTP 상태 `queuePolicy`와 실시간 `PlaybackState.queue_policy`(필드 6)에 정책을 싣는다.
+
 ## upload (M5 P2 에서 구현)
 
 허용 방향 `upload → identity`: 주인은 upload 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. identity 에서 쓰는 것은 탈퇴 이벤트 하나다. `playback → upload`(M5 P4–P6): playback-infra 가 upload-app 의 `UploadQueries`(`find`, `media`)와 `UploadDeleted` 를 쓴다. upload 는 playback 을 모른다.
@@ -142,6 +155,8 @@ M6 F3: `playback-app`의 `PerformStages` 포트를 `playback-infra.world.WorldPe
 - **infrastructure** `upload.infrastructure`: `uploads`·`upload_object_removals` 테이블(Flyway `V9__upload.sql`), `persistence.UploadRepositoryImpl`(잠금 = PostgreSQL advisory lock `UPL\1` + 주인 해시), `mp3.FileMp3Probe`(자체 `MpegFrameScanner`: ID3v2 뒤 Layer III 프레임 동기 두 번, Xing/Info·VBRI 프레임 수, LAME 지연/패딩, 없으면 프레임 전체 스캔 + jaudiotagger 의 ID3v2.2–2.4 읽기), `storage.LocalObjectStore`(`loft.storage.kind=local`, 디렉터리 `loft.storage.local.dir`, HMAC-SHA256 서명 URL `/api/storage/local/<key>?exp=&sig=`, 비밀값 `loft.storage.local.secret` 없으면 부팅마다 무작위), `cleanup.ObjectRemovalSweeper`(대기열 재시도, 10분), `identity.UploadAccountDeletionCleanup`(`UserDeletedEvent` AFTER_COMMIT → `deleteAllOf`). OCI 어댑터는 M5 P3.
 - **api** `upload.api`: `UploadApi` ← `UploadController`(`POST /api/uploads` multipart, `GET /api/me/uploads`, `PATCH /api/uploads/{id}`, `PUT /api/uploads/{id}/cover`, `DELETE /api/uploads/{id}`, `GET /api/uploads/{id}/lyrics`. 업로드 10/시간, 수정·커버·삭제 합쳐 30/분), `LocalStorageController`(`GET /api/storage/local/**`, 서명만으로 허용 — 보안 체인의 `permitAll`, `Range` → 206, OpenAPI 밖). 둘 다 `loft.features.playback=true` 일 때만 있다(꺼지면 404).
 - **업로드 흐름(판정 R8)**: 서버를 거친다. 서블릿 컨테이너가 multipart 본문을 먼저 디스크에 받고(파일 21MiB·요청 24MiB, 넘으면 `COM-413`), 유스케이스가 mp3 를 임시 파일로 복사하며 20MiB + 1 바이트에서 멈추고(`UPL-002`), mp3 검사·태그·용량 사전 검사 → 객체 저장 → 짧은 트랜잭션(주인 잠금, 용량 재검사, 행 추가). 저장소 실패는 `UPL-008` 이고 행이 없다. 실패한 업로드가 이미 저장한 객체는 바로 지우고, 못 지우면 대기열에 넣는다. 객체 키는 재사용하지 않는다(커버 키에 매번 새 `token`). 지운 업로드·바꾼 커버의 객체는 같은 트랜잭션에서 대기열에 들어가고 커밋 직후 그 요청의 키만 지운다. 남은 대기열은 스위퍼가 지우며, 살아 있는 행이 아직 가리키는 키는 지우지 않고 대기열에서만 뺀다.
+
+M12 K1의 작은 이미지 객체 유스케이스 `upload-app.ImageObjects`는 `put`·트랜잭션 삭제 예약·bounded byte read를 제공하고 `ObjectStore.read`를 로컬/OCI 저장소가 구현한다. 문 사진 키는 `door-photos/<studioId>/<version>.png`이며 studio-infra가 이 유스케이스를 호출한다(`studio → upload`, 역방향 없음). `image_write_intents(object_key PK, started_at)`(V15, upload 소유)은 저장 전 독립 커밋하는 `ImageWriteJournal`의 복구 저널이다. 성공 시 사진 참조와 함께 원자적으로 지우고, 롤백 정리 실패는 기존 `ObjectRemovalSweeper`가 1시간 유예·`FOR UPDATE SKIP LOCKED`로 삭제 대기열에 옮긴다. 교체·삭제·반납·회수·탈퇴의 기존 객체 삭제 의도는 참조 변경과 같은 DB 트랜잭션에 기록한다(R20).
 
 ## 공유 커널 (`shared`)
 
@@ -183,6 +198,7 @@ graph LR
   voice --> world
   voice --> studio
   moderation --> identity
+  moderation --> studio
   world --> identity
   world --> studio
   upload --> identity
