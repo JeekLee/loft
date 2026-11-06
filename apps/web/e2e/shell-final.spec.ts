@@ -138,12 +138,33 @@ for (const scene of ["hall", "perform"]) for (const width of [1024, 1366, 1920])
   }
 });
 
-for (const width of [1920, 1366]) test(`mic shortcut occupies a separate grid cell at ${width}`, async ({ page }) => {
+for (const width of [1920, 1366]) test(`mic hint and label never overlap at ${width}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 1080 });
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
   await shell(page, "hall");
   const mic = page.locator('.quick-bar button[aria-keyshortcuts="M"]');
   await expect(mic).toBeVisible();
-  expect(await mic.evaluate(element => getComputedStyle(element, "::after").position)).toBe("static");
-  expect(await mic.evaluate(element => getComputedStyle(element).display)).toBe("grid");
+  const label = await mic.locator(".sr-only").boundingBox();
+  expect(label).not.toBeNull();
+  // Chromium exposes the rendered ::after box through CDP, so the production markup stays unchanged.
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { root } = await cdp.send("DOM.getDocument");
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: '.quick-bar button[aria-keyshortcuts="M"]' });
+    const { node } = await cdp.send("DOM.describeNode", { nodeId });
+    const hint = node.pseudoElements?.find(element => element.pseudoType === "after");
+    expect(hint).toBeDefined();
+    const { model } = await cdp.send("DOM.getBoxModel", { backendNodeId: hint!.backendNodeId });
+    const xs = model.border.filter((_, index) => index % 2 === 0);
+    const ys = model.border.filter((_, index) => index % 2 === 1);
+    const hintBox = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+    expect(label!.width).toBeGreaterThan(0);
+    expect(label!.height).toBeGreaterThan(0);
+    expect(hintBox.right - hintBox.left).toBeGreaterThan(0);
+    expect(hintBox.bottom - hintBox.top).toBeGreaterThan(0);
+    expect(hintBox.right <= label!.x || hintBox.left >= label!.x + label!.width ||
+      hintBox.bottom <= label!.y || hintBox.top >= label!.y + label!.height).toBe(true);
+  } finally {
+    await cdp.detach();
+  }
 });
