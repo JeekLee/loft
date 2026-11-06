@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, test } from "./hermetic-fixtures";
 
 import { silentMp3 } from "./live/mp3";
 

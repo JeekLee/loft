@@ -1,5 +1,5 @@
 import { create, toBinary, fromBinary, ServerMessageSchema, ClientMessageSchema, StudioKind } from "@loft/protocol";
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { answerPing } from "./pong";

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./hermetic-fixtures";
 
 test("Opus stamps preserve WebCodecs PCM for packing codes 0/1/2/3", async ({ page }) => {
   // A blank same-origin page loads the production codec without starting the app or any server connection.

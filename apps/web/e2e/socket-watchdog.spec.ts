@@ -1,7 +1,7 @@
 import { once } from "node:events";
 
 import { ClientMessageSchema, create, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./hermetic-fixtures";
 import { WebSocketServer } from "ws";
 
 const interval = 100;

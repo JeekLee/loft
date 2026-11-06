@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, test } from "./hermetic-fixtures";
 
 const pixel = { ...devices["Pixel 7"] };
 Reflect.deleteProperty(pixel, "defaultBrowserType");

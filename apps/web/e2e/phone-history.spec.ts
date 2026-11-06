@@ -1,7 +1,7 @@
 import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import { answerPing } from "./pong";
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, test } from "./hermetic-fixtures";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 test.use({ ...devices["Pixel 7"], deviceScaleFactor: 1 });

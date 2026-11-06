@@ -2,7 +2,7 @@ import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, S
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import { answerPing } from "./pong";
 import { clickVisibleMap } from "./shell";
-import { devices, expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Page } from "./hermetic-fixtures";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 async function evidence(page: Page, name: string) {
