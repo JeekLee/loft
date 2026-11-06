@@ -12,6 +12,8 @@ export interface BrowserGlobals {
 }
 
 export type PerformListenPath = "encoded-streams" | "script-transform" | null;
+// Enable once the standard receiver is attached and its fallback is ready (M13 I2).
+const STANDARD_RECEIVER_ENABLED = false;
 const callable = (value: unknown) => typeof value === "function";
 const tier = (checks: Record<string, unknown>) => {
   const missing = Object.entries(checks).filter(([, value]) => !callable(value)).map(([name]) => name);
@@ -26,7 +28,7 @@ export function detectBrowserSupport(globals: BrowserGlobals) {
     : callable(globals.RTCRtpScriptTransform) ? "script-transform" : null;
   const decode = { AudioDecoder: globals.AudioDecoder, AudioWorkletNode: globals.AudioWorkletNode };
   const listen = tier({
-    "RTCRtpReceiver.prototype.createEncodedStreams OR RTCRtpScriptTransform": callable(receiver) ? receiver : globals.RTCRtpScriptTransform,
+    "RTCRtpReceiver.prototype.createEncodedStreams OR RTCRtpScriptTransform": callable(receiver) ? receiver : STANDARD_RECEIVER_ENABLED ? globals.RTCRtpScriptTransform : undefined,
     ...decode,
   });
   return {
