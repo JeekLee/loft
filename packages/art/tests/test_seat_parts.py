@@ -38,7 +38,7 @@ def test_split_tiles_append_and_legacy_images_remain():
 
 def test_studio_sofa_faces_away_with_camera_side_backrest():
     """The original silhouette is a camera-side back, not front-facing seating."""
-    from loft_art.avatar.pose import SKULL, pose
+    from loft_art.avatar.pose import pose
 
     for prop in (seating.LEATHER_SOFA, seating.LEATHER_SOFA_BACK):
         assert prop.seat_facing == "up"
@@ -50,16 +50,20 @@ def test_studio_sofa_faces_away_with_camera_side_backrest():
     far = seating.LEATHER_SOFA_FRONT.draw()
     sitter = pose("up", "sit")
     seat_y = seating.LEATHER_SOFA_BACK.seat_y
-    head_bottom = seat_y - sitter.feet[1] + sitter.top + SKULL[3]
-    shoulder = seat_y - sitter.feet[1] + sitter.torso[1]
-    for x in (16, 48):
-        backrest_top = next(y for y in range(64) if near.get(x, y))
-        # The whole skull including the nape is above the crest, not a dome.
-        assert head_bottom < backrest_top
-        assert backrest_top <= shoulder <= backrest_top + 1
-        assert near.get(x, shoulder) is not None  # body is behind the backrest
-    # Back, arms and skirt are all camera-side; only the floor supports are far.
-    for y in range(61):
-        for x in range(64):
-            assert near.get(x, y) == source.get(x, y)
-            assert far.get(x, y) is None
+    offset = seat_y - sitter.feet[1]
+    for centre in (16, 48):
+        # Show head, shoulders, shirt and upper arms; cover waist and lap.
+        waist = offset + sitter.torso[3]
+        for row in range(sitter.top, sitter.torso[3]):
+            assert near.get(centre, offset + row) is None
+            assert far.get(centre, offset + row) == source.get(centre, offset + row)
+        for arm in sitter.arms:
+            for x0, y0, x1, y1 in arm:
+                for x in range(x0, x1 + 1):
+                    for y in range(y0, y1 + 1):
+                        assert near.get(centre + x - 16, offset + y) is None
+        assert near.get(centre, waist) is not None
+        assert near.get(centre, offset + sitter.legs[0][3]) is not None
+        # The hips meet the original cushion/front-skirt line (47), not a head-only anchor.
+        assert offset + sitter.legs[0][3] == 47
+    # Original pixels remain disjoint and are fully reconstructed above.
