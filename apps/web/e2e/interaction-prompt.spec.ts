@@ -182,13 +182,13 @@ for (const dpr of [2.625, 3]) for (const zoom of [2, 3, 4]) {
     test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: dpr });
     for (const [seat, x] of [[38, 48], [39, 80]] as const) {
       test(`seat ${seat} faces away behind the sofa backrest with complete stand text`, async ({ page }) => {
-        await page.route("**/src/widgets/world-map/model/camera-frame.ts", async route => {
+        await page.route("**/src/widgets/world-map/model/camera-frame.ts*", async route => {
           const response = await route.fetch();
           const body = (await response.text()).replace("MIN_ZOOM = 2", `MIN_ZOOM = ${zoom}`)
             .replace("MAX_ZOOM = 4", `MAX_ZOOM = ${zoom}`);
           await route.fulfill({ response, body });
         });
-        await start(page, x, 208, "studio", String(seat));
+        await start(page, x, 200, "studio", String(seat));
         await expect.poll(async () => (await view(page))?.camera?.zoom).toBe(zoom);
         await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.standPrompt);
         // Camera follow and the first WebGL frame settle after mapView exposes
@@ -217,3 +217,45 @@ for (const dpr of [2.625, 3]) for (const zoom of [2, 3, 4]) {
     }
   });
 }
+
+
+test.describe("fractional phone camera tile seam", () => {
+  test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625 });
+  test("keeps the floor opaque across the old black row at world y128", async ({ page }) => {
+    await page.route("**/src/widgets/world-map/model/camera-frame.ts*", async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace("MIN_ZOOM = 2", "MIN_ZOOM = 3")
+        .replace("MAX_ZOOM = 4", "MAX_ZOOM = 3") });
+    });
+    // Read the actual WebGL framebuffer after rendering, independently of the
+    // browser screenshot compositor. This handle exists only in this served test module.
+    await page.route("**/src/widgets/world-map/ui/engine.ts*", async route => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace("const game = new Phaser.Game({",
+        "const game = globalThis.__n2ProbeGame = new Phaser.Game({");
+      await route.fulfill({ response, body });
+    });
+    await start(page, 48, 200, "studio", "38");
+    await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.standPrompt);
+    const reds = await page.evaluate(() => new Promise<number[]>(resolve => {
+      const game = (globalThis as unknown as { __n2ProbeGame: {
+        scene: { getScene(key: string): { cameras: { main: {
+          matrix: { a: number; d: number; e: number; f: number }; scrollX: number; scrollY: number;
+        } } } };
+        renderer: { snapshot(callback: (image: HTMLImageElement) => void): void };
+      } }).__n2ProbeGame;
+      game.renderer.snapshot(image => {
+        const camera = game.scene.getScene("world").cameras.main;
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width; canvas.height = image.height;
+        const context = canvas.getContext("2d")!;
+        context.drawImage(image, 0, 0);
+        const y = Math.floor(camera.matrix.f + (128 - camera.scrollY) * camera.matrix.d);
+        resolve([48, 64, 72].map(x => context.getImageData(
+          Math.floor(camera.matrix.e + (x - camera.scrollX) * camera.matrix.a), y, 1, 1).data[0]!));
+      });
+    }));
+    // The former crack exposed bg + glow (red 41..47); the intact wood is >80.
+    for (const red of reds) expect(red).toBeGreaterThan(60);
+  });
+});

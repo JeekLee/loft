@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { frameCamera, horizontalFollowOffset } from "./camera-frame";
+import { frameCamera, horizontalFollowOffset, pixelAlignedScroll } from "./camera-frame";
 
 /** Today's hall (12×7 tiles) and the framed one B1 ships (14×8); the rule must not care which. */
 const HALL = { mapW: 384, mapH: 224 };
@@ -131,4 +131,20 @@ describe("horizontal panel avoidance", () => {
     const frame = frameCamera({ viewW: 1920, viewH: 1080 }, FRAMED_HALL);
     expect(horizontalFollowOffset(frame, 448, 144, 1500)).toBe(144 - 224);
   });
+});
+
+
+it("aligns fractional bounded camera transforms so adjacent tile edges cannot leave a background row", () => {
+  for (const zoom of [2, 3, 4]) {
+    const scroll = { x: -138, y: -139 - 1 / 3 };
+    const matrix = { x: 0.5, y: -29.5 };
+    const origin = { x: scroll.x - matrix.x / zoom, y: scroll.y - matrix.y / zoom };
+    const aligned = pixelAlignedScroll(origin, scroll, zoom);
+    const net = { x: matrix.x - aligned.x * zoom, y: matrix.y - aligned.y * zoom };
+    expect(net.x).toBeCloseTo(Math.round(net.x), 10);
+    expect(net.y).toBeCloseTo(Math.round(net.y), 10);
+    // Both adjacent quads reach exactly the same raster edge, without a half-pixel tie.
+    const edge = net.y + 128 * zoom;
+    expect(edge).toBeCloseTo(Math.round(edge), 10);
+  }
 });

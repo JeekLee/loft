@@ -18,7 +18,7 @@ import { color, font, presenceOpacity } from "@/shared/ui/tokens";
 
 import { attachNotificationBadge } from "../model/notification-badge";
 
-import { frameCamera, horizontalFollowOffset } from "../model/camera-frame";
+import { frameCamera, horizontalFollowOffset, pixelAlignedScroll } from "../model/camera-frame";
 import { avoidPromptOverlays, layoutPrompt, promptTextStyle } from "../model/prompt-layout";
 import { layoutNameTag } from "../model/name-tag";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
@@ -174,7 +174,15 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   }
 
   create() {
-    this.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => this.positionPrompt());
+    this.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => {
+      // Bounds clamp can reintroduce fractional scroll after Phaser rounds it.
+      // Snap the final transform to avoid cracks between adjacent tile quads.
+      const camera = this.cameras.main;
+      const aligned = pixelAlignedScroll(camera.getWorldPoint(0, 0),
+        { x: camera.scrollX, y: camera.scrollY }, camera.zoom);
+      camera.setScroll(aligned.x, aligned.y);
+      this.positionPrompt();
+    });
     this.makeLightTexture();
     this.makeVignetteTextures();
     this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
