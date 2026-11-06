@@ -191,6 +191,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       onStatus: this.options.onStatus,
       onDoor: this.options.onDoor,
       onWindow: this.options.onWindow,
+      studios: this.options.studios,
       onHint: this.options.onHint,
     });
   }

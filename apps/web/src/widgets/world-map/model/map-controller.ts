@@ -60,9 +60,11 @@ export function createMapController(options: {
   now: () => number;
   /** A studio, public-studio or exit door was used (E, click/tap). */
   onDoor: (target: string) => void;
+  studios?: boolean;
   onWindow?: (kind: "board" | "computer") => void;
 }): MapController {
-  const { world, map, now, onDoor } = options;
+  const { world, now, onDoor } = options;
+  const map = options.studios === false ? { ...options.map, computers: [] } : options.map;
   const { store } = world;
   // The booth is closed until M6: blocked like a collision rect (the server rejects moves into it, M4 plan).
   const walk = createWalkModel(map.booths.length > 0 ? { ...map, collision: [...map.collision, ...map.booths] } : map);

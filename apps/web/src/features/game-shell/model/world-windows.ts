@@ -1,15 +1,17 @@
+import { features } from "@/shared/config/features";
 import { useEffect } from "react";
 import { activeWindowStore, useActiveWindow } from "./active-window";
 
 export type BoardTab = "notices" | "studios" | "apply";
 
 export function openBoard(tab: BoardTab = "notices") {
-  activeWindowStore.getState().open({ kind: "board", tab });
+  activeWindowStore.getState().open({ kind: "board", tab: features.studios ? tab : "notices" });
 }
 export function closeBoard() {
   activeWindowStore.getState().close("board");
 }
 export function openComputer() {
+  if (!features.studios) return;
   activeWindowStore.getState().open({ kind: "computer" });
 }
 export function closeComputer() {
