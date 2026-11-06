@@ -1,8 +1,11 @@
+import { features } from "@/shared/config/features";
+
 import { activeWindowStore, useActiveWindow } from "./active-window";
 
-export type SettingsTab = "profile" | "blocks" | "studio" | "account";
+export type SettingsTab = "profile" | "blocks" | "perform" | "account";
 export function settingsTab(value: string | null): SettingsTab {
-  return value === "blocks" || value === "studio" || value === "account" ? value : "profile";
+  if (value === "studio" || value === "perform") return features.perform ? "perform" : "profile";
+  return value === "blocks" || value === "account" ? value : "profile";
 }
 export function openSettings(tab: SettingsTab = "profile") {
   activeWindowStore.getState().open({ kind: "settings", tab });

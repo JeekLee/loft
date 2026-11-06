@@ -1,9 +1,6 @@
 import { type Page } from "@playwright/test";
 import ko from "../../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-export async function openStudioSettings(page: Page) {
-  await page.goto("/settings?tab=studio");
-}
 export async function openAccountDelete(page: Page) {
   await page.goto("/settings?tab=account");
 }

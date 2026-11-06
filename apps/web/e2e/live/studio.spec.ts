@@ -7,7 +7,7 @@ import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { E2E_ADMIN_EMAIL } from "./admin-email";
 import { devLogin, fetchViewer } from "./dev-login";
 import { ApiSession, approveByName, BotSocket, revokeAllNamed } from "./live-client";
-import { worldLocation, openStudioSettings } from "./support/settings";
+import { worldLocation } from "./support/settings";
 import {
   avatarOf,
   bubblesOn,
@@ -36,7 +36,7 @@ const t = (template: string, values: Record<string, string | number>) =>
 
 const runId = () => Math.random().toString(36).slice(2, 6);
 
-/** The viewer's studio as the settings section reads it (`GET /api/me/studio`). */
+/** The viewer's studio as the board application reads it (`GET /api/me/studio`). */
 async function myStudio(page: Page) {
   const response = await page.request.get("/api/me/studio");
   expect(response.ok()).toBe(true);
@@ -98,11 +98,8 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   await devLogin(adminPage, E2E_ADMIN_EMAIL);
   expect((await fetchViewer(adminPage)).onboarding).toBe("COMPLETE");
 
-  // A applies in the settings' studio section, then goes home: the review card.
-  await openStudioSettings(a);
-  await a.getByRole("textbox", { name: ko.studio.apply.name }).fill(studioName);
-  await a.getByRole("button", { name: ko.studio.apply.submit }).click();
-  await expect(a.getByText(ko.studio.review.title)).toBeVisible();
+  // Application setup uses HTTP here; the board UI path is covered by board.spec.ts (M11 N3).
+  expect((await pageApi(a, "POST", "/api/studio-applications", { name: studioName, intro: "" })).ok()).toBe(true);
   await a.goto("/");
   await expect(a.getByTestId("connection-indicator")).toHaveAttribute("data-status", "open", { timeout: 15_000 });
 

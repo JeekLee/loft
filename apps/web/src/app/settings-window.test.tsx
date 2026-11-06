@@ -68,16 +68,31 @@ it("nickname keeps the current tag and uses the existing nickname API", async ()
   await screen.findByText(t("settings.nickname.renamed", { display: "새이름#1234" }));
   expect(requests).toContain("PUT /api/me/nickname");
 });
-it("studio deep link preserves D bounds, clamp, save API and calibration entry", async () => {
-  start("/settings?tab=studio");
-  const slider = await screen.findByRole("slider", { name: t("settings.studio.delay.label") }) as HTMLInputElement;
-  expect([slider.min, slider.max, slider.step]).toEqual(["400", "1500", "50"]);
-  fireEvent.change(slider, { target: { value: "9000" } });
-  expect(slider.value).toBe("1500");
-  fireEvent.click(screen.getByRole("button", { name: t("settings.studio.delay.save") }));
-  await waitFor(() => expect(requests.some((request) => /^PUT \/api\/studios\/.*\/delay$/.test(request))).toBe(true));
+it("legacy studio arrival replaces history, shows the hint once, and contains only calibration", async () => {
+  const router = start("/settings?tab=studio");
+  const tab = await screen.findByRole("tab", { name: "Perform" });
+  await waitFor(() => expect(router.state.location.search).toBe("?tab=perform"));
+  expect(router.state.historyAction).toBe("REPLACE");
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByText("작업실 신청은 1층 게시판, 관리는 작업실 컴퓨터에서 해요")).toBeTruthy();
+  expect(screen.queryByRole("slider")).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: t("studio.apply.submit") })).toBeNull();
+  expect(screen.queryByRole("button", { name: t("computer.giveBack") })).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: t("settingsWindow.account") }));
+  fireEvent.click(screen.getByRole("tab", { name: "Perform" }));
+  expect(screen.queryByText("작업실 신청은 1층 게시판, 관리는 작업실 컴퓨터에서 해요")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: t("performCalibration.recalibrate") }));
   expect(await screen.findByRole("dialog", { name: t("performCalibration.title") })).toBeTruthy();
+});
+it("direct Perform entry has calibration without a relocation hint", async () => {
+  start("/settings?tab=perform");
+  expect(await screen.findByRole("button", { name: t("performCalibration.recalibrate") })).toBeTruthy();
+  expect(screen.queryByText("작업실 신청은 1층 게시판, 관리는 작업실 컴퓨터에서 해요")).toBeNull();
+});
+it("unknown tabs fall back to profile", async () => {
+  start("/settings?tab=unknown");
+  expect((await screen.findByRole("tab", { name: t("settingsWindow.profile") })).getAttribute("aria-selected")).toBe("true");
 });
 it("account keeps delete confirmation, cancel focus and admin-only link", async () => {
   start("/settings?tab=account");

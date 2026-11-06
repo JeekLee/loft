@@ -129,14 +129,15 @@
     "title": "시스템 설정",
     "profile": "프로필·마이크",
     "blocks": "차단 목록",
-    "studio": "작업실·Perform",
+    "perform": "Perform",
+    "studioMoved": "작업실 신청은 1층 게시판, 관리는 작업실 컴퓨터에서 해요",
     "account": "계정·관리자",
     "google": "Google 계정",
     "calibration": "Perform 지연 보정",
     "phone": {
       "profile": "프로필",
       "blocks": "차단 목록",
-      "studio": "작업실",
+      "perform": "Perform",
       "account": "계정"
     }
   },
@@ -160,7 +161,6 @@
       "saved": "아바타를 바꿨어요."
     },
     "studio": {
-      "heading": "작업실",
       "delay": {
         "label": "재생 지연",
         "hint": "다음 곡부터 적용돼요",
@@ -434,37 +434,24 @@
       "submittedAt": "{{time}} 신청"
     },
     "owner": {
-      "name": "이름",
-      "location": "위치",
-      "state": "상태",
       "locked": "잠김",
       "open": "열림",
       "rename": {
-        "label": "바꿀 이름",
         "submit": "이름 바꾸기",
         "pending": "바꾸는 중…",
         "done": "이름을 {{name}}(으)로 바꿨어요."
       },
       "lock": {
-        "heading": "잠금",
-        "lockedLead": "비밀번호를 아는 사람만 들어올 수 있어요. 나는 비밀번호 없이 들어가요.",
-        "openLead": "지금은 누구나 들어올 수 있어요. 잠그면 비밀번호를 아는 사람만 들어와요.",
-        "password": "비밀번호",
         "newPassword": "새 비밀번호",
         "hint": "{{min}}–{{max}}자",
-        "set": "잠그기",
         "change": "비밀번호 바꾸기",
-        "unlock": "잠금 풀기",
         "pending": "저장하는 중…",
         "lockedDone": "작업실을 잠갔어요.",
         "changedDone": "비밀번호를 바꿨어요.",
         "unlockedDone": "잠금을 풀었어요."
       },
       "giveBack": {
-        "button": "작업실 반납하기",
         "title": "작업실을 반납할까요?",
-        "body": "{{name}}({{location}})을 반납하면 안에 있던 사람은 모두 복도로 나오고, 되돌릴 수 없어요.",
-        "confirm": "반납하기",
         "pending": "반납하는 중…",
         "done": "작업실을 반납했어요."
       }

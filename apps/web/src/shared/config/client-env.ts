@@ -22,7 +22,7 @@ export interface ClientEnv {
  */
 export interface ClientFeatures {
   /** M8 UI foundation, dark in production until A5. */
-  /** M4 studio screens: settings 작업실, home notice cards, `/admin`. */
+  /** M4 studio screens: board application, studio computer, home notice cards, `/admin`. */
   readonly studios: boolean;
   /**
    * M3 voice and safety (ruling R17): the LiveKit connection and token fetch (`entities/voice`), and V7's mic

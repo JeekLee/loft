@@ -22,8 +22,9 @@ function setup(owner = "self", kind = StudioKind.ALLOCATED, deleted = false, inf
   world.connected(() => {});
   world.receive(m.snapshot({ selfUserId: "self", presences: [{ userId: "self", displayName: "솔" }], studio: { studioId: kind === StudioKind.PUBLIC ? "public-1" : "studio-1", name: "달빛", ownerUserId: owner, kind, floorId: "2", slot: 3 } }));
   openComputer();
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><WorldProvider world={world}><StudioComputer /></WorldProvider></QueryClientProvider>);
-  return world;
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={queryClient}><WorldProvider world={world}><StudioComputer /></WorldProvider></QueryClientProvider>);
+  return { world, queryClient };
 }
 it("owner sees management with rename, lock, D and return confirmation", async () => {
   setup();
@@ -43,7 +44,7 @@ it("owner sees management with rename, lock, D and return confirmation", async (
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 it("non-owner sees owner identity, live name/lock/people, and closes with room", async () => {
-  const world = setup("other");
+  const { world } = setup("other");
   expect(await screen.findByText("루나#1234")).toBeTruthy();
   expect(screen.getByRole("dialog", { name: "작업실 정보" })).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
@@ -67,7 +68,7 @@ it("deleted owner has explicit fallback", async () => {
   expect(await screen.findByText("탈퇴한 사용자")).toBeTruthy();
 });
 it("lock, change password, unlock and delay save use existing endpoints", async () => {
-  const world = setup();
+  const { world } = setup();
   const password = await screen.findByLabelText(t("studio.owner.lock.newPassword"));
   expect(screen.getByRole("button", { name: "잠금 설정" }).textContent).toBe("잠금 설정");
   expect(screen.queryByRole("button", { name: "잠그기" })).toBeNull();
@@ -115,7 +116,7 @@ it("lock, D and return failures keep the actionable form and confirmation open",
   await within(screen.getByRole("dialog", { name: t("studio.owner.giveBack.title") })).findByRole("alert");
 });
 it("ownership is reevaluated without reopening", async () => {
-  const world = setup();
+  const { world } = setup();
   await screen.findByRole("textbox");
   act(() => world.store.setState({ studio: { ...world.store.getState().studio!, ownerUserId: "other" } }));
   expect(await screen.findByRole("dialog", { name: "작업실 정보" })).toBeTruthy();
@@ -126,4 +127,17 @@ it("info failure stays read-only with an inline error", async () => {
   setup("other", StudioKind.ALLOCATED, false, true);
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+it("computer validates passwords and removes a saved secret from the mutation cache", async () => {
+  const { queryClient } = setup();
+  const password = await screen.findByLabelText(t("studio.owner.lock.newPassword"));
+  fireEvent.change(password, { target: { value: "123" } });
+  fireEvent.click(screen.getByRole("button", { name: t("computer.lockSet") }));
+  expect(await screen.findByText(t("studio.issue.password.tooShort", { min: 4 }))).toBeTruthy();
+  fireEvent.change(password, { target: { value: "쉿-비밀-7319" } });
+  fireEvent.click(screen.getByRole("button", { name: t("computer.lockSet") }));
+  await screen.findByText(t("studio.owner.lock.lockedDone"));
+  await waitFor(() => expect(queryClient.getMutationCache().getAll().map((mutation) => mutation.state.variables)).not.toContain("쉿-비밀-7319"));
+  expect((password as HTMLInputElement).value).toBe("");
 });

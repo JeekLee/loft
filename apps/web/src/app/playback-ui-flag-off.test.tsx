@@ -11,7 +11,7 @@ import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
 
-// Explicit flag-off coverage: settings and admin retain their pre-playback screens.
+// Explicit flag-off coverage: legacy links reach profile without Perform or playback controls.
 vi.mock("@/shared/config/features", () => ({ features: { studios: true, voice: false, playback: false, perform: false } }));
 
 const server = setupServer();
@@ -43,18 +43,21 @@ function renderApp(path: string, viewer: MockViewer, studio: StudioMockOptions =
       <RouterProvider router={router} />
     </Providers>,
   );
+  return router;
 }
 
 const noPlaybackRequests = () =>
   expect(requests.filter((r) => /uploads|playback|hall-playlist/u.test(r))).toEqual([]);
 
-describe("playback off: settings and admin as in M4", () => {
-  it("settings: no 내 업로드, and the owner has no 재생 지연", async () => {
-    renderApp("/settings?tab=studio", mockViewers.onboarded(), { studio: { name: "밤", floor: 2, slot: 1 } });
-    const section = await screen.findByRole("region", { name: t("settings.studio.heading") });
-    expect(await within(section).findByText("밤")).toBeTruthy();
-    expect(within(section).queryByRole("slider")).toBeNull();
-    expect(screen.queryByRole("region", { name: t("settings.uploads.heading") })).toBeNull();
+describe("playback and perform off: settings redirect and admin", () => {
+  it("legacy studio settings replace to profile with a hint and no Perform tab", async () => {
+    const router = renderApp("/settings?tab=studio", mockViewers.onboarded(), { studio: { name: "밤", floor: 2, slot: 1 } });
+    expect(await screen.findByText("작업실 신청은 1층 게시판, 관리는 작업실 컴퓨터에서 해요")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Perform" })).toBeNull();
+    expect(screen.getByRole("tab", { name: t("settingsWindow.profile") }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(router.state.location.search).toBe("?tab=profile");
+    expect(router.state.historyAction).toBe("REPLACE");
     noPlaybackRequests();
   });
 

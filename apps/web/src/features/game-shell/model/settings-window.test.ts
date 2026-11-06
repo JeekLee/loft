@@ -1,6 +1,8 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { activeWindowStore } from "./active-window";
 import { closeSettings, openSettings, settingsTab } from "./settings-window";
+
+vi.mock("@/shared/config/features", () => ({ features: { perform: true } }));
 
 afterEach(() => activeWindowStore.setState({ active: null }));
 it("opens profile by default and replaces inventory", () => {
@@ -16,7 +18,8 @@ it("closing settings does not close inventory", () => {
   expect(activeWindowStore.getState().active?.kind).toBe("inventory");
 });
 it("narrows deep links with a safe profile fallback", () => {
-  expect(settingsTab("studio")).toBe("studio");
+  expect(settingsTab("studio")).toBe("perform");
+  expect(settingsTab("perform")).toBe("perform");
   expect(settingsTab("account")).toBe("account");
   expect(settingsTab("bogus")).toBe("profile");
   expect(settingsTab(null)).toBe("profile");
