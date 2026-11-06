@@ -529,7 +529,8 @@
       "studios": "분양 작업실",
       "public": "공개 작업실",
       "reports": "신고",
-      "hall": "1층 플레이리스트"
+      "hall": "1층 플레이리스트",
+      "notices": "공지"
     },
     "applications": {
       "empty": "검토할 신청이 없어요.",
@@ -600,6 +601,35 @@
       "added": "{{title}} 을(를) 플레이리스트에 넣었어요.",
       "noUploads": "올린 mp3 가 없어요. 설정의 \"내 업로드\"에서 먼저 올려 주세요.",
       "delaySaved": "1층: 재생 지연을 {{seconds}}초로 바꿨어요. 다음 곡부터 적용돼요."
+    },
+    "notices": {
+      "title": "공지",
+      "create": "공지 작성",
+      "edit": "수정",
+      "editTitle": "공지 수정",
+      "delete": "삭제",
+      "pinned": "고정",
+      "empty": "아직 공지가 없어요. 공지를 작성해 주세요.",
+      "titleLabel": "제목 (필수)",
+      "bodyLabel": "본문 (필수)",
+      "pinLabel": "상단에 고정해요",
+      "hint": "줄바꿈만 표시해요. HTML과 링크는 지원하지 않아요.",
+      "save": "저장하기",
+      "saving": "저장하는 중…",
+      "cancel": "취소",
+      "counter": "{{count}} / {{max}}",
+      "saved": "공지를 저장했어요.",
+      "deleted": "공지를 삭제했어요.",
+      "deleteTitle": "공지를 삭제할까요?",
+      "deleteBody": "{{title}} 공지가 사라져요. 삭제하면 되돌릴 수 없어요.",
+      "confirmDelete": "삭제하기",
+      "deleting": "삭제하는 중…",
+      "error": {
+        "title": "제목은 1–60자예요.",
+        "body": "본문은 1–2000자예요.",
+        "missing": "이미 삭제된 공지예요. 목록을 새로 불러와 주세요.",
+        "stale": "다른 곳에서 바뀐 공지예요. 목록을 새로 불러와 주세요."
+      }
     }
   },
   "voice": {

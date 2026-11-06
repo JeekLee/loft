@@ -8,19 +8,20 @@ import { Wordmark } from "@/shared/ui/wordmark";
 
 import { ApplicationsTab } from "./ApplicationsTab";
 import { HallPlaylistTab } from "./HallPlaylistTab";
+import { NoticesTab } from "./NoticesTab";
 import { PublicStudiosTab } from "./PublicStudiosTab";
 import { ReportsTab } from "./ReportsTab";
 import { StudiosTab } from "./StudiosTab";
 
-const ALL_TABS = ["applications", "studios", "public", "hall", "reports"] as const;
+const ALL_TABS = ["applications", "studios", "public", "hall", "reports", "notices"] as const;
 type Tab = (typeof ALL_TABS)[number];
-/** 1층 플레이리스트 only with playback on (M5 P9); off, the tabs are M4's. */
+/** Only the 1층 플레이리스트 tab depends on playback (M5 P9); notices are always available. */
 const TABS: readonly Tab[] = features.playback ? ALL_TABS : ALL_TABS.filter((tab) => tab !== "hall");
 
 /**
  * `/admin` (ADMIN only, behind the admin guard): 신청 (approve / reject with a reason), 분양 작업실 (revoke
  * with a reason), 공개 작업실 (playback on: now playing, queue, skip / delete any song, D; off: the M4 placeholder),
- * 1층 플레이리스트 (playback on) and 신고 (M3 reports, placeholder until the endpoint exists). Tabs follow the WAI-ARIA tabs pattern (arrow keys, Home/End).
+ * 1층 플레이리스트 (playback on), 신고 and 공지 (M11 N6). Tabs follow the WAI-ARIA tabs pattern (arrow keys, Home/End).
  */
 export function AdminPage() {
   const { t } = useTranslation();
@@ -107,6 +108,7 @@ export function AdminPage() {
           ) : null}
           {tab === "hall" ? <HallPlaylistTab /> : null}
           {tab === "reports" ? <ReportsTab /> : null}
+          {tab === "notices" ? <NoticesTab /> : null}
         </div>
       </main>
     </div>
