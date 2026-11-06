@@ -69,8 +69,10 @@ it("deleted owner has explicit fallback", async () => {
 it("lock, change password, unlock and delay save use existing endpoints", async () => {
   const world = setup();
   const password = await screen.findByLabelText(t("studio.owner.lock.newPassword"));
+  expect(screen.getByRole("button", { name: "잠금 설정" }).textContent).toBe("잠금 설정");
+  expect(screen.queryByRole("button", { name: "잠그기" })).toBeNull();
   fireEvent.change(password, { target: { value: "1234" } });
-  fireEvent.click(screen.getByRole("button", { name: t("studio.owner.lock.set") }));
+  fireEvent.click(screen.getByRole("button", { name: t("computer.lockSet") }));
   await screen.findByText(t("studio.owner.lock.lockedDone"));
   act(() => world.store.setState({ studio: { ...world.store.getState().studio!, locked: true, name: "外部変更" } }));
   expect(screen.getByRole("heading", { name: "外部変更" })).toBeTruthy();
@@ -102,7 +104,7 @@ it("lock, D and return failures keep the actionable form and confirmation open",
   const fail = () => HttpResponse.json({ code: "COM-429" }, { status: 429 });
   server.use(http.put("*/api/me/studio/lock", fail), http.put("*/api/studios/:id/playback/delay", fail), http.post("*/api/me/studio/return", fail));
   fireEvent.change(await screen.findByLabelText(t("studio.owner.lock.newPassword")), { target: { value: "1234" } });
-  fireEvent.click(screen.getByRole("button", { name: t("studio.owner.lock.set") }));
+  fireEvent.click(screen.getByRole("button", { name: t("computer.lockSet") }));
   await screen.findByRole("alert");
   fireEvent.change(await screen.findByRole("slider"), { target: { value: "850" } });
   fireEvent.click(screen.getByRole("button", { name: t("settings.studio.delay.save") }));

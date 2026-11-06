@@ -46,7 +46,7 @@ for (const phone of [false, true]) {
     await page.screenshot({ path: evidencePath(testInfo, `computer-owner-return-${size}.png`) });
     await page.getByRole("button", { name: ko.computer.cancel }).click();
     await dialog.getByRole("button", { name: ko.computer.unlock }).click();
-    await expect(dialog.getByRole("button", { name: ko.studio.owner.lock.set })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: ko.computer.lockSet })).toBeVisible();
     await page.screenshot({ path: evidencePath(testInfo, `computer-owner-unlocked-${size}.png`) });
     await dialog.getByRole("button", { name: ko.computer.giveBack }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: evidencePath(testInfo, `computer-owner-unlocked-scrolled-${size}.png`) });

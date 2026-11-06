@@ -263,7 +263,7 @@ function LockForm({ studio, onStale, computerLayout }: { studio: MyStudio; onSta
               ? t("studio.owner.lock.pending")
               : studio.locked
                 ? t("studio.owner.lock.change")
-                : t("studio.owner.lock.set")}
+                : t(computerLayout ? "computer.lockSet" : "studio.owner.lock.set")}
           </button>
           {studio.locked ? (
             <button

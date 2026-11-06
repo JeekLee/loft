@@ -194,7 +194,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   await management.getByRole("button", { name: ko.studio.owner.rename.submit }).click();
   await expect(management.getByRole("heading", { name: studioName })).toBeVisible();
   await management.getByLabel(ko.studio.owner.lock.newPassword).fill("4321");
-  await management.getByRole("button", { name: ko.studio.owner.lock.set }).click();
+  await management.getByRole("button", { name: ko.computer.lockSet }).click();
   await expect(management.getByRole("button", { name: ko.studio.owner.lock.change })).toBeVisible();
   await management.getByRole("slider").fill("800");
   await management.getByRole("button", { name: ko.settings.studio.delay.save }).click();
