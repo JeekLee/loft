@@ -95,7 +95,7 @@ public class QueueService {
             Clock clock) {
         if (durationMs.isEmpty()) throw ExceptionCreator.create(PlaybackErrorCode.DURATION_OUT_OF_RANGE);
         SongDuration duration = SongDuration.ofMillis(durationMs.getAsInt());
-        SoundCloudMetadata.TrackInfo info = soundcloud.lookup(SoundCloudUrl.parse(url));
+        SoundCloudMetadata.TrackInfo info = soundcloud.lookup(SoundCloudUrl.fromShareText(url));
         String author = info.author().strip();
         String title = info.title().strip();
         if (!author.isEmpty()) {

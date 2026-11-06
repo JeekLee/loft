@@ -138,6 +138,9 @@ class SoundCloudMetadataTest {
     @ValueSource(
             strings = {
                 "https://evil.example/a/b",
+                "Listen https://soundcloud.com/a/b",
+                "(https://soundcloud.com/a/b)",
+                "https://soundcloud.com/a/b https://soundcloud.com/c/d",
                 "https://on.soundcloud.com/second",
                 "https://soundcloud.com/a/sets/x",
                 "https://soundcloud.com/a/b/s-secret"

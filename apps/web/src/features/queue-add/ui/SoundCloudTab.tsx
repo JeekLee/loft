@@ -31,10 +31,11 @@ export function SoundCloudTab({ loadApi, pending, problem, onAdd, clearProblem }
       placeholder={t("playback.soundcloud.placeholder")} aria-invalid={Boolean(error)} aria-describedby={`${hintId} ${errorId}`}
       onPaste={(event) => {
         const pasted = event.clipboardData.getData("text");
-        if (!pasted) return;
+        const pastedUrl = soundCloudUrl(pasted);
+        if (!pastedUrl) return;
         // URL inputs remove line breaks before onChange; extract from the intact clipboard first.
         event.preventDefault();
-        setRaw(soundCloudUrl(pasted) ?? pasted);
+        setRaw(pastedUrl);
         clearProblem();
       }}
       onChange={(event) => { setRaw(event.target.value); clearProblem(); }}

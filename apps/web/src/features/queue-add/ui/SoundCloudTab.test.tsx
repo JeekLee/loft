@@ -63,3 +63,17 @@ describe("SoundCloud add preview", () => {
     expect(input.getAttribute("aria-describedby")).toContain(error.id);
   });
 });
+
+const slugPrefix = "https://soundcloud.com/artist/";
+it.each([
+  { edit: "append at the caret", value: slugPrefix, start: slugPrefix.length, end: slugPrefix.length },
+  { edit: "replace the selected slug", value: `${slugPrefix}old`, start: slugPrefix.length, end: slugPrefix.length + 3 },
+])("lets the browser $edit on fragment paste", ({ value, start, end }) => {
+  const { input } = setup();
+  fireEvent.change(input, { target: { value } });
+  expect(fireEvent.paste(input, { clipboardData: { getData: () => "track" } })).toBe(true);
+  expect(input).toHaveProperty("value", value);
+  // jsdom has no native paste editing; browser coverage exercises the actual caret and selected range.
+  fireEvent.change(input, { target: { value: value.slice(0, start) + "track" + value.slice(end) } });
+  expect(input).toHaveProperty("value", `${slugPrefix}track`);
+});

@@ -389,6 +389,17 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await dialog.getByRole("textbox", { name: ko.playback.soundcloud.label }).focus();
     await page.keyboard.press("Control+V");
     await expect(dialog.getByRole("textbox")).toHaveValue("https://soundcloud.com/forss/flickermood");
+    const linkInput = dialog.getByRole("textbox", { name: ko.playback.soundcloud.label });
+    await page.evaluate(() => navigator.clipboard.writeText("flickermood"));
+    await linkInput.fill("https://soundcloud.com/forss/");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Control+V");
+    await expect(linkInput).toHaveValue("https://soundcloud.com/forss/flickermood");
+    await linkInput.fill("https://soundcloud.com/forss/old");
+    await page.keyboard.press("End");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await page.keyboard.press("Control+V");
+    await expect(linkInput).toHaveValue("https://soundcloud.com/forss/flickermood");
     await expect(dialog.getByText("Hermetic SoundCloud")).toBeVisible();
     if (process.env.LOFT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.LOFT_EVIDENCE_DIR}/add-${viewport.width}.png` });
     await dialog.getByRole("button", { name: ko.playback.add.submit, exact: true }).click();
