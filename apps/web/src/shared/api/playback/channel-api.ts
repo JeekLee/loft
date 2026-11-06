@@ -1,4 +1,4 @@
-import { http } from "../http";
+import { type components, http } from "../http";
 import type { AddToQueueRequest, QueueItemDto, ResolvedSoundCloud } from "./queue-api";
 
 /**
@@ -12,6 +12,7 @@ export type PlaybackDto = {
   upcoming: QueueItemDto[];
   /** The channel's D setting (applies from the next song). */
   listenerDelayMs: number;
+  queuePolicy?: components["schemas"]["QueuePolicyRequest"]["policy"];
 };
 
 const studioPath = (studioId: string) => `/api/studios/${encodeURIComponent(studioId)}`;
@@ -26,6 +27,9 @@ type Signal = { signal?: AbortSignal };
 export const studioPlaybackApi = {
   /** `GET /api/studios/{id}/playback`: people inside, the owner (R29), admins (public studios). */
   state: (studioId: string, { signal }: Signal = {}) => http.get<PlaybackDto>(`${studioPath(studioId)}/playback`, { signal }),
+  /** Allocated studio owner only; broadcasts a new PlaybackState after commit. */
+  setQueuePolicy: (studioId: string, policy: components["schemas"]["QueuePolicyRequest"]["policy"]) =>
+    http.put<void>(`${studioPath(studioId)}/playback/queue-policy`, { policy }),
   /** `PUT …/playback/delay {delayMs}` → 204; 400–1500 in 50 ms steps (PLY-009), from the next song. */
   setDelay: (studioId: string, delayMs: number) => http.put<void>(`${studioPath(studioId)}/playback/delay`, { delayMs }),
 };

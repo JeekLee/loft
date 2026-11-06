@@ -54,6 +54,15 @@ public final class Fakes {
     public static final class Studios implements StudioDirectoryView {
         private final Map<String, StudioRef> studios = new HashMap<>();
 
+        public int regularLookups;
+        public final Set<MemberId> regulars = new HashSet<>();
+
+        @Override
+        public boolean isRegular(String studioId, MemberId member) {
+            regularLookups++;
+            return regulars.contains(member);
+        }
+
         public Studios() {
             studios.put("public-1", new StudioRef(StudioKindView.PUBLIC, null));
             studios.put("public-2", new StudioRef(StudioKindView.PUBLIC, null));

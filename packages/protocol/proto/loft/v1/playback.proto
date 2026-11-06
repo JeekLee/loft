@@ -100,4 +100,6 @@ message PlaybackState {
   repeated PlaybackItem upcoming = 4;
   // The channel's listener delay setting (ms, 400..1500 step 50); applies from the next song.
   uint32 listener_delay_ms = 5;
+  // ANYONE (default, including empty from an older server) or OWNER_AND_REGULARS.
+  string queue_policy = 6;
 }

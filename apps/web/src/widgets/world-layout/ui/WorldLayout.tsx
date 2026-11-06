@@ -4,6 +4,7 @@ import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState 
 import { useTranslation } from "@/shared/lib/i18n";
 import { useMediaQuery, usePhoneLayout } from "@/shared/lib/media";
 import { pushOverlay } from "@/shared/ui/overlay";
+import { PanelDisclosureProvider } from "@/shared/ui/panel-disclosure";
 import "./phone-shell.css";
 import { attachPhoneViewport } from "../model/phone-viewport";
 import { tokens, wideLayoutQuery } from "@/shared/ui/tokens";
@@ -206,7 +207,7 @@ export function WorldLayout({ map, controls, overlay, notices, panel, hud, summa
           </button>
         </div>
       </div>
-      <div id={`${id}-content`} data-sheet-content aria-hidden={phone && !open || undefined} inert={phone && !open} className="min-h-0 flex-1">{panel}</div>
+      <div id={`${id}-content`} data-sheet-content aria-hidden={phone && !open || undefined} inert={phone && !open} className="min-h-0 flex-1"><PanelDisclosureProvider open={open}>{panel}</PanelDisclosureProvider></div>
     </aside>
   </div>;
 }

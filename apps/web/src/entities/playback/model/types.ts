@@ -42,6 +42,8 @@ export type PlaybackState = {
   upcoming: PlaybackItem[];
   /** The channel's D setting, applied from the next song. */
   listenerDelayMs: number;
+  /** Empty or absent on older servers means ANYONE. */
+  queuePolicy?: "ANYONE" | "OWNER_AND_REGULARS";
 };
 
 const sourceOf = (value: WirePlaybackSource): PlaybackSource | null =>
@@ -81,6 +83,7 @@ export function toPlaybackState(wire: WirePlaybackState): PlaybackState {
         : null,
     upcoming: wire.upcoming.map(toPlaybackItem).filter((i): i is PlaybackItem => i !== null),
     listenerDelayMs: wire.listenerDelayMs,
+    queuePolicy: wire.queuePolicy === "OWNER_AND_REGULARS" ? "OWNER_AND_REGULARS" : "ANYONE",
   };
 }
 

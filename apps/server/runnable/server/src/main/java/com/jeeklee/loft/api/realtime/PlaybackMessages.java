@@ -32,7 +32,8 @@ final class PlaybackMessages {
         PlaybackState.Builder state = PlaybackState.newBuilder()
                 .setChannelId(view.channelId().value())
                 .setVersion(view.version())
-                .setListenerDelayMs(view.listenerDelayMs());
+                .setListenerDelayMs(view.listenerDelayMs())
+                .setQueuePolicy(view.queuePolicy().name());
         NowPlayingView playing = view.nowPlaying();
         if (playing != null) {
             state.setNowPlaying(NowPlaying.newBuilder()

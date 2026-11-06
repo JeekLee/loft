@@ -89,6 +89,14 @@ describe("playback messages round-trip (M5 P1)", () => {
     expect(decoded.version).toBe(1n);
   });
 
+  it("round-trips queue policy and defaults an older frame to empty", () => {
+    for (const queuePolicy of ["ANYONE", "OWNER_AND_REGULARS"]) {
+      const wire = create(PlaybackStateSchema, { queuePolicy });
+      expect(fromBinary(PlaybackStateSchema, toBinary(PlaybackStateSchema, wire)).queuePolicy).toBe(queuePolicy);
+    }
+    expect(fromBinary(PlaybackStateSchema, new Uint8Array()).queuePolicy).toBe("");
+  });
+
   it("round-trips RequestPlayback", () => {
     const original = create(ClientMessageSchema, { body: { case: "requestPlayback", value: {} } });
 
@@ -108,7 +116,7 @@ describe("playback messages round-trip (M5 P1)", () => {
 
     // A new field anywhere under PlaybackState must be added here on purpose (and must not be a media locator).
     expect(fields).toEqual({
-      "loft.v1.PlaybackState": ["channel_id", "version", "now_playing", "upcoming", "listener_delay_ms"],
+      "loft.v1.PlaybackState": ["channel_id", "version", "now_playing", "upcoming", "listener_delay_ms", "queue_policy"],
       "loft.v1.NowPlaying": ["item", "started_at_server_ms", "delay_ms"],
       "loft.v1.PlaybackItem": [
         "item_id",

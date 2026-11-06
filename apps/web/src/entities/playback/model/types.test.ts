@@ -66,6 +66,7 @@ describe("toPlaybackState (wire → app)", () => {
       },
       upcoming: [expect.objectContaining({ itemId: "i2", source: "SOUNDCLOUD", thumbnailUrl: "https://i1.sndcdn.com/x.jpg" })],
       listenerDelayMs: 700,
+      queuePolicy: "ANYONE",
     });
   });
 
@@ -91,4 +92,12 @@ describe("toPlaybackState (wire → app)", () => {
     ).toBe("NONE");
     expect(toPlaybackState(wireState({ channelId: "hall", version: 1n, upcoming: [], listenerDelayMs: 500 })).nowPlaying).toBeNull();
   });
+});
+
+
+it("reads queue policy and treats empty or unknown old-server fields as ANYONE", () => {
+  for (const queuePolicy of ["", "ANYONE", "future-policy"]) {
+    expect(toPlaybackState(wireState({ queuePolicy })).queuePolicy).toBe("ANYONE");
+  }
+  expect(toPlaybackState(wireState({ queuePolicy: "OWNER_AND_REGULARS" })).queuePolicy).toBe("OWNER_AND_REGULARS");
 });

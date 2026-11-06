@@ -11,6 +11,9 @@ public interface StudioDirectoryView {
     /** An active studio by id, empty when there is none (an empty slot, a revoked or unknown studio). */
     Optional<StudioRef> studio(String studioId);
 
+    /** Whether this member is a regular; owners are checked from StudioRef without another lookup. */
+    boolean isRegular(String studioId, MemberId member);
+
     /**
      * What playback needs to know about a studio.
      *

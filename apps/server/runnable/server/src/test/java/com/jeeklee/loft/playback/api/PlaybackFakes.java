@@ -242,6 +242,11 @@ class PlaybackFakes {
 
     /** public-1 and public-2, plus the allocated studios a test adds. */
     static final class Studios implements StudioDirectoryView {
+        @Override
+        public boolean isRegular(String studioId, MemberId member) {
+            return false;
+        }
+
         final Map<String, StudioRef> allocated = new ConcurrentHashMap<>();
 
         void allocate(String studioId, String ownerId) {

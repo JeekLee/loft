@@ -4,7 +4,6 @@ import { type ChangeEvent, type ReactNode, useCallback, useLayoutEffect, useStat
 import { useClockOffset } from "@/entities/connection";
 import { PerformStatus } from "@/entities/perform";
 import {
-  canModifyItem,
   type NowPlaying as NowPlayingState,
   PerformBadge,
   type PlaybackItem,
@@ -14,7 +13,7 @@ import {
   usePlayback,
   usePlaybackState,
 } from "@/entities/playback";
-import { useViewer } from "@/entities/viewer";
+import { useQueueRights } from "@/features/queue-rights";
 import { useWorldState } from "@/entities/world";
 import { queueApi } from "@/shared/api/playback";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -176,11 +175,10 @@ function Controls({ nowPlaying }: { nowPlaying: NowPlayingState }) {
   const playback = usePlayback();
   const volume = usePlaybackState((s) => s.volume);
   const studio = useWorldState((s) => s.studio);
-  const { data: viewer } = useViewer();
+  const canModify = useQueueRights();
   const [problem, setProblem] = useState<PlaybackErrorKey | null>(null);
   const { item } = nowPlaying;
-  const canSkip =
-    studio !== null && canModifyItem(studio, { userId: viewer?.id ?? null, isAdmin: viewer?.role === "ADMIN" }, item);
+  const canSkip = canModify.skip(item);
   const skip = useMutation({
     mutationFn: () => queueApi.skip(studio!.studioId, item.itemId),
     onMutate: () => setProblem(null),

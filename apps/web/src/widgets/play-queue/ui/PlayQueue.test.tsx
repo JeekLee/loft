@@ -5,6 +5,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { MemoryRouter } from "react-router";
+import { useState } from "react";
+import { PanelDisclosureProvider } from "@/shared/ui/panel-disclosure";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 
@@ -20,7 +22,7 @@ vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 // The dialog's preview loads the real IFrame API through this loader: never in tests.
 vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
 
-const server = setupServer();
+const server = setupServer(http.get("*/api/studios/:id", () => HttpResponse.json({ viewerIsRegular: false })));
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
@@ -45,7 +47,7 @@ const item = (id: string, title: string, addedBy = { userId: ME.id, name: "루�
   ...over,
 });
 
-function setup({ upcoming, viewer = ME as Viewer, ownerUserId = "" }: { upcoming: PlaybackItem[]; viewer?: Viewer; ownerUserId?: string }) {
+function setup({ upcoming, viewer = ME as Viewer, ownerUserId = "", queuePolicy = "ANYONE", queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }) }: { upcoming: PlaybackItem[]; viewer?: Viewer; ownerUserId?: string; queuePolicy?: "ANYONE" | "OWNER_AND_REGULARS"; queryClient?: QueryClient }) {
   const world = createWorld({ now: () => 0 });
   world.connected(() => {});
   world.receive(
@@ -59,26 +61,31 @@ function setup({ upcoming, viewer = ME as Viewer, ownerUserId = "" }: { upcoming
   const store = createStore<PlaybackStoreState>()(() => ({
     alignmentAvailable: false, presentedNowPlaying: null,
     channelId: "studio:public-1",
-    state: { channelId: "studio:public-1", version: 1n, nowPlaying: null, upcoming, listenerDelayMs: 500 },
+    state: { channelId: "studio:public-1", version: 1n, nowPlaying: null, upcoming, listenerDelayMs: 500, queuePolicy },
     player: "idle",
     volume: 0.8,
     hallVolume: 0.3,
     hallMuted: false,
   }));
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queryClient.setQueryData(viewerQueryKey, viewer);
-  render(
+  let disclose: (open: boolean) => void = () => {};
+  function Panel() {
+    const [open, setOpen] = useState(true);
+    disclose = setOpen;
+    return <PanelDisclosureProvider open={open}><PlayQueue /></PanelDisclosureProvider>;
+  }
+  const mounted = render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <WorldProvider world={world}>
           <PlaybackProvider playback={{ store } as unknown as PlaybackSession}>
-            <PlayQueue />
+            <Panel />
           </PlaybackProvider>
         </WorldProvider>
       </QueryClientProvider>
     </MemoryRouter>,
   );
-  return { store };
+  return { store, queryClient, unmount: mounted.unmount, disclose: (open: boolean) => disclose(open) };
 }
 
 const list = () => screen.getByRole("list", { name: t("playback.queue.listLabel") });
@@ -187,4 +194,51 @@ describe("PlayQueue", () => {
     for (const b of within(list()).getAllByRole("button")) expect(b.className).toMatch(/\bmin-h-10\b/u);
     expect(screen.getByRole("button", { name: t("playback.queue.add") }).className).toMatch(/\bmin-h-10\b/u);
   });
+});
+
+
+it("restricted policy keeps my delete but hides all my move controls and other members' delete", async () => {
+  setup({ upcoming: [item("own", "내 곡"), item("other", "남의 곡", OTHER)], ownerUserId: "owner", queuePolicy: "OWNER_AND_REGULARS" });
+  await waitFor(() => expect(button("playback.queue.remove", "내 곡")).toBeTruthy());
+  expect(button("playback.queue.moveDown", "내 곡")).toBeNull();
+  expect(button("playback.queue.moveUp", "남의 곡")).toBeNull();
+  expect(button("playback.queue.remove", "남의 곡")).toBeNull();
+});
+
+it("uses the realtime owner and refreshes regular status on policy change and panel reopen", async () => {
+  let regular = true;
+  let reads = 0;
+  server.use(http.get("*/api/studios/public-1", () => { reads++; return HttpResponse.json({ viewerIsRegular: regular }); }));
+  const upcoming = [item("a", "곡 A", OTHER), item("b", "곡 B", OTHER)];
+  const panel = setup({ upcoming, ownerUserId: "owner", queuePolicy: "OWNER_AND_REGULARS" });
+  await waitFor(() => expect(button("playback.queue.moveDown", "곡 A")).toBeTruthy());
+  expect(reads).toBe(1);
+  regular = false;
+  act(() => panel.store.setState((s) => ({ state: { ...s.state!, queuePolicy: "ANYONE", version: 2n } })));
+  await waitFor(() => expect(reads).toBe(2));
+  act(() => panel.store.setState((s) => ({ state: { ...s.state!, queuePolicy: "OWNER_AND_REGULARS", version: 3n } })));
+  await waitFor(() => expect(reads).toBe(3));
+  await waitFor(() => expect(button("playback.queue.remove", "곡 A")).toBeNull());
+  panel.unmount();
+  regular = true;
+  const reopened = setup({ upcoming, ownerUserId: "owner", queuePolicy: "OWNER_AND_REGULARS", queryClient: panel.queryClient });
+  await waitFor(() => expect(reads).toBe(4));
+  await waitFor(() => expect(button("playback.queue.remove", "곡 A")).toBeTruthy());
+  reopened.unmount();
+  setup({ upcoming, ownerUserId: ME.id, queuePolicy: "OWNER_AND_REGULARS" });
+  expect(button("playback.queue.moveDown", "곡 A")).toBeTruthy();
+});
+
+
+it("refetches regular status when a still-mounted drawer is reopened", async () => {
+  let reads = 0;
+  let regular = true;
+  server.use(http.get("*/api/studios/public-1", () => { reads++; return HttpResponse.json({ viewerIsRegular: regular }); }));
+  const panel = setup({ upcoming: [item("a", "남의 곡", OTHER)], ownerUserId: "owner", queuePolicy: "OWNER_AND_REGULARS" });
+  await waitFor(() => expect(button("playback.queue.remove", "남의 곡")).toBeTruthy());
+  act(() => panel.disclose(false));
+  regular = false;
+  act(() => panel.disclose(true));
+  await waitFor(() => expect(reads).toBe(2));
+  await waitFor(() => expect(button("playback.queue.remove", "남의 곡")).toBeNull());
 });

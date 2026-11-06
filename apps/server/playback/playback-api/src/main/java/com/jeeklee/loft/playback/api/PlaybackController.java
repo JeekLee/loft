@@ -3,6 +3,7 @@ package com.jeeklee.loft.playback.api;
 import com.jeeklee.loft.playback.api.request.DelayRequest;
 import com.jeeklee.loft.playback.api.request.PositionRequest;
 import com.jeeklee.loft.playback.api.request.QueueAddRequest;
+import com.jeeklee.loft.playback.api.request.QueuePolicyRequest;
 import com.jeeklee.loft.playback.api.request.SkipRequest;
 import com.jeeklee.loft.playback.api.response.PlaybackItemResponse;
 import com.jeeklee.loft.playback.api.response.PlaybackMediaResponse;
@@ -101,6 +102,12 @@ public class PlaybackController implements PlaybackApi {
     @Override
     public ResponseEntity<Void> setStudioDelay(String studioId, DelayRequest request) {
         queue.setDelay(actor.get(), PlaybackIds.studio(studioId), Objects.requireNonNull(request.delayMs()));
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<Void> setStudioQueuePolicy(String studioId, QueuePolicyRequest request) {
+        queue.setQueuePolicy(actor.get(), PlaybackIds.studio(studioId), Objects.requireNonNull(request.policy()));
         return ResponseEntity.noContent().build();
     }
 

@@ -1,7 +1,10 @@
 package com.jeeklee.loft.playback.infrastructure.persistence;
 
+import com.jeeklee.loft.playback.domain.model.QueuePolicy;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -16,6 +19,18 @@ class PlaybackChannelJpaEntity {
 
     @Column(name = "listener_delay_ms", nullable = false)
     private int listenerDelayMs;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "queue_policy", nullable = false)
+    private QueuePolicy queuePolicy = QueuePolicy.ANYONE;
+
+    QueuePolicy queuePolicy() {
+        return queuePolicy;
+    }
+
+    void changeQueuePolicy(QueuePolicy policy) {
+        queuePolicy = policy;
+    }
 
     @SuppressWarnings("NullAway.Init") // JPA only
     protected PlaybackChannelJpaEntity() {}

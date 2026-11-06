@@ -41,6 +41,7 @@ export type PlaybackDto = {
   nowPlaying: { item: PlaybackItemDto; startedAtServerMs: number; delayMs: number } | null;
   upcoming: PlaybackItemDto[];
   listenerDelayMs: number;
+  queuePolicy: "ANYONE" | "OWNER_AND_REGULARS";
 };
 
 export type PlaybackMockOptions = {
@@ -59,6 +60,8 @@ export type PlaybackMockOptions = {
    * studio (ruling R29), admins for public ones; else 403 PLY-006). Default: yes.
    */
   canManage?: (studioId: string) => boolean;
+  /** Allocated studio owner only, matching queue-policy endpoint. */
+  isOwner?: (studioId: string) => boolean;
   /** The caller's upload by id (title, length, lyrics, cover of new upload items); unknown → 404 PLY-013 (R26). */
   upload?: (uploadId: string) =>
     | { title: string; durationMs: number; lyricsKind: PlaybackItemDto["lyricsKind"]; hasCover: boolean }
@@ -83,6 +86,7 @@ type Channel = {
   now: { item: PlaybackItemDto; startedAtServerMs: number; delayMs: number } | null;
   upcoming: PlaybackItemDto[];
   listenerDelayMs: number;
+  queuePolicy: "ANYONE" | "OWNER_AND_REGULARS";
   version: number;
 };
 
@@ -140,7 +144,7 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
   const channel = (id: string): Channel => {
     let c = channels.get(id);
     if (!c) {
-      c = { kind: id === "hall" ? "PLAYLIST" : "QUEUE", now: null, upcoming: [], listenerDelayMs: 500, version: 0 };
+      c = { kind: id === "hall" ? "PLAYLIST" : "QUEUE", now: null, upcoming: [], listenerDelayMs: 500, queuePolicy: "ANYONE", version: 0 };
       channels.set(id, c);
     }
     return c;
@@ -182,6 +186,7 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
       nowPlaying: c.now,
       upcoming: [...c.upcoming],
       listenerDelayMs: c.listenerDelayMs,
+      queuePolicy: c.queuePolicy,
     };
   };
   const wire = (id: string): PlaybackState => {
@@ -200,6 +205,7 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
         : {}),
       upcoming: d.upcoming.map(toWireItem),
       listenerDelayMs: d.listenerDelayMs,
+      queuePolicy: d.queuePolicy,
     });
   };
   const newItem = (over: Partial<PlaybackItemDto>): PlaybackItemDto => ({
@@ -308,6 +314,16 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
       const c = advance(id);
       if (c.now?.item.id !== itemId) return fail(404, "PLY-007");
       startNext(c, now());
+      changed(id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.put("*/api/studios/:studioId/playback/queue-policy", async ({ params, request }) => {
+      const studioId = String(params.studioId);
+      if (!(options.isOwner?.(studioId) ?? false)) return fail(403, "PLY-006");
+      const { policy } = await request.json() as { policy: string };
+      if (policy !== "ANYONE" && policy !== "OWNER_AND_REGULARS") return fail(400, "COM-400");
+      const id = studioChannel(studioId);
+      channel(id).queuePolicy = policy;
       changed(id);
       return new HttpResponse(null, { status: 204 });
     }),
