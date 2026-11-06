@@ -340,7 +340,6 @@ export function createWorld(options: WorldOptions): World {
    * StudioInfo (else the snapshot's `studio`, set only in a room snapshot).
    */
   const applySnapshot = (snapshot: Snapshot | undefined, message: ServerMessage, moved: boolean, info?: StudioInfo) => {
-    if (moved) { interaction = null; if (getState().notice?.anchor) setState({ notice: null }); }
     if (!snapshot?.floor) {
       recordClientEvent("world_snapshot_invalid");
       return;
@@ -351,6 +350,11 @@ export function createWorld(options: WorldOptions): World {
     // A Snapshot of another floor or room without FloorChanged (re-join after the grace period) is a move too.
     const previousKey = scopeKeyOf(getState().floor?.floorId, getState().studio);
     const floorChanged = moved || (previousKey !== undefined && previousKey !== scopeKeyOf(snapshot.floor.floorId, studio));
+    if (floorChanged) {
+      interaction = null;
+      cancelNotice?.();
+      if (getState().notice?.anchor) setState({ notice: null });
+    }
     const people: Record<string, WorldPerson> = {};
     const positions: Record<string, WorldPosition> = {};
     for (const presence of snapshot.presences) {

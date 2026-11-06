@@ -35,3 +35,19 @@ describe("interaction reply anchors", () => {
     world.dispose();
   });
 });
+
+it.each(["ordinary floor snapshot", "ordinary room snapshot", "explicit floor change"])("clears feedback and remembered context after %s", transition => {
+  const world = createWorld({ now: () => 0, schedule: () => () => {} });
+  world.receive(m.snapshot({ floorId: "2", selfUserId: "me", presences: [{ userId: "me" }] }));
+  world.rememberInteraction("door", { x: 336, y: 112 });
+  // Password refusal retains context for a later reply, so both context and feedback need clearing.
+  world.receive(m.error("STU-003"));
+  expect(world.store.getState().notice?.anchor).toEqual({ x: 336, y: 112 });
+  const next = { floorId: "3", selfUserId: "me", presences: [{ userId: "me" }] };
+  world.receive(transition === "explicit floor change" ? m.floorChanged("2", next) :
+    m.snapshot({ ...next, ...(transition === "ordinary room snapshot" ? { studio: { studioId: "room", floorId: "2" } } : {}) }));
+  expect(world.store.getState().notice).toBeNull();
+  world.receive(m.error("STU-006"));
+  expect(world.store.getState().notice?.anchor).toBeUndefined();
+  world.dispose();
+});
