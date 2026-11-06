@@ -30,7 +30,7 @@ const tone: Record<MicButtonKind, string> = {
 export function MicButton() {
   const { t } = useTranslation();
   const voice = useVoice();
-  if (!detectBrowserSupport(globalThis).voice.supported) return <p role="status" className="text-sm text-text-muted">{t("browserSupport.voiceUnavailable")}</p>;
+  if (!detectBrowserSupport(globalThis).voice.supported) return <p role="status" className="max-w-32 min-w-0 whitespace-normal text-sm text-text-muted">{t("browserSupport.voiceUnavailable")}</p>;
   if (voice === null) return null;
   return <MicToggle voice={voice} />;
 }

@@ -7,4 +7,3 @@ export async function capabilityEvidence(page: Page, info: TestInfo, name: strin
     await page.screenshot({ path: `${process.env.LOFT_I1_EVIDENCE}/${info.project.name}-${name}.png` });
   }
 }
-

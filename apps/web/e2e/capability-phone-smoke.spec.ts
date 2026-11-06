@@ -85,5 +85,9 @@ test("missing voice APIs show a notice in the mic controls", async ({ page }, in
   await page.goto("/e2e/fixtures/perform.html?shell=studio");
   await expect(page.getByText(ko.browserSupport.voiceUnavailable)).toBeVisible();
   await expect(page.getByRole("button", { name: ko.voice.mic.label })).toHaveCount(0);
+  for (const name of [ko.shell.emoteOpen, ko.world.bubble.open, ko.inventory.title]) {
+    const control = page.getByRole("button", { name, exact: true });
+    if (await control.count()) await expect(control).toBeInViewport({ ratio: 1 });
+  }
   await capabilityEvidence(page, info, "voice-unavailable");
 });
