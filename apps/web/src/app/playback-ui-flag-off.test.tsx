@@ -63,7 +63,7 @@ describe("playback off: settings and admin as in M4", () => {
     fireEvent.click(await screen.findByRole("tab", { name: t("admin.tabs.public") }));
     expect(within(await screen.findByRole("tabpanel")).getByText(t("admin.public.placeholder"))).toBeTruthy();
     expect(screen.queryByRole("tab", { name: t("admin.tabs.hall") })).toBeNull();
-    expect(screen.getAllByRole("tab")).toHaveLength(4);
+    expect(screen.getAllByRole("tab")).toHaveLength(5);
     noPlaybackRequests();
   });
 });

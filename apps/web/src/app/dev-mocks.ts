@@ -3,6 +3,7 @@ import { setupWorker } from "msw/browser";
 import { loadAvatarManifest } from "@/entities/avatar";
 import {
   createIdentityMock,
+  createAdminNoticeMock,
   createModerationMock,
   createPlaybackMock,
   createStudioMock,
@@ -85,6 +86,7 @@ export async function startDevMocks(): Promise<void> {
   const worker = setupWorker(
     ...identity.handlers,
     ...studio.handlers,
+    ...createAdminNoticeMock({ isAdmin: () => identity.viewer?.role === "ADMIN" }).handlers,
     // No LiveKit behind the mocks: the token endpoint answers 404, so voice stays "unavailable" (M3 V6).
     ...createVoiceTokenMock({ unavailable: true }).handlers,
     ...createModerationMock({ selfUserId: viewer.id }).handlers,

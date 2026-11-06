@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import {
   createIdentityMock,
+  createAdminNoticeMock,
   createPlaybackMock,
   createStudioMock,
   mockErrorResponse,
@@ -45,7 +46,7 @@ afterAll(() => server.close());
 function renderApp(path: string, { viewer = mockViewers.onboarded(), ...studio }: StudioMockOptions & { viewer?: MockViewer } = {}) {
   const identity = createIdentityMock({ viewer });
   const studioMock = createStudioMock({ isAdmin: () => viewer.role === "ADMIN", ...studio });
-  server.use(...identity.handlers, ...studioMock.handlers);
+  server.use(...identity.handlers, ...studioMock.handlers, ...createAdminNoticeMock().handlers);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -508,6 +509,6 @@ describe("/admin", () => {
     expect(document.activeElement).toBe(second);
     fireEvent.keyDown(second, { key: "ArrowLeft" });
     fireEvent.keyDown(first, { key: "ArrowLeft" });
-    expect(screen.getByRole("tab", { name: t("admin.tabs.reports") }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: t("admin.tabs.notices") }).getAttribute("aria-selected")).toBe("true");
   });
 });
