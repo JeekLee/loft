@@ -104,7 +104,7 @@
 .quick-bar:not([data-phone-quick]) [role="toolbar"] [role="toolbar"] { display: flex; gap: var(--quick-shortcut-gap); }
 .quick-bar:not([data-phone-quick]) [role="toolbar"] [role="toolbar"] + [aria-hidden="true"] { display: none; }
 .quick-bar:not([data-phone-quick]) button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; width: var(--quick-desktop-button); height: var(--quick-desktop-button); min-width: var(--quick-desktop-button); min-height: var(--quick-desktop-button); padding: 0; gap: 0; border: var(--shell-line) solid var(--phone-border); border-radius: var(--phone-mini-height); font-size: var(--quick-font); }
-.quick-bar:not([data-phone-quick]) button:not([aria-pressed="true"]):not([data-state="pending"]) { background-color: var(--quick-button-bg); }
+.quick-bar:not([data-phone-quick]) button:not([aria-pressed="true"]):not([data-state="pending"]):not([data-speech-composer] button) { background-color: var(--quick-button-bg); }
 .quick-bar:not([data-phone-quick]) [role="toolbar"] [role="toolbar"] button { font-size: var(--quick-icon); }
 .quick-bar:not([data-phone-quick]) button > svg { width: var(--quick-icon); height: var(--quick-icon); flex-shrink: 0; }
 .quick-bar:not([data-phone-quick]) button > span { line-height: var(--phone-pad); white-space: nowrap; }

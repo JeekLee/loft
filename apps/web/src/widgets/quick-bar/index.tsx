@@ -53,10 +53,10 @@ export function QuickBar() {
       </div> : <EmoteBar />}
       {!phone ? <>
       <button type="button" aria-label={t("inventory.title")} aria-keyshortcuts="I" onClick={() => openInventory()} className="flex min-h-12 shrink-0 items-center justify-center border border-border bg-surface-raised px-3 text-text hover:border-primary"><BagIcon /><span>{t("shell.bag")}</span></button>
-      {features.voice && features.perform ? <TalkbackButton compact labelled /> : null}
       </> : null}
     </div>
     <BubbleInput />
+    {!phone && features.voice && features.perform ? <TalkbackButton compact labelled /> : null}
     {phone ? <div className="phone-quick-tail" hidden={typing}>
       <button type="button" aria-label={t("inventory.title")} aria-keyshortcuts="I" onClick={() => openInventory()} className="flex min-h-12 shrink-0 items-center justify-center border border-border bg-surface-raised px-3 text-text hover:border-primary"><BagIcon /><span>{t("shell.bag")}</span></button>
       {features.voice && features.perform ? <TalkbackButton compact /> : null}
