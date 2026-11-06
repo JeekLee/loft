@@ -136,6 +136,15 @@
   | `UPL-007` | 400 | 커버가 jpg/png/webp(바이트로 판정)가 아니거나 2MB 초과 | 업로드, `PUT /api/uploads/{id}/cover` |
   | `UPL-008` | 503 | 저장소 오류(다시 시도). DB 행은 남지 않는다 | 업로드, 커버 바꾸기, 읽기 URL 서명 |
 
+  게시판 공지(bulletin, M11; 작업실 분양 결과 `StudioNotice`와 별개):
+
+  | 코드 | HTTP | 뜻 | 쓰는 곳 |
+  |---|---|---|---|
+  | `BLT-001` | 400 | 공지 제목이 trim 후 1–60 코드 포인트가 아니다 | 관리자 공지 작성·수정 |
+  | `BLT-002` | 400 | 공지 본문이 CRLF·CR → LF 및 trim 후 1–2000 코드 포인트가 아니다 | 관리자 공지 작성·수정 |
+
+  없는 공지 id(UUID가 아닌 경로 포함)는 `COM-404`, 낙관적 잠금 충돌은 `COM-409`다.
+
 - identity 용어: 계정 `User`(`UserId`, UUID v7 문자열), 역할 `Role`(`USER`, `ADMIN`), 닉네임 `Nickname` = 이름 `NicknameName`(정규화 값 `value()`, 비교 키 `key()`) + 태그 `NicknameTag`(4자리 `0000`–`9999`), 표기 `display` = `이름#1234`. 웹에서 로그인한 사람은 `viewer`(`entities/viewer`), 전체 표기 컴포넌트는 `DisplayName`. 온보딩 = 첫 로그인 뒤 닉네임, 그다음 아바타를 정하는 것(`OnboardingStep` `NICKNAME` → `AVATAR` → `COMPLETE`, 둘 다 끝나면 `onboarded()`). 아바타 외형 `AvatarAppearance`(축 `skin`, `hairStyle`, `hairColor`, `outfit`, `accessory`, id 는 매니페스트 문자열).
 - studio 용어: 작업실 `Studio`(`StudioId`: 분양마다 새 UUID v7 문자열, 공개 작업실은 고정 `public-1`·`public-2`), 종류 `StudioKind`(`PUBLIC`, `ALLOCATED`), 상태 `StudioStatus`(`ALLOCATED` = 쓰는 중(공개 작업실 포함), `REVOKED` 회수, `RETURNED` 반납), 신청 `StudioApplication`(`ApplicationId`, `ApplicationStatus` `PENDING`→`APPROVED`|`REJECTED`), 알림 `StudioNotice`(`NoticeId`, `NoticeKind` `APPROVED`·`REJECTED`·`REVOKED`), 층 `FloorNumber`(1층은 고정, 분양 층은 2층부터), 칸 `SlotNumber`(1–4), 위치 `FloorSlot`(예: "3층 2호"), 값 `StudioName`·`StudioIntro`·`Reason`·`StudioPassword`(평문, `toString` 가림), 잠금 판(版) `lockVersion`(잠금·풀기·회수·반납마다 1 증가, 들어가기 허가가 맞춰 보는 값). studio 쪽 사용자 id 는 `MemberId`(identity `UserId` 의 문자열 값; studio-domain 은 identity 타입을 import 하지 않는다). 목록 갱신 이벤트 `StudioRenamed`, `StudioLockChanged`.
 - moderation 용어: 차단 `Block`(차단한 사람 `blocker`, 차단당한 사람 `blocked`; 월드 쪽 순서 없는 쌍은 `BlockedPairs`), 신고 `Report`(`ReportId`, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 `detail`, 맥락 `ReportContext`), moderation 쪽 사용자 id `MemberId`. 이벤트 `UserBlocked`, `UserUnblocked`. 기능 플래그 `loft.features.voice`(판정 R17).

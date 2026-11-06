@@ -34,6 +34,7 @@ dependencies {
     // mp3 uploads (M5 P2): /api/uploads, /api/me/uploads, the local store's signed reads; brings upload-infra at
     // runtime only.
     implementation(project(":upload:upload-api"))
+    implementation(project(":bulletin:bulletin-api"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":protocol"))
 
