@@ -30,7 +30,7 @@ def cafe_chair() -> Canvas:
 
 
 def sofa(width: int, base: str, shade: str, light: str, blanket_x: tuple[int, int]) -> Canvas:
-    """Sofa facing the room: arms, two seat cushions, front skirt, blanket."""
+    """Sofa silhouette: arms, two upholstered panels, lower skirt and blanket."""
     d = part(width, 34)
     w = width
     d.rect(0, 4, w - 1, 30, shade, cut=2)  # body
@@ -98,7 +98,7 @@ BOOTH_SOFA = Prop("booth-sofa", booth_sofa, collides=True, seat_facing="down", s
 CORRIDOR_BENCH = Prop(
     "corridor-bench", corridor_bench, collides=True, seat_facing="down", seat_y=19
 )
-LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="down", seat_y=48)
+LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="up", seat_y=48)
 DESK_CHAIR = Prop("desk-chair", desk_chair, collides=True, seat_facing="up", seat_y=16)
 
 
@@ -112,7 +112,10 @@ def _seat_part(draw, role: str, *, sofa: bool) -> Canvas:
     result = Canvas(source.width, source.height)
     for y in range(source.height):
         for x in range(source.width):
-            foreground = (y >= 47 or x <= 6 or x >= 57) if sofa else y >= 22
+            # This sofa is seen from behind: its whole upholstered back,
+            # arms and skirt are camera-side. Only the floor supports belong
+            # to the far part; no away-side seat pixels are visible in this art.
+            foreground = y >= 61 if sofa else y >= 22
             if foreground == (role == "front"):
                 result.px(x, y, source.get(x, y))
     return result
@@ -122,17 +125,17 @@ LEATHER_SOFA_BACK = Prop(
     "leather-sofa-back",
     lambda: _seat_part(leather_sofa, "back", sofa=True),
     collides=True,
-    seat_facing="down",
+    seat_facing="up",
     seat_y=48,
     seat_part="back",
-    part_facing="down",
+    part_facing="up",
 )
 LEATHER_SOFA_FRONT = Prop(
     "leather-sofa-front",
     lambda: _seat_part(leather_sofa, "front", sofa=True),
     collides=False,
     seat_part="front",
-    part_facing="down",
+    part_facing="up",
 )
 DESK_CHAIR_BACK = Prop(
     "desk-chair-back",

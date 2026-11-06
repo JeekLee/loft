@@ -153,7 +153,7 @@
         {
           "name": "seatFacing",
           "type": "string",
-          "value": "down"
+          "value": "up"
         },
         {
           "name": "seatY",
@@ -802,7 +802,7 @@
         {
           "name": "partFacing",
           "type": "string",
-          "value": "down"
+          "value": "up"
         },
         {
           "name": "seat",
@@ -812,7 +812,7 @@
         {
           "name": "seatFacing",
           "type": "string",
-          "value": "down"
+          "value": "up"
         },
         {
           "name": "seatPart",
@@ -875,7 +875,7 @@
         {
           "name": "partFacing",
           "type": "string",
-          "value": "down"
+          "value": "up"
         },
         {
           "name": "seatPart",

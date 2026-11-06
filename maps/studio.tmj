@@ -883,7 +883,7 @@
       {
        "name": "facing",
        "type": "string",
-       "value": "down"
+       "value": "up"
       },
       {
        "name": "group",
@@ -912,7 +912,7 @@
       {
        "name": "facing",
        "type": "string",
-       "value": "down"
+       "value": "up"
       },
       {
        "name": "group",
