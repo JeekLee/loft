@@ -475,8 +475,10 @@ Studio glass policy (O2): the thin vertical pane remains in the background; adja
 The narrow edge/trim overlap at legal feet beside the pane does not read as entering a solid pillar; collision and cap behaviour remain unchanged.
 
 
-M11b N2 Rework 1: the studio leather sofa is seen from behind and faces
-**up**, toward the desk. Its original pixels and `seatY=48` are preserved.
+M11b N2 Reworks 1–2: the studio leather sofa is seen from behind and faces
+**up**, toward the desk. Its original pixels are preserved. Rework 2 raises
+the contact anchor to `seatY=40` (map y200), so the complete head/nape ends
+above the crest and the shoulders meet the crest.
 All upholstered backrest, arms and skirt pixels are the camera-side `back`
 part (rows through 60); the far `front` part contains the remaining floor
 supports. No away-side seat surface is exposed in this silhouette. For

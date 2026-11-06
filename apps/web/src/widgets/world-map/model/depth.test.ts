@@ -110,7 +110,7 @@ it("faces studio sofa sitters up behind the camera-side backrest", async () => {
     expect(seat.facing).toBe("up");
     expect(back.partFacing).toBe("up");
     expect(far.partFacing).toBe("up");
-    expect(seat.y).toBe(208);
+    expect(seat.y).toBe(200);
     expect(propDepth(far)).toBeLessThan(seatedDepth(map, seat));
     expect(propDepth(back)).toBeGreaterThan(seatedDepth(map, seat));
   }

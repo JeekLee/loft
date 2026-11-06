@@ -98,7 +98,7 @@ BOOTH_SOFA = Prop("booth-sofa", booth_sofa, collides=True, seat_facing="down", s
 CORRIDOR_BENCH = Prop(
     "corridor-bench", corridor_bench, collides=True, seat_facing="down", seat_y=19
 )
-LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="up", seat_y=48)
+LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="up", seat_y=40)
 DESK_CHAIR = Prop("desk-chair", desk_chair, collides=True, seat_facing="up", seat_y=16)
 
 
@@ -126,7 +126,7 @@ LEATHER_SOFA_BACK = Prop(
     lambda: _seat_part(leather_sofa, "back", sofa=True),
     collides=True,
     seat_facing="up",
-    seat_y=48,
+    seat_y=40,
     seat_part="back",
     part_facing="up",
 )

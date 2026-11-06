@@ -44,3 +44,10 @@ export function horizontalFollowOffset(frame: CameraFrame, mapW: number, avatarX
   const visibleRight = (safeRight - frame.viewport.x - frame.viewport.width / 2) / frame.zoom;
   return avatarX - Math.max(normalCentre, avatarX + 16 - visibleRight);
 }
+
+/** Align post-clamp scroll in screen pixels; worldOrigin is getWorldPoint(0, 0). */
+export function pixelAlignedScroll(worldOrigin: { x: number; y: number }, scroll: { x: number; y: number }, zoom: number) {
+  const x = worldOrigin.x * zoom;
+  const y = worldOrigin.y * zoom;
+  return { x: scroll.x - (x - Math.round(x)) / zoom, y: scroll.y - (y - Math.round(y)) / zoom };
+}
