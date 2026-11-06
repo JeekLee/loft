@@ -15,7 +15,7 @@ const item = { itemId: "song", perform: true } as const;
 it.each([false, true])("shows runtime and precise fallback and clears recovered/item state (mini=%s)", (mini) => {
   const perform = createPerform(); perform.setPlaying("song");
   const store = createStore(() => ({ preciseFallback: false, presentedNowPlaying: { item } }));
-  render(<PerformProvider perform={perform}><PlaybackProvider playback={{ store } as unknown as PlaybackSession}>
+  render(<PerformProvider perform={perform}><PlaybackProvider playback={{ store, mountSoundCloud: vi.fn() } as unknown as PlaybackSession}>
     <PerformAlignmentNotice item={item as never} mini={mini} />
   </PlaybackProvider></PerformProvider>);
   const notice = () => screen.queryByText(t("browserSupport.performListenUnavailable"));
