@@ -1,5 +1,6 @@
 package com.jeeklee.loft.studio.infrastructure.persistence;
 
+import com.jeeklee.loft.studio.domain.model.DoorPlateColor;
 import com.jeeklee.loft.studio.domain.model.StudioKind;
 import com.jeeklee.loft.studio.domain.model.StudioStatus;
 import jakarta.persistence.Column;
@@ -56,6 +57,19 @@ class StudioJpaEntity {
     @Column(name = "ended_at")
     private @Nullable Instant endedAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "plate_color", length = 16)
+    private @Nullable DoorPlateColor plateColor;
+
+    @Column(name = "door_intro", nullable = false, length = 80)
+    private String doorIntro;
+
+    @Column(name = "door_photo_key", length = 255)
+    private @Nullable String doorPhotoKey;
+
+    @Column(name = "door_photo_version", nullable = false)
+    private long doorPhotoVersion;
+
     /** Null for a studio never saved: Spring Data then persists instead of merging. */
     @Version
     @Column(name = "version", nullable = false)
@@ -78,7 +92,11 @@ class StudioJpaEntity {
             StudioStatus status,
             Instant allocatedAt,
             @Nullable Instant endedAt,
-            @Nullable Long version) {
+            @Nullable Long version,
+            @Nullable DoorPlateColor plateColor,
+            String doorIntro,
+            @Nullable String doorPhotoKey,
+            long doorPhotoVersion) {
         this.id = id;
         this.kind = kind;
         this.floor = floor;
@@ -92,6 +110,28 @@ class StudioJpaEntity {
         this.allocatedAt = allocatedAt;
         this.endedAt = endedAt;
         this.version = version;
+        this.plateColor = plateColor;
+        this.doorIntro = doorIntro;
+        this.doorPhotoKey = doorPhotoKey;
+        this.doorPhotoVersion = doorPhotoVersion;
+    }
+
+    @Nullable
+    DoorPlateColor plateColor() {
+        return plateColor;
+    }
+
+    String doorIntro() {
+        return doorIntro;
+    }
+
+    @Nullable
+    String doorPhotoKey() {
+        return doorPhotoKey;
+    }
+
+    long doorPhotoVersion() {
+        return doorPhotoVersion;
     }
 
     String id() {

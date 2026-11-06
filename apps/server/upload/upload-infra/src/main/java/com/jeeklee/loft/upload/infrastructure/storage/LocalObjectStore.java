@@ -38,8 +38,8 @@ public class LocalObjectStore implements ObjectStore, SignedLocalObjects {
     static final String URL_PREFIX = "/api/storage/local/";
 
     private static final String UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-    private static final Pattern KEY = Pattern.compile(
-            "(uploads/" + UUID + "/" + UUID + "\\.mp3|covers/" + UUID + "-[0-9a-f]{16}\\.(jpg|png|webp))");
+    private static final Pattern KEY = Pattern.compile("(uploads/" + UUID + "/" + UUID + "\\.mp3|covers/" + UUID
+            + "-[0-9a-f]{16}\\.(jpg|png|webp)|door-photos/" + UUID + "/[1-9][0-9]*\\.png)");
     private static final String HMAC = "HmacSHA256";
 
     private final Path root;
@@ -66,6 +66,17 @@ public class LocalObjectStore implements ObjectStore, SignedLocalObjects {
             }
         } catch (IOException e) {
             throw new ObjectStoreException("Could not store " + key, e);
+        }
+    }
+
+    @Override
+    public byte[] read(String key) {
+        try (var input = Files.newInputStream(resolve(key))) {
+            byte[] bytes = input.readNBytes(16385);
+            if (bytes.length > 16384) throw new ObjectStoreException("Image too large");
+            return bytes;
+        } catch (IOException e) {
+            throw new ObjectStoreException("Could not read image", e);
         }
     }
 

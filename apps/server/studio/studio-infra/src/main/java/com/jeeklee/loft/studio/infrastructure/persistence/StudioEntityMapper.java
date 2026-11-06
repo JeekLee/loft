@@ -1,5 +1,7 @@
 package com.jeeklee.loft.studio.infrastructure.persistence;
 
+import com.jeeklee.loft.studio.domain.model.DoorIntro;
+import com.jeeklee.loft.studio.domain.model.DoorPhoto;
 import com.jeeklee.loft.studio.domain.model.FloorSlot;
 import com.jeeklee.loft.studio.domain.model.MemberId;
 import com.jeeklee.loft.studio.domain.model.Studio;
@@ -28,7 +30,11 @@ final class StudioEntityMapper {
                 studio.status(),
                 studio.allocatedAt(),
                 studio.endedAt(),
-                studio.version());
+                studio.version(),
+                studio.plateColor(),
+                studio.doorIntro().value(),
+                studio.doorPhoto() == null ? null : studio.doorPhoto().key(),
+                studio.doorPhotoVersion());
     }
 
     static Studio toDomain(StudioJpaEntity entity) {
@@ -38,7 +44,8 @@ final class StudioEntityMapper {
         }
         String owner = entity.ownerId();
         // Stored text passed the same rules on save; re-validating makes a corrupt row fail loudly.
-        return Studio.restore(
+        String photoKey = entity.doorPhotoKey();
+        return new Studio(
                 new StudioId(entity.id()),
                 entity.kind(),
                 FloorSlot.of(entity.floor(), entity.slot()),
@@ -50,6 +57,10 @@ final class StudioEntityMapper {
                 entity.status(),
                 entity.allocatedAt(),
                 entity.endedAt(),
-                version);
+                version,
+                entity.plateColor(),
+                DoorIntro.of(entity.doorIntro()),
+                photoKey == null ? null : new DoorPhoto(photoKey, entity.doorPhotoVersion()),
+                entity.doorPhotoVersion());
     }
 }

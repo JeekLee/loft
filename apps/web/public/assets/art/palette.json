@@ -1,0 +1,1314 @@
+[
+  {
+    "name": "INK",
+    "rgb": [
+      21,
+      18,
+      29
+    ]
+  },
+  {
+    "name": "OUTLINE",
+    "rgb": [
+      43,
+      34,
+      51
+    ]
+  },
+  {
+    "name": "OUTLINE_WARM",
+    "rgb": [
+      60,
+      44,
+      36
+    ]
+  },
+  {
+    "name": "GREY_1",
+    "rgb": [
+      30,
+      29,
+      34
+    ]
+  },
+  {
+    "name": "GREY_2",
+    "rgb": [
+      40,
+      36,
+      44
+    ]
+  },
+  {
+    "name": "GREY_3",
+    "rgb": [
+      46,
+      44,
+      51
+    ]
+  },
+  {
+    "name": "GREY_4",
+    "rgb": [
+      58,
+      58,
+      66
+    ]
+  },
+  {
+    "name": "GREY_5",
+    "rgb": [
+      70,
+      70,
+      80
+    ]
+  },
+  {
+    "name": "GREY_6",
+    "rgb": [
+      90,
+      90,
+      100
+    ]
+  },
+  {
+    "name": "GREY_7",
+    "rgb": [
+      112,
+      108,
+      120
+    ]
+  },
+  {
+    "name": "GREY_8",
+    "rgb": [
+      132,
+      130,
+      140
+    ]
+  },
+  {
+    "name": "GREY_9",
+    "rgb": [
+      150,
+      150,
+      160
+    ]
+  },
+  {
+    "name": "GREY_10",
+    "rgb": [
+      170,
+      170,
+      180
+    ]
+  },
+  {
+    "name": "GREY_11",
+    "rgb": [
+      190,
+      190,
+      200
+    ]
+  },
+  {
+    "name": "GREY_12",
+    "rgb": [
+      206,
+      206,
+      214
+    ]
+  },
+  {
+    "name": "GREY_13",
+    "rgb": [
+      220,
+      220,
+      226
+    ]
+  },
+  {
+    "name": "GREY_14",
+    "rgb": [
+      236,
+      236,
+      240
+    ]
+  },
+  {
+    "name": "GREY_15",
+    "rgb": [
+      250,
+      250,
+      250
+    ]
+  },
+  {
+    "name": "WHITE",
+    "rgb": [
+      255,
+      255,
+      255
+    ]
+  },
+  {
+    "name": "STUDIO_WALL_LIGHT",
+    "rgb": [
+      146,
+      144,
+      154
+    ]
+  },
+  {
+    "name": "BONE",
+    "rgb": [
+      236,
+      230,
+      220
+    ]
+  },
+  {
+    "name": "PAPER",
+    "rgb": [
+      240,
+      236,
+      228
+    ]
+  },
+  {
+    "name": "PAPER_LILAC",
+    "rgb": [
+      236,
+      230,
+      245
+    ]
+  },
+  {
+    "name": "PAPER_WARM",
+    "rgb": [
+      250,
+      248,
+      240
+    ]
+  },
+  {
+    "name": "WOOD_1",
+    "rgb": [
+      40,
+      26,
+      20
+    ]
+  },
+  {
+    "name": "WOOD_2",
+    "rgb": [
+      48,
+      34,
+      30
+    ]
+  },
+  {
+    "name": "WOOD_3",
+    "rgb": [
+      70,
+      50,
+      40
+    ]
+  },
+  {
+    "name": "WOOD_4",
+    "rgb": [
+      80,
+      54,
+      38
+    ]
+  },
+  {
+    "name": "WOOD_5",
+    "rgb": [
+      100,
+      66,
+      42
+    ]
+  },
+  {
+    "name": "WOOD_6",
+    "rgb": [
+      110,
+      76,
+      52
+    ]
+  },
+  {
+    "name": "WOOD_7",
+    "rgb": [
+      120,
+      84,
+      56
+    ]
+  },
+  {
+    "name": "WOOD_8",
+    "rgb": [
+      140,
+      98,
+      64
+    ]
+  },
+  {
+    "name": "WOOD_9",
+    "rgb": [
+      150,
+      104,
+      66
+    ]
+  },
+  {
+    "name": "WOOD_10",
+    "rgb": [
+      176,
+      126,
+      84
+    ]
+  },
+  {
+    "name": "WOOD_PANEL_DARK",
+    "rgb": [
+      92,
+      62,
+      44
+    ]
+  },
+  {
+    "name": "TAN_1",
+    "rgb": [
+      146,
+      110,
+      70
+    ]
+  },
+  {
+    "name": "TAN_2",
+    "rgb": [
+      176,
+      124,
+      76
+    ]
+  },
+  {
+    "name": "TAN_3",
+    "rgb": [
+      201,
+      150,
+      98
+    ]
+  },
+  {
+    "name": "TAN_4",
+    "rgb": [
+      222,
+      176,
+      124
+    ]
+  },
+  {
+    "name": "TAN_5",
+    "rgb": [
+      226,
+      210,
+      176
+    ]
+  },
+  {
+    "name": "STUDIO_WOOD",
+    "rgb": [
+      176,
+      138,
+      92
+    ]
+  },
+  {
+    "name": "DOORWOOD_1",
+    "rgb": [
+      84,
+      64,
+      56
+    ]
+  },
+  {
+    "name": "DOORWOOD_2",
+    "rgb": [
+      96,
+      74,
+      64
+    ]
+  },
+  {
+    "name": "DOOR_FRAME",
+    "rgb": [
+      60,
+      44,
+      70
+    ]
+  },
+  {
+    "name": "BURGUNDY_1",
+    "rgb": [
+      90,
+      30,
+      44
+    ]
+  },
+  {
+    "name": "BURGUNDY_2",
+    "rgb": [
+      118,
+      30,
+      46
+    ]
+  },
+  {
+    "name": "BURGUNDY_3",
+    "rgb": [
+      132,
+      36,
+      52
+    ]
+  },
+  {
+    "name": "BURGUNDY_4",
+    "rgb": [
+      146,
+      44,
+      60
+    ]
+  },
+  {
+    "name": "BURGUNDY_5",
+    "rgb": [
+      150,
+      56,
+      76
+    ]
+  },
+  {
+    "name": "BURGUNDY_6",
+    "rgb": [
+      176,
+      80,
+      100
+    ]
+  },
+  {
+    "name": "DUSK_1",
+    "rgb": [
+      28,
+      23,
+      36
+    ]
+  },
+  {
+    "name": "DUSK_2",
+    "rgb": [
+      36,
+      30,
+      46
+    ]
+  },
+  {
+    "name": "DUSK_3",
+    "rgb": [
+      48,
+      41,
+      64
+    ]
+  },
+  {
+    "name": "DUSK_4",
+    "rgb": [
+      62,
+      54,
+      82
+    ]
+  },
+  {
+    "name": "DUSK_5",
+    "rgb": [
+      78,
+      69,
+      102
+    ]
+  },
+  {
+    "name": "RUNNER_GOLD",
+    "rgb": [
+      200,
+      150,
+      90
+    ]
+  },
+  {
+    "name": "WALL_CREAM_1",
+    "rgb": [
+      160,
+      138,
+      124
+    ]
+  },
+  {
+    "name": "WALL_CREAM_2",
+    "rgb": [
+      168,
+      146,
+      130
+    ]
+  },
+  {
+    "name": "WALL_CREAM_3",
+    "rgb": [
+      178,
+      156,
+      140
+    ]
+  },
+  {
+    "name": "CEILING_BAND",
+    "rgb": [
+      88,
+      82,
+      92
+    ]
+  },
+  {
+    "name": "WALL_PLUM_1",
+    "rgb": [
+      70,
+      62,
+      92
+    ]
+  },
+  {
+    "name": "WALL_PLUM_2",
+    "rgb": [
+      92,
+      74,
+      102
+    ]
+  },
+  {
+    "name": "WALL_PLUM_3",
+    "rgb": [
+      104,
+      84,
+      116
+    ]
+  },
+  {
+    "name": "ACOUSTIC_1",
+    "rgb": [
+      96,
+      70,
+      120
+    ]
+  },
+  {
+    "name": "GLASS_1",
+    "rgb": [
+      138,
+      196,
+      236
+    ]
+  },
+  {
+    "name": "GLASS_2",
+    "rgb": [
+      176,
+      208,
+      214
+    ]
+  },
+  {
+    "name": "GLASS_3",
+    "rgb": [
+      200,
+      230,
+      255
+    ]
+  },
+  {
+    "name": "GLASS_4",
+    "rgb": [
+      220,
+      240,
+      244
+    ]
+  },
+  {
+    "name": "SCREEN_BLUE",
+    "rgb": [
+      100,
+      160,
+      210
+    ]
+  },
+  {
+    "name": "NIGHT_1",
+    "rgb": [
+      22,
+      24,
+      52
+    ]
+  },
+  {
+    "name": "NIGHT_2",
+    "rgb": [
+      34,
+      32,
+      64
+    ]
+  },
+  {
+    "name": "NIGHT_3",
+    "rgb": [
+      52,
+      50,
+      92
+    ]
+  },
+  {
+    "name": "MOON",
+    "rgb": [
+      240,
+      236,
+      210
+    ]
+  },
+  {
+    "name": "LEAF_1",
+    "rgb": [
+      58,
+      120,
+      66
+    ]
+  },
+  {
+    "name": "LEAF_2",
+    "rgb": [
+      88,
+      160,
+      86
+    ]
+  },
+  {
+    "name": "LEAF_3",
+    "rgb": [
+      110,
+      186,
+      120
+    ]
+  },
+  {
+    "name": "POT_1",
+    "rgb": [
+      176,
+      98,
+      66
+    ]
+  },
+  {
+    "name": "POT_2",
+    "rgb": [
+      200,
+      120,
+      84
+    ]
+  },
+  {
+    "name": "PINK",
+    "rgb": [
+      255,
+      92,
+      138
+    ]
+  },
+  {
+    "name": "PINK_PALE",
+    "rgb": [
+      255,
+      180,
+      200
+    ]
+  },
+  {
+    "name": "VIOLET",
+    "rgb": [
+      180,
+      108,
+      255
+    ]
+  },
+  {
+    "name": "VIOLET_DEEP",
+    "rgb": [
+      108,
+      64,
+      140
+    ]
+  },
+  {
+    "name": "VIOLET_DARK",
+    "rgb": [
+      84,
+      48,
+      112
+    ]
+  },
+  {
+    "name": "AMBER",
+    "rgb": [
+      255,
+      180,
+      84
+    ]
+  },
+  {
+    "name": "MINT",
+    "rgb": [
+      94,
+      227,
+      161
+    ]
+  },
+  {
+    "name": "SKY",
+    "rgb": [
+      110,
+      150,
+      230
+    ]
+  },
+  {
+    "name": "SKY_PALE",
+    "rgb": [
+      180,
+      220,
+      255
+    ]
+  },
+  {
+    "name": "GOLD",
+    "rgb": [
+      214,
+      172,
+      82
+    ]
+  },
+  {
+    "name": "GOLD_PALE",
+    "rgb": [
+      230,
+      200,
+      120
+    ]
+  },
+  {
+    "name": "WARM_LIGHT",
+    "rgb": [
+      255,
+      214,
+      120
+    ]
+  },
+  {
+    "name": "LAMP_GLOW",
+    "rgb": [
+      255,
+      226,
+      160
+    ]
+  },
+  {
+    "name": "LAMP_WHITE",
+    "rgb": [
+      255,
+      248,
+      230
+    ]
+  },
+  {
+    "name": "LAMP_YELLOW",
+    "rgb": [
+      255,
+      214,
+      90
+    ]
+  },
+  {
+    "name": "ORANGE",
+    "rgb": [
+      255,
+      140,
+      60
+    ]
+  },
+  {
+    "name": "RED",
+    "rgb": [
+      220,
+      80,
+      80
+    ]
+  },
+  {
+    "name": "RED_LED",
+    "rgb": [
+      240,
+      70,
+      70
+    ]
+  },
+  {
+    "name": "RED_DEEP",
+    "rgb": [
+      196,
+      50,
+      60
+    ]
+  },
+  {
+    "name": "LED_GREEN",
+    "rgb": [
+      110,
+      220,
+      140
+    ]
+  },
+  {
+    "name": "MAGENTA",
+    "rgb": [
+      240,
+      120,
+      200
+    ]
+  },
+  {
+    "name": "BOOK_GREEN",
+    "rgb": [
+      120,
+      200,
+      140
+    ]
+  },
+  {
+    "name": "BOOK_RUST",
+    "rgb": [
+      200,
+      120,
+      70
+    ]
+  },
+  {
+    "name": "BOOK_PURPLE",
+    "rgb": [
+      140,
+      100,
+      200
+    ]
+  },
+  {
+    "name": "BOOK_RED",
+    "rgb": [
+      214,
+      84,
+      84
+    ]
+  },
+  {
+    "name": "BOOK_BLUE",
+    "rgb": [
+      84,
+      140,
+      214
+    ]
+  },
+  {
+    "name": "PAPER_YELLOW",
+    "rgb": [
+      255,
+      214,
+      140
+    ]
+  },
+  {
+    "name": "SUNBURST_1",
+    "rgb": [
+      120,
+      40,
+      24
+    ]
+  },
+  {
+    "name": "SUNBURST_2",
+    "rgb": [
+      196,
+      92,
+      36
+    ]
+  },
+  {
+    "name": "SUNBURST_3",
+    "rgb": [
+      240,
+      176,
+      64
+    ]
+  },
+  {
+    "name": "GRILLE_1",
+    "rgb": [
+      96,
+      82,
+      68
+    ]
+  },
+  {
+    "name": "GRILLE_2",
+    "rgb": [
+      120,
+      104,
+      86
+    ]
+  },
+  {
+    "name": "PIG_SHADE",
+    "rgb": [
+      184,
+      92,
+      96
+    ]
+  },
+  {
+    "name": "PIG",
+    "rgb": [
+      214,
+      120,
+      120
+    ]
+  },
+  {
+    "name": "BLUSH",
+    "rgb": [
+      242,
+      150,
+      150
+    ]
+  },
+  {
+    "name": "SKIN_1_SHADE",
+    "rgb": [
+      232,
+      186,
+      156
+    ]
+  },
+  {
+    "name": "SKIN_1",
+    "rgb": [
+      255,
+      224,
+      196
+    ]
+  },
+  {
+    "name": "SKIN_2_SHADE",
+    "rgb": [
+      226,
+      170,
+      140
+    ]
+  },
+  {
+    "name": "SKIN_2",
+    "rgb": [
+      247,
+      211,
+      182
+    ]
+  },
+  {
+    "name": "SKIN_3_SHADE",
+    "rgb": [
+      194,
+      140,
+      100
+    ]
+  },
+  {
+    "name": "SKIN_3",
+    "rgb": [
+      222,
+      172,
+      130
+    ]
+  },
+  {
+    "name": "SKIN_4_SHADE",
+    "rgb": [
+      148,
+      96,
+      64
+    ]
+  },
+  {
+    "name": "SKIN_4",
+    "rgb": [
+      176,
+      120,
+      84
+    ]
+  },
+  {
+    "name": "SKIN_5_SHADE",
+    "rgb": [
+      96,
+      60,
+      40
+    ]
+  },
+  {
+    "name": "SKIN_5",
+    "rgb": [
+      120,
+      78,
+      54
+    ]
+  },
+  {
+    "name": "HAIR_PLUM_SHADE",
+    "rgb": [
+      55,
+      39,
+      69
+    ]
+  },
+  {
+    "name": "HAIR_PLUM",
+    "rgb": [
+      74,
+      52,
+      92
+    ]
+  },
+  {
+    "name": "HAIR_PLUM_LIGHT",
+    "rgb": [
+      106,
+      78,
+      130
+    ]
+  },
+  {
+    "name": "HAIR_BROWN_SHADE",
+    "rgb": [
+      90,
+      54,
+      30
+    ]
+  },
+  {
+    "name": "HAIR_BROWN",
+    "rgb": [
+      120,
+      72,
+      40
+    ]
+  },
+  {
+    "name": "HAIR_BROWN_LIGHT",
+    "rgb": [
+      150,
+      90,
+      50
+    ]
+  },
+  {
+    "name": "HAIR_BLONDE_SHADE",
+    "rgb": [
+      160,
+      120,
+      54
+    ]
+  },
+  {
+    "name": "HAIR_BLONDE",
+    "rgb": [
+      214,
+      160,
+      72
+    ]
+  },
+  {
+    "name": "HAIR_BLONDE_LIGHT",
+    "rgb": [
+      238,
+      196,
+      110
+    ]
+  },
+  {
+    "name": "HAIR_ROSE_SHADE",
+    "rgb": [
+      147,
+      63,
+      72
+    ]
+  },
+  {
+    "name": "HAIR_ROSE",
+    "rgb": [
+      196,
+      84,
+      96
+    ]
+  },
+  {
+    "name": "HAIR_ROSE_LIGHT",
+    "rgb": [
+      226,
+      124,
+      132
+    ]
+  },
+  {
+    "name": "HAIR_BLUE_SHADE",
+    "rgb": [
+      82,
+      112,
+      172
+    ]
+  },
+  {
+    "name": "HAIR_BLUE_LIGHT",
+    "rgb": [
+      150,
+      184,
+      245
+    ]
+  },
+  {
+    "name": "HAIR_SILVER_SHADE",
+    "rgb": [
+      177,
+      172,
+      165
+    ]
+  },
+  {
+    "name": "HAIR_MINT_SHADE",
+    "rgb": [
+      70,
+      135,
+      105
+    ]
+  },
+  {
+    "name": "HAIR_MINT",
+    "rgb": [
+      94,
+      180,
+      140
+    ]
+  },
+  {
+    "name": "HAIR_MINT_LIGHT",
+    "rgb": [
+      130,
+      206,
+      170
+    ]
+  },
+  {
+    "name": "OUTFIT_ORANGE_SHADE",
+    "rgb": [
+      196,
+      88,
+      58
+    ]
+  },
+  {
+    "name": "OUTFIT_ORANGE",
+    "rgb": [
+      234,
+      120,
+      76
+    ]
+  },
+  {
+    "name": "OUTFIT_ORANGE_LIGHT",
+    "rgb": [
+      255,
+      150,
+      104
+    ]
+  },
+  {
+    "name": "OUTFIT_BLUE_SHADE",
+    "rgb": [
+      62,
+      116,
+      180
+    ]
+  },
+  {
+    "name": "OUTFIT_BLUE",
+    "rgb": [
+      86,
+      150,
+      214
+    ]
+  },
+  {
+    "name": "OUTFIT_BLUE_LIGHT",
+    "rgb": [
+      120,
+      178,
+      232
+    ]
+  },
+  {
+    "name": "OUTFIT_GREEN_SHADE",
+    "rgb": [
+      76,
+      140,
+      92
+    ]
+  },
+  {
+    "name": "OUTFIT_GREEN",
+    "rgb": [
+      104,
+      176,
+      120
+    ]
+  },
+  {
+    "name": "OUTFIT_GREEN_LIGHT",
+    "rgb": [
+      140,
+      200,
+      150
+    ]
+  },
+  {
+    "name": "OUTFIT_VIOLET_SHADE",
+    "rgb": [
+      144,
+      86,
+      204
+    ]
+  },
+  {
+    "name": "OUTFIT_VIOLET_LIGHT",
+    "rgb": [
+      206,
+      150,
+      255
+    ]
+  },
+  {
+    "name": "OUTFIT_CREAM_SHADE",
+    "rgb": [
+      206,
+      194,
+      176
+    ]
+  },
+  {
+    "name": "OUTFIT_CREAM",
+    "rgb": [
+      240,
+      228,
+      210
+    ]
+  },
+  {
+    "name": "OUTFIT_CHARCOAL",
+    "rgb": [
+      60,
+      60,
+      72
+    ]
+  },
+  {
+    "name": "OUTFIT_CHARCOAL_LIGHT",
+    "rgb": [
+      84,
+      84,
+      98
+    ]
+  },
+  {
+    "name": "OUTFIT_PINK_SHADE",
+    "rgb": [
+      204,
+      73,
+      110
+    ]
+  },
+  {
+    "name": "OUTFIT_PINK_LIGHT",
+    "rgb": [
+      255,
+      140,
+      175
+    ]
+  },
+  {
+    "name": "OUTFIT_MUSTARD_SHADE",
+    "rgb": [
+      188,
+      156,
+      70
+    ]
+  },
+  {
+    "name": "OUTFIT_MUSTARD",
+    "rgb": [
+      236,
+      196,
+      88
+    ]
+  },
+  {
+    "name": "OUTFIT_MUSTARD_LIGHT",
+    "rgb": [
+      250,
+      220,
+      130
+    ]
+  },
+  {
+    "name": "PANTS_SHADE",
+    "rgb": [
+      46,
+      52,
+      76
+    ]
+  },
+  {
+    "name": "PANTS",
+    "rgb": [
+      58,
+      66,
+      96
+    ]
+  },
+  {
+    "name": "DENIM",
+    "rgb": [
+      70,
+      100,
+      160
+    ]
+  }
+]

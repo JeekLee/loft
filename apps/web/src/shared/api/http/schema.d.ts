@@ -211,6 +211,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/studios/{id}/door-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Admin removes a current door photo (DB-backed ADMIN) */
+        delete: operations["adminDeleteDoorPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/studios/{id}/revoke": {
         parameters: {
             query?: never;
@@ -357,6 +374,61 @@ export interface paths {
         /** The viewer's active studio, pending application and unacknowledged notices */
         get: operations["getMyStudio"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/studio/door-intro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the public door introduction (0–80 code points) */
+        put: operations["putDoorIntro"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/studio/door-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload the processed door PNG
+         * @description Raw image/png body; at most 16 KB, exactly 20×20 opaque art-palette pixels. Returns STU-016/017 (400) for invalid images. Six uploads per hour.
+         */
+        put: operations["putDoorPhoto"];
+        post?: never;
+        /** Remove the owner's door photo */
+        delete: operations["deleteDoorPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/studio/door-plate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose a plate color; null restores the slot default */
+        put: operations["putDoorPlate"];
         post?: never;
         delete?: never;
         options?: never;
@@ -582,6 +654,26 @@ export interface paths {
         };
         /** Read an active studio and its current owner */
         get: operations["getStudioInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{id}/door-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the current door image
+         * @description Session required. Matching version: private immutable cache for one year; absent or stale: 404.
+         */
+        get: operations["getDoorPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -865,6 +957,8 @@ export interface components {
              * @description When it was allocated; null for a public studio
              */
             allocatedAt: string | null;
+            /** Format: int64 */
+            doorPhotoVersion: number;
             /**
              * Format: int32
              * @description Floor number (1 = hall)
@@ -977,7 +1071,13 @@ export interface components {
             /** @description SOUNDCLOUD: public track link */
             url?: string;
         };
+        IntroRequest: {
+            intro?: string;
+        };
         MyStudio: {
+            doorIntro: string;
+            /** Format: int64 */
+            doorPhotoVersion: number;
             /**
              * Format: int32
              * @description Floor number, 2 and up
@@ -990,6 +1090,8 @@ export interface components {
             /** @description True while a password is set */
             locked: boolean;
             name: string;
+            /** @enum {string|null} */
+            plateColor: "VIOLET" | "MINT" | "AMBER" | "PINK" | "SKY" | "ORANGE" | "LEAF" | "BONE" | null;
             /**
              * Format: int32
              * @description Slot on the floor, 1-4
@@ -1081,6 +1183,14 @@ export interface components {
              * @description Server epoch ms the item starts at
              */
             startedAtServerMs: number;
+        };
+        PhotoVersion: {
+            /** Format: int64 */
+            version: number;
+        };
+        PlateRequest: {
+            /** @enum {string} */
+            color?: "VIOLET" | "MINT" | "AMBER" | "PINK" | "SKY" | "ORANGE" | "LEAF" | "BONE";
         };
         Playback: {
             /** @description studio:<studioId> or hall */
@@ -1241,6 +1351,9 @@ export interface components {
             studioId: string;
         };
         StudioInfo: {
+            doorIntro: string;
+            /** Format: int64 */
+            doorPhotoVersion: number;
             /** Format: int32 */
             floorNumber: number;
             id: string;
@@ -1250,6 +1363,8 @@ export interface components {
             name: string;
             /** @description Null for a public studio; null name/tag for a deleted owner */
             owner: components["schemas"]["StudioOwner"] | null;
+            /** @enum {string|null} */
+            plateColor: "VIOLET" | "MINT" | "AMBER" | "PINK" | "SKY" | "ORANGE" | "LEAF" | "BONE" | null;
             /** Format: int32 */
             slot: number;
             viewerIsRegular: boolean;
@@ -2384,6 +2499,37 @@ export interface operations {
             };
         };
     };
+    adminDeleteDoorPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Photo removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'studio-admin-door-photo-delete', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     revokeStudio: {
         parameters: {
             query?: never;
@@ -2891,6 +3037,140 @@ export interface operations {
             /** @description COM-401: not logged in */
             401: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putDoorIntro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntroRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStudio"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'studio-door-intro', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putDoorPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoVersion"];
+                };
+            };
+            /** @description COM-429: more than 6 calls in 3600 s (budget 'studio-door-photo-upload', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteDoorPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Photo removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'studio-door-photo-delete', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putDoorPlate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStudio"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'studio-door-plate', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3795,6 +4075,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getDoorPhoto: {
+        parameters: {
+            query: {
+                v: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current sanitized PNG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
                 };
             };
         };

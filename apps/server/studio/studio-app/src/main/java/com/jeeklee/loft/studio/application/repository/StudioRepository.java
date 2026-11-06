@@ -11,6 +11,15 @@ public interface StudioRepository {
 
     Optional<Studio> findById(StudioId id);
 
+    default long nextDoorPhotoVersion(long previous) {
+        return Math.incrementExact(previous);
+    }
+
+    /** Lock the row before allocating a new immutable image version. */
+    default Optional<Studio> lockById(StudioId id) {
+        return findById(id);
+    }
+
     /** The active allocated studio {@code owner} holds (at most one: partial unique index). */
     Optional<Studio> findActiveByOwner(MemberId owner);
 

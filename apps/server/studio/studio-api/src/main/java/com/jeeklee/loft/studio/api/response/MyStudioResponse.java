@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.api.response;
 
 import com.jeeklee.loft.studio.application.service.StudioView;
+import com.jeeklee.loft.studio.domain.model.DoorPlateColor;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** The viewer's own active studio ({@code MyStudio} in the web). */
@@ -19,7 +20,13 @@ public record MyStudioResponse(
         int slot,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "True while a password is set")
-        boolean locked) {
+        boolean locked,
+
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @org.jspecify.annotations.Nullable
+        DoorPlateColor plateColor,
+
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String doorIntro,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long doorPhotoVersion) {
 
     public static MyStudioResponse of(StudioView studio) {
         return new MyStudioResponse(
@@ -28,6 +35,9 @@ public record MyStudioResponse(
                 studio.intro().value(),
                 studio.location().floor().value(),
                 studio.location().slot().value(),
-                studio.locked());
+                studio.locked(),
+                studio.plateColor(),
+                studio.doorIntro().value(),
+                studio.doorPhotoVersion());
     }
 }

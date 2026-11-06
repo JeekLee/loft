@@ -8,7 +8,18 @@ import com.jeeklee.loft.shared.annotation.CheckReturnValue;
  * disconnect grace included.
  */
 @CheckReturnValue
-public record StudioSlot(StudioSlotState state, String name, int slot, String studioId, int online) {
+public record StudioSlot(
+        StudioSlotState state,
+        String name,
+        int slot,
+        String studioId,
+        int online,
+        String plateColor,
+        String intro,
+        long photoVersion) {
+    public StudioSlot(StudioSlotState state, String name, int slot, String studioId, int online) {
+        this(state, name, slot, studioId, online, "", "", 0);
+    }
 
     public static StudioSlot empty(int slot) {
         return new StudioSlot(StudioSlotState.EMPTY, "", slot, "", 0);

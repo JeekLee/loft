@@ -4,6 +4,7 @@ import com.jeeklee.loft.studio.application.event.FloorAdded;
 import com.jeeklee.loft.studio.application.event.StudioAllocated;
 import com.jeeklee.loft.studio.application.event.StudioApplicationApproved;
 import com.jeeklee.loft.studio.application.event.StudioApplicationRejected;
+import com.jeeklee.loft.studio.application.event.StudioDoorChanged;
 import com.jeeklee.loft.studio.application.event.StudioLockChanged;
 import com.jeeklee.loft.studio.application.event.StudioRenamed;
 import com.jeeklee.loft.studio.application.event.StudioReturned;
@@ -120,6 +121,11 @@ public class StudioEventRelay implements DisposableBean {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onAllocated(StudioAllocated event) {
+        refresh(event.studioId());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onDoorChanged(StudioDoorChanged event) {
         refresh(event.studioId());
     }
 

@@ -85,7 +85,7 @@ public final class ArchitectureRules {
      */
     static final Map<String, Set<String>> ALLOWED_BC_DEPENDENCIES = Map.of(
             "admin", Set.of("studio", "identity", "playback"),
-            "studio", Set.of("identity"),
+            "studio", Set.of("identity", "upload"),
             "playback", Set.of("studio", "upload", "identity", "world"),
             "voice", Set.of("world", "studio"),
             "moderation", Set.of("identity"),

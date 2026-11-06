@@ -63,6 +63,16 @@ public class OciObjectStore implements ObjectStore {
     }
 
     @Override
+    public byte[] read(String key) {
+        requireUploadKey(key);
+        try {
+            return client.readObject(key);
+        } catch (RuntimeException e) {
+            throw new ObjectStoreException("Could not read image", e);
+        }
+    }
+
+    @Override
     public void delete(String key) {
         requireUploadKey(key);
         try {
@@ -126,7 +136,7 @@ public class OciObjectStore implements ObjectStore {
      * local store: a bug elsewhere can never write, delete or expose another object in the bucket.
      */
     private static void requireUploadKey(String key) {
-        if (Upload.uploadOf(key).isEmpty()) {
+        if (Upload.uploadOf(key).isEmpty() && !key.matches("door-photos/[0-9a-f-]{36}/[1-9][0-9]*\\.png")) {
             throw new ObjectStoreException("Not an upload object key: " + key);
         }
     }

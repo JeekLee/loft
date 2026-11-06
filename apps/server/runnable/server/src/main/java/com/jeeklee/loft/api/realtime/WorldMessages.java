@@ -330,6 +330,9 @@ public final class WorldMessages {
                 .setSlot(slot.slot())
                 .setStudioId(slot.studioId())
                 .setOnline(slot.online())
+                .setPlateColor(slot.plateColor())
+                .setIntro(slot.intro())
+                .setPhotoVersion(slot.photoVersion())
                 .build();
     }
 

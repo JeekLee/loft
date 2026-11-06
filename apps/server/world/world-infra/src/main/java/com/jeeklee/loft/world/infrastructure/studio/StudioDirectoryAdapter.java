@@ -76,7 +76,10 @@ public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords 
                         switch (view.kind()) {
                             case PUBLIC -> StudioKind.PUBLIC;
                             case ALLOCATED -> StudioKind.ALLOCATED;
-                        }),
+                        },
+                        view.plateColor() == null ? "" : view.plateColor().name(),
+                        view.doorIntro().value(),
+                        view.doorPhotoVersion()),
                 view.lockVersion());
     }
 

@@ -16,7 +16,20 @@ public record StudioInfo(
         boolean locked,
         FloorId floor,
         int slot,
-        StudioKind kind) {
+        StudioKind kind,
+        String plateColor,
+        String intro,
+        long photoVersion) {
+    public StudioInfo(
+            String studioId,
+            String name,
+            @Nullable ParticipantId owner,
+            boolean locked,
+            FloorId floor,
+            int slot,
+            StudioKind kind) {
+        this(studioId, name, owner, locked, floor, slot, kind, "", "", 0);
+    }
 
     public StudioInfo {
         if (studioId.isBlank()) {

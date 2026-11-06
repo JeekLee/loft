@@ -1207,6 +1207,50 @@
         "tags" : [ "admin-studio" ]
       }
     },
+    "/api/admin/studios/{id}/door-photo" : {
+      "delete" : {
+        "operationId" : "adminDeleteDoorPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Photo removed"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'studio-admin-door-photo-delete', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Admin removes a current door photo (DB-backed ADMIN)",
+        "tags" : [ "studio" ]
+      }
+    },
     "/api/admin/studios/{id}/revoke" : {
       "post" : {
         "operationId" : "revokeStudio",
@@ -1834,6 +1878,201 @@
           "session" : [ ]
         } ],
         "summary" : "The viewer's active studio, pending application and unacknowledged notices",
+        "tags" : [ "studio" ]
+      }
+    },
+    "/api/me/studio/door-intro" : {
+      "put" : {
+        "operationId" : "putDoorIntro",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IntroRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyStudio"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'studio-door-intro', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Set the public door introduction (0–80 code points)",
+        "tags" : [ "studio" ]
+      }
+    },
+    "/api/me/studio/door-photo" : {
+      "delete" : {
+        "operationId" : "deleteDoorPhoto",
+        "responses" : {
+          "204" : {
+            "description" : "Photo removed"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'studio-door-photo-delete', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Remove the owner's door photo",
+        "tags" : [ "studio" ]
+      },
+      "put" : {
+        "description" : "Raw image/png body; at most 16 KB, exactly 20×20 opaque art-palette pixels. Returns STU-016/017 (400) for invalid images. Six uploads per hour.",
+        "operationId" : "putDoorPhoto",
+        "requestBody" : {
+          "content" : {
+            "image/png" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "binary"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PhotoVersion"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 6 calls in 3600 s (budget 'studio-door-photo-upload', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Upload the processed door PNG",
+        "tags" : [ "studio" ]
+      }
+    },
+    "/api/me/studio/door-plate" : {
+      "put" : {
+        "operationId" : "putDoorPlate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PlateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyStudio"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'studio-door-plate', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Choose a plate color; null restores the slot default",
         "tags" : [ "studio" ]
       }
     },
@@ -2961,6 +3200,46 @@
           "session" : [ ]
         } ],
         "summary" : "Read an active studio and its current owner",
+        "tags" : [ "studio" ]
+      }
+    },
+    "/api/studios/{id}/door-photo" : {
+      "get" : {
+        "description" : "Session required. Matching version: private immutable cache for one year; absent or stale: 404.",
+        "operationId" : "getDoorPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "v",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/png" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "Current sanitized PNG"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Read the current door image",
         "tags" : [ "studio" ]
       }
     },
@@ -4285,6 +4564,10 @@
             "format" : "date-time",
             "description" : "When it was allocated; null for a public studio"
           },
+          "doorPhotoVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "floor" : {
             "type" : "integer",
             "format" : "int32",
@@ -4320,7 +4603,7 @@
             "example" : 1
           }
         },
-        "required" : [ "allocatedAt", "floor", "id", "kind", "locked", "name", "owner", "slot" ]
+        "required" : [ "allocatedAt", "doorPhotoVersion", "floor", "id", "kind", "locked", "name", "owner", "slot" ]
       },
       "AdminStudioApplication" : {
         "type" : "object",
@@ -4456,9 +4739,24 @@
           }
         }
       },
+      "IntroRequest" : {
+        "type" : "object",
+        "properties" : {
+          "intro" : {
+            "type" : "string"
+          }
+        }
+      },
       "MyStudio" : {
         "type" : "object",
         "properties" : {
+          "doorIntro" : {
+            "type" : "string"
+          },
+          "doorPhotoVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "floor" : {
             "type" : "integer",
             "format" : "int32",
@@ -4479,6 +4777,10 @@
           "name" : {
             "type" : "string"
           },
+          "plateColor" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "VIOLET", "MINT", "AMBER", "PINK", "SKY", "ORANGE", "LEAF", "BONE" ]
+          },
           "slot" : {
             "type" : "integer",
             "format" : "int32",
@@ -4486,7 +4788,7 @@
             "example" : 1
           }
         },
-        "required" : [ "floor", "id", "intro", "locked", "name", "slot" ]
+        "required" : [ "doorIntro", "doorPhotoVersion", "floor", "id", "intro", "locked", "name", "plateColor", "slot" ]
       },
       "MyStudioApplication" : {
         "type" : "object",
@@ -4666,6 +4968,25 @@
           }
         },
         "required" : [ "delayMs", "item", "startedAtServerMs" ]
+      },
+      "PhotoVersion" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "version" ]
+      },
+      "PlateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "color" : {
+            "type" : "string",
+            "enum" : [ "VIOLET", "MINT", "AMBER", "PINK", "SKY", "ORANGE", "LEAF", "BONE" ]
+          }
+        }
       },
       "Playback" : {
         "type" : "object",
@@ -4985,6 +5306,13 @@
       "StudioInfo" : {
         "type" : "object",
         "properties" : {
+          "doorIntro" : {
+            "type" : "string"
+          },
+          "doorPhotoVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "floorNumber" : {
             "type" : "integer",
             "format" : "int32"
@@ -5010,6 +5338,10 @@
               "type" : "null"
             } ]
           },
+          "plateColor" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "VIOLET", "MINT", "AMBER", "PINK", "SKY", "ORANGE", "LEAF", "BONE" ]
+          },
           "slot" : {
             "type" : "integer",
             "format" : "int32"
@@ -5018,7 +5350,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "floorNumber", "id", "kind", "locked", "name", "owner", "slot", "viewerIsRegular" ]
+        "required" : [ "doorIntro", "doorPhotoVersion", "floorNumber", "id", "kind", "locked", "name", "owner", "plateColor", "slot", "viewerIsRegular" ]
       },
       "StudioLockRequest" : {
         "type" : "object",

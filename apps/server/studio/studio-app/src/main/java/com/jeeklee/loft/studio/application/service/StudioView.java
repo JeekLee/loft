@@ -1,5 +1,7 @@
 package com.jeeklee.loft.studio.application.service;
 
+import com.jeeklee.loft.studio.domain.model.DoorIntro;
+import com.jeeklee.loft.studio.domain.model.DoorPlateColor;
 import com.jeeklee.loft.studio.domain.model.FloorSlot;
 import com.jeeklee.loft.studio.domain.model.MemberId;
 import com.jeeklee.loft.studio.domain.model.Studio;
@@ -25,7 +27,34 @@ public record StudioView(
         @Nullable MemberId ownerId,
         boolean locked,
         long lockVersion,
-        Instant allocatedAt) {
+        Instant allocatedAt,
+        @Nullable DoorPlateColor plateColor,
+        DoorIntro doorIntro,
+        long doorPhotoVersion) {
+    public StudioView(
+            StudioId studioId,
+            StudioKind kind,
+            FloorSlot location,
+            StudioName name,
+            StudioIntro intro,
+            @Nullable MemberId ownerId,
+            boolean locked,
+            long lockVersion,
+            Instant allocatedAt) {
+        this(
+                studioId,
+                kind,
+                location,
+                name,
+                intro,
+                ownerId,
+                locked,
+                lockVersion,
+                allocatedAt,
+                null,
+                DoorIntro.of(""),
+                0);
+    }
 
     public static StudioView of(Studio studio) {
         return new StudioView(
@@ -37,6 +66,9 @@ public record StudioView(
                 studio.owner(),
                 studio.locked(),
                 studio.lockVersion(),
-                studio.allocatedAt());
+                studio.allocatedAt(),
+                studio.plateColor(),
+                studio.doorIntro(),
+                studio.doorPhoto() == null ? 0 : studio.doorPhotoVersion());
     }
 }
