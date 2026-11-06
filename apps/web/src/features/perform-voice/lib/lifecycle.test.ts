@@ -278,3 +278,31 @@ it("never mutes without usable worklet PCM, restores a stalled ring, and exempts
   await vi.advanceTimersByTimeAsync(1500); expect(mute).toHaveBeenCalledTimes(calls);
   r.stop(); vi.useRealTimers();
 });
+
+it("publishes receiver startup timeout even while worklet loading hangs, and reports explicit failure", async () => {
+  vi.useFakeTimers(); const g = graph(), loaded = deferred<void>(), onAlignment = vi.fn();
+  g.ctx.audioWorklet.addModule.mockReturnValue(loaded.promise);
+  const r = startPerformReceiver({ hooks: { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() }, performerIdentity: "p", itemId: "i", anchor,
+    audio: g.audio, audibility: { current: () => true, subscribe: () => () => {} }, setNetEqMuted: vi.fn(), sendReport() {}, onAlignment });
+  await vi.advanceTimersByTimeAsync(2995); expect(onAlignment).not.toHaveBeenCalledWith("fallback");
+  await vi.advanceTimersByTimeAsync(5); expect(onAlignment).toHaveBeenLastCalledWith("fallback");
+  r.stop(); loaded.resolve(); await r.ready; vi.useRealTimers();
+});
+
+it("forwards real ring-confirmed alignment, starvation, recovery and decoder failure status", async () => {
+  vi.useFakeTimers(); const g = graph(), onAlignment = vi.fn();
+  const r = startPerformReceiver({ hooks: { setSenderTransform: vi.fn(), setReceiverTap: vi.fn() }, performerIdentity: "p", itemId: "i", anchor,
+    audio: g.audio, audibility: { current: () => true, subscribe: () => () => {} }, setNetEqMuted: vi.fn(), sendReport() {}, onAlignment });
+  await r.ready; flowing(g); expect(onAlignment).toHaveBeenLastCalledWith("aligned");
+  await vi.advanceTimersByTimeAsync(1000); expect(onAlignment).toHaveBeenLastCalledWith("fallback");
+  const ring = g.nodes.find(n => n.port.onmessage)!;
+  for (let i = 0; i < 220; i++) {
+    ring.port.onmessage!({ data: { type: "scheduled", frames: 960 } });
+    ring.port.onmessage!({ data: { type: "played" } });
+    await vi.advanceTimersByTimeAsync(20);
+  }
+  expect(onAlignment).toHaveBeenLastCalledWith("aligned");
+  g.decoders.at(-1)!.error(new Error("decoder failure"));
+  expect(onAlignment).toHaveBeenLastCalledWith("fallback");
+  r.stop(); vi.useRealTimers();
+});

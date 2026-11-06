@@ -46,7 +46,7 @@ function setup() {
     volume: 0.8,
     hallVolume: 0.3,
     hallMuted: false,
-    alignmentAvailable: true,
+    preciseFallback: false, alignmentAvailable: true,
   }));
   let receive!: (message: ServerMessage) => void;
   const send = vi.fn();
@@ -125,6 +125,7 @@ describe("perform binding against F5/F6/F7/F8 ports", () => {
       performerId: "other",
       anchor: s.anchor,
       report: expect.any(Function),
+      onAlignment: expect.any(Function),
     });
     expect(s.audio.setDucking).toHaveBeenCalledWith(0.4);
     expect(s.audio.setGainOverride).not.toHaveBeenCalled();
@@ -260,5 +261,61 @@ it("missing performing API blocks a queued PC turn after switching browsers", ()
   s.stage();
   expect(s.audio.requestMicPermission).not.toHaveBeenCalled();
   expect(s.audio.sender!.start).not.toHaveBeenCalled();
+  s.off();
+});
+
+it("publishes per-item listener fallback, recovery and precise fallback with supported APIs", () => {
+  const s = setup(); s.stage("other");
+  const notify = vi.mocked(s.audio.receiver!.start).mock.calls[0]![0].onAlignment!;
+  expect(s.perform.store.getState().listenerAlignment).toBe("pending");
+  notify("fallback"); expect(s.perform.store.getState().listenerAlignment).toBe("fallback");
+  notify("aligned"); expect(s.perform.store.getState().listenerAlignment).toBe("aligned");
+  s.store.setState({ preciseFallback: true });
+  expect(s.perform.store.getState().listenerAlignment).toBe("fallback");
+  notify("aligned"); expect(s.perform.store.getState().listenerAlignment).toBe("fallback");
+  s.store.setState({ preciseFallback: false });
+  notify("aligned"); expect(s.perform.store.getState().listenerAlignment).toBe("aligned");
+  s.store.setState({ state: { ...s.store.getState().state!, nowPlaying: null } });
+  expect(s.perform.store.getState().listenerAlignment).toBe("pending");
+  notify("fallback"); expect(s.perform.store.getState().listenerAlignment).toBe("pending");
+  s.off();
+});
+
+it("bounds startup from subscription even before a precise anchor becomes ready", async () => {
+  vi.useFakeTimers();
+  const s = setup();
+  s.audio.listenerAudible = () => true;
+  vi.mocked(s.audio.anchor).mockReturnValue(null);
+  s.stage("other");
+  await vi.advanceTimersByTimeAsync(2999);
+  expect(s.perform.store.getState().listenerAlignment).toBe("pending");
+  await vi.advanceTimersByTimeAsync(1);
+  expect(s.perform.store.getState().listenerAlignment).toBe("fallback");
+  expect(s.audio.receiver!.start).not.toHaveBeenCalled();
+  s.off(); vi.useRealTimers();
+});
+
+it("does not time out intentional inaudibility and cancels item startup timers on disposal", async () => {
+  vi.useFakeTimers(); const s = setup(); let audible = false;
+  s.audio.listenerAudible = () => audible;
+  vi.mocked(s.audio.anchor).mockReturnValue(null);
+  s.stage("other"); await vi.advanceTimersByTimeAsync(4000);
+  expect(s.perform.store.getState().listenerAlignment).toBe("pending");
+  audible = true; s.store.setState({ player: "loading" });
+  await vi.advanceTimersByTimeAsync(2999);
+  expect(s.perform.store.getState().listenerAlignment).toBe("pending");
+  s.off(); await vi.advanceTimersByTimeAsync(10_000);
+  expect(s.perform.store.getState().listenerAlignment).toBe("pending");
+  vi.useRealTimers();
+});
+
+it("clears fallback on replaying the same item and ignores the retired receiver", () => {
+  const s = setup(); s.stage("other");
+  const stale = vi.mocked(s.audio.receiver!.start).mock.calls[0]![0].onAlignment!;
+  stale("fallback");
+  const current = s.store.getState().state!;
+  s.store.setState({ state: { ...current, nowPlaying: { ...current.nowPlaying!, startedAtServerMs: 2000 } } });
+  expect(s.perform.store.getState().listenerAlignment).toBe("pending");
+  stale("fallback"); expect(s.perform.store.getState().listenerAlignment).toBe("pending");
   s.off();
 });

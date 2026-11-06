@@ -1,6 +1,6 @@
 import { ClientMessageSchema, create, type PerformMarginReport } from "@loft/protocol";
 
-import type { Perform, PerformSongAnchor } from "@/entities/perform";
+import type { ListenerAlignment, Perform, PerformSongAnchor } from "@/entities/perform";
 import type { NowPlaying, PlaybackSession } from "@/entities/playback";
 import type { World } from "@/entities/world";
 import type { SocketClient } from "@/shared/api/realtime";
@@ -17,6 +17,8 @@ export type PerformAudioPorts = {
   anchor(nowPlaying: NowPlaying, performer: boolean): PerformSongAnchor | null;
   /** Adapters notify SFU readiness, failed starts and anchor/fallback changes independently of PlaybackState. */
   onChange?(listener: () => void): () => void;
+  /** True only while the performer track is subscribed and intentionally audible. */
+  listenerAudible?(identity: string): boolean;
   sender?: {
     start(options: { itemId: string; anchor: PerformSongAnchor; latencyMs: number }): void;
     stop(): void;
@@ -27,6 +29,7 @@ export type PerformAudioPorts = {
       performerId: string;
       anchor: PerformSongAnchor;
       report(value: Omit<PerformMarginReport, "$typeName">): void;
+      onAlignment?(status: ListenerAlignment): void;
     }): PerformReceiverRun | void;
     stop(): void;
   };
@@ -45,7 +48,22 @@ export function bindPerformSession(
 ) {
   type Run = { key: string; performerId: string; self: boolean; anchor: PerformSongAnchor; np: NowPlaying; studioId: string; receiver?: PerformReceiverRun | void };
   let running: Run | null = null;
+  let alignmentItem: string | null = null;
   const draining = new Map<Run, ReturnType<typeof setTimeout>>();
+  let startup: { key: string; timer: ReturnType<typeof setTimeout> } | null = null;
+  const cancelStartup = () => { if (startup) clearTimeout(startup.timer); startup = null; };
+  const watchStartup = () => {
+    const state = perform.store.getState(), stage = state.active;
+    const self = world.store.getState().selfUserId;
+    const key = stage && stage.performerUserId !== self && audio?.listenerAudible?.(stage.performerUserId)
+      && state.listenerAlignment === "pending" ? `${alignmentItem}:${stage.performerUserId}` : null;
+    if (startup?.key === key) return;
+    cancelStartup();
+    if (key) startup = { key, timer: setTimeout(() => {
+      if (perform.store.getState().listenerAlignment === "pending") perform.store.setState({ listenerAlignment: "fallback" });
+      startup = null;
+    }, 3000) };
+  };
   const finish = (run: Run) => {
     if (run.self) audio?.sender?.stop();
     else {
@@ -72,6 +90,11 @@ export function bindPerformSession(
     perform.setScope(studioId);
     const current = p.state?.channelId === `studio:${studioId}` ? p.state.nowPlaying : null;
     perform.setPlaying(current?.item.itemId ?? null);
+    const alignmentKey = current ? `${studioId}:${current.item.itemId}@${current.startedAtServerMs}` : null;
+    if (alignmentKey !== alignmentItem) {
+      alignmentItem = alignmentKey;
+      perform.store.setState({ listenerAlignment: "pending" });
+    }
     const next = studioId !== null && p.state?.channelId === `studio:${studioId}` ? p.state.upcoming[0] : undefined;
     if (perform.store.getState().turnItemId !== null && perform.store.getState().turnItemId !== next?.itemId)
       perform.store.setState({ turnItemId: null });
@@ -82,6 +105,11 @@ export function bindPerformSession(
     }
     const stage = perform.store.getState().active;
     const self = stage?.performerUserId === w.selfUserId;
+    if ((!stage || self) && perform.store.getState().listenerAlignment !== "pending")
+      perform.store.setState({ listenerAlignment: "pending" });
+    watchStartup();
+    if (stage && !self && p.preciseFallback && perform.store.getState().listenerAlignment !== "fallback")
+      perform.store.setState({ listenerAlignment: "fallback" });
     // R24: a song queued on PC can reach its turn after switching to a phone.
     // Keep listening and the server stage; ordinary track end restores the saved spot.
     if (stage && self && (isTouchPrimary() || !detectBrowserSupport(globalThis).perform.supported)) {
@@ -133,6 +161,11 @@ export function bindPerformSession(
         itemId: stage.itemId,
         performerId: stage.performerUserId,
         anchor,
+        onAlignment: (listenerAlignment) => {
+          if (running !== currentRun || playback.store.getState().preciseFallback) return;
+          perform.store.setState({ listenerAlignment });
+          watchStartup();
+        },
         report: (value) => {
           if (running !== currentRun || value.itemId !== stage.itemId) return;
           client.send(create(ClientMessageSchema, { body: { case: "performMarginReport", value } }));
@@ -166,6 +199,7 @@ export function bindPerformSession(
   });
   sync();
   return () => {
+    cancelStartup();
     offAudio?.();
     offWorld();
     offPlayback();

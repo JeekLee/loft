@@ -101,7 +101,7 @@ it("connects real F7 lifecycle ports to F5 anchor, F6 hooks, R23 lease, mute own
   expect(sent.anchor0).toBe(anchor); expect(sent.calibratedLatencyMs).toBe(120); expect(sent.deviceId).toBe("selected");
   const mic = sent.transport.suspendMicrophone(); await mic.ready; await mic.restore();
   expect(voice.acquireMicLease).toHaveBeenCalledWith("perform", "suspend"); expect(release).toHaveBeenCalledOnce();
-  const report = vi.fn(); audio.receiver!.start({ itemId: "song", performerId: "other", anchor, report });
+  const report = vi.fn(), onAlignment = vi.fn(); audio.receiver!.start({ itemId: "song", performerId: "other", anchor, report, onAlignment });
   const received = vi.mocked(startPerformReceiver).mock.calls.at(-1)![0];
   expect(received.anchor).toBe(anchor); expect(received.hooks).toBe(voice.encodedAudio); expect(received.sendReport).toBe(report);
   expect(received.audibility.current()).toBe(true);
@@ -110,6 +110,7 @@ it("connects real F7 lifecycle ports to F5 anchor, F6 hooks, R23 lease, mute own
   expect(voice.setGainOverride).toHaveBeenNthCalledWith(1, "other", 0); expect(voice.setGainOverride).toHaveBeenNthCalledWith(2, "other", null);
   received.onError!(new Error("decoder failed"));
   expect(voice.setDucking).toHaveBeenCalledWith(null); expect(voice.setGainOverride).toHaveBeenLastCalledWith("other", null);
-  expect(showToast).toHaveBeenCalledWith(t("voice.mic.toast.error"), "error");
+  expect(showToast).not.toHaveBeenCalled();
+  expect(onAlignment).toHaveBeenLastCalledWith("fallback");
   audio.sender!.stop(); audio.receiver!.stop(); expect(senderStop).toHaveBeenCalledOnce(); expect(receiverStop).toHaveBeenCalledOnce();
 });

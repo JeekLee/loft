@@ -58,7 +58,7 @@ it("binds item metadata and cover, restores local studio volume, and clears on l
   const item = { itemId: "upload", source: "UPLOAD" as const, sourceRef: "upload", title: "Uploaded track", durationMs: 60_000,
     thumbnailUrl: null, addedBy: { userId: "u", name: "Adder" }, perform: false, lyrics: "NONE" as const, hasCover: true };
   const store = createStore<PlaybackStoreState>(() => ({ channelId: "studio:s", state: null,
-    presentedNowPlaying: { item, startedAtServerMs: 0, delayMs: 0 }, player: "playing", alignmentAvailable: false,
+    presentedNowPlaying: { item, startedAtServerMs: 0, delayMs: 0 }, player: "playing", preciseFallback: false, alignmentAvailable: false,
     volume: 0.45, hallVolume: 0.3, hallMuted: false }));
   const handlers = new Map<MediaSessionAction, MediaSessionActionHandler | null>();
   vi.spyOn(target, "setActionHandler").mockImplementation((action, handler) => { handlers.set(action, handler); });
@@ -96,7 +96,7 @@ it("ignores a late upload cover after leaving and uses a thumbnail without fetch
   const store = createStore<PlaybackStoreState>(() => ({ channelId: "hall", state: null,
     presentedNowPlaying: { item: { itemId: "1", source: "UPLOAD", sourceRef: "1", title: "Song", durationMs: 1000,
       thumbnailUrl: "https://cover.test/thumb", addedBy: { userId: "u", name: "Adder" }, perform: false, lyrics: "NONE", hasCover: false }, startedAtServerMs: 0, delayMs: 0 },
-    player: "playing", alignmentAvailable: false, volume: 0.8, hallVolume: 0.3, hallMuted: false }));
+    player: "playing", preciseFallback: false, alignmentAvailable: false, volume: 0.8, hallVolume: 0.3, hallMuted: false }));
   const binding = bindPlaybackMediaSession({ store, setVolume() {}, setHallMuted() {} }, () => "studio", fetchMedia);
   expect(target.metadata?.artwork).toEqual([{ src: "https://cover.test/thumb" }]);
   expect(fetchMedia).not.toHaveBeenCalled();
@@ -127,7 +127,7 @@ it("feeds SoundCloud lock-screen title, artist and artwork from Loft metadata", 
   const store = createStore<PlaybackStoreState>(() => ({ channelId: "hall", state: null,
     presentedNowPlaying: { item: { itemId: "sc", source: "SOUNDCLOUD", sourceRef: "123", title: "Artist - Track - Part two", durationMs: 1000,
       thumbnailUrl: "https://i1.sndcdn.com/art.jpg", addedBy: { userId: "u", name: "Adder" }, perform: false, lyrics: "NONE", hasCover: false }, startedAtServerMs: 0, delayMs: 0 },
-    player: "playing", alignmentAvailable: false, volume: 0.8, hallVolume: 0.3, hallMuted: false }));
+    player: "playing", preciseFallback: false, alignmentAvailable: false, volume: 0.8, hallVolume: 0.3, hallMuted: false }));
   const fetchMedia = vi.fn();
   const binding = bindPlaybackMediaSession({ store, setVolume() {}, setHallMuted() {} }, () => "room", fetchMedia);
   expect(target.metadata).toMatchObject({ title: "Track - Part two", artist: "Artist", artwork: [{ src: "https://i1.sndcdn.com/art.jpg" }] });

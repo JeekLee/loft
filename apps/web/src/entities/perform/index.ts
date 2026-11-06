@@ -2,6 +2,7 @@ export {
   createPerform,
   type Perform,
   type PerformView,
+  type ListenerAlignment,
   type PerformCalibration,
   type PerformSongAnchor,
 } from "./model/perform";

@@ -10,7 +10,9 @@ export type PerformCalibration = {
 };
 /** The F5 anchor instance must be shared by accompaniment and F7; never make another timeline here. */
 export type PerformSongAnchor = SongAnchor;
+export type ListenerAlignment = "aligned" | "pending" | "fallback";
 export type PerformView = {
+  listenerAlignment: ListenerAlignment;
   studioId: string | null;
   stage: PerformState | null;
   active: PerformState | null;
@@ -20,6 +22,7 @@ export type PerformView = {
 
 export function createPerform(calibration?: PerformCalibration) {
   const store = createStore<PerformView>()(() => ({
+    listenerAlignment: "pending",
     studioId: null,
     stage: null,
     active: null,
@@ -36,6 +39,7 @@ export function createPerform(calibration?: PerformCalibration) {
     setScope(studioId: string | null) {
       if (store.getState().studioId === studioId) return;
       store.setState({
+        listenerAlignment: "pending",
         studioId,
         stage: null,
         active: null,
@@ -52,12 +56,14 @@ export function createPerform(calibration?: PerformCalibration) {
       const state = store.getState();
       if (state.playingItemId === playingItemId) return;
       store.setState({
+        listenerAlignment: "pending",
         playingItemId,
         active: match(state.stage, playingItemId),
       });
     },
     reset() {
       store.setState({
+        listenerAlignment: "pending",
         studioId: null,
         stage: null,
         active: null,

@@ -41,6 +41,8 @@ export type PlaybackStoreState = {
   soundCloudMetadata?: SCSound | null;
   /** False until precise decode is ready, and on any media-element fallback. */
   alignmentAvailable: boolean;
+  /** Explicit precise-player failure, distinct from normal initial decoding. */
+  preciseFallback: boolean;
   /** Studio volume 0..1 (plan default 0.8), this browser only. */
   volume: number;
   /** Hall volume 0..1 (ruling R11 default 0.3) and mute, this browser only. */
@@ -125,6 +127,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     player: "idle",
     soundCloudMetadata: null,
     alignmentAvailable: false,
+    preciseFallback: false,
     volume: prefs.volume(),
     hallVolume: prefs.hallVolume(),
     hallMuted: prefs.hallMuted(),
@@ -237,7 +240,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     outgoingNatural = false;
     if (!retainedSoundCloud) soundcloudOwnsOutput = false;
     audio.keepAlive?.(transitioning && !retainedSoundCloud);
-    setState({ presentedNowPlaying: null, soundCloudMetadata: null });
+    setState({ presentedNowPlaying: null, soundCloudMetadata: null, preciseFallback: false });
     unlock.clear(UNLOCK_SOURCE);
   };
 
@@ -559,7 +562,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   const offAudibility = options.preciseAudio?.onAudibilityChange?.(() => {
     if (active === options.preciseAudio) setPlayer(getState().player);
   });
-  const offAlignment = options.preciseAudio?.onAlignmentChange((alignmentAvailable) => setState({ alignmentAvailable }));
+  const offAlignment = options.preciseAudio?.onAlignmentChange((alignmentAvailable) => setState({
+    alignmentAvailable, preciseFallback: active === options.preciseAudio && options.preciseAudio?.usingFallback?.() === true,
+  }));
   // The 1 s drift check starts with the first channel, not at creation: a session StrictMode creates and drops
   // (useState initialiser run twice) never leaves an interval behind (review M5).
 

@@ -51,7 +51,7 @@ const scTrack: PlaybackItem = {
 /** A playback session double: the store (a SoundCloud song in public studio 1) and the video port. */
 function fakePlayback() {
   const store = createStore<PlaybackStoreState>()(() => ({
-    alignmentAvailable: false, presentedNowPlaying: { item: scTrack, startedAtServerMs: 0, delayMs: 0 },
+    preciseFallback: false, alignmentAvailable: false, presentedNowPlaying: { item: scTrack, startedAtServerMs: 0, delayMs: 0 },
     channelId: "studio:public-1",
     state: {
       channelId: "studio:public-1",
@@ -72,7 +72,7 @@ function fakePlayback() {
 /** A session on floor 1 outside the rooms with a hall song playing. */
 function hallPlayback() {
   const store = createStore<PlaybackStoreState>()(() => ({
-    alignmentAvailable: false, presentedNowPlaying: { item: { ...scTrack, itemId: "h1", source: "UPLOAD", title: "홀 곡" }, startedAtServerMs: 0, delayMs: 500 },
+    preciseFallback: false, alignmentAvailable: false, presentedNowPlaying: { item: { ...scTrack, itemId: "h1", source: "UPLOAD", title: "홀 곡" }, startedAtServerMs: 0, delayMs: 500 },
     channelId: "hall",
     state: {
       channelId: "hall",

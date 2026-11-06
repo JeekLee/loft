@@ -1,5 +1,6 @@
 import type { PerformMarginReport } from "@loft/protocol";
 
+import type { ListenerAlignment } from "@/entities/perform";
 import type { EncodedAudioHooks } from "@/entities/voice";
 import { clientEnv } from "@/shared/config/client-env";
 import { keepAudioClockAlive, sharedAudio, type SharedAudio, type SongAnchor } from "@/shared/lib/audio";
@@ -26,6 +27,7 @@ export type PerformReceiverOptions = {
   audio?: SharedAudio;
   now?: () => number;
   onError?(error: unknown): void;
+  onAlignment?(status: ListenerAlignment): void;
 };
 const modules = new WeakMap<AudioContext, Promise<void>>();
 const reportTimes = new WeakMap<EncodedAudioHooks, number>();
@@ -36,14 +38,13 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
   let attached = false, muted = false;
   let draining = false;
   let stopped = false, ring: AudioWorkletNode | null = null, decoder: Decoder | null = null;
-  let offAnchor: (() => void) | undefined, offClock: (() => void) | undefined, offAudibility: (() => void) | undefined;
+  let offAnchor: (() => void) | undefined, offClock: (() => void) | undefined;
   let output: GainNode | null = null;
-  let timer: ReturnType<typeof setInterval> | undefined;
   const ownership = createAlignedOwnership(now, (aligned) => {
     if (output) output.gain.value = aligned && options.audibility.current() ? 1 : 0;
     muted = aligned; options.setNetEqMuted(aligned);
     if (!aligned) ring?.port.postMessage({ type: "clear" });
-  }, (name) => recordClientEvent(name));
+  }, (name) => recordClientEvent(name), options.onAlignment);
   let source: number | undefined;
   let reference: number | null = null, untagged = 0, decoded = 0;
   const metadata: { timestamp: number; sample: number; tolerance: number }[] = [];
@@ -83,7 +84,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
     }
   };
   const fail = (error: unknown) => {
-    stop(); recordClientEvent("perform_receiver_failed"); options.onError?.(error);
+    stop(); recordClientEvent("perform_receiver_failed"); options.onAlignment?.("fallback"); options.onError?.(error);
   };
   const queue = createReorderQueue((packet) => {
     if (!decoder || stopped) { drops.unavailable++; return; }
@@ -94,6 +95,26 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
     metadata.push(entry);
     try { decodePacket(decoder, packet.data, packet.rtp); } catch (error) { drops.decodeError++; fail(error); }
   }, () => { drops.reorder++; });
+  let audible = options.audibility.current();
+  ownership.audible(audible);
+  const offAudibility = options.audibility.subscribe(() => {
+    const next = options.audibility.current();
+    if (next === audible) return;
+    audible = next; ownership.audible(audible);
+    if (!audible) ring?.port.postMessage({ type: "clear" });
+  });
+  const timer = setInterval(() => {
+    ownership.tick();
+    if (!attached) return;
+    queue.pump(now());
+    const time = now();
+    if (time - (reportTimes.get(options.hooks) ?? -Infinity) < 4000) return;
+    const report = margins.poll(time);
+    if (report && !stopped) {
+      reportTimes.set(options.hooks, time);
+      options.sendReport({ itemId: options.itemId, ...report });
+    }
+  }, 5);
   const ready = (async () => {
     if (!clientEnv.features.perform) { stop(); return false; }
     try {
@@ -108,13 +129,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
       if (stopped) return false;
       ring = new AudioWorkletNode(ctx, "loft-perform-ring", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
       output = ctx.createGain(); ring.connect(output).connect(audio.master()); offClock = keepAudioClockAlive(ctx);
-      let audible = options.audibility.current(); output.gain.value = 0; ownership.audible(audible);
-      offAudibility = options.audibility.subscribe(() => {
-        const next = options.audibility.current();
-        if (next === audible) return;
-        audible = next; ownership.audible(audible);
-        if (!audible) ring?.port.postMessage({ type: "clear" });
-      });
+      output.gain.value = 0;
       ring.port.onmessage = ({ data }: MessageEvent<{ type?: string; frames: number; marginMs: number; chunks: number }>) => {
         if (stopped) return;
         if (data.type === "scheduled") ownership.scheduled(data.frames);
@@ -166,16 +181,6 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
         if (duration === 0) { drops.invalidDuration++; return; }
         queue.push({ rtp, sample, data, duration }, now()); queue.pump(now());
       }, () => fail(new Error("PRF encoded receiver failed")));
-      timer = setInterval(() => {
-        queue.pump(now()); ownership.tick();
-        const time = now();
-        if (time - (reportTimes.get(options.hooks) ?? -Infinity) < 4000) return;
-        const report = margins.poll(time);
-        if (report && !stopped) {
-          reportTimes.set(options.hooks, time);
-          options.sendReport({ itemId: options.itemId, ...report });
-        }
-      }, 5);
       return true;
     } catch (error) { fail(error); return false; }
   })();

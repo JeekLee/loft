@@ -65,7 +65,7 @@ for (const supported of [false, true]) test(supported
   const open = page.getByRole("button", { name: ko.shell.panelOpen });
   if ((page.viewportSize()?.width ?? 1280) < 900) await open.click();
   await page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.stage("other"));
-  const notice = page.getByText(ko.browserSupport.performListenUnavailable);
+  const notice = page.getByRole("status").filter({ hasText: ko.browserSupport.performListenUnavailable });
   if (supported) await expect(notice).toHaveCount(0);
   else await expect(notice).toBeVisible();
   const player = () => page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.player());

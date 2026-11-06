@@ -68,7 +68,7 @@ const item = (over: Partial<PlaybackItem> = {}): PlaybackItem => ({
 
 function fakeSession(nowPlaying: PlaybackItem | null, player: PlayerStatus = "playing") {
   const store = createStore<PlaybackStoreState>()(() => ({
-    alignmentAvailable: false, presentedNowPlaying: nowPlaying === null ? null : { item: nowPlaying, startedAtServerMs: START, delayMs: 0 },
+    preciseFallback: false, alignmentAvailable: false, presentedNowPlaying: nowPlaying === null ? null : { item: nowPlaying, startedAtServerMs: START, delayMs: 0 },
     channelId: "studio:public-1",
     state:
       nowPlaying === null

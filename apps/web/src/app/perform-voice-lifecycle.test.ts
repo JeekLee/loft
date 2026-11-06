@@ -74,14 +74,15 @@ function setup(self = true) {
   const store = createStore<PlaybackStoreState>()(() => ({ state: { channelId: "studio:room", nowPlaying: np, upcoming: [] }, alignmentAvailable: true }) as unknown as PlaybackStoreState);
   const playback = { store, alignmentAvailable: () => true, songAnchor: () => anchor, setPerformDelay() {} } as unknown as PlaybackSession;
   let receive!: (m: ServerMessage) => void;
-  const off = bindPerformSession(createPerform({ getLatency: () => 120, open: async () => true }), world, playback,
+  const perform = createPerform({ getLatency: () => 120, open: async () => true });
+  const off = bindPerformSession(perform, world, playback,
     { onMessage: (fn) => { receive = fn; return () => {}; }, send() {} }, createBrowserPerformAudio(playback, voice));
   voice.worldJoined("me");
   const stage = () => receive(create(ServerMessageSchema, { body: { case: "performState", value: create(PerformStateSchema, {
     studioId: "room", itemId: "song", version: 1n, performerUserId: self ? "me" : "other", performerConnected: true,
   }) } }));
   finalizers.push(() => { off(); voice.dispose(); });
-  return { ctx, voice, lease, senderHook, receiverHook, clearInterval, world, events, connect, stage, publish, cleanups, getUserMedia, inputs, nodes, decoders, store, anchor };
+  return { perform, ctx, voice, lease, senderHook, receiverHook, clearInterval, world, events, connect, stage, publish, cleanups, getUserMedia, inputs, nodes, decoders, store, anchor };
 }
 it.each([true, false])("stage before SFU connect waits, then starts the real F7 %s role", async (self) => {
   const s = setup(self); await flush(); s.stage(); await flush();
@@ -118,7 +119,8 @@ it.each([true, false])("a failed real %s start reports once, ignores unrelated u
   const s = setup(self); await flush(); s.connect(); await flush();
   const acquisition = self ? s.getUserMedia : s.ctx.audioWorklet.addModule;
   acquisition.mockRejectedValueOnce(new Error("setup failed")); s.stage(); await flush();
-  expect(showToast).toHaveBeenCalledTimes(1);
+  expect(showToast).toHaveBeenCalledTimes(self ? 1 : 0);
+  if (!self) expect(s.perform.store.getState().listenerAlignment).toBe("fallback");
   for (let i = 0; i < 4; i++) s.store.setState({ player: "playing" });
   await flush(); expect(acquisition).toHaveBeenCalledOnce();
   s.events[0]!.reconnecting(); s.events[0]!.reconnected(); await flush();
@@ -134,4 +136,23 @@ it("a rapid SFU reconnect drains the old sender before installing its fresh hook
   expect(s.senderHook.mock.calls.at(-1)![1]).toEqual(expect.any(Function));
   expect(s.senderHook.mock.calls.at(-1)![1]).not.toBe(firstHook);
   expect(s.cleanups[0]).toHaveBeenCalledOnce();
+});
+
+it("real subscribed zero-frame receiver publishes fallback, confirmed recovery and starvation to observable state", async () => {
+  const s = setup(false); await flush(); s.connect(); await flush(); s.stage(); await flush();
+  s.voice.store.setState({ audible: ["other"], subscribed: ["other"] });
+  await vi.advanceTimersByTimeAsync(2995);
+  expect(s.perform.store.getState().listenerAlignment).toBe("pending");
+  await vi.advanceTimersByTimeAsync(5);
+  expect(s.perform.store.getState().listenerAlignment).toBe("fallback");
+  const ring = s.nodes.find(n => (n.port as unknown as { onmessage: unknown }).onmessage)!.port as unknown as { onmessage(e: { data: object }): void };
+  for (let i = 0; i < 26; i++) {
+    ring.onmessage({ data: { type: "scheduled", frames: 960 } });
+    ring.onmessage({ data: { type: "played" } });
+    await vi.advanceTimersByTimeAsync(20);
+  }
+  expect(s.perform.store.getState().listenerAlignment).toBe("aligned");
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(s.perform.store.getState().listenerAlignment).toBe("fallback");
+  expect(showToast).not.toHaveBeenCalled();
 });
