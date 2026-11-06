@@ -27,7 +27,7 @@ export function StudioComputer() {
   return (
     <GameWindow kicker={t("computer.kicker")} footer={<p className="text-xs text-text-muted">{t("computer.footer")}</p>} title={t(owner ? "computer.manageTitle" : "computer.infoTitle")} onClose={state.closeComputer}
       tabs={managed ? managementTabs.map((id) => ({ id, label: t(`management.tabs.${id}`) })) : [{ id: tab, label: t(owner ? "computer.manageTab" : "computer.infoTab") }]} activeTab={managed ? active : tab} onTabChange={(id) => setActive(id as ManagementTab)}>
-      <div className="studio-computer" style={plateVariables}>
+      <div className="studio-computer" data-management={features.studioManagement || undefined} style={plateVariables}>
         {owner ? <Owner key={studio.studioId} studio={studio} active={ownerTab} onReturned={state.closeComputer} /> : <Info key={studio.studioId} studio={studio} />}
       </div>
     </GameWindow>
