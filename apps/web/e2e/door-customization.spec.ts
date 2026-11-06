@@ -44,9 +44,9 @@ for (const width of [1920, 412]) {
     expect((await view())?.slots[0]?.photoRect).toEqual({ x: 134, y: 50, width: 20, height: 20 });
     await expect.poll(async () => (await view())?.doorIntro?.fullText).toBe(slot.intro);
     const report = page.getByRole("button", { name: ko.world.map.reportDoorPhoto, exact: true });
-    // Native keyboard/touch action overlays the canvas label. Its K5 callback is deliberately unconnected here.
+    // The report submission spec covers keyboard/touch activation; this scenario checks door rendering.
     await report.focus();
-    await page.keyboard.press("Enter");
+    await expect(report).toBeFocused();
     expect((await view())?.mapId).toBe("floor-template");
     await report.blur();
     const rendered = (await view())!;
