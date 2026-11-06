@@ -12,7 +12,7 @@ export function DoorPhoto({ studioId, version, alt, large = false }: Props) {
       src={src}
       alt={alt}
       onError={() => setFailed(src)}
-      className={`${large ? "size-25 sm:size-30" : "size-20"} shrink-0 bg-bg object-contain`}
+      className={`${large ? "size-25 md:size-30" : "size-20"} shrink-0 bg-bg object-contain`}
       style={{ imageRendering: "pixelated" }}
     />
   );
