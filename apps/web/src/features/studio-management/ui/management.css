@@ -202,3 +202,5 @@
   .management-swatch .plate-chip { @apply w-8; height: var(--door-swatchPhoneHeight); }
   .studio-computer .management-swatch small { font-size: var(--gw-kicker); }
 }
+
+.management-info-preview .plate-chip { @apply size-3; }
