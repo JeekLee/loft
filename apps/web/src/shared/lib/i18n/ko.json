@@ -244,6 +244,7 @@
     },
     "floor": "{{number}}층",
     "status": {
+      "reconnected": "다시 연결됐어요",
       "offline": "연결이 끊겼어요. 다시 들어가는 중이에요.",
       "joining": "다락방에 들어가는 중이에요.",
       "resyncing": "이 층 상태를 다시 맞추는 중이에요.",

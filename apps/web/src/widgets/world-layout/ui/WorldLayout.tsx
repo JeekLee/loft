@@ -15,15 +15,16 @@ type WorldLayoutProps = {
   /** The map region (Phaser, W7); controls float over its bottom center. */
   map: ReactNode | ((insets: Insets) => ReactNode);
   controls: ReactNode;
-  /** Overlays at the top center of the map (notices). */
+  /** Floating audio/perform controls below the HUD. */
   overlay?: ReactNode;
+  notices?: ReactNode;
   panel: ReactNode;
   /** Reveal performer lyrics when a turn starts. */
   panelRequired?: boolean;
 };
 
 /** The same aside and media subtree survive disclosure and breakpoint changes. */
-export function WorldLayout({ map, controls, overlay, panel, hud, summary, panelTitle, panelRequired, miniPlayer }: WorldLayoutProps) {
+export function WorldLayout({ map, controls, overlay, notices, panel, hud, summary, panelTitle, panelRequired, miniPlayer }: WorldLayoutProps) {
   const { t } = useTranslation();
   const wide = useMediaQuery(wideLayoutQuery, true);
   const mode = usePhoneLayout();
@@ -115,23 +116,21 @@ export function WorldLayout({ map, controls, overlay, panel, hud, summary, panel
       const bottom = bar ? bounds.bottom - bar.top + gap : gap;
       const minimum = parseFloat(tokens.layout.shell.minMapHeight);
       const panelBottom = !wide && open && summaryRef.current ? bounds.bottom - summaryRef.current.getBoundingClientRect().top + gap : bottom;
-      const notices = noticesRef.current?.getBoundingClientRect();
-      const noticeBottom = notices && notices.height > 0 ? notices.bottom - bounds.top + gap : 0;
       // Collapse before the drawer can consume the avatar/name band. Keep the media subtree mounted.
-      if (open && bounds.height - Math.max(baseTop, noticeBottom) - panelBottom < minimum) {
+      if (open && bounds.height - baseTop - panelBottom < minimum) {
         if (aside.current?.contains(document.activeElement)) toggle.current?.focus();
         setOpen(false);
       }
       const top = Math.max(baseTop, !wide && !open && panel ? panel.bottom - bounds.top + gap : gap);
-      const frame = { top, maxHeight: Math.max(parseFloat(tokens.target.windowControl), bounds.height - top - panelBottom - minimum - gap) };
+      const frame = { top: baseTop, maxHeight: Math.max(parseFloat(tokens.target.windowControl), bounds.height - top - panelBottom - minimum - gap) };
       setNoticeFrame(previous => previous.top === frame.top && previous.maxHeight === frame.maxHeight ? previous : frame);
-      const next = { top: Math.max(top, noticeBottom), left: gap,
+      const next = { top, left: gap,
         right: wide && panel ? bounds.right - panel.left + gap : gap,
         bottom: panelBottom };
       setInsets(previous => Object.keys(next).every(key => previous[key as keyof Insets] === next[key as keyof Insets]) ? previous : next);
     };
     const observer = new ResizeObserver(measure);
-    [root, noticesRef.current, controlsRef.current, aside.current, summaryRef.current, root.querySelector("[data-shell-hud]")].forEach(element => { if (element) observer.observe(element); });
+    [root, controlsRef.current, aside.current, summaryRef.current, root.querySelector("[data-shell-hud]")].forEach(element => { if (element) observer.observe(element); });
     measure();
     window.addEventListener("resize", measure);
     window.visualViewport?.addEventListener("resize", measure);
@@ -163,6 +162,7 @@ export function WorldLayout({ map, controls, overlay, panel, hud, summary, panel
     {overlay ? <div ref={noticesRef} inert={full} data-shell-notices className="absolute flex justify-center overflow-auto" style={{ left: insets.left, right: insets.right, top: noticeFrame.top, maxHeight: noticeFrame.maxHeight || undefined, zIndex: tokens.layer.HUD }}>
       <div className="min-w-0 w-full max-w-md">{overlay}</div>
     </div> : null}
+    {notices ? <div inert={full} data-centre-notices className="global-notice-host pointer-events-none absolute inset-0 flex items-center justify-center p-4" style={{ zIndex: tokens.layer.panel + 1 }}>{notices}</div> : null}
     <div ref={controlsRef} data-shell-controls className="absolute inset-x-0 bottom-3 flex justify-center px-2" style={{ right: controlsRight, zIndex: full ? tokens.layer.panel + 1 : tokens.layer.HUD }}>
       {controls}
     </div>

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createWorld, WorldProvider } from "@/entities/world";
 import { worldMessages as m } from "@/shared/api/mocks";
+import { clearToasts, Toaster } from "@/shared/ui/toast";
 import { t } from "@/shared/lib/i18n";
 
 import { EmoteBar } from "./EmoteBar";
@@ -17,6 +18,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  clearToasts();
   vi.useRealTimers();
 });
 
@@ -27,7 +29,7 @@ function setup() {
   world.receive(m.snapshot({ seq: 1, selfUserId: "u1", presences: [{ userId: "u1" }] }));
   render(
     <WorldProvider world={world}>
-      <EmoteBar />
+      <EmoteBar /><Toaster />
     </WorldProvider>,
   );
   return () => sent.filter((s) => s.body.case === "sendEmote").map((s) => (s.body.value as { kind: EmoteKind }).kind);
@@ -54,11 +56,12 @@ describe("EmoteBar", () => {
     for (let i = 0; i < 4; i += 1) fireEvent.click(heart);
 
     expect(sentKinds()).toHaveLength(3);
-    expect(screen.getByRole("status").textContent).toBe(t("world.emote.tooFast"));
+    expect(screen.getByRole("status").textContent).toContain(t("world.emote.tooFast"));
 
     act(() => vi.advanceTimersByTime(1000));
     fireEvent.click(heart);
     expect(sentKinds()).toHaveLength(4);
+    act(() => vi.advanceTimersByTime(1800));
     expect(screen.getByRole("status").textContent).toBe("");
   });
 });

@@ -118,3 +118,8 @@
 
 /* Leave room for the six inline emoji targets beside the open desktop panel. */
 .quick-bar:not([data-phone-quick]) { gap: var(--quick-shortcut-gap); }
+
+.global-notice-host { padding-top: max(var(--phone-pad, 0px), env(safe-area-inset-top)); padding-bottom: max(var(--phone-pad, 0px), env(safe-area-inset-bottom)); padding-left: max(var(--phone-pad, 0px), env(safe-area-inset-left)); padding-right: max(var(--phone-pad, 0px), env(safe-area-inset-right)); }
+.centre-notice { pointer-events: none; animation: notice-arrive 160ms ease-out; }
+@keyframes notice-arrive { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .centre-notice { animation: none; } }

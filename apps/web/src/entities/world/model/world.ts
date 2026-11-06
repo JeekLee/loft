@@ -17,7 +17,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
-import { isJoinRejection, STUDIO_CLOSED_NOTICE } from "./catalog";
+import { isJoinRejection, worldNoticeKind, STUDIO_CLOSED_NOTICE } from "./catalog";
 import {
   entryOutcome,
   parseDoorTarget,
@@ -94,7 +94,7 @@ export type ElevatorFloor = {
 };
 
 /** A server error to show once (i18n by `code`). `id` tells repeated errors apart. */
-export type WorldNotice = { id: number; code: string };
+export type WorldNotice = { id: number; code: string; anchor?: { x: number; y: number }; expiresAt?: number };
 
 export type WorldState = {
   status: WorldStatus;
@@ -175,6 +175,10 @@ export type World = {
   sendEmote(kind: EmoteKind): boolean;
   /** Sends a movement intent with the next input_seq (returned; 0 when offline). */
   sendMove(move: WorldMove): number;
+  /** Client-only interaction result; uses the same routing as server replies. */
+  showInteractionFeedback(code: string): void;
+  /** Remember the prompt anchor at the targeted object before sending an interaction. */
+  rememberInteraction(kind: "door" | "seat" | "stand" | "elevator" | "board" | "computer", anchor: { x: number; y: number }): void;
   /** Sits on a map `seat` (id = Tiled object id, R25); the server answers with SitState or an Error. False offline. */
   sendSit(seatId: string): boolean;
   /** Stands up from the current seat (moving stands up too, server-side). False offline. */
@@ -315,13 +319,28 @@ export function createWorld(options: WorldOptions): World {
     emoteTimers.clear();
   };
 
-  const notify = (code: string) => setState({ notice: { id: nextId++, code } });
+  let interaction: { kind: string; anchor: { x: number; y: number }; at: number } | null = null;
+  let cancelNotice: (() => void) | null = null;
+  const notify = (code: string) => {
+    cancelNotice?.();
+    const family = (code.startsWith("STU-") || code === "door-not-ready") ? "door" : ["WLD-007", "WLD-008"].includes(code) ? "elevator" : "seat";
+    const target = worldNoticeKind(code) === "interaction" && interaction &&
+      (interaction.kind === family || family === "seat" && interaction.kind === "stand") && now() - interaction.at < 10000
+      ? interaction.anchor : undefined;
+    setState({ notice: { id: nextId++, code, ...(target ? { anchor: target, expiresAt: now() + 2400 } : {}) } });
+    if (target) {
+      const id = getState().notice!.id;
+      cancelNotice = schedule(() => { if (getState().notice?.id === id) setState({ notice: null }); }, 2400);
+    }
+    if (worldNoticeKind(code) === "interaction" && !["STU-002", "STU-003", "STU-004"].includes(code)) interaction = null;
+  };
 
   /**
    * `moved` = FloorChanged / StudioEntered / StudioExited (always a new place). `info` = the StudioEntered's own
    * StudioInfo (else the snapshot's `studio`, set only in a room snapshot).
    */
   const applySnapshot = (snapshot: Snapshot | undefined, message: ServerMessage, moved: boolean, info?: StudioInfo) => {
+    if (moved) { interaction = null; if (getState().notice?.anchor) setState({ notice: null }); }
     if (!snapshot?.floor) {
       recordClientEvent("world_snapshot_invalid");
       return;
@@ -419,8 +438,14 @@ export function createWorld(options: WorldOptions): World {
           cancelEntryTimeout();
           recordClientEvent("world_studio_entry_refused", { code: error.code, studioId: s.entry.studioId });
         }
-        if (outcome === "ask") return setState({ entry: { ...s.entry, pending: false, askPassword: true, error: null } });
-        if (outcome === "dialog") return setState({ entry: { ...s.entry, pending: false, error: error.code } });
+        if (outcome === "ask") {
+          notify(error.code);
+          return setState({ entry: { ...s.entry, pending: false, askPassword: true, error: null } });
+        }
+        if (outcome === "dialog") {
+          notify(error.code);
+          return setState({ entry: { ...s.entry, pending: false, error: error.code } });
+        }
         if (outcome === "end") setState({ entry: null });
       }
       if (s.status === "joining" && isJoinRejection(error.code)) setState({ status: "rejected" });
@@ -687,6 +712,7 @@ export function createWorld(options: WorldOptions): World {
     },
     disconnected() {
       send = null;
+      interaction = null;
       cancelResync();
       cancelEntryTimeout();
       setState({ status: "offline", directory: { ...getState().directory, floors: null, publicStudios: [] }, elevator: { open: false, floors: null, riding: null }, entry: null });
@@ -707,6 +733,8 @@ export function createWorld(options: WorldOptions): World {
       sendBody({ case: "move", value: { ...move, inputSeq } });
       return inputSeq;
     },
+    showInteractionFeedback: notify,
+    rememberInteraction(kind, anchor) { interaction = { kind, anchor: { ...anchor }, at: now() }; },
     sendSit(seatId) {
       return sendBody({ case: "sit", value: { seatId } });
     },
@@ -769,6 +797,7 @@ export function createWorld(options: WorldOptions): World {
       if (getState().notice?.id === id) setState({ notice: null });
     },
     dispose() {
+      cancelNotice?.();
       noticeListeners.clear();
       cancelEntryTimeout();
       clearTimers();

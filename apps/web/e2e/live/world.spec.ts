@@ -164,7 +164,7 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   const door = upstairs?.doors.find((d) => d.slot === emptySlot);
   expect(door).toBeDefined();
   await clickMap(a, (door?.x ?? 0) + (door?.width ?? 0) / 2, (door?.y ?? 0) + (door?.height ?? 0) / 2);
-  await expect(a.getByText(ko.world.studio.error.empty)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(async () => (await mapView(a))?.prompt?.text, { timeout: 15_000 }).toBe(ko.world.studio.error.empty);
   // M6: all interactions share the in-world prompt under the avatar.
   await expect.poll(async () => (await mapView(a))?.prompt?.text).toBe(ko.world.map.openPrompt);
 

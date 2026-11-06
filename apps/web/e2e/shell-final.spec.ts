@@ -30,16 +30,15 @@ for (const width of [900, 1024]) {
     if (kind === "RECOVERY") await page.evaluate(() => (globalThis as unknown as { __performFixture: { recover(): void } }).__performFixture.recover());
     const action = page.getByRole("button", { name: kind === "RECOVERY" ? ko.connection.replaced.useHere : ko.studio.notice.ack, exact: true });
     await reachable(action);
-    const panel = (await page.locator("[data-shell-panel]").boundingBox())!;
-    const box = (await action.boundingBox())!;
-    expect(box.x + box.width).toBeLessThan(panel.x);
-    const notice = (await page.locator("[data-shell-notices]").boundingBox())!;
-    await expect.poll(() => page.evaluate(() => {
-      const view = (globalThis as unknown as { __LOFT_E2E__: { mapView(): { camera: { viewport: { y: number } } } } }).__LOFT_E2E__.mapView();
-      return view.camera.viewport.y;
-    })).toBeGreaterThanOrEqual(notice.y + notice.height);
+    const notice = (await page.locator("[data-centre-notices] [data-global-notice]").boundingBox())!;
+    expect(Math.abs(notice.x + notice.width / 2 - width / 2)).toBeLessThan(2);
+    expect(Math.abs(notice.y + notice.height / 2 - 768 / 2)).toBeLessThan(2);
+    const camera = await page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__: { mapView(): { camera: unknown } } }).__LOFT_E2E__.mapView().camera);
+    const canvas = await page.locator("canvas").boundingBox();
     await action.click();
     await expect(action).toHaveCount(0);
+    expect(await page.locator("canvas").boundingBox()).toEqual(canvas);
+    expect(await page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__: { mapView(): { camera: unknown } } }).__LOFT_E2E__.mapView().camera)).toEqual(camera);
   });
 }
 for (const [width, height] of [[1366,768], [390,844]]) test(`inventory upload controls are 44px at ${width}`, async ({ page }) => {

@@ -4,7 +4,7 @@ export type ToastTone = "info" | "error";
 export type Toast = { id: number; message: string; tone: ToastTone };
 
 /** At most this many toasts at once; a newer one pushes the oldest out. */
-const MAX_TOASTS = 3;
+const MAX_TOASTS = 1;
 
 let nextId = 1;
 

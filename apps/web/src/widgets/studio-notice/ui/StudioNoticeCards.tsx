@@ -8,18 +8,18 @@ import { buttonClass } from "@/shared/ui/button";
 
 /**
  * Studio results on home (M4 ruling R9): every unacknowledged notice (approved, rejected with its reason,
- * revoked with its reason) as a card until "확인" acknowledges it. Notices come from `GET /api/me/studio`, so
+ * revoked with its reason), oldest first, one card until "확인" acknowledges it. Notices come from `GET /api/me/studio`, so
  * a result that arrived while away shows on the next visit.
  */
 export function StudioNoticeCards() {
   const { t } = useTranslation();
   const { data } = useMyStudio();
-  const notices = data?.notices ?? [];
+  const notices = [...(data?.notices ?? [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   if (notices.length === 0) return null;
 
   return (
-    <section aria-label={t("studio.notice.region")} className="flex w-full max-w-md flex-col gap-2">
-      {notices.map((notice) => (
+    <section data-global-notice aria-live="polite" aria-label={t("studio.notice.region")} className="flex w-full max-w-md flex-col gap-2">
+      {notices.slice(0, 1).map((notice) => (
         <NoticeCard key={notice.id} notice={notice} />
       ))}
     </section>
@@ -43,7 +43,7 @@ function NoticeCard({ notice }: { notice: StudioNotice }) {
   return (
     <article
       aria-labelledby={titleId}
-      className={`flex flex-col gap-2 rounded-lg border ${border} bg-surface-raised px-4 py-3 text-sm text-text shadow-lg`}
+      className={`centre-notice flex flex-col gap-2 rounded-lg border ${border} bg-surface-raised/90 px-4 py-3 text-sm text-text shadow-lg`}
     >
       <h2 id={titleId} className="font-semibold">
         {title}
@@ -61,7 +61,7 @@ function NoticeCard({ notice }: { notice: StudioNotice }) {
         type="button"
         onClick={() => ack.mutate()}
         disabled={ack.isPending}
-        className={`${buttonClass("secondary")} min-h-10 self-end`}
+        className={`${buttonClass("secondary")} pointer-events-auto min-h-10 self-end`}
       >
         {t("studio.notice.ack")}
       </button>

@@ -21,8 +21,8 @@ afterEach(() => {
   flags.studios = true;
 });
 
-function renderMap(snapshot = m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] }), voice: Voice | null = null) {
-  const world = createWorld({ now: () => 0, schedule: () => () => {} });
+function renderMap(snapshot = m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] }), voice: Voice | null = null, realTimers = false) {
+  const world = createWorld(realTimers ? { now: () => Date.now() } : { now: () => 0, schedule: () => () => {} });
   world.connected(() => {});
   world.receive(snapshot);
   const engine = {
@@ -113,13 +113,14 @@ describe("WorldMap", () => {
     flags.studios = false;
     vi.useFakeTimers();
     try {
-      const { options } = renderMap();
+      const { options, world } = renderMap(undefined, null, true);
       await act(async () => {});
       expect(options().studios).toBe(false);
-      act(() => options().onDoor("studio:2"));
-      expect(screen.getByRole("status").textContent).toBe(t("world.map.doorNotReady"));
-      act(() => vi.advanceTimersByTime(3000));
-      expect(screen.getByRole("status").textContent).toBe("");
+      act(() => { world.rememberInteraction("door", { x: 120, y: 144 }); options().onDoor("studio:2"); });
+      expect(world.store.getState().notice).toMatchObject({ code: "door-not-ready", anchor: { x: 120, y: 144 } });
+      expect(screen.queryByText(t("world.map.doorNotReady"))).toBeNull();
+      act(() => vi.advanceTimersByTime(2400));
+      expect(world.store.getState().notice).toBeNull();
     } finally {
       vi.useRealTimers();
     }

@@ -17,6 +17,7 @@ export const emoteEmoji = (kind: EmoteKind): string => emotes.find((e) => e.kind
  * Unknown codes get a generic text.
  */
 const noticeKeys = {
+  "door-not-ready": "world.map.doorNotReady",
   "WLD-001": "world.error.full",
   "WLD-002": "world.error.notJoined",
   "WLD-003": "world.error.chatInvalid",
@@ -38,6 +39,32 @@ const noticeKeys = {
   "STU-007": "world.studio.error.wrongPlace",
   "studio-closed": "world.studio.closed",
 } as const;
+
+/** Every known code must choose a surface; unknown replies are global. */
+export const noticeKinds = {
+  "door-not-ready": "interaction",
+  "WLD-001": "global",
+  "WLD-002": "global",
+  "WLD-003": "global",
+  "WLD-004": "global",
+  "WLD-005": "global",
+  "WLD-006": "global",
+  "WLD-007": "interaction",
+  "WLD-008": "interaction",
+  "WLD-009": "global",
+  "WLD-010": "interaction",
+  "WLD-011": "interaction",
+  "STU-001": "interaction",
+  "STU-002": "interaction",
+  "STU-003": "interaction",
+  "STU-004": "interaction",
+  "STU-005": "interaction",
+  "STU-006": "interaction",
+  "STU-007": "interaction",
+  "studio-closed": "global",
+} as const satisfies Record<keyof typeof noticeKeys, "interaction" | "global">;
+export const worldNoticeKind = (code: string): "interaction" | "global" =>
+  (noticeKinds as Record<string, "interaction" | "global">)[code] ?? "global";
 
 /** Client-side notice code: the studio we were in was closed (StudioExited CLOSED). */
 export const STUDIO_CLOSED_NOTICE = "studio-closed";

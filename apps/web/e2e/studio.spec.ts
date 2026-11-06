@@ -119,6 +119,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 type View = {
+  prompt: { text: string } | null;
   mapId: string | null;
   camera: { viewport: { x: number } } | null;
   slots: { slot: number; sprite: string; nameplate: string }[];
@@ -180,5 +181,5 @@ test("floor doors by slot state, the locked studio's password dialog, the studio
   // Wait for the reframe: the floor fits, so the camera viewport is centred (x > 0).
   await expect.poll(async () => ((await mapView(page))?.camera?.viewport.x ?? 0) > 0).toBe(true);
   await clickMap(page, 336, 70);
-  await expect(page.getByText(ko.world.studio.error.empty)).toBeVisible();
+  await expect.poll(async () => (await mapView(page))?.prompt?.text).toBe(ko.world.studio.error.empty);
 });
