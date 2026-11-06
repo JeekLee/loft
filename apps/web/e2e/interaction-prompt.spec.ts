@@ -92,11 +92,14 @@ for (const [zoom, width, height] of [[2, 390, 844], [3, 1900, 950], [4, 3000, 15
   });
 }
 
-test("seat and stand share the in-world prompt, with no interaction chip", async ({ page }) => {
+for (const phone of [false, true]) test(`seat and stand share the in-world prompt (${phone ? "phone" : "desktop"})`, async ({ page }, testInfo) => {
+  await page.setViewportSize(phone ? { width: 412, height: 915 } : { width: 1920, height: 1080 });
   await start(page, 272, 165);
   await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.seatPrompt);
+  await page.screenshot({ path: testInfo.outputPath("seat-prompt.png") });
   await page.keyboard.press("e");
   await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.standPrompt);
+  await page.screenshot({ path: testInfo.outputPath("stand-prompt.png") });
   const seat = await page.evaluate(() =>
     (globalThis as { __LOFT_E2E__?: { mapToClient?: (x: number, y: number) => { x: number; y: number } } })
       .__LOFT_E2E__?.mapToClient?.(272, 144));

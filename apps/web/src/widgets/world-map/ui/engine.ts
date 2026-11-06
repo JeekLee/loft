@@ -14,7 +14,10 @@ import { boardUnreadStore, boardDots } from "@/entities/bulletin";
 import { emoteEmoji, type World, type WorldFloor, type WorldPerson, type WorldState } from "@/entities/world";
 import { t } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
-import { color, presenceOpacity } from "@/shared/ui/tokens";
+import { color, font, presenceOpacity } from "@/shared/ui/tokens";
+
+import { markerPulse } from "../model/quest-marker";
+import { createPromptMarker } from "./prompt-marker";
 
 import { frameCamera, horizontalFollowOffset } from "../model/camera-frame";
 import { avoidPromptOverlays, layoutPrompt, promptTextStyle } from "../model/prompt-layout";
@@ -77,6 +80,7 @@ export type MapView = {
   mapId: string | null;
   boardUnreadDot: boolean;
   boardPromptDot: boolean;
+  boardMarker: { alpha: number; pulsing: boolean; x: number; y: number } | null;
   /** How the map sits in the canvas (M2b R4): zoom and the camera viewport in canvas pixels; null before a floor. */
   camera: { zoom: number; viewport: { x: number; y: number; width: number; height: number } } | null;
   /** Unified prompt position (map pixels), rendered text and screen bounds; null while hidden. */
@@ -156,8 +160,11 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private readonly follow = { x: 0, y: 0 };
   /** Under the avatar for the nearest interaction (doors never open by walking onto them, only E / tap). */
   private prompt: Phaser.GameObjects.Text | null = null;
-  private boardDot: Phaser.GameObjects.Arc | null = null;
-  private promptDot: Phaser.GameObjects.Arc | null = null;
+  private boardDot: Phaser.GameObjects.Container | null = null;
+  private badgeTween: Phaser.Tweens.Tween | null = null;
+  private readonly motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  private pulseState = "";
+  private promptDot: HTMLSpanElement | null = null;
   /** Camera zoom: texts are sized in screen pixels (scale 1 / zoom), so tags stay 10 px at any zoom. */
   private zoom = 1;
   readonly frameTimes: number[] = [];
@@ -205,6 +212,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   }
 
   dispose() {
+    this.badgeTween?.destroy();
+    this.badgeTween = null;
+    this.promptDot?.remove();
+    this.promptDot = null;
     this.session?.dispose();
     this.session = null;
     this.rings?.dispose();
@@ -228,11 +239,20 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       .setOrigin(0, 0).setDepth(DEPTH.prompt).setVisible(false);
     const board = map.boards[0];
     if (board) {
-      this.boardDot = this.add.circle(board.x + board.width / 2, board.y - 4, 4, hex(color.live))
-        .setStrokeStyle(1, hex(color.bg)).setDepth(DEPTH.prompt).setVisible(false);
+      const halo = this.add.circle(0, 0, 14, hex(color.warm), 0.16);
+      const bubble = this.add.graphics();
+      bubble.fillStyle(hex(color.warm)).lineStyle(2, hex(color.bg));
+      bubble.fillRoundedRect(-9, -12, 18, 22, 4).strokeRoundedRect(-9, -12, 18, 22, 4);
+      bubble.fillTriangle(-3, 10, 3, 10, 0, 14);
+      const glyph = this.add.text(0, -1, "!", {
+        fontFamily: font.family.mono.join(", "), fontSize: font.size.lg[0], fontStyle: "bold", color: color.bg,
+        resolution: window.devicePixelRatio || 1,
+      }).setOrigin(0.5);
+      this.boardDot = this.add.container(board.x + board.width / 2, board.y - 10, [halo, bubble, glyph])
+        .setDepth(DEPTH.prompt).setVisible(false);
       this.mapObjects.push(this.boardDot);
     }
-    this.promptDot ??= this.add.circle(0, 0, 4, hex(color.live)).setDepth(DEPTH.prompt + 1).setVisible(false);
+    this.promptDot ??= createPromptMarker(this.options.parent, t("world.map.unreadNotice"));
     this.fitCamera();
     this.cameras.main.startFollow(this.follow, true, 1, 0.2);
   }
@@ -240,7 +260,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   clear() {
     this.map = null;
     this.prompt?.setVisible(false);
-    this.promptDot?.setVisible(false);
+    if (this.promptDot) this.promptDot.hidden = true;
+    this.badgeTween?.destroy();
+    this.badgeTween = null;
+    this.pulseState = "";
     this.boardDot = null;
     for (const object of this.mapObjects) object.destroy();
     this.mapObjects = [];
@@ -511,7 +534,19 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
     const dots = boardDots(boardUnreadStore.getState().boardUnread, map.boards.length > 0, controller.hint()?.kind);
     this.boardDot?.setVisible(dots.sprite).setScale(1 / this.zoom);
-    this.promptDot?.setVisible(false);
+    const pulse = markerPulse(dots.sprite, this.motion.matches);
+    const pulseState = `${pulse.animate}:${pulse.alpha}`;
+    if (pulseState !== this.pulseState) {
+      this.pulseState = pulseState;
+      this.badgeTween?.destroy();
+      this.badgeTween = null;
+      this.boardDot?.setAlpha(pulse.animate ? pulse.alpha : 1);
+      if (pulse.animate && this.boardDot) this.badgeTween = this.tweens.add({
+        targets: this.boardDot, alpha: 1, duration: pulse.duration,
+        yoyo: true, repeat: -1, ease: "Sine.easeInOut",
+      });
+    }
+    if (this.promptDot) this.promptDot.hidden = true;
     const anchor = controller.prompt();
     if (anchor && this.prompt) {
       const kind = controller.hint()?.kind;
@@ -522,10 +557,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       if (this.prompt.text !== text) {
         this.prompt.setText(text);
         const { metrics, padding } = promptTextStyle(this.prompt.context.measureText(text));
-        this.prompt.setStyle({ metrics }).setPadding({ ...padding, left: padding.left + (kind === "board" ? 12 : 0) });
+        this.prompt.setStyle({ metrics }).setPadding({ ...padding, left: padding.left + (kind === "board" ? 24 : 0) });
       }
       this.prompt.setVisible(true);
-      this.promptDot?.setVisible(dots.prompt);
+      if (this.promptDot) this.promptDot.hidden = !dots.prompt;
       this.positionPrompt();
     } else this.prompt?.setVisible(false);
 
@@ -676,9 +711,11 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     }) : [];
     const position = blockers.length ? avoidPromptOverlays(anchor, this.prompt, camera.worldView, camera.zoom, blockers) : layoutPrompt(anchor, this.prompt, camera.worldView, camera.zoom);
     this.prompt.setPosition(position.x, position.y);
-    if (this.promptDot?.visible) {
-      // Static, screen-sized dot inside the prompt padding; follows camera adjustments too.
-      this.promptDot.setScale(1 / this.zoom).setPosition(position.x + 6 / this.zoom, position.y + this.prompt.height / (2 * this.zoom));
+    if (this.promptDot && !this.promptDot.hidden) {
+      const x = camera.x + (position.x - camera.worldView.x) * camera.zoom;
+      const y = camera.y + (position.y - camera.worldView.y) * camera.zoom;
+      this.promptDot.style.left = `${x + 4}px`;
+      this.promptDot.style.top = `${y + this.prompt.height / 2}px`;
     }
   }
 
@@ -698,7 +735,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     return {
       mapId: map?.id ?? null,
       boardUnreadDot: this.boardDot?.visible ?? false,
-      boardPromptDot: this.promptDot?.visible ?? false,
+      boardPromptDot: this.promptDot ? !this.promptDot.hidden : false,
+      boardMarker: this.boardDot ? { alpha: this.boardDot.alpha, pulsing: !!this.badgeTween, x: this.boardDot.x, y: this.boardDot.y } : null,
       camera: map
         ? {
             zoom: this.cameras.main.zoom,
