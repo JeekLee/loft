@@ -51,7 +51,7 @@ export function BubbleInput() {
   }, []);
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    if (open) inputRef.current?.focus({ preventScroll: true });
     else if (restoreFocus.current) {
       // The open button mounts only after the close, so focus it here.
       restoreFocus.current = false;

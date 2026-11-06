@@ -5,6 +5,7 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { useMediaQuery, usePhoneLayout } from "@/shared/lib/media";
 import { pushOverlay } from "@/shared/ui/overlay";
 import "./phone-shell.css";
+import { attachPhoneViewport } from "../model/phone-viewport";
 import { tokens, wideLayoutQuery } from "@/shared/ui/tokens";
 
 type WorldLayoutProps = {
@@ -61,13 +62,17 @@ export function WorldLayout({ map, controls, overlay, notices, panel, hud, summa
   const [controlsRight, setControlsRight] = useState(0);
   const [clearance, setClearance] = useState<number>(parseFloat(tokens.spacing[32]));
   useEffect(() => {
-    if (!phone || !window.visualViewport) return;
-    const viewport = window.visualViewport;
-    const update = () => rootRef.current?.style.setProperty("--phone-keyboard", `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
-    viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
-    update();
-    return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); rootRef.current?.style.removeProperty("--phone-keyboard"); };
+    const root = rootRef.current;
+    if (!phone || !root) return;
+    const dispose = attachPhoneViewport({
+      viewport: window.visualViewport, events: document,
+      layoutHeight: () => root.clientHeight,
+      editing: () => Boolean(root.querySelector("[data-speech-composer]:focus-within")),
+      requestFrame: callback => window.requestAnimationFrame(callback),
+      cancelFrame: id => window.cancelAnimationFrame(id),
+      write: bottom => root.style.setProperty("--phone-keyboard", `${bottom}px`),
+    });
+    return () => { dispose(); root.style.removeProperty("--phone-keyboard"); };
   }, [phone]);
   useEffect(() => {
     const element = controlsRef.current;
@@ -89,11 +94,14 @@ export function WorldLayout({ map, controls, overlay, notices, panel, hud, summa
         const hud = root.querySelector<HTMLElement>("[data-shell-hud]")?.getBoundingClientRect();
         root.style.setProperty("--phone-map-top", `${(hud ? hud.bottom - bounds.top : parseFloat(tokens.layout.phone.top)) + parseFloat(tokens.spacing[3])}px`);
         const panel = aside.current?.getBoundingClientRect();
-        const bar = controlsRef.current?.getBoundingClientRect();
         const gap = parseFloat(tokens.spacing[3]);
+        // Read layout positions, not the keyboard translation. Keyboard animation
+        // must not reframe the map when an unrelated shell observer runs.
+        const panelTop = aside.current?.offsetTop;
+        const barTop = controlsRef.current?.offsetTop;
         const next = { top: (hud ? hud.bottom - bounds.top : parseFloat(tokens.layout.phone.top)) + gap, left: gap,
           right: mode === "landscape" && open && panel ? bounds.right - panel.left + gap : gap,
-          bottom: mode === "portrait" && panel ? Math.max(bounds.bottom - panel.top + gap, bar ? bounds.bottom - bar.top + gap : 0) : bar ? bounds.bottom - bar.top + gap : gap };
+          bottom: mode === "portrait" && panelTop !== undefined ? Math.max(bounds.height - panelTop + gap, barTop !== undefined ? bounds.height - barTop + gap : 0) : barTop !== undefined ? bounds.height - barTop + gap : gap };
         setInsets(previous => Object.keys(next).every(key => previous[key as keyof Insets] === next[key as keyof Insets]) ? previous : next);
         setControlsRight(mode === "landscape" && open ? next.right : 0);
         setNoticeFrame({ top: next.top, maxHeight: Math.max(0, bounds.height - next.top - next.bottom - parseFloat(tokens.layout.shell.minMapHeight)) });
@@ -133,8 +141,7 @@ export function WorldLayout({ map, controls, overlay, notices, panel, hud, summa
     [root, controlsRef.current, aside.current, summaryRef.current, root.querySelector("[data-shell-hud]")].forEach(element => { if (element) observer.observe(element); });
     measure();
     window.addEventListener("resize", measure);
-    window.visualViewport?.addEventListener("resize", measure);
-    return () => { observer.disconnect(); window.removeEventListener("resize", measure); window.visualViewport?.removeEventListener("resize", measure); };
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
   }, [open, wide, clearance, compact, phone, mode, sheet, full, noticeFrame.top, noticeFrame.maxHeight]);
   const expand = () => changeSheet("full");
   const close = () => { if (phone) changeSheet("collapsed"); else setOpen(false); toggle.current?.focus(); };
@@ -156,7 +163,7 @@ export function WorldLayout({ map, controls, overlay, notices, panel, hud, summa
       "--phone-icon": tokens.spacing[6], "--phone-top": tokens.layout.phone.top, "--phone-bottom": tokens.layout.phone.bottom, "--phone-gutter": tokens.layout.phone.gutter,
       "--phone-landscape-gutter": tokens.layout.phone.landscapeGutter, "--phone-landscape-top": tokens.layout.phone.landscapeTop, "--phone-landscape-bottom": tokens.layout.phone.landscapeBottom,
       "--phone-mini-height": tokens.layout.phone.miniHeight, "--phone-sheet-bottom": tokens.layout.phone.sheetBottom,
-      "--phone-heading-font": tokens.font.family.sans.join(","), "--phone-heading-size": tokens.font.size.xl[0], "--phone-text": tokens.color.text.DEFAULT, "--phone-min-map": tokens.layout.shell.minMapHeight, "--phone-sans": tokens.font.family.sans.join(","), "--phone-small": tokens.font.size.sm[0], "--phone-xs": tokens.font.size.xs[0], "--phone-bg": tokens.color.surface.DEFAULT, "--phone-border": tokens.color.border.DEFAULT, "--phone-muted": tokens.color.text.muted, "--phone-gap": tokens.spacing[2], "--phone-pad": tokens.spacing[4], "--shell-cut": tokens.spacing[2], "--shell-line": tokens.line.hair, "--shell-primary": tokens.color.primary.DEFAULT } as CSSProperties}>
+      "--phone-input-font": tokens.font.size.base[0], "--phone-heading-font": tokens.font.family.sans.join(","), "--phone-heading-size": tokens.font.size.xl[0], "--phone-text": tokens.color.text.DEFAULT, "--phone-min-map": tokens.layout.shell.minMapHeight, "--phone-sans": tokens.font.family.sans.join(","), "--phone-small": tokens.font.size.sm[0], "--phone-xs": tokens.font.size.xs[0], "--phone-bg": tokens.color.surface.DEFAULT, "--phone-border": tokens.color.border.DEFAULT, "--phone-muted": tokens.color.text.muted, "--phone-gap": tokens.spacing[2], "--phone-pad": tokens.spacing[4], "--shell-cut": tokens.spacing[2], "--shell-line": tokens.line.hair, "--shell-primary": tokens.color.primary.DEFAULT } as CSSProperties}>
     <main inert={full} className="absolute inset-0">{typeof map === "function" ? map({ ...insets, right: (phone ? mode === "landscape" : wide) && open ? insets.right : 0 }) : map}</main>
     <div data-shell-hud-host inert={full} className="contents">{hud}</div>
     {overlay ? <div ref={noticesRef} inert={full} data-shell-notices className="absolute flex justify-center overflow-auto" style={{ left: insets.left, right: insets.right, top: noticeFrame.top, maxHeight: noticeFrame.maxHeight || undefined, zIndex: tokens.layer.HUD }}>
