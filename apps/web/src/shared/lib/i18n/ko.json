@@ -233,6 +233,7 @@
     "map": {
       "region": "맵",
       "loading": "맵을 준비하고 있어요",
+      "unreadNotice": "새 공지",
       "boardPrompt": "E 또는 탭으로 게시판 보기",
       "computerPrompt": "E 또는 탭으로 컴퓨터 보기",
       "openPrompt": "E 또는 탭으로 열기",
