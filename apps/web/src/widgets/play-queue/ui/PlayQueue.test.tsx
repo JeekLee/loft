@@ -63,7 +63,7 @@ function setup({ upcoming, viewer = ME as Viewer, ownerUserId = "", queuePolicy 
     }),
   );
   const store = createStore<PlaybackStoreState>()(() => ({
-    alignmentAvailable: false, presentedNowPlaying: null,
+    preciseFallback: false, alignmentAvailable: false, presentedNowPlaying: null,
     channelId: "studio:public-1",
     state: { channelId: "studio:public-1", version: 1n, nowPlaying: null, upcoming, listenerDelayMs: 500, queuePolicy },
     player: "idle",

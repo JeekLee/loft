@@ -857,7 +857,9 @@ it("selects precise for every perform upload, prebuffers before start, shares it
   const fake = new FakePlayer(() => 0);
   const anchor = { ctxTimeAt: () => 0, songPosAt: () => 0, onMove: () => () => {} };
   let alignmentChanged: (available: boolean) => void = vi.fn();
+  let fallback = false;
   const precise = Object.assign(fake, {
+    usingFallback: () => fallback,
     prepare: vi.fn(), anchor: () => anchor, alignmentAvailable: () => true, refreshAnchor: vi.fn(), setDelay: vi.fn(),
     onAlignmentChange(cb: (available: boolean) => void) { alignmentChanged = cb; return () => {}; },
   });
@@ -878,6 +880,11 @@ it("selects precise for every perform upload, prebuffers before start, shares it
     expect(h.session.store.getState().alignmentAvailable).toBe(true);
     alignmentChanged(false);
     expect(h.session.store.getState().alignmentAvailable).toBe(false);
+    expect(h.session.store.getState().preciseFallback).toBe(false);
+    fallback = true; alignmentChanged(false);
+    expect(h.session.store.getState().preciseFallback).toBe(true);
+    h.session.receive(state({ version: 2n, nowPlaying: { item: item({ itemId: "next", source: "UPLOAD", perform: true }), startedAtServerMs: h.now() + 1500, delayMs: 500 } }));
+    expect(h.session.store.getState().preciseFallback).toBe(false);
   } finally { h.session.dispose(); vi.useRealTimers(); }
 });
 

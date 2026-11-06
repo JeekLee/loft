@@ -11,7 +11,7 @@ const PlaybackContext = createContext<PlaybackSession | null>(null);
 const inertStore = createStore<PlaybackStoreState>()(() => ({
   channelId: null,
   state: null,
-  alignmentAvailable: false,
+  preciseFallback: false, alignmentAvailable: false,
   presentedNowPlaying: null,
   player: "idle",
   volume: DEFAULT_STUDIO_VOLUME,

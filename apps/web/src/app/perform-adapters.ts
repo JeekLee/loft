@@ -30,12 +30,12 @@ export function createBrowserPerformAudio(
     recordClientEvent("perform_audio_failed");
     showToast(t("voice.mic.toast.error"), "error");
   };
-  const failureFor = (run: number) => {
+  const failureFor = (run: number, listenerFailure?: () => void) => {
     const epoch = connection;
     let reported = false;
     return () => {
-      if (!reported) { reported = true; feedback(); }
       if (generation !== run || epoch !== connection) return;
+      if (!reported) { reported = true; if (listenerFailure) listenerFailure(); else feedback(); }
       failedConnection = connection;
       notify(); // null anchor clears the binding's running key without a retry loop
     };
@@ -56,8 +56,8 @@ export function createBrowserPerformAudio(
       },
     },
     receiver: {
-      start: ({ anchor, itemId, performerId, report }) => {
-        const run = ++generation, failed = failureFor(run);
+      start: ({ anchor, itemId, performerId, report, onAlignment }) => {
+        const run = ++generation, failed = failureFor(run, () => onAlignment?.("fallback"));
         const state = playback.store.getState();
         const np = [state.state?.nowPlaying, state.presentedNowPlaying].find((item) => item?.item.itemId === itemId);
         const owner = Symbol(itemId);
@@ -70,6 +70,7 @@ export function createBrowserPerformAudio(
         const current = startPerformReceiver({ hooks: voice.encodedAudio, performerIdentity: performerId, itemId, anchor,
           audibility: createPerformAudibility(voice, performerId, () => !!np && playback.naturalTailRemaining?.(np) != null), sendReport: report,
           setNetEqMuted: setMuted,
+          onAlignment: (status) => { if (generation === run) onAlignment?.(status); },
           onError: () => {
             if (generation === run) { setMuted(false); voice.setDucking(null); }
             failed();
@@ -92,10 +93,14 @@ export function createBrowserPerformAudio(
       return belongs && voice?.store.getState().status === "connected" && stopping === 0 && failedConnection !== connection && playback.alignmentAvailable()
         ? playback.songAnchor(np) : null;
     },
+    listenerAudible: (identity) => voice ? createPerformAudibility(voice, identity).current() : false,
     onChange: (listener) => {
       listeners.add(listener);
       offVoice ??= voice?.store.subscribe((next, previous) => {
-        if (next.status === previous.status) return;
+        if (next.status === previous.status) {
+          if (next.subscribed !== previous.subscribed || next.audible !== previous.audible || next.muted !== previous.muted) notify();
+          return;
+        }
         connection++; failedConnection = null; notify();
       });
       return () => {

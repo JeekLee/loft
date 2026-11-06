@@ -10,6 +10,7 @@ import { SoundCloudCredit } from "@/shared/ui/soundcloud";
 import { tokens } from "@/shared/ui/tokens";
 import { useSongPosition } from "../model/use-song-position";
 import { LpArt } from "./LpArt";
+import { PerformAlignmentNotice } from "./PerformAlignmentNotice";
 import "./mini-player.css";
 
 const now = () => Date.now();
@@ -60,7 +61,7 @@ export function MiniPlayer({ onOpen }: { onOpen: () => void }) {
   return <div data-mini-player className="mini-player" style={{ "--mini-gap": tokens.spacing[3], "--mini-pad": tokens.spacing[2], "--mini-cover": tokens.spacing[12], "--mini-target": tokens.layout.phone.target, "--mini-muted": tokens.color.text.muted, "--mini-line": tokens.spacing[1] } as CSSProperties}>
     <button type="button" onClick={onOpen} aria-expanded={false} aria-label={t("shell.panelOpen")} className="mini-open">
       {cover && cover !== failedCover ? <img src={cover} onError={() => setFailedCover(cover)} alt="" style={{ imageRendering: "auto" }} className="mini-cover" /> : <LpArt spinning={false} className="mini-cover" />}
-      <span className="mini-labels"><Marquee text={labels.title} /><Marquee text={labels.artist} /></span>
+      <span className="mini-labels"><Marquee text={labels.title} /><Marquee text={labels.artist} /><PerformAlignmentNotice item={item} mini /></span>
     </button>
     {item?.source === "SOUNDCLOUD" ? <SoundCloudCredit url={soundCloudTrackUrl(item.sourceUrl ?? sound?.permalink_url, item.sourceRef)} className="mini-credit" /> : null}
     <button type="button" aria-label={t(volume > 0 ? "playback.mini.mute" : "playback.mini.unmute")} aria-pressed={volume === 0} className="mini-volume" onClick={() => {

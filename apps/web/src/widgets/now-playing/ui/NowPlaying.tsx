@@ -16,7 +16,6 @@ import {
 import { useQueueRights } from "@/features/queue-rights";
 import { useWorldState } from "@/entities/world";
 import { queueApi } from "@/shared/api/playback";
-import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { useTranslation } from "@/shared/lib/i18n";
 import { soundCloudArtworkUrl, soundCloudLabels, soundCloudTrackUrl } from "@/shared/lib/soundcloud";
 import { SoundCloudCard } from "@/shared/ui/soundcloud";
@@ -25,6 +24,7 @@ import { formatSongTime } from "@/shared/lib/playback";
 import { useSongPosition } from "../model/use-song-position";
 import { BarVisualizer } from "./BarVisualizer";
 import { LpArt } from "./LpArt";
+import { PerformAlignmentNotice } from "./PerformAlignmentNotice";
 import { LrcLyrics, TextLyrics } from "./Lyrics";
 
 const systemNow = () => Date.now();
@@ -81,7 +81,7 @@ function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; 
           </p> : null}
           {item.perform ? <PerformBadge /> : null}
         </div>
-        {item.perform && !detectBrowserSupport(globalThis).performListen.supported ? <p role="status" className="text-sm text-text-muted">{t("browserSupport.performListenUnavailable")}</p> : null}
+        <PerformAlignmentNotice item={item} />
         {item.perform ? <PerformStatus itemId={item.itemId} name={item.addedBy.name} /> : null}
         {!hall ? <p className="truncate text-xs text-text-muted">{t("playback.nowPlaying.addedBy", { name: item.addedBy.name })}</p> : null}
       </div>
