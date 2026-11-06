@@ -262,8 +262,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
       const name = checkStudioName(text((await jsonBody(request)).name));
       if (!name.ok) return fail(400, "STU-009");
       studio.name = name.value;
-      const { id, intro, floor, slot, locked } = studio;
-      return HttpResponse.json({ id, name: studio.name, intro, floor, slot, locked });
+      return HttpResponse.json(ownerResponse());
     }),
 
     http.put("*/api/me/studio/lock", async ({ request }) => {
