@@ -117,7 +117,9 @@ for (const width of [390, 1280]) test(`right-panel performer/listener lyrics and
   const lyrics = (await page.getByRole("region", { name: ko.perform.lyrics.region }).boundingBox())!;
   const singingCanvas = (await page.locator("canvas").boundingBox())!;
   expect(singingCanvas).toEqual(beforeCanvas);
-  await expect(page.getByRole("complementary").getByRole("region", { name: ko.perform.lyrics.region })).toBeVisible();
+  const panel = page.getByRole(width < 900 ? "dialog" : "complementary", { name: ko.shell.panelRegion });
+  await expect(panel).toHaveRole(width < 900 ? "dialog" : "complementary");
+  await expect(panel.getByRole("region", { name: ko.perform.lyrics.region })).toBeVisible();
   expect(lyrics.width).toBeLessThan(singingCanvas.width);
 
   await page.evaluate(() =>
@@ -128,7 +130,6 @@ for (const width of [390, 1280]) test(`right-panel performer/listener lyrics and
   )).toBe(1);
   // The performer turn opens the panel; switching to listener preserves disclosure.
   await expect(page.getByRole("button", { name: ko.shell.panelClose })).toBeVisible();
-  const panel = page.getByRole("complementary");
   await expect(panel.getByLabel(ko.playback.nowPlaying.lyrics)).toBeVisible();
   await expect(panel.getByRole("switch")).toHaveCount(0);
   const listenerFont = await panel.getByLabel(ko.playback.nowPlaying.lyrics).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
@@ -156,4 +157,65 @@ for (const width of [390, 1280]) test(`right-panel performer/listener lyrics and
     )
     .toEqual(["talkbackHold", "talkbackHold", "talkbackHold", "talkbackHold"]);
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+});
+
+test.describe("touch-primary phone listener", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("keeps lyrics, disclosure and talkback reachable without publishing", async ({ page }) => {
+    await page.route("**/api/me", route => route.fulfill({ status: 401 }));
+    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+    await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
+    await page.route("**/api/playback/items/song/media", route => route.fulfill({ json: {
+      audioUrl: "/touch.mp3", coverUrl: null, lyricsKind: "LRC", lyrics: "[00:03]First line\n[00:05]Second line", expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    } }));
+    const mp3 = accompaniment();
+    await page.route("**/touch.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: mp3 }));
+    await page.goto("/e2e/fixtures/perform.html?shell=studio");
+    await expect(page.locator(".game-shell")).toHaveAttribute("data-phone", "portrait");
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    await page.evaluate(() => (window as unknown as { __performFixture: { stage(id: string): void } }).__performFixture.stage("other"));
+    await page.getByRole("button", { name: ko.shell.panelOpen }).tap();
+    const panel = page.getByRole("dialog", { name: ko.shell.panelRegion });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByLabel(ko.playback.nowPlaying.lyrics)).toBeVisible();
+    await expect(panel.getByText(ko.perform.status.singing.replace("{{name}}", "Me"))).toBeVisible();
+    await expect(panel.getByRole("switch")).toHaveCount(0);
+    await page.getByRole("button", { name: ko.shell.panelClose }).tap();
+    await expect(page.getByRole("group", { name: ko.shell.panelRegion })).toBeVisible();
+    const talkback = page.getByRole("button", { name: ko.perform.talkback.button });
+    await expect(talkback).toBeVisible();
+    await talkback.dispatchEvent("pointerdown", { button: 0, pointerType: "touch" });
+    await expect(talkback).toHaveAttribute("aria-pressed", "true");
+    await talkback.dispatchEvent("pointerup", { button: 0, pointerType: "touch" });
+    await expect(talkback).toHaveAttribute("aria-pressed", "false");
+    expect(await page.evaluate(() => (window as unknown as { __performFixture: { transport(): { published: number } } }).__performFixture.transport().published)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+});
+
+test.describe("phone alignment fallback notice", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("shows precise decoder fallback in the collapsed mini player and expanded sheet", async ({ page }) => {
+    await page.route("**/api/me", route => route.fulfill({ status: 401 }));
+    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+    await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
+    await page.route("**/api/playback/items/song/media", route => route.fulfill({ json: {
+      audioUrl: "/broken.mp3", coverUrl: null, lyricsKind: "LRC", lyrics: "[00:00]First line", expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    } }));
+    await page.route("**/broken.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: "invalid MP3" }));
+    await page.goto("/e2e/fixtures/perform.html?shell=studio");
+    await expect(page.locator(".game-shell")).toBeVisible();
+    expect(await page.evaluate(() => typeof AudioDecoder === "function" && typeof AudioWorkletNode === "function" && typeof (RTCRtpReceiver.prototype as { createEncodedStreams?: unknown }).createEncodedStreams === "function")).toBe(true);
+    await page.evaluate(() => (window as unknown as { __performFixture: { stage(id: string): void } }).__performFixture.stage("other"));
+    const mini = page.locator("[data-mini-player]");
+    const notice = mini.getByRole("status");
+    await expect(notice).toHaveText(ko.browserSupport.performListenUnavailable);
+    await expect(notice).toBeVisible();
+    const noticeBox = (await notice.boundingBox())!, miniBox = (await mini.boundingBox())!;
+    expect(noticeBox.y).toBeGreaterThanOrEqual(miniBox.y);
+    expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(miniBox.y + miniBox.height);
+    await page.getByRole("button", { name: ko.shell.panelOpen }).tap();
+    await expect(page.getByRole("dialog", { name: ko.shell.panelRegion }).getByRole("status").filter({ hasText: ko.browserSupport.performListenUnavailable })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { __performFixture: { transport(): { published: number } } }).__performFixture.transport().published)).toBe(0);
+  });
 });
