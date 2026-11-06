@@ -53,6 +53,50 @@ class DoorApiIT {
     private final ObjectMapper json = new ObjectMapper();
 
     @Test
+    void fixedLengthOversizeIsRejectedBeforeAnyBodyIsSent() throws Exception {
+        assertBoundedUpload(false);
+    }
+
+    @Test
+    void chunkedOversizeIsRejectedAfterOnlyMaxPlusOneBytesWithoutTerminatingTheBody() throws Exception {
+        assertBoundedUpload(true);
+    }
+
+    private void assertBoundedUpload(boolean chunked) throws Exception {
+        String session = new LoftHttp(port).devLogin("bounded@example.com", "사진주인");
+        try (var socket = new java.net.Socket("localhost", port)) {
+            socket.setSoTimeout(3000);
+            var output = socket.getOutputStream();
+            String headers = "PUT /api/me/studio/door-photo HTTP/1.1\r\nHost: localhost:" + port
+                    + "\r\nContent-Type: image/png\r\nCookie: " + session + "; XSRF-TOKEN=" + LoftHttp.XSRF
+                    + "\r\nX-XSRF-TOKEN: " + LoftHttp.XSRF + "\r\nConnection: close\r\n"
+                    + (chunked ? "Transfer-Encoding: chunked\r\n" : "Content-Length: 1000000000\r\n") + "\r\n";
+            output.write(headers.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            if (chunked) {
+                output.write(Integer.toHexString(DoorPhoto.MAX_BYTES + 1)
+                        .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                output.write("\r\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                output.write(new byte[DoorPhoto.MAX_BYTES + 1]);
+                output.write("\r\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                // No final chunk: response must arrive without waiting for the rest of the stream.
+            }
+            output.flush();
+            var input = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(socket.getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
+            assertThat(input.readLine()).contains("400");
+            String line;
+            boolean found = false;
+            while ((line = input.readLine()) != null) {
+                if (line.contains("STU-017")) {
+                    found = true;
+                    break;
+                }
+            }
+            assertThat(found).isTrue();
+        }
+    }
+
+    @Test
     void authenticatedVersionedPhotoLifecycleAndPermissions() throws Exception {
         var http = new LoftHttp(port);
         String admin = http.devLogin("owner@example.com", "사장님");

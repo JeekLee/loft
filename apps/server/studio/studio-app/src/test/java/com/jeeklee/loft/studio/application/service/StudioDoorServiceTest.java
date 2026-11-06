@@ -28,6 +28,46 @@ class StudioDoorServiceTest {
             studios, photos, new DoorPhotoValidator(rgb -> rgb == 0x6e96e6), event -> {}, new Transactions());
 
     @Test
+    void aFailedOldObjectEnqueueCannotCommitTheReplacement() throws Exception {
+        studios.current = original.replaceDoorPhoto("old");
+        Studio before = studios.current;
+        photos.queueFail = true;
+        assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(20, 0xff6e96e6)))
+                .hasMessageContaining("queue");
+        assertThat(studios.current).isEqualTo(before);
+    }
+
+    @Test
+    void aBlockedColdReadDoesNotBlockAWarmUnrelatedPhoto() throws Exception {
+        Studio warm = original.replaceDoorPhoto("warm");
+        Studio cold = Studio.allocate(
+                        new StudioId("cold"),
+                        FloorSlot.of(2, 2),
+                        StudioName.of("cold"),
+                        StudioIntro.of(""),
+                        owner,
+                        Instant.EPOCH)
+                .replaceDoorPhoto("cold");
+        studios.reads.put(warm.id(), warm);
+        studios.reads.put(cold.id(), cold);
+        doors.read(warm.id(), 1);
+        photos.block = true;
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var blocked = executor.submit(() -> doors.read(cold.id(), 1));
+            assertThat(photos.started.await(2, java.util.concurrent.TimeUnit.SECONDS))
+                    .isTrue();
+            var hit = executor.submit(() -> doors.read(warm.id(), 1));
+            assertThat(hit.get(1, java.util.concurrent.TimeUnit.SECONDS)).isEmpty();
+            photos.release.countDown();
+            blocked.get(2, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            photos.release.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
     void ownerOnlyAndEndedStudioRejected() throws Exception {
         studios.available = false;
         assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(20, 0xff6e96e6)))
@@ -39,10 +79,10 @@ class StudioDoorServiceTest {
     }
 
     @Test
-    void replacingDeletesOldOnlyAfterCommit() throws Exception {
+    void replacementEnqueuesOldRemovalBeforeSavingTheNewReference() throws Exception {
         studios.current = original.replaceDoorPhoto("old");
         assertThat(doors.put(owner, DoorPhotoValidatorTest.png(20, 0xff6e96e6))).isEqualTo(2);
-        assertThat(calls).containsExactly("put:2.png", "save", "delete:old");
+        assertThat(calls).containsExactly("put:2.png", "delete:old", "save", "confirm:2.png");
     }
 
     @Test
@@ -51,7 +91,7 @@ class StudioDoorServiceTest {
         assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(20, 0xff6e96e6)))
                 .hasMessageContaining("storage");
         assertThat(studios.current).isEqualTo(original);
-        assertThat(calls).containsExactly("put:1.png", "delete:1.png");
+        assertThat(calls).containsExactly("put:1.png", "discard:1.png");
     }
 
     @Test
@@ -60,17 +100,18 @@ class StudioDoorServiceTest {
         studios.fail = true;
         assertThatThrownBy(() -> doors.put(owner, DoorPhotoValidatorTest.png(20, 0xff6e96e6)))
                 .hasMessageContaining("database");
-        assertThat(calls).containsExactly("put:2.png", "save", "delete:2.png");
+        assertThat(calls).containsExactly("put:2.png", "delete:old", "save", "discard:2.png");
         assertThat(studios.current.doorPhoto().key()).isEqualTo("old");
     }
 
     class FakeStudios implements StudioRepository {
         Studio current = original;
+        final Map<StudioId, Studio> reads = new HashMap<>();
         boolean available = true;
         boolean fail;
 
         public Optional<Studio> findById(StudioId id) {
-            return Optional.of(current);
+            return Optional.of(reads.getOrDefault(id, current));
         }
 
         public Optional<Studio> findActiveByOwner(MemberId member) {
@@ -91,6 +132,10 @@ class StudioDoorServiceTest {
 
     class FakePhotos implements DoorPhotoStore {
         boolean fail;
+        boolean queueFail;
+        boolean block;
+        final java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
 
         public void put(String key, byte[] bytes) {
             calls.add("put:" + tail(key));
@@ -98,11 +143,29 @@ class StudioDoorServiceTest {
         }
 
         public byte[] read(String key) {
+            if (block && key.equals("cold")) {
+                started.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+            }
             return new byte[0];
+        }
+
+        public void confirm(String key) {
+            calls.add("confirm:" + tail(key));
+        }
+
+        public void discard(String key) {
+            calls.add("discard:" + tail(key));
         }
 
         public void delete(String key) {
             calls.add("delete:" + tail(key));
+            if (queueFail) throw new IllegalStateException("queue");
         }
 
         String tail(String key) {

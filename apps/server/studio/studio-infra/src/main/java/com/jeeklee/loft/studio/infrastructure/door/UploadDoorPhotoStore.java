@@ -20,6 +20,14 @@ class UploadDoorPhotoStore implements DoorPhotoStore {
         return images.read(key);
     }
 
+    public void confirm(String key) {
+        images.confirm(key);
+    }
+
+    public void discard(String key) {
+        images.discard(key);
+    }
+
     public void delete(String key) {
         images.delete(key);
     }

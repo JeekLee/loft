@@ -38,16 +38,13 @@ public interface DoorApi {
             description = "Raw image/png body; at most 16 KB, exactly " + DoorPhoto.SIZE + "×" + DoorPhoto.SIZE
                     + " opaque art-palette pixels. Returns STU-016/017 (400) for invalid images. Six uploads per hour.")
     @RateLimited(key = "studio-door-photo-upload", permits = 6, windowSeconds = 3600)
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            required = true,
+            content = @Content(mediaType = "image/png", schema = @Schema(type = "string", format = "binary")))
     PhotoVersion putDoorPhoto(
             Principal principal,
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(
-                            required = true,
-                            content =
-                                    @Content(
-                                            mediaType = "image/png",
-                                            schema = @Schema(type = "string", format = "binary")))
-                    @RequestBody
-                    byte[] png);
+            @io.swagger.v3.oas.annotations.Parameter(hidden = true) jakarta.servlet.http.HttpServletRequest request)
+            throws java.io.IOException;
 
     @ApiResponse(responseCode = "204", description = "Photo removed")
     @DeleteMapping("/api/me/studio/door-photo")
