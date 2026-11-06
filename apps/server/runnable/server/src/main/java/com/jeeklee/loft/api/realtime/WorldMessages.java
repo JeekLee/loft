@@ -186,6 +186,7 @@ public final class WorldMessages {
             case WorldReply.FloorList r -> {
                 FloorList.Builder list = FloorList.newBuilder();
                 r.floors().forEach(f -> list.addFloors(summary(f)));
+                r.publicStudios().forEach(s -> list.addPublicStudios(slot(s)));
                 message.setScope(worldScope()).setFloorList(list);
             }
             case WorldReply.StageMove r ->

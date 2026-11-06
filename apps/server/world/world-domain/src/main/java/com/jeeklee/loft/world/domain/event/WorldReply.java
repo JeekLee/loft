@@ -7,6 +7,7 @@ import com.jeeklee.loft.world.domain.model.FloorSnapshot;
 import com.jeeklee.loft.world.domain.model.FloorSummary;
 import com.jeeklee.loft.world.domain.model.StudioExitReason;
 import com.jeeklee.loft.world.domain.model.StudioInfo;
+import com.jeeklee.loft.world.domain.model.StudioSlot;
 import com.jeeklee.loft.world.domain.model.WorldPoint;
 import java.util.List;
 
@@ -19,10 +20,11 @@ public sealed interface WorldReply {
     /** The receiver rode the elevator; {@code snapshot} is the new floor. */
     record FloorChanged(FloorId from, FloorId to, FloorSnapshot snapshot) implements WorldReply {}
 
-    /** The elevator's floor list in floor-number order. */
-    record FloorList(List<FloorSummary> floors) implements WorldReply {
+    /** Floors in number order and the public studios on floor 1 in slot order (direct ListFloors reply). */
+    record FloorList(List<FloorSummary> floors, List<StudioSlot> publicStudios) implements WorldReply {
         public FloorList {
             floors = List.copyOf(floors);
+            publicStudios = List.copyOf(publicStudios);
         }
     }
 

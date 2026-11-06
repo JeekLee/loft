@@ -178,6 +178,9 @@ message SitState {
 // Direct reply to ListFloors: the floors the elevator can go to, in floor-number order.
 message FloorList {
   repeated FloorSummary floors = 1;
+  // The two public studios on floor 1 in slot order: OCCUPIED, fixed name, studio_id "public-N".
+  // online counts people inside including disconnect grace, just like allocated slots.
+  repeated StudioSlot public_studios = 2;
 }
 
 // One floor in the elevator dialog.

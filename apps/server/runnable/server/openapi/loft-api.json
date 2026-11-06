@@ -21,6 +21,9 @@
     "description" : "People the logged-in user blocks",
     "name" : "blocks"
   }, {
+    "description" : "Studio information for onboarded members",
+    "name" : "studio"
+  }, {
     "description" : "Admin: the ground-floor hall playlist",
     "name" : "admin-playback"
   }, {
@@ -2164,6 +2167,86 @@
         "tags" : [ "studio" ]
       }
     },
+    "/api/studios/{id}" : {
+      "get" : {
+        "operationId" : "getStudioInfo",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudioInfo"
+                }
+              }
+            },
+            "description" : "Public or allocated studio information"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "IDN-004: onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-404: unknown, revoked or returned studio, or studios disabled"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 60 calls in 60 s (budget 'studio-info', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Read an active studio and its current owner",
+        "tags" : [ "studio" ]
+      }
+    },
     "/api/studios/{studioId}/playback" : {
       "get" : {
         "operationId" : "getStudioPlayback",
@@ -4076,6 +4159,41 @@
         },
         "required" : [ "floor", "slot", "studioId" ]
       },
+      "StudioInfo" : {
+        "type" : "object",
+        "properties" : {
+          "floorNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "PUBLIC", "ALLOCATED" ]
+          },
+          "locked" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "description" : "Null for a public studio; null name/tag for a deleted owner",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/StudioOwner"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "slot" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "floorNumber", "id", "kind", "locked", "name", "owner", "slot" ]
+      },
       "StudioLockRequest" : {
         "type" : "object",
         "properties" : {
@@ -4133,6 +4251,18 @@
           }
         },
         "required" : [ "createdAt", "floor", "id", "kind", "reason", "slot", "studioName" ]
+      },
+      "StudioOwner" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "tag" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "name", "tag" ]
       },
       "StudioReasonRequest" : {
         "type" : "object",

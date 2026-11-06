@@ -125,6 +125,33 @@ class WorldActorStudioTest extends WorldActorTestBase {
                 .toList();
     }
 
+    @Test
+    void publicStudiosListCountsMembersIncludingDisconnectGraceAndPreservesAllocatedSlots() {
+        load(publicStudio(2), studio("s1", 2, 1, user(9)), publicStudio(1));
+        join(1, "a");
+        join(2, "b");
+        actor.tell(new WorldCommand.ListFloors(conn("b")));
+        WorldReply.FloorList empty = (WorldReply.FloorList) lastReplyTo("b");
+        assertThat(empty.publicStudios())
+                .containsExactly(
+                        new StudioSlot(StudioSlotState.OCCUPIED, "공개 작업실 1", 1, "public-1", 0),
+                        new StudioSlot(StudioSlotState.OCCUPIED, "공개 작업실 2", 2, "public-2", 0));
+        enter(1, "a", "public-2");
+        enter(2, "b", "public-2");
+        actor.tell(new WorldCommand.ListFloors(conn("b")));
+        assertThat(((WorldReply.FloorList) lastReplyTo("b")).publicStudios())
+                .extracting(StudioSlot::online)
+                .containsExactly(0, 2);
+        actor.tell(new WorldCommand.Disconnect(user(1), conn("a")));
+        actor.tell(new WorldCommand.ListFloors(conn("b")));
+        WorldReply.FloorList occupied = (WorldReply.FloorList) lastReplyTo("b");
+        assertThat(occupied.publicStudios()).extracting(StudioSlot::online).containsExactly(0, 2);
+        assertThat(occupied.floors().get(0).online()).isEqualTo(2);
+        assertThat(occupied.floors().get(0).slots()).isEmpty();
+        assertThat(occupied.floors().get(1).slots())
+                .isEqualTo(empty.floors().get(1).slots());
+    }
+
     // --- entering
 
     @Test
@@ -380,6 +407,10 @@ class WorldActorStudioTest extends WorldActorTestBase {
         enter(1, "a", "public-2");
         join(2, "b");
         enter(2, "b", "public-2");
+        actor.tell(new WorldCommand.ListFloors(conn("b")));
+        assertThat(((WorldReply.FloorList) lastReplyTo("b")).publicStudios())
+                .extracting(StudioSlot::online)
+                .containsExactly(0, 2);
         actor.tell(new WorldCommand.Disconnect(user(1), conn("a")));
         outbox.clear();
 
@@ -402,6 +433,10 @@ class WorldActorStudioTest extends WorldActorTestBase {
         enter(1, "a", "public-2");
         join(2, "b");
         enter(2, "b", "public-2");
+        actor.tell(new WorldCommand.ListFloors(conn("b")));
+        assertThat(((WorldReply.FloorList) lastReplyTo("b")).publicStudios())
+                .extracting(StudioSlot::online)
+                .containsExactly(0, 2);
         actor.tell(new WorldCommand.Disconnect(user(1), conn("a")));
         connections.close(conn("a"));
         outbox.clear();

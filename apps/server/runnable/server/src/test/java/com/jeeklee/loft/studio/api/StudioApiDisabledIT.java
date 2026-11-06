@@ -30,6 +30,7 @@ class StudioApiDisabledIT {
         String luna = http.devLogin("luna@example.com", "루나");
         String id = "0190a000-0000-7000-8000-000000000000";
 
+        assertCode(http.get("/api/studios/public-1", luna), 404, "COM-404");
         assertCode(http.get("/api/me/studio", luna), 404, "COM-404");
         assertCode(
                 http.send("POST", "/api/studio-applications", luna, "{\"name\":\"방\",\"intro\":\"\"}", true),
