@@ -23,4 +23,6 @@ message Scope {
 message Error {
   string code = 1;
   string message = 2;
+  // STU-024: whole remaining minutes, rounded up; 0 for other errors.
+  uint32 retry_after_minutes = 3;
 }

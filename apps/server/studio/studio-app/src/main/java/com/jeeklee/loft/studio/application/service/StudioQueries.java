@@ -30,6 +30,11 @@ public class StudioQueries {
         this.floors = floors;
     }
 
+    /** The active studio allocated to this member, if any. */
+    public Optional<StudioView> ownedActive(MemberId member) {
+        return studios.findActiveByOwner(member).map(StudioView::of);
+    }
+
     /** Every active studio (the two public ones and every allocated one), by floor then slot. */
     public List<StudioView> directory() {
         return studios.findActive().stream().map(StudioView::of).toList();

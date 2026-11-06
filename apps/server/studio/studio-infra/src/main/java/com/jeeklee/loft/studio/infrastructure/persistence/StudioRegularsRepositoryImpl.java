@@ -1,0 +1,56 @@
+package com.jeeklee.loft.studio.infrastructure.persistence;
+
+import com.jeeklee.loft.studio.application.repository.StudioRegularsRepository;
+import com.jeeklee.loft.studio.domain.model.*;
+import jakarta.persistence.EntityManager;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.UUID;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class StudioRegularsRepositoryImpl implements StudioRegularsRepository {
+    private final EntityManager em;
+
+    StudioRegularsRepositoryImpl(EntityManager em) {
+        this.em = em;
+    }
+
+    public StudioRegulars lock(StudioId id) {
+        em.createNativeQuery("select id from loft.studio where id = :id for update")
+                .setParameter("id", id.value())
+                .getResultList();
+        return find(id);
+    }
+
+    public StudioRegulars find(StudioId id) {
+        var members = new HashMap<MemberId, Instant>();
+        for (Object raw : em.createNativeQuery(
+                        "select member_id, added_at from loft.studio_regular where studio_id = :id")
+                .setParameter("id", id.value())
+                .getResultList()) {
+            Object[] row = (Object[]) raw;
+            members.put(new MemberId(row[0].toString()), (Instant) row[1]);
+        }
+        return new StudioRegulars(id, members);
+    }
+
+    public void save(StudioRegulars regulars) {
+        em.createNativeQuery("delete from loft.studio_regular where studio_id = :id")
+                .setParameter("id", regulars.studioId().value())
+                .executeUpdate();
+        regulars.members()
+                .forEach((member, at) -> em.createNativeQuery(
+                                "insert into loft.studio_regular(studio_id,member_id,added_at) values (:id,:member,:at)")
+                        .setParameter("id", regulars.studioId().value())
+                        .setParameter("member", UUID.fromString(member.value()))
+                        .setParameter("at", at)
+                        .executeUpdate());
+    }
+
+    public void deleteMember(MemberId member) {
+        em.createNativeQuery("delete from loft.studio_regular where member_id = :member")
+                .setParameter("member", UUID.fromString(member.value()))
+                .executeUpdate();
+    }
+}

@@ -5,6 +5,11 @@ package com.jeeklee.loft.studio.application.service;
  * guest only with an {@link Ok} whose {@code lockVersion} still matches the studio's current lock state.
  */
 public sealed interface PasswordCheck {
+    record Banned(int retryAfterMinutes) implements PasswordCheck {}
+
+    record Privileged() implements PasswordCheck {}
+
+    record Required() implements PasswordCheck {}
 
     /** Right password for the lock state {@code lockVersion}. */
     record Ok(long lockVersion) implements PasswordCheck {}

@@ -203,7 +203,13 @@ public final class WorldMessages {
                                 .setFacing(facing(r.facing()))
                                 // uint32 on the wire: the low 32 bits of the echoed input seq.
                                 .setLastInputSeq((int) r.lastInputSeq()));
-            case WorldReply.Rejected r -> message.setScope(worldScope()).setError(errorBody(r.code()));
+            case WorldReply.Rejected r ->
+                message.setScope(worldScope())
+                        .setError(errorBody(r.code()).toBuilder().setRetryAfterMinutes(r.retryAfterMinutes()));
+            case WorldReply.KickResult r ->
+                message.setScope(worldScope())
+                        .setKickResult(com.jeeklee.loft.protocol.v1.KickResult.newBuilder()
+                                .setUserId(r.userId()));
             case WorldReply.StudioEntered r ->
                 message.setScope(snapshotScope(r.snapshot()))
                         .setStudioEntered(StudioEntered.newBuilder()
@@ -214,6 +220,7 @@ public final class WorldMessages {
                         .setStudioExited(StudioExited.newBuilder()
                                 .setStudioId(r.studioId())
                                 .setReason(exitReason(r.reason()))
+                                .setBanUntilMs(r.banUntilMs())
                                 .setSnapshot(snapshot(r.snapshot())));
             case WorldReply.FloorsChanged r ->
                 message.setScope(worldScope()).setFloorsChanged(FloorsChanged.getDefaultInstance());
@@ -347,6 +354,7 @@ public final class WorldMessages {
         return switch (reason) {
             case LEFT -> StudioExitReason.STUDIO_EXIT_REASON_LEFT;
             case CLOSED -> StudioExitReason.STUDIO_EXIT_REASON_CLOSED;
+            case KICKED -> StudioExitReason.STUDIO_EXIT_REASON_KICKED;
         };
     }
 
@@ -482,6 +490,12 @@ public final class WorldMessages {
             case STAND -> Decoded.of(new WorldCommand.Stand(user, connection));
             case REQUEST_SNAPSHOT -> Decoded.of(new WorldCommand.RequestSnapshot(user, connection));
             case LIST_FLOORS -> Decoded.of(new WorldCommand.ListFloors(connection));
+            case KICK_FROM_STUDIO ->
+                Decoded.of(new WorldCommand.KickFromStudio(
+                        user,
+                        connection,
+                        new ParticipantId(message.getKickFromStudio().getUserId()),
+                        message.getKickFromStudio().getBanMinutes()));
             case LEAVE_STUDIO -> Decoded.of(new WorldCommand.LeaveStudio(user, connection));
             // EnterStudio may need a password check off the actor first (StudioEntry). RequestPlayback is not a world
             // command (M5: answered by the playback adapter).

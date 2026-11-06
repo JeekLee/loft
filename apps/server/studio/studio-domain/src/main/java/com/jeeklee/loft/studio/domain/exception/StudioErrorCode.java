@@ -17,7 +17,15 @@ public enum StudioErrorCode implements ErrorCode {
     INVALID_PASSWORD("STU-011", "Studio password must be 4-32 characters", ErrorType.BAD_REQUEST),
     NOT_STUDIO_OWNER("STU-012", "You do not own a studio", ErrorType.FORBIDDEN),
     INVALID_STATE("STU-013", "The application or studio is not in a state that allows this", ErrorType.CONFLICT),
-    INVALID_REASON("STU-014", "Reason must be 1-200 characters", ErrorType.BAD_REQUEST);
+    INVALID_REASON("STU-014", "Reason must be 1-200 characters", ErrorType.BAD_REQUEST),
+    REGULAR_CAP("STU-020", "A studio can have at most 50 regulars", ErrorType.CONFLICT),
+    REGULAR_SELF("STU-021", "The owner cannot add themselves as a regular", ErrorType.BAD_REQUEST),
+    REGULAR_NOT_FOUND("STU-022", "No member has that exact nickname or id", ErrorType.NOT_FOUND),
+    INVALID_REGULAR("STU-023", "Provide exactly one nickname or userId", ErrorType.BAD_REQUEST),
+    ENTRY_BANNED("STU-024", "Studio entry is temporarily banned", ErrorType.FORBIDDEN),
+    INVALID_KICK("STU-025", "This studio kick is not allowed", ErrorType.FORBIDDEN),
+    INVALID_BAN_MINUTES("STU-026", "Ban minutes must be 0, 10, 30 or 60", ErrorType.BAD_REQUEST),
+    KICK_RATE_LIMITED("STU-027", "Too many studio kicks", ErrorType.TOO_MANY_REQUESTS);
 
     private final String code;
     private final String message;

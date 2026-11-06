@@ -160,7 +160,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
     http.get("*/api/studios/:id", ({ params }) => {
       const studio = PUBLIC_STUDIOS.find((s) => s.id === params.id) ?? studios.find((s) => s.id === params.id);
       if (!studio) return fail(404, "COM-404");
-      return HttpResponse.json<StudioInfo>({ id: studio.id, kind: "kind" in studio ? studio.kind : "ALLOCATED", name: studio.name, floorNumber: studio.floor, slot: studio.slot, locked: studio.locked, owner: studio.owner ? { name: studio.owner.name, tag: studio.owner.tag } : null });
+      return HttpResponse.json<StudioInfo>({ id: studio.id, kind: "kind" in studio ? studio.kind : "ALLOCATED", name: studio.name, floorNumber: studio.floor, slot: studio.slot, locked: studio.locked, viewerIsRegular: false, owner: studio.owner ? { name: studio.owner.name, tag: studio.owner.tag } : null });
     }),
     http.get("*/api/me/studio", () => {
       const studio = myStudio();

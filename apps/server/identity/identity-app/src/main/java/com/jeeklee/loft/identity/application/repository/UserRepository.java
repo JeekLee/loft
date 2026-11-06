@@ -10,6 +10,9 @@ import java.util.Set;
 
 /** Port for the {@link User} aggregate. */
 public interface UserRepository {
+    default Optional<User> findExactNickname(String name, String tag) {
+        return Optional.empty();
+    }
 
     Optional<User> findById(UserId id);
 

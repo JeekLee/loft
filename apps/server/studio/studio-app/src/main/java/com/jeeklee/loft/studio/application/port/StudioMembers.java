@@ -9,6 +9,13 @@ import java.util.Map;
  * over identity's application layer). The studio stores members as ids only and never their names.
  */
 public interface StudioMembers {
+    default java.util.Optional<MemberId> findExactNickname(String name, String tag) {
+        return java.util.Optional.empty();
+    }
+
+    default boolean isAdmin(MemberId member) {
+        return false;
+    }
 
     /**
      * The current name and tag of each of {@code members} whose account still exists, keyed by member. A deleted

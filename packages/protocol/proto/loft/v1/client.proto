@@ -27,6 +27,7 @@ message ClientMessage {
     // M4 studios (60–89).
     EnterStudio enter_studio = 60;
     LeaveStudio leave_studio = 61;
+    KickFromStudio kick_from_studio = 62;
     // M5 playback (90–119).
     RequestPlayback request_playback = 90;
     // M6 perform (120–149, perform.proto).

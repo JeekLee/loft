@@ -8,13 +8,18 @@ import org.springframework.web.bind.annotation.RestController;
 @StudioFeature
 public class StudioInfoController implements StudioInfoApi {
     private final StudioInfoQueries queries;
+    private final com.jeeklee.loft.studio.application.service.StudioRegularsService regulars;
 
-    public StudioInfoController(StudioInfoQueries queries) {
+    public StudioInfoController(
+            StudioInfoQueries queries, com.jeeklee.loft.studio.application.service.StudioRegularsService regulars) {
         this.queries = queries;
+        this.regulars = regulars;
     }
 
     @Override
-    public StudioInfoResponse getStudioInfo(String id) {
-        return StudioInfoResponse.of(queries.get(StudioIds.studio(id)));
+    public StudioInfoResponse getStudioInfo(String id, java.security.Principal principal) {
+        return StudioInfoResponse.of(
+                queries.get(StudioIds.studio(id)),
+                regulars.isRegular(StudioIds.studio(id), StudioIds.member(principal)));
     }
 }

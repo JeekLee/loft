@@ -54,6 +54,41 @@ public class StudioAccessService {
         this.clock = clock;
     }
 
+    private @Nullable StudioBanService bans;
+    private @Nullable StudioRegularsService regulars;
+    private com.jeeklee.loft.studio.application.port.@Nullable StudioMembers members;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void admissionServices(
+            StudioBanService bans,
+            StudioRegularsService regulars,
+            com.jeeklee.loft.studio.application.port.StudioMembers members) {
+        this.bans = bans;
+        this.regulars = regulars;
+        this.members = members;
+    }
+
+    public PasswordCheck admit(StudioId studioId, MemberId member, String rawPassword) {
+        var found = studios.findById(studioId).filter(Studio::active);
+        if (found.isEmpty()) return new PasswordCheck.NotFound();
+        var admissionBans = java.util.Objects.requireNonNull(bans, "Admission services not initialized");
+        var admissionMembers = java.util.Objects.requireNonNull(members, "Admission services not initialized");
+        var admissionRegulars = java.util.Objects.requireNonNull(regulars, "Admission services not initialized");
+        if (!admissionMembers.isAdmin(member)) {
+            var until = admissionBans.activeUntil(studioId, member);
+            if (until.isPresent())
+                return new PasswordCheck.Banned((int) Math.max(
+                        1,
+                        (Duration.between(clock.instant(), until.get()).toNanos() + 59_999_999_999L)
+                                / 60_000_000_000L));
+        }
+        if (member.equals(found.get().owner()) || admissionRegulars.isRegular(studioId, member))
+            return new PasswordCheck.Privileged();
+        if (found.get().lockHash() == null) return new PasswordCheck.NotLocked();
+        if (rawPassword.isEmpty()) return new PasswordCheck.Required();
+        return checkPassword(studioId, member, rawPassword);
+    }
+
     public PasswordCheck checkPassword(StudioId studioId, MemberId member, String rawPassword) {
         Optional<Studio> found = studios.findById(studioId).filter(Studio::active);
         if (found.isEmpty()) {

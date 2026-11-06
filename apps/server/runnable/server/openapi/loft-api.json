@@ -2125,6 +2125,273 @@
         "tags" : [ "studio" ]
       }
     },
+    "/api/me/studio/regulars" : {
+      "get" : {
+        "operationId" : "getStudioRegulars",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudioRegulars"
+                }
+              }
+            },
+            "description" : "Current regulars; deleted accounts omitted"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-021: owner self-add; STU-023: provide exactly one valid nickname or userId"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "IDN-004: onboarding incomplete; COM-403: CSRF failure on writes"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-022: no member matches; COM-404: studios disabled"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-013: no active allocated studio; STU-020: regular cap reached"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "List regulars of your active allocated studio",
+        "tags" : [ "studio" ]
+      },
+      "post" : {
+        "operationId" : "addStudioRegular",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StudioRegularRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudioRegulars"
+                }
+              }
+            },
+            "description" : "Current regulars; duplicate adds preserve addedAt"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-021: owner self-add; STU-023: provide exactly one valid nickname or userId"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "IDN-004: onboarding incomplete; COM-403: CSRF failure on writes"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-022: no member matches; COM-404: studios disabled"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-013: no active allocated studio; STU-020: regular cap reached"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'studio-regulars', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Add by exact NFC name#tag or userId; duplicate adds are idempotent",
+        "tags" : [ "studio" ]
+      }
+    },
+    "/api/me/studio/regulars/{userId}" : {
+      "delete" : {
+        "operationId" : "removeStudioRegular",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Removed; absent regulars are idempotent"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-021: owner self-add; STU-023: provide exactly one valid nickname or userId"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "IDN-004: onboarding incomplete; COM-403: CSRF failure on writes"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-022: no member matches; COM-404: studios disabled"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-013: no active allocated studio; STU-020: regular cap reached"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'studio-regulars', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Remove a regular; absent members are idempotent",
+        "tags" : [ "studio" ]
+      }
+    },
     "/api/me/studio/return" : {
       "post" : {
         "operationId" : "returnMyStudio",
@@ -4746,9 +5013,12 @@
           "slot" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "viewerIsRegular" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "floorNumber", "id", "kind", "locked", "name", "owner", "slot" ]
+        "required" : [ "floorNumber", "id", "kind", "locked", "name", "owner", "slot", "viewerIsRegular" ]
       },
       "StudioLockRequest" : {
         "type" : "object",
@@ -4830,6 +5100,57 @@
           }
         },
         "required" : [ "reason" ]
+      },
+      "StudioRegular" : {
+        "type" : "object",
+        "properties" : {
+          "addedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "tag" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "addedAt", "name", "tag", "userId" ]
+      },
+      "StudioRegularRequest" : {
+        "type" : "object",
+        "description" : "Provide exactly one of nickname or userId",
+        "properties" : {
+          "nickname" : {
+            "type" : "string",
+            "description" : "Exact NFC name and four-digit tag; no partial or case-insensitive search",
+            "example" : "루나#0427"
+          },
+          "userId" : {
+            "type" : "string",
+            "example" : "0190a3b2-0000-7000-8000-000000000001"
+          }
+        }
+      },
+      "StudioRegulars" : {
+        "type" : "object",
+        "properties" : {
+          "max" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 50
+          },
+          "regulars" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudioRegular"
+            }
+          }
+        },
+        "required" : [ "max", "regulars" ]
       },
       "StudioUserRef" : {
         "type" : "object",

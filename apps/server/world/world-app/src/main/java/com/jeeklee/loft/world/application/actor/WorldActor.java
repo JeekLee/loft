@@ -98,6 +98,12 @@ public final class WorldActor {
     /** The FloorsChanged hint goes out at most this often (M4 plan S4). */
     static final Duration FLOORS_HINT_PERIOD = Duration.ofSeconds(1);
 
+    private final com.jeeklee.loft.world.application.port.StudioBans bans;
+    private long kickAttempt;
+    private final Map<ParticipantId, PendingKick> pendingKicks = new HashMap<>();
+
+    private record PendingKick(long attempt, Member target, FloorState room, long visit) {}
+
     private final WorldStages stages;
     private final WorldSettings settings;
     private final WorldOutbox outbox;
@@ -189,6 +195,33 @@ public final class WorldActor {
             WorldMetrics metrics,
             Executor occupancyEvents,
             boolean perform) {
+        this(
+                settings,
+                maps,
+                outbox,
+                connections,
+                scheduler,
+                clock,
+                mailbox,
+                metrics,
+                occupancyEvents,
+                perform,
+                com.jeeklee.loft.world.application.port.StudioBans.UNAVAILABLE);
+    }
+
+    public WorldActor(
+            WorldSettings settings,
+            WorldMaps maps,
+            WorldOutbox outbox,
+            WorldConnections connections,
+            WorldScheduler scheduler,
+            Clock clock,
+            Executor mailbox,
+            WorldMetrics metrics,
+            Executor occupancyEvents,
+            boolean perform,
+            com.jeeklee.loft.world.application.port.StudioBans bans) {
+        this.bans = bans;
         this.stages = new WorldStages(perform, clock, rooms, members, this::reply, this::broadcast, pending::add);
         this.roomRegistry = new RoomRegistry(occupancyEvents, maps.hall().id());
         this.metrics = metrics;
@@ -329,7 +362,16 @@ public final class WorldActor {
             case WorldCommand.StudioChanged c -> studioChanged(c.studio(), now);
             case WorldCommand.StudioClosed c -> closeStudio(c.studioId(), now);
             case WorldCommand.FloorAdded c -> ensureFloor(c.floor());
+            case WorldCommand.PrepareStudioEntry c -> {
+                Member member = caller(c.userId(), c.connection());
+                boolean ready = member != null && floorOf(member).room == null;
+                if (member != null && !ready)
+                    reply(c.connection(), new WorldReply.Rejected(StudioEntryError.WRONG_PLACE));
+                c.ready().complete(ready);
+            }
             case WorldCommand.EnterStudio c -> enterStudio(c, now);
+            case WorldCommand.KickFromStudio c -> kick(c, now);
+            case WorldCommand.KickPersisted c -> kickPersisted(c, now);
             case WorldCommand.LeaveStudio c -> leaveStudio(c, now);
             case WorldCommand.BeginStage c -> stages.beginStage(c, now);
             case WorldCommand.EndStage c -> stages.endStage(c.studioId(), c.itemId(), now);
@@ -915,6 +957,10 @@ public final class WorldActor {
             reply(c.connection(), new WorldReply.Rejected(StudioEntryError.TOO_FAR_FROM_DOOR));
             return;
         }
+        if (c.grant() instanceof com.jeeklee.loft.world.application.command.EntryGrant.Banned ban) {
+            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.ENTRY_BANNED, ban.retryAfterMinutes()));
+            return;
+        }
         FloorState open = rooms.get(entry.studioId());
         if (open != null && open.members.size() >= StudioEntryRules.CAPACITY) {
             reply(c.connection(), new WorldReply.Rejected(StudioEntryError.STUDIO_FULL));
@@ -933,6 +979,7 @@ public final class WorldActor {
         FloorState room = openRoom(entry, from);
         member.presence = member.presence.arrivedAt(freeSpawn(room));
         member.floor = room;
+        member.roomVisit++;
         member.budget = MoveBudget.empty(now);
         room.members.put(c.userId(), member);
         needsFreshAudibleSet(member);
@@ -940,6 +987,76 @@ public final class WorldActor {
         reply(c.connection(), new WorldReply.StudioEntered(info, snapshot(room, c.userId())));
         membershipChanged = true;
         slotChanged(entry);
+    }
+
+    private void kick(WorldCommand.KickFromStudio c, Instant now) {
+        Member owner = caller(c.userId(), c.connection());
+        if (owner == null) return;
+        if (c.banMinutes() != 0 && c.banMinutes() != 10 && c.banMinutes() != 30 && c.banMinutes() != 60) {
+            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.INVALID_BAN_MINUTES));
+            return;
+        }
+        FloorState room = floorOf(owner);
+        StudioEntry studio = studioOf(room);
+        Member target = members.get(c.target());
+        if (studio == null
+                || studio.info().kind() != com.jeeklee.loft.world.domain.model.StudioKind.ALLOCATED
+                || !studio.info().ownedBy(c.userId())
+                || c.userId().equals(c.target())
+                || target == null
+                || floorOf(target) != room
+                || pendingKicks.containsKey(c.target())) {
+            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.INVALID_KICK));
+            return;
+        }
+        if (!owner.kickLimit.tryAcquire(now)) {
+            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.KICK_RATE_LIMITED));
+            return;
+        }
+        if (c.banMinutes() == 0) {
+            exitRoom(target, studio, StudioExitReason.KICKED, now, 0);
+            slotChanged(studio);
+            reply(c.connection(), new WorldReply.KickResult(c.target().value()));
+            return;
+        }
+        long attempt = ++kickAttempt;
+        pendingKicks.put(c.target(), new PendingKick(attempt, target, room, target.roomVisit));
+        try {
+            bans.ban(studio.studioId(), c.target(), c.banMinutes())
+                    .whenComplete((until, error) -> tell(new WorldCommand.KickPersisted(
+                            c,
+                            studio.studioId(),
+                            attempt,
+                            until == null ? 0 : until.toEpochMilli(),
+                            error == null && until != null)));
+        } catch (RuntimeException e) {
+            tell(new WorldCommand.KickPersisted(c, studio.studioId(), attempt, 0, false));
+        }
+    }
+
+    private void kickPersisted(WorldCommand.KickPersisted c, Instant now) {
+        var request = c.request();
+        PendingKick pending = pendingKicks.get(request.target());
+        if (pending == null || pending.attempt() != c.attempt()) return;
+        pendingKicks.remove(request.target());
+        Member owner = caller(request.userId(), request.connection());
+        if (owner == null) return;
+        StudioEntry studio = studioOf(floorOf(owner));
+        Member target = members.get(request.target());
+        if (!c.success()
+                || studio == null
+                || !studio.studioId().equals(c.studioId())
+                || !studio.info().ownedBy(request.userId())
+                || target != pending.target()
+                || target.roomVisit != pending.visit()
+                || floorOf(target) != pending.room()
+                || floorOf(owner) != pending.room()) {
+            reply(request.connection(), new WorldReply.Rejected(StudioEntryError.INVALID_KICK));
+            return;
+        }
+        exitRoom(target, studio, StudioExitReason.KICKED, now, c.banUntilMs());
+        slotChanged(studio);
+        reply(request.connection(), new WorldReply.KickResult(request.target().value()));
     }
 
     private void leaveStudio(WorldCommand.LeaveStudio c, Instant now) {
@@ -967,6 +1084,10 @@ public final class WorldActor {
      * facing down (also for someone in the grace, who gets no reply). The room empties itself when last.
      */
     private void exitRoom(Member member, StudioEntry studio, StudioExitReason reason, Instant now) {
+        exitRoom(member, studio, reason, now, 0);
+    }
+
+    private void exitRoom(Member member, StudioEntry studio, StudioExitReason reason, Instant now, long banUntilMs) {
         ParticipantId userId = member.presence.userId();
         FloorState room = floorOf(member);
         FloorState floor = Objects.requireNonNull(floors.get(studio.info().floor()), "studio floor");
@@ -988,7 +1109,9 @@ public final class WorldActor {
         broadcast(floor, new FloorEvent.PresenceJoined(member.presence));
         ConnectionId connection = member.connection;
         if (connection != null) {
-            reply(connection, new WorldReply.StudioExited(studio.studioId(), reason, snapshot(floor, userId)));
+            reply(
+                    connection,
+                    new WorldReply.StudioExited(studio.studioId(), reason, snapshot(floor, userId), banUntilMs));
         }
         membershipChanged = true;
         floorsChanged = true;
@@ -1321,6 +1444,8 @@ public final class WorldActor {
         /** Distance this member may still move (token bucket, R28); emptied whenever the server places the avatar. */
         MoveBudget budget;
 
+        long roomVisit;
+        final SlidingWindowRateLimiter kickLimit = new SlidingWindowRateLimiter(10, Duration.ofMinutes(1));
         final SlidingWindowRateLimiter chatLimit;
         final SlidingWindowRateLimiter emoteLimit;
         /** Sit and stand together (each broadcasts a SitState). */
