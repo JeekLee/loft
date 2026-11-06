@@ -15,7 +15,7 @@ type View = {
 const view = (page: Page) => page.evaluate(() =>
   (globalThis as { __LOFT_E2E__?: { mapView?: () => View } }).__LOFT_E2E__?.mapView?.() ?? null);
 
-async function start(page: Page, x: number, y: number, mapId = "hall-1f") {
+async function start(page: Page, x: number, y: number, mapId = "hall-1f", initialSeat = "") {
   let decorate = () => {};
   await page.route("**/api/notices", route => route.fulfill({ json: { notices: [], unread: false } }));
   await page.route("**/api/notices/seen", route => route.fulfill({ status: 204 }));
@@ -45,7 +45,7 @@ async function start(page: Page, x: number, y: number, mapId = "hall-1f") {
     ws.onMessage((data) => {
       if (typeof data === "string" || answerPing(ws, data)) return;
       const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
-      if (body.case === "joinWorld") sendSnapshot();
+      if (body.case === "joinWorld") sendSnapshot(initialSeat);
       if (body.case === "sit") sendSnapshot(body.value.seatId);
       if (body.case === "stand") sendSnapshot();
     });
@@ -170,6 +170,50 @@ for (const phone of [false, true]) {
     if (phone) {
       await page.keyboard.press("e"); await expect(computer).toBeVisible();
       await page.goBack(); await expect(computer).toHaveCount(0);
+    }
+  });
+}
+
+
+// Lock supported camera zoom limits only: keep the real phone viewport, DPR,
+// map framing, sprite pipeline, depth and prompt renderer for these snapshots.
+for (const dpr of [2.625, 3]) for (const zoom of [2, 3, 4]) {
+  test.describe(`sofa phone DPR ${dpr} zoom ${zoom}`, () => {
+    test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: dpr });
+    for (const [seat, x] of [[38, 48], [39, 80]] as const) {
+      test(`seat ${seat} reads inside the sofa with complete stand text`, async ({ page }) => {
+        await page.route("**/src/widgets/world-map/model/camera-frame.ts", async route => {
+          const response = await route.fetch();
+          const body = (await response.text()).replace("MIN_ZOOM = 2", `MIN_ZOOM = ${zoom}`)
+            .replace("MAX_ZOOM = 4", `MAX_ZOOM = ${zoom}`);
+          await route.fulfill({ response, body });
+        });
+        await start(page, x, 212, "studio", String(seat));
+        await expect.poll(async () => (await view(page))?.camera?.zoom).toBe(zoom);
+        await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.standPrompt);
+        // Camera follow and the first WebGL frame settle after mapView exposes
+        // its initial prompt; never crop using those transient coordinates.
+        let previous = "", stable = 0;
+        await expect.poll(async () => {
+          const current = JSON.stringify((await view(page))?.prompt?.bounds);
+          stable = current === previous ? stable + 1 : 0;
+          previous = current;
+          return stable;
+        }, { intervals: [100] }).toBeGreaterThanOrEqual(3);
+        const drawn = (await view(page))!;
+        const bounds = drawn.prompt!.bounds;
+        const canvas = (await page.locator("canvas").boundingBox())!;
+        expect(bounds.x).toBeGreaterThanOrEqual(drawn.camera!.viewport.x);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(drawn.camera!.viewport.x + drawn.camera!.viewport.width);
+        // Native device pixels preserve the leading E's stems and all padding.
+        expect(await page.screenshot({ clip: { x: canvas.x + bounds.x, y: canvas.y + bounds.y,
+          width: bounds.width, height: bounds.height } })).toMatchSnapshot(`sofa-${seat}-dpr${dpr}-z${zoom}-prompt.png`);
+        const point = await page.evaluate(() =>
+          (globalThis as { __LOFT_E2E__?: { mapToClient?: (x: number, y: number) => { x: number; y: number } } })
+            .__LOFT_E2E__!.mapToClient!(32, 160));
+        expect(await page.screenshot({ clip: { x: Math.max(0, point.x), y: Math.max(0, point.y),
+          width: 64 * zoom, height: 64 * zoom + 32 } })).toMatchSnapshot(`sofa-${seat}-dpr${dpr}-z${zoom}-seated.png`);
+      });
     }
   });
 }

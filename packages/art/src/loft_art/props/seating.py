@@ -29,20 +29,33 @@ def cafe_chair() -> Canvas:
     return place(d, 32, 32, x=12)
 
 
-def sofa(width: int, base: str, shade: str, light: str, blanket_x: tuple[int, int]) -> Canvas:
+def sofa(
+    width: int,
+    base: str,
+    shade: str,
+    light: str,
+    blanket_x: tuple[int, int],
+    *,
+    deep_seat: bool = False,
+) -> Canvas:
     """Sofa facing the room: arms, two seat cushions, front skirt, blanket."""
     d = part(width, 34)
     w = width
-    d.rect(0, 4, w - 1, 30, shade, cut=2)  # body
+    d.rect(0, 13 if deep_seat else 4, w - 1, 30, shade, cut=2)  # body
     d.rect(6, 4, w - 7, 17, base, cut=1)  # seat cushions
     d.vline(6 + (w - 12) // 2, 4, 17, shade)
     d.hline(8, w - 9, 5, light)
     d.hline(8, w - 9, 6, light)
-    d.rect(0, 0, 5, 30, base, cut=2)  # arms
-    d.rect(w - 6, 0, w - 1, 30, base, cut=2)
-    d.rect(2, 18, w - 3, 30, shade)  # front skirt
-    d.hline(2, w - 3, 18, light)
-    d.hline(2, w - 3, 19, light)
+    if deep_seat:
+        # A horizontal seat plane separates the back cushions from the skirt.
+        d.rect(6, 17, w - 7, 22, light)
+        d.vline(6 + (w - 12) // 2, 17, 22, shade)
+    d.rect(0, 9 if deep_seat else 0, 5, 30, base, cut=2)  # arms
+    d.rect(w - 6, 9 if deep_seat else 0, w - 1, 30, base, cut=2)
+    lip = 23 if deep_seat else 18
+    d.rect(2, lip, w - 3, 30, shade)  # front skirt
+    d.hline(2, w - 3, lip, light)
+    d.hline(2, w - 3, lip + 1, light)
     bx0, bx1 = blanket_x  # knitted blanket with a chevron pattern
     d.rect(bx0, 6, bx1, 26, "GREY_5")
     for y in range(8, 26, 6):
@@ -60,7 +73,7 @@ def booth_sofa() -> Canvas:
 
 
 def leather_sofa() -> Canvas:
-    return place(sofa(62, "TAN_3", "TAN_2", "TAN_4", (30, 52)), 64, 64)
+    return place(sofa(62, "TAN_3", "TAN_2", "TAN_4", (30, 52), deep_seat=True), 64, 64)
 
 
 def corridor_bench() -> Canvas:
@@ -98,7 +111,7 @@ BOOTH_SOFA = Prop("booth-sofa", booth_sofa, collides=True, seat_facing="down", s
 CORRIDOR_BENCH = Prop(
     "corridor-bench", corridor_bench, collides=True, seat_facing="down", seat_y=19
 )
-LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="down", seat_y=48)
+LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="down", seat_y=52)
 DESK_CHAIR = Prop("desk-chair", desk_chair, collides=True, seat_facing="up", seat_y=16)
 
 
@@ -112,7 +125,7 @@ def _seat_part(draw, role: str, *, sofa: bool) -> Canvas:
     result = Canvas(source.width, source.height)
     for y in range(source.height):
         for x in range(source.width):
-            foreground = (y >= 47 or x <= 6 or x >= 57) if sofa else y >= 22
+            foreground = (y >= 52 or x <= 6 or x >= 57) if sofa else y >= 22
             if foreground == (role == "front"):
                 result.px(x, y, source.get(x, y))
     return result
@@ -123,7 +136,7 @@ LEATHER_SOFA_BACK = Prop(
     lambda: _seat_part(leather_sofa, "back", sofa=True),
     collides=True,
     seat_facing="down",
-    seat_y=48,
+    seat_y=52,
     seat_part="back",
     part_facing="down",
 )

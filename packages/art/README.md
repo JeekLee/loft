@@ -458,11 +458,16 @@ re-run.
 ### Split seated furniture (M8 B2)
 
 Studio tiles 2 (`leather-sofa`) and 13 (`desk-chair`) remain available with
-unchanged images. Appended tiles 15–18 are `leather-sofa-back`,
+stable ids. Appended tiles 15–18 are `leather-sofa-back`,
 `leather-sofa-front`, `desk-chair-back`, `desk-chair-front`. Maps retain owner
 object ids 11 and 9, place the corresponding back tile there, and add one
 front tile object with `seatOf` referencing that owner. The front is visual
-only (`collides: false`); collision rectangles and seat anchors are unchanged.
+only (`collides: false`); collision rectangles are unchanged. M11b lowers the
+studio sofa seat anchors from sprite row 48 to 52 (map y212), separates the
+back cushions from a horizontal seat plane, and lowers the arms below the
+backrest crest. The near lip starts at row 52, immediately below the seated
+lap at rows 50–51. The grey chevron rectangle is an intentional knitted
+blanket draped over the right cushion, not a rendering artefact.
 The validator requires every seat's explicit owner to contain it and carry
 `seat`, and every split owner to have exactly one aligned front with the
 same `partFacing`. No bounding-box ownership inference remains.
