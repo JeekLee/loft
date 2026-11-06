@@ -91,6 +91,11 @@ public class StudioRegularsService {
     }
 
     @Transactional
+    public void deleteStudio(StudioId studio) {
+        regulars.deleteStudio(studio);
+    }
+
+    @Transactional
     public void deleteMember(MemberId member) {
         regulars.deleteMember(member);
     }

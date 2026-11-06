@@ -1,8 +1,6 @@
 package com.jeeklee.loft.studio.infrastructure.door;
 
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
-import com.jeeklee.loft.studio.application.event.StudioReturned;
-import com.jeeklee.loft.studio.application.event.StudioRevoked;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
 import com.jeeklee.loft.studio.application.service.StudioDoorService;
 import com.jeeklee.loft.studio.domain.model.MemberId;
@@ -18,16 +16,6 @@ class DoorPhotoCleanup {
     DoorPhotoCleanup(StudioDoorService doors, StudioRepository studios) {
         this.doors = doors;
         this.studios = studios;
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
-    public void returned(StudioReturned event) {
-        doors.cleanup(event.studioId());
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
-    public void revoked(StudioRevoked event) {
-        doors.cleanup(event.studioId());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)

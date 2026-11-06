@@ -56,6 +56,8 @@ class StudioAccessServiceTest {
                 banned.put(member, until);
             }
 
+            public void deleteStudio(StudioId studio) {}
+
             public void deleteMember(MemberId member) {
                 banned.remove(member);
             }
@@ -72,6 +74,8 @@ class StudioAccessServiceTest {
             public void insert(StudioId studio, MemberId member, Instant at) {}
 
             public void remove(StudioId studio, MemberId member) {}
+
+            public void deleteStudio(StudioId studio) {}
 
             public void deleteMember(MemberId member) {}
         };

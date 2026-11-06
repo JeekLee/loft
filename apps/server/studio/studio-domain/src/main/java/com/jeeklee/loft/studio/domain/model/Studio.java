@@ -261,7 +261,7 @@ public record Studio(
                 version,
                 plateColor,
                 doorIntro,
-                doorPhoto,
+                null,
                 doorPhotoVersion);
     }
 

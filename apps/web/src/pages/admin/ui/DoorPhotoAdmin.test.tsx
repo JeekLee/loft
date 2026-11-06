@@ -63,3 +63,15 @@ it("keeps a failed removal inline and preserves the current photo", async () => 
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "취소" }));
   expect(screen.getByRole("img").getAttribute("src")).toContain("?v=7");
 });
+
+it("ended allocation shows removed/changed history without a remove action", async () => {
+  const archived = structuredClone(report);
+  archived.subject!.currentPhotoVersion = 0;
+  const mock = createStudioMock({ reports: [archived] });
+  server.use(...mock.handlers);
+  render(<QueryClientProvider client={new QueryClient()}><ReportsTab /></QueryClientProvider>);
+  await screen.findByText("문 사진 없음");
+  expect(screen.getByText("신고 뒤 바뀜")).toBeTruthy();
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(screen.queryByRole("button", { name: "사진 내리기" })).toBeNull();
+});

@@ -27,11 +27,24 @@ class StudioBanRepositoryImpl implements StudioBanRepository {
     }
 
     public void upsert(StudioId studio, MemberId member, Instant until) {
+        // Share the end/regular-write lock: a dispatched kick may arrive after return/revoke committed.
+        var active = em.createNativeQuery(
+                        "select id from loft.studio where id = :id and status = 'ALLOCATED' for update")
+                .setParameter("id", studio.value())
+                .getResultList();
+        if (active.isEmpty()) return;
         em.createNativeQuery(
                         "insert into loft.studio_ban(studio_id,member_id,until) values (:id,:member,:until) on conflict(studio_id,member_id) do update set until=excluded.until")
                 .setParameter("id", studio.value())
                 .setParameter("member", UUID.fromString(member.value()))
                 .setParameter("until", until)
+                .executeUpdate();
+    }
+
+    @Override
+    public void deleteStudio(StudioId studio) {
+        em.createNativeQuery("delete from loft.studio_ban where studio_id = :id")
+                .setParameter("id", studio.value())
                 .executeUpdate();
     }
 

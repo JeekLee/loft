@@ -18,6 +18,9 @@ import { t } from "@/shared/lib/i18n";
 
 import { PlayQueue } from "./PlayQueue";
 
+const flags = vi.hoisted(() => ({ studioManagement: true }));
+vi.mock("@/shared/config/features", () => ({ features: flags }));
+
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 // The dialog's preview loads the real IFrame API through this loader: never in tests.
 vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
@@ -25,6 +28,7 @@ vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Prom
 const server = setupServer(http.get("*/api/studios/:id", () => HttpResponse.json({ viewerIsRegular: false })));
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
+  flags.studioManagement = true;
   cleanup();
   server.resetHandlers();
 });
@@ -241,4 +245,16 @@ it("refetches regular status when a still-mounted drawer is reopened", async () 
   act(() => panel.disclose(true));
   await waitFor(() => expect(reads).toBe(2));
   await waitFor(() => expect(button("playback.queue.remove", "남의 곡")).toBeNull());
+});
+
+ it("flag off preserves legacy controls for a restricted studio without a regular lookup", async () => {
+  flags.studioManagement = false;
+  let reads = 0;
+  server.use(http.get("*/api/studios/:id", () => { reads++; return HttpResponse.json({ viewerIsRegular: false }); }));
+  setup({ upcoming: [item("a", "내 곡"), item("b", "남의 곡", OTHER)], ownerUserId: "owner", queuePolicy: "OWNER_AND_REGULARS" });
+  expect(button("playback.queue.moveDown", "내 곡")).toBeTruthy();
+  expect(button("playback.queue.moveUp", "남의 곡")).toBeTruthy();
+  expect(button("playback.queue.remove", "남의 곡")).toBeTruthy();
+  await act(async () => {});
+  expect(reads).toBe(0);
 });
