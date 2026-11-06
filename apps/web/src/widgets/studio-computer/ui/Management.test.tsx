@@ -387,3 +387,29 @@ it.each(["intro", "plate"] as const)(
     );
   },
 );
+
+it.each(["intro", "plate"] as const)("retains the %s pending guard after leaving and reopening the door tab", async (field) => {
+  const { client } = setup(); await tab(t("management.tabs.door"));
+  await screen.findByLabelText(t("management.intro.label"));
+  const initial = client.getQueryData<{ studio: Record<string, unknown> }>(["studio", "me"])!.studio;
+  const received = deferred(), response = deferred();
+  server.use(http.put(`*/api/me/studio/door-${field}`, async () => {
+    received.resolve(); await response.promise;
+    return HttpResponse.json({ ...initial, ...(field === "intro" ? { doorIntro: "first" } : { plateColor: "SKY" }) });
+  }));
+  if (field === "intro") fireEvent.change(screen.getByLabelText(t("management.intro.label")), { target: { value: "first" } });
+  else fireEvent.click(screen.getByRole("radio", { name: /하늘/u }));
+  fireEvent.click(screen.getByRole("button", { name: t(field === "intro" ? "management.intro.save" : "management.plate.save") }));
+  await received.promise;
+  await tab(t("management.tabs.regulars")); await tab(t("management.tabs.door"));
+  try {
+    const control = field === "intro" ? await screen.findByLabelText(t("management.intro.label")) : await screen.findByRole("radio", { name: /민트/u });
+    expect(control).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: t(field === "intro" ? "management.intro.save" : "management.plate.save") })).toHaveProperty("disabled", true);
+    await waitFor(() => expect(client.isFetching({ queryKey: ["studio", "me"] })).toBe(0));
+  } finally { response.resolve(); }
+  await waitFor(() => {
+    if (field === "intro") expect(screen.getByLabelText(t("management.intro.label"))).toHaveProperty("value", "first");
+    else expect(screen.getByRole("radio", { name: /하늘/u })).toHaveProperty("checked", true);
+  });
+});
