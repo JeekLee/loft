@@ -65,7 +65,8 @@ it("binds item metadata and cover, restores local studio volume, and clears on l
   const setVolume = vi.fn((volume: number) => store.setState({ volume }));
   const setHallMuted = vi.fn((hallMuted: boolean) => store.setState({ hallMuted }));
   const fetchMedia = vi.fn(async () => ({ coverUrl: "https://cover.test/upload" })) as unknown as FetchMedia;
-  const binding = bindPlaybackMediaSession({ store, setVolume, setHallMuted }, () => "내 작업실", fetchMedia);
+  const recover = vi.fn();
+  const binding = bindPlaybackMediaSession({ store, setVolume, setHallMuted, recover }, () => "내 작업실", fetchMedia);
   await Promise.resolve();
   expect(target.metadata).toMatchObject({ title: "Uploaded track", artist: "Adder", album: "Loft · 내 작업실", artwork: [{ src: "https://cover.test/upload" }] });
   handlers.get("pause")?.({ action: "pause" });
@@ -73,6 +74,7 @@ it("binds item metadata and cover, restores local studio volume, and clears on l
   expect(target.playbackState).toBe("paused");
   handlers.get("play")?.({ action: "play" });
   expect(store.getState().volume).toBe(0.45);
+  expect(recover).toHaveBeenCalledWith("media-play");
   expect(target.playbackState).toBe("playing");
   store.setState({ channelId: "hall" });
   expect(target.metadata?.album).toBe("Loft · 1층");
@@ -104,4 +106,16 @@ it("ignores a late upload cover after leaving and uses a thumbnail without fetch
   resolve({ coverUrl: "https://cover.test/late" });
   await Promise.resolve();
   expect(target.metadata).toBeNull();
+});
+
+it("Media Session play unmutes then recovers and keeps non-playing state truthful", () => {
+  const handlers = new Map<MediaSessionAction, MediaSessionActionHandler | null>();
+  const target = { setActionHandler: (key: MediaSessionAction, value: MediaSessionActionHandler | null) => handlers.set(key, value), playbackState: "none" } as unknown as MediaSession;
+  const calls: string[] = [];
+  const media = createMediaSession({ target, metadata: value => value as MediaMetadata,
+    setMuted: muted => calls.push(`mute:${muted}`), recover: () => calls.push("recover") });
+  media.update({ title: "Song" }, false, false);
+  handlers.get("play")?.({ action: "play" });
+  expect(calls).toEqual(["mute:false", "recover"]); expect(target.playbackState).toBe("paused");
+  handlers.get("pause")?.({ action: "pause" }); expect(calls).toEqual(["mute:false", "recover", "mute:true"]); media.dispose();
 });

@@ -61,7 +61,7 @@ export function useRealtimeConnection(
     const offStudioNotice = world?.onStudioNotice(() => void queryClient.invalidateQueries({ queryKey: myStudioQueryKey }));
     // After the world binding: voice reads the world state the Snapshot just produced.
     const unbindVoice = world && voice ? bindVoiceSession(voice, world, client) : () => {};
-    const unbindPlayback = world && playback ? bindPlaybackSession(playback.session, world, client) : () => {};
+    const unbindPlayback = world && playback ? bindPlaybackSession(playback.session, world, client, document, false) : () => {};
     const detachPlayback = playback ? playback.requester.attach(client) : () => {};
     const unbindPerform =
       world && playback && perform
@@ -100,14 +100,21 @@ export function useRealtimeConnection(
       socketOpen = status === "open";
       if (socketOpen && world) sendAway(); // world binding already sent JoinWorld on this open
     });
+    let returnTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearReturn = () => { if (returnTimer !== null) clearTimeout(returnTimer); returnTimer = null; };
     const onVisibility = () => {
-      if (!socketOpen || !world) return;
-      if (document.visibilityState === "visible") {
+      if (!world) return;
+      const visible = document.visibilityState === "visible";
+      if (visible) {
+        if (returnTimer !== null) return;
+        returnTimer = setTimeout(() => { returnTimer = null; }, 100);
         // JoinWorld belongs to socket opens: rapid app switching must not spend its 1/s admission budget
         // or restart voice. The current membership resumes through the existing snapshot response path.
-        client.send(create(ClientMessageSchema, { body: { case: "requestSnapshot", value: {} } }));
+        if (socketOpen) client.send(create(ClientMessageSchema, { body: { case: "requestSnapshot", value: {} } }));
       }
-      sendAway();
+      else clearReturn();
+      if (socketOpen) sendAway();
+      playback?.session.visibilityChanged(visible);
     };
     // Open precedes the actor acknowledgement. Reassert after every accepted baseline too:
     // this covers reconnect/resume in a studio and a visibility change during the join.
@@ -130,6 +137,7 @@ export function useRealtimeConnection(
     client.connect();
     return () => {
       stopped = true;
+      clearReturn();
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onReturn);
       window.removeEventListener("focus", onReturn);

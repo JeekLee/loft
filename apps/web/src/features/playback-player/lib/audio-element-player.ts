@@ -28,6 +28,9 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
   let volume = 1;
   let loaded = false;
   let blocked = false;
+  let wanted = false;
+  let waitingTimer: ReturnType<typeof setTimeout> | null = null;
+  const clearWaiting = () => { if (waitingTimer !== null) clearTimeout(waitingTimer); waitingTimer = null; };
   /** Bumped by load/stop: a play() promise for an older source is ignored. */
   let generation = 0;
 
@@ -43,8 +46,17 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
     el.addEventListener("error", () => {
       if (!loaded) return;
       recordClientEvent("playback_audio_error", {});
-      emit("unplayable");
+      emit(el.error?.code === 2 ? "transient" : "unplayable");
     });
+    el.addEventListener("pause", () => { if (wanted && loaded && el.paused && !el.ended) { clearWaiting(); emit("interrupted"); } });
+    el.addEventListener("stalled", () => { if (wanted && loaded) { clearWaiting(); emit("interrupted"); } });
+    el.addEventListener("waiting", () => {
+      if (!wanted || !loaded || waitingTimer !== null) return;
+      const mine = generation;
+      waitingTimer = setTimeout(() => { waitingTimer = null; if (mine === generation && wanted && loaded) emit("interrupted"); }, 3000);
+    });
+    el.addEventListener("playing", clearWaiting);
+    el.addEventListener("canplay", clearWaiting);
     if (shared) {
       const ctx = audio.context();
       const source = ctx.createMediaElementSource(el);
@@ -64,15 +76,17 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
     load(src, startMs) {
       const el = ensure();
       generation += 1;
+      wanted = false; clearWaiting();
       loaded = true;
       blocked = false;
       const mine = generation;
-      el.onended = () => { if (mine === generation && loaded) emit("ended"); };
+      el.onended = () => { if (mine === generation && loaded) emit("ended", el.currentTime * 1000); };
       el.src = src;
       // Before metadata this sets the default playback start position.
       el.currentTime = startMs / 1000;
     },
     play() {
+      wanted = true;
       const el = ensure();
       const mine = generation;
       const resumed = shared ? audio.resume() : Promise.resolve();
@@ -97,6 +111,7 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
       );
     },
     pause() {
+      wanted = false; clearWaiting();
       generation++;
       if (!element) return;
       const mine = generation;
@@ -117,6 +132,7 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
       if (!shared && element) { element.volume = value; element.muted = value === 0; }
     },
     stop() {
+      wanted = false; clearWaiting();
       generation += 1;
       if (element) element.onended = null;
       loaded = false;

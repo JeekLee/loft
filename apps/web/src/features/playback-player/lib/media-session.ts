@@ -5,6 +5,7 @@ export function createMediaSession(options: {
   target?: MediaSession | null;
   metadata?: (value: MediaMetadataInit) => MediaMetadata;
   setMuted(muted: boolean): void;
+  recover?(): void;
 }) {
   const target = options.target === undefined ? globalThis.navigator?.mediaSession : options.target;
   const metadata = options.metadata ?? ((value: MediaMetadataInit) => new MediaMetadata(value));
@@ -13,7 +14,7 @@ export function createMediaSession(options: {
     try { target?.setActionHandler(action, handler); } catch { /* Unsupported action. */ }
   };
   for (const action of ["seekto", "seekbackward", "seekforward", "previoustrack", "nexttrack", "stop"] as const) setHandler(action, null);
-  setHandler("play", () => options.setMuted(false));
+  setHandler("play", () => { options.setMuted(false); options.recover?.(); });
   setHandler("pause", () => options.setMuted(true));
   let lastMetadata = "";
   return {
@@ -34,7 +35,7 @@ export function createMediaSession(options: {
   };
 }
 
-export type MediaSessionPlayback = Pick<PlaybackSession, "store" | "setVolume" | "setHallMuted">;
+export type MediaSessionPlayback = Pick<PlaybackSession, "store" | "setVolume" | "setHallMuted"> & Partial<Pick<PlaybackSession, "recover">>;
 
 /** Bound to the socket lifetime; leaving clears metadata and pending cover requests cannot restore it. */
 export function bindPlaybackMediaSession(playback: MediaSessionPlayback, studioName: () => string, fetchMedia: FetchMedia) {
@@ -44,7 +45,7 @@ export function bindPlaybackMediaSession(playback: MediaSessionPlayback, studioN
   let cover: string | null = null;
   let generation = 0;
   let lastStudioVolume = playback.store.getState().volume || 0.8;
-  const media = createMediaSession({ setMuted(muted) {
+  const media = createMediaSession({ recover: () => playback.recover?.("media-play"), setMuted(muted) {
     const state = playback.store.getState();
     if (!state.presentedNowPlaying) return;
     if (state.channelId === "hall") playback.setHallMuted(muted);

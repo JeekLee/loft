@@ -13,6 +13,7 @@ import { createWorld } from "@/entities/world";
 import type { SocketClient, SocketRejection, SocketStatus } from "@/shared/api/realtime";
 import { createIdentityMock, mockViewers, worldMessages } from "@/shared/api/mocks";
 
+import type { AppPlayback } from "./playback-binding";
 import { useRealtimeConnection } from "./realtime-connection";
 
 const server = setupServer();
@@ -61,7 +62,7 @@ function fakeVoice() {
   } satisfies Partial<Voice>;
 }
 
-function setup(viewer: Viewer | null, world = createWorld({ now: () => 0 }), voice: ReturnType<typeof fakeVoice> | null = null) {
+function setup(viewer: Viewer | null, world = createWorld({ now: () => 0 }), voice: ReturnType<typeof fakeVoice> | null = null, playback: AppPlayback | null = null) {
   const identity = createIdentityMock({ viewer });
   server.use(...identity.handlers);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -70,7 +71,7 @@ function setup(viewer: Viewer | null, world = createWorld({ now: () => 0 }), voi
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  const hook = renderHook(() => useRealtimeConnection(createClient, world, voice as unknown as Voice | null), { wrapper });
+  const hook = renderHook(() => useRealtimeConnection(createClient, world, voice as unknown as Voice | null, playback), { wrapper });
   return { queryClient, socket, createClient, identity, world, hook };
 }
 
@@ -137,6 +138,29 @@ describe("useRealtimeConnection", () => {
     socket.send.mockClear();
     act(() => world.receive(worldMessages.snapshot({ seq: 1, selfUserId: "u1", presences: [] })));
     expect(socket.send).toHaveBeenLastCalledWith(expect.objectContaining({ body: { case: "setAway", value: expect.objectContaining({ away: false }) } }));
+  });
+
+  it("coalesces visible/pageshow/focus into one return and ignores hidden return events", async () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const recover = vi.fn();
+    const session = { setChannel: vi.fn(), receive: vi.fn(), worldJoined: vi.fn(), clockOffsetChanged: vi.fn(),
+      visibilityChanged: vi.fn((visible: boolean) => { if (visible) recover("visible"); }) };
+    const playback = { session, requester: { attach: () => () => {} } } as unknown as AppPlayback;
+    const { socket } = setup(mockViewers.onboarded(), undefined, null, playback);
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    act(() => socket.emitStatus("open")); socket.send.mockClear();
+    act(() => { window.dispatchEvent(new Event("pageshow")); window.dispatchEvent(new Event("focus")); });
+    expect(socket.send).not.toHaveBeenCalled();
+    expect(recover).not.toHaveBeenCalled();
+    visibility.mockReturnValue("visible");
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pageshow")); window.dispatchEvent(new Event("focus")); });
+    expect(socket.send.mock.calls.map(([m]) => m.body.case)).toEqual(["requestSnapshot", "setAway"]);
+    expect(recover).toHaveBeenCalledTimes(1);
+    act(() => { socket.emitStatus("closed"); visibility.mockReturnValue("hidden"); document.dispatchEvent(new Event("visibilitychange")); });
+    socket.send.mockClear(); visibility.mockReturnValue("visible");
+    act(() => window.dispatchEvent(new Event("focus")));
+    expect(recover).toHaveBeenCalledTimes(2); // Local recovery does not wait for the reconnect.
+    expect(socket.send).not.toHaveBeenCalled();
   });
 
   it("does not connect before login", async () => {

@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import { createDriftCorrector, DRIFT_THRESHOLD_MS, expectedPositionMs } from "@/shared/lib/playback";
+import { createDriftCorrector, expectedPositionMs } from "@/shared/lib/playback";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import { HALL_CHANNEL } from "./channel";
@@ -73,10 +73,12 @@ export type PlaybackSession = {
   store: StoreApi<PlaybackStoreState>;
   /** Where I am now (from the world: `channelOf`). */
   setChannel(channelId: ChannelId | null): void;
-  /** A `PlaybackState` for my channel (older or equal versions and other channels are dropped). */
+  /** Older/other-channel states are dropped; equal versions only prompt recovery. */
   receive(state: PlaybackState): void;
   /** The world (re)join finished: ask for the current state (ruling R3). */
   worldJoined(): void;
+  /** Retry a stalled current item; pointerdown/media-play are synchronous gesture paths. */
+  recover(reason: string): void;
   /** Tab visibility: visible again = ask for the state and measure drift at once (ruling R7). */
   visibilityChanged(visible: boolean): void;
   /**
@@ -125,6 +127,14 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   }));
   const { getState, setState } = store;
 
+  let transientFailure = false;
+  let statusSince = now();
+  let recoveryKey: string | null = null;
+  let nextRecoveryAt = 0;
+  let recoveryDelay = 2000;
+  let recovering = false;
+  let disposed = false;
+  let pointerUsed = false;
   /** The offset used by the last load/seek, so successive small improvements add up (M6). */
   let alignedOffset: number | null = null;
   const itemDelays = new Map<string, number>();
@@ -153,6 +163,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   const serverNow = () => now() + (clockOffset() ?? 0);
   const setPlayer = (player: PlayerStatus) => {
     audio.keepAlive?.(player !== "playing" && player !== "idle" && getState().channelId !== null);
+    if (player !== getState().player) { statusSince = now(); pointerUsed = false; }
     setState({ player });
   };
 
@@ -322,6 +333,8 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   const startItem = (np: NowPlaying, natural = false) => {
     const mediaResult = prepared?.key === keyOf(np) ? prepared.result : null;
     stopActive(natural, true);
+    transientFailure = false;
+    statusSince = now(); pointerUsed = false;
     activeKey = keyOf(np);
     activeNowPlaying = np;
     setState({ presentedNowPlaying: np });
@@ -346,6 +359,10 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       if (mine !== generation) return;
       if ("error" in value) {
         recordClientEvent("playback_media_failed", { itemId: np.item.itemId, reason: String(value.error) });
+        // HTTP 4xx is definitive; offline/5xx/transport failures can recover.
+        const error = value.error as { status?: number; response?: { status?: number } } | null;
+        const status = error?.status ?? error?.response?.status;
+        transientFailure = status === undefined || status < 400 || status >= 500;
         setPlayer("unplayable");
         return;
       }
@@ -399,16 +416,53 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     if (active === null || np === null) return;
     const position = expected(np);
     if (position >= 0) seekActive(position);
+    clearTimer(startTimer); startTimer = null;
+    setPlayer("loading");
     active.play();
     alignedOffset = clockOffset();
     corrector.noteSeek();
   };
 
+  const recover = (reason: string) => {
+    const np = activeNowPlaying;
+    const state = getState().player;
+    if (disposed || recovering || !np || !getState().channelId || outgoingNatural || state === "playing" || state === "idle" || state === "snippet") return;
+    const position = expected(np);
+    if (position < 0 || position >= np.item.durationMs) return;
+    const gesture = reason === "pointerdown" || reason === "media-play" || reason === "unlock";
+    if (state === "blocked" && !gesture) { unlock.report(UNLOCK_SOURCE, () => recover("unlock")); return; }
+    if (state === "unplayable" && !transientFailure || state === "loading" && now() - statusSince < 3000) return;
+    const key = keyOf(np);
+    if (recoveryKey !== key) { recoveryKey = key; nextRecoveryAt = 0; recoveryDelay = 2000; }
+    if (!gesture && now() < nextRecoveryAt) return;
+    nextRecoveryAt = now() + recoveryDelay;
+    recoveryDelay = Math.min(30000, recoveryDelay * 2);
+    recovering = true;
+    recordClientEvent("playback_recovered", { reason, state, itemId: np.item.itemId });
+    try {
+      if ((state === "blocked" || state === "waiting") && active) resumeInGesture();
+      else startItem(np);
+    } finally { recovering = false; }
+  };
+  const onPointer = () => {
+    if (getState().player === "playing" || pointerUsed) return;
+    pointerUsed = true;
+    recover("pointerdown");
+  };
+  let observingPointer = false;
+
   const onPlayerEvent = (player: TrackPlayer) => (event: PlayerEvent, positionMs?: number) => {
     if (player !== active) return;
+    if ((event === "interrupted" || event === "ended") && (getState().player === "snippet" || getState().player === "unplayable" && !transientFailure)) return;
     switch (event) {
       case "ended":
         if (getState().player === "waiting") return;
+        if (player === audio && activeNowPlaying) {
+          const actual = positionMs ?? playbackPosition + (playbackAt === null ? 0 : now() - playbackAt);
+          if (actual < activeNowPlaying.item.durationMs - NATURAL_END_TOLERANCE_MS && expected(activeNowPlaying) < activeNowPlaying.item.durationMs - NATURAL_END_TOLERANCE_MS) {
+            transientFailure = true; setPlayer("unplayable"); recover("early-ended"); return;
+          }
+        }
         audio.keepAlive?.(true);
         playbackAt = null;
         armCompletion(activeNowPlaying?.item.durationMs ?? 0);
@@ -419,11 +473,11 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         return;
       case "interrupted": {
         const np = activeNowPlaying;
-        if (player !== options.soundcloud || np === null || getState().player === "waiting") return;
+        if (np === null || getState().player === "waiting") return;
+        if (player === audio) { transientFailure = true; setPlayer("unplayable"); recover("audio-interrupted"); return; }
+        if (player !== options.soundcloud || getState().player === "unplayable" || getState().player === "snippet" || getState().player === "blocked") return;
         const position = expected(np);
         if (position < 0 || position >= np.item.durationMs) return;
-        const actual = player.positionMs();
-        if (player !== options.soundcloud && actual !== null && Math.abs(actual - position) <= DRIFT_THRESHOLD_MS) return;
         // User actions bypass drift's quiet period; our seek's callbacks are suppressed by the adapter.
         corrector.noteSeek();
         alignedOffset = clockOffset();
@@ -432,20 +486,24 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         return;
       }
       case "playing":
+        if (getState().player === "snippet" || getState().player === "unplayable" && !transientFailure) return;
+        nextRecoveryAt = 0; recoveryDelay = 2000; transientFailure = false;
         notePosition(positionMs ?? player.positionMs() ?? playbackPosition + (playbackAt === null ? 0 : now() - playbackAt));
         unlock.clear(UNLOCK_SOURCE);
         setPlayer("playing");
         return;
       case "blocked":
         setPlayer("blocked");
-        unlock.report(UNLOCK_SOURCE, resumeInGesture);
+        unlock.report(UNLOCK_SOURCE, () => recover("unlock"));
         recordClientEvent("playback_autoplay_blocked", { channelId: getState().channelId });
         return;
       case "snippet":
         unlock.clear(UNLOCK_SOURCE);
         setPlayer("snippet");
         return;
+      case "transient":
       case "unplayable":
+        transientFailure = event === "transient";
         unlock.clear(UNLOCK_SOURCE);
         setPlayer("unplayable");
         recordClientEvent("playback_unplayable", { itemId: nowPlaying()?.item.itemId });
@@ -461,6 +519,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
 
   return {
     store,
+    recover,
     setChannel(channelId) {
       if (channelId === getState().channelId) return;
       stopActive();
@@ -468,6 +527,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       setState({ channelId, state: null, player: "idle" });
       applyVolume();
       if (channelId !== null) {
+        if (!observingPointer && typeof document !== "undefined") { document.addEventListener("pointerdown", onPointer, true); observingPointer = true; }
         corrector.start();
         // Don't rely on the server pushing on every way in (e.g. StudioExited onto floor 1): ask once (review I3).
         requestPlayback();
@@ -487,7 +547,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         return;
       }
       // Review C1/I1: the server re-sends the unchanged state (same version) on every way back in and on every
-      // RequestPlayback. Against the state held, an equal version is a duplicate (ignored quietly); with no state
+      // RequestPlayback. Against the state held, an equal version only prompts recovery; with no state
       // held (just came back, or after the EMPTY state) the equal version is the current state and is applied.
       // Only an older version is stale: a late, older state never wins.
       const held = getState().state;
@@ -496,7 +556,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       if (floor !== undefined && (state.version < floor || (held !== null && state.version === floor))) {
         if (state.version < floor) {
           recordClientEvent("playback_state_stale", { channelId, version: String(state.version), last: String(floor) });
-        }
+        } else recover("equal-version");
         return;
       }
       versions.set(channelId, state.version);
@@ -508,6 +568,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       options.preciseAudio?.refreshAnchor();
       updatePreciseCompletion();
       corrector.checkNow();
+      recover("socket-open");
     },
     visibilityChanged(visible) {
       if (!visible) return;
@@ -536,6 +597,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         }
       }
       corrector.checkNow();
+      recover("visible");
     },
     clockOffsetChanged() {
       options.preciseAudio?.refreshAnchor();
@@ -600,6 +662,8 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       itemId: () => activeNowPlaying?.item.itemId ?? null,
     }),
     dispose() {
+      disposed = true;
+      if (observingPointer) document.removeEventListener("pointerdown", onPointer, true);
       stopActive();
       corrector.stop();
       offSoundCloud?.();

@@ -424,3 +424,12 @@
 - 영역: frontend / playback
 - 곡 사이에 소리 없는 시간이 생기면 Android가 숨긴 렌더러를 얼려 다음 곡의 타이머·fetch·iframe 로드를 늦출 수 있다.
 - 일반 mp3는 두 `<audio>`를 번갈아 미리 준비하고 이전 곡의 자연 끝을 보존한다. 리드 시간·미디어 fetch·perform/위젯 전환은 실제 무음 WAV를 반복하는 별도 네이티브 `<audio>`가 덮고, 소리가 나거나 idle/dispose면 멈춘다. 숨긴 다음 곡은 리드 타이머 없이 0부터 시작하며 SoundCloud는 같은 iframe에서 `widget.load`한다.
+
+### KI-047: background timeout or OS interruption leaves the current song non-playing (M10)
+
+- 상태: Resolved (P2); Samsung Internet 실기기 확인은 배포 뒤 수행한다.
+- 영역: frontend / playback
+- 같은 버전 PlaybackState를 버리거나 SoundCloud의 READY/PLAY 시간을 숨김 중에도 세면 복귀 뒤에도 loading/blocked/unplayable이 남는다. 전화·다른 앱의 오디오 포커스도 네이티브 재생만 멈출 수 있다.
+- `recover(reason)`은 visible/pageshow/focus, 재접속 기준점, 같은 버전 상태, 첫 pointerdown, Media Session play와 네이티브 중단에서 현재 타임라인 위치로 복구한다. 복귀 이벤트 묶음은 스냅샷·SetAway·복구 한 번으로 합치며 기준점 뒤 SetAway 재확인은 유지한다.
+- waiting은 시작 시각이 지났으면 재생, blocked는 기존 소리 켜기 알약/제스처, 오래된 loading과 일시 오류는 같은 어댑터로 재시작한다. 자동 재시작은 곡별 2→4→8→16→30초 간격이며 playing에서 초기화하고 별도 재시도 루프는 만들지 않는다.
+- SoundCloud READY/PLAY 예산은 보이는 시간만 센다. READY 시간 초과·API 네트워크 실패는 재시도 가능하지만 widget ERROR·snippet·미디어 HTTP 4xx는 곡 끝까지 유지한다. Media Session pause는 개인 음소거이며 서버 타임라인을 바꾸지 않는다.

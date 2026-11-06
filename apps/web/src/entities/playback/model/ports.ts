@@ -8,10 +8,11 @@ import type { NowPlaying, PlaybackMedia } from "./types";
  * - `interrupted`: the video may have been paused or moved externally; the session checks its timeline;
  * - `ended`: natural source completion; `seeked`: an adapter cue/realignment (optional position payload).
  * - `blocked`: the browser's autoplay policy holds it until a user gesture (소리 켜기);
+ * - `transient`: retryable timeout/network failure; renders the unplayable copy until recovery.
  * - `unplayable`: the source failed for good (a failed embed or broken mp3). No client-side skip: the
  *   server timeline goes on and the next state brings the next song.
  */
-export type PlayerEvent = "playing" | "blocked" | "unplayable" | "interrupted" | "snippet" | "ended" | "seeked";
+export type PlayerEvent = "playing" | "blocked" | "unplayable" | "interrupted" | "snippet" | "ended" | "seeked" | "transient";
 
 /**
  * One kind of player (SoundCloud widget, `<audio>` into the shared AudioContext). The session drives it; it never

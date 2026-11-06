@@ -158,6 +158,7 @@ function setup(over: Partial<PlaybackSessionOptions> = {}) {
     storage,
     advance,
     now: () => now,
+    elapse: (ms: number) => { now += ms; },
     setOffset: (ms: number | null) => {
       offset = ms;
     },
@@ -1002,6 +1003,7 @@ it.each(["UPLOAD", "SOUNDCLOUD"] as const)("R19: %s natural completion starts co
   t.session.setChannel(STUDIO); t.session.receive(t.playingAt(0, { source, durationMs: 10000 })); await t.advance(0);
   const player = source === "UPLOAD" ? base.audio : t.video;
   player.emit("playing"); expect(keepAlive).toHaveBeenLastCalledWith(false);
+  await t.advance(9750);
   player.emit("ended"); expect(keepAlive).toHaveBeenLastCalledWith(true);
   const before = t.requests.length; await t.advance(3000); expect(t.requests.length).toBe(before + 1);
   t.session.dispose(); base.session.dispose();
@@ -1016,5 +1018,102 @@ it("R19: drift realignment moves the actual completion deadline", async () => {
   await t.advance(100); t.setOffset(5000); t.session.clockOffsetChanged();
   await t.advance(4899); expect(keepAlive).toHaveBeenLastCalledWith(false);
   await t.advance(1); expect(keepAlive).toHaveBeenLastCalledWith(true);
+  t.session.dispose();
+});
+
+
+describe("M10 recovery", () => {
+  beforeEach(() => { t = setup(); session = t.session; session.setChannel(STUDIO); });
+  it("starts overdue waiting immediately, once, at the timeline position", async () => {
+    session.receive(t.playingAt(-1000));
+    t.elapse(2000); // A frozen renderer did not execute the start timer.
+    expect(session.store.getState().player).toBe("waiting");
+    const before = t.video.calls.filter(c => c === "play").length;
+    session.recover("focus"); session.recover("pageshow");
+    expect(t.video.calls.filter(c => c === "play")).toHaveLength(before + 1);
+    expect(t.video.startMs).toBe(1000);
+  });
+  it("keeps blocked behind the existing pill until a gesture and retries synchronously", () => {
+    session.receive(t.playingAt(10000)); t.video.emit("blocked");
+    const before = t.video.calls.length;
+    session.recover("focus"); expect(t.video.calls).toHaveLength(before);
+    session.recover("pointerdown"); expect(t.video.calls.at(-1)).toBe("play");
+    expect(session.store.getState().player).toBe("loading");
+  });
+  it.each(["snippet", "unplayable"] as const)("never retries sticky %s", async event => {
+    session.receive(t.playingAt(10000)); t.video.emit(event);
+    await t.advance(10000); const before = t.video.calls.length;
+    session.recover("focus"); expect(t.video.calls).toHaveLength(before);
+  });
+  it("retries transient failures with per-item exponential backoff and no timer loop", async () => {
+    session.receive(t.playingAt(10000)); t.video.emit("transient");
+    session.recover("focus"); const count = () => t.video.calls.filter(c => c.startsWith("load ")).length;
+    expect(count()).toBe(2); t.video.emit("transient");
+    session.recover("focus"); await t.advance(1999); session.recover("focus"); expect(count()).toBe(2);
+    await t.advance(1); session.recover("focus"); expect(count()).toBe(3); t.video.emit("transient");
+    await t.advance(2000); session.recover("focus"); expect(count()).toBe(3);
+    await t.advance(2000); session.recover("focus"); expect(count()).toBe(4);
+    t.video.emit("transient"); await t.advance(60000); expect(count()).toBe(4);
+    t.video.emit("playing"); t.video.emit("transient"); session.recover("focus"); expect(count()).toBe(5);
+  });
+  it("recovers old loading and equal-version states without re-applying them", async () => {
+    const original = t.playingAt(10000); session.receive(original);
+    session.recover("focus"); expect(t.video.calls.filter(c => c.startsWith("load "))).toHaveLength(1);
+    await t.advance(4000);
+    session.receive({ ...original, nowPlaying: { ...original.nowPlaying!, item: item({ title: "must not apply" }) } });
+    expect(session.store.getState().state).toBe(original);
+    expect(t.video.calls.filter(c => c.startsWith("load "))).toHaveLength(2);
+    expect(t.video.startMs).toBe(14000);
+    expect(recordClientEvent).toHaveBeenCalledWith("playback_recovered", expect.objectContaining({ reason: "equal-version", state: "loading" }));
+  });
+  it("recovers native interruptions and early ends but preserves actual hidden completion", async () => {
+    session.receive(t.playingAt(10000, { source: "UPLOAD" })); await t.advance(0); t.audio.emit("playing");
+    t.audio.emit("interrupted"); expect(session.store.getState().player).toBe("loading");
+    await t.advance(0);
+    expect(t.audio.calls.filter(c => c.startsWith("load "))).toHaveLength(2);
+    t.audio.emit("playing"); t.audio.emit("ended"); expect(session.store.getState().player).toBe("loading");
+    await t.advance(0);
+    expect(t.audio.calls.filter(c => c.startsWith("load "))).toHaveLength(3);
+    t.audio.emit("playing"); await t.advance(170000);
+    const before = t.audio.calls.length; t.audio.emit("ended"); expect(t.audio.calls).toHaveLength(before);
+  });
+});
+
+
+it("first pointerdown after blocked retries once and listeners detach on disposal", () => {
+  const t = setup(); t.session.setChannel(STUDIO); t.session.receive(t.playingAt(1000)); t.video.emit("blocked");
+  const before = t.video.calls.filter(c => c === "play").length;
+  const button = document.createElement("button"); document.body.append(button);
+  button.addEventListener("pointerdown", event => event.stopPropagation());
+  button.dispatchEvent(new Event("pointerdown", { bubbles: true })); document.dispatchEvent(new Event("pointerdown"));
+  button.remove();
+  expect(t.video.calls.filter(c => c === "play")).toHaveLength(before + 1);
+  t.session.dispose(); const after = t.video.calls.length;
+  document.dispatchEvent(new Event("pointerdown")); expect(t.video.calls).toHaveLength(after);
+});
+
+it.each([404, 503])("HTTP %s media failure is sticky only for 4xx", async status => {
+  const fetchMedia = vi.fn(async () => { throw { status }; });
+  const t = setup({ fetchMedia }); t.session.setChannel(STUDIO);
+  t.session.receive(t.playingAt(1000, { source: "UPLOAD" })); await t.advance(0);
+  t.session.recover("focus"); await t.advance(0);
+  expect(fetchMedia).toHaveBeenCalledTimes(status === 404 ? 1 : 2);
+  t.session.dispose();
+});
+
+
+it("bounds permanent failure retries at thirty seconds and ignores recovery outside an audible item", async () => {
+  const t = setup(); t.session.recover("focus"); t.session.setChannel(STUDIO);
+  t.session.receive(t.playingAt(-1000)); t.session.recover("focus");
+  expect(t.video.calls.filter(c => c === "play")).toHaveLength(0);
+  await t.advance(1000);
+  const count = () => t.video.calls.filter(c => c.startsWith("load ")).length;
+  t.video.emit("transient"); t.session.recover("focus");
+  for (const delay of [2000, 4000, 8000, 16000, 30000, 30000]) {
+    t.video.emit("transient"); const before = count();
+    await t.advance(delay - 1); t.session.recover("focus"); expect(count()).toBe(before);
+    await t.advance(1); t.session.recover("focus"); expect(count()).toBe(before + 1);
+  }
+  t.session.setChannel(null); const before = count(); t.session.recover("focus"); expect(count()).toBe(before);
   t.session.dispose();
 });

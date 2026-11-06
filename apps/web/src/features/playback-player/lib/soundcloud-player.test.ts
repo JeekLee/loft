@@ -30,12 +30,12 @@ async function setup() {
 }
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 describe("SoundCloud listener player", () => {
-  it("surfaces a failed API load as unplayable", async () => {
+  it("surfaces a failed API load as transient", async () => {
     const player = createSoundCloudPlayer({ loadApi: async () => { throw new Error("offline"); } });
     const event = vi.fn(); player.onEvent(event);
     player.mount(document.createElement("div")); player.load("123", 0); player.play();
     await Promise.resolve(); await Promise.resolve();
-    expect(event).toHaveBeenCalledWith("unplayable");
+    expect(event).toHaveBeenCalledWith("transient");
     player.dispose();
   });
   it("ignores stale async position callbacks after disposal", async () => {
@@ -302,4 +302,30 @@ it("pauses an early hidden SoundCloud source on visible return and resumes on th
   await vi.advanceTimersByTimeAsync(1); expect(f.widget.play).toHaveBeenCalledTimes(plays + 1);
   expect(session.store.getState().player).toBe("playing");
   session.dispose(); visibility.mockRestore();
+});
+
+
+it("pauses READY and PLAY budgets while hidden and reports a retryable READY timeout", async () => {
+  vi.useFakeTimers();
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const f = fake(); const player = createSoundCloudPlayer({ loadApi: async () => f.api });
+  const events: PlayerEvent[] = []; player.onEvent(e => events.push(e));
+  player.mount(document.createElement("div")); player.load("123", 0); player.play();
+  await vi.advanceTimersByTimeAsync(5000);
+  visibility.mockReturnValue("hidden"); document.dispatchEvent(new Event("visibilitychange"));
+  await vi.advanceTimersByTimeAsync(60000); expect(events).toEqual([]);
+  visibility.mockReturnValue("visible"); document.dispatchEvent(new Event("visibilitychange"));
+  await vi.advanceTimersByTimeAsync(9999); expect(events).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1); expect(events).toEqual(["transient"]);
+  f.emit("READY"); expect(events).toContain("playing");
+  player.load("456", 0); player.play();
+  f.widget.play.mockImplementation(() => {});
+  f.widget.getPosition.mockImplementation(() => {});
+  const callback = f.widget.load.mock.calls.at(-1)![1].callback as () => void; callback();
+  await vi.advanceTimersByTimeAsync(500);
+  visibility.mockReturnValue("hidden"); document.dispatchEvent(new Event("visibilitychange"));
+  await vi.advanceTimersByTimeAsync(60000); expect(events).not.toContain("blocked");
+  visibility.mockReturnValue("visible"); document.dispatchEvent(new Event("visibilitychange"));
+  await vi.advanceTimersByTimeAsync(999); expect(events).not.toContain("blocked");
+  await vi.advanceTimersByTimeAsync(1); expect(events.at(-1)).toBe("blocked"); player.dispose();
 });
