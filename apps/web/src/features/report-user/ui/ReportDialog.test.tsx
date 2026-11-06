@@ -110,3 +110,34 @@ it("keeps a missing-photo error and the typed detail inside the photo dialog", a
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("설명");
   expect(onClose).not.toHaveBeenCalled();
 });
+
+it("keeps typed photo-report detail and persistently describes invalid controls when focus returns", async () => {
+  const { mock } = setup({}, { kind: "DOOR_PHOTO", studioId: "room", photoVersion: 7, name: "새벽작업실" });
+  const text = "문 사진에 광고가 있어요.";
+  const field = screen.getByRole("textbox", { name: t("report.detail") }) as HTMLTextAreaElement;
+  fireEvent.change(field, { target: { value: text } });
+  await act(async () => fireEvent.click(submit()));
+
+  const group = screen.getByRole("group", { name: t("report.reason"), description: t("report.needReason") });
+  const errorId = screen.getByRole("alert").id;
+  expect(errorId).not.toBe("");
+  expect(group.getAttribute("aria-describedby")?.split(" ")).toContain(errorId);
+  expect(group.getAttribute("aria-invalid")).toBe("true");
+  expect(field.value).toBe(text);
+
+  fireEvent.click(reason("OTHER"));
+  const blankDetail = "  \n ";
+  fireEvent.change(field, { target: { value: blankDetail } });
+  await act(async () => fireEvent.click(submit()));
+  field.focus();
+
+  const description = `${t("report.counter", { count: blankDetail.length, max: 500 })} ${t("report.needDetail")}`;
+  expect(screen.getByRole("textbox", { name: t("report.detailRequired"), description })).toBe(field);
+  expect(document.activeElement).toBe(field);
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(errorId);
+  expect(screen.getByRole("alert").id).toBe(errorId);
+  expect(group.getAttribute("aria-invalid")).toBe("false");
+  expect(field.value).toBe(blankDetail);
+  expect(mock.calls).toEqual([]);
+});

@@ -41,7 +41,10 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
   const [problem, setProblem] = useState<Problem | null>(null);
   const detailId = useId();
   const counterId = useId();
+  const errorId = useId();
   const needsDetail = reason === "OTHER";
+  const reasonInvalid = problem === "report.needReason";
+  const detailInvalid = problem === "report.needDetail";
 
   const report = useMutation({
     mutationFn: moderationApi.report,
@@ -76,7 +79,11 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
         </div>
       </div> : null}
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <fieldset className="flex flex-col gap-1">
+        <fieldset
+          aria-describedby={reasonInvalid ? errorId : undefined}
+          aria-invalid={reasonInvalid}
+          className="flex flex-col gap-1"
+        >
           <legend className="mb-2 text-sm font-semibold text-text">{t("report.reason")}</legend>
           {reportReasons.map((key) => (
             <label
@@ -108,7 +115,8 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
             maxLength={REPORT_DETAIL_MAX}
             rows={photo !== null ? 3 : 4}
             aria-required={needsDetail}
-            aria-describedby={counterId}
+            aria-describedby={detailInvalid ? `${counterId} ${errorId}` : counterId}
+            aria-invalid={detailInvalid}
             placeholder={t("report.placeholder")}
             onChange={(event) => setDetail(event.target.value)}
             className={`resize-none rounded-lg border border-border bg-bg p-3 text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none ${photo !== null ? "min-h-25" : ""}`}
@@ -118,7 +126,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
           </p>
         </div>
         {problem !== null ? (
-          <p role="alert" className="text-sm text-danger">
+          <p id={errorId} role="alert" className="text-sm text-danger">
             {t(problem)}
           </p>
         ) : null}
