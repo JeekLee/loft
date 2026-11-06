@@ -2,22 +2,27 @@ import opus from "./opus.json";
 
 type Audio = { numberOfFrames: number; copyTo(pcm: Float32Array, options: object): void; close(): void };
 /** Decode a known pulse once, using raw packets (no container gapless/pre-skip handling). */
-export async function measureDecoderOffset(codec: string, sampleRate: number, packets: readonly Uint8Array[], sourcePeak: number): Promise<number> {
+export async function measureDecoderOffset(codec: string, sampleRate: number, packets: readonly Uint8Array[], sourcePeak: number, signal?: AbortSignal): Promise<number> {
   const api = globalThis as unknown as {
     AudioDecoder: new (init: { output(data: Audio): void; error(error: unknown): void }) => {
       configure(config: object): void; decode(chunk: unknown): void; flush(): Promise<void>; close(): void;
     };
     EncodedAudioChunk: new (init: object) => unknown;
   };
+  signal?.throwIfAborted();
   const pcm: Float32Array[] = [];
   let failure: unknown;
   const decoder = new api.AudioDecoder({ output(data) {
     try {
+      if (signal?.aborted) return;
       const plane = new Float32Array(data.numberOfFrames);
       data.copyTo(plane, { planeIndex: 0, format: "f32-planar" }); pcm.push(plane);
     } finally { data.close(); }
   }, error(error) { failure = error; } });
+  const abort = () => { try { decoder.close(); } catch { /* already closed */ } };
+  signal?.addEventListener("abort", abort, { once: true });
   try {
+    signal?.throwIfAborted();
     decoder.configure({ codec, sampleRate, numberOfChannels: 1 });
     let sample = 0;
     for (const packet of packets) {
@@ -33,7 +38,7 @@ export async function measureDecoderOffset(codec: string, sampleRate: number, pa
     }
     if (value < 0.1 || peak < sourcePeak || peak - sourcePeak > 2304) throw new Error("Decoder calibration pulse missing");
     return peak - sourcePeak;
-  } finally { try { decoder.close(); } catch { /* native codec errors may close it first */ } }
+  } finally { signal?.removeEventListener("abort", abort); try { decoder.close(); } catch { /* native codec errors may close it first */ } }
 }
 
 let opusOffset: Promise<number> | undefined;

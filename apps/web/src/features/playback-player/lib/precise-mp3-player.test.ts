@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createAudioElementPlayer } from "./audio-element-player";
 
 import { splitMp3 } from "./mp3-frames";
+import { mp3DecoderDelay } from "./mp3-delay";
 import { trimDecodedChunk } from "./precise-mp3-player";
 
 const frame = () => { const a = new Uint8Array(417); a.set([255, 251, 144, 64]); return a; };
@@ -25,7 +26,7 @@ import type { SharedAudio } from "@/shared/lib/audio";
 
 import { createPreciseMp3Player, type DecodedAudio } from "./precise-mp3-player";
 
-function harness(options: { late?: boolean; unsupported?: boolean; suspended?: boolean; bytes?: Uint8Array; delayed?: boolean; realFallback?: boolean } = {}) {
+function harness(options: { late?: boolean; unsupported?: boolean; suspended?: boolean; bytes?: Uint8Array; delayed?: boolean; realFallback?: boolean; calibration?: boolean; delayProbe?: (rate: number) => Promise<number> } = {}) {
   vi.useFakeTimers();
   let offset = 0;
   let running = !options.suspended;
@@ -70,6 +71,7 @@ function harness(options: { late?: boolean; unsupported?: boolean; suspended?: b
       resume, isRunning: () => running } satisfies SharedAudio,
     fallback: options.realFallback ? realFallback : fallback, now: () => 100000, performanceNow: () => 2000, clockOffset: () => offset,
     fetchBytes: async () => options.delayed ? bytesReady : (options.bytes ?? frames).buffer as ArrayBuffer,
+    decoderDelay: options.delayProbe ?? (options.calibration ? mp3DecoderDelay : undefined),
     codecs: () => {
       return { chunk: (_data, timestamp) => timestamp, create(init) {
         if (options.unsupported) throw new Error("unsupported");
@@ -255,7 +257,7 @@ it("prepares an incoming shared anchor without moving/stopping outgoing schedule
   const h = harness(); h.player.load("mp3", 0); h.player.play(); await vi.advanceTimersByTimeAsync(0);
   const old = h.player.anchor()!, sources = [...h.sources];
   const np = { item: { itemId: "next", durationMs: 5000 }, startedAtServerMs: 108000, delayMs: 1500 } as NowPlaying;
-  const incoming = h.player.prepareAnchor(np, 1500);
+  const incoming = h.player.prepareAnchor(np, 1500)!;
   expect(incoming).not.toBe(old); expect(incoming.ctxTimeAt(0)).toBeCloseTo(19.5);
   expect(h.player.anchor()).toBe(old);
   expect(sources.every((source) => source.stop.mock.calls.length === 0)).toBe(true);
@@ -355,4 +357,47 @@ describe("session with the real precise adapter", () => {
     h.session.dispose(); vi.restoreAllMocks();
   });
 
+});
+
+it("keeps native anchor unavailable until a pending probe expires, then schedules with the 529 reference", async () => {
+  const fetch = vi.fn(() => new Promise<Response>(() => {})); vi.stubGlobal("fetch", fetch);
+  const h = harness({ calibration: true });
+  h.player.load("mp3", 0); h.player.play();
+  await vi.advanceTimersByTimeAsync(1999);
+  expect(h.player.anchor()).toBeNull(); expect(h.player.prepareAnchor({ item: { itemId: "next" } } as NowPlaying, 500)).toBeNull();
+  expect(h.sources).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(h.player.anchor()).not.toBeNull(); expect(h.player.usingFallback()).toBe(false);
+  expect(h.sources[0]!.buffer!.length).toBe(47); // 1152 - (576 + 529)
+  expect(h.sources[0]!.start).toHaveBeenCalledWith(11, 0);
+  expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].signal!.aborted).toBe(true);
+  h.player.dispose();
+});
+it("does not establish a stale anchor after stopping during calibration", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+  const h = harness({ calibration: true }); h.player.load("mp3", 0); h.player.play();
+  await vi.advanceTimersByTimeAsync(10); h.player.stop();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(h.player.anchor()).toBeNull(); expect(h.sources).toHaveLength(0); h.player.dispose();
+});
+
+it("keeps ordinary fallback available for invalid media without establishing an uncalibrated anchor", async () => {
+  const h = harness({ calibration: true, bytes: new Uint8Array(0) });
+  h.player.load("mp3", 0); h.player.play(); await vi.advanceTimersByTimeAsync(0);
+  expect(h.player.usingFallback()).toBe(true); expect(h.player.anchor()).toBeNull();
+  expect(h.fallback.load).toHaveBeenCalledWith("mp3", 0); h.player.dispose();
+});
+
+it("applies a pending delay update to a previously prepared incoming mapping after calibration", async () => {
+  let resolve!: (delay: number) => void;
+  const delayProbe = vi.fn().mockResolvedValueOnce(529).mockImplementation(() => new Promise<number>(done => { resolve = done; }));
+  const h = harness({ delayProbe }); h.player.load("mp3", 0); h.player.play(); await vi.advanceTimersByTimeAsync(0);
+  const np = { item: { itemId: "next", durationMs: 5000 }, startedAtServerMs: 108000, delayMs: 1500 } as NowPlaying;
+  const incoming = h.player.prepareAnchor(np, 1500)!;
+  expect(incoming.ctxTimeAt(0)).toBeCloseTo(19.5);
+  h.player.prepare(np, { audioUrl: "mp3", encoderDelaySamples: 576, encoderPaddingSamples: 1000 } as PlaybackMedia, 1500);
+  h.player.setDelay(750); h.player.load("mp3", 0); h.player.play(); await vi.advanceTimersByTimeAsync(0);
+  expect(h.player.anchor()).toBeNull(); resolve(529); await vi.advanceTimersByTimeAsync(0);
+  expect(h.player.anchor()).toBe(incoming); expect(incoming.ctxTimeAt(0)).toBeCloseTo(18.75);
+  h.player.dispose();
 });

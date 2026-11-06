@@ -2,11 +2,10 @@ import type { AudioTrackPlayer, NowPlaying, PlaybackMedia, PlayerEvent } from "@
 import { createSongAnchor, keepAudioClockAlive, type ManagedSongAnchor, type SharedAudio, type SongAnchor } from "@/shared/lib/audio";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
-import { mp3DecoderDelay } from "./mp3-delay";
+import { mp3DecoderDelay, MP3_DECODER_DELAY_SAMPLES } from "./mp3-delay";
 import { splitMp3, type Mp3Frame } from "./mp3-frames";
 
-/** Measured Chromium reference, retained for injected codec adapters; native playback self-calibrates. */
-export const MP3_DECODER_DELAY_SAMPLES = 529;
+export { MP3_DECODER_DELAY_SAMPLES } from "./mp3-delay";
 export function trimDecodedChunk(start: number, frames: number, delay: number, songSamples: number) {
   const from = Math.max(start, delay);
   const to = Math.min(start + frames, delay + songSamples);
@@ -42,7 +41,7 @@ function browserCodecs(): Mp3Codecs {
 export type PreciseMp3Player = AudioTrackPlayer & {
   prepare(np: NowPlaying, media: PlaybackMedia, delayMs?: number): void;
   anchor(): SongAnchor | null;
-  prepareAnchor(np: NowPlaying, delayMs: number): SongAnchor;
+  prepareAnchor(np: NowPlaying, delayMs: number): SongAnchor | null;
   isAudible(): boolean;
   onAudibilityChange(cb: (audible: boolean) => void): () => void;
   usingFallback(): boolean;
@@ -57,6 +56,7 @@ export function createPreciseMp3Player(options: {
   audio: SharedAudio; fallback: AudioTrackPlayer;
   now: () => number; performanceNow: () => number; clockOffset: () => number | null;
   codecs?: () => Mp3Codecs;
+  decoderDelay?: (sampleRate: number) => Promise<number>;
   fetchBytes?: (url: string, signal: AbortSignal) => Promise<ArrayBuffer>;
 }): PreciseMp3Player {
   const { audio, fallback } = options;
@@ -70,7 +70,10 @@ export function createPreciseMp3Player(options: {
   const alignmentListeners = new Set<(available: boolean) => void>();
   let anchor: ManagedSongAnchor | null = null;
   const anchors = new Map<string, ManagedSongAnchor>();
+  let calibrated = !!options.codecs && !options.decoderDelay;
+  let preparation: { np: NowPlaying; delayMs: number } | null = null;
   const prepareAnchor = (np: NowPlaying, delayMs: number) => {
+    if (!calibrated) return null;
     const key = `${np.item.itemId}@${np.startedAtServerMs}`;
     let mapping = anchors.get(key);
     if (!mapping) {
@@ -196,9 +199,10 @@ export function createPreciseMp3Player(options: {
   const startFallbackAtDeadline = () => {
     if (fallbackStart !== null) clearTimeout(fallbackStart);
     fallbackStart = null;
-    if (!playing || !fallbackMode || !anchor) return;
+    if (!playing || !fallbackMode || (!anchor && !preparation)) return;
     // Recheck the authoritative output clock on every attempt, including after gesture resume.
-    const position = anchor.songPosAt(audio.context().currentTime);
+    const position = anchor ? anchor.songPosAt(audio.context().currentTime)
+      : options.now() + (options.clockOffset() ?? 0) - preparation!.np.startedAtServerMs - preparation!.delayMs;
     if (position < 0) {
       fallbackStart = setTimeout(() => {
         fallbackStart = null;
@@ -245,7 +249,7 @@ export function createPreciseMp3Player(options: {
     stopKeepAlive?.(); stopKeepAlive = null;
     frames = []; pending = [];
     fallback.stop();
-    anchor = null;
+    anchor = null; preparation = null;
     aligned(false);
   };
   const offFallback = fallback.onEvent((event, position) => {
@@ -254,6 +258,17 @@ export function createPreciseMp3Player(options: {
     else if (event !== "seeked") setAudible(false);
     events.forEach(cb => cb(event, position));
   });
+  const establishAnchor = () => {
+    if (!preparation) return;
+    calibrated = true;
+    stopKeepAlive = keepAudioClockAlive(audio.context());
+    anchor = prepareAnchor(preparation.np, preparation.delayMs)!;
+    anchor.setDelay(preparation.delayMs);
+    offMove = anchor.onMove(() => {
+      if (fallbackMode) { startFallbackAtDeadline(); return; }
+      if (decoder) { realignDecoder(); pump(); }
+    });
+  };
   return {
     prepareAnchor,
     prepare(np, value, delayMs = np.delayMs) {
@@ -261,16 +276,13 @@ export function createPreciseMp3Player(options: {
       media = value;
       expectedDurationMs = np.item.durationMs;
       fallbackMode = false;
-      const ctx = audio.context();
-      stopKeepAlive = keepAudioClockAlive(ctx);
-      anchor = prepareAnchor(np, delayMs);
-      offMove = anchor.onMove(() => {
-        if (fallbackMode) { startFallbackAtDeadline(); return; }
-        if (decoder) { realignDecoder(); pump(); }
-      });
+      preparation = { np, delayMs };
+      // Injected adapters have no native probe; native anchors are established in
+      // load only after the bounded cached calibration has settled.
+      if (options.codecs && !options.decoderDelay) establishAnchor();
     },
     load(src) {
-      if (!anchor || !media) throw new Error("prepare must precede load");
+      if (!preparation || !media) throw new Error("prepare must precede load");
       const mine = generation;
       gain ??= audio.context().createGain();
       gain.gain.value = volume;
@@ -290,8 +302,9 @@ export function createPreciseMp3Player(options: {
         frames = splitMp3(new Uint8Array(bytes));
         rate = frames[0]!.sampleRate;
         if (frames.some((frame) => frame.sampleRate !== rate)) throw new Error("MP3 sample rate changed");
-        const decoderDelay = options.codecs ? MP3_DECODER_DELAY_SAMPLES : await mp3DecoderDelay(rate);
+        const decoderDelay = options.decoderDelay ? await options.decoderDelay(rate) : options.codecs ? MP3_DECODER_DELAY_SAMPLES : await mp3DecoderDelay(rate);
         if (mine !== generation) return;
+        if (!anchor) establishAnchor();
         delay = (media!.encoderDelaySamples ?? 576) + decoderDelay;
         const last = frames.at(-1)!;
         songSamples = last.sample + last.samples - (media!.encoderDelaySamples ?? 576) - (media!.encoderPaddingSamples ?? 0);
@@ -343,7 +356,7 @@ export function createPreciseMp3Player(options: {
     alignmentAvailable: () => anchor !== null && decoder !== null && !fallbackMode,
     onAlignmentChange(cb) { alignmentListeners.add(cb); return () => { alignmentListeners.delete(cb); }; },
     refreshAnchor: () => { for (const mapping of anchors.values()) mapping.refresh(); },
-    setDelay: (delayMs) => anchor?.setDelay(delayMs),
+    setDelay: (delayMs) => { if (preparation) preparation.delayMs = delayMs; anchor?.setDelay(delayMs); },
     dispose() { stop(); offFallback(); gain?.disconnect(); analyser?.disconnect(); fallback.dispose(); events.clear(); alignmentListeners.clear(); audibilityListeners.clear(); },
   };
 }
