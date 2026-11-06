@@ -94,7 +94,9 @@ test("public studio: same position, a late comer, drift correction, skip, and th
   const { page: c } = await listener(browser, baseURL, `셋곡${run}`, "play-c");
   await enterPublic(c);
   await playing(c, item1?.id ?? "");
-  expect(await worstGap(a, c), "the late comer hears the same position").toBeLessThanOrEqual(SYNC_MS);
+  const lateComerGap = await worstGap(a, c);
+  console.log(`late-comer worst gap: ${lateComerGap.toFixed(6)} ms`);
+  expect(lateComerGap, "the late comer hears the same position").toBeLessThanOrEqual(SYNC_MS);
 
   // Drift: B's <audio> jumps 2 s ahead; the drift check (1 s, threshold 200 ms) brings it back within 3 s. The
   // correction can come before any sample of the jump, so the page reports it: the shift happened (currentTime

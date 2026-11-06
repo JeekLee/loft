@@ -279,3 +279,18 @@ it("pauses and cues a native source without unloading it, then resumes that same
   t.player.play(); await vi.advanceTimersByTimeAsync(0);
   expect(t.player.positionMs()).toBe(0); expect(t.element.paused).toBe(false); t.player.dispose();
 });
+
+
+it("reports only unrequested native pause/stalled and prolonged waiting, clearing waits on progress", async () => {
+  const t = setup("element"); t.player.load("a.mp3", 0); t.player.play(); await vi.advanceTimersByTimeAsync(0);
+  t.element.paused = true; t.element.dispatch("pause"); expect(t.events.at(-1)).toBe("interrupted");
+  t.element.dispatch("stalled"); expect(t.events.filter(e => e === "interrupted")).toHaveLength(2);
+  t.element.dispatch("waiting"); await vi.advanceTimersByTimeAsync(2999);
+  expect(t.events.filter(e => e === "interrupted")).toHaveLength(2);
+  t.element.dispatch("playing"); await vi.advanceTimersByTimeAsync(1);
+  expect(t.events.filter(e => e === "interrupted")).toHaveLength(2);
+  t.element.dispatch("waiting"); await vi.advanceTimersByTimeAsync(3000);
+  expect(t.events.filter(e => e === "interrupted")).toHaveLength(3);
+  t.player.pause!(); t.element.dispatch("pause"); t.player.stop(); t.element.dispatch("stalled");
+  expect(t.events.filter(e => e === "interrupted")).toHaveLength(3); t.player.dispose();
+});

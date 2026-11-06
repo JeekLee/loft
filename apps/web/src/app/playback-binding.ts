@@ -65,13 +65,14 @@ export function createPlaybackRequester(): PlaybackRequester {
  * Bind after `bindWorldSession`, so a StudioEntered has moved the world before the state that follows it arrives.
  */
 export function bindPlaybackSession(
-  playback: PlaybackLifecycle & Partial<Pick<PlaybackSession, "store" | "setVolume" | "setHallMuted">>,
+  playback: PlaybackLifecycle & Partial<Pick<PlaybackSession, "store" | "setVolume" | "setHallMuted" | "recover">>,
   world: World,
   client: Pick<SocketClient, "onMessage" | "onClockOffset">,
   visibility: VisibilitySource = document,
+  observeVisibility = true,
 ): () => void {
   const media = playback.store && playback.setVolume && playback.setHallMuted
-    ? bindPlaybackMediaSession({ store: playback.store, setVolume: playback.setVolume, setHallMuted: playback.setHallMuted },
+    ? bindPlaybackMediaSession({ store: playback.store, setVolume: playback.setVolume, setHallMuted: playback.setHallMuted, recover: playback.recover },
       () => world.store.getState().studio?.name ?? "studio", browserMediaFetchers.get(playback as PlaybackSession) ?? fetchPlaybackMedia) : null;
   playback.setChannel(channelOf(world.store.getState()));
   const offWorld = world.store.subscribe((state: WorldState, previous: WorldState) => {
@@ -98,7 +99,7 @@ export function bindPlaybackSession(
   });
 
   const onVisibility = () => playback.visibilityChanged(visibility.visibilityState === "visible");
-  visibility.addEventListener("visibilitychange", onVisibility);
+  if (observeVisibility) visibility.addEventListener("visibilitychange", onVisibility);
 
   return () => {
     media?.dispose();
@@ -106,7 +107,7 @@ export function bindPlaybackSession(
     offMessage();
     offOffset();
     if (offsetTimer !== null) clearTimeout(offsetTimer);
-    visibility.removeEventListener("visibilitychange", onVisibility);
+    if (observeVisibility) visibility.removeEventListener("visibilitychange", onVisibility);
     playback.setChannel(null);
   };
 }

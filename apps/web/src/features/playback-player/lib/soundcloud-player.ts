@@ -23,10 +23,27 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
   let playEchoUntil: number | null = null;
   let position: { ms: number; at: number } | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
-  let blocked: ReturnType<typeof setTimeout> | null = null;
-  let readiness: ReturnType<typeof setTimeout> | null = null;
+  // Both budgets count visible time only, including across timer freezes.
+  const budget = (duration: number, expired: () => void) => {
+    let remaining = duration, since = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let running = false;
+    const pause = () => {
+      if (timer !== null) { clearTimeout(timer); timer = null; remaining = Math.max(0, remaining - (now() - since)); }
+    };
+    const resume = () => {
+      if (!running || timer !== null || document.visibilityState === "hidden") return;
+      since = now(); timer = setTimeout(() => { timer = null; running = false; expired(); }, remaining);
+    };
+    return { start() { pause(); remaining = duration; running = true; resume(); },
+      clear() { pause(); running = false; }, visibility() { if (document.visibilityState === "hidden") pause(); else resume(); } };
+  };
   const emit = (event: PlayerEvent, positionMs?: number) => listeners.forEach((cb) => positionMs === undefined ? cb(event) : cb(event, positionMs));
-  const clearBlocked = () => { if (blocked) clearTimeout(blocked); blocked = null; };
+  const blocked = budget(1500, () => emit("blocked"));
+  const readiness = budget(15000, () => fail("transient"));
+  const onVisibility = () => { blocked.visibility(); readiness.visibility(); };
+  let observingVisibility = false;
+  const clearBlocked = () => blocked.clear();
   const expected = () => Math.max(0, anchor.position + (wanted ? now() - anchor.at : 0));
   const seek = (ms: number) => {
     anchor = { position: ms, at: now() }; position = null;
@@ -37,11 +54,10 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       widget.seekTo(ms);
     }
   };
-  const fail = (event: "snippet" | "unplayable") => {
+  const fail = (event: "snippet" | "unplayable" | "transient") => {
     if (silent) return;
-    silent = true; wanted = false; clearBlocked();
-    if (readiness) clearTimeout(readiness);
-    widget?.pause();
+    clearBlocked(); readiness.clear();
+    if (event !== "transient") { silent = true; wanted = false; widget?.pause(); }
     recordClientEvent("playback_soundcloud_unplayable", { reason: event });
     emit(event);
   };
@@ -51,7 +67,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     wanted = true;
     if (!ready || !widget) return;
     clearBlocked();
-    blocked = setTimeout(() => { blocked = null; emit("blocked"); }, 1500);
+    blocked.start();
     playEchoUntil = now() + 500;
     widget.play();
   };
@@ -59,7 +75,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     generation++; ready = false; seekEcho = null; playEchoUntil = null;
     clearBlocked();
     if (timer) clearInterval(timer); timer = null;
-    if (readiness) clearTimeout(readiness); readiness = null;
+    readiness.clear();
     if (widget && events) for (const event of Object.values(events)) {
       // SC clears its local callbacks before posting REMOVE_LISTENER; a detached iframe has no contentWindow.
       try { widget.unbind(event); } catch { /* The frame may already have been removed by React. */ }
@@ -67,6 +83,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     if (iframe?.contentWindow) widget?.pause();
   };
   const destroy = () => {
+    if (observingVisibility) document.removeEventListener("visibilitychange", onVisibility); observingVisibility = false;
     reset(); widget = null; events = null; namespace = null;
     iframe?.remove(); iframe = null;
   };
@@ -80,7 +97,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       w.getCurrentSound((sound) => {
         if (mine !== generation || silent) return;
         if (soundCloudSnippet(sound)) { fail("snippet"); return; }
-        if (readiness) clearTimeout(readiness); readiness = null;
+        readiness.clear();
         ready = true; w.setVolume(Math.round(volume * 100));
         seek(expected()); if (wanted) play();
       });
@@ -135,6 +152,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
   };
   const create = () => {
     if (!container || !pending) return;
+    if (!observingVisibility) { document.addEventListener("visibilitychange", onVisibility); observingVisibility = true; }
     const mine = generation;
     const frame = iframe ?? document.createElement("iframe");
     if (!iframe) {
@@ -142,12 +160,12 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       frame.width = "100%"; frame.height = "166"; frame.style.border = "0";
       iframe = frame; container.append(frame);
     }
-    readiness = setTimeout(() => { if (mine === generation) fail("unplayable"); }, 15000);
+    readiness.start();
     if (widget && namespace) bind(namespace, frame, mine, true);
     else {
       frame.src = soundCloudWidgetUrl(pending.src);
       (options.loadApi ?? loadSoundCloudApi)().then(api => bind(api, frame, mine, false),
-        () => { if (mine === generation) fail("unplayable"); });
+        () => { if (mine === generation) fail("transient"); });
     }
   };
 
