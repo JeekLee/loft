@@ -15,7 +15,7 @@ export const SOUNDCLOUD_API_SRC = "https://w.soundcloud.com/player/api.js";
 let promise: Promise<SCNamespace> | null = null;
 export function loadSoundCloudApi(): Promise<SCNamespace> {
   if (promise) return promise;
-  promise = new Promise((resolve, reject) => {
+  promise = new Promise<SCNamespace>((resolve, reject) => {
     const read = () => (window as unknown as { SC?: SCNamespace }).SC;
     const existing = read();
     if (existing) { resolve(existing); return; }
@@ -23,14 +23,22 @@ export function loadSoundCloudApi(): Promise<SCNamespace> {
     script.src = SOUNDCLOUD_API_SRC;
     script.async = true;
     const timer = setTimeout(() => fail(), 10000);
-    const fail = () => { clearTimeout(timer); script.onload = script.onerror = null; reject(new Error("SoundCloud API unavailable")); };
+    const fail = () => {
+      clearTimeout(timer); script.onload = script.onerror = null;
+      script.remove();
+      reject(new Error("SoundCloud API unavailable"));
+    };
     script.onerror = fail;
     script.onload = () => {
       clearTimeout(timer); script.onload = script.onerror = null;
       const api = read();
-      if (api) resolve(api); else reject(new Error("SoundCloud API unavailable"));
+      if (api) resolve(api); else fail();
     };
     document.head.append(script);
+  }).catch((error: unknown) => {
+    // Recovery owns retry timing. Share pending/successful loads, but never cache a failure.
+    promise = null;
+    throw error;
   });
   return promise;
 }
