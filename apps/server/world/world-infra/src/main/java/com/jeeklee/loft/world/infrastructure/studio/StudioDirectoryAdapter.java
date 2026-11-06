@@ -59,7 +59,7 @@ public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords 
         } catch (IllegalArgumentException e) {
             return EntryGrant.NONE; // no such studio: the actor answers STU-005
         }
-        return grant(access.checkPassword(id, new MemberId(participant.value()), password));
+        return grant(access.admit(id, new MemberId(participant.value()), password));
     }
 
     /** A studio as the world shows it; a public studio's door is on the hall (floor 1). */
@@ -83,6 +83,9 @@ public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords 
     /** No password needed, or no such studio: {@code NONE}, and the actor gives the answer (in, or STU-005). */
     static EntryGrant grant(PasswordCheck check) {
         return switch (check) {
+            case PasswordCheck.Banned ban -> new EntryGrant.Banned(ban.retryAfterMinutes());
+            case PasswordCheck.Privileged regular -> new EntryGrant.Privileged();
+            case PasswordCheck.Required required -> EntryGrant.NONE;
             case PasswordCheck.Ok ok -> new EntryGrant.PasswordOk(ok.lockVersion());
             case PasswordCheck.Wrong wrong -> EntryGrant.PASSWORD_WRONG;
             case PasswordCheck.RateLimited limited -> EntryGrant.RATE_LIMITED;

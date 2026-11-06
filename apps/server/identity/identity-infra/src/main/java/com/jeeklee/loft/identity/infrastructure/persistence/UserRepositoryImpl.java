@@ -36,6 +36,11 @@ class UserRepositoryImpl implements UserRepository {
     }
 
     @Override
+    public Optional<User> findExactNickname(String name, String tag) {
+        return jpa.findByNicknameNameAndNicknameTag(name, tag).map(UserEntityMapper::toDomain);
+    }
+
+    @Override
     public Optional<User> findById(UserId id) {
         return jpa.findById(id.value()).map(UserEntityMapper::toDomain);
     }

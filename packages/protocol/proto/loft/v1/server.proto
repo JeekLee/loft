@@ -60,6 +60,7 @@ message ServerMessage {
     StudioUpdated studio_updated = 63;
     FloorsChanged floors_changed = 64;
     StudioNotice studio_notice = 65;
+    KickResult kick_result = 66;
     // M5 playback (90–119, playback.proto). Direct, full state, versioned; always seq 0.
     PlaybackState playback_state = 90;
     // M6 perform (120–149, perform.proto). Direct, full state, versioned; always seq 0.
@@ -251,6 +252,7 @@ message StudioExited {
   string studio_id = 1;
   StudioExitReason reason = 2;
   Snapshot snapshot = 3;
+  int64 ban_until_ms = 4;
 }
 
 // Server → client, floor-scoped broadcast (seq >= 1, counts per floor): a door on the floor changed

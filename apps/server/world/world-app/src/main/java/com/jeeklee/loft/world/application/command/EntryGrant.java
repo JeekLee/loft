@@ -5,6 +5,9 @@ package com.jeeklee.loft.world.application.command;
  * runs on the actor thread). The actor only uses it when the studio is locked and the entrant is not its owner.
  */
 public sealed interface EntryGrant {
+    record Banned(int retryAfterMinutes) implements EntryGrant {}
+
+    record Privileged() implements EntryGrant {}
 
     /** No password was given (or none was needed). */
     EntryGrant NONE = new None();

@@ -29,6 +29,19 @@ public class IdentityStudioMembers implements StudioMembers {
     }
 
     @Override
+    public java.util.Optional<MemberId> findExactNickname(String name, String tag) {
+        return users.findExactNickname(name, tag)
+                .map(user -> new MemberId(user.id().value()));
+    }
+
+    @Override
+    public boolean isAdmin(MemberId member) {
+        return users.findById(new UserId(member.value()))
+                .map(user -> user.role() == com.jeeklee.loft.identity.domain.model.Role.ADMIN)
+                .orElse(false);
+    }
+
+    @Override
     public Map<MemberId, MemberName> namesOf(Collection<MemberId> members) {
         if (members.isEmpty()) {
             return Map.of();

@@ -34,6 +34,7 @@ enum StudioExitReason {
   STUDIO_EXIT_REASON_LEFT = 1;
   // The studio was closed (revoked or returned) or the server moved the receiver out.
   STUDIO_EXIT_REASON_CLOSED = 2;
+  STUDIO_EXIT_REASON_KICKED = 3;
 }
 
 // Kind of allocation result notice.
@@ -102,3 +103,8 @@ message StudioNotice {
   int32 floor_number = 5;
   uint32 slot = 6;
 }
+
+// Owner-only, target inside the same allocated studio. Ban persists before movement.
+message KickFromStudio { string user_id = 1; int32 ban_minutes = 2; }
+// Direct success reply to the owner; failures use Error.
+message KickResult { string user_id = 1; }

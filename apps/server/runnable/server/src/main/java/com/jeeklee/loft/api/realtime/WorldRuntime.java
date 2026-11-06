@@ -81,7 +81,8 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
             RealtimeConnections connections,
             Clock clock,
             MeterRegistry meters,
-            FeatureProperties features) {
+            FeatureProperties features,
+            com.jeeklee.loft.world.application.port.StudioBans bans) {
         this(
                 floorMaps.load(),
                 properties,
@@ -91,7 +92,8 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
                 new MicrometerWorldMetrics(meters),
                 features.studios(),
                 features.voice(),
-                features.perform());
+                features.perform(),
+                bans);
     }
 
     /** The same wiring without metrics (tests). */
@@ -164,6 +166,30 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
             boolean studios,
             boolean voice,
             boolean perform) {
+        this(
+                maps,
+                properties,
+                sender,
+                closeSlow,
+                clock,
+                metrics,
+                studios,
+                voice,
+                perform,
+                com.jeeklee.loft.world.application.port.StudioBans.UNAVAILABLE);
+    }
+
+    WorldRuntime(
+            WorldMaps maps,
+            WorldProperties properties,
+            WorldOutbound.Sender sender,
+            Consumer<WebSocketSession> closeSlow,
+            Clock clock,
+            WorldMetrics metrics,
+            boolean studios,
+            boolean voice,
+            boolean perform,
+            com.jeeklee.loft.world.application.port.StudioBans bans) {
         this.mailboxCapacity = properties.mailboxCapacity();
         WorldSettings defaults = WorldSettings.defaults();
         WorldSettings settings = new WorldSettings(
@@ -216,7 +242,7 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
         // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
         // migration seeds floor 2, so it always exists).
         this.actor = new WorldActor(
-                settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics, occupancy, perform);
+                settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics, occupancy, perform, bans);
     }
 
     @Override

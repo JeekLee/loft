@@ -419,6 +419,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/studio/regulars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List regulars of your active allocated studio */
+        get: operations["getStudioRegulars"];
+        put?: never;
+        /** Add by exact NFC name#tag or userId; duplicate adds are idempotent */
+        post: operations["addStudioRegular"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/studio/regulars/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a regular; absent members are idempotent */
+        delete: operations["removeStudioRegular"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/studio/return": {
         parameters: {
             query?: never;
@@ -1217,6 +1252,7 @@ export interface components {
             owner: components["schemas"]["StudioOwner"] | null;
             /** Format: int32 */
             slot: number;
+            viewerIsRegular: boolean;
         };
         StudioLockRequest: {
             /**
@@ -1264,6 +1300,31 @@ export interface components {
              * @example 작업실 이름이 규칙에 맞지 않아요
              */
             reason: string;
+        };
+        StudioRegular: {
+            /** Format: date-time */
+            addedAt: string;
+            name: string;
+            tag: string;
+            userId: string;
+        };
+        /** @description Provide exactly one of nickname or userId */
+        StudioRegularRequest: {
+            /**
+             * @description Exact NFC name and four-digit tag; no partial or case-insensitive search
+             * @example 루나#0427
+             */
+            nickname?: string;
+            /** @example 0190a3b2-0000-7000-8000-000000000001 */
+            userId?: string;
+        };
+        StudioRegulars: {
+            /**
+             * Format: int32
+             * @example 50
+             */
+            max: number;
+            regulars: components["schemas"]["StudioRegular"][];
         };
         StudioUserRef: {
             /** @description Nickname name; null when the account no longer exists */
@@ -3053,6 +3114,227 @@ export interface operations {
                 };
             };
             /** @description COM-429: more than 30 calls in 60 s (budget 'studio-notice-ack', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getStudioRegulars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current regulars; deleted accounts omitted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StudioRegulars"];
+                };
+            };
+            /** @description STU-021: owner self-add; STU-023: provide exactly one valid nickname or userId */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-004: onboarding incomplete; COM-403: CSRF failure on writes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-022: no member matches; COM-404: studios disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-013: no active allocated studio; STU-020: regular cap reached */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    addStudioRegular: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudioRegularRequest"];
+            };
+        };
+        responses: {
+            /** @description Current regulars; duplicate adds preserve addedAt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StudioRegulars"];
+                };
+            };
+            /** @description STU-021: owner self-add; STU-023: provide exactly one valid nickname or userId */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-004: onboarding incomplete; COM-403: CSRF failure on writes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-022: no member matches; COM-404: studios disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-013: no active allocated studio; STU-020: regular cap reached */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'studio-regulars', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeStudioRegular: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed; absent regulars are idempotent */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description STU-021: owner self-add; STU-023: provide exactly one valid nickname or userId */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-004: onboarding incomplete; COM-403: CSRF failure on writes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-022: no member matches; COM-404: studios disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-013: no active allocated studio; STU-020: regular cap reached */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'studio-regulars', per user); wait Retry-After seconds */
             429: {
                 headers: {
                     /** @description Seconds until a call is allowed again */

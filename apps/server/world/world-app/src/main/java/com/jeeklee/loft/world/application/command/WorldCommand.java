@@ -21,6 +21,15 @@ import org.jspecify.annotations.Nullable;
  * current one is refused with {@code WLD-002}.
  */
 public sealed interface WorldCommand {
+    /** Captures that an entry attempt began outside a room, before off-actor admission starts. */
+    record PrepareStudioEntry(ParticipantId userId, ConnectionId connection, CompletableFuture<Boolean> ready)
+            implements WorldCommand {}
+
+    record KickFromStudio(ParticipantId userId, ConnectionId connection, ParticipantId target, int banMinutes)
+            implements WorldCommand {}
+
+    record KickPersisted(KickFromStudio request, String studioId, long attempt, long banUntilMs, boolean success)
+            implements WorldCommand {}
 
     /**
      * Enter the world, or reconnect (resume within the grace), or re-ask for the snapshot. {@code blocked} is everyone

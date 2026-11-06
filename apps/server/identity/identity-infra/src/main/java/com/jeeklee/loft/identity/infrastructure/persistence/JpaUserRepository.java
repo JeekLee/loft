@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 interface JpaUserRepository extends JpaRepository<UserJpaEntity, String> {
+    Optional<UserJpaEntity> findByNicknameNameAndNicknameTag(String name, String tag);
 
     Optional<UserJpaEntity> findFirstByEmailIgnoreCaseOrderByCreatedAtAsc(String email);
 

@@ -427,6 +427,8 @@ export function createWorld(options: WorldOptions): World {
 
   const handlers: Handlers = {
     pong: () => {},
+    // Direct owner acknowledgement; the studio management feature consumes it (M12 K4).
+    kickResult: () => {},
     // Direct, per-listener voice state (M3): the voice feature consumes it, the world store does not.
     voiceAudibleSet: () => {},
     // Direct, full playback state (M5): the playback feature consumes it (P7), the world store does not.
@@ -567,7 +569,7 @@ export function createWorld(options: WorldOptions): World {
       cancelEntryTimeout();
       setState({ entry: null });
       applySnapshot(exited.snapshot, message, true);
-      if (exited.reason === StudioExitReason.CLOSED) notify(STUDIO_CLOSED_NOTICE);
+      if ((exited.reason === StudioExitReason.CLOSED || exited.reason === StudioExitReason.KICKED)) notify(STUDIO_CLOSED_NOTICE);
     },
     studioSlotUpdated: (updated) => {
       const slot = updated.slot;

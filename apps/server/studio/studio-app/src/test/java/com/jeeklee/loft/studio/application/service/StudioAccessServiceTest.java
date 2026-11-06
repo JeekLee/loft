@@ -45,6 +45,69 @@ class StudioAccessServiceTest {
     }
 
     @Test
+    void admissionOrderBanBeforeOwnerAndRegularAndAdminStillNeedsPassword() {
+        var banned = new java.util.HashMap<MemberId, Instant>();
+        var banRepository = new com.jeeklee.loft.studio.application.repository.StudioBanRepository() {
+            public Optional<Instant> until(StudioId studio, MemberId member) {
+                return Optional.ofNullable(banned.get(member));
+            }
+
+            public void upsert(StudioId studio, MemberId member, Instant until) {
+                banned.put(member, until);
+            }
+
+            public void deleteMember(MemberId member) {
+                banned.remove(member);
+            }
+        };
+        var regularRepository = new com.jeeklee.loft.studio.application.repository.StudioRegularsRepository() {
+            public com.jeeklee.loft.studio.domain.model.StudioRegulars find(StudioId id) {
+                return new com.jeeklee.loft.studio.domain.model.StudioRegulars(id, Map.of(GUEST, NOW));
+            }
+
+            public com.jeeklee.loft.studio.domain.model.StudioRegulars lock(StudioId id) {
+                return find(id);
+            }
+
+            public void save(com.jeeklee.loft.studio.domain.model.StudioRegulars value) {}
+
+            public void deleteMember(MemberId member) {}
+        };
+        var members = new com.jeeklee.loft.studio.application.port.StudioMembers() {
+            public Map<MemberId, com.jeeklee.loft.studio.application.port.MemberName> namesOf(
+                    java.util.Collection<MemberId> ids) {
+                return Map.of();
+            }
+
+            public boolean isAdmin(MemberId member) {
+                return member.equals(OTHER);
+            }
+        };
+        var bans = new StudioBanService(banRepository, clock);
+        var regulars =
+                new StudioRegularsService(regularRepository, new StudioQueries(studios, null, null), members, clock);
+        access.admissionServices(bans, regulars, members);
+        assertThat(access.admit(LOCKED, OWNER, "")).isInstanceOf(PasswordCheck.Privileged.class);
+        assertThat(access.admit(LOCKED, GUEST, "")).isInstanceOf(PasswordCheck.Privileged.class);
+        bans.ban(LOCKED, OWNER, 10);
+        assertThat(access.admit(LOCKED, OWNER, SECRET)).isEqualTo(new PasswordCheck.Banned(10));
+
+        assertThat(bans.ban(LOCKED, GUEST, 10)).isEqualTo(NOW.plusSeconds(600));
+        assertThat(access.admit(LOCKED, GUEST, SECRET)).isEqualTo(new PasswordCheck.Banned(10));
+        clock.advance(Duration.ofSeconds(1));
+        assertThat(access.admit(LOCKED, GUEST, SECRET)).isEqualTo(new PasswordCheck.Banned(10));
+        assertThat(bans.ban(LOCKED, GUEST, 30)).isEqualTo(NOW.plusSeconds(1801));
+        assertThat(bans.activeUntil(LOCKED, GUEST)).contains(NOW.plusSeconds(1801));
+        bans.ban(LOCKED, OTHER, 60);
+        assertThat(access.admit(LOCKED, OTHER, "")).isInstanceOf(PasswordCheck.Required.class);
+        assertThat(access.admit(LOCKED, OTHER, SECRET)).isInstanceOf(PasswordCheck.Ok.class);
+        clock.advance(Duration.ofSeconds(1800));
+        assertThat(bans.activeUntil(LOCKED, GUEST)).isEmpty();
+        assertThat(access.admit(LOCKED, GUEST, "")).isInstanceOf(PasswordCheck.Privileged.class);
+        assertThat(access.admit(OPEN, OTHER, "")).isInstanceOf(PasswordCheck.NotLocked.class);
+    }
+
+    @Test
     void theRightPasswordIsOkWithTheCurrentLockVersion() {
         assertThat(access.checkPassword(LOCKED, GUEST, SECRET)).isEqualTo(new Ok(1));
     }

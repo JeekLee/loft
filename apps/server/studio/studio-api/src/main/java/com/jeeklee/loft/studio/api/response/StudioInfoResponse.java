@@ -23,8 +23,13 @@ public record StudioInfoResponse(
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int floorNumber,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int slot,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean locked) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean locked,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean viewerIsRegular) {
     public static StudioInfoResponse of(ActiveStudio active) {
+        return of(active, false);
+    }
+
+    public static StudioInfoResponse of(ActiveStudio active, boolean viewerIsRegular) {
         StudioView studio = active.studio();
         MemberId owner = studio.ownerId();
         StudioUserRefResponse ref = owner == null ? null : StudioUserRefResponse.of(owner, active.owner());
@@ -35,6 +40,7 @@ public record StudioInfoResponse(
                 ref == null ? null : new StudioOwnerResponse(ref.name(), ref.tag()),
                 studio.location().floor().value(),
                 studio.location().slot().value(),
-                studio.locked());
+                studio.locked(),
+                viewerIsRegular);
     }
 }

@@ -26,6 +26,8 @@ final class StudioEntryRules {
             return null;
         }
         return switch (grant) {
+            case EntryGrant.Privileged p -> null;
+            case EntryGrant.Banned b -> StudioEntryError.PASSWORD_REQUIRED;
             case EntryGrant.None g -> StudioEntryError.PASSWORD_REQUIRED;
             case EntryGrant.PasswordWrong g -> StudioEntryError.WRONG_PASSWORD;
             case EntryGrant.RateLimited g -> StudioEntryError.TOO_MANY_ATTEMPTS;

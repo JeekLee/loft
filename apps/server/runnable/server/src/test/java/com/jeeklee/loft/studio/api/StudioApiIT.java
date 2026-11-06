@@ -57,6 +57,141 @@ class StudioApiIT {
         admin = http.devLogin("owner@example.com", "사장님");
     }
 
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioBanService bans;
+
+    @Test
+    void deletingAnAccountRemovesRegularsAndBansAfterCommit() {
+        String owner = http.devLogin("cleanup-owner@example.com", "정리주인");
+        String target = http.devLogin("cleanup-target@example.com", "정리손님");
+        var targetId = users.findByGoogleSubject("dev:cleanup-target@example.com")
+                .orElseThrow()
+                .id();
+        String appId = group(
+                ID,
+                post(owner, "/api/studio-applications", application("정리방", "")).body());
+        String studioId = group(
+                STUDIO_ID,
+                post(admin, "/api/admin/studio-applications/" + appId + "/approve", null)
+                        .body());
+        assertThat(post(owner, "/api/me/studio/regulars", "{\"userId\":\"" + targetId.value() + "\"}")
+                        .statusCode())
+                .isEqualTo(200);
+        bans.ban(
+                new com.jeeklee.loft.studio.domain.model.StudioId(studioId),
+                new com.jeeklee.loft.studio.domain.model.MemberId(targetId.value()),
+                10);
+        assertThat(http.send("DELETE", "/api/me", target, null, true).statusCode())
+                .isEqualTo(204);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.studio_regular where member_id=?::uuid",
+                        Integer.class,
+                        targetId.value()))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.studio_ban where member_id=?::uuid",
+                        Integer.class,
+                        targetId.value()))
+                .isZero();
+    }
+
+    @Test
+    void regularsAreOwnerOnlyCsrfProtectedExactAndIdempotent() {
+        String owner = http.devLogin("regular-owner@example.com", "단골주인");
+        String target = http.devLogin("regular-target@example.com", "가나다");
+        String targetId = users.findByGoogleSubject("dev:regular-target@example.com")
+                .orElseThrow()
+                .id()
+                .value();
+        var nickname = users.findByGoogleSubject("dev:regular-target@example.com")
+                .orElseThrow()
+                .nickname()
+                .orElseThrow();
+        String appId = group(
+                ID,
+                post(owner, "/api/studio-applications", application("단골방", "")).body());
+        String studioId = group(
+                STUDIO_ID,
+                post(admin, "/api/admin/studio-applications/" + appId + "/approve", null)
+                        .body());
+        assertCode(http.get("/api/me/studio/regulars", null), 401, "COM-401");
+        assertCode(http.get("/api/me/studio/regulars", target), 409, "STU-013");
+        assertCode(
+                http.send("POST", "/api/me/studio/regulars", owner, "{\"userId\":\"" + targetId + "\"}", false),
+                403,
+                "COM-403");
+        assertCode(post(owner, "/api/me/studio/regulars", "{}"), 400, "STU-023");
+        assertCode(
+                post(owner, "/api/me/studio/regulars", "{\"nickname\":\"가나다#0000\",\"userId\":\"" + targetId + "\"}"),
+                400,
+                "STU-023");
+        assertCode(
+                post(
+                        owner,
+                        "/api/me/studio/regulars",
+                        "{\"nickname\":\"가나#" + nickname.tag().value() + "\"}"),
+                404,
+                "STU-022");
+        String nfd = java.text.Normalizer.normalize(nickname.name().value(), java.text.Normalizer.Form.NFD);
+        var added = post(
+                owner,
+                "/api/me/studio/regulars",
+                "{\"nickname\":\"" + nfd + "#" + nickname.tag().value() + "\"}");
+        assertThat(added.statusCode()).isEqualTo(200);
+        assertThat(added.body()).contains("\"userId\":\"" + targetId + "\"", "\"max\":50");
+        assertThat(post(owner, "/api/me/studio/regulars", "{\"userId\":\"" + targetId + "\"}")
+                        .body())
+                .isEqualTo(added.body());
+        assertThat(http.get("/api/studios/" + studioId, target).body()).contains("\"viewerIsRegular\":true");
+        String ownerId = users.findByGoogleSubject("dev:regular-owner@example.com")
+                .orElseThrow()
+                .id()
+                .value();
+        assertCode(post(owner, "/api/me/studio/regulars", "{\"userId\":\"" + ownerId + "\"}"), 400, "STU-021");
+        assertThat(http.send("DELETE", "/api/me/studio/regulars/" + targetId, owner, null, true)
+                        .statusCode())
+                .isEqualTo(204);
+        assertThat(http.get("/api/me/studio/regulars", owner).body()).contains("\"regulars\":[]");
+    }
+
+    @Test
+    void concurrentRegularAddsCannotExceedFifty() throws Exception {
+        String owner = http.devLogin("cap-owner@example.com", "상한주인");
+        http.devLogin("cap-a@example.com", "상한가");
+        http.devLogin("cap-b@example.com", "상한나");
+        String first = users.findByGoogleSubject("dev:cap-a@example.com")
+                .orElseThrow()
+                .id()
+                .value();
+        String second = users.findByGoogleSubject("dev:cap-b@example.com")
+                .orElseThrow()
+                .id()
+                .value();
+        String appId = group(
+                ID,
+                post(owner, "/api/studio-applications", application("상한방", "")).body());
+        String studioId = group(
+                STUDIO_ID,
+                post(admin, "/api/admin/studio-applications/" + appId + "/approve", null)
+                        .body());
+        for (int n = 0; n < 49; n++)
+            jdbc.update(
+                    "insert into loft.studio_regular(studio_id,member_id,added_at) values (?,?::uuid,now())",
+                    studioId,
+                    java.util.UUID.randomUUID().toString());
+        var a = java.util.concurrent.CompletableFuture.supplyAsync(
+                () -> post(owner, "/api/me/studio/regulars", "{\"userId\":\"" + first + "\"}"));
+        var b = java.util.concurrent.CompletableFuture.supplyAsync(
+                () -> post(owner, "/api/me/studio/regulars", "{\"userId\":\"" + second + "\"}"));
+        assertThat(java.util.List.of(a.get().statusCode(), b.get().statusCode()))
+                .containsExactlyInAnyOrder(200, 409);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.studio_regular where studio_id=?", Integer.class, studioId))
+                .isEqualTo(50);
+        var failed = a.get().statusCode() == 409 ? a.get() : b.get();
+        assertThat(failed.body()).contains("STU-020");
+    }
+
     @Test
     void anonymousCallsAre401() {
         assertCode(http.get("/api/me/studio", null), 401, "COM-401");
@@ -92,13 +227,14 @@ class StudioApiIT {
         assertThat(response.body())
                 .isEqualTo("{\"id\":\"" + studioId
                         + "\",\"kind\":\"ALLOCATED\",\"name\":\"방\",\"owner\":{\"name\":\"루나\",\"tag\":\""
-                        + tag + "\"},\"floorNumber\":2,\"slot\":1,\"locked\":true}");
+                        + tag + "\"},\"floorNumber\":2,\"slot\":1,\"locked\":true,\"viewerIsRegular\":false}");
         for (int n = 1; n <= 2; n++) {
             HttpResponse<String> publicRoom = http.get("/api/studios/public-" + n, luna);
             assertThat(publicRoom.statusCode()).isEqualTo(200);
             assertThat(publicRoom.body())
                     .isEqualTo("{\"id\":\"public-" + n + "\",\"kind\":\"PUBLIC\",\"name\":\"공개 작업실 " + n
-                            + "\",\"owner\":null,\"floorNumber\":1,\"slot\":" + n + ",\"locked\":false}");
+                            + "\",\"owner\":null,\"floorNumber\":1,\"slot\":" + n
+                            + ",\"locked\":false,\"viewerIsRegular\":false}");
         }
         assertCode(http.get("/api/studios/no-such-studio", luna), 404, "COM-404");
         assertCode(http.get("/api/studios/public-1", null), 401, "COM-401");

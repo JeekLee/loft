@@ -34,6 +34,42 @@ class StudioEntryRequestsTest {
             },
             pending::add);
 
+    private void send(WorldCommand command) {
+        if (command instanceof WorldCommand.PrepareStudioEntry prepare) {
+            prepare.ready().complete(true);
+            return;
+        }
+        sent.add(command);
+    }
+
+    @Test
+    void preflightIsEnqueuedBeforeTheAdmissionExecutorCanDelayTheAttempt() {
+        var preparations = new ArrayList<WorldCommand>();
+        requests.enter(
+                LUNA, CONN, EnterStudio.newBuilder().setStudioId("s-1").build(), preparations::add, () -> busy++);
+        assertThat(preparations).hasSize(1);
+        assertThat(preparations.getFirst()).isInstanceOf(WorldCommand.PrepareStudioEntry.class);
+        assertThat(pending).hasSize(1);
+        assertThat(checked).isEmpty();
+    }
+
+    @Test
+    void rejectedPreflightNeverChecksAdmissionOrSendsAnEntry() {
+        requests.enter(
+                LUNA,
+                CONN,
+                EnterStudio.newBuilder().setStudioId("s-1").build(),
+                command -> {
+                    assertThat(command).isInstanceOf(WorldCommand.PrepareStudioEntry.class);
+                    ((WorldCommand.PrepareStudioEntry) command).ready().complete(false);
+                },
+                () -> busy++);
+        pending.removeFirst().run();
+        assertThat(checked).isEmpty();
+        assertThat(sent).isEmpty();
+        assertThat(busy).isZero();
+    }
+
     private void enter(String studioId, String password) {
         requests.enter(
                 LUNA,
@@ -42,17 +78,19 @@ class StudioEntryRequestsTest {
                         .setStudioId(studioId)
                         .setPassword(password)
                         .build(),
-                sent::add,
+                this::send,
                 () -> busy++);
     }
 
     @Test
-    void withoutAPasswordTheCommandGoesStraightToTheActor() {
+    void everyAttemptIncludingNoPasswordChecksAdmissionOffActor() {
         enter("s-1", "");
 
-        assertThat(pending).isEmpty();
-        assertThat(checked).isEmpty();
-        assertThat(sent).containsExactly(new WorldCommand.EnterStudio(LUNA, CONN, "s-1", EntryGrant.NONE));
+        assertThat(pending).hasSize(1);
+        assertThat(sent).isEmpty();
+        pending.removeFirst().run();
+        assertThat(checked).containsExactly("s-1/" + LUNA.value() + "/");
+        assertThat(sent).containsExactly(new WorldCommand.EnterStudio(LUNA, CONN, "s-1", EntryGrant.PASSWORD_WRONG));
     }
 
     @Test
@@ -96,7 +134,7 @@ class StudioEntryRequestsTest {
                             .setStudioId("s-1")
                             .setPassword("1234")
                             .build(),
-                    sent::add,
+                    this::send,
                     () -> refused[0]++);
         }
 
@@ -105,7 +143,7 @@ class StudioEntryRequestsTest {
     }
 
     @Test
-    void aFailedCheckEntersWithoutAGrantSoALockedDoorStaysShut() {
+    void aFailedAdmissionNeverReachesTheActorEvenForAnOpenDoor() {
         StudioEntryRequests failing = new StudioEntryRequests(
                 (s, p, w) -> {
                     throw new IllegalStateException("database down");
@@ -116,10 +154,11 @@ class StudioEntryRequestsTest {
                 LUNA,
                 CONN,
                 EnterStudio.newBuilder().setStudioId("s-1").setPassword("1234").build(),
-                sent::add,
+                this::send,
                 () -> busy++);
 
-        assertThat(sent).containsExactly(new WorldCommand.EnterStudio(LUNA, CONN, "s-1", EntryGrant.NONE));
+        assertThat(sent).isEmpty();
+        assertThat(busy).isEqualTo(1);
     }
 
     @Test
@@ -137,7 +176,11 @@ class StudioEntryRequestsTest {
                 CONN,
                 request,
                 command -> {
-                    ordered.enter(LUNA, CONN, request, sent::add, () -> refused[0]++);
+                    if (command instanceof WorldCommand.PrepareStudioEntry prepare) {
+                        prepare.ready().complete(true);
+                        return;
+                    }
+                    ordered.enter(LUNA, CONN, request, this::send, () -> refused[0]++);
                     busyWhileSending.add(refused[0]);
                     sent.add(command);
                 },
@@ -146,7 +189,7 @@ class StudioEntryRequestsTest {
         assertThat(busyWhileSending).containsExactly(1);
         assertThat(sent).containsExactly(new WorldCommand.EnterStudio(LUNA, CONN, "s-1", EntryGrant.PASSWORD_WRONG));
 
-        ordered.enter(LUNA, CONN, request, sent::add, () -> refused[0]++); // sent: the next one is accepted
+        ordered.enter(LUNA, CONN, request, this::send, () -> refused[0]++); // sent: the next one is accepted
         assertThat(sent).hasSize(2);
     }
 
@@ -161,7 +204,7 @@ class StudioEntryRequestsTest {
                 LUNA,
                 CONN,
                 EnterStudio.newBuilder().setStudioId("s-1").setPassword("1234").build(),
-                sent::add,
+                this::send,
                 () -> refused[0]++);
 
         assertThat(refused[0]).isEqualTo(1);

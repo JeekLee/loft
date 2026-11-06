@@ -10,6 +10,11 @@ import com.jeeklee.loft.shared.exception.ErrorType;
  * back rate limited. On the socket they are direct replies (seq 0). Messages never contain a password.
  */
 public enum StudioEntryError implements ErrorCode {
+    ENTRY_BANNED("STU-024", "Studio entry is temporarily banned", ErrorType.FORBIDDEN),
+    INVALID_KICK("STU-025", "This studio kick is not allowed", ErrorType.FORBIDDEN),
+    INVALID_BAN_MINUTES("STU-026", "Ban minutes must be 0, 10, 30 or 60", ErrorType.BAD_REQUEST),
+    KICK_RATE_LIMITED("STU-027", "Too many studio kicks", ErrorType.TOO_MANY_REQUESTS),
+
     STUDIO_FULL("STU-001", "The studio is full (8 people)", ErrorType.CONFLICT),
     PASSWORD_REQUIRED("STU-002", "The studio is locked, enter its password", ErrorType.FORBIDDEN),
     WRONG_PASSWORD("STU-003", "Wrong studio password", ErrorType.FORBIDDEN),

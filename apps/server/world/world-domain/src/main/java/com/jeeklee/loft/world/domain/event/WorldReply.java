@@ -37,13 +37,24 @@ public sealed interface WorldReply {
     record PositionCorrection(WorldPoint position, Facing facing, long lastInputSeq) implements WorldReply {}
 
     /** A command was refused; nothing changed. {@code code} is a {@code WLD-} or (studio entry) {@code STU-} code. */
-    record Rejected(ErrorCode code) implements WorldReply {}
+    record Rejected(ErrorCode code, int retryAfterMinutes) implements WorldReply {
+        public Rejected(ErrorCode code) {
+            this(code, 0);
+        }
+    }
 
     /** The receiver entered a studio; {@code snapshot} is the room (its seq baseline). */
     record StudioEntered(StudioInfo studio, FloorSnapshot snapshot) implements WorldReply {}
 
     /** The receiver came out of studio {@code studioId}; {@code snapshot} is the floor it now stands on. */
-    record StudioExited(String studioId, StudioExitReason reason, FloorSnapshot snapshot) implements WorldReply {}
+    record StudioExited(String studioId, StudioExitReason reason, FloorSnapshot snapshot, long banUntilMs)
+            implements WorldReply {
+        public StudioExited(String studioId, StudioExitReason reason, FloorSnapshot snapshot) {
+            this(studioId, reason, snapshot, 0);
+        }
+    }
+
+    record KickResult(String userId) implements WorldReply {}
 
     /** World hint: the elevator's floor list changed; a client with it open asks again (at most once a second). */
     record FloorsChanged() implements WorldReply {}

@@ -87,6 +87,56 @@ class StudioRealtimeIT {
         }
     }
 
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioRegularsService regulars;
+
+    @Test
+    void regularEntersLockedRoomWithoutPasswordAndKickBanOverridesRegular() throws Exception {
+        var owner = onFloorTwo("kick-owner@example.com", "내보냄주인");
+        var guest = onFloorTwo("kick-guest@example.com", "내보냄손님");
+        String id = approve(member(owner), "단골잠금방").studioId().value();
+        regulars.add(member(owner), null, guest.selfId);
+        allocation.lock(member(owner), SECRET);
+        guest.next(m -> m.hasStudioSlotUpdated()
+                && m.getStudioSlotUpdated().getSlot().getStudioId().equals(id)
+                && m.getStudioSlotUpdated().getSlot().getState() == StudioSlotState.STUDIO_SLOT_STATE_LOCKED);
+        owner.walkToDoor(1);
+        owner.entered(id, "");
+        guest.walkToDoor(1);
+        guest.entered(id, "");
+        owner.send(com.jeeklee.loft.protocol.v1.ClientMessage.newBuilder()
+                .setKickFromStudio(com.jeeklee.loft.protocol.v1.KickFromStudio.newBuilder()
+                        .setUserId(guest.selfId)
+                        .setBanMinutes(10))
+                .build());
+        assertThat(owner.next(ServerMessage::hasKickResult).getKickResult().getUserId())
+                .isEqualTo(guest.selfId);
+        var exit = guest.next(ServerMessage::hasStudioExited).getStudioExited();
+        assertThat(exit.getReason()).isEqualTo(StudioExitReason.STUDIO_EXIT_REASON_KICKED);
+        assertThat(exit.getBanUntilMs()).isPositive();
+        guest.place(exit.getSnapshot());
+        guest.enter(id, SECRET);
+        var error = guest.next(ServerMessage::hasError).getError();
+        assertThat(error.getCode()).isEqualTo("STU-024");
+        assertThat(error.getRetryAfterMinutes()).isEqualTo(10);
+        var admin = onFloorTwo("owner@example.com", "사장님");
+        Thread.sleep(300); // fresh movement budget after the elevator arrival (R28)
+        admin.walkToDoor(1);
+        admin.entered(id, SECRET);
+        owner.send(com.jeeklee.loft.protocol.v1.ClientMessage.newBuilder()
+                .setKickFromStudio(com.jeeklee.loft.protocol.v1.KickFromStudio.newBuilder()
+                        .setUserId(admin.selfId)
+                        .setBanMinutes(10))
+                .build());
+        owner.next(ServerMessage::hasKickResult);
+        var adminExit = admin.next(ServerMessage::hasStudioExited).getStudioExited();
+        assertThat(adminExit.getBanUntilMs()).isPositive();
+        admin.place(adminExit.getSnapshot());
+        admin.enter(id, "");
+        assertThat(admin.next(ServerMessage::hasError).getError().getCode()).isEqualTo("STU-002");
+        admin.entered(id, SECRET);
+    }
+
     @Test
     void anApprovalOpensTheDoorAndOnlyTheRoomSeesAndHearsWhatHappensInside() throws Exception {
         StudioTestClient luna = onFloorTwo("luna@example.com", "루나");
