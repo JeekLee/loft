@@ -42,11 +42,11 @@ test("perform capability notice disables the mark while ordinary upload remains 
   await capabilityEvidence(page, info, "perform-unavailable");
 });
 
-test("missing listen transform keeps normal mp3 and voice fallback with a notice", async ({ page }, info) => {
+test("script-transform-only listener keeps normal mp3 and voice fallback with a notice", async ({ page }, info) => {
   await page.addInitScript(() => {
     for (const api of [globalThis.RTCRtpSender, globalThis.RTCRtpReceiver])
       if (api) Reflect.deleteProperty(api.prototype, "createEncodedStreams");
-    Reflect.deleteProperty(globalThis, "RTCRtpScriptTransform");
+    Object.defineProperty(globalThis, "RTCRtpScriptTransform", { configurable: true, value: function () {} });
   });
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
