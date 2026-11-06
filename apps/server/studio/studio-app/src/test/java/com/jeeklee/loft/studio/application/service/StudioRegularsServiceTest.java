@@ -45,8 +45,14 @@ class StudioRegularsServiceTest {
             return current;
         }
 
-        public void save(StudioRegulars value) {
-            current = value;
+        public void insert(StudioId studio, MemberId member, Instant at) {
+            var next = new HashMap<>(current.members());
+            next.putIfAbsent(member, at);
+            current = new StudioRegulars(studio, next);
+        }
+
+        public void remove(StudioId studio, MemberId member) {
+            current = current.remove(member);
         }
 
         public void deleteMember(MemberId member) {
@@ -94,9 +100,21 @@ class StudioRegularsServiceTest {
     }
 
     @Test
+    void inertRowsAreExcludedFromTheCapAndPurgedByAddsAndRemoves() {
+        for (int n = 0; n < 50; n++)
+            repository.insert(ID, new MemberId(String.format("00000000-0000-0001-0000-%012d", n)), Instant.EPOCH);
+        assertThat(service.add(OWNER, null, GUEST.value())).hasSize(1);
+        assertThat(repository.find(ID).members()).hasSize(1);
+        names.remove(GUEST);
+        service.remove(OWNER, OWNER);
+        assertThat(repository.find(ID).members()).isEmpty();
+    }
+
+    @Test
     void deletedAccountsDropFromListsAndCleanupRemovesMembership() {
         service.add(OWNER, null, GUEST.value());
         names.remove(GUEST);
+        assertThat(service.isRegular(ID, GUEST)).isFalse();
         assertThat(service.regularsOf(ID)).isEmpty();
         service.deleteMember(GUEST);
         assertThat(service.isRegular(ID, GUEST)).isFalse();

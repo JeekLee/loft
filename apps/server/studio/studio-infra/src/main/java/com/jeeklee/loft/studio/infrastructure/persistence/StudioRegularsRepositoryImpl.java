@@ -35,17 +35,22 @@ class StudioRegularsRepositoryImpl implements StudioRegularsRepository {
         return new StudioRegulars(id, members);
     }
 
-    public void save(StudioRegulars regulars) {
-        em.createNativeQuery("delete from loft.studio_regular where studio_id = :id")
-                .setParameter("id", regulars.studioId().value())
+    @Override
+    public void insert(StudioId studio, MemberId member, Instant addedAt) {
+        em.createNativeQuery(
+                        "insert into loft.studio_regular(studio_id,member_id,added_at) values (:id,:member,:at) on conflict(studio_id,member_id) do nothing")
+                .setParameter("id", studio.value())
+                .setParameter("member", UUID.fromString(member.value()))
+                .setParameter("at", addedAt)
                 .executeUpdate();
-        regulars.members()
-                .forEach((member, at) -> em.createNativeQuery(
-                                "insert into loft.studio_regular(studio_id,member_id,added_at) values (:id,:member,:at)")
-                        .setParameter("id", regulars.studioId().value())
-                        .setParameter("member", UUID.fromString(member.value()))
-                        .setParameter("at", at)
-                        .executeUpdate());
+    }
+
+    @Override
+    public void remove(StudioId studio, MemberId member) {
+        em.createNativeQuery("delete from loft.studio_regular where studio_id = :id and member_id = :member")
+                .setParameter("id", studio.value())
+                .setParameter("member", UUID.fromString(member.value()))
+                .executeUpdate();
     }
 
     public void deleteMember(MemberId member) {
