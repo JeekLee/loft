@@ -10,6 +10,7 @@ import com.oracle.bmc.objectstorage.model.PreauthenticatedRequestSummary;
 import com.oracle.bmc.objectstorage.requests.CreatePreauthenticatedRequestRequest;
 import com.oracle.bmc.objectstorage.requests.DeleteObjectRequest;
 import com.oracle.bmc.objectstorage.requests.DeletePreauthenticatedRequestRequest;
+import com.oracle.bmc.objectstorage.requests.GetObjectRequest;
 import com.oracle.bmc.objectstorage.requests.HeadBucketRequest;
 import com.oracle.bmc.objectstorage.requests.ListPreauthenticatedRequestsRequest;
 import com.oracle.bmc.objectstorage.requests.PutObjectRequest;
@@ -149,6 +150,24 @@ class SdkOciStorageClient implements OciStorageClient, DisposableBean {
                             .contentLength(Files.size(file))
                             .putObjectBody(body)
                             .build());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public byte[] readObject(String key) {
+        var response = clients()
+                .api()
+                .getObject(GetObjectRequest.builder()
+                        .namespaceName(namespace)
+                        .bucketName(bucket)
+                        .objectName(key)
+                        .build());
+        try (InputStream input = response.getInputStream()) {
+            byte[] bytes = input.readNBytes(16385);
+            if (bytes.length > 16384) throw new IllegalStateException("Image too large");
+            return bytes;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

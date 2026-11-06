@@ -37,6 +37,20 @@ class LocalObjectStoreTest {
     private final TestClock clock = new TestClock(Instant.parse("2026-11-05T10:00:00Z"));
 
     @Test
+    void smallDoorImagesRoundTripAndReadsAreBounded() throws IOException {
+        var store = new LocalObjectStore(root, "secret".getBytes(StandardCharsets.UTF_8), clock);
+        String key = "door-photos/0190a000-0000-7000-8000-000000000001/7.png";
+        store.put(key, file("PNG bytes"), "image/png");
+        assertThat(store.read(key)).isEqualTo("PNG bytes".getBytes(StandardCharsets.UTF_8));
+        store.put(key, file("x".repeat(16385)), "image/png");
+        assertThatThrownBy(() -> store.read(key)).hasMessageContaining("large");
+        store.delete(key);
+        assertThatThrownBy(() -> store.read(key)).hasMessageContaining("read");
+        assertThatThrownBy(() -> store.read("door-photos/../../private/7.png"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void storesReadsAndSignsObjects() throws IOException {
         LocalObjectStore store = new LocalObjectStore(root, "secret-one".getBytes(StandardCharsets.UTF_8), clock);
         store.put(KEY, file("mp3 bytes"), "audio/mpeg");

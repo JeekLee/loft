@@ -37,7 +37,43 @@ public record Studio(
         StudioStatus status,
         Instant allocatedAt,
         @Nullable Instant endedAt,
-        @Nullable Long version) {
+        @Nullable Long version,
+        @Nullable DoorPlateColor plateColor,
+        DoorIntro doorIntro,
+        @Nullable DoorPhoto doorPhoto,
+        long doorPhotoVersion) {
+
+    public Studio(
+            StudioId id,
+            StudioKind kind,
+            FloorSlot location,
+            StudioName name,
+            StudioIntro intro,
+            @Nullable MemberId owner,
+            @Nullable String lockHash,
+            long lockVersion,
+            StudioStatus status,
+            Instant allocatedAt,
+            @Nullable Instant endedAt,
+            @Nullable Long version) {
+        this(
+                id,
+                kind,
+                location,
+                name,
+                intro,
+                owner,
+                lockHash,
+                lockVersion,
+                status,
+                allocatedAt,
+                endedAt,
+                version,
+                null,
+                DoorIntro.of(""),
+                null,
+                0);
+    }
 
     public Studio {
         Objects.requireNonNull(id, "id");
@@ -45,6 +81,14 @@ public record Studio(
         Objects.requireNonNull(location, "location");
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(intro, "intro");
+        Objects.requireNonNull(doorIntro, "doorIntro");
+        if (doorPhotoVersion < 0 || (doorPhoto != null && doorPhoto.version() != doorPhotoVersion)) {
+            throw new IllegalArgumentException("Invalid door photo version");
+        }
+        if (kind == StudioKind.PUBLIC
+                && (plateColor != null || !doorIntro.value().isEmpty() || doorPhoto != null)) {
+            throw new IllegalArgumentException("Public studios have no door customization");
+        }
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(allocatedAt, "allocatedAt");
         if ((kind == StudioKind.PUBLIC) != (owner == null)) {
@@ -119,7 +163,11 @@ public record Studio(
                 status,
                 allocatedAt,
                 endedAt,
-                version);
+                version,
+                plateColor,
+                doorIntro,
+                doorPhoto,
+                doorPhotoVersion);
     }
 
     /**
@@ -142,7 +190,11 @@ public record Studio(
                 status,
                 allocatedAt,
                 endedAt,
-                version);
+                version,
+                plateColor,
+                doorIntro,
+                doorPhoto,
+                doorPhotoVersion);
     }
 
     /**
@@ -156,7 +208,22 @@ public record Studio(
             return this;
         }
         return new Studio(
-                id, kind, location, name, intro, owner, null, lockVersion + 1, status, allocatedAt, endedAt, version);
+                id,
+                kind,
+                location,
+                name,
+                intro,
+                owner,
+                null,
+                lockVersion + 1,
+                status,
+                allocatedAt,
+                endedAt,
+                version,
+                plateColor,
+                doorIntro,
+                doorPhoto,
+                doorPhotoVersion);
     }
 
     /**
@@ -180,7 +247,67 @@ public record Studio(
     private Studio end(StudioStatus ended, Instant now) {
         requireActiveAllocated();
         return new Studio(
-                id, kind, location, name, intro, owner, null, lockVersion + 1, ended, allocatedAt, now, version);
+                id,
+                kind,
+                location,
+                name,
+                intro,
+                owner,
+                null,
+                lockVersion + 1,
+                ended,
+                allocatedAt,
+                now,
+                version,
+                plateColor,
+                doorIntro,
+                doorPhoto,
+                doorPhotoVersion);
+    }
+
+    public Studio changePlateColor(@Nullable DoorPlateColor color) {
+        requireActiveAllocated();
+        return withDoor(color, doorIntro, doorPhoto, doorPhotoVersion);
+    }
+
+    public Studio changeDoorIntro(DoorIntro text) {
+        requireActiveAllocated();
+        return withDoor(plateColor, text, doorPhoto, doorPhotoVersion);
+    }
+
+    public Studio replaceDoorPhoto(String key) {
+        return replaceDoorPhoto(key, Math.incrementExact(doorPhotoVersion));
+    }
+
+    public Studio replaceDoorPhoto(String key, long next) {
+        requireActiveAllocated();
+        if (next <= doorPhotoVersion) throw new IllegalArgumentException("Photo version must increase");
+        return withDoor(plateColor, doorIntro, new DoorPhoto(key, next), next);
+    }
+
+    public Studio removeDoorPhoto() {
+        requireActiveAllocated();
+        return withDoor(plateColor, doorIntro, null, doorPhotoVersion);
+    }
+
+    private Studio withDoor(@Nullable DoorPlateColor color, DoorIntro text, @Nullable DoorPhoto photo, long counter) {
+        return new Studio(
+                id,
+                kind,
+                location,
+                name,
+                intro,
+                owner,
+                lockHash,
+                lockVersion,
+                status,
+                allocatedAt,
+                endedAt,
+                version,
+                color,
+                text,
+                photo,
+                counter);
     }
 
     private void requireActiveAllocated() {

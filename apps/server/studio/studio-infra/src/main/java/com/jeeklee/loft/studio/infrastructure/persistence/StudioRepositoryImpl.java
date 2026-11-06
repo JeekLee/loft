@@ -31,6 +31,16 @@ class StudioRepositoryImpl implements StudioRepository {
     }
 
     @Override
+    public long nextDoorPhotoVersion(long previous) {
+        return Math.max(Math.incrementExact(previous), jpa.nextDoorPhotoVersion());
+    }
+
+    @Override
+    public Optional<Studio> lockById(StudioId id) {
+        return jpa.lockById(id.value()).map(StudioEntityMapper::toDomain);
+    }
+
+    @Override
     public Optional<Studio> findById(StudioId id) {
         return jpa.findById(id.value()).map(StudioEntityMapper::toDomain);
     }

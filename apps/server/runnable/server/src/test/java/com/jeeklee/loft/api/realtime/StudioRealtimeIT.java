@@ -68,6 +68,9 @@ class StudioRealtimeIT {
     @Autowired
     StudioAllocationService allocation;
 
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioDoorService doors;
+
     private final List<StudioTestClient> clients = new ArrayList<>();
 
     /** The previous test's studios are gone from the database (DatabaseCleaner): the world follows. */
@@ -135,6 +138,44 @@ class StudioRealtimeIT {
         admin.enter(id, "");
         assertThat(admin.next(ServerMessage::hasError).getError().getCode()).isEqualTo("STU-002");
         admin.entered(id, SECRET);
+    }
+
+    @Test
+    void doorChangesReachFloorEventsSnapshotsAndFloorLists() throws Exception {
+        StudioTestClient owner = onFloorTwo("door-owner@example.com", "문주인");
+        AllocatedStudio studio = approve(member(owner), "문");
+        owner.next(ServerMessage::hasStudioSlotUpdated);
+        doors.plate(member(owner), com.jeeklee.loft.studio.domain.model.DoorPlateColor.SKY);
+        ServerMessage plate = owner.next(m -> m.hasStudioSlotUpdated()
+                && m.getStudioSlotUpdated().getSlot().getPlateColor().equals("SKY"));
+        assertThat(plate.getStudioSlotUpdated().getSlot().getPhotoVersion()).isZero();
+        doors.intro(member(owner), "가\r\n🙂");
+        var updated = owner.next(m -> m.hasStudioSlotUpdated()
+                && m.getStudioSlotUpdated().getSlot().getIntro().equals("가 🙂"));
+        assertThat(updated.getStudioSlotUpdated().getSlot().getPlateColor()).isEqualTo("SKY");
+        var image = new java.awt.image.BufferedImage(20, 20, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 20; y++) for (int x = 0; x < 20; x++) image.setRGB(x, y, 0x6e96e6);
+        var bytes = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", bytes);
+        long version = doors.put(member(owner), bytes.toByteArray());
+        owner.next(m ->
+                m.hasStudioSlotUpdated() && m.getStudioSlotUpdated().getSlot().getPhotoVersion() == version);
+        owner.send(com.jeeklee.loft.protocol.v1.ClientMessage.newBuilder()
+                .setRequestSnapshot(com.jeeklee.loft.protocol.v1.RequestSnapshot.getDefaultInstance())
+                .build());
+        var snapshot = owner.next(ServerMessage::hasSnapshot).getSnapshot();
+        assertThat(snapshot.getSlotsList().getFirst().getPhotoVersion()).isEqualTo(version);
+        assertThat(snapshot.getSlotsList().getFirst().getIntro()).isEqualTo("가 🙂");
+        owner.listFloors();
+        var floors = owner.next(ServerMessage::hasFloorList).getFloorList();
+        assertThat(floors.getFloorsList().stream()
+                        .flatMap(f -> f.getSlotsList().stream())
+                        .filter(slot ->
+                                slot.getStudioId().equals(studio.studioId().value()))
+                        .findFirst()
+                        .orElseThrow()
+                        .getIntro())
+                .isEqualTo("가 🙂");
     }
 
     @Test

@@ -29,7 +29,7 @@ BC 는 정확히 9개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 | BC | 의존할 수 있는 BC |
 |---|---|
 | `admin` | `studio`, `identity`, `playback` |
-| `studio` | `identity` |
+| `studio` | `identity`, `upload` |
 | `playback` | `studio`, `upload`, `identity`, `world` |
 | `voice` | `world`, `studio` |
 | `moderation` | `identity` |
@@ -55,6 +55,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `<bc>-api` | `shared-kernel`, 자기 `-app`·`-domain`, 자기 `-infra`(`runtimeOnly`/`testRuntimeOnly` 만) |
 | `runnable:server` | `shared-kernel`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `setting:*`, `protocol` | 없음 |
+| `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `identity-app`, `upload-app` |
 | `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
 
 ## identity (M1 에서 구현)
@@ -85,9 +86,9 @@ M6 F2: 작업실 무대(공연자, 부스 이동·복귀, 토크백, 비대칭 �
 
 ## studio (M4 S2 에서 구현)
 
-허용 방향 `studio → identity`(표). 사용자는 studio 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 신청자·주인 이름이 필요해지면(M4 S3) `studio-app` 에 포트를 두고 `studio-infra` 가 `identity-app` 으로 구현한다. 세부는 계획 `docs/superpowers/plans/2026-11-05-m4-studios.md` S2.
+허용 방향 `studio → identity`, `studio → upload`(M12 K1, R5). 문 사진 저장 포트 `DoorPhotoStore`는 studio-infra가 upload-app의 `ImageObjects`로 구현한다. 객체 삭제는 upload의 기존 삭제 대기열과 sweeper를 재사용한다. 사용자는 studio 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 신청자·주인 이름이 필요해지면(M4 S3) `studio-app` 에 포트를 두고 `studio-infra` 가 `identity-app` 으로 구현한다. 세부는 계획 `docs/superpowers/plans/2026-11-05-m4-studios.md` S2.
 
-- **모듈** `:studio:studio-domain`(→ `shared-kernel`), `:studio:studio-app`(→ 자기 domain, `shared-kernel`), `:studio:studio-infra`(→ 자기 app·domain, `setting:database`, `spring-security-crypto`), `:studio:studio-api`(S3 가 HTTP 를 채운다. 지금은 `runtimeOnly(studio-infra)` 로 infra 를 실행 클래스패스에 올리는 얇은 모듈). `runnable:server → studio-api`.
+- **모듈** `:studio:studio-domain`(→ `shared-kernel`), `:studio:studio-app`(→ 자기 domain, `shared-kernel`), `:studio:studio-infra`(→ 자기 app·domain, `setting:database`, `identity-app`, `upload-app`, `spring-security-crypto`), `:studio:studio-api`(S3 가 HTTP 를 채운다. 지금은 `runtimeOnly(studio-infra)` 로 infra 를 실행 클래스패스에 올리는 얇은 모듈). `runnable:server → studio-api`.
 - **domain** `studio.domain`(불변 record, `@CheckReturnValue`): `Studio`(분양 애그리거트: 종류·층·칸·이름·소개·주인 단일 필드·잠금 해시·`lockVersion`·상태), `StudioApplication`(`PENDING`→`APPROVED`|`REJECTED`), `StudioNotice`, 값 객체(`StudioId`, `MemberId`, `ApplicationId`, `NoticeId`, `FloorNumber`, `SlotNumber`, `FloorSlot`, `StudioName`, `StudioIntro`, `Reason`, `StudioPassword`), 순수 도메인 서비스 `SlotAllocator`(가장 낮은 층의 가장 작은 빈 칸, 다 차면 다음 층; UI의 미분양 칸 표시는 “비어있음”), `StudioErrorCode`(`STU-`).
 - **application** `studio.application`: 포트 `repository.StudioRepository`·`StudioApplicationRepository`·`StudioFloorRepository`·`StudioNoticeRepository`(애그리거트마다 하나), `port.PasswordHasher`, `port.StudioRandomPort`. 유스케이스 `StudioApplicationService.submit`, `StudioAllocationService.approve/reject/revoke/returnStudio/rename/lock/unlock`(승인은 `studio_floor` 2층 행 `FOR UPDATE` 로 직렬화), `StudioQueries.directory/floors/mine/pendingApplications/allocated`, `StudioNoticeService.notices/ackNotice`, `StudioAccessService.checkPassword`(액터 밖 BCrypt, (작업실, 사용자)당 10분에 5번 실패 후 `RateLimited`, 메모리 카운터). 이벤트 `event.*`(`StudioApplicationSubmitted`·`Approved`·`Rejected`, `StudioAllocated`, `StudioRevoked`, `StudioReturned`, `FloorAdded`, `StudioRenamed`, `StudioLockChanged`)는 트랜잭션 안에서 발행하고 `@TransactionalEventListener(AFTER_COMMIT)` 로 받는다(ADR-0003).
 - **infrastructure** `studio.infrastructure`: 테이블 `studio_floor`(2층 시드), `studio`(공개 작업실 2행 시드, 부분 유니크 `(floor, slot)`·`owner_id` WHERE `status='ALLOCATED'`), `studio_application`(부분 유니크 `applicant_id` WHERE `PENDING`), `studio_notice`(Flyway `V6__studio.sql`), `StudioJpaConfig`, JPA 엔티티·손 매퍼·`*RepositoryImpl`, `crypto.BCryptPasswordHasher`(SHA-256 → Base64 → BCrypt, 72바이트 한계 때문), `random.StudioSecureRandomAdapter`.
@@ -171,6 +172,7 @@ graph LR
   admin --> identity
   admin --> playback
   studio --> identity
+  studio --> upload
   playback --> studio
   playback --> upload
   playback --> identity

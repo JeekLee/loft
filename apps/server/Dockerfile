@@ -11,6 +11,7 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /src
 COPY packages/protocol/proto packages/protocol/proto
 COPY apps/web/public/assets/art/avatar/avatar-manifest.json apps/web/public/assets/art/avatar/avatar-manifest.json
+COPY apps/web/public/assets/art/palette.json apps/web/public/assets/art/palette.json
 COPY maps/*.tmj maps/
 COPY apps/server apps/server
 WORKDIR /src/apps/server

@@ -42,7 +42,9 @@ public record AdminStudioResponse(
                 nullable = true,
                 description = "When it was allocated; null for a public studio")
         @Nullable
-        Instant allocatedAt) {
+        Instant allocatedAt,
+
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long doorPhotoVersion) {
 
     public static AdminStudioResponse of(ActiveStudio active) {
         StudioView studio = active.studio();
@@ -56,6 +58,7 @@ public record AdminStudioResponse(
                 studio.name().value(),
                 owner == null ? null : StudioUserRefResponse.of(owner, active.owner()),
                 studio.locked(),
-                allocated ? studio.allocatedAt() : null);
+                allocated ? studio.allocatedAt() : null,
+                studio.doorPhotoVersion());
     }
 }

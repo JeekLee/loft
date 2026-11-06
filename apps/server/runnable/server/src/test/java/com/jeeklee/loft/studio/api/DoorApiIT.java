@@ -1,0 +1,170 @@
+package com.jeeklee.loft.studio.api;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jeeklee.loft.identity.application.repository.UserRepository;
+import com.jeeklee.loft.shared.ratelimit.RateLimited;
+import com.jeeklee.loft.studio.application.service.StudioAllocationService;
+import com.jeeklee.loft.studio.application.service.StudioApplicationService;
+import com.jeeklee.loft.studio.domain.model.DoorPhoto;
+import com.jeeklee.loft.studio.domain.model.MemberId;
+import com.jeeklee.loft.support.IntegrationTest;
+import com.jeeklee.loft.support.LoftHttp;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.net.URI;
+import java.net.http.*;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+
+@IntegrationTest
+@ActiveProfiles("e2e")
+@TestPropertySource(properties = "loft.identity.admin-bootstrap.email=owner@example.com")
+class DoorApiIT {
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    UserRepository users;
+
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Autowired
+    StudioApplicationService applications;
+
+    @Autowired
+    StudioAllocationService allocation;
+
+    @Autowired
+    com.jeeklee.loft.upload.application.service.ImageObjects images;
+
+    @Autowired
+    com.jeeklee.loft.upload.application.service.UploadService uploads;
+
+    @Autowired
+    com.jeeklee.loft.studio.application.repository.StudioRepository studios;
+
+    private final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void authenticatedVersionedPhotoLifecycleAndPermissions() throws Exception {
+        var http = new LoftHttp(port);
+        String admin = http.devLogin("owner@example.com", "사장님");
+        String owner = http.devLogin("door@example.com", "사진주인");
+        String guest = http.devLogin("guest@example.com", "손님");
+        MemberId member = new MemberId(users.findByGoogleSubject("dev:door@example.com")
+                .orElseThrow()
+                .id()
+                .value());
+        String id = allocation
+                .approve(applications.submit(member, "문", "private"), member)
+                .studioId()
+                .value();
+        String path = "/api/studios/" + id + "/door-photo?v=";
+        assertThat(http.get(path + 1, null).statusCode()).isEqualTo(401);
+        assertThat(http.send("PUT", "/api/me/studio/door-plate", owner, "{\"color\":\"SKY\"}", false)
+                        .statusCode())
+                .isEqualTo(403);
+        assertThat(http.send("PUT", "/api/me/studio/door-intro", guest, "{\"intro\":\"x\"}", true)
+                        .statusCode())
+                .isEqualTo(403);
+        assertThat(http.send("PUT", "/api/me/studio/door-plate", owner, "{\"color\":\"SKY\"}", true)
+                        .statusCode())
+                .isEqualTo(200);
+        var introResponse = http.send("PUT", "/api/me/studio/door-intro", owner, "{\"intro\":\"가\\r\\n🙂\"}", true);
+        assertThat(json.readTree(introResponse.body()).path("doorIntro").asText())
+                .isEqualTo("가 🙂");
+        assertThat(upload(owner, new byte[20]).statusCode()).isEqualTo(400);
+        var image = new BufferedImage(DoorPhoto.SIZE, DoorPhoto.SIZE, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < DoorPhoto.SIZE; y++) for (int x = 0; x < DoorPhoto.SIZE; x++) image.setRGB(x, y, 0x6e96e6);
+        var out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        var uploaded = upload(owner, out.toByteArray());
+        assertThat(uploaded.statusCode()).isEqualTo(200);
+        long version = json.readTree(uploaded.body()).path("version").asLong();
+        var read = http.get(path + version, guest);
+        assertThat(read.statusCode()).isEqualTo(200);
+        assertThat(read.headers().firstValue("Cache-Control")).contains("private, max-age=31536000, immutable");
+        assertThat(read.headers().firstValue("Content-Type")).contains("image/png");
+        assertThat(http.get(path + (version + 1), guest).statusCode()).isEqualTo(404);
+        assertThat(http.get("/api/studios/" + id, guest).body())
+                .contains("\"doorPhotoVersion\":" + version, "\"plateColor\":\"SKY\"", "\"doorIntro\":\"가 ")
+                .doesNotContain("private");
+        assertThat(http.get("/api/admin/studios", admin).body()).contains("\"doorPhotoVersion\":" + version);
+        assertThat(http.send("DELETE", "/api/admin/studios/" + id + "/door-photo", guest, null, true)
+                        .statusCode())
+                .isEqualTo(403);
+        assertThat(http.send("DELETE", "/api/admin/studios/" + id + "/door-photo", admin, null, true)
+                        .statusCode())
+                .isEqualTo(204);
+        assertThat(http.get(path + version, guest).statusCode()).isEqualTo(404);
+        long next = json.readTree(upload(owner, out.toByteArray()).body())
+                .path("version")
+                .asLong();
+        assertThat(next).isGreaterThan(version);
+        assertThat(http.send("DELETE", "/api/me/studio/door-photo", owner, null, true)
+                        .statusCode())
+                .isEqualTo(204);
+        assertThat(http.get(path + next, guest).statusCode()).isEqualTo(404);
+        jdbc.update("update loft.users set role = 'USER' where google_subject = 'dev:owner@example.com'");
+        assertThat(http.send("DELETE", "/api/admin/studios/" + id + "/door-photo", admin, null, true)
+                        .statusCode())
+                .isEqualTo(403);
+    }
+
+    @Test
+    void returnRevokeAndAccountDeletionRemoveStoredPhotos() throws Exception {
+        var http = new LoftHttp(port);
+        String admin = http.devLogin("owner@example.com", "사장님");
+        for (String action : java.util.List.of("return", "revoke", "account")) {
+            String email = action + "@example.com";
+            String session = http.devLogin(email, "문주인");
+            MemberId member = new MemberId(
+                    users.findByGoogleSubject("dev:" + email).orElseThrow().id().value());
+            var id = allocation
+                    .approve(applications.submit(member, "문", ""), member)
+                    .studioId();
+            var image = new BufferedImage(DoorPhoto.SIZE, DoorPhoto.SIZE, BufferedImage.TYPE_INT_RGB);
+            for (int y = 0; y < DoorPhoto.SIZE; y++)
+                for (int x = 0; x < DoorPhoto.SIZE; x++) image.setRGB(x, y, 0x6e96e6);
+            var bytes = new ByteArrayOutputStream();
+            ImageIO.write(image, "png", bytes);
+            assertThat(upload(session, bytes.toByteArray()).statusCode()).isEqualTo(200);
+            String key = studios.findById(id).orElseThrow().doorPhoto().key();
+            if (action.equals("return")) allocation.returnStudio(member);
+            else if (action.equals("revoke")) allocation.revoke(id, member, "removed");
+            else
+                assertThat(http.send("DELETE", "/api/me", session, null, true).statusCode())
+                        .isEqualTo(204);
+            uploads.removeQueuedObjects();
+            assertThatThrownBy(() -> images.read(key))
+                    .isInstanceOf(com.jeeklee.loft.upload.application.port.ObjectStoreException.class);
+        }
+    }
+
+    @Test
+    void writesHavePerEndpointRateLimits() {
+        for (var method : DoorApi.class.getMethods()) {
+            if (method.getName().equals("getDoorPhoto")) continue;
+            RateLimited limit = method.getAnnotation(RateLimited.class);
+            assertThat(limit).as(method.getName()).isNotNull();
+            assertThat(limit.permits()).isEqualTo(method.getName().equals("putDoorPhoto") ? 6 : 30);
+        }
+    }
+
+    private HttpResponse<String> upload(String session, byte[] png) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/me/studio/door-photo"))
+                .header("Cookie", session + "; XSRF-TOKEN=" + LoftHttp.XSRF)
+                .header("X-XSRF-TOKEN", LoftHttp.XSRF)
+                .header("Content-Type", "image/png")
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(png))
+                .build();
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+}

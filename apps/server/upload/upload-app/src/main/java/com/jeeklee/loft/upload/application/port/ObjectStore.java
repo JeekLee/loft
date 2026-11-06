@@ -15,6 +15,11 @@ public interface ObjectStore {
     /** Stores {@code file} under {@code key}, replacing what was there. */
     void put(String key, Path file, String contentType);
 
+    /** Reads a small object. Implementations bound this to 16 KB plus one byte. */
+    default byte[] read(String key) {
+        throw new ObjectStoreException("Byte reads unavailable");
+    }
+
     /** Removes {@code key}; removing a key that does not exist succeeds. */
     void delete(String key);
 

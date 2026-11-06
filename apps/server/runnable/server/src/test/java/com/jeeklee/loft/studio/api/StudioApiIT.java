@@ -230,16 +230,19 @@ class StudioApiIT {
         HttpResponse<String> response = http.get("/api/studios/" + studioId, admin);
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body())
-                .isEqualTo("{\"id\":\"" + studioId
-                        + "\",\"kind\":\"ALLOCATED\",\"name\":\"방\",\"owner\":{\"name\":\"루나\",\"tag\":\""
-                        + tag + "\"},\"floorNumber\":2,\"slot\":1,\"locked\":true,\"viewerIsRegular\":false}");
+                .isEqualTo(
+                        "{\"id\":\"" + studioId
+                                + "\",\"kind\":\"ALLOCATED\",\"name\":\"방\",\"owner\":{\"name\":\"루나\",\"tag\":\""
+                                + tag
+                                + "\"},\"floorNumber\":2,\"slot\":1,\"locked\":true,\"viewerIsRegular\":false,\"plateColor\":null,\"doorIntro\":\"\",\"doorPhotoVersion\":0}");
         for (int n = 1; n <= 2; n++) {
             HttpResponse<String> publicRoom = http.get("/api/studios/public-" + n, luna);
             assertThat(publicRoom.statusCode()).isEqualTo(200);
             assertThat(publicRoom.body())
-                    .isEqualTo("{\"id\":\"public-" + n + "\",\"kind\":\"PUBLIC\",\"name\":\"공개 작업실 " + n
-                            + "\",\"owner\":null,\"floorNumber\":1,\"slot\":" + n
-                            + ",\"locked\":false,\"viewerIsRegular\":false}");
+                    .isEqualTo(
+                            "{\"id\":\"public-" + n + "\",\"kind\":\"PUBLIC\",\"name\":\"공개 작업실 " + n
+                                    + "\",\"owner\":null,\"floorNumber\":1,\"slot\":" + n
+                                    + ",\"locked\":false,\"viewerIsRegular\":false,\"plateColor\":null,\"doorIntro\":\"\",\"doorPhotoVersion\":0}");
         }
         assertCode(http.get("/api/studios/no-such-studio", luna), 404, "COM-404");
         assertCode(http.get("/api/studios/public-1", null), 401, "COM-401");
@@ -298,7 +301,8 @@ class StudioApiIT {
         assertThat(queue.body())
                 .matches("\\[\\{\"id\":\"" + applicationId + "\",\"applicant\":\\{\"userId\":\""
                         + lunaUser.id().value() + "\",\"name\":\"루나\",\"tag\":\"" + tag
-                        + "\"},\"name\":\"루나의 방\",\"intro\":\"안녕\\\\n하세요\",\"submittedAt\":" + TIME + "}]");
+                        + "\"},\"name\":\"루나의 방\",\"intro\":\"안녕\\\\n하세요\",\"submittedAt\":" + TIME
+                        + "}]");
 
         // approve
         HttpResponse<String> approved =
@@ -314,7 +318,7 @@ class StudioApiIT {
         String noticeId = group(NOTICE_ID, mine);
         assertThat(mine)
                 .matches("\\{\"studio\":\\{\"id\":\"" + studioId
-                        + "\",\"name\":\"루나의 방\",\"intro\":\"안녕\\\\n하세요\",\"floor\":2,\"slot\":1,\"locked\":false},"
+                        + "\",\"name\":\"루나의 방\",\"intro\":\"안녕\\\\n하세요\",\"floor\":2,\"slot\":1,\"locked\":false,\"plateColor\":null,\"doorIntro\":\"\",\"doorPhotoVersion\":0},"
                         + "\"application\":null,\"notices\":\\[\\{\"id\":\"" + noticeId
                         + "\",\"kind\":\"APPROVED\",\"studioName\":\"루나의 방\",\"reason\":null,\"floor\":2,\"slot\":1,"
                         + "\"createdAt\":" + TIME + "}]}");
@@ -335,21 +339,22 @@ class StudioApiIT {
         assertThat(studios.statusCode()).isEqualTo(200);
         assertThat(studios.body())
                 .matches("\\[\\{\"id\":\"public-1\",\"kind\":\"PUBLIC\",\"floor\":1,\"slot\":1,\"name\":\"공개 작업실 1\","
-                        + "\"owner\":null,\"locked\":false,\"allocatedAt\":null},"
+                        + "\"owner\":null,\"locked\":false,\"allocatedAt\":null,\"doorPhotoVersion\":0},"
                         + "\\{\"id\":\"public-2\",\"kind\":\"PUBLIC\",\"floor\":1,\"slot\":2,\"name\":\"공개 작업실 2\","
-                        + "\"owner\":null,\"locked\":false,\"allocatedAt\":null},"
+                        + "\"owner\":null,\"locked\":false,\"allocatedAt\":null,\"doorPhotoVersion\":0},"
                         + "\\{\"id\":\"" + studioId + "\",\"kind\":\"ALLOCATED\",\"floor\":2,\"slot\":1,"
                         + "\"name\":\"루나의 방\",\"owner\":\\{\"userId\":\""
                         + lunaUser.id().value()
                         + "\",\"name\":\"루나\",\"tag\":\"" + tag + "\"},\"locked\":false,\"allocatedAt\":" + TIME
-                        + "}]");
+                        + ",\"doorPhotoVersion\":0}]");
 
         // rename
         HttpResponse<String> renamed = put(luna, "/api/me/studio/name", "{\"name\":\" 새 이름 \"}");
         assertThat(renamed.statusCode()).isEqualTo(200);
         assertThat(renamed.body())
-                .isEqualTo("{\"id\":\"" + studioId
-                        + "\",\"name\":\"새 이름\",\"intro\":\"안녕\\n하세요\",\"floor\":2,\"slot\":1,\"locked\":false}");
+                .isEqualTo(
+                        "{\"id\":\"" + studioId
+                                + "\",\"name\":\"새 이름\",\"intro\":\"안녕\\n하세요\",\"floor\":2,\"slot\":1,\"locked\":false,\"plateColor\":null,\"doorIntro\":\"\",\"doorPhotoVersion\":0}");
         assertCode(put(luna, "/api/me/studio/name", "{\"name\":\"" + "가".repeat(21) + "\"}"), 400, "STU-009");
 
         // lock, change, unlock

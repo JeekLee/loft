@@ -69,6 +69,7 @@ const PUBLIC_STUDIOS: AdminStudio[] = [1, 2].map((n) => ({
   owner: null,
   locked: false,
   allocatedAt: null,
+  doorPhotoVersion: 0,
 }));
 
 const fail = (status: number, code: string) => HttpResponse.json(errorBody(code), { status });
@@ -160,7 +161,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
     http.get("*/api/studios/:id", ({ params }) => {
       const studio = PUBLIC_STUDIOS.find((s) => s.id === params.id) ?? studios.find((s) => s.id === params.id);
       if (!studio) return fail(404, "COM-404");
-      return HttpResponse.json<StudioInfo>({ id: studio.id, kind: "kind" in studio ? studio.kind : "ALLOCATED", name: studio.name, floorNumber: studio.floor, slot: studio.slot, locked: studio.locked, viewerIsRegular: false, owner: studio.owner ? { name: studio.owner.name, tag: studio.owner.tag } : null });
+      return HttpResponse.json<StudioInfo>({ viewerIsRegular: false, plateColor: null, doorIntro: "", doorPhotoVersion: 0, id: studio.id, kind: "kind" in studio ? studio.kind : "ALLOCATED", name: studio.name, floorNumber: studio.floor, slot: studio.slot, locked: studio.locked, owner: studio.owner ? { name: studio.owner.name, tag: studio.owner.tag } : null });
     }),
     http.get("*/api/me/studio", () => {
       const studio = myStudio();
@@ -173,6 +174,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
           floor: studio.floor,
           slot: studio.slot,
           locked: studio.locked,
+          plateColor: null, doorIntro: "", doorPhotoVersion: 0,
         },
         application: application && {
           id: application.id,
@@ -313,6 +315,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
               owner,
               locked,
               allocatedAt,
+              doorPhotoVersion: 0,
             })),
         ]),
       ),

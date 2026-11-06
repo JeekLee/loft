@@ -327,7 +327,7 @@ class StudioEventRelayTest {
                 assertThat(listener.fallbackExecution()).as(method.getName()).isTrue();
             }
         }
-        assertThat(listeners).hasSize(8);
+        assertThat(listeners).hasSize(9);
     }
 
     private List<Duration> retryDelays() {

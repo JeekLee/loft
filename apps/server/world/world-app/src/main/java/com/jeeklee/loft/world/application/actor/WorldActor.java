@@ -1186,7 +1186,10 @@ public final class WorldActor {
                 info.name(),
                 info.slot(),
                 info.studioId(),
-                room == null ? 0 : room.members.size());
+                room == null ? 0 : room.members.size(),
+                info.plateColor(),
+                info.intro(),
+                info.photoVersion());
     }
 
     /** The floor's doors in slot order (empty for the hall and for rooms). */

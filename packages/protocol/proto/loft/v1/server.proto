@@ -218,6 +218,12 @@ message StudioSlot {
   string studio_id = 4;
   // People inside the studio (disconnect grace included).
   uint32 online = 5;
+  // Enum name; empty means the slot's default plate color.
+  string plate_color = 6;
+  // Owner's public single-line introduction, separate from the application intro.
+  string intro = 7;
+  // Current image version, zero when absent. Read through the authenticated HTTP endpoint.
+  uint64 photo_version = 8;
 }
 
 // Direct reply to a rejected Move (envelope seq 0): the server's authoritative position. Rejected

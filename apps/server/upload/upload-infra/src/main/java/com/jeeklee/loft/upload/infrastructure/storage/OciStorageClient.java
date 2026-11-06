@@ -14,6 +14,10 @@ interface OciStorageClient {
     /** PutObject in one request (never multipart: the uploads policy grants no multipart permissions). */
     void putObject(String key, Path file, String contentType);
 
+    default byte[] readObject(String key) {
+        throw new UnsupportedOperationException("Byte reads unavailable");
+    }
+
     /** DeleteObject; a missing object is not an error. */
     void deleteObject(String key);
 
