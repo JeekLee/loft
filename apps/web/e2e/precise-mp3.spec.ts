@@ -80,13 +80,13 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       const captured: { frame: number; pcm: Float32Array }[] = [];
       // Capture the mapping used to schedule each buffer, rather than reinterpreting
       // already-rendered audio using an anchor that legitimately moved afterward.
-      let scheduledAnchor: ReturnType<typeof player.anchor> = null;
       const scheduled: { from: number; to: number; zero: number; cancelled: boolean }[] = [];
       const createSource = ctx.createBufferSource.bind(ctx);
       ctx.createBufferSource = () => {
         const source = createSource(), startSource = source.start.bind(source), stopSource = source.stop.bind(source);
         let entry: typeof scheduled[number] | undefined;
         source.start = (when = 0, offset = 0) => {
+          const scheduledAnchor = player.anchor();
           if (scheduledAnchor && source.buffer) {
             const from = scheduledAnchor.songPosAt(when);
             entry = { from, to: from + (source.buffer.duration - offset) * 1000, zero: scheduledAnchor.ctxTimeAt(0), cancelled: false };
@@ -115,9 +115,11 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
         fetchBytes: async () => file.buffer });
       player.prepare({ startedAtServerMs: start, delayMs: 0, item: { durationMs: splitMp3(raw).length * 1152 / sampleRate * 1000 } }, { audioUrl: "click", encoderDelaySamples: 576,
         encoderPaddingSamples: padding });
-      scheduledAnchor = player.anchor();
       const moves: { deltaMs: number; contextTime: number }[] = [];
-      const offMove = scheduledAnchor!.onMove((deltaMs: number) => moves.push({ deltaMs, contextTime: ctx.currentTime }));
+      let offMove: (() => void) | undefined;
+      const offAligned = player.onAlignmentChange((available: boolean) => {
+        if (available && !offMove) offMove = player.anchor()!.onMove((deltaMs: number) => moves.push({ deltaMs, contextTime: ctx.currentTime }));
+      });
       player.load("click", 0); player.play();
       await new Promise<void>((resolve) => setTimeout(resolve, 1400));
       const anchor = player.anchor();
@@ -143,7 +145,7 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
         errorsMs.push((best.frame - expectedFrame) / 48);
       }
       for (const move of moves) if (Math.abs(move.deltaMs) <= 20) throw new Error("Anchor refreshed below ADR-0017 threshold");
-      offMove();
+      offMove?.(); offAligned();
       output.push({ tagged, rawDelaySamples: peak - sampleRate / 2, errorsMs, moves, startup: moves.filter(move => move.contextTime < .7).length });
       player.dispose(); capture.disconnect(); await ctx.close();
     }
@@ -155,4 +157,25 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
     for (const error of result.errorsMs) expect(Math.abs(error)).toBeLessThanOrEqual(1);
   }
   }
+});
+
+
+test("a pending calibration fetch never blocks application render", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-11-07T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-11-07T00:00:00Z"));
+  let probes = 0;
+  await page.route("**/mp3-48000.mp3", () => { probes++; /* Hold until the browser's abort deadline. */ });
+  await page.route("**/api/me", route => route.fulfill({ status: 401, json: {} }));
+  await page.goto("/", { waitUntil: "commit" });
+  await expect.poll(async () => {
+    // React's scheduler/animations may need a frame, but the 2s deadline stays pending.
+    await page.clock.runFor(16);
+    return page.locator("#root > *").count();
+  }).toBeGreaterThan(0);
+  expect(await page.evaluate(() => Date.now())).toBeLessThan(new Date("2026-11-07T00:00:02Z").getTime());
+  await expect(page.locator("#root > *").first()).toBeVisible();
+  await expect.poll(() => probes).toBe(1);
+  // The deadline is still frozen: render did not wait for a completed probe.
+  await page.clock.runFor(2000);
+  await expect(page.locator("#root > *").first()).toBeVisible();
 });

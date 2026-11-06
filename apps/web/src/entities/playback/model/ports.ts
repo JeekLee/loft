@@ -70,8 +70,8 @@ export type FetchMedia = (itemId: string, options?: { fresh?: boolean }) => Prom
 export type PreciseAudioTrackPlayer = AudioTrackPlayer & {
   prepare(np: NowPlaying, media: PlaybackMedia, delayMs?: number): void;
   anchor(): SongAnchor | null;
-  /** Prepare the next shared mapping without replacing the outgoing source (perform tail overlap). */
-  prepareAnchor?(np: NowPlaying, delayMs: number): SongAnchor;
+  /** Prepare the next shared mapping without replacing the outgoing source; null while calibration is pending. */
+  prepareAnchor?(np: NowPlaying, delayMs: number): SongAnchor | null;
   /** Decoded output has reached SongAnchor zero, or the fallback element is playing. */
   isAudible?(): boolean;
   onAudibilityChange?(cb: (audible: boolean) => void): () => void;
