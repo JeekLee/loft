@@ -58,14 +58,22 @@ test("missing listen transform keeps normal mp3 and voice fallback with a notice
   await page.route("**/capability.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: audio }));
   await page.goto("/e2e/fixtures/perform.html?shell=studio");
   // Open the collapsed sheet on phone; the desktop panel is already visible.
+  await expect(page.locator(".game-shell")).toBeVisible();
   const open = page.getByRole("button", { name: ko.shell.panelOpen });
-  if (await open.isVisible()) await open.click();
+  if ((page.viewportSize()?.width ?? 1280) < 900) await open.click();
   await page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.stage("other"));
   const notice = page.getByText(ko.browserSupport.performListenUnavailable);
   await expect(notice).toBeVisible();
-  const enable = page.getByRole("button", { name: ko.voice.startAudio });
-  if (await enable.isVisible()) await enable.click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.player())).toBe("playing");
+  const player = () => page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.player());
+  await expect.poll(player, { timeout: 15000 }).toMatch(/^(playing|blocked)$/);
+  if (await player() === "blocked") {
+    // The phone sheet makes map controls inert; close it to reach the ordinary unlock gesture.
+    const close = page.getByRole("button", { name: ko.shell.panelClose });
+    if (await close.isVisible()) await close.click();
+    await page.getByRole("button", { name: ko.voice.startAudio }).click();
+    if (await open.isVisible()) await open.click();
+  }
+  await expect.poll(player).toBe("playing");
   expect(await page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.aligned())).toBe(false);
   await capabilityEvidence(page, info, "perform-listen-fallback");
 });
