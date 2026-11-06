@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import { useCallback, type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { usePerform } from "@/entities/perform";
@@ -41,6 +41,7 @@ export function QueueAddDialog({
   renderUploadForm?: RenderUploadForm;
 }) {
   const { t } = useTranslation();
+  const resolveSoundCloud = useCallback((input: string, signal?: AbortSignal) => queueApi.resolveSoundCloud(studioId, input, signal), [studioId]);
   const [tab, setTab] = useState<Tab>("soundcloud");
   const [problem, setProblem] = useState<PlaybackErrorKey | null>(null);
   const baseId = useId();
@@ -94,7 +95,7 @@ export function QueueAddDialog({
         </div>
         <div id={panelId(tab)} role="tabpanel" aria-labelledby={tabId(tab)}>
           {tab === "soundcloud" ? (
-            loadSoundCloudApi ? <SoundCloudTab loadApi={loadSoundCloudApi} pending={add.isPending} problem={problem}
+            loadSoundCloudApi ? <SoundCloudTab resolve={resolveSoundCloud} loadApi={loadSoundCloudApi} pending={add.isPending} problem={problem}
               onAdd={(body) => add.mutate(body)} clearProblem={() => setProblem(null)} /> : <p role="alert">{t("playback.soundcloud.previewFailed")}</p>
           ) : (
             <UploadsTab

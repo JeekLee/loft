@@ -80,9 +80,14 @@ public class QueueService {
     }
 
     public ItemView addSoundCloud(Actor actor, ChannelId channel, String url, OptionalInt durationMs) {
+        checkCanAdd(actor, channel);
+        return add(channel, soundCloudItem(actor, channel, url, durationMs, soundcloud, ids, clock));
+    }
+
+    /** Shared authorization for adding and resolving a preview, before external I/O. */
+    public void checkCanAdd(Actor actor, ChannelId channel) {
         studio(channel);
         PlaybackPermissions.checkAdd(audience.isInside(actor.id(), channel));
-        return add(channel, soundCloudItem(actor, channel, url, durationMs, soundcloud, ids, clock));
     }
 
     static QueueItem soundCloudItem(
@@ -127,8 +132,7 @@ public class QueueService {
      * needs LRC lyrics ({@code PLY-008}).
      */
     public ItemView addUpload(Actor actor, ChannelId channel, UploadId uploadId, boolean perform) {
-        studio(channel);
-        PlaybackPermissions.checkAdd(audience.isInside(actor.id(), channel));
+        checkCanAdd(actor, channel);
         return engine.uploadLocked(uploadId, () -> {
             QueueItem item = uploadItem(actor, channel, uploadId, perform, ids, clock, uploads);
             return add(channel, item);

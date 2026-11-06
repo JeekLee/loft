@@ -39,6 +39,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/hall-playlist/soundcloud/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve SoundCloud share text to a canonical public track before widget preview */
+        get: operations["resolveHallSoundCloud"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/hall-playlist/{itemId}": {
         parameters: {
             query?: never;
@@ -513,6 +530,23 @@ export interface paths {
         put?: never;
         /** Queue a SoundCloud link or one of the caller's uploads; it starts at once when nothing plays */
         post: operations["addToQueue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/queue/soundcloud/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve SoundCloud share text to a canonical public track before widget preview */
+        get: operations["resolveStudioSoundCloud"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1004,6 +1038,12 @@ export interface components {
         SkipRequest: {
             itemId: string;
         };
+        SoundCloudResolveResponse: {
+            artworkUrl: string | null;
+            title: string;
+            /** @description Canonical public SoundCloud track permalink */
+            url: string;
+        };
         StudioApplicationCreated: {
             /** @description Application id (UUID v7) */
             id: string;
@@ -1394,6 +1434,75 @@ export interface operations {
                 headers: {
                     /** @description Seconds until a call is allowed again */
                     "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resolveHallSoundCloud: {
+        parameters: {
+            query: {
+                input: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Canonical permalink, title and nullable artwork */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoundCloudResolveResponse"];
+                };
+            };
+            /** @description PLY-014: invalid or unavailable public track; input bounded to 2048 characters like add */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-403: not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 20 calls in 60 s (budget 'playback-soundcloud-resolve', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-015: SoundCloud could not be reached */
+            503: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -3107,6 +3216,86 @@ export interface operations {
                 };
             };
             /** @description COM-429: more than 10 calls in 60 s (budget 'playback-add', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-015: SoundCloud could not be reached */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resolveStudioSoundCloud: {
+        parameters: {
+            query: {
+                input: string;
+            };
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Canonical permalink, title and nullable artwork */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoundCloudResolveResponse"];
+                };
+            };
+            /** @description PLY-014: invalid or unavailable public track; input bounded to 2048 characters like add */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-005: not inside the studio */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-010: no such studio */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 20 calls in 60 s (budget 'playback-soundcloud-resolve', per user); wait Retry-After seconds */
             429: {
                 headers: {
                     /** @description Seconds until a call is allowed again */

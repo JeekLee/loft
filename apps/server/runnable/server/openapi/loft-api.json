@@ -259,6 +259,96 @@
         "tags" : [ "admin-playback" ]
       }
     },
+    "/api/admin/hall-playlist/soundcloud/resolve" : {
+      "get" : {
+        "operationId" : "resolveHallSoundCloud",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "input",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SoundCloudResolveResponse"
+                }
+              }
+            },
+            "description" : "Canonical permalink, title and nullable artwork"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-014: invalid or unavailable public track; input bounded to 2048 characters like add"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: not an admin"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 20 calls in 60 s (budget 'playback-soundcloud-resolve', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-015: SoundCloud could not be reached"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Resolve SoundCloud share text to a canonical public track before widget preview",
+        "tags" : [ "admin-playback" ]
+      }
+    },
     "/api/admin/hall-playlist/{itemId}" : {
       "delete" : {
         "operationId" : "removeFromHallPlaylist",
@@ -2443,6 +2533,113 @@
         "tags" : [ "playback" ]
       }
     },
+    "/api/studios/{studioId}/queue/soundcloud/resolve" : {
+      "get" : {
+        "operationId" : "resolveStudioSoundCloud",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "input",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SoundCloudResolveResponse"
+                }
+              }
+            },
+            "description" : "Canonical permalink, title and nullable artwork"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-014: invalid or unavailable public track; input bounded to 2048 characters like add"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-005: not inside the studio"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-010: no such studio"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 20 calls in 60 s (budget 'playback-soundcloud-resolve', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-015: SoundCloud could not be reached"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Resolve SoundCloud share text to a canonical public track before widget preview",
+        "tags" : [ "playback" ]
+      }
+    },
     "/api/studios/{studioId}/queue/{itemId}" : {
       "delete" : {
         "operationId" : "removeFromQueue",
@@ -3816,6 +4013,22 @@
           }
         },
         "required" : [ "itemId" ]
+      },
+      "SoundCloudResolveResponse" : {
+        "type" : "object",
+        "properties" : {
+          "artworkUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "Canonical public SoundCloud track permalink"
+          }
+        },
+        "required" : [ "artworkUrl", "title", "url" ]
       },
       "StudioApplicationCreated" : {
         "type" : "object",

@@ -13,7 +13,8 @@ import { QueueAddDialog } from "./QueueAddDialog";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
-const server = setupServer();
+const server = setupServer(http.get("*/api/studios/:studioId/queue/soundcloud/resolve", ({ request }) =>
+  HttpResponse.json({ url: new URL(request.url).searchParams.get("input"), title: "SC title", artworkUrl: null })));
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();

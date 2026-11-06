@@ -5,6 +5,7 @@ import com.jeeklee.loft.playback.api.request.HallAddRequest;
 import com.jeeklee.loft.playback.api.request.PositionRequest;
 import com.jeeklee.loft.playback.api.response.PlaybackItemResponse;
 import com.jeeklee.loft.playback.api.response.PlaybackResponse;
+import com.jeeklee.loft.playback.api.response.SoundCloudResolveResponse;
 import com.jeeklee.loft.shared.ratelimit.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * The ground-floor hall's playlist (channel {@code hall}, ruling R11): SoundCloud links and the admin's own uploaded mp3s, looping.
@@ -46,6 +48,35 @@ public interface AdminHallPlaylistApi {
             description = "COM-403: not an admin",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     PlaybackResponse getHallPlaylist();
+
+    /** Both resolve routes share 20 requests/user/60 seconds; add retains its separate 10/min budget. */
+    @GetMapping(path = "/api/admin/hall-playlist/soundcloud/resolve", produces = MediaType.APPLICATION_JSON_VALUE)
+    @RateLimited(key = "playback-soundcloud-resolve", permits = 20, windowSeconds = 60)
+    @Operation(
+            operationId = "resolveHallSoundCloud",
+            summary = "Resolve SoundCloud share text to a canonical public track before widget preview")
+    @ApiResponse(responseCode = "200", description = "Canonical permalink, title and nullable artwork")
+    @ApiResponse(
+            responseCode = "400",
+            description = "PLY-014: invalid or unavailable public track; input bounded to 2048 characters like add",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    @ApiResponse(
+            responseCode = "401",
+            description = "COM-401: not logged in",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    @ApiResponse(
+            responseCode = "403",
+            description = "COM-403: not an admin",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    @ApiResponse(
+            responseCode = "429",
+            description = "COM-429: 20 resolves per user per 60 seconds across studio and hall routes",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    @ApiResponse(
+            responseCode = "503",
+            description = "PLY-015: SoundCloud could not be reached",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    SoundCloudResolveResponse resolveHallSoundCloud(@RequestParam String input);
 
     @PostMapping(path = "/api/admin/hall-playlist", produces = MediaType.APPLICATION_JSON_VALUE)
     @RateLimited(key = "playback-add", permits = 10, windowSeconds = 60)

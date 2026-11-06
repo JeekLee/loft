@@ -29,6 +29,11 @@ window.SC = { Widget: Object.assign(function(frame) {
 }, { Events: Object.fromEntries(['READY','PLAY','PAUSE','SEEK','FINISH','ERROR','PLAY_PROGRESS'].map(x=>[x,x])) }) };
 `;
 export async function mockSoundCloud(page: Page) {
+  await page.route("**/api/**/soundcloud/resolve?*", route => {
+    const input = new URL(route.request().url()).searchParams.get("input") ?? "";
+    const url = input.startsWith("https://on.soundcloud.com/") ? "https://soundcloud.com/forss/flickermood" : input;
+    return route.fulfill({ json: { url, title: "Hermetic SoundCloud", artworkUrl: null } });
+  });
   // Catch every other provider request before registering the two allowed local responses.
   await page.route(/^https?:\/\/([^/]+\.)?soundcloud\.com\//, route => route.abort("blockedbyclient"));
   await page.route("https://w.soundcloud.com/player/api.js", route => route.fulfill({ contentType: "text/javascript", body: FAKE_SOUNDCLOUD }));

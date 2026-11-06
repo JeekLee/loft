@@ -7,9 +7,11 @@ import com.jeeklee.loft.playback.api.request.SkipRequest;
 import com.jeeklee.loft.playback.api.response.PlaybackItemResponse;
 import com.jeeklee.loft.playback.api.response.PlaybackMediaResponse;
 import com.jeeklee.loft.playback.api.response.PlaybackResponse;
+import com.jeeklee.loft.playback.api.response.SoundCloudResolveResponse;
 import com.jeeklee.loft.playback.application.service.ItemView;
 import com.jeeklee.loft.playback.application.service.PlaybackMediaService;
 import com.jeeklee.loft.playback.application.service.QueueService;
+import com.jeeklee.loft.playback.application.service.SoundCloudResolveService;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
@@ -27,13 +29,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class PlaybackController implements PlaybackApi {
 
     private final CurrentActor actor;
+    private final SoundCloudResolveService resolver;
     private final QueueService queue;
     private final PlaybackMediaService media;
 
-    public PlaybackController(CurrentActor actor, QueueService queue, PlaybackMediaService media) {
+    public PlaybackController(
+            CurrentActor actor, QueueService queue, PlaybackMediaService media, SoundCloudResolveService resolver) {
         this.actor = actor;
+        this.resolver = resolver;
         this.queue = queue;
         this.media = media;
+    }
+
+    @Override
+    public SoundCloudResolveResponse resolveStudioSoundCloud(String studioId, String input) {
+        return SoundCloudResolveResponse.of(resolver.resolve(actor.get(), PlaybackIds.studio(studioId), input));
     }
 
     @Override

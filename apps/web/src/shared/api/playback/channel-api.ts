@@ -1,5 +1,5 @@
 import { http } from "../http";
-import type { AddToQueueRequest, QueueItemDto } from "./queue-api";
+import type { AddToQueueRequest, QueueItemDto, ResolvedSoundCloud } from "./queue-api";
 
 /**
  * `PlaybackDto` of the P5 contract: a channel's state over REST (the admin page, settings; the world screen reads the
@@ -31,6 +31,8 @@ export const studioPlaybackApi = {
 };
 
 export const hallPlaylistApi = {
+  resolveSoundCloud: (input: string, signal?: AbortSignal) =>
+    http.get<ResolvedSoundCloud>(`${hallPath}/soundcloud/resolve?${new URLSearchParams({ input })}`, { signal }),
   state: ({ signal }: Signal = {}) => http.get<PlaybackDto>(hallPath, { signal }),
   /** `POST {uploadId}` → 201: one of my (the admin's) uploads. */
   add: (uploadId: string) => http.post<QueueItemDto>(hallPath, { uploadId }),

@@ -32,6 +32,18 @@ class SoundCloudExternalTest {
     }
 
     @Test
+    void realShortLinkResolution() {
+        var client = new OEmbedSoundCloudMetadata(
+                new SoundCloudHttp(Duration.ofSeconds(3)),
+                URI.create("https://soundcloud.com/oembed"),
+                URI.create("https://on.soundcloud.com"));
+        var track = client.lookup(SoundCloudUrl.fromShareText("https://on.soundcloud.com/HJ5Z94RannNVZZIsOk"));
+        assertThat(track.permalink()).startsWith("https://soundcloud.com/");
+        assertThat(track.title()).isNotBlank();
+        System.out.println("SoundCloud resolve external PASS: url=" + track.permalink() + ", title=" + track.title());
+    }
+
+    @Test
     void realKoreanShareTextShortLink() {
         var client = new OEmbedSoundCloudMetadata(
                 new SoundCloudHttp(Duration.ofSeconds(3)),

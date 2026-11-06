@@ -5,19 +5,23 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { formatSongTime } from "@/shared/lib/playback";
 import { buttonClass } from "@/shared/ui/button";
 import { type LoadSoundCloudPreviewApi, useSoundCloudPreview } from "../model/soundcloud-preview";
+import { type ResolveSoundCloud, useResolvedSoundCloud } from "../model/soundcloud-resolve";
 import { soundCloudUrl } from "../model/soundcloud-url";
 
-export function SoundCloudTab({ loadApi, pending, problem, onAdd, clearProblem }: {
-  loadApi: LoadSoundCloudPreviewApi; pending: boolean; problem: PlaybackErrorKey | null;
+export function SoundCloudTab({ resolve, loadApi, pending, problem, onAdd, clearProblem }: {
+  resolve: ResolveSoundCloud; loadApi: LoadSoundCloudPreviewApi; pending: boolean; problem: PlaybackErrorKey | null;
   onAdd: (body: AddToQueueRequest) => void; clearProblem: () => void;
 }) {
   const { t } = useTranslation();
   const inputId = useId(), hintId = useId(), errorId = useId();
   const [raw, setRaw] = useState("");
   const [element, setElement] = useState<HTMLDivElement | null>(null);
-  const url = soundCloudUrl(raw);
-  const preview = useSoundCloudPreview(url, element, loadApi);
-  const error = (raw.trim() && !url || preview.kind === "invalid") ? t("playback.soundcloud.invalid")
+  const extracted = soundCloudUrl(raw);
+  const resolution = useResolvedSoundCloud(extracted, resolve);
+  const url = resolution.kind === "resolved" ? resolution.url : null;
+  const measured = useSoundCloudPreview(url, element, loadApi);
+  const preview = resolution.kind === "resolved" ? measured : resolution;
+  const error = (raw.trim() && !extracted || preview.kind === "invalid") ? t("playback.soundcloud.invalid")
     : preview.kind === "snippet" ? t("playback.soundcloud.snippetRejected")
     : preview.kind === "badDuration" ? t("playback.error.badDuration")
     : preview.kind === "failed" ? t("playback.soundcloud.previewFailed") : problem ? t(problem) : null;

@@ -95,7 +95,7 @@ public class HallPlaylistService {
                 ChannelId.HALL, (stored, timeline, now) -> Change.of(stored.withDelay(delay), timeline.unchanged()));
     }
 
-    private static void requireAdmin(Actor actor) {
+    static void requireAdmin(Actor actor) {
         if (!actor.admin()) {
             throw ExceptionCreator.create(PlaybackErrorCode.NOT_ALLOWED);
         }

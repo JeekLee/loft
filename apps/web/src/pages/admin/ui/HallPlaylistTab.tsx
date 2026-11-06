@@ -80,7 +80,7 @@ export function HallPlaylistTab() {
         {t("admin.hall.addSoundCloud")}
       </button>
       {addingSoundCloud ? <Modal title={t("admin.hall.addSoundCloud")} onClose={() => setAddingSoundCloud(false)}>
-        <SoundCloudTab loadApi={loadSoundCloudApi} pending={addSoundCloud.isPending} problem={linkProblem}
+        <SoundCloudTab resolve={hallPlaylistApi.resolveSoundCloud} loadApi={loadSoundCloudApi} pending={addSoundCloud.isPending} problem={linkProblem}
           onAdd={(body) => addSoundCloud.mutate(body)} clearProblem={() => setLinkProblem(null)} />
       </Modal> : null}
       {data === undefined ? (
