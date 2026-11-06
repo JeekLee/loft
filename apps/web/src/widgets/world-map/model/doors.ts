@@ -1,18 +1,20 @@
 import { StudioSlotState } from "@loft/protocol";
 
+import { resolveDoorPlate } from "@/shared/lib/studio";
+
 import type { MapModel, MapProp, Rect } from "./map-format";
 
 /**
  * Studio doors on an allocated floor (M4, Ruling R3): the door prop and the name plate share the door `slot`
  * (1..4). The sprite follows the slot's state — `studio-door-empty` (dark plate), `studio-door-occupied[-c]`,
  * `studio-door-locked[-c]` — with the plate colour by slot: 1 violet (no suffix), 2 mint, 3 amber, 4 pink.
+ * M12 explicit plateColor overrides the slot default (eight art-palette colours).
  * Sprites are found by tileset + tile name (loft-art), never by number.
  */
 const DOOR_TILESET = "fixtures";
-const PLATE_COLOURS: Readonly<Record<number, string>> = { 1: "", 2: "-mint", 3: "-amber", 4: "-pink" };
-
-export function doorSpriteName(slot: number, state: StudioSlotState): string {
-  const colour = PLATE_COLOURS[slot] ?? "";
+export function doorSpriteName(slot: number, state: StudioSlotState, plateColor = ""): string {
+  const selected = resolveDoorPlate(slot, plateColor);
+  const colour = selected === "VIOLET" ? "" : `-${selected.toLowerCase()}`;
   switch (state) {
     case StudioSlotState.OCCUPIED:
       return `studio-door-occupied${colour}`;
@@ -30,7 +32,8 @@ export type DoorSprite = {
   /** Where the studio name goes; null when the map has no plate for this slot. */
   plate: Rect | null;
   /** Gid of the sprite for a state; null when the tileset has no tile of that name (the caller reports it). */
-  gidOf(state: StudioSlotState): number | null;
+  gidOf(state: StudioSlotState, plateColor?: string): number | null;
+  photoRect(state: StudioSlotState, plateColor?: string): Rect | null;
 };
 
 /** The map's slotted studio doors in slot order (floor template only; none on the hall or in a studio). */
@@ -42,7 +45,11 @@ export function doorSprites(map: MapModel): DoorSprite[] {
       slot: prop.slot,
       prop,
       plate: map.nameplates.find((p) => p.slot === prop.slot)?.rect ?? null,
-      gidOf: (state: StudioSlotState) => map.tileGids.get(`${DOOR_TILESET}/${doorSpriteName(prop.slot, state)}`) ?? null,
+      gidOf: (state: StudioSlotState, plateColor?: string) => map.tileGids.get(`${DOOR_TILESET}/${doorSpriteName(prop.slot, state, plateColor)}`) ?? null,
+      photoRect: (state: StudioSlotState, plateColor?: string) => {
+        const gid = map.tileGids.get(`${DOOR_TILESET}/${doorSpriteName(prop.slot, state, plateColor)}`);
+        return gid === undefined ? null : map.tilePhotoRects?.get(gid) ?? null;
+      },
     }));
 }
 

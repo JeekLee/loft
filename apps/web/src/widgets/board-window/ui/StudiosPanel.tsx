@@ -1,6 +1,8 @@
 import { StudioSlotState } from "@loft/protocol";
 import { useEffect } from "react";
 import { useWorld, useWorldState, type WorldSlot } from "@/entities/world";
+import { resolveDoorPlate } from "@/shared/lib/studio";
+import { color } from "@/shared/ui/tokens";
 import { BoardLock } from "./icons";
 import { useTranslation } from "@/shared/lib/i18n";
 
@@ -29,8 +31,13 @@ export function StudiosPanel() {
 function SlotRow({ slot, publicStudio }: { slot: WorldSlot; publicStudio: boolean }) {
   const { t } = useTranslation();
   const empty = slot.state === StudioSlotState.EMPTY || slot.state === StudioSlotState.UNSPECIFIED || !slot.name;
-  return <li className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 text-base">
-    <span className={empty ? "text-text-muted" : "break-words text-text"}>{t("board.slot", { slot: slot.slot, name: empty ? t("world.elevator.emptySlot") : slot.name })}</span>
+  return <li className="flex flex-wrap items-start justify-between gap-3 border-b border-border py-4 text-base">
+    <div className="min-w-0 flex-1">
+      <p className={empty ? "text-text-muted" : "break-words text-text"}>
+        {!publicStudio ? <span aria-hidden="true" data-plate-color={empty ? "empty" : resolveDoorPlate(slot.slot, slot.plateColor)} className="board-plate-chip" style={{ backgroundColor: empty ? color.text.muted : color.doorPlate[resolveDoorPlate(slot.slot, slot.plateColor)] }} /> : null}
+        {t("board.slot", { slot: slot.slot, name: empty ? t("world.elevator.emptySlot") : slot.name })}</p>
+      {!publicStudio && !empty && slot.intro ? <p className="mt-1 break-words text-sm text-text-muted">{slot.intro}</p> : null}
+    </div>
     <span className="flex flex-wrap gap-2 text-sm text-text-muted">{empty ? t("board.unallocated") : <>
       <span>{t("world.elevator.slotOnline", { count: slot.online })}</span>
       {publicStudio ? <span>{t("board.public")}</span> : null}

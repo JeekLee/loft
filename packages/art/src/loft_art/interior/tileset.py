@@ -97,9 +97,17 @@ def _sprite(name: str, kind: str, canvas: Canvas, **extra: str) -> SpriteTile:
 def fixture_tiles() -> list[SpriteTile]:
     tiles = [_sprite("elevator", "fixture", elevator.elevator())]
     for state in ("occupied", "locked"):
-        for plate in doors.PLATE_COLORS:
+        for plate in doors.PLATE_COLORS[:4]:
             name = f"studio-door-{state}" + ("" if plate == "violet" else f"-{plate}")
-            tiles.append(_sprite(name, "fixture", doors.studio_door(state, plate), doorState=state))
+            tiles.append(
+                _sprite(
+                    name,
+                    "fixture",
+                    doors.studio_door(state, plate),
+                    doorState=state,
+                    photoRect=",".join(map(str, doors.PHOTO_RECT)),
+                )
+            )
     tiles.append(
         _sprite("studio-door-empty", "fixture", doors.studio_door("empty"), doorState="empty")
     )
@@ -117,6 +125,18 @@ def fixture_tiles() -> list[SpriteTile]:
         _sprite("music-note", "wall-decor", wall_decor.music_note()),
         _sprite("floor-sign", "wall-decor", wall_decor.floor_sign()),
     ]
+    for state in ("occupied", "locked"):
+        for plate in doors.PLATE_COLORS[4:]:
+            name = f"studio-door-{state}-{plate}"
+            tiles.append(
+                _sprite(
+                    name,
+                    "fixture",
+                    doors.studio_door(state, plate),
+                    doorState=state,
+                    photoRect=",".join(map(str, doors.PHOTO_RECT)),
+                )
+            )
     return tiles
 
 
@@ -134,6 +154,9 @@ def build_interior() -> dict[str, bytes]:
 
 def build_fixtures() -> dict[str, bytes]:
     tiles = fixture_tiles()
+    for tile in tiles:
+        if "photoRect" in tile.extra:
+            doors.validate_photo_window(tile.canvas)
     out = {t.image: png_bytes(t.canvas) for t in tiles}
     out[FIXTURES_TSJ] = tileset_bytes(
         collection_tileset(name="fixtures", tsj_path=FIXTURES_TSJ, tiles=tiles)

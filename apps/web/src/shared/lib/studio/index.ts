@@ -13,3 +13,5 @@ export {
   type StudioTextIssue,
 } from "./rules";
 export { formatStudioTime } from "./format";
+
+export { resolveDoorPlate, type DoorPlateColor } from "./door-plate";

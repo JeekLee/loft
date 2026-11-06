@@ -50,3 +50,8 @@ describe("WCAG AA contrast of the required pairs", () => {
     expect(contrastRatio(color.google.text, color.google.fill)).toBeGreaterThanOrEqual(AA);
   });
 });
+
+// M12's user-approved INK nameplates, including all four newly added fills.
+it.each(Object.entries(color.doorPlate))("INK text passes AA on %s door plate", (_name, fill) => {
+  expect(contrastRatio(color.bg, fill)).toBeGreaterThanOrEqual(AA);
+});

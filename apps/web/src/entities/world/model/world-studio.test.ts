@@ -59,9 +59,9 @@ const outOfScopeEvents = () =>
 describe("floor doors (M4)", () => {
   it("keeps the floor snapshot's doors by slot number", () => {
     const { state } = onFloor2();
-    expect(state().slots[1]).toEqual({ slot: 1, state: StudioSlotState.OCCUPIED, name: "솔의 방", studioId: "s-sol", online: 1 });
+    expect(state().slots[1]).toEqual({ slot: 1, state: StudioSlotState.OCCUPIED, name: "솔의 방", studioId: "s-sol", online: 1, plateColor: "", intro: "", photoVersion: 0 });
     expect(state().slots[2]?.state).toBe(StudioSlotState.LOCKED);
-    expect(state().slots[3]).toEqual({ slot: 3, state: StudioSlotState.EMPTY, name: "", studioId: "", online: 0 });
+    expect(state().slots[3]).toEqual({ slot: 3, state: StudioSlotState.EMPTY, name: "", studioId: "", online: 0, plateColor: "", intro: "", photoVersion: 0 });
     expect(state().studio).toBeNull();
   });
 
@@ -247,10 +247,10 @@ describe("elevator list and notices (M4)", () => {
     world.openElevator();
     world.receive(m.floorList([{ floorId: "1", number: 1, online: 3 }, { floorId: "2", number: 2, online: 4, slots: floor2Slots }]));
     expect(state().elevator.floors?.[1]?.slots).toEqual([
-      { slot: 1, state: StudioSlotState.OCCUPIED, name: "솔의 방", studioId: "s-sol", online: 1 },
-      { slot: 2, state: StudioSlotState.LOCKED, name: "비밀 작업실", studioId: "s-secret", online: 0 },
-      { slot: 3, state: StudioSlotState.EMPTY, name: "", studioId: "", online: 0 },
-      { slot: 4, state: StudioSlotState.EMPTY, name: "", studioId: "", online: 0 },
+      { slot: 1, state: StudioSlotState.OCCUPIED, name: "솔의 방", studioId: "s-sol", online: 1, plateColor: "", intro: "", photoVersion: 0 },
+      { slot: 2, state: StudioSlotState.LOCKED, name: "비밀 작업실", studioId: "s-secret", online: 0, plateColor: "", intro: "", photoVersion: 0 },
+      { slot: 3, state: StudioSlotState.EMPTY, name: "", studioId: "", online: 0, plateColor: "", intro: "", photoVersion: 0 },
+      { slot: 4, state: StudioSlotState.EMPTY, name: "", studioId: "", online: 0, plateColor: "", intro: "", photoVersion: 0 },
     ]);
   });
 
@@ -357,3 +357,15 @@ describe("review S6 fix round 1", () => {
   });
 });
 
+
+it("carries door customization through snapshots, slot updates and directory snapshots", () => {
+  const { world, state } = onFloor2();
+  const slot = { ...floor2Slots[0]!, plateColor: "SKY", intro: "A public intro", photoVersion: 23 };
+  world.receive(m.snapshot({ floorId: "2", seq: 6, selfUserId: "u1", presences: [luna], slots: [slot] }));
+  expect(state().slots[1]).toMatchObject({ plateColor: "SKY", intro: "A public intro", photoVersion: 23 });
+  world.receive(m.slotUpdated({ floorId: "2", seq: 7 }, { ...slot, plateColor: "BONE", photoVersion: 24 }));
+  expect(state().slots[1]).toMatchObject({ plateColor: "BONE", photoVersion: 24 });
+  world.openStudioDirectory();
+  world.receive(m.floorList([{ floorId: "2", number: 2, online: 0, slots: [slot] }]));
+  expect(state().directory.floors?.[0]?.slots[0]).toMatchObject({ plateColor: "SKY", intro: "A public intro", photoVersion: 23 });
+});

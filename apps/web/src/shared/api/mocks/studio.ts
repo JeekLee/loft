@@ -10,6 +10,7 @@ import type {
 } from "@/shared/api/studio";
 import { checkIntro, checkPassword, checkReason, checkStudioName } from "@/shared/lib/studio";
 
+import { doorPhotoMockHandler } from "./door-photo";
 import { errorBody } from "./identity";
 
 /**
@@ -158,6 +159,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
     (info) => (isAdmin() ? resolver(info) : fail(403, "COM-403"));
 
   const handlers: HttpHandler[] = [
+    doorPhotoMockHandler,
     http.get("*/api/studios/:id", ({ params }) => {
       const studio = PUBLIC_STUDIOS.find((s) => s.id === params.id) ?? studios.find((s) => s.id === params.id);
       if (!studio) return fail(404, "COM-404");

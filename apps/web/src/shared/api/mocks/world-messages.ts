@@ -94,7 +94,7 @@ export const mockStudio = (input: StudioInput) => ({
 });
 
 /** A door on a floor (M4 `StudioSlot`). EMPTY unless a state is given. */
-export type SlotInput = { slot: number; state?: StudioSlotState; name?: string; studioId?: string; online?: number };
+export type SlotInput = { slot: number; state?: StudioSlotState; name?: string; studioId?: string; online?: number; plateColor?: string; intro?: string; photoVersion?: number };
 
 export const mockSlot = (input: SlotInput) => ({
   slot: input.slot,
@@ -102,6 +102,9 @@ export const mockSlot = (input: SlotInput) => ({
   name: input.name ?? "",
   studioId: input.studioId ?? "",
   online: input.online ?? 0,
+  plateColor: input.plateColor ?? "",
+  intro: input.intro ?? "",
+  photoVersion: BigInt(input.photoVersion ?? 0),
 });
 
 /** The four doors of an allocated floor, all empty except the given ones. */

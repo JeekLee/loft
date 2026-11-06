@@ -2,3 +2,5 @@
 .board-notice-detail { border-left: var(--gw-line) solid var(--gw-border); padding-left: calc(var(--gw-small) * 2); }
 [data-phone-window] .board-notices { grid-template-columns: minmax(0, 1fr); }
 [data-phone-window] .board-notice-detail { border-left: 0; padding-left: 0; }
+
+.board-plate-chip { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border: 1px solid var(--color-bg); }

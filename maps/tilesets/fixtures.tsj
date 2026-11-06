@@ -9,7 +9,7 @@
   "name": "fixtures",
   "objectalignment": "bottomleft",
   "spacing": 0,
-  "tilecount": 23,
+  "tilecount": 31,
   "tiledversion": "1.11.2",
   "tileheight": 64,
   "tiles": [
@@ -88,6 +88,11 @@
           "value": "studio-door-occupied"
         },
         {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
+        },
+        {
           "name": "wallMounted",
           "type": "bool",
           "value": true
@@ -129,6 +134,11 @@
           "name": "name",
           "type": "string",
           "value": "studio-door-occupied-mint"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
         },
         {
           "name": "wallMounted",
@@ -174,6 +184,11 @@
           "value": "studio-door-occupied-amber"
         },
         {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
+        },
+        {
           "name": "wallMounted",
           "type": "bool",
           "value": true
@@ -215,6 +230,11 @@
           "name": "name",
           "type": "string",
           "value": "studio-door-occupied-pink"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
         },
         {
           "name": "wallMounted",
@@ -260,6 +280,11 @@
           "value": "studio-door-locked"
         },
         {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
+        },
+        {
           "name": "wallMounted",
           "type": "bool",
           "value": true
@@ -301,6 +326,11 @@
           "name": "name",
           "type": "string",
           "value": "studio-door-locked-mint"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
         },
         {
           "name": "wallMounted",
@@ -346,6 +376,11 @@
           "value": "studio-door-locked-amber"
         },
         {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
+        },
+        {
           "name": "wallMounted",
           "type": "bool",
           "value": true
@@ -387,6 +422,11 @@
           "name": "name",
           "type": "string",
           "value": "studio-door-locked-pink"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
         },
         {
           "name": "wallMounted",
@@ -924,6 +964,390 @@
           "name": "name",
           "type": "string",
           "value": "floor-sign"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied-sky.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied-sky"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied-orange.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied-orange"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied-leaf.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied-leaf"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied-bone.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied-bone"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked-sky.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked-sky"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked-orange.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked-orange"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked-leaf.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked-leaf"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked-bone.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked-bone"
+        },
+        {
+          "name": "photoRect",
+          "type": "string",
+          "value": "6,18,20,20"
         },
         {
           "name": "wallMounted",
