@@ -86,7 +86,7 @@ function hallPlayback() {
     hallVolume: 0.3,
     hallMuted: false,
   }));
-  return { store, analyser: () => null, setHallMuted: vi.fn(), setHallVolume: vi.fn() } as unknown as PlaybackSession;
+  return { store, mountSoundCloud: vi.fn(), analyser: () => null, setHallMuted: vi.fn(), setHallVolume: vi.fn() } as unknown as PlaybackSession;
 }
 
 /** Below 900px (the drawer layout) or wide. */
@@ -159,9 +159,10 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     const video = document.querySelector("[data-soundcloud-engine]")!;
     expect(video.getAttribute("aria-hidden")).toBe("true");
     expect(mountSoundCloud).toHaveBeenCalledWith(video);
-    expect(video.closest("aside")?.getAttribute("aria-hidden")).toBeNull();
+    expect(video.closest("aside")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: t("shell.panelClose") }));
-    expect(video.closest("aside")?.getAttribute("aria-hidden")).toBe("true");
+    expect(video.closest("aside")).toBeNull();
+    expect(video.isConnected).toBe(true);
     expect(screen.getByRole("progressbar", { hidden: true })).toBeTruthy();
     expect(screen.queryByRole("button", { name: t("playback.nowPlaying.skip") })).toBeNull();
   });
@@ -193,7 +194,7 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     expect(mountSoundCloud).toHaveBeenCalledTimes(1);
     const container = mountSoundCloud.mock.calls[0]![0] as HTMLElement;
     expect(container.isConnected).toBe(true);
-    expect(container.closest("aside")?.getAttribute("aria-hidden")).toBe("true");
+    expect(container.closest("aside")).toBeNull();
 
     fireEvent.click(toggle);
     fireEvent.click(screen.getByRole("button", { name: t("shell.panelClose") }));

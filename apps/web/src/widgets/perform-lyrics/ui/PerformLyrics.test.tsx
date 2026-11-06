@@ -63,7 +63,7 @@ function setup() {
   const view = render(
     <QueryClientProvider client={client}>
       <WorldProvider world={world}>
-        <PlaybackProvider playback={{ store } as PlaybackSession}>
+        <PlaybackProvider playback={{ store, mountSoundCloud: vi.fn() } as unknown as PlaybackSession}>
           <PerformProvider perform={perform}>
             <PerformTurnNotice />
             <PerformLyrics now={() => now} />

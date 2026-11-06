@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ChangeEvent, type ReactNode, useCallback, useLayoutEffect, useState } from "react";
+import { type ChangeEvent, type ReactNode, useCallback, useState } from "react";
 
 import { useClockOffset } from "@/entities/connection";
 import { PerformStatus } from "@/entities/perform";
@@ -105,19 +105,9 @@ function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; 
 }
 
 function SoundCloudStage({ item }: { item: PlaybackItem }) {
-  const playback = usePlayback();
   const sound = usePlaybackState(s => s.soundCloudMetadata);
-  const [element, setElement] = useState<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    if (!element || !playback) return;
-    playback.mountSoundCloud(element);
-    return () => playback.mountSoundCloud(null);
-  }, [element, playback]);
   const labels = soundCloudLabels(item.title, sound?.user?.username ?? item.addedBy.name);
-  return <>
-    <div ref={setElement} data-soundcloud-engine aria-hidden="true" />
-    <SoundCloudCard {...labels} artwork={item.thumbnailUrl ?? soundCloudArtworkUrl(sound)} url={soundCloudTrackUrl(item.sourceUrl ?? sound?.permalink_url, item.sourceRef)} />
-  </>;
+  return <SoundCloudCard {...labels} artwork={item.thumbnailUrl ?? soundCloudArtworkUrl(sound)} url={soundCloudTrackUrl(item.sourceUrl ?? sound?.permalink_url, item.sourceRef)} />;
 }
 
 /** An mp3: cover (or LP art) beside its lyrics or the visualizer. Cover and lyrics come from `GET …/media`. */
