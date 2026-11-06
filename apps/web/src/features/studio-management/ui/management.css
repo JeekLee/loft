@@ -160,7 +160,7 @@
   }
 }
 
-.game-window:has(.studio-computer) .game-window-tabs button {
+.game-window:has(.studio-computer[data-management]) .game-window-tabs button {
   @apply whitespace-nowrap text-sm;
 }
 .management-preview-grid {

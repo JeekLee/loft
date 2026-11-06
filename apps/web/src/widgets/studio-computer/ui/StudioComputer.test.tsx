@@ -29,6 +29,7 @@ function setup(owner = "self", kind = StudioKind.ALLOCATED, deleted = false, inf
 it("owner sees management with rename, lock, D and return confirmation", async () => {
   setup();
   expect(await screen.findByRole("dialog", { name: "작업실 관리" })).toBeTruthy();
+  expect(screen.getAllByRole("tab")).toHaveLength(1);
   const name = await screen.findByLabelText(t("computer.renameLabel"));
   fireEvent.change(name, { target: { value: "새 이름" } });
   fireEvent.click(screen.getByRole("button", { name: t("studio.owner.rename.submit") }));
