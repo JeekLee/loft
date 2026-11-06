@@ -115,8 +115,41 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
   return result;
 }
 
-export async function participant(browser: Browser, baseURL: string | undefined, name: string, label: string) {
-  const context = await browser.newContext({ baseURL, permissions: ["microphone", "local-network-access"] });
+export async function participant(browser: Browser, baseURL: string | undefined, name: string, label: string, scriptReceiver = false) {
+  const context = await browser.newContext({ baseURL,
+    ...(browser.browserType().name() === "firefox" ? {} : { permissions: ["microphone", "local-network-access"] }),
+  });
+  if (scriptReceiver) await context.addInitScript((late: boolean) => {
+    (globalThis as { __loftTestLateScriptReceiver?: boolean }).__loftTestLateScriptReceiver = late;
+    const globals = globalThis as { __loftTestScriptReceiver?: boolean; __loftScriptConnections?: RTCPeerConnection[]; __loftScriptProbe?: { frames: number; errors: number; first?: object; last?: object } };
+    globals.__loftTestScriptReceiver = true;
+    globals.__loftScriptProbe = { frames: 0, errors: 0 };
+    globals.__loftScriptConnections = [];
+    const Channel = MessageChannel;
+    globalThis.MessageChannel = class extends Channel {
+      constructor() {
+        super();
+        this.port1.addEventListener("message", ({ data }: MessageEvent<{ type?: string; metadata?: object; timestamp?: number; data?: ArrayBuffer }>) => {
+          const probe = globals.__loftScriptProbe!;
+          if (data?.type === "error") probe.errors++;
+          if (data?.type === "frame") {
+            probe.frames++;
+            probe.last = { metadata: data.metadata, timestamp: data.timestamp, bytes: data.data?.byteLength,
+              tail: data.data ? [...new Uint8Array(data.data).slice(-8)] : [] };
+            probe.first ??= probe.last;
+          }
+        });
+      }
+    };
+    const Native = RTCPeerConnection;
+    globalThis.RTCPeerConnection = class extends Native {
+      constructor(config?: RTCConfiguration) {
+        if ((config as RTCConfiguration & { encodedInsertableStreams?: boolean })?.encodedInsertableStreams) throw new Error("Standard receiver must not enable encodedInsertableStreams");
+        super(config);
+        globals.__loftScriptConnections!.push(this);
+      }
+    };
+  }, process.env.LOFT_PERFORM_RECEIVER_TIMING === "late");
   const diagnostics = process.env.LOFT_PERFORM_DIAGNOSTICS === "true";
   await context.addInitScript(installPerformObservers, diagnostics);
   if (diagnostics) await context.route(/\/ring-worklet\.js(?:\?.*)?$/u, async (route) => {
@@ -141,6 +174,12 @@ export async function participant(browser: Browser, baseURL: string | undefined,
     await route.fulfill({ response, body });
   });
   const page = track(await context.newPage());
+  if (scriptReceiver) {
+    page.on("console", message => {
+      if (message.type() === "error" || /encoded|perform_.*failed|PRF/u.test(message.text())) console.log("standard listener console", message.type(), message.text());
+    });
+    page.on("pageerror", error => console.log("standard listener error", String(error)));
+  }
   const wire = recordWire(page), sent: ClientMessage[] = [];
   page.on("websocket", (socket) => {
     if (!new URL(socket.url()).pathname.endsWith("/ws")) return;
