@@ -130,7 +130,10 @@ for (const scene of ["hall", "perform"]) for (const width of [1024, 1366, 1920])
     await page.evaluate(x => (globalThis as unknown as { __performFixture: { boundary(x: number, y: number): void } }).__performFixture.boundary(x, 176), avatarX);
     if (open) await expect.poll(() => page.evaluate(x => {
       const hook = (globalThis as unknown as { __LOFT_E2E__: { mapToClient(x: number, y: number): { x: number }; mapView(): { camera: { zoom: number } } } }).__LOFT_E2E__;
-      return hook.mapToClient(x, 176).x + 16 * hook.mapView().camera.zoom;
+      // A boundary snapshot can remount the map; wait for its new geometry hook.
+      const point = hook.mapToClient?.(x, 176);
+      const camera = hook.mapView?.()?.camera;
+      return point && camera ? point.x + 16 * camera.zoom : Number.POSITIVE_INFINITY;
     }, avatarX)).toBeLessThanOrEqual((await page.locator("[data-shell-panel]").boundingBox())!.x);
   }
 });

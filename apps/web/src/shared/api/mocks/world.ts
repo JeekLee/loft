@@ -479,6 +479,7 @@ export function createMockWorld(options: MockWorldOptions): MockWorld {
               online: [...people.values()].filter((p) => p.floorId === floorId).length,
               slots: slotsOf(floorId),
             })),
+            studios.filter(s => s.floorId === "1").map(s => ({ slot: s.slot, studioId: s.studioId, name: s.name, state: StudioSlotState.OCCUPIED, online: inRoom(s.studioId).length })),
           ),
         );
         return;

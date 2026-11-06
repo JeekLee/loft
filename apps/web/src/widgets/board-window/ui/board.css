@@ -1,0 +1,4 @@
+.board-notices { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: calc(var(--gw-small) * 2); }
+.board-notice-detail { border-left: var(--gw-line) solid var(--gw-border); padding-left: calc(var(--gw-small) * 2); }
+[data-phone-window] .board-notices { grid-template-columns: minmax(0, 1fr); }
+[data-phone-window] .board-notice-detail { border-left: 0; padding-left: 0; }

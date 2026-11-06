@@ -1,0 +1,21 @@
+import { expect, it } from "vitest";
+import { worldMessages as m } from "@/shared/api/mocks";
+import { createWorld } from "./world";
+it("does not request a directory until joined, and drops its stale entries on disconnect", () => {
+  const sent: string[] = [];
+  const world = createWorld({ now: () => 0 });
+  world.connected(message => sent.push(message.body.case!));
+  world.openStudioDirectory();
+  expect(sent).toEqual(["joinWorld"]);
+  world.receive(m.snapshot({ selfUserId: "u", presences: [{ userId: "u" }] }));
+  world.openStudioDirectory();
+  expect(sent.at(-1)).toBe("listFloors");
+  world.receive(m.floorList([{ floorId: "1", number: 1, online: 1 }]));
+  expect(world.store.getState().directory.floors).toHaveLength(1);
+  world.disconnected();
+  expect(world.store.getState().directory.floors).toBeNull();
+  world.closeStudioDirectory();
+  const before = sent.length;
+  world.receive(m.floorsChanged());
+  expect(sent).toHaveLength(before);
+});

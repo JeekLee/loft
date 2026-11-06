@@ -18,6 +18,7 @@ import type { PerformAudioPorts } from "./perform-binding";
 import { type AppPlayback, createBrowserPlayback, installPlaybackDebugHook } from "./playback-binding";
 import { installPerformTrace } from "./perform-test-trace";
 import { installPerformTestHooks } from "./perform-test-hooks";
+import { BulletinFeed } from "./bulletin-feed";
 import { createQueryClient } from "./query-client";
 import { type CreateRealtimeClient, useRealtimeConnection } from "./realtime-connection";
 
@@ -144,6 +145,7 @@ export function Providers({
                   performAudio={performAudio}
                 />
                 {clientEnv.features.perform ? <CalibrationHost now={() => Date.now()} /> : null}
+                <BulletinFeed />
                 {children}
               </PerformProvider>
             </PlaybackProvider>

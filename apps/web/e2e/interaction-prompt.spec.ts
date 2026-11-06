@@ -17,6 +17,8 @@ const view = (page: Page) => page.evaluate(() =>
 
 async function start(page: Page, x: number, y: number, mapId = "hall-1f") {
   let decorate = () => {};
+  await page.route("**/api/notices", route => route.fulfill({ json: { notices: [], unread: false } }));
+  await page.route("**/api/notices/seen", route => route.fulfill({ status: 204 }));
   await page.route("**/api/me", (route) => route.fulfill({ json: {
     id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE",
     nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default,
@@ -136,8 +138,8 @@ for (const phone of [false, true]) {
     await page.keyboard.press("Escape");
     await expect(board).toHaveCount(0);
     await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.boardPrompt);
-    await expect.poll(() => dots(page)).toEqual({ sprite: true, prompt: true });
-    await page.screenshot({ path: testInfo.outputPath("board-prompt-unread.png") });
+    await expect.poll(() => dots(page)).toEqual({ sprite: false, prompt: false });
+    await page.screenshot({ path: testInfo.outputPath("board-prompt-after-reading.png") });
     await unread(page, false);
     await expect.poll(() => dots(page)).toEqual({ sprite: false, prompt: false });
     await page.screenshot({ path: testInfo.outputPath("board-prompt-read.png") });

@@ -119,6 +119,8 @@ export type WorldState = {
    * until FloorChanged or an error reply.
    */
   elevator: { open: boolean; floors: ElevatorFloor[] | null; riding: string | null };
+  /** Board studio directory: read-only FloorList subscription, independent of elevator visibility. */
+  directory: { open: boolean; floors: ElevatorFloor[] | null; publicStudios: WorldSlot[] };
   notice: WorldNotice | null;
   /**
    * Move input bookkeeping for the map's prediction (W7), the barrier rule of `client.proto` Move:
@@ -180,6 +182,9 @@ export type World = {
   /** Opens the elevator dialog (the map calls this at the elevator) and asks for the floor list; false (and stays closed) when offline. */
   openElevator(): boolean;
   closeElevator(): void;
+  /** Requests FloorList when joined; reconnecting UIs reopen after the next baseline. */
+  openStudioDirectory(): void;
+  closeStudioDirectory(): void;
   rideElevator(floorId: string): void;
   /**
    * M4: a studio door was used (E, click/tap, hint): `studio:<n>` enters the studio in that slot (an empty
@@ -201,6 +206,7 @@ export type World = {
 
 const initialState = (): WorldState => ({
   status: "idle",
+  directory: { open: false, floors: null, publicStudios: [] },
   worldId: null,
   floor: null,
   studio: null,
@@ -428,17 +434,14 @@ export function createWorld(options: WorldOptions): World {
     floorChanged: (changed, message) => applySnapshot(changed.snapshot, message, true),
     floorList: (list) => {
       const { elevator } = getState();
+      const floors = list.floors.map((f) => ({ floorId: f.floorId, number: f.number, online: f.online, slots: f.slots.map(toSlot) }));
+      if (getState().directory.open) setState({ directory: { open: true, floors, publicStudios: list.publicStudios.map(toSlot) } });
       if (!elevator.open) return;
       setState({
         elevator: {
           open: true,
           riding: elevator.riding,
-          floors: list.floors.map((f) => ({
-            floorId: f.floorId,
-            number: f.number,
-            online: f.online,
-            slots: f.slots.map(toSlot),
-          })),
+          floors,
         },
       });
     },
@@ -543,12 +546,13 @@ export function createWorld(options: WorldOptions): World {
       setState({ slots: { ...getState().slots, [slot.slot]: toSlot(slot) } });
     },
     studioUpdated: (updated) => {
+      if (getState().directory.open) sendBody({ case: "listFloors", value: {} });
       const { studio } = getState();
       if (!updated.studio || studio?.studioId !== updated.studio.studioId) return;
       setState({ studio: toStudio(updated.studio) });
     },
     floorsChanged: () => {
-      if (getState().elevator.open) sendBody({ case: "listFloors", value: {} });
+      if (getState().elevator.open || getState().directory.open) sendBody({ case: "listFloors", value: {} });
     },
     studioNotice: (notice) => {
       const value: WorldStudioNotice = {
@@ -685,7 +689,7 @@ export function createWorld(options: WorldOptions): World {
       send = null;
       cancelResync();
       cancelEntryTimeout();
-      setState({ status: "offline", elevator: { open: false, floors: null, riding: null }, entry: null });
+      setState({ status: "offline", directory: { ...getState().directory, floors: null, publicStudios: [] }, elevator: { open: false, floors: null, riding: null }, entry: null });
     },
     receive,
     sendChat(text) {
@@ -713,6 +717,13 @@ export function createWorld(options: WorldOptions): World {
       if (send === null) return false;
       setState({ elevator: { open: true, floors: null, riding: null } });
       return sendBody({ case: "listFloors", value: {} });
+    },
+    openStudioDirectory() {
+      setState({ directory: { open: true, floors: null, publicStudios: [] } });
+      if (getState().status === "joined") sendBody({ case: "listFloors", value: {} });
+    },
+    closeStudioDirectory() {
+      setState({ directory: { open: false, floors: null, publicStudios: [] } });
     },
     closeElevator() {
       setState({ elevator: { open: false, floors: null, riding: null } });

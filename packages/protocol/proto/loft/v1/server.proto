@@ -198,7 +198,7 @@ message FloorSummary {
 // State of a studio slot on a floor.
 enum StudioSlotState {
   STUDIO_SLOT_STATE_UNSPECIFIED = 0;
-  // Nobody owns the slot ("빈 칸"); the door cannot be entered.
+  // Nobody owns the slot ("비어있음"); the door cannot be entered.
   STUDIO_SLOT_STATE_EMPTY = 1;
   // Allocated and open.
   STUDIO_SLOT_STATE_OCCUPIED = 2;

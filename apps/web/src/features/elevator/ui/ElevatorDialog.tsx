@@ -9,7 +9,7 @@ import { Modal } from "@/shared/ui/modal";
 /**
  * The elevator dialog. The map (W7) opens it at the elevator with `world.openElevator()`; it lists the
  * floors from the server's FloorList (floor number, online count, the floor's 4 studio slots — all
- * "빈 칸" in M2) and rides with UseElevator. The server's FloorChanged closes it. With studios on (rule 11, M4)
+ * "비어있음" in M2) and rides with UseElevator. The server's FloorChanged closes it. With studios on (rule 11, M4)
  * each door also shows a lock mark and its head count; the store asks for the list again on FloorsChanged.
  */
 export function ElevatorDialog() {
@@ -109,7 +109,7 @@ function FloorButton({
   );
 }
 
-/** One door of a floor (M4): its name or 빈 칸, a lock mark, and how many people are inside. */
+/** One door of a floor (M4): its name or 비어있음, a lock mark, and how many people are inside. */
 function SlotCell({ slot }: { slot: WorldSlot }) {
   const { t } = useTranslation();
   const empty = slot.state === StudioSlotState.EMPTY || slot.state === StudioSlotState.UNSPECIFIED || slot.name === "";
