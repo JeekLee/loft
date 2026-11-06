@@ -268,3 +268,38 @@ it("reuses the iframe across loads and rejects stale load callbacks", async () =
   f.emit("PAUSE"); expect(f.events).toContain("interrupted");
   f.player.dispose();
 });
+
+
+it("reports wanted natural FINISH and ignores it after stop", async () => {
+  const f = await setup(); f.emit("FINISH"); expect(f.events).toContain("ended");
+  f.player.stop(); const count = f.events.filter(e => e === "ended").length;
+  f.emit("FINISH"); expect(f.events.filter(e => e === "ended")).toHaveLength(count); f.player.dispose();
+});
+
+it("pauses an early hidden SoundCloud source on visible return and resumes on the refined timeline", async () => {
+  const f = await setup();
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  let offset = 0;
+  const audio = { load() {}, play() {}, seek() {}, positionMs: () => null, setVolume() {}, stop() {},
+    onEvent: () => () => {}, dispose() {}, analyser: () => null, keepAlive: vi.fn() };
+  const session = createPlaybackSession({ now: () => Date.now(), clockOffset: () => offset, requestPlayback() {},
+    fetchMedia: vi.fn(), soundcloud: f.player, audio, storage: null, unlock: { report() {}, clear() {} } });
+  session.setChannel("hall");
+  session.receive({ channelId: "hall", version: 1n, upcoming: [], listenerDelayMs: 0, nowPlaying: {
+    startedAtServerMs: Date.now() + 1500, delayMs: 0,
+    item: { itemId: "early", source: "SOUNDCLOUD", sourceRef: "456", title: "test", durationMs: 1000,
+      thumbnailUrl: null, addedBy: { userId: "me", name: "me" }, perform: false, lyrics: "NONE", hasCover: false },
+  } });
+  (f.widget.load.mock.calls[0]![1] as { callback(): void }).callback();
+  await vi.advanceTimersByTimeAsync(100);
+  visibility.mockReturnValue("visible"); session.visibilityChanged(true);
+  expect(f.widget.pause).toHaveBeenCalled(); expect(f.widget.seekTo).toHaveBeenLastCalledWith(0);
+  expect(session.store.getState().player).toBe("waiting");
+  expect(audio.keepAlive).toHaveBeenLastCalledWith(true);
+  const plays = f.widget.play.mock.calls.length;
+  offset = -200; session.clockOffsetChanged();
+  await vi.advanceTimersByTimeAsync(1599); expect(f.widget.play).toHaveBeenCalledTimes(plays);
+  await vi.advanceTimersByTimeAsync(1); expect(f.widget.play).toHaveBeenCalledTimes(plays + 1);
+  expect(session.store.getState().player).toBe("playing");
+  session.dispose(); visibility.mockRestore();
+});

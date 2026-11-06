@@ -120,6 +120,8 @@ test("Android hidden boundary keeps native output alive and starts the new item 
     const observer = setInterval(() => { if (observing && elements.every(el => el.paused || el.ended)) gaps.push(Date.now()); }, 10);
     Object.assign(window, { transitionProbe: () => ({ id: session.debugView().itemId(), status: session.store.getState().player,
       gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
+      endedItems: elements.filter(el => el.src.includes("transition.mp3") && el.ended).length,
+      loopPlaying: elements.some(el => el.src.startsWith("blob:") && !el.paused && !el.ended),
       items: elements.filter(el => el.src.includes("transition.mp3")).length }),
       hideAndQueue: async () => {
         await new Promise(resolve => setTimeout(resolve, Math.max(0, start + 3000 - Date.now())));
@@ -131,7 +133,7 @@ test("Android hidden boundary keeps native output alive and starts the new item 
       }, disposeTransition: () => { clearInterval(observer); session.dispose(); } });
   });
   await page.locator("body").click({ position: { x: 4, y: 4 } });
-  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; gaps: number; time: number; expectedStart: number; playing: number; items: number } }).transitionProbe());
+  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean } }).transitionProbe());
   await expect.poll(async () => (await probe()).status).toBe("playing");
   // At the server boundary the listener is still playing its last 500ms.
   await page.evaluate(() => (window as unknown as { hideAndQueue(): Promise<void> }).hideAndQueue());
@@ -142,5 +144,10 @@ test("Android hidden boundary keeps native output alive and starts the new item 
   expect(result.items).toBe(2);
   expect(result.playing).toBeGreaterThan(0);
   expect(result.gaps).toBe(0);
+  // The hidden source ends early too: keep the channel alive while no next state arrives.
+  await expect.poll(async () => (await probe()).endedItems, { timeout: 10000 }).toBe(2);
+  const completed = await probe();
+  expect(completed.loopPlaying).toBe(true);
+  expect(completed.gaps).toBe(0);
   await page.evaluate(() => (window as unknown as { disposeTransition(): void }).disposeTransition());
 });

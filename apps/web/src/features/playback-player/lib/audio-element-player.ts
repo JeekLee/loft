@@ -22,7 +22,7 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
   const { audio } = options;
   const shared = options.output === "shared-context";
   const createElement = options.createElement ?? (() => new Audio());
-  const listeners = new Set<(event: PlayerEvent) => void>();
+  const listeners = new Set<(event: PlayerEvent, positionMs?: number) => void>();
   let element: HTMLAudioElement | null = null;
   let graph: Graph | null = null;
   let volume = 1;
@@ -31,7 +31,7 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
   /** Bumped by load/stop: a play() promise for an older source is ignored. */
   let generation = 0;
 
-  const emit = (event: PlayerEvent) => listeners.forEach((listener) => listener(event));
+  const emit = (event: PlayerEvent, positionMs?: number) => listeners.forEach((listener) => positionMs === undefined ? listener(event) : listener(event, positionMs));
 
   const ensure = (): HTMLAudioElement => {
     if (element !== null) return element;
@@ -66,6 +66,8 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
       generation += 1;
       loaded = true;
       blocked = false;
+      const mine = generation;
+      el.onended = () => { if (mine === generation && loaded) emit("ended"); };
       el.src = src;
       // Before metadata this sets the default playback start position.
       el.currentTime = startMs / 1000;
@@ -78,7 +80,7 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
         () => {
           if (mine !== generation) return;
           blocked = shared && !audio.isRunning();
-          emit(blocked ? "blocked" : "playing");
+          emit(blocked ? "blocked" : "playing", el.currentTime * 1000);
         },
         (error: unknown) => {
           if (mine !== generation) return;
@@ -94,8 +96,16 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
         },
       );
     },
+    pause() {
+      generation++;
+      if (!element) return;
+      const mine = generation;
+      element.onended = () => { if (mine === generation && loaded) emit("ended"); };
+      element.pause();
+    },
     seek(ms) {
       if (element) element.currentTime = ms / 1000;
+      emit("seeked", ms);
     },
     positionMs() {
       if (element === null || element.paused || blocked || !loaded) return null;
@@ -108,6 +118,7 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
     },
     stop() {
       generation += 1;
+      if (element) element.onended = null;
       loaded = false;
       blocked = false;
       if (element === null) return;
@@ -134,7 +145,7 @@ function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTra
 
 /** Two native item elements alternate. Loading the idle slot never pauses the outgoing natural tail. */
 function createNativePlayer(options: AudioElementPlayerOptions): AudioTrackPlayer {
-  const listeners = new Set<(event: PlayerEvent) => void>();
+  const listeners = new Set<(event: PlayerEvent, positionMs?: number) => void>();
   const slots: { player: AudioTrackPlayer; src: string | null }[] = [];
   let current = 0;
   let loaded = false;
@@ -148,13 +159,13 @@ function createNativePlayer(options: AudioElementPlayerOptions): AudioTrackPlaye
     if (!slots[index]) {
       const player = createSingleElementPlayer(options);
       player.setVolume(volume);
-      player.onEvent(event => {
+      player.onEvent((event, positionMs) => {
         if (index !== current || !loaded) return;
         // URL refresh replaces the same song only once its replacement is audible.
         if (event === "playing" && !preserveTail) {
           slots.forEach((other, i) => { if (i !== current) { other.player.stop(); other.src = null; } });
         }
-        listeners.forEach(cb => cb(event));
+        listeners.forEach(cb => positionMs === undefined ? cb(event) : cb(event, positionMs));
       });
       slots[index] = { player, src: null };
     }
@@ -198,6 +209,7 @@ function createNativePlayer(options: AudioElementPlayerOptions): AudioTrackPlaye
       current = nextIndex; loaded = true;
     },
     play: () => slot(current).player.play(),
+    pause: () => slot(current).player.pause?.(),
     seek: ms => slot(current).player.seek(ms),
     positionMs: () => loaded ? slot(current).player.positionMs() : null,
     setVolume(value) { volume = value; slots.forEach(s => s.player.setVolume(value)); },

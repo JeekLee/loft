@@ -18,6 +18,7 @@ class FakeNode {
 }
 
 class FakeElement {
+  onended: (() => void) | null = null;
   src = "";
   crossOrigin: string | null = null;
   preload = "";
@@ -46,6 +47,7 @@ class FakeElement {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
   dispatch(type: string) {
+    if (type === "ended") this.onended?.();
     this.listeners.get(type)?.forEach((l) => l());
   }
 }
@@ -178,7 +180,7 @@ describe("<audio> player into the shared AudioContext (ruling R13)", () => {
     expect(t.element.pause).toHaveBeenCalled();
     expect(t.element.src).toBe("");
     t.element.dispatch("error");
-    expect(t.events).toEqual([]);
+    expect(t.events).toEqual(["seeked"]);
   });
 });
 
@@ -255,4 +257,25 @@ it("replaces a refreshed URL only after the new native element plays", async () 
   expect(elements[0]!.pause).toHaveBeenCalledOnce();
   expect(elements[1]!.currentTime).toBe(2);
   player.dispose();
+});
+
+
+it("reports natural completion and ignores an ended callback captured for an old source", async () => {
+  const t = setup(); t.player.load("first.mp3", 0); t.player.play(); await vi.advanceTimersByTimeAsync(0);
+  const old = t.element.onended!;
+  t.player.load("next.mp3", 0); old();
+  expect(t.events).not.toContain("ended");
+  t.element.dispatch("ended"); expect(t.events.filter(e => e === "ended")).toHaveLength(1);
+  const stopped = t.element.onended!; t.player.stop(); stopped();
+  expect(t.events.filter(e => e === "ended")).toHaveLength(1); t.player.dispose();
+});
+
+it("pauses and cues a native source without unloading it, then resumes that same element", async () => {
+  const t = setup("element"); t.player.load("early.mp3", 0); t.player.play(); await vi.advanceTimersByTimeAsync(0);
+  t.element.currentTime = .1;
+  t.player.pause!(); t.player.seek(0);
+  expect(t.element.paused).toBe(true); expect(t.element.src).toBe("early.mp3");
+  expect(t.player.positionMs()).toBeNull();
+  t.player.play(); await vi.advanceTimersByTimeAsync(0);
+  expect(t.player.positionMs()).toBe(0); expect(t.element.paused).toBe(false); t.player.dispose();
 });
