@@ -964,3 +964,57 @@ it("keeps native output alive at natural completion while awaiting a new server 
   t.session.receive(state({ version: 2n })); expect(keepAlive).toHaveBeenLastCalledWith(false);
   t.session.dispose(); base.session.dispose();
 });
+
+it("R19: a short hidden early item keeps output alive at actual completion and requests after its actual end", async () => {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  const keepAlive = vi.fn(); const base = setup();
+  const t = setup({ audio: Object.assign(base.audio, { keepAlive }) });
+  t.session.setChannel(STUDIO); t.session.receive(t.playingAt(-1500, { source: "UPLOAD", durationMs: 1000 }));
+  await t.advance(0); base.audio.emit("playing");
+  await t.advance(999); expect(keepAlive).toHaveBeenLastCalledWith(false);
+  await t.advance(1); expect(keepAlive).toHaveBeenLastCalledWith(true);
+  const before = t.requests.length;
+  await t.advance(3000); expect(t.requests.length).toBe(before + 1);
+  t.session.dispose(); base.session.dispose(); vi.restoreAllMocks();
+});
+
+it.each(["UPLOAD", "SOUNDCLOUD"] as const)("R19: %s hidden early start returns to a visible cue, including offset refinement", async source => {
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  const t = setup(); t.session.setChannel(STUDIO);
+  t.session.receive(t.playingAt(-1500, { source })); await t.advance(0);
+  const player = source === "UPLOAD" ? t.audio : t.video;
+  player.emit("playing"); await t.advance(100);
+  visibility.mockReturnValue("visible"); t.session.visibilityChanged(true);
+  expect(t.session.store.getState().player).toBe("waiting");
+  expect(player.positionMs()).toBeNull();
+  expect(player.startMs).toBe(0);
+  t.setOffset(-200); t.session.clockOffsetChanged();
+  await t.advance(1400); expect(player.positionMs()).toBeNull();
+  await t.advance(199); expect(player.positionMs()).toBeNull();
+  await t.advance(1); expect(player.positionMs()).toBe(0);
+  t.session.dispose(); visibility.mockRestore();
+});
+
+
+it.each(["UPLOAD", "SOUNDCLOUD"] as const)("R19: %s natural completion starts continuity before the estimated deadline", async source => {
+  const keepAlive = vi.fn(); const base = setup();
+  const t = setup({ audio: Object.assign(base.audio, { keepAlive }) });
+  t.session.setChannel(STUDIO); t.session.receive(t.playingAt(0, { source, durationMs: 10000 })); await t.advance(0);
+  const player = source === "UPLOAD" ? base.audio : t.video;
+  player.emit("playing"); expect(keepAlive).toHaveBeenLastCalledWith(false);
+  player.emit("ended"); expect(keepAlive).toHaveBeenLastCalledWith(true);
+  const before = t.requests.length; await t.advance(3000); expect(t.requests.length).toBe(before + 1);
+  t.session.dispose(); base.session.dispose();
+});
+
+it("R19: drift realignment moves the actual completion deadline", async () => {
+  const keepAlive = vi.fn(); let clock = () => 0;
+  const audio = Object.assign(new FakePlayer(() => clock()), { keepAlive });
+  const t = setup({ audio }); clock = t.now;
+  t.session.setChannel(STUDIO); t.session.receive(t.playingAt(0, { source: "UPLOAD", durationMs: 10000 }));
+  await t.advance(0); audio.emit("playing");
+  await t.advance(100); t.setOffset(5000); t.session.clockOffsetChanged();
+  await t.advance(4899); expect(keepAlive).toHaveBeenLastCalledWith(false);
+  await t.advance(1); expect(keepAlive).toHaveBeenLastCalledWith(true);
+  t.session.dispose();
+});

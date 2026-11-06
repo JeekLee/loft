@@ -159,6 +159,39 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   const clearTimer = (timer: ReturnType<typeof setTimeout> | null) => {
     if (timer !== null) clearTimeout(timer);
   };
+  let earlyHiddenStart = false;
+  let loadedSrc: string | null = null;
+  let playbackPosition = 0;
+  let playbackAt: number | null = null;
+  const armCompletion = (position: number, leadMs = 0) => {
+    clearTimer(continuityTimer); clearTimer(endTimer);
+    const np = activeNowPlaying;
+    if (!np) return;
+    const mine = generation;
+    const remaining = Math.max(0, leadMs) + Math.max(0, np.item.durationMs - Math.max(0, position));
+    continuityTimer = setTimeout(() => {
+      continuityTimer = null;
+      if (mine === generation && getState().channelId !== null) audio.keepAlive?.(true);
+    }, remaining);
+    endTimer = setTimeout(() => {
+      endTimer = null;
+      if (mine === generation && getState().channelId !== null) requestPlayback();
+    }, remaining + ENDED_REQUEST_AFTER_MS);
+  };
+  const notePosition = (position: number, leadMs = 0) => {
+    playbackPosition = position;
+    playbackAt = leadMs > 0 ? null : now();
+    armCompletion(position, active === options.preciseAudio ? Math.max(leadMs, -position) : leadMs);
+  };
+  const seekActive = (position: number) => {
+    active?.seek(position);
+    notePosition(position, getState().player === "waiting" && activeNowPlaying ? -expected(activeNowPlaying) : 0);
+  };
+  const updatePreciseCompletion = () => {
+    if (active !== options.preciseAudio || !activeNowPlaying) return;
+    const position = active?.positionMs() ?? expected(activeNowPlaying);
+    if (position < activeNowPlaying.item.durationMs) notePosition(position);
+  };
   let retainedAudio = false;
   const stopActive = (preserveAudio = false, transitioning = false) => {
     audio.keepAlive?.(transitioning);
@@ -171,6 +204,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     startTimer = endTimer = refreshTimer = handoffTimer = null;
     prepared = null;
     generation += 1;
+    earlyHiddenStart = false; loadedSrc = null; playbackAt = null;
     if (preserveAudio && active === audio && audio.prepareNext) retainedAudio = true;
     else active?.stop();
     if (!preserveAudio && retainedAudio) { audio.stop(); retainedAudio = false; }
@@ -204,36 +238,50 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     },
     actualMs: () => active?.positionMs() ?? null,
     seek: (ms) => {
-      active?.seek(ms);
+      seekActive(ms);
       alignedOffset = clockOffset();
     },
     onCorrected: (errorMs) => recordClientEvent("playback_drift_corrected", { errorMs, channelId: getState().channelId }),
   });
 
-  /** Loads `src` on `player` at the expected position; before the start, cues at 0 and plays on time. */
+  /** A visible cue follows the remaining lead even if the clock estimate changes while waiting. */
+  const waitForStart = (player: TrackPlayer, np: NowPlaying) => {
+    clearTimer(startTimer);
+    const mine = generation;
+    const position = expected(np);
+    setPlayer("waiting");
+    notePosition(0, Math.max(0, -position));
+    startTimer = setTimeout(() => {
+      startTimer = null;
+      if (mine !== generation) return;
+      const current = expected(np);
+      if (current < 0 && document.visibilityState !== "hidden") { waitForStart(player, np); return; }
+      if (current >= np.item.durationMs) { setPlayer("idle"); requestPlayback(); return; }
+      earlyHiddenStart = current < 0;
+      if (current > 0) seekActive(current);
+      notePosition(Math.max(0, current));
+      corrector.noteSeek();
+      setPlayer("loading");
+      player.play();
+    }, Math.max(0, -position));
+  };
+
+  /** Loads/cues at the timeline position; only hidden native/widget starts bypass the lead timer. */
   const begin = (player: TrackPlayer, src: string, np: NowPlaying) => {
-    active = player;
+    active = player; loadedSrc = src;
     alignedOffset = clockOffset();
     const position = expected(np);
     corrector.noteSeek();
     if (position < 0 && player !== options.preciseAudio && document.visibilityState !== "hidden") {
       player.load(src, 0, true);
-      setPlayer("waiting");
-      startTimer = setTimeout(() => {
-        startTimer = null;
-        // Timers may run late in a hidden tab: position comes from the clock, never timer elapsed time.
-        const current = expected(np);
-        if (current >= np.item.durationMs) { setPlayer("idle"); requestPlayback(); return; }
-        if (current > 0) player.seek(current);
-        corrector.noteSeek();
-        player.play();
-        setPlayer("loading");
-      }, -position);
+      waitForStart(player, np);
       return;
     }
+    earlyHiddenStart = position < 0 && player !== options.preciseAudio;
     player.load(src, Math.max(0, position), true);
-    player.play();
+    notePosition(Math.max(0, position), player === options.preciseAudio ? Math.max(0, -position) : 0);
     setPlayer("loading");
+    player.play();
   };
 
   /** Refreshes the media URL 1 min before it expires (server clock); a failure is retried with backoff until expiry. */
@@ -256,6 +304,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
           const position = Math.max(0, expected(np));
           corrector.noteSeek();
           alignedOffset = clockOffset();
+          notePosition(position);
           audio.load(media.audioUrl, position);
           if (getState().player !== "waiting") audio.play();
           scheduleRefresh(np, media.expiresAt, mine);
@@ -278,23 +327,12 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     setState({ presentedNowPlaying: np });
     const mine = generation;
     const position = expected(np);
-    // Ruling R3: when the song is over here and no new state came within 3 s, ask.
-    endTimer = setTimeout(
-      () => {
-        endTimer = null;
-        if (mine === generation && getState().channelId !== null) requestPlayback();
-      },
-      Math.max(0, np.item.durationMs - position) + ENDED_REQUEST_AFTER_MS,
-    );
+    armCompletion(Math.max(0, position), Math.max(0, -position));
     if (position >= np.item.durationMs) {
+      clearTimer(continuityTimer); continuityTimer = null;
       setPlayer("idle");
       return;
     }
-    // Cover the natural end even if the next server state is delayed.
-    continuityTimer = setTimeout(() => {
-      continuityTimer = null;
-      if (mine === generation && getState().channelId !== null) audio.keepAlive?.(true);
-    }, Math.max(0, np.item.durationMs - position));
     if (np.item.source === "SOUNDCLOUD") {
       if (options.soundcloud) begin(options.soundcloud, np.item.sourceRef, np);
       else setPlayer("unplayable");
@@ -360,15 +398,25 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     const np = activeNowPlaying;
     if (active === null || np === null) return;
     const position = expected(np);
-    if (position >= 0) active.seek(position);
+    if (position >= 0) seekActive(position);
     active.play();
     alignedOffset = clockOffset();
     corrector.noteSeek();
   };
 
-  const onPlayerEvent = (player: TrackPlayer) => (event: PlayerEvent) => {
+  const onPlayerEvent = (player: TrackPlayer) => (event: PlayerEvent, positionMs?: number) => {
     if (player !== active) return;
     switch (event) {
+      case "ended":
+        if (getState().player === "waiting") return;
+        audio.keepAlive?.(true);
+        playbackAt = null;
+        armCompletion(activeNowPlaying?.item.durationMs ?? 0);
+        return;
+      case "seeked":
+        if (positionMs !== undefined) notePosition(positionMs,
+          getState().player === "waiting" && activeNowPlaying ? Math.max(0, -expected(activeNowPlaying)) : 0);
+        return;
       case "interrupted": {
         const np = activeNowPlaying;
         if (player !== options.soundcloud || np === null || getState().player === "waiting") return;
@@ -379,11 +427,12 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         // User actions bypass drift's quiet period; our seek's callbacks are suppressed by the adapter.
         corrector.noteSeek();
         alignedOffset = clockOffset();
-        player.seek(position);
+        seekActive(position);
         player.play();
         return;
       }
       case "playing":
+        notePosition(positionMs ?? player.positionMs() ?? playbackPosition + (playbackAt === null ? 0 : now() - playbackAt));
         unlock.clear(UNLOCK_SOURCE);
         setPlayer("playing");
         return;
@@ -457,18 +506,32 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     worldJoined() {
       if (getState().channelId !== null) requestPlayback();
       options.preciseAudio?.refreshAnchor();
+      updatePreciseCompletion();
       corrector.checkNow();
     },
     visibilityChanged(visible) {
       if (!visible) return;
       if (getState().channelId !== null) requestPlayback();
       options.preciseAudio?.refreshAnchor();
+      updatePreciseCompletion();
+      if (earlyHiddenStart && active && activeNowPlaying) {
+        const position = expected(activeNowPlaying);
+        if (position < 0) {
+          if (active.pause) active.pause();
+          else if (loadedSrc !== null) active.load(loadedSrc, 0, true);
+          seekActive(0);
+          earlyHiddenStart = false;
+          waitForStart(active, activeNowPlaying);
+          return;
+        }
+        earlyHiddenStart = false;
+      }
       if (active === options.soundcloud && activeNowPlaying !== null && getState().player === "playing") {
         const position = expected(activeNowPlaying);
         if (position >= 0 && position < activeNowPlaying.item.durationMs) {
           // Async embeds resume only after measuring/correcting; a parallel play can echo PAUSE.
-          if (active?.resync) active.resync(position);
-          else { active?.seek(position); active?.play(); }
+          if (active?.resync) { active.resync(position); notePosition(position); }
+          else { seekActive(position); active?.play(); }
           alignedOffset = clockOffset();
         }
       }
@@ -476,14 +539,19 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     },
     clockOffsetChanged() {
       options.preciseAudio?.refreshAnchor();
+      updatePreciseCompletion();
       const offset = clockOffset();
       if (offset === null) return;
       // Before the first estimate the position was computed with 0 (`expectedPositionMs`).
       const moved = Math.abs(offset - (alignedOffset ?? 0));
+      if (getState().player === "waiting" && active && activeNowPlaying) {
+        alignedOffset = offset;
+        waitForStart(active, activeNowPlaying);
+      }
       if (moved > OFFSET_REALIGN_MS) {
         if (active === options.soundcloud && activeNowPlaying && getState().player === "playing" && document.visibilityState !== "hidden") {
           const position = expected(activeNowPlaying);
-          if (position >= 0 && position < activeNowPlaying.item.durationMs) { active?.seek(position); alignedOffset = offset; }
+          if (position >= 0 && position < activeNowPlaying.item.durationMs) { seekActive(position); alignedOffset = offset; }
         }
         corrector.realign();
       }
@@ -496,7 +564,10 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       if (!np || itemDelays.has(keyOf(np))) return;
       const effective = beforeStartOnly && serverNow() >= np.startedAtServerMs ? np.delayMs : delayMs ?? np.delayMs;
       itemDelays.set(keyOf(np), effective);
-      if (activeKey === keyOf(np) && active === options.preciseAudio) options.preciseAudio?.setDelay(effective);
+      if (activeKey === keyOf(np) && active === options.preciseAudio) {
+        options.preciseAudio?.setDelay(effective);
+        updatePreciseCompletion();
+      }
       // Only the current and outgoing item can still own audio.
       for (const key of itemDelays.keys()) if (key !== activeKey && key !== keyOf(np)) itemDelays.delete(key);
     },

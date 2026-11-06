@@ -6,11 +6,12 @@ import type { NowPlaying, PlaybackMedia } from "./types";
  * What a player reports:
  * - `playing`: sound is coming out (also after an unlock);
  * - `interrupted`: the video may have been paused or moved externally; the session checks its timeline;
+ * - `ended`: natural source completion; `seeked`: an adapter cue/realignment (optional position payload).
  * - `blocked`: the browser's autoplay policy holds it until a user gesture (소리 켜기);
  * - `unplayable`: the source failed for good (a failed embed or broken mp3). No client-side skip: the
  *   server timeline goes on and the next state brings the next song.
  */
-export type PlayerEvent = "playing" | "blocked" | "unplayable" | "interrupted" | "snippet";
+export type PlayerEvent = "playing" | "blocked" | "unplayable" | "interrupted" | "snippet" | "ended" | "seeked";
 
 /**
  * One kind of player (SoundCloud widget, `<audio>` into the shared AudioContext). The session drives it; it never
@@ -21,6 +22,8 @@ export type TrackPlayer = {
   load(src: string, startMs: number, preserveOutgoing?: boolean): void;
   /** Starts (or resumes) playback. Must be callable inside a user gesture (the 소리 켜기 click). */
   play(): void;
+  /** Pause without unloading; used to restore a visible future-start cue. */
+  pause?(): void;
   seek(ms: number): void;
   /** Current position in ms while playing, else `null`. */
   positionMs(): number | null;
@@ -30,7 +33,7 @@ export type TrackPlayer = {
   setVolume(value: number): void;
   /** Stops and unloads. */
   stop(): void;
-  onEvent(listener: (event: PlayerEvent) => void): () => void;
+  onEvent(listener: (event: PlayerEvent, positionMs?: number) => void): () => void;
   dispose(): void;
 };
 

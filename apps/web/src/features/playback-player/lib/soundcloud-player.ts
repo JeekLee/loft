@@ -7,7 +7,7 @@ export type SoundCloudPlayerOptions = { loadApi?: () => Promise<SCNamespace>; no
 /** One visible classic widget. Session owns the timeline; this adapter measures async drift against its last seek. */
 export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): VideoPlayer {
   const now = options.now ?? (() => Date.now());
-  const listeners = new Set<(event: PlayerEvent) => void>();
+  const listeners = new Set<(event: PlayerEvent, positionMs?: number) => void>();
   let container: HTMLElement | null = null;
   let iframe: HTMLIFrameElement | null = null;
   let widget: SCWidget | null = null;
@@ -25,12 +25,13 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
   let timer: ReturnType<typeof setInterval> | null = null;
   let blocked: ReturnType<typeof setTimeout> | null = null;
   let readiness: ReturnType<typeof setTimeout> | null = null;
-  const emit = (event: PlayerEvent) => listeners.forEach((cb) => cb(event));
+  const emit = (event: PlayerEvent, positionMs?: number) => listeners.forEach((cb) => positionMs === undefined ? cb(event) : cb(event, positionMs));
   const clearBlocked = () => { if (blocked) clearTimeout(blocked); blocked = null; };
   const expected = () => Math.max(0, anchor.position + (wanted ? now() - anchor.at : 0));
   const seek = (ms: number) => {
     anchor = { position: ms, at: now() }; position = null;
     quietUntil = now() + 3000;
+    emit("seeked", ms);
     if (ready && !silent && widget) {
       seekEcho = { target: ms, until: now() + 500, seek: true, progress: true, pause: true };
       widget.seekTo(ms);
@@ -91,7 +92,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       const own = playEchoUntil !== null && now() <= playEchoUntil;
       playEchoUntil = null;
       if (own && seekEcho) seekEcho.pause = false;
-      clearBlocked(); emit("playing");
+      clearBlocked(); emit("playing", expected());
     });
     const interrupted = () => {
       if (mine !== generation || !wanted || silent || !ready) return;
@@ -110,7 +111,11 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       if (seekEcho?.pause && now() <= seekEcho.until) { seekEcho.pause = false; return; }
       interrupted();
     });
-    w.bind(events.FINISH, interrupted);
+    w.bind(events.FINISH, () => {
+      if (mine !== generation || !wanted || silent || !ready) return;
+      emit("ended");
+      interrupted();
+    });
     w.bind(events.SEEK, data => { if (mine === generation && !consumeSeekEcho("seek", data)) interrupted(); });
     w.bind(events.PLAY_PROGRESS, data => { if (mine === generation) consumeSeekEcho("progress", data); });
     timer = setInterval(() => {
@@ -156,6 +161,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       pending = { src, start: startMs }; anchor = { position: startMs, at: now() }; position = null; create();
     },
     play,
+    pause() { wanted = false; clearBlocked(); if (ready) widget?.pause(); },
     seek,
     resync(ms) {
       anchor = { position: ms, at: now() };
