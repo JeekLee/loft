@@ -1,3 +1,5 @@
+import { EventEmitter } from "node:events";
+import { EngineEvent } from "livekit-client";
 import { beforeEach, expect, it, vi } from "vitest";
 import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
 
@@ -12,6 +14,7 @@ beforeEach(stubChromiumCapabilities);
 const sdk = vi.hoisted(() => ({ rooms: [] as FakeRoom[] }));
 type FakeRoom = {
   options: object;
+  engine: EventEmitter;
   connect: ReturnType<typeof vi.fn>;
   localParticipant: { trackPublications: Map<string, unknown>; getTrackPublication: ReturnType<typeof vi.fn>; publishTrack: ReturnType<typeof vi.fn>; unpublishTrack: ReturnType<typeof vi.fn> };
   remoteParticipants: Map<string, unknown>;
@@ -20,6 +23,7 @@ type FakeRoom = {
 vi.mock("livekit-client", async (original) => {
   const actual = await original<typeof import("livekit-client")>();
   return { ...actual, Room: class {
+    engine = new EventEmitter();
     listeners = new Map();
     localParticipant = { trackPublications: new Map(), getTrackPublication: vi.fn<() => { track: MediaStreamTrack } | undefined>(() => undefined), publishTrack: vi.fn(async () => {}), unpublishTrack: vi.fn(async () => {}) };
     remoteParticipants = new Map();
@@ -228,4 +232,70 @@ it("missing decoder keeps pass-through on every receiver when the legacy PC flag
   sdkRoom.listeners.get("trackSubscribed")?.({ kind: "audio", receiver: endpoint, mediaStreamTrack: {} }, { trackName: "voice", trackSid: "sid" }, { identity: "other" });
   expect(receiver).toHaveBeenCalledWith(endpoint, "other", "voice");
   room.disconnect();
+});
+
+
+it("prepares standard audio receivers at the native track event before LiveKit subscription routing", () => {
+  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
+  vi.stubGlobal("RTCRtpReceiver", { prototype: {} });
+  vi.stubGlobal("RTCRtpScriptTransform", class {});
+  const registry = createEncodedAudioRegistry(), scope = registry.createScope();
+  vi.spyOn(registry, "createScope").mockReturnValue(scope);
+  const prepare = vi.spyOn(scope, "prepareReceiver").mockImplementation(() => {});
+  const route = vi.spyOn(scope, "attachReceiver").mockImplementation(() => {});
+  const room = createLiveKitRoom(events(), {} as AudioContext, registry), sdkRoom = sdk.rooms.at(-1)!;
+  const receiver = {};
+  const downstream = vi.fn();
+  const transport = { onTrack: downstream };
+  sdkRoom.engine.emit(EngineEvent.TransportsCreated, {}, transport);
+  transport.onTrack({ track: { kind: "audio" }, streams: [], receiver });
+  expect(prepare).toHaveBeenCalledWith(receiver);
+  sdkRoom.listeners.get("trackSubscribed")?.({ kind: "audio", receiver }, { trackName: "perform" }, { identity: "alice" });
+  expect(route).toHaveBeenCalledWith(receiver, "alice", "perform");
+  expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(route.mock.invocationCallOrder[0]!);
+  transport.onTrack({ track: { kind: "video" }, streams: [], receiver: {} });
+  expect(prepare).toHaveBeenCalledOnce();
+  expect(downstream).toHaveBeenCalledTimes(2);
+  room.disconnect(); registry.dispose();
+  expect(transport.onTrack).toBe(downstream);
+});
+
+ it("retires two transport generations on one engine and ignores a saved old callback", () => {
+  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
+  vi.stubGlobal("RTCRtpReceiver", { prototype: {} });
+  vi.stubGlobal("RTCRtpScriptTransform", class {});
+  const workers: { onerror?: () => void; terminate: ReturnType<typeof vi.fn> }[] = [];
+  const ports: { close: ReturnType<typeof vi.fn> }[] = [];
+  vi.stubGlobal("Worker", class { terminate = vi.fn(); constructor() { workers.push(this); } });
+  vi.stubGlobal("MessageChannel", class {
+    port1 = { close: vi.fn(), postMessage: vi.fn(), onmessage: null }; port2 = {};
+    constructor() { ports.push(this.port1); }
+  });
+  const registry = createEncodedAudioRegistry(), scope = registry.createScope();
+  const failed = vi.fn(); registry.setReceiverTap("p", "perform", vi.fn(), failed);
+  vi.spyOn(registry, "createScope").mockReturnValue(scope);
+  const retire = vi.spyOn(scope, "retireReceivers");
+  const prepare = vi.spyOn(scope, "prepareReceiver");
+  const room = createLiveKitRoom(events(), {} as AudioContext, registry), sdkRoom = sdk.rooms.at(-1)!;
+  const original = vi.fn(), first = { onTrack: original }, second = { onTrack: vi.fn() };
+  sdkRoom.engine.emit(EngineEvent.TransportsCreated, {}, first);
+  const stale = first.onTrack;
+  const oldReceiver = {};
+  stale({ track: { kind: "audio" }, receiver: oldReceiver });
+  scope.attachReceiver(oldReceiver, "p", "perform");
+  const oldError = workers[0]!.onerror!;
+  sdkRoom.engine.emit(EngineEvent.TransportsCreated, {}, second);
+  expect(first.onTrack).toBe(original);
+  expect(workers[0]!.terminate).toHaveBeenCalledOnce();
+  expect(ports[0]!.close).toHaveBeenCalledOnce();
+  expect(retire).toHaveBeenCalledTimes(2);
+  stale({ track: { kind: "audio" }, receiver: {} });
+  expect(prepare).toHaveBeenCalledOnce();
+  const newReceiver = {};
+  second.onTrack({ track: { kind: "audio" }, receiver: newReceiver });
+  scope.attachReceiver(newReceiver, "p", "perform"); oldError();
+  expect(failed).not.toHaveBeenCalled();
+  expect(workers[1]!.terminate).not.toHaveBeenCalled();
+  expect(prepare).toHaveBeenCalledTimes(2);
+  room.disconnect(); registry.dispose();
 });

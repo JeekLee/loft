@@ -9,6 +9,7 @@ class PerformRing extends AudioWorkletProcessor {
     this.history = [];
     this.until = currentFrame;
     this.stopped = false;
+    this.playedAt = -Infinity;
     this.lastWave = new Float32Array(960);
     this.waveAt = 0;
     this.hole = 960;
@@ -30,6 +31,8 @@ class PerformRing extends AudioWorkletProcessor {
           this.history.push(chunk);
           if (this.history.length > 400) this.history.shift();
           this.place(chunk);
+          const frames = Math.max(0, Math.min(chunk.pcm.length, chunk.target + chunk.pcm.length - Math.max(this.until, currentFrame)));
+          if (frames) this.port.postMessage({ type: "scheduled", frames });
         }
       }
     };
@@ -46,14 +49,18 @@ class PerformRing extends AudioWorkletProcessor {
     if (this.stopped) return false;
     const out = outputs[0]?.[0];
     if (!out) return true;
+    let played = false;
     for (let i = 0; i < out.length; i++) {
       const at = currentFrame + i, slot = at % CAPACITY;
       if (this.tags[slot] === at) {
-        out[i] = this.samples[slot]; this.tags[slot] = -1;
+        played = true; out[i] = this.samples[slot]; this.tags[slot] = -1;
         this.lastWave[this.waveAt++ % 960] = out[i]; this.hole = 0;
       } else {
         out[i] = this.hole < 960 ? this.lastWave[this.waveAt++ % 960] * (1 - this.hole++ / 960) : 0;
       }
+    }
+    if (played && currentFrame - this.playedAt >= 960) {
+      this.playedAt = currentFrame; this.port.postMessage({ type: "played" });
     }
     this.until = currentFrame + out.length;
     for (let c = 1; c < outputs[0].length; c++) outputs[0][c].set(out);

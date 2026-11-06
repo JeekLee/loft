@@ -3,12 +3,14 @@ import type { PerformMarginReport } from "@loft/protocol";
 import type { EncodedAudioHooks } from "@/entities/voice";
 import { clientEnv } from "@/shared/config/client-env";
 import { keepAudioClockAlive, sharedAudio, type SharedAudio, type SongAnchor } from "@/shared/lib/audio";
+import { opusDecoderAdjustment } from "@/shared/lib/codec-delay";
 import { read } from "@/shared/lib/perform-audio/opus-padding";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import { PerformCleanupError, type CleanupFailure } from "../model/cleanup";
 import { createMarginWindow, createReorderQueue } from "../model/receiver-state";
 import { unwrapRtp } from "../model/timing";
+import { createAlignedOwnership } from "./aligned-ownership";
 import { attachPerformDebug } from "./debug";
 import { decodePacket, opusDecoder, packetSamples, type Decoder } from "./codec";
 import ringUrl from "./ring-worklet.js?url";
@@ -37,6 +39,11 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
   let offAnchor: (() => void) | undefined, offClock: (() => void) | undefined, offAudibility: (() => void) | undefined;
   let output: GainNode | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
+  const ownership = createAlignedOwnership(now, (aligned) => {
+    if (output) output.gain.value = aligned && options.audibility.current() ? 1 : 0;
+    muted = aligned; options.setNetEqMuted(aligned);
+    if (!aligned) ring?.port.postMessage({ type: "clear" });
+  }, (name) => recordClientEvent(name));
   let source: number | undefined;
   let reference: number | null = null, untagged = 0, decoded = 0;
   const metadata: { timestamp: number; sample: number; tolerance: number }[] = [];
@@ -97,19 +104,22 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
         loaded = ctx.audioWorklet.addModule(ringUrl).catch((error: unknown) => { modules.delete(ctx); throw error; });
         modules.set(ctx, loaded);
       }
-      await loaded;
+      const [, adjustment] = await Promise.all([loaded, opusDecoderAdjustment()]);
       if (stopped) return false;
       ring = new AudioWorkletNode(ctx, "loft-perform-ring", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
       output = ctx.createGain(); ring.connect(output).connect(audio.master()); offClock = keepAudioClockAlive(ctx);
-      let audible = options.audibility.current(); output.gain.value = audible ? 1 : 0;
+      let audible = options.audibility.current(); output.gain.value = 0; ownership.audible(audible);
       offAudibility = options.audibility.subscribe(() => {
         const next = options.audibility.current();
         if (next === audible) return;
-        audible = next; if (output) output.gain.value = audible ? 1 : 0;
+        audible = next; ownership.audible(audible);
         if (!audible) ring?.port.postMessage({ type: "clear" });
       });
-      ring.port.onmessage = ({ data }: MessageEvent<{ marginMs: number; chunks: number }>) => {
-        if (!stopped) margins.add(data.marginMs, data.chunks);
+      ring.port.onmessage = ({ data }: MessageEvent<{ type?: string; frames: number; marginMs: number; chunks: number }>) => {
+        if (stopped) return;
+        if (data.type === "scheduled") ownership.scheduled(data.frames);
+        else if (data.type === "played") ownership.played();
+        else margins.add(data.marginMs, data.chunks);
       };
       offAnchor = options.anchor.onMove((deltaMs) => ring?.port.postMessage({ type: "move", frames: Math.round(deltaMs * 48) }));
       const installDecoder = () => { const epoch = ++decoderEpoch; decoder = opusDecoder((data) => {
@@ -126,7 +136,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
           if (!entry) { drops.unmatched++; return; }
           if (!options.audibility.current()) { drops.inaudible++; return; }
           if (!ring) { drops.ringUnavailable++; return; }
-          const sample = entry.sample;
+          const sample = entry.sample - adjustment;
           const pcm = new Float32Array(data.numberOfFrames);
           data.copyTo(pcm, { planeIndex: 0, format: "f32-planar" });
           ring?.port.postMessage({ type: "chunk", target: Math.round(options.anchor.ctxTimeAt(sample / 48) * 48000), pcm }, [pcm.buffer]);
@@ -155,10 +165,9 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
         const duration = packetSamples(data);
         if (duration === 0) { drops.invalidDuration++; return; }
         queue.push({ rtp, sample, data, duration }, now()); queue.pump(now());
-      });
-      muted = true; options.setNetEqMuted(true);
+      }, () => fail(new Error("PRF encoded receiver failed")));
       timer = setInterval(() => {
-        queue.pump(now());
+        queue.pump(now()); ownership.tick();
         const time = now();
         if (time - (reportTimes.get(options.hooks) ?? -Infinity) < 4000) return;
         const report = margins.poll(time);
@@ -175,7 +184,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
   return { ready, stop, stats, drain: () => {
     // Retain the ring/anchor and authorization subscription; only already received frames may drain.
     if (!attached) { stop(); return; }
-    draining = true;
+    draining = true; ownership.drain();
     options.audibility.drain?.();
     if (attached) {
       options.hooks.setReceiverTap(options.performerIdentity, "perform", null);

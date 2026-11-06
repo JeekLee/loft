@@ -69,3 +69,15 @@ it("re-places already-rendered history after signed moves while the render clock
   expect(out.slice(1, 961)).toEqual(pcm);
   expect(out[961]).toBeCloseTo(0.7); // the next frame is concealment, repeating the chunk's first sample
 });
+it("acknowledges only future scheduled PCM and actual tagged output, excluding late chunks and concealment", () => {
+  const h = harness(48000);
+  h.send({ type: "chunk", target: 0, pcm: new Float32Array(960) });
+  expect(h.messages).not.toContainEqual(expect.objectContaining({ type: "scheduled" }));
+  h.render(48000); expect(h.messages).not.toContainEqual({ type: "played" });
+  h.send({ type: "chunk", target: 48128, pcm: new Float32Array(960) });
+  expect(h.messages).toContainEqual({ type: "scheduled", frames: 960 });
+  expect(h.messages).not.toContainEqual({ type: "played" });
+  h.render(48128); expect(h.messages).toContainEqual({ type: "played" });
+  h.send({ type: "clear" }); const count = h.messages.length;
+  h.render(50000); expect(h.messages).toHaveLength(count);
+});

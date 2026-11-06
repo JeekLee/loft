@@ -7,6 +7,13 @@ import { stamp } from "@/shared/lib/perform-audio/opus-padding";
 import { startPerformReceiver } from "./receiver";
 import { startPerformSender } from "./sender";
 
+vi.mock("@/shared/lib/codec-delay", () => ({ opusDecoderAdjustment: async () => 0 }));
+
+function flowing(g: ReturnType<typeof graph>) {
+  const ring = g.nodes.find(n => n.port.onmessage)!;
+  ring.port.onmessage!({ data: { type: "scheduled", frames: 9600 } });
+  ring.port.onmessage!({ data: { type: "played" } });
+}
 const anchor: SongAnchor = { ctxTimeAt: (p) => 1 + p / 1000, songPosAt: (t) => (t - 1) * 1000, onMove: () => () => {} };
 function deferred<T>() { let resolve!: (v: T) => void; const promise = new Promise<T>((r) => { resolve = r; }); return { promise, resolve }; }
 function graph(timestampOffset = 0, deferredDecode = false, throwsDecode = false) {
@@ -58,7 +65,7 @@ it("receiver never decodes an unstamped frame, places stamped PCM via the shared
   expect(r.stats().decoded).toBe(2);
   const worklet = g.nodes.find((n) => n.port.postMessage.mock.calls.some(([m]) => m.type === "chunk"))!;
   expect(worklet.port.postMessage).toHaveBeenCalledWith(expect.objectContaining({ target: 96000 }), expect.anything());
-  audible = false; changed(); expect(worklet.port.postMessage).toHaveBeenCalledWith({ type: "clear" });
+  flowing(g); audible = false; changed(); expect(worklet.port.postMessage).toHaveBeenCalledWith({ type: "clear" });
   tap!(frame(stamp(plain, 96960), 970, 2)); await vi.advanceTimersByTimeAsync(50);
   expect(r.stats().decoded).toBe(2);
   worklet.port.onmessage!({ data: { marginMs: -10, chunks: 1 } });
@@ -133,7 +140,7 @@ it("receiver releases NetEq and other resources despite a hook cleanup failure, 
   const r = startPerformReceiver({ hooks, performerIdentity: "p", itemId: "i", anchor, audio: g.audio,
     audibility: { current: () => true, subscribe: () => () => {} }, setNetEqMuted: mute, sendReport() {}, onError });
   expect(await r.ready).toBe(true);
-  hooks.setReceiverTap.mockImplementationOnce(() => { throw new Error("tap detach failed"); });
+  flowing(g); hooks.setReceiverTap.mockImplementationOnce(() => { throw new Error("tap detach failed"); });
   r.stop(); expect(mute).toHaveBeenLastCalledWith(false); expect(g.decoders[0]!.close).toHaveBeenCalledOnce();
   expect(onError).toHaveBeenCalledOnce(); expect((onError.mock.calls[0]![0] as AggregateError).errors).toHaveLength(1);
   r.stop(); expect(hooks.setReceiverTap).toHaveBeenCalledTimes(3); expect(g.decoders[0]!.close).toHaveBeenCalledOnce();
@@ -216,11 +223,58 @@ it("drains already received PCM without disconnecting the ring, and authorizatio
   expect(ring.disconnect).not.toHaveBeenCalled();
   expect(ring.port.postMessage).not.toHaveBeenCalledWith({ type: "clear" });
   expect(ring.port.postMessage).not.toHaveBeenCalledWith({ type: "stop" });
-  audible = false; changed();
+  flowing(g); audible = false; changed();
   expect(ring.port.postMessage).toHaveBeenCalledWith({ type: "clear" });
   const next = startPerformReceiver({ hooks, performerIdentity: "p", itemId: "next", anchor, audio: g.audio,
     setNetEqMuted: vi.fn(), sendReport: vi.fn(), audibility: { current: () => true, subscribe: () => () => {} } });
   expect(await next.ready).toBe(true); const nextTap = tap;
   r.stop(); expect(ring.disconnect).toHaveBeenCalledOnce(); expect(tap).toBe(nextTap);
   expect(tap).not.toBeNull(); next.stop(); vi.useRealTimers();
+});
+
+it("a script worker failure restores ordinary NetEq output and disposes aligned ownership", async () => {
+  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
+  const g = graph(), mute = vi.fn(), onError = vi.fn();
+  let broken: (() => void) | undefined;
+  const hooks = { setSenderTransform() {}, setReceiverTap: vi.fn((_id: string, _name: string, fn: unknown, error?: () => void) => {
+    void _id; void _name;
+    if (fn) broken = error;
+  }) };
+  const receiver = startPerformReceiver({ hooks, performerIdentity: "p", itemId: "i", anchor, audio: g.audio,
+    setNetEqMuted: mute, onError, sendReport() {}, audibility: { current: () => true, subscribe: () => () => {} } });
+  expect(await receiver.ready).toBe(true);
+  expect(mute).not.toHaveBeenCalled(); flowing(g);
+  expect(mute).toHaveBeenLastCalledWith(true);
+  broken!();
+  expect(mute).toHaveBeenLastCalledWith(false);
+  expect(onError).toHaveBeenCalledOnce();
+  expect(hooks.setReceiverTap).toHaveBeenLastCalledWith("p", "perform", null);
+  receiver.stop();
+});
+
+it("never mutes without usable worklet PCM, restores a stalled ring, and exempts intentional drain", async () => {
+  vi.useFakeTimers();
+  const g = graph(), mute = vi.fn();
+  let tap: ((f: RTCEncodedAudioFrame) => void) | null = null;
+  const r = startPerformReceiver({ hooks: { setSenderTransform() {}, setReceiverTap: (_id, _name, fn) => { tap = fn; } },
+    performerIdentity: "p", itemId: "i", anchor, audio: g.audio, setNetEqMuted: mute, sendReport() {},
+    audibility: { current: () => true, subscribe: () => () => {} } });
+  await r.ready;
+  await vi.advanceTimersByTimeAsync(1100); expect(mute).not.toHaveBeenCalled();
+  for (let i = 0; i < 10; i++) {
+    tap!({ data: new Uint8Array([0xf8, 0]).buffer, getMetadata: () => ({ rtpTimestamp: i * 960 }) } as RTCEncodedAudioFrame);
+    await vi.advanceTimersByTimeAsync(20);
+  }
+  expect(mute).not.toHaveBeenCalled();
+  const ring = g.nodes.find(n => n.port.onmessage)!;
+  for (let i = 0; i < 26; i++) {
+    ring.port.onmessage!({ data: { type: "scheduled", frames: 960 } });
+    ring.port.onmessage!({ data: { type: "played" } });
+    await vi.advanceTimersByTimeAsync(20);
+  }
+  expect(mute).toHaveBeenLastCalledWith(true);
+  await vi.advanceTimersByTimeAsync(1000); expect(mute).toHaveBeenLastCalledWith(false);
+  r.drain(); const calls = mute.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(1500); expect(mute).toHaveBeenCalledTimes(calls);
+  r.stop(); vi.useRealTimers();
 });

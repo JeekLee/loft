@@ -18,6 +18,7 @@ import { bindPerformSession } from "./perform-binding";
 beforeEach(stubChromiumCapabilities);
 
 vi.mock("@/shared/ui/toast", async (load) => ({ ...await load<typeof import("@/shared/ui/toast")>(), showToast: vi.fn() }));
+vi.mock("@/shared/lib/codec-delay", () => ({ opusDecoderAdjustment: async () => 0 }));
 const finalizers: (() => void)[] = [];
 beforeEach(() => {
   vi.useFakeTimers(); vi.mocked(showToast).mockClear();
