@@ -107,7 +107,11 @@
 .game-shell[data-phone="landscape"] [data-floor-panel] > :last-child { grid-row: 1 / -1; }
 .game-shell[data-phone][data-sheet-state="collapsed"] [data-phone-chrome] { height: 100%; }
 .quick-bar:not([data-phone-quick]) button { position: relative; }
-.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts]::after { position: absolute; top: var(--quick-shortcut-gap); right: var(--quick-shortcut-gap); margin: 0; }
+/* Shortcut and label participate in layout; neither can paint over the other. */
+.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts] { display: grid; grid-template-columns: auto auto; column-gap: var(--quick-shortcut-gap); padding-inline: var(--quick-shortcut-gap); }
+.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts] > svg { grid-column: 1 / -1; justify-self: center; }
+.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts] > span { grid-column: 1; grid-row: 2; }
+.quick-bar:not([data-phone-quick]) button[aria-keyshortcuts]::after { position: static; grid-column: 2; grid-row: 2; margin: 0; }
 .game-shell[data-phone] [data-shell-panel] :is(button, input[type="range"], a[href]) { min-height: var(--shell-target); min-width: var(--shell-target); }
 
 .game-shell[data-phone] [data-studio-panel] { height: 100% !important; min-height: 0 !important; }

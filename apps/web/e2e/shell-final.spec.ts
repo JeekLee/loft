@@ -137,3 +137,13 @@ for (const scene of ["hall", "perform"]) for (const width of [1024, 1366, 1920])
     }, avatarX)).toBeLessThanOrEqual((await page.locator("[data-shell-panel]").boundingBox())!.x);
   }
 });
+
+for (const width of [1920, 1366]) test(`mic shortcut occupies a separate grid cell at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1080 });
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await shell(page, "hall");
+  const mic = page.locator('.quick-bar button[aria-keyshortcuts="M"]');
+  await expect(mic).toBeVisible();
+  expect(await mic.evaluate(element => getComputedStyle(element, "::after").position)).toBe("static");
+  expect(await mic.evaluate(element => getComputedStyle(element).display)).toBe("grid");
+});
