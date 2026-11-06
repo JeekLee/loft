@@ -75,6 +75,8 @@ for (const width of [1920, 412]) {
     const fullIntro = "아침부터 밤까지 함께 음악을 만들고 듣는 작업실이에요. 편하게 들러서 좋아하는 곡과 새로운 데모를 나눠 주세요.";
     for (const version of [2n, 0n]) {
       update(version, fullIntro);
+      await expect.poll(async () => (await view())?.doorIntro?.fullText).toBe(fullIntro);
+      await expect.poll(async () => (await view())?.slots[0]?.photoKey).toBe(version > 0 ? "door-photo:sky:2" : null);
       await expect.poll(async () => (await view())?.doorIntro?.text.endsWith("…")).toBe(true);
       const readIntro = page.getByRole("button", { name: ko.world.map.readDoorIntro, exact: true });
       await expect(readIntro).toBeVisible({ timeout: 2000 });
