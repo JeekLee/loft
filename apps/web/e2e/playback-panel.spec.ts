@@ -169,10 +169,10 @@ for (const [duration, oldD, nextD] of [[2000, 400, 400], [2000, 1500, 1500], [20
       await expect(page.getByText("전환 확인", { exact: true })).toHaveCount(1);
       const audible = () => page.evaluate(async () => {
         const widgets = (globalThis as unknown as { __scWidgets: {
-          playing: boolean; frame: HTMLIFrameElement; getPosition(cb: (ms: number) => void): void;
+          playing: boolean; frame: HTMLIFrameElement; url: string; getPosition(cb: (ms: number) => void): void;
         }[] }).__scWidgets.filter(output => output.playing && output.frame.isConnected);
         return Promise.all(widgets.map(async output => ({
-          source: /tracks%2F(\d+)/u.exec(output.frame.src)?.[1],
+          source: /tracks\/(\d+)/u.exec(output.url)?.[1],
           position: await new Promise<number>(resolve => output.getPosition(resolve)),
         })));
       });
@@ -182,7 +182,12 @@ for (const [duration, oldD, nextD] of [[2000, 400, 400], [2000, 1500, 1500], [20
       expect(await original!.evaluate((element) => (element as unknown as { isConnected: boolean }).isConnected)).toBe(true);
       await page.clock.runFor(1);
       expect(await audible()).toEqual([]);
-      expect(await original!.evaluate((element) => (element as unknown as { isConnected: boolean }).isConnected)).toBe(false);
+      expect(await original!.evaluate((element) => (element as unknown as { isConnected: boolean }).isConnected)).toBe(transition === "next");
+      if (transition === "next") {
+        await page.clock.runFor(1500);
+        expect(await audible()).toEqual([{ source: "102", position: 0 }]);
+        expect(await page.evaluate(() => (globalThis as unknown as { __scWidgets: unknown[] }).__scWidgets.length)).toBe(1);
+      }
     });
   }
 }

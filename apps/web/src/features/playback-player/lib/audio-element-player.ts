@@ -14,6 +14,11 @@ type Graph = { source: MediaElementAudioSourceNode; gain: GainNode; analyser: An
  * Normal playback uses native media for Android background playback; perform fallback keeps the shared graph.
  */
 export function createAudioElementPlayer(options: AudioElementPlayerOptions): AudioTrackPlayer {
+  if (options.output !== "shared-context") return createNativePlayer(options);
+  return createSingleElementPlayer(options);
+}
+
+function createSingleElementPlayer(options: AudioElementPlayerOptions): AudioTrackPlayer {
   const { audio } = options;
   const shared = options.output === "shared-context";
   const createElement = options.createElement ?? (() => new Audio());
@@ -123,6 +128,88 @@ export function createAudioElementPlayer(options: AudioElementPlayerOptions): Au
       graph = null;
       element = null;
       listeners.clear();
+    },
+  };
+}
+
+/** Two native item elements alternate. Loading the idle slot never pauses the outgoing natural tail. */
+function createNativePlayer(options: AudioElementPlayerOptions): AudioTrackPlayer {
+  const listeners = new Set<(event: PlayerEvent) => void>();
+  const slots: { player: AudioTrackPlayer; src: string | null }[] = [];
+  let current = 0;
+  let loaded = false;
+  let preserveTail = false;
+  let volume = 1;
+  let loop: HTMLAudioElement | null = null;
+  let keeping = false;
+  let loopUrl: string | null = null;
+  let loopGeneration = 0;
+  const slot = (index: number) => {
+    if (!slots[index]) {
+      const player = createSingleElementPlayer(options);
+      player.setVolume(volume);
+      player.onEvent(event => {
+        if (index !== current || !loaded) return;
+        // URL refresh replaces the same song only once its replacement is audible.
+        if (event === "playing" && !preserveTail) {
+          slots.forEach((other, i) => { if (i !== current) { other.player.stop(); other.src = null; } });
+        }
+        listeners.forEach(cb => cb(event));
+      });
+      slots[index] = { player, src: null };
+    }
+    return slots[index]!;
+  };
+  const idle = () => loaded ? 1 - current : current;
+  const keepAlive = (enabled: boolean) => {
+    if (!enabled) { loopGeneration++; keeping = false; loop?.pause(); return; }
+    if (keeping) return;
+    keeping = true;
+    const mine = ++loopGeneration;
+    if (!loop) {
+      loop = (options.createElement ?? (() => new Audio()))();
+      loop.loop = true;
+      loop.preload = "auto";
+      loop.setAttribute("playsinline", "");
+      // PCM WAV: one second of real zero-valued mono samples. No mute/zero-volume or Web Audio graph.
+      const bytes = new Uint8Array(44 + 16000);
+      const view = new DataView(bytes.buffer);
+      const tag = (at: number, value: string) => [...value].forEach((c, i) => { bytes[at + i] = c.charCodeAt(0); });
+      tag(0, "RIFF"); view.setUint32(4, bytes.length - 8, true); tag(8, "WAVE"); tag(12, "fmt ");
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, 8000, true); view.setUint32(28, 16000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      tag(36, "data"); view.setUint32(40, 16000, true);
+      loopUrl = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+      loop.src = loopUrl;
+    }
+    void loop.play().catch(() => { if (mine === loopGeneration) keeping = false; });
+  };
+  return {
+    prepareNext(src) {
+      const next = slot(idle());
+      if (next.src !== src) { next.player.load(src, 0); next.src = src; }
+    },
+    load(src, startMs, preserveOutgoing = false) {
+      preserveTail = preserveOutgoing;
+      const nextIndex = idle();
+      const next = slot(nextIndex);
+      if (next.src === src) next.player.seek(startMs);
+      else { next.player.load(src, startMs); next.src = src; }
+      current = nextIndex; loaded = true;
+    },
+    play: () => slot(current).player.play(),
+    seek: ms => slot(current).player.seek(ms),
+    positionMs: () => loaded ? slot(current).player.positionMs() : null,
+    setVolume(value) { volume = value; slots.forEach(s => s.player.setVolume(value)); },
+    keepAlive,
+    stop() { loaded = false; slots.forEach(s => { s.player.stop(); s.src = null; }); },
+    analyser: () => null,
+    onEvent(cb) { listeners.add(cb); return () => listeners.delete(cb); },
+    dispose() {
+      keepAlive(false);
+      loop?.removeAttribute("src"); loop?.load(); loop = null;
+      if (loopUrl) URL.revokeObjectURL(loopUrl); loopUrl = null;
+      slots.forEach(s => s.player.dispose()); slots.length = 0; loaded = false; listeners.clear();
     },
   };
 }

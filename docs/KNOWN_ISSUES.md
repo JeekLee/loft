@@ -417,3 +417,10 @@
 - 패널을 접으면 위젯은 마운트된 채 화면 밖(off-canvas)에 남고 소리는 계속 재생된다. 다시 열어도 인스턴스를 재시작하지 않는다.
 - SoundCloud는 보이는 공식 플레이어와 출처 표기를 기대한다. 열린 패널에서는 클래식 위젯과 `SoundCloud에서 듣기 · <제목>` 크레딧 링크를 표시하지만 접힌 동안 둘 다 가려진다. 이 표시 기대와 사용자 결정 사이의 위험을 유지하며 실기기에서 확인한다.
 - 근거: ADR-0018, `features/playback-player/lib/soundcloud-player.ts`, `widgets/now-playing/ui/NowPlaying.tsx`, 헤르메틱 `e2e/playback-panel.spec.ts`.
+
+### KI-046: silent gaps freeze Android background pages (M10)
+
+- 상태: Resolved (P1); Samsung Internet 실기기 확인은 배포 뒤 수행한다.
+- 영역: frontend / playback
+- 곡 사이에 소리 없는 시간이 생기면 Android가 숨긴 렌더러를 얼려 다음 곡의 타이머·fetch·iframe 로드를 늦출 수 있다.
+- 일반 mp3는 두 `<audio>`를 번갈아 미리 준비하고 이전 곡의 자연 끝을 보존한다. 리드 시간·미디어 fetch·perform/위젯 전환은 실제 무음 WAV를 반복하는 별도 네이티브 `<audio>`가 덮고, 소리가 나거나 idle/dispose면 멈춘다. 숨긴 다음 곡은 리드 타이머 없이 0부터 시작하며 SoundCloud는 같은 iframe에서 `widget.load`한다.

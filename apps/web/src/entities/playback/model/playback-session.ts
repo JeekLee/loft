@@ -140,6 +140,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   /** Bumped whenever the loaded song changes: late async results (media URLs) for an older song are ignored. */
   let generation = 0;
   let startTimer: ReturnType<typeof setTimeout> | null = null;
+  let continuityTimer: ReturnType<typeof setTimeout> | null = null;
   let endTimer: ReturnType<typeof setTimeout> | null = null;
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -150,20 +151,29 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   );
   /** Server-issued instants (`expiresAt`) are compared with the server clock, not the client's. */
   const serverNow = () => now() + (clockOffset() ?? 0);
-  const setPlayer = (player: PlayerStatus) => setState({ player });
+  const setPlayer = (player: PlayerStatus) => {
+    audio.keepAlive?.(player !== "playing" && player !== "idle" && getState().channelId !== null);
+    setState({ player });
+  };
 
   const clearTimer = (timer: ReturnType<typeof setTimeout> | null) => {
     if (timer !== null) clearTimeout(timer);
   };
-  const stopActive = () => {
+  let retainedAudio = false;
+  const stopActive = (preserveAudio = false, transitioning = false) => {
+    audio.keepAlive?.(transitioning);
     clearTimer(startTimer);
     clearTimer(endTimer);
+    clearTimer(continuityTimer);
+    continuityTimer = null;
     clearTimer(refreshTimer);
     clearTimer(handoffTimer);
     startTimer = endTimer = refreshTimer = handoffTimer = null;
     prepared = null;
     generation += 1;
-    active?.stop();
+    if (preserveAudio && active === audio && audio.prepareNext) retainedAudio = true;
+    else active?.stop();
+    if (!preserveAudio && retainedAudio) { audio.stop(); retainedAudio = false; }
     active = null;
     activeKey = null;
     activeNowPlaying = null;
@@ -206,8 +216,8 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     alignedOffset = clockOffset();
     const position = expected(np);
     corrector.noteSeek();
-    if (position < 0 && player !== options.preciseAudio) {
-      player.load(src, 0);
+    if (position < 0 && player !== options.preciseAudio && document.visibilityState !== "hidden") {
+      player.load(src, 0, true);
       setPlayer("waiting");
       startTimer = setTimeout(() => {
         startTimer = null;
@@ -221,7 +231,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       }, -position);
       return;
     }
-    player.load(src, Math.max(0, position));
+    player.load(src, Math.max(0, position), true);
     player.play();
     setPlayer("loading");
   };
@@ -260,9 +270,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     }, delay);
   };
 
-  const startItem = (np: NowPlaying) => {
+  const startItem = (np: NowPlaying, natural = false) => {
     const mediaResult = prepared?.key === keyOf(np) ? prepared.result : null;
-    stopActive();
+    stopActive(natural, true);
     activeKey = keyOf(np);
     activeNowPlaying = np;
     setState({ presentedNowPlaying: np });
@@ -280,6 +290,11 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       setPlayer("idle");
       return;
     }
+    // Cover the natural end even if the next server state is delayed.
+    continuityTimer = setTimeout(() => {
+      continuityTimer = null;
+      if (mine === generation && getState().channelId !== null) audio.keepAlive?.(true);
+    }, Math.max(0, np.item.durationMs - position));
     if (np.item.source === "SOUNDCLOUD") {
       if (options.soundcloud) begin(options.soundcloud, np.item.sourceRef, np);
       else setPlayer("unplayable");
@@ -318,7 +333,10 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         prepared = {
           key: keyOf(np),
           result: fetchMedia(np.item.itemId).then(
-            (media): PreparedMedia => ({ media }), (error: unknown): PreparedMedia => ({ error }),
+            (media): PreparedMedia => {
+              if (prepared?.key === keyOf(np) && !np.item.perform) audio.prepareNext?.(media.audioUrl);
+              return { media };
+            }, (error: unknown): PreparedMedia => ({ error }),
           ),
         };
       } else if (np?.item.source !== "UPLOAD") prepared = null;
@@ -334,7 +352,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       setPlayer("idle");
       return;
     }
-    startItem(np);
+    startItem(np, natural);
   };
 
   /** Inside the 소리 켜기 click: jump to where everyone is and play (SoundCloud `play`, `<audio>.play()`). */

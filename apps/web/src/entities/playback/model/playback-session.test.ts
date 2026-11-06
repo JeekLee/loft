@@ -930,3 +930,37 @@ describe("PlaybackSession SoundCloud", () => {
     expect(sc.calls.filter(c => c === "play")).toHaveLength(1);
   });
 });
+
+
+it("starts a hidden future item immediately at zero", async () => {
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  const t = setup(); t.session.setChannel(STUDIO);
+  t.session.receive(t.playingAt(-1500));
+  expect(t.video.calls).toContain("play");
+  expect(t.video.calls).toContain("load dQw4w9WgXcQ 0");
+  t.session.dispose(); visibility.mockRestore();
+});
+
+it("keeps native audio alive during fetch/lead and stops the loop on audible, idle and dispose", async () => {
+  const keepAlive = vi.fn();
+  const base = setup();
+  const t = setup({ audio: Object.assign(base.audio, { keepAlive }) });
+  t.session.setChannel(STUDIO); t.session.receive(t.playingAt(-1500, { source: "UPLOAD" }));
+  expect(keepAlive).toHaveBeenLastCalledWith(true);
+  await t.advance(0); expect(keepAlive).toHaveBeenLastCalledWith(true);
+  await t.advance(1500); base.audio.emit("playing");
+  expect(keepAlive).toHaveBeenLastCalledWith(false);
+  t.session.setChannel(null); expect(keepAlive).toHaveBeenLastCalledWith(false);
+  t.session.dispose(); base.session.dispose(); expect(keepAlive).toHaveBeenLastCalledWith(false);
+});
+
+
+it("keeps native output alive at natural completion while awaiting a new server state", async () => {
+  const keepAlive = vi.fn(); const base = setup();
+  const t = setup({ audio: Object.assign(base.audio, { keepAlive }) });
+  t.session.setChannel(STUDIO); t.session.receive(t.playingAt(0, { source: "UPLOAD", durationMs: 1000 }));
+  await t.advance(0); base.audio.emit("playing"); expect(keepAlive).toHaveBeenLastCalledWith(false);
+  await t.advance(1000); expect(keepAlive).toHaveBeenLastCalledWith(true);
+  t.session.receive(state({ version: 2n })); expect(keepAlive).toHaveBeenLastCalledWith(false);
+  t.session.dispose(); base.session.dispose();
+});

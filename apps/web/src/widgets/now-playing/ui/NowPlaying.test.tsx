@@ -185,7 +185,7 @@ describe("NowPlaying", () => {
     expect(video.load).toHaveBeenCalledTimes(1);
     clock += 1;
     await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(original.isConnected).toBe(false);
+    expect(original.isConnected).toBe(transition === "next");
     expect(output).toBe(false);
     expect(src).toBe(transition === "idle" ? null : "next");
     session.dispose();
@@ -338,4 +338,13 @@ describe("NowPlaying", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(requests).toEqual(["GET /api/playback/items/item-1/media"]);
   });
+});
+
+it("keeps the SoundCloud mount across consecutive items", () => {
+  const { session } = setup();
+  const original = screen.getByRole("region", { name: t("playback.soundcloud.player", { title: "밤의 노래" }) });
+  session.mountSoundCloud.mockClear();
+  act(() => session.store.setState({ presentedNowPlaying: { item: item({ itemId: "next", title: "다음 곡" }), startedAtServerMs: START + 1000, delayMs: 0 } }));
+  expect(screen.getByRole("region", { name: t("playback.soundcloud.player", { title: "다음 곡" }) })).toBe(original);
+  expect(session.mountSoundCloud).not.toHaveBeenCalled();
 });
