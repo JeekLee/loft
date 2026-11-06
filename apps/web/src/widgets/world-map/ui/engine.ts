@@ -80,8 +80,8 @@ export type MapView = {
   boardUnreadDot: boolean;
   boardPromptDot: boolean;
   boardMarker: { alpha: number; pulsing: boolean; x: number; y: number } | null;
-  /** How the map sits in the canvas (M2b R4): zoom and the camera viewport in canvas pixels; null before a floor. */
-  camera: { zoom: number; viewport: { x: number; y: number; width: number; height: number } } | null;
+  /** How the map sits in the canvas (M2b R4): zoom, map scroll and the viewport in canvas pixels; null before a floor. */
+  camera: { zoom: number; scrollX: number; scrollY: number; viewport: { x: number; y: number; width: number; height: number } } | null;
   /** Unified prompt position (map pixels), rendered text and screen bounds; null while hidden. */
   prompt: { x: number; y: number; text: string; bounds: { x: number; y: number; width: number; height: number } } | null;
   /** `speaking`: the `live` ring is drawn around the avatar (M3 V7). */
@@ -567,7 +567,6 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         this.prompt.setStyle({ metrics }).setPadding(padding);
       }
       this.prompt.setVisible(true);
-      this.positionPrompt();
     } else this.prompt?.setVisible(false);
 
     const state = this.options.world.store.getState();
@@ -663,6 +662,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         avatar.emote.setVisible(false);
       }
     }
+    // Names have now moved to their current rendered positions; never use last frame's bounds.
+    this.positionPrompt();
   }
 
   /** Door sprite by slot state + plate colour, and the studio name on its plate (M4, Ruling R3). */
@@ -720,6 +721,13 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         height: rect.height / camera.zoom,
       };
     }) : [];
+    if (this.interactionFeedback()) {
+      // Text getBounds() includes inverse zoom scale and is already in map coordinates.
+      // Keep the remembered object anchor, moving only the pill around current names.
+      for (const avatar of this.avatars.values()) {
+        if (avatar.label.visible) blockers.push(avatar.label.getBounds());
+      }
+    }
     const position = blockers.length ? avoidPromptOverlays(anchor, this.prompt, camera.worldView, camera.zoom, blockers) : layoutPrompt(anchor, this.prompt, camera.worldView, camera.zoom);
     this.prompt.setPosition(position.x, position.y);
   }
@@ -745,6 +753,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       camera: map
         ? {
             zoom: this.cameras.main.zoom,
+            scrollX: this.cameras.main.scrollX,
+            scrollY: this.cameras.main.scrollY,
             viewport: {
               x: this.cameras.main.x,
               y: this.cameras.main.y,
