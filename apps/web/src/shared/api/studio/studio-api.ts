@@ -40,6 +40,7 @@ export const adminStudioApi = {
     http.post(`/api/admin/studio-applications/${encodeURIComponent(id)}/reject`, { reason }),
   /** `GET /api/admin/studios`: allocated and public studios. */
   studios: ({ signal }: Signal = {}) => http.get<AdminStudio[]>("/api/admin/studios", { signal }),
+  removeDoorPhoto: (id: string) => http.delete(`/api/admin/studios/${encodeURIComponent(id)}/door-photo`),
   revoke: (id: string, reason: string) =>
     http.post(`/api/admin/studios/${encodeURIComponent(id)}/revoke`, { reason }),
   /**

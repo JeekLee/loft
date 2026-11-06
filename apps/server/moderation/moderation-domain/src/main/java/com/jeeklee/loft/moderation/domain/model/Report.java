@@ -24,11 +24,23 @@ public record Report(
         ReportReason reason,
         Optional<String> detail,
         ReportContext context,
-        Instant createdAt) {
+        Instant createdAt,
+        ReportSubject subject) {
+    public Report(
+            ReportId id,
+            MemberId reporter,
+            MemberId target,
+            ReportReason reason,
+            Optional<String> detail,
+            ReportContext context,
+            Instant createdAt) {
+        this(id, reporter, target, reason, detail, context, createdAt, ReportSubject.member());
+    }
 
     public static final int MAX_DETAIL_CODE_POINTS = 500;
 
     public Report {
+        Objects.requireNonNull(subject, "subject");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(reporter, "reporter");
         Objects.requireNonNull(target, "target");
@@ -66,7 +78,20 @@ public record Report(
         return new Report(id, reporter, target, reason, text, context, now.truncatedTo(ChronoUnit.MICROS));
     }
 
-    /** Rebuilds a stored report (persistence adapters only). */
+    public static Report file(
+            ReportId id,
+            MemberId reporter,
+            MemberId target,
+            ReportReason reason,
+            @Nullable String detail,
+            ReportContext context,
+            Instant now,
+            ReportSubject subject) {
+        Report validated = file(id, reporter, target, reason, detail, context, now);
+        return new Report(id, reporter, target, reason, validated.detail(), context, validated.createdAt(), subject);
+    }
+
+    /** Rebuilds an old member report (persistence adapters/tests). */
     public static Report restore(
             ReportId id,
             MemberId reporter,

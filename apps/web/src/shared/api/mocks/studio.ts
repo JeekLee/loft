@@ -24,7 +24,7 @@ export type StudioMockOptions = {
   /** The viewer (applicant/owner "self"). Default 루나#1234. */
   self?: StudioUserRef;
   /** The viewer already owns this studio. */
-  studio?: { name: string; floor: number; slot: number; intro?: string; locked?: boolean };
+  studio?: { name: string; floor: number; slot: number; intro?: string; locked?: boolean; doorPhotoVersion?: number };
   /** The viewer has a pending application with this name. */
   application?: { name: string; intro?: string };
   /** Unacknowledged notices of the viewer. */
@@ -32,7 +32,7 @@ export type StudioMockOptions = {
   /** Number of other people's pending applications. */
   pendingApplications?: number;
   /** Other people's allocated studios. */
-  otherStudios?: { name: string; floor: number; slot: number; owner: StudioUserRef; locked?: boolean }[];
+  otherStudios?: { name: string; floor: number; slot: number; owner: StudioUserRef; locked?: boolean; doorPhotoVersion?: number }[];
   /** M3 reports; `undefined` = the endpoint does not exist yet (404). */
   reports?: AdminReport[];
   /** Admin endpoints answer 403 `COM-403` when this says no. Default: yes. */
@@ -54,6 +54,7 @@ type Allocated = {
   owner: StudioUserRef;
   locked: boolean;
   allocatedAt: string;
+  doorPhotoVersion?: number;
 };
 
 type Application = MyStudioApplication & { applicant: StudioUserRef };
@@ -163,7 +164,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
     http.get("*/api/studios/:id", ({ params }) => {
       const studio = PUBLIC_STUDIOS.find((s) => s.id === params.id) ?? studios.find((s) => s.id === params.id);
       if (!studio) return fail(404, "COM-404");
-      return HttpResponse.json<StudioInfo>({ viewerIsRegular: false, plateColor: null, doorIntro: "", doorPhotoVersion: 0, id: studio.id, kind: "kind" in studio ? studio.kind : "ALLOCATED", name: studio.name, floorNumber: studio.floor, slot: studio.slot, locked: studio.locked, owner: studio.owner ? { name: studio.owner.name, tag: studio.owner.tag } : null });
+      return HttpResponse.json<StudioInfo>({ viewerIsRegular: false, plateColor: null, doorIntro: "", doorPhotoVersion: studio.doorPhotoVersion ?? 0, id: studio.id, kind: "kind" in studio ? studio.kind : "ALLOCATED", name: studio.name, floorNumber: studio.floor, slot: studio.slot, locked: studio.locked, owner: studio.owner ? { name: studio.owner.name, tag: studio.owner.tag } : null });
     }),
     http.get("*/api/me/studio", () => {
       const studio = myStudio();
@@ -176,7 +177,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
           floor: studio.floor,
           slot: studio.slot,
           locked: studio.locked,
-          plateColor: null, doorIntro: "", doorPhotoVersion: 0,
+          plateColor: null, doorIntro: "", doorPhotoVersion: studio.doorPhotoVersion ?? 0,
         },
         application: application && {
           id: application.id,
@@ -308,7 +309,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
           ...PUBLIC_STUDIOS,
           ...[...studios]
             .sort((a, b) => a.floor - b.floor || a.slot - b.slot)
-            .map(({ id, floor, slot, name, owner, locked, allocatedAt }) => ({
+            .map(({ id, floor, slot, name, owner, locked, allocatedAt, doorPhotoVersion }) => ({
               id,
               kind: "ALLOCATED",
               floor,
@@ -317,11 +318,29 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
               owner,
               locked,
               allocatedAt,
-              doorPhotoVersion: 0,
+              doorPhotoVersion: doorPhotoVersion ?? 0,
             })),
         ]),
       ),
     ),
+
+    http.get("*/api/studios/:id/door-photo", ({ params, request }) => {
+      const studio = studios.find(s => s.id === params.id);
+      if (!studio?.doorPhotoVersion || Number(new URL(request.url).searchParams.get("v")) !== studio.doorPhotoVersion) return fail(404, "COM-404");
+      const bytes = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAABqUlEQVR4nIWTwUsCQRTGP2OpsNkyiaUsJEpKRCSiS+HBQwQJ3iNCOkVdoj+hW7fo1Dns1qFjh04dxJOEJylYRES3EpF1XRaJETpMjds4W+/03rz3++ab2VlfcfcUssirWQB680naZTHyR+/fkMNsWwARLRXRUl6wIiWT3Vw/Y6+GKnzx1Vi6vYsJk77hM/cmrPhBVVikM7MAbm7OHvGyorc8bQf3LC+fh4dXaSvOSxHuZ2wABg168Zupa09Y9RssMWhQKrGccPgVijDRk91mgJdSnk5SEc6r2fqY8xaqzBlLpLTu5qUSES01wkkA1dFj1W/YkTwAUlp3W3CHYinMuWi764QA2GvPgoXm+6eQgH1n/p7YedLJcxA/K1vV4KK5+BaqqJqpm1vttlmq0XIvSgjB8AtTLOW+tr2fMHu0DMAMRHMOxp+PABRIHQAUEPIzfDntBOwHVuhaGABqMwBazZWasvE9ReoAtuyFgQSzvXNxwrJYY0pwMYB/QuAHtsvzHUElTIsCX/htQfK2y/MdLhSmxeEBLiH5Jd1GYo2p4f057wm7JciHvPsF3qWpYb81NnsAAAAASUVORK5CYII="), c => c.charCodeAt(0));
+      return new HttpResponse(bytes, { headers: { "Content-Type": "image/png" } });
+    }),
+
+    http.delete("*/api/admin/studios/:id/door-photo", asAdmin(({ params }) => {
+      const studio = studios.find(s => s.id === params.id);
+      if (!studio) return fail(404, "COM-404");
+      calls.push(`remove-photo ${studio.id}`);
+      studio.doorPhotoVersion = 0;
+      for (const report of options.reports ?? []) {
+        if (report.subject.studioId === studio.id) report.subject.currentPhotoVersion = 0;
+      }
+      return noContent();
+    })),
 
     http.post(
       "*/api/admin/studios/:id/revoke",

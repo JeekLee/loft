@@ -100,7 +100,8 @@ class AdminReportApiIT {
                             "reason",
                             "detail",
                             "context",
-                            "createdAt");
+                            "createdAt",
+                            "subject");
         }
         JsonNode newest = items.get(0);
         assertThat(newest.get("reporterId").asText()).isEqualTo(bob.id());
@@ -131,7 +132,10 @@ class AdminReportApiIT {
                     "/api/admin/reports?limit=3" + (cursor == null ? "" : "&cursor=" + cursor), owner.session());
             assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
             JsonNode page = JSON.readTree(response.body());
-            page.get("items").forEach(item -> seen.add(item.get("id").asText()));
+            page.get("items").forEach(item -> {
+                seen.add(item.get("id").asText());
+                assertThat(item.get("subject").get("kind").asText()).isEqualTo("MEMBER");
+            });
             cursor = page.get("nextCursor").isNull()
                     ? null
                     : page.get("nextCursor").asText();

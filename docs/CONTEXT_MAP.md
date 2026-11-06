@@ -32,7 +32,7 @@ BC 는 정확히 9개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 | `studio` | `identity`, `upload` |
 | `playback` | `studio`, `upload`, `identity`, `world` |
 | `voice` | `world`, `studio` |
-| `moderation` | `identity` |
+| `moderation` | `identity`, `studio` |
 | `world` | `identity`, `studio` |
 | `upload` | `identity` |
 | `identity` | (없음) |
@@ -56,6 +56,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `runnable:server` | `shared-kernel`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `setting:*`, `protocol` | 없음 |
 | `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `identity-app`, `upload-app` |
+| `moderation-infra` | `shared-kernel`, `moderation-app`, `moderation-domain`, `setting:database`, `identity-app`, `studio-app` |
 | `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
 
 ## identity (M1 에서 구현)
@@ -96,11 +97,13 @@ M6 F2: 작업실 무대(공연자, 부스 이동·복귀, 토크백, 비대칭 �
 
 ## moderation (M3 V3 에서 구현)
 
-허용 방향 `moderation → identity`: 사용자는 moderation 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 존재·현재 역할·닉네임은 `moderation-app` 의 포트 `port.Members` 를 `moderation-infra` 의 `IdentityMembers` 가 identity-app(`UserRepository.findById`·`findAllById`)으로 구현한다. 역할은 매번 다시 읽는다(KI-005). 개인 음소거는 클라이언트(localStorage)만 한다(판정 R6).
+문 사진 신고는 `ReportableDoorPhotos` 포트 → moderation-infra의 studio-app 조회 어댑터로 활성 분양 작업실의 주인·현재 사진 버전을 확인한다(`moderation → studio`, R10).
 
-- **모듈** `:moderation:moderation-domain`(→ `shared-kernel`), `:moderation:moderation-app`(→ 자기 domain, `shared-kernel`), `:moderation:moderation-infra`(→ 자기 app·domain, `setting:database`, `identity-app`), `:moderation:moderation-api`(컨트롤러·OpenAPI, `runtimeOnly(moderation-infra)`). `runnable:server → moderation-api`, `→ moderation-app`(조립 루트의 차단·신고 맥락 배선, M3 V5).
-- **domain** `moderation.domain`(불변 record, `@CheckReturnValue`): `Block`(애그리거트, 키 = (blocker, blocked), 자기 차단 `MOD-001`, 1인 200명 `MOD-003`)(판정 R8: 차단은 양방향이지만 저장은 방향 있는 행 — 월드가 쌍을 만든다), `Report`(애그리거트, `ReportId` UUID v7, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 공백 제거 후 1–500 코드 포인트·`OTHER` 면 필수 `MOD-005`/`MOD-006`, 자기 신고 `MOD-004`), `ReportContext`(상대 닉네임 스냅샷·시각, 알면 층·두 사람 위치), `ModerationErrorCode`(`MOD-001`–`007`).
-- **application** `moderation.application`: 포트 `repository.BlockRepository`(쓰기 + 같은 차단자의 추가를 직렬화하는 `lockBlocksOf`), `repository.ReportRepository`, 조회 `dao.BlockDao`(차단 목록 최신순), `dao.ReportDao`(최신순 키셋 `ReportCursor`), `port.Members`, `port.ReportContextSource`(신고 맥락). 유스케이스 `BlockService.block/unblock`(멱등, 실제로 바뀔 때만 `event.UserBlocked`/`UserUnblocked` 발행 — 받는 쪽은 `@TransactionalEventListener(AFTER_COMMIT)`), `blockedBy`, `blockedIdsOf`(그 사람이 한 차단 id, 월드 입장 때 읽음 — M3 V5. 월드는 차단자별로 들고 양쪽 방향을 모두 막는다), `forget`(`REQUIRES_NEW`), `ReportService.file`, `ReportAdminService.page`(현재 ADMIN 만, 기본 20·최대 100).
+허용 방향 `moderation → identity`, `moderation → studio`: 사용자는 moderation 자신의 값 객체 `MemberId`(identity `UserId` 의 문자열 값)로 가리킨다. 존재·현재 역할·닉네임은 `moderation-app` 의 포트 `port.Members` 를 `moderation-infra` 의 `IdentityMembers` 가 identity-app(`UserRepository.findById`·`findAllById`)으로 구현한다. 역할은 매번 다시 읽는다(KI-005). 개인 음소거는 클라이언트(localStorage)만 한다(판정 R6).
+
+- **모듈** `:moderation:moderation-domain`(→ `shared-kernel`), `:moderation:moderation-app`(→ 자기 domain, `shared-kernel`), `:moderation:moderation-infra`(→ 자기 app·domain, `setting:database`, `identity-app`, `studio-app`), `:moderation:moderation-api`(컨트롤러·OpenAPI, `runtimeOnly(moderation-infra)`). `runnable:server → moderation-api`, `→ moderation-app`(조립 루트의 차단·신고 맥락 배선, M3 V5).
+- **domain** `moderation.domain`(불변 record, `@CheckReturnValue`): `Block`(애그리거트, 키 = (blocker, blocked), 자기 차단 `MOD-001`, 1인 200명 `MOD-003`)(판정 R8: 차단은 양방향이지만 저장은 방향 있는 행 — 월드가 쌍을 만든다), `Report`(애그리거트, 대상 `ReportSubject` = `MEMBER` / `DOOR_PHOTO` + `ReportStudioId` + 서버가 읽은 사진 버전, `ReportId` UUID v7, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 공백 제거 후 1–500 코드 포인트·`OTHER` 면 필수 `MOD-005`/`MOD-006`, 자기 신고 `MOD-004`), `ReportContext`(상대 닉네임 스냅샷·시각, 알면 층·두 사람 위치), `ModerationErrorCode`(`MOD-001`–`009`).
+- **application** `moderation.application`: 포트 `repository.BlockRepository`(쓰기 + 같은 차단자의 추가를 직렬화하는 `lockBlocksOf`), `repository.ReportRepository`, 조회 `dao.BlockDao`(차단 목록 최신순), `dao.ReportDao`(최신순 키셋 `ReportCursor`), `port.Members`, `port.ReportContextSource`(신고 맥락), `port.ReportableDoorPhotos`(주인·현재 사진/작업실 메타데이터). 유스케이스 `BlockService.block/unblock`(멱등, 실제로 바뀔 때만 `event.UserBlocked`/`UserUnblocked` 발행 — 받는 쪽은 `@TransactionalEventListener(AFTER_COMMIT)`), `blockedBy`, `blockedIdsOf`(그 사람이 한 차단 id, 월드 입장 때 읽음 — M3 V5. 월드는 차단자별로 들고 양쪽 방향을 모두 막는다), `forget`(`REQUIRES_NEW`), `ReportService.file/fileDoorPhoto`, `ReportAdminService.page`(현재 ADMIN 만, 기본 20·최대 100).
 - **infrastructure** `moderation.infrastructure`: `blocks`·`reports` 테이블(Flyway `V7__moderation.sql`. BC 를 넘는 FK 없음), `persistence.BlockJpaEntity`/`ReportJpaEntity` + `ModerationJpaConfig`, `BlockRepositoryImpl`(PostgreSQL 트랜잭션 advisory lock 으로 200 상한), `ReportRepositoryImpl`(맥락은 jsonb, `ReportEntityMapper`), `identity.IdentityMembers`, `identity.AccountDeletionCleanup`(`UserDeletedEvent` AFTER_COMMIT → 그 사람의 차단 양방향 삭제. 신고는 남긴다), `context.SnapshotReportContextSource`(닉네임 + 시각; 운영에서는 조립 루트의 `@Primary` `api.realtime.WorldReportContextSource` 가 층·위치까지 담는다, M3 V5).
 - **api** `moderation.api`: `BlockApi` ← `BlockController`(`GET /api/me/blocks`, `PUT`/`DELETE /api/me/blocks/{userId}`), `ReportApi` ← `ReportController`(`POST /api/reports` → 201 `{id}`), `AdminReportApi` ← `AdminReportController`(`GET /api/admin/reports?cursor=&limit=` → `{items, nextCursor}`), `ModerationApiGroupConfig`. 세 컨트롤러는 `loft.features.voice=true` 일 때만 생긴다(판정 R17, 운영 기본 꺼짐 → 404). 로그인·온보딩·CSRF 는 다른 `/api/**` 와 같다. 속도 제한(판정 R11): 차단·해제 합쳐 20/분, 신고 5/10분.
 

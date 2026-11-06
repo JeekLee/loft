@@ -11,7 +11,9 @@ public enum ModerationErrorCode implements ErrorCode {
     CANNOT_REPORT_SELF("MOD-004", "You cannot report yourself", ErrorType.BAD_REQUEST),
     REPORT_DETAIL_REQUIRED("MOD-005", "Describe the problem when the reason is OTHER", ErrorType.BAD_REQUEST),
     REPORT_DETAIL_TOO_LONG("MOD-006", "Report detail must be at most 500 characters", ErrorType.BAD_REQUEST),
-    INVALID_CURSOR("MOD-007", "Invalid cursor", ErrorType.BAD_REQUEST);
+    INVALID_CURSOR("MOD-007", "Invalid cursor", ErrorType.BAD_REQUEST),
+    DOOR_PHOTO_NOT_FOUND("MOD-008", "Reportable door photo not found", ErrorType.NOT_FOUND),
+    INVALID_REPORT_SUBJECT("MOD-009", "Invalid report subject", ErrorType.BAD_REQUEST);
 
     private final String code;
     private final String message;

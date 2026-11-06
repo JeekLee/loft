@@ -7,5 +7,5 @@ import { ReportDialog } from "./ReportDialog";
 export function ReportDialogHost() {
   const target = useStore(reportStore, (s) => s.target);
   if (target === null) return null;
-  return <ReportDialog key={target.userId} target={target} onClose={closeReport} />;
+  return <ReportDialog key={target.kind === "DOOR_PHOTO" ? `${target.studioId}:${target.photoVersion}` : target.userId} target={target} onClose={closeReport} />;
 }

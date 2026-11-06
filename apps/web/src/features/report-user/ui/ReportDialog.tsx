@@ -1,17 +1,21 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 
 import { moderationErrorKey } from "@/entities/block";
 import { isApiError } from "@/shared/api/http";
 import { moderationApi, REPORT_DETAIL_MAX, type ReportReason, reportReasons } from "@/shared/api/moderation";
+import { studioApi } from "@/shared/api/studio";
+import { DoorPhoto } from "@/shared/ui/door-photo";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 import { Modal } from "@/shared/ui/modal";
 import { showToast } from "@/shared/ui/toast";
 
-export type ReportTarget = { userId: string; name: string };
+export type ReportTarget =
+  | { kind?: "MEMBER"; userId: string; name: string }
+  | { kind: "DOOR_PHOTO"; studioId: string; photoVersion: number; name?: string; floor?: number; slot?: number };
 
-type Problem = "report.needReason" | "report.needDetail" | ReturnType<typeof moderationErrorKey>;
+type Problem = "report.photoGone" | "report.photoSelf" | "report.needReason" | "report.needDetail" | ReturnType<typeof moderationErrorKey>;
 
 /**
  * 신고 (plan default, ruling R12): one of four reasons and a detail (optional, at most 500 characters, required
@@ -20,6 +24,15 @@ type Problem = "report.needReason" | "report.needDetail" | ReturnType<typeof mod
  */
 export function ReportDialog({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
   const { t } = useTranslation();
+  const photo = target.kind === "DOOR_PHOTO" ? target : null;
+  const info = useQuery({
+    queryKey: ["studio", "info", photo?.studioId],
+    queryFn: () => studioApi.info(photo!.studioId),
+    enabled: photo !== null && photo.name === undefined,
+  });
+  const name = target.name ?? info.data?.name ?? t("report.photoKind");
+  const floor = photo?.floor ?? info.data?.floorNumber;
+  const slot = photo?.slot ?? info.data?.slot;
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [detail, setDetail] = useState("");
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -33,7 +46,10 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
       showToast(t("report.done"));
       onClose();
     },
-    onError: (error) => setProblem(isApiError(error, 400) && error.code === "MOD-005" ? "report.needDetail" : moderationErrorKey(error)),
+    onError: (error) => setProblem(
+      isApiError(error, 404) && error.code === "MOD-008" ? "report.photoGone"
+        : photo !== null && isApiError(error, 400) && error.code === "MOD-004" ? "report.photoSelf"
+        : isApiError(error, 400) && error.code === "MOD-005" ? "report.needDetail" : moderationErrorKey(error)),
   });
 
   const submit = (event: FormEvent) => {
@@ -43,11 +59,17 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
     if (reason === null) return setProblem("report.needReason");
     if (needsDetail && text === "") return setProblem("report.needDetail");
     setProblem(null);
-    report.mutate({ targetUserId: target.userId, reason, ...(text === "" ? {} : { detail: text }) });
+    report.mutate({ ...(target.kind === "DOOR_PHOTO" ? { subject: { kind: "DOOR_PHOTO" as const, studioId: target.studioId } } : { targetUserId: target.userId }), reason, ...(text === "" ? {} : { detail: text }) });
   };
 
   return (
-    <Modal title={t("report.title", { name: target.name })} onClose={onClose}>
+    <Modal title={photo !== null ? t("report.photoTitle") : t("report.title", { name })} onClose={onClose} hideCloseButton={photo !== null}>
+      {photo !== null ? <div className="flex items-center gap-3">
+        <DoorPhoto studioId={photo.studioId} version={photo.photoVersion} alt={t("report.photoPreview")} large />
+        <div className="min-w-0"><p className="break-words font-semibold text-text">{name}</p>
+          {floor !== undefined && slot !== undefined ? <p className="text-xs text-text-muted">{t("report.photoLocation", { floor, slot })}</p> : null}
+        </div>
+      </div> : null}
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-2 text-sm font-semibold text-text">{t("report.reason")}</legend>
@@ -95,9 +117,12 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
             {t(problem)}
           </p>
         ) : null}
-        <button type="submit" disabled={report.isPending} className={buttonClass("dangerSolid")}>
+        <div className={photo !== null ? "flex justify-end gap-3" : "flex"}>
+        {photo !== null ? <button type="button" onClick={onClose} className={`${buttonClass("secondary")} min-h-10`}>{t("common.cancel")}</button> : null}
+        <button type="submit" disabled={report.isPending} className={`${buttonClass("dangerSolid")} min-h-10 ${photo === null ? "w-full" : ""}`}>
           {t(report.isPending ? "report.pending" : "report.submit")}
         </button>
+        </div>
       </form>
     </Modal>
   );

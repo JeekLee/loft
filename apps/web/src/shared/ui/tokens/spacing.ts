@@ -16,6 +16,8 @@ export const spacing = {
   16: "64px",
   20: "80px",
   24: "96px",
+  25: "100px",
+  30: "120px",
   32: "128px",
   panel: "360px",
 } as const;

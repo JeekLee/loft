@@ -5,11 +5,14 @@ import { isStaleStudioError, studioErrorMessage, studioLocation } from "@/entiti
 import { type AdminStudio, adminStudioApi } from "@/shared/api/studio";
 import { useTranslation } from "@/shared/lib/i18n";
 import { formatStudioTime } from "@/shared/lib/studio";
+import { DoorPhoto } from "@/shared/ui/door-photo";
+
 import { buttonClass } from "@/shared/ui/button";
 
 import { refreshAdminLists, studiosQuery } from "../api/admin.queries";
 import { Flash, useFlash } from "./Flash";
 import { ListState } from "./ListState";
+import { DoorPhotoRemoval } from "./DoorPhotoRemoval";
 import { ReasonDialog } from "./ReasonDialog";
 import { userDisplay } from "./user-display";
 
@@ -45,8 +48,12 @@ export function StudiosTab() {
           <ul className="flex flex-col gap-3">
             {studios.map((studio) => (
               <li key={studio.id} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
+                <div className="flex items-center gap-3">
+                {studio.doorPhotoVersion > 0 ? <DoorPhoto studioId={studio.id} version={studio.doorPhotoVersion} alt={t("admin.doorPhoto.current")} /> : null}
+                <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="min-w-0 break-words font-semibold text-text">{studio.name}</p>
+                  {studio.doorPhotoVersion > 0 ? <span className="rounded-lg border border-border px-2 text-xs text-text-muted">{t("admin.doorPhoto.kind")}</span> : null}
                   <span className="rounded-lg border border-border px-2 text-xs text-text-muted">
                     {studioLocation(studio.floor, studio.slot)}
                   </span>
@@ -66,8 +73,12 @@ export function StudiosTab() {
                       <span>{t("admin.studios.allocatedAt", { time: formatStudioTime(studio.allocatedAt) })}</span>
                     </>
                   ) : null}
+                  {studio.doorPhotoVersion === 0 ? <span className="ml-2">{t("admin.doorPhoto.empty")}</span> : null}
                 </p>
-                <div className="flex justify-end">
+                </div>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <DoorPhotoRemoval studioId={studio.id} name={studio.name} version={studio.doorPhotoVersion} short />
                   <button
                     type="button"
                     aria-label={t("admin.studios.revokeLabel", { name: studio.name })}

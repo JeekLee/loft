@@ -1,6 +1,8 @@
 package com.jeeklee.loft.moderation.infrastructure.persistence;
 
 import com.jeeklee.loft.moderation.domain.model.ReportReason;
+import com.jeeklee.loft.moderation.domain.model.ReportStudioId;
+import com.jeeklee.loft.moderation.domain.model.ReportSubject;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -40,6 +42,16 @@ class ReportJpaEntity {
     @Column(name = "context", nullable = false, updatable = false)
     private String context;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "subject_kind", updatable = false, length = 16)
+    private ReportSubject.@Nullable Kind subjectKind;
+
+    @Column(name = "subject_studio_id", updatable = false, length = 36)
+    private @Nullable String subjectStudioId;
+
+    @Column(name = "subject_photo_version", updatable = false)
+    private @Nullable Long subjectPhotoVersion;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -53,7 +65,12 @@ class ReportJpaEntity {
             ReportReason reason,
             @Nullable String detail,
             String context,
-            Instant createdAt) {
+            Instant createdAt,
+            ReportSubject subject) {
+        this.subjectKind = subject.kind();
+        this.subjectStudioId =
+                subject.studioId() == null ? null : subject.studioId().value();
+        this.subjectPhotoVersion = subject.photoVersion();
         this.id = id;
         this.reporterId = reporterId;
         this.targetId = targetId;
@@ -61,6 +78,15 @@ class ReportJpaEntity {
         this.detail = detail;
         this.context = context;
         this.createdAt = createdAt;
+    }
+
+    ReportSubject subject() {
+        return subjectKind == null
+                ? ReportSubject.member()
+                : new ReportSubject(
+                        subjectKind,
+                        subjectStudioId == null ? null : new ReportStudioId(subjectStudioId),
+                        subjectPhotoVersion);
     }
 
     UUID id() {
