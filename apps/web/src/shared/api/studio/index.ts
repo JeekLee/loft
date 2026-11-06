@@ -7,6 +7,7 @@ export type {
   AdminStudioKind,
   ApproveResult,
   MyStudio,
+  StudioInfo,
   MyStudioApplication,
   MyStudioState,
   StudioNotice,

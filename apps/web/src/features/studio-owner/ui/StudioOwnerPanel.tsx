@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import {
   isStaleStudioError,
@@ -24,6 +24,8 @@ import { Modal } from "@/shared/ui/modal";
 
 type StudioOwnerPanelProps = {
   studio: MyStudio;
+  beforeReturn?: ReactNode;
+  computerLayout?: boolean;
   /** After the studio was returned (the cache already says "no studio"). */
   onReturned: () => void;
   /**
@@ -39,24 +41,27 @@ const inputClass = (invalid: boolean) =>
   }`;
 
 /** The owner's studio: name and 위치, rename, lock (set / change password, unlock) and return. */
-export function StudioOwnerPanel({ studio, onReturned, onStale }: StudioOwnerPanelProps) {
+export function StudioOwnerPanel({ studio, onReturned, onStale, beforeReturn, computerLayout = false }: StudioOwnerPanelProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-6">
-      <dl className="flex flex-col gap-2 text-sm">
-        <Row label={t("studio.owner.name")}>
-          <span className="font-semibold">{studio.name}</span>
-        </Row>
-        <Row label={t("studio.owner.location")}>{studioLocation(studio.floor, studio.slot)}</Row>
-        <Row label={t("studio.owner.state")}>
-          <span className={studio.locked ? "text-warm" : "text-live"}>
-            {studio.locked ? t("studio.owner.locked") : t("studio.owner.open")}
-          </span>
-        </Row>
-      </dl>
-      <RenameForm studio={studio} onStale={onStale} />
-      <LockForm studio={studio} onStale={onStale} />
-      <GiveBack studio={studio} onReturned={onReturned} onStale={onStale} />
+    <div className={computerLayout ? "computer-owner-panel flex flex-col gap-6" : "flex flex-col gap-6"}>
+      {!computerLayout ? (
+        <dl className="flex flex-col gap-2 text-sm">
+          <Row label={t("studio.owner.name")}>
+            <span className="font-semibold">{studio.name}</span>
+          </Row>
+          <Row label={t("studio.owner.location")}>{studioLocation(studio.floor, studio.slot)}</Row>
+          <Row label={t("studio.owner.state")}>
+            <span className={studio.locked ? "text-warm" : "text-live"}>
+              {studio.locked ? t("studio.owner.locked") : t("studio.owner.open")}
+            </span>
+          </Row>
+        </dl>
+      ) : null}
+      <RenameForm studio={studio} onStale={onStale} computerLayout={computerLayout} />
+      <LockForm studio={studio} onStale={onStale} computerLayout={computerLayout} />
+      {beforeReturn}
+      <GiveBack studio={studio} onReturned={onReturned} onStale={onStale} computerLayout={computerLayout} />
     </div>
   );
 }
@@ -106,12 +111,18 @@ function Feedback({ error, done }: { error: unknown; done: ReactNode }) {
   );
 }
 
-function RenameForm({ studio, onStale }: { studio: MyStudio; onStale: OnStale }) {
+function RenameForm({ studio, onStale, computerLayout }: { studio: MyStudio; onStale: OnStale; computerLayout?: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const inputId = useId();
   const messageId = useId();
   const [value, setValue] = useState(studio.name);
+  const previousName = useRef(studio.name);
+  useEffect(() => {
+    const previous = previousName.current;
+    previousName.current = studio.name;
+    setValue((draft) => draft === previous ? studio.name : draft);
+  }, [studio.name]);
   const [touched, setTouched] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const mutation = useOwnerMutation(studioApi.rename, (next) => {
@@ -134,9 +145,9 @@ function RenameForm({ studio, onStale }: { studio: MyStudio; onStale: OnStale })
     <form noValidate onSubmit={submit} className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-4">
         <label htmlFor={inputId} className="text-sm font-semibold text-text">
-          {t("studio.owner.rename.label")}
+          {t(computerLayout ? "computer.renameLabel" : "studio.owner.rename.label")}
         </label>
-        <LengthCounter value={value.trim()} max={STUDIO_NAME_MAX_LENGTH} />
+        {computerLayout ? <span className="text-sm text-text-muted">{t("computer.counter", { count: Array.from(value.trim()).length, max: STUDIO_NAME_MAX_LENGTH })}</span> : <LengthCounter value={value.trim()} max={STUDIO_NAME_MAX_LENGTH} />}
       </div>
       <div className="flex flex-wrap gap-2">
         <input
@@ -171,7 +182,7 @@ function RenameForm({ studio, onStale }: { studio: MyStudio; onStale: OnStale })
   );
 }
 
-function LockForm({ studio, onStale }: { studio: MyStudio; onStale: OnStale }) {
+function LockForm({ studio, onStale, computerLayout }: { studio: MyStudio; onStale: OnStale; computerLayout?: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const headingId = useId();
@@ -216,17 +227,17 @@ function LockForm({ studio, onStale }: { studio: MyStudio; onStale: OnStale }) {
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <h3 id={headingId} className="text-sm font-semibold text-text">
-        {t("studio.owner.lock.heading")}
+        {t(computerLayout ? "computer.lockHeading" : "studio.owner.lock.heading")}
       </h3>
       <p className="text-sm text-text-muted">
-        {studio.locked ? t("studio.owner.lock.lockedLead") : t("studio.owner.lock.openLead")}
+        {computerLayout ? t("computer.passwordHint") : studio.locked ? t("studio.owner.lock.lockedLead") : t("studio.owner.lock.openLead")}
       </p>
       <form noValidate onSubmit={submit} className="flex flex-col gap-2">
         <div className="flex items-baseline gap-2">
           <label htmlFor={inputId} className="text-sm text-text">
-            {studio.locked ? t("studio.owner.lock.newPassword") : t("studio.owner.lock.password")}
+            {computerLayout || studio.locked ? t("studio.owner.lock.newPassword") : t("studio.owner.lock.password")}
           </label>
-          <span id={hintId} className="text-xs text-text-muted">
+          <span id={hintId} className={computerLayout ? "sr-only" : "text-xs text-text-muted"}>
             {t("studio.owner.lock.hint", { min: STUDIO_PASSWORD_MIN_LENGTH, max: STUDIO_PASSWORD_MAX_LENGTH })}
           </span>
         </div>
@@ -265,7 +276,7 @@ function LockForm({ studio, onStale }: { studio: MyStudio; onStale: OnStale }) {
               }}
               className={`${buttonClass("secondary")} min-h-10`}
             >
-              {unlock.isPending ? t("studio.owner.lock.pending") : t("studio.owner.lock.unlock")}
+              {unlock.isPending ? t("studio.owner.lock.pending") : t(computerLayout ? "computer.unlock" : "studio.owner.lock.unlock")}
             </button>
           ) : null}
         </div>
@@ -283,46 +294,53 @@ function LockForm({ studio, onStale }: { studio: MyStudio; onStale: OnStale }) {
   );
 }
 
-function GiveBack({ studio, onReturned, onStale }: { studio: MyStudio; onReturned: () => void; onStale: OnStale }) {
+function GiveBack({ studio, onReturned, onStale, computerLayout }: { studio: MyStudio; onReturned: () => void; onStale: OnStale; computerLayout?: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const cancel = useRef<HTMLButtonElement>(null);
   const mutation = useOwnerMutation(studioApi.giveBack, () => {
     setOpen(false);
     updateMyStudio(queryClient, (state) => ({ ...state, studio: null }));
     void refetchMyStudio(queryClient);
     onReturned();
   }, onStale);
-  const location = studioLocation(studio.floor, studio.slot);
+  const location = computerLayout ? t("computer.locationLabel", { floor: studio.floor, slot: studio.slot }) : studioLocation(studio.floor, studio.slot);
 
   return (
     <div>
       <button type="button" onClick={() => setOpen(true)} className={`${buttonClass("danger")} min-h-10`}>
-        {t("studio.owner.giveBack.button")}
+        {t(computerLayout ? "computer.giveBack" : "studio.owner.giveBack.button")}
       </button>
       {open ? (
         <Modal
           title={t("studio.owner.giveBack.title")}
+          initialFocusRef={cancel}
           onClose={() => {
             if (mutation.isPending) return;
             mutation.reset();
             setOpen(false);
           }}
         >
-          <p className="text-sm text-text-muted">{t("studio.owner.giveBack.body", { name: studio.name, location })}</p>
+          <p className="text-sm text-text-muted">{t(computerLayout ? "computer.returnBody" : "studio.owner.giveBack.body", { name: studio.name, location })}</p>
           {mutation.isError && !isStaleStudioError(mutation.error) ? (
             <p role="alert" className="text-sm text-danger">
               {studioErrorMessage(mutation.error)}
             </p>
           ) : null}
-          <button
-            type="button"
-            onClick={() => mutation.mutate(undefined)}
-            disabled={mutation.isPending}
-            className={`${buttonClass("dangerSolid")} min-h-10 self-end`}
-          >
-            {mutation.isPending ? t("studio.owner.giveBack.pending") : t("studio.owner.giveBack.confirm")}
-          </button>
+          <div className="flex flex-wrap justify-end gap-3">
+            <button ref={cancel} type="button" disabled={mutation.isPending} onClick={() => { mutation.reset(); setOpen(false); }} className={`${buttonClass("secondary")} min-h-10`}>
+              {t("computer.cancel")}
+            </button>
+            <button
+              type="button"
+              onClick={() => mutation.mutate(undefined)}
+              disabled={mutation.isPending}
+              className={`${buttonClass("dangerSolid")} min-h-10 self-end`}
+            >
+              {mutation.isPending ? t("studio.owner.giveBack.pending") : t(computerLayout ? "computer.confirmReturn" : "studio.owner.giveBack.confirm")}
+            </button>
+          </div>
         </Modal>
       ) : null}
     </div>

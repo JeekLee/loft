@@ -6,12 +6,14 @@ import type {
   AdminStudioApplication,
   ApproveResult,
   MyStudio,
+  StudioInfo,
   MyStudioState,
 } from "./types";
 
 type Signal = { signal?: AbortSignal };
 
 export const studioApi = {
+  info: (id: string, { signal }: Signal = {}) => http.get<StudioInfo>(`/api/studios/${encodeURIComponent(id)}`, { signal }),
   /** `GET /api/me/studio`. */
   me: ({ signal }: Signal = {}) => http.get<MyStudioState>("/api/me/studio", { signal }),
   /** `POST /api/studio-applications` → 201 `{id}`. */

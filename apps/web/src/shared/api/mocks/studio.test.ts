@@ -130,3 +130,14 @@ describe("studio MSW handlers (S3 contract)", () => {
     await expect(adminStudioApi.reports()).resolves.toMatchObject({ items: [{ id: "r1" }], nextCursor: null });
   });
 });
+
+it("studio info reads public/allocated/deleted identities and reflects rename/lock/return", async () => {
+  use({ studio: { name: "달빛", floor: 2, slot: 3 }, self: { userId: "self", name: null, tag: null } });
+  expect(await studioApi.info("public-1")).toMatchObject({ kind: "PUBLIC", owner: null });
+  expect(await studioApi.info("studio-1")).toMatchObject({ kind: "ALLOCATED", owner: { name: null, tag: null }, floorNumber: 2, slot: 3 });
+  await studioApi.rename("새 이름");
+  await studioApi.lock("1234");
+  expect(await studioApi.info("studio-1")).toMatchObject({ name: "새 이름", locked: true });
+  await studioApi.giveBack();
+  expect(await codeOf(studioApi.info("studio-1"))).toBe("404 COM-404");
+});

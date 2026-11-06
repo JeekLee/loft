@@ -1,4 +1,4 @@
-import { ClientMessageSchema, create, EmoteKind, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
+import { ClientMessageSchema, StudioKind, create, EmoteKind, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
 import { expect, type Page, test } from "@playwright/test";
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
@@ -22,11 +22,13 @@ async function start(page: Page, x: number, y: number, mapId = "hall-1f") {
     nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default,
   } }));
   await page.route("**/api/voice/token", (route) => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
+  await page.route("**/api/studios/public-1", (route) => route.fulfill({ json: { id: "public-1", kind: "PUBLIC", name: "공개 작업실 1", owner: null, floorNumber: 1, slot: 1, locked: false } }));
   await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
   await page.routeWebSocket(/\/ws$/, (ws) => {
     const sendSnapshot = (seatedOn = "") => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, {
-      scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: {
+      scope: { worldId: "loft", ...(mapId === "studio" ? { studioId: "public-1" } : { floorId: "1" }) }, body: { case: "snapshot", value: {
         seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId },
+        ...(mapId === "studio" ? { studio: { studioId: "public-1", name: "공개 작업실 1", kind: StudioKind.PUBLIC, floorId: "1", slot: 1 } } : {}),
         presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatarManifest.default, x, y, facing: Facing.DOWN, seatId: seatedOn }],
       } },
     }))));
@@ -153,7 +155,7 @@ for (const phone of [false, true]) {
     await unread(page, true);
     await expect.poll(() => dots(page)).toEqual({ sprite: false, prompt: false });
     await clickMap(page, 126, 65);
-    const computer = page.getByRole("dialog", { name: ko.computer.title });
+    const computer = page.getByRole("dialog", { name: ko.computer.infoTitle });
     await expect(computer).toBeVisible();
     await page.keyboard.press("Escape"); await expect(computer).toHaveCount(0);
     await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.computerPrompt);

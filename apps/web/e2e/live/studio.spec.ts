@@ -73,6 +73,11 @@ function roomLeaks(frames: readonly ServerMessage[], from: number, userId: strin
   return leaks.map((f) => `${f.body.case ?? "?"} seq=${f.seq} floor=${f.scope?.floorId ?? ""} studio=${f.scope?.studioId ?? ""}`);
 }
 
+async function openComputer(page: Page, owner: boolean) {
+  await clickMap(page, 126, 65);
+  await expect(page.getByRole("dialog", { name: owner ? ko.computer.manageTitle : ko.computer.infoTitle })).toBeVisible({ timeout: 15_000 });
+}
+
 test.afterAll(async () => {
   await revokeAllNamed(await ApiSession.admin(), PREFIX);
 });
@@ -80,7 +85,7 @@ test.afterAll(async () => {
 test("apply, approve, notice; two people inside and outside; lock and password; revoke", async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
   const run = runId();
-  const studioName = `${PREFIX}${run} 다락`;
+  let studioName = `${PREFIX}${run} 다락`;
   const a = await newPage(browser, baseURL);
   const b = await newPage(browser, baseURL);
   const bWire = recordWire(b);
@@ -168,13 +173,33 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   await say(a, together);
   await expect.poll(async () => (await avatarOf(b, aId))?.bubble).toBe(together);
 
+  // The guest opens the real laptop and sees read-only owner identity and live room presences.
+  await openComputer(b, false);
+  const info = b.getByRole("dialog", { name: ko.computer.infoTitle });
+  await expect(info.getByText(`주인${run}#`, { exact: false })).toBeVisible();
+  await expect(info.getByRole("listitem")).toHaveCount(2);
+  await expect(info.getByRole("textbox")).toHaveCount(0);
+  await b.keyboard.press("Escape");
+
   // B leaves through the glass door: back in the corridor in front of the studio's door.
   await clickDoor(b, { target: "exit" });
   await expect.poll(async () => (await mapView(b))?.mapId, { timeout: 15_000 }).toBe("floor-template");
 
   // The owner locks it (A stays inside: a lock only stops new entries). B's door turns locked; the server asks B
   // for the password (STU-002), refuses a wrong one (STU-003) and lets the right one in.
-  await pageApi(a, "PUT", "/api/me/studio/lock", { password: "4321" });
+  await openComputer(a, true);
+  const management = a.getByRole("dialog", { name: ko.computer.manageTitle });
+  studioName = `${PREFIX}${run} 믹스`;
+  await management.getByLabel(ko.computer.renameLabel).fill(studioName);
+  await management.getByRole("button", { name: ko.studio.owner.rename.submit }).click();
+  await expect(management.getByRole("heading", { name: studioName })).toBeVisible();
+  await management.getByLabel(ko.studio.owner.lock.newPassword).fill("4321");
+  await management.getByRole("button", { name: ko.studio.owner.lock.set }).click();
+  await expect(management.getByRole("button", { name: ko.studio.owner.lock.change })).toBeVisible();
+  await management.getByRole("slider").fill("800");
+  await management.getByRole("button", { name: ko.settings.studio.delay.save }).click();
+  await expect(management.getByText(ko.settings.studio.delay.saved.replace("{{seconds}}", "0.80"))).toBeVisible();
+  await a.keyboard.press("Escape");
   await expect.poll(async () => (await slotOf(b, slot))?.sprite ?? "", { timeout: 15_000 }).toMatch(/^studio-door-locked/u);
   await expect((worldLocation(a).getByRole("img", { name: ko.world.studio.locked }))).toBeVisible({ timeout: 15_000 });
   expect((await mapView(a))?.mapId).toBe("studio");
@@ -196,6 +221,9 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   await expect.poll(async () => (await mapView(a))?.mapId, { timeout: 15_000 }).toBe("studio");
   await expect(a.getByRole("dialog")).toHaveCount(0);
 
+  await openComputer(a, true);
+  await openComputer(b, false);
+
   // The admin revokes it with a reason: everyone inside comes out at the door ("작업실이 닫혔어요"), the door is
   // empty, and A gets the revoke notice with the reason.
   await adminPage.getByRole("tab", { name: ko.admin.tabs.studios }).click();
@@ -205,6 +233,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   await revoke.getByRole("button", { name: ko.admin.reason.submitRevoke }).click();
   await expect(adminPage.getByText(t(ko.admin.studios.revoked, { name: studioName }))).toBeVisible();
   for (const page of [a, b]) {
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText(ko.world.studio.closed)).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => (await mapView(page))?.mapId).toBe("floor-template");
     await expect.poll(async () => (await slotOf(page, slot))?.sprite).toBe("studio-door-empty");
@@ -323,19 +352,17 @@ test("a new floor once every slot is taken (5th approval on a fresh server = flo
   await expect(worldLocation(e).getByText(floorText(top + 1))).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await slotOf(e, 1))?.sprite ?? "", { timeout: 15_000 }).toMatch(/^studio-door-occupied/u);
 
-  // E goes in, then gives the studio back from the settings (confirm dialog); back home E stands in the corridor
+  // E goes in, then gives the studio back from the computer (confirm dialog); E stands in the corridor
   // of that floor (out at the door) and the door is empty again.
   await clickDoor(e, { slot: 1 });
   await expect.poll(async () => (await mapView(e))?.mapId, { timeout: 15_000 }).toBe("studio");
-  // Use the real SPA settings link: page.goto is now an intentional leave (R34), which starts back in the hall.
-  await e.getByRole("link", { name: ko.settingsWindow.title }).click();
-  await e.getByRole("tab", { name: ko.settingsWindow.studio, exact: true }).click();
-  await e.getByRole("button", { name: ko.studio.owner.giveBack.button }).click();
+  // Open the in-room laptop without leaving the live world connection.
+  await openComputer(e, true);
+  await e.getByRole("button", { name: ko.computer.giveBack }).click();
   const confirm = e.getByRole("dialog", { name: ko.studio.owner.giveBack.title });
-  await confirm.getByRole("button", { name: ko.studio.owner.giveBack.confirm }).click();
-  await expect(e.getByText(ko.studio.owner.giveBack.done)).toBeVisible();
+  await confirm.getByRole("button", { name: ko.computer.confirmReturn }).click();
+  await expect(e.getByRole("dialog")).toHaveCount(0);
   expect((await myStudio(e)).studio).toBeNull();
-  await e.getByRole("button", { name: ko.common.close, exact: true }).click();
   await expect(worldLocation(e).getByText(floorText(top + 1))).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await slotOf(e, 1))?.sprite ?? "", { timeout: 15_000 }).toBe("studio-door-empty");
   await expect.poll(async () => (await avatarOf(e, eId)) !== null).toBe(true);
