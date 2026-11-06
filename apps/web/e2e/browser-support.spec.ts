@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./hermetic-fixtures";
 
 type BrowserSurface = {
   RTCRtpSender: { prototype: { createEncodedStreams?: unknown } };

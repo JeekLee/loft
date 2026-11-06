@@ -1,5 +1,5 @@
 import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
-import { expect, test } from "@playwright/test";
+import { expect, stubBulletinFeed, test } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { answerPing } from "./pong";
@@ -7,6 +7,8 @@ import { answerPing } from "./pong";
 test("away name tag and people text follow visibility; return requests a fresh snapshot and playback", async ({ browser, baseURL }, testInfo) => {
   const observerContext = await browser.newContext({ baseURL });
   const subjectContext = await browser.newContext({ baseURL });
+  await stubBulletinFeed(observerContext);
+  await stubBulletinFeed(subjectContext);
   const observer = await observerContext.newPage();
   const page = await subjectContext.newPage();
   const wire: string[] = [];

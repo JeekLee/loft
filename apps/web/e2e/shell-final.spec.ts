@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./hermetic-fixtures";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 async function shell(page: Page, scene = "studio") {

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./hermetic-fixtures";
 
 for (const reverse of [false, true]) {
   test(`overlay stack and native keyboard boundaries (${reverse ? "window above legacy" : "legacy above window"})`, async ({

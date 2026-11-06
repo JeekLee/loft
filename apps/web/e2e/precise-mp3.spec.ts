@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
 
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./hermetic-fixtures";
 
 // lamejs's published CommonJS entry has missing globals; its bundled encoder is self-contained.
 function clickMp3(sampleRate: number) {

@@ -1,6 +1,6 @@
 import { panelText, floorText } from "./shell";
 import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./hermetic-fixtures";
 
 import hallMap from "../public/assets/art/maps/hall-1f.json" with { type: "json" };
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };

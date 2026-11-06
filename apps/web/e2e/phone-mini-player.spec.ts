@@ -1,5 +1,5 @@
 import { ClientMessageSchema, create, Facing, fromBinary, PlaybackSource, PlaybackStateSchema, ServerMessageSchema, StudioKind, toBinary } from "@loft/protocol";
-import { devices, expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Page } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { mockSoundCloud } from "./soundcloud";
