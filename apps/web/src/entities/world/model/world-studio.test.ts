@@ -107,7 +107,7 @@ describe("entering a studio (M4)", () => {
     world.useDoor("studio:2");
     world.receive(m.error("STU-002"));
     expect(state().entry).toMatchObject({ studioId: "s-secret", name: "비밀 작업실", pending: false, askPassword: true, error: null });
-    expect(state().notice).toBeNull();
+    expect(state().notice?.code).toBe("STU-002");
 
     expect(world.enterStudio("s-secret", "1234")).toBe(true);
     expect(last()?.body).toMatchObject({ case: "enterStudio", value: { studioId: "s-secret", password: "1234" } });
@@ -115,7 +115,7 @@ describe("entering a studio (M4)", () => {
 
     world.receive(m.error("STU-003"));
     expect(state().entry).toMatchObject({ pending: false, askPassword: true, error: "STU-003" });
-    expect(state().notice).toBeNull();
+    expect(state().notice?.code).toBe("STU-003");
 
     world.enterStudio("s-secret", "4321");
     world.receive(m.error("STU-004"));

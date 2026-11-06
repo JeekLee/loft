@@ -6,6 +6,7 @@ import type { ClientMessage } from "@loft/protocol";
 
 import { createWorld, WorldProvider } from "@/entities/world";
 import { worldMessages as m } from "@/shared/api/mocks";
+import { clearToasts, Toaster } from "@/shared/ui/toast";
 import { t } from "@/shared/lib/i18n";
 
 import { BubbleInput } from "./BubbleInput";
@@ -18,6 +19,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  clearToasts();
   vi.useRealTimers();
 });
 
@@ -28,7 +30,7 @@ function setup() {
   world.receive(m.snapshot({ seq: 1, selfUserId: "u1", presences: [{ userId: "u1" }] }));
   render(
     <WorldProvider world={world}>
-      <BubbleInput />
+      <BubbleInput /><Toaster />
     </WorldProvider>,
   );
   const chats = () => sent.filter((s) => s.body.case === "sendChat").map((s) => (s.body.value as { text: string }).text);
@@ -85,7 +87,7 @@ describe("BubbleInput", () => {
     say("하나");
     say("하나");
     say("하나");
-    expect(screen.getByRole("status").textContent).toBe(t("world.offline"));
+    expect(screen.getByRole("status").textContent).toContain(t("world.offline"));
 
     // Back online: the offline attempts did not use up the 2/s budget.
     world.connected((message) => sent.push(message));
@@ -153,7 +155,7 @@ describe("BubbleInput", () => {
 
     expect(chats()).toEqual(["하나", "둘"]);
     expect((input() as HTMLInputElement).value).toBe("셋");
-    expect(screen.getByRole("status").textContent).toBe(t("world.bubble.tooFast"));
+    expect(screen.getByRole("status").textContent).toContain(t("world.bubble.tooFast"));
 
     act(() => vi.advanceTimersByTime(1000));
     fireEvent.keyDown(input()!, { key: "Enter" });

@@ -11,8 +11,8 @@ export const myStudioQueryOptions = () =>
   });
 
 /** `GET /api/me/studio`: the viewer's studio, pending application and unacknowledged notices. */
-export function useMyStudio() {
-  return useQuery(myStudioQueryOptions());
+export function useMyStudio(enabled = true) {
+  return useQuery({ ...myStudioQueryOptions(), enabled });
 }
 
 /** Patches the cached state (e.g. after a rename or lock answered 2xx). */

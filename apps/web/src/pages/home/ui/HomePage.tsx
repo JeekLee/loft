@@ -1,3 +1,4 @@
+import { useMyStudio } from "@/entities/studio";
 import { usePerformState } from "@/entities/perform";
 import { HALL_CHANNEL, usePlaybackState } from "@/entities/playback";
 import { useWorldState } from "@/entities/world";
@@ -9,7 +10,6 @@ import { StudioPasswordDialog } from "@/features/studio-entry";
 
 import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
-import { Toaster } from "@/shared/ui/toast";
 
 import { GameHud } from "@/widgets/game-hud";
 import { QuickBar } from "@/widgets/quick-bar";
@@ -31,6 +31,7 @@ import { StudioPanel } from "./StudioPanel";
 /** Full-screen world with HUD, quick bar and a floating media/people panel. */
 export function HomePage() {
   const { t } = useTranslation();
+  const studioNotices = useMyStudio(features.studios).data?.notices ?? [];
   const hallPlaying = usePlaybackState((s) => s.channelId === HALL_CHANNEL && s.presentedNowPlaying !== null);
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);
@@ -54,11 +55,10 @@ export function HomePage() {
         overlay={
           <div className="flex flex-col items-center gap-2">
             {features.voice || features.playback ? <StartAudioPill /> : null}
-            {features.studios ? <StudioNoticeCards /> : null}
-            <WorldNotice />
             {features.perform ? <PerformTurnNotice /> : null}
           </div>
         }
+        notices={<WorldNotice hasPersistent={features.studios && studioNotices.length > 0} persistent={<StudioNoticeCards />} />}
         controls={<QuickBar />}
         panel={
           !features.playback ? (
@@ -82,12 +82,7 @@ export function HomePage() {
       {features.studios ? <StudioComputer /> : null}
       <ElevatorDialog />
       {features.studios ? <StudioPasswordDialog /> : null}
-      {features.voice ? (
-        <>
-          <ReportDialogHost />
-          <Toaster />
-        </>
-      ) : null}
+      {features.voice ? <ReportDialogHost /> : null}
     </>
   );
 }

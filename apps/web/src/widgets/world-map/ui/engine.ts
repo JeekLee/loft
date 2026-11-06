@@ -11,7 +11,7 @@ import {
   loadBrowserImage,
 } from "@/entities/avatar";
 import { boardUnreadStore } from "@/entities/bulletin";
-import { emoteEmoji, type World, type WorldFloor, type WorldPerson, type WorldState } from "@/entities/world";
+import { emoteEmoji, worldNoticeKey, type World, type WorldFloor, type WorldPerson, type WorldState } from "@/entities/world";
 import { t } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color, font, presenceOpacity } from "@/shared/ui/tokens";
@@ -553,10 +553,11 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     if (!controller || !map || controller.map !== map) return;
 
     this.boardBadge?.update(this.zoom, this.motion.matches);
-    const anchor = controller.prompt();
+    const feedback = this.interactionFeedback();
+    const anchor = feedback?.anchor ?? controller.prompt();
     if (anchor && this.prompt) {
       const kind = controller.hint()?.kind;
-      const text = kind === "seat" ? (this.options.seatPrompt ?? this.options.openPrompt)
+      const text = feedback ? t(worldNoticeKey(feedback.code)) : kind === "seat" ? (this.options.seatPrompt ?? this.options.openPrompt)
         : kind === "stand" ? (this.options.standPrompt ?? this.options.openPrompt)
         : kind === "board" ? (this.options.boardPrompt ?? this.options.openPrompt)
         : kind === "computer" ? (this.options.computerPrompt ?? this.options.openPrompt) : this.options.openPrompt;
@@ -699,9 +700,14 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     plate.setText(fitText(door.name, rect.width * this.zoom, measure));
   }
 
+  private interactionFeedback() {
+    const notice = this.options.world.store.getState().notice;
+    return notice?.anchor && (notice.expiresAt ?? 0) > this.options.world.now() ? notice : null;
+  }
+
   /** Camera follow runs during pre-render, after update: clamp again using its final viewport. */
   private positionPrompt() {
-    const anchor = this.session?.controller()?.prompt();
+    const anchor = this.interactionFeedback()?.anchor ?? this.session?.controller()?.prompt();
     if (!anchor || !this.prompt?.visible) return;
     const camera = this.cameras.main;
     const canvas = this.game.canvas.getBoundingClientRect();

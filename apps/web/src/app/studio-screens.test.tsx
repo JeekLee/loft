@@ -149,14 +149,13 @@ describe("home: studio notice cards", () => {
     { id: "n2", kind: "REJECTED", studioName: "새벽", reason: "이름이 겹쳐요", floor: null, slot: null, createdAt: "2026-11-05T00:00:01Z" },
   ] as const;
 
-  it("shows each unacknowledged result; 확인 acks it and the card goes away", async () => {
+  it("shows one unacknowledged result at a time; 확인 acks it and the card goes away", async () => {
     const { studio } = renderApp("/", { notices: [...notices] });
     const region = await screen.findByRole("region", { name: t("studio.notice.region") });
 
     expect(await within(region).findByText(t("studio.notice.approved.title"))).toBeTruthy();
     expect(within(region).getByText(t("studio.notice.approved.body", { name: "밤 작업실", location: location(2, 3) }))).toBeTruthy();
-    expect(within(region).getByText(t("studio.notice.rejected.title"))).toBeTruthy();
-    expect(within(region).getByText(t("studio.notice.reason", { reason: "이름이 겹쳐요" }))).toBeTruthy();
+    expect(within(region).queryByText(t("studio.notice.rejected.title"))).toBeNull();
 
     const first = within(region).getAllByRole("button", { name: t("studio.notice.ack") })[0]!;
     fireEvent.click(first);

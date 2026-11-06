@@ -68,7 +68,7 @@ describe("StudioPasswordDialog", () => {
     fireEvent.submit(input().form!);
     act(() => world.receive(m.error(code)));
     expect(screen.getByRole("alert").textContent).toBe(t(key));
-    expect(world.store.getState().notice).toBeNull();
+    expect(world.store.getState().notice?.code).toBe(code);
     // The sent password was cleared: type again.
     expect(input().value).toBe("");
     fireEvent.change(input(), { target: { value: "1111" } });

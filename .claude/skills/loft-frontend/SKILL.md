@@ -111,3 +111,11 @@ description: Use when writing or reviewing code under apps/web
 - `widgets/world-map/model/notification-badge.ts`의 `attachNotificationBadge`를 재사용한다. 대상 스프라이트의 실제 렌더 경계(투명 여백은 `bounds` 소스로 제외), 깊이, 파괴 이벤트와 표시 boolean/함수, visual, Phaser tween factory를 넘긴다. 기본 앵커는 왼쪽 위이며 네 모서리를 지원한다.
 - 기존 렌더 패스에서 `update(zoom, reducedMotion)`를 호출한다. 화면 크기는 줌 2–4에서 고정, 깊이는 대상 +0.1, 1.4초 밝기/후광 맥동만 사용한다. 숨김·줄인 동작이면 tween을 파괴하고 줄인 동작은 최대 밝기로 정지한다. 대상/맵/씬 파괴 시 `destroy()`로 정리하며 별도 RAF 루프를 만들지 않는다.
 - 현재 용도는 게시판 왼쪽 위 모서리의 `!` 배지뿐이다. 상호작용 프롬프트에는 배지나 여백을 넣지 않는다. 상세: `apps/web/src/widgets/world-map/README.md`.
+
+## 월드 알림 위치 (M11b)
+
+- 알림은 레이아웃 공간을 차지하지 않고 카메라 inset·서랍 자동 접기 계산에 절대 넣지 않는다.
+- E/탭 결과는 대상의 상호작용 안내 위치에 2.4초 인월드 알약으로 표시한다(새 메시지로 교체, 줌 2–4 화면 글자 크기 고정, 이름표 회피). 숨긴 polite live region으로도 알린다. 서버 응답은 기억한 대상과 코드 계열이 일치할 때만 연결하고, 불명확하면 전역으로 보낸다.
+- 전역 알림은 뷰포트 안전 영역 중앙의 반투명 overlay 하나만 표시한다. 상단 토스트 금지. 버튼만 pointer-events를 받는다. 일시 메시지는 2.8초, 연결 복구 확인은 1.8초, 줄인 동작은 정지한다.
+- 우선순위는 지속 연결 상태 → 가장 오래된 미확인 분양 결과 → 최신 일시 전역 알림이다. 분양 결과는 확인까지 유지하고, 가려진 일시 메시지는 이후 표시한다. 소리 켜기·공연 차례는 기존 상단 부유 컨트롤이다.
+- 새 코드는 `entities/world/model/catalog.ts`의 문구와 `noticeKinds`를 함께 등록하고 분류 테스트에 추가한다. 상호작용 호출은 `rememberInteraction`으로 대상을 먼저 기록한다.

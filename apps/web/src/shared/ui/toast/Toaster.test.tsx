@@ -24,7 +24,7 @@ describe("Toaster", () => {
     expect(region.textContent).not.toContain("안녕");
   });
 
-  it("closes with its button and keeps at most three", () => {
+  it("closes with its button and keeps only the newest", () => {
     render(<Toaster />);
     act(() => {
       for (const text of ["a1", "a2", "a3", "a4"]) showToast(text);
@@ -33,6 +33,6 @@ describe("Toaster", () => {
     expect(region.textContent).not.toContain("a1");
     expect(region.textContent).toContain("a4");
     fireEvent.click(screen.getAllByRole("button", { name: t("common.dismiss") })[0]!);
-    expect(region.textContent).not.toContain("a2");
+    expect(region.textContent).not.toContain("a4");
   });
 });

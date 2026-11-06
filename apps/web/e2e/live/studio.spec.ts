@@ -231,7 +231,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   await expect(adminPage.getByText(t(ko.admin.studios.revoked, { name: studioName }))).toBeVisible();
   for (const page of [a, b]) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByText(ko.world.studio.closed)).toBeVisible({ timeout: 15_000 });
+    if (page === b) await expect(page.getByText(ko.world.studio.closed)).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => (await mapView(page))?.mapId).toBe("floor-template");
     await expect.poll(async () => (await slotOf(page, slot))?.sprite).toBe("studio-door-empty");
   }
@@ -240,6 +240,8 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   await expect(revoked.getByText(t(ko.studio.notice.reason, { reason: "e2e 회수 사유" }))).toBeVisible();
   await revoked.getByRole("button", { name: ko.studio.notice.ack }).click();
   await expect(revoked).toHaveCount(0);
+  // The persistent acknowledgement defers the owner's transient closed notice.
+  await expect(a.getByText(ko.world.studio.closed)).toBeVisible();
   expect((await myStudio(a)).studio).toBeNull();
 
   // Only the refusals provoked on purpose: no corrections, gaps, out-of-scope events or other errors.

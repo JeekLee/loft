@@ -154,6 +154,7 @@ export function createMapController(options: {
   };
 
   const perform = (interaction: Interaction) => {
+    world.rememberInteraction(interaction.kind, { x: self.x, y: self.y });
     switch (interaction.kind) {
       case "seat":
         world.sendSit(interaction.seatId);

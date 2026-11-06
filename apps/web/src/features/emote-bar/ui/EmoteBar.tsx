@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { emotes, useWorld } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
+import { showToast } from "@/shared/ui/toast";
 import { createRateLimiter } from "@/shared/lib/rate-limit";
 
 /** Server limit: 3 emotes per second per person (plan), mirrored here as a soft limit. */
@@ -13,20 +14,18 @@ export function EmoteBar({ onSent }: { onSent?: () => void } = {}) {
   const { t } = useTranslation();
   const world = useWorld();
   const [limiter] = useState(() => createRateLimiter({ max: EMOTES_PER_SECOND, windowMs: 1000, now: world.now }));
-  const [problem, setProblem] = useState<"tooFast" | "offline" | null>(null);
 
   const send = (kind: EmoteKind) => {
     if (!limiter.canTake()) {
-      setProblem("tooFast");
+      showToast(t("world.emote.tooFast"));
       return;
     }
     // Only an emote that actually went out counts against the limit.
     if (!world.sendEmote(kind)) {
-      setProblem("offline");
+      showToast(t("world.offline"));
       return;
     }
     limiter.take();
-    setProblem(null);
     onSent?.();
   };
 
@@ -46,9 +45,7 @@ export function EmoteBar({ onSent }: { onSent?: () => void } = {}) {
           </button>
         ))}
       </div>
-      <p role="status" className="min-h-4 text-xs text-warm">
-        {problem === "tooFast" ? t("world.emote.tooFast") : problem === "offline" ? t("world.offline") : ""}
-      </p>
+      <div aria-hidden="true" className="min-h-4" />
     </div>
   );
 }

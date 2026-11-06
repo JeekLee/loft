@@ -13,7 +13,6 @@ import { recordClientEvent } from "@/shared/lib/telemetry";
 import type { MapStatus } from "../model/map-session";
 import type { MapEngine, MapEngineOptions } from "./engine";
 
-const DOOR_NOTICE_MS = 3000;
 
 /** Phaser needs a real canvas; jsdom (unit tests) has none. */
 const canRunEngine = () => typeof navigator !== "undefined" && !/jsdom/i.test(navigator.userAgent);
@@ -39,7 +38,6 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets }: { loadEngine?:
   const [status, setStatus] = useState<MapStatus>({ kind: "loading" });
   /** Bumped by the retry button when the engine chunk itself failed to load. */
   const [attempt, setAttempt] = useState(0);
-  const [doorNotice, setDoorNotice] = useState(0);
   /** The prompt text the engine starts with; later language changes go through `setOpenPrompt` (no restart). */
   const openPrompt = t("world.map.openPrompt");
   const seatPrompt = t("world.map.seatPrompt");
@@ -68,7 +66,7 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets }: { loadEngine?:
           parent,
           safeInsets: insetsRef.current,
           world,
-          onDoor: studios ? (target) => world.useDoor(target) : () => setDoorNotice((n) => n + 1),
+          onDoor: studios ? (target) => world.useDoor(target) : () => world.showInteractionFeedback("door-not-ready"),
           studios,
           onWindow: (kind) => kind === "board" ? openBoard() : openComputer(),
           boardPrompt: windowPrompts.current.boardPrompt,
@@ -124,11 +122,6 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets }: { loadEngine?:
     else setAttempt((n) => n + 1);
   };
 
-  useEffect(() => {
-    if (doorNotice === 0) return;
-    const timer = setTimeout(() => setDoorNotice(0), DOOR_NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [doorNotice]);
 
   return (
     <section
@@ -157,11 +150,6 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets }: { loadEngine?:
           </button>
         </div>
       ) : null}
-      <p role="status" className="pointer-events-none absolute inset-x-0 top-16 flex justify-center">
-        {doorNotice > 0 ? (
-          <span className="rounded-lg bg-surface-raised px-3 py-2 text-sm text-text">{t("world.map.doorNotReady")}</span>
-        ) : null}
-      </p>
     </section>
   );
 }

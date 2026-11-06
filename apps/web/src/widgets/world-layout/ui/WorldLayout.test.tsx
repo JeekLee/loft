@@ -85,3 +85,32 @@ it("Escape in a panel dialog closes only that dialog", () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("complementary", { name: t("shell.panelRegion") })).toBeTruthy();
 });
+
+it("notice height never changes camera insets or collapses the drawer", () => {
+  stubViewport(true);
+  const callbacks: (() => void)[] = [];
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { callbacks.push(callback); }
+    observe() {} disconnect() {}
+  });
+  const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height, top: y, left: x, right: x + width, bottom: y + height, toJSON() {} });
+  let noticeHeight = 0;
+  const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.classList.contains("game-shell")) return rect(0, 0, 1920, 1080);
+    if (this.hasAttribute("data-shell-controls")) return rect(0, 1000, 500, 60);
+    if (this.hasAttribute("data-shell-notices")) return rect(0, 100, 400, noticeHeight);
+    return rect(0, 0, 0, 0);
+  });
+  let latest = {};
+  const map = (insets: object) => { latest = insets; return null; };
+  const props = { map, controls: null, panel: null };
+  const { rerender } = render(<WorldLayout {...props} />);
+  const before = { ...latest };
+  noticeHeight = 900;
+  rerender(<WorldLayout {...props} overlay={slot(names.header)} notices={slot(names.map)} />);
+  act(() => callbacks.forEach(callback => callback()));
+  expect(latest).toEqual(before);
+  expect(screen.getByRole("button", { name: t("shell.panelClose") })).toBeTruthy();
+  spy.mockRestore();
+  vi.unstubAllGlobals();
+});

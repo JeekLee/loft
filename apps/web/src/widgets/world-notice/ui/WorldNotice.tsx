@@ -1,39 +1,48 @@
-import { useEffect } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useReplacedConnection } from "@/entities/connection";
 import { useWorld, useWorldState, worldNoticeKey } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
+import { showToast, Toaster } from "@/shared/ui/toast";
 import { buttonClass } from "@/shared/ui/button";
 
-const NOTICE_MS = 4000;
-
-/**
- * World connection state and server error replies (i18n by code), over the map. A refused join (e.g. the
- * building is full) is an alert that stays; other errors are a polite status that goes away after 4 s.
- * When another tab of the same user took the world over (socket closed with 4409) that is all it says, with a
- * button to use the world in this tab again.
- */
-export function WorldNotice() {
+/** Persistent connection state wins over acknowledgement cards, then the latest global transient. */
+export function WorldNotice({ persistent, hasPersistent = false }: { persistent?: ReactNode; hasPersistent?: boolean } = {}) {
   const { t } = useTranslation();
   const world = useWorld();
   const status = useWorldState((s) => s.status);
   const notice = useWorldState((s) => s.notice);
   const replaced = useReplacedConnection();
 
+  const recoveryPending = useRef(false);
+  const [recovered, setRecovered] = useState(false);
+  useEffect(() => {
+    if (["offline", "resyncing"].includes(status)) recoveryPending.current = true;
+    if (recoveryPending.current && status === "joined") { setRecovered(true); recoveryPending.current = false; }
+    if (status !== "joined") setRecovered(false);
+  }, [status]);
+  useEffect(() => {
+    if (!recovered) return;
+    const timer = setTimeout(() => setRecovered(false), 1800);
+    return () => clearTimeout(timer);
+  }, [recovered]);
   useEffect(() => {
     if (notice === null || status === "rejected") return;
-    const timer = setTimeout(() => world.dismissNotice(notice.id), NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [notice, status, world]);
+    if (!notice.anchor) {
+      showToast(t(worldNoticeKey(notice.code)));
+      world.dismissNotice(notice.id);
+      return;
+    }
+  }, [notice, status, world, t]);
 
   if (replaced !== null) {
     return (
       <div
         role="alert"
-        className="flex flex-wrap items-center justify-center gap-3 rounded-lg border border-warm bg-surface-raised px-4 py-2 text-sm text-text"
+        data-global-notice className="centre-notice flex flex-wrap items-center justify-center gap-3 rounded-lg border border-warm bg-surface-raised/90 px-4 py-2 text-sm text-text"
       >
         <p>{t("connection.replaced.body")}</p>
-        <button type="button" onClick={replaced.useHere} className={`${buttonClass("secondary")} min-h-10`}>
+        <button type="button" onClick={replaced.useHere} className={`${buttonClass("secondary")} pointer-events-auto min-h-10`}>
           {t("connection.replaced.useHere")}
         </button>
       </div>
@@ -42,7 +51,7 @@ export function WorldNotice() {
 
   if (status === "rejected") {
     return (
-      <div role="alert" className="rounded-lg border border-danger bg-surface-raised px-4 py-2 text-sm text-danger">
+      <div data-global-notice role="alert" className="centre-notice rounded-lg border border-danger bg-surface-raised/90 px-4 py-2 text-sm text-danger">
         {notice ? t(worldNoticeKey(notice.code)) : t("world.status.rejected")}
       </div>
     );
@@ -57,15 +66,10 @@ export function WorldNotice() {
         : status === "resyncing"
           ? t("world.status.resyncing")
           : null;
-  const messages = [statusText, notice ? t(worldNoticeKey(notice.code)) : null].filter((x): x is string => x !== null);
-
-  return (
-    <div role="status" className="flex flex-col items-center gap-1">
-      {messages.map((message) => (
-        <p key={message} className="rounded-lg border border-border bg-surface-raised px-4 py-2 text-sm text-text">
-          {message}
-        </p>
-      ))}
-    </div>
-  );
+  const message = statusText ?? (recovered ? t("world.status.reconnected") : null);
+  return <>
+    <span aria-live="polite" className="sr-only">{notice?.anchor ? t(worldNoticeKey(notice.code)) : null}</span>
+    {message ? <div key={message} data-global-notice role="status" aria-live="polite" className="centre-notice rounded-lg border border-border bg-surface-raised/90 px-4 py-2 text-sm text-text">{message}</div>
+      : hasPersistent ? persistent : <Toaster embedded />}
+  </>;
 }

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useConnectionStore } from "@/entities/connection";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { worldMessages as m } from "@/shared/api/mocks";
+import { clearToasts } from "@/shared/ui/toast";
 import { t } from "@/shared/lib/i18n";
 
 import { WorldNotice } from "./WorldNotice";
@@ -15,6 +16,7 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   useConnectionStore.setState({ replaced: null });
   cleanup();
+  clearToasts();
   vi.useRealTimers();
 });
 
@@ -94,4 +96,30 @@ describe("WorldNotice", () => {
     act(() => button.click());
     expect(useHere).toHaveBeenCalledTimes(1);
   });
+});
+
+it("announces interaction feedback in a hidden polite region, replaces it, and clears it", () => {
+  const world = setup();
+  act(() => world.receive(m.snapshot({ seq: 1, selfUserId: "u1", presences: [{ userId: "u1" }] })));
+  act(() => { world.rememberInteraction("door", { x: 336, y: 144 }); world.useDoor("studio:3"); });
+  const live = document.querySelector(".sr-only[aria-live='polite']");
+  expect(live?.textContent).toBe(t("world.studio.error.empty"));
+  expect(world.store.getState().notice?.anchor).toEqual({ x: 336, y: 144 });
+  expect(screen.getByRole("status").textContent).not.toContain(t("world.studio.error.empty"));
+  act(() => { world.rememberInteraction("seat", { x: 80, y: 160 }); world.receive(m.error("WLD-011")); });
+  expect(live?.textContent).toBe(t("world.error.seatTaken"));
+  act(() => vi.advanceTimersByTime(2400));
+  expect(live?.textContent).toBe("");
+});
+
+it("briefly confirms recovery, then reveals deferred global feedback", () => {
+  const world = setup();
+  act(() => world.disconnected());
+  act(() => world.receive(m.error("WLD-004")));
+  expect(screen.getByRole("status").textContent).toBe(t("world.status.offline"));
+  act(() => world.connected(() => {}));
+  act(() => world.receive(m.snapshot({ seq: 1, selfUserId: "u1", presences: [{ userId: "u1" }] })));
+  expect(screen.getByRole("status").textContent).toBe(t("world.status.reconnected"));
+  act(() => vi.advanceTimersByTime(1800));
+  expect(screen.getByRole("status").textContent).toContain(t("world.error.tooFast"));
 });

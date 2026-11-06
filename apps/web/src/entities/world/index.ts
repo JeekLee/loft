@@ -30,6 +30,7 @@ export {
   STUDIO_CLOSED_NOTICE,
   type WorldNoticeKey,
   worldNoticeKey,
+  worldNoticeKind,
 } from "./model/catalog";
 export {
   type DoorTarget,

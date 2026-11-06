@@ -3,6 +3,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { codePointLength, MAX_BUBBLE_LENGTH, useWorld } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
 import { SpeechIcon } from "@/shared/ui/icons";
+import { showToast } from "@/shared/ui/toast";
 import { createRateLimiter } from "@/shared/lib/rate-limit";
 
 /** Server limit: 2 bubbles per second per person (plan); mirrored so people see a message, not a server error. */
@@ -33,7 +34,6 @@ export function BubbleInput() {
   const world = useWorld();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const [problem, setProblem] = useState<"tooFast" | "offline" | null>(null);
   const restoreFocus = useRef(false);
   const [limiter] = useState(() => createRateLimiter({ max: CHAT_PER_SECOND, windowMs: 1000, now: world.now }));
   const inputRef = useRef<HTMLInputElement>(null);
@@ -61,7 +61,6 @@ export function BubbleInput() {
 
   const close = () => {
     setOpen(false);
-    setProblem(null);
   };
 
   const send = () => {
@@ -72,12 +71,12 @@ export function BubbleInput() {
       return;
     }
     if (!limiter.canTake()) {
-      setProblem("tooFast");
+      showToast(t("world.bubble.tooFast"));
       return;
     }
     // Only a message that actually went out counts against the limit.
     if (!world.sendChat(trimmed)) {
-      setProblem("offline");
+      showToast(t("world.offline"));
       return;
     }
     limiter.take();
@@ -122,7 +121,6 @@ export function BubbleInput() {
           value={text}
           onChange={(event) => {
             setText(clamp(event.target.value));
-            setProblem(null);
           }}
           onKeyDown={onKeyDown}
           aria-label={t("world.bubble.label")}
@@ -143,9 +141,7 @@ export function BubbleInput() {
           {t("world.bubble.send")}
         </button>
       </div>
-      <p role="status" className="min-h-4 px-4 text-xs text-warm">
-        {problem === "tooFast" ? t("world.bubble.tooFast") : problem === "offline" ? t("world.offline") : ""}
-      </p>
+      <div aria-hidden="true" className="min-h-4" />
     </div>
   );
 }
