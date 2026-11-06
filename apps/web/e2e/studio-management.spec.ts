@@ -434,6 +434,7 @@ for (const size of [1920, 412]) {
     await capture(page, info, "owner-queue-anyone", size);
     await page.getByRole("radio", { name: k.queue.OWNER_AND_REGULARS }).click();
     await page.getByRole("button", { name: k.queue.save }).click();
+    await expect(page.getByText(k.saved, { exact: true })).toBeVisible();
     await expect(page.getByRole("radio", { name: k.queue.OWNER_AND_REGULARS })).toBeChecked();
     await capture(page, info, "owner-queue-regulars", size);
     await page.getByRole("tab", { name: k.tabs.kick }).click();
