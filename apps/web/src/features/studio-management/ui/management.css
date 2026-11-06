@@ -194,3 +194,11 @@
 .management-info-preview .management-door {
   @apply w-auto border-0 bg-transparent p-0;
 }
+
+.studio-computer .management-swatch { @apply text-sm; }
+.management-swatch .plate-chip { height: var(--door-swatchHeight); }
+@media (max-width: 767px) {
+  .management-photo { width: var(--door-photoPhone); height: var(--door-photoPhone); }
+  .management-swatch .plate-chip { @apply w-8; height: var(--door-swatchPhoneHeight); }
+  .studio-computer .management-swatch small { font-size: var(--gw-kicker); }
+}
