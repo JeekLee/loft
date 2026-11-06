@@ -33,6 +33,7 @@ function renderMap(snapshot = m.snapshot({ seq: 1, selfUserId: "me", presences: 
     inspect: vi.fn(),
     toClient: vi.fn(),
     setOpenPrompt: vi.fn(),
+    setWindowPrompts: vi.fn(),
     destroy: vi.fn(),
   };
   let options: MapEngineOptions | null = null;

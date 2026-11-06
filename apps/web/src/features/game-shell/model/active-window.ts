@@ -4,6 +4,8 @@ import { createStore, useStore } from "zustand";
 export type ActiveWindow =
   | { kind: "settings"; tab: string }
   | { kind: "inventory"; tab: string }
+  | { kind: "board"; tab: "notices" | "studios" | "apply" }
+  | { kind: "computer" }
   | null;
 
 type ActiveWindowState = {

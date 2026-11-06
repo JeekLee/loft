@@ -8,7 +8,7 @@ it("opens profile by default and replaces inventory", () => {
   openSettings();
   expect(activeWindowStore.getState().active).toEqual({ kind: "settings", tab: "profile" });
   openSettings("blocks");
-  expect(activeWindowStore.getState().active?.tab).toBe("blocks");
+  expect(activeWindowStore.getState().active).toEqual({ kind: "settings", tab: "blocks" });
 });
 it("closing settings does not close inventory", () => {
   activeWindowStore.getState().open({ kind: "inventory", tab: "avatar" });

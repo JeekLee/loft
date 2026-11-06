@@ -34,7 +34,7 @@ export function createKeyboard(target: Window, handlers: { onInteract: () => voi
   const held = new Set<string>();
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
     if (isEditable(event.target) || modalOpen(doc)) return;
     if (event.code in DIRECTIONS) {
       held.add(event.code);

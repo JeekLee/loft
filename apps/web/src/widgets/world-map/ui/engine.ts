@@ -10,6 +10,7 @@ import {
   composeAvatarSheet,
   loadBrowserImage,
 } from "@/entities/avatar";
+import { boardUnreadStore, boardDots } from "@/entities/bulletin";
 import { emoteEmoji, type World, type WorldFloor, type WorldPerson, type WorldState } from "@/entities/world";
 import { t } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
@@ -42,6 +43,9 @@ export type MapEngineOptions = {
   onStatus: (status: MapStatus) => void;
   /** Translated labels for the shared in-world interaction prompt. */
   openPrompt: string;
+  boardPrompt?: string;
+  computerPrompt?: string;
+  onWindow?: (kind: "board" | "computer") => void;
   seatPrompt?: string;
   standPrompt?: string;
   /** Rule 11 (M4 studios flag): door sprites and name plates follow the floor's slots. Off = M2 (all doors as placed). */
@@ -52,6 +56,7 @@ export type MapEngineOptions = {
 
 export type MapEngine = {
   setSafeInsets(insets: Insets): void;
+  setWindowPrompts(board: string, computer: string): void;
   /** Same as the E key. */
   interact(): void;
   /** Loads the floor again after a failure. */
@@ -70,6 +75,8 @@ export type MapEngine = {
 /** The drawn scene, read by the live e2e: avatars as rendered (bubble/emote text only while visible). */
 export type MapView = {
   mapId: string | null;
+  boardUnreadDot: boolean;
+  boardPromptDot: boolean;
   /** How the map sits in the canvas (M2b R4): zoom and the camera viewport in canvas pixels; null before a floor. */
   camera: { zoom: number; viewport: { x: number; y: number; width: number; height: number } } | null;
   /** Unified prompt position (map pixels), rendered text and screen bounds; null while hidden. */
@@ -149,6 +156,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private readonly follow = { x: 0, y: 0 };
   /** Under the avatar for the nearest interaction (doors never open by walking onto them, only E / tap). */
   private prompt: Phaser.GameObjects.Text | null = null;
+  private boardDot: Phaser.GameObjects.Arc | null = null;
+  private promptDot: Phaser.GameObjects.Arc | null = null;
   /** Camera zoom: texts are sized in screen pixels (scale 1 / zoom), so tags stay 10 px at any zoom. */
   private zoom = 1;
   readonly frameTimes: number[] = [];
@@ -181,6 +190,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       target: window,
       onStatus: this.options.onStatus,
       onDoor: this.options.onDoor,
+      onWindow: this.options.onWindow,
       onHint: this.options.onHint,
     });
   }
@@ -215,6 +225,13 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     // Construct after prepare() loads Galmuri: Phaser caches font metrics at construction.
     this.prompt ??= this.makeText(10, { backgroundColor: color.surface.raised })
       .setOrigin(0, 0).setDepth(DEPTH.prompt).setVisible(false);
+    const board = map.boards[0];
+    if (board) {
+      this.boardDot = this.add.circle(board.x + board.width / 2, board.y - 4, 4, hex(color.live))
+        .setStrokeStyle(1, hex(color.bg)).setDepth(DEPTH.prompt).setVisible(false);
+      this.mapObjects.push(this.boardDot);
+    }
+    this.promptDot ??= this.add.circle(0, 0, 4, hex(color.live)).setDepth(DEPTH.prompt + 1).setVisible(false);
     this.fitCamera();
     this.cameras.main.startFollow(this.follow, true, 1, 0.2);
   }
@@ -222,6 +239,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   clear() {
     this.map = null;
     this.prompt?.setVisible(false);
+    this.promptDot?.setVisible(false);
+    this.boardDot = null;
     for (const object of this.mapObjects) object.destroy();
     this.mapObjects = [];
     this.doorObjects.clear();
@@ -489,17 +508,23 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const map = this.map;
     if (!controller || !map || controller.map !== map) return;
 
+    const dots = boardDots(boardUnreadStore.getState().boardUnread, map.boards.length > 0, controller.hint()?.kind);
+    this.boardDot?.setVisible(dots.sprite).setScale(1 / this.zoom);
+    this.promptDot?.setVisible(false);
     const anchor = controller.prompt();
     if (anchor && this.prompt) {
       const kind = controller.hint()?.kind;
       const text = kind === "seat" ? (this.options.seatPrompt ?? this.options.openPrompt)
-        : kind === "stand" ? (this.options.standPrompt ?? this.options.openPrompt) : this.options.openPrompt;
+        : kind === "stand" ? (this.options.standPrompt ?? this.options.openPrompt)
+        : kind === "board" ? (this.options.boardPrompt ?? this.options.openPrompt)
+        : kind === "computer" ? (this.options.computerPrompt ?? this.options.openPrompt) : this.options.openPrompt;
       if (this.prompt.text !== text) {
         this.prompt.setText(text);
         const { metrics, padding } = promptTextStyle(this.prompt.context.measureText(text));
-        this.prompt.setStyle({ metrics }).setPadding(padding);
+        this.prompt.setStyle({ metrics }).setPadding({ ...padding, left: padding.left + (kind === "board" ? 12 : 0) });
       }
       this.prompt.setVisible(true);
+      this.promptDot?.setVisible(dots.prompt);
       this.positionPrompt();
     } else this.prompt?.setVisible(false);
 
@@ -650,6 +675,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     }) : [];
     const position = blockers.length ? avoidPromptOverlays(anchor, this.prompt, camera.worldView, camera.zoom, blockers) : layoutPrompt(anchor, this.prompt, camera.worldView, camera.zoom);
     this.prompt.setPosition(position.x, position.y);
+    if (this.promptDot?.visible) {
+      // Static, screen-sized dot inside the prompt padding; follows camera adjustments too.
+      this.promptDot.setScale(1 / this.zoom).setPosition(position.x + 6 / this.zoom, position.y + this.prompt.height / (2 * this.zoom));
+    }
   }
 
   /** Actual transformed text bounds, in canvas pixels, for hermetic render checks. */
@@ -667,6 +696,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const map = this.map;
     return {
       mapId: map?.id ?? null,
+      boardUnreadDot: this.boardDot?.visible ?? false,
+      boardPromptDot: this.promptDot?.visible ?? false,
       camera: map
         ? {
             zoom: this.cameras.main.zoom,
@@ -704,6 +735,11 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         nameplate: d.plate?.text ?? "",
       })),
     };
+  }
+
+  setWindowPrompts(board: string, computer: string) {
+    this.options.boardPrompt = board;
+    this.options.computerPrompt = computer;
   }
 
   setOpenPrompt(text: string, seat?: string, stand?: string) {
@@ -764,6 +800,7 @@ export function startMapEngine(options: MapEngineOptions): MapEngine {
     stats: () => scene.stats(),
     inspect: () => scene.inspect(),
     toClient: (point) => scene.toClient(point),
+    setWindowPrompts: (board, computer) => scene.setWindowPrompts(board, computer),
     setOpenPrompt: (text, seat, stand) => scene.setOpenPrompt(text, seat, stand),
     destroy: () => {
       scene.dispose();

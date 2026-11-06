@@ -1,8 +1,10 @@
 import { type Insets, zeroInsets } from "@/shared/lib/geometry";
 import { useEffect, useRef, useState } from "react";
 
+import { setBoardUnread } from "@/entities/bulletin";
 import { useVoice } from "@/entities/voice";
 import { useWorld } from "@/entities/world";
+import { openBoard, openComputer } from "@/features/game-shell";
 import { useTranslation } from "@/shared/lib/i18n";
 import { clientEnv } from "@/shared/config/client-env";
 import { features } from "@/shared/config/features";
@@ -42,6 +44,10 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets }: { loadEngine?:
   const openPrompt = t("world.map.openPrompt");
   const seatPrompt = t("world.map.seatPrompt");
   const standPrompt = t("world.map.standPrompt");
+  const boardPrompt = t("world.map.boardPrompt");
+  const computerPrompt = t("world.map.computerPrompt");
+  const windowPrompts = useRef({ boardPrompt, computerPrompt });
+  windowPrompts.current = { boardPrompt, computerPrompt };
   const openPromptRef = useRef(openPrompt);
   const seatPromptRef = useRef(seatPrompt);
   const standPromptRef = useRef(standPrompt);
@@ -64,6 +70,9 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets }: { loadEngine?:
           world,
           onDoor: studios ? (target) => world.useDoor(target) : () => setDoorNotice((n) => n + 1),
           studios,
+          onWindow: (kind) => kind === "board" ? openBoard() : openComputer(),
+          boardPrompt: windowPrompts.current.boardPrompt,
+          computerPrompt: windowPrompts.current.computerPrompt,
           onHint: () => {},
           onStatus: setStatus,
           openPrompt: openPromptRef.current,
@@ -72,12 +81,13 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets }: { loadEngine?:
           voice: voiceStore,
         });
         engine.current = started;
-        // Read-only views for the dev server's e2e and frame measurements only (review W9 M4): not in builds.
+        // Dev-only inspection and unread test toggle for hermetic e2e; not installed in builds.
         if (clientEnv.isDev) {
           const live = started;
           const w = window as E2EWindow;
           w.__LOFT_E2E__ = {
             ...w.__LOFT_E2E__,
+            setBoardUnread,
             mapStats: () => live.stats(),
             mapView: () => live.inspect(),
             mapToClient: (x: number, y: number) => live.toClient({ x, y }),
@@ -97,14 +107,15 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets }: { loadEngine?:
       // Nothing may keep the destroyed game reachable (or call into it) after the map is gone.
       const w = window as E2EWindow;
       if (w.__LOFT_E2E__) {
-        for (const hook of ["mapStats", "mapView", "mapToClient"]) delete w.__LOFT_E2E__[hook];
+        for (const hook of ["mapStats", "mapView", "mapToClient", "setBoardUnread"]) delete w.__LOFT_E2E__[hook];
       }
     };
   }, [world, loadEngine, attempt, studios, voiceStore]);
 
   useEffect(() => {
     engine.current?.setOpenPrompt(openPrompt, seatPrompt, standPrompt);
-  }, [openPrompt, seatPrompt, standPrompt]);
+    engine.current?.setWindowPrompts(boardPrompt, computerPrompt);
+  }, [openPrompt, seatPrompt, standPrompt, boardPrompt, computerPrompt]);
 
   useEffect(() => { engine.current?.setSafeInsets?.(safeInsets); }, [safeInsets]);
 

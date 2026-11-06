@@ -11,3 +11,5 @@ export {
   type InventoryTab,
 } from "./model/inventory-window";
 export { useSettingsWindow, openSettings, closeSettings, settingsTab, type SettingsTab } from "./model/settings-window";
+
+export { openBoard, closeBoard, openComputer, closeComputer, useBoardWindow, useComputerWindow, useWorldWindowShortcut, type BoardTab } from "./model/world-windows";

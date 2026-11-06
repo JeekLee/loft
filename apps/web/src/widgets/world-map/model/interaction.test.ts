@@ -46,7 +46,7 @@ describe("interaction proximity (server rules R25)", () => {
     for (const feet of [{ x: 64, y: 112 }, { x: 112, y: 112 }, { x: 272, y: 165 }]) {
       expect(promptAnchor(hall, feet, none)).toEqual({ x: feet.x, y: feet.y });
     }
-    expect(promptAnchor(hall, { x: 176, y: 112 }, none)).toBeNull();
+    expect(promptAnchor(hall, { x: 176, y: 112 }, none)).toEqual({ x: 176, y: 112 });
     expect(promptAnchor(hall, { x: 272, y: 137 }, { ...none, seatedOn: "52" }))
       .toEqual({ x: 272, y: 137 });
   });
@@ -68,7 +68,7 @@ describe("interaction proximity (server rules R25)", () => {
     expect(availableInteraction(hall, { x: 64, y: 112 }, none)).toEqual({ kind: "elevator" });
     expect(availableInteraction(hall, { x: 112, y: 112 }, none)).toEqual({ kind: "door", target: "public-studio:1" });
     expect(availableInteraction(floor2, { x: 240, y: 112 }, none)).toEqual({ kind: "door", target: "studio:2" });
-    expect(availableInteraction(hall, { x: 176, y: 112 }, none)).toBeNull();
+    expect(availableInteraction(hall, { x: 176, y: 112 }, none)).toEqual({ kind: "board" });
   });
 
   it("hit-tests clicks on seats, the elevator and doors (sprite area included)", () => {
@@ -110,5 +110,26 @@ describe("studio exit door (M4)", () => {
     expect(hitTarget(studio, { x: r.x + 16, y: r.y - 10 })).toEqual({ kind: "door", target: "exit" });
     const cells = approachCells(studio, createWalkModel(studio), { kind: "door", target: "exit" });
     expect(cells).toEqual([{ cx: 6, cy: 2 }]);
+  });
+});
+
+describe("board and computer (R12)", () => {
+  it("uses the half-open rect grown by 32, chooses the nearest kind and stands first", () => {
+    const map = { ...hall, boards: [{ x: 160, y: 34, width: 32, height: 32 }], computers: [], seats: [], elevators: [] };
+    expect(availableInteraction(map, { x: 176, y: 97 }, none)).toEqual({ kind: "board" });
+    expect(availableInteraction(map, { x: 176, y: 98 }, none)).toBeNull();
+    expect(availableInteraction(map, { x: 128, y: 50 }, none)).toEqual({ kind: "board" });
+    expect(availableInteraction(map, { x: 127, y: 50 }, none)).toBeNull();
+    expect(availableInteraction({ ...map, seats: [{ ...hall.seats[0]!, x: 176, y: 96 }] }, { x: 176, y: 97 }, none)?.kind).toBe("seat");
+    expect(availableInteraction(map, { x: 176, y: 97 }, { ...none, seatedOn: "52" })).toEqual({ kind: "stand" });
+  });
+  it("hit-tests the board and laptop and finds walkable approaches", () => {
+    for (const [map, point, kind] of [[hall, { x: 176, y: 40 }, "board"], [studio, { x: 126, y: 65 }, "computer"]] as const) {
+      expect(hitTarget(map, point)).toEqual({ kind });
+      const walk = createWalkModel(map);
+      const cells = approachCells(map, walk, { kind });
+      expect(cells.length).toBeGreaterThan(0);
+      for (const cell of cells) expect(canInteract(map, walk.centreOf(cell.cx, cell.cy), { kind }, none)).toBe(true);
+    }
   });
 });

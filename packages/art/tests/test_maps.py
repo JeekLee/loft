@@ -373,6 +373,10 @@ def glass_flipped_uncovered(d):
 
 
 BAD_CASES = {
+    "board_no_approach": (
+        lambda d: add_layer(d, "board", [mk(800, "board", x=-1000, y=-1000, width=32, height=32)]),
+        "client-interactions",
+    ),
     "no_spawn": (no_spawn, "spawn"),
     "spawn_on_wall": (spawn_on_wall, "spawn"),
     "door_bad_target": (door_bad_target, "doors"),
@@ -838,3 +842,18 @@ def test_seat_owner_reference_must_be_unambiguous(tmp_path):
     props = layer(d, "props")["objects"]
     props.append(copy.deepcopy(next(p for p in props if p["id"] == 9)))
     assert "seat-owner" in rules_failing(write_map(tmp_path, d, "studio"))
+
+
+@pytest.mark.parametrize("kind", ["board", "computer"])
+@pytest.mark.parametrize("bad", ["duplicate", "point", "unreachable"])
+def test_client_interaction_rects(tmp_path, kind, bad):
+    d = copy.deepcopy(MINI)
+    objects = [mk(800, kind, x=64, y=32, width=32, height=32)]
+    if bad == "duplicate":
+        objects.append(mk(801, kind, x=64, y=32, width=32, height=32))
+    elif bad == "point":
+        objects[0].update(point=True, width=0, height=0)
+    else:
+        objects[0].update(x=-1000, y=-1000)
+    add_layer(d, kind, objects)
+    assert "client-interactions" in rules_failing(write_map(tmp_path, d))

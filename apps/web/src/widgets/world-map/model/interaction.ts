@@ -12,6 +12,8 @@ const DOOR_SPRITE_HEIGHT_PX = 64;
 export type InteractionTarget =
   | { kind: "seat"; seatId: string }
   | { kind: "elevator" }
+  | { kind: "board" }
+  | { kind: "computer" }
   /** Studio and public-studio doors, and a studio's `exit` door (M4). */
   | { kind: "door"; target: string };
 export type Interaction = InteractionTarget | { kind: "stand" };
@@ -76,6 +78,11 @@ function inReach(map: MapModel, feet: Point, ctx: InteractionContext): { target:
       found.push({ target: { kind: "door", target: door.target }, distance: distanceToRect(door.rect, feet) });
     }
   }
+  for (const [kind, rects] of [["board", map.boards], ["computer", map.computers]] as const) {
+    for (const rect of rects) if (within(rect, feet, ELEVATOR_MARGIN_PX)) {
+      found.push({ target: { kind }, distance: distanceToRect(rect, feet) });
+    }
+  }
   return found;
 }
 
@@ -102,6 +109,9 @@ export function canInteract(map: MapModel, feet: Point, target: InteractionTarge
 
 /** The target under a click/tap in map pixels: a seat's cell, the elevator, a door (its sprite included). */
 export function hitTarget(map: MapModel, p: Point): InteractionTarget | null {
+  for (const [kind, rects] of [["board", map.boards], ["computer", map.computers]] as const) {
+    for (const rect of rects) if (within(rect, p, 0)) return { kind };
+  }
   for (const seat of map.seats) {
     const cell = seatCellOf(map, seat);
     const rect = { x: cell.cx * map.tile, y: cell.cy * map.tile, width: map.tile, height: map.tile };

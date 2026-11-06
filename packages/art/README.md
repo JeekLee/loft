@@ -320,7 +320,7 @@ A loader asserts it derives the same cells, steps and object cells from the
   and it opens only with `E`, a click/tap on the door, or the map's hint button.
   `elevator` opens the floor list, `exit` returns to where you came from,
   `studio:n` / `public-studio:n` enter that studio.
-- `elevator`, `board`, `nowPlaying`: **click/hover hotspots** over their
+- `elevator`, `nowPlaying`: **click/hover hotspots** over their
   (blocked) sprites; never walk triggers. The elevator dialog opens from the
   `door` with target `elevator` (E, click/tap or the hint button), or by
   clicking/tapping the `elevator` hotspot; walking onto it opens nothing.
@@ -328,6 +328,19 @@ A loader asserts it derives the same cells, steps and object cells from the
 - `seat`: sit from a walkable 4-neighbour of its cell (see Avatar "Sitting").
 - `light`: engine glow; `floorLabel` / `nameplate`: where the engine draws the
   floor number / studio name.
+
+**Client window interactions (M11).**
+
+`board` and `computer` are client-only positive, unrotated interaction rectangles,
+at most one of each per map; the server map loader ignores both layers.
+Feet inside the half-open rectangle grown by 32 px can open the window with E.
+The nearest interaction wins; seated E still means stand.
+A click/tap on the rectangle walks to a walkable cell centre within that reach,
+then opens the window. Every spawn must reach such an approach.
+The hall board is (160,34), 32×48, over and 16 px below the bulletin-board sprite.
+This approach padding lets click-to-open stop at the walkable (176,112) cell centre.
+The studio computer is (112,61), 32×20: the outlined laptop lid and base with 3 px approach padding on
+`desk-set` (80,96 bottom-left, 96×64); the desk's other equipment is not a computer hit target.
 
 ### Map conventions
 
@@ -345,7 +358,7 @@ The validator enforces these; rules live in `loft_art/maps/validate.py`, one
   Tile objects take their properties from the tileset, except `slot` (int 1–4)
   on `studio-door-*` sprites.
 - Every other object layer is named after its object `type`: `spawn`,
-  `collision`, `door`, `elevator`, `board`, `nowPlaying`, `booth`, `seat`,
+  `collision`, `door`, `elevator`, `board`, `computer`, `nowPlaying`, `booth`, `seat`,
   `light`, `floorLabel`, `nameplate`.
 - `collision` rectangles are explicit and complete: they cover every drawn
   pixel of a colliding wall tile (the glass wall gets an 8-px strip) and the
