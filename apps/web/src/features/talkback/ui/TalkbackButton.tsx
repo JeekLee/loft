@@ -6,6 +6,7 @@ import { useWorldState } from "@/entities/world";
 import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
+import { SpeechIcon } from "@/shared/ui/icons";
 import { showToast } from "@/shared/ui/toast";
 
 import { createTalkbackHold } from "../model/hold";
@@ -25,24 +26,26 @@ export function isTalkbackShortcut(event: KeyboardEvent, doc: Document) {
   return doc.querySelector("[aria-modal='true']") === null;
 }
 
-export function TalkbackButton({ compact = false }: { compact?: boolean }) {
+export function TalkbackButton({ compact = false, labelled = false }: { compact?: boolean; labelled?: boolean }) {
   const perform = usePerform();
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);
   const voice = useVoice();
   const inStudio = useWorldState((s) => s.studio !== null);
   if (!features.perform || !perform || !voice || !inStudio || stage?.performerUserId === self) return null;
-  return <HoldButton compact={compact} key={stage?.itemId ?? "idle"} enabled={stage?.talkbackEnabled ?? false} hasStage={stage !== null} perform={perform} voice={voice} />;
+  return <HoldButton compact={compact} labelled={labelled} key={stage?.itemId ?? "idle"} enabled={stage?.talkbackEnabled ?? false} hasStage={stage !== null} perform={perform} voice={voice} />;
 }
 
 function HoldButton({
   compact,
+  labelled,
   enabled,
   hasStage,
   perform,
   voice,
 }: {
   compact: boolean;
+  labelled: boolean;
   enabled: boolean;
   hasStage: boolean;
   perform: NonNullable<ReturnType<typeof usePerform>>;
@@ -120,7 +123,7 @@ function HoldButton({
       onBlur={() => hold.release()}
       className={`min-h-10 rounded-full border border-border px-3 text-sm ${pressed ? "bg-live text-bg" : "bg-surface-raised text-text"} ${!enabled ? "opacity-60" : ""}`}
     >
-      {t(compact ? "shell.talkback" : "perform.talkback.button")}
+      {labelled ? <><SpeechIcon /><span>{t("shell.talkback")}</span></> : t(compact ? "shell.talkback" : "perform.talkback.button")}
     </button>
   );
 }
