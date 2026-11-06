@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, useSyncExternalStore } from "react";
 
 import { useWorldState, type WorldPerson } from "@/entities/world";
 import { features } from "@/shared/config/features";
@@ -83,12 +83,28 @@ export function PeopleList() {
   );
 }
 
+function subscribeVisibility(notify: () => void) {
+  document.addEventListener("visibilitychange", notify);
+  window.addEventListener("focus", notify);
+  window.addEventListener("pageshow", notify);
+  return () => {
+    document.removeEventListener("visibilitychange", notify);
+    window.removeEventListener("focus", notify);
+    window.removeEventListener("pageshow", notify);
+  };
+}
+const pageVisible = () => document.visibilityState === "visible";
+
 function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
   const { t } = useTranslation();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
   const showTag = hovered || focused || pinned;
+  const visible = useSyncExternalStore(subscribeVisibility, pageVisible);
+  const connected = useWorldState((s) => s.status === "joined" || s.status === "joining" || s.status === "resyncing");
+  // Render safety while the idempotent SetAway(false) travels to the server.
+  const away = person.away && !(self && visible && connected);
 
   const nameButton = (
     <button
@@ -102,12 +118,12 @@ function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
       className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg px-3 text-left transition-colors hover:bg-surface-raised aria-pressed:bg-surface-raised"
     >
       <span className="flex min-w-0 items-baseline font-tag text-tag">
-        <span data-person-name className={person.away ? "truncate font-sans text-tag text-text" : "truncate text-text"}>
+        <span data-person-name className={away ? "truncate font-sans text-tag text-text" : "truncate text-text"}>
           {person.name}
         </span>
         {showTag ? <span className="text-primary">{`#${person.tag}`}</span> : null}
       </span>
-      {person.away ? <span className="shrink-0 text-xs text-text-muted">{t("world.people.away")}</span> : null}
+      {away ? <span className="shrink-0 text-xs text-text-muted">{t("world.people.away")}</span> : null}
       {self ? <span className="ml-auto shrink-0 text-xs text-text-muted">{t("world.people.self")}</span> : null}
     </button>
   );

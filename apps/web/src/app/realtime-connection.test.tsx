@@ -110,6 +110,35 @@ describe("useRealtimeConnection", () => {
     expect(socket.send).not.toHaveBeenCalled();
   });
 
+  it.each(["focus", "pageshow"])("repairs a missed visibilitychange on %s after a hidden reconnect", async (event) => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const { socket, world, hook } = setup(mockViewers.onboarded());
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    act(() => { socket.emitStatus("open"); socket.emitStatus("closed"); socket.emitStatus("open"); });
+    act(() => world.receive(worldMessages.snapshot({ seq: 1, selfUserId: "u1", presences: [] })));
+    socket.send.mockClear();
+    visibility.mockReturnValue("visible");
+    act(() => window.dispatchEvent(new Event(event)));
+    expect(socket.send).toHaveBeenCalledWith(expect.objectContaining({ body: { case: "setAway", value: expect.objectContaining({ away: false }) } }));
+    hook.unmount();
+    socket.send.mockClear();
+    act(() => window.dispatchEvent(new Event(event)));
+    expect(socket.send).not.toHaveBeenCalled();
+  });
+
+  it("reasserts current visibility after the join baseline, including a return while connecting", async () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const { socket, world } = setup(mockViewers.onboarded());
+    await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    visibility.mockReturnValue("visible");
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    act(() => socket.emitStatus("open"));
+    socket.send.mockClear();
+    act(() => world.receive(worldMessages.snapshot({ seq: 1, selfUserId: "u1", presences: [] })));
+    expect(socket.send).toHaveBeenLastCalledWith(expect.objectContaining({ body: { case: "setAway", value: expect.objectContaining({ away: false }) } }));
+  });
+
   it("does not connect before login", async () => {
     const { queryClient, createClient } = setup(null);
 
