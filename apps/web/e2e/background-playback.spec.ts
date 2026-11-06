@@ -151,3 +151,77 @@ test("Android hidden boundary keeps native output alive and starts the new item 
   expect(completed.gaps).toBe(0);
   await page.evaluate(() => (window as unknown as { disposeTransition(): void }).disposeTransition());
 });
+
+test("Android normal to perform keeps native continuity through delayed bytes and the precise lead", async ({ page }) => {
+  await page.route("**/api/me", route => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  await page.route("**/transition.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: silentMp3(3) }));
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const playerPath = "/src/features/playback-player/lib/audio-element-player.ts";
+    const sessionPath = "/src/entities/playback/model/playback-session.ts";
+    const contextPath = "/src/shared/lib/audio/context.ts";
+    const { createAudioElementPlayer } = await import(playerPath);
+    const { createPlaybackSession } = await import(sessionPath);
+    const { createSharedAudio } = await import(contextPath);
+    const elements: HTMLAudioElement[] = [];
+    const shared = createSharedAudio();
+    const audio = createAudioElementPlayer({ audio: shared, createElement: () => {
+      const el = new Audio(); elements.push(el); document.body.append(el); return el;
+    } });
+    const precisePath = "/src/features/playback-player/lib/precise-mp3-player.ts";
+    const { createPreciseMp3Player } = await import(precisePath);
+    const preciseAudio = createPreciseMp3Player({ audio: shared, fallback: createAudioElementPlayer({ audio: shared }),
+      now: () => Date.now(), performanceNow: () => performance.now(), clockOffset: () => 0,
+      fetchBytes: async () => {
+        await new Promise(resolve => setTimeout(resolve, 600));
+        return (await fetch("/transition.mp3")).arrayBuffer();
+      } });
+    const session = createPlaybackSession({ now: () => Date.now(), clockOffset: () => 0, requestPlayback() {}, audio, preciseAudio,
+      fetchMedia: async () => ({ audioUrl: "/transition.mp3", expiresAt: Date.now() + 600000 }),
+      unlock: { report() {}, clear() {} }, storage: null });
+    document.addEventListener("visibilitychange", () => session.visibilityChanged(document.visibilityState === "visible"));
+    const start = Date.now();
+    const state = (id: string, started: number, version: bigint) => ({ channelId: "studio:test", version, listenerDelayMs: 500, upcoming: [],
+      nowPlaying: { startedAtServerMs: started, delayMs: 500, item: { itemId: id, source: "UPLOAD", sourceRef: id,
+        title: id, durationMs: 3000, perform: id === "second", hasCover: false, thumbnailUrl: null, lyrics: "NONE", addedBy: { userId: "me", name: "me" } } } });
+    session.setChannel("studio:test"); session.receive(state("first", start, 1n));
+    document.body.addEventListener("click", () => {
+      // Explicitly unlock both normal output and the lead/fetch loop using the same user gesture.
+      audio.keepAlive(true); audio.play(); void shared.resume();
+    }, { once: true });
+    const gaps: number[] = [];
+    let observing = false;
+    const observer = setInterval(() => { if (observing && elements.every(el => el.paused || el.ended) && !preciseAudio.isAudible()) gaps.push(Date.now()); }, 10);
+    Object.assign(window, { transitionProbe: () => ({ id: session.debugView().itemId(), status: session.store.getState().player,
+      aligned: preciseAudio.alignmentAvailable(), audible: preciseAudio.isAudible(), gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
+      endedItems: elements.filter(el => el.src.includes("transition.mp3") && el.ended).length,
+      loopPlaying: elements.some(el => el.src.startsWith("blob:") && !el.paused && !el.ended),
+      items: elements.filter(el => el.src.includes("transition.mp3")).length }),
+      hideAndQueue: async () => {
+        await new Promise(resolve => setTimeout(resolve, Math.max(0, start + 3000 - Date.now())));
+        observing = true;
+        Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+        document.dispatchEvent(new Event("visibilitychange"));
+        // Arrives at the server end; preserve D's outgoing tail, then start the future next item at zero.
+        session.receive(state("second", start + 4500, 2n));
+      }, disposeTransition: () => { clearInterval(observer); session.dispose(); } });
+  });
+  await page.locator("body").click({ position: { x: 4, y: 4 } });
+  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean; audible: boolean; aligned: boolean } }).transitionProbe());
+  await expect.poll(async () => (await probe()).status).toBe("playing");
+  // At the server boundary the listener is still playing its last 500ms.
+  await page.evaluate(() => (window as unknown as { hideAndQueue(): Promise<void> }).hideAndQueue());
+  await expect.poll(async () => (await probe()).id).toBe("second");
+  await expect.poll(async () => (await probe()).status).toBe("playing");
+  const result = await probe();
+  expect(result.time).toBeLessThan(result.expectedStart);
+  expect(result.loopPlaying).toBe(true);
+  expect(result.gaps).toBe(0);
+  await expect.poll(async () => (await probe()).audible).toBe(true);
+  const audible = await probe();
+  expect(audible.time).toBeGreaterThanOrEqual(audible.expectedStart);
+  expect(audible.aligned).toBe(true);
+  expect(audible.loopPlaying).toBe(false);
+  expect(audible.gaps).toBe(0);
+  await page.evaluate(() => (window as unknown as { disposeTransition(): void }).disposeTransition());
+});

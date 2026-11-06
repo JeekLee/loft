@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { createAudioElementPlayer } from "./audio-element-player";
+
 import { splitMp3 } from "./mp3-frames";
 import { trimDecodedChunk } from "./precise-mp3-player";
 
@@ -18,12 +20,12 @@ describe("precise mp3", () => {
 
 import { afterEach, vi } from "vitest";
 
-import type { AudioTrackPlayer, NowPlaying, PlaybackMedia } from "@/entities/playback";
+import { createPlaybackSession, type AudioTrackPlayer, type NowPlaying, type PlaybackMedia } from "@/entities/playback";
 import type { SharedAudio } from "@/shared/lib/audio";
 
 import { createPreciseMp3Player, type DecodedAudio } from "./precise-mp3-player";
 
-function harness(options: { late?: boolean; unsupported?: boolean; suspended?: boolean; bytes?: Uint8Array } = {}) {
+function harness(options: { late?: boolean; unsupported?: boolean; suspended?: boolean; bytes?: Uint8Array; delayed?: boolean; realFallback?: boolean } = {}) {
   vi.useFakeTimers();
   let offset = 0;
   let running = !options.suspended;
@@ -35,6 +37,7 @@ function harness(options: { late?: boolean; unsupported?: boolean; suspended?: b
     getOutputTimestamp: () => ({ contextTime: 10, performanceTime: 2000 }),
     createGain: () => gain, createAnalyser: () => ({ disconnect: vi.fn() }),
     createConstantSource: () => constant, destination: {},
+    createMediaElementSource: () => ({ connect: vi.fn(), disconnect: vi.fn() }),
     createBuffer(channels: number, length: number, rate: number) {
       return { numberOfChannels: channels, length, duration: length / rate, sampleRate: rate, copyToChannel: vi.fn() };
     },
@@ -43,19 +46,30 @@ function harness(options: { late?: boolean; unsupported?: boolean; suspended?: b
       sources.push(source); return source;
     },
   };
+  let fallbackEvent: (event: import("@/entities/playback").PlayerEvent, position?: number) => void = () => {};
   const fallback = { load: vi.fn(), play: vi.fn(), seek: vi.fn(), positionMs: () => 1000, setVolume: vi.fn(), stop: vi.fn(),
-    analyser: () => null, onEvent: () => () => {}, dispose: vi.fn() } satisfies AudioTrackPlayer;
+    analyser: () => null, onEvent: (cb) => { fallbackEvent = cb; return () => {}; }, dispose: vi.fn() } satisfies AudioTrackPlayer;
   let errorCallback: (e: unknown) => void = () => {};
   const decode = vi.fn();
   const close = vi.fn();
   const frames = new Uint8Array(417 * 200);
   for (let i = 0; i < 200; i++) frames.set(frame(), i * 417);
   const resume = vi.fn(() => running ? Promise.resolve() : new Promise<void>(() => {}));
+  let deliverBytes: (bytes: ArrayBuffer) => void = () => {};
+  const bytesReady = new Promise<ArrayBuffer>(resolve => { deliverBytes = resolve; });
+  const element = new EventTarget() as EventTarget & { currentTime: number; paused: boolean; ended: boolean; onended: (() => void) | null };
+  Object.assign(element, { currentTime: 0, paused: true, ended: false, onended: null,
+    setAttribute: vi.fn(), removeAttribute: vi.fn(), load: vi.fn(),
+    play: async () => { element.paused = false; },
+    pause: () => { element.paused = true; element.dispatchEvent(new Event("pause")); } });
+  const shared: SharedAudio = { context: () => ctx as unknown as AudioContext, master: () => gain as unknown as GainNode,
+    resume, isRunning: () => running };
+  const realFallback = createAudioElementPlayer({ audio: shared, output: "shared-context", createElement: () => element as unknown as HTMLAudioElement });
   const player = createPreciseMp3Player({
     audio: { context: () => ctx as unknown as AudioContext, master: () => gain as unknown as GainNode,
       resume, isRunning: () => running } satisfies SharedAudio,
-    fallback, now: () => 100000, performanceNow: () => 2000, clockOffset: () => offset,
-    fetchBytes: async () => (options.bytes ?? frames).buffer as ArrayBuffer,
+    fallback: options.realFallback ? realFallback : fallback, now: () => 100000, performanceNow: () => 2000, clockOffset: () => offset,
+    fetchBytes: async () => options.delayed ? bytesReady : (options.bytes ?? frames).buffer as ArrayBuffer,
     codecs: () => {
       return { chunk: (_data, timestamp) => timestamp, create(init) {
         if (options.unsupported) throw new Error("unsupported");
@@ -68,7 +82,8 @@ function harness(options: { late?: boolean; unsupported?: boolean; suspended?: b
   });
   player.prepare({ startedAtServerMs: 101000, delayMs: 0, item: { durationMs: 200 * 1152 / 44100 * 1000 } } as NowPlaying,
     { audioUrl: "mp3", encoderDelaySamples: 576, encoderPaddingSamples: 1000 } as PlaybackMedia);
-  return { player, ctx, sources, fallback, decode, close, constant, resume,
+  return { player, ctx, sources, fallback, decode, close, constant, resume, element,
+    deliver: () => deliverBytes(frames.buffer), fallbackEvent,
     move: (delta = 40) => { offset -= delta; player.refreshAnchor(); },
     unlock: () => { running = true; player.play(); }, fail: () => errorCallback(new Error("mid-song")) };
 }
@@ -251,4 +266,93 @@ it("prepares an incoming shared anchor without moving/stopping outgoing schedule
   h.player.load("mp3", 0); h.player.play(); await vi.advanceTimersByTimeAsync(0);
   expect(h.sources[count]!.start.mock.calls[0]![0]).toBeCloseTo(incoming.ctxTimeAt(0));
   h.player.dispose();
+});
+
+
+describe("session with the real precise adapter", () => {
+  function sessionHarness(options: { delayed?: boolean; unsupported?: boolean; realFallback?: boolean } = {}) {
+    const h = harness(options);
+    let now = 100000;
+    const native = { ...h.fallback, keepAlive: vi.fn(), onEvent: () => () => {} };
+    const fetchMedia = vi.fn(async () => ({ audioUrl: "mp3", expiresAt: 999999, encoderDelaySamples: 576, encoderPaddingSamples: 0, coverUrl: null, lyrics: null, lyricsKind: "NONE" as const }));
+    const session = createPlaybackSession({ now: () => now, clockOffset: () => 0, requestPlayback: vi.fn(),
+      fetchMedia, audio: native, preciseAudio: h.player,
+      unlock: { report: vi.fn(), clear: vi.fn() }, storage: null });
+    const np = { startedAtServerMs: 101000, delayMs: 0, item: { itemId: "perform", source: "UPLOAD", sourceRef: "upload",
+      title: "Perform", durationMs: 5000, perform: true } } as NowPlaying;
+    session.setChannel("studio:test");
+    session.receive({ channelId: "studio:test", version: 1n, listenerDelayMs: 0, upcoming: [], nowPlaying: np });
+    return { ...h, session, native, fetchMedia, advance(ms: number) { now += ms; h.ctx.currentTime += ms / 1000; } };
+  }
+  it("keeps native continuity through delayed bytes and future anchor until decoded audio is audible", async () => {
+    const h = sessionHarness({ delayed: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.session.store.getState().player).toBe("playing");
+    expect(h.native.keepAlive).toHaveBeenLastCalledWith(true);
+    h.deliver(); await vi.advanceTimersByTimeAsync(0);
+    expect(h.sources.length).toBeGreaterThan(0);
+    expect(h.native.keepAlive).toHaveBeenLastCalledWith(true);
+    h.advance(1000); await vi.advanceTimersByTimeAsync(100);
+    expect(h.native.keepAlive).toHaveBeenLastCalledWith(false);
+    h.session.visibilityChanged(true); h.session.recover("media-play");
+    expect(h.fetchMedia).toHaveBeenCalledOnce();
+    expect(h.player.alignmentAvailable()).toBe(true);
+    h.session.setChannel(null);
+    expect(h.native.keepAlive).toHaveBeenLastCalledWith(false);
+    h.session.dispose();
+  });
+  it.each(["interrupted", "ended"] as const)("recovers fallback %s at the current timeline and on return/media play", async event => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const h = sessionHarness({ unsupported: true });
+    await vi.advanceTimersByTimeAsync(0);
+    h.advance(1000); await vi.advanceTimersByTimeAsync(1000);
+    h.fallbackEvent("playing");
+    h.advance(500);
+    h.fallbackEvent(event, 100);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.fallback.load.mock.calls.length).toBeGreaterThan(1);
+    expect(h.fallback.seek).toHaveBeenLastCalledWith(500);
+    // A second interruption stays bounded by the automatic item backoff.
+    h.fallbackEvent(event, 100);
+    expect(h.session.store.getState().player).toBe("unplayable");
+    h.advance(2500); h.session.visibilityChanged(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.fallback.seek).toHaveBeenLastCalledWith(3000);
+    h.fallbackEvent(event, 100); h.session.recover("media-play");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.fallback.seek).toHaveBeenLastCalledWith(3000);
+    h.session.dispose(); vi.restoreAllMocks();
+  });
+  it.each(["pause", "stalled", "ended"])("recovers a real fallback element's %s without reacting to requested stop", async event => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const h = sessionHarness({ unsupported: true, realFallback: true });
+    await vi.advanceTimersByTimeAsync(0);
+    h.advance(1000); await vi.advanceTimersByTimeAsync(1000);
+    expect(h.session.store.getState().player).toBe("playing");
+    h.advance(700); h.element.currentTime = 0.1;
+    if (event === "ended") h.element.onended?.();
+    else { if (event === "pause") h.element.paused = true; h.element.dispatchEvent(new Event(event)); }
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.session.store.getState().player).toBe("playing");
+    expect(h.element.currentTime).toBeCloseTo(0.7);
+    h.session.setChannel(null);
+    expect(h.session.store.getState().player).toBe("idle");
+    h.session.dispose();
+    vi.restoreAllMocks();
+  });
+
+  it("preserves natural completion of the real fallback at the timeline end", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const h = sessionHarness({ unsupported: true, realFallback: true });
+    await vi.advanceTimersByTimeAsync(0);
+    h.advance(1000); await vi.advanceTimersByTimeAsync(1000);
+    h.advance(5000); h.element.currentTime = 5; h.element.ended = true;
+    h.element.onended?.();
+    h.session.visibilityChanged(true); h.session.recover("media-play");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.fetchMedia).toHaveBeenCalledOnce();
+    expect(h.native.keepAlive).toHaveBeenLastCalledWith(true);
+    h.session.dispose(); vi.restoreAllMocks();
+  });
+
 });

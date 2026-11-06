@@ -425,7 +425,11 @@
 - 곡 사이에 소리 없는 시간이 생기면 Android가 숨긴 렌더러를 얼려 다음 곡의 타이머·fetch·iframe 로드를 늦출 수 있다.
 - 일반 mp3는 두 `<audio>`를 번갈아 미리 준비하고 이전 곡의 자연 끝을 보존한다. 리드 시간·미디어 fetch·perform/위젯 전환은 실제 무음 WAV를 반복하는 별도 네이티브 `<audio>`가 덮고, 소리가 나거나 idle/dispose면 멈춘다. 숨긴 다음 곡은 리드 타이머 없이 0부터 시작하며 SoundCloud는 같은 iframe에서 `widget.load`한다.
 
+정밀 perform 경로는 `playing` 승인과 별도로 디코드 PCM 준비 및 SongAnchor 위치 ≥ 0(또는 fallback 요소의 playing)을 확인할 때까지 네이티브 keep-alive를 유지한다. normal→perform의 바이트 fetch·미래 anchor 리드가 포함되며, 네이티브 루프는 공유 48 kHz 컨텍스트 밖에 남는다.
+
 ### KI-047: background timeout or OS interruption leaves the current song non-playing (M10)
+
+정밀 어댑터의 media-element fallback도 pause/stalled/waiting 및 타임라인 종료 전 early-ended를 기존 item/backoff/gesture recover 정책으로 복구한다. 요청한 pause는 억제하고 자연 종료 및 정상 decoded 정밀 경로는 유지한다.
 
 - 상태: Resolved (P2); Samsung Internet 실기기 확인은 배포 뒤 수행한다.
 - 영역: frontend / playback

@@ -162,7 +162,8 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   /** Server-issued instants (`expiresAt`) are compared with the server clock, not the client's. */
   const serverNow = () => now() + (clockOffset() ?? 0);
   const setPlayer = (player: PlayerStatus) => {
-    audio.keepAlive?.(player !== "playing" && player !== "idle" && getState().channelId !== null);
+    audio.keepAlive?.(player !== "idle" && getState().channelId !== null &&
+      (player !== "playing" || active === options.preciseAudio && options.preciseAudio?.isAudible?.() === false));
     if (player !== getState().player) { statusSince = now(); pointerUsed = false; }
     setState({ player });
   };
@@ -216,8 +217,10 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     prepared = null;
     generation += 1;
     earlyHiddenStart = false; loadedSrc = null; playbackAt = null;
-    if (preserveAudio && active === audio && audio.prepareNext) retainedAudio = true;
-    else active?.stop();
+    const stopped = active;
+    active = null; // Stop callbacks belong to the outgoing source, including audibility changes.
+    if (preserveAudio && stopped === audio && audio.prepareNext) retainedAudio = true;
+    else stopped?.stop();
     if (!preserveAudio && retainedAudio) { audio.stop(); retainedAudio = false; }
     active = null;
     activeKey = null;
@@ -457,7 +460,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     switch (event) {
       case "ended":
         if (getState().player === "waiting") return;
-        if (player === audio && activeNowPlaying) {
+        if ((player === audio || player === options.preciseAudio && options.preciseAudio?.usingFallback?.()) && activeNowPlaying) {
           const actual = positionMs ?? playbackPosition + (playbackAt === null ? 0 : now() - playbackAt);
           if (actual < activeNowPlaying.item.durationMs - NATURAL_END_TOLERANCE_MS && expected(activeNowPlaying) < activeNowPlaying.item.durationMs - NATURAL_END_TOLERANCE_MS) {
             transientFailure = true; setPlayer("unplayable"); recover("early-ended"); return;
@@ -474,7 +477,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       case "interrupted": {
         const np = activeNowPlaying;
         if (np === null || getState().player === "waiting") return;
-        if (player === audio) { transientFailure = true; setPlayer("unplayable"); recover("audio-interrupted"); return; }
+        if (player === audio || player === options.preciseAudio && options.preciseAudio?.usingFallback?.()) { transientFailure = true; setPlayer("unplayable"); recover("audio-interrupted"); return; }
         if (player !== options.soundcloud || getState().player === "unplayable" || getState().player === "snippet" || getState().player === "blocked") return;
         const position = expected(np);
         if (position < 0 || position >= np.item.durationMs) return;
@@ -513,6 +516,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   const offSoundCloud = options.soundcloud?.onEvent(onPlayerEvent(options.soundcloud));
   const offAudio = audio.onEvent(onPlayerEvent(audio));
   const offPrecise = options.preciseAudio?.onEvent(onPlayerEvent(options.preciseAudio));
+  const offAudibility = options.preciseAudio?.onAudibilityChange?.(() => {
+    if (active === options.preciseAudio) setPlayer(getState().player);
+  });
   const offAlignment = options.preciseAudio?.onAlignmentChange((alignmentAvailable) => setState({ alignmentAvailable }));
   // The 1 s drift check starts with the first channel, not at creation: a session StrictMode creates and drops
   // (useState initialiser run twice) never leaves an interval behind (review M5).
@@ -670,6 +676,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       offAudio();
       offPrecise?.();
       offAlignment?.();
+      offAudibility?.();
       options.preciseAudio?.dispose();
       options.soundcloud?.dispose();
       audio.dispose();
