@@ -16,6 +16,7 @@ import {
 } from "@loft/protocol";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import { estimateClockOffset, type ClockSample } from "@/shared/api/realtime";
 import { features } from "@/shared/config/features";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
@@ -328,7 +329,7 @@ export function createWorld(options: WorldOptions): World {
   let interaction: { kind: string; anchor: { x: number; y: number }; at: number } | null = null;
   let cancelNotice: (() => void) | null = null;
   let serverOffset = 0;
-  let bestClockRtt = Infinity;
+  let clockSamples: ClockSample[] = [];
   let cancelKick: (() => void) | null = null;
   const notify = (code: string, minutes?: number) => {
     cancelNotice?.();
@@ -436,8 +437,13 @@ export function createWorld(options: WorldOptions): World {
 
   const handlers: Handlers = {
     pong: (pong) => {
-      const received = now(), sent = Number(pong.clientSentAtMs), rtt = received - sent;
-      if (rtt >= 0 && rtt < bestClockRtt) { bestClockRtt = rtt; serverOffset = Number(pong.serverNowMs) - (sent + received) / 2; }
+      clockSamples = [...clockSamples, {
+        clientSentAt: Number(pong.clientSentAtMs),
+        serverNow: Number(pong.serverNowMs),
+        clientReceivedAt: now(),
+      }].slice(-8);
+      const offset = estimateClockOffset(clockSamples);
+      if (offset !== null) serverOffset = offset;
     },
     // Direct owner acknowledgement; the studio management feature consumes it (M12 K4).
     kickResult: (result) => {
@@ -739,7 +745,7 @@ export function createWorld(options: WorldOptions): World {
     now,
     connected(nextSend) {
       send = nextSend;
-      serverOffset = 0; bestClockRtt = Infinity;
+      serverOffset = 0; clockSamples = [];
       // input_seq starts at 1 per connection.
       setState({ status: "joining", input: { lastSent: 0, barrier: 0 } });
       sendBody({ case: "joinWorld", value: {} });
