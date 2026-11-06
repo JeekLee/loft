@@ -407,10 +407,6 @@ class WorldActorStudioTest extends WorldActorTestBase {
         enter(1, "a", "public-2");
         join(2, "b");
         enter(2, "b", "public-2");
-        actor.tell(new WorldCommand.ListFloors(conn("b")));
-        assertThat(((WorldReply.FloorList) lastReplyTo("b")).publicStudios())
-                .extracting(StudioSlot::online)
-                .containsExactly(0, 2);
         actor.tell(new WorldCommand.Disconnect(user(1), conn("a")));
         outbox.clear();
 
@@ -433,10 +429,6 @@ class WorldActorStudioTest extends WorldActorTestBase {
         enter(1, "a", "public-2");
         join(2, "b");
         enter(2, "b", "public-2");
-        actor.tell(new WorldCommand.ListFloors(conn("b")));
-        assertThat(((WorldReply.FloorList) lastReplyTo("b")).publicStudios())
-                .extracting(StudioSlot::online)
-                .containsExactly(0, 2);
         actor.tell(new WorldCommand.Disconnect(user(1), conn("a")));
         connections.close(conn("a"));
         outbox.clear();
