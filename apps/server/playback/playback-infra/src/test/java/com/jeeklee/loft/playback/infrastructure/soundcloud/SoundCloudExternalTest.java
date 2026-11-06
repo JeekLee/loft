@@ -6,6 +6,7 @@ import com.jeeklee.loft.playback.domain.model.SoundCloudUrl;
 import java.net.URI;
 import java.time.Duration;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -28,5 +29,20 @@ class SoundCloudExternalTest {
         assertThat(info.author()).isEqualTo(author);
         assertThat(info.thumbnailUrl()).isEqualTo("https://i1.sndcdn.com/" + thumbnail);
         System.out.println("SoundCloud external PASS: id=" + id + ", title/author/thumbnail verified");
+    }
+
+    @Test
+    void realKoreanShareTextShortLink() {
+        var client = new OEmbedSoundCloudMetadata(
+                new SoundCloudHttp(Duration.ofSeconds(3)),
+                URI.create("https://soundcloud.com/oembed"),
+                URI.create("https://on.soundcloud.com"));
+        var info = client.lookup(SoundCloudUrl.parse("Listen to GongGongGoo009 - 산책 by 최강성윤 on #SoundCloud\n"
+                + "https://on.soundcloud.com/HJ5Z94RannNVZZIsOk"));
+        assertThat(info.id()).matches("[0-9]+");
+        assertThat(info.permalink()).startsWith("https://soundcloud.com/");
+        assertThat(info.title()).contains("산책");
+        System.out.println("SoundCloud share external PASS: id=" + info.id() + ", permalink=" + info.permalink()
+                + ", title=" + info.title());
     }
 }

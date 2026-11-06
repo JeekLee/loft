@@ -383,7 +383,12 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await page.getByRole("button", { name: ko.playback.queue.add }).click();
     const dialog = page.getByTestId("modal-backdrop").getByRole("dialog");
     await dialog.getByRole("tab", { name: ko.playback.soundcloud.label }).click();
-    await dialog.getByRole("textbox", { name: ko.playback.soundcloud.label }).fill("https://soundcloud.com/forss/flickermood");
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.evaluate((text) => navigator.clipboard.writeText(text),
+      "Listen to 산책 by 최강성윤 on #SoundCloud\r\nhttps://soundcloud.com/forss/flickermood。\r\n뒤의 설명");
+    await dialog.getByRole("textbox", { name: ko.playback.soundcloud.label }).focus();
+    await page.keyboard.press("Control+V");
+    await expect(dialog.getByRole("textbox")).toHaveValue("https://soundcloud.com/forss/flickermood");
     await expect(dialog.getByText("Hermetic SoundCloud")).toBeVisible();
     if (process.env.LOFT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.LOFT_EVIDENCE_DIR}/add-${viewport.width}.png` });
     await dialog.getByRole("button", { name: ko.playback.add.submit, exact: true }).click();

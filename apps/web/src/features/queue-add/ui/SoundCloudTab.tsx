@@ -29,6 +29,14 @@ export function SoundCloudTab({ loadApi, pending, problem, onAdd, clearProblem }
     <label htmlFor={inputId} className="text-sm font-semibold text-text">{t("playback.soundcloud.label")}</label>
     <input id={inputId} type="url" inputMode="url" autoComplete="off" value={raw}
       placeholder={t("playback.soundcloud.placeholder")} aria-invalid={Boolean(error)} aria-describedby={`${hintId} ${errorId}`}
+      onPaste={(event) => {
+        const pasted = event.clipboardData.getData("text");
+        if (!pasted) return;
+        // URL inputs remove line breaks before onChange; extract from the intact clipboard first.
+        event.preventDefault();
+        setRaw(soundCloudUrl(pasted) ?? pasted);
+        clearProblem();
+      }}
       onChange={(event) => { setRaw(event.target.value); clearProblem(); }}
       className="min-h-12 rounded-lg border border-border bg-bg px-3 text-sm text-text focus:border-primary focus:outline-none" />
     <p id={hintId} className="text-xs text-text-muted">{t("playback.soundcloud.hint")}</p>

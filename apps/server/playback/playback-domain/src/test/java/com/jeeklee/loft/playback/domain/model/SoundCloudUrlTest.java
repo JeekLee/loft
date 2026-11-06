@@ -4,6 +4,7 @@ import static com.jeeklee.loft.playback.domain.PlaybackAssertions.assertFails;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -39,5 +40,60 @@ class SoundCloudUrlTest {
             })
     void rejectsNonPublicTracks(String input) {
         assertFails(PlaybackErrorCode.INVALID_SOUNDCLOUD_URL, () -> SoundCloudUrl.parse(input));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "Listen to 산책 by 최강성윤 on #SoundCloud\nhttps://soundcloud.com/a/b",
+                "Listen to 산책\r\nhttps://soundcloud.com/a/b 뒤의 설명",
+                "https://example.com/first 산책 https://soundcloud.com/a/b.,;:!?)]}>\"'，。；：！？）］｝＞＂＇",
+                "https://soundcloud.com/a/b https://soundcloud.com/c/d",
+                "https://example.com?contact=@soundcloud.com/a/b 산책 https://soundcloud.com/a/b"
+            })
+    void extractsFirstSoundCloudUrl(String input) {
+        assertThat(SoundCloudUrl.parse(input).value()).isEqualTo("https://soundcloud.com/a/b");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "산책 by 최강성윤",
+                "Listen https://soundcloud.com/a/sets/b",
+                "Listen https://soundcloud.com/a/likes",
+                "Listen https://soundcloud.com/a/b?secret_token=s-x",
+                "산책 https://soundcloud.com/a/b?note='x'&secret_token=s-x",
+                "Listen soundcloud.com/a/b"
+            })
+    void rejectsInvalidShareText(String input) {
+        assertFails(PlaybackErrorCode.INVALID_SOUNDCLOUD_URL, () -> SoundCloudUrl.parse(input));
+    }
+
+    @Test
+    void extractsExampleShortLink() {
+        var url = SoundCloudUrl.parse("Listen to GongGongGoo009 - 산책 by 최강성윤 on #SoundCloud\n"
+                + "https://on.soundcloud.com/HJ5Z94RannNVZZIsOk");
+        assertThat(url.value()).isEqualTo("https://on.soundcloud.com/HJ5Z94RannNVZZIsOk");
+        assertThat(url.shortLink()).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://soundcloud.com/a/sets/b https://soundcloud.com/a/b",
+                "https://soundcloud.com.evil.com/a/b",
+                "https://evil.com/?url=https://soundcloud.com/a/b",
+                "산책 http://soundcloud.com/a/b https://soundcloud.com/c/d"
+            })
+    void doesNotSkipInvalidFirstLinkOrSalvageEmbeddedUrls(String input) {
+        assertFails(PlaybackErrorCode.INVALID_SOUNDCLOUD_URL, () -> SoundCloudUrl.parse(input));
+    }
+
+    @Test
+    void boundsEntireShareTextBeforeExtracting() {
+        String link = "https://soundcloud.com/a/b";
+        String bounded = "산".repeat(2048 - link.length() - 1) + " " + link;
+        assertThat(SoundCloudUrl.parse(bounded).value()).isEqualTo(link);
+        assertFails(PlaybackErrorCode.INVALID_SOUNDCLOUD_URL, () -> SoundCloudUrl.parse("산" + bounded));
     }
 }
