@@ -118,8 +118,9 @@ class StudioRealtimeDisabledIT {
                 m -> m.hasStudioNotice() || m.hasStudioSlotUpdated() || m.hasFloorsChanged() || m.hasStudioExited(),
                 2500);
         luna.listFloors();
-        List<FloorSummary> floors =
-                luna.next(ServerMessage::hasFloorList).getFloorList().getFloorsList();
+        var list = luna.next(ServerMessage::hasFloorList).getFloorList();
+        assertThat(list.getPublicStudiosList()).isEmpty();
+        List<FloorSummary> floors = list.getFloorsList();
         assertThat(floors).extracting(FloorSummary::getFloorId).contains("1", "2", "3");
         assertThat(floors.stream().flatMap(f -> f.getSlotsList().stream()))
                 .allMatch(slot -> slot.getState() == StudioSlotState.STUDIO_SLOT_STATE_EMPTY);

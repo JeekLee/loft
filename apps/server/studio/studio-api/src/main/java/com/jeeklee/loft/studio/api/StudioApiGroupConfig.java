@@ -12,8 +12,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * The studio BC's OpenAPI corrections ({@code <Bc>ApiGroupConfig}, ADR-0011; one document, no group). springdoc
  * writes a required, nullable object property as {@code {type: null, $ref}}, which says "always null"; this rewrites
- * {@code MyStudioState.studio}, {@code MyStudioState.application} and {@code AdminStudio.owner} to {@code oneOf:
- * [<schema>, null]}, as {@code IdentityApiGroupConfig} does for the viewer.
+ * {@code MyStudioState.studio}, {@code MyStudioState.application}, {@code AdminStudio.owner} and
+ * {@code StudioInfo.owner} to {@code oneOf: [<schema>, null]}, as {@code IdentityApiGroupConfig} does for the viewer.
  */
 @Configuration(proxyBeanMethods = false)
 @StudioFeature
@@ -29,6 +29,7 @@ public class StudioApiGroupConfig {
             nullableRef(schemas.get("MyStudioState"), "studio", "MyStudio");
             nullableRef(schemas.get("MyStudioState"), "application", "MyStudioApplication");
             nullableRef(schemas.get("AdminStudio"), "owner", "StudioUserRef");
+            nullableRef(schemas.get("StudioInfo"), "owner", "StudioOwner");
         };
     }
 

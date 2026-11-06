@@ -2,6 +2,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import {
   ClientMessageSchema,
+  FloorListSchema,
   ServerMessageSchema,
   StudioExitReason,
   StudioKind,
@@ -188,4 +189,17 @@ describe("studio wire bytes (pinned with the Java StudioProtocolRoundTripTest)",
     expect(hex(toBinary(ServerMessageSchema, message))).toBe(golden);
     expect(fromBinary(ServerMessageSchema, unhex(golden))).toEqual(message);
   });
+});
+
+it("adds public studios as FloorList field 2 while retaining floors at field 1", () => {
+  expect(FloorListSchema.fields.map((field) => [field.name, field.number])).toEqual([
+    ["floors", 1], ["public_studios", 2],
+  ]);
+  const message = create(FloorListSchema, {
+    publicStudios: [{ state: StudioSlotState.OCCUPIED, name: "공개 작업실 1", slot: 1, studioId: "public-1", online: 2 }],
+  });
+  const wire = toBinary(FloorListSchema, message);
+  expect(wire[0]).toBe(0x12);
+  expect(fromBinary(FloorListSchema, wire).publicStudios).toEqual(message.publicStudios);
+  expect(fromBinary(FloorListSchema, new Uint8Array()).publicStudios).toEqual([]);
 });

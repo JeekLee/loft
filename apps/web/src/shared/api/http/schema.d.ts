@@ -468,6 +468,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/studios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an active studio and its current owner */
+        get: operations["getStudioInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/studios/{studioId}/playback": {
         parameters: {
             query?: never;
@@ -1074,6 +1091,19 @@ export interface components {
             /** @description The new studio's id (UUID v7) */
             studioId: string;
         };
+        StudioInfo: {
+            /** Format: int32 */
+            floorNumber: number;
+            id: string;
+            /** @enum {string} */
+            kind: "PUBLIC" | "ALLOCATED";
+            locked: boolean;
+            name: string;
+            /** @description Null for a public studio; null name/tag for a deleted owner */
+            owner: components["schemas"]["StudioOwner"] | null;
+            /** Format: int32 */
+            slot: number;
+        };
         StudioLockRequest: {
             /**
              * Format: password
@@ -1109,6 +1139,10 @@ export interface components {
             slot: number | null;
             /** @description The studio's or application's name */
             studioName: string;
+        };
+        StudioOwner: {
+            name: string | null;
+            tag: string | null;
         };
         StudioReasonRequest: {
             /**
@@ -2943,6 +2977,66 @@ export interface operations {
                 };
             };
             /** @description COM-429: more than 5 calls in 600 s (budget 'studio-apply', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getStudioInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public or allocated studio information */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioInfo"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description IDN-004: onboarding incomplete */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-404: unknown, revoked or returned studio, or studios disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 60 calls in 60 s (budget 'studio-info', per user); wait Retry-After seconds */
             429: {
                 headers: {
                     /** @description Seconds until a call is allowed again */

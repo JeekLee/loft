@@ -132,11 +132,19 @@ class WorldMessagesTest {
         assertThat(changed.getFloorChanged().getFromFloorId()).isEqualTo("2");
         assertThat(changed.getFloorChanged().getSnapshot().getSeq()).isEqualTo(12);
 
-        ServerMessage list = messages.reply(new WorldReply.FloorList(List.of(new FloorSummary(
-                new FloorInfo(new FloorId("2"), 2, "floor-template"),
-                3,
-                List.of(StudioSlot.empty(1), StudioSlot.empty(2))))));
+        ServerMessage list = messages.reply(new WorldReply.FloorList(
+                List.of(new FloorSummary(
+                        new FloorInfo(new FloorId("2"), 2, "floor-template"),
+                        3,
+                        List.of(StudioSlot.empty(1), StudioSlot.empty(2)))),
+                List.of(new StudioSlot(
+                        com.jeeklee.loft.world.domain.model.StudioSlotState.OCCUPIED, "공개 작업실 1", 1, "public-1", 2))));
         assertThat(list.getScope().getFloorId()).isEmpty();
+        assertThat(list.getSeq()).isZero();
+        assertThat(list.getFloorList().getPublicStudios(0).getStudioId()).isEqualTo("public-1");
+        assertThat(list.getFloorList().getPublicStudios(0).getOnline()).isEqualTo(2);
+        assertThat(list.getFloorList().getPublicStudios(0).getState())
+                .isEqualTo(StudioSlotState.STUDIO_SLOT_STATE_OCCUPIED);
         assertThat(list.getFloorList().getFloors(0).getOnline()).isEqualTo(3);
         assertThat(list.getFloorList().getFloors(0).getSlotsList())
                 .extracting(s -> s.getState())

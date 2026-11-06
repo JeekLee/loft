@@ -586,7 +586,18 @@ public final class WorldActor {
             }
             list.add(new FloorSummary(floor.map.info(), online, slotsOf(floor)));
         }
-        reply(c.connection(), new WorldReply.FloorList(list));
+        reply(
+                c.connection(),
+                new WorldReply.FloorList(
+                        list,
+                        directory.ids().stream()
+                                .map(directory::get)
+                                .filter(Objects::nonNull)
+                                .filter(studio -> studio.info().kind() == StudioKind.PUBLIC)
+                                .sorted(Comparator.comparingInt(
+                                        studio -> studio.info().slot()))
+                                .map(this::slotOf)
+                                .toList()));
     }
 
     private void updateProfile(WorldCommand.UpdateProfile c) {

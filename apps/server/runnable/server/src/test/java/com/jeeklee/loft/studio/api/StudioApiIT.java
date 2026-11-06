@@ -69,6 +69,62 @@ class StudioApiIT {
     }
 
     @Test
+    void membersReadStudioInfoWithoutPrivateFields() {
+        String luna = http.devLogin("luna@example.com", "루나");
+        String applicationId = group(
+                ID,
+                post(luna, "/api/studio-applications", application("방", "private intro"))
+                        .body());
+        String studioId = group(
+                STUDIO_ID,
+                post(admin, "/api/admin/studio-applications/" + applicationId + "/approve", null)
+                        .body());
+        String tag = users.findByGoogleSubject("dev:luna@example.com")
+                .orElseThrow()
+                .nickname()
+                .orElseThrow()
+                .tag()
+                .value();
+        put(luna, "/api/me/studio/lock", "{\"password\":\"open-sesame\"}");
+
+        HttpResponse<String> response = http.get("/api/studios/" + studioId, admin);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body())
+                .isEqualTo("{\"id\":\"" + studioId
+                        + "\",\"kind\":\"ALLOCATED\",\"name\":\"방\",\"owner\":{\"name\":\"루나\",\"tag\":\""
+                        + tag + "\"},\"floorNumber\":2,\"slot\":1,\"locked\":true}");
+        for (int n = 1; n <= 2; n++) {
+            HttpResponse<String> publicRoom = http.get("/api/studios/public-" + n, luna);
+            assertThat(publicRoom.statusCode()).isEqualTo(200);
+            assertThat(publicRoom.body())
+                    .isEqualTo("{\"id\":\"public-" + n + "\",\"kind\":\"PUBLIC\",\"name\":\"공개 작업실 " + n
+                            + "\",\"owner\":null,\"floorNumber\":1,\"slot\":" + n + ",\"locked\":false}");
+        }
+        assertCode(http.get("/api/studios/no-such-studio", luna), 404, "COM-404");
+        assertCode(http.get("/api/studios/public-1", null), 401, "COM-401");
+        post(luna, "/api/me/studio/return", null);
+        assertCode(http.get("/api/studios/" + studioId, admin), 404, "COM-404");
+    }
+
+    @Test
+    void studioInfoRequiresCompletedOnboarding() {
+        String incomplete = http.devLogin("new@example.com", "새 회원", false);
+        assertCode(http.get("/api/studios/public-1", incomplete), 403, "IDN-004");
+    }
+
+    @Test
+    void studioInfoReadBudgetIsSixtyPerMinutePerMember() {
+        String luna = http.devLogin("luna@example.com", "루나");
+        for (int i = 0; i < 60; i++) {
+            assertThat(http.get("/api/studios/public-1", luna).statusCode()).isEqualTo(200);
+        }
+        HttpResponse<String> limited = http.get("/api/studios/public-2", luna);
+        assertCode(limited, 429, "COM-429");
+        assertThat(limited.headers().firstValue("Retry-After")).isPresent();
+        assertThat(http.get("/api/studios/public-1", admin).statusCode()).isEqualTo(200);
+    }
+
+    @Test
     void aNewUserHasNoStudioNoApplicationAndNoNotices() {
         String luna = http.devLogin("luna@example.com", "루나");
 
@@ -171,6 +227,7 @@ class StudioApiIT {
         assertThat(post(admin, "/api/admin/studios/" + studioId + "/revoke", "{\"reason\":\"규칙 위반\"}")
                         .statusCode())
                 .isEqualTo(204);
+        assertCode(http.get("/api/studios/" + studioId, luna), 404, "COM-404");
         assertCode(post(admin, "/api/admin/studios/" + studioId + "/revoke", "{\"reason\":\"다시\"}"), 409, "STU-013");
         assertCode(post(admin, "/api/admin/studios/public-1/revoke", "{\"reason\":\"공개\"}"), 409, "STU-013");
         assertCode(post(admin, "/api/admin/studios/no-such-studio/revoke", "{\"reason\":\"x\"}"), 404, "COM-404");
@@ -318,6 +375,8 @@ class StudioApiIT {
                 .matches("\\[\\{\"id\":\"" + pending + "\",\"applicant\":\\{\"userId\":\"" + lunaId
                         + "\",\"name\":null,\"tag\":null},\"name\":\"남은 신청\",\"intro\":\"\",\"submittedAt\":"
                         + TIME + "}]");
+        assertThat(http.get("/api/studios/" + studioId, admin).body())
+                .contains("\"owner\":{\"name\":null,\"tag\":null}");
         assertThat(http.get("/api/admin/studios", admin).body())
                 .contains("{\"id\":\"" + studioId + "\",\"kind\":\"ALLOCATED\",\"floor\":2,\"slot\":1,"
                         + "\"name\":\"솔라의 방\",\"owner\":{\"userId\":\"" + solId
