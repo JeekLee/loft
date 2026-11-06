@@ -33,19 +33,20 @@ function ToastItem({ toast }: { toast: Toast }) {
   }, [toast.id]);
   return (
     <div
-      className={`centre-notice pointer-events-none flex w-full max-w-md items-center gap-3 rounded-lg border bg-surface-raised/90 py-2 pl-4 pr-1 text-sm text-text shadow-lg ${
+      className={`centre-notice pointer-events-none flex max-w-md items-center gap-3 rounded-lg border bg-surface-raised/90 py-2 pl-4 text-sm text-text shadow-lg ${
         toast.tone === "error" ? "border-danger" : "border-border"
+      } ${toast.dismissible === false ? "w-auto pr-4 text-center" : "w-full pr-1"
       }`}
     >
-      <p className="min-w-0 flex-1">{toast.message}</p>
-      <button
+      <div className="min-w-0 flex-1"><p>{toast.message}</p>{toast.detail && <p className="text-text-muted">{toast.detail}</p>}</div>
+      {toast.dismissible !== false && <button
         type="button"
         onClick={() => dismissToast(toast.id)}
         aria-label={t("common.dismiss")}
         className="pointer-events-auto flex size-10 shrink-0 items-center justify-center rounded-lg text-text-muted hover:text-text"
       >
         <span aria-hidden="true">×</span>
-      </button>
+      </button>}
     </div>
   );
 }

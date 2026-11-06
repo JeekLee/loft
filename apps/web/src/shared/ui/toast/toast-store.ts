@@ -1,7 +1,7 @@
 import { createStore } from "zustand/vanilla";
 
 export type ToastTone = "info" | "error";
-export type Toast = { id: number; message: string; tone: ToastTone };
+export type Toast = { id: number; message: string; tone: ToastTone; detail?: string; dismissible?: boolean };
 
 /** At most this many toasts at once; a newer one pushes the oldest out. */
 const MAX_TOASTS = 1;
@@ -12,9 +12,9 @@ let nextId = 1;
 export const toastStore = createStore<{ toasts: readonly Toast[] }>()(() => ({ toasts: [] }));
 
 /** Shows an already translated message. Returns its id. */
-export function showToast(message: string, tone: ToastTone = "info"): number {
+export function showToast(message: string, tone: ToastTone = "info", options: Pick<Toast, "detail" | "dismissible"> = {}): number {
   const id = nextId++;
-  const toasts = [...toastStore.getState().toasts, { id, message, tone }].slice(-MAX_TOASTS);
+  const toasts = [...toastStore.getState().toasts, { id, message, tone, ...options }].slice(-MAX_TOASTS);
   toastStore.setState({ toasts });
   return id;
 }

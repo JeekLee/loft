@@ -10,11 +10,13 @@ import {
   type Scope,
   type Snapshot,
   StudioExitReason,
+  StudioKind,
   type StudioInfo,
   StudioSlotState,
 } from "@loft/protocol";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import { features } from "@/shared/config/features";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import { isJoinRejection, worldNoticeKind, STUDIO_CLOSED_NOTICE } from "./catalog";
@@ -94,7 +96,7 @@ export type ElevatorFloor = {
 };
 
 /** A server error to show once (i18n by `code`). `id` tells repeated errors apart. */
-export type WorldNotice = { id: number; code: string; anchor?: { x: number; y: number }; expiresAt?: number };
+export type WorldNotice = { id: number; code: string; minutes?: number; anchor?: { x: number; y: number }; expiresAt?: number };
 
 export type WorldState = {
   status: WorldStatus;
@@ -122,6 +124,7 @@ export type WorldState = {
   /** Board studio directory: read-only FloorList subscription, independent of elevator visibility. */
   directory: { open: boolean; floors: ElevatorFloor[] | null; publicStudios: WorldSlot[] };
   notice: WorldNotice | null;
+  kick: { status: "idle" | "pending" | "success" | "error"; userId?: string; code?: string };
   /**
    * Move input bookkeeping for the map's prediction (W7), the barrier rule of `client.proto` Move:
    * `lastSent` = highest Move.input_seq sent on this connection (1, 2, … from 1 per connection);
@@ -195,6 +198,8 @@ export type World = {
    * slot only says so), `public-studio:<n>` enters `public-<n>`, `exit` leaves the studio.
    */
   useDoor(target: string): void;
+  /** Owner-only realtime kick; completion is exposed in `kick`, false when not allowed or already pending. */
+  kickFromStudio(userId: string, banMinutes: number): boolean;
   /** M4: sends EnterStudio (`password` only for a locked studio); false offline. */
   enterStudio(studioId: string, password?: string): boolean;
   /** M4: closes the password dialog / forgets the entry attempt. */
@@ -224,6 +229,7 @@ const initialState = (): WorldState => ({
   emotes: {},
   elevator: { open: false, floors: null, riding: null },
   notice: null,
+  kick: { status: "idle" },
   input: { lastSent: 0, barrier: 0 },
   snapshots: 0,
   stageMoves: 0,
@@ -321,13 +327,16 @@ export function createWorld(options: WorldOptions): World {
 
   let interaction: { kind: string; anchor: { x: number; y: number }; at: number } | null = null;
   let cancelNotice: (() => void) | null = null;
-  const notify = (code: string) => {
+  let serverOffset = 0;
+  let bestClockRtt = Infinity;
+  let cancelKick: (() => void) | null = null;
+  const notify = (code: string, minutes?: number) => {
     cancelNotice?.();
     const family = (code.startsWith("STU-") || code === "door-not-ready") ? "door" : ["WLD-007", "WLD-008"].includes(code) ? "elevator" : "seat";
     const target = worldNoticeKind(code) === "interaction" && interaction &&
       (interaction.kind === family || family === "seat" && interaction.kind === "stand") && now() - interaction.at < 10000
       ? interaction.anchor : undefined;
-    setState({ notice: { id: nextId++, code, ...(target ? { anchor: target, expiresAt: now() + 2400 } : {}) } });
+    setState({ notice: { id: nextId++, code, ...(minutes !== undefined ? { minutes } : {}), ...(target ? { anchor: target, expiresAt: now() + 2400 } : {}) } });
     if (target) {
       const id = getState().notice!.id;
       cancelNotice = schedule(() => { if (getState().notice?.id === id) setState({ notice: null }); }, 2400);
@@ -426,9 +435,16 @@ export function createWorld(options: WorldOptions): World {
   };
 
   const handlers: Handlers = {
-    pong: () => {},
+    pong: (pong) => {
+      const received = now(), sent = Number(pong.clientSentAtMs), rtt = received - sent;
+      if (rtt >= 0 && rtt < bestClockRtt) { bestClockRtt = rtt; serverOffset = Number(pong.serverNowMs) - (sent + received) / 2; }
+    },
     // Direct owner acknowledgement; the studio management feature consumes it (M12 K4).
-    kickResult: () => {},
+    kickResult: (result) => {
+      if (getState().kick.status !== "pending" || getState().kick.userId !== result.userId) return;
+      cancelKick?.(); cancelKick = null;
+      setState({ kick: { status: "success", userId: result.userId } });
+    },
     // Direct, per-listener voice state (M3): the voice feature consumes it, the world store does not.
     voiceAudibleSet: () => {},
     // Direct, full playback state (M5): the playback feature consumes it (P7), the world store does not.
@@ -437,6 +453,16 @@ export function createWorld(options: WorldOptions): World {
     performState: () => {},
     error: (error) => {
       const s = getState();
+      if (features.studioManagement && s.kick.status === "pending" && ["STU-025", "STU-026", "STU-027", "WLD-002", "WLD-004"].includes(error.code)) {
+        cancelKick?.(); cancelKick = null;
+        setState({ kick: { ...s.kick, status: "error", code: error.code } });
+        return;
+      }
+      if (features.studioManagement && error.code === "STU-024") {
+        cancelEntryTimeout(); setState({ entry: null });
+        notify(error.code, Math.max(1, Math.ceil(error.retryAfterMinutes)));
+        return;
+      }
       if (s.entry?.pending) {
         // The only replies an EnterStudio gets are StudioEntered or an Error (client.proto).
         const outcome = entryOutcome(error.code, s.entry);
@@ -569,7 +595,8 @@ export function createWorld(options: WorldOptions): World {
       cancelEntryTimeout();
       setState({ entry: null });
       applySnapshot(exited.snapshot, message, true);
-      if ((exited.reason === StudioExitReason.CLOSED || exited.reason === StudioExitReason.KICKED)) notify(STUDIO_CLOSED_NOTICE);
+      if (exited.reason === StudioExitReason.KICKED && features.studioManagement) notify("studio-kicked", Math.max(0, Math.ceil((Number(exited.banUntilMs) - (now() + serverOffset)) / 60000)));
+      else if (exited.reason === StudioExitReason.CLOSED || exited.reason === StudioExitReason.KICKED) notify(STUDIO_CLOSED_NOTICE);
     },
     studioSlotUpdated: (updated) => {
       const slot = updated.slot;
@@ -712,12 +739,15 @@ export function createWorld(options: WorldOptions): World {
     now,
     connected(nextSend) {
       send = nextSend;
+      serverOffset = 0; bestClockRtt = Infinity;
       // input_seq starts at 1 per connection.
       setState({ status: "joining", input: { lastSent: 0, barrier: 0 } });
       sendBody({ case: "joinWorld", value: {} });
     },
     disconnected() {
       send = null;
+      cancelKick?.(); cancelKick = null;
+      if (getState().kick.status === "pending") setState({ kick: { status: "error", code: "offline" } });
       interaction = null;
       cancelResync();
       cancelEntryTimeout();
@@ -786,6 +816,14 @@ export function createWorld(options: WorldOptions): World {
       }
       if (enterStudio(slot.studioId, "")) setState({ entry: { ...newEntry(slot.studioId), name: slot.name } });
     },
+    kickFromStudio(userId, banMinutes) {
+      const s = getState();
+      if (!features.studioManagement || s.status !== "joined" || !s.studio || s.studio.kind !== StudioKind.ALLOCATED || s.studio.ownerUserId !== s.selfUserId || s.selfUserId === userId || !s.people[userId] || ![0,10,30,60].includes(banMinutes) || s.kick.status === "pending") return false;
+      if (!sendBody({ case: "kickFromStudio", value: { userId, banMinutes } })) return false;
+      setState({ kick: { status: "pending", userId } });
+      cancelKick?.(); cancelKick = schedule(() => { setState({ kick: { status: "error", userId, code: "timeout" } }); cancelKick = null; }, 10000);
+      return true;
+    },
     enterStudio: (studioId, password = "") => enterStudio(studioId, password),
     cancelStudioEntry() {
       // While EnterStudio is in flight its reply still decides (review S6 M1): a cancel then would let
@@ -803,6 +841,7 @@ export function createWorld(options: WorldOptions): World {
       if (getState().notice?.id === id) setState({ notice: null });
     },
     dispose() {
+      cancelKick?.();
       cancelNotice?.();
       noticeListeners.clear();
       cancelEntryTimeout();

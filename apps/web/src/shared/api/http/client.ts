@@ -11,6 +11,8 @@ export type RequestOptions = {
   /** Sent as JSON. */
   body?: unknown;
   signal?: AbortSignal;
+  /** Processed binary body (door photos); JSON body remains the default. */
+  binary?: Blob;
 };
 
 /** A cookie's URI-decoded value; a value that isn't valid URI encoding is returned as is. */
@@ -38,7 +40,11 @@ function decodeCookieValue(value: string): string {
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
   const headers = new Headers({ Accept: "application/json" });
-  let body: string | undefined;
+  let body: string | Blob | undefined;
+  if (options.binary) {
+    headers.set("Content-Type", options.binary.type);
+    body = options.binary;
+  }
   if (options.body !== undefined) {
     headers.set("Content-Type", "application/json");
     body = JSON.stringify(options.body);

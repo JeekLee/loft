@@ -144,3 +144,17 @@ describe("readCookie", () => {
     expect(readCookie("XSRF-TOKEN", "a=1")).toBeNull();
   });
 });
+
+it("sends a processed PNG Blob unchanged with same-origin cookies and CSRF", async () => {
+  const binary = new Blob([new Uint8Array([137,80,78,71])], { type: "image/png" });
+  document.cookie = "XSRF-TOKEN=door-token; path=/";
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify({ version: 7 }), { status: 200 }));
+  vi.stubGlobal("fetch", fetchMock);
+  await expect(http.put("/api/me/studio/door-photo", undefined, { binary })).resolves.toEqual({ version: 7 });
+  const { init } = lastInit(fetchMock);
+  expect(init.body).toBe(binary);
+  expect(init.credentials).toBe("include");
+  expect(new Headers(init.headers).get("Content-Type")).toBe("image/png");
+  expect(new Headers(init.headers).get("X-XSRF-TOKEN")).toBe("door-token");
+  clearCookies();
+});

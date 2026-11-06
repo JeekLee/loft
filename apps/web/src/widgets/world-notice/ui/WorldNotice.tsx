@@ -29,7 +29,9 @@ export function WorldNotice({ persistent, hasPersistent = false }: { persistent?
   useEffect(() => {
     if (notice === null || status === "rejected") return;
     if (!notice.anchor) {
-      showToast(t(worldNoticeKey(notice.code)));
+      if (notice.code === "studio-kicked") showToast(t("management.notice.kicked"), "info", { detail: notice.minutes ? t("management.notice.kickedBan", { minutes: notice.minutes }) : undefined, dismissible: false });
+      else if (notice.code === "STU-024" && notice.minutes) showToast(t("management.notice.banned", { minutes: notice.minutes }), "info", { dismissible: false });
+      else showToast(t(worldNoticeKey(notice.code)));
       world.dismissNotice(notice.id);
       return;
     }

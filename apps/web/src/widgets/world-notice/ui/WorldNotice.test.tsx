@@ -123,3 +123,20 @@ it("briefly confirms recovery, then reveals deferred global feedback", () => {
   act(() => vi.advanceTimersByTime(1800));
   expect(screen.getByRole("status").textContent).toContain(t("world.error.tooFast"));
 });
+
+it("shows a kicked ban as a centred noninteractive two-line notice", () => {
+  const world = setup();
+  act(() => world.receive(m.snapshot({ seq: 1, selfUserId: "u1", presences: [{ userId: "u1" }] })));
+  act(() => world.store.setState({ notice: { id: 99, code: "studio-kicked", minutes: 30 } }));
+  expect(screen.getByText(t("management.notice.kicked"))).toBeTruthy();
+  expect(screen.getByText(t("management.notice.kickedBan", { minutes: 30 }))).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+  act(() => vi.advanceTimersByTime(2800));
+  expect(screen.queryByText(t("management.notice.kicked"))).toBeNull();
+});
+it("shows banned-entry remaining minutes in the centre", () => {
+  const world = setup();
+  act(() => world.receive(m.snapshot({ seq: 1, selfUserId: "u1", presences: [{ userId: "u1" }] })));
+  act(() => world.store.setState({ notice: { id: 100, code: "STU-024", minutes: 23 } }));
+  expect(screen.getByText(t("management.notice.banned", { minutes: 23 }))).toBeTruthy();
+});
