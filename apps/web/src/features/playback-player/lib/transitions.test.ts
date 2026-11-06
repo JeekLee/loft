@@ -82,7 +82,7 @@ it("one media session transfers mp3 → delayed SC PLAY → mp3 without recoveri
   } });
   const callbacks = new Map<string, () => void>();
   const widget = { bind: (event: string, cb: () => void) => callbacks.set(event, cb), unbind: (event: string) => callbacks.delete(event),
-    load() {}, seekTo() {}, setVolume() {}, getPosition() {},
+    load() {}, seekTo() {}, setVolume() {}, getPosition(cb: (ms: number) => void) { cb(0); },
     getCurrentSound: (cb: (sound: { duration: number; full_duration: number }) => void) => cb({ duration: 3000, full_duration: 3000 }),
     play: vi.fn(() => { take(widget); callbacks.get("PLAY")?.(); }), pause: vi.fn(() => callbacks.get("PAUSE")?.()) };
   const { createSoundCloudPlayer } = await import("./soundcloud-player");
@@ -116,6 +116,9 @@ it("one media session transfers mp3 → delayed SC PLAY → mp3 without recoveri
   session.receive(state("UPLOAD", 3n)); await vi.advanceTimersByTimeAsync(0);
   expect(widget.pause).toHaveBeenCalledTimes(pauses);
   expect(loop.play).toHaveBeenCalledTimes(loopPlays);
+  visibility.mockReturnValue("visible");
+  for (let tick = 0; tick < 4; tick++) await vi.advanceTimersByTimeAsync(1000);
+  expect(widget.play).toHaveBeenCalledTimes(1); // outgoing SC must not drift-correct/reclaim output
   callbacks.get("FINISH")?.();
   expect(loop.paused).toBe(false); // old SC finished while bytes are still pending
   expect(widget.play).toHaveBeenCalledTimes(1);
