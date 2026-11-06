@@ -2,8 +2,10 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 
 import { moderationErrorKey } from "@/entities/block";
+import { studioInfoQueryKey } from "@/entities/studio";
 import { isApiError } from "@/shared/api/http";
 import { moderationApi, REPORT_DETAIL_MAX, type ReportReason, reportReasons } from "@/shared/api/moderation";
+import { features } from "@/shared/config/features";
 import { studioApi } from "@/shared/api/studio";
 import { DoorPhoto } from "@/shared/ui/door-photo";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -26,9 +28,10 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
   const { t } = useTranslation();
   const photo = target.kind === "DOOR_PHOTO" ? target : null;
   const info = useQuery({
-    queryKey: ["studio", "info", photo?.studioId],
-    queryFn: () => studioApi.info(photo!.studioId),
-    enabled: photo !== null && photo.name === undefined,
+    queryKey: studioInfoQueryKey(photo?.studioId ?? ""),
+    queryFn: ({ signal }) => studioApi.info(photo!.studioId, { signal }),
+    retry: false,
+    enabled: features.studioManagement && photo !== null && photo.name === undefined,
   });
   const name = target.name ?? info.data?.name ?? t("report.photoKind");
   const floor = photo?.floor ?? info.data?.floorNumber;
@@ -62,6 +65,8 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
     report.mutate({ ...(target.kind === "DOOR_PHOTO" ? { subject: { kind: "DOOR_PHOTO" as const, studioId: target.studioId } } : { targetUserId: target.userId }), reason, ...(text === "" ? {} : { detail: text }) });
   };
 
+  if (photo !== null && !features.studioManagement) return null;
+
   return (
     <Modal title={photo !== null ? t("report.photoTitle") : t("report.title", { name })} onClose={onClose} hideCloseButton={photo !== null}>
       {photo !== null ? <div className="flex items-center gap-3">
@@ -87,7 +92,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
                   setReason(key);
                   setProblem(null);
                 }}
-                className="size-4 accent-primary"
+                className={photo !== null ? "size-5 accent-primary" : "size-4 accent-primary"}
               />
               {t(`report.reasons.${key}`)}
             </label>
@@ -101,12 +106,12 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
             id={detailId}
             value={detail}
             maxLength={REPORT_DETAIL_MAX}
-            rows={4}
+            rows={photo !== null ? 3 : 4}
             aria-required={needsDetail}
             aria-describedby={counterId}
             placeholder={t("report.placeholder")}
             onChange={(event) => setDetail(event.target.value)}
-            className="resize-none rounded-lg border border-border bg-bg p-3 text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
+            className={`resize-none rounded-lg border border-border bg-bg p-3 text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none ${photo !== null ? "min-h-25" : ""}`}
           />
           <p id={counterId} className="self-end text-xs text-text-muted">
             {t("report.counter", { count: detail.length, max: REPORT_DETAIL_MAX })}
