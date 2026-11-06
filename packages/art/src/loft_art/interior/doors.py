@@ -76,9 +76,10 @@ def validate_photo_window(canvas: Canvas) -> None:
     x, y, width, height = PHOTO_RECT
     for yy in range(y - 1, y + height + 1):
         for xx in range(x - 1, x + width + 1):
-            if xx in (x - 1, x + width) or yy in (y - 1, y + height):
-                if canvas.get(xx, yy) != "OUTLINE":
-                    raise ValueError("door photo window frame must be one pixel of OUTLINE")
+            if (xx in (x - 1, x + width) or yy in (y - 1, y + height)) and canvas.get(
+                xx, yy
+            ) != "OUTLINE":
+                raise ValueError("door photo window frame must be one pixel of OUTLINE")
 
 
 _DIGITS = {
