@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
+import { parse } from "postcss";
 
 import { font } from "../src/shared/ui/tokens";
 
@@ -51,19 +52,34 @@ describe("display-name size scale", () => {
 
 describe("DOM typography policy", () => {
   const root = fileURLToPath(new URL("../src/", import.meta.url));
-  // Exact files only: canvas renderer, logo, font declarations and token definitions.
+  // Exact modules only: canvas renderer, logo and font token definitions.
   const allowed = new Set([
     "widgets/world-map/ui/engine.ts",
     "shared/ui/wordmark/Wordmark.tsx",
     "shared/ui/tokens/font.ts",
-    "app/fonts.css",
   ]);
-  const pixelReference = /\bfont-(?:pixel|tag)\b|\bfamily\s*(?:\.\s*(?:pixel|tag)\b|\[\s*["'](?:pixel|tag)["']\s*\])|Galmuri/iu;
+  const pixelReference = /\bfont-(?:pixel|tag)\b|\b(?:family|fontFamily)\s*(?:\.\s*(?:pixel|tag)\b|\[\s*["']?(?:pixel|tag)["']?\s*\])|Galmuri/iu;
+
+  const violatesPolicy = (path: string, source: string) => {
+    if (allowed.has(path)) return false;
+    if (path === "app/fonts.css") {
+      const stylesheet = parse(source);
+      stylesheet.walkComments(comment => { comment.remove(); });
+      // Exempt declarations directly inside @font-face, never sibling DOM rules.
+      stylesheet.walkDecls(declaration => {
+        if (declaration.parent?.type === "atrule" && declaration.parent.name.toLowerCase() === "font-face") {
+          declaration.remove();
+        }
+      });
+      return pixelReference.test(stylesheet.toString());
+    }
+    return pixelReference.test(source);
+  };
 
   it("rejects pixel font classes, tokens and literal faces outside canvas/logo modules", () => {
     const violations = readdirSync(root, { recursive: true, encoding: "utf8" })
-      .filter(path => /\.(?:tsx?|css)$/u.test(path) && !allowed.has(path))
-      .filter(path => pixelReference.test(readFileSync(`${root}/${path}`, "utf8")));
+      .filter(path => /\.(?:tsx?|css)$/u.test(path))
+      .filter(path => violatesPolicy(path, readFileSync(`${root}/${path}`, "utf8")));
     expect(violations).toEqual([]);
   });
 
@@ -74,4 +90,21 @@ describe("DOM typography policy", () => {
   ])("recognizes forbidden DOM reference %s", source => {
     expect(pixelReference.test(source)).toBe(true);
   });
+
+  it.each([
+    { context: "stylesheet", path: "widgets/example/ui/heading.css", source: '.heading { font-family: theme("fontFamily.pixel"); }' },
+    { context: "style string", path: "widgets/example/ui/Heading.tsx", source: 'const style = `.heading { font-family: theme("fontFamily.tag"); }`;' },
+    { context: "custom property", path: "widgets/world-layout/ui/phone-shell.css", source: ':root { --phone-heading-font: theme("fontFamily.pixel"); }' },
+    { context: "bracketed theme token", path: "widgets/example/ui/heading.css", source: ".heading { font-family: theme('fontFamily[tag]'); }" },
+    { context: "DOM selector in font declaration stylesheet", path: "app/fonts.css", source: `${css}\n.heading { font-family: "Galmuri11"; }` },
+    { context: "custom property in font declaration stylesheet", path: "app/fonts.css", source: `${css}\n:root { --heading: theme("fontFamily.tag"); }` },
+  ])("rejects forbidden $context fixture", ({ path, source }) => {
+    expect(violatesPolicy(path, source)).toBe(true);
+  });
+
+  it("allows only the font-face declarations in fonts.css", () => {
+    expect(violatesPolicy("app/fonts.css", css)).toBe(false);
+  });
+
 });
+
