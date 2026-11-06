@@ -174,6 +174,8 @@
 - 원인: LAME 인코더 지연(encoder delay). lamejs 는 gapless 태그(LAME/Xing)를 쓰지 않는다. 디코더마다 앞쪽 지연을 처리하는 방식이 다르다.
 - 피하는 법: 곡 위치로 소리를 맞추는 기능(perform 싱크, 동기 재생)은 업로드 mp3 의 시작점을 정규화한다(서버에서 지연을 읽어 두거나 디코드한 PCM 기준으로 맞춤). 브라우저마다 결과를 확인한다.
 
+- M13 WebCodecs 실측: Chromium 156·Firefox 157·WPE WebKit 27.2 모두 raw mp3 지연 1105 = LAME 576 + 디코더 529 샘플(44.1/48kHz). 정밀 플레이어는 작은 자체 펄스를 세션에서 한 번 디코드해 지연을 구하고 뺀다. 일반 `<audio>` 경로에는 적용하지 않는다. `playwright.decoder.config.ts` 참조.
+
 ### KI-018: 아무것도 흐르지 않는 MediaStreamDestination 트랙은 RTP 를 보내지 않는다 (S1)
 
 - 상태: Open
@@ -191,6 +193,10 @@
 - 증상: Chromium 156 에서 이미 보내고 있는 송신기에 `RTCRtpScriptTransform` 을 걸면 프레임이 하나도 오지 않는다(`replaceTrack`, `active` 토글도 소용없음). 대신 `rtcConfig.encodedInsertableStreams: true` 를 켜면, 같은 PeerConnection 에서 `createEncodedStreams` 를 부르지 않은 송신기는 패킷을 0개 보낸다.
 - 원인: livekit-client 는 발행한 뒤에야 송신기를 내준다. Chromium 은 늦게 건 script transform 을 적용하지 않는다. 플래그는 PC 단위로 모든 송수신기에 변환을 요구한다.
 - 피하는 법: perform 위치를 송수신 변환으로 다룰 때, Chromium 에서는 `createEncodedStreams` 를 쓰고 같은 PC 의 다른 트랙(음성 채팅)에도 통과 변환을 건다. Firefox 는 `RTCRtpScriptTransform` 을 늦게 걸어도 된다. LiveKit E2EE 와는 같은 자리를 다투므로 함께 쓰지 않거나 직접 만든 E2EE 워커에서 다룬다.
+
+- M13: Chromium 송수신은 legacy 경로를 유지한다. `createEncodedStreams` 없는 수신기에는 `RTCRtpScriptTransform` 워커를 붙이고 PC 플래그는 생략한다. 워커는 원본을 NetEq 로 그대로 통과시키고 perform 페이로드·RTP 메타데이터의 복사본만 MessagePort 로 보낸다. WPE WebKit 은 변환 API 가 없어 일반 음성으로 대체하며, iOS 실기기 확인은 별도다.
+
+- M13 실험: native `track` 에서 먼저 붙여도 Chromium 156 의 표준 수신 경로(PC 플래그 끔)는 RTP 384개를 받는 동안 복사본 0개였다. TrackSubscribed 에서 늦게 붙인 경우도 같다. 실제 표준 경로 정렬은 Firefox 157 로 증명(p95 ≤0.106ms, 끊김 0%). 표준 경로는 native track 에서 통과 변환을 먼저 준비하고 구독 메타데이터가 오면 perform 복사만 켠다.
 
 ### KI-020: 프로필이 꺼진 compose 서비스도 `${…:?}` 보간을 받는다 (M7)
 
@@ -333,6 +339,8 @@
 - 증상: 같은 곡을 Chrome 과 Firefox·Safari 가 같은 `currentTime` 으로 틀어도 들리는 소리가 수십 ms(LAME 인코더 지연 576 + 디코더 지연 529 샘플 ≈ 25ms@44.1kHz, 브라우저가 Xing/LAME 태그의 gapless 정보를 쓰는지에 따라 0–50ms) 어긋날 수 있다. 같은 브라우저끼리는 같다(라이브 e2e 는 Chromium 둘·셋).
 - 원인: 판정 R13. M5 는 큰 파일을 AudioBuffer 로 디코딩하지 않고 `<audio>` + `MediaElementAudioSourceNode` 를 쓴다. 브라우저마다 mp3 앞부분 처리가 다르다. 서버는 정규화용 값(LAME 지연·패딩)을 저장만 한다.
 - 피하는 법: 드리프트 임계값(200ms) 아래라 보정 루프는 이것을 고치지 않는다(고치려고 하면 seek 이 반복된다). M6 의 perform 곡처럼 정확해야 하는 경로는 저장된 지연·패딩으로 시작점을 맞춘다(설계 §6.2, S1).
+
+- M13 정밀 경로: Chromium 156·Firefox 157·WPE WebKit 27.2 의 raw WebCodecs mp3 디코더 지연은 44.1/48kHz 모두 529 샘플, raw Opus 는 모두 312 샘플이었다. 런타임 자체 펄스 측정으로 mp3 지연을 빼고, Opus 는 기존 Chromium 송신 보정에 포함된 312 대비 차이만 링 위치에서 뺀다. `<audio>` 의 컨테이너 gapless 차이는 여전히 이 이슈 범위다.
 
 ### KI-035: 업로드 곡의 읽기 URL 은 받은 사람이면 누구나 최대 1시간 쓸 수 있다 (OCI PAR) (M5)
 
