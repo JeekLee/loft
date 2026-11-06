@@ -42,12 +42,15 @@ test("perform capability notice disables the mark while ordinary upload remains 
   await capabilityEvidence(page, info, "perform-unavailable");
 });
 
-test("script-transform-only listener keeps normal mp3 and voice fallback with a notice", async ({ page }, info) => {
-  await page.addInitScript(() => {
+for (const supported of [false, true]) test(supported
+  ? "script-transform-only listener supports aligned playback without a notice"
+  : "missing listen transform keeps normal mp3 and voice fallback with a notice", async ({ page }, info) => {
+  await page.addInitScript((enabled) => {
     for (const api of [globalThis.RTCRtpSender, globalThis.RTCRtpReceiver])
       if (api) Reflect.deleteProperty(api.prototype, "createEncodedStreams");
-    Object.defineProperty(globalThis, "RTCRtpScriptTransform", { configurable: true, value: function () {} });
-  });
+    if (enabled) Object.defineProperty(globalThis, "RTCRtpScriptTransform", { configurable: true, value: function () {} });
+    else Reflect.deleteProperty(globalThis, "RTCRtpScriptTransform");
+  }, supported);
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
@@ -63,19 +66,26 @@ test("script-transform-only listener keeps normal mp3 and voice fallback with a 
   if ((page.viewportSize()?.width ?? 1280) < 900) await open.click();
   await page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.stage("other"));
   const notice = page.getByText(ko.browserSupport.performListenUnavailable);
-  await expect(notice).toBeVisible();
+  if (supported) await expect(notice).toHaveCount(0);
+  else await expect(notice).toBeVisible();
   const player = () => page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.player());
   await expect.poll(player, { timeout: 15000 }).toMatch(/^(playing|blocked)$/);
   if (await player() === "blocked") {
-    // The phone sheet makes map controls inert; close it to reach the ordinary unlock gesture.
+    // The phone sheet makes map controls inert; close it to reach the unlock gesture.
     const close = page.getByRole("button", { name: ko.shell.panelClose });
     if (await close.isVisible()) await close.click();
     await page.getByRole("button", { name: ko.voice.startAudio }).click();
     if (await open.isVisible()) await open.click();
   }
   await expect.poll(player).toBe("playing");
-  expect(await page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.aligned())).toBe(false);
-  await capabilityEvidence(page, info, "perform-listen-fallback");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.aligned())).toBe(supported);
+  const capability = await page.evaluate(async () => {
+    const modulePath = "/src/shared/lib/browser-support.ts";
+    return (await import(modulePath)).detectBrowserSupport(globalThis).performListen;
+  });
+  expect(capability.supported).toBe(supported);
+  expect(capability.path).toBe(supported ? "script-transform" : null);
+  await capabilityEvidence(page, info, supported ? "perform-listen-script" : "perform-listen-fallback");
 });
 
 test("missing voice APIs show a notice in the mic controls", async ({ page }, info) => {

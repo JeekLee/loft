@@ -14,9 +14,9 @@ const legacy = {
 describe("capability tiers (measured browser API shapes)", () => {
   it.each([
     ["Chromium 156", { ...core, ...voice, ...decode, ...legacy, RTCRtpScriptTransform: api }, true, true, "encoded-streams", true],
-    ["Firefox 157", { ...core, ...voice, ...decode, RTCRtpScriptTransform: api }, true, true, null, false],
+    ["Firefox 157", { ...core, ...voice, ...decode, RTCRtpScriptTransform: api }, true, true, "script-transform", false],
     ["Playwright WebKit 27.2 WPE", { ...core, ...voice, ...decode }, true, true, null, false],
-    ["iOS 18.7 Safari", { ...core, ...voice, ...decode, RTCRtpScriptTransform: api }, true, true, null, false],
+    ["iOS 18.7 Safari", { ...core, ...voice, ...decode, RTCRtpScriptTransform: api }, true, true, "script-transform", false],
     ["old browser", {}, false, false, null, false],
   ] as const)("%s", (_name, globals, hasCore, hasVoice, path, canPerform) => {
     const capabilities = detectBrowserSupport(globals as BrowserGlobals);
