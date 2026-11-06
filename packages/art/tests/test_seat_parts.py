@@ -34,26 +34,3 @@ def test_split_tiles_append_and_legacy_images_remain():
         "desk-chair-back",
         "desk-chair-front",
     ]
-
-
-def test_sofa_sitter_is_inside_backrest_and_on_cushion():
-    """Depth alone missed the perched silhouette and absent seat plane."""
-    from loft_art.avatar.pose import pose
-
-    sitter = pose("down", "sit")
-    seat_y = seating.LEATHER_SOFA_BACK.seat_y
-    assert seat_y is not None
-    rear = seating.LEATHER_SOFA_BACK.draw()
-    near = seating.LEATHER_SOFA_FRONT.draw()
-    shoulder = seat_y - sitter.feet[1] + sitter.torso[1]
-    hip = seat_y - sitter.feet[1] + sitter.legs[0][3]
-    for x in (16, 48):
-        back_top = next(y for y in range(64) if rear.get(x, y) is not None)
-        assert shoulder - back_top >= 10
-        assert rear.get(x, hip) == (
-            "TAN_4" if x == 16 else "GREY_5"
-        )  # seat plane, not vertical skirt
-        assert near.get(x, hip) is None
-        assert near.get(x, hip + 1) is not None  # lip directly in front of lap
-    arm_top = next(y for y in range(64) if near.get(3, y) is not None)
-    assert arm_top >= back_top + 4

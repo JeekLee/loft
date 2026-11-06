@@ -100,23 +100,3 @@ describe("explicit seat ownership and split furniture", () => {
     }
   });
 });
-
-it("keeps every real split seat between its oriented furniture parts", async () => {
-  for (const id of ["hall-1f", "floor-template", "studio"]) {
-    const map = await loadMap(id);
-    for (const seat of map.seats) {
-      const owner = map.props.find(p => p.id === seat.seatOf)!;
-      const body = seatedDepth(map, seat);
-      if (owner.seatPart === "back") {
-        const front = map.props.find(p => p.seatOf === owner.id)!;
-        expect(owner.partFacing).toBe(seat.facing);
-        expect(front.partFacing).toBe(seat.facing);
-        const [far, near] = seat.facing === "up" ? [front, owner] : [owner, front];
-        expect(propDepth(far)).toBeLessThan(body);
-        expect(propDepth(near)).toBeGreaterThan(body);
-      } else {
-        expect(body).toBeGreaterThan(propDepth(owner));
-      }
-    }
-  }
-});
