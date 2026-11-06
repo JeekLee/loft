@@ -971,3 +971,80 @@ LOFT_PERFORM_LOAD=true VITE_FEATURE_PERFORM=true corepack pnpm e2e:live perform-
 ]
 ```
 </details>
+
+
+## M13 addendum — receiver transforms and decoder offsets (2026-11-06)
+
+Chromium keeps legacy encoded streams in both directions (KI-019). Receivers
+without that API use a module `RTCRtpScriptTransform` worker, with
+`encodedInsertableStreams` omitted. Originals flow unchanged to NetEq; a
+MessagePort transfers a copied Opus payload (including the song stamp), frame
+timestamp and RTP metadata to the existing WebCodecs/FIFO/ring/SongAnchor path.
+Subscription generations reject queued copies after release or receiver reuse.
+A worker failure detaches the transform and restores ordinary voice.
+
+Self-authored 3 kHz Gaussian pulses, decoded as raw WebCodecs chunks:
+
+| Engine | MP3 raw offset, 48/44.1 kHz | MP3 synthesis delay | Opus raw offset, 48 kHz | Opus adjustment vs Chromium |
+| --- | --- | --- | --- | --- |
+| Chromium 156 | 1105 / 1105 samples | 529 samples | 312 samples | 0 |
+| Firefox 157 | 1105 / 1105 samples | 529 samples | 312 samples | 0 |
+| WPE WebKit 27.2 | 1105 / 1105 samples | 529 samples | 312 samples | 0 |
+
+MP3 normalization removes LAME's 576 samples plus the runtime measured decoder
+delay. Opus measures the difference from the 312 samples already included in
+Chromium sender timing, preserving M6 placement. Measurements are cached per
+codec/rate; errors use the existing ordinary playback/voice fallback. Fixture
+provenance is in `apps/web/src/shared/lib/codec-delay/README.md` and the reproducible
+three-engine probe is `playwright.decoder.config.ts`. WPE has no script transform;
+its measurements prove decoding and API fallback, not iPhone transform behaviour.
+
+
+M13 integration prepares standard transforms in the native `track` callback
+(including empty-stream placeholders) before LiveKit's TrackSubscribed/unmute
+routing. Until identity/name resolve, audio remains pass-through. The worker
+snapshots bytes/metadata before enqueue, since the native writable transfers the
+original buffer. Capability policy comes from I1's `performListen.path`.
+
+Chromium 156's forced standard path, with the legacy PC flag off, produced no
+main-thread frame copies at either attachment point: early native track (3 audio
+transforms, 384 inbound packets), or late TrackSubscribed (1 transform, 383
+packets); both had connected ICE and zero worker errors. Production Chromium
+therefore retains legacy streams. Firefox 157 proves the standard path through
+real LiveKit and the unchanged final-mix assertions. Its localhost test profile
+enables loopback/host ICE and disables mDNS/default-address-only filtering; no
+production server, protocol or infrastructure configuration changed.
+
+Final same-exclusive-run acceptance (14 passed, 2026-11-06 23:21:40–23:27:51 KST):
+
+| Listener path | 2-browser p95 | 3-browser B p95 | Late C p95 | Dropout / capture gaps |
+| --- | ---: | ---: | ---: | --- |
+| Chromium legacy | 0.0428 ms | 0.5837 ms | 0.5850 ms | 0% / 0 |
+| Firefox standard | 0.1056 ms | 0.0496 ms | 0.0496 ms | 0% / 0 |
+
+Each listener measurement uses 13 beats. All four final-vocal cases, talkback,
+booth/return, late-PCM policy and normal playback passed; normal late-comer worst
+gap was 77.682 ms. Host load before: 3.08/5.68/9.29; after: 11.73/9.54/9.82.
+Physical microphone calibration and iOS device listening remain separate checks.
+
+M13 review safety: both legacy and standard receivers keep NetEq gain audible
+until the worklet confirms at least 200 ms of future PCM has been scheduled and
+reports actual tagged output. The aligned gain starts at zero; the first playback
+notification crosses both gains in the same main-thread callback, limiting the
+handover to worklet/message latency rather than a prolonged double voice. A
+one-second watchdog checks both usable scheduling and actual ring playback;
+starvation silences/clears the aligned ring and restores NetEq. Recovery requires
+500 ms of continuous usable PCM (no acknowledgement gap over 100 ms), actual
+playback, and five seconds since the last crossover. Telemetry records
+`perform_align_starved` and `perform_align_resumed`. Intentional drain and hearing
+gate closure suspend starvation detection. Replaced peer-connection generations
+restore old SDK callbacks and terminate old receiver workers/ports immediately;
+saved callbacks and late errors from retired generations are ignored.
+
+Post-review safety acceptance (single exclusive run, 2026-11-06
+23:45:27–23:51:40 KST): **14 passed**. Legacy two-browser p95 0.10193 ms;
+three-browser B 0.02669 ms / late C 0.02094 ms. Firefox standard two-browser
+p95 0.07417 ms; three-browser B/C 0.04747 ms. Every listener sampled 13 beats
+with zero dropouts and capture gaps. All four intentional end-of-song drain
+cases passed with the watchdog enabled; ordinary late-comer worst gap was
+71.318 ms. Load before: 7.61/6.54/8.72; after: 10.55/9.58/9.37.
