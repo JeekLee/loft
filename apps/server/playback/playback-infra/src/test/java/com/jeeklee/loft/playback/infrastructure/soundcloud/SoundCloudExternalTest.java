@@ -37,7 +37,7 @@ class SoundCloudExternalTest {
                 new SoundCloudHttp(Duration.ofSeconds(3)),
                 URI.create("https://soundcloud.com/oembed"),
                 URI.create("https://on.soundcloud.com"));
-        var info = client.lookup(SoundCloudUrl.parse("Listen to GongGongGoo009 - 산책 by 최강성윤 on #SoundCloud\n"
+        var info = client.lookup(SoundCloudUrl.fromShareText("Listen to GongGongGoo009 - 산책 by 최강성윤 on #SoundCloud\n"
                 + "https://on.soundcloud.com/HJ5Z94RannNVZZIsOk"));
         assertThat(info.id()).matches("[0-9]+");
         assertThat(info.permalink()).startsWith("https://soundcloud.com/");

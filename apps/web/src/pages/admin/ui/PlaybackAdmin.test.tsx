@@ -195,7 +195,8 @@ it.each(["산책 by 최강성윤", "Listen https://soundcloud.com/a/sets/b"])("r
   setup();
   openTab(t("admin.tabs.hall"));
   fireEvent.click(await screen.findByRole("button", { name: t("admin.hall.addSoundCloud") }));
-  fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { getData: () => share } });
+  expect(fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { getData: () => share } })).toBe(true);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: share } });
   const dialog = screen.getByRole("dialog");
   expect(within(dialog).getByRole("alert").textContent).toBe(t("playback.soundcloud.invalid"));
   expect(within(dialog).getByRole("button", { name: t("playback.add.submit") })).toHaveProperty("disabled", true);

@@ -9,20 +9,17 @@ import java.util.regex.Pattern;
 
 /** Public track permalinks and short links; network resolution belongs to the metadata adapter. */
 public record SoundCloudUrl(String value, boolean shortLink) {
-    private static final Pattern URL_TOKEN =
-            Pattern.compile("https?://\\S+", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
-    private static final Pattern SOUNDCLOUD_HOST = Pattern.compile(
-            "^https?://(?:[^/?#@]*@)?(?:soundcloud\\.com|www\\.soundcloud\\.com|m\\.soundcloud\\.com|on\\.soundcloud\\.com)(?=[:/?#]|$)",
-            Pattern.CASE_INSENSITIVE);
+    // R18: identical explicit prose delimiters in TypeScript and the shared conformance table.
+    private static final Pattern DELIMITERS = Pattern.compile(
+            "[\\t\\n\\x0B\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200b\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+");
+    private static final String LEADING_PUNCTUATION = "(<[{\"'（＜［｛＂＇";
     private static final Pattern TRAILING_PUNCTUATION = Pattern.compile("[.,;:!?)\\]}>\"'，。．、；：！？）］｝〉》」』】＞＂＇]+$");
     private static final Set<String> HOSTS = Set.of("soundcloud.com", "www.soundcloud.com", "m.soundcloud.com");
     private static final Set<String> RESERVED =
             Set.of("sets", "likes", "reposts", "tracks", "albums", "popular-tracks");
 
     public SoundCloudUrl {
-        // Bound the entire share text before extraction, keeping the existing input limit.
         if (value.length() > 2048) throw invalid();
-        value = extract(value);
         URI uri;
         try {
             uri = URI.create(value);
@@ -57,16 +54,31 @@ public record SoundCloudUrl(String value, boolean shortLink) {
         if (value.length() > 512) throw invalid();
     }
 
+    /** Strict single-URL parsing, including redirect re-validation; never extracts from prose. */
     public static SoundCloudUrl parse(String input) {
         return new SoundCloudUrl(input.strip(), false);
     }
 
-    private static String extract(String input) {
-        var tokens = URL_TOKEN.matcher(input);
-        while (tokens.find()) {
-            String token = TRAILING_PUNCTUATION.matcher(tokens.group()).replaceFirst("");
-            // Scan whole tokens: another host's path/query must not expose an embedded SoundCloud URL.
-            if (SOUNDCLOUD_HOST.matcher(token).find()) return token;
+    /** Request input only; redirect targets must use the strict {@link #parse(String)}. */
+    public static SoundCloudUrl fromShareText(String input) {
+        // Keep the old length bound, but never let strip() add extraction delimiters such as U+001C.
+        if (input.strip().length() > 2048) throw invalid();
+        for (String part : DELIMITERS.split(input)) {
+            String token = part;
+            while (!token.isEmpty() && LEADING_PUNCTUATION.indexOf(token.charAt(0)) >= 0) token = token.substring(1);
+            token = TRAILING_PUNCTUATION.matcher(token).replaceFirst("");
+            if (!token.regionMatches(true, 0, "https://", 0, 8) && !token.regionMatches(true, 0, "http://", 0, 7))
+                continue;
+            URI uri;
+            try {
+                uri = URI.create(token);
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            String host = uri.getHost();
+            if (host == null) continue;
+            host = host.toLowerCase(Locale.ROOT);
+            if (HOSTS.contains(host) || host.equals("on.soundcloud.com")) return parse(token);
         }
         throw invalid();
     }

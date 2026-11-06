@@ -204,7 +204,8 @@ it.each(["Listen to 산책 by 최강성윤 on #SoundCloud\nhttps://soundcloud.co
 });
 it.each(["산책 by 최강성윤", "Listen https://soundcloud.com/a/sets/b"])("rejects invalid share text in the studio dialog: %s", (share) => {
   setup();
-  fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { getData: () => share } });
+  expect(fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { getData: () => share } })).toBe(true);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: share } });
   expect(screen.getByRole("alert").textContent).toBe(t("playback.soundcloud.invalid"));
   expect(addButton()).toHaveProperty("disabled", true);
 });

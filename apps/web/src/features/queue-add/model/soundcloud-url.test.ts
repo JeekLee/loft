@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { soundCloudUrl } from "./soundcloud-url";
 
@@ -33,3 +34,8 @@ it.each([
 it("does not truncate a secret-link query at an interior apostrophe", () => {
   expect(soundCloudUrl("산책 https://soundcloud.com/a/b?note='x'&secret_token=s-x")).toBeNull();
 });
+
+const conformance = readFileSync(new URL("../../../../../../test/conformance/soundcloud-share.tsv", import.meta.url), "utf8")
+  .trim().split("\n").filter((line) => !line.startsWith("#"))
+  .map((line) => { const [name, encoded, expected] = line.split("\t"); return { name: name!, input: Buffer.from(encoded!, "base64").toString("utf8"), expected: expected === "-" ? null : expected! }; });
+it.each(conformance)("shared extraction conformance: $name", ({ input, expected }) => expect(soundCloudUrl(input)).toBe(expected));
