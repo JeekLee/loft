@@ -11,7 +11,7 @@ interface JpaNoticeReaderRepository extends JpaRepository<NoticeReaderJpaEntity,
     @Modifying
     @Query(
             value =
-                    "insert into loft.bulletin_reader(user_id,last_seen_at) values (:user,:seen) on conflict(user_id) do update set last_seen_at = excluded.last_seen_at",
+                    "insert into loft.bulletin_reader(user_id,last_seen_at) values (:user,:seen) on conflict(user_id) do update set last_seen_at = greatest(bulletin_reader.last_seen_at, excluded.last_seen_at)",
             nativeQuery = true)
     int upsert(@Param("user") String user, @Param("seen") @Nullable Instant seen);
 }
