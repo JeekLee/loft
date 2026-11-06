@@ -8,7 +8,7 @@
 
 ## BC 목록
 
-BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
+BC 는 정확히 9개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
 
 | BC | 담당 |
 |---|---|
@@ -20,6 +20,7 @@ BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 | `voice` | LiveKit 입장 토큰, 참가자 제거(구독 강제는 발화자 브라우저의 발행자 쪽 구독 권한, ADR-0014) |
 | `moderation` | 개인 음소거, 차단, 신고 |
 | `admin` | 관리자 화면용 유스케이스 |
+| `bulletin` | 1층 게시판 공지, 사용자별 공지 확인 시각 |
 
 ## 허용 의존 방향
 
@@ -35,6 +36,7 @@ BC 는 정확히 8개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 | `world` | `identity`, `studio` |
 | `upload` | `identity` |
 | `identity` | (없음) |
+| `bulletin` | `identity` |
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
@@ -53,6 +55,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `<bc>-api` | `shared-kernel`, 자기 `-app`·`-domain`, 자기 `-infra`(`runtimeOnly`/`testRuntimeOnly` 만) |
 | `runnable:server` | `shared-kernel`, `protocol`, 모든 `<bc>-api`, `<bc>-app`(실시간 어댑터 `api.realtime` 만 BC 의 application·domain 타입을 쓴다. ArchUnit `COMPOSITION_ROOT_USES_BC_INTERNALS_ONLY_IN_REALTIME`) |
 | `shared-kernel`, `setting:*`, `protocol` | 없음 |
+| `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
 
 ## identity (M1 에서 구현)
 
@@ -146,7 +149,7 @@ M6 F3: `playback-app`의 `PerformStages` 포트를 `playback-infra.world.WorldPe
 
 ## BC 가 아닌 최상위 패키지
 
-BC 슬라이스는 위 **8개 BC 패키지 + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
+BC 슬라이스는 위 **9개 BC 패키지 + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
 아래 두 패키지는 BC 가 아니며 BC 슬라이스 규칙(`BC_SLICES_RESPECT_CONTEXT_MAP`) 밖에 있다. 여기에 BC 코드를 두지 않는다.
 
 | 패키지 | 무엇 | 이 패키지가 의존할 수 있는 것 | 이 패키지를 의존할 수 있는 것 |
@@ -178,8 +181,21 @@ graph LR
   world --> identity
   world --> studio
   upload --> identity
+  bulletin --> identity
 ```
 
 ## M6 웹 오디오와 무대 연결
 
 [ADR-0017](adr/0017-perform-decode-and-stage-ownership.md): world 무대 → PerformState/StageMove → 웹 perform store; playback → 정밀 mp3 플레이어/SongAnchor → perform 송수신. 음성 연결·publisher 권한·개인 음소거·공통 mic lease 는 voice 세션이 소유한다. 정렬 수신도 같은 듣기 권한을 따르며 모든 음성/반주는 공유 master 로 간다. 별도 BC 나 영속 무대 테이블은 없다. 실측과 한계는 [S1 M6 측정](spikes/S1-perform-sync.md), KI-040–043에 둔다. TD-026/028은 해결, TD-027 복구 점검 직렬화는 미해결이다.
+
+## bulletin (M11)
+
+[ADR-0020](adr/0020-bulletin-bc.md): 1층 게시판 공지와 사용자별 마지막 확인 시각을 소유한다.
+작업실 신청 결과의 `StudioNotice`와 별개다. 허용 간선은 `bulletin → identity` 하나다.
+
+- **모듈** `:bulletin:bulletin-{domain,app,infra,api}`. `bulletin-infra → identity-app`은 현재 역할·작성자 표시와 `UserDeletedEvent` 정리에 쓰며 조립 루트는 `bulletin-api`만 의존한다.
+- **domain** `Notice`(UUID v7 `NoticeId`, 제목 1–60·본문 1–2000 코드 포인트, trim, 본문 CRLF·CR → LF, 고정·작성자 `AuthorId`, 생성·수정 시각, 낙관적 버전), `NoticeReader`(사용자별 nullable `lastSeenAt`). 오류는 `BLT-001`·`BLT-002`, 없는 공지는 `COM-404`다.
+- **application** `NoticeAdminService`(작성·수정·삭제), `NoticeAdminQueries`(전체 + 작성자 이름·태그), `NoticeQueries`(고정 먼저·생성 최신순 최대 50 + 전체 대상 unread), `NoticeReaderService`(확인 시각 upsert). 조회는 `NoticeDao`, 쓰기는 애그리거트별 repository, identity 호출은 자체 포트 `BulletinMembers`를 통한다.
+- **infrastructure** `bulletin_notice`·`bulletin_reader`(Flyway; BC 간 FK 없음), JPA 엔티티·손 매퍼·repository·dao, `BulletinJpaConfig`. `IdentityBulletinMembers`가 identity-app을 연결한다. 탈퇴 AFTER_COMMIT 리스너는 새 트랜잭션으로 reader 삭제·작성자 null 처리를 한다.
+- **api** `GET /api/notices` → `{notices, unread}`, `POST /api/notices/seen` → 204. `GET/POST /api/admin/notices`, `PUT/DELETE /api/admin/notices/{id}`. 세션·온보딩, unsafe CSRF, 현재 DB 관리자 역할 검증, `@RateLimited`(회원 목록 60/분, seen 30/분, 관리자 쓰기 합계 30/분). 플래그 없음.
+- **읽음** null은 처음, 그 외에는 `createdAt > lastSeenAt`인 공지가 있으면 unread다. 수정은 생성 시각을 바꾸지 않아 다시 점을 켜지 않는다. push 없이 재조회한다(R3).

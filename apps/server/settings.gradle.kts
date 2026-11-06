@@ -32,5 +32,9 @@ include(
     "upload:upload-app",
     "upload:upload-infra",
     "upload:upload-api",
+    "bulletin:bulletin-domain",
+    "bulletin:bulletin-app",
+    "bulletin:bulletin-infra",
+    "bulletin:bulletin-api",
     "runnable:server",
 )

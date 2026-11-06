@@ -80,7 +80,7 @@ public final class ArchitectureRules {
      * single source of truth — change that table first, then this map, in the same PR. {@link ArchitectureTest}
      * fails if the two drift apart.
      *
-     * <p>Only these 8 BCs and {@code shared} are slices. The non-BC top-level packages ({@code api} composition
+     * <p>Only these 9 BCs and {@code shared} are slices. The non-BC top-level packages ({@code api} composition
      * root, generated {@code protocol}) are outside slicing — see CONTEXT_MAP "BC 가 아닌 최상위 패키지".
      */
     static final Map<String, Set<String>> ALLOWED_BC_DEPENDENCIES = Map.of(
@@ -91,6 +91,7 @@ public final class ArchitectureRules {
             "moderation", Set.of("identity"),
             "world", Set.of("identity", "studio"),
             "upload", Set.of("identity"),
+            "bulletin", Set.of("identity"),
             "identity", Set.of());
 
     private static final RuleSet PRODUCTION = forRoot(ROOT_PACKAGE);
@@ -112,7 +113,7 @@ public final class ArchitectureRules {
     public static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_INFRASTRUCTURE =
             PRODUCTION.applicationDoesNotDependOnInfrastructure();
 
-    /** Every class under the root is in one of the 8 BCs, {@code shared}, {@code api} or {@code protocol}. */
+    /** Every class under the root is in one of the 9 BCs, {@code shared}, {@code api} or {@code protocol}. */
     public static final ArchRule TOP_LEVEL_PACKAGES_ARE_KNOWN = PRODUCTION.topLevelPackagesAreKnown();
 
     /**
