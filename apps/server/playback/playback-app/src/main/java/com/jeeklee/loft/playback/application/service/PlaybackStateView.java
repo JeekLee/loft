@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
  * @param nowPlaying null when nothing plays
  * @param upcoming a queue's waiting items; the hall's whole playlist (see {@code PlaybackChannel.upcoming})
  * @param listenerDelayMs the channel's delay setting (applies from the next item)
+ * @param queuePolicy the allocated queue permission setting; ANYONE for public studios and the hall
  */
 public record PlaybackStateView(
         ChannelId channelId,
