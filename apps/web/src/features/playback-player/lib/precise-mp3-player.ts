@@ -2,9 +2,10 @@ import type { AudioTrackPlayer, NowPlaying, PlaybackMedia, PlayerEvent } from "@
 import { createSongAnchor, keepAudioClockAlive, type ManagedSongAnchor, type SharedAudio, type SongAnchor } from "@/shared/lib/audio";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
+import { mp3DecoderDelay } from "./mp3-delay";
 import { splitMp3, type Mp3Frame } from "./mp3-frames";
 
-/** Chromium's raw MPEG Layer III synthesis delay; measured by the F5 Chromium click test. */
+/** Measured Chromium reference, retained for injected codec adapters; native playback self-calibrates. */
 export const MP3_DECODER_DELAY_SAMPLES = 529;
 export function trimDecodedChunk(start: number, frames: number, delay: number, songSamples: number) {
   const from = Math.max(start, delay);
@@ -284,12 +285,14 @@ export function createPreciseMp3Player(options: {
         if (bytes.byteLength > 20 * 1024 * 1024) throw new Error("MP3 exceeds 20 MB");
         return bytes;
       });
-      void fetchBytes(src, controller.signal).then((bytes) => {
+      void fetchBytes(src, controller.signal).then(async (bytes) => {
         if (mine !== generation) return;
         frames = splitMp3(new Uint8Array(bytes));
         rate = frames[0]!.sampleRate;
         if (frames.some((frame) => frame.sampleRate !== rate)) throw new Error("MP3 sample rate changed");
-        delay = (media!.encoderDelaySamples ?? 576) + MP3_DECODER_DELAY_SAMPLES;
+        const decoderDelay = options.codecs ? MP3_DECODER_DELAY_SAMPLES : await mp3DecoderDelay(rate);
+        if (mine !== generation) return;
+        delay = (media!.encoderDelaySamples ?? 576) + decoderDelay;
         const last = frames.at(-1)!;
         songSamples = last.sample + last.samples - (media!.encoderDelaySamples ?? 576) - (media!.encoderPaddingSamples ?? 0);
         const encodedDurationMs = (last.sample + last.samples) / rate * 1000;

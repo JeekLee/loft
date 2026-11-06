@@ -1,5 +1,6 @@
 import {
   DisconnectReason,
+  EngineEvent,
   MediaDeviceFailure,
   type Participant,
   type LocalTrackPublication,
@@ -16,6 +17,7 @@ import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { clientEnv, IS_PRODUCTION_BUILD } from "@/shared/config/client-env";
 
 import { createEncodedAudioRegistry, type EncodedAudioEndpoint } from "../model/encoded-audio";
+import { receiverPath, earlyReceiverEnabled } from "../model/receiver-path";
 import type { MicResult, VoiceDisconnectReason, VoiceRoom, VoiceRoomEvents } from "../model/ports";
 import type { RemotePublication } from "../model/subscriptions";
 
@@ -67,7 +69,8 @@ const isMicOn = (participant: Participant) => {
 export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioContext, encodedAudio = createEncodedAudioRegistry()): VoiceRoom {
   const perform = clientEnv.features.perform;
   const capabilities = detectBrowserSupport(globalThis);
-  const legacy = perform && capabilities.perform.encodedStreams;
+  const standard = perform && receiverPath() === "script-transform";
+  const legacy = perform && capabilities.perform.encodedStreams && !standard;
   const pipelines = encodedAudio.createScope();
   const room = new Room({
     // Audio only; no video layers to adapt, and our own Web Audio graph does the mixing.
@@ -78,6 +81,43 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
     webAudioMix: { audioContext },
     // Keep LiveKit's reconnection (signal resume, then full reconnect); the session rejoins after it gives up.
   });
+
+  type TrackTransport = { onTrack?: (event: RTCTrackEvent) => void };
+  let earlyEngine: Room["engine"] | undefined;
+  const earlyTransports = new Map<TrackTransport, { original: TrackTransport["onTrack"]; wrapped: NonNullable<TrackTransport["onTrack"]> }>();
+  let transportGeneration = 0;
+  const wrapTransport = (transport: TrackTransport | undefined) => {
+    if (!transport || earlyTransports.has(transport)) return;
+    const original = transport.onTrack, generation = transportGeneration;
+    const wrapped = (event: RTCTrackEvent) => {
+      if (generation !== transportGeneration) return;
+      // PCTransport calls this directly from the native PC's ontrack, even when
+      // streams is empty. Room's higher-level MediaTrackAdded omits those events.
+      if (event.track.kind === "audio") pipelines.prepareReceiver(event.receiver as EncodedAudioEndpoint);
+      original?.(event);
+    };
+    earlyTransports.set(transport, { original, wrapped }); transport.onTrack = wrapped;
+  };
+  const prepareTransports = (publisher: TrackTransport, subscriber?: TrackTransport) => {
+    transportGeneration++;
+    for (const [transport, { original, wrapped }] of earlyTransports) if (transport.onTrack === wrapped) transport.onTrack = original;
+    earlyTransports.clear(); pipelines.retireReceivers();
+    wrapTransport(subscriber); wrapTransport(publisher); // single-PC mode receives on publisher
+  };
+  const unbindEarlyReceivers = () => {
+    transportGeneration++;
+    earlyEngine?.off(EngineEvent.TransportsCreated, prepareTransports); earlyEngine = undefined;
+    for (const [transport, { original, wrapped }] of earlyTransports) if (transport.onTrack === wrapped) transport.onTrack = original;
+    earlyTransports.clear();
+  };
+  const bindEarlyReceivers = () => {
+    if (!standard || !earlyReceiverEnabled() || earlyEngine === room.engine) return;
+    unbindEarlyReceivers(); earlyEngine = room.engine;
+    earlyEngine.prependListener(EngineEvent.TransportsCreated, prepareTransports);
+    const manager = earlyEngine.pcManager;
+    if (manager) prepareTransports(manager.publisher, manager.subscriber);
+  };
+  bindEarlyReceivers();
 
   const publicationSenders = new WeakMap<LocalTrackPublication, EncodedAudioEndpoint>();
   const trackReceivers = new WeakMap<RemoteTrack, EncodedAudioEndpoint>();
@@ -92,9 +132,10 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
   };
   const attachReceiver = (track: RemoteTrack, publication: RemoteTrackPublication, identity: string) => {
     const receiver = receiverOf(track);
-    if (perform && (legacy || capabilities.performListen.path === "encoded-streams") && receiver) {
+    if (perform && (legacy || receiverPath() !== null) && receiver) {
       trackReceivers.set(track, receiver);
-      pipelines.attachReceiver(receiver, identity, publication.trackName);
+      if (!standard || publication.trackName === "perform") pipelines.attachReceiver(receiver, identity, publication.trackName);
+      else pipelines.releaseReceiver(receiver);
     }
   };
   const attachExisting = () => {
@@ -129,6 +170,7 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
   };
 
   room
+    .on(RoomEvent.SignalConnected, bindEarlyReceivers)
     .on(RoomEvent.ParticipantConnected, (participant) => {
       micChanged(participant);
       publicationsChanged();
@@ -177,12 +219,14 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
       remoteSnapshot();
     })
     .on(RoomEvent.Disconnected, (reason) => {
+      unbindEarlyReceivers();
       if (perform) pipelines.disconnect();
       events.disconnected(toDisconnectReason(reason));
     });
 
   return {
     async connect(url, token) {
+      bindEarlyReceivers();
       await room.connect(url, token, {
         autoSubscribe: false,
         // livekit-client 2.23.0 reads rtcConfig from RoomConnectOptions, not RoomOptions.
@@ -194,6 +238,7 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
       remoteSnapshot();
     },
     disconnect() {
+      unbindEarlyReceivers();
       if (perform) pipelines.disconnect();
       void room.disconnect();
     },
