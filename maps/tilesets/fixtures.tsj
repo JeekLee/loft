@@ -9,7 +9,7 @@
   "name": "fixtures",
   "objectalignment": "bottomleft",
   "spacing": 0,
-  "tilecount": 31,
+  "tilecount": 39,
   "tiledversion": "1.11.2",
   "tileheight": 64,
   "tiles": [
@@ -1348,6 +1348,350 @@
           "name": "photoRect",
           "type": "string",
           "value": "6,18,20,20"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied-legacy.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied-legacy"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied-mint-legacy.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied-mint-legacy"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied-amber-legacy.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied-amber-legacy"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-occupied-pink-legacy.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "occupied"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-occupied-pink-legacy"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked-legacy.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked-legacy"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked-mint-legacy.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked-mint-legacy"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked-amber-legacy.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked-amber-legacy"
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "image": "../../apps/web/public/assets/art/fixtures/studio-door-locked-pink-legacy.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "doorState",
+          "type": "string",
+          "value": "locked"
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 2
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "fixture"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "studio-door-locked-pink-legacy"
         },
         {
           "name": "wallMounted",

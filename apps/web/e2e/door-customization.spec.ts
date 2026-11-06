@@ -12,6 +12,7 @@ for (const width of [1920, 412]) {
   test(`customized corridor photo, plate, intro and live replacement at ${width}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: width === 412 ? 915 : 1080 });
     await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default } }));
+    await page.route("**/api/voice/token", route => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
     await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
     const photoRequests: string[] = [];
     await page.route("**/api/studios/*/door-photo?*", route => {
@@ -19,11 +20,11 @@ for (const width of [1920, 412]) {
       return route.fulfill({ contentType: "image/png", body: Buffer.from(mockDoorPhotoPng) });
     });
     const slot = { slot: 1, studioId: "sky", name: "새벽작업실", state: StudioSlotState.OCCUPIED, plateColor: "SKY", intro: "새벽까지 천천히, 같이 곡을 만들어요.", photoVersion: 1n };
-    let update!: (version: bigint, intro?: string) => void;
+    let update!: (version: bigint, intro?: string, plateColor?: string) => void;
     await page.routeWebSocket(/\/ws$/, ws => {
       const send = (message: Parameters<typeof create<typeof ServerMessageSchema>>[1]) => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, message))));
       let seq = 1n;
-      update = (photoVersion, intro = slot.intro) => send({ scope: { worldId: "loft", floorId: "2" }, seq: ++seq, body: { case: "studioSlotUpdated", value: { slot: { ...slot, photoVersion, intro } } } });
+      update = (photoVersion, intro = slot.intro, plateColor = "SKY") => send({ scope: { worldId: "loft", floorId: "2" }, seq: ++seq, body: { case: "studioSlotUpdated", value: { slot: { ...slot, photoVersion, intro, plateColor } } } });
       ws.onMessage(data => {
         if (typeof data === "string" || answerPing(ws, data)) return;
         if (fromBinary(ClientMessageSchema, new Uint8Array(data)).body.case === "joinWorld") send({ scope: { worldId: "loft", floorId: "2" }, body: { case: "snapshot", value: {
@@ -53,6 +54,18 @@ for (const width of [1920, 412]) {
     expect(pill.x + pill.width).toBeLessThanOrEqual(width);
     expect(pill.y + pill.height <= prompt.y || prompt.y + prompt.height <= pill.y).toBe(true);
     await page.screenshot({ path: info.outputPath(`door-corridor-${width}.png`) });
+    if (width === 1920) {
+      for (const plateColor of ["VIOLET", "MINT", "AMBER", "PINK", "SKY", "ORANGE", "LEAF", "BONE"]) {
+        update(1n, slot.intro, plateColor);
+        await expect.poll(async () => (await view())?.slots[0]?.sprite).toBe(`studio-door-occupied${plateColor === "VIOLET" ? "" : `-${plateColor.toLowerCase()}`}`);
+        const clip = await page.evaluate(() => {
+          const map = (window as unknown as { __LOFT_E2E__: { mapToClient(x: number, y: number): { x: number; y: number } } }).__LOFT_E2E__;
+          const a = map.mapToClient(133, 38), b = map.mapToClient(155, 46);
+          return { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y };
+        });
+        await page.screenshot({ path: info.outputPath(`plate-${plateColor}.png`), clip });
+      }
+    }
     update(2n, "아주 긴 소개입니다. ".repeat(8));
     await expect.poll(async () => (await view())?.slots[0]?.photoKey).toBe("door-photo:sky:2");
     await expect.poll(async () => (await view())?.doorIntro?.text.endsWith("…")).toBe(true);

@@ -70,6 +70,7 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets, onReportDoorPhot
           world,
           onDoor: studios ? (target) => world.useDoor(target) : () => world.showInteractionFeedback("door-not-ready"),
           studios,
+          studioManagement: features.studioManagement,
           onReportDoorPhoto: (studioId, version) => {
             // K5 owns opening the report form.
             reportRef.current?.(studioId, version);

@@ -377,11 +377,15 @@ The validator enforces these; rules live in `loft_art/maps/validate.py`, one
   4-neighbour, and its anchor lies on a `seat` prop within 2 px of the prop's
   seat surface (prop top + `seatY`; validator `seat-surface`).
 - Studio door sprites (`fixtures`): `studio-door-<occupied|locked|empty>` with
-  the violet plate, and `studio-door-<occupied|locked>-<mint|amber|pink>` for
+  the violet plate, and `studio-door-<occupied|locked>-<mint|amber|pink|sky|orange|leaf|bone>` for
   the other plate colors (`empty` has one dark plate). The engine swaps the
   slot's sprite by name for the door state; which plate color a studio gets
   is an engine/product choice (M4), M2 uses `empty` only. Public doors
-  (`public-studio-door-1/2`) have no states.
+  (`public-studio-door-1/2`) have no states. Filled doors publish `photoRect`
+  (`"6,18,20,20"`: x,y,width,height) inside the OUTLINE frame at (5,17)–(26,38).
+  The pipeline validates the frame. M12's flag-off renderer uses the appended
+  `-legacy` variants of the original four colours, byte-identical to pre-M12
+  doors (no photo area); the normal eight-colour variants are untinted at runtime.
 - `light` = point inside the map with `color` (`#AARRGGBB`), `radius` (px,
   0 < r ≤ 512) and `intensity` (0 < i ≤ 1).
 - Every spawn reaches every door approach, a neighbour of every seat and a
