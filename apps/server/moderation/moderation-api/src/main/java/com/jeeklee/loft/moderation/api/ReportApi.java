@@ -32,12 +32,16 @@ public interface ReportApi {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     @RateLimited(key = "report", permits = 5, windowSeconds = 600)
-    @Operation(operationId = "reportUser", summary = "Report a user", security = @SecurityRequirement(name = "session"))
+    @Operation(
+            operationId = "reportUser",
+            summary = "Report a user or a door photo",
+            security = @SecurityRequirement(name = "session"))
     @ApiResponse(responseCode = "201", description = "Filed")
     @ApiResponse(
             responseCode = "400",
-            description = "MOD-004: that is you; MOD-005: OTHER needs a detail; MOD-006: detail over 500 characters;"
-                    + " COM-400: malformed body (no target, unknown reason, target not a UUID)",
+            description =
+                    "MOD-004: that is you; MOD-005: OTHER needs a detail; MOD-006: detail over 500 characters;"
+                            + " MOD-009: invalid subject; COM-400: malformed body (no target, unknown reason, target not a UUID)",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "401",
@@ -49,7 +53,7 @@ public interface ReportApi {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "404",
-            description = "MOD-002: no such user (or the account was deleted)",
+            description = "MOD-002: no such user; MOD-008: no photo, public or ended studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<ReportFiledResponse> reportUser(
             @Parameter(hidden = true) Principal principal, @Valid @RequestBody ReportRequest request);

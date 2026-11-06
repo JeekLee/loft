@@ -63,3 +63,13 @@ describe("moderation mock + api", () => {
     expect(mock.reports).toEqual([{ targetUserId: "sol", reason: "SPAM" }]);
   });
 });
+
+it("door-photo reports derive the target and reject self, missing photo and mixed targets", async () => {
+  const mock = use({ doorPhotos: { room: { ownerId: "sol", photoVersion: 7 }, own: { ownerId: "me", photoVersion: 8 } } });
+  const subject = { kind: "DOOR_PHOTO" as const, studioId: "room" };
+  expect(await moderationApi.report({ subject, reason: "SPAM" })).toEqual({ id: "report-1" });
+  expect(mock.reports).toEqual([{ subject, reason: "SPAM" }]);
+  expect(await codeOf(moderationApi.report({ subject: { ...subject, studioId: "own" }, reason: "SPAM" }))).toBe("400 MOD-004");
+  expect(await codeOf(moderationApi.report({ subject: { ...subject, studioId: "gone" }, reason: "SPAM" }))).toBe("404 MOD-008");
+  expect(await codeOf(moderationApi.report({ targetUserId: "sol", subject, reason: "SPAM" }))).toBe("400 MOD-009");
+});

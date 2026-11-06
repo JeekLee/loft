@@ -2969,7 +2969,7 @@
                 }
               }
             },
-            "description" : "MOD-004: that is you; MOD-005: OTHER needs a detail; MOD-006: detail over 500 characters; COM-400: malformed body (no target, unknown reason, target not a UUID)"
+            "description" : "MOD-004: that is you; MOD-005: OTHER needs a detail; MOD-006: detail over 500 characters; MOD-009: invalid subject; COM-400: malformed body (no target, unknown reason, target not a UUID)"
           },
           "401" : {
             "content" : {
@@ -2999,7 +2999,7 @@
                 }
               }
             },
-            "description" : "MOD-002: no such user (or the account was deleted)"
+            "description" : "MOD-002: no such user; MOD-008: no photo, public or ended studio"
           },
           "429" : {
             "content" : {
@@ -3026,7 +3026,7 @@
           "session" : [ ],
           "xsrf" : [ ]
         } ],
-        "summary" : "Report a user",
+        "summary" : "Report a user or a door photo",
         "tags" : [ "reports" ]
       }
     },
@@ -4624,6 +4624,9 @@
             "type" : [ "string", "null" ],
             "description" : "Reporter's nickname now (name#tag); null once the account is deleted"
           },
+          "subject" : {
+            "$ref" : "#/components/schemas/AdminReportSubject"
+          },
           "targetId" : {
             "type" : "string"
           },
@@ -4632,7 +4635,7 @@
             "description" : "Target's nickname now (name#tag); null once the account is deleted"
           }
         },
-        "required" : [ "context", "createdAt", "detail", "id", "reason", "reporterId", "reporterName", "targetId", "targetName" ]
+        "required" : [ "context", "createdAt", "detail", "id", "reason", "reporterId", "reporterName", "subject", "targetId", "targetName" ]
       },
       "AdminReportPage" : {
         "type" : "object",
@@ -4649,6 +4652,38 @@
           }
         },
         "required" : [ "items", "nextCursor" ]
+      },
+      "AdminReportSubject" : {
+        "type" : "object",
+        "properties" : {
+          "currentPhotoVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "floor" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "MEMBER", "DOOR_PHOTO" ]
+          },
+          "photoVersion" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "slot" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "studioId" : {
+            "type" : [ "string", "null" ]
+          },
+          "studioName" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "currentPhotoVersion", "floor", "kind", "photoVersion", "slot", "studioId", "studioName" ]
       },
       "AdminStudio" : {
         "type" : "object",
@@ -5333,12 +5368,28 @@
             "description" : "HARASSMENT (괴롭힘·욕설), SEXUAL (성적인 내용), SPAM (스팸·광고), OTHER (기타: detail required)",
             "enum" : [ "HARASSMENT", "SEXUAL", "SPAM", "OTHER" ]
           },
+          "subject" : {
+            "$ref" : "#/components/schemas/ReportSubjectRequest"
+          },
           "targetUserId" : {
-            "type" : "string",
-            "description" : "The reported user's id (UUID string)"
+            "type" : [ "string", "null" ],
+            "description" : "Member target; exactly one of targetUserId or subject is required"
           }
         },
-        "required" : [ "reason", "targetUserId" ]
+        "required" : [ "reason" ]
+      },
+      "ReportSubjectRequest" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "DOOR_PHOTO" ]
+          },
+          "studioId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "kind", "studioId" ]
       },
       "SkipRequest" : {
         "type" : "object",

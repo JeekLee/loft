@@ -45,6 +45,11 @@ public class StudioQueries {
         return studios.findById(id).filter(Studio::active).map(StudioView::of);
     }
 
+    /** Recorded studio metadata for moderation history, including ended allocations. */
+    public Optional<StudioView> recorded(StudioId id) {
+        return studios.findById(id).map(StudioView::of);
+    }
+
     /** The allocation floors (2 and up), lowest first. Floor 1 is static and not listed. */
     public List<FloorNumber> floors() {
         return floors.findAll();

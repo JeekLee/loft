@@ -3,12 +3,15 @@ package com.jeeklee.loft.moderation.application.service;
 import com.jeeklee.loft.moderation.application.port.Member;
 import com.jeeklee.loft.moderation.application.port.Members;
 import com.jeeklee.loft.moderation.application.port.ReportContextSource;
+import com.jeeklee.loft.moderation.application.port.ReportableDoorPhotos;
 import com.jeeklee.loft.moderation.application.repository.ReportRepository;
 import com.jeeklee.loft.moderation.domain.exception.ModerationErrorCode;
 import com.jeeklee.loft.moderation.domain.model.MemberId;
 import com.jeeklee.loft.moderation.domain.model.Report;
 import com.jeeklee.loft.moderation.domain.model.ReportId;
 import com.jeeklee.loft.moderation.domain.model.ReportReason;
+import com.jeeklee.loft.moderation.domain.model.ReportStudioId;
+import com.jeeklee.loft.moderation.domain.model.ReportSubject;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import java.time.Clock;
 import org.jspecify.annotations.Nullable;
@@ -24,13 +27,16 @@ public class ReportService {
     private final ReportContextSource contexts;
     private final ReportIdGenerator ids;
     private final Clock clock;
+    private final ReportableDoorPhotos photos;
 
     public ReportService(
             ReportRepository reports,
             Members members,
             ReportContextSource contexts,
+            ReportableDoorPhotos photos,
             ReportIdGenerator ids,
             Clock clock) {
+        this.photos = photos;
         this.reports = reports;
         this.members = members;
         this.contexts = contexts;
@@ -54,6 +60,28 @@ public class ReportService {
                 members.find(target).orElseThrow(() -> ExceptionCreator.create(ModerationErrorCode.USER_NOT_FOUND));
         Report report = Report.file(
                 ids.next(), reporter, target, reason, detail, contexts.capture(reporter, found), clock.instant());
+        reports.add(report);
+        return report.id();
+    }
+    /** The owner and immutable version are derived here, never supplied by the client. */
+    @Transactional
+    public ReportId fileDoorPhoto(MemberId reporter, String studioId, ReportReason reason, @Nullable String detail) {
+        // Validate coordinates before crossing the studio boundary.
+        ReportStudioId studio = new ReportStudioId(studioId);
+        var photo = photos.current(studio.value())
+                .orElseThrow(() -> ExceptionCreator.create(ModerationErrorCode.DOOR_PHOTO_NOT_FOUND));
+        if (reporter.equals(photo.owner())) throw ExceptionCreator.create(ModerationErrorCode.CANNOT_REPORT_SELF);
+        Member owner = members.find(photo.owner())
+                .orElseThrow(() -> ExceptionCreator.create(ModerationErrorCode.DOOR_PHOTO_NOT_FOUND));
+        Report report = Report.file(
+                ids.next(),
+                reporter,
+                photo.owner(),
+                reason,
+                detail,
+                contexts.capture(reporter, owner),
+                clock.instant(),
+                ReportSubject.doorPhoto(studioId, photo.photoVersion()));
         reports.add(report);
         return report.id();
     }

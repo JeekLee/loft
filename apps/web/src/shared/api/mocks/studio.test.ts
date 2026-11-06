@@ -126,7 +126,7 @@ describe("studio MSW handlers (S3 contract)", () => {
     use();
     await expect(adminStudioApi.reports()).resolves.toBeNull();
     server.resetHandlers();
-    use({ reports: [{ id: "r1", reporterId: "a", reporterName: "솔", targetId: "b", targetName: "별", reason: "SPAM", detail: null, context: { capturedAt: "2026-11-05T00:00:00Z", floorId: null, reporterPosition: null, targetNickname: null, targetPosition: null }, createdAt: "2026-11-05T00:00:00Z" }] });
+    use({ reports: [{ id: "r1", reporterId: "a", reporterName: "솔", targetId: "b", subject: { kind: "MEMBER", studioId: null, studioName: null, floor: null, slot: null, photoVersion: null, currentPhotoVersion: 0 }, targetName: "별", reason: "SPAM", detail: null, context: { capturedAt: "2026-11-05T00:00:00Z", floorId: null, reporterPosition: null, targetNickname: null, targetPosition: null }, createdAt: "2026-11-05T00:00:00Z" }] });
     await expect(adminStudioApi.reports()).resolves.toMatchObject({ items: [{ id: "r1" }], nextCursor: null });
   });
 });

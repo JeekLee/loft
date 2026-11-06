@@ -88,7 +88,7 @@ public final class ArchitectureRules {
             "studio", Set.of("identity", "upload"),
             "playback", Set.of("studio", "upload", "identity", "world"),
             "voice", Set.of("world", "studio"),
-            "moderation", Set.of("identity"),
+            "moderation", Set.of("identity", "studio"),
             "world", Set.of("identity", "studio"),
             "upload", Set.of("identity"),
             "bulletin", Set.of("identity"),

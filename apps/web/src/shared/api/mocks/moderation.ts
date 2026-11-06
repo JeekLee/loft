@@ -15,6 +15,7 @@ export type ModerationMockOptions = {
   /** People that exist (name, tag) — blocking or reporting anyone else is a 404. Default: anyone. */
   people?: Record<string, { name: string; tag: string }>;
   blocks?: BlockedUser[];
+  doorPhotos?: Record<string, { ownerId: string; photoVersion: number }>;
   /** Answers in order per route key, then the normal behaviour. */
   failures?: Partial<Record<"list" | "block" | "unblock" | "report", { status: number; code: string; retryAfterSeconds?: number }[]>>;
   now?: () => string;
@@ -80,11 +81,16 @@ export function createModerationMock(options: ModerationMockOptions = {}): Moder
       const failure = scripted("report");
       if (failure) return failure;
       const body = (await request.json()) as ReportRequest;
-      if (body.targetUserId === options.selfUserId) return HttpResponse.json(errorBody("MOD-004"), { status: 400 });
+      if (body.targetUserId == null && body.subject == null) return HttpResponse.json(errorBody("COM-400"), { status: 400 });
+      if ((body.targetUserId != null && body.subject != null) || (body.subject != null && body.subject.kind !== "DOOR_PHOTO")) return HttpResponse.json(errorBody("MOD-009"), { status: 400 });
+      const photo = body.subject ? options.doorPhotos?.[body.subject.studioId] : null;
+      if (body.subject && (!photo || photo.photoVersion <= 0)) return HttpResponse.json(errorBody("MOD-008"), { status: 404 });
+      const target = photo?.ownerId ?? body.targetUserId;
+      if (target === options.selfUserId) return HttpResponse.json(errorBody("MOD-004"), { status: 400 });
       const detail = body.detail?.trim() ?? "";
       if (body.reason === "OTHER" && detail === "") return HttpResponse.json(errorBody("MOD-005"), { status: 400 });
       if (detail.length > DETAIL_MAX) return HttpResponse.json(errorBody("MOD-006"), { status: 400 });
-      if (!exists(body.targetUserId)) return HttpResponse.json(errorBody("MOD-002"), { status: 404 });
+      if (!target || !exists(target)) return HttpResponse.json(errorBody("MOD-002"), { status: 404 });
       reports.push(body);
       return HttpResponse.json({ id: `report-${reports.length}` }, { status: 201 });
     }),

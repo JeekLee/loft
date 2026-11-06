@@ -8,7 +8,7 @@ import { createModerationMock, type ModerationMockOptions } from "@/shared/api/m
 import { t } from "@/shared/lib/i18n";
 import { clearToasts, toastStore } from "@/shared/ui/toast";
 
-import { ReportDialog } from "./ReportDialog";
+import { ReportDialog, type ReportTarget } from "./ReportDialog";
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -19,13 +19,13 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-function setup(options: ModerationMockOptions = {}) {
+function setup(options: ModerationMockOptions = {}, target: ReportTarget = { userId: "sol", name: "솔" }) {
   const mock = createModerationMock({ selfUserId: "me", people: { sol: { name: "솔", tag: "1111" } }, ...options });
   server.use(...mock.handlers);
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>
-      <ReportDialog target={{ userId: "sol", name: "솔" }} onClose={onClose} />
+      <ReportDialog target={target} onClose={onClose} />
     </QueryClientProvider>,
   );
   return { mock, onClose };
@@ -85,4 +85,28 @@ describe("ReportDialog", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(t("moderation.error.gone")));
     expect(onClose).not.toHaveBeenCalled();
   });
+});
+
+it("reports a photo through the same validated form without an owner or client version in the payload", async () => {
+  const { mock, onClose } = setup({ doorPhotos: { room: { ownerId: "sol", photoVersion: 7 } } }, { kind: "DOOR_PHOTO", studioId: "room", photoVersion: 7, name: "새벽작업실", floor: 2, slot: 1 });
+  expect(screen.getByRole("dialog", { name: "문 사진 신고" })).toBeTruthy();
+  expect(screen.getByRole("img").getAttribute("src")).toBe("/api/studios/room/door-photo?v=7");
+  expect(screen.getByRole("img").style.imageRendering).toBe("pixelated");
+  fireEvent.click(reason("OTHER"));
+  await act(async () => fireEvent.click(submit()));
+  expect(screen.getByRole("alert").textContent).toBe(t("report.needDetail"));
+  expect(mock.reports).toHaveLength(0);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: " 광고 사진 " } });
+  await act(async () => fireEvent.click(submit()));
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(mock.reports).toEqual([{ subject: { kind: "DOOR_PHOTO", studioId: "room" }, reason: "OTHER", detail: "광고 사진" }]);
+});
+it("keeps a missing-photo error and the typed detail inside the photo dialog", async () => {
+  const { onClose } = setup({}, { kind: "DOOR_PHOTO", studioId: "gone", photoVersion: 7, name: "새벽작업실" });
+  fireEvent.click(reason("SPAM"));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "설명" } });
+  await act(async () => fireEvent.click(submit()));
+  expect((await screen.findByRole("alert")).textContent).toBe(t("report.photoGone"));
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("설명");
+  expect(onClose).not.toHaveBeenCalled();
 });

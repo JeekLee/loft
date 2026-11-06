@@ -17,6 +17,7 @@ import { tokens, layer } from "@/shared/ui/tokens";
 
 type ModalProps = {
   title: string;
+  hideCloseButton?: boolean;
   onClose: () => void;
   children: ReactNode;
   /** Gets the focus on open; default: the first focusable element inside. */
@@ -31,6 +32,7 @@ type ModalProps = {
  */
 export function Modal({
   title,
+  hideCloseButton = false,
   onClose,
   children,
   initialFocusRef,
@@ -87,6 +89,7 @@ export function Modal({
           </h2>
         </div>
         {children}
+        {hideCloseButton ? null : (
         <button
           type="button"
           onClick={() => onCloseRef.current()}
@@ -94,6 +97,7 @@ export function Modal({
         >
           {t("common.close")}
         </button>
+        )}
       </div>
     </div>,
     container,

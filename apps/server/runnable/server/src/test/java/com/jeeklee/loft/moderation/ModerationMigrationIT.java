@@ -56,6 +56,25 @@ class ModerationMigrationIT {
     }
 
     @Test
+    void legacyRowsAreMembersAndSubjectCoordinatesAreAllOrNothing() {
+        insertReport("SPAM", null, UUID.randomUUID(), UUID.randomUUID());
+        assertThat(jdbc.queryForObject("select count(*) from loft.reports where subject_kind is null", Integer.class))
+                .isEqualTo(1);
+        for (String update : java.util.List.of(
+                "subject_kind = 'DOOR_PHOTO'",
+                "subject_kind = 'DOOR_PHOTO', subject_studio_id = 'room', subject_photo_version = 0",
+                "subject_kind = 'MEMBER', subject_studio_id = 'room'",
+                "subject_studio_id = 'room'",
+                "subject_kind = 'UNKNOWN'")) {
+            assertThatThrownBy(() -> jdbc.update("update loft.reports set " + update))
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("reports_subject_check");
+        }
+        jdbc.update(
+                "update loft.reports set subject_kind = 'DOOR_PHOTO', subject_studio_id = 'room', subject_photo_version = 41");
+    }
+
+    @Test
     void indexesForTheReadPathsExist() {
         assertThat(jdbc.queryForList(
                         "select indexname from pg_indexes where schemaname = 'loft' and tablename in ('blocks',"

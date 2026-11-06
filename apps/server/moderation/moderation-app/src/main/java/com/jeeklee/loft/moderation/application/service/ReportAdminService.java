@@ -5,6 +5,7 @@ import com.jeeklee.loft.moderation.application.dao.ReportDao;
 import com.jeeklee.loft.moderation.application.port.Member;
 import com.jeeklee.loft.moderation.application.port.MemberNickname;
 import com.jeeklee.loft.moderation.application.port.Members;
+import com.jeeklee.loft.moderation.application.port.ReportableDoorPhotos;
 import com.jeeklee.loft.moderation.domain.model.MemberId;
 import com.jeeklee.loft.moderation.domain.model.Report;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
@@ -30,8 +31,10 @@ public class ReportAdminService {
 
     private final ReportDao reports;
     private final Members members;
+    private final ReportableDoorPhotos photos;
 
-    public ReportAdminService(ReportDao reports, Members members) {
+    public ReportAdminService(ReportDao reports, Members members, ReportableDoorPhotos photos) {
+        this.photos = photos;
         this.reports = reports;
         this.members = members;
     }
@@ -78,11 +81,26 @@ public class ReportAdminService {
                     report.reason(),
                     report.detail().orElse(null),
                     report.context(),
-                    report.createdAt()));
+                    report.createdAt(),
+                    subjectOf(report)));
         }
         String next =
                 more ? ReportCursor.after(pageRows.get(pageRows.size() - 1)).encode() : null;
         return new ReportPage(List.copyOf(items), next);
+    }
+
+    private ReportSubjectView subjectOf(Report report) {
+        var subject = report.subject();
+        String studioId = subject.studioId() == null ? null : subject.studioId().value();
+        var current = studioId == null ? null : photos.describe(studioId).orElse(null);
+        return new ReportSubjectView(
+                subject.kind(),
+                studioId,
+                current == null ? null : current.studioName(),
+                current == null ? null : current.floor(),
+                current == null ? null : current.slot(),
+                subject.photoVersion(),
+                current == null ? 0 : current.photoVersion());
     }
 
     private static @Nullable String displayName(Map<MemberId, Member> found, MemberId id) {

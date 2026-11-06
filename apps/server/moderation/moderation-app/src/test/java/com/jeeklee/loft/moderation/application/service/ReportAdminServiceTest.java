@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.moderation.application.dao.ReportCursor;
+import com.jeeklee.loft.moderation.application.port.ReportableDoorPhotos;
 import com.jeeklee.loft.moderation.application.support.FakeMembers;
 import com.jeeklee.loft.moderation.application.support.InMemoryModeration;
 import com.jeeklee.loft.moderation.application.support.MutableClock;
@@ -18,7 +19,11 @@ import com.jeeklee.loft.shared.exception.ErrorCode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -28,18 +33,35 @@ class ReportAdminServiceTest {
     private final InMemoryModeration store = new InMemoryModeration();
     private final FakeMembers members = new FakeMembers();
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z"));
+    private final Map<String, ReportableDoorPhotos.Photo> photos = new HashMap<>();
     private final ReportService filing = new ReportService(
             store,
             members,
             (reporter, target) -> ReportContext.snapshot(
                     target.nicknameIfSet().map(n -> n.display()).orElse(null), clock.instant()),
+            studio -> Optional.ofNullable(photos.get(studio)),
             new ReportIdGenerator(clock),
             clock);
-    private final ReportAdminService service = new ReportAdminService(store, members);
+    private final ReportAdminService service =
+            new ReportAdminService(store, members, studio -> Optional.ofNullable(photos.get(studio)));
 
     private final MemberId admin = members.addAdmin("관리인", "0000");
     private final MemberId alice = members.add("앨리스", "0001");
     private final MemberId bob = members.add("밥", "0002");
+
+    @Test
+    void adminSubjectKeepsReportedVersionButResolvesCurrentPhoto() {
+        String studio = UUID.randomUUID().toString();
+        photos.put(studio, new ReportableDoorPhotos.Photo(bob, 4, "밥의 방", 2, 1));
+        filing.fileDoorPhoto(alice, studio, ReportReason.SPAM, null);
+        photos.put(studio, new ReportableDoorPhotos.Photo(bob, 5, "밥의 방", 2, 1));
+        var subject = service.page(admin, null, null).items().get(0).subject();
+        assertThat(subject.photoVersion()).isEqualTo(4);
+        assertThat(subject.currentPhotoVersion()).isEqualTo(5);
+        assertThat(subject.studioName()).isEqualTo("밥의 방");
+        assertThat(subject.floor()).isEqualTo(2);
+        assertThat(subject.slot()).isEqualTo(1);
+    }
 
     @Test
     void onlyCurrentAdminsMayList() {

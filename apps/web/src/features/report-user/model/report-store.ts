@@ -11,3 +11,6 @@ export const reportStore = createStore<{ target: ReportTarget | null }>()(() => 
 
 export const openReport = (target: ReportTarget): void => reportStore.setState({ target: { ...target } });
 export const closeReport = (): void => reportStore.setState({ target: null });
+
+/** Door pill seam: studio metadata is resolved in the dialog when omitted. */
+export const openReportDoorPhoto = (studioId: string, photoVersion: number): void => openReport({ kind: "DOOR_PHOTO", studioId, photoVersion });

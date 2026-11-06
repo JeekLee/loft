@@ -20,4 +20,5 @@ public record ReportView(
         ReportReason reason,
         @Nullable String detail,
         ReportContext context,
-        Instant createdAt) {}
+        Instant createdAt,
+        ReportSubjectView subject) {}

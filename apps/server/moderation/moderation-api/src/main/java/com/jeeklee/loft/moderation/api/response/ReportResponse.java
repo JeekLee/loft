@@ -39,7 +39,9 @@ public record ReportResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ReportContextResponse context,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, format = "date-time")
-        Instant createdAt) {
+        Instant createdAt,
+
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ReportSubjectResponse subject) {
 
     public static ReportResponse of(ReportView view) {
         return new ReportResponse(
@@ -51,6 +53,7 @@ public record ReportResponse(
                 view.reason(),
                 view.detail(),
                 ReportContextResponse.of(view.context()),
-                view.createdAt());
+                view.createdAt(),
+                ReportSubjectResponse.of(view.subject()));
     }
 }

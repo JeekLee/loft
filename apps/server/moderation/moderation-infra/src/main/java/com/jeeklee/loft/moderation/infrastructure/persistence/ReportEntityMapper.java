@@ -33,18 +33,20 @@ final class ReportEntityMapper {
                 report.reason(),
                 report.detail().orElse(null),
                 write(report.context()),
-                report.createdAt());
+                report.createdAt(),
+                report.subject());
     }
 
     static Report toDomain(ReportJpaEntity row) {
-        return Report.restore(
+        return new Report(
                 ReportId.of(row.id()),
                 MemberId.of(row.reporterId()),
                 MemberId.of(row.targetId()),
                 row.reason(),
-                row.detail(),
+                java.util.Optional.ofNullable(row.detail()),
                 read(row.context()),
-                row.createdAt());
+                row.createdAt(),
+                row.subject());
     }
 
     static String write(ReportContext context) {

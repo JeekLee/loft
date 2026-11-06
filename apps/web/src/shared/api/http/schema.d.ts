@@ -620,7 +620,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Report a user */
+        /** Report a user or a door photo */
         post: operations["reportUser"];
         delete?: never;
         options?: never;
@@ -959,6 +959,7 @@ export interface components {
             reporterId: string;
             /** @description Reporter's nickname now (name#tag); null once the account is deleted */
             reporterName: string | null;
+            subject: components["schemas"]["AdminReportSubject"];
             targetId: string;
             /** @description Target's nickname now (name#tag); null once the account is deleted */
             targetName: string | null;
@@ -967,6 +968,20 @@ export interface components {
             items: components["schemas"]["AdminReport"][];
             /** @description Pass as ?cursor= for the next page; null on the last page */
             nextCursor: string | null;
+        };
+        AdminReportSubject: {
+            /** Format: int64 */
+            currentPhotoVersion: number;
+            /** Format: int32 */
+            floor: number | null;
+            /** @enum {string} */
+            kind: "MEMBER" | "DOOR_PHOTO";
+            /** Format: int64 */
+            photoVersion: number | null;
+            /** Format: int32 */
+            slot: number | null;
+            studioId: string | null;
+            studioName: string | null;
         };
         AdminStudio: {
             /**
@@ -1331,8 +1346,14 @@ export interface components {
              * @enum {string}
              */
             reason: "HARASSMENT" | "SEXUAL" | "SPAM" | "OTHER";
-            /** @description The reported user's id (UUID string) */
-            targetUserId: string;
+            subject?: components["schemas"]["ReportSubjectRequest"];
+            /** @description Member target; exactly one of targetUserId or subject is required */
+            targetUserId?: string | null;
+        };
+        ReportSubjectRequest: {
+            /** @enum {string} */
+            kind: "DOOR_PHOTO";
+            studioId: string;
         };
         SkipRequest: {
             itemId: string;
@@ -3922,7 +3943,7 @@ export interface operations {
                     "application/json": components["schemas"]["ReportFiled"];
                 };
             };
-            /** @description MOD-004: that is you; MOD-005: OTHER needs a detail; MOD-006: detail over 500 characters; COM-400: malformed body (no target, unknown reason, target not a UUID) */
+            /** @description MOD-004: that is you; MOD-005: OTHER needs a detail; MOD-006: detail over 500 characters; MOD-009: invalid subject; COM-400: malformed body (no target, unknown reason, target not a UUID) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3949,7 +3970,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description MOD-002: no such user (or the account was deleted) */
+            /** @description MOD-002: no such user; MOD-008: no photo, public or ended studio */
             404: {
                 headers: {
                     [name: string]: unknown;

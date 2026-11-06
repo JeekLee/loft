@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId } from "react";
 
@@ -69,7 +70,7 @@ function NoticeCard({ notice }: { notice: StudioNotice }) {
   );
 }
 
-type T = ReturnType<typeof useTranslation>["t"];
+type T = TFunction<"translation">;
 
 function noticeText(notice: StudioNotice, t: T): { title: string; body: string; border: string } {
   const name = notice.studioName;

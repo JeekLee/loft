@@ -64,6 +64,7 @@
     "owner": "JeekLee's"
   },
   "common": {
+    "cancel": "취소",
     "close": "닫기",
     "dismiss": "알림 닫기",
     "escapeKey": "Esc"
@@ -510,6 +511,25 @@
     }
   },
   "admin": {
+    "doorPhoto": {
+      "kind": "문 사진",
+      "memberKind": "사용자",
+      "current": "현재 문 사진, 픽셀 확대",
+      "changed": "신고 뒤 바뀜",
+      "currentHint": "현재 사진이에요. 신고 당시 사진은 보관하지 않아요.",
+      "empty": "문 사진 없음",
+      "ended": "끝난 작업실",
+      "remove": "사진 내리기",
+      "removeShort": "내리기",
+      "confirmTitle": "문 사진을 내릴까요?",
+      "confirmLead": "{{name}}의 현재 문 사진을 내려요. 주인은 다시 올릴 수 있어요.",
+      "confirmChanged": "신고 뒤 사진이 바뀌었어요. 지금 보이는 사진을 내려요.",
+      "confirm": "내리기",
+      "removed": "문 사진을 내렸어요.",
+      "failed": "사진을 내리지 못했어요. 잠시 후 다시 시도해 주세요.",
+      "owner": "{{floor}}층 {{slot}}번 · 주인 {{owner}}",
+      "reportItem": "{{reporter}} → {{name}} 문 사진"
+    },
     "title": "관리자",
     "backHome": "다락방으로 돌아가기",
     "loading": "불러오는 중이에요…",
@@ -654,6 +674,12 @@
     }
   },
   "report": {
+    "photoTitle": "문 사진 신고",
+    "photoKind": "문 사진",
+    "photoPreview": "문 사진 미리보기",
+    "photoLocation": "{{floor}}층 {{slot}}번 · 문 사진",
+    "photoGone": "신고할 문 사진이 없어요. 사진이 내려졌거나 작업실이 끝났어요.",
+    "photoSelf": "내 작업실의 문 사진은 신고할 수 없어요.",
     "title": "{{name}} 신고",
     "reason": "신고 사유",
     "reasons": {
