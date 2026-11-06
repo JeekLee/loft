@@ -1,3 +1,4 @@
+import { features } from "@/shared/config/features";
 import { useBoardWindow, useWorldWindowShortcut } from "@/features/game-shell";
 import { useTranslation } from "@/shared/lib/i18n";
 import { GameWindow } from "@/shared/ui/window";
@@ -12,15 +13,18 @@ export function BoardWindow() {
   useWorldWindowShortcut("board");
   const tabs = [
     { id: "notices", label: t("board.notices") },
-    { id: "studios", label: t("board.studios") },
-    { id: "apply", label: t("board.apply") },
+    ...(features.studios ? [
+      { id: "studios", label: t("board.studios") },
+      { id: "apply", label: t("board.apply") },
+    ] : []),
   ];
+  const tab = features.studios ? state.tab : "notices";
   const changeTab = (id: string) => state.openBoard(id === "apply" ? "apply" : id === "studios" ? "studios" : "notices");
   if (!state.open) return null;
   return (
     <GameWindow title={t("board.title")} kicker={t("board.kicker")} footer={<p className="text-xs text-text-muted">{t("board.footer")}</p>} onClose={state.closeBoard} tabs={tabs}
-      activeTab={state.tab} onTabChange={changeTab}>
-      {state.tab === "notices" ? <NoticePanel /> : state.tab === "studios" ? <StudiosPanel /> : <ApplyPanel />}
+      activeTab={tab} onTabChange={changeTab}>
+      {tab === "notices" ? <NoticePanel /> : tab === "studios" ? <StudiosPanel /> : <ApplyPanel />}
     </GameWindow>
   );
 }

@@ -79,7 +79,7 @@ export function HomePage() {
       />
       <InventoryWindowHost />
       <BoardWindow />
-      <StudioComputer />
+      {features.studios ? <StudioComputer /> : null}
       <ElevatorDialog />
       {features.studios ? <StudioPasswordDialog /> : null}
       {features.voice ? (
