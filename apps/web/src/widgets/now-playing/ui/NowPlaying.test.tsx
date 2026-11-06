@@ -134,13 +134,15 @@ function setup({
 const region = () => screen.getByRole("region", { name: t("playback.nowPlaying.region") });
 
 describe("NowPlaying", () => {
-  it("shows the visible SoundCloud stage, shield and canonical credit", () => {
+  it("shows Loft metadata and canonical attribution without provider controls", () => {
     setup({ nowPlaying: item({ source: "SOUNDCLOUD", sourceUrl: "https://soundcloud.com/a/b" }) });
-    const link = screen.getByRole("link", { name: t("playback.soundcloud.credit", { title: "밤의 노래" }) });
+    const link = screen.getByRole("link", { name: t("playback.soundcloud.listen") });
     expect(link.getAttribute("href")).toBe("https://soundcloud.com/a/b");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
     expect(link.getAttribute("target")).toBe("_blank");
-    expect(screen.getByTestId("soundcloud-shield").getAttribute("aria-hidden")).toBe("true");
+    expect(document.querySelector("[data-soundcloud-mark]")).toBeTruthy();
+    expect(document.querySelector("[data-soundcloud-engine]")?.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.queryByTestId("soundcloud-shield")).toBeNull();
   });
   it("shows snippet status while waiting silently", () => {
     setup({ nowPlaying: item({ source: "SOUNDCLOUD" }), player: "snippet" });
@@ -197,9 +199,9 @@ describe("NowPlaying", () => {
     expect(screen.queryByRole("button", { name: /건너뛰기/u })).toBeNull();
   });
 
-  it("SoundCloud: mounts the player in a visible classic widget container and shows title, adder and m:ss / m:ss", () => {
+  it("SoundCloud: mounts only the hidden engine and shows title, adder and m:ss / m:ss", () => {
     const { session } = setup();
-    const video = screen.getByRole("region", { name: t("playback.soundcloud.player", { title: "밤의 노래" }) });
+    const video = document.querySelector("[data-soundcloud-engine]");
     expect(session.mountSoundCloud).toHaveBeenCalledWith(video);
     expect(within(region()).getByText("밤의 노래")).toBeTruthy();
     expect(within(region()).getByText(t("playback.nowPlaying.addedBy", { name: "루나" }))).toBeTruthy();
@@ -342,10 +344,10 @@ describe("NowPlaying", () => {
 
 it("keeps the SoundCloud mount across consecutive items", () => {
   const { session } = setup();
-  const original = screen.getByRole("region", { name: t("playback.soundcloud.player", { title: "밤의 노래" }) });
+  const original = document.querySelector("[data-soundcloud-engine]");
   session.mountSoundCloud.mockClear();
   act(() => session.store.setState({ presentedNowPlaying: { item: item({ itemId: "next", title: "다음 곡" }), startedAtServerMs: START + 1000, delayMs: 0 } }));
-  expect(screen.getByRole("region", { name: t("playback.soundcloud.player", { title: "다음 곡" }) })).toBe(original);
+  expect(document.querySelector("[data-soundcloud-engine]")).toBe(original);
   expect(session.mountSoundCloud).not.toHaveBeenCalled();
 });
 
@@ -365,4 +367,14 @@ it("restricted policy still shows skip for my own song", () => {
   session.store.setState((s) => ({ state: { ...s.state!, queuePolicy: "OWNER_AND_REGULARS" } }));
   setup({ playback: session, ownerUserId: "owner" });
   expect(screen.queryByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: "밤의 노래" }) })).toBeTruthy();
+});
+
+
+it("supplements missing artwork and artist from widget metadata while retaining the canonical Loft title", () => {
+  const { session } = setup({ nowPlaying: item({ title: "Track", thumbnailUrl: null, sourceUrl: null }) });
+  act(() => session.store.setState({ soundCloudMetadata: { title: "Provider title", user: { username: "Provider artist" },
+    artwork_url: "https://i1.sndcdn.com/widget-art.jpg", permalink_url: "https://soundcloud.com/artist/track" } }));
+  expect(screen.getByText("Track")).toBeTruthy(); expect(screen.getByText("Provider artist")).toBeTruthy();
+  expect(document.querySelector("[data-soundcloud-card] img")?.getAttribute("src")).toBe("https://i1.sndcdn.com/widget-art.jpg");
+  expect(screen.getByRole("link", { name: t("playback.soundcloud.listen") }).getAttribute("href")).toBe("https://soundcloud.com/artist/track");
 });

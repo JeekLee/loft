@@ -119,3 +119,22 @@ it("Media Session play unmutes then recovers and keeps non-playing state truthfu
   expect(calls).toEqual(["mute:false", "recover"]); expect(target.playbackState).toBe("paused");
   handlers.get("pause")?.({ action: "pause" }); expect(calls).toEqual(["mute:false", "recover", "mute:true"]); media.dispose();
 });
+
+it("feeds SoundCloud lock-screen title, artist and artwork from Loft metadata", () => {
+  const target = setup().target;
+  vi.stubGlobal("navigator", { mediaSession: target });
+  vi.stubGlobal("MediaMetadata", class { constructor(value: MediaMetadataInit) { Object.assign(this, value); } });
+  const store = createStore<PlaybackStoreState>(() => ({ channelId: "hall", state: null,
+    presentedNowPlaying: { item: { itemId: "sc", source: "SOUNDCLOUD", sourceRef: "123", title: "Artist - Track - Part two", durationMs: 1000,
+      thumbnailUrl: "https://i1.sndcdn.com/art.jpg", addedBy: { userId: "u", name: "Adder" }, perform: false, lyrics: "NONE", hasCover: false }, startedAtServerMs: 0, delayMs: 0 },
+    player: "playing", alignmentAvailable: false, volume: 0.8, hallVolume: 0.3, hallMuted: false }));
+  const fetchMedia = vi.fn();
+  const binding = bindPlaybackMediaSession({ store, setVolume() {}, setHallMuted() {} }, () => "room", fetchMedia);
+  expect(target.metadata).toMatchObject({ title: "Track - Part two", artist: "Artist", artwork: [{ src: "https://i1.sndcdn.com/art.jpg" }] });
+  expect(fetchMedia).not.toHaveBeenCalled();
+  const np = store.getState().presentedNowPlaying!;
+  store.setState({ presentedNowPlaying: { ...np, item: { ...np.item, title: "Unsplit title", thumbnailUrl: null } },
+    soundCloudMetadata: { user: { username: "Widget artist" }, artwork_url: "https://i1.sndcdn.com/widget.jpg" } });
+  expect(target.metadata).toMatchObject({ title: "Unsplit title", artist: "Widget artist", artwork: [{ src: "https://i1.sndcdn.com/widget.jpg" }] });
+  binding.dispose();
+});

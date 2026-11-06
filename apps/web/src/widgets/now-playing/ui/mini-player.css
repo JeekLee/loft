@@ -12,3 +12,5 @@
 .mini-progress { position: absolute; bottom: 0; left: 0; width: 100%; height: var(--mini-line); }
 @keyframes mini-marquee { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--marquee-distance)); } }
 @media (prefers-reduced-motion: reduce) { .mini-marquee[data-marquee] > span { animation: none; display: inline; } }
+
+.mini-credit { flex-direction: column; flex-shrink: 0; max-width: 25%; text-align: center; line-height: 1.25; }

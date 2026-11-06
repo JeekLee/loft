@@ -1,3 +1,4 @@
+import type { SCSound } from "@/shared/lib/soundcloud";
 import type { SongAnchor } from "@/shared/lib/audio";
 
 import type { NowPlaying, PlaybackMedia } from "./types";
@@ -40,7 +41,9 @@ export type TrackPlayer = {
 
 /** Embedded players render into the persistent now-playing panel container. */
 export type VideoPlayer = TrackPlayer & {
-  /** The container to render the visible player in (SoundCloud 166 px); `null` when the panel unmounts. */
+  /** Provider metadata supplements the canonical oEmbed fields; never changes the playback timeline. */
+  onMetadata?(listener: (sound: SCSound) => void): () => void;
+  /** Persistent engine container (SoundCloud is visually clipped at 320×166); null on panel unmount. */
   mount(element: HTMLElement | null): void;
 };
 

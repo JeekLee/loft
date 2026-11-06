@@ -253,17 +253,17 @@ test("a studio SoundCloud song stays mounted while the panel is collapsed", asyn
   // The collapsed panel hides the player while preserving its output and instance.
   const player = page.locator('iframe[src*="w.soundcloud.com"]');
   await expect(player).toHaveCount(1);
-  await expect(player).toBeHidden();
+  await expect(player).toHaveCSS("opacity", "0");
   const box = (await player.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(166);
   // Closed drawer: hidden from assistive tech; opening and closing it keeps the same player.
   await expect(page.getByRole("complementary", { name: panelText("label") })).toHaveCount(0);
   await toggle.click();
   await expect(page.getByRole("region", { name: ko.playback.nowPlaying.region })).toBeVisible();
-  await expect(player).toBeVisible();
+  await expect(player).toHaveCSS("opacity", "0");
   await page.getByRole("button", { name: panelText("close") }).click();
   await expect(player).toHaveCount(1);
-  await expect(player).toBeHidden();
+  await expect(player).toHaveCSS("opacity", "0");
   expect(await page.evaluate(() => (globalThis as unknown as { __scWidgets: unknown[] }).__scWidgets.length)).toBe(1);
   expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
@@ -309,17 +309,17 @@ test("hall SoundCloud keeps playing across panel disclosure and stops when enter
   });
   await page.goto("/");
   await page.getByRole("button", { name: panelText("open") }).click();
-  const stage = page.getByRole("region", { name: ko.playback.soundcloud.player.replace("{{title}}", "홀 영상") });
+  const stage = page.locator("[data-now-playing] [data-soundcloud-card]");
   await expect(stage).toBeVisible();
-  expect((await stage.boundingBox())?.height).toBeGreaterThanOrEqual(166);
+  await expect(stage).toContainText("홀 영상");
   const video = page.locator('iframe[src*="tracks%2F103"]');
-  await expect(video).toBeVisible();
+  await expect(video).toHaveCSS("opacity", "0");
   {
     await page.getByRole("button", { name: panelText("close") }).click();
-    await expect(video).toBeHidden();
+    await expect(video).toHaveCSS("opacity", "0");
     await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __scWidgets: { playing: boolean }[] }).__scWidgets.at(-1)?.playing)).toBe(true);
     await page.getByRole("button", { name: panelText("open") }).click();
-    await expect(video).toBeVisible();
+    await expect(video).toHaveCSS("opacity", "0");
     expect(await page.evaluate(() => (globalThis as unknown as { __scWidgets: unknown[] }).__scWidgets.length)).toBe(1);
   }
   for (const event of ["PAUSE", "SEEK"]) {
@@ -340,7 +340,7 @@ test("hall SoundCloud keeps playing across panel disclosure and stops when enter
 });
 
 for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915 }]) {
-  test(`SoundCloud visible player, listener lock, collapse and add at ${viewport.width}`, async ({ page }) => {
+  test(`SoundCloud Loft card, hidden engine, listener lock, collapse and add at ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await mockSoundCloud(page);
     await serveStudio(page, item("sc", "Artist - Track", ME, "루나", {
@@ -350,7 +350,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await expect(page.locator('iframe[src*="w.soundcloud.com"]')).toHaveCount(1);
     const open = page.getByRole("button", { name: panelText("open") });
     if (await open.isVisible()) await open.click();
-    const credit = page.getByRole("link", { name: "SoundCloud에서 듣기 · Artist - Track" });
+    const credit = page.getByRole("link", { name: ko.playback.soundcloud.listen });
     await expect(credit).toBeVisible();
     await expect(credit).toHaveAttribute("href", "https://soundcloud.com/forss/flickermood");
     await expect(credit).toHaveAttribute("rel", "noopener noreferrer");
@@ -358,18 +358,18 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await expect(frame).toHaveCount(1);
     const original = await frame.elementHandle();
     if (viewport.width === 412) {
-      // Scrolling to either list must not scroll the required widget out of the now-playing area.
+      // The hidden audio engine remains mounted while either list scrolls.
       {
         const queueTitle = page.getByRole("list", { name: ko.playback.queue.listLabel }).getByText("내 곡", { exact: true });
         await queueTitle.scrollIntoViewIfNeeded();
         await expect(queueTitle).toBeInViewport();
-        await expect(frame).toBeInViewport({ ratio: 1 });
+        await expect(frame).toHaveCSS("opacity", "0");
         await page.getByRole("button", { name: ko.playback.queue.add }).scrollIntoViewIfNeeded();
-        await expect(frame).toBeInViewport({ ratio: 1 });
+        await expect(frame).toHaveCSS("opacity", "0");
         expect((await frame.boundingBox())!.height).toBeGreaterThan(0);
         await page.getByRole("tab", { name: /사람/ }).click();
         await page.locator("[data-person-name]").last().scrollIntoViewIfNeeded();
-        await expect(frame).toBeInViewport({ ratio: 1 });
+        await expect(frame).toHaveCSS("opacity", "0");
         await page.getByRole("tab", { name: /큐/ }).click();
       }
     }
@@ -447,7 +447,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await expect(page.locator('iframe[src*="w.soundcloud.com"]')).toHaveCount(1);
     const open = page.getByRole("button", { name: panelText("open") });
     if (await open.isVisible()) await open.click();
-    await expect(page.getByRole("link", { name: "SoundCloud에서 듣기 · Artist - Hall track" })).toBeVisible();
+    await expect(page.getByRole("link", { name: ko.playback.soundcloud.listen })).toBeVisible();
     await expect(page.getByText(ko.playback.hall.label.replace("{{title}}", "Artist - Hall track"), { exact: true }).first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __scWidgets?: { playing: boolean }[] }).__scWidgets?.[0]?.playing)).toBe(true);
     if (process.env.LOFT_EVIDENCE_DIR) await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView?(): { mapId: string | null } } }).__LOFT_E2E__?.mapView?.().mapId)).toBe("hall-1f");

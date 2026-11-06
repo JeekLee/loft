@@ -329,3 +329,30 @@ it("pauses READY and PLAY budgets while hidden and reports a retryable READY tim
   await vi.advanceTimersByTimeAsync(999); expect(events).not.toContain("blocked");
   await vi.advanceTimersByTimeAsync(1); expect(events.at(-1)).toBe("blocked"); player.dispose();
 });
+
+it("keeps a full-size hidden engine out of pointer, accessibility and tab navigation", async () => {
+  const f = fake();
+  const player = createSoundCloudPlayer({ loadApi: async () => f.api });
+  const container = document.createElement("div"); document.body.append(container);
+  player.mount(container); player.load("123", 0); player.play();
+  await Promise.resolve(); await Promise.resolve(); f.emit("READY");
+  const frame = container.querySelector("iframe")!;
+  expect(frame.getAttribute("aria-hidden")).toBe("true");
+  expect(frame.tabIndex).toBe(-1);
+  expect(frame.style.pointerEvents).toBe("none");
+  expect(frame.style.opacity).toBe("0");
+  expect(frame.style.display).not.toBe("none");
+  expect(frame.style.visibility).not.toBe("hidden");
+  expect(frame.width).toBe("320"); expect(frame.height).toBe("166");
+  expect(f.widget.play).toHaveBeenCalled();
+  player.dispose(); container.remove();
+});
+
+it("publishes current-sound metadata only for the current loaded iframe generation", async () => {
+  const f = fake(), metadata = vi.fn();
+  const player = createSoundCloudPlayer({ loadApi: async () => f.api });
+  player.onMetadata?.(metadata); player.mount(document.createElement("div")); player.load("123", 0);
+  await Promise.resolve(); await Promise.resolve(); f.emit("READY");
+  expect(metadata).toHaveBeenCalledWith(f.sound);
+  player.stop(); f.emit("READY"); expect(metadata).toHaveBeenCalledTimes(1); player.dispose();
+});

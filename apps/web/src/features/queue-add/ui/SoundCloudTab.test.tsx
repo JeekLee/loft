@@ -121,3 +121,15 @@ it("ignores late success and failure after input changes, including an API that 
   fireEvent.click(screen.getByRole("button"));
   expect(add).toHaveBeenCalledWith({ source: "SOUNDCLOUD", url: "https://soundcloud.com/new/song", durationMs: 120000 });
 });
+
+it("uses a Loft card with widget metadata and attribution while the measuring engine stays hidden", async () => {
+  setup({ sound: { title: "Widget track", user: { username: "Widget artist" }, artwork_url: "https://i1.sndcdn.com/art.jpg" } });
+  await screen.findByText("Widget artist"); expect(screen.getByText("Widget track")).toBeTruthy();
+  const link = screen.getByRole("link", { name: t("playback.soundcloud.listen") });
+  expect(link.getAttribute("href")).toBe("https://soundcloud.com/artist/track"); expect(link.querySelector("svg")).toBeTruthy();
+  expect(document.querySelector("img")?.getAttribute("src")).toBe("https://i1.sndcdn.com/art.jpg");
+  const frame = document.querySelector("iframe")!;
+  expect(frame.getAttribute("aria-hidden")).toBe("true"); expect(frame.tabIndex).toBe(-1);
+  expect(frame.style.pointerEvents).toBe("none"); expect(frame.style.opacity).toBe("0");
+  expect(frame.style.display).not.toBe("none");
+});

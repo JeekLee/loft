@@ -738,6 +738,7 @@
       "volume": "1층 음악 볼륨"
     },
     "soundcloud": {
+      "listen": "SoundCloud에서 듣기",
       "label": "SoundCloud 링크",
       "placeholder": "https://soundcloud.com/아티스트/트랙",
       "hint": "공개 트랙 링크를 붙여 넣어 주세요. 곡 길이는 1초–20분이에요.",

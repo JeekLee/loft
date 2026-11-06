@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import type { SCSound } from "@/shared/lib/soundcloud";
 import { createDriftCorrector, expectedPositionMs } from "@/shared/lib/playback";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
@@ -36,6 +37,8 @@ export type PlaybackStoreState = {
   /** Item whose player/container is still active, including the natural outgoing audible tail (R39). */
   presentedNowPlaying: NowPlaying | null;
   player: PlayerStatus;
+  /** Optional provider metadata for the active SoundCloud item, before/without READY absent. */
+  soundCloudMetadata?: SCSound | null;
   /** False until precise decode is ready, and on any media-element fallback. */
   alignmentAvailable: boolean;
   /** Studio volume 0..1 (plan default 0.8), this browser only. */
@@ -120,6 +123,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     state: null,
     presentedNowPlaying: null,
     player: "idle",
+    soundCloudMetadata: null,
     alignmentAvailable: false,
     volume: prefs.volume(),
     hallVolume: prefs.hallVolume(),
@@ -226,7 +230,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     activeKey = null;
     activeNowPlaying = null;
     outgoingNatural = false;
-    setState({ presentedNowPlaying: null });
+    setState({ presentedNowPlaying: null, soundCloudMetadata: null });
     unlock.clear(UNLOCK_SOURCE);
   };
 
@@ -514,6 +518,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     }
   };
   const offSoundCloud = options.soundcloud?.onEvent(onPlayerEvent(options.soundcloud));
+  const offSoundCloudMetadata = options.soundcloud?.onMetadata?.(sound => {
+    if (active === options.soundcloud && activeNowPlaying?.item.source === "SOUNDCLOUD") setState({ soundCloudMetadata: sound });
+  });
   const offAudio = audio.onEvent(onPlayerEvent(audio));
   const offPrecise = options.preciseAudio?.onEvent(onPlayerEvent(options.preciseAudio));
   const offAudibility = options.preciseAudio?.onAudibilityChange?.(() => {
@@ -673,6 +680,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       stopActive();
       corrector.stop();
       offSoundCloud?.();
+      offSoundCloudMetadata?.();
       offAudio();
       offPrecise?.();
       offAlignment?.();
