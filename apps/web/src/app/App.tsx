@@ -9,7 +9,7 @@ import { createAppRouter } from "./router";
 
 /** Capability injection is for tests/stories; production always inspects the real globals. */
 export function App({ browserGlobals = globalThis as BrowserGlobals }: { browserGlobals?: BrowserGlobals }) {
-  if (!detectBrowserSupport(browserGlobals).supported) return <UnsupportedBrowserPage />;
+  if (!detectBrowserSupport(browserGlobals).core.supported) return <UnsupportedBrowserPage />;
   return <SupportedApp />;
 }
 

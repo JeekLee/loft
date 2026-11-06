@@ -1,5 +1,6 @@
 import { create, PerformStateSchema, ServerMessageSchema, type ServerMessage } from "@loft/protocol";
-import { afterEach, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
 
 import { createPerform } from "@/entities/perform";
 import { createPlaybackSession, type NowPlaying, type PlaybackMedia, type PlaybackState } from "@/entities/playback";
@@ -7,6 +8,8 @@ import { createWorld } from "@/entities/world";
 import { createSongAnchor, type ManagedSongAnchor } from "@/shared/lib/audio";
 
 import { bindPerformSession } from "./perform-binding";
+
+beforeEach(stubChromiumCapabilities);
 
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
 const cleanups: (() => void)[] = [];

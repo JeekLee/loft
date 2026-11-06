@@ -1,10 +1,13 @@
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
 
 import { clientEnv } from "@/shared/config/client-env";
 
 import { createEncodedAudioRegistry } from "../model/encoded-audio";
 import type { VoiceRoomEvents } from "../model/ports";
 import { createLiveKitRoom } from "./livekit-room";
+
+beforeEach(stubChromiumCapabilities);
 
 const sdk = vi.hoisted(() => ({ rooms: [] as FakeRoom[] }));
 type FakeRoom = {
@@ -150,7 +153,6 @@ it("stale room cleanup cannot stop replacement room pipelines or shared hooks", 
   registry.dispose();
 });
 
-
 it("publishes mono perform without DTX/RED and unpublishes exactly once without stopping caller's track", async () => {
   vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
   const room = createLiveKitRoom(events(), {} as AudioContext);
@@ -188,4 +190,25 @@ it("awaits concurrent unpublish and permits retry after rejection", async () => 
   reject(new Error("unpublish rejected"));
   await expect(first).rejects.toThrow("unpublish rejected"); await expect(second).rejects.toThrow("unpublish rejected");
   await cleanup(); await cleanup(); expect(local.unpublishTrack).toHaveBeenCalledTimes(2);
+});
+
+it.each(["RTCRtpSender", "RTCRtpReceiver"])("missing %s legacy API keeps ordinary voice connect free of the per-PC flag", async (api) => {
+  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
+  vi.stubGlobal(api, { prototype: {} });
+  vi.stubGlobal("RTCRtpScriptTransform", function () {});
+  const registry = createEncodedAudioRegistry();
+  const pipelines = registry.createScope();
+  vi.spyOn(registry, "createScope").mockReturnValue(pipelines);
+  const sender = vi.spyOn(pipelines, "attachSender");
+  const receiver = vi.spyOn(pipelines, "attachReceiver").mockImplementation(() => {});
+  const room = createLiveKitRoom(events(), {} as AudioContext, registry);
+  await room.connect("ws://test", "token");
+  const sdkRoom = sdk.rooms.at(-1)!;
+  expect(sdkRoom.connect).toHaveBeenCalledWith("ws://test", "token", { autoSubscribe: false });
+  sdkRoom.listeners.get("localTrackPublished")?.({ trackName: "voice", track: { sender: {} } });
+  sdkRoom.listeners.get("trackSubscribed")?.({ kind: "audio", receiver: {}, mediaStreamTrack: {} }, { trackName: "voice", trackSid: "sid" }, { identity: "other" });
+  expect(sender).not.toHaveBeenCalled();
+  if (api === "RTCRtpReceiver") expect(receiver).not.toHaveBeenCalled();
+  else expect(receiver).toHaveBeenCalledOnce();
+  room.disconnect();
 });

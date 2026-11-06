@@ -12,7 +12,7 @@ if (!container) {
 }
 
 // Dev without the server only; `__LOFT_DEV_MOCKS__` is a literal `false` in a build, so the mocks are dropped.
-if (__LOFT_DEV_MOCKS__ && detectBrowserSupport(globalThis as BrowserGlobals).supported) {
+if (__LOFT_DEV_MOCKS__ && detectBrowserSupport(globalThis as BrowserGlobals).core.supported) {
   await import("./dev-mocks").then((mocks) => mocks.startDevMocks());
 }
 

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
+
 import { createStore } from "zustand/vanilla";
 
 import { type Voice, VoiceProvider, type VoiceState } from "@/entities/voice";
@@ -11,6 +13,8 @@ import { clearToasts, toastStore } from "@/shared/ui/toast";
 
 import { MicButton } from "./MicButton";
 import { StartAudioPill } from "./StartAudioPill";
+
+beforeEach(stubChromiumCapabilities);
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
@@ -140,4 +144,12 @@ describe("StartAudioPill", () => {
     setup();
     expect(screen.queryByRole("button", { name: t("voice.startAudio") })).toBeNull();
   });
+});
+
+it("replaces the mic controls with a notice when voice APIs are absent", () => {
+  vi.stubGlobal("RTCPeerConnection", undefined);
+  const { voice } = setup();
+  expect(screen.getByText(t("browserSupport.voiceUnavailable"))).toBeTruthy();
+  expect(screen.queryByRole("button", { name: t("voice.mic.label") })).toBeNull();
+  expect(voice.enableMic).not.toHaveBeenCalled();
 });

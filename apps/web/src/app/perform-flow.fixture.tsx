@@ -196,6 +196,7 @@ const fixture = {
   },
   sent,
   aligned: () => playback.alignmentAvailable(),
+  player: () => playback.store.getState().player,
   transport: () => ({ published, unpublished }),
 };
 Object.assign(window, { __performFixture: fixture });

@@ -13,6 +13,7 @@ import type { World, WorldState } from "@/entities/world";
 import { bindPlaybackMediaSession, createAudioElementPlayer, createPreciseMp3Player, createSoundCloudPlayer } from "@/features/playback-player";
 import type { SocketClient } from "@/shared/api/realtime";
 import { clientEnv } from "@/shared/config/client-env";
+import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { audioUnlock, sharedAudio } from "@/shared/lib/audio";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
@@ -137,7 +138,7 @@ export function createBrowserPlayback(options: {
     fetchMedia: options.fetchMedia ?? fetchPlaybackMedia,
     soundcloud: createSoundCloudPlayer(),
     audio: createAudioElementPlayer({ audio: sharedAudio, output: "element" }),
-    preciseAudio: clientEnv.features.perform ? createPreciseMp3Player({
+    preciseAudio: clientEnv.features.perform && detectBrowserSupport(globalThis).performListen.supported ? createPreciseMp3Player({
       audio: sharedAudio, fallback: createAudioElementPlayer({ audio: sharedAudio, output: "shared-context" }),
       now: options.now, clockOffset: options.clockOffset, performanceNow: () => performance.now(),
     }) : undefined,

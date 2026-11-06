@@ -1,5 +1,7 @@
 import { create, PerformStateSchema, ServerMessageSchema, type ServerMessage } from "@loft/protocol";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
+
 import { createStore } from "zustand/vanilla";
 
 import { createPerform } from "@/entities/perform";
@@ -7,6 +9,8 @@ import type { PlaybackItem, PlaybackSession, PlaybackStoreState } from "@/entiti
 import { createWorld } from "@/entities/world";
 
 import { bindPerformSession, type PerformAudioPorts } from "./perform-binding";
+
+beforeEach(stubChromiumCapabilities);
 
 const item: PlaybackItem = {
   itemId: "song",
@@ -236,4 +240,25 @@ it("touch-primary never acquires mic or starts sender even for a PC-queued assig
   expect(s.audio.requestMicPermission).not.toHaveBeenCalled();
   s.off();
   vi.unstubAllGlobals();
+});
+
+it("missing listen APIs keeps NetEq at its ordinary gain without ducking or starting a ring", () => {
+  vi.stubGlobal("RTCRtpReceiver", undefined);
+  vi.stubGlobal("RTCRtpScriptTransform", undefined);
+  const s = setup();
+  s.stage("other");
+  expect(s.audio.receiver!.start).not.toHaveBeenCalled();
+  expect(s.audio.setDucking).not.toHaveBeenCalled();
+  expect(s.audio.setGainOverride).not.toHaveBeenCalled();
+  s.off();
+});
+
+it("missing performing API blocks a queued PC turn after switching browsers", () => {
+  vi.stubGlobal("RTCRtpSender", undefined);
+  const s = setup();
+  s.store.setState({ state: { ...s.store.getState().state!, upcoming: [item] } });
+  s.stage();
+  expect(s.audio.requestMicPermission).not.toHaveBeenCalled();
+  expect(s.audio.sender!.start).not.toHaveBeenCalled();
+  s.off();
 });

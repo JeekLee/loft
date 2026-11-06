@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
+
 import { createStore } from "zustand/vanilla";
 
 import type { Voice, VoiceState } from "@/entities/voice";
@@ -14,6 +16,8 @@ import { Providers } from "./providers";
 import { routes } from "./router";
 
 // VITE_FEATURE_VOICE per test (ruling R17): off = the production build today.
+beforeEach(stubChromiumCapabilities);
+
 const flags = vi.hoisted(() => ({ voice: false }));
 vi.mock("@/shared/config/features", () => ({
   features: {
