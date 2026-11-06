@@ -71,3 +71,14 @@ describe("keyboard input", () => {
     expect(keyboard.direction()).toEqual({ dx: 0, dy: 0 });
   });
 });
+
+it("does not reopen a window when E was consumed by its close shortcut", () => {
+  const close = (event: KeyboardEvent) => event.preventDefault();
+  window.addEventListener("keydown", close);
+  const onInteract = vi.fn();
+  const keyboard = createKeyboard(window, { onInteract });
+  key("keydown", "KeyE");
+  expect(onInteract).not.toHaveBeenCalled();
+  keyboard.dispose();
+  window.removeEventListener("keydown", close);
+});

@@ -1176,10 +1176,33 @@
    "visible": true,
    "x": 0,
    "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 11,
+   "name": "computer",
+   "objects": [
+    {
+     "id": 53,
+     "name": "",
+     "rotation": 0,
+     "type": "computer",
+     "visible": true,
+     "x": 112,
+     "y": 61,
+     "width": 32,
+     "height": 20
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
   }
  ],
- "nextlayerid": 11,
- "nextobjectid": 53,
+ "nextlayerid": 12,
+ "nextobjectid": 54,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.11.2",

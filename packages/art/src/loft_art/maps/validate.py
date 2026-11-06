@@ -55,7 +55,8 @@ KINDS: dict[str, frozenset[str]] = {
     "collision": frozenset({"rectangle"}),
     "door": frozenset({"rectangle"}),
     "elevator": frozenset({"rectangle"}),
-    "board": frozenset({"rectangle", "point"}),
+    "board": frozenset({"rectangle"}),
+    "computer": frozenset({"rectangle"}),
     "nowPlaying": frozenset({"rectangle", "point"}),
     "booth": frozenset({"rectangle"}),
     "seat": frozenset({"point", "rectangle"}),
@@ -102,7 +103,7 @@ MAP_SPECS: dict[str, MapSpec] = {
         doors=("elevator", "studio:1", "studio:2", "studio:3", "studio:4"),
         slots=(1, 2, 3, 4),
     ),
-    "studio": MapSpec(width=(10, 10), height=(8, 8), kinds=("booth",), doors=("exit",)),
+    "studio": MapSpec(width=(10, 10), height=(8, 8), kinds=("booth", "computer"), doors=("exit",)),
 }
 
 # --- registry ---------------------------------------------------------------------------
@@ -632,6 +633,33 @@ def _seat_surface(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
             )
 
 
+def client_approaches(m: TiledMap, o: MapObject, grid: WalkGrid) -> set[Cell]:
+    """Feet (cell centre) within the half-open interaction rectangle grown by 32px."""
+    x0, y0, x1, y1 = o.rect()
+    return {
+        (x, y)
+        for y in range(m.height)
+        for x in range(m.width)
+        if grid.walkable((x, y))
+        and x0 - TILE <= x * TILE + TILE / 2 < x1 + TILE
+        and y0 - TILE <= y * TILE + TILE / 2 < y1 + TILE
+    }
+
+
+@rule("client-interactions")
+def _client_interactions(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
+    grid = WalkGrid.from_map(m)
+    for kind in ("board", "computer"):
+        objects = m.of_type(kind)
+        if len(objects) > 1:
+            yield f"at most one {kind} per map"
+        for o in objects:
+            if not _valid_rect(o):
+                yield f"{o.describe()}: must be an unrotated positive rectangle"
+            elif not client_approaches(m, o, grid):
+                yield f"{o.describe()}: no walkable approach within 32px reach"
+
+
 @rule("reachability")
 def _reachability(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     grid = WalkGrid.from_map(m)
@@ -648,6 +676,10 @@ def _reachability(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
             around = [n for n in neighbours(seat_cell(seat)) if grid.walkable(n)]
             if around and not any(n in reach for n in around):
                 yield f"{s.describe()} cannot reach a cell next to {seat.describe()}"
+        for kind in ("board", "computer"):
+            for o in m.of_type(kind):
+                if not client_approaches(m, o, grid) & reach:
+                    yield f"{s.describe()} cannot reach {o.describe()} within 32px"
         for el in m.of_type("elevator"):  # a click target on the blocked sprite
             near = {n for c in cells_of(el) for n in (c, *neighbours(c)) if grid.walkable(n)}
             if not near & reach:

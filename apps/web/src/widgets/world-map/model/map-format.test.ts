@@ -112,3 +112,9 @@ it("resolves every seat to its explicit prop and both split parts", async () => 
     }
   }
 });
+
+ it("parses client-only board and laptop rectangles", async () => {
+  expect((await loadTestMap("hall-1f")).boards).toEqual([{ x: 160, y: 34, width: 32, height: 48 }]);
+  expect((await loadTestMap("studio")).computers).toEqual([{ x: 112, y: 61, width: 32, height: 20 }]);
+  expect((await loadTestMap("floor-template")).boards).toEqual([]);
+});

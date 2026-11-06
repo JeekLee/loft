@@ -13,6 +13,8 @@ import { Toaster } from "@/shared/ui/toast";
 
 import { GameHud } from "@/widgets/game-hud";
 import { QuickBar } from "@/widgets/quick-bar";
+import { BoardWindow } from "@/widgets/board-window";
+import { StudioComputer } from "@/widgets/studio-computer";
 import { InventoryWindowHost } from "@/widgets/inventory-window";
 import { ConnectionIndicator } from "@/widgets/connection-indicator";
 import { HallMusicBar } from "@/widgets/hall-music-bar";
@@ -76,6 +78,8 @@ export function HomePage() {
         }
       />
       <InventoryWindowHost />
+      <BoardWindow />
+      <StudioComputer />
       <ElevatorDialog />
       {features.studios ? <StudioPasswordDialog /> : null}
       {features.voice ? (

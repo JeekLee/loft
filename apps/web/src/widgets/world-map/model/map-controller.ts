@@ -60,6 +60,7 @@ export function createMapController(options: {
   now: () => number;
   /** A studio, public-studio or exit door was used (E, click/tap). */
   onDoor: (target: string) => void;
+  onWindow?: (kind: "board" | "computer") => void;
 }): MapController {
   const { world, map, now, onDoor } = options;
   const { store } = world;
@@ -160,6 +161,10 @@ export function createMapController(options: {
         return;
       case "elevator":
         world.openElevator();
+        return;
+      case "board":
+      case "computer":
+        options.onWindow?.(interaction.kind);
         return;
       case "door":
         onDoor(interaction.target);

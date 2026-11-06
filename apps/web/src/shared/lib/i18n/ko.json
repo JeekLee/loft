@@ -233,6 +233,8 @@
     "map": {
       "region": "맵",
       "loading": "맵을 준비하고 있어요",
+      "boardPrompt": "E 또는 탭으로 게시판 보기",
+      "computerPrompt": "E 또는 탭으로 컴퓨터 보기",
       "openPrompt": "E 또는 탭으로 열기",
       "seatPrompt": "E 또는 탭으로 앉기",
       "standPrompt": "E 또는 탭으로 일어나기",
@@ -821,5 +823,14 @@
     },
     "phoneOnly": "공연은 PC에서 해 주세요",
     "phoneOnlyDetail": "듣기, 토크백과 일반 곡 추가는 휴대폰에서도 할 수 있어요."
+  },
+  "board": {
+    "title": "게시판",
+    "notices": "공지",
+    "studios": "작업실",
+    "apply": "신청"
+  },
+  "computer": {
+    "title": "작업실 컴퓨터"
   }
 }

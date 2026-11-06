@@ -15,7 +15,7 @@ type View = {
 const view = (page: Page) => page.evaluate(() =>
   (globalThis as { __LOFT_E2E__?: { mapView?: () => View } }).__LOFT_E2E__?.mapView?.() ?? null);
 
-async function start(page: Page, x: number, y: number) {
+async function start(page: Page, x: number, y: number, mapId = "hall-1f") {
   let decorate = () => {};
   await page.route("**/api/me", (route) => route.fulfill({ json: {
     id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE",
@@ -26,7 +26,7 @@ async function start(page: Page, x: number, y: number) {
   await page.routeWebSocket(/\/ws$/, (ws) => {
     const sendSnapshot = (seatedOn = "") => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, {
       scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: {
-        seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" },
+        seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId },
         presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatarManifest.default, x, y, facing: Facing.DOWN, seatId: seatedOn }],
       } },
     }))));
@@ -103,3 +103,66 @@ test("seat and stand share the in-world prompt, with no interaction chip", async
     await expect(page.getByRole("region", { name: ko.world.map.region }).getByRole("button", { name })).toHaveCount(0);
   }
 });
+
+async function clickMap(page: Page, x: number, y: number) {
+  const point = await page.evaluate(({ x, y }) =>
+    (globalThis as { __LOFT_E2E__?: { mapToClient?: (x: number, y: number) => { x: number; y: number } } }).__LOFT_E2E__?.mapToClient?.(x, y), { x, y });
+  expect(point).toBeDefined();
+  await page.mouse.click(point!.x, point!.y);
+}
+async function unread(page: Page, value: boolean) {
+  await page.evaluate((value) => (globalThis as { __LOFT_E2E__?: { setBoardUnread?: (value: boolean) => void } }).__LOFT_E2E__?.setBoardUnread?.(value), value);
+}
+async function dots(page: Page) {
+  return page.evaluate(() => {
+    const drawn = (globalThis as { __LOFT_E2E__?: { mapView?: () => { boardUnreadDot: boolean; boardPromptDot: boolean } } }).__LOFT_E2E__?.mapView?.();
+    return { sprite: drawn?.boardUnreadDot, prompt: drawn?.boardPromptDot };
+  });
+}
+for (const phone of [false, true]) {
+  test(`board click walks to prompt, opens tabs, E/Esc/Back dismiss (${phone ? "phone" : "desktop"})`, async ({ page }, testInfo) => {
+    await page.setViewportSize(phone ? { width: 412, height: 915 } : { width: 1920, height: 1080 });
+    await start(page, 176, 176);
+    await expect.poll(async () => (await view(page))?.camera ?? null).not.toBeNull();
+    await unread(page, true);
+    await expect.poll(() => dots(page)).toEqual({ sprite: true, prompt: false });
+    await page.screenshot({ path: testInfo.outputPath("board-unread-far.png") });
+    await clickMap(page, 176, 40);
+    const board = page.getByRole("dialog", { name: ko.board.title });
+    await expect(board).toBeVisible();
+    for (const name of [ko.board.notices, ko.board.studios, ko.board.apply]) await expect(board.getByRole("tab", { name })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(board).toHaveCount(0);
+    await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.boardPrompt);
+    await expect.poll(() => dots(page)).toEqual({ sprite: true, prompt: true });
+    await page.screenshot({ path: testInfo.outputPath("board-prompt-unread.png") });
+    await unread(page, false);
+    await expect.poll(() => dots(page)).toEqual({ sprite: false, prompt: false });
+    await page.screenshot({ path: testInfo.outputPath("board-prompt-read.png") });
+    await page.keyboard.press("e"); await expect(board).toBeVisible();
+    await page.keyboard.press("e"); await expect(board).toHaveCount(0);
+    if (phone) {
+      await page.keyboard.press("e"); await expect(board).toBeVisible();
+      await page.goBack(); await expect(board).toHaveCount(0);
+    }
+  });
+  test(`laptop click walks to computer prompt and opens shell (${phone ? "phone" : "desktop"})`, async ({ page }, testInfo) => {
+    await page.setViewportSize(phone ? { width: 412, height: 915 } : { width: 1920, height: 1080 });
+    await start(page, 80, 176, "studio");
+    await expect.poll(async () => (await view(page))?.camera ?? null).not.toBeNull();
+    await unread(page, true);
+    await expect.poll(() => dots(page)).toEqual({ sprite: false, prompt: false });
+    await clickMap(page, 126, 65);
+    const computer = page.getByRole("dialog", { name: ko.computer.title });
+    await expect(computer).toBeVisible();
+    await page.keyboard.press("Escape"); await expect(computer).toHaveCount(0);
+    await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.computerPrompt);
+    await page.screenshot({ path: testInfo.outputPath("computer-prompt.png") });
+    await page.keyboard.press("e"); await expect(computer).toBeVisible();
+    await page.keyboard.press("e"); await expect(computer).toHaveCount(0);
+    if (phone) {
+      await page.keyboard.press("e"); await expect(computer).toBeVisible();
+      await page.goBack(); await expect(computer).toHaveCount(0);
+    }
+  });
+}

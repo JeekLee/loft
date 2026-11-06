@@ -34,7 +34,7 @@ function setup(self = { x: 144, y: 144 }, map = hall) {
     }),
   );
   const notices: string[] = [];
-  const controller = createMapController({ world, map, now: () => t, onDoor: (target) => notices.push(target) });
+  const controller = createMapController({ world, map, now: () => t, onDoor: (target) => notices.push(target), onWindow: (kind) => notices.push(kind) });
   const frames = (n: number, dir = { dx: 0, dy: 0 }) => {
     for (let i = 0; i < n; i++) {
       t += 16;
@@ -324,5 +324,24 @@ describe("stage authoritative moves through the real world store", () => {
     expect(newLast).toBeGreaterThan(oldLast);
     world.receive(m.correction(152, 144, newLast));
     expect(controller.selfView()).toMatchObject({ x: 152, y: 144 });
+  });
+});
+
+describe("client-only board/computer windows", () => {
+  it("E opens the board without a socket interaction", () => {
+    const s = setup({ x: 176, y: 112 });
+    s.controller.interact();
+    expect(s.notices).toEqual(["board"]);
+    expect(s.cases()).toEqual(["joinWorld"]);
+    s.controller.dispose();
+  });
+  it("click walks into board reach and opens exactly once", () => {
+    const s = setup({ x: 176, y: 176 });
+    s.controller.clickAt({ x: 176, y: 40 });
+    expect(s.notices).toEqual([]);
+    s.frames(150);
+    expect(s.notices).toEqual(["board"]);
+    expect(s.cases().every((kind) => kind === "move" || kind === "joinWorld")).toBe(true);
+    s.controller.dispose();
   });
 });

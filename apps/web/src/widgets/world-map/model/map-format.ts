@@ -60,6 +60,9 @@ export type MapModel = {
   spawns: Rect[];
   doors: MapDoor[];
   elevators: Rect[];
+  /** Client-only window interaction rectangles, at most one of each per map. */
+  boards: Rect[];
+  computers: Rect[];
   seats: MapSeat[];
   lights: MapLight[];
   /** Where the floor number is drawn (floor template). */
@@ -283,6 +286,8 @@ export function parseTiledMap(id: string, map: TiledMap): MapModel {
       };
     }),
     elevators: objects("elevator").map(rectOf),
+    boards: objects("board").map(rectOf),
+    computers: objects("computer").map(rectOf),
     seats,
     lights,
     floorLabels: objects("floorLabel").map(rectOf),
