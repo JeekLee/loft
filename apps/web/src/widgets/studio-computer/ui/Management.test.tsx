@@ -237,7 +237,8 @@ it("matches the approved kick duration dropdown", async () => {
 });
 
 it("saving one door field preserves the other field's unsaved draft", async () => {
-  const { mock } = setup(); await tab(t("management.tabs.door"));
+  const { mock } = setup();
+  await tab(t("management.tabs.door"));
   const intro = await screen.findByLabelText(t("management.intro.label"));
   fireEvent.change(intro, { target: { value: "아직 저장하지 않은 소개" } });
   fireEvent.click(screen.getByRole("radio", { name: /하늘/u }));
@@ -250,3 +251,139 @@ it("saving one door field preserves the other field's unsaved draft", async () =
   expect(mock.calls).toContain("door intro");
   expect(screen.getByRole("radio", { name: /민트/u })).toHaveProperty("checked", true);
 });
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+it("keeps intro input and its save guard disabled until a deferred save settles", async () => {
+  const { client } = setup();
+  await tab(t("management.tabs.door"));
+  const input = (await screen.findByLabelText(t("management.intro.label"))) as HTMLInputElement;
+  const initial = client.getQueryData<{ studio: Record<string, unknown> }>(["studio", "me"])!.studio;
+  const received = deferred(),
+    response = deferred();
+  let requests = 0;
+  server.use(
+    http.put("*/api/me/studio/door-intro", async ({ request }) => {
+      requests++;
+      const { intro } = (await request.json()) as { intro: string };
+      received.resolve();
+      await response.promise;
+      return HttpResponse.json({ ...initial, doorIntro: intro });
+    }),
+  );
+  fireEvent.change(input, { target: { value: "first" } });
+  const save = screen.getByRole("button", { name: t("management.intro.save") });
+  fireEvent.click(save);
+  await received.promise;
+  try {
+    await waitFor(() => expect(input.disabled).toBe(true));
+    fireEvent.change(input, { target: { value: "second draft" } });
+    expect(input.value).toBe("first");
+    expect(save).toHaveProperty("disabled", true);
+    fireEvent.click(save);
+    expect(requests).toBe(1);
+  } finally {
+    response.resolve();
+  }
+  await screen.findByText(t("management.saved"));
+  expect(input.disabled).toBe(false);
+  expect(input.value).toBe("first");
+});
+
+it("keeps plate swatches and its save guard disabled until a deferred save settles", async () => {
+  const { client } = setup();
+  await tab(t("management.tabs.door"));
+  const sky = (await screen.findByRole("radio", { name: /하늘/u })) as HTMLInputElement;
+  const mint = screen.getByRole("radio", { name: /민트/u }) as HTMLInputElement;
+  const initial = client.getQueryData<{ studio: Record<string, unknown> }>(["studio", "me"])!.studio;
+  const received = deferred(),
+    response = deferred();
+  let requests = 0;
+  server.use(
+    http.put("*/api/me/studio/door-plate", async ({ request }) => {
+      requests++;
+      const { color } = (await request.json()) as { color: string };
+      received.resolve();
+      await response.promise;
+      return HttpResponse.json({ ...initial, plateColor: color });
+    }),
+  );
+  fireEvent.click(sky);
+  const save = screen.getByRole("button", { name: t("management.plate.save") });
+  fireEvent.click(save);
+  await received.promise;
+  try {
+    await waitFor(() => expect(mint.disabled).toBe(true));
+    fireEvent.click(mint);
+    expect(sky.checked).toBe(true);
+    expect(save).toHaveProperty("disabled", true);
+    fireEvent.click(save);
+    expect(requests).toBe(1);
+  } finally {
+    response.resolve();
+  }
+  await screen.findByText(t("management.saved"));
+  expect(mint.disabled).toBe(false);
+  expect(sky.checked).toBe(true);
+});
+
+it.each(["intro", "plate"] as const)(
+  "merges overlapping field saves without DTO regression when %s responds first",
+  async (first) => {
+    const { client } = setup();
+    await tab(t("management.tabs.door"));
+    const input = await screen.findByLabelText(t("management.intro.label"));
+    const initial = client.getQueryData<{ studio: Record<string, unknown> }>(["studio", "me"])!.studio;
+    const plateReceived = deferred(),
+      introReceived = deferred(),
+      plateResponse = deferred(),
+      introResponse = deferred();
+    server.use(
+      http.put("*/api/me/studio/door-plate", async () => {
+        plateReceived.resolve();
+        await plateResponse.promise;
+        return HttpResponse.json({ ...initial, plateColor: "SKY" });
+      }),
+      http.put("*/api/me/studio/door-intro", async () => {
+        introReceived.resolve();
+        await introResponse.promise;
+        return HttpResponse.json({ ...initial, doorIntro: "new intro" });
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /하늘/u }));
+    fireEvent.click(screen.getByRole("button", { name: t("management.plate.save") }));
+    fireEvent.change(input, { target: { value: "new intro" } });
+    fireEvent.click(screen.getByRole("button", { name: t("management.intro.save") }));
+    await Promise.all([plateReceived.promise, introReceived.promise]);
+    act(() =>
+      client.setQueryData(["studio", "me"], (current: { studio: Record<string, unknown> }) => ({
+        ...current,
+        studio: { ...current.studio, name: "Renamed", locked: true, doorPhotoVersion: 77 },
+      })),
+    );
+    try {
+      (first === "intro" ? introResponse : plateResponse).resolve();
+      await screen.findByText(t("management.saved"));
+    } finally {
+      plateResponse.resolve();
+      introResponse.resolve();
+    }
+    await waitFor(() =>
+      expect(
+        client.getQueryData<{ studio: Record<string, unknown> }>(["studio", "me"])!.studio,
+      ).toMatchObject({
+        plateColor: "SKY",
+        doorIntro: "new intro",
+        name: "Renamed",
+        locked: true,
+        doorPhotoVersion: 77,
+      }),
+    );
+  },
+);
