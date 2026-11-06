@@ -92,7 +92,7 @@ export function createLiveKitRoom(events: VoiceRoomEvents, audioContext: AudioCo
   };
   const attachReceiver = (track: RemoteTrack, publication: RemoteTrackPublication, identity: string) => {
     const receiver = receiverOf(track);
-    if (perform && capabilities.performListen.path === "encoded-streams" && receiver) {
+    if (perform && (legacy || capabilities.performListen.path === "encoded-streams") && receiver) {
       trackReceivers.set(track, receiver);
       pipelines.attachReceiver(receiver, identity, publication.trackName);
     }

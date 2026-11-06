@@ -212,3 +212,20 @@ it.each(["RTCRtpSender", "RTCRtpReceiver"])("missing %s legacy API keeps ordinar
   else expect(receiver).toHaveBeenCalledOnce();
   room.disconnect();
 });
+
+it("missing decoder keeps pass-through on every receiver when the legacy PC flag is set", async () => {
+  vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true });
+  vi.stubGlobal("AudioDecoder", undefined);
+  const registry = createEncodedAudioRegistry();
+  const pipelines = registry.createScope();
+  vi.spyOn(registry, "createScope").mockReturnValue(pipelines);
+  const receiver = vi.spyOn(pipelines, "attachReceiver").mockImplementation(() => {});
+  const room = createLiveKitRoom(events(), {} as AudioContext, registry);
+  await room.connect("ws://test", "token");
+  const sdkRoom = sdk.rooms.at(-1)!;
+  expect(sdkRoom.connect).toHaveBeenCalledWith("ws://test", "token", { autoSubscribe: false, rtcConfig: { encodedInsertableStreams: true } });
+  const endpoint = {};
+  sdkRoom.listeners.get("trackSubscribed")?.({ kind: "audio", receiver: endpoint, mediaStreamTrack: {} }, { trackName: "voice", trackSid: "sid" }, { identity: "other" });
+  expect(receiver).toHaveBeenCalledWith(endpoint, "other", "voice");
+  room.disconnect();
+});
