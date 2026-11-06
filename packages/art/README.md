@@ -475,13 +475,15 @@ Studio glass policy (O2): the thin vertical pane remains in the background; adja
 The narrow edge/trim overlap at legal feet beside the pane does not read as entering a solid pillar; collision and cap behaviour remain unchanged.
 
 
-M11b N2 Reworks 1–2: the studio leather sofa is seen from behind and faces
-**up**, toward the desk. Its original pixels are preserved. Rework 2 raises
-the contact anchor to `seatY=40` (map y200), so the complete head/nape ends
-above the crest and the shoulders meet the crest.
-All upholstered backrest, arms and skirt pixels are the camera-side `back`
-part (rows through 60); the far `front` part contains the remaining floor
-supports. No away-side seat surface is exposed in this silhouette. For
-`partFacing=up`, the existing renderer orders far < body < backrest; only
-the back of the head rises above the backrest. Both studio sofa seat
-objects and the tile seat-facing metadata must say `up` together.
+M11b N2 Rework 3: the studio leather sofa is seen from behind and faces
+**up**, toward the desk. Original pixels are preserved; only split ownership
+changes. `seatY=48` (map y208) puts the up-sit hips on the cushion line at row
+47. The upper back panel is far, behind the sitter. The lower back from row
+45 through 60, plus the side arms, is near: it covers waist/lap while the head,
+shoulders, upper shirt and upper arms remain visible above it. Remaining floor
+supports are far. Empty parts still reconstruct the original art exactly.
+The existing `partFacing=up` ordering is far < body < near backrest.
+
+The actual selected texture frame is `up-sit`: manifest row 3, column 3,
+rectangle `(96, 96, 32, 32)`, distinct from `up-walk0` at `(0, 96, 32, 32)`.
+The development map inspection includes each avatar's actual `frame` name.

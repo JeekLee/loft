@@ -8,7 +8,7 @@ import { answerPing } from "./pong";
 
 type Bounds = { x: number; y: number; width: number; height: number };
 type View = {
-  avatars: { userId: string; labelBounds: Bounds; bubbleBounds: Bounds | null; emoteBounds: Bounds | null }[];
+  avatars: { userId: string; frame: string; labelBounds: Bounds; bubbleBounds: Bounds | null; emoteBounds: Bounds | null }[];
   camera: { zoom: number; viewport: { x: number; y: number; width: number; height: number } } | null;
   prompt: { text: string; bounds: { x: number; y: number; width: number; height: number } } | null;
 };
@@ -188,9 +188,11 @@ for (const dpr of [2.625, 3]) for (const zoom of [2, 3, 4]) {
             .replace("MAX_ZOOM = 4", `MAX_ZOOM = ${zoom}`);
           await route.fulfill({ response, body });
         });
-        await start(page, x, 200, "studio", String(seat));
+        await start(page, x, 208, "studio", String(seat));
         await expect.poll(async () => (await view(page))?.camera?.zoom).toBe(zoom);
         await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.standPrompt);
+        expect(avatarManifest.frames.up.sit).toEqual({ x: 96, y: 96, w: 32, h: 32 });
+        await expect.poll(async () => (await view(page))?.avatars.find(a => a.userId === "me")?.frame).toBe("up-sit");
         // Camera follow and the first WebGL frame settle after mapView exposes
         // its initial prompt; never crop using those transient coordinates.
         let previous = "", stable = 0;
@@ -235,7 +237,7 @@ test.describe("fractional phone camera tile seam", () => {
         "const game = globalThis.__n2ProbeGame = new Phaser.Game({");
       await route.fulfill({ response, body });
     });
-    await start(page, 48, 200, "studio", "38");
+    await start(page, 48, 208, "studio", "38");
     await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.map.standPrompt);
     const reds = await page.evaluate(() => new Promise<number[]>(resolve => {
       const game = (globalThis as unknown as { __n2ProbeGame: {

@@ -98,7 +98,7 @@ BOOTH_SOFA = Prop("booth-sofa", booth_sofa, collides=True, seat_facing="down", s
 CORRIDOR_BENCH = Prop(
     "corridor-bench", corridor_bench, collides=True, seat_facing="down", seat_y=19
 )
-LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="up", seat_y=40)
+LEATHER_SOFA = Prop("leather-sofa", leather_sofa, collides=True, seat_facing="up", seat_y=48)
 DESK_CHAIR = Prop("desk-chair", desk_chair, collides=True, seat_facing="up", seat_y=16)
 
 
@@ -112,10 +112,10 @@ def _seat_part(draw, role: str, *, sofa: bool) -> Canvas:
     result = Canvas(source.width, source.height)
     for y in range(source.height):
         for x in range(source.width):
-            # This sofa is seen from behind: its whole upholstered back,
-            # arms and skirt are camera-side. Only the floor supports belong
-            # to the far part; no away-side seat pixels are visible in this art.
-            foreground = y >= 61 if sofa else y >= 22
+            # Up-facing sitters paint over the upper back panel. The near
+            # lower back (row 45: waist), arms and skirt cover waist/lap.
+            near_sofa = (45 <= y <= 60) or x <= 6 or x >= 57
+            foreground = not near_sofa if sofa else y >= 22
             if foreground == (role == "front"):
                 result.px(x, y, source.get(x, y))
     return result
@@ -126,7 +126,7 @@ LEATHER_SOFA_BACK = Prop(
     lambda: _seat_part(leather_sofa, "back", sofa=True),
     collides=True,
     seat_facing="up",
-    seat_y=40,
+    seat_y=48,
     seat_part="back",
     part_facing="up",
 )

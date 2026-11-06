@@ -85,7 +85,7 @@ export type MapView = {
   /** Unified prompt position (map pixels), rendered text and screen bounds; null while hidden. */
   prompt: { x: number; y: number; text: string; bounds: { x: number; y: number; width: number; height: number } } | null;
   /** `speaking`: the `live` ring is drawn around the avatar (M3 V7). */
-  avatars: { userId: string; name: string; awayLabel: string | null; alpha: number; x: number; y: number; bubble: string | null; emote: string | null; speaking: boolean; labelBounds: ScreenBounds; bubbleBounds: ScreenBounds | null; emoteBounds: ScreenBounds | null }[];
+  avatars: { userId: string; frame: string; name: string; awayLabel: string | null; alpha: number; x: number; y: number; bubble: string | null; emote: string | null; speaking: boolean; labelBounds: ScreenBounds; bubbleBounds: ScreenBounds | null; emoteBounds: ScreenBounds | null }[];
   elevators: { x: number; y: number; width: number; height: number }[];
   doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
   /** M4: each slotted studio door as drawn: sprite name and the name plate text (empty when none). */
@@ -777,6 +777,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       } : null,
       avatars: [...this.avatars].map(([userId, a]) => ({
         userId,
+        frame: String(a.sprite.frame.name),
         name: a.label.text,
         awayLabel: a.away.visible ? a.away.text : null,
         alpha: a.sprite.alpha,
