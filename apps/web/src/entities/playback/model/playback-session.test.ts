@@ -966,7 +966,7 @@ it("keeps native output alive at natural completion while awaiting a new server 
   t.session.dispose(); base.session.dispose();
 });
 
-it("1 Hz R19: a short hidden early item keeps output alive at actual completion and requests after its actual end", async () => {
+it("R19: a short hidden early item keeps output alive at actual completion and requests after its actual end", async () => {
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   const keepAlive = vi.fn(); const base = setup();
   const t = setup({ audio: Object.assign(base.audio, { keepAlive }) });
@@ -1046,7 +1046,7 @@ describe("M10 recovery", () => {
     await t.advance(10000); const before = t.video.calls.length;
     session.recover("focus"); expect(t.video.calls).toHaveLength(before);
   });
-  it("retries transient failures with per-item exponential backoff at 1 Hz hidden ticks and no timer loop", async () => {
+  it("retries transient failures with per-item exponential backoff with hidden elapsed time and no timer loop", async () => {
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     session.receive(t.playingAt(10000)); t.video.emit("transient");
     session.recover("focus"); const count = () => t.video.calls.filter(c => c.startsWith("load ")).length;
