@@ -166,8 +166,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
   /** Server-issued instants (`expiresAt`) are compared with the server clock, not the client's. */
   const serverNow = () => now() + (clockOffset() ?? 0);
   let retainedSoundCloud = false;
+  let soundcloudOwnsOutput = false;
   const setPlayer = (player: PlayerStatus) => {
-    audio.keepAlive?.(!retainedSoundCloud && (active !== options.soundcloud || player === "waiting") && player !== "idle" && getState().channelId !== null &&
+    audio.keepAlive?.(!retainedSoundCloud && (active !== options.soundcloud || !soundcloudOwnsOutput || player === "waiting") && player !== "idle" && getState().channelId !== null &&
       (player !== "playing" || active === options.preciseAudio && options.preciseAudio?.isAudible?.() === false));
     if (player !== getState().player) { statusSince = now(); pointerUsed = false; }
     setState({ player });
@@ -232,6 +233,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     activeKey = null;
     activeNowPlaying = null;
     outgoingNatural = false;
+    if (!retainedSoundCloud) soundcloudOwnsOutput = false;
     audio.keepAlive?.(transitioning && !retainedSoundCloud);
     setState({ presentedNowPlaying: null, soundCloudMetadata: null });
     unlock.clear(UNLOCK_SOURCE);
@@ -287,14 +289,19 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     }, Math.max(0, -position));
   };
 
+  const claimSoundCloud = () => {
+    if (active !== options.soundcloud && active !== null) return;
+    // READY may take seconds. Keep native continuity until immediately BEFORE the widget play
+    // command: an iOS PAUSE can arrive before its async PLAY acknowledgement.
+    soundcloudOwnsOutput = true;
+    audio.keepAlive?.(false);
+    audio.stop(); retainedAudio = false;
+  };
+
   /** Loads/cues at the timeline position; only hidden native/widget starts bypass the lead timer. */
   const begin = (player: TrackPlayer, src: string, np: NowPlaying) => {
-    if (player === options.soundcloud) {
-      // Relinquish native ownership before the async widget PLAY. Starting a silent loop
-      // after that call can pause the widget on iOS; waiting for PLAY races its PAUSE echo.
-      audio.keepAlive?.(false);
-      audio.stop(); retainedAudio = false;
-    }
+    // Legacy/test ports without a ready-widget handover hook relinquish before their play request.
+    if (player === options.soundcloud && !options.soundcloud?.onBeforePlay) claimSoundCloud();
     active = player; loadedSrc = src;
     alignedOffset = clockOffset();
     const position = expected(np);
@@ -472,6 +479,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       if (retainedSoundCloud && player === options.soundcloud && event === "ended") {
         // The retained tail can finish during a slow mp3 fetch. Only then may silent native output take over.
         player.pause?.(); retainedSoundCloud = false;
+        soundcloudOwnsOutput = false;
         setPlayer(getState().player);
       }
       return;
@@ -486,7 +494,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
             transientFailure = true; setPlayer("unplayable"); recover("early-ended"); return;
           }
         }
-        if (player === options.soundcloud) player.pause?.();
+        if (player === options.soundcloud) { player.pause?.(); soundcloudOwnsOutput = false; }
         audio.keepAlive?.(true);
         playbackAt = null;
         armCompletion(activeNowPlaying?.item.durationMs ?? 0);
@@ -513,7 +521,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         if (retainedSoundCloud && player === audio) {
           // Desktop can overlap; iOS has already paused SC when native play acquired the session.
           // The old widget is no longer the active owner, so its PAUSE is never an OS interruption.
-          options.soundcloud?.pause?.(); retainedSoundCloud = false;
+          options.soundcloud?.pause?.(); retainedSoundCloud = false; soundcloudOwnsOutput = false;
         }
         if (getState().player === "snippet" || getState().player === "unplayable" && !transientFailure) return;
         nextRecoveryAt = 0; recoveryDelay = 2000; transientFailure = false;
@@ -539,6 +547,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         return;
     }
   };
+  const offBeforeSoundCloudPlay = options.soundcloud?.onBeforePlay?.(claimSoundCloud);
   const offSoundCloud = options.soundcloud?.onEvent(onPlayerEvent(options.soundcloud));
   const offSoundCloudMetadata = options.soundcloud?.onMetadata?.(sound => {
     if (active === options.soundcloud && activeNowPlaying?.item.source === "SOUNDCLOUD") setState({ soundCloudMetadata: sound });
@@ -702,6 +711,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       stopActive();
       corrector.stop();
       offSoundCloud?.();
+      offBeforeSoundCloudPlay?.();
       offSoundCloudMetadata?.();
       offAudio();
       offPrecise?.();

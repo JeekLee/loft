@@ -101,6 +101,7 @@ it("one media session transfers mp3 → delayed SC PLAY → mp3 without recoveri
   session.receive(state("SOUNDCLOUD", 2n)); await vi.advanceTimersByTimeAsync(0);
   // READY arrives after 10 hidden ticks; even completion timers cannot steal the widget's session.
   for (let i = 0; i < 10; i++) await vi.advanceTimersByTimeAsync(1000);
+  expect(elements.find(el => el.src.startsWith("blob:"))!.paused).toBe(false);
   callbacks.get("READY")?.();
   expect(widget.play).toHaveBeenCalledTimes(1);
   expect(session.store.getState().player).toBe("playing");

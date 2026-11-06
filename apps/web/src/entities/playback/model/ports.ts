@@ -41,6 +41,8 @@ export type TrackPlayer = {
 
 /** Embedded players render into the persistent now-playing panel container. */
 export type VideoPlayer = TrackPlayer & {
+  /** Synchronous ownership handover immediately before the ready widget is asked to play. */
+  onBeforePlay?(listener: () => void): () => void;
   /** Provider metadata supplements the canonical oEmbed fields; never changes the playback timeline. */
   onMetadata?(listener: (sound: SCSound) => void): () => void;
   /** Persistent engine container (SoundCloud is visually clipped at 320×166); null on panel unmount. */
