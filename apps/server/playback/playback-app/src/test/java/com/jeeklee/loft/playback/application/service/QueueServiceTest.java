@@ -227,6 +227,61 @@ class QueueServiceTest {
         }
     }
 
+    @Test
+    void queuePolicyIsOwnerOnlyPersistsAndBroadcastsOnEveryChange() {
+        var restricted = com.jeeklee.loft.playback.domain.model.QueuePolicy.OWNER_AND_REGULARS;
+        assertThat(f.state(ALLOCATED).queuePolicy())
+                .isEqualTo(com.jeeklee.loft.playback.domain.model.QueuePolicy.ANYONE);
+        for (Actor denied : new Actor[] {ALICE, BOB, ADMIN}) {
+            assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.queue.setQueuePolicy(denied, ALLOCATED, restricted));
+        }
+        assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.queue.setQueuePolicy(ADMIN, PUBLIC_1, restricted));
+        f.queue.setQueuePolicy(OWNER, ALLOCATED, restricted);
+        assertThat(f.channels.stored(ALLOCATED).queuePolicy()).isEqualTo(restricted);
+        assertThat(f.publisher.last(ALLOCATED).queuePolicy()).isEqualTo(restricted);
+        enter(ALICE, ALLOCATED);
+        enter(BOB, ALLOCATED);
+        var playing = f.add(ALICE, ALLOCATED, 60_000);
+        var waiting = f.add(ALICE, ALLOCATED, 60_000);
+        assertThat(f.publisher.last(ALLOCATED).queuePolicy()).isEqualTo(restricted);
+        assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.queue.remove(BOB, ALLOCATED, waiting.id()));
+        assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.queue.move(ALICE, ALLOCATED, waiting.id(), 0));
+        assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.queue.skip(BOB, ALLOCATED, playing.id()));
+        f.studios.regulars.add(BOB.id());
+        f.queue.move(BOB, ALLOCATED, waiting.id(), 0);
+        f.queue.remove(BOB, ALLOCATED, waiting.id());
+        f.audience.leave(ALICE.id(), ALLOCATED);
+        f.queue.skip(ALICE, ALLOCATED, playing.id());
+        assertThat(f.publisher.last(ALLOCATED).queuePolicy()).isEqualTo(restricted);
+        var restarted = new PlaybackFixture(f.clock, f.channels);
+        assertThat(restarted.state(ALLOCATED).queuePolicy()).isEqualTo(restricted);
+        f.queue.clear(ALLOCATED);
+        assertThat(f.channels.stored(ALLOCATED).queuePolicy())
+                .isEqualTo(com.jeeklee.loft.playback.domain.model.QueuePolicy.ANYONE);
+    }
+
+    @Test
+    void regularLookupRunsOnlyOnceWhenNeededAndNeverForOwnRemoveOrOutside() {
+        enter(ALICE, ALLOCATED);
+        enter(OWNER, ALLOCATED);
+        enter(BOB, ALLOCATED);
+        var playing = f.add(ALICE, ALLOCATED, 60_000);
+        var waiting = f.add(ALICE, ALLOCATED, 60_000);
+        f.queue.move(BOB, ALLOCATED, waiting.id(), 0);
+        assertThat(f.studios.regularLookups).isZero();
+        f.queue.setQueuePolicy(OWNER, ALLOCATED, com.jeeklee.loft.playback.domain.model.QueuePolicy.OWNER_AND_REGULARS);
+        f.queue.move(OWNER, ALLOCATED, waiting.id(), 0);
+        assertThat(f.studios.regularLookups).isZero();
+        f.audience.leave(BOB.id(), ALLOCATED);
+        assertFails(PlaybackErrorCode.NOT_INSIDE, () -> f.queue.move(BOB, ALLOCATED, waiting.id(), 0));
+        f.queue.remove(ALICE, ALLOCATED, waiting.id());
+        assertThat(f.studios.regularLookups).isZero();
+        enter(BOB, ALLOCATED);
+        f.studios.regulars.add(BOB.id());
+        f.queue.skip(BOB, ALLOCATED, playing.id());
+        assertThat(f.studios.regularLookups).isEqualTo(1);
+    }
+
     @Nested
     class Delay {
 

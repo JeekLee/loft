@@ -150,7 +150,13 @@ class PlaybackProtocolRoundTripTest {
                 .containsOnly(
                         entry(
                                 "loft.v1.PlaybackState",
-                                List.of("channel_id", "version", "now_playing", "upcoming", "listener_delay_ms")),
+                                List.of(
+                                        "channel_id",
+                                        "version",
+                                        "now_playing",
+                                        "upcoming",
+                                        "listener_delay_ms",
+                                        "queue_policy")),
                         entry("loft.v1.NowPlaying", List.of("item", "started_at_server_ms", "delay_ms")),
                         entry(
                                 "loft.v1.PlaybackItem",

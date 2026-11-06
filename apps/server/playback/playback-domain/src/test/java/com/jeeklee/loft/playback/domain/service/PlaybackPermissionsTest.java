@@ -113,6 +113,62 @@ class PlaybackPermissionsTest {
         assertFails(PlaybackErrorCode.NOT_INSIDE, () -> PlaybackPermissions.checkAdd(false));
     }
 
+    @Test
+    void policyTable() {
+        for (var policy : com.jeeklee.loft.playback.domain.model.QueuePolicy.values()) {
+            for (var kind : StudioKindView.values()) {
+                for (boolean own : new boolean[] {false, true}) {
+                    for (boolean inside : new boolean[] {false, true}) {
+                        for (String role : new String[] {"owner", "regular", "other", "admin"}) {
+                            for (Action action : Action.values()) {
+                                MemberId member = own ? ALICE : BOB;
+                                boolean privileged = role.equals("owner") || role.equals("regular");
+                                boolean admin = role.equals("admin");
+                                boolean exempt = own && action != Action.MOVE || admin && kind == StudioKindView.PUBLIC;
+                                boolean allowed = exempt
+                                        || inside
+                                                && (kind == StudioKindView.PUBLIC
+                                                        ? own
+                                                        : policy
+                                                                        == com.jeeklee.loft.playback.domain.model
+                                                                                .QueuePolicy.ANYONE
+                                                                || privileged);
+                                assertThat(PlaybackPermissions.canModify(
+                                                action, kind, member, alicesItem, inside, admin, policy, privileged))
+                                        .as("%s %s own=%s inside=%s %s %s", policy, kind, own, inside, role, action)
+                                        .isEqualTo(allowed);
+                                if (allowed) {
+                                    assertThatCode(() -> PlaybackPermissions.checkModify(
+                                                    action,
+                                                    kind,
+                                                    member,
+                                                    alicesItem,
+                                                    inside,
+                                                    admin,
+                                                    policy,
+                                                    privileged))
+                                            .doesNotThrowAnyException();
+                                } else {
+                                    assertFails(
+                                            inside ? PlaybackErrorCode.NOT_ALLOWED : PlaybackErrorCode.NOT_INSIDE,
+                                            () -> PlaybackPermissions.checkModify(
+                                                    action,
+                                                    kind,
+                                                    member,
+                                                    alicesItem,
+                                                    inside,
+                                                    admin,
+                                                    policy,
+                                                    privileged));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static MemberId actor(String who) {
         return switch (who) {
             case "adder" -> ALICE;

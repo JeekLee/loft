@@ -19,12 +19,17 @@ import org.jspecify.annotations.Nullable;
  * {@value #MAX_WAITING} items. Over a limit is {@code PLY-004}.
  */
 @CheckReturnValue
-public record PlaybackChannel(ChannelId id, ListenerDelay delay, List<QueueItem> items) {
+public record PlaybackChannel(ChannelId id, ListenerDelay delay, List<QueueItem> items, QueuePolicy queuePolicy) {
 
     public static final int MAX_WAITING = 50;
     public static final int MAX_WAITING_PER_MEMBER = 5;
 
+    public PlaybackChannel(ChannelId id, ListenerDelay delay, List<QueueItem> items) {
+        this(id, delay, items, QueuePolicy.ANYONE);
+    }
+
     public PlaybackChannel {
+        Objects.requireNonNull(queuePolicy, "queuePolicy");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(delay, "delay");
         List<QueueItem> sorted = new ArrayList<>(items);
@@ -69,7 +74,7 @@ public record PlaybackChannel(ChannelId id, ListenerDelay delay, List<QueueItem>
         }
         List<QueueItem> next = new ArrayList<>(items);
         next.add(item.withPosition(nextPosition()));
-        return new PlaybackChannel(id, delay, next);
+        return new PlaybackChannel(id, delay, next, queuePolicy);
     }
 
     /** The item {@code itemId} ({@code PLY-007} when it is not in this channel). */
@@ -88,7 +93,7 @@ public record PlaybackChannel(ChannelId id, ListenerDelay delay, List<QueueItem>
     public PlaybackChannel remove(ItemId itemId) {
         QueueItem gone = item(itemId);
         return new PlaybackChannel(
-                id, delay, items.stream().filter(i -> !i.equals(gone)).toList());
+                id, delay, items.stream().filter(i -> !i.equals(gone)).toList(), queuePolicy);
     }
 
     /** Without {@code itemId} when it is here, unchanged otherwise (an item a finished timeline already dropped). */
@@ -99,7 +104,7 @@ public record PlaybackChannel(ChannelId id, ListenerDelay delay, List<QueueItem>
     /** Without the items that play upload {@code uploadId}. */
     public PlaybackChannel removeUpload(UploadId uploadId) {
         return new PlaybackChannel(
-                id, delay, items.stream().filter(i -> !playsUpload(i, uploadId)).toList());
+                id, delay, items.stream().filter(i -> !playsUpload(i, uploadId)).toList(), queuePolicy);
     }
 
     /** The items that play upload {@code uploadId}, in play order. */
@@ -126,16 +131,20 @@ public record PlaybackChannel(ChannelId id, ListenerDelay delay, List<QueueItem>
         for (int i = 0; i < order.size(); i++) {
             renumbered.add(order.get(i).withPosition(i + 1L));
         }
-        return new PlaybackChannel(id, delay, renumbered);
+        return new PlaybackChannel(id, delay, renumbered, queuePolicy);
+    }
+
+    public PlaybackChannel withQueuePolicy(QueuePolicy policy) {
+        return new PlaybackChannel(id, delay, items, policy);
     }
 
     public PlaybackChannel withDelay(ListenerDelay newDelay) {
-        return new PlaybackChannel(id, newDelay, items);
+        return new PlaybackChannel(id, newDelay, items, queuePolicy);
     }
 
     /** No items; the delay setting stays. */
     public PlaybackChannel cleared() {
-        return new PlaybackChannel(id, delay, List.of());
+        return new PlaybackChannel(id, delay, List.of(), queuePolicy);
     }
 
     /**

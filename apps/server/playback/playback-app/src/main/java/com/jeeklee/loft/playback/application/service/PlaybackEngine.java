@@ -680,7 +680,8 @@ public class PlaybackEngine {
                 versions.incrementAndGet(),
                 nowPlaying,
                 upcoming,
-                stored.delay().ms());
+                stored.delay().ms(),
+                stored.queuePolicy());
     }
 
     /** One item as clients see it; upload details are best effort (never throws). */

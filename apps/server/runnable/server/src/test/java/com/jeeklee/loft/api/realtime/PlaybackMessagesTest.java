@@ -90,6 +90,15 @@ class PlaybackMessagesTest {
     }
 
     @Test
+    void broadcastsBothQueuePolicies() throws Exception {
+        for (var policy : com.jeeklee.loft.playback.domain.model.QueuePolicy.values()) {
+            var view = new PlaybackStateView(ChannelId.studio("allocated"), 3, null, List.of(), 500, policy);
+            var wire = ServerMessage.parseFrom(messages.state(view).toByteArray());
+            assertThat(wire.getPlaybackState().getQueuePolicy()).isEqualTo(policy.name());
+        }
+    }
+
+    @Test
     void mapsSoundCloudAndItsCreditLink() throws Exception {
         ItemView track = new ItemView(
                 new ItemId("0190a000-0000-7000-8000-00000000000c"),

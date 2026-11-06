@@ -2,18 +2,17 @@ import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 
 import {
-  canModifyItem,
   PerformBadge,
   type PlaybackItem,
   playbackErrorKey,
   type PlaybackErrorKey,
   usePlaybackState,
 } from "@/entities/playback";
-import { useViewer } from "@/entities/viewer";
 import { useWorldState } from "@/entities/world";
 import { UploadForm } from "@/features/my-uploads";
 import { loadSoundCloudApi } from "@/features/playback-player";
 import { QueueAddDialog } from "@/features/queue-add";
+import { useQueueRights } from "@/features/queue-rights";
 import { queueApi } from "@/shared/api/playback";
 import { useTranslation } from "@/shared/lib/i18n";
 import { formatSongTime } from "@/shared/lib/playback";
@@ -24,8 +23,7 @@ const EMPTY: readonly PlaybackItem[] = [];
 
 /**
  * The 큐 tab inside a studio (plan P8 default): the upcoming songs with title, who added it, length and PERFORM; 위로 /
- * 아래로 / 삭제 per item only where I have the right (ruling R15: public studio = the adder and admins, allocated =
- * anyone inside; no drag and drop); "곡 추가 (SoundCloud 링크 · mp3)" at the bottom. The list is the `PlaybackState`
+ * 아래로 / 삭제 per item only where the current queue policy permits (ruling R15; no drag and drop); "곡 추가 (SoundCloud 링크 · mp3)" at the bottom. The list is the `PlaybackState`
  * push (`entities/playback`); a change goes over HTTP and comes back to everyone as the next push.
  */
 export function PlayQueue() {
@@ -33,7 +31,7 @@ export function PlayQueue() {
   const upcoming = usePlaybackState((s) => s.state?.upcoming ?? EMPTY);
   const version = usePlaybackState((s) => s.state?.version ?? null);
   const studio = useWorldState((s) => s.studio);
-  const { data: viewer } = useViewer();
+  const canModify = useQueueRights();
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<PlaybackErrorKey | null>(null);
   const change = useMutation({
@@ -47,7 +45,6 @@ export function PlayQueue() {
   const move = (itemId: string, index: number) => change.mutate({ kind: "move", itemId, index });
   const remove = (itemId: string) => change.mutate({ kind: "remove", itemId });
   if (studio === null) return null;
-  const rights = { userId: viewer?.id ?? null, isAdmin: viewer?.role === "ADMIN" };
 
   return (
     <div data-play-queue className="flex h-full min-h-0 flex-col">
@@ -57,7 +54,8 @@ export function PlayQueue() {
         ) : (
           <ol aria-label={t("playback.queue.listLabel")} className="flex flex-col gap-0.5">
             {upcoming.map((item, index) => {
-              const allowed = canModifyItem(studio, rights, item);
+              const allowed = canModify.remove(item);
+              const movable = canModify.move(item);
               return (
                 <li key={item.itemId} className="flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-surface-raised">
                   <div className="flex min-w-0 flex-1 flex-col">
@@ -71,7 +69,7 @@ export function PlayQueue() {
                       {t("playback.queue.meta", { name: item.addedBy.name, duration: formatSongTime(item.durationMs) })}
                     </span>
                   </div>
-                  {allowed && index > 0 ? (
+                  {movable && index > 0 ? (
                     <IconButton
                       label={t("playback.queue.moveUp", { title: item.title })}
                       disabled={change.isPending}
@@ -80,7 +78,7 @@ export function PlayQueue() {
                       <path d="M5 12l5-5 5 5" />
                     </IconButton>
                   ) : null}
-                  {allowed && index < upcoming.length - 1 ? (
+                  {movable && index < upcoming.length - 1 ? (
                     <IconButton
                       label={t("playback.queue.moveDown", { title: item.title })}
                       disabled={change.isPending}

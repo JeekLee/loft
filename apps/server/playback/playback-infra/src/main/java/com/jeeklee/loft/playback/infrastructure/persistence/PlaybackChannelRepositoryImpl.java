@@ -44,7 +44,7 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
         List<QueueItem> stored = items.findChannel(channel.value()).stream()
                 .map(PlaybackItemEntityMapper::toDomain)
                 .toList();
-        return new PlaybackChannel(channel, new ListenerDelay(row.listenerDelayMs()), stored);
+        return new PlaybackChannel(channel, new ListenerDelay(row.listenerDelayMs()), stored, row.queuePolicy());
     }
 
     @Override
@@ -56,7 +56,7 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
         List<QueueItem> stored = items.findChannel(channel.value()).stream()
                 .map(PlaybackItemEntityMapper::toDomain)
                 .toList();
-        return new PlaybackChannel(channel, new ListenerDelay(row.listenerDelayMs()), stored);
+        return new PlaybackChannel(channel, new ListenerDelay(row.listenerDelayMs()), stored, row.queuePolicy());
     }
 
     @Override
@@ -69,6 +69,7 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
                     PlaybackChannelJpaEntity.class, channel.id().value()));
         }
         row.changeListenerDelayMs(channel.delay().ms());
+        row.changeQueuePolicy(channel.queuePolicy());
         Map<UUID, PlaybackItemJpaEntity> existing = new HashMap<>();
         for (PlaybackItemJpaEntity item : items.findChannel(channel.id().value())) {
             existing.put(item.id(), item);

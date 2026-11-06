@@ -716,6 +716,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/studios/{studioId}/playback/queue-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the queue policy: allocated studio owner only */
+        put: operations["setStudioQueuePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/studios/{studioId}/playback/skip": {
         parameters: {
             query?: never;
@@ -1202,6 +1219,8 @@ export interface components {
             listenerDelayMs: number;
             /** @description null when nothing plays */
             nowPlaying: components["schemas"]["NowPlaying"] | null;
+            /** @enum {string} */
+            queuePolicy: "ANYONE" | "OWNER_AND_REGULARS";
             /** @description A queue's waiting items; the hall's whole playlist */
             upcoming: components["schemas"]["PlaybackItem"][];
             /**
@@ -1274,6 +1293,10 @@ export interface components {
             uploadId?: string;
             /** @description SOUNDCLOUD: public track link */
             url?: string;
+        };
+        QueuePolicyRequest: {
+            /** @enum {string} */
+            policy: "ANYONE" | "OWNER_AND_REGULARS";
         };
         ReportContext: {
             /** Format: date-time */
@@ -4211,6 +4234,77 @@ export interface operations {
                 };
             };
             /** @description COM-429: more than 10 calls in 60 s (budget 'playback-delay', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setStudioQueuePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueuePolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description Set */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COM-400: malformed body or unknown policy */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401: not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-006: not the allocated studio owner; COM-403: CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-010: no such studio */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'playback-queue-policy', per user); wait Retry-After seconds */
             429: {
                 headers: {
                     /** @description Seconds until a call is allowed again */

@@ -2,6 +2,7 @@ package com.jeeklee.loft.playback.api.response;
 
 import com.jeeklee.loft.playback.application.service.NowPlayingView;
 import com.jeeklee.loft.playback.application.service.PlaybackStateView;
+import com.jeeklee.loft.playback.domain.model.QueuePolicy;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -31,7 +32,9 @@ public record PlaybackResponse(
         List<PlaybackItemResponse> upcoming,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "D setting, applies from the next item")
-        int listenerDelayMs) {
+        int listenerDelayMs,
+
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) QueuePolicy queuePolicy) {
 
     public static PlaybackResponse of(PlaybackStateView state) {
         NowPlayingView now = state.nowPlaying();
@@ -40,6 +43,7 @@ public record PlaybackResponse(
                 state.version(),
                 now == null ? null : NowPlayingResponse.of(now),
                 state.upcoming().stream().map(PlaybackItemResponse::of).toList(),
-                state.listenerDelayMs());
+                state.listenerDelayMs(),
+                state.queuePolicy());
     }
 }

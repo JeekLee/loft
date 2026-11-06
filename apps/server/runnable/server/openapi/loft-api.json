@@ -3397,6 +3397,100 @@
         "tags" : [ "playback" ]
       }
     },
+    "/api/studios/{studioId}/playback/queue-policy" : {
+      "put" : {
+        "operationId" : "setStudioQueuePolicy",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QueuePolicyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Set"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-400: malformed body or unknown policy"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: not logged in"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-006: not the allocated studio owner; COM-403: CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-010: no such studio"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'playback-queue-policy', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Set the queue policy: allocated studio owner only",
+        "tags" : [ "playback" ]
+      }
+    },
     "/api/studios/{studioId}/playback/skip" : {
       "post" : {
         "operationId" : "skipPlaying",
@@ -5008,6 +5102,10 @@
               "type" : "null"
             } ]
           },
+          "queuePolicy" : {
+            "type" : "string",
+            "enum" : [ "ANYONE", "OWNER_AND_REGULARS" ]
+          },
           "upcoming" : {
             "type" : "array",
             "description" : "A queue's waiting items; the hall's whole playlist",
@@ -5021,7 +5119,7 @@
             "description" : "Strictly increasing per channel, also across restarts"
           }
         },
-        "required" : [ "channelId", "listenerDelayMs", "nowPlaying", "upcoming", "version" ]
+        "required" : [ "channelId", "listenerDelayMs", "nowPlaying", "queuePolicy", "upcoming", "version" ]
       },
       "PlaybackAddedBy" : {
         "type" : "object",
@@ -5153,6 +5251,16 @@
           }
         },
         "required" : [ "source" ]
+      },
+      "QueuePolicyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "policy" : {
+            "type" : "string",
+            "enum" : [ "ANYONE", "OWNER_AND_REGULARS" ]
+          }
+        },
+        "required" : [ "policy" ]
       },
       "ReportContext" : {
         "type" : "object",

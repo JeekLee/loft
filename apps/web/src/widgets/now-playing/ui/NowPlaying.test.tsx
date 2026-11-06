@@ -26,7 +26,7 @@ import { NowPlaying } from "./NowPlaying";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
-const server = setupServer();
+const server = setupServer(http.get("*/api/studios/:id", () => HttpResponse.json({ viewerIsRegular: false })));
 const requests: string[] = [];
 beforeAll(() => {
   server.listen({ onUnhandledRequest: "error" });
@@ -347,4 +347,22 @@ it("keeps the SoundCloud mount across consecutive items", () => {
   act(() => session.store.setState({ presentedNowPlaying: { item: item({ itemId: "next", title: "다음 곡" }), startedAtServerMs: START + 1000, delayMs: 0 } }));
   expect(screen.getByRole("region", { name: t("playback.soundcloud.player", { title: "다음 곡" }) })).toBe(original);
   expect(session.mountSoundCloud).not.toHaveBeenCalled();
+});
+
+
+it("restricted policy hides skip for another member's song until regular metadata allows it", async () => {
+  server.use(http.get("*/api/studios/public-1", () => HttpResponse.json({ viewerIsRegular: true })));
+  const session = fakeSession(item({ addedBy: { userId: "other", name: "솔" } }));
+  session.store.setState((s) => ({ state: { ...s.state!, queuePolicy: "OWNER_AND_REGULARS" } }));
+  setup({ playback: session, ownerUserId: "owner" });
+  const label = t("playback.nowPlaying.skipLabel", { title: "밤의 노래" });
+  expect(screen.queryByRole("button", { name: label })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("button", { name: label })).toBeTruthy());
+});
+
+it("restricted policy still shows skip for my own song", () => {
+  const session = fakeSession(item());
+  session.store.setState((s) => ({ state: { ...s.state!, queuePolicy: "OWNER_AND_REGULARS" } }));
+  setup({ playback: session, ownerUserId: "owner" });
+  expect(screen.queryByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: "밤의 노래" }) })).toBeTruthy();
 });

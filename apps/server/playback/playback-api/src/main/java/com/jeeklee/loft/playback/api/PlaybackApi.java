@@ -3,6 +3,7 @@ package com.jeeklee.loft.playback.api;
 import com.jeeklee.loft.playback.api.request.DelayRequest;
 import com.jeeklee.loft.playback.api.request.PositionRequest;
 import com.jeeklee.loft.playback.api.request.QueueAddRequest;
+import com.jeeklee.loft.playback.api.request.QueuePolicyRequest;
 import com.jeeklee.loft.playback.api.request.SkipRequest;
 import com.jeeklee.loft.playback.api.response.PlaybackItemResponse;
 import com.jeeklee.loft.playback.api.response.PlaybackMediaResponse;
@@ -225,6 +226,32 @@ public interface PlaybackApi {
             description = "PLY-010: no such studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<Void> setStudioDelay(@PathVariable String studioId, @Valid @RequestBody DelayRequest request);
+
+    @PutMapping("/api/studios/{studioId}/playback/queue-policy")
+    @RateLimited(key = "playback-queue-policy", permits = 30, windowSeconds = 60)
+    @Operation(
+            operationId = "setStudioQueuePolicy",
+            summary = "Set the queue policy: allocated studio owner only",
+            security = @SecurityRequirement(name = "session"))
+    @ApiResponse(responseCode = "204", description = "Set")
+    @ApiResponse(
+            responseCode = "400",
+            description = "COM-400: malformed body or unknown policy",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    @ApiResponse(
+            responseCode = "401",
+            description = "COM-401: not logged in",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    @ApiResponse(
+            responseCode = "403",
+            description = "PLY-006: not the allocated studio owner; COM-403: CSRF",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "PLY-010: no such studio",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
+    ResponseEntity<Void> setStudioQueuePolicy(
+            @PathVariable String studioId, @Valid @RequestBody QueuePolicyRequest request);
 
     @GetMapping(path = "/api/playback/items/{itemId}/media", produces = MediaType.APPLICATION_JSON_VALUE)
     // One per song and a refresh before expiry; the bound stops a looping client from minting read URLs (review P5 M3).

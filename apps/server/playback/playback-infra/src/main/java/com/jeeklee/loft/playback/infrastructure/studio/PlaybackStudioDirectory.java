@@ -4,6 +4,7 @@ import com.jeeklee.loft.playback.application.port.StudioDirectoryView;
 import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.playback.domain.model.StudioKindView;
 import com.jeeklee.loft.studio.application.service.StudioQueries;
+import com.jeeklee.loft.studio.application.service.StudioRegularsService;
 import com.jeeklee.loft.studio.domain.model.StudioId;
 import com.jeeklee.loft.studio.domain.model.StudioKind;
 import java.util.Optional;
@@ -14,9 +15,17 @@ import org.springframework.stereotype.Component;
 class PlaybackStudioDirectory implements StudioDirectoryView {
 
     private final StudioQueries queries;
+    private final StudioRegularsService regulars;
 
-    PlaybackStudioDirectory(StudioQueries queries) {
+    PlaybackStudioDirectory(StudioQueries queries, StudioRegularsService regulars) {
         this.queries = queries;
+        this.regulars = regulars;
+    }
+
+    @Override
+    public boolean isRegular(String studioId, MemberId member) {
+        return regulars.isRegular(
+                new StudioId(studioId), new com.jeeklee.loft.studio.domain.model.MemberId(member.value()));
     }
 
     @Override

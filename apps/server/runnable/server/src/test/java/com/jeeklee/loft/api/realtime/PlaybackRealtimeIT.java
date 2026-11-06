@@ -83,6 +83,9 @@ class PlaybackRealtimeIT {
     StudioAllocationService allocation;
 
     @Autowired
+    com.jeeklee.loft.studio.application.service.StudioRegularsService regulars;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     private final List<StudioTestClient> clients = new ArrayList<>();
@@ -259,6 +262,49 @@ class PlaybackRealtimeIT {
                                 .equals(playing.id().value()));
         assertThat(after.getNowPlaying().getItem().getItemId())
                 .isEqualTo(next.id().value());
+    }
+
+    @Test
+    void queuePolicyPersistsBroadcastsAndUsesRealRegularLookup() throws Exception {
+        StudioTestClient ownerClient = inHall("policy-owner@example.com", "주인");
+        StudioTestClient guest = inHall("policy-guest@example.com", "손님");
+        var owner = new com.jeeklee.loft.studio.domain.model.MemberId(ownerClient.selfId);
+        var studio = allocation.approve(applications.submit(owner, "권한방", ""), ADMIN);
+        var channel = ChannelId.studio(studio.studioId().value());
+        ownerClient.rideTo("2");
+        guest.rideTo("2");
+        ownerClient.walkToDoor(1);
+        guest.walkToDoor(1);
+        ownerClient.entered(studio.studioId().value(), "");
+        guest.entered(studio.studioId().value(), "");
+        var actor = new Actor(member(ownerClient), "주인", false);
+        var visitor = new Actor(member(guest), "손님", false);
+        var playing = add(ownerClient, channel, "첫곡");
+        var waiting = add(ownerClient, channel, "둘째곡");
+        var policy = com.jeeklee.loft.playback.domain.model.QueuePolicy.OWNER_AND_REGULARS;
+        queue.setQueuePolicy(actor, channel, policy);
+        var toOwner = latestUntil(ownerClient, state -> state.getQueuePolicy().equals("OWNER_AND_REGULARS"));
+        var toGuest = latestUntil(guest, state -> state.getQueuePolicy().equals("OWNER_AND_REGULARS"));
+        assertThat(toGuest).isEqualTo(toOwner);
+        assertThat(jdbc.queryForObject(
+                        "select queue_policy from loft.playback_channel where channel_id=?",
+                        String.class,
+                        channel.value()))
+                .isEqualTo("OWNER_AND_REGULARS");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> queue.remove(visitor, channel, waiting.id()))
+                .isInstanceOf(com.jeeklee.loft.shared.exception.ForbiddenException.class);
+        regulars.add(owner, null, guest.selfId);
+        queue.move(visitor, channel, waiting.id(), 0);
+        queue.remove(visitor, channel, waiting.id());
+        queue.skip(visitor, channel, playing.id());
+        assertThat(latestUntil(guest, state -> !state.hasNowPlaying()).getQueuePolicy())
+                .isEqualTo("OWNER_AND_REGULARS");
+        regulars.remove(owner, new com.jeeklee.loft.studio.domain.model.MemberId(guest.selfId));
+        var next = add(ownerClient, channel, "다음곡");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> queue.skip(visitor, channel, next.id()))
+                .isInstanceOf(com.jeeklee.loft.shared.exception.ForbiddenException.class);
+        queue.setDelay(actor, channel, 800);
+        assertThat(engine.stateOf(channel).queuePolicy()).isEqualTo(policy);
     }
 
     @Test

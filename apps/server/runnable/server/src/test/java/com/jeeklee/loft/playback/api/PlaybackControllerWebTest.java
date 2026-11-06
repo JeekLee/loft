@@ -94,6 +94,36 @@ class PlaybackControllerWebTest {
     record User(MockHttpSession session, String id) {}
 
     @Test
+    void queuePolicyRequiresAllocatedOwnerCsrfAndThirtyPerMinute() throws Exception {
+        User owner = login("주인");
+        User guest = login("손님");
+        String studio = UUID.randomUUID().toString();
+        fakes.studios.allocate(studio, owner.id());
+        String url = "/api/studios/" + studio + "/playback/queue-policy";
+        String body = "{\"policy\":\"OWNER_AND_REGULARS\"}";
+        expectError(send(put(url), guest, body), 403, "PLY-006");
+        expectError(send(put("/api/studios/public-1/playback/queue-policy"), owner, body), 403, "PLY-006");
+        expectError(
+                mvc.perform(put(url).session(owner.session())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body)),
+                403,
+                "COM-403");
+        expectError(send(put(url), owner, "{}"), 400, "COM-400");
+        expectError(send(put(url), owner, "{\"policy\":\"unknown\"}"), 400, "COM-400");
+        // Invalid requests consume the same rate budget; use a fresh owner for the exact limit.
+        User fresh = login("새주인");
+        fakes.studios.allocate(studio, fresh.id());
+        for (int i = 0; i < 30; i++) {
+            send(put(url), fresh, body).andExpect(status().isNoContent());
+        }
+        expectError(send(put(url), fresh, body), 429, "COM-429");
+        mvc.perform(get("/api/studios/" + studio + "/playback").session(fresh.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.queuePolicy").value("OWNER_AND_REGULARS"));
+    }
+
+    @Test
     void resolveUsesAddAuthorizationAndExistingErrorMapping() throws Exception {
         User outside = login("외부");
         expectError(

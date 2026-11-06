@@ -15,6 +15,7 @@ import com.jeeklee.loft.playback.domain.model.ListenerDelay;
 import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
 import com.jeeklee.loft.playback.domain.model.QueueItem;
+import com.jeeklee.loft.playback.domain.model.QueuePolicy;
 import com.jeeklee.loft.playback.domain.model.SongDuration;
 import com.jeeklee.loft.playback.domain.model.SoundCloudUrl;
 import com.jeeklee.loft.playback.domain.model.StudioKindView;
@@ -144,7 +145,7 @@ public class QueueService {
         StudioRef studio = studio(channel);
         boolean inside = audience.isInside(actor.id(), channel);
         engine.change(channel, (stored, timeline, now) -> {
-            check(Action.REMOVE, studio, actor, stored.item(itemId), inside);
+            check(Action.REMOVE, studio, actor, stored, stored.item(itemId), inside);
             PlaybackChannel next = stored.remove(itemId);
             return Change.of(next, timeline.onItemRemoved(itemId, now, next.items(), next.delay()));
         });
@@ -155,7 +156,7 @@ public class QueueService {
         StudioRef studio = studio(channel);
         boolean inside = audience.isInside(actor.id(), channel);
         engine.change(channel, (stored, timeline, now) -> {
-            check(Action.MOVE, studio, actor, stored.item(itemId), inside);
+            check(Action.MOVE, studio, actor, stored, stored.item(itemId), inside);
             return Change.of(stored.move(itemId, newIndex, timeline.playingId()), timeline.unchanged());
         });
     }
@@ -168,7 +169,7 @@ public class QueueService {
         StudioRef studio = studio(channel);
         boolean inside = audience.isInside(actor.id(), channel);
         engine.change(channel, (stored, timeline, now) -> {
-            check(Action.SKIP, studio, actor, stored.item(currentItemId), inside);
+            check(Action.SKIP, studio, actor, stored, stored.item(currentItemId), inside);
             return Change.of(stored, timeline.onSkip(currentItemId, now, stored.items(), stored.delay()));
         });
     }
@@ -182,6 +183,14 @@ public class QueueService {
         PlaybackPermissions.checkDelay(studio.kind(), actor.id(), studio.owner(), actor.admin());
         ListenerDelay delay = new ListenerDelay(delayMs);
         engine.change(channel, (stored, timeline, now) -> Change.of(stored.withDelay(delay), timeline.unchanged()));
+    }
+
+    /** Changes only the allocated studio policy, committing and broadcasting through the channel engine. */
+    public void setQueuePolicy(Actor actor, ChannelId channel, QueuePolicy policy) {
+        StudioRef studio = studio(channel);
+        PlaybackPermissions.checkQueuePolicy(studio.kind(), actor.id(), studio.owner());
+        engine.change(
+                channel, (stored, timeline, now) -> Change.of(stored.withQueuePolicy(policy), timeline.unchanged()));
     }
 
     /** The studio was revoked or returned: its queue and setting are gone and its audience sees it stop. */
@@ -209,8 +218,19 @@ public class QueueService {
                 .orElseThrow(() -> ExceptionCreator.create(PlaybackErrorCode.CHANNEL_NOT_FOUND));
     }
 
-    private static void check(Action action, StudioRef studio, Actor actor, QueueItem item, boolean inside) {
-        PlaybackPermissions.checkModify(action, studio.kind(), actor.id(), item, inside, actor.admin());
+    private void check(
+            Action action, StudioRef studio, Actor actor, PlaybackChannel stored, QueueItem item, boolean inside) {
+        // Only restricted, inside checks that do not qualify for the own-item exception need studio I/O.
+        // Owner short-circuits it; otherwise perform exactly one regular lookup against the locked policy/item.
+        boolean needsPrivilege = inside
+                && studio.kind() == StudioKindView.ALLOCATED
+                && stored.queuePolicy() == QueuePolicy.OWNER_AND_REGULARS
+                && (action == Action.MOVE || !item.addedBy(actor.id()));
+        boolean privileged = needsPrivilege
+                && (actor.id().equals(studio.owner())
+                        || studios.isRegular(stored.id().studioId().orElseThrow(), actor.id()));
+        PlaybackPermissions.checkModify(
+                action, studio.kind(), actor.id(), item, inside, actor.admin(), stored.queuePolicy(), privileged);
     }
 
     /** A new item for {@code actor}'s own upload (shared with the hall). */

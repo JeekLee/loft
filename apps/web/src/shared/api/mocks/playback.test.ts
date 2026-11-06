@@ -38,6 +38,7 @@ describe("playback MSW handlers (P5 contract)", () => {
       nowPlaying: null,
       upcoming: [],
       listenerDelayMs: 500,
+      queuePolicy: "ANYONE",
     });
     const item = await http.post<PlaybackItemDto>("/api/studios/public-1/queue", {
       source: "SOUNDCLOUD",
@@ -146,4 +147,15 @@ describe("playback MSW handlers (P5 contract)", () => {
     expect(typeof wire.nowPlaying?.startedAtServerMs).toBe("bigint");
     expect(changes).toEqual(["hall"]);
   });
+});
+
+
+it("queue policy defaults to ANYONE and changes broadcast state only for an owner", async () => {
+  const mock = use({ isOwner: (id) => id === "allocated" });
+  expect(mock.wire("studio:allocated").queuePolicy).toBe("ANYONE");
+  expect(await codeOf(http.put("/api/studios/public-1/playback/queue-policy", { policy: "OWNER_AND_REGULARS" }))).toBe("403 PLY-006");
+  expect(await codeOf(http.put("/api/studios/allocated/playback/queue-policy", { policy: "bogus" }))).toBe("400 COM-400");
+  await http.put("/api/studios/allocated/playback/queue-policy", { policy: "OWNER_AND_REGULARS" });
+  expect(mock.dto("studio:allocated").queuePolicy).toBe("OWNER_AND_REGULARS");
+  expect(mock.wire("studio:allocated")).toMatchObject({ queuePolicy: "OWNER_AND_REGULARS", version: 1n });
 });

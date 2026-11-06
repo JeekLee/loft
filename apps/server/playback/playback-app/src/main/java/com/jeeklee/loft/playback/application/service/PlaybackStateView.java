@@ -1,6 +1,7 @@
 package com.jeeklee.loft.playback.application.service;
 
 import com.jeeklee.loft.playback.domain.model.ChannelId;
+import com.jeeklee.loft.playback.domain.model.QueuePolicy;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -18,7 +19,17 @@ public record PlaybackStateView(
         long version,
         @Nullable NowPlayingView nowPlaying,
         List<ItemView> upcoming,
-        int listenerDelayMs) {
+        int listenerDelayMs,
+        QueuePolicy queuePolicy) {
+
+    public PlaybackStateView(
+            ChannelId channelId,
+            long version,
+            @Nullable NowPlayingView nowPlaying,
+            List<ItemView> upcoming,
+            int listenerDelayMs) {
+        this(channelId, version, nowPlaying, upcoming, listenerDelayMs, QueuePolicy.ANYONE);
+    }
 
     public PlaybackStateView {
         upcoming = List.copyOf(upcoming);
