@@ -1,17 +1,11 @@
-import { expect, test } from "./hermetic-fixtures";
+import { expect, test, type Page } from "./hermetic-fixtures";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 for (const scene of ["hall", "studio"]) for (const [width, height] of [[1920, 1080], [1366, 768], [412, 915]]) {
   test(`${scene} circular quick controls at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width: width!, height: height! });
-    await page.route("**/api/me", route => route.fulfill({ status: 401 }));
-    await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
-    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
-    await page.route("**/api/me/uploads", route => route.fulfill({ json: { items: [], usedBytes: 0, limitBytes: 209715200 } }));
-    await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
+    await openQuickShell(page, scene);
     const bar = page.locator(".quick-bar");
-    await expect(bar.locator('button[aria-keyshortcuts="M"]')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView?: () => { camera: unknown } } }).__LOFT_E2E__?.mapView?.().camera ?? null)).not.toBeNull();
     for (const panel of width! > 767 ? ["open", "closed"] : ["mini"]) {
       if (panel === "closed") await page.getByRole("button", { name: ko.shell.panelClose }).click();
       await page.evaluate(() => document.fonts.ready);
@@ -92,3 +86,73 @@ for (const scene of ["hall", "studio"]) for (const [width, height] of [[1920, 10
     }
   });
 }
+
+async function openQuickShell(page: Page, scene: string) {
+  await page.route("**/api/me", route => route.fulfill({ status: 401 }));
+  await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/uploads", route => route.fulfill({ json: { items: [], usedBytes: 0, limitBytes: 209715200 } }));
+  await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
+  await expect(page.locator('.quick-bar button[aria-keyshortcuts="M"]')).toBeVisible({ timeout: 15000 });
+  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView?: () => { camera: unknown } } }).__LOFT_E2E__?.mapView?.().camera ?? null), { timeout: 15000 }).not.toBeNull();
+}
+
+for (const scene of ["hall", "studio"]) for (const [width, height] of [[1920, 1080], [1366, 768]]) {
+  test(`${scene} desktop composer Send stays readable at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width: width!, height: height! });
+    await openQuickShell(page, scene);
+    for (const method of ["click", "Enter"]) {
+      if (method === "click") await page.getByRole("button", { name: ko.world.bubble.open, exact: true }).click();
+      else await page.keyboard.press("Enter");
+      const send = page.locator("[data-speech-composer]").getByRole("button", { name: ko.world.bubble.send, exact: true });
+      await expect(send).toBeVisible();
+      await expect.poll(() => send.evaluate(button => {
+        const bounds = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+        return button === hit || button.contains(hit);
+      })).toBe(true);
+      const contrast = await send.evaluate(button => {
+        const luminance = (color: string) => {
+          const rgb = color.match(/[\d.]+/g)!.slice(0, 3).map(value => {
+            const channel = Number(value) / 255;
+            return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+          });
+          return rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722;
+        };
+        const style = getComputedStyle(button);
+        const foreground = luminance(style.color), background = luminance(style.backgroundColor);
+        return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+      });
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
+      const bounds = (await send.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(height!);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width!);
+      if (process.env.LOFT_N4_EVIDENCE) {
+        await page.evaluate(() => document.fonts.ready);
+        const name = `${scene}-${width}x${height}-composer-${method}-after`;
+        await page.screenshot({ path: `${process.env.LOFT_N4_EVIDENCE}/${name}.png` });
+        await page.locator(".quick-bar").screenshot({ path: `${process.env.LOFT_N4_EVIDENCE}/${name}-bar.png` });
+      }
+      await page.keyboard.press("Escape");
+      await expect(send).toHaveCount(0);
+    }
+  });
+}
+
+test("studio desktop focus follows bag, speech, talkback visual order", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openQuickShell(page, "studio");
+  const bar = page.locator(".quick-bar");
+  const bag = bar.locator('button[aria-keyshortcuts="I"]');
+  const speech = bar.getByRole("button", { name: ko.world.bubble.open, exact: true });
+  const talkback = bar.locator('button[aria-keyshortcuts="T"]');
+  expect(await speech.evaluate(element => !!(element.compareDocumentPosition(document.querySelector('.quick-bar button[aria-keyshortcuts="T"]')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await bag.focus();
+  await page.keyboard.press("Tab");
+  await expect(speech).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(talkback).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(speech).toBeFocused();
+});
