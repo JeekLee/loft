@@ -536,7 +536,7 @@ describe("createSocketClient", () => {
       client.disconnect();
     });
 
-    it("keeps the 45 s threshold and awake-probe grace with hidden 1 Hz ticks", () => {
+    it("keeps the 45 s threshold and awake-probe grace with hidden elapsed time", () => {
       visibility("hidden");
       const { client } = setup(); client.connect(); const ws = latest(); ws.open();
       const second = () => { clock += 1000; vi.advanceTimersByTime(1000); };
