@@ -52,7 +52,7 @@ describe("ElevatorDialog", () => {
     expect(screen.getByText(t("world.elevator.loading"))).toBeTruthy();
   });
 
-  it("lists floors with number, online count and the 4 slots (빈 칸), marks the current floor", () => {
+  it("lists floors with number, online count and the 4 slots (비어있음), marks the current floor", () => {
     const { world } = setup();
     act(() => world.openElevator());
     act(() => world.receive(floors()));
@@ -158,7 +158,7 @@ describe("ElevatorDialog", () => {
         },
       ]);
 
-    it("shows each door's name, lock and head count; empty slots stay 빈 칸", () => {
+    it("shows each door's name, lock and head count; empty slots stay 비어있음", () => {
       const { world } = setup();
       act(() => world.openElevator());
       act(() => world.receive(studioFloors()));

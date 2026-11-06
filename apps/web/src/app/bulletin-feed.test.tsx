@@ -1,0 +1,36 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { boardUnreadStore } from "@/entities/bulletin";
+import { viewerQueryKey } from "@/entities/viewer";
+import { createWorld, WorldProvider } from "@/entities/world";
+import { createBulletinMock, createIdentityMock, mockViewers, worldMessages as m } from "@/shared/api/mocks";
+import { BulletinFeed } from "./bulletin-feed";
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterEach(() => { cleanup(); server.resetHandlers(); });
+afterAll(() => server.close());
+it("fetches once onboarded, refetches only on hall arrival and focus without a polling loop", async () => {
+  const mock = createBulletinMock();
+  server.use(...mock.handlers, ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(viewerQueryKey, mockViewers.pendingOnboarding());
+  const world = createWorld({ now: () => 0 }); world.connected(() => {});
+  render(<QueryClientProvider client={client}><WorldProvider world={world}><BulletinFeed /></WorldProvider></QueryClientProvider>);
+  expect(mock.calls).toEqual([]);
+  act(() => { client.setQueryData(viewerQueryKey, mockViewers.onboarded()); });
+  await waitFor(() => expect(mock.calls).toEqual(["list"]));
+  await waitFor(() => expect(boardUnreadStore.getState().boardUnread).toBe(true));
+  act(() => world.receive(m.snapshot({ seq: 1, selfUserId: "u", floorId: "1", presences: [{ userId: "u" }] })));
+  await waitFor(() => expect(mock.calls).toHaveLength(2));
+  act(() => world.receive(m.snapshot({ seq: 2, selfUserId: "u", floorId: "1", presences: [{ userId: "u" }] })));
+  expect(mock.calls).toHaveLength(2);
+  fireEvent.focus(window);
+  await waitFor(() => expect(mock.calls).toHaveLength(3));
+  act(() => world.receive(m.snapshot({ seq: 1, selfUserId: "u", floorId: "2", presences: [{ userId: "u" }] })));
+  expect(mock.calls).toHaveLength(3);
+  act(() => world.receive(m.snapshot({ seq: 1, selfUserId: "u", floorId: "1", presences: [{ userId: "u" }] })));
+  await waitFor(() => expect(mock.calls).toHaveLength(4));
+});

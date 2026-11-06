@@ -238,11 +238,12 @@ export const worldMessages = {
     broadcast(b, { case: "sitState", value: { userId, seatId } }),
 
   /** Floors above 1 get four doors: the given `slots`, the rest empty. */
-  floorList: (floors: (Omit<FloorSummary, "$typeName" | "slots"> & { slots?: SlotInput[] })[]): ServerMessage =>
+  floorList: (floors: (Omit<FloorSummary, "$typeName" | "slots"> & { slots?: SlotInput[] })[], publicStudios: SlotInput[] = []): ServerMessage =>
     direct({
       case: "floorList",
       value: {
         floors: floors.map(({ slots, ...f }) => ({ ...f, slots: f.number === 1 ? [] : mockFloorSlots(slots) })),
+        publicStudios: publicStudios.map(mockSlot),
       },
     }),
 
