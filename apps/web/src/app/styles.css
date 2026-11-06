@@ -156,29 +156,3 @@
 /* Floating map actions share the speech pill's radius. Padding contains the
    2px focus outline plus its 2px offset inside the scrolling row. */
 .quick-bar-row, .quick-bar button { border-radius: theme("borderRadius.full"); }
-
-/* Screen-sized quest cue, positioned by the same camera pass as the interaction chip. */
-.quest-prompt-marker {
-  position: absolute;
-  pointer-events: none;
-  transform: translateY(-50%);
-  display: grid;
-  place-items: center;
-  width: theme("spacing.5");
-  height: theme("spacing.6");
-  border: 2px solid theme("colors.bg");
-  border-radius: theme("borderRadius.sm");
-  background: theme("colors.warm");
-  color: theme("colors.bg");
-  font-family: theme("fontFamily.mono");
-  font-size: theme("fontSize.lg");
-  font-weight: bold;
-  line-height: 1;
-  box-shadow: 0 0 theme("spacing.2") theme("colors.warm");
-  animation: quest-pulse .7s ease-in-out infinite alternate;
-}
-.quest-prompt-marker[hidden] { display: none; }
-@keyframes quest-pulse { from { opacity: .72; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .quest-prompt-marker { animation: none; opacity: 1; }
-}

@@ -10,14 +10,13 @@ import {
   composeAvatarSheet,
   loadBrowserImage,
 } from "@/entities/avatar";
-import { boardUnreadStore, boardDots } from "@/entities/bulletin";
+import { boardUnreadStore } from "@/entities/bulletin";
 import { emoteEmoji, type World, type WorldFloor, type WorldPerson, type WorldState } from "@/entities/world";
 import { t } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color, font, presenceOpacity } from "@/shared/ui/tokens";
 
-import { markerPulse } from "../model/quest-marker";
-import { createPromptMarker } from "./prompt-marker";
+import { attachNotificationBadge } from "../model/notification-badge";
 
 import { frameCamera, horizontalFollowOffset } from "../model/camera-frame";
 import { avoidPromptOverlays, layoutPrompt, promptTextStyle } from "../model/prompt-layout";
@@ -161,10 +160,9 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   /** Under the avatar for the nearest interaction (doors never open by walking onto them, only E / tap). */
   private prompt: Phaser.GameObjects.Text | null = null;
   private boardDot: Phaser.GameObjects.Container | null = null;
-  private badgeTween: Phaser.Tweens.Tween | null = null;
+  private boardBadge: ReturnType<typeof attachNotificationBadge> | null = null;
   private readonly motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  private pulseState = "";
-  private promptDot: HTMLSpanElement | null = null;
+
   /** Camera zoom: texts are sized in screen pixels (scale 1 / zoom), so tags stay 10 px at any zoom. */
   private zoom = 1;
   readonly frameTimes: number[] = [];
@@ -212,10 +210,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   }
 
   dispose() {
-    this.badgeTween?.destroy();
-    this.badgeTween = null;
-    this.promptDot?.remove();
-    this.promptDot = null;
+    this.boardBadge?.destroy();
+    this.boardBadge = null;
     this.session?.dispose();
     this.session = null;
     this.rings?.dispose();
@@ -237,22 +233,6 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     // Construct after prepare() loads Galmuri: Phaser caches font metrics at construction.
     this.prompt ??= this.makeText(10, { backgroundColor: color.surface.raised })
       .setOrigin(0, 0).setDepth(DEPTH.prompt).setVisible(false);
-    const board = map.boards[0];
-    if (board) {
-      const halo = this.add.circle(0, 0, 14, hex(color.warm), 0.16);
-      const bubble = this.add.graphics();
-      bubble.fillStyle(hex(color.warm)).lineStyle(2, hex(color.bg));
-      bubble.fillRoundedRect(-9, -12, 18, 22, 4).strokeRoundedRect(-9, -12, 18, 22, 4);
-      bubble.fillTriangle(-3, 10, 3, 10, 0, 14);
-      const glyph = this.add.text(0, -1, "!", {
-        fontFamily: font.family.mono.join(", "), fontSize: font.size.lg[0], fontStyle: "bold", color: color.bg,
-        resolution: window.devicePixelRatio || 1,
-      }).setOrigin(0.5);
-      this.boardDot = this.add.container(board.x + board.width / 2, board.y - 10, [halo, bubble, glyph])
-        .setDepth(DEPTH.prompt).setVisible(false);
-      this.mapObjects.push(this.boardDot);
-    }
-    this.promptDot ??= createPromptMarker(this.options.parent, t("world.map.unreadNotice"));
     this.fitCamera();
     this.cameras.main.startFollow(this.follow, true, 1, 0.2);
   }
@@ -260,10 +240,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   clear() {
     this.map = null;
     this.prompt?.setVisible(false);
-    if (this.promptDot) this.promptDot.hidden = true;
-    this.badgeTween?.destroy();
-    this.badgeTween = null;
-    this.pulseState = "";
+    this.boardBadge?.destroy();
+    this.boardBadge = null;
     this.boardDot = null;
     for (const object of this.mapObjects) object.destroy();
     this.mapObjects = [];
@@ -354,6 +332,37 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     return object;
   }
 
+  /** Trim transparent texture margins once, then follow the image's rendered bounds on every update. */
+  private visibleSpriteBounds(object: Phaser.GameObjects.Image) {
+    const width = object.width;
+    const height = object.height;
+    let left = width, top = height, right = 0, bottom = 0;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      if (!this.textures.getPixelAlpha(x, y, object.texture.key, object.frame.name)) continue;
+      left = Math.min(left, x); top = Math.min(top, y);
+      right = Math.max(right, x + 1); bottom = Math.max(bottom, y + 1);
+    }
+    if (right <= left || bottom <= top) return () => object.getBounds();
+    return () => {
+      const bounds = object.getBounds();
+      return { x: bounds.x + left / width * bounds.width, y: bounds.y + top / height * bounds.height,
+        width: (right - left) / width * bounds.width, height: (bottom - top) / height * bounds.height };
+    };
+  }
+
+  /** Compact screen-sized notification visual; attachment/visibility/lifecycle live in the reusable helper. */
+  private makeNotificationBadge() {
+    const halo = this.add.circle(0, 0, 12, hex(color.warm), 0.2);
+    const badge = this.add.graphics();
+    badge.fillStyle(hex(color.warm)).lineStyle(2, hex(color.bg));
+    badge.fillRoundedRect(-8, -10, 16, 20, 3).strokeRoundedRect(-8, -10, 16, 20, 3);
+    const glyph = this.add.text(0, 0, "!", {
+      fontFamily: font.family.mono.join(", "), fontSize: font.size.base[0], fontStyle: "bold", color: color.bg,
+      resolution: window.devicePixelRatio || 1,
+    }).setOrigin(0.5);
+    return this.add.container(0, 0, [halo, badge, glyph]);
+  }
+
   private buildMap(map: MapModel, floor: WorldFloor) {
     map.layers.forEach((layer, index) => {
       const depth = index === 0 ? DEPTH.floor : DEPTH.walls;
@@ -366,6 +375,17 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     for (const prop of map.props) {
       const object = this.addTile(prop.gid, prop.x, prop.y, propDepth(prop), map);
       object?.setDisplaySize(prop.width, prop.height);
+      if (object && prop.name === "bulletin-board" && map.boards.length > 0) {
+        this.boardDot = this.makeNotificationBadge();
+        const bounds = this.visibleSpriteBounds(object);
+        const visual = this.boardDot;
+        this.boardBadge = attachNotificationBadge(object, {
+          visual,
+          bounds,
+          visible: () => boardUnreadStore.getState().boardUnread,
+          startPulse: pulse => this.tweens.add({ targets: visual, ...pulse, yoyo: true, repeat: -1, ease: "Sine.easeInOut" }),
+        });
+      }
       const door = doors.find((d) => d.prop === prop);
       if (door && object) {
         // Studio name plates (R7: art ships them blank); the text is set from the slots.
@@ -532,21 +552,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const map = this.map;
     if (!controller || !map || controller.map !== map) return;
 
-    const dots = boardDots(boardUnreadStore.getState().boardUnread, map.boards.length > 0, controller.hint()?.kind);
-    this.boardDot?.setVisible(dots.sprite).setScale(1 / this.zoom);
-    const pulse = markerPulse(dots.sprite, this.motion.matches);
-    const pulseState = `${pulse.animate}:${pulse.alpha}`;
-    if (pulseState !== this.pulseState) {
-      this.pulseState = pulseState;
-      this.badgeTween?.destroy();
-      this.badgeTween = null;
-      this.boardDot?.setAlpha(pulse.animate ? pulse.alpha : 1);
-      if (pulse.animate && this.boardDot) this.badgeTween = this.tweens.add({
-        targets: this.boardDot, alpha: 1, duration: pulse.duration,
-        yoyo: true, repeat: -1, ease: "Sine.easeInOut",
-      });
-    }
-    if (this.promptDot) this.promptDot.hidden = true;
+    this.boardBadge?.update(this.zoom, this.motion.matches);
     const anchor = controller.prompt();
     if (anchor && this.prompt) {
       const kind = controller.hint()?.kind;
@@ -557,10 +563,9 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       if (this.prompt.text !== text) {
         this.prompt.setText(text);
         const { metrics, padding } = promptTextStyle(this.prompt.context.measureText(text));
-        this.prompt.setStyle({ metrics }).setPadding({ ...padding, left: padding.left + (kind === "board" ? 24 : 0) });
+        this.prompt.setStyle({ metrics }).setPadding(padding);
       }
       this.prompt.setVisible(true);
-      if (this.promptDot) this.promptDot.hidden = !dots.prompt;
       this.positionPrompt();
     } else this.prompt?.setVisible(false);
 
@@ -711,12 +716,6 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     }) : [];
     const position = blockers.length ? avoidPromptOverlays(anchor, this.prompt, camera.worldView, camera.zoom, blockers) : layoutPrompt(anchor, this.prompt, camera.worldView, camera.zoom);
     this.prompt.setPosition(position.x, position.y);
-    if (this.promptDot && !this.promptDot.hidden) {
-      const x = camera.x + (position.x - camera.worldView.x) * camera.zoom;
-      const y = camera.y + (position.y - camera.worldView.y) * camera.zoom;
-      this.promptDot.style.left = `${x + 4}px`;
-      this.promptDot.style.top = `${y + this.prompt.height / 2}px`;
-    }
   }
 
   /** Actual transformed text bounds, in canvas pixels, for hermetic render checks. */
@@ -735,8 +734,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     return {
       mapId: map?.id ?? null,
       boardUnreadDot: this.boardDot?.visible ?? false,
-      boardPromptDot: this.promptDot ? !this.promptDot.hidden : false,
-      boardMarker: this.boardDot ? { alpha: this.boardDot.alpha, pulsing: !!this.badgeTween, x: this.boardDot.x, y: this.boardDot.y } : null,
+      boardPromptDot: false,
+      boardMarker: this.boardDot ? { alpha: this.boardDot.alpha, pulsing: this.boardBadge?.isPulsing() ?? false, x: this.boardDot.x, y: this.boardDot.y } : null,
       camera: map
         ? {
             zoom: this.cameras.main.zoom,
