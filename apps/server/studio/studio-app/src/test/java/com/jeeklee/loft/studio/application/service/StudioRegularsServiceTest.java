@@ -55,6 +55,8 @@ class StudioRegularsServiceTest {
             current = current.remove(member);
         }
 
+        public void deleteStudio(StudioId studio) {}
+
         public void deleteMember(MemberId member) {
             current = current.remove(member);
         }

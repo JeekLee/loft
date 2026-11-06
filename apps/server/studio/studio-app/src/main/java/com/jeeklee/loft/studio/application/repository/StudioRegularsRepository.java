@@ -14,5 +14,7 @@ public interface StudioRegularsRepository {
     /** Deletes only this member; absent rows are idempotent. */
     void remove(StudioId studio, MemberId member);
 
+    void deleteStudio(StudioId studio);
+
     void deleteMember(MemberId member);
 }

@@ -24,6 +24,9 @@ import { t } from "@/shared/lib/i18n";
 
 import { NowPlaying } from "./NowPlaying";
 
+const flags = vi.hoisted(() => ({ studioManagement: true }));
+vi.mock("@/shared/config/features", () => ({ features: flags }));
+
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 const server = setupServer(http.get("*/api/studios/:id", () => HttpResponse.json({ viewerIsRegular: false })));
@@ -35,6 +38,7 @@ beforeAll(() => {
   });
 });
 afterEach(() => {
+  flags.studioManagement = true;
   cleanup();
   server.resetHandlers();
   requests.length = 0;
@@ -377,4 +381,14 @@ it("supplements missing artwork and artist from widget metadata while retaining 
   expect(screen.getByText("Track")).toBeTruthy(); expect(screen.getByText("Provider artist")).toBeTruthy();
   expect(document.querySelector("[data-soundcloud-card] img")?.getAttribute("src")).toBe("https://i1.sndcdn.com/widget-art.jpg");
   expect(screen.getByRole("link", { name: t("playback.soundcloud.listen") }).getAttribute("href")).toBe("https://soundcloud.com/artist/track");
+});
+
+it("flag off preserves legacy skip for restricted studios without a regular lookup", async () => {
+  flags.studioManagement = false;
+  const session = fakeSession(item({ addedBy: { userId: "other", name: "솔" } }));
+  session.store.setState((s) => ({ state: { ...s.state!, queuePolicy: "OWNER_AND_REGULARS" } }));
+  setup({ playback: session, ownerUserId: "owner" });
+  expect(screen.queryByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: "밤의 노래" }) })).toBeTruthy();
+  await act(async () => {});
+  expect(requests.filter(r => r === "GET /api/studios/public-1")).toHaveLength(0);
 });

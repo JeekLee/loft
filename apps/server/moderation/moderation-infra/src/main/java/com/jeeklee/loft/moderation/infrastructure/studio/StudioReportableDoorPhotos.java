@@ -22,7 +22,14 @@ public class StudioReportableDoorPhotos implements ReportableDoorPhotos {
     public Optional<Photo> describe(String studioId) {
         return studios.recorded(new StudioId(studioId))
                 .filter(studio -> studio.ownerId() != null)
-                .map(StudioReportableDoorPhotos::photoOf);
+                .map(studio -> new Photo(
+                        new MemberId(Objects.requireNonNull(studio.ownerId()).value()),
+                        studios.active(new StudioId(studioId))
+                                .map(StudioView::doorPhotoVersion)
+                                .orElse(0L),
+                        studio.name().value(),
+                        studio.location().floor().value(),
+                        studio.location().slot().value()));
     }
 
     private static Photo photoOf(StudioView studio) {

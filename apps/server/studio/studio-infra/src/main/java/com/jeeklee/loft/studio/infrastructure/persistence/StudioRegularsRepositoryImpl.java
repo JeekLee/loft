@@ -53,6 +53,13 @@ class StudioRegularsRepositoryImpl implements StudioRegularsRepository {
                 .executeUpdate();
     }
 
+    @Override
+    public void deleteStudio(StudioId studio) {
+        em.createNativeQuery("delete from loft.studio_regular where studio_id = :id")
+                .setParameter("id", studio.value())
+                .executeUpdate();
+    }
+
     public void deleteMember(MemberId member) {
         em.createNativeQuery("delete from loft.studio_regular where member_id = :member")
                 .setParameter("member", UUID.fromString(member.value()))

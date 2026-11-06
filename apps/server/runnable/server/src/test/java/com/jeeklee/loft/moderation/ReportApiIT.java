@@ -39,6 +39,9 @@ class ReportApiIT {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioAllocationService allocation;
+
     LoftHttp http;
     ModerationItSupport support;
 
@@ -187,6 +190,39 @@ class ReportApiIT {
                 .get("subject");
         assertThat(archived.get("studioName").asText()).isEqualTo("사진 작업실");
         assertThat(archived.get("currentPhotoVersion").asLong()).isZero();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void realEndClearsCurrentPhotoAndKeepsArchivedMetadata(boolean revoke) throws Exception {
+        Login admin = support.login("owner@example.com", "Boss");
+        Login owner = support.login("ended-owner@example.com", "Owner");
+        Login reporter = support.login("ended-reporter@example.com", "Reporter");
+        String studio = seedStudio(owner, 51);
+        assertThat(report(reporter, photoBody(studio)).statusCode()).isEqualTo(201);
+        if (revoke)
+            allocation.revoke(
+                    new com.jeeklee.loft.studio.domain.model.StudioId(studio),
+                    new com.jeeklee.loft.studio.domain.model.MemberId(admin.id()),
+                    "회수");
+        else allocation.returnStudio(new com.jeeklee.loft.studio.domain.model.MemberId(owner.id()));
+        JsonNode subject = JSON.readTree(
+                        http.get("/api/admin/reports", admin.session()).body())
+                .get("items")
+                .get(0)
+                .get("subject");
+        assertThat(subject.get("currentPhotoVersion").asLong()).isZero();
+        assertThat(subject.get("studioName").asText()).isEqualTo("사진 작업실");
+        assertThat(subject.get("floor").asInt()).isEqualTo(2);
+        assertThat(subject.get("slot").asInt()).isEqualTo(1);
+        assertThat(jdbc.queryForMap("select door_photo_key, door_photo_version from loft.studio where id=?", studio))
+                .containsEntry("door_photo_key", null)
+                .containsEntry("door_photo_version", 51L);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.upload_object_removals where object_key=?",
+                        Integer.class,
+                        "door-photos/test.png"))
+                .isEqualTo(1);
     }
 
     @Test

@@ -53,6 +53,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class StudioAllocationService {
 
     private final StudioRepository studios;
+    private final StudioDoorService doors;
     private final StudioApplicationRepository applications;
     private final StudioFloorRepository floors;
     private final StudioNoticeRepository notices;
@@ -64,6 +65,7 @@ public class StudioAllocationService {
 
     public StudioAllocationService(
             StudioRepository studios,
+            StudioDoorService doors,
             StudioApplicationRepository applications,
             StudioFloorRepository floors,
             StudioNoticeRepository notices,
@@ -73,6 +75,7 @@ public class StudioAllocationService {
             Clock clock,
             PlatformTransactionManager transactionManager) {
         this.studios = studios;
+        this.doors = doors;
         this.applications = applications;
         this.floors = floors;
         this.notices = notices;
@@ -172,9 +175,11 @@ public class StudioAllocationService {
     public void revoke(StudioId studioId, MemberId admin, String rawReason) {
         Reason reason = Reason.of(rawReason);
         Studio studio =
-                studios.findById(studioId).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
+                studios.lockById(studioId).orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
         Instant now = clock.instant();
-        Studio revoked = studios.save(studio.revoke(now));
+        Studio ended = studio.revoke(now);
+        doors.cleanup(studioId);
+        Studio revoked = studios.save(ended);
         MemberId owner = Objects.requireNonNull(revoked.owner(), "allocated studio without owner");
         StudioNotice notice = notices.save(StudioNotice.create(
                 ids.nextNoticeId(), owner, NoticeKind.REVOKED, revoked.name(), reason, revoked.location(), now));
@@ -190,7 +195,11 @@ public class StudioAllocationService {
      */
     @Transactional
     public void returnStudio(MemberId owner) {
-        Studio returned = studios.save(owned(owner).returnStudio(clock.instant()));
+        Studio studio = studios.lockById(owned(owner).id())
+                .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
+        Studio ended = studio.returnStudio(clock.instant());
+        doors.cleanup(studio.id());
+        Studio returned = studios.save(ended);
         events.publishEvent(new StudioReturned(returned.id(), owner, returned.location(), returned.name()));
     }
 

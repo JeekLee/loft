@@ -35,6 +35,11 @@ public class StudioBanService {
     }
 
     @Transactional
+    public void deleteStudio(StudioId studio) {
+        bans.deleteStudio(studio);
+    }
+
+    @Transactional
     public void deleteMember(MemberId member) {
         bans.deleteMember(member);
     }

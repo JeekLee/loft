@@ -179,6 +179,74 @@ class StudioRegularDeletionRaceIT {
         assertThat(output.getAll()).contains(studio.value(), victim.value(), "database unavailable for logging test");
     }
 
+    @MockitoSpyBean
+    com.jeeklee.loft.studio.application.repository.StudioBanRepository banRepository;
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void endDeletesRegularsAndBans(boolean revoke) {
+        regulars.add(owner, null, victim.value());
+        bans.ban(studio, victim, 10);
+        if (revoke) allocation.revoke(studio, other, "회수");
+        else allocation.returnStudio(owner);
+        assertThat(rows(victim)).isZero();
+        assertThat(banRows()).isZero();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void dispatchedBanCompletingAfterEndCannotResurrectRows(boolean revoke) throws Exception {
+        var dispatched = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        doAnswer(invocation -> {
+                    dispatched.countDown();
+                    await(resume);
+                    return invocation.callRealMethod();
+                })
+                .when(banRepository)
+                .upsert(org.mockito.ArgumentMatchers.eq(studio), org.mockito.ArgumentMatchers.eq(victim), any());
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var pending = executor.submit(() -> bans.ban(studio, victim, 10));
+            try {
+                await(dispatched);
+                if (revoke) allocation.revoke(studio, other, "회수");
+                else allocation.returnStudio(owner);
+            } finally {
+                resume.countDown();
+            }
+            pending.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(banRows()).isZero();
+    }
+
+    @Test
+    void endWaitsForAnInFlightRegularWriteThenDeletesIt() throws Exception {
+        var locked = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        doAnswer(invocation -> {
+                    Object result = invocation.callRealMethod();
+                    locked.countDown();
+                    await(resume);
+                    return result;
+                })
+                .when(repository)
+                .lock(studio);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var add = executor.submit(() -> regulars.add(owner, null, victim.value()));
+            await(locked);
+            var end = executor.submit(() -> allocation.returnStudio(owner));
+            resume.countDown();
+            add.get(10, TimeUnit.SECONDS);
+            end.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(rows(victim)).isZero();
+    }
+
+    private int banRows() {
+        return jdbc.queryForObject(
+                "select count(*) from loft.studio_ban where studio_id=?", Integer.class, studio.value());
+    }
+
     private MemberId login(String email, String name) {
         http.devLogin(email, name);
         return new MemberId(

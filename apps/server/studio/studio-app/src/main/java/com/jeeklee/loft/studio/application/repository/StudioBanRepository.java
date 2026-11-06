@@ -9,5 +9,7 @@ public interface StudioBanRepository {
 
     void upsert(StudioId studio, MemberId member, Instant until);
 
+    void deleteStudio(StudioId studio);
+
     void deleteMember(MemberId member);
 }
