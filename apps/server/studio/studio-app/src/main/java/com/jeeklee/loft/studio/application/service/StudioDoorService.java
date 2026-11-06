@@ -25,6 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class StudioDoorService {
+    private static final System.Logger LOG = System.getLogger(StudioDoorService.class.getName());
     private final StudioRepository studios;
     private final DoorPhotoStore photos;
     private final DoorPhotoValidator validator;
@@ -66,12 +67,22 @@ public class StudioDoorService {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int completion) {
-                    if (completion != STATUS_COMMITTED) photos.delete(key);
+                    if (completion != STATUS_COMMITTED) {
+                        try {
+                            photos.discard(key);
+                        } catch (RuntimeException e) {
+                            LOG.log(
+                                    System.Logger.Level.WARNING,
+                                    "Image rollback cleanup deferred to durable reconciliation: " + key,
+                                    e);
+                        }
+                    }
                 }
             });
             photos.put(key, png);
+            enqueueRemoval(current.doorPhoto());
             changed(current.replaceDoorPhoto(key, version));
-            deleteAfterCommit(current.doorPhoto());
+            photos.confirm(key);
             return version;
         }));
     }
@@ -89,16 +100,20 @@ public class StudioDoorService {
         DoorPhoto photo = studio.doorPhoto();
         if (photo == null || photo.version() != version) throw missing();
         synchronized (cache) {
-            byte[] bytes = cache.get(photo.key());
-            if (bytes == null) {
-                bytes = photos.read(photo.key());
-                if (cache.size() >= 512) cache.remove(cache.keySet().iterator().next());
-                cache.put(photo.key(), bytes);
-            }
-            return bytes.clone();
+            byte[] cached = cache.get(photo.key());
+            if (cached != null) return cached.clone();
+        }
+        byte[] loaded = photos.read(photo.key());
+        synchronized (cache) {
+            byte[] cached = cache.get(photo.key());
+            if (cached != null) return cached.clone();
+            if (cache.size() >= 512) cache.remove(cache.keySet().iterator().next());
+            cache.put(photo.key(), loaded);
+            return loaded.clone();
         }
     }
-    /** Ended studios keep their image key in history so return/revoke cleanup can be retried safely. */
+
+    /** Before committing an end transition, enqueue its historical image in that same transaction. */
     public void cleanup(StudioId id) {
         studios.findById(id).map(Studio::doorPhoto).ifPresent(photo -> photos.delete(photo.key()));
     }
@@ -111,18 +126,12 @@ public class StudioDoorService {
     }
 
     private void removePhoto(Studio studio) {
+        enqueueRemoval(studio.doorPhoto());
         changed(studio.removeDoorPhoto());
-        deleteAfterCommit(studio.doorPhoto());
     }
 
-    private void deleteAfterCommit(@Nullable DoorPhoto photo) {
-        if (photo == null) return;
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                photos.delete(photo.key());
-            }
-        });
+    private void enqueueRemoval(@Nullable DoorPhoto photo) {
+        if (photo != null) photos.delete(photo.key());
     }
 
     private Studio owned(MemberId owner) {

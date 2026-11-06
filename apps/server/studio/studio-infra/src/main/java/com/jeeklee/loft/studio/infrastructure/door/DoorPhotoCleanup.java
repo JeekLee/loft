@@ -7,8 +7,6 @@ import com.jeeklee.loft.studio.application.repository.StudioRepository;
 import com.jeeklee.loft.studio.application.service.StudioDoorService;
 import com.jeeklee.loft.studio.domain.model.MemberId;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -22,18 +20,17 @@ class DoorPhotoCleanup {
         this.studios = studios;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void returned(StudioReturned event) {
         doors.cleanup(event.studioId());
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void revoked(StudioRevoked event) {
         doors.cleanup(event.studioId());
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void deleted(UserDeletedEvent event) {
         MemberId owner = new MemberId(event.userId().value());
         studios.findActiveByOwner(owner).ifPresent(studio -> doors.removeAsAdmin(studio.id()));

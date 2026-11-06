@@ -1,5 +1,6 @@
 package com.jeeklee.loft.upload.infrastructure.cleanup;
 
+import com.jeeklee.loft.upload.application.service.ImageObjects;
 import com.jeeklee.loft.upload.application.service.UploadService;
 import java.time.Duration;
 import java.util.concurrent.Executors;
@@ -16,21 +17,26 @@ import org.springframework.stereotype.Component;
 /**
  * Retries removals the object store refused (deleted uploads, replaced covers): runs {@link
  * UploadService#removeQueuedObjects()} every {@code loft.upload.removal-sweep-interval} (default 10 minutes) on its own
- * thread. Each delete removes its objects right after commit already; this only catches what failed then.
+ * thread. Reconciles abandoned image write intents first; queued objects are deleted only after their owning transaction commits.
  */
 @Slf4j
 @Component
 class ObjectRemovalSweeper implements InitializingBean, DisposableBean {
 
     private final UploadService uploads;
+    private final ImageObjects images;
     private final Duration interval;
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
             Thread.ofVirtual().name("upload-removal-sweep").factory());
 
     private @Nullable ScheduledFuture<?> schedule;
 
-    ObjectRemovalSweeper(UploadService uploads, @Value("${loft.upload.removal-sweep-interval:10m}") Duration interval) {
+    ObjectRemovalSweeper(
+            UploadService uploads,
+            ImageObjects images,
+            @Value("${loft.upload.removal-sweep-interval:10m}") Duration interval) {
         this.uploads = uploads;
+        this.images = images;
         this.interval = interval;
     }
 
@@ -42,6 +48,7 @@ class ObjectRemovalSweeper implements InitializingBean, DisposableBean {
 
     void sweep() {
         try {
+            images.reconcile();
             int removed = uploads.removeQueuedObjects();
             if (removed > 0) {
                 log.info("Removed {} queued upload object(s)", removed);
