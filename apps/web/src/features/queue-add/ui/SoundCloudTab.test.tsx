@@ -95,6 +95,7 @@ it("resolves a short link before creating a widget and submits the canonical URL
 });
 
 it.each([
+  [new ApiError(429, "COM-429"), "playback.error.tooMany"],
   [new ApiError(400, "PLY-014"), "playback.soundcloud.invalid"],
   [new ApiError(503, "PLY-015"), "playback.soundcloud.previewFailed"],
   [new TypeError("network"), "playback.soundcloud.previewFailed"],

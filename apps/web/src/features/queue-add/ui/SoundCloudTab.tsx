@@ -24,6 +24,7 @@ export function SoundCloudTab({ resolve, loadApi, pending, problem, onAdd, clear
   const error = (raw.trim() && !extracted || preview.kind === "invalid") ? t("playback.soundcloud.invalid")
     : preview.kind === "snippet" ? t("playback.soundcloud.snippetRejected")
     : preview.kind === "badDuration" ? t("playback.error.badDuration")
+    : preview.kind === "rateLimited" ? t("playback.error.tooMany")
     : preview.kind === "failed" ? t("playback.soundcloud.previewFailed") : problem ? t(problem) : null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
