@@ -14,5 +14,6 @@ export const noticesQueryOptions = () => queryOptions({
 });
 export function useNotices(enabled = true) { return useQuery({ ...noticesQueryOptions(), enabled }); }
 export function orderNotices(notices: readonly BulletinNotice[]) {
-  return [...notices].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt));
+  // The server orders pinned first, then full-precision createdAt and id descending.
+  return [...notices];
 }
