@@ -1,3 +1,4 @@
+import { clientEnv } from "@/shared/config/client-env";
 import { measureDecoderOffset } from "@/shared/lib/codec-delay";
 import fixture44100 from "@/shared/lib/codec-delay/mp3-44100.mp3?url";
 import fixture48000 from "@/shared/lib/codec-delay/mp3-48000.mp3?url";
@@ -19,4 +20,12 @@ export function mp3DecoderDelay(sampleRate: number): Promise<number> {
     measurements.set(rate, measurement);
   }
   return measurement;
+}
+
+// Complete the session's native probes before this module's callers can create a
+// SongAnchor or start an output clock. A cold calibration must not run alongside
+// the first song's scheduling. Unsupported codecs retain the existing retry /
+// ordinary-playback fallback when the player actually requests that rate.
+if (clientEnv.features.perform && typeof (globalThis as { AudioDecoder?: unknown }).AudioDecoder === "function") {
+  await Promise.allSettled([mp3DecoderDelay(44100), mp3DecoderDelay(48000)]);
 }

@@ -29,3 +29,17 @@ describe("SongAnchor", () => {
     expect(moved).toHaveBeenLastCalledWith(expect.closeTo(40));
   });
 });
+
+it("keeps a scheduled click's captured mapping distinct from a later legitimate refresh", () => {
+  let offset = 0;
+  const anchor = createSongAnchor({ context: { getOutputTimestamp: () => ({ contextTime: 0, performanceTime: 2000 }) },
+    now: () => 100_000, performanceNow: () => 2000, clockOffset: () => offset,
+    startedAtServerMs: 100_700, delayMs: 0 });
+  const scheduled = { songMs: 1500, zero: anchor.ctxTimeAt(0) };
+  const renderedAt = scheduled.zero + scheduled.songMs / 1000;
+  const moved = vi.fn(); anchor.onMove(moved);
+  offset = 20.02043; anchor.refresh();
+  expect(moved).toHaveBeenCalledExactlyOnceWith(expect.closeTo(-20.02043));
+  expect((renderedAt - anchor.ctxTimeAt(1500)) * 1000).toBeCloseTo(20.02043);
+  expect(renderedAt).toBe(scheduled.zero + scheduled.songMs / 1000);
+});

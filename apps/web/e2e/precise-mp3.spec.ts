@@ -44,7 +44,7 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       EncodedAudioChunk: new (init: object) => unknown;
     };
     const raw = new Uint8Array(bytes);
-    const output: { tagged: boolean; rawDelaySamples: number; errorsMs: number[] }[] = [];
+    const output: { tagged: boolean; rawDelaySamples: number; errorsMs: number[]; startup: number; moves: { deltaMs: number; contextTime: number }[] }[] = [];
     for (const tagged of [false, true]) {
       // A standards-shaped Info metadata frame carrying LAME's delay/padding fields; no encoded audio in it.
       const header = new Uint8Array(Math.floor(144000 * 128 / sampleRate));
@@ -78,6 +78,32 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
       const capture = new AudioWorkletNode(ctx, "capture"); master.connect(capture); capture.connect(ctx.destination);
       const captured: { frame: number; pcm: Float32Array }[] = [];
+      // Capture the mapping used to schedule each buffer, rather than reinterpreting
+      // already-rendered audio using an anchor that legitimately moved afterward.
+      let scheduledAnchor: ReturnType<typeof player.anchor> = null;
+      const scheduled: { from: number; to: number; zero: number; cancelled: boolean }[] = [];
+      const createSource = ctx.createBufferSource.bind(ctx);
+      ctx.createBufferSource = () => {
+        const source = createSource(), startSource = source.start.bind(source), stopSource = source.stop.bind(source);
+        let entry: typeof scheduled[number] | undefined;
+        source.start = (when = 0, offset = 0) => {
+          if (scheduledAnchor && source.buffer) {
+            const from = scheduledAnchor.songPosAt(when);
+            entry = { from, to: from + (source.buffer.duration - offset) * 1000, zero: scheduledAnchor.ctxTimeAt(0), cancelled: false };
+            scheduled.push(entry);
+          }
+          startSource(when, offset);
+        };
+        source.stop = (when = 0) => {
+          if (entry && Math.max(ctx.currentTime, when) < entry.zero + entry.to / 1000) {
+            // A source may already have played the first click before cancellation.
+            entry.to = Math.min(entry.to, (Math.max(ctx.currentTime, when) - entry.zero) * 1000);
+            entry.cancelled = entry.to <= entry.from;
+          }
+          stopSource(when);
+        };
+        return source;
+      };
       capture.port.onmessage = (e) => captured.push(e.data);
       const clockNow = () => performance.timeOrigin + performance.now();
       const start = clockNow() + 700;
@@ -89,18 +115,25 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
         fetchBytes: async () => file.buffer });
       player.prepare({ startedAtServerMs: start, delayMs: 0, item: { durationMs: splitMp3(raw).length * 1152 / sampleRate * 1000 } }, { audioUrl: "click", encoderDelaySamples: 576,
         encoderPaddingSamples: padding });
+      scheduledAnchor = player.anchor();
+      const moves: { deltaMs: number; contextTime: number }[] = [];
+      const offMove = scheduledAnchor!.onMove((deltaMs: number) => moves.push({ deltaMs, contextTime: ctx.currentTime }));
       player.load("click", 0); player.play();
       await new Promise<void>((resolve) => setTimeout(resolve, 1400));
       const anchor = player.anchor();
-      const firstExpected = anchor.ctxTimeAt(500);
+
       if (tagged) {
+        const beforeMove = anchor.ctxTimeAt(0);
         offset = sampleRate === 48000 ? -40 : 40;
         player.refreshAnchor();
+        if (Math.abs(anchor.ctxTimeAt(0) - beforeMove) <= .02) throw new Error("Expected ADR-0017 anchor refresh");
       }
       await new Promise<void>((resolve) => setTimeout(resolve, 1500));
       const errorsMs: number[] = [];
       for (const songMs of [500, 1500]) {
-        const expectedFrame = Math.round((songMs === 500 ? firstExpected : anchor.ctxTimeAt(songMs)) * 48000);
+        const placement = scheduled.findLast(entry => !entry.cancelled && songMs >= entry.from && songMs < entry.to);
+        if (!placement) throw new Error("Click never scheduled");
+        const expectedFrame = Math.round((placement.zero + songMs / 1000) * 48000);
         let best = { value: 0, frame: 0 };
         for (const block of captured) for (let i = 0; i < block.pcm.length; i++) {
           const frame = block.frame + i;
@@ -109,7 +142,9 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
         if (best.value < 0.1) throw new Error("Missing click in final mix");
         errorsMs.push((best.frame - expectedFrame) / 48);
       }
-      output.push({ tagged, rawDelaySamples: peak - sampleRate / 2, errorsMs });
+      for (const move of moves) if (Math.abs(move.deltaMs) <= 20) throw new Error("Anchor refreshed below ADR-0017 threshold");
+      offMove();
+      output.push({ tagged, rawDelaySamples: peak - sampleRate / 2, errorsMs, moves, startup: moves.filter(move => move.contextTime < .7).length });
       player.dispose(); capture.disconnect(); await ctx.close();
     }
     return output;
