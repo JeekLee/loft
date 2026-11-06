@@ -229,7 +229,6 @@
 - 원인: 터널은 커넥터를 같은 출처의 복제본으로 보고 고르지 않는다. 어느 커넥터 뒤에 어느 DB 가 있는지 모른다.
 - 피하는 법: 운영 cloudflared 는 VM 에서만, `tunnel-armed` 마커가 있을 때만 뜬다(R2). `deploy.sh` 는 마커를 만들지 않고, 마커가 없으면 떠 있는 cloudflared 를 지운다. worktree 나 집 서버에서 `--profile tunnel` 을 켜지 않는다. 커넥터를 옮길 때(컷오버, 롤백)는 한쪽 서버를 먼저 멈춰서 겹치는 동안 쓰기를 받는 쪽이 하나뿐이게 한다. 확인은 `tunnel-connectors.sh --expect oci`.
 
-
 ### KI-024: 발화자의 LiveKit 허용 목록은 그것을 고쳐 주는 월드 연결보다 오래 남을 수 있다 (M3)
 
 - 상태: Open
@@ -438,8 +437,25 @@
 - waiting은 시작 시각이 지났으면 재생, blocked는 기존 소리 켜기 알약/제스처, 오래된 loading과 일시 오류는 같은 어댑터로 재시작한다. 자동 재시작은 곡별 2→4→8→16→30초 간격이며 playing에서 초기화하고 별도 재시도 루프는 만들지 않는다.
 - SoundCloud READY/PLAY 예산은 보이는 시간만 센다. READY 시간 초과·API 네트워크 실패는 재시도 가능하지만 widget ERROR·snippet·미디어 HTTP 4xx는 곡 끝까지 유지한다. Media Session pause는 개인 음소거이며 서버 타임라인을 바꾸지 않는다.
 
-
 ### KI-048: SoundCloud short links cannot load directly in the widget (M10b)
 
 - `on.soundcloud.com` links can fire widget READY while `getCurrentSound()` returns null, leaving the add preview pending. Browser redirect resolution is blocked by CORS.
 - Always resolve server-side through the existing SoundCloud parser and metadata adapter before previewing or submitting, including full track URLs. Studio and admin hall resolve routes share a per-user sliding-window budget of 20 requests per 60 seconds (`playback-soundcloud-resolve`), separate from add's 10/min budget; input retains the parser's 2048-character bound.
+
+### KI-049: 호스트 부하가 높으면 라이브 재생의 늦은 입장자 시각 검증이 흔들린다 (M11)
+
+- 상태: Open
+- 영역: realtime / test
+- 근거 파일: `apps/web/e2e/live/playback.spec.ts`
+- 증상: late-comer 재생 차이가 150ms 한도를 넘을 수 있다. M11 N2에서 315.966ms, 변경 없는 기준 `be5d54ac`에서도 164.672ms로 같은 검증이 실패했다.
+- 원인: 병렬 빌드·브라우저 실행 중 호스트 부하에 민감한 시각 검증이다. 제품 결함 여부를 이 관측만으로 확정하지 않는다.
+- 피하는 법: 다른 무거운 작업을 멈추고 해당 라이브 스펙을 다시 실행해 로그와 호스트 부하를 함께 남긴다. 한도나 재시도를 늘려 실패를 숨기지 않는다.
+
+### KI-050: 게시판 공지의 읽지 않음 점은 실시간으로 갱신되지 않는다 (M11 R3)
+
+- 상태: Open
+- 영역: frontend
+- 근거 파일: `apps/web/src/app/bulletin-feed.tsx`
+- 증상: 다른 사용자가 공지를 올리거나 다른 기기에서 읽어도 현재 화면의 점은 다음 조회까지 그대로일 수 있다.
+- 원인: 사용자별 서버 마지막 확인 시각을 쓰되 라이브 push와 주기 polling은 없다. 앱 시작·1층 도착·창 포커스 때 다시 조회한다.
+- 피하는 법: 최신 상태가 필요하면 창에 다시 포커스하거나 게시판 공지 탭을 연다. 공지 수정은 점을 다시 켜지 않으므로 새 알림이 필요하면 새 공지를 작성한다.
