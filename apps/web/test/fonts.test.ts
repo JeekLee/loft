@@ -105,6 +105,4 @@ describe("DOM typography policy", () => {
   it("allows only the font-face declarations in fonts.css", () => {
     expect(violatesPolicy("app/fonts.css", css)).toBe(false);
   });
-
 });
-
