@@ -10,6 +10,8 @@ import java.net.http.HttpResponse;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -112,8 +114,15 @@ class PlaybackApiIT {
         assertCode(http.get("/api/playback/items/" + UUID.randomUUID() + "/media", admin), 404, "PLY-007");
     }
 
-    @Test
-    void soundCloudQueueAndHallContract() {
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "Listen to 산책 by 최강성윤 on #SoundCloud\nhttps://m.soundcloud.com/artist/track?si=1",
+                "Listen to 산책\r\nhttps://soundcloud.com/artist/track\r\n뒤의 설명",
+                "산책 https://soundcloud.com/artist/track.,;:!?)]}>\"'，。；：！？）］｝＞＂＇",
+                "https://example.com/first 산책 https://soundcloud.com/artist/track"
+            })
+    void soundCloudQueueAndHallContract(String share) {
         org.mockito.Mockito.when(
                         audience.isInside(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(true);
@@ -124,7 +133,7 @@ class PlaybackApiIT {
                             "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg");
                 });
         String luna = http.devLogin("soundcloud@example.com", "음악");
-        String body = sc("https://m.soundcloud.com/artist/track?si=1", ",\"durationMs\":120000");
+        String body = sc(share, ",\"durationMs\":120000");
         var added = http.send("POST", "/api/studios/public-2/queue", luna, body, true);
         assertThat(added.statusCode()).as(added.body()).isEqualTo(201);
         assertThat(added.body())
@@ -167,7 +176,7 @@ class PlaybackApiIT {
                         "POST",
                         "/api/studios/public-1/queue",
                         luna,
-                        sc("https://soundcloud.com/a/sets/b", ",\"durationMs\":1000"),
+                        sc("Listen to 산책\nhttps://soundcloud.com/a/sets/b", ",\"durationMs\":1000"),
                         true),
                 400,
                 "PLY-014");
@@ -194,8 +203,23 @@ class PlaybackApiIT {
                 "PLY-008");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"산책 by 최강성윤", "Listen https://soundcloud.com/a/sets/b"})
+    void invalidShareTextKeepsExistingError(String share) {
+        org.mockito.Mockito.when(
+                        audience.isInside(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(true);
+        for (String endpoint : new String[] {"/api/studios/public-1/queue", "/api/admin/hall-playlist"}) {
+            assertCode(http.send("POST", endpoint, admin, sc(share, ",\"durationMs\":120000"), true), 400, "PLY-014");
+        }
+    }
+
     private static String sc(String url, String duration) {
-        return "{\"source\":\"SOUNDCLOUD\",\"url\":\"" + url + "\"" + duration + "}";
+        return "{\"source\":\"SOUNDCLOUD\",\"url\":\""
+                + url.replace("\\", "\\\\")
+                        .replace("\"", "\\\"")
+                        .replace("\r", "\\r")
+                        .replace("\n", "\\n") + "\"" + duration + "}";
     }
 
     private static String soundcloud() {

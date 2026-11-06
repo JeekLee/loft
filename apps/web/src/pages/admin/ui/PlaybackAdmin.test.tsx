@@ -104,11 +104,11 @@ describe("admin 공개 작업실 (playback on)", () => {
 });
 
 describe("admin 1층 플레이리스트 (playback on)", () => {
-  it("adds SoundCloud with the shared preview/measure flow", async () => {
+  it.each(["Listen to 산책 by 최강성윤 on #SoundCloud\nhttps://soundcloud.com/a/b", "Listen to 산책\r\nhttps://soundcloud.com/a/b\r\n뒤의 설명", "산책 https://soundcloud.com/a/b.,;:!?)]}>\"'，。；：！？）］｝＞＂＇", "https://example.com/first 산책 https://soundcloud.com/a/b"])("adds SoundCloud share text with the shared preview/measure flow: %s", async (share) => {
     const { playback } = setup();
     openTab(t("admin.tabs.hall"));
     fireEvent.click(await screen.findByRole("button", { name: t("admin.hall.addSoundCloud") }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "https://soundcloud.com/a/b" } });
+    fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { getData: () => share } });
     await screen.findByText("Track");
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: t("playback.add.submit") }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -189,4 +189,14 @@ describe("admin 1층 플레이리스트 (playback on)", () => {
     fireEvent.click(add);
     expect((await screen.findByRole("alert")).textContent).toBe(t("playback.error.uploadGone"));
   });
+});
+
+it.each(["산책 by 최강성윤", "Listen https://soundcloud.com/a/sets/b"])("rejects invalid hall share text: %s", async (share) => {
+  setup();
+  openTab(t("admin.tabs.hall"));
+  fireEvent.click(await screen.findByRole("button", { name: t("admin.hall.addSoundCloud") }));
+  fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { getData: () => share } });
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByRole("alert").textContent).toBe(t("playback.soundcloud.invalid"));
+  expect(within(dialog).getByRole("button", { name: t("playback.add.submit") })).toHaveProperty("disabled", true);
 });

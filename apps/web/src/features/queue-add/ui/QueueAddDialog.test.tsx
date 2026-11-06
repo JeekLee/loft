@@ -186,3 +186,25 @@ describe("QueueAddDialog — SoundCloud", () => {
     expect(posted).toEqual({ source: "SOUNDCLOUD", url: "https://soundcloud.com/a/b", durationMs: 120000 });
   });
 });
+
+it.each(["Listen to 산책 by 최강성윤 on #SoundCloud\nhttps://soundcloud.com/a/b", "Listen to 산책\r\nhttps://soundcloud.com/a/b\r\n뒤의 설명", "산책 https://soundcloud.com/a/b.,;:!?)]}>\"'，。；：！？）］｝＞＂＇", "https://example.com/first 산책 https://soundcloud.com/a/b"])("pastes share text into the studio dialog: %s", async (share) => {
+  let posted: unknown;
+  server.use(http.post("*/api/studios/public-1/queue", async ({ request }) => {
+    posted = await request.json();
+    return HttpResponse.json({ id: "new" }, { status: 201 });
+  }));
+  const { onClose } = setup();
+  fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { getData: () => share } });
+  await screen.findByText("SC title");
+  const frame = document.querySelector("iframe")!;
+  expect(new URL(frame.src).searchParams.get("url")).toBe("https://soundcloud.com/a/b");
+  fireEvent.click(addButton());
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(posted).toEqual({ source: "SOUNDCLOUD", url: "https://soundcloud.com/a/b", durationMs: 120000 });
+});
+it.each(["산책 by 최강성윤", "Listen https://soundcloud.com/a/sets/b"])("rejects invalid share text in the studio dialog: %s", (share) => {
+  setup();
+  fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { getData: () => share } });
+  expect(screen.getByRole("alert").textContent).toBe(t("playback.soundcloud.invalid"));
+  expect(addButton()).toHaveProperty("disabled", true);
+});
