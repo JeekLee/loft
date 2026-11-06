@@ -437,3 +437,9 @@
 - `recover(reason)`은 visible/pageshow/focus, 재접속 기준점, 같은 버전 상태, 첫 pointerdown, Media Session play와 네이티브 중단에서 현재 타임라인 위치로 복구한다. 복귀 이벤트 묶음은 스냅샷·SetAway·복구 한 번으로 합치며 기준점 뒤 SetAway 재확인은 유지한다.
 - waiting은 시작 시각이 지났으면 재생, blocked는 기존 소리 켜기 알약/제스처, 오래된 loading과 일시 오류는 같은 어댑터로 재시작한다. 자동 재시작은 곡별 2→4→8→16→30초 간격이며 playing에서 초기화하고 별도 재시도 루프는 만들지 않는다.
 - SoundCloud READY/PLAY 예산은 보이는 시간만 센다. READY 시간 초과·API 네트워크 실패는 재시도 가능하지만 widget ERROR·snippet·미디어 HTTP 4xx는 곡 끝까지 유지한다. Media Session pause는 개인 음소거이며 서버 타임라인을 바꾸지 않는다.
+
+
+### KI-048: SoundCloud short links cannot load directly in the widget (M10b)
+
+- `on.soundcloud.com` links can fire widget READY while `getCurrentSound()` returns null, leaving the add preview pending. Browser redirect resolution is blocked by CORS.
+- Always resolve server-side through the existing SoundCloud parser and metadata adapter before previewing or submitting, including full track URLs. Studio and admin hall resolve routes share a per-user sliding-window budget of 20 requests per 60 seconds (`playback-soundcloud-resolve`), separate from add's 10/min budget; input retains the parser's 2048-character bound.

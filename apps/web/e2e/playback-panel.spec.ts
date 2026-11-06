@@ -406,6 +406,11 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await page.keyboard.press("Control+V");
     await expect(linkInput).toHaveValue("https://soundcloud.com/forss/flickermood");
     await expect(dialog.getByText("Hermetic SoundCloud")).toBeVisible();
+    await linkInput.fill("https://on.soundcloud.com/short");
+    await expect(dialog.getByText("Hermetic SoundCloud")).toBeVisible();
+    const preview = dialog.locator('iframe[src*="w.soundcloud.com"]');
+    await expect(preview).toHaveCount(1);
+    expect(new URL(await preview.getAttribute("src") ?? "").searchParams.get("url")).toBe("https://soundcloud.com/forss/flickermood");
     if (process.env.LOFT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.LOFT_EVIDENCE_DIR}/add-${viewport.width}.png` });
     await dialog.getByRole("button", { name: ko.playback.add.submit, exact: true }).click();
     await expect(dialog).toHaveCount(0);

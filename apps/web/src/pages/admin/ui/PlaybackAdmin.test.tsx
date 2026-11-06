@@ -201,3 +201,27 @@ it.each(["산책 by 최강성윤", "Listen https://soundcloud.com/a/sets/b"])("r
   expect(within(dialog).getByRole("alert").textContent).toBe(t("playback.soundcloud.invalid"));
   expect(within(dialog).getByRole("button", { name: t("playback.add.submit") })).toHaveProperty("disabled", true);
 });
+
+it("admin hall resolves a short link before preview and submits canonical URL with measured duration", async () => {
+  let posted: unknown;
+  const resolve = vi.fn();
+  setup();
+  server.use(
+    http.get("*/api/admin/hall-playlist/soundcloud/resolve", ({ request }) => {
+      resolve(new URL(request.url).searchParams.get("input"));
+      return HttpResponse.json({ url: "https://soundcloud.com/canonical/hall", title: "Track", artworkUrl: null });
+    }),
+    http.post("*/api/admin/hall-playlist", async ({ request }) => {
+      posted = await request.json();
+      return HttpResponse.json({ id: "added" }, { status: 201 });
+    }),
+  );
+  openTab(t("admin.tabs.hall"));
+  fireEvent.click(await screen.findByRole("button", { name: t("admin.hall.addSoundCloud") }));
+  fireEvent.change(screen.getByRole("textbox", { name: t("playback.soundcloud.label") }), { target: { value: "https://on.soundcloud.com/hall" } });
+  await screen.findByText("Track");
+  expect(resolve).toHaveBeenCalledWith("https://on.soundcloud.com/hall");
+  expect(new URL(document.querySelector("iframe")!.src).searchParams.get("url")).toBe("https://soundcloud.com/canonical/hall");
+  fireEvent.click(screen.getByRole("button", { name: t("playback.add.submit") }));
+  await waitFor(() => expect(posted).toEqual({ source: "SOUNDCLOUD", url: "https://soundcloud.com/canonical/hall", durationMs: 120000 }));
+});

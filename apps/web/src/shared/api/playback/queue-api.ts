@@ -1,4 +1,4 @@
-import { http } from "../http";
+import { type components, http } from "../http";
 
 /**
  * `ItemDto` of the P5 playback HTTP contract (plan P5). Hand-written until P5's OpenAPI entries land in `schema.d.ts`.
@@ -23,6 +23,8 @@ export type AddToQueueRequest =
   | { source: "SOUNDCLOUD"; url: string; durationMs: number }
   | { source: "UPLOAD"; uploadId: string; perform?: boolean };
 
+export type ResolvedSoundCloud = components["schemas"]["SoundCloudResolveResponse"];
+
 const studioPath = (studioId: string) => `/api/studios/${encodeURIComponent(studioId)}`;
 
 /**
@@ -30,6 +32,8 @@ const studioPath = (studioId: string) => `/api/studios/${encodeURIComponent(stud
  * Errors: PLY-003…007/014/015 and 429 `COM-429` (add 10/min, change 30/min).
  */
 export const queueApi = {
+  resolveSoundCloud: (studioId: string, input: string, signal?: AbortSignal) =>
+    http.get<ResolvedSoundCloud>(`${studioPath(studioId)}/queue/soundcloud/resolve?${new URLSearchParams({ input })}`, { signal }),
   add: (studioId: string, body: AddToQueueRequest) => http.post<QueueItemDto>(`${studioPath(studioId)}/queue`, body),
   /** `DELETE …/queue/{itemId}` → 204 (the current song = a skip). */
   remove: (studioId: string, itemId: string) =>

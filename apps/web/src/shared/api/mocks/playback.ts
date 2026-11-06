@@ -270,7 +270,17 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
       title: "SoundCloud 데모", durationMs, thumbnailUrl: null })), { status: 201 });
   };
 
+  const resolveSoundCloud = (request: Request) => {
+    const input = new URL(request.url).searchParams.get("input") ?? "";
+    const url = input.startsWith("https://on.soundcloud.com/") ? "https://soundcloud.com/artist/track" : input.replace(/^https:\/\/(?:www\.|m\.)?soundcloud\.com/u, "https://soundcloud.com").split(/[?#]/u)[0]!;
+    if (!/^https:\/\/soundcloud\.com\/[\w-]+\/[\w-]+$/u.test(url)) return fail(400, "PLY-014");
+    return HttpResponse.json({ url, title: "SoundCloud 데모", artworkUrl: null });
+  };
   const handlers: HttpHandler[] = [
+    http.get("*/api/studios/:studioId/queue/soundcloud/resolve", ({ params, request }) =>
+      inside(String(params.studioId)) ? resolveSoundCloud(request) : fail(403, "PLY-005")),
+    http.get("*/api/admin/hall-playlist/soundcloud/resolve", ({ request }) =>
+      isAdmin() ? resolveSoundCloud(request) : fail(403, "COM-403")),
     http.get("*/api/studios/:studioId/playback", ({ params }) =>
       canManage(String(params.studioId)) ? HttpResponse.json(dto(studioChannel(String(params.studioId)))) : fail(403, "PLY-006"),
     ),

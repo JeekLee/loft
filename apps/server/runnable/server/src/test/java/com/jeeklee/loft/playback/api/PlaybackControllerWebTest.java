@@ -93,6 +93,69 @@ class PlaybackControllerWebTest {
     /** A signed-in, onboarded user (a fresh account each time, so rate budgets never carry over). */
     record User(MockHttpSession session, String id) {}
 
+    @Test
+    void resolveUsesAddAuthorizationAndExistingErrorMapping() throws Exception {
+        User outside = login("외부");
+        expectError(
+                mvc.perform(get("/api/studios/public-1/queue/soundcloud/resolve")
+                        .param("input", "https://on.soundcloud.com/abc")
+                        .session(outside.session())),
+                403,
+                "PLY-005");
+        expectError(
+                mvc.perform(get("/api/studios/unknown/queue/soundcloud/resolve")
+                        .param("input", "https://on.soundcloud.com/abc")
+                        .session(outside.session())),
+                404,
+                "PLY-010");
+        expectError(
+                mvc.perform(get("/api/admin/hall-playlist/soundcloud/resolve")
+                        .param("input", "https://on.soundcloud.com/abc")
+                        .session(outside.session())),
+                403,
+                "COM-403");
+        User inside = insidePublic1("내부");
+        for (String invalid :
+                new String[] {"https://soundcloud.com/a/sets/b", "https://soundcloud.com/artist", "x".repeat(2049)}) {
+            expectError(
+                    mvc.perform(get("/api/studios/public-1/queue/soundcloud/resolve")
+                            .param("input", invalid)
+                            .session(inside.session())),
+                    400,
+                    "PLY-014");
+        }
+        fakes.metadataDown = true;
+        expectError(
+                mvc.perform(get("/api/studios/public-1/queue/soundcloud/resolve")
+                        .param("input", "https://soundcloud.com/a/b")
+                        .session(inside.session())),
+                503,
+                "PLY-015");
+    }
+
+    @Test
+    void resolveRoutesShareTwentyRequestsThenReturn429() throws Exception {
+        User admin = loginAdmin();
+        fakes.audience.enter(admin.id(), PUBLIC_1);
+        for (int i = 0; i < 20; i++) {
+            String path = i % 2 == 0
+                    ? "/api/studios/public-1/queue/soundcloud/resolve"
+                    : "/api/admin/hall-playlist/soundcloud/resolve";
+            mvc.perform(get(path).param("input", "https://soundcloud.com/a/b").session(admin.session()))
+                    .andExpect(status().isOk());
+        }
+        expectError(
+                        mvc.perform(get("/api/admin/hall-playlist/soundcloud/resolve")
+                                .param("input", "https://soundcloud.com/a/b")
+                                .session(admin.session())),
+                        429,
+                        "COM-429")
+                .andExpect(header().exists("Retry-After"));
+        // Resolving does not consume the add budget.
+        send(post("/api/admin/hall-playlist"), admin, soundcloud("https://soundcloud.com/a/b"))
+                .andExpect(status().isCreated());
+    }
+
     @Nested
     class Security {
 

@@ -14,6 +14,29 @@ class HttpRateLimiterTest {
     private final HttpRateLimiter limiter = new HttpRateLimiter(clock, 100);
 
     @Test
+    void soundCloudResolveBudgetTripsAndRecoversAcrossTheTwoRoutes() throws Exception {
+        var studio = com.jeeklee.loft.playback.api.PlaybackApi.class
+                .getMethod("resolveStudioSoundCloud", String.class, String.class)
+                .getAnnotation(com.jeeklee.loft.shared.ratelimit.RateLimited.class);
+        var hall = com.jeeklee.loft.playback.api.AdminHallPlaylistApi.class
+                .getMethod("resolveHallSoundCloud", String.class)
+                .getAnnotation(com.jeeklee.loft.shared.ratelimit.RateLimited.class);
+        assertThat(studio.key()).isEqualTo("playback-soundcloud-resolve");
+        assertThat(hall).isEqualTo(studio);
+        assertThat(studio.permits()).isEqualTo(20);
+        assertThat(studio.windowSeconds()).isEqualTo(60);
+        for (int i = 0; i < 20; i++) {
+            assertThat(limiter.acquire("alice", i % 2 == 0 ? studio.key() : hall.key(), studio.permits(), MINUTE))
+                    .isEmpty();
+        }
+        assertThat(limiter.acquire("alice", studio.key(), 20, MINUTE)).contains(MINUTE);
+        assertThat(limiter.acquire("bob", studio.key(), 20, MINUTE)).isEmpty();
+        assertThat(limiter.acquire("alice", "playback-add", 10, MINUTE)).isEmpty();
+        clock.advance(MINUTE);
+        assertThat(limiter.acquire("alice", hall.key(), 20, MINUTE)).isEmpty();
+    }
+
+    @Test
     void allowsPermitsPerWindowThenTellsWhenToRetry() {
         for (int i = 0; i < 5; i++) {
             assertThat(limiter.acquire("alice", "nickname", 5, MINUTE)).isEmpty();

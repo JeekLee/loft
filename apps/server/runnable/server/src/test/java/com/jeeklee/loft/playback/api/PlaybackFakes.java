@@ -103,6 +103,12 @@ class PlaybackFakes {
     }
 
     @Bean
+    com.jeeklee.loft.playback.application.service.SoundCloudResolveService soundCloudResolveService(
+            QueueService queue) {
+        return new com.jeeklee.loft.playback.application.service.SoundCloudResolveService(queue, this::metadata);
+    }
+
+    @Bean
     QueueService queueService() {
         return proxy(queueTarget, QueueService.class);
     }

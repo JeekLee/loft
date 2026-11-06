@@ -5,7 +5,10 @@ import com.jeeklee.loft.playback.api.request.HallAddRequest;
 import com.jeeklee.loft.playback.api.request.PositionRequest;
 import com.jeeklee.loft.playback.api.response.PlaybackItemResponse;
 import com.jeeklee.loft.playback.api.response.PlaybackResponse;
+import com.jeeklee.loft.playback.api.response.SoundCloudResolveResponse;
 import com.jeeklee.loft.playback.application.service.HallPlaylistService;
+import com.jeeklee.loft.playback.application.service.SoundCloudResolveService;
+import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
@@ -24,11 +27,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminHallPlaylistController implements AdminHallPlaylistApi {
 
     private final CurrentActor actor;
+    private final SoundCloudResolveService resolver;
     private final HallPlaylistService hall;
 
-    public AdminHallPlaylistController(CurrentActor actor, HallPlaylistService hall) {
+    public AdminHallPlaylistController(
+            CurrentActor actor, HallPlaylistService hall, SoundCloudResolveService resolver) {
         this.actor = actor;
+        this.resolver = resolver;
         this.hall = hall;
+    }
+
+    @Override
+    public SoundCloudResolveResponse resolveHallSoundCloud(String input) {
+        return SoundCloudResolveResponse.of(resolver.resolve(actor.get(), ChannelId.HALL, input));
     }
 
     @Override
