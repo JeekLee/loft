@@ -117,7 +117,7 @@ function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
       onBlur={() => setFocused(false)}
       className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg px-3 text-left transition-colors hover:bg-surface-raised aria-pressed:bg-surface-raised"
     >
-      <span className="flex min-w-0 items-baseline font-tag text-tag">
+      <span className="flex min-w-0 items-baseline font-sans font-medium text-tag">
         <span data-person-name className={away ? "truncate font-sans text-tag text-text" : "truncate text-text"}>
           {person.name}
         </span>

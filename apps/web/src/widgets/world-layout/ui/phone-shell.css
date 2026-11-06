@@ -53,7 +53,7 @@
 /* The speech form is taller than the collapsed quick row; keep its focus clear. */
 .game-shell[data-phone="portrait"][data-sheet-state="collapsed"]:has(.quick-bar[data-typing]) [data-shell-panel] { bottom: calc(var(--safe-bottom) + var(--phone-sheet-bottom) + var(--phone-keyboard, 0px)) !important; }
 
-.game-shell[data-phone]:not([data-sheet-state="collapsed"]) [data-sheet-heading] > button:first-child { font-family: var(--phone-heading-font); font-size: var(--phone-heading-size); color: var(--phone-text); }
+.game-shell[data-phone]:not([data-sheet-state="collapsed"]) [data-sheet-heading] > button:first-child { font-family: var(--phone-heading-font); font-weight: 600; font-size: var(--phone-heading-size); color: var(--phone-text); }
 .game-shell[data-phone="landscape"]:not([data-sheet-state="collapsed"]) [data-sheet-heading] > button:first-child { font-family: var(--phone-sans); font-size: var(--phone-small); }
 
 /* Compact identity card: retain the name grid and a single location line. */

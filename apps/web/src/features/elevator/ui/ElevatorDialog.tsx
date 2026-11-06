@@ -86,7 +86,7 @@ function FloorButton({
       className="flex min-h-10 w-full flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3 text-left transition-colors hover:border-primary aria-disabled:cursor-not-allowed aria-disabled:hover:border-border"
     >
       <span className="flex w-full items-baseline justify-between gap-3">
-        <span className="font-pixel text-lg text-text">{t("world.floor", { number: floor.number })}</span>
+        <span className="font-sans font-semibold text-lg text-text">{t("world.floor", { number: floor.number })}</span>
         <span id={detailsId} className="flex items-baseline gap-2 text-sm text-text-muted">
           {current ? <span className="text-live">{t("world.elevator.current")}</span> : null}
           <span>{t("world.elevator.online", { count: floor.online })}</span>

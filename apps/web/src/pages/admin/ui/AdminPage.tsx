@@ -63,7 +63,7 @@ export function AdminPage() {
         </Link>
       </header>
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
-        <h1 className="font-pixel text-xl text-text">{t("admin.title")}</h1>
+        <h1 className="font-sans font-semibold text-xl text-text">{t("admin.title")}</h1>
         <div
           role="tablist"
           aria-label={t("admin.tabs.label")}

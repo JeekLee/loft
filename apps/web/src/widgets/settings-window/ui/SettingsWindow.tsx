@@ -86,7 +86,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
     <div className="settings-window-content flex min-w-0 flex-col gap-6">
       <style>{compactStyles}</style>
       {showStudioMovedHint ? <p role="status" className="border-l border-primary bg-bg p-3 text-sm text-text-muted">{t("settingsWindow.studioMoved")}</p> : null}
-      <h3 className="font-pixel text-xl text-text">{t(shell.tab === "profile" ? "settingsWindow.profileHeading" : `settingsWindow.${shell.tab}`)}</h3>
+      <h3 className="font-sans font-semibold text-xl text-text">{t(shell.tab === "profile" ? "settingsWindow.profileHeading" : `settingsWindow.${shell.tab}`)}</h3>
       {shell.tab === "profile" ? <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
         <Section title={t("settings.nickname.heading")}>
           <div className="flex flex-wrap items-center gap-3">

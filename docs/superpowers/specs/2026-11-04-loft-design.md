@@ -286,7 +286,7 @@ M6 확인: 정렬 링도 위 공간 경계와 차단/개인 음소거를 따른�
 
 - **제품 이름**: "JeekLee's Loft"(문서 제목, 동의 화면, 워드마크의 접근 가능한 이름). 짧은 이름 "Loft". 코드·패키지 이름은 그대로 `loft`. (결정)
 - **색 토큰**: `bg` #15121d, `surface` #221d2e, `surface.raised` #2f2840, `border` #3a3250, `text` #ece6f5, `text.muted` #a99fbb, `primary` #b46cff(위의 글자 `primary.on` #15121d), `accent` #ff5c8a(PERFORM·강조), `warm` #ffb454(연결 중 등), `live` #5ee3a1(연결됨·말하는 중), `danger` #ff6b6b. 본문 조합은 WCAG AA(4.5:1) 이상이며 `contrast.test.ts` 가 지킨다. 예외: Google 버튼 전용 `google.{fill #ffffff, stroke #747775, text #1f1f1f}`(Google 브랜드 가이드).
-- **글꼴**: 본문·UI 는 **Pretendard**(가변, unicode-range 부분 집합). 픽셀 글꼴 **Galmuri** 는 정체성 요소에만 쓴다: **Galmuri11** = 워드마크·제목, **Galmuri9** = 이름표(`이름#1234`), 10px 격자의 배수(20px, 30px)로만. 둘 다 npm 패키지를 Vite 가 번들한다(운영 CSP 가 self 만 허용 — CDN·Google Fonts 없음). 부분 집합은 TD-003.
+- **글꼴**: 모든 DOM UI(제목·HUD 이름#태그·위치·패널·미니 플레이어·창·탭·관리자·설정·대화상자·알림·퀵바)는 **Pretendard**(가변, unicode-range 부분 집합)와 기존 크기·굵기 척도를 쓴다. 픽셀 글꼴 **Galmuri9**는 월드 캔버스 텍스트(아바타 이름표·상호작용 안내·월드 알림 pill·문 명패·층 표지)에만 쓴다. 로고인 로그인·온보딩 워드마크(**Galmuri11**)는 예외로 유지한다. 둘 다 npm 패키지를 Vite 가 번들한다(운영 CSP 가 self 만 허용 — CDN·Google Fonts 없음). 부분 집합은 TD-003.
 - **워드마크**: 작은 대문자 "JEEKLEE'S"(`primary`) 위에 "Loft"(Galmuri11). 스크린 리더에는 "JeekLee's Loft". 화면에 태그라인·홍보 문구는 두지 않는다. (결정, M2)
 - **글로**: 히어로 화면(로그인) 뒤에 부드러운 원형 그라디언트 두 겹 — `primary` 24% 와 `accent` 16% (`.hero-glow`).
 - **파비콘**: `apps/web/public/` 의 `favicon.svg`, 96px PNG, `favicon.ico`, `apple-touch-icon.png`, `site.webmanifest`(192/512 아이콘, `purpose: any`), `theme-color` #15121d.

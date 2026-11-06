@@ -61,7 +61,7 @@ export function LyricsField({ control, disabled }: { control: LyricsDraftControl
         disabled={disabled}
         placeholder={t("upload.form.lyricsPlaceholder")}
         onChange={(event) => control.setText(event.target.value)}
-        className={`${fieldClass} resize-y font-mono`}
+        className={`${fieldClass} resize-y font-sans`}
       />
       {readFailed ? (
         <p role="alert" className="text-sm text-danger">

@@ -66,7 +66,7 @@ export function NoticesTab() {
   return (
     <section className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-pixel text-xl text-text">{t("admin.notices.title")}</h2>
+        <h2 className="font-sans font-semibold text-xl text-text">{t("admin.notices.title")}</h2>
         <button
           ref={createRef}
           type="button"
@@ -224,7 +224,7 @@ function NoticeForm({
     "w-full min-w-0 rounded-lg border border-border bg-bg px-4 py-3 text-base text-text focus-visible:outline-primary";
   return (
     <section className="flex min-w-0 flex-col gap-6">
-      <h2 className="font-pixel text-xl text-text">{t(notice ? "admin.notices.editTitle" : "admin.notices.create")}</h2>
+      <h2 className="font-sans font-semibold text-xl text-text">{t(notice ? "admin.notices.editTitle" : "admin.notices.create")}</h2>
       <form noValidate onSubmit={submit} className="flex min-w-0 flex-col gap-6">
         <div className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-2">

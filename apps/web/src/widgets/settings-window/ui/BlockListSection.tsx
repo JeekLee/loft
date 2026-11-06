@@ -49,7 +49,7 @@ export function BlockListSection() {
             const pending = unblock.isPending && unblock.variables === person.userId;
             return (
               <li key={person.userId} className="flex items-center justify-between gap-3 py-1 pl-4 pr-1">
-                <span data-blocked-name className="flex min-w-0 items-baseline truncate font-tag text-tag">
+                <span data-blocked-name className="flex min-w-0 items-baseline truncate font-sans font-medium text-tag">
                   {display !== null ? (
                     <>
                       <span className="truncate text-text">{person.name}</span>

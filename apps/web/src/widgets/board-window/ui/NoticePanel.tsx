@@ -38,7 +38,7 @@ export function NoticePanel() {
   if (!data) return <p role={isError ? "alert" : "status"}>{t(isError ? "board.loadFailed" : "board.loading")}</p>;
   return <section className="flex min-w-0 flex-col gap-6">
     {!phone || !detail || !selected ? <>
-      <h3 ref={listHeading} tabIndex={-1} className="font-pixel text-xl font-normal">{t("board.notices")}</h3>
+      <h3 ref={listHeading} tabIndex={-1} className="font-sans font-semibold text-xl">{t("board.notices")}</h3>
       {notices.length ? <p className="text-sm text-text-muted">{t("board.noticeHint")}</p> : null}
     </> : null}
     {!notices.length ? <div className="py-20 text-center"><h4 className="text-base font-semibold">{t("board.emptyTitle")}</h4><p className="mt-3 text-text-muted">{t("board.emptyBody")}</p></div> :

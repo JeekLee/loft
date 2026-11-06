@@ -82,7 +82,7 @@ export function Modal({
         className="flex max-h-full w-full max-w-md flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-surface-raised p-5"
       >
         <div className="flex items-center justify-between gap-3">
-          <h2 id={titleId} className="font-pixel text-lg text-text">
+          <h2 id={titleId} className="font-sans font-semibold text-lg text-text">
             {title}
           </h2>
         </div>
