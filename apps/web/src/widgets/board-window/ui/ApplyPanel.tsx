@@ -23,7 +23,7 @@ export function ApplyPanel() {
   const rejected = data?.notices.find(n => n.kind === "REJECTED");
   const studio = data?.studio;
   return <section className="flex min-w-0 flex-col gap-6">
-    <h3 className="font-pixel text-xl font-normal">{t("board.applicationTitle")}</h3>
+    <h3 className="font-sans font-semibold text-xl">{t("board.applicationTitle")}</h3>
     {stale ? <p role="alert" className="text-sm text-danger">{stale}</p> : null}
     {!data ? <p role={isError ? "alert" : "status"}>{t(isError ? "studio.loadFailed" : "studio.loading")}</p> :
       studio ? <div className="flex flex-col gap-4 border-l border-border px-5 py-3">

@@ -1,7 +1,7 @@
 /*
  * Self-hosted fonts, bundled by Vite from npm packages (prod CSP: font-src 'self').
  * Pretendard (body/UI): variable font split by unicode-range, so browsers fetch only the
- * subsets a page uses. Galmuri (pixel, identity elements only: wordmark, headings, name tags):
+ * subsets a page uses. Galmuri (pixel, logo and in-world canvas text only):
  * the package has no subsets; declaring just these two faces, woff2 only, keeps the other
  * Galmuri files and the TrueType fallbacks out of the build. Browsers fetch a face on first use.
  */

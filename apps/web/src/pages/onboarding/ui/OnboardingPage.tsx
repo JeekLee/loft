@@ -32,7 +32,7 @@ export function OnboardingPage() {
         {avatarStepNickname !== null ? (
           <>
             <div className="flex flex-col gap-2">
-              <h1 className="font-pixel text-xl text-text">{t("onboarding.avatar.title")}</h1>
+              <h1 className="font-sans font-semibold text-xl text-text">{t("onboarding.avatar.title")}</h1>
               <p className="text-sm text-text-muted">{t("onboarding.avatar.description")}</p>
               <div>
                 <DisplayName nickname={avatarStepNickname} variant="chip" />
@@ -47,7 +47,7 @@ export function OnboardingPage() {
         ) : (
           <>
             <div className="flex flex-col gap-2">
-              <h1 className="font-pixel text-xl text-text">{t("onboarding.title")}</h1>
+              <h1 className="font-sans font-semibold text-xl text-text">{t("onboarding.title")}</h1>
               <p className="text-sm text-text-muted">{t("onboarding.description")}</p>
             </div>
             {saved?.nickname ? (

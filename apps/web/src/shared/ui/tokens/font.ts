@@ -2,7 +2,8 @@ const fallback = ["system-ui", "-apple-system", "Segoe UI", "Apple SD Gothic Neo
 
 /**
  * Font tokens (Tailwind `font-*`, `text-*`). Pretendard for body and UI; the pixel font
- * Galmuri only for identity elements (Galmuri11: wordmark and headings, Galmuri9: name tags).
+ * Galmuri only for the logo (Galmuri11) and in-world canvas text (Galmuri9).
+ * DOM headings and name labels use sans with the existing size scale.
  * Galmuri is drawn on a pixel grid: Galmuri11 is sharp at multiples of 12px, Galmuri9 at 10px.
  * Faces are declared in `src/app/fonts.css`.
  */
@@ -18,9 +19,9 @@ export const font = {
     sm: ["14px", { lineHeight: "20px" }],
     base: ["16px", { lineHeight: "24px" }],
     lg: ["18px", { lineHeight: "28px" }],
-    /** Galmuri9 (display names) at 2× its 10px grid. Galmuri9 uses only `tag*` sizes. */
+    /** DOM display-name size, retained from the existing type scale. */
     tag: ["20px", { lineHeight: "28px" }],
-    /** Galmuri9 at 3× its grid. */
+    /** Large DOM display-name size, retained from the existing type scale. */
     "tag-lg": ["30px", { lineHeight: "36px" }],
     xl: ["24px", { lineHeight: "32px" }],
     "2xl": ["32px", { lineHeight: "40px" }],

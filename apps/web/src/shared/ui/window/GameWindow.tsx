@@ -73,7 +73,7 @@ const variables = {
   "--gw-small": spacing[4],
   "--gw-title": font.size.xl[0],
   "--gw-kicker": font.size.xs[0],
-  "--gw-font": font.family.pixel.join(","),
+  "--gw-font": font.family.sans.join(","),
 } as CSSProperties;
 
 /** Mount to open. Controlled tabs use automatic activation and vertical arrow navigation. */

@@ -34,7 +34,7 @@ function Owner({ studio, onReturned }: { studio: WorldStudio; onReturned: () => 
   const [stale, setStale] = useState<string | null>(null);
   return <>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h3 className="font-pixel text-xl text-text">{studio.name}</h3>
+      <h3 className="font-sans font-semibold text-xl text-text">{studio.name}</h3>
       <span className="text-sm text-warm">{t("computer.location", { location: t("computer.locationLabel", { floor: Number(studio.floorId), slot: studio.slot }), state: t(studio.locked ? "studio.owner.locked" : "studio.owner.open") })}</span>
     </div>
     {stale ? <p role="alert" className="text-sm text-danger">{stale}</p> : null}
@@ -48,7 +48,7 @@ function Info({ studio }: { studio: WorldStudio }) {
   const people = useWorldState((s) => s.people);
   const publicStudio = studio.kind === StudioKind.PUBLIC;
   return <>
-    <h3 className="font-pixel text-xl text-text">{studio.name}</h3>
+    <h3 className="font-sans font-semibold text-xl text-text">{studio.name}</h3>
     <section className="computer-section">
       <p className="text-sm text-text-muted">{t("computer.owner")}</p>
       {publicStudio ? <p>{t("computer.publicOwner")}</p> : info.data ? <p>{info.data.owner?.name && info.data.owner.tag ? `${info.data.owner.name}#${info.data.owner.tag}` : t("computer.deletedOwner")}</p> : <p role={info.isError ? "alert" : "status"}>{t(info.isError ? "studio.loadFailed" : "studio.loading")}</p>}
