@@ -3,6 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
+import { useState } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,6 +17,8 @@ import {
   mockViewers,
   type StudioMockOptions,
 } from "@/shared/api/mocks";
+import { useMyStudio } from "@/entities/studio";
+import { StudioApplicationForm } from "@/features/studio-application";
 import { t } from "@/shared/lib/i18n";
 
 import { Providers } from "./providers";
@@ -58,13 +61,22 @@ function renderApp(path: string, { viewer = mockViewers.onboarded(), ...studio }
 }
 
 const type = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } });
-const studioSection = () => screen.findByRole("region", { name: t("settings.studio.heading") });
+function ApplicationFixture() {
+  const [stale, setStale] = useState<string | null>(null);
+  const { data } = useMyStudio();
+  return <section aria-label={t("studio.apply.submit")}>{stale ? <p role="alert">{stale}</p> : null}{data?.studio ? <p>{data.studio.name}</p> : data?.application ? <p>{t("studio.review.body", { name: data.application.name })}</p> : <StudioApplicationForm onStale={setStale} />}</section>;
+}
+function renderApplication(options: StudioMockOptions = {}) {
+  server.use(...createStudioMock(options).handlers);
+  render(<Providers queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} createRealtimeClient={null}><ApplicationFixture /></Providers>);
+}
+const studioSection = () => screen.findByRole("region", { name: t("studio.apply.submit") });
 const home = () => screen.findByRole("region", { name: t("world.map.region") });
 const location = (floor: number, slot: number) => t("studio.location", { floor, slot });
 
-describe("settings: 작업실", () => {
+describe("studio application form (now hosted by the board)", () => {
   it("without a studio shows the application form; checks name 1–20 and intro 0–200 before sending", async () => {
-    renderApp("/settings?tab=studio");
+    renderApplication();
     const section = await studioSection();
     const name = await within(section).findByRole("textbox", { name: t("studio.apply.name") });
     const intro = within(section).getByRole("textbox", { name: t("studio.apply.intro") });
@@ -94,7 +106,7 @@ describe("settings: 작업실", () => {
     ["STU-010", 400, "studio.error.intro"],
     ["COM-500", 500, "studio.error.failed"],
   ] as const)("shows the server's %s", async (code, status, key) => {
-    renderApp("/settings?tab=studio");
+    renderApplication();
     server.use(mockErrorResponse("post", "/api/studio-applications", status, code));
     const section = await studioSection();
     type(await within(section).findByRole("textbox", { name: t("studio.apply.name") }), "밤 작업실");
@@ -103,150 +115,32 @@ describe("settings: 작업실", () => {
     expect((await within(section).findByRole("alert")).textContent).toBe(t(key));
   });
 
-  it("applies, then shows 검토 중", async () => {
-    renderApp("/settings?tab=studio");
+  it("applies, refetches, and replaces the form with the pending application", async () => {
+    renderApplication();
     const section = await studioSection();
     type(await within(section).findByRole("textbox", { name: t("studio.apply.name") }), "  밤 작업실 ");
     fireEvent.click(within(section).getByRole("button", { name: t("studio.apply.submit") }));
-
-    expect(await within(section).findByText(t("studio.review.title"))).toBeTruthy();
-    expect(within(section).getByText(t("studio.review.body", { name: "밤 작업실" }))).toBeTruthy();
-    expect(within(section).queryByRole("button", { name: t("studio.apply.submit") })).toBeNull();
-  });
-
-  it("with a pending application shows 검토 중 and no form", async () => {
-    renderApp("/settings?tab=studio", { application: { name: "새벽" } });
-    const section = await studioSection();
-
-    expect(await within(section).findByText(t("studio.review.body", { name: "새벽" }))).toBeTruthy();
+    expect(await within(section).findByText(t("studio.review.body", { name: "밤 작업실" }))).toBeTruthy();
     expect(within(section).queryByRole("textbox")).toBeNull();
   });
-
-  it("owner: shows name and 위치, renames", async () => {
-    renderApp("/settings?tab=studio", { studio: { name: "원래 이름", floor: 3, slot: 2 } });
-    const section = await studioSection();
-
-    expect(await within(section).findByText(location(3, 2))).toBeTruthy();
-    expect(within(section).getByText("원래 이름")).toBeTruthy();
-    expect(within(section).getByText(t("studio.owner.open"))).toBeTruthy();
-
-    type(within(section).getByRole("textbox", { name: t("studio.owner.rename.label") }), "새 이름");
-    fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.rename.submit") }));
-
-    expect(await within(section).findByText(t("studio.owner.rename.done", { name: "새 이름" }))).toBeTruthy();
-    expect(within(section).getByText("새 이름")).toBeTruthy();
+  it("pending applications have no duplicate application form", async () => {
+    renderApplication({ application: { name: "새벽" } });
+    expect(await screen.findByText(t("studio.review.body", { name: "새벽" }))).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
-
-  it("owner: locks with a 4–32 password, changes it, then unlocks", async () => {
-    renderApp("/settings?tab=studio", { studio: { name: "방", floor: 2, slot: 1 } });
-    const section = await studioSection();
-    const password = await within(section).findByLabelText(t("studio.owner.lock.password"));
-    expect(password.getAttribute("type")).toBe("password");
-
-    type(password, "123");
-    fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.lock.set") }));
-    expect(await within(section).findByText(t("studio.issue.password.tooShort", { min: 4 }))).toBeTruthy();
-    expect(requests).not.toContain("PUT /api/me/studio/lock");
-
-    type(password, "1234");
-    fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.lock.set") }));
-    expect(await within(section).findByText(t("studio.owner.lock.lockedDone"))).toBeTruthy();
-    expect(within(section).getByText(t("studio.owner.locked"))).toBeTruthy();
-    // The password never stays in the field after saving.
-    expect((within(section).getByLabelText(t("studio.owner.lock.newPassword")) as HTMLInputElement).value).toBe("");
-
-    type(within(section).getByLabelText(t("studio.owner.lock.newPassword")), "56789");
-    fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.lock.change") }));
-    expect(await within(section).findByText(t("studio.owner.lock.changedDone"))).toBeTruthy();
-
-    fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.lock.unlock") }));
-    expect(await within(section).findByText(t("studio.owner.lock.unlockedDone"))).toBeTruthy();
-    expect(within(section).getByText(t("studio.owner.open"))).toBeTruthy();
-    expect(requests.filter((r) => r.endsWith("/api/me/studio/lock"))).toEqual([
-      "PUT /api/me/studio/lock",
-      "PUT /api/me/studio/lock",
-      "DELETE /api/me/studio/lock",
-    ]);
-  });
-
-  it("owner: the lock password does not stay in the mutation cache after it was saved", async () => {
-    const { queryClient } = renderApp("/settings?tab=studio", { studio: { name: "방", floor: 2, slot: 1 } });
-    const section = await studioSection();
-    type(await within(section).findByLabelText(t("studio.owner.lock.password")), "쉿-비밀-7319");
-    fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.lock.set") }));
-    expect(await within(section).findByText(t("studio.owner.lock.lockedDone"))).toBeTruthy();
-
-    const variables = () => queryClient.getMutationCache().getAll().map((mutation) => mutation.state.variables);
-    await waitFor(() => expect(variables()).not.toContain("쉿-비밀-7319"));
-    expect(within(section).getByText(t("studio.owner.lock.lockedDone"))).toBeTruthy(); // the message stays
-  });
-
-  it("owner: return asks first; cancel keeps it, confirm returns it and shows the form again", async () => {
-    renderApp("/settings?tab=studio", { studio: { name: "방", floor: 2, slot: 4 } });
-    const section = await studioSection();
-    fireEvent.click(await within(section).findByRole("button", { name: t("studio.owner.giveBack.button") }));
-
-    let dialog = screen.getByRole("dialog", { name: t("studio.owner.giveBack.title") });
-    expect(within(dialog).getByText(t("studio.owner.giveBack.body", { name: "방", location: location(2, 4) }))).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: t("common.close") }));
-    expect(screen.queryByRole("dialog", { name: t("studio.owner.giveBack.title") })).toBeNull();
-    expect(requests).not.toContain("POST /api/me/studio/return");
-
-    fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.giveBack.button") }));
-    dialog = screen.getByRole("dialog", { name: t("studio.owner.giveBack.title") });
-    fireEvent.click(within(dialog).getByRole("button", { name: t("studio.owner.giveBack.confirm") }));
-
-    expect(await within(section).findByText(t("studio.owner.giveBack.done"))).toBeTruthy();
-    expect(await within(section).findByRole("button", { name: t("studio.apply.submit") })).toBeTruthy();
-    expect(screen.queryByRole("dialog", { name: t("studio.owner.giveBack.title") })).toBeNull();
-  });
-
-  it("owner: STU-012 (no studio any more) says so and refetches", async () => {
-    renderApp("/settings?tab=studio", { studio: { name: "방", floor: 2, slot: 1 } });
-    server.use(mockErrorResponse("put", "/api/me/studio/name", 403, "STU-012"));
-    const section = await studioSection();
-    type(await within(section).findByRole("textbox", { name: t("studio.owner.rename.label") }), "새 이름");
-    fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.rename.submit") }));
-
-    expect((await within(section).findByRole("alert")).textContent).toBe(t("studio.error.notOwner"));
-    await waitFor(() => expect(requests.filter((r) => r === "GET /api/me/studio").length).toBeGreaterThan(1));
-  });
-  it("owner: a stale-state message outlives the panel its refetch removes (the studio was revoked)", async () => {
-    renderApp("/settings?tab=studio", { studio: { name: "방", floor: 2, slot: 1 } });
-    const section = await studioSection();
-    const rename = await within(section).findByRole("textbox", { name: t("studio.owner.rename.label") });
-    server.use(
-      mockErrorResponse("put", "/api/me/studio/name", 403, "STU-012"),
-      http.get("*/api/me/studio", () => HttpResponse.json({ studio: null, application: null, notices: [] })),
-    );
-    type(rename, "새 이름");
-    fireEvent.click(within(section).getByRole("button", { name: t("studio.owner.rename.submit") }));
-
-    // The refetch says "no studio": the owner panel goes, the form comes, and the reason stays.
-    expect(await within(section).findByRole("button", { name: t("studio.apply.submit") })).toBeTruthy();
-    expect(within(section).getByRole("alert").textContent).toBe(t("studio.error.notOwner"));
-  });
-
-  it("applicant: a stale-state message outlives the form its refetch removes (a studio arrived meanwhile)", async () => {
-    renderApp("/settings?tab=studio");
-    const section = await studioSection();
-    const name = await within(section).findByRole("textbox", { name: t("studio.apply.name") });
+  it("a stale application error survives the form being replaced by an allocated studio", async () => {
+    renderApplication();
+    const name = await screen.findByRole("textbox", { name: t("studio.apply.name") });
     server.use(
       mockErrorResponse("post", "/api/studio-applications", 409, "STU-008"),
-      http.get("*/api/me/studio", () =>
-        HttpResponse.json({
-          studio: { id: "s-1", name: "이미 받은 방", intro: "", floor: 2, slot: 3, locked: false },
-          application: null,
-          notices: [],
-        }),
-      ),
+      http.get("*/api/me/studio", () => HttpResponse.json({ studio: { id: "s-1", name: "이미 받은 방", intro: "", floor: 2, slot: 3, locked: false }, application: null, notices: [] })),
     );
     type(name, "밤 작업실");
-    fireEvent.click(within(section).getByRole("button", { name: t("studio.apply.submit") }));
-
-    expect(await within(section).findByText("이미 받은 방")).toBeTruthy();
-    expect(within(section).getByRole("alert").textContent).toBe(t("studio.error.alreadyHas"));
+    fireEvent.click(screen.getByRole("button", { name: t("studio.apply.submit") }));
+    expect(await screen.findByText("이미 받은 방")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe(t("studio.error.alreadyHas"));
   });
+
 });
 
 describe("home: studio notice cards", () => {

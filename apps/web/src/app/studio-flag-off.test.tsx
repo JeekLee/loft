@@ -11,8 +11,10 @@ import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
 
-// The production build: VITE_FEATURE_STUDIOS unset (rule 11, ruling R18).
-vi.mock("@/shared/config/features", () => ({ features: { studios: false } }));
+// Studio allocation screens are gated separately from per-device perform calibration.
+vi.mock("@/shared/config/features", () => ({ features: { studios: false, perform: true } }));
+
+vi.hoisted(() => vi.stubEnv("VITE_FEATURE_PERFORM", "true"));
 
 const server = setupServer();
 const requests: string[] = [];
@@ -24,6 +26,7 @@ beforeAll(() => {
   });
 });
 beforeEach(() => {
+  vi.stubEnv("VITE_FEATURE_PERFORM", "true");
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
 afterEach(() => {
@@ -52,10 +55,12 @@ function renderApp(path: string, viewer: MockViewer) {
 const home = () => screen.findByRole("region", { name: t("world.map.region") });
 
 describe("studios flag off", () => {
-  it("settings has no 작업실 section", async () => {
-    renderApp("/settings", mockViewers.onboarded());
+  it("settings has calibration when perform is on even with studios off", async () => {
+    renderApp("/settings?tab=perform", mockViewers.onboarded());
     await screen.findByRole("dialog", { name: t("settingsWindow.title") });
-    expect(screen.queryByRole("region", { name: t("settings.studio.heading") })).toBeNull();
+    expect(screen.queryByRole("region", { name: "작업실" })).toBeNull();
+    expect(await screen.findByRole("button", { name: t("performCalibration.recalibrate") })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Perform" }).getAttribute("aria-selected")).toBe("true");
     expect(requests).not.toContain("GET /api/me/studio");
   });
 

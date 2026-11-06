@@ -17,7 +17,6 @@ import { GameWindow } from "@/shared/ui/window";
 
 import { BlockListSection } from "./BlockListSection";
 import { MicSection } from "./MicSection";
-import { StudioSection } from "./StudioSection";
 
 const compactStyles = `
 .settings-window-content :is(button, input, select, textarea, a[href]) {
@@ -41,10 +40,6 @@ const compactStyles = `
   .settings-window-content form div:has(> input) > input {
     flex: none;
   }
-  .settings-studio-layout > div:last-child {
-    border-left: none;
-    padding-left: 0;
-  }
 }`;
 
 function Section({ title, children, danger = false }: { title: string; children: ReactNode; danger?: boolean }) {
@@ -54,7 +49,8 @@ function Section({ title, children, danger = false }: { title: string; children:
   </section>;
 }
 
-export function SettingsWindow({ onClose, onTabChange, historyOwner }: {
+export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioMovedHint = false }: {
+  showStudioMovedHint?: boolean;
   historyOwner?: "overlay" | "route";
   onClose?: () => void;
   onTabChange?: (tab: SettingsTab) => void;
@@ -70,7 +66,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner }: {
     setViewer(queryClient, next);
     setRenamedTo(next.nickname?.display ?? null);
   };
-  const tabs = (["profile", "blocks", "studio", "account"] as const).map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
+  const tabs = (["profile", "blocks", ...(features.perform ? ["perform" as const] : []), "account"] as const).map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
   return <GameWindow
     historyOwner={historyOwner}
     title={t("settingsWindow.title")}
@@ -89,6 +85,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner }: {
     }} onClose={onClose ?? shell.closeSettings}>
     <div className="settings-window-content flex min-w-0 flex-col gap-6">
       <style>{compactStyles}</style>
+      {showStudioMovedHint ? <p role="status" className="border-l border-primary bg-bg p-3 text-sm text-text-muted">{t("settingsWindow.studioMoved")}</p> : null}
       <h3 className="font-pixel text-xl text-text">{t(shell.tab === "profile" ? "settingsWindow.profileHeading" : `settingsWindow.${shell.tab}`)}</h3>
       {shell.tab === "profile" ? <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
         <Section title={t("settings.nickname.heading")}>
@@ -103,10 +100,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner }: {
         {features.voice ? <Section title={t("settings.mic.heading")}><MicSection calibration={false} /></Section> : null}
       </div> : null}
       {shell.tab === "blocks" && features.voice ? <Section title={t("settings.blocks.heading")}><BlockListSection /></Section> : null}
-      {shell.tab === "studio" ? <>
-        {features.studios ? <Section title={t("settings.studio.heading")}><StudioSection windowLayout aside={features.perform ? <CalibrationSettingsRow /> : null} /></Section> : null}
-        {features.perform && !features.studios ? <Section title={t("settingsWindow.calibration")}><CalibrationSettingsRow /></Section> : null}
-      </> : null}
+      {shell.tab === "perform" && features.perform ? <Section title={t("settingsWindow.calibration")}><CalibrationSettingsRow /></Section> : null}
       {shell.tab === "account" ? <>
         <Section title={t("settingsWindow.google")}>
           <p className="break-all text-sm text-text-muted">{t("settings.account.signedInAs", { email: viewer.email })}</p>

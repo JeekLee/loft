@@ -38,8 +38,8 @@ function Owner({ studio, onReturned }: { studio: WorldStudio; onReturned: () => 
       <span className="text-sm text-warm">{t("computer.location", { location: t("computer.locationLabel", { floor: Number(studio.floorId), slot: studio.slot }), state: t(studio.locked ? "studio.owner.locked" : "studio.owner.open") })}</span>
     </div>
     {stale ? <p role="alert" className="text-sm text-danger">{stale}</p> : null}
-    {stale && mine.data?.studio === null ? null : <StudioOwnerPanel computerLayout studio={{ id: studio.studioId, name: studio.name, locked: studio.locked, floor: Number(studio.floorId), slot: studio.slot, intro: "" }} onReturned={onReturned} onStale={setStale}
-      beforeReturn={<section className="computer-delay"><StudioDelaySetting fixedDecimals studioId={studio.studioId} label={t("computer.delayLabel")} hint={t("computer.delayHint")} /></section>} />}
+    {stale && mine.data?.studio === null ? null : <StudioOwnerPanel studio={{ id: studio.studioId, name: studio.name, locked: studio.locked, floor: Number(studio.floorId), slot: studio.slot, intro: "" }} onReturned={onReturned} onStale={setStale}
+      beforeReturn={<section className="computer-delay"><StudioDelaySetting studioId={studio.studioId} /></section>} />}
   </>;
 }
 function Info({ studio }: { studio: WorldStudio }) {

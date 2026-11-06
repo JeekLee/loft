@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { QueryClient } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ import {
   mockViewers,
   type StudioMockOptions,
 } from "@/shared/api/mocks";
+import { StudioDelaySetting } from "@/features/playback-delay";
 import { t } from "@/shared/lib/i18n";
 
 import { Providers } from "./providers";
@@ -40,7 +41,7 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-function renderSettings(studio: StudioMockOptions = {}, playbackOptions: PlaybackMockOptions = {}, path = "/settings?tab=studio") {
+function renderSettings(studio: StudioMockOptions = {}, playbackOptions: PlaybackMockOptions = {}, path = "/settings?tab=perform") {
   const playback = createPlaybackMock(playbackOptions);
   server.use(
     ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers,
@@ -58,9 +59,16 @@ function renderSettings(studio: StudioMockOptions = {}, playbackOptions: Playbac
   return { playback };
 }
 
-const studioSection = () => screen.findByRole("region", { name: t("settings.studio.heading") });
+function renderDelay(playbackOptions: PlaybackMockOptions = {}) {
+  const playback = createPlaybackMock(playbackOptions);
+  const studioId = "studio-1";
+  server.use(...playback.handlers);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><section aria-label={t("settings.studio.delay.label")}><StudioDelaySetting studioId={studioId} /></section></QueryClientProvider>);
+  return { playback };
+}
+const studioSection = () => screen.findByRole("region", { name: t("settings.studio.delay.label") });
 
-describe("settings with playback on (M5 P9)", () => {
+describe("studio computer delay and settings boundaries", () => {
   it("opens 내 노래 inventory from #my-uploads with the same upload quota", async () => {
     renderSettings({}, {}, "/#my-uploads");
     const uploads = await screen.findByRole("dialog", { name: t("inventory.title") });
@@ -69,11 +77,11 @@ describe("settings with playback on (M5 P9)", () => {
   });
 
   it("the owner sets 재생 지연 (0.4–1.5 s, 0.05 s steps) from the studio's current D", async () => {
-    const { playback } = renderSettings({ studio: { name: "밤", floor: 2, slot: 1 } });
+    const { playback } = renderDelay();
     const section = await studioSection();
-    const slider = (await within(section).findByRole("slider", { name: t("settings.studio.delay.label") })) as HTMLInputElement;
+    const slider = (await within(section).findByRole("slider", { name: t("computer.delayLabel") })) as HTMLInputElement;
     expect([slider.min, slider.max, slider.step, slider.value]).toEqual(["400", "1500", "50", "500"]);
-    expect(within(section).getByText(t("settings.studio.delay.hint"))).toBeTruthy();
+    expect(within(section).getByText(t("computer.delayHint"))).toBeTruthy();
     const save = within(section).getByRole("button", { name: t("settings.studio.delay.save") });
     expect((save as HTMLButtonElement).disabled).toBe(true);
 
@@ -88,9 +96,9 @@ describe("settings with playback on (M5 P9)", () => {
   });
 
   it("shows the default 0.5 s with a note when the current D can't be read", async () => {
-    renderSettings({ studio: { name: "밤", floor: 2, slot: 1 } }, { canManage: () => false });
+    renderDelay({ canManage: () => false });
     const section = await studioSection();
-    const slider = (await within(section).findByRole("slider", { name: t("settings.studio.delay.label") })) as HTMLInputElement;
+    const slider = (await within(section).findByRole("slider", { name: t("computer.delayLabel") })) as HTMLInputElement;
     expect(slider.value).toBe("500");
     expect(within(section).getByText(t("settings.studio.delay.unknown"))).toBeTruthy();
     // The real D is unknown: saving the default as it stands is allowed (review M5).
@@ -100,12 +108,11 @@ describe("settings with playback on (M5 P9)", () => {
     expect((await within(section).findByRole("alert")).textContent).toBe(t("playback.error.forbidden"));
   });
 
-  it("without a studio there is no 재생 지연 and no playback request", async () => {
-    renderSettings();
-    const section = await studioSection();
-    await within(section).findByRole("textbox", { name: t("studio.apply.name") });
-    expect(within(section).queryByRole("slider")).toBeNull();
-    await waitFor(() => expect(requests).toContain("GET /api/me/studio"));
+  it("settings no longer request studio playback or offer studio controls", async () => {
+    renderSettings({ studio: { name: "밤", floor: 2, slot: 1 } });
+    await screen.findByRole("dialog", { name: t("settingsWindow.title") });
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.queryByRole("button", { name: t("computer.giveBack") })).toBeNull();
     expect(requests.some((r) => r.includes("/playback"))).toBe(false);
   });
 });

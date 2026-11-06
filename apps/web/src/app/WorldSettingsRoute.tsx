@@ -14,15 +14,21 @@ export function WorldSettingsRoute() {
   const inventory = useInventoryWindow();
   const inventoryWasOpen = useRef(inventory.open);
   const uploadAnchor = location.hash === "#my-uploads";
+  const studioMovedHint = Boolean((location.state as { studioMoved?: boolean } | null)?.studioMoved);
   const onSettingsRoute = location.pathname === routePaths.settings && !uploadAnchor;
   useEffect(() => {
     if (location.pathname === routePaths.settings && uploadAnchor)
       void navigate(`${routePaths.home}#my-uploads`, { replace: true });
   }, [location.pathname, uploadAnchor, navigate]);
   useEffect(() => {
-    if (onSettingsRoute) openSettings(settingsTab(new URLSearchParams(location.search).get("tab")));
+    if (onSettingsRoute) {
+      const value = new URLSearchParams(location.search).get("tab");
+      const tab = settingsTab(value);
+      openSettings(tab);
+      if (value === "studio") void navigate(settingsTabPath(tab), { replace: true, state: { studioMoved: true } });
+    }
     else closeSettings();
-  }, [onSettingsRoute, location.search, openSettings, closeSettings]);
+  }, [onSettingsRoute, location.search, openSettings, closeSettings, navigate]);
   useEffect(() => {
     if (onSettingsRoute && inventory.open && !inventoryWasOpen.current) void navigate(routePaths.home, { replace: true });
     inventoryWasOpen.current = inventory.open;
@@ -30,7 +36,7 @@ export function WorldSettingsRoute() {
   const historyOwner = onSettingsRoute ? "route" : "overlay";
   return <>
     <HomePage />
-    <SettingsWindow historyOwner={historyOwner} onClose={() => {
+    <SettingsWindow showStudioMovedHint={onSettingsRoute && studioMovedHint} historyOwner={historyOwner} onClose={() => {
       closeSettings();
       if (onSettingsRoute) void navigate(routePaths.home, { replace: true });
     }} onTabChange={(tab) => {

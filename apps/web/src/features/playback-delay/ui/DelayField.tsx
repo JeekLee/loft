@@ -31,7 +31,7 @@ type DelayFieldProps = {
 
 /**
  * "재생 지연" D (plan P9): a 0.4–1.5 s slider in 0.05 s steps and 저장, with the hint "다음 곡부터 적용돼요". Used by the
- * owner in settings "작업실" and by admins for public studios and the 1층 hall. Errors (PLY-006/009, 429) stay here.
+ * owner on the studio computer and by admins for public studios and the 1층 hall. Errors (PLY-006/009, 429) stay here.
  */
 export function DelayField({ valueMs, save, onSaved, label, hint, fixedDecimals = false, showStatus = true }: DelayFieldProps) {
   const { t } = useTranslation();
