@@ -35,7 +35,7 @@ function SlotRow({ slot, publicStudio }: { slot: WorldSlot; publicStudio: boolea
   return <li className={`flex flex-wrap justify-between gap-3 border-b border-border text-base ${features.studioManagement ? "items-start py-4" : "items-center py-3"}`}>
     <div className="min-w-0 flex-1">
       <p className={empty ? "text-text-muted" : "break-words text-text"}>
-        {features.studioManagement && !publicStudio ? <span aria-hidden="true" data-plate-color={empty ? "empty" : resolveDoorPlate(slot.slot, slot.plateColor)} className="board-plate-chip" style={{ backgroundColor: empty ? color.text.muted : color.doorPlate[resolveDoorPlate(slot.slot, slot.plateColor)] }} /> : null}
+        {features.studioManagement && !publicStudio ? <span aria-hidden="true" data-plate-color={empty ? "empty" : resolveDoorPlate(slot.slot, slot.plateColor)} className="board-plate-chip" style={{ borderColor: color.bg, backgroundColor: empty ? color.text.muted : color.doorPlate[resolveDoorPlate(slot.slot, slot.plateColor)] }} /> : null}
         {t("board.slot", { slot: slot.slot, name: empty ? t("world.elevator.emptySlot") : slot.name })}</p>
       {features.studioManagement && !publicStudio && !empty && slot.intro ? <p className="mt-1 break-words text-sm text-text-muted">{slot.intro}</p> : null}
     </div>
