@@ -8,6 +8,7 @@ export type SoundCloudPlayerOptions = { loadApi?: () => Promise<SCNamespace>; no
 export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): VideoPlayer {
   const now = options.now ?? (() => Date.now());
   const listeners = new Set<(event: PlayerEvent, positionMs?: number) => void>();
+  const beforePlayListeners = new Set<() => void>();
   const metadataListeners = new Set<(sound: SCSound) => void>();
   let container: HTMLElement | null = null;
   let iframe: HTMLIFrameElement | null = null;
@@ -70,6 +71,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     clearBlocked();
     blocked.start();
     playEchoUntil = now() + 500;
+    beforePlayListeners.forEach(listener => listener());
     widget.play();
   };
   const reset = () => {
@@ -198,8 +200,9 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     positionMs: () => wanted && !silent && position ? position.ms + now() - position.at : null,
     setVolume(value) { volume = Math.min(1, Math.max(0, value)); if (ready) widget?.setVolume(Math.round(volume * 100)); },
     stop() { wanted = false; pending = null; reset(); position = null; },
+    onBeforePlay(cb) { beforePlayListeners.add(cb); return () => beforePlayListeners.delete(cb); },
     onMetadata(cb) { metadataListeners.add(cb); return () => metadataListeners.delete(cb); },
     onEvent(cb) { listeners.add(cb); return () => listeners.delete(cb); },
-    dispose() { wanted = false; pending = null; destroy(); container = null; listeners.clear(); metadataListeners.clear(); },
+    dispose() { wanted = false; pending = null; destroy(); container = null; listeners.clear(); metadataListeners.clear(); beforePlayListeners.clear(); },
   };
 }
