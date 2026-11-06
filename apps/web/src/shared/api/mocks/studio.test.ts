@@ -141,3 +141,9 @@ it("studio info reads public/allocated/deleted identities and reflects rename/lo
   await studioApi.giveBack();
   expect(await codeOf(studioApi.info("studio-1"))).toBe("404 COM-404");
 });
+
+it("rename preserves the complete owner door DTO", async () => {
+  use({ studio: { name: "달빛", floor: 2, slot: 1 } });
+  await studioApi.setDoorPlate("SKY"); await studioApi.setDoorIntro("함께 만들어요.");
+  await expect(studioApi.rename("새 이름")).resolves.toMatchObject({ name: "새 이름", plateColor: "SKY", doorIntro: "함께 만들어요.", doorPhotoVersion: 0 });
+});

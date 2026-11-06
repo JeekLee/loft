@@ -4,12 +4,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { StudioKind } from "@loft/protocol";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { activeWindowStore, openComputer } from "@/features/game-shell";
 import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { StudioComputer } from "./StudioComputer";
+vi.mock("@/shared/config/features", () => ({ features: { studios: true, studioManagement: false } }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => { cleanup(); server.resetHandlers(); activeWindowStore.setState({ active: null }); });
