@@ -235,3 +235,18 @@ it("matches the approved kick duration dropdown", async () => {
   await tab(t("management.tabs.kick"));
   expect(screen.getByRole("combobox", { name: "다시 들어올 수 있는 때" })).toBeTruthy();
 });
+
+it("saving one door field preserves the other field's unsaved draft", async () => {
+  const { mock } = setup(); await tab(t("management.tabs.door"));
+  const intro = await screen.findByLabelText(t("management.intro.label"));
+  fireEvent.change(intro, { target: { value: "아직 저장하지 않은 소개" } });
+  fireEvent.click(screen.getByRole("radio", { name: /하늘/u }));
+  fireEvent.click(screen.getByRole("button", { name: t("management.plate.save") }));
+  await screen.findByText(t("management.saved"));
+  expect((intro as HTMLInputElement).value).toBe("아직 저장하지 않은 소개");
+  fireEvent.click(screen.getByRole("radio", { name: /민트/u }));
+  fireEvent.click(screen.getByRole("button", { name: t("management.intro.save") }));
+  await screen.findByText(t("management.saved"));
+  expect(mock.calls).toContain("door intro");
+  expect(screen.getByRole("radio", { name: /민트/u })).toHaveProperty("checked", true);
+});

@@ -51,8 +51,8 @@ function DoorFields({ studio, name }: { studio: MyStudio; name: string }) {
   const [intro, setIntro] = useState(studio.doorIntro);
   useEffect(() => {
     setColor(studio.plateColor ?? defaultPlate(studio.slot));
-    setIntro(studio.doorIntro);
-  }, [studio.plateColor, studio.doorIntro, studio.slot]);
+  }, [studio.plateColor, studio.slot]);
+  useEffect(() => setIntro(studio.doorIntro), [studio.doorIntro]);
   const photoUrl = studio.doorPhotoVersion
     ? `/api/studios/${encodeURIComponent(studio.id)}/door-photo?v=${studio.doorPhotoVersion}`
     : undefined;
