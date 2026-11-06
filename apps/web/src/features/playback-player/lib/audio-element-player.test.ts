@@ -92,9 +92,11 @@ function setup(output: "element" | "shared-context" = "shared-context") {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.stubGlobal("URL", class extends URL { static override createObjectURL = vi.fn(() => "blob:silent"); static override revokeObjectURL = vi.fn(); });
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("<audio> player into the shared AudioContext (ruling R13)", () => {
@@ -200,4 +202,57 @@ describe("normal mp3 background output", () => {
     expect(t.events).toEqual(["playing"]);
     expect(t.player.analyser()).toBeNull();
   });
+});
+
+
+describe("native transition lifecycle", () => {
+  it("preloads the idle element and preserves the outgoing source through incoming play", async () => {
+    const elements: FakeElement[] = [];
+    const player = createAudioElementPlayer({ audio: {} as SharedAudio, createElement: () => {
+      const el = new FakeElement(); elements.push(el); return el as unknown as HTMLAudioElement;
+    } });
+    player.load("a.mp3", 0); player.play(); await vi.advanceTimersByTimeAsync(0);
+    player.prepareNext!("b.mp3");
+    expect(elements).toHaveLength(2);
+    expect(elements[1]!.src).toBe("b.mp3");
+    expect(elements[0]!.pause).not.toHaveBeenCalled();
+    player.load("b.mp3", 0, true); player.play(); await vi.advanceTimersByTimeAsync(0);
+    expect(elements[0]!.pause).not.toHaveBeenCalled();
+    expect(elements[1]!.play).toHaveBeenCalledOnce();
+    elements[0]!.dispatch("ended");
+    player.prepareNext!("c.mp3");
+    expect(elements).toHaveLength(2);
+    expect(elements[0]!.src).toBe("c.mp3");
+    player.dispose();
+  });
+  it("plays real silent samples through native output and stops on demand/dispose", async () => {
+    const elements: FakeElement[] = [];
+    const player = createAudioElementPlayer({ audio: {} as SharedAudio, createElement: () => {
+      const el = new FakeElement(); elements.push(el); return el as unknown as HTMLAudioElement;
+    } });
+    player.keepAlive!(true); await vi.advanceTimersByTimeAsync(0);
+    expect(elements[0]!.src).toBe("blob:silent");
+    expect(elements[0]!.muted).toBe(false);
+    expect(elements[0]!.volume).toBe(1);
+    expect(elements[0]!.play).toHaveBeenCalledOnce();
+    player.keepAlive!(false); expect(elements[0]!.paused).toBe(true);
+    player.keepAlive!(true); player.dispose(); expect(elements[0]!.paused).toBe(true);
+  });
+});
+
+
+it("replaces a refreshed URL only after the new native element plays", async () => {
+  const elements: FakeElement[] = [];
+  const player = createAudioElementPlayer({ audio: {} as SharedAudio, createElement: () => {
+    const el = new FakeElement(); elements.push(el); return el as unknown as HTMLAudioElement;
+  } });
+  player.load("a.mp3?old", 1000); player.play(); await vi.advanceTimersByTimeAsync(0);
+  let finish: () => void = () => {};
+  player.load("a.mp3?fresh", 2000);
+  elements[1]!.playResult = new Promise<void>(resolve => { finish = resolve; });
+  player.play(); expect(elements[0]!.pause).not.toHaveBeenCalled();
+  finish(); await vi.advanceTimersByTimeAsync(0);
+  expect(elements[0]!.pause).toHaveBeenCalledOnce();
+  expect(elements[1]!.currentTime).toBe(2);
+  player.dispose();
 });

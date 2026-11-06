@@ -8,7 +8,7 @@ function fake() {
   const callbacks = new Map<string, (data?: { currentPosition: number }) => void>();
   const sound: SCSound = { duration: 120000, full_duration: 120000 };
   const widget = { bind: vi.fn((event: string, cb: (data?: { currentPosition: number }) => void) => callbacks.set(event, cb)), unbind: vi.fn(),
-    load: vi.fn(), play: vi.fn(() => callbacks.get("PLAY")?.()), pause: vi.fn(() => callbacks.get("PAUSE")?.()),
+    load: vi.fn<(url: string, options: Record<string, unknown>) => void>(), play: vi.fn(() => callbacks.get("PLAY")?.()), pause: vi.fn(() => callbacks.get("PAUSE")?.()),
     seekTo: vi.fn((ms: number) => callbacks.get("SEEK")?.({ currentPosition: ms })), setVolume: vi.fn(),
     getCurrentSound: vi.fn((cb: (s: SCSound) => void) => cb(sound)), getDuration: vi.fn((cb: (n: number) => void) => cb(120000)),
     getPosition: vi.fn((cb: (n: number) => void) => cb(0)) };
@@ -250,4 +250,21 @@ describe("SoundCloud listener player", () => {
     await vi.advanceTimersByTimeAsync(10000); expect(f.widget.seekTo).toHaveBeenCalledTimes(1);
     f.player.dispose();
   });
+});
+
+
+it("reuses the iframe across loads and rejects stale load callbacks", async () => {
+  const f = await setup();
+  expect(f.api.Widget).toHaveBeenCalledTimes(1);
+  f.player.load("456", 0); f.player.play();
+  expect(f.widget.load).toHaveBeenCalledWith("https://api.soundcloud.com/tracks/456", expect.objectContaining({ auto_play: false, callback: expect.any(Function) }));
+  const first = f.widget.load.mock.calls[0]![1] as { callback(): void };
+  f.player.load("789", 100); f.player.play();
+  const second = f.widget.load.mock.calls[1]![1] as { callback(): void };
+  f.widget.seekTo.mockClear(); first.callback();
+  expect(f.widget.seekTo).not.toHaveBeenCalled();
+  second.callback(); expect(f.widget.seekTo).toHaveBeenCalledWith(100);
+  expect(f.api.Widget).toHaveBeenCalledTimes(1);
+  f.emit("PAUSE"); expect(f.events).toContain("interrupted");
+  f.player.dispose();
 });

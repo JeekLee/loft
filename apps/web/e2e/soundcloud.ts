@@ -13,9 +13,10 @@ window.SC = { Widget: Object.assign(function(frame) {
     dispatch(name, data);
   };
   const widget = {
-    frame, emit, get playing() { return playing; },
+    frame, url: new URL(frame.src).searchParams.get("url"), emit, get playing() { return playing; },
     bind(name, cb) { (listeners[name] ||= []).push(cb); if(name === 'READY') setTimeout(cb, 30); },
-    unbind(name) { delete listeners[name]; }, load() {},
+    unbind(name) { delete listeners[name]; },
+    load(url, options) { this.url = url; position = 0; playing = false; setTimeout(() => options.callback?.(), 30); },
     play() { playing = true; at = Date.now(); dispatch('PLAY'); },
     pause() { if(playing) position += Date.now()-at; playing = false; dispatch('PAUSE'); },
     seekTo(ms) { position = ms; at = Date.now(); dispatch('SEEK', { currentPosition: ms }); }, setVolume() {},

@@ -17,8 +17,8 @@ export type PlayerEvent = "playing" | "blocked" | "unplayable" | "interrupted" |
  * decides what to play or when.
  */
 export type TrackPlayer = {
-  /** Prepares `src` (track id, media URL) paused at `startMs`; replaces whatever was loaded. */
-  load(src: string, startMs: number): void;
+  /** Prepares `src` paused at `startMs`. Native audio may retain the outgoing natural tail when requested. */
+  load(src: string, startMs: number, preserveOutgoing?: boolean): void;
   /** Starts (or resumes) playback. Must be callable inside a user gesture (the 소리 켜기 click). */
   play(): void;
   seek(ms: number): void;
@@ -41,7 +41,13 @@ export type VideoPlayer = TrackPlayer & {
 };
 
 /** The mp3 player exposes its analyser for the bar visualiser (P8); `null` before first use. */
-export type AudioTrackPlayer = TrackPlayer & { analyser(): AnalyserNode | null };
+export type AudioTrackPlayer = TrackPlayer & {
+  analyser(): AnalyserNode | null;
+  /** Native adapter: buffer the next URL without replacing the audible element. */
+  prepareNext?(src: string): void;
+  /** Native silent samples cover channel lead/fetch/adapter handovers, outside the shared context. */
+  keepAlive?(enabled: boolean): void;
+};
 
 /**
  * `GET …/media` for an upload item. `fresh: true` (the URL refresh before expiry) must ask the server, never answer

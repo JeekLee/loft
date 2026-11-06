@@ -46,7 +46,7 @@ export function NowPlaying({ now = systemNow, hall = false, media }: { now?: () 
           <p className="text-sm text-text-muted">{t("playback.nowPlaying.empty")}</p>
         </div>
       ) : (
-        <Playing media={media} hall={hall} key={`${nowPlaying.item.itemId}@${nowPlaying.startedAtServerMs}`} nowPlaying={nowPlaying} player={player} now={now} />
+        <Playing media={media} hall={hall} key={nowPlaying.item.source === "SOUNDCLOUD" ? "soundcloud" : `${nowPlaying.item.itemId}@${nowPlaying.startedAtServerMs}`} nowPlaying={nowPlaying} player={player} now={now} />
       )}
     </section>
   );
@@ -96,7 +96,7 @@ function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; 
           })}
         </p>
       </div>
-      {!hall ? <Controls nowPlaying={nowPlaying} /> : null}
+      {!hall ? <Controls key={`${item.itemId}@${nowPlaying.startedAtServerMs}`} nowPlaying={nowPlaying} /> : null}
     </>
   );
 }

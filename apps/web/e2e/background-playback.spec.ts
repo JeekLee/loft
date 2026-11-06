@@ -20,9 +20,8 @@ test("Android native mp3 advances while hidden and exposes local Media Session c
     const { createPlaybackSession } = await import(sessionPath);
     const { bindPlaybackMediaSession } = await import(mediaPath);
     const { createSharedAudio } = await import(contextPath);
-    const element = new Audio(); element.id = "background-audio"; document.body.append(element);
     const shared = createSharedAudio();
-    const audio = createAudioElementPlayer({ audio: shared, createElement: () => element });
+    const audio = createAudioElementPlayer({ audio: shared, createElement: () => { const el = new Audio(); document.body.append(el); return el; } });
     const video = { load() {}, play() {}, seek() {}, positionMs: () => null, setVolume() {}, stop() {}, onEvent: () => () => {}, dispose() {}, mount() {} };
     const fetchMedia = async () => ({ audioUrl: "/background.mp3", coverUrl: null, expiresAt: Date.now() + 600_000 });
     const session = createPlaybackSession({ now: () => Date.now(), clockOffset: () => 0, requestPlayback() {}, fetchMedia, audio, video,
@@ -38,7 +37,7 @@ test("Android native mp3 advances while hidden and exposes local Media Session c
     document.body.addEventListener("click", () => audio.play(), { once: true });
   });
   await page.locator("body").click({ position: { x: 4, y: 4 } });
-  const position = () => page.locator("#background-audio").evaluate((el) => (el as HTMLAudioElement).currentTime);
+  const position = () => page.locator('audio[src*="background.mp3"]').evaluate((el) => (el as HTMLAudioElement).currentTime);
   await expect.poll(position).toBeGreaterThan(0.1);
   await expect.poll(() => page.evaluate(() => navigator.mediaSession.metadata?.title)).toBe("Background song");
   expect(await page.evaluate(() => navigator.mediaSession.metadata?.album)).toBe("Loft · 테스트 작업실");
@@ -48,7 +47,7 @@ test("Android native mp3 advances while hidden and exposes local Media Session c
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect.poll(position).toBeGreaterThan(before + 1);
-  expect(await page.locator("#background-audio").evaluate((el) => (el as HTMLAudioElement).paused)).toBe(false);
+  expect(await page.locator('audio[src*="background.mp3"]').evaluate((el) => (el as HTMLAudioElement).paused)).toBe(false);
   await page.evaluate(() => {
     Reflect.deleteProperty(document, "visibilityState");
     document.dispatchEvent(new Event("visibilitychange"));
@@ -86,4 +85,62 @@ test("Android shared voice graph keeps rendering an audible stream while hidden"
   await expect.poll(async () => (await probe()).time).toBeGreaterThan(before + 1);
   expect((await probe()).state).toBe("running");
   expect((await probe()).rms).toBeGreaterThan(0.1);
+});
+
+test("Android hidden boundary keeps native output alive and starts the new item without a lead timer", async ({ page }) => {
+  await page.route("**/api/me", route => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  await page.route("**/transition.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: silentMp3(3) }));
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const playerPath = "/src/features/playback-player/lib/audio-element-player.ts";
+    const sessionPath = "/src/entities/playback/model/playback-session.ts";
+    const contextPath = "/src/shared/lib/audio/context.ts";
+    const { createAudioElementPlayer } = await import(playerPath);
+    const { createPlaybackSession } = await import(sessionPath);
+    const { createSharedAudio } = await import(contextPath);
+    const elements: HTMLAudioElement[] = [];
+    const audio = createAudioElementPlayer({ audio: createSharedAudio(), createElement: () => {
+      const el = new Audio(); elements.push(el); document.body.append(el); return el;
+    } });
+    const session = createPlaybackSession({ now: () => Date.now(), clockOffset: () => 0, requestPlayback() {}, audio,
+      fetchMedia: async () => ({ audioUrl: "/transition.mp3", expiresAt: Date.now() + 600000 }),
+      unlock: { report() {}, clear() {} }, storage: null });
+    document.addEventListener("visibilitychange", () => session.visibilityChanged(document.visibilityState === "visible"));
+    const start = Date.now();
+    const state = (id: string, started: number, version: bigint) => ({ channelId: "studio:test", version, listenerDelayMs: 500, upcoming: [],
+      nowPlaying: { startedAtServerMs: started, delayMs: 500, item: { itemId: id, source: "UPLOAD", sourceRef: id,
+        title: id, durationMs: 3000, perform: false, hasCover: false, thumbnailUrl: null, lyrics: "NONE", addedBy: { userId: "me", name: "me" } } } });
+    session.setChannel("studio:test"); session.receive(state("first", start, 1n));
+    document.body.addEventListener("click", () => {
+      // Explicitly unlock both normal output and the lead/fetch loop using the same user gesture.
+      audio.keepAlive(true); audio.play();
+    }, { once: true });
+    const gaps: number[] = [];
+    let observing = false;
+    const observer = setInterval(() => { if (observing && elements.every(el => el.paused || el.ended)) gaps.push(Date.now()); }, 10);
+    Object.assign(window, { transitionProbe: () => ({ id: session.debugView().itemId(), status: session.store.getState().player,
+      gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
+      items: elements.filter(el => el.src.includes("transition.mp3")).length }),
+      hideAndQueue: async () => {
+        await new Promise(resolve => setTimeout(resolve, Math.max(0, start + 3000 - Date.now())));
+        observing = true;
+        Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+        document.dispatchEvent(new Event("visibilitychange"));
+        // Arrives at the server end; preserve D's outgoing tail, then start the future next item at zero.
+        session.receive(state("second", start + 4500, 2n));
+      }, disposeTransition: () => { clearInterval(observer); session.dispose(); } });
+  });
+  await page.locator("body").click({ position: { x: 4, y: 4 } });
+  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; gaps: number; time: number; expectedStart: number; playing: number; items: number } }).transitionProbe());
+  await expect.poll(async () => (await probe()).status).toBe("playing");
+  // At the server boundary the listener is still playing its last 500ms.
+  await page.evaluate(() => (window as unknown as { hideAndQueue(): Promise<void> }).hideAndQueue());
+  await expect.poll(async () => (await probe()).id).toBe("second");
+  await expect.poll(async () => (await probe()).status).toBe("playing");
+  const result = await probe();
+  expect(result.time).toBeLessThan(result.expectedStart);
+  expect(result.items).toBe(2);
+  expect(result.playing).toBeGreaterThan(0);
+  expect(result.gaps).toBe(0);
+  await page.evaluate(() => (window as unknown as { disposeTransition(): void }).disposeTransition());
 });

@@ -1,7 +1,7 @@
 import type { PlayerEvent, VideoPlayer } from "@/entities/playback";
 import { soundCloudSnippet } from "@/shared/lib/soundcloud";
 import { recordClientEvent } from "@/shared/lib/telemetry";
-import { loadSoundCloudApi, soundCloudWidgetUrl, type SCNamespace, type SCWidget } from "./soundcloud-api";
+import { loadSoundCloudApi, soundCloudWidgetUrl, SOUNDCLOUD_WIDGET_OPTIONS, type SCNamespace, type SCWidget } from "./soundcloud-api";
 
 export type SoundCloudPlayerOptions = { loadApi?: () => Promise<SCNamespace>; now?: () => number };
 /** One visible classic widget. Session owns the timeline; this adapter measures async drift against its last seek. */
@@ -11,6 +11,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
   let container: HTMLElement | null = null;
   let iframe: HTMLIFrameElement | null = null;
   let widget: SCWidget | null = null;
+  let namespace: SCNamespace | null = null;
   let events: SCNamespace["Widget"]["Events"] | null = null;
   let generation = 0;
   let pending: { src: string; start: number } | null = null;
@@ -53,7 +54,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     playEchoUntil = now() + 500;
     widget.play();
   };
-  const destroy = () => {
+  const reset = () => {
     generation++; ready = false; seekEcho = null; playEchoUntil = null;
     clearBlocked();
     if (timer) clearInterval(timer); timer = null;
@@ -63,81 +64,95 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       try { widget.unbind(event); } catch { /* The frame may already have been removed by React. */ }
     }
     if (iframe?.contentWindow) widget?.pause();
-    widget = null; events = null;
+  };
+  const destroy = () => {
+    reset(); widget = null; events = null; namespace = null;
     iframe?.remove(); iframe = null;
+  };
+  const bind = (api: SCNamespace, frame: HTMLIFrameElement, mine: number, reload: boolean) => {
+    if (mine !== generation) return;
+    namespace = api;
+    const w = widget ?? api.Widget(frame); widget = w; events = api.Widget.Events;
+    w.bind(events.ERROR, () => { if (mine === generation) fail("unplayable"); });
+    const onReady = () => {
+      if (mine !== generation || silent) return;
+      w.getCurrentSound((sound) => {
+        if (mine !== generation || silent) return;
+        if (soundCloudSnippet(sound)) { fail("snippet"); return; }
+        if (readiness) clearTimeout(readiness); readiness = null;
+        ready = true; w.setVolume(Math.round(volume * 100));
+        seek(expected()); if (wanted) play();
+      });
+    };
+    if (!reload) w.bind(events.READY, onReady);
+    w.bind(events.PLAY, () => {
+      if (mine !== generation || !ready) return;
+      if (silent || !wanted) { w.pause(); return; }
+      const own = playEchoUntil !== null && now() <= playEchoUntil;
+      playEchoUntil = null;
+      if (own && seekEcho) seekEcho.pause = false;
+      clearBlocked(); emit("playing");
+    });
+    const interrupted = () => {
+      if (mine !== generation || !wanted || silent || !ready) return;
+      position = null; emit("interrupted");
+    };
+    const consumeSeekEcho = (kind: "seek" | "progress", data?: { currentPosition: number }) => {
+      if (!seekEcho || now() > seekEcho.until || !seekEcho[kind]
+        || typeof data?.currentPosition !== "number" || Math.abs(data.currentPosition - seekEcho.target) > 200) return false;
+      seekEcho[kind] = false;
+      // The widget may reply with progress before SEEK (even in the same millisecond).
+      // Each reply acknowledges independently; neither consumes the other reply.
+      return true;
+    };
+    w.bind(events.PAUSE, () => {
+      if (mine !== generation) return;
+      if (seekEcho?.pause && now() <= seekEcho.until) { seekEcho.pause = false; return; }
+      interrupted();
+    });
+    w.bind(events.FINISH, interrupted);
+    w.bind(events.SEEK, data => { if (mine === generation && !consumeSeekEcho("seek", data)) interrupted(); });
+    w.bind(events.PLAY_PROGRESS, data => { if (mine === generation) consumeSeekEcho("progress", data); });
+    timer = setInterval(() => {
+      // Hidden/throttled timers never seek. The session resynchronizes immediately on return.
+      if (!ready || !wanted || silent || document.visibilityState === "hidden" || now() < quietUntil) return;
+      w.getPosition((ms) => {
+        if (mine !== generation || !wanted || silent || document.visibilityState === "hidden" || now() < quietUntil) return;
+        position = { ms, at: now() };
+        const errorMs = ms - expected();
+        if (Math.abs(errorMs) > 200) { seek(expected()); play(); recordClientEvent("playback_drift_corrected", { errorMs, source: "SOUNDCLOUD" }); }
+      });
+    }, 1000);
+    if (reload && pending) {
+      const url = /^\d+$/u.test(pending.src) ? `https://api.soundcloud.com/tracks/${pending.src}` : pending.src;
+      w.load(url, { ...SOUNDCLOUD_WIDGET_OPTIONS, callback: onReady });
+    }
   };
   const create = () => {
     if (!container || !pending) return;
     const mine = generation;
-    const frame = document.createElement("iframe");
-    frame.src = soundCloudWidgetUrl(pending.src);
-    frame.title = "SoundCloud";
-    frame.allow = "autoplay";
-    frame.tabIndex = -1;
-    frame.width = "100%"; frame.height = "166";
-    frame.style.border = "0";
-    iframe = frame; container.append(frame);
-    readiness = setTimeout(() => fail("unplayable"), 15000);
-    (options.loadApi ?? loadSoundCloudApi)().then((api) => {
-      if (mine !== generation) return;
-      const w = api.Widget(frame); widget = w; events = api.Widget.Events;
-      w.bind(events.ERROR, () => { if (mine === generation) fail("unplayable"); });
-      w.bind(events.READY, () => {
-        if (mine !== generation || silent) return;
-        w.getCurrentSound((sound) => {
-          if (mine !== generation || silent) return;
-          if (soundCloudSnippet(sound)) { fail("snippet"); return; }
-          if (readiness) clearTimeout(readiness); readiness = null;
-          ready = true; w.setVolume(Math.round(volume * 100));
-          seek(expected()); if (wanted) play();
-        });
-      });
-      w.bind(events.PLAY, () => {
-        if (mine !== generation) return;
-        if (silent || !wanted) { w.pause(); return; }
-        const own = playEchoUntil !== null && now() <= playEchoUntil;
-        playEchoUntil = null;
-        if (own && seekEcho) seekEcho.pause = false;
-        clearBlocked(); emit("playing");
-      });
-      const interrupted = () => {
-        if (mine !== generation || !wanted || silent || !ready) return;
-        position = null; emit("interrupted");
-      };
-      const consumeSeekEcho = (kind: "seek" | "progress", data?: { currentPosition: number }) => {
-        if (!seekEcho || now() > seekEcho.until || !seekEcho[kind]
-          || typeof data?.currentPosition !== "number" || Math.abs(data.currentPosition - seekEcho.target) > 200) return false;
-        seekEcho[kind] = false;
-        // The widget may reply with progress before SEEK (even in the same millisecond).
-        // Each reply acknowledges independently; neither consumes the other reply.
-        return true;
-      };
-      w.bind(events.PAUSE, () => {
-        if (seekEcho?.pause && now() <= seekEcho.until) { seekEcho.pause = false; return; }
-        interrupted();
-      });
-      w.bind(events.FINISH, interrupted);
-      w.bind(events.SEEK, data => { if (!consumeSeekEcho("seek", data)) interrupted(); });
-      w.bind(events.PLAY_PROGRESS, data => { consumeSeekEcho("progress", data); });
-      timer = setInterval(() => {
-        // Hidden/throttled timers never seek. The session resynchronizes immediately on return.
-        if (!ready || !wanted || silent || document.visibilityState === "hidden" || now() < quietUntil) return;
-        w.getPosition((ms) => {
-          if (mine !== generation || !wanted || silent || document.visibilityState === "hidden" || now() < quietUntil) return;
-          position = { ms, at: now() };
-          const errorMs = ms - expected();
-          if (Math.abs(errorMs) > 200) { seek(expected()); play(); recordClientEvent("playback_drift_corrected", { errorMs, source: "SOUNDCLOUD" }); }
-        });
-      }, 1000);
-    }, () => { if (mine === generation) fail("unplayable"); });
+    const frame = iframe ?? document.createElement("iframe");
+    if (!iframe) {
+      frame.title = "SoundCloud"; frame.allow = "autoplay"; frame.tabIndex = -1;
+      frame.width = "100%"; frame.height = "166"; frame.style.border = "0";
+      iframe = frame; container.append(frame);
+    }
+    readiness = setTimeout(() => { if (mine === generation) fail("unplayable"); }, 15000);
+    if (widget && namespace) bind(namespace, frame, mine, true);
+    else {
+      frame.src = soundCloudWidgetUrl(pending.src);
+      (options.loadApi ?? loadSoundCloudApi)().then(api => bind(api, frame, mine, false),
+        () => { if (mine === generation) fail("unplayable"); });
+    }
   };
+
   return {
     mount(element) {
       if (element === container) return;
       destroy(); container = element; create();
     },
     load(src, startMs) {
-      wanted = false; silent = false; destroy();
+      wanted = false; silent = false; reset();
       pending = { src, start: startMs }; anchor = { position: startMs, at: now() }; position = null; create();
     },
     play,
@@ -156,7 +171,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     },
     positionMs: () => wanted && !silent && position ? position.ms + now() - position.at : null,
     setVolume(value) { volume = Math.min(1, Math.max(0, value)); if (ready) widget?.setVolume(Math.round(volume * 100)); },
-    stop() { wanted = false; pending = null; destroy(); position = null; },
+    stop() { wanted = false; pending = null; reset(); position = null; },
     onEvent(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     dispose() { wanted = false; pending = null; destroy(); container = null; listeners.clear(); },
   };
