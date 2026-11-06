@@ -2,8 +2,10 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
-import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
+import { ClientMessageSchema, create, Facing, fromBinary, StudioSlotState, ServerMessageSchema, toBinary } from "@loft/protocol";
 import { answerPing } from "./pong";
+
+test.use({ hasTouch: true });
 
 for (const width of [1920, 412]) {
   test(`door photo report and admin removal at ${width}px`, async ({ page }) => {
@@ -29,7 +31,7 @@ for (const width of [1920, 412]) {
     await page.routeWebSocket(/\/ws$/, ws => ws.onMessage(data => {
       if (typeof data === "string" || answerPing(ws, data)) return;
       if (fromBinary(ClientMessageSchema, new Uint8Array(data)).body.case !== "joinWorld") return;
-      ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, { seq: 0n, scope: { worldId: "loft", floorId: "2" }, body: { case: "snapshot", value: { seq: 1n, selfUserId: "me", floor: { floorId: "2", number: 2, mapId: "floor-template" }, presences: [{ userId: "me", displayName: "하늘", tag: "0001", x: 144, y: 240, facing: Facing.UP, appearance: avatar.default }] } } }))));
+      ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, { seq: 0n, scope: { worldId: "loft", floorId: "2" }, body: { case: "snapshot", value: { seq: 1n, selfUserId: "me", floor: { floorId: "2", number: 2, mapId: "floor-template" }, presences: [{ userId: "me", displayName: "하늘", tag: "0001", x: 144, y: 112, facing: Facing.UP, appearance: avatar.default }], slots: [{ slot: 1, studioId: "room", name: "새벽작업실", state: StudioSlotState.OCCUPIED, plateColor: "SKY", intro: "새벽까지 천천히, 같이 곡을 만들어요.", photoVersion: 7n }] } } }))));
     }));
     await page.goto("/");
     await expect(page.locator("canvas")).toBeVisible();
@@ -37,8 +39,13 @@ for (const width of [1920, 412]) {
       const doc = (globalThis as unknown as { document: { fonts: { ready: Promise<unknown> } } }).document;
       await doc.fonts.ready;
     });
-    // Standalone seam until K3's door pill is merged; this invokes the production report store and host.
-    await page.evaluate(async () => { const entry = "/src/features/report-user/index.ts"; const report = await import(entry); report.openReportDoorPhoto("room", 7); });
+    // Stand at the photographed door and use its accessible DOM action.
+    const reportAction = page.getByRole("button", { name: ko.world.map.reportDoorPhoto, exact: true });
+    await expect(reportAction).toBeVisible();
+    if (width === 1920) {
+      await reportAction.focus();
+      await page.keyboard.press("Enter");
+    } else await reportAction.tap();
     const dialog = page.getByRole("dialog", { name: ko.report.photoTitle });
     await expect(dialog.getByText("새벽작업실")).toBeVisible();
     await expect(dialog.getByRole("img")).toHaveJSProperty("naturalWidth", 20);

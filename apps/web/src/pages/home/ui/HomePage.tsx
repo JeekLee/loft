@@ -5,7 +5,7 @@ import { useWorldState } from "@/entities/world";
 
 import { ElevatorDialog } from "@/features/elevator";
 import { StartAudioPill } from "@/features/mic-toggle";
-import { ReportDialogHost } from "@/features/report-user";
+import { openReportDoorPhoto, ReportDialogHost } from "@/features/report-user";
 import { StudioPasswordDialog } from "@/features/studio-entry";
 
 import { features } from "@/shared/config/features";
@@ -51,7 +51,7 @@ export function HomePage() {
         miniPlayer={onOpen => <MiniPlayer onOpen={onOpen} />}
         panelTitle={t(inStudio ? "shell.studioPanel" : floorNumber === 1 ? "shell.hallPanel" : "world.people.tab")}
         panelRequired={performing}
-        map={insets => <WorldMap safeInsets={insets} />}
+        map={insets => <WorldMap safeInsets={insets} onReportDoorPhoto={features.studioManagement ? openReportDoorPhoto : undefined} />}
         overlay={
           <div className="flex flex-col items-center gap-2">
             {features.voice || features.playback ? <StartAudioPill /> : null}
