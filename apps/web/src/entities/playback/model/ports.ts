@@ -65,6 +65,11 @@ export type PreciseAudioTrackPlayer = AudioTrackPlayer & {
   anchor(): SongAnchor | null;
   /** Prepare the next shared mapping without replacing the outgoing source (perform tail overlap). */
   prepareAnchor?(np: NowPlaying, delayMs: number): SongAnchor;
+  /** Decoded output has reached SongAnchor zero, or the fallback element is playing. */
+  isAudible?(): boolean;
+  onAudibilityChange?(cb: (audible: boolean) => void): () => void;
+  /** Only the media-element fallback emits native interruption/completion events. */
+  usingFallback?(): boolean;
   alignmentAvailable(): boolean;
   onAlignmentChange(cb: (available: boolean) => void): () => void;
   refreshAnchor(): void;

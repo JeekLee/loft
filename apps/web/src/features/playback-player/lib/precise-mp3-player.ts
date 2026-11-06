@@ -42,6 +42,9 @@ export type PreciseMp3Player = AudioTrackPlayer & {
   prepare(np: NowPlaying, media: PlaybackMedia, delayMs?: number): void;
   anchor(): SongAnchor | null;
   prepareAnchor(np: NowPlaying, delayMs: number): SongAnchor;
+  isAudible(): boolean;
+  onAudibilityChange(cb: (audible: boolean) => void): () => void;
+  usingFallback(): boolean;
   alignmentAvailable(): boolean;
   onAlignmentChange(cb: (available: boolean) => void): () => void;
   refreshAnchor(): void;
@@ -56,7 +59,13 @@ export function createPreciseMp3Player(options: {
   fetchBytes?: (url: string, signal: AbortSignal) => Promise<ArrayBuffer>;
 }): PreciseMp3Player {
   const { audio, fallback } = options;
-  const events = new Set<(event: PlayerEvent) => void>();
+  const events = new Set<(event: PlayerEvent, positionMs?: number) => void>();
+  const audibilityListeners = new Set<(audible: boolean) => void>();
+  let audible = false;
+  const setAudible = (value: boolean) => {
+    if (audible === value) return;
+    audible = value; audibilityListeners.forEach(cb => cb(value));
+  };
   const alignmentListeners = new Set<(available: boolean) => void>();
   let anchor: ManagedSongAnchor | null = null;
   const anchors = new Map<string, ManagedSongAnchor>();
@@ -115,6 +124,7 @@ export function createPreciseMp3Player(options: {
     scheduled.add(entry);
     source.onended = () => { scheduled.delete(entry); source.disconnect(); };
     source.start(Math.max(ctx.currentTime, when), offset);
+    if (playing && audio.isRunning() && anchor!.songPosAt(ctx.currentTime) >= 0) setAudible(true);
   };
   const realignDecoder = () => {
     if (fallbackMode || frames.length === 0) return;
@@ -160,6 +170,7 @@ export function createPreciseMp3Player(options: {
   const pump = () => {
     if (!playing || fallbackMode || !decoder || !anchor) return;
     anchor.refresh();
+    if (scheduled.size > 0 && audio.isRunning() && anchor.songPosAt(audio.context().currentTime) >= 0) setAudible(true);
     pending.forEach(({ buffer, songMs }) => schedule(buffer, songMs));
     pending = [];
     const aheadMs = anchor.songPosAt(audio.context().currentTime + 3);
@@ -200,6 +211,7 @@ export function createPreciseMp3Player(options: {
   const fail = (error: unknown) => {
     if (fallbackMode) return;
     fallbackMode = true;
+    setAudible(false);
     if (timer) clearInterval(timer);
     timer = null;
     clearSources();
@@ -219,6 +231,7 @@ export function createPreciseMp3Player(options: {
     generation++;
     decoderEpoch++;
     playing = false;
+    setAudible(false);
     if (fallbackStart) clearTimeout(fallbackStart);
     fallbackStart = null;
     controller?.abort(); controller = null;
@@ -234,7 +247,12 @@ export function createPreciseMp3Player(options: {
     anchor = null;
     aligned(false);
   };
-  const offFallback = fallback.onEvent((event) => { if (fallbackMode) emit(event); });
+  const offFallback = fallback.onEvent((event, position) => {
+    if (!fallbackMode) return;
+    if (event === "playing") setAudible(true);
+    else if (event !== "seeked") setAudible(false);
+    events.forEach(cb => cb(event, position));
+  });
   return {
     prepareAnchor,
     prepare(np, value, delayMs = np.delayMs) {
@@ -316,10 +334,13 @@ export function createPreciseMp3Player(options: {
     analyser: () => fallbackMode ? fallback.analyser() : analyser,
     onEvent(cb) { events.add(cb); return () => { events.delete(cb); }; },
     anchor: () => anchor,
+    isAudible: () => audible,
+    onAudibilityChange(cb) { audibilityListeners.add(cb); return () => { audibilityListeners.delete(cb); }; },
+    usingFallback: () => fallbackMode,
     alignmentAvailable: () => anchor !== null && decoder !== null && !fallbackMode,
     onAlignmentChange(cb) { alignmentListeners.add(cb); return () => { alignmentListeners.delete(cb); }; },
     refreshAnchor: () => { for (const mapping of anchors.values()) mapping.refresh(); },
     setDelay: (delayMs) => anchor?.setDelay(delayMs),
-    dispose() { stop(); offFallback(); gain?.disconnect(); analyser?.disconnect(); fallback.dispose(); events.clear(); alignmentListeners.clear(); },
+    dispose() { stop(); offFallback(); gain?.disconnect(); analyser?.disconnect(); fallback.dispose(); events.clear(); alignmentListeners.clear(); audibilityListeners.clear(); },
   };
 }
