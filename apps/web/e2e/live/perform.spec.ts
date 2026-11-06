@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, firefox, test, type Browser, type Page } from "@playwright/test";
 
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
@@ -7,16 +7,49 @@ import { clearPublic, closeOpened, enterPublic, leaveStudio, playbackOf, playing
 import { participant as listener, decoded, enableSinger, locked, measure, queuePerform, stage, startCapture, uploadPerform, voiceIds, sendWorldCommand, snapshotBarrier } from "./perform-page";
 import { avatarOf, blurPage } from "./world-page";
 
+async function logReceiverFailure(page: Page) {
+  const diagnostic = await page.evaluate(async () => {
+    const g = globalThis as { __loftPerform?: { receiver?: () => object }; __loftVoice?: { status(): string; subscribedIds(): string[] }; __loftScriptProbe?: object; __LOFT_E2E__?: { events: object[] }; __loftScriptConnections?: RTCPeerConnection[] };
+    const connections = await Promise.all((g.__loftScriptConnections ?? []).map(async pc => {
+      try {
+        const stats = await pc.getStats();
+        const inbound: { bytes?: number; packets?: number }[] = [];
+        stats.forEach((stat: { type: string; bytesReceived?: number; packetsReceived?: number }) => {
+          if (stat.type === "inbound-rtp") inbound.push({ bytes: stat.bytesReceived, packets: stat.packetsReceived });
+        });
+        return { state: pc.connectionState, ice: pc.iceConnectionState, gathering: pc.iceGatheringState, signaling: pc.signalingState,
+          local: pc.localDescription?.type, remote: pc.remoteDescription?.type, inbound,
+          receivers: pc.getReceivers().map(r => ({ kind: r.track.kind, transform: !!(r as unknown as { transform?: unknown }).transform })) };
+      } catch (error) { return { state: pc.connectionState, error: String(error) }; }
+    }));
+    return { connections, receiver: g.__loftPerform?.receiver?.(), status: g.__loftVoice?.status(), subscribed: g.__loftVoice?.subscribedIds(), script: g.__loftScriptProbe, events: g.__LOFT_E2E__?.events };
+  });
+  console.log("M13 receiver failure", JSON.stringify(diagnostic));
+}
+
 test.skip(process.env.VITE_FEATURE_PERFORM !== "true", "perform live acceptance explicitly opts into the dark feature");
 test.afterEach(closeOpened);
+const scriptBrowsers: Browser[] = [];
+test.afterEach(async () => { for (const browser of scriptBrowsers.splice(0)) await browser.close(); });
 
-for (const lateJoiner of [false, true]) test(`perform ${lateJoiner ? "three browsers with late join" : "two browsers"}: actual MP3 and final voice mix, booth and return`, async ({ browser, baseURL }, info) => {
+for (const scriptReceiver of [false, true]) for (const lateJoiner of [false, true]) test(`perform ${scriptReceiver ? "script-transform" : "encoded-streams"} ${lateJoiner ? "three browsers with late join" : "two browsers"}: actual MP3 and final voice mix, booth and return`, async ({ browser, baseURL }, info) => {
   test.setTimeout(120_000);
+  const useFirefox = scriptReceiver && process.env.LOFT_PERFORM_STANDARD_ENGINE !== "chromium";
+  const standardBrowser = useFirefox ? await firefox.launch({ firefoxUserPrefs: {
+    "media.navigator.streams.fake": true, "media.navigator.permission.disabled": true, "media.autoplay.default": 0,
+    "media.peerconnection.ice.loopback": true,
+    "media.peerconnection.ice.obfuscate_host_addresses": false,
+    "media.peerconnection.ice.default_address_only": false, "media.peerconnection.ice.no_host": false,
+  } }) : browser;
+  if (useFirefox) scriptBrowsers.push(standardBrowser);
   const admin = await ApiSession.admin(); await clearPublic(admin, PUBLIC);
   const a = await listener(browser, baseURL, "공연자", "perform-a");
-  const b = await listener(browser, baseURL, "청중비", "perform-b");
+  const b = await listener(standardBrowser, baseURL, "청중비", "perform-b", scriptReceiver);
   const aWire = a.wire, bWire = b.wire;
   await enterPublic(a.page); await enterPublic(b.page);
+  if (scriptReceiver) await expect.poll(() => b.page.evaluate(() =>
+    (globalThis as { __loftVoice?: { status(): string } }).__loftVoice?.status()),
+    { timeout: 25_000, message: "standard listener completes its real voice connection before the song starts" }).toBe("connected").catch(async (error: unknown) => { await logReceiverFailure(b.page); throw error; });
   await enableSinger(a.page); await startCapture(b.page);
   const origin = await avatarOf(a.page, a.id);
   const upload = await uploadPerform(a.page, 24), item = await queuePerform(a.page, upload.id);
@@ -29,12 +62,16 @@ for (const lateJoiner of [false, true]) test(`perform ${lateJoiner ? "three brow
   expect(booth).not.toEqual({ x: origin!.x, y: origin!.y });
   await expect.poll(() => locked(a.page), { timeout: 12_000 }).toBe(true);
   await blurPage(a.page); await a.page.keyboard.down("ArrowLeft");
-  await playing(b.page, item.id); await expect.poll(() => decoded(b.page)).toBeGreaterThan(50);
+  await playing(b.page, item.id);
+  await expect.poll(() => decoded(b.page)).toBeGreaterThan(50).catch(async (error: unknown) => {
+    await logReceiverFailure(b.page);
+    throw error;
+  });
   await a.page.keyboard.up("ArrowLeft");
   await expect.poll(() => avatarOf(a.page, a.id)).toMatchObject(booth);
   let c: Awaited<ReturnType<typeof listener>> | undefined;
   if (lateJoiner) {
-    c = await listener(browser, baseURL, "청중씨", "perform-c");
+    c = await listener(standardBrowser, baseURL, "청중씨", "perform-c", scriptReceiver);
     await enterPublic(c.page); await startCapture(c.page);
     await playing(c.page, item.id); await expect.poll(() => decoded(c!.page)).toBeGreaterThan(25);
   }
@@ -45,6 +82,8 @@ for (const lateJoiner of [false, true]) test(`perform ${lateJoiner ? "three brow
   await expect.poll(async () => (await sample(b.page)).pos, { timeout: 20_000 }).toBeGreaterThan(500 + last * 500 + 200);
   const measurements = [{ listener: "B", ...await measure(b.page, first, last) }];
   if (c) measurements.push({ listener: "C late join", ...await measure(c.page, first, last) });
+  console.log("M13 alignment", `${scriptReceiver ? "script-transform" : "encoded-streams"}/${standardBrowser.browserType().name()}`,
+    JSON.stringify(measurements.map(({ listener, p95, dropoutPct, n, gaps }) => ({ listener, p95, dropoutPct, n, gaps }))));
   await info.attach("alignment.json", { body: JSON.stringify(measurements, null, 2), contentType: "application/json" });
   await expect.poll(async () => (await playbackOf(admin, PUBLIC)).nowPlaying, { timeout: 30_000 }).toBeNull();
   await expect.poll(() => avatarOf(a.page, a.id)).toMatchObject({ x: origin!.x, y: origin!.y });
