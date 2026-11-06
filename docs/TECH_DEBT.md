@@ -315,3 +315,11 @@
 - 내용: 물리 Android 기기 확인은 아직 남아 있다. [사용자의 실기기 확인(user's real-device check)](../.superpowers/sdd/2026-11-05-m9-soundcloud-mobile/android-checklist.md)에서 화면 꺼짐·앱 전환·복귀와 내장·유선·Bluetooth를 확인한다. TD-031의 휴대폰 공연 제한은 유지한다.
 - 내용: SoundCloud e2e는 hermetic fake만 있고 실제 soundcloud.com에 붙는 live e2e는 없다. 외부 위젯·네트워크에 의존하는 실제 재생은 사용자 스모크로 확인해야 하며 가짜 위젯 테스트 통과를 실제 서비스 검증으로 보지 않는다.
 - 갚는 시점: 사용자 실기기 체크리스트 완료 및 실제 SoundCloud 경로 스모크. 안정적인 live 검증 방법은 별도 후속 작업에서 정한다.
+
+### TD-033: 라이브 재생 late-comer 시각 검증의 호스트 부하 민감도 (M11)
+
+- 상태: Open
+- 영역: realtime / test
+- 위치: `apps/web/e2e/live/playback.spec.ts`
+- 내용: 150ms 검증 실패가 변경 없는 `be5d54ac`에서도 재현됐다(KI-049). 공유 호스트 부하와 실제 재생 오차를 분리할 증거가 더 필요하다.
+- 갚는 시점: 재생 검증 후속 작업에서 부하·시계·브라우저 관측을 함께 기록하고 안정적인 검증 조건을 정한다. 현재 허용 오차를 완화하지 않는다.
