@@ -1,4 +1,4 @@
-import { http, isApiError } from "../http";
+import { http, isApiError, type components } from "../http";
 
 import type {
   AdminReportPage,
@@ -13,6 +13,13 @@ import type {
 type Signal = { signal?: AbortSignal };
 
 export const studioApi = {
+  uploadDoorPhoto: (png: Blob) => http.put<components["schemas"]["PhotoVersion"]>("/api/me/studio/door-photo", undefined, { binary: png }),
+  deleteDoorPhoto: () => http.delete<void>("/api/me/studio/door-photo"),
+  setDoorPlate: (color: MyStudio["plateColor"]) => http.put<MyStudio>("/api/me/studio/door-plate", { color }),
+  setDoorIntro: (intro: string) => http.put<MyStudio>("/api/me/studio/door-intro", { intro }),
+  regulars: ({ signal }: Signal = {}) => http.get<components["schemas"]["StudioRegulars"]>("/api/me/studio/regulars", { signal }),
+  addRegular: (body: components["schemas"]["StudioRegularRequest"]) => http.post<components["schemas"]["StudioRegulars"]>("/api/me/studio/regulars", body),
+  removeRegular: (id: string) => http.delete<void>(`/api/me/studio/regulars/${encodeURIComponent(id)}`),
   info: (id: string, { signal }: Signal = {}) => http.get<StudioInfo>(`/api/studios/${encodeURIComponent(id)}`, { signal }),
   /** `GET /api/me/studio`. */
   me: ({ signal }: Signal = {}) => http.get<MyStudioState>("/api/me/studio", { signal }),

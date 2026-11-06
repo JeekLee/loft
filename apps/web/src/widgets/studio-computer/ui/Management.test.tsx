@@ -1,0 +1,237 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { create, ServerMessageSchema, StudioKind } from "@loft/protocol";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { createWorld, WorldProvider } from "@/entities/world";
+import { activeWindowStore, openComputer } from "@/features/game-shell";
+import { StudioComputer } from "@/widgets/studio-computer";
+import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shared/api/mocks";
+import { t } from "@/shared/lib/i18n";
+import palette from "../../../../public/assets/art/palette.json";
+vi.mock("@/shared/config/features", () => ({
+  features: { studios: true, studioManagement: true, playback: true },
+}));
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  activeWindowStore.setState({ active: null });
+});
+afterAll(() => server.close());
+function setup({ regulars = 0, guests = true } = {}) {
+  const mock = createStudioMock({
+    self: { userId: "self", name: "루나", tag: "1234" },
+    studio: { name: "달빛", floor: 2, slot: 1 },
+    members: [{ userId: "guest", name: "솔", tag: "1111" }],
+    regulars: Array.from({ length: regulars }, (_, n) => ({
+      userId: `regular-${n}`,
+      name: `단골${n}`,
+      tag: "2222",
+      addedAt: "2026-11-06T00:00:00Z",
+    })),
+  });
+  server.use(
+    ...mock.handlers,
+    ...createPlaybackMock({ isOwner: () => true }).handlers,
+    http.get("*/assets/art/palette.json", () => HttpResponse.json(palette)),
+  );
+  const send = vi.fn();
+  const world = createWorld({ now: () => 0 });
+  world.connected(send);
+  world.receive(
+    m.snapshot({
+      selfUserId: "self",
+      presences: [
+        { userId: "self" },
+        ...(guests ? [{ userId: "guest", displayName: "솔", tag: "1111" }] : []),
+      ],
+      studio: {
+        studioId: "studio-1",
+        name: "달빛",
+        ownerUserId: "self",
+        kind: StudioKind.ALLOCATED,
+        floorId: "2",
+        slot: 1,
+      },
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  openComputer();
+  render(
+    <QueryClientProvider client={client}>
+      <WorldProvider world={world}>
+        <StudioComputer />
+      </WorldProvider>
+    </QueryClientProvider>,
+  );
+  return { world, send, mock, client };
+}
+async function tab(name: string) {
+  fireEvent.click(screen.getByRole("tab", { name }));
+}
+it("has all five tabs and saves plate and code-point-counted intro", async () => {
+  const { mock } = setup();
+  expect(screen.getAllByRole("tab")).toHaveLength(5);
+  await tab(t("management.tabs.door"));
+  fireEvent.click(await screen.findByRole("radio", { name: /하늘/u }));
+  fireEvent.click(screen.getByRole("button", { name: t("management.plate.save") }));
+  await waitFor(() => expect(mock.calls).toContain("door plate SKY"));
+  const intro = screen.getByLabelText(t("management.intro.label"));
+  fireEvent.change(intro, { target: { value: "😀".repeat(80) } });
+  expect(screen.getByText("80 / 80")).toBeTruthy();
+  fireEvent.change(intro, { target: { value: "😀".repeat(81) } });
+  expect((intro as HTMLInputElement).value).toBe("😀".repeat(80));
+  fireEvent.click(screen.getByRole("button", { name: t("management.intro.save") }));
+  await waitFor(() => expect(mock.calls).toContain("door intro"));
+});
+it("regulars support exact nickname, duplicate, remove and the room picker", async () => {
+  const { mock } = setup();
+  await tab(t("management.tabs.regulars"));
+  await screen.findByText(t("management.regulars.empty"));
+  fireEvent.change(screen.getByLabelText(t("management.regulars.label")), { target: { value: "sol" } });
+  fireEvent.click(screen.getByRole("button", { name: t("management.regulars.add") }));
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", t("management.error.format"));
+  fireEvent.change(screen.getByLabelText(t("management.regulars.label")), { target: { value: "솔#1111" } });
+  fireEvent.click(screen.getByRole("button", { name: t("management.regulars.add") }));
+  await screen.findByText("솔#1111");
+  expect(mock.calls).toContain("regular add guest");
+  fireEvent.change(screen.getByLabelText(t("management.regulars.label")), { target: { value: "솔#1111" } });
+  fireEvent.click(screen.getByRole("button", { name: t("management.regulars.add") }));
+  await screen.findByText(t("management.error.already"));
+  fireEvent.click(screen.getByRole("button", { name: t("management.regulars.remove") }));
+  await screen.findByText(t("management.regulars.removed"));
+  expect(mock.calls).toContain("regular remove guest");
+  fireEvent.click(screen.getByRole("button", { name: t("management.regulars.inside") }));
+  const picker = screen.getByRole("dialog", { name: t("management.regulars.inside") });
+  expect(within(picker).getAllByRole("listitem")).toHaveLength(1);
+  fireEvent.click(within(picker).getByRole("button", { name: t("management.regulars.add") }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: t("management.regulars.inside") })).toBeNull(),
+  );
+});
+it.each([
+  ["없음#1111", "notFound"],
+  ["루나#1234", "self"],
+])("regulars report %s without losing input", async (name, key) => {
+  setup();
+  await tab(t("management.tabs.regulars"));
+  const input = await screen.findByLabelText(t("management.regulars.label"));
+  fireEvent.change(input, { target: { value: name } });
+  fireEvent.click(screen.getByRole("button", { name: t("management.regulars.add") }));
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    t(`management.error.${key}` as "management.error.self"),
+  );
+  expect((input as HTMLInputElement).value).toBe(name);
+});
+it("regular cap disables adding and supports recovery by removing", async () => {
+  setup({ regulars: 50 });
+  await tab(t("management.tabs.regulars"));
+  await screen.findByText(t("management.error.cap"));
+  expect(screen.getByRole("button", { name: t("management.regulars.inside") })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  fireEvent.click(screen.getAllByRole("button", { name: t("management.regulars.remove") })[0]!);
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: t("management.regulars.inside") })).toHaveProperty(
+      "disabled",
+      false,
+    ),
+  );
+});
+it("kick requires confirmation with cancel focus, then waits for realtime acknowledgement", async () => {
+  const { world, send } = setup();
+  await tab(t("management.tabs.kick"));
+  fireEvent.click(screen.getByRole("radio", { name: "솔#1111" }));
+  fireEvent.change(screen.getByRole("combobox", { name: t("management.kick.when") }), {
+    target: { value: "30" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: t("management.kick.continue") }));
+  const dialog = screen.getByRole("dialog", { name: /내보낼까요/u });
+  expect(within(dialog).getAllByRole("button")).toHaveLength(2);
+  expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: t("computer.cancel") }));
+  fireEvent.click(within(dialog).getByRole("button", { name: t("management.kick.immediate") }));
+  expect(send.mock.lastCall?.[0].body).toMatchObject({
+    case: "kickFromStudio",
+    value: { userId: "guest", banMinutes: 30 },
+  });
+  act(() =>
+    world.receive(create(ServerMessageSchema, { body: { case: "kickResult", value: { userId: "guest" } } })),
+  );
+  expect(await screen.findByText(t("management.kick.done"))).toBeTruthy();
+  expect(screen.queryByRole("dialog", { name: /내보낼까요/u })).toBeNull();
+  world.dispose();
+});
+it("kick empty state has no selectable people", async () => {
+  setup({ guests: false });
+  await tab(t("management.tabs.kick"));
+  expect(screen.getByText(t("management.kick.empty"))).toBeTruthy();
+  expect(screen.getByRole("button", { name: t("management.kick.continue") })).toHaveProperty(
+    "disabled",
+    true,
+  );
+});
+it("queue policy uses the K2Q endpoint and reports saved state", async () => {
+  setup();
+  await tab(t("management.tabs.queue"));
+  const radio = await screen.findByRole("radio", { name: t("management.queue.OWNER_AND_REGULARS") });
+  fireEvent.click(radio);
+  fireEvent.click(screen.getByRole("button", { name: t("management.queue.save") }));
+  await screen.findByText(t("management.saved"));
+  expect(radio).toHaveProperty("checked", true);
+  fireEvent.click(screen.getByRole("radio", { name: t("management.queue.ANYONE") }));
+  fireEvent.click(screen.getByRole("button", { name: t("management.queue.save") }));
+  await waitFor(() =>
+    expect(screen.getByRole("radio", { name: t("management.queue.ANYONE") })).toHaveProperty("checked", true),
+  );
+});
+it("queue failure preserves the authoritative selection", async () => {
+  setup();
+  server.use(
+    http.put("*/api/studios/:id/playback/queue-policy", () =>
+      HttpResponse.json({ code: "COM-429" }, { status: 429 }),
+    ),
+  );
+  await tab(t("management.tabs.queue"));
+  fireEvent.click(await screen.findByRole("radio", { name: t("management.queue.OWNER_AND_REGULARS") }));
+  fireEvent.click(screen.getByRole("button", { name: t("management.queue.save") }));
+  await screen.findByRole("alert");
+  expect(screen.getByRole("radio", { name: t("management.queue.ANYONE") })).toHaveProperty("checked", true);
+});
+
+it("reports a kick that cannot be sent after the connection goes offline", async () => {
+  const { world } = setup();
+  await tab(t("management.tabs.kick"));
+  fireEvent.click(screen.getByRole("radio", { name: "솔#1111" }));
+  fireEvent.click(screen.getByRole("button", { name: t("management.kick.continue") }));
+  act(() => world.disconnected());
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: /내보낼까요/u })).getByRole("button", {
+      name: t("management.kick.immediate"),
+    }),
+  );
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", t("management.kick.error"));
+  world.dispose();
+});
+
+it("matches approved queue draft/save controls and always shows both explanations", async () => {
+  const { mock } = setup();
+  await tab(t("management.tabs.queue"));
+  fireEvent.click(await screen.findByRole("radio", { name: t("management.queue.OWNER_AND_REGULARS") }));
+  expect(screen.getByText(t("management.queue.descriptionANYONE"))).toBeTruthy();
+  expect(screen.getByText(t("management.queue.descriptionOWNER_AND_REGULARS"))).toBeTruthy();
+  expect(mock.calls).not.toContain("queue policy");
+  expect(screen.getByRole("button", { name: "권한 저장" })).toBeTruthy();
+});
+it("matches the approved kick duration dropdown", async () => {
+  setup();
+  await tab(t("management.tabs.kick"));
+  expect(screen.getByRole("combobox", { name: "다시 들어올 수 있는 때" })).toBeTruthy();
+});

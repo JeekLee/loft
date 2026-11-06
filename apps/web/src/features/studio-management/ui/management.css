@@ -1,0 +1,196 @@
+.management-stack {
+  @apply flex min-w-0 flex-col gap-5;
+}
+.management-section {
+  @apply flex min-w-0 flex-col items-start gap-4 border-l border-border px-5 py-3;
+}
+.management-section h4 {
+  @apply text-base font-semibold;
+}
+.management-section > form,
+.management-section > fieldset {
+  @apply w-full;
+}
+.management-row {
+  @apply flex flex-wrap items-center gap-3;
+}
+.management-section input:not([type="radio"]):not([type="file"]) {
+  @apply w-full;
+}
+.management-section input:not([type="radio"]):not([type="range"]):not([type="file"]) {
+  @apply border border-text-muted bg-bg px-3 text-text;
+  min-height: var(--gw-target);
+}
+.management-empty {
+  @apply flex w-full flex-col gap-3 border border-dashed border-text-muted bg-bg p-6 text-center;
+}
+.management-list {
+  @apply w-full;
+}
+.management-list li {
+  @apply flex flex-wrap items-center justify-between gap-3 border-b border-border py-3;
+}
+.management-radio {
+  @apply flex cursor-pointer items-center gap-3 border border-text-muted px-4 py-2;
+  min-height: var(--gw-target);
+}
+.management-swatches {
+  @apply grid w-full grid-cols-4 gap-3;
+}
+.management-swatch {
+  @apply relative flex cursor-pointer flex-col items-center justify-center gap-2 border border-text-muted bg-bg p-3;
+  min-height: var(--gw-target);
+}
+.management-swatch small {
+  @apply block h-5 text-sm text-text-muted;
+}
+.management-swatch[data-selected="true"] {
+  @apply outline outline-2 outline-primary outline-offset-2;
+}
+.management-swatch input {
+  position: absolute;
+  opacity: 0;
+}
+.management-swatch:has(input:focus-visible) {
+  @apply outline outline-2 outline-primary outline-offset-2;
+}
+.management-swatch[data-selected="true"] {
+  @apply border-primary bg-bg;
+}
+.plate-chip {
+  @apply inline-block h-6 w-10 shrink-0 border border-text-muted align-middle;
+}
+.plate-preview {
+  @apply flex w-full items-center justify-center p-4 font-sans font-semibold text-bg;
+}
+.plate-violet {
+  background: var(--plate-violet);
+}
+.plate-mint {
+  background: var(--plate-mint);
+}
+.plate-amber {
+  background: var(--plate-amber);
+}
+.plate-pink {
+  background: var(--plate-pink);
+}
+.plate-sky {
+  background: var(--plate-sky);
+}
+.plate-orange {
+  background: var(--plate-orange);
+}
+.plate-leaf {
+  background: var(--plate-leaf);
+}
+.plate-bone {
+  background: var(--plate-bone);
+}
+.management-pill {
+  @apply max-w-full break-words rounded-full border border-text-muted bg-bg px-4 py-2;
+}
+.management-segment {
+  @apply flex w-full flex-wrap;
+}
+.management-segment label[data-selected="true"] {
+  @apply border-primary bg-primary text-primary-on;
+}
+.management-segment label:has(input:focus-visible) {
+  @apply outline outline-2 outline-primary outline-offset-2;
+}
+.management-segment input {
+  position: absolute;
+  opacity: 0;
+}
+.management-segment label {
+  @apply flex grow cursor-pointer items-center justify-center gap-3 border border-text-muted px-4 py-3;
+  min-height: var(--gw-target);
+}
+.management-photo-current {
+  @apply flex flex-wrap items-center gap-5;
+}
+.management-photo {
+  @apply border border-border;
+  width: var(--door-photoEnlarged);
+  height: var(--door-photoEnlarged);
+  image-rendering: pixelated;
+}
+.management-crop {
+  @apply relative w-full overflow-hidden border border-text-muted bg-bg;
+  max-width: var(--door-cropSize);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  touch-action: none;
+  cursor: move;
+}
+.management-crop::after {
+  content: "";
+  @apply pointer-events-none absolute inset-0 border border-text;
+}
+.management-door {
+  @apply flex w-full flex-row items-center gap-8 border border-border bg-bg p-5;
+}
+.management-door-preview {
+  position: relative;
+  width: var(--door-width);
+  height: var(--door-height);
+  background: url("/assets/art/fixtures/studio-door-occupied.png") center / 100% 100%;
+  image-rendering: pixelated;
+}
+.management-door-preview img {
+  position: absolute;
+  left: var(--door-photoLeft);
+  top: var(--door-photoTop);
+  width: var(--door-photoSize);
+  height: var(--door-photoSize);
+  image-rendering: pixelated;
+}
+.management-door-preview strong {
+  @apply flex items-center justify-center overflow-hidden whitespace-nowrap text-bg text-xs;
+  position: absolute;
+  left: var(--door-plateLeft);
+  top: var(--door-plateTop);
+  width: var(--door-plateWidth);
+  height: var(--door-plateHeight);
+}
+@media (max-width: 767px) {
+  .management-section {
+    @apply px-3;
+  }
+}
+
+.game-window:has(.studio-computer) .game-window-tabs button {
+  @apply whitespace-nowrap text-sm;
+}
+.management-preview-grid {
+  @apply flex flex-wrap items-end gap-5 border border-border bg-bg p-5;
+}
+.management-preview-grid .management-door {
+  @apply w-auto flex-col gap-3 border-0 p-0;
+}
+
+.management-section select {
+  @apply w-full border border-text-muted bg-bg px-3 text-text;
+  min-height: var(--gw-target);
+}
+.management-kick-person {
+  @apply flex w-full cursor-pointer items-center gap-3;
+  min-height: var(--gw-target);
+}
+.management-person-tag {
+  @apply invisible text-primary;
+}
+.management-kick-person:is(:hover, :focus-within) .management-person-tag,
+.management-kick-person:has(input:checked) .management-person-tag {
+  @apply visible;
+}
+.management-banner {
+  @apply w-full border-l-2 border-warm bg-bg p-4;
+}
+.management-info-preview {
+  @apply flex flex-wrap items-center gap-8;
+}
+.management-info-preview .management-door {
+  @apply w-auto border-0 bg-transparent p-0;
+}

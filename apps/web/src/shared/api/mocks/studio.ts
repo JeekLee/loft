@@ -1,5 +1,6 @@
 import { http, HttpResponse, type HttpHandler } from "msw";
 
+import type { components } from "@/shared/api/http";
 import type {
   AdminReport,
   AdminStudio,
@@ -23,6 +24,8 @@ import { errorBody } from "./identity";
 export type StudioMockOptions = {
   /** The viewer (applicant/owner "self"). Default 루나#1234. */
   self?: StudioUserRef;
+  regulars?: components["schemas"]["StudioRegular"][];
+  members?: StudioUserRef[];
   /** The viewer already owns this studio. */
   studio?: { name: string; floor: number; slot: number; intro?: string; locked?: boolean; doorPhotoVersion?: number };
   /** The viewer has a pending application with this name. */
@@ -159,12 +162,47 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
   const asAdmin = (resolver: Parameters<typeof http.get>[1]): Parameters<typeof http.get>[1] =>
     (info) => (isAdmin() ? resolver(info) : fail(403, "COM-403"));
 
+  const door = { plateColor: null as components["schemas"]["MyStudio"]["plateColor"], doorIntro: "" };
+  let photo: ArrayBuffer | null = null;
+  let photoSequence = myStudio()?.doorPhotoVersion ?? 0;
+  let regulars = [...(options.regulars ?? [])];
+  const regularResponse = () => ({ max: 50, regulars });
+  const ownerResponse = () => { const s = myStudio(); return s && { id: s.id, name: s.name, intro: s.intro, floor: s.floor, slot: s.slot, locked: s.locked, ...door, doorPhotoVersion: s.doorPhotoVersion ?? 0 }; };
   const handlers: HttpHandler[] = [
+    http.put("*/api/me/studio/door-photo", async ({ request }) => {
+      if (!myStudio()) return fail(409, "STU-013");
+      if (request.headers.get("Content-Type") !== "image/png") return fail(400, "STU-016");
+      const next = await request.arrayBuffer(); if (next.byteLength > 16384) return fail(400, "STU-017");
+      const bytes = new Uint8Array(next);
+      if (next.byteLength < 24 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71 || new DataView(next).getUint32(16) !== 20 || new DataView(next).getUint32(20) !== 20) return fail(400, "STU-016");
+      photo = next; myStudio()!.doorPhotoVersion = ++photoSequence; calls.push("door photo"); return HttpResponse.json({ version: myStudio()!.doorPhotoVersion });
+    }),
+    http.delete("*/api/me/studio/door-photo", () => { if (!myStudio()) return fail(409, "STU-013"); photo = null; myStudio()!.doorPhotoVersion = 0; calls.push("door photo delete"); return noContent(); }),
+    http.get("*/api/studios/:id/door-photo", ({ params, request }) => { if (params.id !== myStudio()?.id || !photo && myStudio()?.doorPhotoVersion) return; return photo && (myStudio()?.doorPhotoVersion ?? 0) > 0 && new URL(request.url).searchParams.get("v") === String(myStudio()?.doorPhotoVersion) ? new HttpResponse(photo, { headers: { "Content-Type": "image/png" } }) : fail(404, "COM-404"); }),
+    http.put("*/api/me/studio/door-plate", async ({ request }) => {
+      if (!myStudio()) return fail(409, "STU-013"); const { color } = await jsonBody(request);
+      if (color !== null && !["VIOLET","MINT","AMBER","PINK","SKY","ORANGE","LEAF","BONE"].includes(String(color))) return fail(400, "COM-400");
+      door.plateColor = color as typeof door.plateColor; calls.push(`door plate ${color}`); return HttpResponse.json(ownerResponse());
+    }),
+    http.put("*/api/me/studio/door-intro", async ({ request }) => {
+      if (!myStudio()) return fail(409, "STU-013"); const { intro } = await jsonBody(request); const value = text(intro).normalize("NFC").replace(/[\r\n]+/gu, " ").trim();
+      if ([...value].length > 80) return fail(400, "STU-015"); door.doorIntro = value; calls.push("door intro"); return HttpResponse.json(ownerResponse());
+    }),
+    http.get("*/api/me/studio/regulars", () => myStudio() ? HttpResponse.json(regularResponse()) : fail(409, "STU-013")),
+    http.post("*/api/me/studio/regulars", async ({ request }) => {
+      if (!myStudio()) return fail(409, "STU-013"); const body = await jsonBody(request);
+      if ((typeof body.nickname === "string") === (typeof body.userId === "string")) return fail(400, "STU-023");
+      const member = [self, ...(options.members ?? [])].find((p) => body.userId ? p.userId === body.userId : `${p.name}#${p.tag}` === text(body.nickname).normalize("NFC"));
+      if (!member) return fail(404, "STU-022"); if (member.userId === self.userId) return fail(400, "STU-021");
+      if (!regulars.some((p) => p.userId === member.userId)) { if (regulars.length >= 50) return fail(409, "STU-020"); regulars.push({ userId: member.userId, name: member.name!, tag: member.tag!, addedAt: stamp() }); }
+      calls.push(`regular add ${member.userId}`); return HttpResponse.json(regularResponse());
+    }),
+    http.delete("*/api/me/studio/regulars/:id", ({ params }) => { if (!myStudio()) return fail(409, "STU-013"); regulars = regulars.filter((p) => p.userId !== params.id); calls.push(`regular remove ${params.id}`); return noContent(); }),
     doorPhotoMockHandler,
     http.get("*/api/studios/:id", ({ params }) => {
       const studio = PUBLIC_STUDIOS.find((s) => s.id === params.id) ?? studios.find((s) => s.id === params.id);
       if (!studio) return fail(404, "COM-404");
-      return HttpResponse.json<StudioInfo>({ viewerIsRegular: false, plateColor: null, doorIntro: "", doorPhotoVersion: studio.doorPhotoVersion ?? 0, id: studio.id, kind: "kind" in studio ? studio.kind : "ALLOCATED", name: studio.name, floorNumber: studio.floor, slot: studio.slot, locked: studio.locked, owner: studio.owner ? { name: studio.owner.name, tag: studio.owner.tag } : null });
+      return HttpResponse.json<StudioInfo>({ viewerIsRegular: false, ...(studio.id === myStudio()?.id ? door : { plateColor: null, doorIntro: "" }), doorPhotoVersion: studio.doorPhotoVersion ?? 0, id: studio.id, kind: "kind" in studio ? studio.kind : "ALLOCATED", name: studio.name, floorNumber: studio.floor, slot: studio.slot, locked: studio.locked, owner: studio.owner ? { name: studio.owner.name, tag: studio.owner.tag } : null });
     }),
     http.get("*/api/me/studio", () => {
       const studio = myStudio();
@@ -177,7 +215,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
           floor: studio.floor,
           slot: studio.slot,
           locked: studio.locked,
-          plateColor: null, doorIntro: "", doorPhotoVersion: studio.doorPhotoVersion ?? 0,
+          ...door, doorPhotoVersion: studio.doorPhotoVersion ?? 0,
         },
         application: application && {
           id: application.id,
