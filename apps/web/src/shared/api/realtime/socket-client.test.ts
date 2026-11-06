@@ -519,7 +519,7 @@ describe("createSocketClient", () => {
       Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     });
 
-    it("keeps hidden sockets for 45 seconds since open, then closes exactly once", () => {
+    it("requires 45 seconds since open and an awake probe before closing once", () => {
       visibility("hidden");
       const { client, statuses } = setup();
       client.connect();
@@ -527,8 +527,9 @@ describe("createSocketClient", () => {
       ws.open();
       for (let i = 0; i < HIDDEN_PONG_TIMEOUT_MS / 5000 - 1; i += 1) tick();
       expect(ws.close).not.toHaveBeenCalled();
-      tick();
-      vi.advanceTimersByTime(1);
+      tick(); // threshold reached: send the probe instead of closing
+      expect(ws.close).not.toHaveBeenCalled();
+      tick(); // five seconds awake with no probe response
       expect(ws.close).toHaveBeenCalledTimes(1);
       expect(statuses.at(-1)).toBe("closed");
       expect(recordClientEvent).toHaveBeenCalledWith("socket_pong_timeout", expect.objectContaining({ hidden: true }));
@@ -545,8 +546,9 @@ describe("createSocketClient", () => {
       ws.receive(pong(clock, clock));
       for (let i = 0; i < HIDDEN_PONG_TIMEOUT_MS / 5000 - 1; i += 1) tick();
       expect(ws.close).not.toHaveBeenCalled();
-      tick();
-      vi.advanceTimersByTime(1);
+      tick(); // threshold reached: send the probe instead of closing
+      expect(ws.close).not.toHaveBeenCalled();
+      tick(); // five seconds awake with no probe response
       expect(ws.close).toHaveBeenCalledTimes(1);
       client.disconnect();
     });
@@ -563,6 +565,48 @@ describe("createSocketClient", () => {
       tick();
       vi.advanceTimersByTime(1);
       expect(ws.close).not.toHaveBeenCalled();
+      client.disconnect();
+    });
+
+    it("discards stale evidence after every frozen tick and allows a network Pong to arrive later", () => {
+      visibility("hidden");
+      const { client } = setup();
+      client.connect();
+      const ws = latest();
+      ws.open();
+      clock += 60_000;
+      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(1);
+      expect(ws.close).not.toHaveBeenCalled();
+      expect(ws.sentPings().at(-1)).toBe(BigInt(clock));
+      // Still frozen: the previous probe did not get five seconds of awake time.
+      clock += 60_000;
+      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(1);
+      expect(ws.close).not.toHaveBeenCalled();
+      ws.receive(pong(clock, clock));
+      for (let i = 0; i < 8; i += 1) tick();
+      expect(ws.close).not.toHaveBeenCalled();
+      tick(); // age threshold, fresh probe
+      expect(ws.close).not.toHaveBeenCalled();
+      tick();
+      expect(ws.close).toHaveBeenCalledTimes(1);
+      client.disconnect();
+    });
+
+    it("a Pong clears a pending hidden probe and restarts its age threshold", () => {
+      visibility("hidden");
+      const { client } = setup();
+      client.connect();
+      const ws = latest();
+      ws.open();
+      for (let i = 0; i < 9; i += 1) tick();
+      expect(ws.close).not.toHaveBeenCalled();
+      ws.receive(pong(clock, clock));
+      for (let i = 0; i < 9; i += 1) tick();
+      expect(ws.close).not.toHaveBeenCalled();
+      tick();
+      expect(ws.close).toHaveBeenCalledTimes(1);
       client.disconnect();
     });
 
