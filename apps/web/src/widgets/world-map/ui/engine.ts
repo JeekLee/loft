@@ -16,6 +16,7 @@ import { t } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color, font, presenceOpacity } from "@/shared/ui/tokens";
 
+import { createDoorIntroDisclosure } from "../model/door-intro-disclosure";
 import { createDoorPhotos, layoutDoorIntro, visibleDoorIntro } from "../model/door-photo";
 import { attachNotificationBadge } from "../model/notification-badge";
 
@@ -25,7 +26,7 @@ import { layoutNameTag } from "../model/name-tag";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
 import { type DoorSprite, doorPresentation, doorSprites, fitText } from "../model/doors";
 import type { Interaction } from "../model/interaction";
-import type { MapModel, TileImage } from "../model/map-format";
+import type { MapModel, Rect, TileImage } from "../model/map-format";
 import { createMapSession, type MapRenderer, type MapSession, type MapStatus } from "../model/map-session";
 import { createSpeakingRings, type SpeakingRings, type SpeakingSource } from "../model/speaking-rings";
 import { startLoading } from "../model/texture-load";
@@ -162,7 +163,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     release: key => { if (this.textures?.exists(key)) this.textures.remove(key); },
     show: (slot, key) => this.showDoorPhoto(slot, key),
   });
-  private intro: { background: Phaser.GameObjects.Graphics; text: Phaser.GameObjects.Text; report: Phaser.GameObjects.Text; button: HTMLButtonElement; description: HTMLParagraphElement; data: ReturnType<typeof visibleDoorIntro>; slot: number; layoutKey: string; width: number; height: number; x: number; y: number } | null = null;
+  private intro: { background: Phaser.GameObjects.Graphics; text: Phaser.GameObjects.Text; report: Phaser.GameObjects.Text; button: HTMLButtonElement; description: HTMLParagraphElement; disclosure: ReturnType<typeof createDoorIntroDisclosure>; fullRect: Rect | null; data: ReturnType<typeof visibleDoorIntro>; slot: number; layoutKey: string; width: number; height: number; x: number; y: number } | null = null;
   private appliedSlots: WorldState["slots"] | null = null;
   /** Door sprite names already reported missing (once each, review S6 M3). */
   private readonly missingSprites = new Set<string>();
@@ -199,6 +200,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.makeVignetteTextures();
     this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
       if (pointer.getDistance() > 8) return;
+      this.intro?.disclosure.hide();
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       // A click in the dark around a centred map is not a walk target.
       if (!this.map || p.x < 0 || p.y < 0 || p.x >= this.map.widthPx || p.y >= this.map.heightPx) return;
@@ -761,7 +763,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private destroyIntro() {
     if (!this.intro) return;
     this.intro.background.destroy(); this.intro.text.destroy(); this.intro.report.destroy();
-    this.intro.button.remove(); this.intro.description.remove(); this.intro = null;
+    this.intro.button.remove(); this.intro.description.remove(); this.intro.disclosure.destroy(); this.intro = null;
   }
 
   private updateDoorIntro() {
@@ -790,7 +792,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       this.intro = { background: this.add.graphics().setDepth(DEPTH.prompt - 1),
         text: this.makeText(10).setOrigin(0, 0.5).setDepth(DEPTH.prompt),
         report: this.makeText(10, { color: color.text.muted }).setOrigin(0.5).setDepth(DEPTH.prompt),
-        button, description, data, slot: slotNumber, layoutKey: "", width: 0, height: 0, x: 0, y: 0 };
+        button, description, disclosure: createDoorIntroDisclosure(this.options.parent), fullRect: null, data, slot: slotNumber, layoutKey: "", width: 0, height: 0, x: 0, y: 0 };
     }
     const pill = this.intro;
     pill.data = data; pill.slot = slotNumber;
@@ -798,23 +800,25 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const camera = this.cameras.main;
     const maxText = Math.max(0, Math.min(this.scale.width <= 767 ? 250 : 280, camera.width - 32 - 16 - (hasPhoto ? 52 : 0)));
     const reportLabel = t("world.map.reportDoorPhoto");
-    const layoutKey = JSON.stringify([data.intro, hasPhoto, this.zoom, maxText, reportLabel]);
+    const readLabel = t("world.map.readDoorIntro");
+    const layoutKey = JSON.stringify([data.intro, hasPhoto, this.zoom, maxText, reportLabel, readLabel]);
     if (pill.layoutKey !== layoutKey) {
       pill.layoutKey = layoutKey;
       pill.description.textContent = data.intro;
+      pill.disclosure.update(data.intro, readLabel);
       pill.button.setAttribute("aria-label", reportLabel);
       pill.button.title = data.intro;
       pill.button.hidden = !hasPhoto;
       pill.report.setText(reportLabel).setVisible(hasPhoto).setScale(1 / this.zoom);
       pill.text.setScale(1 / this.zoom);
       pill.text.setText(fitText(data.intro, maxText, text => { pill.text.setText(text); return pill.text.width; }));
-      pill.width = 16 + (data.intro ? pill.text.width : 0) + (hasPhoto ? (data.intro ? 8 : 0) + 44 : 0);
+      pill.width = 16 + (data.intro ? Math.max(44, pill.text.width) : 0) + (hasPhoto ? (data.intro ? 8 : 0) + 44 : 0);
       pill.height = hasPhoto ? 54 : 25;
     }
     const point = layoutDoorIntro({ x: door.sprite.prop.x + door.sprite.prop.width / 2, y: door.sprite.prop.y }, pill, camera.worldView, this.zoom, this.overlayBlockers());
     pill.x = point.x; pill.y = point.y;
     const { x, y } = point;
-    pill.background.clear().fillStyle(hex(color.surface.raised)).lineStyle(1 / this.zoom, hex(document.activeElement === pill.button ? color.primary.DEFAULT : color.border.DEFAULT));
+    pill.background.clear().fillStyle(hex(color.surface.raised)).lineStyle(1 / this.zoom, hex((document.activeElement === pill.button || document.activeElement === pill.disclosure.button) ? color.primary.DEFAULT : color.border.DEFAULT));
     pill.background.fillRect(x, y, pill.width / this.zoom, pill.height / this.zoom).strokeRect(x, y, pill.width / this.zoom, pill.height / this.zoom);
     pill.text.setPosition(x + 8 / this.zoom, y + pill.height / 2 / this.zoom);
     const buttonX = x + (pill.width - 52) / this.zoom;
@@ -824,6 +828,22 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     const parent = this.options.parent.getBoundingClientRect();
     Object.assign(pill.button.style, { left: `${canvas.left - parent.left + camera.x + (buttonX - camera.worldView.x) * this.zoom}px`,
       top: `${canvas.top - parent.top + camera.y + (y - camera.worldView.y) * this.zoom + 5}px` });
+    const localPoint = (px: number, py: number) => ({
+      left: `${canvas.left - parent.left + camera.x + (px - camera.worldView.x) * this.zoom}px`,
+      top: `${canvas.top - parent.top + camera.y + (py - camera.worldView.y) * this.zoom}px`,
+    });
+    Object.assign(pill.disclosure.button.style, localPoint(x + 8 / this.zoom, y + (pill.height - 44) / 2 / this.zoom),
+      { width: `${Math.max(0, pill.width - (hasPhoto ? 68 : 16))}px` });
+    pill.fullRect = null;
+    if (!pill.disclosure.detail.hidden) {
+      const detail = pill.disclosure.detail;
+      detail.style.width = `${Math.min(320, camera.width - 32)}px`;
+      const size = { width: detail.offsetWidth, height: detail.offsetHeight };
+      const position = layoutDoorIntro({ x: x + pill.width / 2 / this.zoom, y }, size, camera.worldView, this.zoom,
+        [...this.overlayBlockers(), { x, y, width: pill.width / this.zoom, height: pill.height / this.zoom }]);
+      Object.assign(detail.style, localPoint(position.x, position.y));
+      pill.fullRect = { ...position, width: size.width / this.zoom, height: size.height / this.zoom };
+    }
   }
 
   private interactionFeedback() {
@@ -858,6 +878,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         if (avatar.label.visible) blockers.push(avatar.label.getBounds());
       }
     }
+    if (this.intro?.fullRect) blockers.push(this.intro.fullRect);
     if (this.intro?.data) blockers.push({ x: this.intro.x, y: this.intro.y, width: this.intro.width / this.zoom, height: this.intro.height / this.zoom });
     const position = blockers.length ? avoidPromptOverlays(anchor, this.prompt, camera.worldView, camera.zoom, blockers) : layoutPrompt(anchor, this.prompt, camera.worldView, camera.zoom);
     this.prompt.setPosition(position.x, position.y);

@@ -8,6 +8,8 @@ type Bounds = { x: number; y: number; width: number; height: number };
 type MapView = { mapId: string | null; slots: { sprite: string; photoKey: string | null; photoRect: Bounds | null }[];
   prompt: { bounds: Bounds } | null; doorIntro: { text: string; fullText: string; bounds: Bounds } | null };
 
+test.use({ hasTouch: true });
+
 for (const width of [1920, 412]) {
   test(`customized corridor photo, plate, intro and live replacement at ${width}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: width === 412 ? 915 : 1080 });
@@ -70,10 +72,44 @@ for (const width of [1920, 412]) {
     await expect.poll(async () => (await view())?.slots[0]?.photoKey).toBe("door-photo:sky:2");
     await expect.poll(async () => (await view())?.doorIntro?.text.endsWith("…")).toBe(true);
     await page.screenshot({ path: info.outputPath(`door-intro-long-${width}.png`) });
+    const fullIntro = "아침부터 밤까지 함께 음악을 만들고 듣는 작업실이에요. 편하게 들러서 좋아하는 곡과 새로운 데모를 나눠 주세요.";
+    for (const version of [2n, 0n]) {
+      update(version, fullIntro);
+      await expect.poll(async () => (await view())?.doorIntro?.text.endsWith("…")).toBe(true);
+      const readIntro = page.getByRole("button", { name: ko.world.map.readDoorIntro, exact: true });
+      await expect(readIntro).toBeVisible({ timeout: 2000 });
+      if (width === 1920) {
+        for (let n = 0; n < 30 && !await readIntro.evaluate(el => el === document.activeElement); n++) await page.keyboard.press("Tab");
+        await expect(readIntro).toBeFocused();
+      } else await readIntro.tap();
+      const fullText = page.getByRole("tooltip");
+      await expect(fullText).toBeVisible();
+      await expect(fullText).toHaveText(fullIntro);
+      expect(await fullText.evaluate(el => getComputedStyle(el).opacity)).toBe("1");
+      const bounds = (await fullText.boundingBox())!;
+      expect(bounds.height).toBeGreaterThan(20);
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      const promptBounds = (await view())!.prompt!.bounds;
+      expect(bounds.x + bounds.width <= promptBounds.x || bounds.x >= promptBounds.x + promptBounds.width || bounds.y + bounds.height <= promptBounds.y || bounds.y >= promptBounds.y + promptBounds.height).toBe(true);
+      if (version > 0) await expect(report).toBeVisible();
+      else await expect(report).toBeHidden();
+      await page.screenshot({ path: info.outputPath(`door-intro-full-${version > 0 ? "photo" : "only"}-${width}.png`) });
+      if (width === 1920) {
+        await page.keyboard.press("Escape");
+        await expect(fullText).toBeHidden();
+        await page.keyboard.press("Enter");
+        await expect(fullText).toBeVisible();
+        await readIntro.blur();
+      } else {
+        await readIntro.tap();
+      }
+      await expect(fullText).toBeHidden();
+    }
     update(0n, "소개만 남아요");
     await expect.poll(async () => (await view())?.slots[0]?.photoKey).toBeNull();
     await expect(report).toBeHidden();
-    expect((await view())?.doorIntro?.fullText).toBe("소개만 남아요");
+    await expect.poll(async () => (await view())?.doorIntro?.fullText).toBe("소개만 남아요");
     update(0n, "");
     await expect.poll(async () => (await view())?.doorIntro).toBeNull();
     expect(photoRequests.filter(url => url.includes("/sky/")).length).toBe(2);
