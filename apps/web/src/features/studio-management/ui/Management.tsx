@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMyStudio, updateMyStudio, studioInfoQueryKey } from "@/entities/studio";
 import { usePlaybackState } from "@/entities/playback";
 import { useWorld, useWorldState, type WorldStudio } from "@/entities/world";
@@ -37,16 +37,25 @@ export function DoorManagement({ studio }: { studio: WorldStudio }) {
     </div>
   );
 }
-export function useSaveDoor() {
+/** A field response is a snapshot: never let its unrelated fields replace newer cached values. */
+function useSaveDoor(field: "plateColor" | "doorIntro") {
   const queryClient = useQueryClient();
   return (studio: MyStudio) => {
-    updateMyStudio(queryClient, (state) => ({ ...state, studio }));
+    updateMyStudio(queryClient, (state) =>
+      state.studio?.id === studio.id
+        ? { ...state, studio: { ...state.studio, [field]: studio[field] } }
+        : state,
+    );
     void queryClient.invalidateQueries({ queryKey: studioInfoQueryKey(studio.id) });
   };
 }
 function DoorFields({ studio, name }: { studio: MyStudio; name: string }) {
   const { t } = useTranslation();
-  const save = useSaveDoor();
+  const savePlate = useSaveDoor("plateColor");
+  const saveIntro = useSaveDoor("doorIntro");
+  // Ref guards close the interval before mutation notifications disable the DOM controls.
+  const plateInFlight = useRef(false);
+  const introInFlight = useRef(false);
   const [color, setColor] = useState(studio.plateColor ?? defaultPlate(studio.slot));
   const [intro, setIntro] = useState(studio.doorIntro);
   useEffect(() => {
@@ -57,26 +66,41 @@ function DoorFields({ studio, name }: { studio: MyStudio; name: string }) {
     ? `/api/studios/${encodeURIComponent(studio.id)}/door-photo?v=${studio.doorPhotoVersion}`
     : undefined;
   const plate = useMutation({
-    mutationFn: () => studioApi.setDoorPlate(color === defaultPlate(studio.slot) ? null : color),
-    onSuccess: save,
+    mutationFn: studioApi.setDoorPlate,
+    onSuccess: savePlate,
+    onSettled: () => {
+      plateInFlight.current = false;
+    },
   });
   const text = useMutation({
-    mutationFn: () =>
-      studioApi.setDoorIntro(
-        intro
-          .normalize("NFC")
-          .replace(/[\r\n\v\f\u0085\u2028\u2029]+/gu, " ")
-          .trim(),
-      ),
-    onSuccess: save,
+    mutationFn: studioApi.setDoorIntro,
+    onSuccess: saveIntro,
+    onSettled: () => {
+      introInFlight.current = false;
+    },
   });
+  const submitPlate = () => {
+    if (plateInFlight.current) return;
+    plateInFlight.current = true;
+    plate.mutate(color === defaultPlate(studio.slot) ? null : color);
+  };
+  const submitIntro = () => {
+    if (introInFlight.current) return;
+    introInFlight.current = true;
+    text.mutate(
+      intro
+        .normalize("NFC")
+        .replace(/[\r\n\v\f\u0085\u2028\u2029]+/gu, " ")
+        .trim(),
+    );
+  };
   return (
     <>
       <Section title={t("management.plate.title")}>
         <p className="text-text-muted">
           {t("management.plate.hint", { color: t(`management.plate.${defaultPlate(studio.slot)}`) })}
         </p>
-        <fieldset className="management-swatches">
+        <fieldset className="management-swatches" disabled={plate.isPending}>
           <legend className="sr-only">{t("management.plate.title")}</legend>
           {plateColors.map((c) => (
             <label key={c} className="management-swatch" data-selected={color === c}>
@@ -85,7 +109,9 @@ function DoorFields({ studio, name }: { studio: MyStudio; name: string }) {
                 name="door-plate"
                 value={c}
                 checked={color === c}
+                disabled={plate.isPending}
                 onChange={() => {
+                  if (plateInFlight.current) return;
                   setColor(c);
                   plate.reset();
                 }}
@@ -104,7 +130,7 @@ function DoorFields({ studio, name }: { studio: MyStudio; name: string }) {
           type="button"
           className={buttonClass("primary")}
           disabled={plate.isPending}
-          onClick={() => plate.mutate()}
+          onClick={submitPlate}
         >
           {t("management.plate.save")}
         </button>
@@ -115,9 +141,11 @@ function DoorFields({ studio, name }: { studio: MyStudio; name: string }) {
         <label htmlFor="door-intro">{t("management.intro.label")}</label>
         <input
           id="door-intro"
+          disabled={text.isPending}
           value={intro}
           aria-describedby="intro-counter"
           onChange={(e) => {
+            if (introInFlight.current) return;
             const value = e.target.value.normalize("NFC").replace(/[\r\n\v\f\u0085\u2028\u2029]/gu, " ");
             if ([...value].length <= 80) setIntro(value);
             text.reset();
@@ -131,7 +159,7 @@ function DoorFields({ studio, name }: { studio: MyStudio; name: string }) {
           type="button"
           className={buttonClass("primary")}
           disabled={text.isPending}
-          onClick={() => text.mutate()}
+          onClick={submitIntro}
         >
           {t("management.intro.save")}
         </button>
