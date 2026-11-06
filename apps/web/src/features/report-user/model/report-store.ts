@@ -1,5 +1,7 @@
 import { createStore } from "zustand/vanilla";
 
+import { features } from "@/shared/config/features";
+
 import type { ReportTarget } from "../ui/ReportDialog";
 
 /**
@@ -13,4 +15,6 @@ export const openReport = (target: ReportTarget): void => reportStore.setState({
 export const closeReport = (): void => reportStore.setState({ target: null });
 
 /** Door pill seam: studio metadata is resolved in the dialog when omitted. */
-export const openReportDoorPhoto = (studioId: string, photoVersion: number): void => openReport({ kind: "DOOR_PHOTO", studioId, photoVersion });
+export const openReportDoorPhoto = (studioId: string, photoVersion: number): void => {
+  if (features.studioManagement) openReport({ kind: "DOOR_PHOTO", studioId, photoVersion });
+};

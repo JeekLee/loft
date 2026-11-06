@@ -88,3 +88,11 @@ describe("feature flags per mode", () => {
     }
   });
 });
+
+it("M12 studio management is on only for development/tests until the production rollout", () => {
+  expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_MGMT=true$/mu);
+  expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_MGMT=true$/mu);
+  expect(read("playwright.config.ts")).toMatch(/VITE_FEATURE_STUDIO_MGMT: "true"/u);
+  expect(read("playwright.live.config.ts")).toMatch(/VITE_FEATURE_STUDIO_MGMT: "true"/u);
+  expect(buildStageBeforeBuild()).not.toContain("VITE_FEATURE_STUDIO_MGMT");
+});
