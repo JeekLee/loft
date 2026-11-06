@@ -8,7 +8,7 @@ export function createDoorIntroDisclosure(parent: HTMLElement) {
   detail.id = "loft-door-intro-full";
   detail.setAttribute("role", "tooltip");
   detail.dataset.doorIntroFull = "";
-  // This DOM detail uses the UI font; the original in-world pill remains Galmuri on canvas.
+  // This DOM detail uses the UI font; the original in-world pill stays on canvas.
   detail.className = "pointer-events-auto absolute border border-border bg-surface-raised p-3 font-sans text-sm text-text";
   detail.style.overflowWrap = "anywhere";
   detail.hidden = true;
