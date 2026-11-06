@@ -832,8 +832,13 @@ def test_split_front_requires_one_aligned_owner(tmp_path, fault):
     elif fault == "orphan":
         prop(front, "seatOf")["value"] = 999
     else:
-        # A chair-front tile is not the sofa's matching part.
-        front["gid"] = next(p["gid"] for p in props if p["name"] == "desk-chair-front")
+        # Chair and sofa now both face up. Mutate only the loaded fixture's
+        # facing so this remains an orientation test, not a size/type test.
+        m = load_map(write_map(tmp_path, d, "studio"))
+        tile = m.tile(front["gid"])
+        tile.properties["partFacing"] = "down" if tile.prop("partFacing") == "up" else "up"
+        assert "seat-owner" in {e.rule for e in v.validate_map(m, SPECS)}
+        return
     assert "seat-owner" in rules_failing(write_map(tmp_path, d, "studio"))
 
 

@@ -34,3 +34,29 @@ def test_split_tiles_append_and_legacy_images_remain():
         "desk-chair-back",
         "desk-chair-front",
     ]
+
+
+def test_studio_sofa_faces_away_with_camera_side_backrest():
+    """The original silhouette is a camera-side back, not front-facing seating."""
+    from loft_art.avatar.pose import pose
+
+    for prop in (seating.LEATHER_SOFA, seating.LEATHER_SOFA_BACK):
+        assert prop.seat_facing == "up"
+        assert prop.seat_y == 48
+    assert seating.LEATHER_SOFA_BACK.part_facing == "up"
+    assert seating.LEATHER_SOFA_FRONT.part_facing == "up"
+    source = seating.leather_sofa()
+    near = seating.LEATHER_SOFA_BACK.draw()
+    far = seating.LEATHER_SOFA_FRONT.draw()
+    sitter = pose("up", "sit")
+    head_top = 48 - sitter.feet[1] + sitter.head[1]
+    for x in (16, 48):
+        backrest_top = next(y for y in range(64) if near.get(x, y))
+        assert head_top + 4 <= backrest_top  # back of head is visible above it
+        shoulder = 48 - sitter.feet[1] + sitter.torso[1]
+        assert near.get(x, shoulder) is not None  # body is behind the backrest
+    # Back, arms and skirt are all camera-side; only the floor supports are far.
+    for y in range(61):
+        for x in range(64):
+            assert near.get(x, y) == source.get(x, y)
+            assert far.get(x, y) is None

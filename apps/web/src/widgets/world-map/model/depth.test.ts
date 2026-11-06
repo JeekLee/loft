@@ -100,3 +100,18 @@ describe("explicit seat ownership and split furniture", () => {
     }
   });
 });
+
+it("faces studio sofa sitters up behind the camera-side backrest", async () => {
+  const map = await loadMap("studio");
+  for (const id of ["38", "39"]) {
+    const seat = map.seats.find(s => s.id === id)!;
+    const back = map.props.find(p => p.id === seat.seatOf)!;
+    const far = map.props.find(p => p.seatOf === back.id)!;
+    expect(seat.facing).toBe("up");
+    expect(back.partFacing).toBe("up");
+    expect(far.partFacing).toBe("up");
+    expect(seat.y).toBe(208);
+    expect(propDepth(far)).toBeLessThan(seatedDepth(map, seat));
+    expect(propDepth(back)).toBeGreaterThan(seatedDepth(map, seat));
+  }
+});

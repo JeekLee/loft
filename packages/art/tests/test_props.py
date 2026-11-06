@@ -83,9 +83,9 @@ SEATS = {
     "cafe-chair-facing-right": "right",
     "cafe-chair-facing-left": "left",
     "corridor-bench": "down",
-    "leather-sofa": "down",
+    "leather-sofa": "up",
     "desk-chair": "up",
-    "leather-sofa-back": "down",
+    "leather-sofa-back": "up",
     "desk-chair-back": "up",
 }
 UNDERLAYS = {"rug-large", "rug-small"}
