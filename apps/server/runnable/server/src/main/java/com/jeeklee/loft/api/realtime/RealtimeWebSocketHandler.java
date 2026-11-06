@@ -5,7 +5,13 @@ import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.protocol.v1.PerformMarginReport;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HexFormat;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +32,8 @@ import org.springframework.web.socket.handler.BinaryWebSocketHandler;
  */
 @Slf4j
 public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
+
+    private static final String OPENED_AT = "loft.socketOpenedAt";
 
     private final Clock clock;
     private final RealtimeConnections connections;
@@ -93,6 +101,7 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
      */
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
+        session.getAttributes().put(OPENED_AT, clock.instant());
         WebSocketSession socket = connections.register(session);
         if (!loginCheck.isStillValid(socket)) {
             log.info("Realtime session {} lost its login during the handshake", session.getId());
@@ -104,11 +113,35 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        String reason = status.getReason();
+        reason = reason == null ? "" : reason.substring(0, Math.min(64, reason.length()));
+        // Keep a client-supplied reason on one physical log line.
+        reason = reason.replace('\n', ' ').replace('\r', ' ');
+        Object openedAt = session.getAttributes().get(OPENED_AT);
+        long ageSeconds = openedAt instanceof Instant instant
+                ? Math.max(0, Duration.between(instant, clock.instant()).getSeconds())
+                : 0;
+        var userId = RealtimeSessionAttributes.userId(session);
+        log.info(
+                "Realtime socket closed code={} reason={} user={} ageSeconds={}",
+                status.getCode(),
+                reason,
+                userId == null ? "anon" : userHash(userId.value()),
+                ageSeconds);
         boolean leaving = status.getCode() == RealtimeConnections.LEAVING.getCode();
         boolean revoked = status.getCode() == RealtimeConnections.UNAUTHENTICATED.getCode()
                 || connections.leavingRequested(session);
         connections.remove(session);
         world.closed(session, leaving, revoked);
+    }
+
+    private static String userHash(String userId) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(userId.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest, 0, 4);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is required by the JDK", e);
+        }
     }
 
     @Override

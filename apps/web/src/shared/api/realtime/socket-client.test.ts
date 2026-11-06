@@ -15,6 +15,7 @@ import {
   CLOCK_BURST_GAP_MS,
   CLOCK_BURST_PINGS,
   createSocketClient,
+  HIDDEN_PONG_TIMEOUT_MS,
   REPLACED_CLOSE_CODE,
   type SocketRejection,
   type SocketStatus,
@@ -121,12 +122,14 @@ describe("createSocketClient", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
     clock = 1_000;
     FakeWebSocket.instances = [];
     vi.mocked(recordClientEvent).mockClear();
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
@@ -504,7 +507,83 @@ describe("createSocketClient", () => {
     const tick = () => {
       clock += 5000;
       vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(1);
     };
+
+    const visibility = (state: DocumentVisibilityState) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+
+    afterEach(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    });
+
+    it("keeps hidden sockets for 45 seconds since open, then closes exactly once", () => {
+      visibility("hidden");
+      const { client, statuses } = setup();
+      client.connect();
+      const ws = latest();
+      ws.open();
+      for (let i = 0; i < HIDDEN_PONG_TIMEOUT_MS / 5000 - 1; i += 1) tick();
+      expect(ws.close).not.toHaveBeenCalled();
+      tick();
+      vi.advanceTimersByTime(1);
+      expect(ws.close).toHaveBeenCalledTimes(1);
+      expect(statuses.at(-1)).toBe("closed");
+      expect(recordClientEvent).toHaveBeenCalledWith("socket_pong_timeout", expect.objectContaining({ hidden: true }));
+      client.disconnect();
+    });
+
+    it("measures hidden liveness from the latest Pong", () => {
+      visibility("hidden");
+      const { client } = setup();
+      client.connect();
+      const ws = latest();
+      ws.open();
+      for (let i = 0; i < 7; i += 1) tick();
+      ws.receive(pong(clock, clock));
+      for (let i = 0; i < HIDDEN_PONG_TIMEOUT_MS / 5000 - 1; i += 1) tick();
+      expect(ws.close).not.toHaveBeenCalled();
+      tick();
+      vi.advanceTimersByTime(1);
+      expect(ws.close).toHaveBeenCalledTimes(1);
+      client.disconnect();
+    });
+
+    it.each(["visible", "hidden"] as const)("lets a queued Pong rescue a %s socket after the tick", (state) => {
+      visibility(state);
+      const { client } = setup();
+      client.connect();
+      const ws = latest();
+      ws.open();
+      if (state === "visible") tick();
+      else clock += 40_000;
+      setTimeout(() => ws.receive(pong(clock, clock)), 5000);
+      tick();
+      vi.advanceTimersByTime(1);
+      expect(ws.close).not.toHaveBeenCalled();
+      client.disconnect();
+    });
+
+    it("resets unanswered Pings and sends immediately on becoming visible", () => {
+      visibility("hidden");
+      const { client } = setup();
+      client.connect();
+      const ws = latest();
+      ws.open();
+      for (let i = 0; i < 6; i += 1) tick();
+      const sent = ws.sentPings().length;
+      visibility("visible");
+      expect(ws.sentPings()).toHaveLength(sent + 1);
+      tick();
+      vi.advanceTimersByTime(1);
+      expect(ws.close).not.toHaveBeenCalled();
+      tick();
+      vi.advanceTimersByTime(1);
+      expect(ws.close).toHaveBeenCalledTimes(1);
+      client.disconnect();
+    });
 
     it("closes a socket whose Pongs stopped, reports closed and reconnects (half-open TCP)", () => {
       const { client, statuses } = setup();

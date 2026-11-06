@@ -2,6 +2,7 @@ export { nextReconnectDelay } from "./backoff";
 export { type ClockSample, estimateClockOffset } from "./clock";
 export {
   createSocketClient,
+  HIDDEN_PONG_TIMEOUT_MS,
   REPLACED_CLOSE_CODE,
   type SocketClient,
   type SocketClientOptions,

@@ -89,14 +89,14 @@ export type SocketClientOptions = {
 
 const DEFAULT_PING_INTERVAL_MS = 5000;
 /**
- * Pong watchdog (M3 final review M1, KI-024): when this many Pings in a row are still unanswered at the next ping
- * tick, the socket is treated as dead and closed locally (status `closed`, then the normal reconnect). A half-open TCP
- * connection (Wi-Fi → cellular, wake from sleep) otherwise keeps `open` until the OS gives up minutes later, and voice
- * keeps its last allow list all that time (`worldOffline` never fires). At the default 5 s interval this closes 10–15 s
- * after the last Pong. Counted in ticks, not wall time, so a background tab whose timers the browser throttles is not
- * mistaken for a dead socket: each throttled tick sends a Ping that is answered before the next one.
+ * KI-024: a half-open TCP connection can retain stale voice permissions until the OS times out. Visible pages
+ * close at a tick with two unanswered Pings (10–15 s after the last Pong at the default interval). Hidden pages
+ * use wall-clock Pong age instead: a frozen Android renderer can run a tick before dispatching a queued Pong.
+ * Both modes yield one macrotask and re-check before closing, so queued messages can prove liveness first.
+ * Returning to visible resets the counter and immediately probes the connection. Clock-burst Pings stay uncounted.
  */
 const MAX_UNANSWERED_PINGS = 2;
+export const HIDDEN_PONG_TIMEOUT_MS = 45_000;
 /**
  * Ruling R38 (KI-037): right after the socket opens, this many extra Pings follow the first one, this far apart, so the
  * offset estimate (min RTT of the last 8) does not rest on one Pong handled late while the page was still loading.
@@ -152,7 +152,20 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
   /** Pings sent on the current socket since its last Pong (see `MAX_UNANSWERED_PINGS`). */
   let unansweredPings = 0;
 
+  let lastPongAt = 0;
+  let pongGeneration = 0;
+  let decisionTimer: ReturnType<typeof setTimeout> | null = null;
+  const visibilityChanged = () => {
+    if (document.visibilityState !== "visible" || socket?.readyState !== WS_OPEN) return;
+    unansweredPings = 0;
+    pongGeneration += 1; // invalidate a decision scheduled before returning
+    ping();
+  };
+
   const stopPing = () => {
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", visibilityChanged);
+    if (decisionTimer !== null) clearTimeout(decisionTimer);
+    decisionTimer = null;
     if (pingTimer !== null) clearInterval(pingTimer);
     pingTimer = null;
     if (burstTimer !== null) clearTimeout(burstTimer);
@@ -180,6 +193,8 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
     // the client reconnect every <= 500 ms forever.
     if (now() >= holdBackoffUntil) attempt = 0;
     unansweredPings = 0;
+    lastPongAt = now();
+    pongGeneration += 1;
     samples = [
       ...samples,
       { clientSentAt: Number(clientSentAtMs), serverNow: Number(serverNowMs), clientReceivedAt: now() },
@@ -226,6 +241,8 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
       if (socket !== ws) return;
       opened = true;
       samples = [];
+      lastPongAt = now();
+      if (typeof document !== "undefined") document.addEventListener("visibilitychange", visibilityChanged);
       unansweredPings = 0;
       recordClientEvent("socket_open");
       statusListeners.emit("open");
@@ -241,12 +258,25 @@ export function createSocketClient(options: SocketClientOptions): SocketClient {
       burst(CLOCK_BURST_PINGS);
       pingTimer = setInterval(() => {
         if (socket !== ws) return;
-        if (unansweredPings >= MAX_UNANSWERED_PINGS) {
-          recordClientEvent("socket_pong_timeout", { unanswered: unansweredPings });
-          // Detach first: the browser may only fire the close event once the dead TCP connection times out.
-          ws.onopen = ws.onmessage = ws.onclose = null;
-          ws.close();
-          handleClose(ws, { code: PONG_TIMEOUT_CLOSE_CODE });
+        const timedOut = () =>
+          typeof document !== "undefined" && document.visibilityState === "hidden"
+            ? now() - lastPongAt >= HIDDEN_PONG_TIMEOUT_MS
+            : unansweredPings >= MAX_UNANSWERED_PINGS;
+        if (timedOut()) {
+          if (decisionTimer !== null) return;
+          const generation = pongGeneration;
+          decisionTimer = setTimeout(() => {
+            decisionTimer = null;
+            if (socket !== ws || generation !== pongGeneration || !timedOut()) return;
+            recordClientEvent("socket_pong_timeout", {
+              unanswered: unansweredPings,
+              ...(typeof document !== "undefined" && document.visibilityState === "hidden" ? { hidden: true } : {}),
+            });
+            // Detach first: the browser may only report close when the dead TCP connection times out.
+            ws.onopen = ws.onmessage = ws.onclose = null;
+            ws.close();
+            handleClose(ws, { code: PONG_TIMEOUT_CLOSE_CODE });
+          }, 0);
           return;
         }
         ping();
