@@ -14,7 +14,7 @@ import { PeoplePanel } from "./PeoplePanel";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function setup() {
   const world = createWorld({ now: () => 0 });
@@ -51,6 +51,24 @@ const person = (name: string) =>
   screen.getByRole("button", { name: new RegExp(`^${name}(#\\d{4})?(${t("world.people.self")})?$`) });
 
 describe("PeoplePanel", () => {
+  it("hides only my away badge while visible and joined, without changing server presence", () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const { world } = setup();
+    act(() => world.receive(create(ServerMessageSchema, {
+      seq: 2n, scope: { worldId: "loft", floorId: "1" },
+      body: { case: "presenceUpdated", value: { userId: "u1", displayName: "루나", tag: "0427", away: true } },
+    })));
+    expect(screen.getByText(t("world.people.away"))).toBeTruthy();
+    visibility.mockReturnValue("visible");
+    act(() => window.dispatchEvent(new Event("focus")));
+    expect(screen.queryByText(t("world.people.away"))).toBeNull();
+    expect(world.store.getState().people.u1?.away).toBe(true);
+    act(() => world.disconnected());
+    expect(screen.getByText(t("world.people.away"))).toBeTruthy();
+    act(() => world.connected(() => {}));
+    expect(screen.queryByText(t("world.people.away"))).toBeNull();
+  });
+
   it("marks away people with readable text and restores the normal name on return", () => {
     const { world } = setup();
     const update = (away: boolean, seq: bigint) => create(ServerMessageSchema, {

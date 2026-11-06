@@ -109,17 +109,31 @@ export function useRealtimeConnection(
       }
       sendAway();
     };
+    // Open precedes the actor acknowledgement. Reassert after every accepted baseline too:
+    // this covers reconnect/resume in a studio and a visibility change during the join.
+    const offAwayBaseline = world?.store.subscribe((state, previous) => {
+      if (socketOpen && state.status === "joined" && state.snapshots !== previous.snapshots) sendAway();
+    });
+    // Mobile return events can arrive without visibilitychange; never clear away while hidden.
+    const onReturn = () => {
+      if (document.visibilityState === "visible") onVisibility();
+    };
     const onPageHide = (event: PageTransitionEvent) => {
       if (event.persisted) return; // bfcache keeps the session; backgrounding remains away
       stopped = true;
       client.disconnect(); // LEAVING, with reconnect and ping timers cancelled
     };
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onReturn);
+    window.addEventListener("focus", onReturn);
     document.addEventListener("visibilitychange", onVisibility);
     client.connect();
     return () => {
       stopped = true;
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onReturn);
+      window.removeEventListener("focus", onReturn);
+      offAwayBaseline?.();
       document.removeEventListener("visibilitychange", onVisibility);
       offVisibilityStatus();
       useConnectionStore.setState({ replaced: null });

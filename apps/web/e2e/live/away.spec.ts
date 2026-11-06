@@ -41,3 +41,47 @@ test("hidden person stays away in the people list and returns without leaving", 
     await b.context().close();
   }
 });
+
+test("hidden reconnect then focus return clears both self and observer away", async ({ browser, baseURL }) => {
+  test.setTimeout(90_000);
+  const run = Math.random().toString(36).slice(2, 7);
+  const a = await newPage(browser, baseURL);
+  const b = await newPage(browser, baseURL);
+  await b.addInitScript(() => {
+    const NativeSocket = WebSocket;
+    globalThis.WebSocket = class extends NativeSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        if (String(url).endsWith("/ws")) Object.assign(window, { __awaySocket: this });
+      }
+    };
+  });
+  try {
+    await onboardThroughScreens(a, `관찰${run}`);
+    const name = `복귀${run}`;
+    await onboardThroughScreens(b, name);
+    const row = peopleList(a).getByRole("listitem").filter({ hasText: name });
+    const self = peopleList(b).getByRole("listitem").filter({ hasText: name });
+    await b.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(row.getByText(ko.world.people.away, { exact: true })).toBeVisible();
+    const reconnectFrames = recordWire(b);
+    const reconnect = b.waitForEvent("websocket");
+    await b.evaluate(() => (window as unknown as { __awaySocket: WebSocket }).__awaySocket.close(4001, "test drop"));
+    await reconnect;
+    await expect.poll(() => reconnectFrames.some(frame => frame.body.case === "snapshot")).toBe(true);
+    await expect(self.getByText(ko.world.people.away, { exact: true })).toBeVisible();
+    await expect(row.getByText(ko.world.people.away, { exact: true })).toBeVisible();
+    await b.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+      window.dispatchEvent(new Event("focus"));
+    });
+    await expect(self.getByText(ko.world.people.away, { exact: true })).toHaveCount(0);
+    await expect(row.getByText(ko.world.people.away, { exact: true })).toHaveCount(0);
+  } finally {
+    await a.context().close();
+    await b.context().close();
+  }
+});

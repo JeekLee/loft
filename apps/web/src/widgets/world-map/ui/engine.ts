@@ -530,6 +530,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         const frame = frameCamera({ viewW: this.scale.width, viewH: this.scale.height }, { mapW: map.widthPx, mapH: map.heightPx }, this.options.safeInsets);
         this.cameras.main.setFollowOffset(horizontalFollowOffset(frame, map.widthPx, view.x, this.scale.width - (this.options.safeInsets?.right ?? 0)), 0);
       }
+      const connected = state.status === "joined" || state.status === "joining" || state.status === "resyncing";
+      const away = person.away && !(isSelf && connected && document.visibilityState === "visible");
       const seat = view.seatId ? map.seats.find((s) => s.id === view.seatId) : undefined;
       // The seat owns the pose direction for self and remote sitters alike.
       const direction = seat ? seat.facing : DIRECTIONS[view.facing];
@@ -552,7 +554,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
           .setOrigin(anchor.feet.x / manifest.frameWidth, anchor.feet.y / manifest.frameHeight)
           .setPosition(x, y)
           .setDepth(depth)
-          .setAlpha(person.away ? presenceOpacity.away : presenceOpacity.active)
+          .setAlpha(away ? presenceOpacity.away : presenceOpacity.active)
           .setVisible(true);
       } else {
         avatar.sprite.setVisible(false);
@@ -567,7 +569,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       let top = y - (anchor.feet.y - anchor.head.y) - 4;
       // Reserve a second line under the name while keeping labels above the head and night tint.
       avatar.away.setText(t("world.people.away"));
-      const tag = layoutNameTag(y, top, person.away, avatar.away.displayHeight);
+      const tag = layoutNameTag(y, top, away, avatar.away.displayHeight);
       avatar.away.setPosition(x, tag.awayY ?? top).setDepth(tag.depth).setVisible(tag.awayY !== null);
       top = tag.nameY;
       avatar.label.setText(person.name).setPosition(x, top).setDepth(tag.depth);
