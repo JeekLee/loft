@@ -95,3 +95,12 @@ describe("HallMusicBar (1층 음악)", () => {
     expect(screen.getByRole("button", { name: t("playback.hall.mute") }).className).toMatch(/\bmin-w-10\b/u);
   });
 });
+
+it("renders SoundCloud Loft art, artist, progress and canonical attribution when used standalone", () => {
+  const item = { ...song("Artist - Track"), source: "SOUNDCLOUD" as const, sourceRef: "293", thumbnailUrl: "https://i1.sndcdn.com/art.jpg", sourceUrl: "https://soundcloud.com/artist/track" };
+  setup({ state: { channelId: "hall", version: 1n, upcoming: [], listenerDelayMs: 0, nowPlaying: { item, startedAtServerMs: Date.now() - 1000, delayMs: 0 } } });
+  expect(screen.getByText("Artist")).toBeTruthy(); expect(screen.getByText("Track")).toBeTruthy();
+  expect(screen.getByRole("link", { name: t("playback.soundcloud.listen") }).getAttribute("href")).toBe(item.sourceUrl);
+  expect(document.querySelector("img")?.getAttribute("src")).toBe(item.thumbnailUrl);
+  expect(screen.getByRole("progressbar")).toBeTruthy();
+});

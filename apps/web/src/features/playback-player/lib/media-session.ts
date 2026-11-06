@@ -1,3 +1,4 @@
+import { soundCloudArtworkUrl, soundCloudLabels } from "@/shared/lib/soundcloud";
 import type { FetchMedia, PlaybackSession } from "@/entities/playback";
 
 /** Local listening controls only: the shared timeline is never paused or sought. */
@@ -72,10 +73,10 @@ export function bindPlaybackMediaSession(playback: MediaSessionPlayback, studioN
         }, () => { /* Artwork failure must not affect audio. */ });
       }
     }
-    const artwork = cover ?? item?.thumbnailUrl;
+    const artwork = cover ?? item?.thumbnailUrl ?? (item?.source === "SOUNDCLOUD" ? soundCloudArtworkUrl(state.soundCloudMetadata) : null);
+    const labels = item?.source === "SOUNDCLOUD" ? soundCloudLabels(item.title, state.soundCloudMetadata?.user?.username ?? item.addedBy.name) : { title: item?.title, artist: item?.addedBy.name };
     media.update(item ? {
-      title: item.title,
-      artist: item.addedBy.name,
+      ...labels,
       album: `Loft · ${state.channelId === "hall" ? "1층" : studioName()}`,
       // The API provides one image URL with no dimensions; do not invent image sizes.
       artwork: artwork ? [{ src: artwork }] : [],

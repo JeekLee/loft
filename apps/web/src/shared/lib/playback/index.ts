@@ -8,3 +8,4 @@ export {
 } from "./drift";
 export { expectedPositionMs, songPositionMs } from "./position";
 export { formatSongTime } from "./time";
+export { useTimelinePosition, POSITION_TICK_MS } from "./use-timeline-position";

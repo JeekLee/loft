@@ -150,13 +150,14 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     expect(strip.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("shows a hall SoundCloud player classic widget high and hides it when collapsed", () => {
+  it("keeps the hidden hall engine mounted while the Loft card follows panel disclosure", () => {
     stubViewport(false);
     const { session, mountSoundCloud } = fakePlayback();
     session.store.setState({ channelId: "hall" });
     renderHome({ playback: session });
     fireEvent.click(screen.getByRole("button", { name: t("shell.panelOpen") }));
-    const video = screen.getByRole("region", { name: t("playback.soundcloud.player", { title: scTrack.title }) });
+    const video = document.querySelector("[data-soundcloud-engine]")!;
+    expect(video.getAttribute("aria-hidden")).toBe("true");
     expect(mountSoundCloud).toHaveBeenCalledWith(video);
     expect(video.closest("aside")?.getAttribute("aria-hidden")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: t("shell.panelClose") }));

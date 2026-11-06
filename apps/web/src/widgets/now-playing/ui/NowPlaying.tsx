@@ -18,6 +18,8 @@ import { useWorldState } from "@/entities/world";
 import { queueApi } from "@/shared/api/playback";
 import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { useTranslation } from "@/shared/lib/i18n";
+import { soundCloudArtworkUrl, soundCloudLabels, soundCloudTrackUrl } from "@/shared/lib/soundcloud";
+import { SoundCloudCard } from "@/shared/ui/soundcloud";
 import { formatSongTime } from "@/shared/lib/playback";
 
 import { useSongPosition } from "../model/use-song-position";
@@ -28,7 +30,7 @@ import { LrcLyrics, TextLyrics } from "./Lyrics";
 const systemNow = () => Date.now();
 
 /**
- * 지금 재생, the top of the right panel inside a studio (plan P8, "사용자에게 보이는 기본값"): SoundCloud in its visible classic widget; an mp3 as its cover (or the LP art) with
+ * 지금 재생, the top of the right panel inside a studio (plan P8, "사용자에게 보이는 기본값"): SoundCloud as Loft artwork and metadata; an mp3 as its cover (or the LP art) with
  * LRC lyrics (current line highlighted), text lyrics (slow scroll) or a bar visualizer. Under it the title, who added
  * it, the progress `m:ss / m:ss`, 건너뛰기 (only with the right, ruling R15) and the volume (this browser, 80 %).
  * `now` is injectable for tests; positions follow the server timeline, not the player.
@@ -74,9 +76,9 @@ function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; 
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-2">
-          <p className="truncate font-semibold text-text" title={item.title}>
+          {item.source !== "SOUNDCLOUD" ? <p className="truncate font-semibold text-text" title={item.title}>
             {item.title}
-          </p>
+          </p> : null}
           {item.perform ? <PerformBadge /> : null}
         </div>
         {item.perform && !detectBrowserSupport(globalThis).performListen.supported ? <p role="status" className="text-sm text-text-muted">{t("browserSupport.performListenUnavailable")}</p> : null}
@@ -103,24 +105,19 @@ function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; 
 }
 
 function SoundCloudStage({ item }: { item: PlaybackItem }) {
-  const { t } = useTranslation();
   const playback = usePlayback();
+  const sound = usePlaybackState(s => s.soundCloudMetadata);
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     if (!element || !playback) return;
     playback.mountSoundCloud(element);
     return () => playback.mountSoundCloud(null);
   }, [element, playback]);
-  return <div className="flex flex-col gap-2">
-    <div className="relative overflow-hidden rounded-lg bg-bg">
-      <div ref={setElement} role="region" aria-label={t("playback.soundcloud.player", { title: item.title })} />
-      <div aria-hidden="true" data-testid="soundcloud-shield" className="absolute inset-0 z-10" />
-    </div>
-    {item.sourceUrl ? <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer"
-      className="min-h-12 break-words text-sm text-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-primary">
-      {t("playback.soundcloud.credit", { title: item.title })}
-    </a> : null}
-  </div>;
+  const labels = soundCloudLabels(item.title, sound?.user?.username ?? item.addedBy.name);
+  return <>
+    <div ref={setElement} data-soundcloud-engine aria-hidden="true" />
+    <SoundCloudCard {...labels} artwork={item.thumbnailUrl ?? soundCloudArtworkUrl(sound)} url={soundCloudTrackUrl(item.sourceUrl ?? sound?.permalink_url, item.sourceRef)} />
+  </>;
 }
 
 /** An mp3: cover (or LP art) beside its lyrics or the visualizer. Cover and lyrics come from `GET …/media`. */

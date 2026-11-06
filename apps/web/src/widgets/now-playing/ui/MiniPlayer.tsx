@@ -5,6 +5,8 @@ import { useClockOffset } from "@/entities/connection";
 import { HALL_CHANNEL, type PlaybackItem, playbackMediaQueryOptions, usePlayback, usePlaybackState } from "@/entities/playback";
 import { useWorldState } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
+import { soundCloudArtworkUrl, soundCloudLabels, soundCloudTrackUrl } from "@/shared/lib/soundcloud";
+import { SoundCloudCredit } from "@/shared/ui/soundcloud";
 import { tokens } from "@/shared/ui/tokens";
 import { useSongPosition } from "../model/use-song-position";
 import { LpArt } from "./LpArt";
@@ -12,10 +14,7 @@ import "./mini-player.css";
 
 const now = () => Date.now();
 export function miniPlayerLabels(item: PlaybackItem): { title: string; artist: string } {
-  const separator = item.source === "SOUNDCLOUD" ? item.title.indexOf(" - ") : -1;
-  return separator < 0 ? { title: item.title, artist: item.addedBy.name } : {
-    artist: item.title.slice(0, separator), title: item.title.slice(separator + 3),
-  };
+  return item.source === "SOUNDCLOUD" ? soundCloudLabels(item.title, item.addedBy.name) : { title: item.title, artist: item.addedBy.name };
 }
 
 /** Only overflow moves. Each line measures independently and remains one accessible text node. */
@@ -40,6 +39,7 @@ function Marquee({ text }: { text: string }) {
 /** Presentation and local volume only: no shared playback commands or second player. */
 export function MiniPlayer({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
+  const sound = usePlaybackState(s => s.soundCloudMetadata);
   const song = usePlaybackState(s => s.presentedNowPlaying);
   const hall = usePlaybackState(s => s.channelId === HALL_CHANNEL);
   const hallMuted = usePlaybackState(s => s.hallMuted);
@@ -53,15 +53,16 @@ export function MiniPlayer({ onOpen }: { onOpen: () => void }) {
   const serverNow = useCallback(() => now() + (offset ?? 0), [offset]);
   const item = song?.item;
   const media = useQuery({ ...playbackMediaQueryOptions(item?.itemId ?? "", serverNow), enabled: item?.source === "UPLOAD" && item.hasCover });
-  const cover = item?.source === "SOUNDCLOUD" ? item.thumbnailUrl : media.data?.coverUrl;
+  const cover = item?.source === "SOUNDCLOUD" ? item.thumbnailUrl ?? soundCloudArtworkUrl(sound) : media.data?.coverUrl;
   const [failedCover, setFailedCover] = useState<string | null>(null);
-  const labels = item ? miniPlayerLabels(item) : { title: t("playback.mini.empty"), artist: t("shell.people", { count: people }) };
+  const labels = item ? item.source === "SOUNDCLOUD" ? soundCloudLabels(item.title, sound?.user?.username ?? item.addedBy.name) : miniPlayerLabels(item) : { title: t("playback.mini.empty"), artist: t("shell.people", { count: people }) };
   const previousVolume = useRef(0.8);
   return <div data-mini-player className="mini-player" style={{ "--mini-gap": tokens.spacing[3], "--mini-pad": tokens.spacing[2], "--mini-cover": tokens.spacing[12], "--mini-target": tokens.layout.phone.target, "--mini-muted": tokens.color.text.muted, "--mini-line": tokens.spacing[1] } as CSSProperties}>
     <button type="button" onClick={onOpen} aria-expanded={false} aria-label={t("shell.panelOpen")} className="mini-open">
-      {cover && cover !== failedCover ? <img src={cover} onError={() => setFailedCover(cover)} alt="" className="mini-cover" /> : <LpArt spinning={false} className="mini-cover" />}
+      {cover && cover !== failedCover ? <img src={cover} onError={() => setFailedCover(cover)} alt="" style={{ imageRendering: "auto" }} className="mini-cover" /> : <LpArt spinning={false} className="mini-cover" />}
       <span className="mini-labels"><Marquee text={labels.title} /><Marquee text={labels.artist} /></span>
     </button>
+    {item?.source === "SOUNDCLOUD" ? <SoundCloudCredit url={soundCloudTrackUrl(item.sourceUrl ?? sound?.permalink_url, item.sourceRef)} className="mini-credit" /> : null}
     <button type="button" aria-label={t(volume > 0 ? "playback.mini.mute" : "playback.mini.unmute")} aria-pressed={volume === 0} className="mini-volume" onClick={() => {
       if (hall) {
         if (volume === 0 && hallVolume === 0) playback?.setHallVolume(0.3);

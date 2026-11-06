@@ -69,7 +69,7 @@ export function HomePage() {
             // Floor 1 outside the rooms: the hall strip on top (it hides itself elsewhere).
             <div data-floor-panel className="flex h-full min-h-0 flex-col">
               {hallPlaying ? <NowPlaying hall /> : null}
-              <HallMusicBar />
+              <HallMusicBar withMetadata={false} />
               <div className="min-h-0 flex-1">
                 <PeoplePanel />
               </div>

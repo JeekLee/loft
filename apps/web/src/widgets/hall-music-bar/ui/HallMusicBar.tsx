@@ -1,16 +1,25 @@
 import type { ChangeEvent } from "react";
 
+import { useClockOffset } from "@/entities/connection";
+import { soundCloudArtworkUrl, soundCloudLabels, soundCloudTrackUrl } from "@/shared/lib/soundcloud";
+import { useTimelinePosition } from "@/shared/lib/playback";
+import { SoundCloudCard } from "@/shared/ui/soundcloud";
 import { HALL_CHANNEL, usePlayback, usePlaybackState } from "@/entities/playback";
 import { useTranslation } from "@/shared/lib/i18n";
+
+const now = () => Date.now();
 
 /**
  * "♪ 1층 음악 · <제목>" (ruling R11, plan P9): a slim strip on top of the right panel while I'm on floor 1 outside the
  * rooms and the hall playlist plays, with mute and the volume (this browser only; default 30 %, P7 keeps both).
  */
-export function HallMusicBar() {
+export function HallMusicBar({ withMetadata = true }: { withMetadata?: boolean } = {}) {
   const { t } = useTranslation();
   const playback = usePlayback();
   const inHall = usePlaybackState((s) => s.channelId === HALL_CHANNEL);
+  const sound = usePlaybackState(s => s.soundCloudMetadata);
+  const song = usePlaybackState(s => s.state?.channelId === HALL_CHANNEL ? s.state.nowPlaying : null);
+  const position = useTimelinePosition(withMetadata && song?.item.source === "SOUNDCLOUD" ? song : null, now, useClockOffset());
   const title = usePlaybackState((s) => (s.state?.channelId === HALL_CHANNEL ? (s.state.nowPlaying?.item.title ?? null) : null));
   const volume = usePlaybackState((s) => s.hallVolume);
   const muted = usePlaybackState((s) => s.hallMuted);
@@ -21,8 +30,13 @@ export function HallMusicBar() {
   return (
     <section
       aria-label={t("playback.hall.region")}
-      className="flex items-center gap-2 border-b border-border bg-surface px-3 py-1"
+      className="flex flex-col gap-2 border-b border-border bg-surface px-3 py-1"
     >
+      {withMetadata && song?.item.source === "SOUNDCLOUD" ? <>
+        <SoundCloudCard {...soundCloudLabels(song.item.title, sound?.user?.username ?? song.item.addedBy.name)} artwork={song.item.thumbnailUrl ?? soundCloudArtworkUrl(sound)} url={soundCloudTrackUrl(song.item.sourceUrl ?? sound?.permalink_url, song.item.sourceRef)} />
+        <progress aria-label={t("playback.nowPlaying.progress")} value={position} max={song.item.durationMs} className="song-progress h-1 w-full" />
+      </> : null}
+      <div className="flex items-center gap-2">
       <p className="min-w-0 flex-1 truncate text-xs text-text" title={title}>
         {t("playback.hall.label", { title })}
       </p>
@@ -51,6 +65,7 @@ export function HallMusicBar() {
         onChange={onVolume}
         className="min-h-10 w-24 shrink-0 accent-primary"
       />
+      </div>
     </section>
   );
 }

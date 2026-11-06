@@ -75,7 +75,7 @@ for (const studio of [false, true]) test(`mini player and full sheet ${studio ? 
   await bar.getByRole("button", { name: ko.playback.mini.unmute }).tap();
   await page.getByRole("button", { name: ko.shell.panelOpen }).tap();
   await expect(page.locator(".game-shell")).toHaveAttribute("data-sheet-state", "full");
-  await expect(frame).toBeInViewport();
+  await expect(frame).toHaveCSS("opacity", "0");
   await capture(page, `full-${studio ? "studio-queue" : "hall-people"}`);
   await page.getByRole("tab", { name: /사람/ }).tap();
   for (const name of ["루나", "솔"]) await expect(page.locator("[data-person-name]").filter({ hasText: name })).toBeInViewport();

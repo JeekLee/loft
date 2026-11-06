@@ -1,13 +1,14 @@
 import type { PlayerEvent, VideoPlayer } from "@/entities/playback";
-import { soundCloudSnippet } from "@/shared/lib/soundcloud";
+import { hideSoundCloudFrame, soundCloudSnippet, type SCSound } from "@/shared/lib/soundcloud";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { loadSoundCloudApi, soundCloudWidgetUrl, SOUNDCLOUD_WIDGET_OPTIONS, type SCNamespace, type SCWidget } from "./soundcloud-api";
 
 export type SoundCloudPlayerOptions = { loadApi?: () => Promise<SCNamespace>; now?: () => number };
-/** One visible classic widget. Session owns the timeline; this adapter measures async drift against its last seek. */
+/** One hidden widget audio engine. Session owns the timeline; this adapter measures async drift against its last seek. */
 export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): VideoPlayer {
   const now = options.now ?? (() => Date.now());
   const listeners = new Set<(event: PlayerEvent, positionMs?: number) => void>();
+  const metadataListeners = new Set<(sound: SCSound) => void>();
   let container: HTMLElement | null = null;
   let iframe: HTMLIFrameElement | null = null;
   let widget: SCWidget | null = null;
@@ -97,6 +98,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
       w.getCurrentSound((sound) => {
         if (mine !== generation || silent) return;
         if (soundCloudSnippet(sound)) { fail("snippet"); return; }
+        metadataListeners.forEach(cb => cb(sound));
         readiness.clear();
         ready = true; w.setVolume(Math.round(volume * 100));
         seek(expected()); if (wanted) play();
@@ -157,7 +159,7 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     const frame = iframe ?? document.createElement("iframe");
     if (!iframe) {
       frame.title = "SoundCloud"; frame.allow = "autoplay"; frame.tabIndex = -1;
-      frame.width = "100%"; frame.height = "166"; frame.style.border = "0";
+      hideSoundCloudFrame(frame);
       iframe = frame; container.append(frame);
     }
     readiness.start();
@@ -196,7 +198,8 @@ export function createSoundCloudPlayer(options: SoundCloudPlayerOptions = {}): V
     positionMs: () => wanted && !silent && position ? position.ms + now() - position.at : null,
     setVolume(value) { volume = Math.min(1, Math.max(0, value)); if (ready) widget?.setVolume(Math.round(volume * 100)); },
     stop() { wanted = false; pending = null; reset(); position = null; },
+    onMetadata(cb) { metadataListeners.add(cb); return () => metadataListeners.delete(cb); },
     onEvent(cb) { listeners.add(cb); return () => listeners.delete(cb); },
-    dispose() { wanted = false; pending = null; destroy(); container = null; listeners.clear(); },
+    dispose() { wanted = false; pending = null; destroy(); container = null; listeners.clear(); metadataListeners.clear(); },
   };
 }

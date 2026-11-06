@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import { soundCloudSnippet, type SCSound } from "@/shared/lib/soundcloud";
+import { hideSoundCloudFrame, soundCloudSnippet, type SCSound } from "@/shared/lib/soundcloud";
 
 /** Structural port injected by the app/admin composition, keeping features independent. */
 export type SoundCloudPreviewSound = SCSound;
@@ -23,6 +23,7 @@ export function useSoundCloudPreview(url: string | null, element: HTMLElement | 
     let events: { READY: string; ERROR: string } | null = null;
     let done = false;
     const frame = document.createElement("iframe");
+    hideSoundCloudFrame(frame);
     frame.title = "SoundCloud"; frame.tabIndex = -1; frame.setAttribute("aria-hidden", "true");
     frame.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&auto_play=false&visual=false&single_active=false`;
     element.append(frame);
