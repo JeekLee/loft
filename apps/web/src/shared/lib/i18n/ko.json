@@ -831,6 +831,30 @@
     "apply": "신청"
   },
   "computer": {
-    "title": "작업실 컴퓨터"
+    "title": "작업실 컴퓨터",
+    "manageTitle": "작업실 관리",
+    "infoTitle": "작업실 정보",
+    "manageTab": "관리",
+    "infoTab": "정보",
+    "publicOwner": "공개 작업실 · 관리자 관리",
+    "publicLocation": "1층 · 누구나 들어올 수 있어요.",
+    "owner": "주인",
+    "deletedOwner": "탈퇴한 사용자",
+    "people": "안에 있는 사람 · {{count}}명",
+    "location": "{{location}} · {{state}}",
+    "delayLabel": "듣는 사람 지연 D",
+    "delayHint": "0.40–1.50초 · 다음 곡부터 적용돼요.",
+    "passwordHint": "비밀번호는 4–32자예요.",
+    "cancel": "취소",
+    "kicker": "작업실 컴퓨터",
+    "footer": "내 작업실에서 편하게 작업해요.",
+    "renameLabel": "새 작업실 이름",
+    "counter": "{{count}} / {{max}}",
+    "lockHeading": "비밀번호 잠금",
+    "unlock": "잠금 해제",
+    "giveBack": "작업실 반납",
+    "confirmReturn": "반납하기",
+    "returnBody": "{{name}}({{location}})을 반납하면 안에 있던 사람은 모두 복도로 나오고, 되돌릴 수 없어요. 다시 사용하려면 새로 신청해야 해요.",
+    "locationLabel": "{{floor}}층 {{slot}}번"
   }
 }

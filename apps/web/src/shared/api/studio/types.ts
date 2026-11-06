@@ -27,3 +27,5 @@ export type ApproveResult = Schemas["StudioApproveResult"];
 export type AdminReport = Schemas["AdminReport"];
 export type AdminReportReason = AdminReport["reason"];
 export type AdminReportPage = Schemas["AdminReportPage"];
+
+export type StudioInfo = Schemas["StudioInfo"];

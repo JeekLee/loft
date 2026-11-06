@@ -23,6 +23,8 @@ type DelayFieldProps = {
   onSaved?: (delayMs: number) => void;
   /** Accessible name of the slider when one page shows several (admin); default "재생 지연". */
   label?: string;
+  hint?: string;
+  fixedDecimals?: boolean;
   /** Announce the save here; `false` when the parent announces it (one message for screen readers, review M4). */
   showStatus?: boolean;
 };
@@ -31,7 +33,7 @@ type DelayFieldProps = {
  * "재생 지연" D (plan P9): a 0.4–1.5 s slider in 0.05 s steps and 저장, with the hint "다음 곡부터 적용돼요". Used by the
  * owner in settings "작업실" and by admins for public studios and the 1층 hall. Errors (PLY-006/009, 429) stay here.
  */
-export function DelayField({ valueMs, save, onSaved, label, showStatus = true }: DelayFieldProps) {
+export function DelayField({ valueMs, save, onSaved, label, hint, fixedDecimals = false, showStatus = true }: DelayFieldProps) {
   const { t } = useTranslation();
   const id = useId();
   const [draft, setDraft] = useState(snapDelay(valueMs ?? DEFAULT_DELAY_MS));
@@ -45,7 +47,8 @@ export function DelayField({ valueMs, save, onSaved, label, showStatus = true }:
     },
   });
   const current = saved ?? valueMs;
-  const seconds = formatDelaySeconds(draft);
+  const format = (ms: number) => fixedDecimals ? (ms / 1000).toFixed(2) : formatDelaySeconds(ms);
+  const seconds = format(draft);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -86,11 +89,11 @@ export function DelayField({ valueMs, save, onSaved, label, showStatus = true }:
         </button>
       </div>
       <p id={`${id}-hint`} className="text-xs text-text-muted">
-        {t("settings.studio.delay.hint")}
+        {hint ?? t("settings.studio.delay.hint")}
       </p>
       {showStatus ? (
         <p role="status" className="text-sm text-live empty:hidden">
-          {saved !== null ? t("settings.studio.delay.saved", { seconds: formatDelaySeconds(saved) }) : null}
+          {saved !== null ? t("settings.studio.delay.saved", { seconds: format(saved) }) : null}
         </p>
       ) : null}
       {mutation.isError ? (

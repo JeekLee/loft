@@ -12,3 +12,5 @@ export {
   studioLocation,
 } from "./model/messages";
 export { LengthCounter } from "./ui/LengthCounter";
+
+export { useStudioInfo, studioInfoQueryKey } from "./api/studio-info.queries";

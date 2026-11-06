@@ -1,0 +1,22 @@
+.studio-computer { @apply flex min-w-0 flex-col gap-6 text-text; }
+.studio-computer .computer-section,
+.computer-owner-panel > form,
+.computer-owner-panel > section { @apply border-l border-border px-5 py-3; }
+.studio-computer .computer-section { @apply flex flex-col gap-3; }
+.studio-computer input { min-height: var(--gw-target); }
+.studio-computer button { min-height: var(--gw-target); @apply rounded-none font-normal; }
+.computer-owner-panel > form > .flex-wrap { @apply flex-col items-start; }
+.computer-owner-panel > form input { @apply w-full flex-none; }
+.computer-owner-panel > section > form > .flex-wrap > input { @apply w-full flex-none; }
+.computer-owner-panel > section > form > .flex-wrap { @apply gap-3; }
+.computer-owner-panel > form > div:last-child:has(> p:empty),
+.computer-owner-panel > section > div:last-child:has(> p:empty) { @apply hidden; }
+@media (max-width: 767px) {
+  .studio-computer .computer-section,
+  .computer-owner-panel > form,
+  .computer-owner-panel > section { @apply px-3; }
+}
+.studio-computer label,
+.studio-computer button,
+.computer-owner-panel > section > h3 { @apply text-base; }
+.studio-computer .text-xs { @apply text-sm; }

@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StudioKind } from "@loft/protocol";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { createWorld, WorldProvider } from "@/entities/world";
+import { activeWindowStore, openComputer } from "@/features/game-shell";
+import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shared/api/mocks";
+import { t } from "@/shared/lib/i18n";
+import { StudioComputer } from "./StudioComputer";
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterEach(() => { cleanup(); server.resetHandlers(); activeWindowStore.setState({ active: null }); });
+afterAll(() => server.close());
+function setup(owner = "self", kind = StudioKind.ALLOCATED, deleted = false, infoError = false) {
+  const mock = createStudioMock({ self: { userId: owner, name: deleted ? null : "루나", tag: deleted ? null : "1234" }, studio: { name: "달빛", floor: 2, slot: 3 } });
+  server.use(...mock.handlers, ...createPlaybackMock().handlers);
+  if (infoError) server.use(http.get("*/api/studios/:id", () => HttpResponse.json({ code: "COM-404" }, { status: 404 })));
+  const world = createWorld({ now: () => 0 });
+  world.connected(() => {});
+  world.receive(m.snapshot({ selfUserId: "self", presences: [{ userId: "self", displayName: "솔" }], studio: { studioId: kind === StudioKind.PUBLIC ? "public-1" : "studio-1", name: "달빛", ownerUserId: owner, kind, floorId: "2", slot: 3 } }));
+  openComputer();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><WorldProvider world={world}><StudioComputer /></WorldProvider></QueryClientProvider>);
+  return world;
+}
+it("owner sees management with rename, lock, D and return confirmation", async () => {
+  setup();
+  expect(await screen.findByRole("dialog", { name: "작업실 관리" })).toBeTruthy();
+  const name = await screen.findByLabelText(t("computer.renameLabel"));
+  fireEvent.change(name, { target: { value: "새 이름" } });
+  fireEvent.click(screen.getByRole("button", { name: t("studio.owner.rename.submit") }));
+  await screen.findByText(t("studio.owner.rename.done", { name: "새 이름" }));
+  expect(await screen.findByRole("slider")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: t("computer.giveBack") }));
+  const cancel = await screen.findByRole("button", { name: t("computer.cancel") });
+  expect(document.activeElement).toBe(cancel);
+  fireEvent.click(cancel);
+  expect(screen.queryByRole("dialog", { name: t("studio.owner.giveBack.title") })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: t("computer.giveBack") }));
+  fireEvent.click(screen.getByRole("button", { name: t("computer.confirmReturn") }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+it("non-owner sees owner identity, live name/lock/people, and closes with room", async () => {
+  const world = setup("other");
+  expect(await screen.findByText("루나#1234")).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "작업실 정보" })).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  act(() => world.receive(m.studioUpdated({ studioId: "studio-1", seq: 1 }, { studioId: "studio-1", name: "변경됨", locked: true, ownerUserId: "other" })));
+  act(() => world.receive(m.joined({ studioId: "studio-1", seq: 2 }, { userId: "new", displayName: "새 사람" })));
+  expect(screen.getByText("새 사람")).toBeTruthy();
+  act(() => world.store.setState({ people: {} }));
+  expect(screen.getByText("변경됨")).toBeTruthy();
+  expect(screen.getByText("안에 있는 사람 · 0명")).toBeTruthy();
+  act(() => world.store.setState({ studio: null }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(activeWindowStore.getState().active).toBeNull();
+});
+it("public studio is info even with matching owner id", async () => {
+  setup("self", StudioKind.PUBLIC);
+  expect(await screen.findByText("공개 작업실 · 관리자 관리")).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+it("deleted owner has explicit fallback", async () => {
+  setup("other", StudioKind.ALLOCATED, true);
+  expect(await screen.findByText("탈퇴한 사용자")).toBeTruthy();
+});
+it("lock, change password, unlock and delay save use existing endpoints", async () => {
+  const world = setup();
+  const password = await screen.findByLabelText(t("studio.owner.lock.newPassword"));
+  fireEvent.change(password, { target: { value: "1234" } });
+  fireEvent.click(screen.getByRole("button", { name: t("studio.owner.lock.set") }));
+  await screen.findByText(t("studio.owner.lock.lockedDone"));
+  act(() => world.store.setState({ studio: { ...world.store.getState().studio!, locked: true, name: "外部変更" } }));
+  expect(screen.getByRole("heading", { name: "外部変更" })).toBeTruthy();
+  fireEvent.change(password, { target: { value: "5678" } });
+  fireEvent.click(screen.getByRole("button", { name: t("studio.owner.lock.change") }));
+  await screen.findByText(t("studio.owner.lock.changedDone"));
+  expect((password as HTMLInputElement).value).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: t("computer.unlock") }));
+  await screen.findByText(t("studio.owner.lock.unlockedDone"));
+  fireEvent.change(await screen.findByRole("slider"), { target: { value: "800" } });
+  fireEvent.click(screen.getByRole("button", { name: t("settings.studio.delay.save") }));
+  await screen.findByText(t("settings.studio.delay.saved", { seconds: "0.80" }));
+});
+
+it("request errors stay in the window and stale ownership removes controls", async () => {
+  setup();
+  const name = await screen.findByLabelText(t("computer.renameLabel"));
+  server.use(http.put("*/api/me/studio/name", () => HttpResponse.json({ code: "COM-500" }, { status: 500 })));
+  fireEvent.click(screen.getByRole("button", { name: t("studio.owner.rename.submit") }));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  fireEvent.change(name, { target: { value: "retry" } });
+  server.use(http.put("*/api/me/studio/name", () => HttpResponse.json({ code: "STU-012" }, { status: 403 })), http.get("*/api/me/studio", () => HttpResponse.json({ studio: null, application: null, notices: [] })));
+  fireEvent.click(screen.getByRole("button", { name: t("studio.owner.rename.submit") }));
+  await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+  expect(screen.getByRole("alert")).toBeTruthy();
+});
+it("lock, D and return failures keep the actionable form and confirmation open", async () => {
+  setup();
+  const fail = () => HttpResponse.json({ code: "COM-429" }, { status: 429 });
+  server.use(http.put("*/api/me/studio/lock", fail), http.put("*/api/studios/:id/playback/delay", fail), http.post("*/api/me/studio/return", fail));
+  fireEvent.change(await screen.findByLabelText(t("studio.owner.lock.newPassword")), { target: { value: "1234" } });
+  fireEvent.click(screen.getByRole("button", { name: t("studio.owner.lock.set") }));
+  await screen.findByRole("alert");
+  fireEvent.change(await screen.findByRole("slider"), { target: { value: "850" } });
+  fireEvent.click(screen.getByRole("button", { name: t("settings.studio.delay.save") }));
+  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+  fireEvent.click(screen.getByRole("button", { name: t("computer.giveBack") }));
+  fireEvent.click(screen.getByRole("button", { name: t("computer.confirmReturn") }));
+  expect(await screen.findByRole("dialog", { name: t("studio.owner.giveBack.title") })).toBeTruthy();
+  await within(screen.getByRole("dialog", { name: t("studio.owner.giveBack.title") })).findByRole("alert");
+});
+it("ownership is reevaluated without reopening", async () => {
+  const world = setup();
+  await screen.findByRole("textbox");
+  act(() => world.store.setState({ studio: { ...world.store.getState().studio!, ownerUserId: "other" } }));
+  expect(await screen.findByRole("dialog", { name: "작업실 정보" })).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+it("info failure stays read-only with an inline error", async () => {
+  setup("other", StudioKind.ALLOCATED, false, true);
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});

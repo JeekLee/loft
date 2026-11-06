@@ -12,7 +12,7 @@ export const studioPlaybackQueryKey = (studioId: string) => ["studios", studioId
  * the owner may read from outside (ruling R29); if it can't be read, the field starts at the default 0.5 s with a note
  * and any value (the default too) can be saved.
  */
-export function StudioDelaySetting({ studioId }: { studioId: string }) {
+export function StudioDelaySetting({ studioId, label, hint, fixedDecimals = false }: { studioId: string; label?: string; hint?: string; fixedDecimals?: boolean }) {
   const { t } = useTranslation();
   const state = useQuery({
     queryKey: studioPlaybackQueryKey(studioId),
@@ -23,6 +23,9 @@ export function StudioDelaySetting({ studioId }: { studioId: string }) {
   return (
     <div className="flex flex-col gap-1">
       <DelayField
+        fixedDecimals={fixedDecimals}
+        label={label}
+        hint={hint}
         key={state.data?.listenerDelayMs ?? "default"}
         valueMs={state.data?.listenerDelayMs ?? null}
         save={(delayMs) => studioPlaybackApi.setDelay(studioId, delayMs)}
