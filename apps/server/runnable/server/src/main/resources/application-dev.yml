@@ -15,6 +15,7 @@ springdoc:
 
 loft:
   features:
+    bag-library: true
     perform: true
     voice: true
     studios: true

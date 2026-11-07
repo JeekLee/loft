@@ -9,23 +9,11 @@
     "url" : "/"
   } ],
   "tags" : [ {
-    "description" : "Admin: studio applications and allocated studios",
-    "name" : "admin-studio"
-  }, {
     "description" : "The logged-in user's mp3 uploads",
     "name" : "uploads"
   }, {
-    "description" : "The logged-in user's studio and studio application",
-    "name" : "studio"
-  }, {
-    "description" : "People the logged-in user blocks",
-    "name" : "blocks"
-  }, {
     "description" : "Studio information for onboarded members",
     "name" : "studio"
-  }, {
-    "description" : "Admin: the ground-floor hall playlist",
-    "name" : "admin-playback"
   }, {
     "description" : "Service admin tools",
     "name" : "admin"
@@ -36,11 +24,26 @@
     "description" : "The logged-in user's own account",
     "name" : "me"
   }, {
-    "description" : "Reporting other users",
-    "name" : "reports"
+    "description" : "Personal bag tracks, folders and memberships",
+    "name" : "Library"
   }, {
     "description" : "Proximity voice (LiveKit)",
     "name" : "voice"
+  }, {
+    "description" : "Admin: studio applications and allocated studios",
+    "name" : "admin-studio"
+  }, {
+    "description" : "The logged-in user's studio and studio application",
+    "name" : "studio"
+  }, {
+    "description" : "People the logged-in user blocks",
+    "name" : "blocks"
+  }, {
+    "description" : "Admin: the ground-floor hall playlist",
+    "name" : "admin-playback"
+  }, {
+    "description" : "Reporting other users",
+    "name" : "reports"
   }, {
     "description" : "Studio queues, synced playback and uploaded items' media",
     "name" : "playback"
@@ -1353,6 +1356,1109 @@
         } ],
         "summary" : "Take an allocated studio back with a reason shown to the owner (everyone inside is sent out)",
         "tags" : [ "admin-studio" ]
+      }
+    },
+    "/api/library" : {
+      "get" : {
+        "operationId" : "getLibrary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Library"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Read my entire bag",
+        "tags" : [ "Library" ]
+      }
+    },
+    "/api/library/folders" : {
+      "post" : {
+        "operationId" : "createLibraryFolder",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FolderCreate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LibraryFolder"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Create a folder",
+        "tags" : [ "Library" ]
+      }
+    },
+    "/api/library/folders/{id}" : {
+      "delete" : {
+        "operationId" : "deleteLibraryFolder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Delete a folder tree, retaining tracks",
+        "tags" : [ "Library" ]
+      },
+      "patch" : {
+        "operationId" : "renameLibraryFolder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FolderRename"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LibraryFolder"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Rename a folder",
+        "tags" : [ "Library" ]
+      }
+    },
+    "/api/library/folders/{id}/move" : {
+      "post" : {
+        "operationId" : "moveLibraryFolder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FolderMove"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LibraryFolder"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Move a folder and descendants",
+        "tags" : [ "Library" ]
+      }
+    },
+    "/api/library/items/soundcloud" : {
+      "post" : {
+        "operationId" : "saveLibrarySoundCloud",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SoundCloudSave"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LibraryItem"
+                }
+              }
+            },
+            "description" : "Existing track refreshed"
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LibraryItem"
+                }
+              }
+            },
+            "description" : "New track"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 20 calls in 60 s (budget 'playback-soundcloud-resolve', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-015: SoundCloud temporarily unavailable"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Save a SoundCloud track, unioning folders on duplicate",
+        "tags" : [ "Library" ]
+      }
+    },
+    "/api/library/items/upload" : {
+      "post" : {
+        "operationId" : "saveLibraryUpload",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UploadSave"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LibraryItem"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Add my automatic upload item to folders",
+        "tags" : [ "Library" ]
+      }
+    },
+    "/api/library/items/{id}" : {
+      "delete" : {
+        "operationId" : "deleteLibraryItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Delete a saved SoundCloud item",
+        "tags" : [ "Library" ]
+      }
+    },
+    "/api/library/items/{id}/enqueue" : {
+      "post" : {
+        "operationId" : "enqueueLibraryItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Enqueue"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LibraryPlaybackItem"
+                }
+              }
+            },
+            "description" : "Queued playback item"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 10 calls in 60 s (budget 'playback-add', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-015: SoundCloud temporarily unavailable"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Enqueue through existing playback rules; PLY errors propagate",
+        "tags" : [ "Library" ]
+      }
+    },
+    "/api/library/items/{id}/folders" : {
+      "put" : {
+        "operationId" : "replaceLibraryMemberships",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Folders"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LibraryItem"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Replace a track's memberships",
+        "tags" : [ "Library" ]
+      }
+    },
+    "/api/library/items/{id}/folders/{folderId}" : {
+      "delete" : {
+        "operationId" : "removeLibraryMembership",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "folderId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Remove one membership",
+        "tags" : [ "Library" ]
+      }
+    },
+    "/api/library/soundcloud/resolve" : {
+      "post" : {
+        "operationId" : "resolveLibrarySoundCloud",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Resolve"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LibrarySoundCloudResolved"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or SoundCloud track"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401: login required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-403: missing CSRF or onboarding incomplete"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unknown or foreign item/folder"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Library limits or unplayable item"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 20 calls in 60 s (budget 'playback-soundcloud-resolve', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-015: SoundCloud temporarily unavailable"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Resolve a SoundCloud share text or link without a studio",
+        "tags" : [ "Library" ]
       }
     },
     "/api/logout" : {
@@ -4825,6 +5931,20 @@
         },
         "required" : [ "delayMs" ]
       },
+      "Enqueue" : {
+        "type" : "object",
+        "properties" : {
+          "perform" : {
+            "type" : "boolean"
+          },
+          "studioId" : {
+            "type" : "string",
+            "maxLength" : 36,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "studioId" ]
+      },
       "ErrorResponse" : {
         "type" : "object",
         "description" : "Every error body (ErrorResponse)",
@@ -4844,6 +5964,52 @@
           }
         },
         "required" : [ "code", "message", "timestamp" ]
+      },
+      "FolderCreate" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "FolderMove" : {
+        "type" : "object",
+        "properties" : {
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "FolderRename" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "Folders" : {
+        "type" : "object",
+        "properties" : {
+          "folderIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 200,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "folderIds" ]
       },
       "HallAddRequest" : {
         "type" : "object",
@@ -4875,6 +6041,210 @@
             "type" : "string"
           }
         }
+      },
+      "Library" : {
+        "type" : "object",
+        "properties" : {
+          "folders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LibraryFolder"
+            }
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LibraryItem"
+            }
+          },
+          "limits" : {
+            "$ref" : "#/components/schemas/LibraryLimits"
+          }
+        },
+        "required" : [ "folders", "items", "limits" ]
+      },
+      "LibraryFolder" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "parentId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "createdAt", "id", "name", "parentId" ]
+      },
+      "LibraryItem" : {
+        "type" : "object",
+        "properties" : {
+          "addedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "artist" : {
+            "type" : [ "string", "null" ]
+          },
+          "artworkUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "folderAddedAt" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string",
+              "format" : "date-time"
+            }
+          },
+          "folderIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "hasCover" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lyricsKind" : {
+            "type" : "string",
+            "enum" : [ "NONE", "TEXT", "LRC" ]
+          },
+          "playable" : {
+            "type" : "boolean"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "UPLOAD", "SOUNDCLOUD" ]
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "trackId" : {
+            "type" : [ "string", "null" ]
+          },
+          "uploadId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "url" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "addedAt", "artist", "artworkUrl", "durationMs", "folderAddedAt", "folderIds", "hasCover", "id", "lyricsKind", "playable", "source", "title", "trackId", "uploadId", "url" ]
+      },
+      "LibraryLimits" : {
+        "type" : "object",
+        "properties" : {
+          "folderNameMax" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxDepth" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxFolders" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxItems" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "folderNameMax", "maxDepth", "maxFolders", "maxItems" ]
+      },
+      "LibraryPlaybackAddedBy" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
+      "LibraryPlaybackItem" : {
+        "type" : "object",
+        "properties" : {
+          "addedBy" : {
+            "$ref" : "#/components/schemas/LibraryPlaybackAddedBy"
+          },
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasCover" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "lyricsKind" : {
+            "type" : "string",
+            "enum" : [ "NONE", "TEXT", "LRC" ]
+          },
+          "perform" : {
+            "type" : "boolean"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "UPLOAD", "SOUNDCLOUD" ]
+          },
+          "sourceRef" : {
+            "type" : "string"
+          },
+          "sourceUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "thumbnailUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "addedBy", "durationMs", "hasCover", "id", "lyricsKind", "perform", "source", "sourceRef", "sourceUrl", "thumbnailUrl", "title" ]
+      },
+      "LibrarySoundCloudResolved" : {
+        "type" : "object",
+        "properties" : {
+          "artist" : {
+            "type" : "string"
+          },
+          "artworkUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "trackId" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "artist", "artworkUrl", "title", "trackId", "url" ]
       },
       "MyStudio" : {
         "type" : "object",
@@ -5391,6 +6761,15 @@
         },
         "required" : [ "kind", "studioId" ]
       },
+      "Resolve" : {
+        "type" : "object",
+        "properties" : {
+          "input" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "input" ]
+      },
       "SkipRequest" : {
         "type" : "object",
         "properties" : {
@@ -5415,6 +6794,28 @@
           }
         },
         "required" : [ "artworkUrl", "title", "url" ]
+      },
+      "SoundCloudSave" : {
+        "type" : "object",
+        "properties" : {
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "folderIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 200,
+            "minItems" : 0
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "durationMs", "folderIds", "url" ]
       },
       "StudioApplicationCreated" : {
         "type" : "object",
@@ -5761,6 +7162,25 @@
             "description" : "New title, 1-100 characters after trimming (UPL-006)"
           }
         }
+      },
+      "UploadSave" : {
+        "type" : "object",
+        "properties" : {
+          "folderIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 200,
+            "minItems" : 0
+          },
+          "uploadId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "folderIds", "uploadId" ]
       },
       "Viewer" : {
         "type" : "object",

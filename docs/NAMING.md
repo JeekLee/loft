@@ -32,6 +32,9 @@
 | 주인 | `owner` | 분양 작업실의 고정 관리자. `Studio` 의 단일 필드 |
 | 잠금 | lock | 주인이 비밀번호로 작업실 출입을 막는 것 |
 | 컨트롤룸 / 녹음 부스 | control room / `booth` | 작업실 안 두 구역 |
+| 가방 곡 | `LibraryItem` (`library`) | 사용자 보관함의 SoundCloud 곡 또는 자동 편입된 내 업로드 |
+| 가방 폴더 | `LibraryFolder` | 사용자별 최대 200개, 깊이 10의 트리 |
+| 소속 | membership (`library_membership`, `folderAddedAt`) | 곡과 폴더의 다대다 관계와 추가 시각 |
 | 큐 | `Queue`, 큐 항목 `QueueItem` | 작업실마다 하나, FIFO |
 | 재생 타임라인 | playback timeline, `playbackId` | 현재 곡과 시작한 서버 시각. 재생마다 새 `playbackId` |
 | 고정 딜레이 | `D` (delay) | 청중이 서버 기준 시각보다 늦게 재생하는 값 |
@@ -59,9 +62,9 @@
 - 앱 포트 패키지: `<bc>.application.repository`(애그리거트 영속, 애그리거트당 하나), `<bc>.application.dao`(읽기 전용 조회, 앱 DTO 반환), `<bc>.application.port`(외부 호출).
 - 클래스 이름: Spring Data `JpaXxxRepository`, 포트 구현 `XxxRepositoryImpl`·`XxxDaoImpl`, 매퍼 `XxxEntityMapper`, JPA 엔티티 `XxxJpaEntity`, BC 의 JPA 설정 `XxxJpaConfig`(예: `IdentityJpaConfig`), Swagger 인터페이스 `XxxApi` ← `XxxController`(예: `MeApi` ← `MeController`), BC 의 OpenAPI 설정 `XxxApiGroupConfig`.
 - 도메인 모델은 불변 record. 상태 변경 메서드는 동사 이름에 새 인스턴스를 돌려준다(`User.recordLogin`, `promoteToAdmin`, `changeNickname`). `set*` 이름은 쓰지 않는다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`).
-- BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 9개만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
+- BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 10개만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
 - ID 값 객체: `<애그리거트>Id`(`StudioId`, `UserId` …). JSON 에서는 문자열.
-- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN`·`WLD`·`MOD`·`VOC`·`PLY`·`BLT` 외에는 초안. `VOC` 는 M3 가 확정했지만 아직 쓰는 코드가 없다 — 음성 토큰의 실패는 공통 코드 `COM-401`/`403`/`404`/`429` 로 충분했다):
+- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN`·`WLD`·`MOD`·`VOC`·`PLY`·`BLT`·`LIB` 외에는 초안. `VOC` 는 M3 가 확정했지만 아직 쓰는 코드가 없다 — 음성 토큰의 실패는 공통 코드 `COM-401`/`403`/`404`/`429` 로 충분했다):
 
   | BC | 접두어 |
   |---|---|
@@ -155,6 +158,16 @@
   | `PLY-013` | 404 | 업로드를 찾을 수 없어요(없는 업로드 또는 남의 업로드, 판정 R26) | 큐·홀에 업로드 추가 |
   | `PLY-014` | 400 | 이 링크는 추가할 수 없어요(잘못된 SoundCloud 주소·세트·비공개·시크릿·트랙 id 없음) | 큐·홀에 SoundCloud 추가 |
   | `PLY-015` | 503 | SoundCloud 일시 장애(시간 초과·5xx·I/O); 잠시 후 재시도 | 큐·홀에 SoundCloud 추가 |
+  | `LIB-001` | 404 | 없거나 다른 사용자의 가방 곡·폴더·업로드 | `/api/library/**` 조회·쓰기·enqueue |
+  | `LIB-002` | 400 | 폴더 이름 strip 후 1–40 코드 포인트 위반·줄바꿈 | 폴더 생성·이름 바꾸기 |
+  | `LIB-003` | 409 | 같은 부모 아래 동일한 폴더 이름 | 폴더 생성·이름 바꾸기·이동 |
+  | `LIB-004` | 409 | 하위 포함 폴더 깊이 10 초과 | 폴더 생성·이동 |
+  | `LIB-005` | 409 | 자기 자신·하위 폴더로 이동 | 폴더 이동 |
+  | `LIB-006` | 409 | 폴더 200개 초과 | 폴더 생성 |
+  | `LIB-007` | 409 | 전체 곡 1,000개 이상에서 새 SoundCloud 저장 | `POST /api/library/items/soundcloud` (중복 재저장·자동 업로드 편입은 허용) |
+  | `LIB-008` | 409 | 업로드 곡을 가방 API로 삭제하려 함 | `DELETE /api/library/items/{id}` (파일은 기존 upload API로 삭제) |
+  | `LIB-009` | 409 | 재생 불가로 표시된 곡 | `POST /api/library/items/{id}/enqueue` |
+  | `LIB-010` | 400 | 저장 길이 1초–20분 범위 위반 | `POST /api/library/items/soundcloud` (기존 큐 API의 PLY-003은 그대로) |
   | `UPL-001` | 400 | mp3 가 아니다(ID3 태그 뒤에 MPEG Layer III 프레임 헤더 두 개가 이어지지 않음) | `POST /api/uploads` |
   | `UPL-002` | 413 | mp3 가 20MB(20 × 1024 × 1024 바이트)를 넘음. 서블릿 컨테이너가 multipart 본문을 먼저 디스크에 받고(파일 21MiB·요청 24MiB 까지, 넘으면 `COM-413`), 유스케이스는 그 mp3 를 20MiB + 1 바이트까지만 읽는다 | `POST /api/uploads` |
   | `UPL-003` | 409 | 1인 용량 200MB(mp3 + 커버 바이트 합)를 넘음. 같은 사람의 동시 업로드도 사용자별 잠금으로 막는다 | `POST /api/uploads`, `PUT /api/uploads/{id}/cover` |

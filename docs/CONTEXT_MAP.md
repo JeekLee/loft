@@ -8,7 +8,7 @@
 
 ## BC 목록
 
-BC 는 정확히 9개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
+BC 는 정확히 10개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
 
 | BC | 담당 |
 |---|---|
@@ -20,6 +20,7 @@ BC 는 정확히 9개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 | `voice` | LiveKit 입장 토큰, 참가자 제거(구독 강제는 발화자 브라우저의 발행자 쪽 구독 권한, ADR-0014) |
 | `moderation` | 개인 음소거, 차단, 사람·문 사진 신고 |
 | `admin` | 관리자 화면용 유스케이스 |
+| `library` | 사용자 가방 곡·폴더·소속 |
 | `bulletin` | 1층 게시판 공지, 사용자별 공지 확인 시각 |
 
 ## 허용 의존 방향
@@ -37,6 +38,7 @@ BC 는 정확히 9개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아
 | `upload` | `identity` |
 | `identity` | (없음) |
 | `bulletin` | `identity` |
+| `library` | `playback`, `upload` |
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
@@ -57,6 +59,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `shared-kernel`, `setting:*`, `protocol` | 없음 |
 | `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `identity-app`, `upload-app` |
 | `moderation-infra` | `shared-kernel`, `moderation-app`, `moderation-domain`, `setting:database`, `identity-app`, `studio-app` |
+| `library-infra` | `shared-kernel`, `library-app`, `library-domain`, `setting:database`, `playback-app`, `upload-app` |
 | `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
 
 ## identity (M1 에서 구현)
