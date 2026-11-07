@@ -21,7 +21,6 @@ const item: PlaybackItem = {
   thumbnailUrl: null,
   addedBy: { userId: "me", name: "Me" },
   perform: true,
-  lyrics: "LRC",
   hasCover: false,
 };
 function setup() {

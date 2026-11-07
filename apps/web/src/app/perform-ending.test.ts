@@ -48,14 +48,14 @@ async function setup(self: boolean, delayMs = 500, activeStage = true) {
   };
   const playback = createPlaybackSession({
     now: () => now, clockOffset: () => 0, requestPlayback: () => {},
-    fetchMedia: async () => ({ audioUrl: "media", expiresAt: 100000, coverUrl: null, lyrics: "", lyricsKind: "LRC", encoderDelaySamples: null, encoderPaddingSamples: null }),
+    fetchMedia: async () => ({ audioUrl: "media", expiresAt: 100000, coverUrl: null, encoderDelaySamples: null, encoderPaddingSamples: null }),
     soundcloud: player(), audio: player(), preciseAudio: precise,
     unlock: { report: () => {}, clear: () => {} }, storage: null,
   });
   const item = {
     itemId: "song", source: "UPLOAD", sourceRef: "upload", title: "song", durationMs: 10000,
     thumbnailUrl: null, addedBy: { userId: self ? "me" : "singer", name: "Singer" },
-    perform: true, lyrics: "LRC", hasCover: false,
+    perform: true, hasCover: false,
   } as const;
   const np = { item, startedAtServerMs: 0, delayMs };
   const world = createWorld({ now: () => now });

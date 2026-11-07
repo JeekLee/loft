@@ -19,7 +19,7 @@ import { InventoryWindowHost } from "@/widgets/inventory-window";
 import { ConnectionIndicator } from "@/widgets/connection-indicator";
 import { HallMusicBar } from "@/widgets/hall-music-bar";
 import { MiniPlayer, NowPlaying } from "@/widgets/now-playing";
-import { PerformTurnNotice } from "@/widgets/perform-lyrics";
+import { PerformTurnNotice } from "@/widgets/perform-stage";
 import { PeoplePanel } from "@/widgets/people-panel";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
 import { WorldLayout } from "@/widgets/world-layout";

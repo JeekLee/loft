@@ -240,15 +240,6 @@ export function InventorySongs({ studioId }: { studioId: string | null }) {
                   size: formatMegabytes(selected.sizeBytes),
                 })}
               </p>
-              <p className="text-sm text-text-muted">
-                {t("inventory.lyrics", {
-                  value: t(
-                    selected.lyricsKind === "NONE"
-                      ? "inventory.no"
-                      : "inventory.yes",
-                  ),
-                })}
-              </p>
               <div className="inventory-actions">
                 <button
                   ref={action}

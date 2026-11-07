@@ -53,7 +53,7 @@ test.describe("phone review regressions", () => {
   });
   test("portaled queue Modal controls have phone touch targets", async ({ page }) => {
     await page.route("**/api/me", r => r.fulfill({ status: 401 }));
-    await page.route("**/api/library", r => r.fulfill({ json: { folders: [], items: [{ id: "lrc", source: "UPLOAD", uploadId: "lrc", title: "밤의 연습", artist: null, durationMs: 8000, artworkUrl: null, hasCover: false, lyricsKind: "LRC", playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
+    await page.route("**/api/library", r => r.fulfill({ json: { folders: [], items: [{ id: "plain", source: "UPLOAD", uploadId: "plain", title: "밤의 연습", artist: null, durationMs: 8000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
     await page.goto("/e2e/fixtures/perform.html");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -136,10 +136,10 @@ test.describe("Pixel 7 portrait", () => {
   });
   test("perform checkbox explains PC-only while normal upload queueing works", async ({ page }) => {
     await page.route("**/api/me", r => r.fulfill({ status: 401 }));
-    await page.route("**/api/me/uploads", r => r.fulfill({ json: { items: [{ id: "lrc", title: "밤의 연습", durationMs: 8000, sizeBytes: 1000, lyricsKind: "LRC", hasCover: false }], usedBytes: 1000, limitBytes: 209715200 } }));
+    await page.route("**/api/me/uploads", r => r.fulfill({ json: { items: [{ id: "plain", title: "밤의 연습", durationMs: 8000, sizeBytes: 1000, hasCover: false }], usedBytes: 1000, limitBytes: 209715200 } }));
     let posted: unknown;
-    await page.route("**/api/library/items/lrc/enqueue", r => { posted = r.request().postDataJSON(); return r.fulfill({ status: 201, json: { id: "song" } }); });
-    await page.route("**/api/library", r => r.fulfill({ json: { folders: [], items: [{ id: "lrc", source: "UPLOAD", uploadId: "lrc", title: "밤의 연습", artist: null, durationMs: 8000, artworkUrl: null, hasCover: false, lyricsKind: "LRC", playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
+    await page.route("**/api/library/items/plain/enqueue", r => { posted = r.request().postDataJSON(); return r.fulfill({ status: 201, json: { id: "song" } }); });
+    await page.route("**/api/library", r => r.fulfill({ json: { folders: [], items: [{ id: "plain", source: "UPLOAD", uploadId: "plain", title: "밤의 연습", artist: null, durationMs: 8000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
     await page.goto("/e2e/fixtures/perform.html");
     await page.getByRole("tab", { name: ko.playback.add.bagTab }).click();
     await expect(page.getByRole("checkbox")).toBeDisabled();
@@ -217,7 +217,6 @@ test.describe("real phone route and map input", () => {
     await expect(page.getByRole("tab", { name: /큐/ })).toBeVisible();
   });
 });
-
 
 test.describe("desktop layout contract", () => {
   test.use({ isMobile: false, hasTouch: false });

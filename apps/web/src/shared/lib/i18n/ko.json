@@ -25,13 +25,10 @@
     "weight": "가방 무게",
     "capacity": "{{used}} / {{limit}} MB",
     "remaining": "{{size}} MB 남음",
-    "edit": "가사 수정",
+    "edit": "곡 정보 수정",
     "enqueue": "큐에 넣기",
     "queued": "큐에 넣었어요.",
     "noQueue": "작업실 안에서 큐에 넣을 수 있어요.",
-    "lyrics": "가사 {{value}}",
-    "yes": "있음",
-    "no": "없음",
     "selected": "선택한 노래",
     "keyboard": "방향키로 선택 · Enter로 상세 작업",
     "count": "{{count}}곡"
@@ -717,9 +714,7 @@
       "skip": "건너뛰기",
       "skipLabel": "{{title}} 건너뛰기",
       "volume": "볼륨",
-      "cover": "{{title}} 커버",
-      "lyrics": "가사",
-      "instrumental": "♪"
+      "cover": "{{title}} 커버"
     },
     "queue": {
       "tab": "큐",
@@ -806,14 +801,6 @@
       "chosen": "{{name}} · {{size}}",
       "songTitle": "제목",
       "songTitlePlaceholder": "비워 두면 mp3 의 제목이나 파일 이름을 써요",
-      "lyrics": "가사 (선택)",
-      "lyricsPlaceholder": "가사를 붙여 넣거나 .lrc / .txt 파일을 불러오세요",
-      "lyricsFile": "파일에서 불러오기 (.lrc, .txt)",
-      "lyricsKind": "가사 종류",
-      "kindText": "텍스트",
-      "kindLrc": "LRC (시간 표시)",
-      "kindDetected": "[mm:ss] 시간 표시가 있으면 LRC 로 골라요. 바꿀 수 있어요.",
-      "lyricsFileFailed": "가사 파일을 읽지 못했어요.",
       "cover": "커버 (선택)",
       "coverHint": "jpg · png · webp, 2MB 까지. 없으면 mp3 안의 그림을 써요.",
       "coverCurrent": "지금 커버",
@@ -827,7 +814,6 @@
     },
     "editor": {
       "title": "업로드 수정: {{title}}",
-      "loadingLyrics": "가사를 불러오는 중이에요",
       "save": "저장",
       "saving": "저장하는 중…",
       "saved": "{{title}} 을(를) 고쳤어요.",
@@ -846,9 +832,6 @@
       "tooLarge": "mp3 는 20MB 까지 올릴 수 있어요.",
       "quota": "용량이 부족해요. 다른 파일을 지운 뒤 올려 주세요.",
       "gone": "이미 지워진 업로드예요.",
-      "lyrics": "가사는 10,000자까지 넣을 수 있어요.",
-      "lyricsInvalid": "가사를 저장하지 못했어요. 10,000자까지, LRC 는 [mm:ss] 시간 표시가 있는 줄이 하나 이상 있어야 해요.",
-      "lrcWithoutTimes": "LRC 가사에 [mm:ss] 시간 표시가 있는 줄이 하나도 없어요. 텍스트로 바꾸거나 시간을 넣어 주세요.",
       "title": "제목은 1–100자로 써 주세요.",
       "cover": "커버는 jpg · png · webp, 2MB 까지예요.",
       "storage": "저장소에 문제가 있어요. 잠시 후 다시 시도해 주세요.",
@@ -858,17 +841,11 @@
   },
   "perform": {
     "add": {
-      "needsLrc": "LRC 가사가 있는 곡만 부를 수 있어요",
       "calibrationFailed": "소리 맞추기를 열지 못했어요. 다시 시도해 주세요",
       "label": "{{title}} · 직접 부르기 (perform)"
     },
     "turn": "곧 부를 차례예요. 이어폰을 꽂아 주세요. 반주가 마이크로 들어가지 않게요.",
     "dismiss": "닫기",
-    "lyrics": {
-      "region": "공연자 가사",
-      "countdown": "{{count}}",
-      "ready": "노래를 준비해 주세요"
-    },
     "talkback": {
       "button": "토크백 (꾹 누르기)",
       "hint": "T 를 꾹 누르는 동안 말할 수 있어요",
@@ -876,7 +853,8 @@
       "noPerform": "공연 중일 때만 쓸 수 있어요",
       "receive": "토크백 받기",
       "holder": "🎙 {{name}} 님이 말하는 중",
-      "someone": "청중"
+      "someone": "청중",
+      "region": "공연자 토크백"
     },
     "status": {
       "singing": "🎤 {{name}} 님이 부르는 중",

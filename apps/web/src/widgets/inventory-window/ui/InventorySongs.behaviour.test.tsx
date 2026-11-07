@@ -53,7 +53,7 @@ const chooseMp3 = (form: HTMLElement, file: File) =>
 
 describe("inventory 내 노래", () => {
   it("shows bag weight and song length and size", async () => {
-    setup({ uploads: [{ title: "첫 곡", durationMs: 83_000, sizeBytes: 57 * MB, lyricsKind: "LRC" }] });
+    setup({ uploads: [{ title: "첫 곡", durationMs: 83_000, sizeBytes: 57 * MB }] });
     expect(await screen.findByText("57 / 200 MB")).toBeTruthy();
     const bar = screen.getByRole("progressbar", { name: t("inventory.weight") });
     expect(bar.getAttribute("value")).toBe(String(57 * MB));
@@ -82,20 +82,16 @@ describe("inventory 내 노래", () => {
     expect(requests).toEqual([]);
   });
 
-  it("uploads with a title and pasted LRC lyrics (guessed as LRC), then lists it first", async () => {
+  it("uploads with a title, then lists it first", async () => {
     const { uploads, requests } = setup({ uploads: [{ title: "옛 곡" }] });
     const form = await openForm();
     chooseMp3(form, new File([new Uint8Array(64)], "song.mp3", { type: "audio/mpeg" }));
     fireEvent.change(within(form).getByLabelText(t("upload.form.songTitle")), { target: { value: "새 곡" } });
-    fireEvent.change(within(form).getByLabelText(t("upload.form.lyrics")), {
-      target: { value: "[00:01.00]하나\n[00:02.50]둘" },
-    });
-    expect((within(form).getByLabelText(t("upload.form.kindLrc")) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(within(form).getByRole("button", { name: t("upload.form.submit") }));
 
     expect(await screen.findByText(t("upload.form.done", { title: "새 곡" }))).toBeTruthy();
     expect(requests).toEqual(["POST /api/uploads"]);
-    expect(uploads.items()[0]).toMatchObject({ title: "새 곡", lyricsKind: "LRC" });
+    expect(uploads.items()[0]).toMatchObject({ title: "새 곡" });
     await waitFor(() => {
       const titles = within(screen.getByRole("listbox", { name: t("upload.listLabel") }))
         .getAllByRole("option")
@@ -106,41 +102,9 @@ describe("inventory 내 노래", () => {
     expect(screen.queryByRole("form", { name: t("upload.form.title") })).toBeNull();
   });
 
-  it("guesses TEXT for plain lyrics, and keeps the user's switch", async () => {
-    const { uploads } = setup();
-    const form = await openForm();
-    const lyrics = within(form).getByLabelText(t("upload.form.lyrics"));
-    fireEvent.change(lyrics, { target: { value: "그냥 가사" } });
-    const text = within(form).getByLabelText(t("upload.form.kindText")) as HTMLInputElement;
-    expect(text.checked).toBe(true);
-    fireEvent.change(lyrics, { target: { value: "[00:01]이제 시간이 있다" } });
-    const lrc = within(form).getByLabelText(t("upload.form.kindLrc")) as HTMLInputElement;
-    expect(lrc.checked).toBe(true);
-    fireEvent.click(text);
-    fireEvent.change(lyrics, { target: { value: "[00:01]이제 시간이 있다\n[00:02]둘" } });
-    expect(text.checked).toBe(true);
-
-    chooseMp3(form, new File([new Uint8Array(8)], "s.mp3", { type: "audio/mpeg" }));
-    fireEvent.click(within(form).getByRole("button", { name: t("upload.form.submit") }));
-    await waitFor(() => expect(uploads.items()[0]?.lyricsKind).toBe("TEXT"));
-  });
-
-  it("loads lyrics from an .lrc file and guesses LRC", async () => {
-    setup();
-    const form = await openForm();
-    const lrcFile = new File(["[ti:곡]\n[00:12.00]첫 줄"], "song.lrc", { type: "" });
-    Object.defineProperty(lrcFile, "text", { value: async () => "[ti:곡]\n[00:12.00]첫 줄" });
-    fireEvent.change(within(form).getByTestId("lyrics-file"), { target: { files: [lrcFile] } });
-    await waitFor(() =>
-      expect((within(form).getByLabelText(t("upload.form.lyrics")) as HTMLTextAreaElement).value).toBe("[ti:곡]\n[00:12.00]첫 줄"),
-    );
-    expect((within(form).getByLabelText(t("upload.form.kindLrc")) as HTMLInputElement).checked).toBe(true);
-  });
-
   it.each([
     [409, "UPL-003", "upload.error.quota"],
     [400, "UPL-001", "upload.error.notMp3"],
-    [400, "UPL-005", "upload.error.lyricsInvalid"],
     [413, "UPL-002", "upload.error.tooLarge"],
     [429, "COM-429", "upload.error.tooMany"],
   ] as const)("shows the server's %s %s", async (status, code, key) => {
@@ -161,7 +125,7 @@ describe("inventory 내 노래", () => {
           release = resolve;
         });
         return HttpResponse.json(
-          { id: "u9", title: "s", durationMs: 1000, sizeBytes: 8, lyricsKind: "NONE", hasCover: false, coverUrl: null, createdAt: "" },
+          { id: "u9", title: "s", durationMs: 1000, sizeBytes: 8, hasCover: false, coverUrl: null, createdAt: "" },
           { status: 201 },
         );
       }),
@@ -201,24 +165,19 @@ describe("inventory 내 노래", () => {
     expect(requests).toEqual([]);
   });
 
-  it("edits the title and the lyrics (loaded first) with one PATCH", async () => {
+  it("edits the title with one PATCH", async () => {
     const { uploads, requests } = setup({
-      uploads: [{ id: "u1", title: "옛 제목", lyricsKind: "LRC" }],
-      lyrics: { u1: "[00:01]하나" },
+      uploads: [{ id: "u1", title: "옛 제목" }],
     });
 
     fireEvent.click(await screen.findByRole("button", { name: t("inventory.edit") }));
     const dialog = screen.getByRole("dialog");
-    const lyrics = (await within(dialog).findByLabelText(t("upload.form.lyrics"))) as HTMLTextAreaElement;
-    expect(lyrics.value).toBe("[00:01]하나");
-    expect((within(dialog).getByLabelText(t("upload.form.kindLrc")) as HTMLInputElement).checked).toBe(true);
     fireEvent.change(within(dialog).getByLabelText(t("upload.form.songTitle")), { target: { value: "새 제목" } });
-    fireEvent.click(within(dialog).getByLabelText(t("upload.form.kindText")));
     fireEvent.click(within(dialog).getByRole("button", { name: t("upload.editor.save") }));
 
     expect(await screen.findByText(t("upload.editor.saved", { title: "옛 제목" }))).toBeTruthy();
     expect(requests).toEqual(["PATCH /api/uploads/u1"]);
-    expect(uploads.items()[0]).toMatchObject({ title: "새 제목", lyricsKind: "TEXT" });
+    expect(uploads.items()[0]).toMatchObject({ title: "새 제목" });
   });
 
   it("replaces the cover", async () => {

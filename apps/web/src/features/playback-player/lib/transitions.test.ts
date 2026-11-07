@@ -24,7 +24,7 @@ it.each(["UPLOAD", "SOUNDCLOUD"] as const)("prepares the next native slot and co
   let event: (e: PlayerEvent) => void = () => {};
   const sc = { load: vi.fn(), play: vi.fn(), stop: vi.fn(), seek() {}, setVolume() {}, mount() {}, dispose() {}, positionMs: () => null,
     onEvent(cb: typeof event) { event = cb; return () => {}; } };
-  const media = (id: string): PlaybackMedia => ({ audioUrl: `${id}.mp3`, coverUrl: null, lyrics: null, lyricsKind: "NONE",
+  const media = (id: string): PlaybackMedia => ({ audioUrl: `${id}.mp3`, coverUrl: null,
     encoderDelaySamples: null, encoderPaddingSamples: null, expiresAt: Date.now() + 600000 });
   let resolveMedia: ((m: PlaybackMedia) => void) | null = null;
   const fetchMedia = vi.fn(async (id: string) => id === "third" ? new Promise<PlaybackMedia>(resolve => { resolveMedia = resolve; }) : media(id));
@@ -33,7 +33,7 @@ it.each(["UPLOAD", "SOUNDCLOUD"] as const)("prepares the next native slot and co
   const state = (id: string, source: "UPLOAD" | "SOUNDCLOUD", started: number, version: bigint): PlaybackState => ({
     channelId: "studio:test", version, listenerDelayMs: 500, upcoming: [], nowPlaying: { startedAtServerMs: started, delayMs: 500,
       item: { itemId: id, source, sourceRef: id, title: id, durationMs: 1000, perform: false, hasCover: false,
-        thumbnailUrl: null, lyrics: "NONE", addedBy: { userId: "me", name: "me" } } },
+        thumbnailUrl: null, addedBy: { userId: "me", name: "me" } } },
   });
   session.setChannel("studio:test"); session.receive(state("first", "UPLOAD", 99500, 1n));
   await vi.advanceTimersByTimeAsync(0);
@@ -94,7 +94,7 @@ it("one media session transfers mp3 → delayed SC PLAY → mp3 without recoveri
     requestPlayback() {}, storage: null, unlock: { clear() {}, report() {} } });
   const state = (source: "UPLOAD" | "SOUNDCLOUD", version: bigint): PlaybackState => ({ channelId: "studio:test", version, listenerDelayMs: 0, upcoming: [],
     nowPlaying: { startedAtServerMs: Date.now(), delayMs: 0, item: { itemId: String(version), source, sourceRef: "123", title: "song",
-      durationMs: 3000, perform: false, hasCover: false, thumbnailUrl: null, lyrics: "NONE", addedBy: { userId: "me", name: "me" } } } });
+      durationMs: 3000, perform: false, hasCover: false, thumbnailUrl: null, addedBy: { userId: "me", name: "me" } } } });
   session.setChannel("studio:test"); session.receive(state("UPLOAD", 1n)); await vi.advanceTimersByTimeAsync(0);
   expect(session.store.getState().player).toBe("playing");
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");

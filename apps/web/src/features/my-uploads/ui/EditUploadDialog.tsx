@@ -1,64 +1,39 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useState } from "react";
 
-import { myUploadsQueryKey, type Upload } from "@/entities/upload";
+import { type Upload } from "@/entities/upload";
 import { type UploadPatch, uploadsApi } from "@/shared/api/uploads";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 import { Modal } from "@/shared/ui/modal";
 
 import { useUploadSettlement } from "../model/use-upload-settlement";
-import { type LyricsDraft, lyricsDraftOf, useLyricsDraft } from "../model/lyrics-draft";
-import { checkCoverFile, checkLyrics, checkTitle, COVER_TYPES, type UploadErrorKey, uploadErrorKey } from "../model/upload-rules";
-import { fieldClass, LyricsField } from "./LyricsField";
+import { checkCoverFile, checkTitle, COVER_TYPES, type UploadErrorKey, uploadErrorKey } from "../model/upload-rules";
+import { fieldClass } from "./field-class";
 
-/** Fix a title, the lyrics (and their kind) or the cover of one of my uploads (plan P9). */
+/** Fix the title or cover of one of my uploads (plan P9). */
 export function EditUploadDialog({ upload, onClose, onSaved }: { upload: Upload; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
-  const hasLyrics = upload.lyricsKind !== "NONE";
   // Not closable mid-save, like the delete dialog (review M3): the result must land in an open dialog.
   const [saving, setSaving] = useState(false);
   const close = () => {
     if (!saving) onClose();
   };
-  const current = useQuery({
-    queryKey: [...myUploadsQueryKey, upload.id, "lyrics"],
-    queryFn: ({ signal }) => uploadsApi.lyrics(upload.id, { signal }),
-    enabled: hasLyrics,
-    gcTime: 0,
-  });
-  const initial: LyricsDraft | null = !hasLyrics
-    ? lyricsDraftOf("")
-    : current.data
-      ? lyricsDraftOf(current.data.lyrics ?? "", current.data.lyricsKind)
-      : null;
 
   return (
     <Modal title={t("upload.editor.title", { title: upload.title })} onClose={close}>
-      {initial === null ? (
-        current.isError ? (
-          <p role="alert" className="text-sm text-danger">
-            {t(uploadErrorKey(current.error))}
-          </p>
-        ) : (
-          <p className="text-sm text-text-muted">{t("upload.editor.loadingLyrics")}</p>
-        )
-      ) : (
-        <EditForm upload={upload} initial={initial} onClose={close} onSaved={onSaved} onPendingChange={setSaving} />
-      )}
+      <EditForm upload={upload} onClose={close} onSaved={onSaved} onPendingChange={setSaving} />
     </Modal>
   );
 }
 
 function EditForm({
   upload,
-  initial,
   onClose,
   onSaved,
   onPendingChange,
 }: {
   upload: Upload;
-  initial: LyricsDraft;
   onClose: () => void;
   onSaved: () => void;
   onPendingChange: (pending: boolean) => void;
@@ -66,7 +41,6 @@ function EditForm({
   const { t } = useTranslation();
   const settle = useUploadSettlement();
   const id = useId();
-  const lyrics = useLyricsDraft(initial);
   const [title, setTitle] = useState(upload.title);
   const [cover, setCover] = useState<File | null>(null);
   const [problem, setProblem] = useState<UploadErrorKey | null>(null);
@@ -87,20 +61,14 @@ function EditForm({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (save.isPending) return;
-    const { text, kind } = lyrics.draft;
     const trimmed = title.trim();
     const invalid =
       (trimmed === "" ? "upload.error.title" : checkTitle(trimmed)) ??
-      (kind !== "NONE" ? checkLyrics(text, kind) : null) ??
       (cover !== null ? checkCoverFile(cover) : null);
     setProblem(invalid);
     if (invalid !== null) return;
     const patch: UploadPatch = {};
     if (trimmed !== upload.title) patch.title = trimmed;
-    if (text !== initial.text || kind !== initial.kind) {
-      patch.lyrics = kind === "NONE" ? "" : text;
-      patch.lyricsKind = kind;
-    }
     save.mutate({ patch, newCover: cover });
   };
 
@@ -119,7 +87,6 @@ function EditForm({
           className={fieldClass}
         />
       </div>
-      <LyricsField control={lyrics} disabled={save.isPending} />
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-cover`} className="text-sm font-semibold text-text">
           {t("upload.form.coverReplace")}

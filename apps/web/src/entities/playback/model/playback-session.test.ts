@@ -83,7 +83,6 @@ const item = (over: Partial<PlaybackItem> = {}): PlaybackItem => ({
   thumbnailUrl: null,
   addedBy: { userId: "u1", name: "지크" },
   perform: false,
-  lyrics: "NONE",
   hasCover: false,
   ...over,
 });
@@ -125,8 +124,6 @@ function setup(over: Partial<PlaybackSessionOptions> = {}) {
         encoderPaddingSamples: null,
         audioUrl: `https://media.test/${itemId}.mp3?v=${mediaCount}`,
         coverUrl: null,
-        lyrics: null,
-        lyricsKind: "NONE",
         expiresAt: now + 10 * 60_000,
       };
     },
@@ -762,7 +759,7 @@ describe("PlaybackSession: media URL refresh", () => {
     const server = vi.fn(async (itemId: string): Promise<PlaybackMedia> => {
       served += 1;
       // expiresAt is a server time: 10 min after the server's now.
-      return { encoderDelaySamples: null, encoderPaddingSamples: null, audioUrl: `https://media.test/${itemId}.mp3?v=${served}`, coverUrl: null, lyrics: null, lyricsKind: "NONE", expiresAt: t.now() + 5000 + 10 * 60_000 };
+      return { encoderDelaySamples: null, encoderPaddingSamples: null, audioUrl: `https://media.test/${itemId}.mp3?v=${served}`, coverUrl: null, expiresAt: t.now() + 5000 + 10 * 60_000 };
     });
     // Worst case: the cache judges freshness on the plain client clock (5 s behind the server).
     t = setup({ fetchMedia: createCachedFetchMedia(queryClient, () => t.now(), server) });
@@ -888,7 +885,6 @@ it("selects precise for every perform upload, prebuffers before start, shares it
   } finally { h.session.dispose(); vi.useRealTimers(); }
 });
 
-
 describe("background mp3 timing", () => {
   it("a throttled start callback seeks to the current clock instead of playing from zero", async () => {
     t = setup(); session = t.session;
@@ -939,7 +935,6 @@ describe("PlaybackSession SoundCloud", () => {
   });
 });
 
-
 it("starts a hidden future item immediately at zero", async () => {
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   const t = setup(); t.session.setChannel(STUDIO);
@@ -961,7 +956,6 @@ it("keeps native audio alive during fetch/lead and stops the loop on audible, id
   t.session.setChannel(null); expect(keepAlive).toHaveBeenLastCalledWith(false);
   t.session.dispose(); base.session.dispose(); expect(keepAlive).toHaveBeenLastCalledWith(false);
 });
-
 
 it("keeps native output alive at natural completion while awaiting a new server state", async () => {
   const keepAlive = vi.fn(); const base = setup();
@@ -1004,7 +998,6 @@ it.each(["UPLOAD", "SOUNDCLOUD"] as const)("R19: %s hidden early start returns t
   t.session.dispose(); visibility.mockRestore();
 });
 
-
 it.each(["UPLOAD", "SOUNDCLOUD"] as const)("R19: %s natural completion starts continuity before the estimated deadline", async source => {
   const keepAlive = vi.fn(); const base = setup();
   const t = setup({ audio: Object.assign(base.audio, { keepAlive }) });
@@ -1028,7 +1021,6 @@ it("R19: drift realignment moves the actual completion deadline", async () => {
   await t.advance(1); expect(keepAlive).toHaveBeenLastCalledWith(true);
   t.session.dispose();
 });
-
 
 describe("M10 recovery", () => {
   beforeEach(() => { t = setup(); session = t.session; session.setChannel(STUDIO); });
@@ -1090,7 +1082,6 @@ describe("M10 recovery", () => {
   });
 });
 
-
 it("first pointerdown after blocked retries once and listeners detach on disposal", () => {
   const t = setup(); t.session.setChannel(STUDIO); t.session.receive(t.playingAt(1000)); t.video.emit("blocked");
   const before = t.video.calls.filter(c => c === "play").length;
@@ -1111,7 +1102,6 @@ it.each([404, 503])("HTTP %s media failure is sticky only for 4xx", async status
   expect(fetchMedia).toHaveBeenCalledTimes(status === 404 ? 1 : 2);
   t.session.dispose();
 });
-
 
 it("bounds permanent failure retries at thirty seconds and ignores recovery outside an audible item", async () => {
   const t = setup(); t.session.recover("focus"); t.session.setChannel(STUDIO);

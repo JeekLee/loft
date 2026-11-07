@@ -10,12 +10,11 @@ import {
   PlaybackProvider,
   type PlaybackSession,
   type PlaybackStoreState,
-  playbackMediaQueryKey,
 } from "@/entities/playback";
 import { createWorld, WorldProvider, type WorldPerson } from "@/entities/world";
 import { t } from "@/shared/lib/i18n";
 
-import { PerformLyrics, PerformTurnNotice } from "./PerformLyrics";
+import { PerformTalkback, PerformTurnNotice } from "./PerformTalkback";
 
 const flag = vi.hoisted(() => ({ perform: true }));
 vi.mock("@/shared/config/features", () => ({ features: flag }));
@@ -54,19 +53,13 @@ function setup() {
       }) as PlaybackStoreState,
   );
   const client = new QueryClient();
-  client.setQueryData(playbackMediaQueryKey("song"), {
-    lyrics: "[00:03.00]First\n[00:04.00]Second\n[00:05.00]Third",
-    lyricsKind: "LRC",
-    expiresAt: 100000000,
-  });
-  let now = 1000;
   const view = render(
     <QueryClientProvider client={client}>
       <WorldProvider world={world}>
         <PlaybackProvider playback={{ store, mountSoundCloud: vi.fn() } as unknown as PlaybackSession}>
           <PerformProvider perform={perform}>
             <PerformTurnNotice />
-            <PerformLyrics now={() => now} />
+            <PerformTalkback />
             <PerformStatus itemId={SONG} name={"Me"} />
           </PerformProvider>
         </PlaybackProvider>
@@ -79,25 +72,12 @@ function setup() {
     enabled,
     stage,
     world,
-    setTime: (value: number) => {
-      now = value;
-      act(() => vi.advanceTimersByTime(100));
-    },
   };
 }
 
-describe("performer lyrics panel", () => {
-  it("counts 3,2,1 then highlights current LRC line and shows next two, switch and holder", () => {
+describe("performer talkback block", () => {
+  it("shows the talkback switch and holder", () => {
     const s = setup();
-    expect(screen.getByText("3")).toBeTruthy();
-    s.setTime(2000);
-    expect(screen.getByText("2")).toBeTruthy();
-    s.setTime(3000);
-    expect(screen.getByText("1")).toBeTruthy();
-    s.setTime(4000);
-    expect(screen.getByText("First").className).toContain("text-3xl");
-    expect(screen.getByText("Second")).toBeTruthy();
-    expect(screen.getByText("Third")).toBeTruthy();
     expect(screen.getByText(t("perform.talkback.holder", { name: "Luna" }))).toBeTruthy();
     fireEvent.click(screen.getByRole("switch"));
     expect(s.enabled).toHaveBeenCalledWith(false);
@@ -110,8 +90,13 @@ describe("performer lyrics panel", () => {
     fireEvent.click(screen.getByRole("button", { name: t("perform.dismiss") }));
     expect(screen.queryByText(t("perform.turn"))).toBeNull();
     act(() => s.perform.receive({ ...s.stage, version: 2n, itemId: "" }));
-    expect(screen.queryByRole("region", { name: t("perform.lyrics.region") })).toBeNull();
+    expect(screen.queryByRole("region", { name: t("perform.talkback.region") })).toBeNull();
     expect(screen.getByText(t("perform.status.normal"))).toBeTruthy();
+  });
+  it("hides the talkback block from listeners", () => {
+    const s = setup();
+    act(() => s.world.store.setState({ selfUserId: "listener" }));
+    expect(screen.queryByRole("switch")).toBeNull();
   });
   it("hides all perform UI with the flag off", () => {
     flag.perform = false;

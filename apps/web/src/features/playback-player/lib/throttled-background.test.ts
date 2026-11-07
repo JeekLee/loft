@@ -15,7 +15,7 @@ afterEach(() => { clocks.reverse().forEach(clock => clock.dispose()); clocks.len
 const state = (id: string, startedAtServerMs: number, durationMs = 1300, version = 1n): PlaybackState => ({
   channelId: "studio:test", version, upcoming: [], listenerDelayMs: 0, nowPlaying: { startedAtServerMs, delayMs: 0,
     item: { itemId: id, source: "UPLOAD", sourceRef: id, title: id, durationMs, perform: false, hasCover: false,
-      thumbnailUrl: null, lyrics: "NONE", addedBy: { userId: "me", name: "me" } } },
+      thumbnailUrl: null, addedBy: { userId: "me", name: "me" } } },
 });
 class Element extends EventTarget {
   onended: (() => void) | null = null;

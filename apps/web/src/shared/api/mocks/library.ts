@@ -18,8 +18,8 @@ export function createLibraryMock(options: LibraryMockOptions = {}) {
     state.items = state.items.filter(i => i.source !== "UPLOAD" || uploads.some(u => u.id === i.uploadId));
     for (const u of uploads) {
       let item = state.items.find(i => i.uploadId === u.id);
-      if (!item) { item = { id: crypto.randomUUID(), source: "UPLOAD", uploadId: u.id, trackId: null, url: null, title: u.title, artist: null, durationMs: u.durationMs, artworkUrl: null, hasCover: u.hasCover, lyricsKind: u.lyricsKind, playable: true, folderIds: [], folderAddedAt: {}, addedAt: u.createdAt }; state.items.push(item); }
-      Object.assign(item, { title: u.title, durationMs: u.durationMs, artworkUrl: null, hasCover: u.hasCover, lyricsKind: u.lyricsKind });
+      if (!item) { item = { id: crypto.randomUUID(), source: "UPLOAD", uploadId: u.id, trackId: null, url: null, title: u.title, artist: null, durationMs: u.durationMs, artworkUrl: null, hasCover: u.hasCover, playable: true, folderIds: [], folderAddedAt: {}, addedAt: u.createdAt }; state.items.push(item); }
+      Object.assign(item, { title: u.title, durationMs: u.durationMs, artworkUrl: null, hasCover: u.hasCover });
     }
   };
   const descendants = (id: string) => { const ids = new Set([id]); for (let change = true; change;) { change = false; for (const f of state.folders) if (f.parentId && ids.has(f.parentId) && !ids.has(f.id)) { ids.add(f.id); change = true; } } return ids; };
@@ -79,7 +79,7 @@ export function createLibraryMock(options: LibraryMockOptions = {}) {
       if (!track) return fail("PLY-014"); if (body.durationMs < 1000 || body.durationMs > 1200000) return fail("LIB-010"); if (badIds(body.folderIds)) return fail("LIB-001", 404);
       let item = state.items.find(i => i.trackId === track.trackId); const exists = !!item;
       if (!item && state.items.length >= 1000) return fail("LIB-007");
-      if (!item) { item = { ...track, id: crypto.randomUUID(), source: "SOUNDCLOUD", uploadId: null, durationMs: body.durationMs, hasCover: false, lyricsKind: "NONE", playable: true, folderIds: [], folderAddedAt: {}, addedAt: stamp() }; state.items.push(item); }
+      if (!item) { item = { ...track, id: crypto.randomUUID(), source: "SOUNDCLOUD", uploadId: null, durationMs: body.durationMs, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: stamp() }; state.items.push(item); }
       Object.assign(item, track, { durationMs: body.durationMs, playable: true }); memberships(item, body.folderIds); return HttpResponse.json(item, { status: exists ? 200 : 201 });
     }),
     http.post("/api/library/items/upload", async ({ request }) => {
@@ -105,7 +105,7 @@ export function createLibraryMock(options: LibraryMockOptions = {}) {
       if (failure?.code === "PLY-014" && item) item.playable = false;
       const problem = takeFailure(); if (problem) return problem; if (!item) return fail("LIB-001", 404); if (!item.playable) return fail("LIB-009");
       const body = await request.json() as { studioId: string; perform?: boolean }; if (!body.studioId) return fail("PLY-006");
-      return HttpResponse.json({ id: crypto.randomUUID(), source: item.source, sourceRef: item.uploadId ?? item.trackId, sourceUrl: item.url, title: item.title, durationMs: item.durationMs, thumbnailUrl: item.artworkUrl, addedBy: { id: "me", name: "나" }, perform: body.perform ?? false, lyricsKind: item.lyricsKind, hasCover: item.hasCover }, { status: 201 });
+      return HttpResponse.json({ id: crypto.randomUUID(), source: item.source, sourceRef: item.uploadId ?? item.trackId, sourceUrl: item.url, title: item.title, durationMs: item.durationMs, thumbnailUrl: item.artworkUrl, addedBy: { id: "me", name: "나" }, perform: body.perform ?? false, hasCover: item.hasCover }, { status: 201 });
     }),
   ];
   return { handlers, state, failNext(status: number, code: string) { failure = { status, code }; } };

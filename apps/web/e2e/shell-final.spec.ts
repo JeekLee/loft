@@ -49,7 +49,6 @@ for (const [width, height] of [[1366,768], [390,844]]) test(`inventory upload co
   await page.getByRole("button", { name: ko.library.add }).click();
   await page.getByRole("button", { name: /mp3 올리기/ }).click();
   const form = page.getByRole("form", { name: ko.upload.form.title });
-  await form.getByLabel(ko.upload.form.lyrics, { exact: true }).fill("[00:01]가사");
   for (const control of await form.locator("button, input:not([hidden]):not([type=radio]), textarea, label:has(input[type=radio])").all()) {
     await control.scrollIntoViewIfNeeded();
     const box = (await control.boundingBox())!;

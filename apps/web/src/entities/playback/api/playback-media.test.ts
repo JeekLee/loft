@@ -25,8 +25,6 @@ describe("createCachedFetchMedia (review M4: one GET …/media per item for the 
           encoderPaddingSamples: 1000,
           audioUrl: `/a-${requests}.mp3`,
           coverUrl: "/c.jpg",
-          lyrics: null,
-          lyricsKind: "NONE",
           expiresAt: new Date(EXPIRES + (requests - 1) * 3_600_000).toISOString(),
         });
       }),

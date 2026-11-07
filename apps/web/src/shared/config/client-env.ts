@@ -38,7 +38,7 @@ export interface ClientFeatures {
    */
   readonly playback: boolean;
   /**
-   * M6 singing: queue checkbox, calibration, aligned voice/precise playback, lyrics and talkback.
+   * M6 singing: queue checkbox, calibration, aligned voice/precise playback, talkback.
    * Shipped on in the production image together with the server perform flag.
    */
   readonly perform: boolean;

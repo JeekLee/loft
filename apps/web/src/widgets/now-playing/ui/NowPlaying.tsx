@@ -2,7 +2,7 @@ import { features } from "@/shared/config/features";
 import { SaveToBagButton } from "@/features/library-save";
 import { useViewer } from "@/entities/viewer";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ChangeEvent, type ReactNode, useCallback, useState } from "react";
+import { type ChangeEvent, useCallback, useState } from "react";
 
 import { useClockOffset } from "@/entities/connection";
 import { PerformStatus } from "@/entities/perform";
@@ -28,17 +28,16 @@ import { useSongPosition } from "../model/use-song-position";
 import { BarVisualizer } from "./BarVisualizer";
 import { LpArt } from "./LpArt";
 import { PerformAlignmentNotice } from "./PerformAlignmentNotice";
-import { LrcLyrics, TextLyrics } from "./Lyrics";
 
 const systemNow = () => Date.now();
 
 /**
  * 지금 재생, the top of the right panel inside a studio (plan P8, "사용자에게 보이는 기본값"): SoundCloud as Loft artwork and metadata; an mp3 as its cover (or the LP art) with
- * LRC lyrics (current line highlighted), text lyrics (slow scroll) or a bar visualizer. Under it the title, who added
+ * a bar visualizer. Under it the title, who added
  * it, the progress `m:ss / m:ss`, 건너뛰기 (only with the right, ruling R15) and the volume (this browser, 80 %).
  * `now` is injectable for tests; positions follow the server timeline, not the player.
  */
-export function NowPlaying({ now = systemNow, hall = false, media }: { now?: () => number; hall?: boolean; media?: ReactNode }) {
+export function NowPlaying({ now = systemNow, hall = false }: { now?: () => number; hall?: boolean }) {
   const { t } = useTranslation();
   const nowPlaying = usePlaybackState((s) => s.presentedNowPlaying);
   const player = usePlaybackState((s) => s.player);
@@ -46,18 +45,18 @@ export function NowPlaying({ now = systemNow, hall = false, media }: { now?: () 
   return (
     <section data-now-playing aria-label={t("playback.nowPlaying.region")} className="flex flex-col gap-3 border-b border-border p-3">
       {nowPlaying === null ? (
-        media ?? <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3">
           <LpArt spinning={false} className="size-16 shrink-0 opacity-60" />
           <p className="text-sm text-text-muted">{t("playback.nowPlaying.empty")}</p>
         </div>
       ) : (
-        <Playing media={media} hall={hall} key={nowPlaying.item.source === "SOUNDCLOUD" ? "soundcloud" : `${nowPlaying.item.itemId}@${nowPlaying.startedAtServerMs}`} nowPlaying={nowPlaying} player={player} now={now} />
+        <Playing hall={hall} key={nowPlaying.item.source === "SOUNDCLOUD" ? "soundcloud" : `${nowPlaying.item.itemId}@${nowPlaying.startedAtServerMs}`} nowPlaying={nowPlaying} player={player} now={now} />
       )}
     </section>
   );
 }
 
-function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; nowPlaying: NowPlayingState; player: string; now: () => number; hall: boolean }) {
+function Playing({ nowPlaying, player, now, hall }: { nowPlaying: NowPlayingState; player: string; now: () => number; hall: boolean }) {
   const { t } = useTranslation();
   const { item } = nowPlaying;
   const viewer = useViewer();
@@ -71,7 +70,7 @@ function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; 
     <>
       <div className="relative">
         {features.bagLibrary && !hall ? <div className="flex justify-end"><SaveToBagButton item={item} currentUserId={viewer.data?.id} title={labels.title} artist={labels.artist} /></div> : null}
-        {media ?? (item.source === "SOUNDCLOUD" ? <SoundCloudStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} now={now} />)}
+        {(item.source === "SOUNDCLOUD" ? <SoundCloudStage item={item} /> : <UploadStage item={item} playing={player === "playing"} now={now} />)}
         {status !== null ? (
           <p
             role="status"
@@ -117,29 +116,25 @@ function SoundCloudStage({ item }: { item: PlaybackItem }) {
   return <SoundCloudCard {...labels} artwork={item.thumbnailUrl ?? soundCloudArtworkUrl(sound)} url={soundCloudTrackUrl(item.sourceUrl ?? sound?.permalink_url, item.sourceRef)} />;
 }
 
-/** An mp3: cover (or LP art) beside its lyrics or the visualizer. Cover and lyrics come from `GET …/media`. */
+/** An mp3: cover (or LP art) beside the visualizer. Covers come from `GET …/media`. */
 function UploadStage({
   item,
-  position,
   playing,
   now,
 }: {
   item: PlaybackItem;
-  position: number;
   playing: boolean;
   now: () => number;
 }) {
   const { t } = useTranslation();
   const playback = usePlayback();
-  const wantsMedia = item.hasCover || item.lyrics !== "NONE";
+  const wantsMedia = item.hasCover;
   // The engine already asked for this item's media (audio URL): the shared cache answers (review M4). Freshness is
   // judged on the server clock, like the engine's (re-review N1).
   const offset = useClockOffset();
   const serverNow = useCallback(() => now() + (offset ?? 0), [now, offset]);
   const media = useQuery({ ...playbackMediaQueryOptions(item.itemId, serverNow), enabled: wantsMedia });
   const coverUrl = media.data?.coverUrl ?? null;
-  const lyrics = media.data?.lyrics ?? null;
-  const kind = media.data?.lyricsKind ?? "NONE";
 
   return (
     <div className="flex gap-3">
@@ -153,13 +148,7 @@ function UploadStage({
         <LpArt spinning={playing} className="size-24 shrink-0" />
       )}
       <div className="flex min-w-0 flex-1 items-end">
-        {lyrics !== null && kind === "LRC" ? (
-          <LrcLyrics text={lyrics} positionMs={position} />
-        ) : lyrics !== null && kind === "TEXT" ? (
-          <TextLyrics text={lyrics} positionMs={position} durationMs={item.durationMs} />
-        ) : (
-          <BarVisualizer analyser={playback?.analyser() ?? null} playing={playing} />
-        )}
+        <BarVisualizer analyser={playback?.analyser() ?? null} playing={playing} />
       </div>
     </div>
   );

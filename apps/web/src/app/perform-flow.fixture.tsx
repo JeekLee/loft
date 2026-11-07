@@ -26,7 +26,7 @@ import { loadSoundCloudApi } from "@/features/playback-player";
 import { TalkbackButton } from "@/features/talkback";
 import { clientEnv } from "@/shared/config/client-env";
 import { CalibrationHost } from "@/features/perform-calibration";
-import { PerformLyrics, PerformTurnNotice } from "@/widgets/perform-lyrics";
+import { PerformTalkback, PerformTurnNotice } from "@/widgets/perform-stage";
 import { NowPlaying } from "@/widgets/now-playing";
 import { WorldLayout } from "@/widgets/world-layout";
 import { WorldMap } from "@/widgets/world-map";
@@ -72,13 +72,12 @@ world.store.setState({
 const item: PlaybackItem = {
   itemId: "song",
   source: "UPLOAD",
-  sourceRef: "lrc",
+  sourceRef: "plain",
   title: "Test song",
   durationMs: 8000,
   thumbnailUrl: null,
   addedBy: { userId: "me", name: "Me" },
   perform: true,
-  lyrics: "LRC",
   hasCover: false,
 };
 const playback = createBrowserPlayback({ now: () => Date.now(), clockOffset: () => 0 }).session;
@@ -209,7 +208,7 @@ function FixtureLayout() {
     panelRequired={performing}
     overlay={<PerformTurnNotice />}
     controls={<TalkbackButton />}
-    panel={<NowPlaying media={performing ? <PerformLyrics /> : undefined} />}
+    panel={<><NowPlaying />{performing ? <PerformTalkback /> : null}</>}
   />;
 }
 

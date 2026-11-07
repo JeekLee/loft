@@ -62,7 +62,7 @@ const createDefaultPlayback = (queryClient: QueryClient): AppPlayback | null => 
   return createBrowserPlayback({
     now,
     clockOffset,
-    // One GET …/media per item, shared with the now-playing panel's cover and lyrics (P8 review M4), fresh on the
+    // One GET …/media per item, shared with the now-playing panel's cover (P8 review M4), fresh on the
     // server clock like the engine's refresh (re-review N1).
     fetchMedia: createCachedFetchMedia(queryClient, () => now() + (clockOffset() ?? 0)),
   });

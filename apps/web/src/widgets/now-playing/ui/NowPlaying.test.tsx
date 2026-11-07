@@ -61,7 +61,6 @@ const item = (over: Partial<PlaybackItem> = {}): PlaybackItem => ({
   thumbnailUrl: null,
   addedBy: { userId: ME.id, name: "루나" },
   perform: false,
-  lyrics: "NONE",
   hasCover: false,
   ...over,
 });
@@ -102,7 +101,6 @@ function setup({
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   playback,
   hall = false,
-  media,
 }: {
   nowPlaying?: PlaybackItem | null;
   player?: PlayerStatus;
@@ -112,7 +110,6 @@ function setup({
   queryClient?: QueryClient;
   playback?: PlaybackSession;
   hall?: boolean;
-  media?: import("react").ReactNode;
 } = {}) {
   const world = createWorld({ now: () => 0 });
   world.connected(() => {});
@@ -130,7 +127,7 @@ function setup({
     <QueryClientProvider client={queryClient}>
       <WorldProvider world={world}>
         <PlaybackProvider playback={session}>
-          <NowPlaying now={() => clock.now} hall={hall} media={media} />
+          <NowPlaying now={() => clock.now} hall={hall} />
         </PlaybackProvider>
       </WorldProvider>
     </QueryClientProvider>,
@@ -155,12 +152,6 @@ describe("NowPlaying", () => {
     setup({ nowPlaying: item({ source: "SOUNDCLOUD" }), player: "snippet" });
     expect(screen.getByRole("status").textContent).toBe(t("playback.soundcloud.snippet"));
   });
-  it.each([null, item()])("shows performer lyrics in the media area including the pre-song lead", (nowPlaying) => {
-    setup({ nowPlaying, media: <p>{t("perform.lyrics.ready")}</p> });
-    expect(within(region()).getByText(t("perform.lyrics.ready"))).toBeTruthy();
-    expect(screen.queryByLabelText(t("playback.soundcloud.player", { title: item().title }))).toBeNull();
-  });
-
   it.each(["next", "idle"] as const)("keeps the actual outgoing SoundCloud container/output until listener end on %s", async (transition) => {
     vi.useFakeTimers();
     let clock = START;
@@ -279,7 +270,7 @@ describe("NowPlaying", () => {
     expect(status.className).not.toContain("absolute");
   });
 
-  it.each([false, true])("mp3 cover and LRC lyrics follow position (hall=%s)", async (hall) => {
+  it.each([false, true])("mp3 cover and visualizer are shown (hall=%s)", async (hall) => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     server.use(
       http.get("*/api/playback/items/item-1/media", () =>
@@ -288,43 +279,25 @@ describe("NowPlaying", () => {
           encoderPaddingSamples: null,
           audioUrl: "/a.mp3",
           coverUrl: "/cover.jpg",
-          lyrics: "[00:10]첫 줄\n[00:31]둘째 줄\n[00:50]셋째 줄",
-          lyricsKind: "LRC",
           expiresAt: "2026-11-05T01:00:00Z",
         }),
       ),
     );
-    const { clock } = setup({ hall, nowPlaying: item({ source: "UPLOAD", sourceRef: "up-1", lyrics: "LRC", hasCover: true }) });
+    setup({ hall, nowPlaying: item({ source: "UPLOAD", sourceRef: "up-1", hasCover: true }) });
     const cover = await screen.findByRole("img", { name: t("playback.nowPlaying.cover", { title: "밤의 노래" }) });
     expect(cover.getAttribute("src")).toBe("/cover.jpg");
-    const current = () => screen.getByRole("list", { name: t("playback.nowPlaying.lyrics") }).querySelector('[aria-current="true"]');
-    expect(current()?.textContent).toBe("첫 줄");
-    clock.now += 2000;
-    act(() => vi.advanceTimersByTime(500));
-    expect(current()?.textContent).toBe("둘째 줄");
+    expect(screen.getByTestId("visualizer")).toBeTruthy();
     expect(screen.queryByRole("region", { name: /SoundCloud/u })).toBeNull();
   });
 
-  it("mp3 with text lyrics: a scrolling lyrics box", async () => {
-    server.use(
-      http.get("*/api/playback/items/item-1/media", () =>
-        HttpResponse.json({ audioUrl: "/a.mp3", coverUrl: null, lyrics: "한 줄\n두 줄", lyricsKind: "TEXT", expiresAt: "2026-11-05T01:00:00Z" }),
-      ),
-    );
-    setup({ nowPlaying: item({ source: "UPLOAD", lyrics: "TEXT" }) });
-    const box = await screen.findByRole("region", { name: t("playback.nowPlaying.lyrics") });
-    expect(box.textContent).toContain("한 줄");
-    expect(screen.getByTestId("lp-art")).toBeTruthy();
-  });
-
-  it("mp3 without lyrics or cover: the LP art and a decorative visualizer (no analyser), no media request", () => {
-    setup({ nowPlaying: item({ source: "UPLOAD", lyrics: "NONE", hasCover: false }) });
+  it("mp3 without cover: the LP art and a decorative visualizer (no analyser), no media request", () => {
+    setup({ nowPlaying: item({ source: "UPLOAD", hasCover: false }) });
     expect(screen.getByTestId("lp-art")).toBeTruthy();
     expect(screen.getByTestId("visualizer").getAttribute("data-mode")).toBe("decorative");
     expect(requests).toEqual([]);
   });
 
-  it("reads cover and lyrics from the media the engine already fetched: one GET …/media per item (review M4)", async () => {
+  it("reads cover from the media the engine already fetched: one GET …/media per item (review M4)", async () => {
     server.use(
       http.get("*/api/playback/items/item-1/media", () =>
         HttpResponse.json({
@@ -332,8 +305,6 @@ describe("NowPlaying", () => {
           encoderPaddingSamples: null,
           audioUrl: "/a.mp3",
           coverUrl: "/cover.jpg",
-          lyrics: "[00:10]첫 줄",
-          lyricsKind: "LRC",
           expiresAt: new Date(START + 3_600_000).toISOString(),
         }),
       ),
@@ -342,7 +313,7 @@ describe("NowPlaying", () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     // The engine (createPlaybackSession's fetchMedia) asks first, as soon as the state arrives.
     await createCachedFetchMedia(queryClient, () => clock.now)("item-1");
-    setup({ nowPlaying: item({ source: "UPLOAD", lyrics: "LRC", hasCover: true }), clock, queryClient });
+    setup({ nowPlaying: item({ source: "UPLOAD", hasCover: true }), clock, queryClient });
     expect(screen.getByRole("img", { name: t("playback.nowPlaying.cover", { title: "밤의 노래" }) })).toBeTruthy();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(requests).toEqual(["GET /api/playback/items/item-1/media"]);
@@ -357,7 +328,6 @@ it("keeps the SoundCloud mount across consecutive items", () => {
   expect(document.querySelector("[data-soundcloud-engine]")).toBe(original);
   expect(session.mountSoundCloud).not.toHaveBeenCalled();
 });
-
 
 it("restricted policy hides skip for another member's song until regular metadata allows it", async () => {
   server.use(http.get("*/api/studios/public-1", () => HttpResponse.json({ viewerIsRegular: true })));
@@ -375,7 +345,6 @@ it("restricted policy still shows skip for my own song", () => {
   setup({ playback: session, ownerUserId: "owner" });
   expect(screen.queryByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: "밤의 노래" }) })).toBeTruthy();
 });
-
 
 it("supplements missing artwork and artist from widget metadata while retaining the canonical Loft title", () => {
   const { session } = setup({ nowPlaying: item({ title: "Track", thumbnailUrl: null, sourceUrl: null }) });
@@ -444,7 +413,7 @@ it.each(["delayed", "failed", "replacement", "channel exit", "disposal"] as cons
       expect(frame.style.width).toBe("320px");
       expect(frame.style.height).toBe("166px");
       act(() => session.receive({ ...state, version: 2n, nowPlaying: {
-        item: item({ itemId: "upload", source: "UPLOAD", sourceRef: "upload", lyrics: "NONE", hasCover: false }),
+        item: item({ itemId: "upload", source: "UPLOAD", sourceRef: "upload", hasCover: false }),
         startedAtServerMs: START + 30000, delayMs: 0,
       } }));
       expect(session.store.getState().player).toBe("loading");
@@ -474,7 +443,7 @@ it.each(["delayed", "failed", "replacement", "channel exit", "disposal"] as cons
           expect(frame.isConnected).toBe(true);
           expect(audio.load).not.toHaveBeenCalled();
         }
-        await act(async () => resolveMedia({ audioUrl: "/upload.mp3", coverUrl: null, lyrics: null, lyricsKind: "NONE",
+        await act(async () => resolveMedia({ audioUrl: "/upload.mp3", coverUrl: null,
           expiresAt: START + 3600000, encoderDelaySamples: null, encoderPaddingSamples: null }));
         expect(audio.load).toHaveBeenCalledWith("/upload.mp3", 0, true);
         expect(audible, "loading/asking native play is not yet audible output").toBe(true);

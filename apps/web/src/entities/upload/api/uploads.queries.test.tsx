@@ -21,6 +21,6 @@ describe("useMyUploads", () => {
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
     const { result } = renderHook(() => useMyUploads(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.items).toMatchObject([{ id: "u1", title: "첫 곡", durationMs: 61_000, lyricsKind: "NONE" }]);
+    expect(result.current.data?.items).toMatchObject([{ id: "u1", title: "첫 곡", durationMs: 61_000 }]);
   });
 });

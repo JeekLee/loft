@@ -17,7 +17,7 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => { cleanup(); server.resetHandlers(); });
 afterAll(() => server.close());
-const item = (id: string, extra: Partial<LibraryItem> = {}): LibraryItem => ({ id, source: "SOUNDCLOUD", uploadId: null, trackId: id, url: `https://soundcloud.com/a/${id}`, title: id, artist: "Artist", durationMs: 120000, artworkUrl: null, hasCover: false, lyricsKind: "NONE", playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07", ...extra });
+const item = (id: string, extra: Partial<LibraryItem> = {}): LibraryItem => ({ id, source: "SOUNDCLOUD", uploadId: null, trackId: id, url: `https://soundcloud.com/a/${id}`, title: id, artist: "Artist", durationMs: 120000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07", ...extra });
 function setup(items = [item("Song"), item("Dead", { playable: false })], perform = createPerform({ getLatency: () => 120, open: async () => true })) {
   const mock = createLibraryMock({ items, folders: [{ id: "f", name: "Folder", parentId: null, createdAt: "2026-11-07" }] });
   server.use(...mock.handlers);
@@ -60,13 +60,13 @@ it.each([["PLY-004", "playback.error.queueFull"], ["PLY-006", "playback.error.fo
   if (code === "PLY-014") await waitFor(() => expect(within(row).getByRole("button").hasAttribute("disabled")).toBe(true));
 });
 
-it("sends perform for an LRC mp3 using the shared calibrated controls", async () => {
+it("sends perform for a plain mp3 using the shared calibrated controls", async () => {
   stubChromiumCapabilities();
   let body: unknown;
-  setup([item("LRC", { source: "UPLOAD", uploadId: "u", lyricsKind: "LRC" })]);
+  setup([item("Plain", { source: "UPLOAD", uploadId: "u" })]);
   server.use(http.post("*/api/library/items/:id/enqueue", async ({ request }) => { body = await request.json(); return HttpResponse.json({ id: "q" }, { status: 201 }); }));
   fireEvent.click(await screen.findByRole("checkbox"));
-  fireEvent.click(screen.getByRole("button", { name: "LRC 넣기" }));
+  fireEvent.click(screen.getByRole("button", { name: "Plain 넣기" }));
   await screen.findByText("✓ 넣었어요");
   expect(body).toEqual({ studioId: "public-1", perform: true });
 });

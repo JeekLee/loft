@@ -1,6 +1,5 @@
 import {
   create,
-  LyricsKind,
   type PlaybackItem,
   PlaybackItemSchema,
   PlaybackSource,
@@ -31,7 +30,6 @@ export type PlaybackItemDto = {
   thumbnailUrl: string | null;
   addedBy: { userId: string; name: string };
   perform: boolean;
-  lyricsKind: "NONE" | "TEXT" | "LRC";
   hasCover: boolean;
 };
 
@@ -62,9 +60,9 @@ export type PlaybackMockOptions = {
   canManage?: (studioId: string) => boolean;
   /** Allocated studio owner only, matching queue-policy endpoint. */
   isOwner?: (studioId: string) => boolean;
-  /** The caller's upload by id (title, length, lyrics, cover of new upload items); unknown → 404 PLY-013 (R26). */
+  /** The caller's upload by id (title, length, cover of new upload items); unknown → 404 PLY-013 (R26). */
   upload?: (uploadId: string) =>
-    | { title: string; durationMs: number; lyricsKind: PlaybackItemDto["lyricsKind"]; hasCover: boolean }
+    | { title: string; durationMs: number; hasCover: boolean }
     | undefined;
 };
 
@@ -93,7 +91,6 @@ type Channel = {
 const START_LEAD_MS = 1500;
 
 const SOURCES = { SOUNDCLOUD: PlaybackSource.SOUNDCLOUD, UPLOAD: PlaybackSource.UPLOAD } as const;
-const LYRICS = { NONE: LyricsKind.NONE, TEXT: LyricsKind.TEXT, LRC: LyricsKind.LRC } as const;
 
 const toWireItem = (item: PlaybackItemDto): PlaybackItem =>
   create(PlaybackItemSchema, {
@@ -107,7 +104,6 @@ const toWireItem = (item: PlaybackItemDto): PlaybackItem =>
   addedByUserId: item.addedBy.userId,
   addedByName: item.addedBy.name,
   perform: item.perform,
-  lyrics: LYRICS[item.lyricsKind],
   hasCover: item.hasCover,
   });
 
@@ -217,7 +213,6 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
     thumbnailUrl: null,
     addedBy: { ...self },
     perform: false,
-    lyricsKind: "NONE",
     hasCover: false,
     ...over,
   });
@@ -239,7 +234,7 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
     if (!options.upload) return base;
     const found = options.upload(uploadId);
     return found
-      ? { ...base, title: found.title, durationMs: found.durationMs, lyricsKind: found.lyricsKind, hasCover: found.hasCover }
+      ? { ...base, title: found.title, durationMs: found.durationMs, hasCover: found.hasCover }
       : null;
   };
   const removeIn = (id: string, itemId: string) => {
@@ -341,8 +336,6 @@ export function createPlaybackMock(options: PlaybackMockOptions = {}): PlaybackM
           encoderDelaySamples: null,
           encoderPaddingSamples: null,
           coverUrl: null,
-          lyrics: null,
-          lyricsKind: item.lyricsKind,
           expiresAt: new Date(now() + mediaTtlMs).toISOString(),
         });
       }

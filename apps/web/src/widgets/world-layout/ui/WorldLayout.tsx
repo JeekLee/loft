@@ -21,7 +21,7 @@ type WorldLayoutProps = {
   overlay?: ReactNode;
   notices?: ReactNode;
   panel: ReactNode;
-  /** Reveal performer lyrics when a turn starts. */
+  /** Reveal performer stage when a turn starts. */
   panelRequired?: boolean;
 };
 
@@ -41,7 +41,7 @@ export function WorldLayout({ map, controls, overlay, notices, panel, hud, summa
   const [desktopOpen, setOpen] = useState(wide || panelRequired === true);
   const open = phone ? sheet !== "collapsed" : desktopOpen;
   const full = phone && sheet === "full";
-  // A performer sees their lyrics when their turn starts; disclosure remains available afterward.
+  // A performer sees their stage when their turn starts; disclosure remains available afterward.
   useEffect(() => {
     if (!panelRequired) return;
     setOpen(true);

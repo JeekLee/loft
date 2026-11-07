@@ -270,13 +270,12 @@ it("prepares an incoming shared anchor without moving/stopping outgoing schedule
   h.player.dispose();
 });
 
-
 describe("session with the real precise adapter", () => {
   function sessionHarness(options: { delayed?: boolean; unsupported?: boolean; realFallback?: boolean } = {}) {
     const h = harness(options);
     let now = 100000;
     const native = { ...h.fallback, keepAlive: vi.fn(), onEvent: () => () => {} };
-    const fetchMedia = vi.fn(async () => ({ audioUrl: "mp3", expiresAt: 999999, encoderDelaySamples: 576, encoderPaddingSamples: 0, coverUrl: null, lyrics: null, lyricsKind: "NONE" as const }));
+    const fetchMedia = vi.fn(async () => ({ audioUrl: "mp3", expiresAt: 999999, encoderDelaySamples: 576, encoderPaddingSamples: 0, coverUrl: null }));
     const session = createPlaybackSession({ now: () => now, clockOffset: () => 0, requestPlayback: vi.fn(),
       fetchMedia, audio: native, preciseAudio: h.player,
       unlock: { report: vi.fn(), clear: vi.fn() }, storage: null });

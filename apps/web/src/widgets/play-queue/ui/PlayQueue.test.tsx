@@ -46,7 +46,6 @@ const item = (id: string, title: string, addedBy = { userId: ME.id, name: "루�
   thumbnailUrl: null,
   addedBy,
   perform: false,
-  lyrics: "NONE",
   hasCover: false,
   ...over,
 });
@@ -200,7 +199,6 @@ describe("PlayQueue", () => {
   });
 });
 
-
 it("restricted policy keeps my delete but hides all my move controls and other members' delete", async () => {
   setup({ upcoming: [item("own", "내 곡"), item("other", "남의 곡", OTHER)], ownerUserId: "owner", queuePolicy: "OWNER_AND_REGULARS" });
   await waitFor(() => expect(button("playback.queue.remove", "내 곡")).toBeTruthy());
@@ -232,7 +230,6 @@ it("uses the realtime owner and refreshes regular status on policy change and pa
   setup({ upcoming, ownerUserId: ME.id, queuePolicy: "OWNER_AND_REGULARS" });
   expect(button("playback.queue.moveDown", "곡 A")).toBeTruthy();
 });
-
 
 it("refetches regular status when a still-mounted drawer is reopened", async () => {
   let reads = 0;

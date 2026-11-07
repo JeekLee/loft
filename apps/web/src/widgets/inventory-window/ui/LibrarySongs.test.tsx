@@ -11,7 +11,7 @@ vi.mock("@/shared/lib/media", () => ({ usePhoneLayout: () => "desktop" }));
 const server = setupServer(); beforeAll(() => server.listen({ onUnhandledRequest: "error" })); afterEach(() => { cleanup(); server.resetHandlers(); }); afterAll(() => server.close());
 function setup() {
   const uploads = createUploadMock();
-  const library = createLibraryMock({ folders: [{ id: "f", name: "로파이", parentId: null, createdAt: "" }], items: [{ id: "s", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, lyricsKind: "NONE", playable: true, folderIds: ["f"], folderAddedAt: { f: "2026-11-07" }, addedAt: "2026-11-07" }] });
+  const library = createLibraryMock({ folders: [{ id: "f", name: "로파이", parentId: null, createdAt: "" }], items: [{ id: "s", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, playable: true, folderIds: ["f"], folderAddedAt: { f: "2026-11-07" }, addedAt: "2026-11-07" }] });
   server.use(...library.handlers, ...uploads.handlers);
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LibrarySongs /></QueryClientProvider>);
   return library;

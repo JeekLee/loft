@@ -57,8 +57,7 @@ describe("floating shell", () => {
   });
 });
 
-
-it("reveals performer lyrics in the phone drawer without locking its disclosure", () => {
+it("reveals performer stage in the phone drawer without locking its disclosure", () => {
   stubViewport(false);
   const { rerender } = render(<WorldLayout map={null} controls={null} panel={slot(names.people)} />);
   expect(screen.queryByRole("complementary", { name: t("shell.panelRegion") })).toBeNull();

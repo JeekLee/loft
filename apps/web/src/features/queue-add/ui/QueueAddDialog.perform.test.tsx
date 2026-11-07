@@ -27,15 +27,14 @@ afterAll(() => server.close());
 
 function setup() {
   const uploads = createUploadMock({ uploads: [{}] });
-  // Use the library's generated DTO fixtures, replacing only lyrics kind.
+  // Exercise a plain uploaded mp3.
   const entries = uploads.items();
   const first = entries[0]!;
   server.use(
     http.get("*/api/me/uploads", () =>
       HttpResponse.json({
         items: [
-          { ...first, id: "lrc", title: "LRC song", lyricsKind: "LRC" },
-          { ...first, id: "text", title: "Text song", lyricsKind: "TEXT" },
+          { ...first, id: "plain", title: "Plain song" },
         ],
         usedBytes: 1,
         limitBytes: 200000000,
@@ -76,7 +75,7 @@ function setup() {
 }
 
 describe("perform queue add", () => {
-  it("disables non-LRC, opens calibration BEFORE selecting and posts perform only after a saved value", async () => {
+  it("enables a plain mp3, calibrates before selecting and posts perform after saving", async () => {
     let body: unknown;
     server.use(
       http.post("*/api/studios/room/queue", async ({ request }) => {
@@ -86,13 +85,9 @@ describe("perform queue add", () => {
     );
     const s = setup();
     const checkbox = (await screen.findByRole("checkbox", {
-      name: t("perform.add.label", { title: "LRC song" }),
+      name: t("perform.add.label", { title: "Plain song" }),
     })) as HTMLInputElement;
-    const disabled = screen.getByRole("checkbox", {
-      name: t("perform.add.label", { title: "Text song" }),
-    }) as HTMLInputElement;
-    expect(disabled.disabled).toBe(true);
-    expect(disabled.closest("label")?.title).toBe(t("perform.add.needsLrc"));
+    expect(checkbox.disabled).toBe(false);
     fireEvent.click(checkbox);
     expect(s.open).toHaveBeenCalledTimes(1);
     expect(checkbox.checked).toBe(false);
@@ -100,13 +95,13 @@ describe("perform queue add", () => {
     await waitFor(() => expect(checkbox.checked).toBe(true));
     fireEvent.click(
       screen.getByRole("button", {
-        name: t("playback.add.addUpload", { title: "LRC song" }),
+        name: t("playback.add.addUpload", { title: "Plain song" }),
       }),
     );
     await waitFor(() =>
       expect(body).toEqual({
         source: "UPLOAD",
-        uploadId: "lrc",
+        uploadId: "plain",
         perform: true,
       }),
     );
@@ -115,7 +110,7 @@ describe("perform queue add", () => {
   it("keeps perform off after calibration is cancelled", async () => {
     const s = setup();
     const checkbox = (await screen.findByRole("checkbox", {
-      name: t("perform.add.label", { title: "LRC song" }),
+      name: t("perform.add.label", { title: "Plain song" }),
     })) as HTMLInputElement;
     fireEvent.click(checkbox);
     s.finish(false);
@@ -128,7 +123,7 @@ it("surfaces unexpected calibration rejection and keeps perform off (distinct fr
   const s = setup();
   s.open.mockRejectedValueOnce(new Error("calibration device failed"));
   const checkbox = (await screen.findByRole("checkbox", {
-    name: t("perform.add.label", { title: "LRC song" }),
+    name: t("perform.add.label", { title: "Plain song" }),
   })) as HTMLInputElement;
   fireEvent.click(checkbox);
   await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(t("perform.add.calibrationFailed")));
@@ -141,20 +136,20 @@ it("touch-primary disables performing and never opens calibration, but allows no
   let body: unknown;
   server.use(http.post("*/api/studios/room/queue", async ({ request }) => { body = await request.json(); return HttpResponse.json({ id: "song" }, { status: 201 }); }));
   const { open } = setup();
-  const checkbox = await screen.findByRole("checkbox", { name: t("perform.add.label", { title: "LRC song" }) }) as HTMLInputElement;
+  const checkbox = await screen.findByRole("checkbox", { name: t("perform.add.label", { title: "Plain song" }) }) as HTMLInputElement;
   expect(checkbox.disabled).toBe(true);
   expect(screen.getAllByText(t("perform.phoneOnly")).length).toBeGreaterThan(0);
   fireEvent.click(checkbox);
   expect(open).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: t("playback.add.addUpload", { title: "LRC song" }) }));
-  await waitFor(() => expect(body).toEqual({ source: "UPLOAD", uploadId: "lrc" }));
+  fireEvent.click(screen.getByRole("button", { name: t("playback.add.addUpload", { title: "Plain song" }) }));
+  await waitFor(() => expect(body).toEqual({ source: "UPLOAD", uploadId: "plain" }));
   vi.unstubAllGlobals();
 });
 
 it("missing performing APIs disables the mark and skips calibration on desktop", async () => {
   vi.stubGlobal("RTCRtpSender", undefined);
   const { open } = setup();
-  const checkbox = await screen.findByRole("checkbox", { name: t("perform.add.label", { title: "LRC song" }) }) as HTMLInputElement;
+  const checkbox = await screen.findByRole("checkbox", { name: t("perform.add.label", { title: "Plain song" }) }) as HTMLInputElement;
   expect(checkbox.disabled).toBe(true);
   expect(screen.getAllByText(t("perform.phoneOnly")).length).toBeGreaterThan(0);
   fireEvent.click(checkbox);

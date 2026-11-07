@@ -50,13 +50,12 @@ it("feature-detects navigator.mediaSession", () => {
   session.dispose();
 });
 
-
 it("binds item metadata and cover, restores local studio volume, and clears on leave", async () => {
   const target = setup().target;
   vi.stubGlobal("navigator", { mediaSession: target });
   vi.stubGlobal("MediaMetadata", class { constructor(value: MediaMetadataInit) { Object.assign(this, value); } });
   const item = { itemId: "upload", source: "UPLOAD" as const, sourceRef: "upload", title: "Uploaded track", durationMs: 60_000,
-    thumbnailUrl: null, addedBy: { userId: "u", name: "Adder" }, perform: false, lyrics: "NONE" as const, hasCover: true };
+    thumbnailUrl: null, addedBy: { userId: "u", name: "Adder" }, perform: false, hasCover: true };
   const store = createStore<PlaybackStoreState>(() => ({ channelId: "studio:s", state: null,
     presentedNowPlaying: { item, startedAtServerMs: 0, delayMs: 0 }, player: "playing", preciseFallback: false, alignmentAvailable: false,
     volume: 0.45, hallVolume: 0.3, hallMuted: false }));
@@ -95,7 +94,7 @@ it("ignores a late upload cover after leaving and uses a thumbnail without fetch
   const fetchMedia = vi.fn(() => new Promise((done) => { resolve = done; })) as unknown as FetchMedia;
   const store = createStore<PlaybackStoreState>(() => ({ channelId: "hall", state: null,
     presentedNowPlaying: { item: { itemId: "1", source: "UPLOAD", sourceRef: "1", title: "Song", durationMs: 1000,
-      thumbnailUrl: "https://cover.test/thumb", addedBy: { userId: "u", name: "Adder" }, perform: false, lyrics: "NONE", hasCover: false }, startedAtServerMs: 0, delayMs: 0 },
+      thumbnailUrl: "https://cover.test/thumb", addedBy: { userId: "u", name: "Adder" }, perform: false, hasCover: false }, startedAtServerMs: 0, delayMs: 0 },
     player: "playing", preciseFallback: false, alignmentAvailable: false, volume: 0.8, hallVolume: 0.3, hallMuted: false }));
   const binding = bindPlaybackMediaSession({ store, setVolume() {}, setHallMuted() {} }, () => "studio", fetchMedia);
   expect(target.metadata?.artwork).toEqual([{ src: "https://cover.test/thumb" }]);
@@ -126,7 +125,7 @@ it("feeds SoundCloud lock-screen title, artist and artwork from Loft metadata", 
   vi.stubGlobal("MediaMetadata", class { constructor(value: MediaMetadataInit) { Object.assign(this, value); } });
   const store = createStore<PlaybackStoreState>(() => ({ channelId: "hall", state: null,
     presentedNowPlaying: { item: { itemId: "sc", source: "SOUNDCLOUD", sourceRef: "123", title: "Artist - Track - Part two", durationMs: 1000,
-      thumbnailUrl: "https://i1.sndcdn.com/art.jpg", addedBy: { userId: "u", name: "Adder" }, perform: false, lyrics: "NONE", hasCover: false }, startedAtServerMs: 0, delayMs: 0 },
+      thumbnailUrl: "https://i1.sndcdn.com/art.jpg", addedBy: { userId: "u", name: "Adder" }, perform: false, hasCover: false }, startedAtServerMs: 0, delayMs: 0 },
     player: "playing", preciseFallback: false, alignmentAvailable: false, volume: 0.8, hallVolume: 0.3, hallMuted: false }));
   const fetchMedia = vi.fn();
   const binding = bindPlaybackMediaSession({ store, setVolume() {}, setHallMuted() {} }, () => "room", fetchMedia);

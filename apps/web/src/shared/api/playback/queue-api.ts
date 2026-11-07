@@ -14,7 +14,6 @@ export type QueueItemDto = {
   thumbnailUrl: string | null;
   addedBy: { userId: string; name: string };
   perform: boolean;
-  lyricsKind: "NONE" | "TEXT" | "LRC";
   hasCover: boolean;
 };
 

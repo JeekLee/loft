@@ -31,7 +31,7 @@ test("Android native mp3 advances while hidden and exposes local Media Session c
     session.setChannel("studio:test");
     session.receive({ channelId: "studio:test", version: 1n, listenerDelayMs: 0, upcoming: [], nowPlaying: {
       startedAtServerMs: Date.now(), delayMs: 0, item: { itemId: "mp3", source: "UPLOAD", sourceRef: "upload", title: "Background song",
-        durationMs: 60_000, thumbnailUrl: null, addedBy: { userId: "adder", name: "Adder" }, perform: false, lyrics: "NONE", hasCover: false },
+        durationMs: 60_000, thumbnailUrl: null, addedBy: { userId: "adder", name: "Adder" }, perform: false, hasCover: false },
     } });
     // A user gesture is supplied below; native autoplay can be blocked on Android.
     document.body.addEventListener("click", () => audio.play(), { once: true });
@@ -109,7 +109,7 @@ test("Android hidden boundary keeps native output alive and starts the new item 
     const start = Date.now();
     const state = (id: string, started: number, version: bigint) => ({ channelId: "studio:test", version, listenerDelayMs: 500, upcoming: [],
       nowPlaying: { startedAtServerMs: started, delayMs: 500, item: { itemId: id, source: "UPLOAD", sourceRef: id,
-        title: id, durationMs: 3000, perform: false, hasCover: false, thumbnailUrl: null, lyrics: "NONE", addedBy: { userId: "me", name: "me" } } } });
+        title: id, durationMs: 3000, perform: false, hasCover: false, thumbnailUrl: null, addedBy: { userId: "me", name: "me" } } } });
     session.setChannel("studio:test"); session.receive(state("first", start, 1n));
     document.body.addEventListener("click", () => {
       // Explicitly unlock both normal output and the lead/fetch loop using the same user gesture.
@@ -183,7 +183,7 @@ test("Android normal to perform keeps native continuity through delayed bytes an
     const start = Date.now();
     const state = (id: string, started: number, version: bigint) => ({ channelId: "studio:test", version, listenerDelayMs: 500, upcoming: [],
       nowPlaying: { startedAtServerMs: started, delayMs: 500, item: { itemId: id, source: "UPLOAD", sourceRef: id,
-        title: id, durationMs: 3000, perform: id === "second", hasCover: false, thumbnailUrl: null, lyrics: "NONE", addedBy: { userId: "me", name: "me" } } } });
+        title: id, durationMs: 3000, perform: id === "second", hasCover: false, thumbnailUrl: null, addedBy: { userId: "me", name: "me" } } } });
     session.setChannel("studio:test"); session.receive(state("first", start, 1n));
     document.body.addEventListener("click", () => {
       // Explicitly unlock both normal output and the lead/fetch loop using the same user gesture.

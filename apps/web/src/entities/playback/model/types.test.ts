@@ -1,6 +1,5 @@
 import {
   create,
-  LyricsKind,
   type PlaybackItem,
   PlaybackItemSchema,
   PlaybackSource,
@@ -24,7 +23,6 @@ const wireItem = (over: Partial<ItemInit> = {}): PlaybackItem =>
   addedByUserId: "user",
   addedByName: "지크",
   perform: true,
-  lyrics: LyricsKind.LRC,
   hasCover: true,
   ...over,
   });
@@ -58,7 +56,6 @@ describe("toPlaybackState (wire → app)", () => {
           thumbnailUrl: null,
           addedBy: { userId: "user", name: "지크" },
           perform: true,
-          lyrics: "LRC",
           hasCover: true,
         },
         startedAtServerMs: 1_730_000_000_000,
@@ -80,20 +77,9 @@ describe("toPlaybackState (wire → app)", () => {
     }));
     expect(state.nowPlaying).toBeNull();
     expect(state.upcoming).toEqual([]);
-    // Ruling R19: LyricsKind UNSPECIFIED reads as NONE.
-    expect(
-      toPlaybackState(wireState({
-        channelId: "hall",
-        version: 1n,
-        nowPlaying: { item: wireItem({ lyrics: LyricsKind.UNSPECIFIED }), startedAtServerMs: 1n, delayMs: 500 },
-        upcoming: [],
-        listenerDelayMs: 500,
-      })).nowPlaying?.item.lyrics,
-    ).toBe("NONE");
     expect(toPlaybackState(wireState({ channelId: "hall", version: 1n, upcoming: [], listenerDelayMs: 500 })).nowPlaying).toBeNull();
   });
 });
-
 
 it("reads queue policy and treats empty or unknown old-server fields as ANYONE", () => {
   for (const queuePolicy of ["", "ANYONE", "future-policy"]) {

@@ -83,8 +83,6 @@ describe("playback MSW handlers (P5 contract)", () => {
       encoderPaddingSamples: null,
       audioUrl: "/mock-media/up-9.mp3",
       coverUrl: null,
-      lyrics: null,
-      lyricsKind: "NONE",
       expiresAt: new Date(clock + 60 * 60_000).toISOString(),
     });
     expect(await codeOf(http.get(`/api/playback/items/${yt!.id}/media`))).toBe("404 PLY-007");
@@ -141,14 +139,13 @@ describe("playback MSW handlers (P5 contract)", () => {
     const mock = use();
     const changes: string[] = [];
     mock.onChange((id) => changes.push(id));
-    mock.seed("hall", [{ source: "UPLOAD", lyricsKind: "LRC" }]);
+    mock.seed("hall", [{ source: "UPLOAD" }]);
     const wire = mock.wire("hall");
-    expect(wire).toMatchObject({ channelId: "hall", version: 1n, nowPlaying: { delayMs: 500, item: { source: 2, lyrics: 3 } } });
+    expect(wire).toMatchObject({ channelId: "hall", version: 1n, nowPlaying: { delayMs: 500, item: { source: 2 } } });
     expect(typeof wire.nowPlaying?.startedAtServerMs).toBe("bigint");
     expect(changes).toEqual(["hall"]);
   });
 });
-
 
 it("queue policy defaults to ANYONE and changes broadcast state only for an owner", async () => {
   const mock = use({ isOwner: (id) => id === "allocated" });

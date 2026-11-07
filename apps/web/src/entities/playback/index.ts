@@ -27,7 +27,6 @@ export { DEFAULT_HALL_VOLUME, DEFAULT_STUDIO_VOLUME, type KeyValueStorage } from
 export { canModifyItem, type QueueStudio, type QueueViewer } from "./model/rights";
 export {
   type ChannelId,
-  type LyricsKind,
   type NowPlaying,
   type PlaybackItem,
   type PlaybackMedia,
