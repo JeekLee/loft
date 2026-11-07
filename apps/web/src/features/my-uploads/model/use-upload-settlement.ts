@@ -7,7 +7,9 @@ import { features } from "@/shared/config/features";
 export function useUploadSettlement() {
   const client = useQueryClient();
   return () => {
-    void client.invalidateQueries({ queryKey: myUploadsQueryKey });
-    if (features.bagLibrary) void client.invalidateQueries({ queryKey: libraryQueryKey });
+    return Promise.all([
+      client.invalidateQueries({ queryKey: myUploadsQueryKey }),
+      ...(features.bagLibrary ? [client.invalidateQueries({ queryKey: libraryQueryKey })] : []),
+    ]);
   };
 }

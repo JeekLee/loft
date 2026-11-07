@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
-import { FolderDrillDown, FolderTree, libraryErrorKey, libraryQueryKey, selectLibraryItems, useLibrary, useLibraryMutations, type LibraryItem } from "@/entities/library";
+import { FolderDrillDown, FolderTree, libraryErrorKey, selectLibraryItems, useLibrary, useLibraryMutations, type LibraryItem } from "@/entities/library";
 import { myUploadsQueryOptions } from "@/entities/upload";
 import { playbackErrorKey } from "@/entities/playback";
 import { isApiError } from "@/shared/api/http";
@@ -20,7 +20,6 @@ export function BagTab({ studioId, renderUploadForm }: { studioId: string; rende
   const { t } = useTranslation();
   const query = useLibrary();
   const { enqueue } = useLibraryMutations();
-  const client = useQueryClient();
   const phone = usePhoneLayout() !== "desktop";
   const [folderId, setFolderId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -47,7 +46,7 @@ export function BagTab({ studioId, renderUploadForm }: { studioId: string; rende
       setRows(old => ({ ...old, [item.id]: { error: library ? libraryErrorKey(error) : playbackErrorKey(error) } }));
     } finally { inFlight.current.delete(item.id); }
   };
-  if (uploading && renderUploadForm) return <>{renderUploadForm({ onCancel: () => setUploading(false), onUploaded: () => { setUploading(false); setUploaded(true); select(null); void client.invalidateQueries({ queryKey: libraryQueryKey }); } })}</>;
+  if (uploading && renderUploadForm) return <>{renderUploadForm({ onCancel: () => setUploading(false), onUploaded: () => { setUploading(false); setUploaded(true); select(null); } })}</>;
   return <div data-queue-bag-content className="flex flex-col gap-3">
     <div className="queue-bag-layout" style={{ "--queue-bag-height": tokens.layout.window.height } as CSSProperties}>
       <aside className="queue-bag-folders">{phone ? <FolderDrillDown folders={folders} items={items} selectedId={selectedId} onSelect={select} /> : <FolderTree folders={folders} items={items} selectedId={selectedId} onSelect={select} />}</aside>
