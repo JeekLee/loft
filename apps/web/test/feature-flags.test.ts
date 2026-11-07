@@ -22,6 +22,12 @@ const buildStageBeforeBuild = () => {
  * defaults the server to the same (deploy.sh refuses `false` in `.env.prod`). Playback ships with M5.
  */
 describe("feature flags per mode", () => {
+  it("ships the matched M14 bag library flags in the production image and server", () => {
+    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_BAG_LIBRARY=true$/mu);
+    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_BAG_LIBRARY=\$\{VITE_FEATURE_BAG_LIBRARY\}$/mu);
+    expect(repo("infra/compose.prod.yml")).toContain("LOFT_FEATURES_BAG_LIBRARY: ${LOFT_FEATURES_BAG_LIBRARY:-true}");
+    expect(repo("apps/server/runnable/server/src/main/resources/application.yml")).toContain("bag-library: ${LOFT_FEATURES_BAG_LIBRARY:true}");
+  });
   it("M12 studio management is enabled for dev/tests/e2e and shipped in production (launched 2026-11-07)", () => {
     expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_MGMT=true$/mu);
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_MGMT=true$/mu);
@@ -79,7 +85,7 @@ describe("feature flags per mode", () => {
   });
 
   it("deploy.sh refuses an .env.prod that turns studios, voice, playback or perform off (the web image has them on)", () => {
-    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM; do$/mu);
+    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY; do$/mu);
   });
 
   it("no .env file sets a production flag (the image build never sees them)", () => {
