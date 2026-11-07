@@ -52,15 +52,16 @@ export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
       setProgress(0);
       return uploadsApi.create(body, { signal: controller.signal, onProgress: setProgress });
     },
-    onSuccess: (created) => onUploaded(created),
     onError: (error) => {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setProblem(uploadErrorKey(error));
     },
     // Also after an abort or a failure: the server may have stored the file before 취소 (review M1).
-    onSettled: () => {
+    onSettled: async (created) => {
       abortRef.current = null;
-      settle();
+      // Finish the automatic-item refresh before a caller starts a folder attachment.
+      await settle();
+      if (created) onUploaded(created);
     },
   });
   const pending = upload.isPending;

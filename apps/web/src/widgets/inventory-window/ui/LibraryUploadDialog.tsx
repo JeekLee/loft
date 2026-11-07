@@ -21,7 +21,7 @@ export function LibraryUploadDialog({ folderId, onClose, onUploaded }: {
       if (folderId) await libraryApi.addUpload({ uploadId: upload.id, folderIds: [folderId] });
       return upload;
     },
-    // A failed membership write still left a real upload in 전체 곡.
+    // This is a distinct membership write, after upload settlement refreshed the automatic item.
     onSettled: () => client.invalidateQueries({ queryKey: libraryQueryKey }),
     onSuccess: upload => onUploaded(upload),
   });
@@ -33,7 +33,7 @@ export function LibraryUploadDialog({ folderId, onClose, onUploaded }: {
           <p role="alert" className="text-danger">{t(libraryErrorKey(attach.error))}</p>
           <button type="button" className={buttonClass("primary")} onClick={() => attach.mutate(created)}>{t("library.retryUploadAttachment")}</button>
         </> : null}
-      </div> : <UploadForm onCancel={onClose} onUploaded={upload => { setCreated(upload); attach.mutate(upload); }} />}
+      </div> : <UploadForm onCancel={onClose} onUploaded={upload => { if (!folderId) { onUploaded(upload); return; } setCreated(upload); attach.mutate(upload); }} />}
     </div>
   </Modal>;
 }

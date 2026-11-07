@@ -83,7 +83,7 @@ export function LibrarySongs() {
     {dialog?.kind === "organize" ? <OrganizeDialog item={dialog.item} folderId={currentId} onClose={() => setDialog(null)} /> : null}
     {dialog && ["create", "rename", "move", "deleteFolder"].includes(dialog.kind) && "folder" in dialog ? <FolderDialog kind={dialog.kind} folder={dialog.folder} onClose={() => setDialog(null)} /> : null}
     {dialog?.kind === "deleteItem" ? <Modal phoneSheet title={t("library.deleteItem")} onClose={() => setDialog(null)}><p>{t("library.deleteConfirm", { title: dialog.item.title })}</p><button type="button" className={buttonClass("danger")} disabled={mutations.deleteItem.isPending} onClick={() => void act(() => mutations.deleteItem.mutateAsync(dialog.item.id), true)}>{t("library.deleteItem")}</button>{problem ? <p role="alert">{t(libraryErrorKey(problem))}</p> : null}</Modal> : null}
-    {dialog?.kind === "edit" ? <EditUploadDialog upload={dialog.upload} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void client.invalidateQueries({ queryKey: libraryQueryKey }); }} /> : null}
+    {dialog?.kind === "edit" ? <EditUploadDialog upload={dialog.upload} onClose={() => setDialog(null)} onSaved={() => setDialog(null)} /> : null}
     {dialog?.kind === "deleteUpload" ? <DeleteUploadDialog upload={dialog.upload} onClose={() => setDialog(null)} onDeleted={() => { setDialog(null); void client.invalidateQueries({ queryKey: libraryQueryKey }); }} /> : null}
   </div>;
 }
