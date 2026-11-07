@@ -68,16 +68,12 @@ export function fitText(text: string, maxWidth: number, measure: (text: string) 
   return ELLIPSIS;
 }
 
-/** R-HF-DOOR-2: lighten only the plate fill before the shared night tint.
- * A 70% white mix preserves each hue and keeps INK text above 4.5:1 after the 42% tint.
- * This is a lighting overlay; generated palette sprites remain unchanged.
+/** R-HF-DOOR-2 (fix 1): the plate is a locally emissive surface.
+ * Exempt its fill and INK text from lamp/night lighting instead of clipping compensated RGB.
+ * The lighting mask changes illumination only; all plate objects remain at wall depth.
  */
 export function litDoorPlate(slot: number, plateColor = ""): number {
-  const rgb = Number.parseInt(color.doorPlate[resolveDoorPlate(slot, plateColor)].slice(1), 16);
-  return [16, 8, 0].reduce((result, shift) => {
-    const channel = (rgb >> shift) & 255;
-    return result | (Math.round(channel + (255 - channel) * 0.7) << shift);
-  }, 0);
+  return Number.parseInt(color.doorPlate[resolveDoorPlate(slot, plateColor)].slice(1), 16);
 }
 
 /** R-HF-DOOR-1: all door parts are wall-mounted, below every avatar and the night tint. */

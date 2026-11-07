@@ -24,7 +24,7 @@ import { frameCamera, horizontalFollowOffset, pixelAlignedScroll } from "../mode
 import { avoidPromptOverlays, layoutPrompt, promptTextStyle } from "../model/prompt-layout";
 import { layoutNameTag } from "../model/name-tag";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
-import { NIGHT_ALPHA } from "../model/lighting";
+import { litMapRegions, NIGHT_ALPHA, plateLightCutouts } from "../model/lighting";
 import { type DoorSprite, doorPresentation, doorSprites, fitText } from "../model/doors";
 import type { Interaction } from "../model/interaction";
 import type { MapModel, Rect, TileImage } from "../model/map-format";
@@ -154,6 +154,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private session: MapSession | null = null;
   private rings: SpeakingRings | null = null;
   private map: MapModel | null = null;
+  private plateLighting: { source: Phaser.GameObjects.Graphics; mask: Phaser.Display.Masks.GeometryMask } | null = null;
   private mapObjects: Phaser.GameObjects.GameObject[] = [];
   private readonly avatars = new Map<string, AvatarObjects>();
   /** M4 (studios on): the floor's slotted doors and plates; refreshed when `state.slots` changes. */
@@ -271,6 +272,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.boardDot = null;
     for (const object of this.mapObjects) object.destroy();
     this.mapObjects = [];
+    this.plateLighting?.mask.destroy();
+    this.plateLighting = null;
     this.doorObjects.clear();
     this.appliedSlots = null;
     for (const avatar of this.avatars.values()) this.destroyAvatar(avatar);
@@ -434,10 +437,15 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       this.mapObjects.push(label);
     }
     // Lamps' glow (additive, no light is baked into the art), then the night tint over the floor (M2a order).
+    const lightMaskSource = this.add.graphics().setVisible(false);
+    const lightMask = lightMaskSource.createGeometryMask();
+    this.plateLighting = { source: lightMaskSource, mask: lightMask };
+    this.mapObjects.push(lightMaskSource);
+    this.updatePlateLighting(map, []);
     const night = this.add
       .rectangle(0, 0, map.widthPx, map.heightPx, hex(color.bg), NIGHT_ALPHA)
       .setOrigin(0, 0)
-      .setDepth(DEPTH.night);
+      .setDepth(DEPTH.night).setMask(lightMask);
     this.mapObjects.push(night);
     for (const light of map.lights) {
       const glow = this.add
@@ -446,7 +454,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         .setTint(light.rgb)
         .setAlpha(light.intensity)
         .setBlendMode(Phaser.BlendModes.ADD)
-        .setDepth(DEPTH.light);
+        .setDepth(DEPTH.light).setMask(lightMask);
       this.mapObjects.push(glow);
     }
     // A soft shade along the frame, inside the map (the camera viewport clips everything to the map).
@@ -695,6 +703,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   /** Door sprite by slot state + plate colour, and the studio name on its plate (M4, Ruling R3). */
   private applySlots(slots: WorldState["slots"], map: MapModel) {
     this.appliedSlots = slots;
+    const cutouts: Rect[] = [];
     for (const door of this.doorObjects.values()) {
       const slot = slots[door.sprite.slot];
       const state = slot?.state ?? StudioSlotState.EMPTY;
@@ -717,6 +726,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       const rect = door.sprite.plate;
       if (door.plateFill && rect && presentation.plateFill !== null) {
         // Match the sprite's one-pixel chamfer without painting over its frame.
+        cutouts.push(...plateLightCutouts(rect));
         const { width: w, height: h } = rect;
         door.plateFill.fillStyle(presentation.plateFill).fillPoints([
           { x: 1, y: 0 }, { x: w - 1, y: 0 }, { x: w, y: 1 }, { x: w, y: h - 1 },
@@ -727,6 +737,14 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       this.photos.set(door.sprite.slot, slot?.studioId ?? "", presentation.showPhoto ? slot?.photoVersion ?? 0 : 0);
       this.writePlate(door);
     }
+    this.updatePlateLighting(map, cutouts);
+  }
+
+  private updatePlateLighting(map: MapModel, cutouts: Rect[]) {
+    const source = this.plateLighting?.source;
+    if (!source) return;
+    source.clear().fillStyle(0xffffff);
+    for (const r of litMapRegions(map.widthPx, map.heightPx, cutouts)) source.fillRect(r.x, r.y, r.width, r.height);
   }
 
   /** The name, cut with "…" to the plate's width at the current zoom (text is sized in screen pixels). */
