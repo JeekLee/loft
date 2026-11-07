@@ -1,5 +1,5 @@
 import { isApiError } from "@/shared/api/http";
-/** LIB codes map by code until B1 finalizes their names; unknown codes retain a local fallback. */
+/** Final B1 LIB codes; unknown codes retain a local fallback. */
 export function libraryErrorKey(error: unknown) {
   const codes = { "LIB-001": "library.error.LIB-001", "LIB-002": "library.error.LIB-002", "LIB-003": "library.error.LIB-003", "LIB-004": "library.error.LIB-004", "LIB-005": "library.error.LIB-005", "LIB-006": "library.error.LIB-006", "LIB-007": "library.error.LIB-007", "LIB-008": "library.error.LIB-008", "LIB-009": "library.error.LIB-009", "LIB-010": "library.error.LIB-010" } as const;
   if (isApiError(error) && error.code && error.code in codes) return codes[error.code as keyof typeof codes];

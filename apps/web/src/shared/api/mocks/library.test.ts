@@ -9,7 +9,7 @@ it("covers nested folder creation, rename, move exclusion and cascade deletion r
   const mock = createLibraryMock(); server.use(...mock.handlers);
   const top = await libraryApi.createFolder({ name: "작업", parentId: null });
   const child = await libraryApi.createFolder({ name: "로파이", parentId: top.id });
-  await expect(libraryApi.moveFolder(top.id, child.id)).rejects.toMatchObject({ code: "LIB-006" });
+  await expect(libraryApi.moveFolder(top.id, child.id)).rejects.toMatchObject({ code: "LIB-005" });
   await libraryApi.renameFolder(child.id, "집중");
   await libraryApi.moveFolder(child.id, null);
   const track = await libraryApi.resolveSoundCloud("Listen https://on.soundcloud.com/abc123");
@@ -35,17 +35,17 @@ it("automatically includes uploads, organizes them, and leaves upload deletion t
   const folder = await libraryApi.createFolder({ name: "mp3", parentId: null }); const item = (await libraryApi.get()).items[0]!;
   expect(item.uploadId).toBe("mp3");
   await libraryApi.addUpload({ uploadId: "mp3", folderIds: [folder.id] });
-  await expect(libraryApi.deleteItem(item.id)).rejects.toMatchObject({ code: "LIB-009" });
+  await expect(libraryApi.deleteItem(item.id)).rejects.toMatchObject({ code: "LIB-008" });
   uploads.items().splice(0); expect((await libraryApi.get()).items).toHaveLength(0);
 });
 it("enforces names, sibling uniqueness, limits and max depth", async () => {
   const mock = createLibraryMock(); server.use(...mock.handlers);
-  await expect(libraryApi.createFolder({ name: "\n", parentId: null })).rejects.toMatchObject({ code: "LIB-001" });
+  await expect(libraryApi.createFolder({ name: "\n", parentId: null })).rejects.toMatchObject({ code: "LIB-002" });
   const root = await libraryApi.createFolder({ name: "root", parentId: null });
-  await expect(libraryApi.createFolder({ name: " root ", parentId: null })).rejects.toMatchObject({ code: "LIB-002" });
+  await expect(libraryApi.createFolder({ name: " root ", parentId: null })).rejects.toMatchObject({ code: "LIB-003" });
   let parentId = root.id;
   for (let i = 2; i <= 10; i++) parentId = (await libraryApi.createFolder({ name: `level${i}`, parentId })).id;
-  await expect(libraryApi.createFolder({ name: "too deep", parentId })).rejects.toMatchObject({ code: "LIB-005" });
+  await expect(libraryApi.createFolder({ name: "too deep", parentId })).rejects.toMatchObject({ code: "LIB-004" });
 });
 it("marks PLY-014 unplayable on enqueue, preserves it for transient failures, and restores it on save", async () => {
   const mock = createLibraryMock(); server.use(...mock.handlers);
@@ -58,4 +58,12 @@ it("marks PLY-014 unplayable on enqueue, preserves it for transient failures, an
   mock.failNext(503, "PLY-015");
   await expect(libraryApi.enqueue(item.id, { studioId: "studio" })).rejects.toMatchObject({ code: "PLY-015" });
   expect((await libraryApi.get()).items[0]?.playable).toBe(true);
+});
+
+it("uses B1 LIB codes for missing resources and duration, and the generated enqueue identity shape", async () => {
+  const mock = createLibraryMock(); server.use(...mock.handlers);
+  await expect(libraryApi.renameFolder("missing", "name")).rejects.toMatchObject({ code: "LIB-001" });
+  await expect(libraryApi.saveSoundCloud({ url: "https://soundcloud.com/forss/flickermood", durationMs: 0, folderIds: [] })).rejects.toMatchObject({ code: "LIB-010" });
+  const item = await libraryApi.saveSoundCloud({ url: "https://soundcloud.com/forss/flickermood", durationMs: 1000, folderIds: [] });
+  expect((await libraryApi.enqueue(item.id, { studioId: "public-1" })).addedBy).toEqual({ id: "me", name: "나" });
 });
