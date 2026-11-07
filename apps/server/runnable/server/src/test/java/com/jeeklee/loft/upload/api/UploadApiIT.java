@@ -43,17 +43,16 @@ class UploadApiIT {
     void oldRequestFieldsAreIgnored() throws Exception {
         LoftHttp http = new LoftHttp(port);
         String luna = http.devLogin("old-client@example.com", "예전 클라이언트");
-        // Retired client fields are intentionally assembled so the removal audit stays focused on live contracts.
-        String retired = "ly" + "rics";
+        // M15 / ADR-0023: old clients' retired fields are ignored.
         HttpResponse<String> created = new Multipart()
                 .file("file", "song.mp3", "audio/mpeg", Mp3Fixtures.cbr(100))
-                .field(retired, "unvalidated old text")
-                .field(retired + "Kind", "invalid-old-kind")
+                .field("lyrics", "unvalidated old text")
+                .field("lyricsKind", "invalid-old-kind")
                 .send(port, "POST", "/api/uploads", luna, true);
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
         JsonNode body = JSON.readTree(created.body());
-        assertThat(body.has(retired)).isFalse();
-        assertThat(body.has(retired + "Kind")).isFalse();
+        assertThat(body.has("lyrics")).isFalse();
+        assertThat(body.has("lyricsKind")).isFalse();
         String id = body.get("id").asText();
         HttpResponse<String> patched = http.send(
                 "PATCH",
@@ -62,9 +61,9 @@ class UploadApiIT {
                 JSON.writeValueAsString(java.util.Map.of(
                         "title",
                         "Updated",
-                        retired,
+                        "lyrics",
                         "old text",
-                        retired + "Kind",
+                        "lyricsKind",
                         "invalid-old-kind",
                         "unknownFutureField",
                         true)),
@@ -72,13 +71,13 @@ class UploadApiIT {
         assertThat(patched.statusCode()).as(patched.body()).isEqualTo(200);
         JsonNode updated = JSON.readTree(patched.body());
         assertThat(updated.get("title").asText()).isEqualTo("Updated");
-        assertThat(updated.has(retired)).isFalse();
-        assertThat(updated.has(retired + "Kind")).isFalse();
+        assertThat(updated.has("lyrics")).isFalse();
+        assertThat(updated.has("lyricsKind")).isFalse();
         HttpResponse<String> unchanged = http.send(
                 "PATCH",
                 "/api/uploads/" + id,
                 luna,
-                JSON.writeValueAsString(java.util.Map.of(retired, "old text")),
+                JSON.writeValueAsString(java.util.Map.of("lyrics", "old text")),
                 true);
         assertThat(unchanged.statusCode()).as(unchanged.body()).isEqualTo(200);
         assertThat(JSON.readTree(unchanged.body()).get("title").asText()).isEqualTo("Updated");

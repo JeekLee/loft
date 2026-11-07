@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.shared.exception.AbstractException;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -75,6 +76,29 @@ class UploadValuesTest {
         StorageQuota.requireRoom(198 * MIB, 2 * MIB);
         assertCode(() -> StorageQuota.requireRoom(199 * MIB, 2 * MIB), "UPL-003");
         StorageQuota.requireRoom(250 * MIB, 0); // shrinking or equal edits are never refused
+    }
+
+    @Test
+    void uploadKnowsItsObjectKeysAndStoredBytes() {
+        UploadId id = new UploadId("0190a000-0000-7000-8000-000000000001");
+        MemberId owner = new MemberId("0190a000-0000-7000-8000-0000000000aa");
+        Upload upload = Upload.create(
+                id,
+                owner,
+                UploadTitle.of("song"),
+                new AudioFacts(1_000, null, null),
+                5 * MIB,
+                null,
+                Instant.parse("2026-11-05T00:00:00.123456789Z"));
+
+        assertThat(upload.createdAt()).isEqualTo(Instant.parse("2026-11-05T00:00:00.123456Z"));
+        assertThat(upload.objectKeys()).containsExactly("uploads/" + owner + "/" + id + ".mp3");
+        assertThat(upload.storedBytes()).isEqualTo(5 * MIB);
+
+        Upload covered = upload.replaceCover(new Cover(CoverFormat.WEBP, 100, TOKEN));
+        assertThat(covered.objectKeys())
+                .containsExactly("uploads/" + owner + "/" + id + ".mp3", "covers/" + id + "-" + TOKEN + ".webp");
+        assertThat(covered.storedBytes()).isEqualTo(5 * MIB + 100);
     }
 
     private static void assertCode(Executable call, String code) {
