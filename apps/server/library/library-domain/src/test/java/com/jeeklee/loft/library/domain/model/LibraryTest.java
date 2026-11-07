@@ -75,6 +75,14 @@ class LibraryTest {
         assertThat(saved.title()).isEqualTo("new");
         assertThat(saved.playable()).isTrue();
         assertThat(saved.memberships()).containsEntry(a, NOW).containsEntry(b, later);
+        assertThat(saved.refreshRevision()).isEqualTo(1);
+        assertThat(saved.withMemberships(Map.of()).refreshRevision()).isEqualTo(1);
+        assertThat(saved.unplayable().refreshRevision()).isEqualTo(1);
+        assertThat(l.rename(a, "renamed").item(first.id()).refreshRevision()).isEqualTo(1);
+        assertThat(l.saveSoundCloud(sc("123", "new"), List.of(a, b), later)
+                        .item(first.id())
+                        .refreshRevision())
+                .isEqualTo(2);
     }
 
     @Test

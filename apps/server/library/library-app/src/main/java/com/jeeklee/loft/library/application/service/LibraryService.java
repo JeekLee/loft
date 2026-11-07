@@ -225,11 +225,11 @@ public class LibraryService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markUnplayable(UUID owner, UUID id) {
+    public void markUnplayable(UUID owner, UUID id, long expectedRefreshRevision) {
         repository.lock(owner);
         Library l = repository.load(owner);
         l.items().stream()
-                .filter(i -> i.id().equals(id))
+                .filter(i -> i.id().equals(id) && i.refreshRevision() == expectedRefreshRevision)
                 .findFirst()
                 .ifPresent(i -> repository.save(owner, l, l.put(i.unplayable())));
     }

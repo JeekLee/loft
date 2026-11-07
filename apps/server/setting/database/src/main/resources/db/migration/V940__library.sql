@@ -12,6 +12,7 @@ CREATE TABLE loft.library_item (
  id uuid PRIMARY KEY, owner_id varchar(36) NOT NULL, source varchar(16) NOT NULL CHECK(source IN ('UPLOAD','SOUNDCLOUD')),
  upload_id uuid, track_id varchar(100), url text, title text NOT NULL, artist text, duration_ms integer NOT NULL,
  artwork_url text, playable boolean NOT NULL, created_at timestamptz NOT NULL,
+ refresh_revision bigint NOT NULL DEFAULT 0 CHECK (refresh_revision >= 0),
  UNIQUE(owner_id,track_id), UNIQUE(owner_id,upload_id),
  CHECK((source='UPLOAD' AND upload_id IS NOT NULL AND track_id IS NULL) OR
        (source='SOUNDCLOUD' AND upload_id IS NULL AND track_id IS NOT NULL AND url IS NOT NULL))

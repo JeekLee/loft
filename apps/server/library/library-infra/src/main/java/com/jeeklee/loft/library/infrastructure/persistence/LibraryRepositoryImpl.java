@@ -61,7 +61,8 @@ class LibraryRepositoryImpl implements LibraryRepository {
                             r.getString("artwork_url"),
                             r.getBoolean("playable"),
                             time(r, "created_at"),
-                            memberships.getOrDefault(id, Map.of()));
+                            memberships.getOrDefault(id, Map.of()),
+                            r.getLong("refresh_revision"));
                 },
                 key);
         return new Library(folders, items);
@@ -126,7 +127,8 @@ class LibraryRepositoryImpl implements LibraryRepository {
                     item.durationMs(),
                     item.artworkUrl(),
                     item.playable(),
-                    Timestamp.from(item.addedAt())
+                    Timestamp.from(item.addedAt()),
+                    item.refreshRevision()
                 });
             } else if (!old.withMemberships(Map.of()).equals(item.withMemberships(Map.of()))) {
                 changedItems.add(new Object[] {
@@ -140,6 +142,7 @@ class LibraryRepositoryImpl implements LibraryRepository {
                     item.artworkUrl(),
                     item.playable(),
                     Timestamp.from(item.addedAt()),
+                    item.refreshRevision(),
                     item.id(),
                     key
                 });
@@ -156,10 +159,10 @@ class LibraryRepositoryImpl implements LibraryRepository {
                     .forEach(folder -> deletedMemberships.add(new Object[] {item.id(), folder}));
         }
         jdbc.batchUpdate(
-                "INSERT INTO loft.library_item(id,owner_id,source,upload_id,track_id,url,title,artist,duration_ms,artwork_url,playable,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO loft.library_item(id,owner_id,source,upload_id,track_id,url,title,artist,duration_ms,artwork_url,playable,created_at,refresh_revision) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 insertedItems);
         jdbc.batchUpdate(
-                "UPDATE loft.library_item SET source=?,upload_id=?,track_id=?,url=?,title=?,artist=?,duration_ms=?,artwork_url=?,playable=?,created_at=? WHERE id=? AND owner_id=?",
+                "UPDATE loft.library_item SET source=?,upload_id=?,track_id=?,url=?,title=?,artist=?,duration_ms=?,artwork_url=?,playable=?,created_at=?,refresh_revision=? WHERE id=? AND owner_id=?",
                 changedItems);
         jdbc.batchUpdate("DELETE FROM loft.library_membership WHERE item_id=? AND folder_id=?", deletedMemberships);
         jdbc.batchUpdate(

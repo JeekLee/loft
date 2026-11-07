@@ -40,7 +40,10 @@
   studioId는 기존 playback과 같은 문자열이다. 안에 있는 비단골도 추가할 수 있고,
   OWNER_AND_REGULARS는 기존처럼 삭제·정렬·건너뛰기에만 적용된다.
 - enqueue에는 외부 트랜잭션을 두지 않는다. PLY 오류는 그대로 전달하며 SoundCloud PLY-014만
-  별도 REQUIRES_NEW 트랜잭션에서 playable=false로 저장한다. PLY-015는 바꾸지 않는다.
+  별도 REQUIRES_NEW 트랜잭션에서 playable=false로 저장한다. 단, enqueue 스냅샷의 곡별
+  refresh_revision과 잠금 아래 다시 읽은 값이 같을 때만 적용한다. 성공한 재저장은 이 값을
+  증가시키므로 이전 permalink의 늦은 실패가 복구된 곡을 덮어쓰지 못한다. 폴더·소속 변경은
+  revision을 바꾸지 않는다. 외부 I/O 동안 사용자 DB 잠금을 잡지 않으며 PLY-015는 바꾸지 않는다.
   재생 불가 곡은 LIB-009로 거절하고 성공한 재저장으로 복구한다. 주기적 재검사는 없다.
 - SoundCloud resolve·save는 기존 미리보기 예산 20회/분을, enqueue는 기존 큐 추가 예산
   10회/분을 공유한다. 새 경로로 기존 속도 제한을 우회할 수 없다.
