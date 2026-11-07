@@ -145,6 +145,7 @@ export function NoticesTab() {
       ) : null}
       {deleting ? (
         <Modal
+          hideCloseButton
           title={t("admin.notices.deleteTitle")}
           onClose={() => {
             if (!remove.isPending) setDeleting(null);

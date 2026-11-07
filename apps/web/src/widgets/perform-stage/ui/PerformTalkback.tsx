@@ -11,7 +11,7 @@ export function PerformTalkback() {
   const people = useWorldState((s) => s.people);
   if (!features.perform || !stage || stage.performerUserId !== self) return null;
   return (
-    <section aria-label={t("perform.talkback.region")} className="rounded-lg bg-bg p-3">
+    <section aria-label={t("perform.talkback.region")} className="rounded-lg bg-bg p-3 text-center">
       <label className="flex min-h-10 items-center justify-center gap-2 text-sm text-text">
         <input
           type="checkbox"

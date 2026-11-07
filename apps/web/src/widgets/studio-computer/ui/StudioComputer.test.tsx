@@ -37,9 +37,10 @@ it("owner sees management with rename, lock, D and return confirmation", async (
   await screen.findByText(t("studio.owner.rename.done", { name: "새 이름" }));
   expect(await screen.findByRole("slider")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: t("computer.giveBack") }));
+  expect(within(screen.getByRole("dialog", { name: t("studio.owner.giveBack.title") })).getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
   const cancel = await screen.findByRole("button", { name: t("computer.cancel") });
   expect(document.activeElement).toBe(cancel);
-  fireEvent.click(cancel);
+  fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog", { name: t("studio.owner.giveBack.title") })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: t("computer.giveBack") }));
   fireEvent.click(screen.getByRole("button", { name: t("computer.confirmReturn") }));

@@ -43,6 +43,7 @@ export function DeleteUploadDialog({ upload, onClose, onDeleted, inline = false 
   if (inline) return content;
   return (
     <Modal
+      hideCloseButton
       title={t("upload.delete.title", { title: upload.title })}
       onClose={() => {
         if (!remove.isPending) onClose();

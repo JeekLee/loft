@@ -121,3 +121,10 @@ describe("StudioPasswordDialog", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
+
+it("keeps only its cancel action and Escape closes the password dialog", () => {
+  askedForPassword();
+  expect(screen.getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

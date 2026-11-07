@@ -25,7 +25,7 @@ export function LibraryUploadDialog({ folderId, onClose, onUploaded }: {
     onSettled: () => client.invalidateQueries({ queryKey: libraryQueryKey }),
     onSuccess: upload => onUploaded(upload),
   });
-  return <Modal phoneSheet title={t("upload.open")} onClose={onClose}>
+  return <Modal hideCloseButton={created === null} phoneSheet title={t("upload.open")} onClose={onClose}>
     <div className="bag-upload-form" style={{ "--bag-target": tokens.target.windowControl } as CSSProperties}>
       {created ? <div className="flex flex-col gap-4">
         <p role="status">{t(attach.isPending ? "library.attachingUpload" : "library.uploadCreated", { title: created.title })}</p>
