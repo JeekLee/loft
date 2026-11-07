@@ -63,7 +63,7 @@ export function MiniPlayer({ onOpen }: { onOpen: () => void }) {
       {cover && cover !== failedCover ? <img src={cover} onError={() => setFailedCover(cover)} alt="" style={{ imageRendering: "auto" }} className="mini-cover" /> : <LpArt spinning={false} className="mini-cover" />}
       <span className="mini-labels"><Marquee text={labels.title} /><Marquee text={labels.artist} /><PerformAlignmentNotice item={item} mini /></span>
     </button>
-    {item?.source === "SOUNDCLOUD" ? <SoundCloudCredit url={soundCloudTrackUrl(item.sourceUrl ?? sound?.permalink_url, item.sourceRef)} className="mini-credit" /> : null}
+    {item?.source === "SOUNDCLOUD" ? <SoundCloudCredit url={soundCloudTrackUrl(item.sourceUrl ?? sound?.permalink_url, item.sourceRef)} className="mini-credit" compact /> : null}
     <button type="button" aria-label={t(volume > 0 ? "playback.mini.mute" : "playback.mini.unmute")} aria-pressed={volume === 0} className="mini-volume" onClick={() => {
       if (hall) {
         if (volume === 0 && hallVolume === 0) playback?.setHallVolume(0.3);
