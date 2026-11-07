@@ -21,9 +21,10 @@
 - DB는 `library_owner`, `library_folder`, `library_item`, `library_membership`이다.
   다른 BC로 FK를 만들지 않는다. 사용자 잠금 행을 INSERT ON CONFLICT 후 SELECT FOR UPDATE해
   조회 시 조정·모든 쓰기를 직렬화한다. 곡의 (owner, track_id)/(owner, upload_id) 및 형제 이름에
-  유일 제약을 함께 둔다. JDBC 어댑터가 한 사용자 컬렉션을 배치로 교체하므로 JPA 엔티티는 없다.
-  내부 폴더 FK는 트랜잭션 끝에 검사한다. 정합성을 우선하며 향후 큰 컬렉션의 쓰기 비용이
-  문제가 되면 같은 포트 안에서 증분 저장으로 바꿀 수 있다.
+  유일 제약을 함께 둔다. JDBC 어댑터가 잠금 아래 읽은 원본과 최종 상태의 차이만 배치 저장한다.
+  업로드 조정과 요청한 변경을 합친 뒤 한 번만 flush하고, 유지되는 곡·폴더·소속 행은 쓰지 않는다.
+  실제 폴더 삭제의 소속 정리를 위해 folder_id 인덱스를 둔다. JPA 엔티티는 없으며
+  내부 폴더 FK는 트랜잭션 끝에 검사한다.
 - 업로드 생성 이벤트가 없으므로 조회·쓰기 때 `UploadQueries.mine`으로 조정한다.
   M14 이전 파일도 첫 가방 접근부터 포함된다. 제목·길이·가사 종류·커버 유무는 응답 시
   upload에서 읽는다. `UploadDeleted`는 AFTER_COMMIT에 받아 별도 REQUIRES_NEW 트랜잭션으로
