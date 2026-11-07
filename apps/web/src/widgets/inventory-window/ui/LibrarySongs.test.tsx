@@ -52,7 +52,7 @@ it("retries failed folder attachment with the saved upload id without uploading 
   server.use(http.post("/api/library/items/upload", async ({ request }) => {
     const body = await request.json() as { uploadId: string; folderIds: string[] };
     attached.push(body.uploadId);
-    if (attached.length === 1) { await firstAttempt; return HttpResponse.json({ code: "LIB-004" }, { status: 404 }); }
+    if (attached.length === 1) { await firstAttempt; return HttpResponse.json({ code: "LIB-001" }, { status: 404 }); }
     return HttpResponse.json({ ...library.state.items[0], id: "new-item", uploadId: body.uploadId });
   }));
   fireEvent.click(screen.getByRole("treeitem", { name: /로파이/u }));

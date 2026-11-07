@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 import { E2E_ADMIN_EMAIL } from "./e2e/live/admin-email";
+import { startSoundCloudProvider } from "./e2e/live/soundcloud-provider";
 import { fakeToneWav } from "./e2e/live/fake-tone";
 
 // Live end-to-end run: the real server (Spring profile `e2e`, which enables POST /api/dev/login) on a
@@ -21,6 +22,8 @@ const required = (name: string): string => {
   if (!value) throw new Error(`${name} is not set: run \`corepack pnpm e2e:live\` from the repo root`);
   return value;
 };
+
+const soundCloudProvider = process.env.LOFT_E2E_SOUNDCLOUD_FAKE === "true" ? await startSoundCloudProvider() : {};
 
 export default defineConfig({
   testDir: "./e2e/live",
@@ -61,6 +64,7 @@ export default defineConfig({
       env: {
         // Also turns loft.features.studios (and voice) on: rule 11 / Ruling R18 (application-e2e.yml).
         // The opt-in load uses the same local-only metrics exposure as playwright.load.config.ts.
+        ...soundCloudProvider,
         SPRING_PROFILES_ACTIVE: process.env.LOFT_PERFORM_LOAD === "true" ? "dev,e2e" : "e2e",
         // Loopback only: this profile enables POST /api/dev/login, and this host also runs production.
         SERVER_ADDRESS: "127.0.0.1",
