@@ -59,7 +59,7 @@ public class PlaybackController implements PlaybackApi {
         ItemView item = switch (Objects.requireNonNull(request.source())) {
             case SOUNDCLOUD -> {
                 if (Boolean.TRUE.equals(request.perform())) {
-                    throw ExceptionCreator.create(PlaybackErrorCode.PERFORM_NEEDS_LRC);
+                    throw ExceptionCreator.create(PlaybackErrorCode.PERFORM_NEEDS_UPLOAD);
                 }
                 yield queue.addSoundCloud(
                         actor.get(),

@@ -104,7 +104,7 @@ public interface PlaybackApi {
     @ApiResponse(
             responseCode = "400",
             description =
-                    "PLY-014: invalid or unavailable track; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs LRC lyrics; COM-400: malformed body",
+                    "PLY-014: invalid or unavailable track; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs an uploaded mp3; COM-400: malformed body",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "401",

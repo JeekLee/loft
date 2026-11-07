@@ -26,5 +26,5 @@ public record QueueAddRequest(
         @Schema(description = "UPLOAD: one of the caller's own uploads") @Nullable
         String uploadId,
 
-        @Schema(description = "UPLOAD: an M6 perform song (needs LRC lyrics); default false") @Nullable
+        @Schema(description = "UPLOAD: an M6 perform song; default false") @Nullable
         Boolean perform) {}

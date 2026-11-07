@@ -75,7 +75,7 @@ class ValuesTest {
         QueueItem soundcloud = Items.song(ChannelId.HALL, 1, 5_000);
 
         assertFails(
-                PlaybackErrorCode.PERFORM_NEEDS_LRC,
+                PlaybackErrorCode.PERFORM_NEEDS_UPLOAD,
                 () -> new QueueItem(
                         soundcloud.id(),
                         soundcloud.channelId(),

@@ -10,7 +10,7 @@ public enum PlaybackErrorCode implements ErrorCode {
     NOT_INSIDE("PLY-005", "You are not inside this studio", ErrorType.FORBIDDEN),
     NOT_ALLOWED("PLY-006", "You may not change this", ErrorType.FORBIDDEN),
     ITEM_NOT_FOUND("PLY-007", "Queue item not found", ErrorType.NOT_FOUND),
-    PERFORM_NEEDS_LRC("PLY-008", "Perform needs an uploaded mp3 with LRC lyrics", ErrorType.BAD_REQUEST),
+    PERFORM_NEEDS_UPLOAD("PLY-008", "Perform needs an uploaded mp3", ErrorType.BAD_REQUEST),
     INVALID_DELAY("PLY-009", "Delay must be 400-1500 ms in steps of 50", ErrorType.BAD_REQUEST),
     CHANNEL_NOT_FOUND("PLY-010", "Channel not found", ErrorType.NOT_FOUND),
     /** An unknown upload or someone else's (ruling R26). */
