@@ -1,3 +1,5 @@
+import { SaveToBagButton } from "@/features/library-save";
+import { useViewer } from "@/entities/viewer";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -28,6 +30,7 @@ const EMPTY: readonly PlaybackItem[] = [];
  */
 export function PlayQueue() {
   const { t } = useTranslation();
+  const viewer = useViewer();
   const upcoming = usePlaybackState((s) => s.state?.upcoming ?? EMPTY);
   const version = usePlaybackState((s) => s.state?.version ?? null);
   const studio = useWorldState((s) => s.studio);
@@ -69,6 +72,7 @@ export function PlayQueue() {
                       {t("playback.queue.meta", { name: item.addedBy.name, duration: formatSongTime(item.durationMs) })}
                     </span>
                   </div>
+                  <SaveToBagButton item={item} currentUserId={viewer.data?.id} compact title={item.title} />
                   {movable && index > 0 ? (
                     <IconButton
                       label={t("playback.queue.moveUp", { title: item.title })}

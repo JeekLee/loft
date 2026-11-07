@@ -27,7 +27,7 @@ import { t } from "@/shared/lib/i18n";
 
 import { NowPlaying } from "./NowPlaying";
 
-const flags = vi.hoisted(() => ({ studioManagement: true }));
+const flags = vi.hoisted(() => ({ studioManagement: true, bagLibrary: false }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
@@ -489,3 +489,9 @@ it.each(["delayed", "failed", "replacement", "channel exit", "disposal"] as cons
     }
   },
 );
+
+it("bag library flag off preserves the original now-playing layout without a save header", () => {
+  setup({ nowPlaying: item() });
+  expect(screen.queryByRole("button", { name: t("librarySave.label") })).toBeNull();
+  expect(region().querySelector(".justify-end")).toBeNull();
+});

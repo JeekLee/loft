@@ -1168,5 +1168,14 @@
     "uploadCreated": "'{{title}}' 업로드는 완료됐어요. 폴더에 다시 담아 주세요.",
     "retryUploadAttachment": "폴더에 다시 담기",
     "pathCount": "{{path}} · {{count}}곡"
+  },
+  "librarySave": {
+    "already": "가방에 있음",
+    "unavailable": "담을 수 없음",
+    "label": "가방에 담기",
+    "rowLabel": "{{title}} 가방에 담기",
+    "save": "담기",
+    "pickTitle": "어느 폴더에 담을까요?",
+    "track": "{{title}} · {{artist}}"
   }
 }

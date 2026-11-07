@@ -1,0 +1,5 @@
+.library-save-content { display: grid; grid-template-columns: 1fr 1fr; gap: theme("spacing.3"); }
+.library-save-content > p, .library-save-content .library-picker > :is(p, ul, div) { grid-column: 1 / -1; }
+.library-save-content .library-picker { display: contents; }
+.library-save-content .library-picker > div, .library-save-content > [role=alert] { order: 1; }
+.library-save-content .library-picker > button, .library-save-content > button { order: 2; }
