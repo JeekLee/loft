@@ -47,3 +47,4 @@ export { createUploadMock, UPLOAD_LIMIT_BYTES, type UploadItemDto, type UploadMo
 export { createPerformMock, type PerformMock, performStateMessage } from "./perform";
 export { createAdminNoticeMock } from "./admin-notice";
 export { createBulletinMock, mockNotices } from "./bulletin";
+export { createLibraryMock, type LibraryMockOptions } from "./library";

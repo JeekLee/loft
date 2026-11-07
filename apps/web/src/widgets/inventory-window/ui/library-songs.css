@@ -1,0 +1,43 @@
+.bag-library { display: flex; flex-direction: column; min-height: 0; height: 100%; gap: var(--bag-gap); font-family: inherit; }
+.bag-header { display: flex; align-items: center; justify-content: space-between; gap: var(--bag-gap); }
+.bag-columns { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 2.8fr) minmax(0, 1.3fr); flex: 1; min-height: 0; }
+.bag-folders { display: flex; flex-direction: column; gap: var(--bag-gap); padding-right: var(--bag-gap); overflow: auto; border-right: 1px solid var(--bag-border); }
+.bag-folders > p { margin-top: auto; }
+.bag-list { min-width: 0; overflow: auto; padding: 0 var(--bag-gap); }
+.bag-list-toolbar { display: flex; align-items: center; gap: theme("spacing.2"); flex-wrap: wrap; padding-bottom: var(--bag-gap); border-bottom: 1px solid var(--bag-border); }
+.bag-desktop-path { flex: 1 1 100%; font-size: theme("fontSize.xs"); color: var(--bag-muted); }
+.bag-list-toolbar input { flex: 1; min-width: 0; width: 100%; background: var(--bag-bg); min-height: var(--bag-target); border: 1px solid var(--bag-border); padding: theme("spacing.2"); }
+.bag-detail { display: flex; flex-direction: column; gap: theme("spacing.3"); min-width: 0; overflow: auto; border-left: 1px solid var(--bag-border); padding-left: var(--bag-gap); overflow-wrap: anywhere; }
+.bag-cover { display: block; object-fit: cover; width: var(--bag-target, 44px); height: var(--bag-target, 44px); flex-shrink: 0; background: var(--bag-bg); }
+.bag-cover-empty { display: grid; place-content: center; color: var(--bag-primary); font-size: theme("fontSize.2xl"); border: 1px solid var(--bag-border); }
+.bag-detail > .bag-cover { width: 100%; max-width: var(--bag-cover); height: auto; aspect-ratio: 1; }
+.bag-song-list { padding: 0; margin: 0; list-style: none; }
+.bag-song { display: flex; align-items: center; gap: theme("spacing.2"); min-width: 0; border-bottom: 1px solid var(--bag-border); padding: theme("spacing.2") 0; }
+.bag-song-select { display: flex; align-items: center; flex: 1; min-width: 0; gap: theme("spacing.3"); text-align: start; }
+.bag-song-text { display: flex; flex-direction: column; min-width: 0; }
+.bag-song-text strong { font-size: theme("fontSize.sm"); overflow-wrap: anywhere; }
+.bag-song-text > span, .bag-song-duration, .bag-song-source { font-size: theme("fontSize.xs"); color: var(--bag-muted); }
+.bag-song-selected { background: var(--color-surface-raised); }
+.bag-unplayable { opacity: .6; }
+.bag-menu-host { position: relative; }
+.bag-menu-host > button { min-height: var(--bag-target); min-width: var(--bag-target); }
+.bag-menu { position: absolute; inset-inline-end: 0; top: 100%; z-index: 2; display: flex; flex-direction: column; width: max-content; max-width: 85vw; background: var(--bag-bg); border: 1px solid var(--bag-border); padding: theme("spacing.2"); }
+.bag-menu button { min-height: var(--bag-target); text-align: start; padding: theme("spacing.2"); }
+.bag-chip { padding: theme("spacing.2"); min-height: var(--bag-target); font-size: theme("fontSize.xs"); border: 1px solid var(--bag-border); }
+@media (max-width: 767px), (max-height: 500px) {
+  .bag-library { gap: theme("spacing.2"); }
+  .bag-desktop-title, .bag-desktop-path { display: none; }
+  .bag-columns { display: flex; flex-direction: column; }
+  .bag-list { padding: 0; }
+  .bag-list-toolbar { flex-wrap: nowrap; padding-bottom: theme("spacing.2"); }
+  .bag-song-duration { display: none; }
+  .bag-song-source { max-width: 5rem; }
+  .bag-library button, .bag-library input { min-height: var(--bag-target, 44px); }
+}
+
+.bag-song-source [data-soundcloud-credit-label] { display: none; }
+.bag-song-source [data-soundcloud-credit]::after { content: "SoundCloud"; }
+@media (max-width: 767px), (max-height: 500px) { .bag-song-source [data-soundcloud-credit]::after { display: none; } }
+
+.bag-upload-form :is(button, input, textarea, label:has(input[type=radio])) { min-height: var(--bag-target); min-width: var(--bag-target); }
+.bag-upload-form input[type=file]::file-selector-button { min-height: var(--bag-target); min-width: var(--bag-target); }

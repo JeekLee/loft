@@ -5,7 +5,7 @@
 export const layout = {
   shell: { minMapHeight: "160px", compactHeight: "480px", collapsedWidth: "18rem", narrowSummaryTop: "176px" },
   phone: { top: "32px", bottom: "24px", gutter: "12px", landscapeGutter: "32px", landscapeTop: "16px", landscapeBottom: "20px", miniHeight: "88px", sheetBottom: "112px", quickButton: "56px", target: "48px" },
-  inventory: { slot: "88px", detail: "280px", cover: "200px" },
+  inventory: { slot: "88px", detail: "280px", cover: "200px", linkDialog: "620px", pickerHeight: "240px" },
   window: { width: "1220px", height: "820px", navWidth: "176px" },
   breakpoint: {
     /** Wide enough for the map plus the side panel. */

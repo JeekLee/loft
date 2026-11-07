@@ -113,10 +113,11 @@ test.describe("Pixel 7 portrait", () => {
     const box = await win.boundingBox();
     expect(box).toMatchObject({ x: 0, y: 0, width: 412, height: 915 });
     await evidence(page, "portrait-inventory");
-    const columns = () => page.locator(".inventory-grid").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
-    await expect.poll(columns).toBe(4);
+    await expect(page.locator(".bag-list")).toBeVisible();
+    await expect(page.locator(".bag-folders")).toHaveCount(0);
     await page.setViewportSize({ width: 375, height: 915 });
-    await expect.poll(columns).toBe(3);
+    await expect(page.locator(".bag-list")).toBeVisible();
+    expect(await page.locator(".bag-library").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     await page.goBack();
     await expect(win).toHaveCount(0);
   });

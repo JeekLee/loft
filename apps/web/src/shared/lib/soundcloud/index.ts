@@ -27,3 +27,6 @@ export function soundCloudTrackUrl(sourceUrl: string | null | undefined, sourceR
 
 /** Widget URLs are provider data; only its image CDN is admitted as a fallback. */
 export const soundCloudArtworkUrl = (sound?: SCSound | null) => sound?.artwork_url && /^https:\/\/i1\.sndcdn\.com\//u.test(sound.artwork_url) ? sound.artwork_url : null;
+
+export * from "./soundcloud-url";
+export * from "./soundcloud-preview";

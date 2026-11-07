@@ -9,7 +9,7 @@ import { Modal } from "@/shared/ui/modal";
 import { uploadErrorKey } from "../model/upload-rules";
 
 /** "지울까요?": deleting takes the file and every queue item that uses it (plan P9). */
-export function DeleteUploadDialog({ upload, onClose, onDeleted }: { upload: Upload; onClose: () => void; onDeleted: () => void }) {
+export function DeleteUploadDialog({ upload, onClose, onDeleted, inline = false }: { upload: Upload; onClose: () => void; onDeleted: () => void; inline?: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const remove = useMutation({
@@ -17,13 +17,7 @@ export function DeleteUploadDialog({ upload, onClose, onDeleted }: { upload: Upl
     onSuccess: () => onDeleted(),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: myUploadsQueryKey }),
   });
-  return (
-    <Modal
-      title={t("upload.delete.title", { title: upload.title })}
-      onClose={() => {
-        if (!remove.isPending) onClose();
-      }}
-    >
+  const content = (
       <div className="flex flex-col gap-4">
         <p className="text-sm text-text-muted">{t("upload.delete.body")}</p>
         {remove.isError ? (
@@ -45,6 +39,16 @@ export function DeleteUploadDialog({ upload, onClose, onDeleted }: { upload: Upl
           </button>
         </div>
       </div>
+  );
+  if (inline) return content;
+  return (
+    <Modal
+      title={t("upload.delete.title", { title: upload.title })}
+      onClose={() => {
+        if (!remove.isPending) onClose();
+      }}
+    >
+      {content}
     </Modal>
   );
 }

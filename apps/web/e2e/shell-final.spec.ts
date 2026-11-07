@@ -46,7 +46,8 @@ for (const [width, height] of [[1366,768], [390,844]]) test(`inventory upload co
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
   await shell(page);
   await page.getByRole("button", { name: ko.inventory.title, exact: true }).click();
-  await page.getByRole("button", { name: ko.upload.open }).click();
+  await page.getByRole("button", { name: ko.library.add }).click();
+  await page.getByRole("button", { name: /mp3 올리기/ }).click();
   const form = page.getByRole("form", { name: ko.upload.form.title });
   await form.getByLabel(ko.upload.form.lyrics, { exact: true }).fill("[00:01]가사");
   for (const control of await form.locator("button, input:not([hidden]):not([type=radio]), textarea, label:has(input[type=radio])").all()) {

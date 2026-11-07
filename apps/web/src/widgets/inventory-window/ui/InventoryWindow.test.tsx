@@ -21,7 +21,7 @@ import { t } from "@/shared/lib/i18n";
 import { tokens } from "@/shared/ui/tokens";
 import { InventoryWindow, InventoryWindowHost } from "./InventoryWindow";
 vi.mock("@/shared/config/features", () => ({
-  features: { playback: true },
+  features: { playback: true, bagLibrary: false },
 }));
 const legacyLocation = ["/settings#my-uploads"];
 const server = setupServer();
@@ -98,4 +98,11 @@ it("scopes token-sized avatar option targets to the inventory avatar surface", a
   expect(surface).not.toBeNull();
   expect(surface?.style.getPropertyValue("--inventory-avatar-target")).toBe(tokens.target.windowControl);
   expect(options.every((option) => option.closest(".inventory-avatar") === surface)).toBe(true);
+});
+
+it("flag off preserves the original upload grid and queue action", async () => {
+  openInventory(); setup();
+  await screen.findByRole("option");
+  expect(screen.getByRole("button", { name: t("inventory.enqueue") })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: t("library.add") })).toBeNull();
 });

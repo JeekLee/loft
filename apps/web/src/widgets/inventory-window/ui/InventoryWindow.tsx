@@ -13,6 +13,7 @@ import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { GameWindow } from "@/shared/ui/window";
 import { tokens } from "@/shared/ui/tokens";
+import { LibrarySongs } from "./LibrarySongs";
 import { InventorySongs } from "./InventorySongs";
 
 /** Pure window surface; the world host supplies the current queue's studio. */
@@ -45,7 +46,7 @@ export function InventoryWindow({
     >
       <div className="inventory-window-marker">
         {inventory.tab === "songs" ? (
-          <InventorySongs studioId={features.playback ? studioId : null} />
+          features.bagLibrary ? <LibrarySongs /> : <InventorySongs studioId={features.playback ? studioId : null} />
         ) : isOnboarded(viewer) ? (
           <div
             className="inventory-avatar"

@@ -131,3 +131,9 @@ it("studio management stays off unless its own flag is exactly true", () => {
   expect(resolveFeatures({ VITE_FEATURE_STUDIO_MGMT: "1" }).studioManagement).toBe(false);
   expect(resolveFeatures({ VITE_FEATURE_STUDIO_MGMT: "true" }).studioManagement).toBe(true);
 });
+
+it("bag library stays off unless explicitly enabled, including the production default", () => {
+  expect(resolveFeatures({}).bagLibrary).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_BAG_LIBRARY: "false" }).bagLibrary).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_BAG_LIBRARY: "true" }).bagLibrary).toBe(true);
+});

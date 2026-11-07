@@ -18,6 +18,10 @@ import { tokens, layer } from "@/shared/ui/tokens";
 type ModalProps = {
   title: string;
   hideCloseButton?: boolean;
+  /** Opt-in phone bottom sheet for library folder/add workflows. */
+  phoneSheet?: boolean;
+  maxWidth?: CSSProperties["maxWidth"];
+  closeInHeader?: boolean;
   onClose: () => void;
   children: ReactNode;
   /** Gets the focus on open; default: the first focusable element inside. */
@@ -33,6 +37,9 @@ type ModalProps = {
 export function Modal({
   title,
   hideCloseButton = false,
+  phoneSheet = false,
+  maxWidth,
+  closeInHeader = false,
   onClose,
   children,
   initialFocusRef,
@@ -69,6 +76,7 @@ export function Modal({
     <div
       data-testid="modal-backdrop"
       data-phone-modal={phone || undefined}
+      data-phone-sheet={phone && phoneSheet || undefined}
       style={{ "--modal-target": tokens.layout.phone.target, "--modal-input-size": tokens.font.size.base[0] } as CSSProperties}
       className="fixed inset-0 z-20 flex items-center justify-center bg-bg/80 p-4"
       onMouseDown={(event) => {
@@ -77,6 +85,7 @@ export function Modal({
     >
       <div
         ref={panelRef}
+        style={{ maxWidth: phone && phoneSheet ? undefined : maxWidth }}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -87,9 +96,10 @@ export function Modal({
           <h2 id={titleId} className="font-sans font-semibold text-lg text-text">
             {title}
           </h2>
+          {closeInHeader && !hideCloseButton ? <button type="button" aria-label={t("common.close")} className="min-h-12 min-w-12 border border-border p-2" onClick={() => onCloseRef.current()}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M5 5l14 14M5 19L19 5" stroke="currentColor" fill="none" /></svg></button> : null}
         </div>
         {children}
-        {hideCloseButton ? null : (
+        {hideCloseButton || closeInHeader ? null : (
         <button
           type="button"
           onClick={() => onCloseRef.current()}
