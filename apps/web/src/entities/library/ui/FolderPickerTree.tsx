@@ -29,8 +29,8 @@ export function FolderPickerTree({ folders, selectedIds, onChange, onCreateFolde
     <ul><li><label className="library-picker-row"><input type="checkbox" checked disabled onFocus={() => setParentId(null)} />{t("library.all")}</label></li>{branches(buildFolderTree(folders))}</ul>
     <button type="button" className={buttonClass("secondary")} disabled={disabled || pending} onClick={() => setCreating(true)}>{t("library.newFolder")}</button>
     {creating ? <div className="flex flex-col gap-2">
-      <label htmlFor={nameId}>{t("library.folderName")}</label><input id={nameId} value={name} onChange={e => setName(e.target.value)} />
-      <label>{t("library.parent")}<select value={parentId ?? ""} onChange={e => setParentId(e.target.value || null)}><option value="">{t("library.top")}</option>{folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
+      <label className="flex flex-col gap-2" htmlFor={nameId}>{t("library.folderName")}<input className="min-h-12 w-full border border-border bg-bg p-3" id={nameId} value={name} onChange={e => setName(e.target.value)} /></label>
+      <label className="flex flex-col gap-2">{t("library.parent")}<select className="min-h-12 w-full border border-border bg-bg p-3" value={parentId ?? ""} onChange={e => setParentId(e.target.value || null)}><option value="">{t("library.top")}</option>{folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
       <button type="button" className={buttonClass("primary")} disabled={!name.trim() || pending} onClick={async () => { setPending(true); onCreatingChange?.(true); setError(null); try { const folder = await onCreateFolder({ name: name.trim(), parentId }); onChange([...selectedIds, folder.id]); setName(""); setCreating(false); } catch (error) { setError(error); } finally { setPending(false); onCreatingChange?.(false); } }}>{t("library.create")}</button>
       {error ? <p role="alert" className="text-danger">{t(libraryErrorKey(error))}</p> : null}
     </div> : null}
