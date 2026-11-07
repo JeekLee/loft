@@ -169,15 +169,15 @@ wait_stack_healthy() {
 
 # Prints the running server's feature flags (compose always passes them; application.yml binds the same names). The
 # smoke cannot see them without a session (the security chain answers before routing). Reading them is cosmetic: a
-# failure is only a warning (re-review N1). Studios, voice, playback or perform resolving off fails the deploy
-# R35: rollback permits only an absent perform entry on pre-M6 targets; all other flag checks still apply.
-# (the shipped web image has all four on; the env file was already checked before shipping, so this only catches a VM
+# failure is only a warning (re-review N1). Studios, voice, playback, perform or bag library resolving off fails the deploy
+# R35: rollback permits only absent perform/bag entries on pre-M6/pre-M14 targets; all other flag checks still apply.
+# (the shipped web image has all five on; the env file was already checked before shipping, so this only catches a VM
 # that differs). Tested: infra/scripts/test/server-flags.test.sh.
 server_flags() {
   local id status=0
   id="$(remote "$compose ${profiles[*]} ps -q server" 2>/dev/null)" || id=""
   server_flags_report "$host" "$id" "$mode" || status=$?
-  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_STUDIOS, LOFT_FEATURES_VOICE, LOFT_FEATURES_PLAYBACK and LOFT_FEATURES_PERFORM must be true in the container (check $remote_dir/.env.prod)"
+  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_STUDIOS, LOFT_FEATURES_VOICE, LOFT_FEATURES_PLAYBACK, LOFT_FEATURES_PERFORM and LOFT_FEATURES_BAG_LIBRARY must be true in the container (check $remote_dir/.env.prod)"
 }
 
 # smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
@@ -341,11 +341,11 @@ done
 for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (LiveKit key pair; the server needs it once voice is on)"
 done
-# M4 studios, M3 voice, M5 playback and M6 perform: on by default (compose.prod.yml) and in the web image (apps/web/Dockerfile ARG/ENV,
+# M4 studios, M3 voice, M5 playback, M6 perform and M14 bag library: on by default (compose.prod.yml) and in the web image (apps/web/Dockerfile ARG/ENV,
 # build-time). A false here would ship a server with the feature off behind a web build that shows it (voice: a mic
 # button whose token request 404s), so it is refused before anything is built or shipped. Anything but true/false
 # (any case, optionally quoted, as compose strips quotes) is refused too: Spring turns a flag on only for `true`.
-for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM; do
+for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY; do
   [ "$(env_flag_state "$(env_value "$key")")" = on ] \
     || die "$key in $env_file must be true or unset (the web image has it on at build time; turning it off needs a code change: apps/web/Dockerfile and compose.prod.yml)"
 done

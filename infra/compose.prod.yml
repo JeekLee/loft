@@ -68,6 +68,8 @@ services:
       LOFT_FEATURES_PLAYBACK: ${LOFT_FEATURES_PLAYBACK:-true}
       # M6 final rollout: paired with the web image; bare application.yml stays false.
       LOFT_FEATURES_PERFORM: ${LOFT_FEATURES_PERFORM:-true}
+      # M14 bag library: keep matched with the web image build flag.
+      LOFT_FEATURES_BAG_LIBRARY: ${LOFT_FEATURES_BAG_LIBRARY:-true}
       # Uploads live in the private OCI bucket (M5 P3). The server authenticates as the VM's instance principal (policy
       # loft-prod-app-uploads, infra/oci/identity.sh), so there are no keys; none of these values are secret. The OCI
       # client is built on first use, so this file still starts on a host without an instance principal (pre-merge

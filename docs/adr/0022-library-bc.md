@@ -47,7 +47,7 @@
   재생 불가 곡은 LIB-009로 거절하고 성공한 재저장으로 복구한다. 주기적 재검사는 없다.
 - SoundCloud resolve·save는 기존 미리보기 예산 20회/분을, enqueue는 기존 큐 추가 예산
   10회/분을 공유한다. 새 경로로 기존 속도 제한을 우회할 수 없다.
-- 서버 플래그 `loft.features.bag-library`는 기본 false, dev·e2e·IT에서 true다.
+- 서버 플래그 `loft.features.bag-library`는 기본 true이며 dev·e2e·IT에서도 켜진다. 운영 compose도 true를 명시하고 웹 Dockerfile의 `VITE_FEATURE_BAG_LIBRARY=true`와 맞춘다.
   `@LibraryFeature`로 컨트롤러를 조건부 등록하며 꺼져 있으면 COM-404다.
 
 ## Consequences

@@ -300,6 +300,8 @@ corepack pnpm run deploy
 
 이 절은 **호스트**를 되돌린다(OCI → 집). 같은 VM 에서 **코드**만 이전 버전으로 되돌릴 때는 `bash infra/scripts/deploy.sh --rollback <sha>` 를 쓴다(R9, 최근 3 SHA, `--status` 가 목록을 보여 준다). 마커와 DB 는 그대로다.
 
+M14 가방은 `apps/web/Dockerfile`의 `VITE_FEATURE_BAG_LIBRARY`와 `application.yml`·`infra/compose.prod.yml`의 `LOFT_FEATURES_BAG_LIBRARY`를 함께 켠다. 서버 값만 `.env.prod`에서 false로 바꾸면 preflight가 거절한다. 끄려면 양쪽 기본값과 preflight/서버 보고/번들 검사 기대값을 함께 바꾸고 두 이미지를 다시 빌드한다([플래그 절차](../../README.md#m14-가방-보관함-운영-플래그)). pre-M14 코드 롤백은 서버 env와 웹 번들에 bag 플래그가 없을 때만 해당 검사를 생략하며, 명시적 off에는 예외가 없다. 가방 테이블은 삭제하지 않는다.
+
 ### A. 컷오버 중 (5단계 전에 실패)
 
 집 DB 는 1단계 이후 바뀌지 않았다. VM 에 쓰인 것은 버린다.

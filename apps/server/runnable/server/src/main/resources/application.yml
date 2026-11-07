@@ -99,7 +99,7 @@ springdoc:
 
 loft:
   features:
-    bag-library: ${LOFT_FEATURES_BAG_LIBRARY:false}
+    bag-library: ${LOFT_FEATURES_BAG_LIBRARY:true}
     perform: ${LOFT_FEATURES_PERFORM:false}
     # M3 voice and safety (ruling R17). Gates /api/me/blocks/**, /api/reports, /api/admin/reports and /api/voice/token
     # (404 while off) and every LiveKit call. HTTP rate limits are not gated. The default stays false so a bare jar

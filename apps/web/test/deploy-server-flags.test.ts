@@ -14,5 +14,7 @@ describe("deploy server flags (infra/scripts/lib/server-flags.sh)", () => {
   it("passes the shell test", () => {
     const out = execFileSync("bash", [script], { encoding: "utf8" });
     expect(out).toContain("server-flags: all checks passed");
+    const bag = fileURLToPath(new URL("../../../infra/scripts/test/bag-library-flags.test.sh", import.meta.url));
+    expect(execFileSync("bash", [bag], { encoding: "utf8" })).toContain("bag-library-flags: all checks passed");
   });
 });
