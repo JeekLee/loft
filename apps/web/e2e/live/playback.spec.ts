@@ -66,7 +66,7 @@ test("public studio: same position, a late comer, drift correction, skip, and th
   await form.getByLabel(ko.upload.form.songTitle).fill(first);
   await form.getByRole("button", { name: ko.upload.form.submit }).click();
   await expect(a.getByText(t(ko.upload.form.done, { title: first }))).toBeVisible({ timeout: 15_000 });
-  await expect(a.getByRole("list", { name: ko.library.songs }).getByText(first, { exact: true })).toBeVisible();
+  await expect(a.getByRole("region", { name: ko.library.songs }).getByText(first, { exact: true })).toBeVisible();
   const second = await uploadFrom(a, `둘째 곡 ${run}`, 60);
   const third = await uploadFrom(a, `셋째 곡 ${run}`, 40);
   await a.goto("/");
