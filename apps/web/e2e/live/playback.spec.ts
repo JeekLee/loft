@@ -29,7 +29,7 @@ import {
   uploadFrom,
   worstGap,
 } from "./playback-page";
-import { openUploads, uploadList } from "./support/settings";
+import { openUploads } from "./support/settings";
 import { clickDoor, mapView, pageApi, rideTo } from "./world-page";
 
 // Live (M5 P10): queue and synced playback through the real server — the playback BC's timeline, the world's audience
@@ -59,13 +59,14 @@ test("public studio: same position, a late comer, drift correction, skip, and th
   // A uploads the first song in the settings' "내 업로드" with the real browser (a real multipart body).
   const first = `첫 곡 ${run}`;
   await openUploads(a);
-  await a.getByRole("button", { name: ko.upload.open }).click();
+  await a.getByRole("button", { name: ko.library.add, exact: true }).click();
+  await a.getByRole("button", { name: /^mp3 올리기/u }).click();
   const form = a.getByRole("form", { name: ko.upload.form.title });
   await form.getByLabel(ko.upload.form.file).setInputFiles({ name: "first.mp3", mimeType: "audio/mpeg", buffer: silentMp3(60) });
   await form.getByLabel(ko.upload.form.songTitle).fill(first);
   await form.getByRole("button", { name: ko.upload.form.submit }).click();
   await expect(a.getByText(t(ko.upload.form.done, { title: first }))).toBeVisible({ timeout: 15_000 });
-  await expect(uploadList(a).getByText(first)).toBeVisible();
+  await expect(a.getByRole("list", { name: ko.library.songs }).getByText(first, { exact: true })).toBeVisible();
   const second = await uploadFrom(a, `둘째 곡 ${run}`, 60);
   const third = await uploadFrom(a, `셋째 곡 ${run}`, 40);
   await a.goto("/");
