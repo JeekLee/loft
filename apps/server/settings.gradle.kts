@@ -36,5 +36,9 @@ include(
     "bulletin:bulletin-app",
     "bulletin:bulletin-infra",
     "bulletin:bulletin-api",
+    "library:library-domain",
+    "library:library-app",
+    "library:library-infra",
+    "library:library-api",
     "runnable:server",
 )
