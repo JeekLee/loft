@@ -34,11 +34,12 @@ test("perform capability notice disables the mark while ordinary upload remains 
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
   await page.route("**/api/me/uploads", route => route.fulfill({ json: { items: [{ id: "lrc", title: "Test song", durationMs: 30000, sizeBytes: 1000, lyricsKind: "LRC", hasCover: false }], usedBytes: 1000, limitBytes: 200000000 } }));
+  await page.route("**/api/library", route => route.fulfill({ json: { folders: [], items: [{ id: "lrc", source: "UPLOAD", uploadId: "lrc", title: "Test song", artist: null, durationMs: 30000, artworkUrl: null, hasCover: false, lyricsKind: "LRC", playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
   await page.goto("/e2e/fixtures/perform.html");
-  await page.getByRole("tab", { name: ko.playback.add.uploadsTab }).click();
+  await page.getByRole("tab", { name: ko.playback.add.bagTab }).click();
   await expect(page.getByRole("checkbox")).toBeDisabled();
   await expect(page.getByText(ko.perform.phoneOnly)).toBeVisible();
-  await expect(page.getByRole("button", { name: ko.playback.add.addUpload.replace("{{title}}", "Test song") })).toBeEnabled();
+  await expect(page.getByRole("button", { name: ko.playback.add.bagAdd.replace("{{title}}", "Test song") })).toBeEnabled();
   await capabilityEvidence(page, info, "perform-unavailable");
 });
 

@@ -232,6 +232,7 @@ test("the studio drawer: now playing, the queue with my rights, 곡 추가 with 
   expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await add.click();
   const dialog = page.getByRole("dialog", { name: ko.playback.add.title });
+  await dialog.getByRole("tab", { name: ko.playback.add.linkTab }).click();
   await dialog.getByRole("textbox", { name: ko.playback.soundcloud.label }).fill("https://soundcloud.com/artist/dQw4w9WgXcQ");
   await expect(dialog.getByText("길이 3:33")).toBeVisible();
   await dialog.getByRole("button", { name: ko.playback.add.submit, exact: true }).click();
@@ -388,7 +389,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await page.route("**/api/studios/public-1/queue", route => { posted = route.request().postDataJSON(); return route.fulfill({ status: 201, json: { id: "new-sc" } }); });
     await page.getByRole("button", { name: ko.playback.queue.add }).click();
     const dialog = page.getByTestId("modal-backdrop").getByRole("dialog");
-    await dialog.getByRole("tab", { name: ko.playback.soundcloud.label }).click();
+    await dialog.getByRole("tab", { name: ko.playback.add.linkTab }).click();
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.evaluate((text) => navigator.clipboard.writeText(text),
       "Listen to 산책 by 최강성윤 on #SoundCloud\r\nhttps://soundcloud.com/forss/flickermood。\r\n뒤의 설명");
