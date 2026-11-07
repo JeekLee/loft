@@ -1,0 +1,56 @@
+<!doctype html><html><head><style>body{margin:0;display:flex}canvas{display:block}</style></head><body><script type="module">
+import Phaser from "phaser";
+import { clipLampLight, paintNight } from "/src/widgets/world-map/ui/engine.ts";
+import { litMapRegions, plateLightCutouts } from "/src/widgets/world-map/model/lighting.ts";
+import { propDepth } from "/src/widgets/world-map/model/depth.ts";
+import { parseTiledMap } from "/src/widgets/world-map/model/map-format.ts";
+const params = new URLSearchParams(location.search);
+const renderer = params.get("renderer") === "canvas" ? Phaser.CANVAS : Phaser.WEBGL;
+const name = params.get("map") || "probe";
+const zoom = Number(params.get("zoom") || 1);
+const map = name === "probe" ? null : parseTiledMap(name, await (await fetch(`/assets/art/maps/${name}.json`)).json());
+const width = map?.widthPx ?? 64, height = map?.heightPx ?? 64;
+const cutouts = map?.nameplates.flatMap(p => plateLightCutouts(p.rect)) ?? [{x:4,y:4,width:8,height:8}];
+const regions = cutouts.length ? litMapRegions(width,height,cutouts) : null;
+window.lightingHarness = { ready: 0, width: width*zoom, height: height*zoom, cutouts, zoom };
+for (const fixed of [false,true]) {
+ const parent = document.createElement("div"); document.body.append(parent);
+ new Phaser.Game({type:renderer,parent,width:width*zoom,height:height*zoom,pixelArt:true,roundPixels:true,
+  banner:false,audio:{noAudio:true},scene:{preload(){
+   const gids=new Set(map?[...map.layers.flatMap(l=>l.gids),...map.props.map(p=>p.gid)]:[]);
+   const urls=new Set();
+   for(const gid of gids){
+    const t=map.tileImages.get(gid);if(!t||urls.has(t.url))continue;urls.add(t.url);
+    if(t.kind==="frame")this.load.spritesheet(t.url,t.url,{frameWidth:t.tileWidth,frameHeight:t.tileHeight});
+    else this.load.image(t.url,t.url);
+   }
+  },create(){
+   this.cameras.main.setOrigin(0,0).setZoom(zoom);
+   const bg=this.add.graphics();
+   for(let y=0;y<height;y+=16)for(let x=0;x<width;x+=16)
+    bg.fillStyle(name==="probe"?0x202040:((x+y)%32?0x705040:0x202040)).fillRect(x,y,16,16);
+   if(map){
+    const tile=(gid,x,y,depth,w=map.tile,h=map.tile)=>{
+     const t=map.tileImages.get(gid);if(!t)return;
+     this.add.image(x,y,t.url,t.kind==="frame"?t.frame:undefined).setOrigin(0).setDisplaySize(w,h).setDepth(depth);
+    };
+    map.layers.forEach((l,n)=>l.gids.forEach((gid,i)=>tile(gid,(i%l.width)*map.tile,Math.floor(i/l.width)*map.tile,n===0?0:1)));
+    for(const p of map.props)tile(p.gid,p.x,p.y,propDepth(p),p.width,p.height);
+   }
+   const tex=this.textures.createCanvas("light",128,128),ctx=tex.getContext();
+   if(name==="probe"){ctx.fillStyle="#808080";ctx.fillRect(0,0,128,128);}
+   else {const g=ctx.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(.45,"rgba(255,255,255,.45)");g.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=g;ctx.fillRect(0,0,128,128);}
+   tex.refresh();tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+   for(const l of map?.lights??[{x:32,y:32,radius:32,rgb:0xffffff,intensity:.5}]) {
+    const lamp=this.add.image(l.x,l.y,"light").setDisplaySize(l.radius*2,l.radius*2)
+     .setTint(l.rgb).setAlpha(l.intensity).setBlendMode(Phaser.BlendModes.ADD).setDepth(100000);
+    if(fixed)clipLampLight(lamp,()=>regions);
+   }
+   if(name!=="probe") {
+    if(fixed)paintNight(this.add.graphics().setDepth(100001),width,height,regions);
+    else this.add.rectangle(0,0,width,height,0x15121d,.42).setOrigin(0).setDepth(100001);
+   }
+   this.time.delayedCall(150,()=>window.lightingHarness.ready++);
+  }}});
+}
+</script></body></html>

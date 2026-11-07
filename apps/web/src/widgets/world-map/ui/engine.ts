@@ -149,12 +149,69 @@ type AvatarObjects = {
 
 const tileKey = (image: TileImage) => `tile:${image.url}`;
 
+/** R-HF-DOOR-2 fix 2: no masks on ADD images. Preserve the original texture,
+ * alpha and draw transform; clip only its output. Canvas clips before batchSprite
+ * sets its own blend/alpha. WebGL uses disjoint screen scissors and flushes at edges.
+ * Uncut maps take the exact original renderer path without any clipping work.
+ */
+export function clipLampLight(image: Phaser.GameObjects.Image, regions: () => readonly Rect[] | null) {
+  type Camera = Phaser.Cameras.Scene2D.Camera;
+  type Matrix = Phaser.GameObjects.Components.TransformMatrix;
+  const lamp = image as Phaser.GameObjects.Image & {
+    renderCanvas(r: Phaser.Renderer.Canvas.CanvasRenderer, src: Phaser.GameObjects.Image, c: Camera, p?: Matrix): void;
+    renderWebGL(r: Phaser.Renderer.WebGL.WebGLRenderer, src: Phaser.GameObjects.Image, c: Camera, p?: Matrix): void;
+  };
+  const canvas = lamp.renderCanvas, webgl = lamp.renderWebGL;
+  const screenRegions = (rects: readonly Rect[], camera: Camera): Rect[] => {
+    const bounds = image.getBounds();
+    const matrix = (camera as Camera & { matrix: Matrix }).matrix;
+    return rects.filter(r => Phaser.Geom.Intersects.RectangleToRectangle(bounds, new Phaser.Geom.Rectangle(r.x, r.y, r.width, r.height))).map(r => {
+      const a = matrix.transformPoint(r.x - camera.scrollX, r.y - camera.scrollY);
+      const b = matrix.transformPoint(r.x + r.width - camera.scrollX, r.y + r.height - camera.scrollY);
+      return { x: Math.round(a.x), y: Math.round(a.y), width: Math.round(b.x) - Math.round(a.x), height: Math.round(b.y) - Math.round(a.y) };
+    });
+  };
+  lamp.renderCanvas = function(renderer, src, camera, parent) {
+    const rects = regions();
+    if (!rects) return canvas.call(this, renderer, src, camera, parent);
+    const ctx = renderer.currentContext;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    for (const r of screenRegions(rects, camera)) ctx.rect(r.x, r.y, r.width, r.height);
+    ctx.clip();
+    canvas.call(this, renderer, src, camera, parent);
+    ctx.restore();
+  };
+  lamp.renderWebGL = function(renderer, src, camera, parent) {
+    const rects = regions();
+    if (!rects) return webgl.call(this, renderer, src, camera, parent);
+    const viewport = renderer.currentScissor;
+    for (const r of screenRegions(rects, camera)) {
+      const x = Math.max(r.x, viewport[0]!), y = Math.max(r.y, viewport[1]!);
+      const right = Math.min(r.x + r.width, viewport[0]! + viewport[2]!);
+      const bottom = Math.min(r.y + r.height, viewport[1]! + viewport[3]!);
+      if (right <= x || bottom <= y) continue;
+      renderer.pushScissor(x, y, right - x, bottom - y);
+      webgl.call(this, renderer, src, camera, parent);
+      renderer.flush();
+      renderer.popScissor();
+    }
+  };
+}
+
+/** Mask-free night layer: the same colour/alpha over every non-emissive pixel. */
+export function paintNight(night: Phaser.GameObjects.Graphics, width: number, height: number, regions: readonly Rect[] | null) {
+  night.clear().fillStyle(hex(color.bg), NIGHT_ALPHA);
+  for (const r of regions ?? [{ x: 0, y: 0, width, height }]) night.fillRect(r.x, r.y, r.width, r.height);
+}
+
 class WorldScene extends Phaser.Scene implements MapRenderer {
   private readonly options: MapEngineOptions;
   private session: MapSession | null = null;
   private rings: SpeakingRings | null = null;
   private map: MapModel | null = null;
-  private plateLighting: { source: Phaser.GameObjects.Graphics; mask: Phaser.Display.Masks.GeometryMask } | null = null;
+  private plateLighting: { night: Phaser.GameObjects.Graphics; regions: Rect[] | null } | null = null;
   private mapObjects: Phaser.GameObjects.GameObject[] = [];
   private readonly avatars = new Map<string, AvatarObjects>();
   /** M4 (studios on): the floor's slotted doors and plates; refreshed when `state.slots` changes. */
@@ -272,7 +329,6 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.boardDot = null;
     for (const object of this.mapObjects) object.destroy();
     this.mapObjects = [];
-    this.plateLighting?.mask.destroy();
     this.plateLighting = null;
     this.doorObjects.clear();
     this.appliedSlots = null;
@@ -437,16 +493,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       this.mapObjects.push(label);
     }
     // Lamps' glow (additive, no light is baked into the art), then the night tint over the floor (M2a order).
-    const lightMaskSource = this.add.graphics().setVisible(false);
-    const lightMask = lightMaskSource.createGeometryMask();
-    this.plateLighting = { source: lightMaskSource, mask: lightMask };
-    this.mapObjects.push(lightMaskSource);
-    this.updatePlateLighting(map, []);
-    const night = this.add
-      .rectangle(0, 0, map.widthPx, map.heightPx, hex(color.bg), NIGHT_ALPHA)
-      .setOrigin(0, 0)
-      .setDepth(DEPTH.night).setMask(lightMask);
+    const night = this.add.graphics().setDepth(DEPTH.night);
+    this.plateLighting = { night, regions: null };
     this.mapObjects.push(night);
+    this.updatePlateLighting(map, []);
     for (const light of map.lights) {
       const glow = this.add
         .image(light.x, light.y, LIGHT_TEXTURE)
@@ -454,7 +504,8 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         .setTint(light.rgb)
         .setAlpha(light.intensity)
         .setBlendMode(Phaser.BlendModes.ADD)
-        .setDepth(DEPTH.light).setMask(lightMask);
+        .setDepth(DEPTH.light);
+      clipLampLight(glow, () => this.plateLighting?.regions ?? null);
       this.mapObjects.push(glow);
     }
     // A soft shade along the frame, inside the map (the camera viewport clips everything to the map).
@@ -741,10 +792,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   }
 
   private updatePlateLighting(map: MapModel, cutouts: Rect[]) {
-    const source = this.plateLighting?.source;
-    if (!source) return;
-    source.clear().fillStyle(0xffffff);
-    for (const r of litMapRegions(map.widthPx, map.heightPx, cutouts)) source.fillRect(r.x, r.y, r.width, r.height);
+    const lighting = this.plateLighting;
+    if (!lighting) return;
+    lighting.regions = cutouts.length ? litMapRegions(map.widthPx, map.heightPx, cutouts) : null;
+    paintNight(lighting.night, map.widthPx, map.heightPx, lighting.regions);
   }
 
   /** The name, cut with "…" to the plate's width at the current zoom (text is sized in screen pixels). */

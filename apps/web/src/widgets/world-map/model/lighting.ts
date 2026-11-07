@@ -3,8 +3,8 @@ import type { Rect } from "./map-format";
 /** Shared map night tint opacity. Locally emissive filled plates are excluded. */
 export const NIGHT_ALPHA = 0.42;
 
-/** Positive mask rectangles outside emissive surfaces, supported by WebGL AND Canvas.
- * Horizontal sweep bands avoid inverted stencil masks (unsupported by Phaser Canvas).
+/** Disjoint lit rectangles outside emissive surfaces.
+ * The night Graphics and mask-free lamp output clipping share this complement.
  */
 export function litMapRegions(width: number, height: number, cutouts: readonly Rect[]): Rect[] {
   const ys = [...new Set([0, height, ...cutouts.flatMap(r => [r.y, r.y + r.height])])].sort((a, b) => a - b);
