@@ -85,6 +85,10 @@ for (const phone of [false, true]) for (const studio of [false, true]) test(`hid
     const mini = page.locator("[data-mini-player]");
     const credit = mini.getByRole("link", { name: ko.playback.soundcloud.listen });
     await expect(credit).toBeVisible(); await expect(credit.locator("svg")).toHaveCount(1);
+    await expect(credit.locator("[data-soundcloud-credit-label]")).toBeHidden();
+    await expect(credit).toHaveAttribute("title", ko.playback.soundcloud.listen);
+    const target = (await credit.boundingBox())!;
+    expect(target.width).toBeGreaterThanOrEqual(44); expect(target.height).toBeGreaterThanOrEqual(44);
     await expect(credit).toHaveAttribute("href", "https://soundcloud.com/forss/flickermood");
     await expect(mini.locator("img")).toHaveCSS("image-rendering", "auto");
     if (evidence) await page.screenshot({ path: `${evidence}/${engine}-phone-${studio ? "studio" : "hall"}-mini.png` });
@@ -92,7 +96,10 @@ for (const phone of [false, true]) for (const studio of [false, true]) test(`hid
   }
   const card = page.locator("[data-now-playing] [data-soundcloud-card]");
   await expect(card).toBeVisible(); await expect(card).toContainText("Flickermood"); await expect(card).toContainText("Forss");
-  await expect(card.getByRole("link", { name: ko.playback.soundcloud.listen })).toBeVisible();
+  const attribution = card.getByRole("link", { name: ko.playback.soundcloud.listen });
+  await expect(attribution).toBeVisible();
+  if (phone) await expect(attribution.locator("[data-soundcloud-credit-label]")).toBeHidden();
+  else await expect(attribution.locator("[data-soundcloud-credit-label]")).toBeVisible();
   await expect(page.locator("[data-now-playing] progress")).toHaveAttribute("value", /[1-9]/);
   await hiddenEngine(page); expect(await original!.evaluate(el => el.isConnected)).toBe(true);
   await expect.poll(() => page.evaluate(() => navigator.mediaSession?.metadata?.artist)).toBe("Forss");
@@ -112,4 +119,27 @@ test("external Chromium: real SoundCloud PLAY and progress survive a clipped ful
   const collapsed = await position(page);
   await expect.poll(() => position(page), { timeout: 15000 }).toBeGreaterThan(collapsed + 500);
   console.log("actual hidden SoundCloud proof", await page.evaluate(() => (window as unknown as { __scProof: unknown }).__scProof));
+});
+
+for (const width of [375, 390, 430]) test(`compact attribution fits mini, expanded and preview at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await setup(page, true);
+  const assertCompact = async (container: ReturnType<Page["locator"]>) => {
+    const credit = container.getByRole("link", { name: ko.playback.soundcloud.listen });
+    await expect(credit).toBeVisible();
+    await expect(credit.locator("[data-soundcloud-credit-label]")).toBeHidden();
+    await expect(credit).toHaveAttribute("title", ko.playback.soundcloud.listen);
+    await expect(credit).toHaveAttribute("target", "_blank");
+    await expect(credit).toHaveAttribute("rel", "noopener noreferrer");
+    const box = (await credit.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(await credit.evaluate(el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+  };
+  await assertCompact(page.locator("[data-mini-player]"));
+  await page.getByRole("button", { name: ko.shell.panelOpen, exact: true }).click();
+  await assertCompact(page.locator("[data-now-playing] [data-soundcloud-card]"));
+  await page.goto("/e2e/fixtures/perform.html");
+  await page.getByRole("textbox", { name: ko.playback.soundcloud.label }).fill("https://soundcloud.com/forss/flickermood");
+  await assertCompact(page.locator("[data-soundcloud-card]"));
 });

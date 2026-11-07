@@ -1,0 +1,13 @@
+/* Same phone breakpoint as the shell, including short landscape viewports. */
+@media (max-width: 767px), (max-height: 500px) {
+  .soundcloud-credit-compact {
+    width: theme("spacing.12");
+    min-width: theme("spacing.12");
+    flex-shrink: 0;
+    justify-content: center;
+  }
+
+  .soundcloud-credit-compact [data-soundcloud-credit-label] {
+    display: none;
+  }
+}
