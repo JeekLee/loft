@@ -5,7 +5,6 @@ import { doorPresentation, doorSpriteName, doorSprites, fitText, litDoorPlate } 
 import { color } from "@/shared/ui/tokens";
 import { contrastRatio } from "@/shared/ui/tokens/contrast";
 import { avatarDepth } from "./depth";
-import { NIGHT_ALPHA } from "./lighting";
 import { loadTestMap } from "./testing/maps";
 
 describe("studio door sprites (Ruling R3)", () => {
@@ -103,10 +102,8 @@ it.each([false, true])("all door parts stay below every walkable avatar (managem
   }
 });
 
-it.each(Object.keys(color.doorPlate))("compensated %s plate keeps AA INK contrast after night tint", (plate) => {
-  const fill = litDoorPlate(1, plate);
-  const ink = Number.parseInt(color.bg.slice(1), 16);
-  const tinted = [16, 8, 0].map(shift => Math.round(((fill >> shift) & 255) * (1 - NIGHT_ALPHA) + ((ink >> shift) & 255) * NIGHT_ALPHA));
-  const hex = "#" + tinted.map(c => c.toString(16).padStart(2, "0")).join("");
-  expect(contrastRatio(color.bg, hex)).toBeGreaterThanOrEqual(4.5);
+it.each(Object.entries(color.doorPlate))("emissive %s plate preserves approved RGB and AA contrast", (plate, approved) => {
+  const fill = "#" + litDoorPlate(1, plate).toString(16).padStart(6, "0");
+  expect(fill).toBe(approved);
+  expect(contrastRatio(color.bg, fill)).toBeGreaterThanOrEqual(4.5);
 });

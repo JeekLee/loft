@@ -2,17 +2,19 @@ import { create, ServerMessageSchema, toBinary, ClientMessageSchema, fromBinary,
 import { expect, test } from "./hermetic-fixtures";
 import { answerPing } from "./pong";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
+import { color } from "../src/shared/ui/tokens/color";
+import { contrastRatio } from "../src/shared/ui/tokens/contrast";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 const mockDoorPhotoPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAUklEQVR4nGPMm/aMAQlM/BaGzH0btQCZ23RlDjKXiYECMEQ1M/7vsUHm4w8hhjt5VLN5iGpmfPPsDjIffwihpb8h6meKNLOQFEJo6W+I+pkizQChJx15jYZ0NAAAAABJRU5ErkJggg==", "base64");
 type Bounds = { x: number; y: number; width: number; height: number };
-type MapView = { mapId: string | null; slots: { sprite: string; photoKey: string | null; photoRect: Bounds | null; depths: { image: number; plate: number | null; photo: number | null; fill: number | null } }[];
+type MapView = { camera: { zoom: number } | null; mapId: string | null; slots: { sprite: string; photoKey: string | null; photoRect: Bounds | null; depths: { image: number; plate: number | null; photo: number | null; fill: number | null } }[];
   prompt: { bounds: Bounds } | null; doorIntro: { text: string; fullText: string; bounds: Bounds } | null };
 
 test.use({ hasTouch: true });
 
-for (const width of [1920, 412]) {
+for (const width of [1920, 412, 2560]) {
   test(`customized corridor photo, plate, intro and live replacement at ${width}`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height: width === 412 ? 915 : 1080 });
+    await page.setViewportSize({ width, height: width === 412 ? 915 : width === 2560 ? 1440 : 1080 });
     await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default } }));
     await page.route("**/api/voice/token", route => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
     await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
@@ -40,6 +42,7 @@ for (const width of [1920, 412]) {
     const view = () => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?(): MapView } }).__LOFT_E2E__?.mapView?.());
     await page.goto("/");
     await expect.poll(async () => (await view())?.slots[0]?.photoKey).toBe("door-photo:sky:1");
+    expect((await view())?.camera?.zoom).toBe(width === 412 ? 2 : width === 2560 ? 4 : 3);
     // Assert actual Phaser depths, including the engine-created photo and plate fill.
     for (const door of (await view())!.slots) {
       for (const depth of Object.values(door.depths)) {
@@ -62,7 +65,7 @@ for (const width of [1920, 412]) {
     expect(pill.x + pill.width).toBeLessThanOrEqual(width);
     expect(pill.y + pill.height <= prompt.y || prompt.y + prompt.height <= pill.y).toBe(true);
     await page.screenshot({ path: info.outputPath(`door-corridor-${width}.png`) });
-    if (width === 1920) {
+    {
       for (const plateColor of ["VIOLET", "MINT", "AMBER", "PINK", "SKY", "ORANGE", "LEAF", "BONE"]) {
         update(1n, slot.intro, plateColor);
         await expect.poll(async () => (await view())?.slots[0]?.sprite).toBe(`studio-door-occupied${plateColor === "VIOLET" ? "" : `-${plateColor.toLowerCase()}`}`);
@@ -71,7 +74,26 @@ for (const width of [1920, 412]) {
           const a = map.mapToClient(133, 38), b = map.mapToClient(155, 46);
           return { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y };
         });
-        await page.screenshot({ path: info.outputPath(`plate-${plateColor}.png`), clip });
+        const png = await page.screenshot({ path: info.outputPath(`plate-${plateColor}.png`), clip });
+        const pixels = await page.evaluate(async bytes => {
+          const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type: "image/png" }));
+          const canvas = document.createElement("canvas");
+          canvas.width = bitmap.width; canvas.height = bitmap.height;
+          const ctx = canvas.getContext("2d")!;
+          ctx.drawImage(bitmap, 0, 0); bitmap.close();
+          const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          const counts: Record<string, number> = {};
+          for (let i = 0; i < rgba.length; i += 4) {
+            const hex = "#" + [rgba[i]!, rgba[i + 1]!, rgba[i + 2]!].map(v => v.toString(16).padStart(2, "0")).join("");
+            counts[hex] = (counts[hex] ?? 0) + 1;
+          }
+          return { dominant: Object.keys(counts).sort((a, b) => counts[b]! - counts[a]!)[0]!, counts };
+        }, [...png]);
+        const approved = color.doorPlate[plateColor as keyof typeof color.doorPlate];
+        // Real Chromium compositing, including all lamps and the night layer: a grey palette must fail.
+        expect(pixels.dominant).toBe(approved);
+        expect(pixels.counts[color.bg]).toBeGreaterThan(0);
+        expect(contrastRatio(pixels.dominant, color.bg)).toBeGreaterThanOrEqual(4.5);
       }
     }
     update(2n, "아주 긴 소개입니다. ".repeat(8));
