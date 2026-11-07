@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { MemoryRouter } from "react-router";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createLibraryMock } from "@/shared/api/mocks";
-import type { LibraryItem } from "@/entities/library";
+import { libraryQueryKey, type LibraryItem } from "@/entities/library";
 import { t } from "@/shared/lib/i18n";
 import { createPerform, PerformProvider } from "@/entities/perform";
 import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
@@ -22,8 +22,9 @@ function setup(items = [item("Song"), item("Dead", { playable: false })], perfor
   const mock = createLibraryMock({ items, folders: [{ id: "f", name: "Folder", parentId: null, createdAt: "2026-11-07" }] });
   server.use(...mock.handlers);
   const onClose = vi.fn();
-  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PerformProvider perform={perform}><QueueAddDialog studioId={STUDIO} onClose={onClose} /></PerformProvider></QueryClientProvider></MemoryRouter>);
-  return { onClose, mock };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<MemoryRouter><QueryClientProvider client={client}><PerformProvider perform={perform}><QueueAddDialog studioId={STUDIO} onClose={onClose} /></PerformProvider></QueryClientProvider></MemoryRouter>);
+  return { onClose, mock, client };
 }
 it("defaults to bag, supports arrow tabs and retains success across tab switches", async () => {
   const { onClose } = setup();
@@ -48,8 +49,11 @@ it("navigates folders, searches the whole bag, disables unplayable rows", async 
   expect(screen.getByText("Song")).toBeTruthy();
 });
 it.each([["PLY-004", "playback.error.queueFull"], ["PLY-006", "playback.error.forbidden"], ["LIB-009", "library.error.LIB-009"], ["PLY-014", "playback.soundcloud.invalid"]] as const)("shows %s below the failed row", async (code, key) => {
-  setup();
-  server.use(http.post("*/api/library/items/:id/enqueue", () => HttpResponse.json({ code }, { status: 409 })));
+  const { mock } = setup();
+  server.use(http.post("*/api/library/items/:id/enqueue", () => {
+    if (code === "PLY-014" || code === "LIB-009") mock.state.items.find(entry => entry.id === "Song")!.playable = false;
+    return HttpResponse.json({ code }, { status: 409 });
+  }));
   const row = (await screen.findByText("Song")).closest("li")!;
   fireEvent.click(within(row).getByRole("button"));
   expect((await within(row).findByRole("alert")).textContent).toBe(t(key));
@@ -90,4 +94,28 @@ it("uses the upload snapshot's signed cover URL for mp3 artwork", async () => {
   setup([item("Covered mp3", { source: "UPLOAD", uploadId: "u", hasCover: true })]);
   await screen.findByText("Covered mp3");
   await waitFor(() => expect(screen.getByText("Covered mp3").closest("li")!.querySelector("img")?.getAttribute("src")).toBe("https://store.test/signed-cover.png"));
+});
+
+it.each(["PLY-014", "LIB-009"])("allows a restored snapshot to recover from %s without reopening", async code => {
+  const { mock, client, onClose } = setup([item("Restored song")]);
+  const button = await screen.findByRole("button", { name: "Restored song 넣기" });
+  mock.state.items[0]!.playable = false;
+  mock.failNext(409, code);
+  fireEvent.click(button);
+  const row = screen.getByText("Restored song").closest("li")!;
+  const error = await within(row).findByRole("alert");
+  const errorText = error.textContent;
+  await waitFor(() => expect(button.hasAttribute("disabled")).toBe(true));
+  expect(within(row).getByText(t("library.unplayable"))).toBeTruthy();
+
+  mock.state.items[0]!.playable = true;
+  await act(async () => { await client.invalidateQueries({ queryKey: libraryQueryKey }); });
+  await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+  expect(within(row).queryByText(t("library.unplayable"))).toBeNull();
+  expect(within(row).getByRole("alert").textContent).toBe(errorText);
+  fireEvent.click(button);
+  await within(row).findByText(t("playback.add.bagDone"));
+  expect(within(row).queryByRole("alert")).toBeNull();
+  expect(button.hasAttribute("disabled")).toBe(true);
+  expect(onClose).not.toHaveBeenCalled();
 });
