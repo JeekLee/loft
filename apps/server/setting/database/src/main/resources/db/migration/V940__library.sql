@@ -22,3 +22,4 @@ CREATE TABLE loft.library_membership (
  created_at timestamptz NOT NULL, PRIMARY KEY(item_id,folder_id)
 );
 CREATE INDEX library_item_owner ON loft.library_item(owner_id);
+CREATE INDEX library_membership_folder ON loft.library_membership(folder_id);

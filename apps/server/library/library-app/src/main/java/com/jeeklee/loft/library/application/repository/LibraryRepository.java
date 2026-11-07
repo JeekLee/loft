@@ -9,5 +9,6 @@ public interface LibraryRepository {
 
     Library load(UUID owner);
 
-    void save(UUID owner, Library library);
+    /** Persists only differences from the snapshot loaded under the same owner lock. */
+    void save(UUID owner, Library before, Library after);
 }

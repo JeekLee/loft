@@ -27,7 +27,9 @@ public class LibraryService {
         this.clock = clock;
     }
 
-    private Library current(UUID owner) {
+    private record Loaded(Library before, Library library, List<LibraryUploads.Upload> uploads) {}
+
+    private Loaded current(UUID owner) {
         repository.lock(owner);
         Library library = repository.load(owner);
         Library original = library;
@@ -56,15 +58,16 @@ public class LibraryService {
                         u.createdAt(),
                         Map.of()));
         }
-        if (!library.equals(original)) repository.save(owner, library);
-        return library;
+        return new Loaded(original, library, live);
     }
 
     @Transactional
     public LibraryView get(UUID owner) {
-        Library l = current(owner);
+        Loaded loaded = current(owner);
+        Library l = loaded.library();
+        repository.save(owner, loaded.before(), l);
         Map<UUID, LibraryUploads.Upload> live = new HashMap<>();
-        uploads.mine(owner).forEach(u -> live.put(u.id(), u));
+        loaded.uploads().forEach(u -> live.put(u.id(), u));
         return new LibraryView(
                 l.folders(),
                 l.items().stream()
@@ -108,38 +111,43 @@ public class LibraryService {
 
     @Transactional
     public LibraryFolder createFolder(UUID owner, String name, @Nullable UUID parent) {
-        Library l = current(owner);
+        Loaded loaded = current(owner);
+        Library l = loaded.library();
         UUID id = UUID.randomUUID();
         l = l.createFolder(id, name, parent, clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS));
-        repository.save(owner, l);
+        repository.save(owner, loaded.before(), l);
         return l.folder(id);
     }
 
     @Transactional
     public LibraryFolder rename(UUID owner, UUID id, String name) {
-        Library l = current(owner).rename(id, name);
-        repository.save(owner, l);
+        Loaded loaded = current(owner);
+        Library l = loaded.library().rename(id, name);
+        repository.save(owner, loaded.before(), l);
         return l.folder(id);
     }
 
     @Transactional
     public LibraryFolder move(UUID owner, UUID id, @Nullable UUID parent) {
-        Library l = current(owner).move(id, parent);
-        repository.save(owner, l);
+        Loaded loaded = current(owner);
+        Library l = loaded.library().move(id, parent);
+        repository.save(owner, loaded.before(), l);
         return l.folder(id);
     }
 
     @Transactional
     public void deleteFolder(UUID owner, UUID id) {
-        Library l = current(owner).deleteFolder(id);
-        repository.save(owner, l);
+        Loaded loaded = current(owner);
+        Library l = loaded.library().deleteFolder(id);
+        repository.save(owner, loaded.before(), l);
     }
 
     public record Saved(LibraryView.Item item, boolean created) {}
 
     @Transactional
     public Saved saveSoundCloud(UUID owner, Resolved track, int duration, List<UUID> folders) {
-        Library l = current(owner);
+        Loaded loaded = current(owner);
+        Library l = loaded.library();
         boolean created = l.items().stream().noneMatch(i -> track.trackId().equals(i.trackId()));
         LibraryItem incoming = new LibraryItem(
                 UUID.randomUUID(),
@@ -155,7 +163,7 @@ public class LibraryService {
                 clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS),
                 Map.of());
         l = l.saveSoundCloud(incoming, folders, clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS));
-        repository.save(owner, l);
+        repository.save(owner, loaded.before(), l);
         LibraryItem saved = l.items().stream()
                 .filter(i -> track.trackId().equals(i.trackId()))
                 .findFirst()
@@ -165,48 +173,54 @@ public class LibraryService {
 
     @Transactional
     public LibraryView.Item saveUpload(UUID owner, UUID upload, List<UUID> folders) {
-        Library l = current(owner);
+        Loaded loaded = current(owner);
+        Library l = loaded.library();
         LibraryItem item = l.items().stream()
                 .filter(i -> upload.equals(i.uploadId()))
                 .findFirst()
                 .orElseThrow(() -> ExceptionCreator.create(NOT_FOUND));
         item = item.withMemberships(
                 l.memberships(item, folders, true, clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS)));
-        repository.save(owner, l.put(item));
+        repository.save(owner, loaded.before(), l.put(item));
         return view(owner, item);
     }
 
     @Transactional
     public LibraryView.Item folders(UUID owner, UUID id, List<UUID> folders) {
-        Library l = current(owner);
+        Loaded loaded = current(owner);
+        Library l = loaded.library();
         LibraryItem item = l.item(id);
         item = item.withMemberships(
                 l.memberships(item, folders, false, clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS)));
-        repository.save(owner, l.put(item));
+        repository.save(owner, loaded.before(), l.put(item));
         return view(owner, item);
     }
 
     @Transactional
     public void removeMembership(UUID owner, UUID id, UUID folder) {
-        Library l = current(owner);
+        Loaded loaded = current(owner);
+        Library l = loaded.library();
         var unused = l.folder(folder);
         LibraryItem i = l.item(id);
         Map<UUID, java.time.Instant> m = new HashMap<>(i.memberships());
         m.remove(folder);
-        repository.save(owner, l.put(i.withMemberships(m)));
+        repository.save(owner, loaded.before(), l.put(i.withMemberships(m)));
     }
 
     @Transactional
     public void deleteItem(UUID owner, UUID id) {
-        Library l = current(owner).remove(id);
-        repository.save(owner, l);
+        Loaded loaded = current(owner);
+        Library l = loaded.library().remove(id);
+        repository.save(owner, loaded.before(), l);
     }
 
     @Transactional
     public LibraryItem forEnqueue(UUID owner, UUID id) {
-        Library l = current(owner);
+        Loaded loaded = current(owner);
+        Library l = loaded.library();
         LibraryItem i = l.item(id);
         if (!i.playable()) throw ExceptionCreator.create(UNPLAYABLE);
+        repository.save(owner, loaded.before(), l);
         return i;
     }
 
@@ -217,7 +231,7 @@ public class LibraryService {
         l.items().stream()
                 .filter(i -> i.id().equals(id))
                 .findFirst()
-                .ifPresent(i -> repository.save(owner, l.put(i.unplayable())));
+                .ifPresent(i -> repository.save(owner, l, l.put(i.unplayable())));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -226,6 +240,7 @@ public class LibraryService {
         Library l = repository.load(owner);
         repository.save(
                 owner,
+                l,
                 new Library(
                         l.folders(),
                         l.items().stream()

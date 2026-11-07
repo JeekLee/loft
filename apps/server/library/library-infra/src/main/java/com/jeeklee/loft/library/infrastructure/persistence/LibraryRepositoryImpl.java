@@ -68,41 +68,105 @@ class LibraryRepositoryImpl implements LibraryRepository {
     }
 
     @Override
-    public void save(UUID owner, Library library) {
+    public void save(UUID owner, Library before, Library after) {
+        if (before.equals(after)) return;
         String key = owner.toString();
-        jdbc.update("DELETE FROM loft.library_item WHERE owner_id=?", key);
-        jdbc.update("DELETE FROM loft.library_folder WHERE owner_id=?", key);
-        List<Object[]> folders = new ArrayList<>();
-        for (var f : library.folders())
-            folders.add(new Object[] {
-                f.id(), key, f.parentId(), f.name(), library.depth(f.id()), Timestamp.from(f.createdAt())
-            });
+        Map<UUID, LibraryFolder> oldFolders = new HashMap<>(), nextFolders = new HashMap<>();
+        before.folders().forEach(f -> oldFolders.put(f.id(), f));
+        after.folders().forEach(f -> nextFolders.put(f.id(), f));
+        Map<UUID, LibraryItem> oldItems = new HashMap<>(), nextItems = new HashMap<>();
+        before.items().forEach(i -> oldItems.put(i.id(), i));
+        after.items().forEach(i -> nextItems.put(i.id(), i));
+
+        List<Object[]> deletedItems = new ArrayList<>(), deletedFolders = new ArrayList<>();
+        oldItems.keySet().stream()
+                .filter(id -> !nextItems.containsKey(id))
+                .forEach(id -> deletedItems.add(new Object[] {id, key}));
+        oldFolders.keySet().stream()
+                .filter(id -> !nextFolders.containsKey(id))
+                .forEach(id -> deletedFolders.add(new Object[] {id, key}));
+        // Cascades remove only memberships whose item/folder actually disappeared.
+        jdbc.batchUpdate("DELETE FROM loft.library_item WHERE id=? AND owner_id=?", deletedItems);
+        jdbc.batchUpdate("DELETE FROM loft.library_folder WHERE id=? AND owner_id=?", deletedFolders);
+
+        List<Object[]> insertedFolders = new ArrayList<>(), changedFolders = new ArrayList<>();
+        for (LibraryFolder folder : after.folders()) {
+            LibraryFolder old = oldFolders.get(folder.id());
+            int depth = after.depth(folder.id());
+            if (old == null) {
+                insertedFolders.add(new Object[] {
+                    folder.id(), key, folder.parentId(), folder.name(), depth, Timestamp.from(folder.createdAt())
+                });
+            } else if (!old.equals(folder) || before.depth(folder.id()) != depth) {
+                changedFolders.add(new Object[] {folder.parentId(), folder.name(), depth, folder.id(), key});
+            }
+        }
         jdbc.batchUpdate(
                 "INSERT INTO loft.library_folder(id,owner_id,parent_id,name,depth,created_at) VALUES (?,?,?,?,?,?)",
-                folders);
-        List<Object[]> items = new ArrayList<>(), memberships = new ArrayList<>();
-        for (var i : library.items()) {
-            items.add(new Object[] {
-                i.id(),
-                key,
-                i.source().name(),
-                i.uploadId(),
-                i.trackId(),
-                i.url(),
-                i.title(),
-                i.artist(),
-                i.durationMs(),
-                i.artworkUrl(),
-                i.playable(),
-                Timestamp.from(i.addedAt())
+                insertedFolders);
+        jdbc.batchUpdate(
+                "UPDATE loft.library_folder SET parent_id=?,name=?,depth=? WHERE id=? AND owner_id=?", changedFolders);
+
+        List<Object[]> insertedItems = new ArrayList<>(), changedItems = new ArrayList<>();
+        List<Object[]> insertedMemberships = new ArrayList<>(),
+                changedMemberships = new ArrayList<>(),
+                deletedMemberships = new ArrayList<>();
+        for (LibraryItem item : after.items()) {
+            LibraryItem old = oldItems.get(item.id());
+            if (old == null) {
+                insertedItems.add(new Object[] {
+                    item.id(),
+                    key,
+                    item.source().name(),
+                    item.uploadId(),
+                    item.trackId(),
+                    item.url(),
+                    item.title(),
+                    item.artist(),
+                    item.durationMs(),
+                    item.artworkUrl(),
+                    item.playable(),
+                    Timestamp.from(item.addedAt())
+                });
+            } else if (!old.withMemberships(Map.of()).equals(item.withMemberships(Map.of()))) {
+                changedItems.add(new Object[] {
+                    item.source().name(),
+                    item.uploadId(),
+                    item.trackId(),
+                    item.url(),
+                    item.title(),
+                    item.artist(),
+                    item.durationMs(),
+                    item.artworkUrl(),
+                    item.playable(),
+                    Timestamp.from(item.addedAt()),
+                    item.id(),
+                    key
+                });
+            }
+            Map<UUID, Instant> previous = old == null ? Map.of() : old.memberships();
+            item.memberships().forEach((folder, at) -> {
+                Instant earlier = previous.get(folder);
+                if (earlier == null) insertedMemberships.add(new Object[] {item.id(), folder, Timestamp.from(at)});
+                else if (!earlier.equals(at))
+                    changedMemberships.add(new Object[] {Timestamp.from(at), item.id(), folder});
             });
-            i.memberships().forEach((folder, at) -> memberships.add(new Object[] {i.id(), folder, Timestamp.from(at)}));
+            previous.keySet().stream()
+                    .filter(folder -> !item.memberships().containsKey(folder) && nextFolders.containsKey(folder))
+                    .forEach(folder -> deletedMemberships.add(new Object[] {item.id(), folder}));
         }
         jdbc.batchUpdate(
                 "INSERT INTO loft.library_item(id,owner_id,source,upload_id,track_id,url,title,artist,duration_ms,artwork_url,playable,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                items);
+                insertedItems);
         jdbc.batchUpdate(
-                "INSERT INTO loft.library_membership(item_id,folder_id,created_at) VALUES (?,?,?)", memberships);
+                "UPDATE loft.library_item SET source=?,upload_id=?,track_id=?,url=?,title=?,artist=?,duration_ms=?,artwork_url=?,playable=?,created_at=? WHERE id=? AND owner_id=?",
+                changedItems);
+        jdbc.batchUpdate("DELETE FROM loft.library_membership WHERE item_id=? AND folder_id=?", deletedMemberships);
+        jdbc.batchUpdate(
+                "INSERT INTO loft.library_membership(item_id,folder_id,created_at) VALUES (?,?,?)",
+                insertedMemberships);
+        jdbc.batchUpdate(
+                "UPDATE loft.library_membership SET created_at=? WHERE item_id=? AND folder_id=?", changedMemberships);
     }
 
     private static @Nullable UUID uuid(@Nullable String s) {

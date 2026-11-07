@@ -55,6 +55,7 @@ dependencies {
     testImplementation(project(":studio:studio-app"))
     // Bulletin persistence regressions exercise the real application ports.
     testImplementation(project(":bulletin:bulletin-app"))
+    testImplementation(project(":library:library-app"))
     // Upload ITs seed rows and race uploads through upload-app's service, with generated mp3s (no binaries).
     testImplementation(project(":upload:upload-app"))
     testImplementation(testFixtures(project(":upload:upload-app")))
