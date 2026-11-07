@@ -69,8 +69,8 @@ function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; 
 
   return (
     <>
-      {features.bagLibrary && !hall ? <div className="flex justify-end"><SaveToBagButton item={item} currentUserId={viewer.data?.id} title={labels.title} artist={labels.artist} /></div> : null}
       <div className="relative">
+        {features.bagLibrary && !hall ? <div className="flex justify-end"><SaveToBagButton item={item} currentUserId={viewer.data?.id} title={labels.title} artist={labels.artist} /></div> : null}
         {media ?? (item.source === "SOUNDCLOUD" ? <SoundCloudStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} now={now} />)}
         {status !== null ? (
           <p
