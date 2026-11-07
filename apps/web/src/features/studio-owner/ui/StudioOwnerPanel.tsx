@@ -288,6 +288,7 @@ function GiveBack({ studio, onReturned, onStale }: { studio: MyStudio; onReturne
       </button>
       {open ? (
         <Modal
+          hideCloseButton
           title={t("studio.owner.giveBack.title")}
           initialFocusRef={cancel}
           onClose={() => {

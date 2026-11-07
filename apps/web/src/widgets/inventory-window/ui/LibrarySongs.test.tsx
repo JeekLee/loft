@@ -7,11 +7,12 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createLibraryMock, createUploadMock } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { LibrarySongs } from "./LibrarySongs";
-vi.mock("@/shared/lib/media", () => ({ usePhoneLayout: () => "desktop" }));
-const server = setupServer(); beforeAll(() => server.listen({ onUnhandledRequest: "error" })); afterEach(() => { cleanup(); server.resetHandlers(); }); afterAll(() => server.close());
-function setup() {
-  const uploads = createUploadMock();
-  const library = createLibraryMock({ folders: [{ id: "f", name: "로파이", parentId: null, createdAt: "" }], items: [{ id: "s", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, playable: true, folderIds: ["f"], folderAddedAt: { f: "2026-11-07" }, addedAt: "2026-11-07" }] });
+const layout = vi.hoisted(() => ({ phone: false }));
+vi.mock("@/shared/lib/media", () => ({ usePhoneLayout: () => layout.phone ? "portrait" : "desktop" }));
+const server = setupServer(); beforeAll(() => server.listen({ onUnhandledRequest: "error" })); afterEach(() => { cleanup(); server.resetHandlers(); layout.phone = false; }); afterAll(() => server.close());
+function setup(withUpload = false) {
+  const uploads = createUploadMock({ uploads: withUpload ? [{ id: "up", title: "Phone song" }] : [] });
+  const library = createLibraryMock({ uploads: uploads.items, folders: [{ id: "f", name: "로파이", parentId: null, createdAt: "" }], items: [{ id: "s", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, playable: true, folderIds: ["f"], folderAddedAt: { f: "2026-11-07" }, addedAt: "2026-11-07" }] });
   server.use(...library.handlers, ...uploads.handlers);
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LibrarySongs /></QueryClientProvider>);
   return library;
@@ -107,4 +108,20 @@ it("waits for folder creation AND its refresh before submitting the newly select
   const selected = await screen.findByRole("checkbox", { name: folder.name }); await waitFor(() => expect((selected as HTMLInputElement).checked).toBe(true));
   await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false)); fireEvent.click(save);
   await waitFor(() => expect(submitted).toHaveLength(1)); expect(submitted[0]!.folderIds).toContain(folder.id);
+});
+
+it("phone upload deletion has only cancel, and restores the shell close on return", async () => {
+  layout.phone = true; setup(true);
+  await screen.findByText("Phone song");
+  fireEvent.click(screen.getByRole("button", { name: t("library.more", { title: "Phone song" }) }));
+  expect(within(screen.getByRole("dialog")).getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: t("library.deleteItem") }));
+  expect(within(screen.getByRole("dialog")).getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: t("common.close") })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: t("upload.delete.cancel") }));
+  expect(within(screen.getByRole("dialog")).getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  expect(screen.getByRole("button", { name: t("common.close") })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: t("library.deleteItem") }));
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

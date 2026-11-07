@@ -178,3 +178,12 @@ it("preserves the server order: pinned first, then createdAt descending in each 
     "pinned-new", "pinned-old", "normal-new", "normal-old",
   ]);
 });
+
+it("has one dismiss action in notice deletion and Escape closes it", async () => {
+  setup([notice("delete-me")]);
+  const row = (await screen.findByText("delete-me")).closest("li")!;
+  fireEvent.click(within(row).getByRole("button", { name: "삭제" }));
+  expect(within(screen.getByRole("dialog")).getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

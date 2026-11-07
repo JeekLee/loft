@@ -16,7 +16,7 @@ import type { RenderUploadForm } from "./QueueAddDialog";
 import { UploadPerform, useUploadPerform } from "./UploadPerform";
 
 type RowState = { pending?: boolean; done?: boolean; error?: ReturnType<typeof libraryErrorKey> | ReturnType<typeof playbackErrorKey> };
-export function BagTab({ studioId, renderUploadForm }: { studioId: string; renderUploadForm?: RenderUploadForm }) {
+export function BagTab({ studioId, renderUploadForm, uploading, onUploadingChange: setUploading }: { studioId: string; renderUploadForm?: RenderUploadForm; uploading: boolean; onUploadingChange: (uploading: boolean) => void }) {
   const { t } = useTranslation();
   const query = useLibrary();
   const { enqueue } = useLibraryMutations();
@@ -25,7 +25,6 @@ export function BagTab({ studioId, renderUploadForm }: { studioId: string; rende
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const inFlight = useRef(new Set<string>());
-  const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
   const perform = useUploadPerform();
   const folders = query.data?.folders ?? [];

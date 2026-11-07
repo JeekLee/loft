@@ -212,3 +212,16 @@ it.each(["산책 by 최강성윤", "Listen https://soundcloud.com/a/sets/b"])("r
   expect(screen.getByRole("alert").textContent).toBe(t("playback.soundcloud.invalid"));
   expect(addButton()).toHaveProperty("disabled", true);
 });
+
+it("uses only the upload cancel while uploading and restores shell dismissal on return", async () => {
+  const { onClose } = setup({ renderUploadForm: ({ onCancel }) => <button onClick={onCancel}>{t("upload.form.cancel")}</button> });
+  fireEvent.click(screen.getByRole("tab", { name: t("playback.add.uploadsTab") }));
+  fireEvent.click(screen.getByRole("button", { name: t("playback.add.newUpload") }));
+  expect(screen.getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: t("common.close") })).toBeNull();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(onClose).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: t("upload.form.cancel") }));
+  expect(screen.getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  expect(screen.getByRole("button", { name: t("common.close") })).toBeTruthy();
+});

@@ -107,3 +107,8 @@ describe("performer talkback block", () => {
     expect(screen.queryByText(t("perform.status.singing", { name: "Me" }))).toBeNull();
   });
 });
+
+it("centers the status beneath the talkback switch", () => {
+  setup();
+  expect(screen.getByRole("region", { name: t("perform.talkback.region") }).classList.contains("text-center")).toBe(true);
+});

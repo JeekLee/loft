@@ -21,7 +21,7 @@ export function EditUploadDialog({ upload, onClose, onSaved }: { upload: Upload;
   };
 
   return (
-    <Modal title={t("upload.editor.title", { title: upload.title })} onClose={close}>
+    <Modal hideCloseButton title={t("upload.editor.title", { title: upload.title })} onClose={close}>
       <EditForm upload={upload} onClose={close} onSaved={onSaved} onPendingChange={setSaving} />
     </Modal>
   );

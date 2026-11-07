@@ -29,8 +29,9 @@ function setup(folder = false) {
   const snapshot = () => ({ ...library.state, items: uploads.items().map(u => ({ id: `item-${u.id}`, source: "UPLOAD", uploadId: u.id, trackId: null, url: null, title: u.title, artist: null, durationMs: u.durationMs, artworkUrl: null, hasCover: u.hasCover, playable: true, folderIds: [], folderAddedAt: {}, addedAt: u.createdAt })) });
   server.use(http.get("/api/library", () => HttpResponse.json(snapshot())), ...uploads.handlers);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-  const view = render(<MemoryRouter><QueryClientProvider client={client}><LibrarySongs /><QueueAddDialog studioId={STUDIO} onClose={() => {}} renderUploadForm={props => <UploadForm {...props} />} /></QueryClientProvider></MemoryRouter>);
-  return { uploads, library, client, snapshot, ...view };
+  const close = vi.fn();
+  const view = render(<MemoryRouter><QueryClientProvider client={client}><LibrarySongs /><QueueAddDialog studioId={STUDIO} onClose={close} renderUploadForm={props => <UploadForm {...props} />} /></QueryClientProvider></MemoryRouter>);
+  return { uploads, library, client, snapshot, close, ...view };
 }
 const bag = () => document.querySelector(".bag-library") as HTMLElement;
 const queue = () => document.querySelector("[data-queue-bag-content]") as HTMLElement;
@@ -173,4 +174,22 @@ it("still refreshes both observers once when an upload commits before cancellati
   expect(within(bag()).getAllByText("Committed before abort").length).toBeGreaterThan(0);
   await waitFor(() => expect(client.isFetching({ queryKey: libraryQueryKey })).toBe(0));
   expect(counts).toEqual({ started: 1, completed: 1, cancelled: 0 });
+});
+
+it("bag queue upload uses cancel alone and restores header close after return or tab switch", async () => {
+  const { close } = setup(); await ready();
+  const dialog = screen.getByRole("dialog", { name: t("playback.add.title") });
+  fireEvent.click(within(dialog).getByRole("button", { name: t("playback.add.newUpload") }));
+  expect(within(dialog).getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  expect(within(dialog).queryByRole("button", { name: t("common.close") })).toBeNull();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(close).toHaveBeenCalledTimes(1);
+  fireEvent.click(within(dialog).getByRole("tab", { name: t("playback.add.linkTab") }));
+  expect(within(dialog).getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  expect(within(dialog).getByRole("button", { name: t("common.close") })).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole("tab", { name: t("playback.add.bagTab") }));
+  expect(within(dialog).getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  fireEvent.click(within(dialog).getByRole("button", { name: t("upload.form.cancel") }));
+  expect(within(dialog).getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  expect(within(dialog).getByRole("button", { name: t("common.close") })).toBeTruthy();
 });

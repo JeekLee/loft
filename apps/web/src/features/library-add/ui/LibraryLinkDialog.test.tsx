@@ -13,9 +13,9 @@ const api = (snippet = false): LoadSoundCloudPreviewApi => async () => ({ Widget
 function setup(snippet = false, duplicate = false) {
   const library = createLibraryMock({ folders: [{ id: "f", parentId: null, name: "로파이", createdAt: "" }] });
   if (duplicate) library.state.items.push({ id: "old", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "" });
-  server.use(...library.handlers); const saved = vi.fn();
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LibraryLinkDialog folderId={library.state.folders[0]!.id} loadApi={api(snippet)} onClose={() => {}} onSaved={saved} /></QueryClientProvider>);
-  return { library, saved };
+  server.use(...library.handlers); const saved = vi.fn(); const close = vi.fn();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LibraryLinkDialog folderId={library.state.folders[0]!.id} loadApi={api(snippet)} onClose={close} onSaved={saved} /></QueryClientProvider>);
+  return { library, saved, close };
 }
 it("accepts share text and short links, preselects the open folder and saves measured duration", async () => {
   const { library, saved } = setup();
@@ -69,4 +69,13 @@ it("waits for folder creation AND its refresh before submitting the newly select
   const selected = await screen.findByRole("checkbox", { name: folder.name }); await waitFor(() => expect((selected as HTMLInputElement).checked).toBe(true));
   await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false)); fireEvent.click(save);
   await waitFor(() => expect(submitted).toHaveLength(1)); expect(submitted[0]!.folderIds).toContain(folder.id);
+});
+
+it("has one dismiss action and still closes with Escape and backdrop", () => {
+  const { close } = setup();
+  expect(screen.getAllByRole("button", { name: /^(취소|닫기)$/ })).toHaveLength(1);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(close).toHaveBeenCalledTimes(1);
+  fireEvent.mouseDown(screen.getByTestId("modal-backdrop"));
+  expect(close).toHaveBeenCalledTimes(2);
 });

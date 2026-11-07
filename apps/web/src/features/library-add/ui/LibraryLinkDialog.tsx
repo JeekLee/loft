@@ -31,7 +31,7 @@ export function LibraryLinkDialog({ folderId, loadApi, onClose, onSaved }: { fol
     : preview.kind === "invalid" ? t("playback.soundcloud.invalid")
     : preview.kind === "failed" ? t("playback.soundcloud.previewFailed")
     : mutations.saveSoundCloud.isError ? t(libraryErrorKey(mutations.saveSoundCloud.error), { defaultValue: t("library.error.generic") }) : null;
-  return <Modal phoneSheet closeInHeader maxWidth={tokens.layout.inventory.linkDialog} title={t("library.linkTitle")} onClose={onClose}><form className="flex flex-col gap-4" onSubmit={async e => {
+  return <Modal hideCloseButton phoneSheet closeInHeader maxWidth={tokens.layout.inventory.linkDialog} title={t("library.linkTitle")} onClose={onClose}><form className="flex flex-col gap-4" onSubmit={async e => {
     e.preventDefault(); if (!track || preview.kind !== "ready" || mutations.saveSoundCloud.isPending || creatingFolder) return;
     const duplicate = query.data?.items.some(i => i.trackId === track.trackId);
     try {

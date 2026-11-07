@@ -40,7 +40,7 @@ function PasswordForm({ entry }: { entry: StudioEntry }) {
     : t("world.studio.password.titleUnnamed");
 
   return (
-    <Modal title={title} onClose={world.cancelStudioEntry} initialFocusRef={inputRef}>
+    <Modal hideCloseButton title={title} onClose={world.cancelStudioEntry} initialFocusRef={inputRef}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-3">
         <p id={leadId} className="text-sm text-text-muted">
           {t("world.studio.password.lead")}

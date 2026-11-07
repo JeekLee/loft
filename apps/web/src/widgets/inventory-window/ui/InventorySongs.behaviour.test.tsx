@@ -234,7 +234,8 @@ describe("inventory 내 노래", () => {
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText(t("upload.form.songTitle")), { target: { value: "새 곡" } });
     fireEvent.click(within(dialog).getByRole("button", { name: t("upload.editor.save") }));
-    // The form's 닫기 is disabled; the modal's own close button and Escape are ignored.
+    expect(within(dialog).getAllByRole("button", { name: t("upload.editor.close") })).toHaveLength(1);
+    // The sole form dismiss stays visible but disabled; Escape is ignored while saving.
     await waitFor(() =>
       expect(within(dialog).getAllByRole("button", { name: t("upload.editor.close") }).some((b) => (b as HTMLButtonElement).disabled)).toBe(true),
     );

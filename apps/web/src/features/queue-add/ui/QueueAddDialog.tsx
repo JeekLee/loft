@@ -43,6 +43,7 @@ export function QueueAddDialog({
 }) {
   const { t } = useTranslation();
   const resolveSoundCloud = useCallback((input: string, signal?: AbortSignal) => queueApi.resolveSoundCloud(studioId, input, signal), [studioId]);
+  const [uploading, setUploading] = useState(false);
   const [tab, setTab] = useState<Tab>(features.bagLibrary ? "uploads" : "soundcloud");
   const [problem, setProblem] = useState<PlaybackErrorKey | null>(null);
   const tabs = features.bagLibrary ? BAG_TABS : TABS;
@@ -57,6 +58,7 @@ export function QueueAddDialog({
   const panelId = (key: Tab) => `${baseId}-panel-${key}`;
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ soundcloud: null, uploads: null });
   const select = (key: Tab) => {
+    if (!features.bagLibrary) setUploading(false);
     setTab(key);
     setProblem(null);
   };
@@ -70,7 +72,7 @@ export function QueueAddDialog({
   };
 
   return (
-    <Modal title={t("playback.add.title")} onClose={onClose} closeInHeader={features.bagLibrary} maxWidth={features.bagLibrary ? tokens.layout.window.height : undefined}>
+    <Modal hideCloseButton={tab === "uploads" && uploading && !!renderUploadForm} title={t("playback.add.title")} onClose={onClose} closeInHeader={features.bagLibrary} maxWidth={features.bagLibrary ? tokens.layout.window.height : undefined}>
       <div data-queue-bag-dialog={features.bagLibrary || undefined} className="flex flex-col gap-4">
         <div role="tablist" aria-label={t("playback.add.tabs")} className="flex border-b border-border">
           {tabs.map((key) => (
@@ -95,13 +97,15 @@ export function QueueAddDialog({
             </button>
           ))}
         </div>
-        {features.bagLibrary ? <div hidden={tab !== "uploads"} id={panelId("uploads")} role="tabpanel" aria-labelledby={tabId("uploads")}><BagTab studioId={studioId} renderUploadForm={renderUploadForm} /></div> : null}
+        {features.bagLibrary ? <div hidden={tab !== "uploads"} id={panelId("uploads")} role="tabpanel" aria-labelledby={tabId("uploads")}><BagTab uploading={uploading} onUploadingChange={setUploading} studioId={studioId} renderUploadForm={renderUploadForm} /></div> : null}
         <div hidden={features.bagLibrary && tab !== "soundcloud"} id={panelId(features.bagLibrary ? "soundcloud" : tab)} role="tabpanel" aria-labelledby={tabId(features.bagLibrary ? "soundcloud" : tab)}>
           {tab === "soundcloud" ? (
             loadSoundCloudApi ? <SoundCloudTab resolve={resolveSoundCloud} loadApi={loadSoundCloudApi} pending={add.isPending} problem={problem}
               onAdd={(body) => add.mutate(body)} clearProblem={() => setProblem(null)} /> : <p role="alert">{t("playback.soundcloud.previewFailed")}</p>
           ) : !features.bagLibrary ? (
             <UploadsTab
+              uploading={uploading}
+              onUploadingChange={setUploading}
               pending={add.isPending}
               problem={problem}
               onAdd={(body) => add.mutate(body)}
@@ -125,12 +129,11 @@ function Problem({ problem }: { problem: PlaybackErrorKey | null }) {
   ) : null;
 }
 
-function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { renderUploadForm?: RenderUploadForm }) {
+function UploadsTab({ pending, problem, onAdd, renderUploadForm, uploading, onUploadingChange: setUploading }: TabProps & { renderUploadForm?: RenderUploadForm; uploading: boolean; onUploadingChange: (uploading: boolean) => void }) {
   const { t } = useTranslation();
   const uploads = useMyUploads();
   const perform = useUploadPerform();
   const { performId, performUnavailable, calibrating, calibrationFailed } = perform;
-  const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
   const items = uploads.data?.items ?? [];
 
