@@ -49,7 +49,7 @@ for (const width of [390, 1280]) test(`right-panel performer/listener lyrics and
     }),
   );
   let posted: unknown;
-  await page.route("**/api/studios/room/queue", async (route) => {
+  await page.route("**/api/library/items/lrc/enqueue", async (route) => {
     posted = route.request().postDataJSON();
     await route.fulfill({ status: 201, json: { id: "song" } });
   });
@@ -66,8 +66,9 @@ for (const width of [390, 1280]) test(`right-panel performer/listener lyrics and
   );
   const mp3 = accompaniment();
   await page.route("**/test.mp3", (route) => route.fulfill({ contentType: "audio/mpeg", body: mp3 }));
+  await page.route("**/api/library", r => r.fulfill({ json: { folders: [], items: [{ id: "lrc", source: "UPLOAD", uploadId: "lrc", title: "Test song", artist: null, durationMs: 8000, artworkUrl: null, hasCover: false, lyricsKind: "LRC", playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
   await page.goto("/e2e/fixtures/perform.html");
-  await page.getByRole("tab", { name: ko.playback.add.uploadsTab }).click();
+  await page.getByRole("tab", { name: ko.playback.add.bagTab }).click();
   await page.getByRole("checkbox").click();
   const calibration = page.getByRole("dialog", {
     name: ko.performCalibration.title,
@@ -79,10 +80,11 @@ for (const width of [390, 1280]) test(`right-panel performer/listener lyrics and
   await expect(page.getByRole("checkbox")).toBeChecked();
   await page
     .getByRole("button", {
-      name: ko.playback.add.addUpload.replace("{{title}}", "Test song"),
+      name: ko.playback.add.bagAdd.replace("{{title}}", "Test song"),
     })
     .click();
-  await expect.poll(() => posted).toEqual({ source: "UPLOAD", uploadId: "lrc", perform: true });
+  await expect.poll(() => posted).toEqual({ studioId: "room", perform: true });
+  await page.getByRole("dialog", { name: ko.playback.add.title }).getByRole("button", { name: ko.common.close }).click();
   await page.evaluate(() => (globalThis as unknown as { __performFixture: { next(): void } }).__performFixture.next());
   await expect(page.getByText(ko.perform.turn)).toBeVisible();
   const beforeCanvas = (await page.locator("canvas").boundingBox())!;

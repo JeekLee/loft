@@ -2,25 +2,25 @@ import { useMutation } from "@tanstack/react-query";
 import { useCallback, type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
-import { usePerform } from "@/entities/perform";
 import { playbackErrorKey, type PlaybackErrorKey } from "@/entities/playback";
 import { type Upload, useMyUploads } from "@/entities/upload";
 import { type AddToQueueRequest, queueApi } from "@/shared/api/playback";
 import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
-import { detectBrowserSupport } from "@/shared/lib/browser-support";
 import { useTranslation } from "@/shared/lib/i18n";
-import { useTouchPrimary } from "@/shared/lib/media";
-import { recordClientEvent } from "@/shared/lib/telemetry";
 import { formatSongTime } from "@/shared/lib/playback";
 import { Modal } from "@/shared/ui/modal";
 
 import "./queue-add.css";
 
 import type { LoadSoundCloudPreviewApi } from "../model/soundcloud-preview";
+import { BagTab } from "./BagTab";
+import { UploadPerform, useUploadPerform } from "./UploadPerform";
+import { tokens } from "@/shared/ui/tokens";
 import { SoundCloudTab } from "./SoundCloudTab";
 
 const TABS = ["soundcloud", "uploads"] as const;
+const BAG_TABS = ["uploads", "soundcloud"] as const;
 type Tab = (typeof TABS)[number];
 
 /** Settings "내 업로드" (P9): the dialog's way there when no upload form is plugged in. */
@@ -43,8 +43,9 @@ export function QueueAddDialog({
 }) {
   const { t } = useTranslation();
   const resolveSoundCloud = useCallback((input: string, signal?: AbortSignal) => queueApi.resolveSoundCloud(studioId, input, signal), [studioId]);
-  const [tab, setTab] = useState<Tab>("soundcloud");
+  const [tab, setTab] = useState<Tab>(features.bagLibrary ? "uploads" : "soundcloud");
   const [problem, setProblem] = useState<PlaybackErrorKey | null>(null);
+  const tabs = features.bagLibrary ? BAG_TABS : TABS;
   const baseId = useId();
   const add = useMutation({
     mutationFn: (body: AddToQueueRequest) => queueApi.add(studioId, body),
@@ -63,16 +64,16 @@ export function QueueAddDialog({
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const next = TABS[(TABS.indexOf(tab) + (event.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length]!;
+    const next = tabs[(tabs.indexOf(tab) + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]!;
     select(next);
     tabRefs.current[next]?.focus();
   };
 
   return (
-    <Modal title={t("playback.add.title")} onClose={onClose}>
-      <div className="flex flex-col gap-4">
+    <Modal title={t("playback.add.title")} onClose={onClose} closeInHeader={features.bagLibrary} maxWidth={features.bagLibrary ? tokens.layout.window.height : undefined}>
+      <div data-queue-bag-dialog={features.bagLibrary || undefined} className="flex flex-col gap-4">
         <div role="tablist" aria-label={t("playback.add.tabs")} className="flex border-b border-border">
-          {TABS.map((key) => (
+          {tabs.map((key) => (
             <button
               key={key}
               ref={(el) => {
@@ -90,22 +91,23 @@ export function QueueAddDialog({
                 tab === key ? "border-primary font-semibold text-text" : "border-transparent text-text-muted hover:text-text"
               }`}
             >
-              {t(key === "soundcloud" ? "playback.soundcloud.label" : "playback.add.uploadsTab")}
+              {t(features.bagLibrary ? key === "soundcloud" ? "playback.add.linkTab" : "playback.add.bagTab" : key === "soundcloud" ? "playback.soundcloud.label" : "playback.add.uploadsTab")}
             </button>
           ))}
         </div>
-        <div id={panelId(tab)} role="tabpanel" aria-labelledby={tabId(tab)}>
+        {features.bagLibrary ? <div hidden={tab !== "uploads"} id={panelId("uploads")} role="tabpanel" aria-labelledby={tabId("uploads")}><BagTab studioId={studioId} renderUploadForm={renderUploadForm} /></div> : null}
+        <div hidden={features.bagLibrary && tab !== "soundcloud"} id={panelId(features.bagLibrary ? "soundcloud" : tab)} role="tabpanel" aria-labelledby={tabId(features.bagLibrary ? "soundcloud" : tab)}>
           {tab === "soundcloud" ? (
             loadSoundCloudApi ? <SoundCloudTab resolve={resolveSoundCloud} loadApi={loadSoundCloudApi} pending={add.isPending} problem={problem}
               onAdd={(body) => add.mutate(body)} clearProblem={() => setProblem(null)} /> : <p role="alert">{t("playback.soundcloud.previewFailed")}</p>
-          ) : (
+          ) : !features.bagLibrary ? (
             <UploadsTab
               pending={add.isPending}
               problem={problem}
               onAdd={(body) => add.mutate(body)}
               renderUploadForm={renderUploadForm}
             />
-          )}
+          ) : null}
         </div>
       </div>
     </Modal>
@@ -126,12 +128,8 @@ function Problem({ problem }: { problem: PlaybackErrorKey | null }) {
 function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { renderUploadForm?: RenderUploadForm }) {
   const { t } = useTranslation();
   const uploads = useMyUploads();
-  const calibration = usePerform()?.calibration;
-  const touchPrimary = useTouchPrimary();
-  const performUnavailable = touchPrimary || !detectBrowserSupport(globalThis).perform.supported;
-  const [performId, setPerformId] = useState<string | null>(null);
-  const [calibrating, setCalibrating] = useState(false);
-  const [calibrationFailed, setCalibrationFailed] = useState(false);
+  const perform = useUploadPerform();
+  const { performId, performUnavailable, calibrating, calibrationFailed } = perform;
   const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
   const items = uploads.data?.items ?? [];
@@ -175,43 +173,7 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
                 <span className="truncate text-sm text-text">{upload.title}</span>
                 <span className="text-xs tabular-nums text-text-muted">{formatSongTime(upload.durationMs)}</span>
               </div>
-              {features.perform ? (
-                <label
-                  data-upload-perform
-                  title={upload.lyricsKind !== "LRC" ? t("perform.add.needsLrc") : undefined}
-                  className="flex min-h-10 items-center gap-2 text-sm text-text"
-                >
-                  <input
-                    type="checkbox"
-                    checked={performId === upload.id}
-                    disabled={performUnavailable || upload.lyricsKind !== "LRC" || calibrating || pending}
-                    aria-label={t("perform.add.label", { title: upload.title })}
-                    onChange={() => {
-                      if (performUnavailable) return;
-                      setCalibrationFailed(false);
-                      if (performId === upload.id) {
-                        setPerformId(null);
-                        return;
-                      }
-                      if (!calibration) return;
-                      if (calibration.getLatency() !== null) {
-                        setPerformId(upload.id);
-                        return;
-                      }
-                      setCalibrating(true);
-                      void calibration.open().then((saved) => {
-                        if (saved && calibration.getLatency() !== null) setPerformId(upload.id);
-                      }).catch(() => {
-                        recordClientEvent("perform_calibration_open_failed");
-                        setCalibrationFailed(true);
-                      }).finally(() => setCalibrating(false));
-                    }}
-                    className="size-4 accent-primary"
-                  />
-                  {t("playback.add.perform")}
-                  {performUnavailable ? <span data-upload-notice className="text-sm text-text-muted">{t("perform.phoneOnly")}</span> : null}
-                </label>
-              ) : null}
+              <UploadPerform upload={upload} pending={pending} state={perform} />
               <button
                 data-upload-add
                 type="button"

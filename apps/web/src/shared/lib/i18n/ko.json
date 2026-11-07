@@ -749,7 +749,15 @@
       "uploadsEmptyHere": "올린 mp3 가 없어요. 아래 \"새 mp3 올리기\"로 올려 보세요.",
       "addUpload": "{{title}} 추가",
       "newUpload": "새 mp3 올리기",
-      "newUploadDone": "올렸어요. 목록에서 골라 추가해 주세요."
+      "newUploadDone": "올렸어요. 목록에서 골라 추가해 주세요.",
+      "bagTab": "가방에서",
+      "linkTab": "링크로",
+      "bagSubmit": "넣기",
+      "bagDone": "✓ 넣었어요",
+      "bagAdd": "{{title}} 넣기",
+      "bagEmpty": "가방이 비어 있어요. 링크로 탭에서 바로 넣거나, 가방에서 곡을 담아 두세요.",
+      "bagHint": "한 곡씩 골라 넣어요. 창은 열린 채로 있어서 여러 곡을 연달아 넣을 수 있어요.",
+      "bagPhoneHint": "한 곡씩 넣어요. 창은 열린 채로 있어요."
     },
     "error": {
       "badDuration": "1초에서 20분 사이의 곡만 넣을 수 있어요. 길이를 알 수 없는 곡도 넣을 수 없어요.",
