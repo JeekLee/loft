@@ -39,7 +39,7 @@ export function BagTab({ studioId, renderUploadForm }: { studioId: string; rende
     inFlight.current.add(item.id);
     setRows(old => ({ ...old, [item.id]: { pending: true } }));
     try {
-      await enqueue.mutateAsync({ id: item.id, studioId, ...(features.perform && !perform.performUnavailable && perform.performId === item.uploadId ? { perform: true } : {}) });
+      await enqueue.mutateAsync({ id: item.id, studioId, ...(features.perform && item.source === "UPLOAD" && !perform.performUnavailable && perform.performId !== null && perform.performId === item.uploadId ? { perform: true } : {}) });
       setRows(old => ({ ...old, [item.id]: { done: true } }));
     } catch (error) {
       const library = isApiError(error) && error.code?.startsWith("LIB-");

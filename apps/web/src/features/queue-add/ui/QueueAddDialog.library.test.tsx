@@ -119,3 +119,18 @@ it.each(["PLY-014", "LIB-009"])("allows a restored snapshot to recover from %s w
   expect(button.hasAttribute("disabled")).toBe(true);
   expect(onClose).not.toHaveBeenCalled();
 });
+
+it("enqueues SoundCloud normally when no upload is selected for perform", async () => {
+  stubChromiumCapabilities();
+  let body: unknown;
+  setup([item("Link")]);
+  server.use(http.post("*/api/library/items/:id/enqueue", async ({ request }) => {
+    body = await request.json();
+    return HttpResponse.json({ id: "q" }, { status: 201 });
+  }));
+  const row = (await screen.findByText("Link")).closest("li")!;
+  expect(within(row).queryByRole("checkbox")).toBeNull();
+  fireEvent.click(within(row).getByRole("button", { name: "Link 넣기" }));
+  await screen.findByText("✓ 넣었어요");
+  expect(body).toEqual({ studioId: STUDIO });
+});
