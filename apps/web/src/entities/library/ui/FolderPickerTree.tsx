@@ -10,8 +10,10 @@ export type FolderPickerTreeProps = {
   folders: readonly LibraryFolder[]; selectedIds: readonly string[]; onChange: (ids: string[]) => void;
   onCreateFolder: (body: { name: string; parentId: string | null }) => Promise<LibraryFolder>;
   initialParentId?: string | null; disabled?: boolean;
+  /** True until creation, awaited refresh, and selected-id delivery have finished. */
+  onCreatingChange?: (creating: boolean) => void;
 };
-export function FolderPickerTree({ folders, selectedIds, onChange, onCreateFolder, initialParentId = null, disabled = false }: FolderPickerTreeProps) {
+export function FolderPickerTree({ folders, selectedIds, onChange, onCreateFolder, initialParentId = null, disabled = false, onCreatingChange }: FolderPickerTreeProps) {
   const { t } = useTranslation(); const nameId = useId();
   const [parentId, setParentId] = useState<string | null>(initialParentId);
   const [creating, setCreating] = useState(false), [pending, setPending] = useState(false), [name, setName] = useState("");
@@ -29,7 +31,7 @@ export function FolderPickerTree({ folders, selectedIds, onChange, onCreateFolde
     {creating ? <div className="flex flex-col gap-2">
       <label htmlFor={nameId}>{t("library.folderName")}</label><input id={nameId} value={name} onChange={e => setName(e.target.value)} />
       <label>{t("library.parent")}<select value={parentId ?? ""} onChange={e => setParentId(e.target.value || null)}><option value="">{t("library.top")}</option>{folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
-      <button type="button" className={buttonClass("primary")} disabled={!name.trim() || pending} onClick={async () => { setPending(true); setError(null); try { const folder = await onCreateFolder({ name: name.trim(), parentId }); onChange([...selectedIds, folder.id]); setName(""); setCreating(false); } catch (error) { setError(error); } finally { setPending(false); } }}>{t("library.create")}</button>
+      <button type="button" className={buttonClass("primary")} disabled={!name.trim() || pending} onClick={async () => { setPending(true); onCreatingChange?.(true); setError(null); try { const folder = await onCreateFolder({ name: name.trim(), parentId }); onChange([...selectedIds, folder.id]); setName(""); setCreating(false); } catch (error) { setError(error); } finally { setPending(false); onCreatingChange?.(false); } }}>{t("library.create")}</button>
       {error ? <p role="alert" className="text-danger">{t(libraryErrorKey(error))}</p> : null}
     </div> : null}
   </div>;

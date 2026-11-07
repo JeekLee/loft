@@ -85,3 +85,26 @@ it("uses the approved subtitle and current-folder count in the desktop toolbar",
   fireEvent.click(screen.getByRole("treeitem", { name: /로파이/u }));
   expect(screen.getByText("전체 곡 / 로파이 · 1곡")).toBeTruthy();
 });
+
+it("waits for folder creation AND its refresh before submitting the newly selected id", async () => {
+  const library = setup(); await screen.findAllByText("Flickermood"); fireEvent.click(screen.getByRole("button", { name: t("library.organize") }));
+  let releaseCreate!: () => void, releaseRefresh!: () => void;
+  const createGate = new Promise<void>(r => { releaseCreate = r; });
+  const refreshGate = new Promise<void>(r => { releaseRefresh = r; });
+  let started = false, refreshing = false; const submitted: { folderIds: string[] }[] = [];
+  const folder = { id: "delayed", name: "새 지연 폴더", parentId: null, createdAt: "" };
+  server.use(http.post("/api/library/folders", async () => { started = true; await createGate; library.state.folders.push(folder); return HttpResponse.json(folder, { status: 201 }); }),
+    http.get("/api/library", async () => { refreshing = true; await refreshGate; return HttpResponse.json(library.state); }),
+    http.put("/api/library/items/s/folders", async ({ request }) => { submitted.push(await request.json() as { folderIds: string[] }); return HttpResponse.json({ id: "saved", title: "Flickermood" }); }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: t("library.organize") })).getByRole("button", { name: "+ 새 폴더" }));
+  fireEvent.change(screen.getByLabelText("폴더 이름"), { target: { value: folder.name } }); fireEvent.click(screen.getByRole("button", { name: "만들기" }));
+  await waitFor(() => expect(started).toBe(true));
+  const save = screen.getByRole("button", { name: t("library.apply") });
+  try {
+    fireEvent.click(save); expect(submitted).toEqual([]); expect((save as HTMLButtonElement).disabled).toBe(true);
+    releaseCreate(); await waitFor(() => expect(refreshing).toBe(true)); fireEvent.click(save); expect(submitted).toEqual([]); expect((save as HTMLButtonElement).disabled).toBe(true);
+  } finally { releaseCreate(); releaseRefresh(); }
+  const selected = await screen.findByRole("checkbox", { name: folder.name }); await waitFor(() => expect((selected as HTMLInputElement).checked).toBe(true));
+  await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false)); fireEvent.click(save);
+  await waitFor(() => expect(submitted).toHaveLength(1)); expect(submitted[0]!.folderIds).toContain(folder.id);
+});

@@ -11,6 +11,7 @@ import { Modal } from "@/shared/ui/modal";
 import { buttonClass } from "@/shared/ui/button";
 export function LibraryLinkDialog({ folderId, loadApi, onClose, onSaved }: { folderId: string | null; loadApi: LoadSoundCloudPreviewApi; onClose: () => void; onSaved: (message: string) => void }) {
   const { t } = useTranslation(); const query = useLibrary(); const mutations = useLibraryMutations();
+  const [creatingFolder, setCreatingFolder] = useState(false);
   const [raw, setRaw] = useState(""); const [ids, setIds] = useState<string[]>(folderId ? [folderId] : []);
   const [resolution, setResolution] = useState<{ input: string; track?: LibraryResolvedSoundCloud; error?: unknown } | null>(null);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
@@ -31,7 +32,7 @@ export function LibraryLinkDialog({ folderId, loadApi, onClose, onSaved }: { fol
     : preview.kind === "failed" ? t("playback.soundcloud.previewFailed")
     : mutations.saveSoundCloud.isError ? t(libraryErrorKey(mutations.saveSoundCloud.error), { defaultValue: t("library.error.generic") }) : null;
   return <Modal phoneSheet closeInHeader maxWidth={tokens.layout.inventory.linkDialog} title={t("library.linkTitle")} onClose={onClose}><form className="flex flex-col gap-4" onSubmit={async e => {
-    e.preventDefault(); if (!track || preview.kind !== "ready" || mutations.saveSoundCloud.isPending) return;
+    e.preventDefault(); if (!track || preview.kind !== "ready" || mutations.saveSoundCloud.isPending || creatingFolder) return;
     const duplicate = query.data?.items.some(i => i.trackId === track.trackId);
     try {
       const item = await mutations.saveSoundCloud.mutateAsync({ url: track.url, durationMs: preview.durationMs, folderIds: ids });
@@ -46,8 +47,8 @@ export function LibraryLinkDialog({ folderId, loadApi, onClose, onSaved }: { fol
     <p className="text-xs text-text-muted">{t("library.linkHint")}</p><div ref={setHost} aria-hidden="true" />
     {track ? <><SoundCloudCard title={track.title} artist={track.artist} artwork={track.artworkUrl} url={track.url} />{preview.kind === "ready" ? <p>{formatSongTime(preview.durationMs)}</p> : null}</> : null}
     {extracted && (!track || preview.kind === "measuring") && !error ? <p role="status">{t("playback.add.measuring")}</p> : null}
-    <FolderPickerTree folders={query.data?.folders ?? []} selectedIds={ids} onChange={setIds} initialParentId={folderId} onCreateFolder={body => mutations.createFolder.mutateAsync(body)} disabled={mutations.saveSoundCloud.isPending} />
+    <FolderPickerTree folders={query.data?.folders ?? []} selectedIds={ids} onChange={setIds} onCreatingChange={setCreatingFolder} initialParentId={folderId} onCreateFolder={body => mutations.createFolder.mutateAsync(body)} disabled={mutations.saveSoundCloud.isPending} />
     {error ? <p role="alert" className="text-danger">{error}</p> : null}
-    <div className="flex justify-end gap-2"><button type="button" className={buttonClass("secondary")} onClick={onClose}>{t("library.cancel")}</button><button className={buttonClass("primary")} disabled={!track || preview.kind !== "ready" || mutations.saveSoundCloud.isPending}>{t("library.save", { count: ids.length })}</button></div>
+    <div className="flex justify-end gap-2"><button type="button" className={buttonClass("secondary")} onClick={onClose}>{t("library.cancel")}</button><button className={buttonClass("primary")} disabled={!track || preview.kind !== "ready" || mutations.saveSoundCloud.isPending || creatingFolder}>{t("library.save", { count: ids.length })}</button></div>
   </form></Modal>;
 }
