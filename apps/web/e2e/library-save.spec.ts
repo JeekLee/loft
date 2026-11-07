@@ -155,6 +155,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await page.goto("/");
     const phone = viewport.width < 768;
     const first = phone ? page.locator("[data-mini-player]").getByRole("button", { name: /가방에 담기/ }) : page.locator("[data-now-playing]").getByRole("button", { name: ko.librarySave.label });
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView?(): { mapId: string | null } } }).__LOFT_E2E__?.mapView?.().mapId)).toBe("studio");
     await first.click();
     const picker = page.getByRole("dialog", { name: ko.librarySave.pickTitle });
     await expect(picker).toBeVisible();
@@ -163,6 +164,8 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await expect(picker.getByRole("checkbox", { name: "로파이" })).not.toBeChecked();
     await picker.getByRole("checkbox", { name: "로파이" }).check();
     if (phone) {
+      await expect(picker.locator("[data-sheet-handle]")).toBeVisible();
+      const cover = (await picker.locator("[data-save-track-cover]").boundingBox())!; expect(cover.width).toBe(44); expect(cover.height).toBe(44);
       const box = (await picker.boundingBox())!;
       expect(box.x).toBe(0); expect(box.width).toBe(viewport.width); expect(box.y + box.height).toBe(viewport.height);
       expect((await picker.locator(".library-picker-row").first().boundingBox())!.height).toBeGreaterThanOrEqual(48);
@@ -170,12 +173,12 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
       const opener = (await first.boundingBox())!, box = (await picker.boundingBox())!;
       expect(box.y).toBeCloseTo(opener.y + opener.height, 0);
     }
-    if (process.env.LOFT_B3_EVIDENCE) await page.screenshot({ path: `${process.env.LOFT_B3_EVIDENCE}/picker-${viewport.width}.png` });
+    if (process.env.LOFT_B3_EVIDENCE) await page.screenshot({ animations: "disabled", path: `${process.env.LOFT_B3_EVIDENCE}/picker-${viewport.width}.png` });
     await picker.getByRole("button", { name: ko.librarySave.save, exact: true }).click();
     await expect(picker).toHaveCount(0);
     await expect(page.getByText("'Flickermood'를 로파이에 담았어요", { exact: true })).toBeVisible();
     await expect(first).toBeFocused();
-    if (process.env.LOFT_B3_EVIDENCE) await page.screenshot({ path: `${process.env.LOFT_B3_EVIDENCE}/toast-${viewport.width}.png` });
+    if (process.env.LOFT_B3_EVIDENCE) await page.screenshot({ animations: "disabled", path: `${process.env.LOFT_B3_EVIDENCE}/toast-${viewport.width}.png` });
     expect(saves[0]).toEqual({ url: "https://soundcloud.com/forss/flickermood", durationMs: 252000, folderIds: ["lofi"] });
     if (phone) await page.getByRole("button", { name: ko.shell.panelOpen }).click();
     const rowButton = page.getByRole("button", { name: "Rain on Glass 가방에 담기" });

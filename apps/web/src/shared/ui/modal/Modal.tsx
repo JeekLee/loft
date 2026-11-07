@@ -17,6 +17,8 @@ import { tokens, layer } from "@/shared/ui/tokens";
 
 type ModalProps = {
   title: string;
+  /** Optional grouped header details; existing modal structure is unchanged by default. */
+  headerDetail?: { leading: ReactNode; subtitle: string; handle?: boolean };
   hideCloseButton?: boolean;
   /** Opt-in phone bottom sheet for library folder/add workflows. */
   phoneSheet?: boolean;
@@ -36,6 +38,7 @@ type ModalProps = {
  */
 export function Modal({
   title,
+  headerDetail,
   hideCloseButton = false,
   phoneSheet = false,
   maxWidth,
@@ -92,10 +95,14 @@ export function Modal({
         tabIndex={-1}
         className="flex max-h-full w-full max-w-md flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-surface-raised p-5"
       >
+        {phone && phoneSheet && headerDetail?.handle ? <div data-sheet-handle aria-hidden="true" className="h-1 w-10 self-center rounded-lg bg-border" /> : null}
         <div className="flex items-center justify-between gap-3">
-          <h2 id={titleId} className="font-sans font-semibold text-lg text-text">
+          {headerDetail ? <div className="flex min-w-0 items-center gap-3">
+            {headerDetail.leading}
+            <div className="min-w-0"><h2 id={titleId} className="font-sans font-semibold text-lg text-text">{title}</h2><p className="text-xs text-text-muted">{headerDetail.subtitle}</p></div>
+          </div> : <h2 id={titleId} className="font-sans font-semibold text-lg text-text">
             {title}
-          </h2>
+          </h2>}
           {closeInHeader && !hideCloseButton ? <button type="button" aria-label={t("common.close")} className="min-h-12 min-w-12 border border-border p-2" onClick={() => onCloseRef.current()}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M5 5l14 14M5 19L19 5" stroke="currentColor" fill="none" /></svg></button> : null}
         </div>
         {children}
