@@ -1,3 +1,6 @@
+import { features } from "@/shared/config/features";
+import { SaveToBagButton } from "@/features/library-save";
+import { useViewer } from "@/entities/viewer";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ChangeEvent, type ReactNode, useCallback, useState } from "react";
 
@@ -57,12 +60,16 @@ export function NowPlaying({ now = systemNow, hall = false, media }: { now?: () 
 function Playing({ nowPlaying, player, now, hall, media }: { media?: ReactNode; nowPlaying: NowPlayingState; player: string; now: () => number; hall: boolean }) {
   const { t } = useTranslation();
   const { item } = nowPlaying;
+  const viewer = useViewer();
+  const sound = usePlaybackState(s => s.soundCloudMetadata);
+  const labels = soundCloudLabels(item.title, sound?.user?.username ?? item.addedBy.name);
   const position = useSongPosition(nowPlaying, now);
   const status =
     player === "snippet" ? t("playback.soundcloud.snippet") : player === "unplayable" ? t("playback.nowPlaying.unplayable") : player === "waiting" ? t("playback.nowPlaying.waiting") : null;
 
   return (
     <>
+      {features.bagLibrary && !hall ? <div className="flex justify-end"><SaveToBagButton item={item} currentUserId={viewer.data?.id} title={labels.title} artist={labels.artist} /></div> : null}
       <div className="relative">
         {media ?? (item.source === "SOUNDCLOUD" ? <SoundCloudStage item={item} /> : <UploadStage item={item} position={position} playing={player === "playing"} now={now} />)}
         {status !== null ? (

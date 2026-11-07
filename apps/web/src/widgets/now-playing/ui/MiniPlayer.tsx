@@ -1,3 +1,5 @@
+import { SaveToBagButton } from "@/features/library-save";
+import { useViewer } from "@/entities/viewer";
 import { useQuery } from "@tanstack/react-query";
 import { type CSSProperties, useCallback, useLayoutEffect, useRef, useState } from "react";
 
@@ -40,6 +42,7 @@ function Marquee({ text }: { text: string }) {
 /** Presentation and local volume only: no shared playback commands or second player. */
 export function MiniPlayer({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
+  const viewer = useViewer();
   const sound = usePlaybackState(s => s.soundCloudMetadata);
   const song = usePlaybackState(s => s.presentedNowPlaying);
   const hall = usePlaybackState(s => s.channelId === HALL_CHANNEL);
@@ -64,6 +67,7 @@ export function MiniPlayer({ onOpen }: { onOpen: () => void }) {
       <span className="mini-labels"><Marquee text={labels.title} /><Marquee text={labels.artist} /><PerformAlignmentNotice item={item} mini /></span>
     </button>
     {item?.source === "SOUNDCLOUD" ? <SoundCloudCredit url={soundCloudTrackUrl(item.sourceUrl ?? sound?.permalink_url, item.sourceRef)} className="mini-credit" compact /> : null}
+    {item && !hall ? <SaveToBagButton item={item} currentUserId={viewer.data?.id} compact title={labels.title} artist={labels.artist} /> : null}
     <button type="button" aria-label={t(volume > 0 ? "playback.mini.mute" : "playback.mini.unmute")} aria-pressed={volume === 0} className="mini-volume" onClick={() => {
       if (hall) {
         if (volume === 0 && hallVolume === 0) playback?.setHallVolume(0.3);
