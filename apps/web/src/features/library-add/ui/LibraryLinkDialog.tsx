@@ -40,7 +40,7 @@ export function LibraryLinkDialog({ folderId, loadApi, onClose, onSaved }: { fol
       onSaved(t(duplicate ? "library.duplicate" : ids.length > 1 ? "library.savedSeveral" : ids.length ? "library.savedFolder" : "library.saved", { title: item.title, folder: first, count: ids.length - 1 }));
     } catch { /* Mutation state renders the inline error. */ }
   }}>
-    <label className="flex flex-col gap-2">{t("playback.soundcloud.label")}<input type="text" inputMode="url" className="min-h-12 border border-border bg-bg p-3" value={raw} onPaste={event => {
+    <label className="flex flex-col gap-2">{t("playback.soundcloud.label")}<input type="text" inputMode="url" className="min-h-12 w-full border border-border bg-bg p-3" value={raw} onPaste={event => {
       const url = soundCloudUrl(event.clipboardData.getData("text"));
       if (url) { event.preventDefault(); setRaw(url); mutations.saveSoundCloud.reset(); }
     }} onChange={e => { setRaw(e.target.value); mutations.saveSoundCloud.reset(); }} /></label>
