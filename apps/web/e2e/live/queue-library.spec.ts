@@ -4,6 +4,8 @@ import { ApiSession } from "./live-client";
 import { clearPublic, closeOpened, enterPublic, listener, playbackOf, PUBLIC, queueUpload, runId, uploadFrom } from "./playback-page";
 import { pageApi } from "./world-page";
 
+const TRACK_URL = process.env.LOFT_E2E_SOUNDCLOUD_FAKE === "true" ? "https://soundcloud.com/loft-e2e/library-track" : "https://soundcloud.com/forss/flickermood";
+
 test.afterEach(closeOpened);
 test("bag SoundCloud and mp3 enqueue persist in the real queue; queue-full stays inline", async ({ browser, baseURL }) => {
   test.setTimeout(180000);
@@ -14,7 +16,7 @@ test("bag SoundCloud and mp3 enqueue persist in the real queue; queue-full stays
   try {
     const upload = await uploadFrom(page, `가방 mp3 ${run}`, 120);
     const probe = await uploadFrom(page, `한도 확인 ${run}`, 120);
-    const saved = await pageApi(page, "POST", "/api/library/items/soundcloud", { url: "https://soundcloud.com/forss/flickermood", durationMs: 252000, folderIds: [] });
+    const saved = await pageApi(page, "POST", "/api/library/items/soundcloud", { url: TRACK_URL, durationMs: 252000, folderIds: [] });
     expect([200, 201]).toContain(saved.status());
     const track = await saved.json() as { title: string; trackId: string };
     await enterPublic(page);

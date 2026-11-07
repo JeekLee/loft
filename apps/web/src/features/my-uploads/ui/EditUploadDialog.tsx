@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useState } from "react";
 
 import { myUploadsQueryKey, type Upload } from "@/entities/upload";
@@ -7,6 +7,7 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 import { Modal } from "@/shared/ui/modal";
 
+import { useUploadSettlement } from "../model/use-upload-settlement";
 import { type LyricsDraft, lyricsDraftOf, useLyricsDraft } from "../model/lyrics-draft";
 import { checkCoverFile, checkLyrics, checkTitle, COVER_TYPES, type UploadErrorKey, uploadErrorKey } from "../model/upload-rules";
 import { fieldClass, LyricsField } from "./LyricsField";
@@ -63,7 +64,7 @@ function EditForm({
   onPendingChange: (pending: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
+  const settle = useUploadSettlement();
   const id = useId();
   const lyrics = useLyricsDraft(initial);
   const [title, setTitle] = useState(upload.title);
@@ -78,7 +79,7 @@ function EditForm({
     onSuccess: () => onSaved(),
     onError: (error) => setProblem(uploadErrorKey(error)),
     // A partly applied save (title saved, cover refused) must still show in the list.
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: myUploadsQueryKey }),
+    onSettled: settle,
   });
 
   useEffect(() => onPendingChange(save.isPending), [onPendingChange, save.isPending]);

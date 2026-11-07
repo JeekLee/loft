@@ -5,6 +5,8 @@ import { ApiSession } from "./live-client";
 import { clearPublic, closeOpened, enterPublic, listener, playing, PUBLIC, runId } from "./playback-page";
 import { pageApi } from "./world-page";
 
+const TRACK_URL = process.env.LOFT_E2E_SOUNDCLOUD_FAKE === "true" ? "https://soundcloud.com/loft-e2e/library-track" : "https://soundcloud.com/forss/flickermood";
+
 test.afterEach(closeOpened);
 test("saves a playing SoundCloud song into a newly created folder through the real library server", async ({ browser, baseURL }) => {
   test.setTimeout(120000);
@@ -15,7 +17,7 @@ test("saves a playing SoundCloud song into a newly created folder through the re
     // Reuse the playback Widget API fake; library and queue writes/reads remain real HTTP.
     await mockSoundCloud(page);
     await enterPublic(page);
-    const response = await pageApi(page, "POST", `/api/studios/${PUBLIC}/queue`, { source: "SOUNDCLOUD", url: "https://soundcloud.com/forss/flickermood", durationMs: 213000 });
+    const response = await pageApi(page, "POST", `/api/studios/${PUBLIC}/queue`, { source: "SOUNDCLOUD", url: TRACK_URL, durationMs: 213000 });
     const queued = await response.json() as { id: string };
     await playing(page, queued.id);
     const displayedTitle = await page.locator("[data-now-playing] [data-soundcloud-card] p").first().innerText();
@@ -35,7 +37,7 @@ test("saves a playing SoundCloud song into a newly created folder through the re
     const folder = library.folders.find(f => f.name === folderName);
     expect(folder).toBeDefined();
     expect(library.items).toHaveLength(1);
-    expect(library.items[0]).toMatchObject({ source: "SOUNDCLOUD", durationMs: 213000, url: "https://soundcloud.com/forss/flickermood", folderIds: [folder!.id] });
+    expect(library.items[0]).toMatchObject({ source: "SOUNDCLOUD", durationMs: 213000, url: TRACK_URL, folderIds: [folder!.id] });
   } finally {
     await clearPublic(admin, PUBLIC);
   }

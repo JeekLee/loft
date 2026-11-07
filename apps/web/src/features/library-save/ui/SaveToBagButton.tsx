@@ -9,7 +9,7 @@ import { soundCloudLabels } from "@/shared/lib/soundcloud";
 import { buttonClass } from "@/shared/ui/button";
 import { Modal } from "@/shared/ui/modal";
 import { getTabbables, pushOverlay } from "@/shared/ui/overlay";
-import { SoundCloudArtwork } from "@/shared/ui/soundcloud";
+import { SoundCloudArtwork, SoundCloudCredit } from "@/shared/ui/soundcloud";
 import { showToast } from "@/shared/ui/toast";
 import { layer, tokens } from "@/shared/ui/tokens";
 import "./library-save.css";
@@ -37,6 +37,7 @@ function SavePicker({ item, title, artist, anchor, onClose }: { item: PlaybackIt
   const [creatingFolder, setCreatingFolder] = useState(false);
   const content = <div className="library-save-content font-sans">
     {!phone ? <p className="text-sm text-text-muted">{t("librarySave.track", { title, artist })}</p> : null}
+    <SoundCloudCredit url={item.sourceUrl ?? null} compact />
     <FolderPickerTree folders={query.data?.folders ?? []} selectedIds={ids} onChange={setIds} onCreatingChange={setCreatingFolder} onCreateFolder={body => createFolder.mutateAsync(body)} disabled={saveSoundCloud.isPending} />
     {query.isError || saveSoundCloud.isError ? <p role="alert" className="text-sm text-danger">{t(libraryErrorKey(saveSoundCloud.error ?? query.error))}</p> : null}
     <button type="button" className={buttonClass("primary")} disabled={!query.data || saveSoundCloud.isPending || creatingFolder} onClick={() => { if (creatingFolder || saveSoundCloud.isPending) return; saveSoundCloud.mutate({ url: item.sourceUrl ?? "", durationMs: item.durationMs, folderIds: ids }, { onSuccess: () => {
