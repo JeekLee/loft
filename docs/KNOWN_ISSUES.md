@@ -503,4 +503,4 @@
 - 근거: `model/doors.ts`, `model/doors.test.ts`, `ui/engine.ts` (R-HF-DOOR-1·2)
 - 증상: 꾸민 작업실 문 바로 앞에서 머리·상체가 문 뒤에 숨고 이름표만 보였다.
 - 원인: 무색조 명판·사진을 위해 `DEPTH.vignette + 0.1`에 올린 문이 전체 `avatarDepth(y)` 밴드보다 앞에 그려졌다.
-- 피하는 법: 문·사진·명판 배경·글자는 `DEPTH.wall`에서 최대 +0.5까지만 쓴다. 명판 표면만 lamp·night 조명 마스크에서 제외하여 승인된 RGB·INK와 실제 대비 4.5:1 이상을 유지한다. 흰색 혼합은 additive lamp의 채널 clipping으로 8색이 회색처럼 수렴할 수 있으므로 쓰지 않는다. 벽 장식을 조명 밴드 위로 올려 색을 보존하지 않는다. 이름표·상호작용 안내의 기존 밴드만 유지한다.
+- 피하는 법: 문·사진·명판 배경·글자는 `DEPTH.wall`에서 최대 +0.5까지만 쓴다. 명판 표면을 제외한 night Graphics와 lamp 출력 clip/scissor로 승인된 RGB·INK와 실제 대비 4.5:1 이상을 유지한다. ADD lamp 이미지에 GeometryMask를 쓰면 Phaser 3.90 Canvas가 alpha·합성 모드를 덮어쓰므로 금지한다. 흰색 혼합은 additive lamp의 채널 clipping으로 8색이 회색처럼 수렴할 수 있으므로 쓰지 않는다. 벽 장식을 조명 밴드 위로 올려 색을 보존하지 않는다. 이름표·상호작용 안내의 기존 밴드만 유지한다.
