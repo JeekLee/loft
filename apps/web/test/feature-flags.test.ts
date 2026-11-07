@@ -22,12 +22,13 @@ const buildStageBeforeBuild = () => {
  * defaults the server to the same (deploy.sh refuses `false` in `.env.prod`). Playback ships with M5.
  */
 describe("feature flags per mode", () => {
-  it("M12 studio management is enabled for dev/tests/e2e and stays dark in production", () => {
+  it("M12 studio management is enabled for dev/tests/e2e and shipped in production (launched 2026-11-07)", () => {
     expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_MGMT=true$/mu);
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_MGMT=true$/mu);
     expect(read("playwright.config.ts")).toContain('VITE_FEATURE_STUDIO_MGMT: "true"');
     expect(read("playwright.live.config.ts")).toContain('VITE_FEATURE_STUDIO_MGMT: "true"');
-    expect(buildStageBeforeBuild()).not.toContain("VITE_FEATURE_STUDIO_MGMT");
+    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIO_MGMT=true$/mu);
+    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIO_MGMT=\$\{VITE_FEATURE_STUDIO_MGMT\}$/mu);
   });
   it("dev (pnpm dev, hermetic e2e, e2e:live) and vitest turn studios on", () => {
     expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIOS=true$/mu);
