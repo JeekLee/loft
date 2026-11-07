@@ -5,7 +5,7 @@ import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" wi
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 const mockDoorPhotoPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAUklEQVR4nGPMm/aMAQlM/BaGzH0btQCZ23RlDjKXiYECMEQ1M/7vsUHm4w8hhjt5VLN5iGpmfPPsDjIffwihpb8h6meKNLOQFEJo6W+I+pkizQChJx15jYZ0NAAAAABJRU5ErkJggg==", "base64");
 type Bounds = { x: number; y: number; width: number; height: number };
-type MapView = { mapId: string | null; slots: { sprite: string; photoKey: string | null; photoRect: Bounds | null }[];
+type MapView = { mapId: string | null; slots: { sprite: string; photoKey: string | null; photoRect: Bounds | null; depths: { image: number; plate: number | null; photo: number | null; fill: number | null } }[];
   prompt: { bounds: Bounds } | null; doorIntro: { text: string; fullText: string; bounds: Bounds } | null };
 
 test.use({ hasTouch: true });
@@ -40,6 +40,12 @@ for (const width of [1920, 412]) {
     const view = () => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?(): MapView } }).__LOFT_E2E__?.mapView?.());
     await page.goto("/");
     await expect.poll(async () => (await view())?.slots[0]?.photoKey).toBe("door-photo:sky:1");
+    // Assert actual Phaser depths, including the engine-created photo and plate fill.
+    for (const door of (await view())!.slots) {
+      for (const depth of Object.values(door.depths)) {
+        if (depth !== null) expect(depth).toBeLessThan(1000); // avatarDepth(0), the lowest walkable depth
+      }
+    }
     expect((await view())?.slots.map(s => s.sprite)).toEqual(["studio-door-occupied-sky", "studio-door-occupied-mint", "studio-door-locked-pink", "studio-door-empty"]);
     expect((await view())?.slots[0]?.photoRect).toEqual({ x: 134, y: 50, width: 20, height: 20 });
     await expect.poll(async () => (await view())?.doorIntro?.fullText).toBe(slot.intro);

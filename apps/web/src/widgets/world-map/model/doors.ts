@@ -68,11 +68,24 @@ export function fitText(text: string, maxWidth: number, measure: (text: string) 
   return ELLIPSIS;
 }
 
-/** R24/R25: filled customized doors stay untinted; the off state preserves the original art and lighting. */
+/** R-HF-DOOR-2: lighten only the plate fill before the shared night tint.
+ * A 70% white mix preserves each hue and keeps INK text above 4.5:1 after the 42% tint.
+ * This is a lighting overlay; generated palette sprites remain unchanged.
+ */
+export function litDoorPlate(slot: number, plateColor = ""): number {
+  const rgb = Number.parseInt(color.doorPlate[resolveDoorPlate(slot, plateColor)].slice(1), 16);
+  return [16, 8, 0].reduce((result, shift) => {
+    const channel = (rgb >> shift) & 255;
+    return result | (Math.round(channel + (255 - channel) * 0.7) << shift);
+  }, 0);
+}
+
+/** R-HF-DOOR-1: all door parts are wall-mounted, below every avatar and the night tint. */
 export function doorPresentation(studioManagement: boolean, slot: number, state: StudioSlotState, plateColor = "") {
   const filled = state === StudioSlotState.OCCUPIED || state === StudioSlotState.LOCKED;
   return { sprite: doorSpriteName(slot, state, plateColor, studioManagement),
     textColor: studioManagement && filled ? color.bg : color.text.DEFAULT,
-    depth: studioManagement && filled ? DEPTH.vignette + 0.1 : DEPTH.wall,
+    depth: DEPTH.wall,
+    plateFill: studioManagement && filled ? litDoorPlate(slot, plateColor) : null,
     showPhoto: studioManagement && filled };
 }
