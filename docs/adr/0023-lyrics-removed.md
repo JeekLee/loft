@@ -16,7 +16,7 @@
 
 ## Consequences
 
-- V19 마이그레이션이 `uploads_lyrics_kind_ck`, `uploads_lyrics_none_ck` 제약과 `uploads.lyrics`, `uploads.lyrics_kind` 컬럼을 제거하여 기존 데이터를 삭제한다. 작업 브랜치에서는 충돌 방지를 위해 임시 번호 V940을 쓰고 머지 직전 다음 빈 번호 V19로 확정한다.
+- V19 마이그레이션이 `uploads_lyrics_kind_ck`, `uploads_lyrics_none_ck` 제약과 `uploads.lyrics`, `uploads.lyrics_kind` 컬럼을 제거하여 기존 데이터를 삭제한다.
 - 복구는 배포 전 DB 백업으로만 가능하다. U2 이전 코드로 되돌리는 경우에도 백업 복원이 필요하다.
 - `PLY-008`은 SoundCloud perform 거절로 좁아진다. 상수는 `PERFORM_NEEDS_UPLOAD`, 메시지는 "Perform needs an uploaded mp3"다.
 - `UPL-005`는 폐기하며 번호를 재사용하지 않는다.
