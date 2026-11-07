@@ -21,3 +21,26 @@ it("phone drill-down shows the path, parent action and immediate subfolders", ()
   expect(screen.getByRole("button", { name: /로파이/u })).toBeTruthy();
   expect((screen.getByRole("button", { name: t("library.up") }) as HTMLButtonElement).disabled).toBe(false);
 });
+it("restores the sole tab stop to a surviving ancestor and then root after focused folders disappear", () => {
+  const view = render(<FolderTree folders={folders} selectedId={null} onSelect={() => {}} />);
+  const child = screen.getByRole("treeitem", { name: /로파이/u });
+  fireEvent.focus(child); child.focus();
+  view.rerender(<FolderTree folders={[folders[0]!]} selectedId={null} onSelect={() => {}} />);
+  const ancestor = screen.getByRole("treeitem", { name: /작업용/u });
+  expect(screen.getAllByRole("treeitem").filter(node => node.tabIndex === 0)).toEqual([ancestor]);
+  expect(document.activeElement).toBe(ancestor);
+  view.rerender(<FolderTree folders={[]} selectedId={null} onSelect={() => {}} />);
+  const root = screen.getByRole("treeitem", { name: /전체 곡/u });
+  expect(screen.getAllByRole("treeitem").filter(node => node.tabIndex === 0)).toEqual([root]);
+  expect(document.activeElement).toBe(root);
+});
+it("falls back to a visible ancestor when refreshed folders move focus under a collapsed branch", () => {
+  const view = render(<FolderTree folders={folders} selectedId={null} onSelect={() => {}} />);
+  const parent = screen.getByRole("treeitem", { name: /작업용/u });
+  fireEvent.keyDown(parent, { key: "ArrowLeft" });
+  const extra = { id: "c", name: "다른 폴더", parentId: null, createdAt: "" };
+  view.rerender(<FolderTree folders={[...folders, extra]} selectedId={null} onSelect={() => {}} />);
+  const moved = screen.getByRole("treeitem", { name: /다른 폴더/u }); fireEvent.focus(moved); moved.focus();
+  view.rerender(<FolderTree folders={[...folders, { ...extra, parentId: folders[0]!.id }]} selectedId={null} onSelect={() => {}} />);
+  expect(screen.getAllByRole("treeitem").filter(node => node.tabIndex === 0)).toEqual([parent]);
+});

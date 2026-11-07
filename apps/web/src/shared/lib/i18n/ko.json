@@ -1122,7 +1122,7 @@
     "collapse": "{{name}} 접기",
     "count": "{{count}}곡",
     "capacity": "{{count}}곡 · mp3 {{used}} / {{limit}} MB",
-    "subtitle": "내가 올린 곡과 담아 둔 SoundCloud 곡을 폴더로 정리해요.",
+    "subtitle": "폴더에 곡을 모아 두고, 작업실에서 바로 큐에 넣으세요.",
     "folderHint": "곡은 여러 폴더에 담을 수 있어요. 폴더를 지워도 곡은 전체 곡에 남아요.",
     "search": "가방에서 찾기",
     "add": "+ 곡 추가 ▾",
@@ -1155,6 +1155,10 @@
       "LIB-009": "mp3는 업로드 삭제로 지워 주세요.",
       "LIB-010": "재생할 수 없는 곡이에요."
     },
-    "soundcloudView": "SoundCloud에서 보기"
+    "soundcloudView": "SoundCloud에서 보기",
+    "attachingUpload": "폴더에 담고 있어요…",
+    "uploadCreated": "'{{title}}' 업로드는 완료됐어요. 폴더에 다시 담아 주세요.",
+    "retryUploadAttachment": "폴더에 다시 담기",
+    "pathCount": "{{path}} · {{count}}곡"
   }
 }

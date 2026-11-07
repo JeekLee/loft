@@ -4,7 +4,7 @@ import { FolderTree, FolderDrillDown, FolderPickerTree, folderPath, moveTargets,
 import { useMyUploads, type Upload } from "@/entities/upload";
 import { LibraryLinkDialog } from "@/features/library-add";
 import { loadSoundCloudApi } from "@/features/playback-player";
-import { DeleteUploadDialog, EditUploadDialog, UploadForm, formatMegabytes } from "@/features/my-uploads";
+import { DeleteUploadDialog, EditUploadDialog, formatMegabytes } from "@/features/my-uploads";
 import { useTranslation } from "@/shared/lib/i18n";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { formatSongTime } from "@/shared/lib/playback";
@@ -12,6 +12,7 @@ import { SoundCloudCredit } from "@/shared/ui/soundcloud";
 import { Modal } from "@/shared/ui/modal";
 import { buttonClass } from "@/shared/ui/button";
 import { tokens } from "@/shared/ui/tokens";
+import { LibraryUploadDialog } from "./LibraryUploadDialog";
 import "./library-songs.css";
 
 const FOLDER_ACTIONS = ["rename", "move", "deleteFolder"] as const;
@@ -60,7 +61,7 @@ export function LibrarySongs() {
       {!phone ? <aside className="bag-folders"><button type="button" className={buttonClass("secondary")} onClick={() => open({ kind: "create", folder: folders.find(f => f.id === currentId) ?? null })}>{t("library.newFolder")}</button><FolderTree folders={folders} items={allItems} selectedId={currentId} onSelect={selectFolder} renderActions={folderActions} /><p className="text-xs text-text-muted">{t("library.folderHint")}</p></aside> : null}
       <section className="bag-list" aria-label={t("library.songs")}>
         {phone ? <><FolderDrillDown folders={folders} items={allItems} selectedId={currentId} onSelect={selectFolder} renderActions={folderActions} breadcrumbAction={addMenu} /><button type="button" className="text-sm text-text-muted" onClick={() => open({ kind: "create", folder: folders.find(f => f.id === currentId) ?? null })}>{t("library.newFolder")}</button></> : null}
-        <div className="bag-list-toolbar"><span className="bag-desktop-path">{path}</span><input aria-label={t("library.search")} placeholder={t("library.search")} value={search} onChange={e => setSearch(e.target.value)} />{!phone ? addMenu : null}</div>
+        <div className="bag-list-toolbar"><span className="bag-desktop-path">{t("library.pathCount", { path, count: items.length })}</span><input aria-label={t("library.search")} placeholder={t("library.search")} value={search} onChange={e => setSearch(e.target.value)} />{!phone ? addMenu : null}</div>
 
         {!items.length ? <p className="p-4 text-sm text-text-muted">{t("library.empty")}</p> : null}
         <ul className="bag-song-list">{items.map(item => <li key={item.id} className={`bag-song${selected?.id === item.id ? " bag-song-selected" : ""}${!item.playable ? " bag-unplayable" : ""}`}>
@@ -78,7 +79,7 @@ export function LibrarySongs() {
       {problem ? <p role="alert" className="text-danger">{t(libraryErrorKey(problem))}</p> : null}
     </Modal> : null}
     {dialog?.kind === "link" ? <LibraryLinkDialog folderId={currentId} loadApi={loadSoundCloudApi} onClose={() => setDialog(null)} onSaved={message => { setDialog(null); setStatus(message); }} /> : null}
-    {dialog?.kind === "upload" ? <Modal phoneSheet title={t("upload.open")} onClose={() => setDialog(null)}><div className="bag-upload-form" style={vars}><UploadForm onCancel={() => setDialog(null)} onUploaded={upload => { void act(async () => { if (currentId) await mutations.addUpload.mutateAsync({ uploadId: upload.id, folderIds: [currentId] }); else await client.invalidateQueries({ queryKey: libraryQueryKey }); setStatus(t("upload.form.done", { title: upload.title })); }, true); }} />{problem ? <p role="alert">{t(libraryErrorKey(problem))}</p> : null}</div></Modal> : null}
+    {dialog?.kind === "upload" ? <LibraryUploadDialog folderId={currentId} onClose={() => setDialog(null)} onUploaded={upload => { setDialog(null); setStatus(t("upload.form.done", { title: upload.title })); }} /> : null}
     {dialog?.kind === "organize" ? <OrganizeDialog item={dialog.item} folderId={currentId} onClose={() => setDialog(null)} /> : null}
     {dialog && ["create", "rename", "move", "deleteFolder"].includes(dialog.kind) && "folder" in dialog ? <FolderDialog kind={dialog.kind} folder={dialog.folder} onClose={() => setDialog(null)} /> : null}
     {dialog?.kind === "deleteItem" ? <Modal phoneSheet title={t("library.deleteItem")} onClose={() => setDialog(null)}><p>{t("library.deleteConfirm", { title: dialog.item.title })}</p><button type="button" className={buttonClass("danger")} disabled={mutations.deleteItem.isPending} onClick={() => void act(() => mutations.deleteItem.mutateAsync(dialog.item.id), true)}>{t("library.deleteItem")}</button>{problem ? <p role="alert">{t(libraryErrorKey(problem))}</p> : null}</Modal> : null}
