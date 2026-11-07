@@ -24,6 +24,7 @@ import { frameCamera, horizontalFollowOffset, pixelAlignedScroll } from "../mode
 import { avoidPromptOverlays, layoutPrompt, promptTextStyle } from "../model/prompt-layout";
 import { layoutNameTag } from "../model/name-tag";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
+import { NIGHT_ALPHA } from "../model/lighting";
 import { type DoorSprite, doorPresentation, doorSprites, fitText } from "../model/doors";
 import type { Interaction } from "../model/interaction";
 import type { MapModel, Rect, TileImage } from "../model/map-format";
@@ -95,12 +96,12 @@ export type MapView = {
   doors: { target: string; slot: number | null; x: number; y: number; width: number; height: number }[];
   /** M4: each slotted studio door as drawn: sprite name and the name plate text (empty when none). */
   doorIntro: { studioId: string; text: string; fullText: string; photoVersion: number; bounds: ScreenBounds } | null;
-  slots: { slot: number; sprite: string; nameplate: string; photoKey: string | null; photoRect: ScreenBounds | null }[];
+  slots: { slot: number; sprite: string; nameplate: string; photoKey: string | null; photoRect: ScreenBounds | null; depths: { image: number; plate: number | null; photo: number | null; fill: number | null } }[];
 };
 
 type ScreenBounds = { x: number; y: number; width: number; height: number };
 
-type DoorObjects = { sprite: DoorSprite; image: Phaser.GameObjects.Image; plate: Phaser.GameObjects.Text | null; name: string; spriteName: string; photo: Phaser.GameObjects.Image | null };
+type DoorObjects = { plateFill: Phaser.GameObjects.Graphics | null; sprite: DoorSprite; image: Phaser.GameObjects.Image; plate: Phaser.GameObjects.Text | null; name: string; spriteName: string; photo: Phaser.GameObjects.Image | null };
 
 /** Frame interval numbers, plus `workMs*` = time spent in the scene's own update per frame. */
 export type MapStats = {
@@ -130,7 +131,6 @@ const VIGNETTE_Y_TEXTURE = "loft:vignette-y";
 /** Width of the edge shading, in map pixels (half a tile). */
 const VIGNETTE_PX = 16;
 const VIGNETTE_ALPHA = 0.55;
-const NIGHT_ALPHA = 0.42;
 const hex = (value: string) => Number.parseInt(value.replace("#", ""), 16);
 
 type AvatarObjects = {
@@ -419,7 +419,9 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
               .setDepth(DEPTH.wall + 0.5)
           : null;
         if (plate) this.mapObjects.push(plate);
-        this.doorObjects.set(door.slot, { sprite: door, image: object, plate, name: "", spriteName: prop.name, photo: null });
+        const plateFill = door.plate ? this.add.graphics().setPosition(door.plate.x, door.plate.y).setDepth(DEPTH.wall + 0.2) : null;
+        if (plateFill) this.mapObjects.push(plateFill);
+        this.doorObjects.set(door.slot, { plateFill, sprite: door, image: object, plate, name: "", spriteName: prop.name, photo: null });
       }
     }
     // Floor number on the floor template's sign plate (art ships it blank, R7).
@@ -711,6 +713,16 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       }
       const filled = state === StudioSlotState.OCCUPIED || state === StudioSlotState.LOCKED;
       door.name = filled ? slot?.name ?? "" : "";
+      door.plateFill?.clear();
+      const rect = door.sprite.plate;
+      if (door.plateFill && rect && presentation.plateFill !== null) {
+        // Match the sprite's one-pixel chamfer without painting over its frame.
+        const { width: w, height: h } = rect;
+        door.plateFill.fillStyle(presentation.plateFill).fillPoints([
+          { x: 1, y: 0 }, { x: w - 1, y: 0 }, { x: w, y: 1 }, { x: w, y: h - 1 },
+          { x: w - 1, y: h }, { x: 1, y: h }, { x: 0, y: h - 1 }, { x: 0, y: 1 },
+        ], true);
+      }
       door.plate?.setColor(presentation.textColor).setDepth(presentation.depth + 0.5);
       this.photos.set(door.sprite.slot, slot?.studioId ?? "", presentation.showPhoto ? slot?.photoVersion ?? 0 : 0);
       this.writePlate(door);
@@ -944,6 +956,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         slot: d.sprite.slot,
         sprite: d.spriteName,
         nameplate: d.plate?.text ?? "",
+        depths: { image: d.image.depth, plate: d.plate?.depth ?? null, photo: d.photo?.depth ?? null, fill: d.plateFill?.depth ?? null },
         photoKey: d.photo?.texture.key ?? null,
         photoRect: d.photo ? { x: d.photo.x, y: d.photo.y, width: d.photo.displayWidth, height: d.photo.displayHeight } : null,
       })),

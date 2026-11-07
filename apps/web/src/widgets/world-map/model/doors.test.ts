@@ -1,7 +1,11 @@
 import { StudioSlotState } from "@loft/protocol";
 import { describe, expect, it } from "vitest";
 
-import { doorSpriteName, doorSprites, fitText } from "./doors";
+import { doorPresentation, doorSpriteName, doorSprites, fitText, litDoorPlate } from "./doors";
+import { color } from "@/shared/ui/tokens";
+import { contrastRatio } from "@/shared/ui/tokens/contrast";
+import { avatarDepth } from "./depth";
+import { NIGHT_ALPHA } from "./lighting";
 import { loadTestMap } from "./testing/maps";
 
 describe("studio door sprites (Ruling R3)", () => {
@@ -84,6 +88,25 @@ it("flag off selects the original unframed door and slot default despite customi
   expect(presentation).toMatchObject({ sprite: "studio-door-occupied-legacy", textColor: "#ece6f5", depth: 3, showPhoto: false });
   expect(doorPresentation(true, 1, StudioSlotState.OCCUPIED, "SKY")).toMatchObject({ sprite: "studio-door-occupied-sky", textColor: "#15121d", showPhoto: true });
   expect(doorPresentation(true, 1, StudioSlotState.EMPTY, "SKY").depth).toBe(3);
-  const { DEPTH } = await import("./depth");
-  expect(doorPresentation(true, 1, StudioSlotState.OCCUPIED, "SKY").depth).toBeGreaterThan(DEPTH.night);
+
+});
+
+// avatarDepth is increasing for y >= 0, so y=0 proves the entire walkable band.
+it.each([false, true])("all door parts stay below every walkable avatar (management=%s)", (enabled) => {
+  for (const state of Object.values(StudioSlotState).filter((v): v is StudioSlotState => typeof v === "number")) {
+    for (const plate of ["", ...Object.keys(color.doorPlate)]) {
+      for (const slot of [1, 2, 3, 4]) {
+        const { depth } = doorPresentation(enabled, slot, state, plate);
+        for (const offset of [0, 0.1, 0.2, 0.5]) expect(depth + offset).toBeLessThan(avatarDepth(0));
+      }
+    }
+  }
+});
+
+it.each(Object.keys(color.doorPlate))("compensated %s plate keeps AA INK contrast after night tint", (plate) => {
+  const fill = litDoorPlate(1, plate);
+  const ink = Number.parseInt(color.bg.slice(1), 16);
+  const tinted = [16, 8, 0].map(shift => Math.round(((fill >> shift) & 255) * (1 - NIGHT_ALPHA) + ((ink >> shift) & 255) * NIGHT_ALPHA));
+  const hex = "#" + tinted.map(c => c.toString(16).padStart(2, "0")).join("");
+  expect(contrastRatio(color.bg, hex)).toBeGreaterThanOrEqual(4.5);
 });
