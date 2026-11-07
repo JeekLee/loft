@@ -402,7 +402,9 @@ class PlaybackControllerWebTest {
             User sol = insidePublic1("솔라");
             UploadId plain = upload(luna, LyricsKind.TEXT);
             UploadId sols = upload(sol, LyricsKind.NONE);
-            expectError(addUpload(luna, plain, true), 400, "PLY-008");
+            addUpload(luna, plain, true)
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.perform").value(true));
             expectError(addUpload(luna, sols, false), 404, "PLY-013");
             expectError(addUpload(luna, UploadId.of(UUID.randomUUID()), false), 404, "PLY-013");
             expectError(

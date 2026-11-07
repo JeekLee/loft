@@ -1583,7 +1583,7 @@ export interface components {
              * @description SOUNDCLOUD: required length measured by the adder widget, 1 s-20 min; ignored for uploads
              */
             durationMs?: number;
-            /** @description UPLOAD: an M6 perform song (needs LRC lyrics); default false */
+            /** @description UPLOAD: an M6 perform song; default false */
             perform?: boolean;
             /** @enum {string} */
             source: "UPLOAD" | "SOUNDCLOUD";
@@ -5620,7 +5620,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlaybackItem"];
                 };
             };
-            /** @description PLY-014: invalid or unavailable track; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs LRC lyrics; COM-400: malformed body */
+            /** @description PLY-014: invalid or unavailable track; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs an uploaded mp3; COM-400: malformed body */
             400: {
                 headers: {
                     [name: string]: unknown;

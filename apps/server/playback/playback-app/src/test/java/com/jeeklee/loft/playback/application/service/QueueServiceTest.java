@@ -114,14 +114,15 @@ class QueueServiceTest {
                     () -> f.queue.addUpload(ALICE, PUBLIC_1, UploadId.of(UUID.randomUUID()), false));
         }
 
-        @Test
-        void performNeedsLrcLyrics() {
-            UploadId text = f.upload(ALICE, 180_000, LyricsKind.TEXT);
-            UploadId none = f.upload(ALICE, 180_000, LyricsKind.NONE);
-
-            assertFails(PlaybackErrorCode.PERFORM_NEEDS_LRC, () -> f.queue.addUpload(ALICE, PUBLIC_1, text, true));
-            assertFails(PlaybackErrorCode.PERFORM_NEEDS_LRC, () -> f.queue.addUpload(ALICE, PUBLIC_1, none, true));
-            assertThat(f.queue.addUpload(ALICE, PUBLIC_1, text, false).perform())
+        @org.junit.jupiter.params.ParameterizedTest
+        @org.junit.jupiter.params.provider.EnumSource(
+                value = LyricsKind.class,
+                names = {"NONE", "TEXT"})
+        void performAcceptsUploadsWithoutLrc(LyricsKind kind) {
+            UploadId upload = f.upload(ALICE, 180_000, kind);
+            assertThat(f.queue.addUpload(ALICE, PUBLIC_1, upload, true).perform())
+                    .isTrue();
+            assertThat(f.queue.addUpload(ALICE, PUBLIC_1, upload, false).perform())
                     .isFalse();
         }
 

@@ -12,7 +12,6 @@ import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ItemId;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
 import com.jeeklee.loft.playback.domain.model.ListenerDelay;
-import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
 import com.jeeklee.loft.playback.domain.model.QueueItem;
 import com.jeeklee.loft.playback.domain.model.QueuePolicy;
@@ -129,8 +128,8 @@ public class QueueService {
     }
 
     /**
-     * Adds one of the actor's own uploads ({@code PLY-013} for an unknown or someone else's upload). {@code perform}
-     * needs LRC lyrics ({@code PLY-008}).
+     * Adds one of the actor's own uploads ({@code PLY-013} for an unknown or someone else's upload).
+     * Any uploaded mp3 may be performed.
      */
     public ItemView addUpload(Actor actor, ChannelId channel, UploadId uploadId, boolean perform) {
         checkCanAdd(actor, channel);
@@ -245,9 +244,6 @@ public class QueueService {
         UploadRef upload = uploads.find(uploadId)
                 .filter(u -> u.ownerId().equals(actor.id()))
                 .orElseThrow(() -> ExceptionCreator.create(PlaybackErrorCode.UPLOAD_NOT_FOUND));
-        if (perform && upload.lyricsKind() != LyricsKind.LRC) {
-            throw ExceptionCreator.create(PlaybackErrorCode.PERFORM_NEEDS_LRC);
-        }
         return new QueueItem(
                 ids.next(),
                 channel,

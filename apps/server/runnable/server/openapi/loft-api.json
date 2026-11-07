@@ -4731,7 +4731,7 @@
                 }
               }
             },
-            "description" : "PLY-014: invalid or unavailable track; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs LRC lyrics; COM-400: malformed body"
+            "description" : "PLY-014: invalid or unavailable track; PLY-003: length outside 1 s-20 min (or unknown); PLY-008: perform needs an uploaded mp3; COM-400: malformed body"
           },
           "401" : {
             "content" : {
@@ -6640,7 +6640,7 @@
           },
           "perform" : {
             "type" : "boolean",
-            "description" : "UPLOAD: an M6 perform song (needs LRC lyrics); default false"
+            "description" : "UPLOAD: an M6 perform song; default false"
           },
           "source" : {
             "type" : "string",

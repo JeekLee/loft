@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  * @param thumbnailUrl public SoundCloud thumbnail
  * @param sourceUrl canonical SoundCloud permalink for the credit link; null for other sources
  * @param addedByName the adder's display name when they added it (ruling R17: renames do not follow)
- * @param perform an M6 perform song: an uploaded mp3 with LRC lyrics only ({@code PLY-008})
+ * @param perform an M6 perform song: an uploaded mp3 only ({@code PLY-008})
  */
 @CheckReturnValue
 public record QueueItem(
@@ -83,7 +83,7 @@ public record QueueItem(
             throw new IllegalArgumentException("addedByName must be 1-" + MAX_NAME_CODE_POINTS + " code points");
         }
         if (perform && source != ItemSource.UPLOAD) {
-            throw ExceptionCreator.create(PlaybackErrorCode.PERFORM_NEEDS_LRC);
+            throw ExceptionCreator.create(PlaybackErrorCode.PERFORM_NEEDS_UPLOAD);
         }
     }
 

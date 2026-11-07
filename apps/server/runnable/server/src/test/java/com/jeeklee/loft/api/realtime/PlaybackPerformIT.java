@@ -97,11 +97,19 @@ class PlaybackPerformIT {
     }
 
     ItemView song(StudioTestClient c, int frames, boolean perform) {
+        return song(c, frames, perform, com.jeeklee.loft.upload.domain.model.LyricsKind.LRC);
+    }
+
+    ItemView song(
+            StudioTestClient c, int frames, boolean perform, com.jeeklee.loft.upload.domain.model.LyricsKind kind) {
         var upload = uploads.upload(
                 new com.jeeklee.loft.upload.domain.model.MemberId(c.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(frames)),
                 "song.mp3",
-                new UploadMeta("song", "[00:00.00]sing", com.jeeklee.loft.upload.domain.model.LyricsKind.LRC),
+                new UploadMeta(
+                        "song",
+                        kind == com.jeeklee.loft.upload.domain.model.LyricsKind.NONE ? null : "[00:00.00]sing",
+                        kind),
                 null);
         return queue.addUpload(actor(c), CHANNEL, new UploadId(upload.uploadId().value()), perform);
     }
@@ -121,12 +129,15 @@ class PlaybackPerformIT {
                 .build());
     }
 
-    @Test
-    void beginsBySongZeroThenNaturallyReturnsAndIncreasesNextDelayFromSocketReport() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(com.jeeklee.loft.upload.domain.model.LyricsKind.class)
+    void beginsBySongZeroThenNaturallyReturnsAndIncreasesNextDelayFromSocketReport(
+            com.jeeklee.loft.upload.domain.model.LyricsKind kind) throws Exception {
         var a = room("singer");
         var b = room("listener");
         int savedX = a.x, savedY = a.y;
-        var first = song(a, 100, true);
+        var first = song(a, 100, true, kind);
+        assertThat(first.perform()).isTrue();
         var second = song(a, 2300, false);
         var stage = b.next(m -> m.hasPerformState()
                 && m.getPerformState().getItemId().equals(first.id().value()));
