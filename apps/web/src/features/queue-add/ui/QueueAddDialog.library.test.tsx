@@ -85,3 +85,9 @@ it("disables only the pending row and prevents duplicate requests", async () => 
   expect(button.hasAttribute("disabled")).toBe(true);
   release(); await screen.findByText("✓ 넣었어요");
 });
+it("uses the upload snapshot's signed cover URL for mp3 artwork", async () => {
+  server.use(http.get("*/api/me/uploads", () => HttpResponse.json({ items: [{ id: "u", coverUrl: "https://store.test/signed-cover.png" }], usedBytes: 0, limitBytes: 200000000 })));
+  setup([item("Covered mp3", { source: "UPLOAD", uploadId: "u", hasCover: true })]);
+  await screen.findByText("Covered mp3");
+  await waitFor(() => expect(screen.getByText("Covered mp3").closest("li")!.querySelector("img")?.getAttribute("src")).toBe("https://store.test/signed-cover.png"));
+});

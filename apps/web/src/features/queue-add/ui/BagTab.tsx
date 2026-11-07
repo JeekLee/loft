@@ -1,7 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { FolderDrillDown, FolderTree, libraryErrorKey, libraryQueryKey, selectLibraryItems, useLibrary, useLibraryMutations, type LibraryItem } from "@/entities/library";
+import { myUploadsQueryOptions } from "@/entities/upload";
 import { playbackErrorKey } from "@/entities/playback";
 import { isApiError } from "@/shared/api/http";
 import { features } from "@/shared/config/features";
@@ -30,6 +31,7 @@ export function BagTab({ studioId, renderUploadForm }: { studioId: string; rende
   const perform = useUploadPerform();
   const folders = query.data?.folders ?? [];
   const items = query.data?.items ?? [];
+  const uploads = useQuery({ ...myUploadsQueryOptions(), enabled: items.some(item => item.source === "UPLOAD" && item.hasCover) });
   const selectedId = folders.some(f => f.id === folderId) ? folderId : null;
   const shown = selectLibraryItems(items, search.trim() ? null : selectedId, search);
   const select = (id: string | null) => { setFolderId(id); setSearch(""); };
@@ -55,9 +57,10 @@ export function BagTab({ studioId, renderUploadForm }: { studioId: string; rende
           {shown.map(item => {
             const state = rows[item.id] ?? {};
             const playable = item.playable && !state.unplayable;
+            const artwork = item.artworkUrl ?? (item.hasCover ? uploads.data?.items.find(upload => upload.id === item.uploadId)?.coverUrl : null);
             return <li key={item.id} data-upload-row className={`queue-bag-row ${playable ? "" : "opacity-60"}`}>
               <div data-upload-title className="flex min-w-0 flex-1 items-center gap-3">
-                {item.artworkUrl || (item.source === "UPLOAD" && item.hasCover && item.uploadId) ? <img className="size-10 shrink-0 rounded-lg object-cover" src={item.artworkUrl ?? `/api/uploads/${encodeURIComponent(item.uploadId!)}/cover`} alt="" /> : <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface text-text-muted" aria-label={t("library.cover")}><svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" /><circle cx="16" cy="16" r="5" fill="currentColor" /></svg></span>}
+                {artwork ? <img className="size-10 shrink-0 rounded-lg object-cover" src={artwork} alt="" /> : <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface text-text-muted" aria-label={t("library.cover")}><svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" /><circle cx="16" cy="16" r="5" fill="currentColor" /></svg></span>}
                 <div className="min-w-0"><p className="truncate text-sm text-text" title={item.title}>{item.title}</p><div className="flex flex-wrap items-center gap-1 text-xs text-text-muted"><span>{item.artist ?? t("library.myUpload")}</span><span aria-hidden="true">·</span>{item.source === "SOUNDCLOUD" && item.url ? <SoundCloudCredit url={item.url} compact /> : <span>{t("library.mp3")}</span>}<span aria-hidden="true">·</span><span>{formatSongTime(item.durationMs)}</span></div>{!playable ? <p className="text-xs text-danger">{t("library.unplayable")}</p> : null}</div>
               </div>
               {item.source === "UPLOAD" ? <UploadPerform upload={{ id: item.uploadId ?? item.id, title: item.title, lyricsKind: item.lyricsKind }} pending={!!state.pending || !!state.done || !playable} state={perform} /> : null}
