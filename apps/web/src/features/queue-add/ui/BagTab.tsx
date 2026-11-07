@@ -15,7 +15,7 @@ import { SoundCloudCredit } from "@/shared/ui/soundcloud";
 import type { RenderUploadForm } from "./QueueAddDialog";
 import { UploadPerform, useUploadPerform } from "./UploadPerform";
 
-type RowState = { pending?: boolean; done?: boolean; error?: ReturnType<typeof libraryErrorKey> | ReturnType<typeof playbackErrorKey>; unplayable?: boolean };
+type RowState = { pending?: boolean; done?: boolean; error?: ReturnType<typeof libraryErrorKey> | ReturnType<typeof playbackErrorKey> };
 export function BagTab({ studioId, renderUploadForm }: { studioId: string; renderUploadForm?: RenderUploadForm }) {
   const { t } = useTranslation();
   const query = useLibrary();
@@ -36,7 +36,7 @@ export function BagTab({ studioId, renderUploadForm }: { studioId: string; rende
   const shown = selectLibraryItems(items, search.trim() ? null : selectedId, search);
   const select = (id: string | null) => { setFolderId(id); setSearch(""); };
   const put = async (item: LibraryItem) => {
-    if (inFlight.current.has(item.id) || rows[item.id]?.done || !item.playable || rows[item.id]?.unplayable) return;
+    if (inFlight.current.has(item.id) || rows[item.id]?.done || !item.playable) return;
     inFlight.current.add(item.id);
     setRows(old => ({ ...old, [item.id]: { pending: true } }));
     try {
@@ -44,7 +44,7 @@ export function BagTab({ studioId, renderUploadForm }: { studioId: string; rende
       setRows(old => ({ ...old, [item.id]: { done: true } }));
     } catch (error) {
       const library = isApiError(error) && error.code?.startsWith("LIB-");
-      setRows(old => ({ ...old, [item.id]: { error: library ? libraryErrorKey(error) : playbackErrorKey(error), unplayable: isApiError(error) && (error.code === "PLY-014" || error.code === "LIB-009") } }));
+      setRows(old => ({ ...old, [item.id]: { error: library ? libraryErrorKey(error) : playbackErrorKey(error) } }));
     } finally { inFlight.current.delete(item.id); }
   };
   if (uploading && renderUploadForm) return <>{renderUploadForm({ onCancel: () => setUploading(false), onUploaded: () => { setUploading(false); setUploaded(true); select(null); void client.invalidateQueries({ queryKey: libraryQueryKey }); } })}</>;
@@ -56,7 +56,7 @@ export function BagTab({ studioId, renderUploadForm }: { studioId: string; rende
         {query.isPending ? <p className="text-sm text-text-muted">{t("playback.add.uploadsLoading")}</p> : query.isError ? <p role="alert" className="text-sm text-danger">{t(libraryErrorKey(query.error))}</p> : items.length === 0 ? <p className="text-sm text-text-muted">{t("playback.add.bagEmpty")}</p> : shown.length === 0 ? <p className="text-sm text-text-muted">{t("library.empty")}</p> : <ul className="queue-bag-songs" aria-label={t("library.songs")}>
           {shown.map(item => {
             const state = rows[item.id] ?? {};
-            const playable = item.playable && !state.unplayable;
+            const playable = item.playable;
             const artwork = item.artworkUrl ?? (item.hasCover ? uploads.data?.items.find(upload => upload.id === item.uploadId)?.coverUrl : null);
             return <li key={item.id} data-upload-row className={`queue-bag-row ${playable ? "" : "opacity-60"}`}>
               <div data-upload-title className="flex min-w-0 flex-1 items-center gap-3">
