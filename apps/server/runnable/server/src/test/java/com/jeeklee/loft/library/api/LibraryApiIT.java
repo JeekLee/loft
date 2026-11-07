@@ -455,6 +455,52 @@ class LibraryApiIT {
     }
 
     @Test
+    void delayedFailureFromAnOldPermalinkCannotUndoSuccessfulRefresh() throws Exception {
+        String id = tree(save(List.of())).path("id").asText();
+        String oldUrl = "https://soundcloud.com/artist/track";
+        String refreshedUrl = "https://soundcloud.com/artist/refreshed";
+        CountDownLatch oldLookupStarted = new CountDownLatch(1);
+        CountDownLatch releaseOldLookup = new CountDownLatch(1);
+        doAnswer(call -> {
+                    var url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class);
+                    if (url.value().equals(oldUrl)) {
+                        oldLookupStarted.countDown();
+                        if (!releaseOldLookup.await(15, TimeUnit.SECONDS))
+                            throw new AssertionError("Old lookup was not released");
+                        throw ExceptionCreator.create(PlaybackErrorCode.INVALID_SOUNDCLOUD_URL);
+                    }
+                    return new SoundCloudMetadata.TrackInfo(
+                            "12345", refreshedUrl, "Recovered by Artist", "Artist", null);
+                })
+                .when(soundcloud)
+                .lookup(any());
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var stale = pool.submit(() -> send("POST", "/items/" + id + "/enqueue", Map.of("studioId", "public-1")));
+            try {
+                assertThat(oldLookupStarted.await(5, TimeUnit.SECONDS)).isTrue();
+                // This must commit before releasing external I/O: the owner DB lock cannot span the lookup.
+                var refresh = pool.submit(() -> send(
+                        "POST",
+                        "/items/soundcloud",
+                        Map.of("url", refreshedUrl, "durationMs", 120000, "folderIds", List.of())));
+                var result = refresh.get(5, TimeUnit.SECONDS);
+                assertThat(result.statusCode()).as(result.body()).isEqualTo(200);
+                assertThat(tree(result).path("id").asText()).isEqualTo(id);
+                assertThat(tree(result).path("playable").asBoolean()).isTrue();
+            } finally {
+                releaseOldLookup.countDown();
+            }
+            code(stale.get(5, TimeUnit.SECONDS), 400, "PLY-014");
+        }
+        var item = tree(http.get(BASE, session)).path("items").get(0);
+        assertThat(item.path("url").asText()).isEqualTo(refreshedUrl);
+        assertThat(item.path("playable").asBoolean()).isTrue();
+        var queued = send("POST", "/items/" + id + "/enqueue", Map.of("studioId", "public-1"));
+        assertThat(queued.statusCode()).as(queued.body()).isEqualTo(201);
+        assertThat(tree(queued).path("sourceUrl").asText()).isEqualTo(refreshedUrl);
+    }
+
+    @Test
     void permanentFailureMarksButTransientFailureDoesNotAndResaveRestores() {
         String id = tree(save(List.of())).path("id").asText();
         doThrow(ExceptionCreator.create(PlaybackErrorCode.SOUNDCLOUD_UNAVAILABLE))

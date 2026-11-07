@@ -152,7 +152,8 @@ public record Library(List<LibraryFolder> folders, List<LibraryItem> items) {
                 incoming.artworkUrl(),
                 true,
                 old == null ? incoming.addedAt() : old.addedAt(),
-                old == null ? Map.of() : old.memberships());
+                old == null ? Map.of() : old.memberships(),
+                old == null ? 0 : Math.incrementExact(old.refreshRevision()));
         return put(saved.withMemberships(memberships(saved, folderIds, true, now)));
     }
 
