@@ -9,7 +9,6 @@ import com.jeeklee.loft.upload.application.service.UploadMeta;
 import com.jeeklee.loft.upload.application.service.UploadService;
 import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.upload.domain.model.AudioFacts;
-import com.jeeklee.loft.upload.domain.model.Lyrics;
 import com.jeeklee.loft.upload.domain.model.MemberId;
 import com.jeeklee.loft.upload.domain.model.Upload;
 import com.jeeklee.loft.upload.domain.model.UploadId;
@@ -58,7 +57,6 @@ class UploadQuotaConcurrencyIT {
                         UploadTitle.of("seed " + i),
                         new AudioFacts(1_000, null, null),
                         19 * MIB,
-                        Lyrics.none(),
                         null,
                         Instant.parse("2026-11-05T00:00:00Z")));
             }

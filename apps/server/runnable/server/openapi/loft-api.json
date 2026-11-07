@@ -4039,7 +4039,7 @@
         "security" : [ {
           "session" : [ ]
         } ],
-        "summary" : "An uploaded item's short-lived audio and cover URLs and lyrics: its channel's audience and admins only (never broadcast)",
+        "summary" : "An uploaded item's short-lived audio and cover URLs: its channel's audience and admins only (never broadcast)",
         "tags" : [ "playback" ]
       }
     },
@@ -5134,7 +5134,7 @@
                 }
               }
             },
-            "description" : "UPL-001: not an mp3; UPL-005: bad lyrics; UPL-006: bad title; UPL-007: bad cover; COM-400: no file part or a bad lyricsKind"
+            "description" : "UPL-001: not an mp3; UPL-006: bad title; UPL-007: bad cover; COM-400: no file part"
           },
           "401" : {
             "content" : {
@@ -5328,7 +5328,7 @@
                 }
               }
             },
-            "description" : "UPL-005: bad lyrics; UPL-006: bad title; COM-400: malformed body"
+            "description" : "UPL-006: bad title; COM-400: malformed body"
           },
           "401" : {
             "content" : {
@@ -5385,7 +5385,7 @@
           "session" : [ ],
           "xsrf" : [ ]
         } ],
-        "summary" : "Change the title and/or lyrics of my upload",
+        "summary" : "Change the title of my upload",
         "tags" : [ "uploads" ]
       }
     },
@@ -5514,66 +5514,6 @@
           "xsrf" : [ ]
         } ],
         "summary" : "Set or replace the cover of my upload",
-        "tags" : [ "uploads" ]
-      }
-    },
-    "/api/uploads/{id}/lyrics" : {
-      "get" : {
-        "operationId" : "getUploadLyrics",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/UploadLyrics"
-                }
-              }
-            },
-            "description" : "The lyrics"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "IDN-004: onboarding not complete"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "UPL-004: no such upload of mine"
-          }
-        },
-        "security" : [ {
-          "session" : [ ]
-        } ],
-        "summary" : "The lyrics of my upload",
         "tags" : [ "uploads" ]
       }
     },
@@ -6122,10 +6062,6 @@
             "type" : "string",
             "format" : "uuid"
           },
-          "lyricsKind" : {
-            "type" : "string",
-            "enum" : [ "NONE", "TEXT", "LRC" ]
-          },
           "playable" : {
             "type" : "boolean"
           },
@@ -6147,7 +6083,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "addedAt", "artist", "artworkUrl", "durationMs", "folderAddedAt", "folderIds", "hasCover", "id", "lyricsKind", "playable", "source", "title", "trackId", "uploadId", "url" ]
+        "required" : [ "addedAt", "artist", "artworkUrl", "durationMs", "folderAddedAt", "folderIds", "hasCover", "id", "playable", "source", "title", "trackId", "uploadId", "url" ]
       },
       "LibraryLimits" : {
         "type" : "object",
@@ -6199,10 +6135,6 @@
           "id" : {
             "type" : "string"
           },
-          "lyricsKind" : {
-            "type" : "string",
-            "enum" : [ "NONE", "TEXT", "LRC" ]
-          },
           "perform" : {
             "type" : "boolean"
           },
@@ -6223,7 +6155,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "addedBy", "durationMs", "hasCover", "id", "lyricsKind", "perform", "source", "sourceRef", "sourceUrl", "thumbnailUrl", "title" ]
+        "required" : [ "addedBy", "durationMs", "hasCover", "id", "perform", "source", "sourceRef", "sourceUrl", "thumbnailUrl", "title" ]
       },
       "LibrarySoundCloudResolved" : {
         "type" : "object",
@@ -6556,10 +6488,6 @@
             "type" : "string",
             "description" : "Item id (UUID v7)"
           },
-          "lyricsKind" : {
-            "type" : "string",
-            "enum" : [ "NONE", "TEXT", "LRC" ]
-          },
           "perform" : {
             "type" : "boolean"
           },
@@ -6583,7 +6511,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "addedBy", "durationMs", "hasCover", "id", "lyricsKind", "perform", "source", "sourceRef", "sourceUrl", "thumbnailUrl", "title" ]
+        "required" : [ "addedBy", "durationMs", "hasCover", "id", "perform", "source", "sourceRef", "sourceUrl", "thumbnailUrl", "title" ]
       },
       "PlaybackMedia" : {
         "type" : "object",
@@ -6606,17 +6534,9 @@
             "type" : "string",
             "format" : "date-time",
             "description" : "When the URLs stop working"
-          },
-          "lyrics" : {
-            "type" : [ "string", "null" ],
-            "description" : "Plain text or LRC"
-          },
-          "lyricsKind" : {
-            "type" : "string",
-            "enum" : [ "NONE", "TEXT", "LRC" ]
           }
         },
-        "required" : [ "audioUrl", "coverUrl", "encoderDelaySamples", "encoderPaddingSamples", "expiresAt", "lyrics", "lyricsKind" ]
+        "required" : [ "audioUrl", "coverUrl", "encoderDelaySamples", "encoderPaddingSamples", "expiresAt" ]
       },
       "PositionRequest" : {
         "type" : "object",
@@ -7086,10 +7006,6 @@
             "type" : "string",
             "description" : "Upload id (UUID string)"
           },
-          "lyricsKind" : {
-            "type" : "string",
-            "enum" : [ "NONE", "TEXT", "LRC" ]
-          },
           "sizeBytes" : {
             "type" : "integer",
             "format" : "int64",
@@ -7100,7 +7016,7 @@
             "example" : "밤편지"
           }
         },
-        "required" : [ "coverUrl", "createdAt", "durationMs", "hasCover", "id", "lyricsKind", "sizeBytes", "title" ]
+        "required" : [ "coverUrl", "createdAt", "durationMs", "hasCover", "id", "sizeBytes", "title" ]
       },
       "UploadForm" : {
         "type" : "object",
@@ -7115,15 +7031,6 @@
             "format" : "binary",
             "description" : "The mp3 (at most 20 MB)"
           },
-          "lyrics" : {
-            "type" : "string",
-            "description" : "Lyrics (text or LRC), at most 10,000 characters"
-          },
-          "lyricsKind" : {
-            "type" : "string",
-            "description" : "Without it, lyrics with a time tag are LRC and others TEXT; LRC needs non-blank text with a time tag (UPL-005)",
-            "enum" : [ "NONE", "TEXT", "LRC" ]
-          },
           "title" : {
             "type" : "string",
             "description" : "Title, 1-100 characters; default from the tags or the file name"
@@ -7131,32 +7038,9 @@
         },
         "required" : [ "file" ]
       },
-      "UploadLyrics" : {
-        "type" : "object",
-        "properties" : {
-          "lyrics" : {
-            "type" : "string",
-            "description" : "Empty when lyricsKind is NONE"
-          },
-          "lyricsKind" : {
-            "type" : "string",
-            "enum" : [ "NONE", "TEXT", "LRC" ]
-          }
-        },
-        "required" : [ "lyrics", "lyricsKind" ]
-      },
       "UploadPatchRequest" : {
         "type" : "object",
         "properties" : {
-          "lyrics" : {
-            "type" : [ "string", "null" ],
-            "description" : "New lyrics, at most 10,000 characters (UPL-005); blank = none. Without lyricsKind the stored kind is kept (new text for LRC lyrics needs a time tag, UPL-005); only lyrics that had none get their kind inferred"
-          },
-          "lyricsKind" : {
-            "type" : [ "string", "null" ],
-            "description" : "NONE clears the lyrics; LRC needs non-blank text with at least one [mm:ss.xx] line (UPL-005); TEXT with blank text clears the lyrics",
-            "enum" : [ "NONE", "TEXT", "LRC" ]
-          },
           "title" : {
             "type" : [ "string", "null" ],
             "description" : "New title, 1-100 characters after trimming (UPL-006)"

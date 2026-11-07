@@ -102,7 +102,6 @@ public class LibraryService {
                 u == null ? i.durationMs() : u.durationMs(),
                 i.artworkUrl(),
                 u != null && u.hasCover(),
-                u == null ? "NONE" : u.lyricsKind(),
                 i.playable(),
                 i.memberships().keySet().stream().sorted().toList(),
                 i.memberships(),

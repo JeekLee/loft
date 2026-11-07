@@ -233,7 +233,7 @@ class LibraryApiIT {
                 new com.jeeklee.loft.upload.domain.model.MemberId(owner),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(100)),
                 "extra.mp3",
-                new UploadMeta("extra", null, null),
+                new UploadMeta("extra"),
                 null);
         assertThat(tree(http.get(BASE, session)).path("items")).hasSize(1001);
     }
@@ -288,7 +288,7 @@ class LibraryApiIT {
                 new com.jeeklee.loft.upload.domain.model.MemberId(owner),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(2300)),
                 "song.mp3",
-                new UploadMeta("원래", "[00:00.00]가사", com.jeeklee.loft.upload.domain.model.LyricsKind.LRC),
+                new UploadMeta("원래"),
                 null);
         String uid = upload.uploadId().value();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM loft.library_item WHERE owner_id=?", Integer.class, owner))
@@ -311,16 +311,10 @@ class LibraryApiIT {
                         true),
                 404,
                 "LIB-001");
-        var changed = http.send(
-                "PATCH",
-                "/api/uploads/" + uid,
-                session,
-                json(Map.of("title", "수정", "lyrics", "새 가사", "lyricsKind", "TEXT")),
-                true);
+        var changed = http.send("PATCH", "/api/uploads/" + uid, session, json(Map.of("title", "수정")), true);
         assertThat(changed.statusCode()).as(changed.body()).isEqualTo(200);
         var live = tree(http.get(BASE, session)).path("items").get(0);
         assertThat(live.path("title").asText()).isEqualTo("수정");
-        assertThat(live.path("lyricsKind").asText()).isEqualTo("TEXT");
         assertThat(live.path("hasCover").asBoolean()).isFalse();
         var unusedCover = uploads.replaceCover(
                 new com.jeeklee.loft.upload.domain.model.MemberId(owner),
@@ -355,7 +349,7 @@ class LibraryApiIT {
                 new com.jeeklee.loft.upload.domain.model.MemberId(owner),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(2300)),
                 "song.mp3",
-                new UploadMeta("perform", null, com.jeeklee.loft.upload.domain.model.LyricsKind.NONE),
+                new UploadMeta("perform"),
                 null);
         String uploadId = tree(send(
                         "POST",
@@ -367,7 +361,6 @@ class LibraryApiIT {
             var r = send("POST", "/items/" + uploadId + "/enqueue", Map.of("studioId", "public-2", "perform", perform));
             assertThat(r.statusCode()).as(r.body()).isEqualTo(201);
             assertThat(tree(r).path("perform").asBoolean()).isEqualTo(perform);
-            assertThat(tree(r).path("lyricsKind").asText()).isEqualTo("NONE");
             assertThat(tree(r).path("sourceRef").asText())
                     .isEqualTo(up.uploadId().value());
         }

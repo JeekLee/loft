@@ -1,7 +1,6 @@
 package com.jeeklee.loft.upload.api.response;
 
 import com.jeeklee.loft.upload.application.service.UploadView;
-import com.jeeklee.loft.upload.domain.model.LyricsKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.net.URI;
 import java.time.Instant;
@@ -22,11 +21,6 @@ public record UploadResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The mp3's size in bytes")
         long sizeBytes,
 
-        @Schema(
-                requiredMode = Schema.RequiredMode.REQUIRED,
-                allowableValues = {"NONE", "TEXT", "LRC"})
-        LyricsKind lyricsKind,
-
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasCover,
 
         @Schema(
@@ -45,7 +39,6 @@ public record UploadResponse(
                 view.title(),
                 view.durationMs(),
                 view.sizeBytes(),
-                view.lyricsKind(),
                 view.hasCover(),
                 coverUrl == null ? null : coverUrl.toString(),
                 view.createdAt());

@@ -20,7 +20,6 @@ class UploadErrorCodeTest {
                         "UPL-002", 413,
                         "UPL-003", 409,
                         "UPL-004", 404,
-                        "UPL-005", 400,
                         "UPL-006", 400,
                         "UPL-007", 400,
                         "UPL-008", 503));

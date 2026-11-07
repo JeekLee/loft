@@ -14,7 +14,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
-import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import java.time.Duration;
 import java.util.OptionalInt;
@@ -90,8 +89,8 @@ class QueueServiceTest {
     class AddUpload {
 
         @Test
-        void addsMyUploadWithItsLyricsAndCover() {
-            UploadId upload = f.upload(ALICE, 180_000, LyricsKind.LRC);
+        void addsMyUploadWithItsCover() {
+            UploadId upload = f.upload(ALICE, 180_000);
 
             ItemView item = f.queue.addUpload(ALICE, PUBLIC_1, upload, true);
 
@@ -99,14 +98,13 @@ class QueueServiceTest {
             assertThat(item.sourceRef()).isEqualTo(upload.value());
             assertThat(item.durationMs()).isEqualTo(180_000);
             assertThat(item.thumbnailUrl()).isNull();
-            assertThat(item.lyrics()).isEqualTo(LyricsKind.LRC);
             assertThat(item.hasCover()).isTrue();
             assertThat(item.perform()).isTrue();
         }
 
         @Test
         void someoneElsesOrAnUnknownUploadIsPly013() {
-            UploadId bobs = f.upload(BOB, 180_000, LyricsKind.NONE);
+            UploadId bobs = f.upload(BOB, 180_000);
 
             assertFails(PlaybackErrorCode.UPLOAD_NOT_FOUND, () -> f.queue.addUpload(ALICE, PUBLIC_1, bobs, false));
             assertFails(
@@ -114,12 +112,9 @@ class QueueServiceTest {
                     () -> f.queue.addUpload(ALICE, PUBLIC_1, UploadId.of(UUID.randomUUID()), false));
         }
 
-        @org.junit.jupiter.params.ParameterizedTest
-        @org.junit.jupiter.params.provider.EnumSource(
-                value = LyricsKind.class,
-                names = {"NONE", "TEXT"})
-        void performAcceptsUploadsWithoutLrc(LyricsKind kind) {
-            UploadId upload = f.upload(ALICE, 180_000, kind);
+        @Test
+        void performAcceptsUploads() {
+            UploadId upload = f.upload(ALICE, 180_000);
             assertThat(f.queue.addUpload(ALICE, PUBLIC_1, upload, true).perform())
                     .isTrue();
             assertThat(f.queue.addUpload(ALICE, PUBLIC_1, upload, false).perform())
@@ -128,7 +123,7 @@ class QueueServiceTest {
 
         @Test
         void anUploadTooLongOrTooShortIsPly003() {
-            UploadId tooLong = f.upload(ALICE, 20 * 60_000 + 1, LyricsKind.NONE);
+            UploadId tooLong = f.upload(ALICE, 20 * 60_000 + 1);
 
             assertFails(
                     PlaybackErrorCode.DURATION_OUT_OF_RANGE, () -> f.queue.addUpload(ALICE, PUBLIC_1, tooLong, false));
@@ -136,7 +131,7 @@ class QueueServiceTest {
 
         @Test
         void outsideIsPly005() {
-            UploadId upload = f.upload(ALICE, 180_000, LyricsKind.NONE);
+            UploadId upload = f.upload(ALICE, 180_000);
 
             assertFails(PlaybackErrorCode.NOT_INSIDE, () -> f.queue.addUpload(ALICE, PUBLIC_2, upload, false));
         }
@@ -363,8 +358,8 @@ class QueueServiceTest {
 
         @Test
         void removingAnUploadDropsItEverywhereAndSkipsItWherePlaying() {
-            UploadId upload = f.upload(ALICE, 60_000, LyricsKind.NONE);
-            UploadId other = f.upload(ADMIN, 60_000, LyricsKind.NONE);
+            UploadId upload = f.upload(ALICE, 60_000);
+            UploadId other = f.upload(ADMIN, 60_000);
             f.queue.addUpload(ALICE, PUBLIC_1, upload, false); // plays in public-1
             ItemView next = f.add(ALICE, PUBLIC_1, 60_000);
             enter(ALICE, ALLOCATED);

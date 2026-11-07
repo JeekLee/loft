@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import com.jeeklee.loft.playback.application.service.PlaybackEngine.Change;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import java.time.Duration;
 import java.time.Instant;
@@ -110,11 +109,10 @@ class PlaybackEngineRobustnessTest {
 
     @Test
     void aFailingUploadLookupNeitherFailsACommittedChangeNorLeavesAStaleState() {
-        UploadId upload = f.upload(ALICE, 60_000, LyricsKind.LRC);
+        UploadId upload = f.upload(ALICE, 60_000);
         ItemView first = f.queue.addUpload(ALICE, PUBLIC_1, upload, false);
         ItemView second = f.add(ALICE, PUBLIC_1, 60_000);
         f.queue.addUpload(ALICE, PUBLIC_1, upload, false);
-        assertThat(f.state(PUBLIC_1).nowPlaying().item().lyrics()).isEqualTo(LyricsKind.LRC);
         f.uploads.fail(true);
 
         assertThatCode(() -> f.queue.skip(ALICE, PUBLIC_1, first.id())).doesNotThrowAnyException();
@@ -122,9 +120,8 @@ class PlaybackEngineRobustnessTest {
         PlaybackStateView state = f.state(PUBLIC_1);
         assertThat(state.nowPlaying().item().id()).isEqualTo(second.id());
         assertThat(f.publisher.last(PUBLIC_1)).isEqualTo(state);
-        // The waiting upload is listed from its stored fields, without lyrics or cover until lookups work again.
+        // The waiting upload is listed from its stored fields, without cover information until lookups work again.
         assertThat(state.upcoming()).hasSize(1);
-        assertThat(state.upcoming().get(0).lyrics()).isEqualTo(LyricsKind.NONE);
         assertThat(state.upcoming().get(0).hasCover()).isFalse();
         assertThat(state.upcoming().get(0).sourceRef()).isEqualTo(upload.value());
 
@@ -165,7 +162,7 @@ class PlaybackEngineRobustnessTest {
         UploadId[] uploads = new UploadId[4];
         ItemView[] items = new ItemView[4];
         for (int i = 0; i < 4; i++) {
-            uploads[i] = f.upload(ADMIN, 10_000, LyricsKind.NONE);
+            uploads[i] = f.upload(ADMIN, 10_000);
             items[i] = f.hall.add(ADMIN, uploads[i]);
         }
         enter(ALICE, ChannelId.HALL);

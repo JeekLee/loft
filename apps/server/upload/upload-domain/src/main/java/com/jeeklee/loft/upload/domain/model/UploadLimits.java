@@ -14,9 +14,6 @@ public final class UploadLimits {
     /** Everything one person stores (mp3s and covers) at most 200 MB ({@code UPL-003} above it). */
     public static final long QUOTA_BYTES = 200 * MIB;
 
-    /** Lyrics at most 10,000 code points ({@code UPL-005} above it). */
-    public static final int MAX_LYRICS_CODE_POINTS = 10_000;
-
     /** A title is 1-100 code points after trimming ({@code UPL-006} otherwise). */
     public static final int MAX_TITLE_CODE_POINTS = 100;
 

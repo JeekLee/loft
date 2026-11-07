@@ -1,7 +1,6 @@
 package com.jeeklee.loft.upload.infrastructure.persistence;
 
 import com.jeeklee.loft.upload.domain.model.CoverFormat;
-import com.jeeklee.loft.upload.domain.model.LyricsKind;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -33,13 +32,6 @@ class UploadJpaEntity {
     @Column(name = "size_bytes", nullable = false, updatable = false)
     private long sizeBytes;
 
-    @Column(name = "lyrics", nullable = false, columnDefinition = "text")
-    private String lyrics;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "lyrics_kind", nullable = false, length = 8)
-    private LyricsKind lyricsKind;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "cover_format", length = 8)
     private @Nullable CoverFormat coverFormat;
@@ -68,8 +60,6 @@ class UploadJpaEntity {
             String title,
             long durationMs,
             long sizeBytes,
-            String lyrics,
-            LyricsKind lyricsKind,
             @Nullable CoverFormat coverFormat,
             long coverBytes,
             @Nullable String coverToken,
@@ -81,8 +71,6 @@ class UploadJpaEntity {
         this.title = title;
         this.durationMs = durationMs;
         this.sizeBytes = sizeBytes;
-        this.lyrics = lyrics;
-        this.lyricsKind = lyricsKind;
         this.coverFormat = coverFormat;
         this.coverBytes = coverBytes;
         this.coverToken = coverToken;
@@ -91,11 +79,9 @@ class UploadJpaEntity {
         this.createdAt = createdAt;
     }
 
-    /** Copies what may change (title, lyrics, cover) from {@code changed}, a mapped copy of the same upload. */
+    /** Copies what may change (title, cover) from {@code changed}, a mapped copy of the same upload. */
     void apply(UploadJpaEntity changed) {
         this.title = changed.title;
-        this.lyrics = changed.lyrics;
-        this.lyricsKind = changed.lyricsKind;
         this.coverFormat = changed.coverFormat;
         this.coverBytes = changed.coverBytes;
         this.coverToken = changed.coverToken;
@@ -119,14 +105,6 @@ class UploadJpaEntity {
 
     long sizeBytes() {
         return sizeBytes;
-    }
-
-    String lyrics() {
-        return lyrics;
-    }
-
-    LyricsKind lyricsKind() {
-        return lyricsKind;
     }
 
     @Nullable

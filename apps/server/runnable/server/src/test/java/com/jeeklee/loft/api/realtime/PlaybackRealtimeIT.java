@@ -189,7 +189,7 @@ class PlaybackRealtimeIT {
                 new com.jeeklee.loft.upload.domain.model.MemberId(luna.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.vbr(MINUTE_FRAMES, 576, 1000)),
                 "tagged.mp3",
-                new UploadMeta("Tagged", null, null),
+                new UploadMeta("Tagged"),
                 null);
         ItemView taggedItem = queue.addUpload(actor(luna, "x"), PUBLIC_1, uploadId(tagged), false);
         HttpResponse<String> taggedMedia =
@@ -411,7 +411,7 @@ class PlaybackRealtimeIT {
                 new com.jeeklee.loft.upload.domain.model.MemberId(client.selfId),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(MINUTE_FRAMES)),
                 title + ".mp3",
-                new UploadMeta(title, null, null),
+                new UploadMeta(title),
                 null);
     }
 

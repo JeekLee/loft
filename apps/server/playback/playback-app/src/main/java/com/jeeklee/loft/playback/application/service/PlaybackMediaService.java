@@ -13,7 +13,7 @@ import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import org.springframework.stereotype.Service;
 
 /**
- * An uploaded item's read URLs and lyrics (ruling R9: never broadcast, handed out one item at a time). Only the
+ * An uploaded item's read URLs (ruling R9: never broadcast, handed out one item at a time). Only the
  * item's channel audience (someone inside that studio, or in the hall for a hall item) and admins get them.
  */
 @Service

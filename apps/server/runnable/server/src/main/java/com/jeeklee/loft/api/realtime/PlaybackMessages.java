@@ -4,7 +4,6 @@ import com.jeeklee.loft.playback.application.service.ItemView;
 import com.jeeklee.loft.playback.application.service.NowPlayingView;
 import com.jeeklee.loft.playback.application.service.PlaybackStateView;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.protocol.v1.LyricsKind;
 import com.jeeklee.loft.protocol.v1.NowPlaying;
 import com.jeeklee.loft.protocol.v1.PlaybackItem;
 import com.jeeklee.loft.protocol.v1.PlaybackSource;
@@ -69,12 +68,6 @@ final class PlaybackMessages {
                 .setAddedByUserId(item.addedBy().value())
                 .setAddedByName(item.addedByName())
                 .setPerform(item.perform())
-                .setLyrics(
-                        switch (item.lyrics()) {
-                            case NONE -> LyricsKind.LYRICS_KIND_NONE;
-                            case TEXT -> LyricsKind.LYRICS_KIND_TEXT;
-                            case LRC -> LyricsKind.LYRICS_KIND_LRC;
-                        })
                 .setHasCover(item.hasCover());
         String sourceUrl = item.sourceUrl();
         if (sourceUrl != null) builder.setSourceUrl(sourceUrl);

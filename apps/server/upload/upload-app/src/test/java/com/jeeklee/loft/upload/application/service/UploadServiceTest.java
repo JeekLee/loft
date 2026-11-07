@@ -12,8 +12,6 @@ import com.jeeklee.loft.upload.application.testing.InMemoryUploadRepository;
 import com.jeeklee.loft.upload.application.testing.Mp3Fixtures;
 import com.jeeklee.loft.upload.application.testing.StubMp3Probe;
 import com.jeeklee.loft.upload.domain.model.AudioFacts;
-import com.jeeklee.loft.upload.domain.model.Lyrics;
-import com.jeeklee.loft.upload.domain.model.LyricsKind;
 import com.jeeklee.loft.upload.domain.model.MemberId;
 import com.jeeklee.loft.upload.domain.model.Upload;
 import com.jeeklee.loft.upload.domain.model.UploadId;
@@ -81,7 +79,6 @@ class UploadServiceTest {
         assertThat(view.durationMs()).isEqualTo(180_000);
         assertThat(view.encoderDelaySamples()).isEqualTo(576);
         assertThat(view.encoderPaddingSamples()).isEqualTo(1_000);
-        assertThat(view.lyricsKind()).isEqualTo(LyricsKind.NONE);
         assertThat(view.hasCover()).isFalse();
         assertThat(view.createdAt()).isEqualTo(clock.instant());
         String key = "uploads/" + LUNA + "/" + view.uploadId() + ".mp3";
@@ -130,7 +127,7 @@ class UploadServiceTest {
     @Test
     void titleComesFromTheUserThenId3ThenTheFileName() {
         probe.tags("Song", "Band");
-        assertThat(service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta("  Mine ", null, null), null)
+        assertThat(service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta("  Mine "), null)
                         .title())
                 .isEqualTo("Mine");
         assertThat(service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null)
@@ -150,29 +147,9 @@ class UploadServiceTest {
 
     @Test
     void badMetaIsRefusedBeforeAnythingIsStored() {
-        assertCode(() -> service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(" ", null, null), null), "UPL-006");
-        assertCode(
-                () -> service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta("x".repeat(101), null, null), null),
-                "UPL-006");
-        assertCode(
-                () -> service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "가".repeat(10_001), null), null),
-                "UPL-005");
-        assertCode(
-                () -> service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "plain", LyricsKind.LRC), null),
-                "UPL-005");
+        assertCode(() -> service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(" "), null), "UPL-006");
+        assertCode(() -> service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta("x".repeat(101)), null), "UPL-006");
         assertThat(objects.objects()).isEmpty();
-    }
-
-    @Test
-    void lyricsAreStored() {
-        UploadView view =
-                service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "[00:01.00]하나\n[00:02.00]둘", null), null);
-
-        assertThat(view.lyricsKind()).isEqualTo(LyricsKind.LRC);
-        assertThat(new UploadQueries(uploads, objects)
-                        .lyrics(LUNA, view.uploadId())
-                        .lyrics())
-                .isEqualTo("[00:01.00]하나\n[00:02.00]둘");
     }
 
     @Test
@@ -258,56 +235,17 @@ class UploadServiceTest {
     }
 
     @Test
-    void ownersEditTitleAndLyrics() {
+    void ownersEditTitle() {
         UploadView view = service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null);
 
-        UploadView renamed = service.update(LUNA, view.uploadId(), new UploadMeta("New", null, null));
+        UploadView renamed = service.update(LUNA, view.uploadId(), new UploadMeta("New"));
         assertThat(renamed.title()).isEqualTo("New");
-        assertThat(renamed.lyricsKind()).isEqualTo(LyricsKind.NONE);
 
-        UploadView withLyrics = service.update(LUNA, view.uploadId(), new UploadMeta(null, "words", null));
-        assertThat(withLyrics.title()).isEqualTo("New");
-        assertThat(withLyrics.lyricsKind()).isEqualTo(LyricsKind.TEXT);
-
-        UploadView cleared = service.update(LUNA, view.uploadId(), new UploadMeta(null, null, LyricsKind.NONE));
-        assertThat(cleared.lyricsKind()).isEqualTo(LyricsKind.NONE);
-
-        assertCode(() -> service.update(LUNA, view.uploadId(), new UploadMeta("", null, null)), "UPL-006");
-        assertCode(() -> service.update(MIRO, view.uploadId(), new UploadMeta("Theirs", null, null)), "UPL-004");
+        assertCode(() -> service.update(LUNA, view.uploadId(), new UploadMeta("")), "UPL-006");
+        assertCode(() -> service.update(MIRO, view.uploadId(), new UploadMeta("Theirs")), "UPL-004");
         assertCode(
-                () -> service.update(
-                        LUNA, new UploadId("0190a000-0000-7000-8000-00000000ffff"), new UploadMeta("x", null, null)),
+                () -> service.update(LUNA, new UploadId("0190a000-0000-7000-8000-00000000ffff"), new UploadMeta("x")),
                 "UPL-004");
-    }
-
-    @Test
-    void newTextKeepsTheStoredKindUnlessAKindIsSent() {
-        // Review M3: an LRC upload does not silently turn into TEXT when only its text is edited.
-        UploadView lrc = service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "[00:01.00]a", null), null);
-        assertCode(() -> service.update(LUNA, lrc.uploadId(), new UploadMeta(null, "no tags now", null)), "UPL-005");
-        assertThat(service.update(LUNA, lrc.uploadId(), new UploadMeta(null, "[00:02.00]b", null))
-                        .lyricsKind())
-                .isEqualTo(LyricsKind.LRC);
-        assertThat(service.update(LUNA, lrc.uploadId(), new UploadMeta(null, "plain", LyricsKind.TEXT))
-                        .lyricsKind())
-                .isEqualTo(LyricsKind.TEXT);
-
-        UploadView text = service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "words", null), null);
-        assertThat(service.update(LUNA, text.uploadId(), new UploadMeta(null, "[00:01.00]tagged", null))
-                        .lyricsKind())
-                .isEqualTo(LyricsKind.TEXT);
-
-        UploadView none = service.upload(LUNA, mp3(1), "a.mp3", UploadMeta.empty(), null);
-        assertThat(service.update(LUNA, none.uploadId(), new UploadMeta(null, "[00:01.00]tagged", null))
-                        .lyricsKind())
-                .isEqualTo(LyricsKind.LRC);
-    }
-
-    @Test
-    void changingOnlyTheKindRechecksTheText() {
-        UploadView view = service.upload(LUNA, mp3(1), "a.mp3", new UploadMeta(null, "plain words", null), null);
-
-        assertCode(() -> service.update(LUNA, view.uploadId(), new UploadMeta(null, null, LyricsKind.LRC)), "UPL-005");
     }
 
     @Test
@@ -481,7 +419,6 @@ class UploadServiceTest {
                 UploadTitle.of("seed"),
                 new AudioFacts(1_000, null, null),
                 Math.min(bytes, 20 * MIB),
-                Lyrics.none(),
                 null,
                 clock.instant().minusSeconds(60)));
         long rest = bytes - Math.min(bytes, 20 * MIB);

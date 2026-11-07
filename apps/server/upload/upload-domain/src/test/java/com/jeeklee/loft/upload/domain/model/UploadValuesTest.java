@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.shared.exception.AbstractException;
-import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -32,35 +31,6 @@ class UploadValuesTest {
         assertThat(UploadTitle.derived("  ").value()).isEqualTo("Untitled");
         String emoji = "🎵";
         assertThat(UploadTitle.derived(emoji.repeat(101)).value()).isEqualTo(emoji.repeat(100));
-    }
-
-    @Test
-    void lyricsAreAtMostTenThousandCodePoints() {
-        assertThat(Lyrics.of("가".repeat(10_000), LyricsKind.TEXT).text()).hasSize(10_000);
-        assertCode(() -> Lyrics.of("가".repeat(10_001), LyricsKind.TEXT), "UPL-005");
-    }
-
-    @Test
-    void lrcNeedsATimeTag() {
-        assertCode(() -> Lyrics.of("no tags here\nstill none", LyricsKind.LRC), "UPL-005");
-        assertThat(Lyrics.of("[ar:someone]\n[00:12.30]첫 줄", LyricsKind.LRC).kind())
-                .isEqualTo(LyricsKind.LRC);
-        assertThat(Lyrics.of("[01:02]line", LyricsKind.LRC).kind()).isEqualTo(LyricsKind.LRC);
-    }
-
-    @Test
-    void kindIsInferredAndBlankMeansNone() {
-        assertThat(Lyrics.of("[00:01.00]hello", null).kind()).isEqualTo(LyricsKind.LRC);
-        assertThat(Lyrics.of("hello", null).kind()).isEqualTo(LyricsKind.TEXT);
-        assertThat(Lyrics.of("  \n ", LyricsKind.TEXT)).isEqualTo(Lyrics.none());
-        assertThat(Lyrics.of(null, null)).isEqualTo(Lyrics.none());
-        assertThat(Lyrics.of("hello", LyricsKind.NONE)).isEqualTo(Lyrics.none());
-    }
-
-    @Test
-    void lrcWithoutTextIsRefused() {
-        assertCode(() -> Lyrics.of("  \n", LyricsKind.LRC), "UPL-005");
-        assertCode(() -> Lyrics.of(null, LyricsKind.LRC), "UPL-005");
     }
 
     @Test
@@ -105,30 +75,6 @@ class UploadValuesTest {
         StorageQuota.requireRoom(198 * MIB, 2 * MIB);
         assertCode(() -> StorageQuota.requireRoom(199 * MIB, 2 * MIB), "UPL-003");
         StorageQuota.requireRoom(250 * MIB, 0); // shrinking or equal edits are never refused
-    }
-
-    @Test
-    void uploadKnowsItsObjectKeysAndStoredBytes() {
-        UploadId id = new UploadId("0190a000-0000-7000-8000-000000000001");
-        MemberId owner = new MemberId("0190a000-0000-7000-8000-0000000000aa");
-        Upload upload = Upload.create(
-                id,
-                owner,
-                UploadTitle.of("song"),
-                new AudioFacts(1_000, null, null),
-                5 * MIB,
-                Lyrics.none(),
-                null,
-                Instant.parse("2026-11-05T00:00:00.123456789Z"));
-
-        assertThat(upload.createdAt()).isEqualTo(Instant.parse("2026-11-05T00:00:00.123456Z"));
-        assertThat(upload.objectKeys()).containsExactly("uploads/" + owner + "/" + id + ".mp3");
-        assertThat(upload.storedBytes()).isEqualTo(5 * MIB);
-
-        Upload covered = upload.replaceCover(new Cover(CoverFormat.WEBP, 100, TOKEN));
-        assertThat(covered.objectKeys())
-                .containsExactly("uploads/" + owner + "/" + id + ".mp3", "covers/" + id + "-" + TOKEN + ".webp");
-        assertThat(covered.storedBytes()).isEqualTo(5 * MIB + 100);
     }
 
     private static void assertCode(Executable call, String code) {

@@ -2,7 +2,6 @@ import type { DescMessage } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import {
   ClientMessageSchema,
-  LyricsKind,
   PlaybackSource,
   PlaybackItemSchema,
   PlaybackStateSchema,
@@ -35,7 +34,6 @@ const playing = () =>
             addedByUserId: "a",
             addedByName: "b",
             perform: true,
-            lyrics: LyricsKind.LRC,
             hasCover: true,
           },
           startedAtServerMs: 1234n,
@@ -51,7 +49,6 @@ const playing = () =>
             thumbnailUrl: "th",
             addedByUserId: "a",
             addedByName: "b",
-            lyrics: LyricsKind.NONE,
           },
         ],
         listenerDelayMs: 450,
@@ -128,7 +125,6 @@ describe("playback messages round-trip (M5 P1)", () => {
         "added_by_user_id",
         "added_by_name",
         "perform",
-        "lyrics",
         "has_cover",
         "source_url",
       ],
@@ -156,18 +152,18 @@ describe("playback wire bytes (pinned with the Java PlaybackProtocolRoundTripTes
   });
 });
 
-// seq 0 omitted | scope=2 {world_id=1 "loft", studio_id=2 "s1"} | playback_state=90 (tag d205) len 84 {
+// seq 0 omitted | scope=2 {world_id=1 "loft", studio_id=2 "s1"} | playback_state=90 (tag d205) len 80 {
 //   channel_id=1 "studio:s1", version=2 7,
-//   now_playing=3 len 36 { item=1 len 28 {item_id "i1", source UPLOAD, source_ref "u1", title "t", duration_ms 1000,
-//     added_by_user_id "a", added_by_name "b", perform true, lyrics LRC, has_cover true}, started_at_server_ms=2 1234, delay_ms=3 500 },
-//   upcoming=4 len 28 {item_id "i2", source SOUNDCLOUD, source_ref "v1", title "y", duration_ms 2000, thumbnail_url "th",
-//     added_by_user_id "a", added_by_name "b", lyrics NONE},
+//   now_playing=3 len 34 { item=1 len 26 {item_id "i1", source UPLOAD, source_ref "u1", title "t", duration_ms 1000,
+//     added_by_user_id "a", added_by_name "b", perform true, has_cover true}, started_at_server_ms=2 1234, delay_ms=3 500 },
+//   upcoming=4 len 26 {item_id "i2", source SOUNDCLOUD, source_ref "v1", title "y", duration_ms 2000, thumbnail_url "th",
+//     added_by_user_id "a", added_by_name "b"},
 //   listener_delay_ms=5 450 }
 const PLAYBACK_STATE_GOLDEN =
   "120a" + "0a046c6f6674" + "12027331" +
-  "d20554" +
+  "d20550" +
   "0a09" + "73747564696f3a7331" + "1007" +
-  "1a24" + "0a1c" + "0a026931" + "1002" + "1a027531" + "220174" + "28e807" + "3a0161" + "420162" + "4801" + "5003" + "5801" +
+  "1a22" + "0a1a" + "0a026931" + "1002" + "1a027531" + "220174" + "28e807" + "3a0161" + "420162" + "4801" + "5801" +
   "10d209" + "18f403" +
-  "221c" + "0a026932" + "1003" + "1a027631" + "220179" + "28d00f" + "32027468" + "3a0161" + "420162" + "5001" +
+  "221a" + "0a026932" + "1003" + "1a027631" + "220179" + "28d00f" + "32027468" + "3a0161" + "420162" +
   "28c203";

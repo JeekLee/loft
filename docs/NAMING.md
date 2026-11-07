@@ -41,8 +41,7 @@
 | perform | `perform` | 곡을 넣은 본인이 부스에서 곡에 맞춰 부르는 것 |
 | 공연자 / 청중 | performer / audience | perform 중 부스 안 사람 / 작업실 안 나머지 |
 | 토크백 | talkback | 청중이 누르고 있는 동안만 공연자에게 가는 음성 |
-| 업로드 | `Upload`, upload file | 사용자가 올린 mp3. 가사는 업로드 파일에 붙는다 |
-| 가사 | lyrics (LRC / 텍스트) | perform 은 업로드 mp3 만 |
+| 업로드 | `Upload`, upload file | 사용자가 올린 mp3. 제목과 커버를 수정할 수 있다 |
 | 서비스 관리자 | admin (`ADMIN` 역할) | DB 사용자 역할로 부여 |
 | 듣기 집합, 들리는 사람 | audible set (`VoiceAudibleSet`, 액터 `AudibleSet`) | 지금 서로 들을 수 있는 사람 목록. 대칭(내가 듣는 사람 = 나를 들을 수 있는 사람), 서버 `world` 가 계산(ADR-0014) |
 | 듣기 쌍 | `HearingPair`, 규칙 `HearingRule`, 반경 `HearingRange` | 순서 없는 두 사람의 연결. 들어옴 5타일 / 나감 6타일 |
@@ -171,8 +170,8 @@
   | `UPL-001` | 400 | mp3 가 아니다(ID3 태그 뒤에 MPEG Layer III 프레임 헤더 두 개가 이어지지 않음) | `POST /api/uploads` |
   | `UPL-002` | 413 | mp3 가 20MB(20 × 1024 × 1024 바이트)를 넘음. 서블릿 컨테이너가 multipart 본문을 먼저 디스크에 받고(파일 21MiB·요청 24MiB 까지, 넘으면 `COM-413`), 유스케이스는 그 mp3 를 20MiB + 1 바이트까지만 읽는다 | `POST /api/uploads` |
   | `UPL-003` | 409 | 1인 용량 200MB(mp3 + 커버 바이트 합)를 넘음. 같은 사람의 동시 업로드도 사용자별 잠금으로 막는다 | `POST /api/uploads`, `PUT /api/uploads/{id}/cover` |
-  | `UPL-004` | 404 | 없는 업로드(남의 업로드, UUID 가 아닌 id 포함) | `PATCH`·`DELETE /api/uploads/{id}`, `PUT /api/uploads/{id}/cover`, `GET /api/uploads/{id}/lyrics` |
-  | `UPL-005` | 400 | 가사가 10,000 코드 포인트를 넘거나, LRC 인데 비어 있거나 시간 표시(`[mm:ss.xx]`) 줄이 하나도 없음(LRC 가사의 글만 고치면 LRC 로 남는다) | 업로드, `PATCH /api/uploads/{id}` |
+  | `UPL-004` | 404 | 없는 업로드(남의 업로드, UUID 가 아닌 id 포함) | `PATCH`·`DELETE /api/uploads/{id}`, `PUT /api/uploads/{id}/cover` |
+  | `UPL-005` | — | 폐기 (M15), 재사용 금지 | — |
   | `UPL-006` | 400 | 제목이 앞뒤 공백 제거 후 1–100 코드 포인트가 아님(ID3·파일 이름에서 온 제목은 100자로 자른다) | 업로드, `PATCH /api/uploads/{id}` |
   | `UPL-007` | 400 | 커버가 jpg/png/webp(바이트로 판정)가 아니거나 2MB 초과 | 업로드, `PUT /api/uploads/{id}/cover` |
   | `UPL-008` | 503 | 저장소 오류(다시 시도). DB 행은 남지 않는다 | 업로드, 커버 바꾸기, 읽기 URL 서명 |
@@ -195,7 +194,7 @@
 - moderation 용어: 차단 `Block`(차단한 사람 `blocker`, 차단당한 사람 `blocked`; 월드 쪽 순서 없는 쌍은 `BlockedPairs`), 신고 `Report`(`ReportId`, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 `detail`, 맥락 `ReportContext`), moderation 쪽 사용자 id `MemberId`. 이벤트 `UserBlocked`, `UserUnblocked`. 기능 플래그 `loft.features.voice`(판정 R17).
 - voice 용어: LiveKit 방 `VoiceRoom`(건물 하나 = 방 하나, 이름 `loft-<worldId>` = `loft-loft`), 참가자 `VoiceParticipant`(identity = `UserId` 문자열 = 월드 `ParticipantId`, name = 닉네임 이름, 태그 없음), 입장 토큰 `VoiceToken`(`{token, url}`). 기능 플래그는 `loft.features.<name>`(`loft.features.voice`), LiveKit 설정은 `loft.voice.livekit.*`(env `LOFT_VOICE_LIVEKIT_*`), 메트릭 `loft.voice.livekit.calls{call,outcome}`.
 - playback 용어: 채널 `ChannelId`(`studio:<studioId>` 또는 `hall`, 2층 이상 복도는 채널 없음), 종류 `ChannelKind`(`QUEUE` 작업실: 재생한 곡을 지움 / `PLAYLIST` 홀: 커서가 돌고 끝나면 처음으로), 채널 저장 상태 `PlaybackChannel`(애그리거트: 설정 + 곡 목록), 큐 항목 `QueueItem`(`ItemId` UUID v7, `position`, 출처 `ItemSource` `SOUNDCLOUD`·`UPLOAD`, `sourceRef`, 추가한 사람 이름 스냅샷 `addedByName`, `perform`), 청중 딜레이 `ListenerDelay`(D, 400–1500ms 50 단위, 기본 500), 곡 길이 `SongDuration`(1초–20분), 메모리 타임라인 `Timeline`(`IDLE`/지금 곡 `NowPlaying(itemId, startedAtMs, durationMs, delayMs)`, 전이 결과 `Transition`), 상태 `PlaybackStateView`(`version` = 부팅 ms × 1000 + 카운터), playback 쪽 사용자 id `MemberId`, 업로드 id `UploadId`. 기능 플래그 `loft.features.playback`(판정 R16), SoundCloud 설정 `loft.playback.soundcloud.*`(API 키 없음).
-- upload 용어: 업로드 `Upload`(`UploadId` UUID v7 문자열, 주인 `MemberId` = identity `UserId` 값), 제목 `UploadTitle`, 가사 `Lyrics`(종류 `LyricsKind` `NONE`·`TEXT`·`LRC`), 커버 `Cover`(`CoverFormat` `JPEG`·`PNG`·`WEBP`), 길이·인코더 지연 `AudioFacts`, 용량 `StorageQuota`. 객체 키 `uploads/<ownerId>/<uploadId>.mp3`, `covers/<uploadId>-<token>.<jpg|png|webp>`(커버마다 새 16자리 hex `token`, 키는 재사용하지 않는다). 객체 저장소 포트 `ObjectStore`(`loft.storage.kind` = `local`·`oci`), 읽기 URL `ReadUrl`(URL + 만료 시각). 지운 업로드 이벤트 `UploadDeleted`.
+- upload 용어: 업로드 `Upload`(`UploadId` UUID v7 문자열, 주인 `MemberId` = identity `UserId` 값), 제목 `UploadTitle`, 커버 `Cover`(`CoverFormat` `JPEG`·`PNG`·`WEBP`), 길이·인코더 지연 `AudioFacts`, 용량 `StorageQuota`. 객체 키 `uploads/<ownerId>/<uploadId>.mp3`, `covers/<uploadId>-<token>.<jpg|png|webp>`(커버마다 새 16자리 hex `token`, 키는 재사용하지 않는다). 객체 저장소 포트 `ObjectStore`(`loft.storage.kind` = `local`·`oci`), 읽기 URL `ReadUrl`(URL + 만료 시각). 지운 업로드 이벤트 `UploadDeleted`.
 - enum 은 `EnumType.STRING` 으로만 저장한다.
 
 **프로토콜**

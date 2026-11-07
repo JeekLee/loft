@@ -1,5 +1,6 @@
 # ADR-0017: perform 싱크는 decode 방식, 무대는 world, 수명주기는 playback
 
+> 가사 관련 결정은 [ADR-0023](0023-lyrics-removed.md)으로 일부 대체됨 (superseded in part by ADR-0023).
 - 상태: 승인
 - 날짜: 2026-11-05
 - 근거: M6 사용자 결정, S1 실측, R2/R3/R20–R23

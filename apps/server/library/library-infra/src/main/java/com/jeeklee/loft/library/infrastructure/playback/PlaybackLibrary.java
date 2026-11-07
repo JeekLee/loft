@@ -53,7 +53,6 @@ class PlaybackLibrary implements LibraryPlayback {
                 view.thumbnailUrl(),
                 new AddedBy(view.addedBy().value(), view.addedByName()),
                 view.perform(),
-                view.lyrics().name(),
                 view.hasCover(),
                 view.sourceUrl());
     }

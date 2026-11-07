@@ -21,7 +21,6 @@ class UploadLibrary implements LibraryUploads {
                         UUID.fromString(u.uploadId().value()),
                         u.title(),
                         Math.toIntExact(u.durationMs()),
-                        u.lyricsKind().name(),
                         u.hasCover(),
                         u.createdAt()))
                 .toList();

@@ -1,6 +1,5 @@
 package com.jeeklee.loft.playback.application.port;
 
-import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import java.util.Collection;
@@ -23,5 +22,5 @@ public interface UploadLookup {
     }
 
     /** What playback needs to know about an upload. */
-    record UploadRef(MemberId ownerId, String title, long durationMs, LyricsKind lyricsKind, boolean hasCover) {}
+    record UploadRef(MemberId ownerId, String title, long durationMs, boolean hasCover) {}
 }

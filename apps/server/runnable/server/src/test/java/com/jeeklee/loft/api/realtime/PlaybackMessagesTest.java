@@ -8,7 +8,6 @@ import com.jeeklee.loft.playback.application.service.PlaybackStateView;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ItemId;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
-import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.protocol.v1.PlaybackItem;
 import com.jeeklee.loft.protocol.v1.PlaybackSource;
@@ -37,7 +36,6 @@ class PlaybackMessagesTest {
                 new MemberId(LUNA),
                 "루나",
                 true,
-                LyricsKind.LRC,
                 true);
         ItemView video = new ItemView(
                 new ItemId("0190a000-0000-7000-8000-00000000000b"),
@@ -49,7 +47,6 @@ class PlaybackMessagesTest {
                 new MemberId(LUNA),
                 "루나",
                 false,
-                LyricsKind.NONE,
                 false);
         PlaybackStateView view = new PlaybackStateView(
                 ChannelId.studio("public-1"),
@@ -80,13 +77,11 @@ class PlaybackMessagesTest {
         assertThat(playing.getAddedByUserId()).isEqualTo(LUNA);
         assertThat(playing.getAddedByName()).isEqualTo("루나");
         assertThat(playing.getPerform()).isTrue();
-        assertThat(playing.getLyrics()).isEqualTo(com.jeeklee.loft.protocol.v1.LyricsKind.LYRICS_KIND_LRC);
         assertThat(playing.getHasCover()).isTrue();
         assertThat(state.getUpcomingList()).hasSize(1);
         PlaybackItem next = state.getUpcoming(0);
         assertThat(next.getSource()).isEqualTo(PlaybackSource.PLAYBACK_SOURCE_SOUNDCLOUD);
         assertThat(next.getThumbnailUrl()).isEqualTo("https://i1.sndcdn.com/cover.jpg");
-        assertThat(next.getLyrics()).isEqualTo(com.jeeklee.loft.protocol.v1.LyricsKind.LYRICS_KIND_NONE);
     }
 
     @Test
@@ -110,7 +105,6 @@ class PlaybackMessagesTest {
                 new MemberId(LUNA),
                 "루나",
                 false,
-                LyricsKind.NONE,
                 false,
                 "https://soundcloud.com/artist/track");
         ServerMessage encoded = messages.state(new PlaybackStateView(ChannelId.HALL, 1, null, List.of(track), 500));

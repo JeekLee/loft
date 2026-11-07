@@ -6,5 +6,5 @@ import java.util.*;
 public interface LibraryUploads {
     List<Upload> mine(UUID owner);
 
-    record Upload(UUID id, String title, int durationMs, String lyricsKind, boolean hasCover, Instant createdAt) {}
+    record Upload(UUID id, String title, int durationMs, boolean hasCover, Instant createdAt) {}
 }

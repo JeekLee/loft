@@ -64,7 +64,7 @@ class PlaybackRealtimeDisabledIT {
                     new com.jeeklee.loft.upload.domain.model.MemberId(luna.selfId),
                     new ByteArrayInputStream(Mp3Fixtures.cbr(2_300)),
                     "a.mp3",
-                    new UploadMeta("곡", null, null),
+                    new UploadMeta("곡"),
                     null);
 
             queue.addUpload(

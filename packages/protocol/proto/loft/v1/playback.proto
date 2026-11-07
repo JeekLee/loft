@@ -33,17 +33,7 @@ enum PlaybackSource {
   PLAYBACK_SOURCE_SOUNDCLOUD = 3;
 }
 
-// Lyrics attached to an uploaded mp3 (fetched over HTTP with the media URL, never broadcast).
-enum LyricsKind {
-  // Read as NONE.
-  LYRICS_KIND_UNSPECIFIED = 0;
-  // No lyrics. The server always sets it for SoundCloud items.
-  LYRICS_KIND_NONE = 1;
-  // Plain text.
-  LYRICS_KIND_TEXT = 2;
-  // Timed LRC.
-  LYRICS_KIND_LRC = 3;
-}
+// The enum name LyricsKind is retired (M15); do not reuse it.
 
 // One song in a channel's queue (studio) or playlist (hall).
 message PlaybackItem {
@@ -61,9 +51,10 @@ message PlaybackItem {
   string added_by_user_id = 7;
   // The adder's display name when the item was added (a snapshot; renames do not update it).
   string added_by_name = 8;
-  // Marked for perform (M6). Only uploads with LRC lyrics may be.
+  // Marked for perform (M6). Any uploaded mp3 may be.
   bool perform = 9;
-  LyricsKind lyrics = 10;
+  reserved 10;
+  reserved "lyrics";
   // The upload has a cover image (fetched over HTTP); false for SoundCloud.
   bool has_cover = 11;
   // Canonical SoundCloud permalink for the credit link, empty for uploads.
