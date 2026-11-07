@@ -77,8 +77,10 @@ test("public studio: same position, a late comer, drift correction, skip, and th
   await expect(a.getByText(ko.playback.nowPlaying.empty).first()).toBeVisible();
   await a.getByRole("button", { name: ko.playback.queue.add }).click();
   const dialog = a.getByRole("dialog", { name: ko.playback.add.title });
-  await dialog.getByRole("tab", { name: ko.playback.add.uploadsTab }).click();
-  await dialog.getByRole("button", { name: t(ko.playback.add.addUpload, { title: first }) }).click();
+  await dialog.getByRole("tab", { name: ko.playback.add.bagTab }).click();
+  await dialog.getByRole("button", { name: t(ko.playback.add.bagAdd, { title: first }) }).click();
+  await expect(dialog.getByText(ko.playback.add.bagDone)).toBeVisible();
+  await dialog.getByRole("button", { name: ko.common.close }).click();
   await expect(dialog).toHaveCount(0);
   const item1 = (await playbackOf(admin, PUBLIC)).nowPlaying?.item;
   expect(item1?.title).toBe(first);

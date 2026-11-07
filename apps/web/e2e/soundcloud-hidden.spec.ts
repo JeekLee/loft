@@ -140,6 +140,7 @@ for (const width of [375, 390, 430]) test(`compact attribution fits mini, expand
   await page.getByRole("button", { name: ko.shell.panelOpen, exact: true }).click();
   await assertCompact(page.locator("[data-now-playing] [data-soundcloud-card]"));
   await page.goto("/e2e/fixtures/perform.html");
+  await page.getByRole("tab", { name: ko.playback.add.linkTab }).click();
   await page.getByRole("textbox", { name: ko.playback.soundcloud.label }).fill("https://soundcloud.com/forss/flickermood");
   await assertCompact(page.locator("[data-soundcloud-card]"));
 });
