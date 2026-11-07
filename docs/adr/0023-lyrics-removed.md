@@ -17,8 +17,9 @@
 ## Consequences
 
 - V19 마이그레이션이 `uploads_lyrics_kind_ck`, `uploads_lyrics_none_ck` 제약과 `uploads.lyrics`, `uploads.lyrics_kind` 컬럼을 제거하여 기존 데이터를 삭제한다.
-- 복구는 배포 전 DB 백업으로만 가능하다. U2 이전 코드로 되돌리는 경우에도 백업 복원이 필요하다.
+- V19 이전으로 롤백할 때는 서버를 중지하고 → 배포 전 DB 백업을 복원하고([런북](../runbooks/db-backup-restore.md)) → 이전 이미지를 배포한 뒤 서버를 시작한다. 복원한 V18 DB에 M15 서버를 먼저 시작하면 V19가 다시 적용되므로 시작하지 않는다.
 - `PLY-008`은 SoundCloud perform 거절로 좁아진다. 상수는 `PERFORM_NEEDS_UPLOAD`, 메시지는 "Perform needs an uploaded mp3"다.
 - `UPL-005`는 폐기하며 번호를 재사용하지 않는다.
 - Protobuf `PlaybackItem`의 필드 번호 10과 이름 `lyrics`를 영구 예약한다. enum 이름 `LyricsKind`도 폐기하며 재사용하지 않는다.
 - 이전 클라이언트가 보내는 추가 multipart 파트와 JSON 속성은 기존 Spring/Jackson 설정대로 무시한다. 응답에는 제거된 필드가 없으므로 웹 사용 제거가 먼저 배포돼야 한다.
+- 배포 전에 열어 둔 탭은 새로고침한다. 옛 가사 편집기는 제거된 API에서 `404 COM-404`를 받으며, 새로고침하면 제목·커버 편집기로 바뀐다.
