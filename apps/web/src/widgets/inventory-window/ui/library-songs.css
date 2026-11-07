@@ -5,8 +5,8 @@
 .bag-folders > p { margin-top: auto; }
 .bag-list { min-width: 0; overflow: auto; padding: 0 var(--bag-gap); }
 .bag-list-toolbar { display: flex; align-items: center; gap: theme("spacing.2"); flex-wrap: wrap; padding-bottom: var(--bag-gap); border-bottom: 1px solid var(--bag-border); }
-.bag-desktop-path { flex: 1 1 100%; font-size: theme("fontSize.xs"); color: var(--bag-muted); }
-.bag-list-toolbar input { flex: 1; min-width: 0; width: 100%; background: var(--bag-bg); min-height: var(--bag-target); border: 1px solid var(--bag-border); padding: theme("spacing.2"); }
+.bag-desktop-path { flex: 0 1 auto; min-width: 0; font-size: theme("fontSize.xs"); color: var(--bag-muted); }
+.bag-list-toolbar input { flex: 1 1 theme("spacing.32"); min-width: theme("spacing.24"); width: auto; background: var(--bag-bg); min-height: var(--bag-target); border: 1px solid var(--bag-border); padding: theme("spacing.2"); }
 .bag-detail { display: flex; flex-direction: column; gap: theme("spacing.3"); min-width: 0; overflow: auto; border-left: 1px solid var(--bag-border); padding-left: var(--bag-gap); overflow-wrap: anywhere; }
 .bag-cover { display: block; object-fit: cover; width: var(--bag-target, 44px); height: var(--bag-target, 44px); flex-shrink: 0; background: var(--bag-bg); }
 .bag-cover-empty { display: grid; place-content: center; color: var(--bag-primary); font-size: theme("fontSize.2xl"); border: 1px solid var(--bag-border); }

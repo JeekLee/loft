@@ -15,6 +15,13 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     else { await page.getByRole("button", { name: /작업용.*곡/ }).click(); await page.getByRole("button", { name: /로파이.*곡/ }).click(); }
     await expect(page.getByText(ko.library.unplayable)).toBeVisible();
     await expect(page.getByRole("button", { name: ko.inventory.enqueue })).toHaveCount(0);
+    if (viewport.width > 767) {
+      const path = await page.locator(".bag-desktop-path").boundingBox();
+      const search = await page.getByRole("textbox", { name: ko.library.search }).boundingBox();
+      const add = await page.getByRole("button", { name: ko.library.add }).boundingBox();
+      expect(path!.y + path!.height / 2).toBeCloseTo(search!.y + search!.height / 2, 0);
+      expect(add!.y).toBe(search!.y);
+    }
     if (evidence) await page.screenshot({ path: `${evidence}/bag-${viewport.width}.png` });
     await page.getByRole("button", { name: ko.library.add }).click();
     await page.getByRole("button", { name: ko.library.addLink, exact: true }).click();
