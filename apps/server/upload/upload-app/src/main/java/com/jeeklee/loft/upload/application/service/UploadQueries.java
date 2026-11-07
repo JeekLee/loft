@@ -7,7 +7,6 @@ import com.jeeklee.loft.upload.application.port.ReadUrl;
 import com.jeeklee.loft.upload.application.repository.UploadRepository;
 import com.jeeklee.loft.upload.domain.exception.UploadErrorCode;
 import com.jeeklee.loft.upload.domain.model.MemberId;
-import com.jeeklee.loft.upload.domain.model.Upload;
 import com.jeeklee.loft.upload.domain.model.UploadId;
 import com.jeeklee.loft.upload.domain.model.UploadLimits;
 import java.net.URI;
@@ -16,7 +15,7 @@ import java.time.Instant;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
-/** Reads of the upload library: my uploads, one upload, its media URLs and its lyrics. */
+/** Reads of the upload library: my uploads, one upload, its media URLs. */
 @Service
 public class UploadQueries {
 
@@ -71,24 +70,10 @@ public class UploadQueries {
             return new UploadMedia(
                     audio.uri(),
                     cover.map(ReadUrl::uri),
-                    upload.lyrics().text(),
-                    upload.lyrics().kind(),
                     expiresAt,
                     upload.audio().encoderDelaySamples(),
                     upload.audio().encoderPaddingSamples());
         });
-    }
-
-    /**
-     * The lyrics of {@code owner}'s upload.
-     *
-     * @throws com.jeeklee.loft.shared.exception.AbstractException {@code UPL-004} no such upload of {@code owner}
-     */
-    public UploadLyrics lyrics(MemberId owner, UploadId id) {
-        Upload upload = uploads.find(id)
-                .filter(u -> u.ownedBy(owner))
-                .orElseThrow(() -> ExceptionCreator.create(UploadErrorCode.UPLOAD_NOT_FOUND));
-        return new UploadLyrics(upload.lyrics().text(), upload.lyrics().kind());
     }
 
     private ReadUrl read(String key) {

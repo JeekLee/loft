@@ -695,8 +695,8 @@ public class PlaybackEngine {
     }
 
     /**
-     * Lyrics kind and cover of the uploads among {@code items}, in one lookup. A failing lookup gives none (the items
-     * are listed from their stored fields, without lyrics or cover) instead of failing a committed change.
+     * Cover information of the uploads among {@code items}, in one lookup. A failing lookup gives none (the items
+     * are listed from their stored fields, without cover information) instead of failing a committed change.
      */
     private Map<UploadId, UploadRef> uploadDetails(List<QueueItem> items) {
         List<UploadId> ids = new ArrayList<>();

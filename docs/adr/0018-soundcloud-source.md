@@ -1,5 +1,6 @@
 # ADR-0018: SoundCloud 공개 트랙을 키 없이 추가한다
 
+> 가사 관련 결정은 [ADR-0023](0023-lyrics-removed.md)으로 일부 대체됨 (superseded in part by ADR-0023).
 - 상태: 승인
 - 날짜: 2026-11-05
 - 근거: M9 계획 Task S1a, 판정 R5–R8·R16·R19

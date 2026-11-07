@@ -22,7 +22,7 @@ class PlaybackPerformTest {
     }
 
     ItemView song(boolean perform) {
-        return f.queue.addUpload(ALICE, PUBLIC_1, f.upload(ALICE, 10_000, LyricsKind.LRC), perform);
+        return f.queue.addUpload(ALICE, PUBLIC_1, f.upload(ALICE, 10_000), perform);
     }
 
     void report(ItemId item, Actor reporter, long chunks, long late, int p01) {

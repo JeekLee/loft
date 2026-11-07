@@ -1,9 +1,7 @@
 package com.jeeklee.loft.upload.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.upload.application.port.ReadUrl;
 import com.jeeklee.loft.upload.application.support.MutableClock;
 import com.jeeklee.loft.upload.application.testing.FakeObjectStore;
@@ -11,8 +9,6 @@ import com.jeeklee.loft.upload.application.testing.InMemoryUploadRepository;
 import com.jeeklee.loft.upload.domain.model.AudioFacts;
 import com.jeeklee.loft.upload.domain.model.Cover;
 import com.jeeklee.loft.upload.domain.model.CoverFormat;
-import com.jeeklee.loft.upload.domain.model.Lyrics;
-import com.jeeklee.loft.upload.domain.model.LyricsKind;
 import com.jeeklee.loft.upload.domain.model.MemberId;
 import com.jeeklee.loft.upload.domain.model.Upload;
 import com.jeeklee.loft.upload.domain.model.UploadId;
@@ -37,10 +33,9 @@ class UploadQueriesTest {
 
     @Test
     void mineIsNewestFirstWithUsage() {
-        uploads.add(upload(OLD, LUNA, null, Lyrics.none(), clock.instant().minusSeconds(10)));
-        uploads.add(upload(NEW, LUNA, new Cover(CoverFormat.PNG, 10, TOKEN), Lyrics.none(), clock.instant()));
-        uploads.add(upload(
-                new UploadId("0190a000-0000-7000-8000-000000000003"), MIRO, null, Lyrics.none(), clock.instant()));
+        uploads.add(upload(OLD, LUNA, null, clock.instant().minusSeconds(10)));
+        uploads.add(upload(NEW, LUNA, new Cover(CoverFormat.PNG, 10, TOKEN), clock.instant()));
+        uploads.add(upload(new UploadId("0190a000-0000-7000-8000-000000000003"), MIRO, null, clock.instant()));
 
         int findsBefore = uploads.finds();
         MyUploads mine = queries.mine(LUNA);
@@ -57,23 +52,20 @@ class UploadQueriesTest {
     }
 
     @Test
-    void mediaHasHourLongUrlsAndTheLyrics() {
-        uploads.add(upload(
-                OLD, LUNA, new Cover(CoverFormat.JPEG, 10, TOKEN), Lyrics.of("[00:01]a", null), clock.instant()));
+    void mediaHasHourLongUrls() {
+        uploads.add(upload(OLD, LUNA, new Cover(CoverFormat.JPEG, 10, TOKEN), clock.instant()));
 
         UploadMedia media = queries.media(OLD).orElseThrow();
 
         assertThat(media.audioUrl()).isEqualTo(URI.create("https://store.test/uploads/" + LUNA + "/" + OLD + ".mp3"));
         assertThat(media.coverUrl()).contains(URI.create("https://store.test/covers/" + OLD + "-" + TOKEN + ".jpg"));
-        assertThat(media.lyrics()).isEqualTo("[00:01]a");
-        assertThat(media.lyricsKind()).isEqualTo(LyricsKind.LRC);
         assertThat(media.expiresAt()).isEqualTo(clock.instant().plus(Duration.ofHours(1)));
         assertThat(queries.media(NEW)).isEmpty();
     }
 
     @Test
     void mediaExpiresWithTheEarliestUrl() {
-        uploads.add(upload(OLD, LUNA, new Cover(CoverFormat.JPEG, 10, TOKEN), Lyrics.none(), clock.instant()));
+        uploads.add(upload(OLD, LUNA, new Cover(CoverFormat.JPEG, 10, TOKEN), clock.instant()));
         FakeObjectStore store = new FakeObjectStore(clock) {
             @Override
             public ReadUrl readUrl(String key, Duration ttl) {
@@ -89,18 +81,7 @@ class UploadQueriesTest {
         assertThat(media.expiresAt()).isEqualTo(clock.instant().plus(Duration.ofMinutes(45)));
     }
 
-    @Test
-    void lyricsAreTheOwnersOnly() {
-        uploads.add(upload(OLD, LUNA, null, Lyrics.of("words", null), clock.instant()));
-
-        assertThat(queries.lyrics(LUNA, OLD)).isEqualTo(new UploadLyrics("words", LyricsKind.TEXT));
-        assertThatThrownBy(() -> queries.lyrics(MIRO, OLD))
-                .isInstanceOf(AbstractException.class)
-                .hasMessageStartingWith("UPL-004");
-    }
-
-    private static Upload upload(UploadId id, MemberId owner, Cover cover, Lyrics lyrics, Instant at) {
-        return Upload.create(
-                id, owner, UploadTitle.of("t"), new AudioFacts(1_000, null, null), 1_000, lyrics, cover, at);
+    private static Upload upload(UploadId id, MemberId owner, Cover cover, Instant at) {
+        return Upload.create(id, owner, UploadTitle.of("t"), new AudioFacts(1_000, null, null), 1_000, cover, at);
     }
 }

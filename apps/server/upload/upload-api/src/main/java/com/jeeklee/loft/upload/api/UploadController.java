@@ -3,17 +3,14 @@ package com.jeeklee.loft.upload.api;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.upload.api.request.UploadPatchRequest;
 import com.jeeklee.loft.upload.api.response.MyUploadsResponse;
-import com.jeeklee.loft.upload.api.response.UploadLyricsResponse;
 import com.jeeklee.loft.upload.api.response.UploadResponse;
 import com.jeeklee.loft.upload.application.service.CoverInput;
 import com.jeeklee.loft.upload.application.service.MyUploads;
-import com.jeeklee.loft.upload.application.service.UploadLyrics;
 import com.jeeklee.loft.upload.application.service.UploadMeta;
 import com.jeeklee.loft.upload.application.service.UploadQueries;
 import com.jeeklee.loft.upload.application.service.UploadService;
 import com.jeeklee.loft.upload.application.service.UploadView;
 import com.jeeklee.loft.upload.domain.exception.UploadErrorCode;
-import com.jeeklee.loft.upload.domain.model.LyricsKind;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -43,19 +40,14 @@ public class UploadController implements UploadApi {
 
     @Override
     public ResponseEntity<UploadResponse> createUpload(
-            Principal principal,
-            MultipartFile file,
-            @Nullable String title,
-            @Nullable String lyrics,
-            @Nullable LyricsKind lyricsKind,
-            @Nullable MultipartFile cover) {
+            Principal principal, MultipartFile file, @Nullable String title, @Nullable MultipartFile cover) {
         try (InputStream mp3 = file.getInputStream();
                 InputStream image = cover == null || cover.isEmpty() ? null : cover.getInputStream()) {
             UploadView view = uploads.upload(
                     UploadIds.owner(principal),
                     mp3,
                     file.getOriginalFilename(),
-                    new UploadMeta(title, lyrics, lyricsKind),
+                    new UploadMeta(title),
                     image == null ? null : new CoverInput(image));
             return ResponseEntity.status(HttpStatus.CREATED).body(response(view));
         } catch (IOException e) {
@@ -72,10 +64,8 @@ public class UploadController implements UploadApi {
 
     @Override
     public UploadResponse updateUpload(Principal principal, String id, UploadPatchRequest request) {
-        return response(uploads.update(
-                UploadIds.owner(principal),
-                UploadIds.parse(id),
-                new UploadMeta(request.title(), request.lyrics(), request.lyricsKind())));
+        return response(
+                uploads.update(UploadIds.owner(principal), UploadIds.parse(id), new UploadMeta(request.title())));
     }
 
     @Override
@@ -92,12 +82,6 @@ public class UploadController implements UploadApi {
     public ResponseEntity<Void> deleteUpload(Principal principal, String id) {
         uploads.delete(UploadIds.owner(principal), UploadIds.parse(id));
         return ResponseEntity.noContent().build();
-    }
-
-    @Override
-    public UploadLyricsResponse getUploadLyrics(Principal principal, String id) {
-        UploadLyrics lyrics = queries.lyrics(UploadIds.owner(principal), UploadIds.parse(id));
-        return new UploadLyricsResponse(lyrics.lyrics(), lyrics.lyricsKind());
     }
 
     /**

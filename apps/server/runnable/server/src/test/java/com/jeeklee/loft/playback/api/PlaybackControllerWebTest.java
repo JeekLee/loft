@@ -21,7 +21,6 @@ import com.jeeklee.loft.identity.api.support.InMemoryUserRepository;
 import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;
 import com.jeeklee.loft.playback.application.port.UploadLookup.UploadRef;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import jakarta.servlet.http.Cookie;
@@ -282,7 +281,6 @@ class PlaybackControllerWebTest {
                     .andExpect(jsonPath("$.addedBy.userId").value(luna.id()))
                     .andExpect(jsonPath("$.addedBy.name").value("루나"))
                     .andExpect(jsonPath("$.perform").value(false))
-                    .andExpect(jsonPath("$.lyricsKind").value("NONE"))
                     .andExpect(jsonPath("$.hasCover").value(false))
                     .andReturn();
             String itemId = JsonPath.read(added.getResponse().getContentAsString(), "$.id");
@@ -380,9 +378,9 @@ class PlaybackControllerWebTest {
         }
 
         @Test
-        void addingAnOwnUploadCarriesItsLyricsAndCover() throws Exception {
+        void addingAnOwnUploadCarriesItsCover() throws Exception {
             User luna = insidePublic1("루나");
-            UploadId upload = upload(luna, LyricsKind.LRC);
+            UploadId upload = upload(luna);
             send(
                             post("/api/studios/public-1/queue"),
                             luna,
@@ -392,7 +390,6 @@ class PlaybackControllerWebTest {
                     .andExpect(jsonPath("$.sourceRef").value(upload.value()))
                     .andExpect(jsonPath("$.thumbnailUrl").value((Object) null))
                     .andExpect(jsonPath("$.perform").value(true))
-                    .andExpect(jsonPath("$.lyricsKind").value("LRC"))
                     .andExpect(jsonPath("$.hasCover").value(true));
         }
 
@@ -400,8 +397,8 @@ class PlaybackControllerWebTest {
         void uploadRefusalsAreTheirCodes() throws Exception {
             User luna = insidePublic1("루나");
             User sol = insidePublic1("솔라");
-            UploadId plain = upload(luna, LyricsKind.TEXT);
-            UploadId sols = upload(sol, LyricsKind.NONE);
+            UploadId plain = upload(luna);
+            UploadId sols = upload(sol);
             addUpload(luna, plain, true)
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.perform").value(true));
@@ -518,17 +515,9 @@ class PlaybackControllerWebTest {
         @Test
         void theAudienceGetsAnUploadsUrlsAndOthersDoNot() throws Exception {
             User luna = insidePublic1("루나");
-            UploadId upload = upload(luna, LyricsKind.LRC);
+            UploadId upload = upload(luna);
             fakes.media.put(
-                    upload,
-                    new ItemMedia(
-                            "https://media.test/a.mp3",
-                            "https://media.test/a.jpg",
-                            "[00:01.00]la",
-                            LyricsKind.LRC,
-                            EXPIRES,
-                            null,
-                            null));
+                    upload, new ItemMedia("https://media.test/a.mp3", "https://media.test/a.jpg", EXPIRES, null, null));
             String item = JsonPath.read(
                     addUpload(luna, upload, false)
                             .andExpect(status().isCreated())
@@ -541,12 +530,10 @@ class PlaybackControllerWebTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.audioUrl").value("https://media.test/a.mp3"))
                     .andExpect(jsonPath("$.coverUrl").value("https://media.test/a.jpg"))
-                    .andExpect(jsonPath("$.lyrics").value("[00:01.00]la"))
-                    .andExpect(jsonPath("$.lyricsKind").value("LRC"))
                     .andExpect(jsonPath("$.expiresAt").value("2026-01-01T01:00:00Z"))
                     .andExpect(jsonPath("$.encoderDelaySamples").value(org.hamcrest.Matchers.nullValue()))
                     .andExpect(jsonPath("$.encoderPaddingSamples").value(org.hamcrest.Matchers.nullValue()))
-                    .andExpect(jsonPath("$.length()").value(7));
+                    .andExpect(jsonPath("$.length()").value(5));
 
             User outsider = login("바깥");
             expectError(
@@ -577,7 +564,7 @@ class PlaybackControllerWebTest {
         @Test
         void withoutMediaForTheUploadItIsPly007() throws Exception {
             User luna = insidePublic1("루나");
-            UploadId upload = upload(luna, LyricsKind.NONE);
+            UploadId upload = upload(luna);
             String item = JsonPath.read(
                     addUpload(luna, upload, false).andReturn().getResponse().getContentAsString(), "$.id");
             expectError(
@@ -591,8 +578,8 @@ class PlaybackControllerWebTest {
         @Test
         void anAdminManagesTheHallPlaylist() throws Exception {
             User boss = loginAdmin();
-            UploadId u1 = upload(boss, LyricsKind.NONE);
-            UploadId u2 = upload(boss, LyricsKind.TEXT);
+            UploadId u1 = upload(boss);
+            UploadId u2 = upload(boss);
 
             String first = JsonPath.read(
                     send(post("/api/admin/hall-playlist"), boss, "{\"uploadId\":\"" + u1.value() + "\"}")
@@ -742,9 +729,9 @@ class PlaybackControllerWebTest {
         return user;
     }
 
-    private UploadId upload(User owner, LyricsKind lyrics) {
+    private UploadId upload(User owner) {
         UploadId id = UploadId.of(UUID.randomUUID());
-        fakes.uploads.put(id, new UploadRef(new MemberId(owner.id()), "My song", 120_000, lyrics, true));
+        fakes.uploads.put(id, new UploadRef(new MemberId(owner.id()), "My song", 120_000, true));
         return id;
     }
 

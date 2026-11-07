@@ -12,8 +12,6 @@ import com.jeeklee.loft.upload.application.repository.UploadRepository;
 import com.jeeklee.loft.upload.domain.exception.UploadErrorCode;
 import com.jeeklee.loft.upload.domain.model.Cover;
 import com.jeeklee.loft.upload.domain.model.CoverFormat;
-import com.jeeklee.loft.upload.domain.model.Lyrics;
-import com.jeeklee.loft.upload.domain.model.LyricsKind;
 import com.jeeklee.loft.upload.domain.model.MemberId;
 import com.jeeklee.loft.upload.domain.model.StorageQuota;
 import com.jeeklee.loft.upload.domain.model.Upload;
@@ -119,13 +117,12 @@ public class UploadService {
      * @param filename the client's file name, the title of last resort (its extension dropped)
      * @param cover a cover to store; without one the ID3 picture is used when it is a jpg/png/webp of at most 2 MB
      * @throws AbstractException {@code UPL-001} not an mp3, {@code UPL-002} over 20 MB, {@code UPL-003} over the
-     *     quota, {@code UPL-005} bad lyrics, {@code UPL-006} bad title, {@code UPL-007} bad cover, {@code UPL-008}
+     *     quota, {@code UPL-006} bad title, {@code UPL-007} bad cover, {@code UPL-008}
      *     the store failed
      */
     public UploadView upload(
             MemberId owner, InputStream mp3, @Nullable String filename, UploadMeta meta, @Nullable CoverInput cover) {
         UploadTitle sentTitle = meta.title() == null ? null : UploadTitle.of(meta.title());
-        Lyrics lyrics = Lyrics.of(meta.lyrics(), meta.lyricsKind());
         List<Path> staged = new ArrayList<>(2);
         try {
             Path audioFile = stage(mp3, UploadLimits.MAX_MP3_BYTES, UploadErrorCode.FILE_TOO_LARGE, staged);
@@ -144,7 +141,6 @@ public class UploadService {
                     title,
                     probed.audio(),
                     size,
-                    lyrics,
                     finalCover == null ? null : finalCover.cover(),
                     clock.instant());
             StorageQuota.requireRoom(uploads.usedBytes(owner), upload.storedBytes());
@@ -176,13 +172,7 @@ public class UploadService {
         }
     }
 
-    /**
-     * Changes the title and/or lyrics of the owner's upload. A missing field stays as it is. New text without a kind
-     * keeps the stored kind (so LRC lyrics stay LRC and must keep a time tag); only when there were no lyrics is the
-     * kind inferred. A kind without text re-checks the current text under that kind ({@code NONE} clears the lyrics).
-     *
-     * @throws AbstractException {@code UPL-004} no such upload of {@code owner}, {@code UPL-005}, {@code UPL-006}
-     */
+    /** Changes the title of the owner's upload; a missing title stays as it is. */
     public UploadView update(MemberId owner, UploadId id, UploadMeta meta) {
         UploadTitle title = meta.title() == null ? null : UploadTitle.of(meta.title());
         Upload saved = transaction.execute(status -> {
@@ -190,14 +180,6 @@ public class UploadService {
             Upload upload = owned(owner, id);
             if (title != null) {
                 upload = upload.rename(title);
-            }
-            if (meta.lyrics() != null || meta.lyricsKind() != null) {
-                String text =
-                        meta.lyrics() != null ? meta.lyrics() : upload.lyrics().text();
-                LyricsKind stored = upload.lyrics().kind();
-                LyricsKind kind =
-                        meta.lyricsKind() != null ? meta.lyricsKind() : (stored == LyricsKind.NONE ? null : stored);
-                upload = upload.changeLyrics(Lyrics.of(text, kind));
             }
             uploads.update(upload);
             return upload;

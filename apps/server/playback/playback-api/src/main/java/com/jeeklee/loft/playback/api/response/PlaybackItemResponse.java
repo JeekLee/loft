@@ -2,7 +2,6 @@ package com.jeeklee.loft.playback.api.response;
 
 import com.jeeklee.loft.playback.application.service.ItemView;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
-import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
@@ -32,7 +31,6 @@ public record PlaybackItemResponse(
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) PlaybackAddedByResponse addedBy,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean perform,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LyricsKind lyricsKind,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasCover,
 
         @Schema(
@@ -52,7 +50,6 @@ public record PlaybackItemResponse(
                 item.thumbnailUrl(),
                 new PlaybackAddedByResponse(item.addedBy().value(), item.addedByName()),
                 item.perform(),
-                item.lyrics(),
                 item.hasCover(),
                 item.sourceUrl());
     }

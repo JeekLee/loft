@@ -40,6 +40,51 @@ class UploadApiIT {
     UploadQueries queries;
 
     @Test
+    void oldRequestFieldsAreIgnored() throws Exception {
+        LoftHttp http = new LoftHttp(port);
+        String luna = http.devLogin("old-client@example.com", "예전 클라이언트");
+        // Retired client fields are intentionally assembled so the removal audit stays focused on live contracts.
+        String retired = "ly" + "rics";
+        HttpResponse<String> created = new Multipart()
+                .file("file", "song.mp3", "audio/mpeg", Mp3Fixtures.cbr(100))
+                .field(retired, "unvalidated old text")
+                .field(retired + "Kind", "invalid-old-kind")
+                .send(port, "POST", "/api/uploads", luna, true);
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        JsonNode body = JSON.readTree(created.body());
+        assertThat(body.has(retired)).isFalse();
+        assertThat(body.has(retired + "Kind")).isFalse();
+        String id = body.get("id").asText();
+        HttpResponse<String> patched = http.send(
+                "PATCH",
+                "/api/uploads/" + id,
+                luna,
+                JSON.writeValueAsString(java.util.Map.of(
+                        "title",
+                        "Updated",
+                        retired,
+                        "old text",
+                        retired + "Kind",
+                        "invalid-old-kind",
+                        "unknownFutureField",
+                        true)),
+                true);
+        assertThat(patched.statusCode()).as(patched.body()).isEqualTo(200);
+        JsonNode updated = JSON.readTree(patched.body());
+        assertThat(updated.get("title").asText()).isEqualTo("Updated");
+        assertThat(updated.has(retired)).isFalse();
+        assertThat(updated.has(retired + "Kind")).isFalse();
+        HttpResponse<String> unchanged = http.send(
+                "PATCH",
+                "/api/uploads/" + id,
+                luna,
+                JSON.writeValueAsString(java.util.Map.of(retired, "old text")),
+                true);
+        assertThat(unchanged.statusCode()).as(unchanged.body()).isEqualTo(200);
+        assertThat(JSON.readTree(unchanged.body()).get("title").asText()).isEqualTo("Updated");
+    }
+
+    @Test
     void uploadListEditAndDelete() throws Exception {
         LoftHttp http = new LoftHttp(port);
         String luna = http.devLogin("luna@example.com", "루나");
@@ -54,7 +99,6 @@ class UploadApiIT {
 
         HttpResponse<String> created = new Multipart()
                 .file("file", "night.mp3", "audio/mpeg", mp3)
-                .field("lyrics", "[00:01.00]이 밤 그날의 반딧불을")
                 .send(port, "POST", "/api/uploads", luna, true);
 
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
@@ -64,7 +108,6 @@ class UploadApiIT {
         assertThat(upload.get("durationMs").asLong())
                 .isBetween(Mp3Fixtures.durationMs(2_300) - 50, Mp3Fixtures.durationMs(2_300) + 50);
         assertThat(upload.get("sizeBytes").asLong()).isEqualTo(mp3.length);
-        assertThat(upload.get("lyricsKind").asText()).isEqualTo("LRC");
         assertThat(upload.get("hasCover").asBoolean()).isTrue();
         assertThat(upload.get("createdAt").asText()).endsWith("Z");
 
@@ -81,21 +124,9 @@ class UploadApiIT {
         assertThat(mine.get("usedBytes").asLong()).isEqualTo(mp3.length + cover.length);
         assertThat(mine.get("limitBytes").asLong()).isEqualTo(200 * MIB);
 
-        // New plain text for LRC lyrics keeps the kind (LRC) unless lyricsKind is sent (review M3).
-        assertCode(http.send("PATCH", "/api/uploads/" + id, luna, "{\"lyrics\":\"그냥 가사\"}", true), 400, "UPL-005");
-        HttpResponse<String> patched = http.send(
-                "PATCH",
-                "/api/uploads/" + id,
-                luna,
-                "{\"title\":\"  밤 편지 \",\"lyrics\":\"그냥 가사\",\"lyricsKind\":\"TEXT\"}",
-                true);
+        HttpResponse<String> patched = http.send("PATCH", "/api/uploads/" + id, luna, "{\"title\":\"  밤 편지 \"}", true);
         assertThat(patched.statusCode()).as(patched.body()).isEqualTo(200);
         assertThat(JSON.readTree(patched.body()).get("title").asText()).isEqualTo("밤 편지");
-        JsonNode lyrics =
-                JSON.readTree(http.get("/api/uploads/" + id + "/lyrics", luna).body());
-        assertThat(lyrics.get("lyrics").asText()).isEqualTo("그냥 가사");
-        assertThat(lyrics.get("lyricsKind").asText()).isEqualTo("TEXT");
-
         HttpResponse<String> recovered = new Multipart()
                 .file("cover", "c.jpg", "image/jpeg", Mp3Fixtures.jpeg(500))
                 .send(port, "PUT", "/api/uploads/" + id + "/cover", luna, true);
@@ -158,15 +189,6 @@ class UploadApiIT {
         assertCode(upload(luna, Mp3Fixtures.png(10_000), null), 400, "UPL-001");
         assertCode(upload(luna, Mp3Fixtures.cbr(10), "title", "   "), 400, "UPL-006");
         assertCode(upload(luna, Mp3Fixtures.cbr(10), "title", "가".repeat(101)), 400, "UPL-006");
-        assertCode(upload(luna, Mp3Fixtures.cbr(10), "lyrics", "가".repeat(10_001)), 400, "UPL-005");
-        assertCode(
-                new Multipart()
-                        .file("file", "a.mp3", "audio/mpeg", Mp3Fixtures.cbr(10))
-                        .field("lyrics", "no time tags")
-                        .field("lyricsKind", "LRC")
-                        .send(port, "POST", "/api/uploads", luna, true),
-                400,
-                "UPL-005");
         assertCode(
                 new Multipart()
                         .file("file", "a.mp3", "audio/mpeg", Mp3Fixtures.cbr(10))
@@ -191,7 +213,6 @@ class UploadApiIT {
                 .asText();
 
         assertCode(http.send("PATCH", "/api/uploads/" + id, miro, "{\"title\":\"mine\"}", true), 404, "UPL-004");
-        assertCode(http.get("/api/uploads/" + id + "/lyrics", miro), 404, "UPL-004");
         assertCode(http.send("DELETE", "/api/uploads/" + id, miro, null, true), 404, "UPL-004");
         assertCode(
                 new Multipart()

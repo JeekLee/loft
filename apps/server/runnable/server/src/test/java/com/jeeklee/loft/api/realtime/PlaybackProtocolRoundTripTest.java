@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.entry;
 import com.google.protobuf.Descriptors.Descriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.jeeklee.loft.protocol.v1.ClientMessage;
-import com.jeeklee.loft.protocol.v1.LyricsKind;
 import com.jeeklee.loft.protocol.v1.NowPlaying;
 import com.jeeklee.loft.protocol.v1.PlaybackItem;
 import com.jeeklee.loft.protocol.v1.PlaybackSource;
@@ -25,13 +24,12 @@ class PlaybackProtocolRoundTripTest {
 
     /** Same bytes as packages/protocol/test/playback.test.ts (field-by-field breakdown there). */
     private static final String PLAYBACK_STATE_GOLDEN = "120a" + "0a046c6f6674" + "12027331"
-            + "d20554"
+            + "d20550"
             + "0a09" + "73747564696f3a7331" + "1007"
-            + "1a24" + "0a1c" + "0a026931" + "1002" + "1a027531" + "220174" + "28e807" + "3a0161" + "420162" + "4801"
-            + "5003" + "5801"
+            + "1a22" + "0a1a" + "0a026931" + "1002" + "1a027531" + "220174" + "28e807" + "3a0161" + "420162" + "4801"
+            + "5801"
             + "10d209" + "18f403"
-            + "221c" + "0a026932" + "1003" + "1a027631" + "220179" + "28d00f" + "32027468" + "3a0161" + "420162"
-            + "5001"
+            + "221a" + "0a026932" + "1003" + "1a027631" + "220179" + "28d00f" + "32027468" + "3a0161" + "420162"
             + "28c203";
 
     private static ServerMessage playing() {
@@ -51,7 +49,6 @@ class PlaybackProtocolRoundTripTest {
                                         .setAddedByUserId("a")
                                         .setAddedByName("b")
                                         .setPerform(true)
-                                        .setLyrics(LyricsKind.LYRICS_KIND_LRC)
                                         .setHasCover(true))
                                 .setStartedAtServerMs(1234)
                                 .setDelayMs(500))
@@ -63,8 +60,7 @@ class PlaybackProtocolRoundTripTest {
                                 .setDurationMs(2000)
                                 .setThumbnailUrl("th")
                                 .setAddedByUserId("a")
-                                .setAddedByName("b")
-                                .setLyrics(LyricsKind.LYRICS_KIND_NONE))
+                                .setAddedByName("b"))
                         .setListenerDelayMs(450))
                 .build();
     }
@@ -170,7 +166,6 @@ class PlaybackProtocolRoundTripTest {
                                         "added_by_user_id",
                                         "added_by_name",
                                         "perform",
-                                        "lyrics",
                                         "has_cover",
                                         "source_url")));
     }

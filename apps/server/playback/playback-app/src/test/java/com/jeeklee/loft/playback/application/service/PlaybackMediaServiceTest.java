@@ -12,7 +12,6 @@ import com.jeeklee.loft.playback.application.port.MediaUrls.ItemMedia;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import java.time.Instant;
 import java.util.HashMap;
@@ -42,15 +41,8 @@ class PlaybackMediaServiceTest {
     void someoneInsideGetsTheUploadsUrls() {
         f.audience.enter(ALICE.id(), PUBLIC_1);
         f.audience.enter(BOB.id(), PUBLIC_1);
-        UploadId upload = f.upload(ALICE, 60_000, LyricsKind.LRC);
-        ItemMedia expected = new ItemMedia(
-                "https://media.test/a.mp3",
-                "https://media.test/a.jpg",
-                "[00:01]la",
-                LyricsKind.LRC,
-                EXPIRES,
-                null,
-                null);
+        UploadId upload = f.upload(ALICE, 60_000);
+        ItemMedia expected = new ItemMedia("https://media.test/a.mp3", "https://media.test/a.jpg", EXPIRES, null, null);
         media.put(upload, expected);
         ItemView item = f.queue.addUpload(ALICE, PUBLIC_1, upload, false);
 
@@ -60,8 +52,8 @@ class PlaybackMediaServiceTest {
     @Test
     void someoneOutsideTheChannelIsPly005AndAnAdminIsNot() {
         f.audience.enter(ALICE.id(), PUBLIC_1);
-        UploadId upload = f.upload(ALICE, 60_000, LyricsKind.NONE);
-        media.put(upload, new ItemMedia("https://media.test/a.mp3", null, null, LyricsKind.NONE, EXPIRES, null, null));
+        UploadId upload = f.upload(ALICE, 60_000);
+        media.put(upload, new ItemMedia("https://media.test/a.mp3", null, EXPIRES, null, null));
         ItemView item = f.queue.addUpload(ALICE, PUBLIC_1, upload, false);
 
         assertFails(PlaybackErrorCode.NOT_INSIDE, () -> service.media(BOB, item.id()));
@@ -70,8 +62,8 @@ class PlaybackMediaServiceTest {
 
     @Test
     void theHallsAudienceIsTheHall() {
-        UploadId upload = f.upload(ADMIN, 60_000, LyricsKind.NONE);
-        media.put(upload, new ItemMedia("https://media.test/h.mp3", null, null, LyricsKind.NONE, EXPIRES, null, null));
+        UploadId upload = f.upload(ADMIN, 60_000);
+        media.put(upload, new ItemMedia("https://media.test/h.mp3", null, EXPIRES, null, null));
         ItemView item = f.hall.add(ADMIN, upload);
 
         assertFails(PlaybackErrorCode.NOT_INSIDE, () -> service.media(ALICE, item.id()));
@@ -92,7 +84,7 @@ class PlaybackMediaServiceTest {
         f.audience.enter(ALICE.id(), PUBLIC_1);
         assertFails(PlaybackErrorCode.ITEM_NOT_FOUND, () -> service.media(ALICE, ItemId.of(UUID.randomUUID())));
 
-        UploadId upload = f.upload(ALICE, 60_000, LyricsKind.NONE);
+        UploadId upload = f.upload(ALICE, 60_000);
         ItemView item = f.queue.addUpload(ALICE, PUBLIC_1, upload, false);
         assertFails(PlaybackErrorCode.ITEM_NOT_FOUND, () -> service.media(ALICE, item.id()));
     }

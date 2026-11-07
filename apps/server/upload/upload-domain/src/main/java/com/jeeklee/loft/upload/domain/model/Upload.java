@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One mp3 a person uploaded, with its title, lyrics and optional cover (M5 P2). The audio itself never changes; the
- * title, lyrics and cover can. Objects live in the object store under {@link #audioKey()} and {@link #coverKey()}.
+ * One mp3 a person uploaded, with its title and optional cover (M5 P2). The audio itself never changes; the
+ * title and cover can. Objects live in the object store under {@link #audioKey()} and {@link #coverKey()}.
  *
  * @param sizeBytes the mp3's size in bytes (1 to {@value UploadLimits#MAX_MP3_BYTES})
  * @param cover the stored cover, or null when there is none
@@ -25,7 +25,6 @@ public record Upload(
         UploadTitle title,
         AudioFacts audio,
         long sizeBytes,
-        Lyrics lyrics,
         @Nullable Cover cover,
         Instant createdAt) {
 
@@ -34,7 +33,6 @@ public record Upload(
         Objects.requireNonNull(owner, "owner");
         Objects.requireNonNull(title, "title");
         Objects.requireNonNull(audio, "audio");
-        Objects.requireNonNull(lyrics, "lyrics");
         Objects.requireNonNull(createdAt, "createdAt");
         if (sizeBytes < 1 || sizeBytes > UploadLimits.MAX_MP3_BYTES) {
             throw new IllegalArgumentException("sizeBytes out of range");
@@ -52,22 +50,17 @@ public record Upload(
             UploadTitle title,
             AudioFacts audio,
             long sizeBytes,
-            Lyrics lyrics,
             @Nullable Cover cover,
             Instant now) {
-        return new Upload(id, owner, title, audio, sizeBytes, lyrics, cover, now.truncatedTo(ChronoUnit.MICROS));
+        return new Upload(id, owner, title, audio, sizeBytes, cover, now.truncatedTo(ChronoUnit.MICROS));
     }
 
     public Upload rename(UploadTitle newTitle) {
-        return new Upload(id, owner, newTitle, audio, sizeBytes, lyrics, cover, createdAt);
-    }
-
-    public Upload changeLyrics(Lyrics newLyrics) {
-        return new Upload(id, owner, title, audio, sizeBytes, newLyrics, cover, createdAt);
+        return new Upload(id, owner, newTitle, audio, sizeBytes, cover, createdAt);
     }
 
     public Upload replaceCover(Cover newCover) {
-        return new Upload(id, owner, title, audio, sizeBytes, lyrics, newCover, createdAt);
+        return new Upload(id, owner, title, audio, sizeBytes, newCover, createdAt);
     }
 
     public boolean ownedBy(MemberId someone) {

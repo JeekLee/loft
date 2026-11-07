@@ -16,12 +16,6 @@ public final class LibraryResponses {
         SOUNDCLOUD
     }
 
-    public enum LyricsKind {
-        NONE,
-        TEXT,
-        LRC
-    }
-
     @Schema(name = "LibraryFolder")
     public record Folder(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
@@ -87,9 +81,6 @@ public final class LibraryResponses {
             boolean hasCover,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            LyricsKind lyricsKind,
-
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             boolean playable,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
@@ -112,7 +103,6 @@ public final class LibraryResponses {
                     i.durationMs(),
                     i.artworkUrl(),
                     i.hasCover(),
-                    LyricsKind.valueOf(i.lyricsKind()),
                     i.playable(),
                     i.folderIds(),
                     i.folderAddedAt(),
@@ -198,9 +188,6 @@ public final class LibraryResponses {
             boolean perform,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            LyricsKind lyricsKind,
-
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             boolean hasCover,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
@@ -215,7 +202,6 @@ public final class LibraryResponses {
                     q.thumbnailUrl(),
                     new AddedBy(q.addedBy().id(), q.addedBy().name()),
                     q.perform(),
-                    LyricsKind.valueOf(q.lyricsKind()),
                     q.hasCover(),
                     q.sourceUrl());
         }

@@ -789,7 +789,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** An uploaded item's short-lived audio and cover URLs and lyrics: its channel's audience and admins only (never broadcast) */
+        /** An uploaded item's short-lived audio and cover URLs: its channel's audience and admins only (never broadcast) */
         get: operations["getItemMedia"];
         put?: never;
         post?: never;
@@ -1043,7 +1043,7 @@ export interface paths {
         delete: operations["deleteUpload"];
         options?: never;
         head?: never;
-        /** Change the title and/or lyrics of my upload */
+        /** Change the title of my upload */
         patch: operations["updateUpload"];
         trace?: never;
     };
@@ -1057,23 +1057,6 @@ export interface paths {
         get?: never;
         /** Set or replace the cover of my upload */
         put: operations["replaceUploadCover"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/uploads/{id}/lyrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The lyrics of my upload */
-        get: operations["getUploadLyrics"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1341,8 +1324,6 @@ export interface components {
             hasCover: boolean;
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            lyricsKind: "NONE" | "TEXT" | "LRC";
             playable: boolean;
             /** @enum {string} */
             source: "UPLOAD" | "SOUNDCLOUD";
@@ -1372,8 +1353,6 @@ export interface components {
             durationMs: number;
             hasCover: boolean;
             id: string;
-            /** @enum {string} */
-            lyricsKind: "NONE" | "TEXT" | "LRC";
             perform: boolean;
             /** @enum {string} */
             source: "UPLOAD" | "SOUNDCLOUD";
@@ -1539,8 +1518,6 @@ export interface components {
             hasCover: boolean;
             /** @description Item id (UUID v7) */
             id: string;
-            /** @enum {string} */
-            lyricsKind: "NONE" | "TEXT" | "LRC";
             perform: boolean;
             /** @enum {string} */
             source: "UPLOAD" | "SOUNDCLOUD";
@@ -1564,10 +1541,6 @@ export interface components {
              * @description When the URLs stop working
              */
             expiresAt: string;
-            /** @description Plain text or LRC */
-            lyrics: string | null;
-            /** @enum {string} */
-            lyricsKind: "NONE" | "TEXT" | "LRC";
         };
         PositionRequest: {
             /**
@@ -1801,8 +1774,6 @@ export interface components {
             hasCover: boolean;
             /** @description Upload id (UUID string) */
             id: string;
-            /** @enum {string} */
-            lyricsKind: "NONE" | "TEXT" | "LRC";
             /**
              * Format: int64
              * @description The mp3's size in bytes
@@ -1822,30 +1793,10 @@ export interface components {
              * @description The mp3 (at most 20 MB)
              */
             file: string;
-            /** @description Lyrics (text or LRC), at most 10,000 characters */
-            lyrics?: string;
-            /**
-             * @description Without it, lyrics with a time tag are LRC and others TEXT; LRC needs non-blank text with a time tag (UPL-005)
-             * @enum {string}
-             */
-            lyricsKind?: "NONE" | "TEXT" | "LRC";
             /** @description Title, 1-100 characters; default from the tags or the file name */
             title?: string;
         };
-        UploadLyrics: {
-            /** @description Empty when lyricsKind is NONE */
-            lyrics: string;
-            /** @enum {string} */
-            lyricsKind: "NONE" | "TEXT" | "LRC";
-        };
         UploadPatchRequest: {
-            /** @description New lyrics, at most 10,000 characters (UPL-005); blank = none. Without lyricsKind the stored kind is kept (new text for LRC lyrics needs a time tag, UPL-005); only lyrics that had none get their kind inferred */
-            lyrics?: string | null;
-            /**
-             * @description NONE clears the lyrics; LRC needs non-blank text with at least one [mm:ss.xx] line (UPL-005); TEXT with blank text clears the lyrics
-             * @enum {string|null}
-             */
-            lyricsKind?: "NONE" | "TEXT" | "LRC" | null;
             /** @description New title, 1-100 characters after trimming (UPL-006) */
             title?: string | null;
         };
@@ -5920,7 +5871,7 @@ export interface operations {
                     "application/json": components["schemas"]["Upload"];
                 };
             };
-            /** @description UPL-001: not an mp3; UPL-005: bad lyrics; UPL-006: bad title; UPL-007: bad cover; COM-400: no file part or a bad lyricsKind */
+            /** @description UPL-001: not an mp3; UPL-006: bad title; UPL-007: bad cover; COM-400: no file part */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6069,7 +6020,7 @@ export interface operations {
                     "application/json": components["schemas"]["Upload"];
                 };
             };
-            /** @description UPL-005: bad lyrics; UPL-006: bad title; COM-400: malformed body */
+            /** @description UPL-006: bad title; COM-400: malformed body */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6206,55 +6157,6 @@ export interface operations {
             };
             /** @description UPL-008: storage unavailable, try again */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getUploadLyrics: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The lyrics */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UploadLyrics"];
-                };
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description IDN-004: onboarding not complete */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description UPL-004: no such upload of mine */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

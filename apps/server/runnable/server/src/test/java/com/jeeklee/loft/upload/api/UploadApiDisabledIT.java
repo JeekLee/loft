@@ -44,7 +44,6 @@ class UploadApiDisabledIT {
                 404,
                 "COM-404");
         assertCode(http.send("DELETE", "/api/uploads/" + id, luna, null, true), 404, "COM-404");
-        assertCode(http.get("/api/uploads/" + id + "/lyrics", luna), 404, "COM-404");
         assertThat(Multipart.getBytes(
                                 port, "/api/storage/local/covers/" + id + "-0123456789abcdef.png?exp=9999999999&sig=x")
                         .statusCode())

@@ -7,7 +7,6 @@ import com.jeeklee.loft.playback.application.support.MutableClock;
 import com.jeeklee.loft.playback.application.support.VirtualPlaybackScheduler;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ItemId;
-import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import java.time.Instant;
@@ -113,9 +112,9 @@ final class PlaybackFixture {
         return queue.addSoundCloud(actor, channel, video(durationMs), OptionalInt.of((int) durationMs));
     }
 
-    UploadId upload(Actor owner, long durationMs, LyricsKind lyrics) {
+    UploadId upload(Actor owner, long durationMs) {
         UploadId id = UploadId.of(UUID.randomUUID());
-        uploads.put(id, new UploadRef(owner.id(), "Upload " + id.value().substring(0, 4), durationMs, lyrics, true));
+        uploads.put(id, new UploadRef(owner.id(), "Upload " + id.value().substring(0, 4), durationMs, true));
         return id;
     }
 

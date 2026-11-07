@@ -29,7 +29,7 @@ public interface UploadRepository {
     /** Newest first. */
     List<Upload> byOwner(MemberId owner);
 
-    /** Saves the changed title, lyrics or cover of a stored upload. */
+    /** Saves the changed title or cover of a stored upload. */
     void update(Upload upload);
 
     void remove(UploadId id);

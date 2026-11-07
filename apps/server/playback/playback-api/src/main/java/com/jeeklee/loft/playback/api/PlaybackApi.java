@@ -258,9 +258,8 @@ public interface PlaybackApi {
     @RateLimited(key = "playback-media", permits = 60, windowSeconds = 60)
     @Operation(
             operationId = "getItemMedia",
-            summary =
-                    "An uploaded item's short-lived audio and cover URLs and lyrics: its channel's audience and admins"
-                            + " only (never broadcast)")
+            summary = "An uploaded item's short-lived audio and cover URLs: its channel's audience and admins"
+                    + " only (never broadcast)")
     @ApiResponse(responseCode = "200", description = "The media")
     @ApiResponse(
             responseCode = "401",

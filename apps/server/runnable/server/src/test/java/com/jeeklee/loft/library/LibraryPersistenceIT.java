@@ -68,7 +68,7 @@ class LibraryPersistenceIT {
                 new com.jeeklee.loft.upload.domain.model.MemberId(owner.toString()),
                 new ByteArrayInputStream(Mp3Fixtures.cbr(100)),
                 "new.mp3",
-                new UploadMeta("new upload", null, null),
+                new UploadMeta("new upload"),
                 null);
         UUID second = jdbc.queryForObject("SELECT id FROM loft.library_folder WHERE name='folder-2'", UUID.class);
         var unused = library.rename(owner, second, "after upload");

@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jeeklee.loft.playback.application.support.MutableClock;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
-import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.QueueItem;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import java.time.Duration;
@@ -217,9 +216,9 @@ class PlaybackTimelineTest {
 
     @Test
     void theHallPlaylistLoopsAndCorrectsItsCursorWhenItemsAreRemoved() {
-        UploadId u1 = f.upload(ADMIN, 10_000, LyricsKind.NONE);
-        UploadId u2 = f.upload(ADMIN, 10_000, LyricsKind.NONE);
-        UploadId u3 = f.upload(ADMIN, 10_000, LyricsKind.NONE);
+        UploadId u1 = f.upload(ADMIN, 10_000);
+        UploadId u2 = f.upload(ADMIN, 10_000);
+        UploadId u3 = f.upload(ADMIN, 10_000);
         ItemView p1 = f.hall.add(ADMIN, u1);
         ItemView p2 = f.hall.add(ADMIN, u2);
         ItemView p3 = f.hall.add(ADMIN, u3);

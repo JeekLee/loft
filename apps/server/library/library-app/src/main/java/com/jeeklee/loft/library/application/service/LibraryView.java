@@ -19,7 +19,6 @@ public record LibraryView(List<LibraryFolder> folders, List<Item> items, Limits 
             int durationMs,
             @Nullable String artworkUrl,
             boolean hasCover,
-            String lyricsKind,
             boolean playable,
             List<UUID> folderIds,
             Map<UUID, Instant> folderAddedAt,

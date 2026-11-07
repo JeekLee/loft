@@ -27,7 +27,6 @@ public interface LibraryPlayback {
             @Nullable String thumbnailUrl,
             AddedBy addedBy,
             boolean perform,
-            String lyricsKind,
             boolean hasCover,
             @Nullable String sourceUrl) {}
 }

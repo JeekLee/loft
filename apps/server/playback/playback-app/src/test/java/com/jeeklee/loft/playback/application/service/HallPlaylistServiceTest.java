@@ -8,7 +8,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
-import com.jeeklee.loft.playback.domain.model.LyricsKind;
 import com.jeeklee.loft.playback.domain.model.UploadId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,8 +23,8 @@ class HallPlaylistServiceTest {
 
     @Test
     void anAdminBuildsThePlaylistFromTheirUploads() {
-        UploadId u1 = f.upload(ADMIN, 60_000, LyricsKind.LRC);
-        UploadId u2 = f.upload(ADMIN, 60_000, LyricsKind.NONE);
+        UploadId u1 = f.upload(ADMIN, 60_000);
+        UploadId u2 = f.upload(ADMIN, 60_000);
 
         ItemView p1 = f.hall.add(ADMIN, u1);
         ItemView p2 = f.hall.add(ADMIN, u2);
@@ -36,7 +35,6 @@ class HallPlaylistServiceTest {
         assertThat(state.channelId()).isEqualTo(ChannelId.HALL);
         assertThat(state.upcoming()).extracting(ItemView::id).containsExactly(p2.id(), p1.id());
         assertThat(state.listenerDelayMs()).isEqualTo(800);
-        assertThat(p1.lyrics()).isEqualTo(LyricsKind.LRC);
 
         f.hall.remove(ADMIN, p2.id());
         assertThat(f.hall.state(ADMIN).upcoming()).extracting(ItemView::id).containsExactly(p1.id());
@@ -59,7 +57,7 @@ class HallPlaylistServiceTest {
 
     @Test
     void someoneElsesOrAnUnknownUploadIsPly013() {
-        UploadId alices = f.upload(ALICE, 60_000, LyricsKind.NONE);
+        UploadId alices = f.upload(ALICE, 60_000);
 
         assertFails(PlaybackErrorCode.UPLOAD_NOT_FOUND, () -> f.hall.add(ADMIN, alices));
         assertFails(
@@ -68,7 +66,7 @@ class HallPlaylistServiceTest {
 
     @Test
     void nonAdminsArePly006() {
-        UploadId alices = f.upload(ALICE, 60_000, LyricsKind.NONE);
+        UploadId alices = f.upload(ALICE, 60_000);
 
         assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.hall.add(ALICE, alices));
         assertFails(PlaybackErrorCode.NOT_ALLOWED, () -> f.hall.setDelay(ALICE, 800));
@@ -78,7 +76,7 @@ class HallPlaylistServiceTest {
 
     @Test
     void theHallPlaysForPeopleOnTheGroundFloorAndRepeats() {
-        UploadId u = f.upload(ADMIN, 10_000, LyricsKind.NONE);
+        UploadId u = f.upload(ADMIN, 10_000);
         ItemView only = f.hall.add(ADMIN, u);
         f.audience.enter(ALICE.id(), ChannelId.HALL);
         f.engine.occupancyChanged(ChannelId.HALL, true);

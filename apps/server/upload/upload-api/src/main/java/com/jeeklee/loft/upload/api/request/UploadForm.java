@@ -16,14 +16,5 @@ public record UploadForm(
         @Schema(description = "Title, 1-100 characters; default from the tags or the file name")
         String title,
 
-        @Schema(description = "Lyrics (text or LRC), at most 10,000 characters")
-        String lyrics,
-
-        @Schema(
-                allowableValues = {"NONE", "TEXT", "LRC"},
-                description = "Without it, lyrics with a time tag are LRC and others TEXT; LRC needs non-blank text "
-                        + "with a time tag (UPL-005)")
-        String lyricsKind,
-
         @Schema(type = "string", format = "binary", description = "Cover image: jpg, png or webp, at most 2 MB")
         String cover) {}

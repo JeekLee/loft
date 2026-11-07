@@ -73,8 +73,8 @@ class UploadControllerTest {
     void aStoredUploadIsAnsweredEvenWhenItsCoverUrlCannotBeSigned() {
         unsignable = key -> key.startsWith("covers/");
 
-        ResponseEntity<UploadResponse> created = controller.createUpload(
-                LUNA, mp3(), null, null, null, new MockMultipartFile("cover", Mp3Fixtures.png(100)));
+        ResponseEntity<UploadResponse> created =
+                controller.createUpload(LUNA, mp3(), null, new MockMultipartFile("cover", Mp3Fixtures.png(100)));
 
         assertThat(created.getStatusCode().value()).isEqualTo(201);
         UploadResponse body = created.getBody();
@@ -93,10 +93,10 @@ class UploadControllerTest {
     @Test
     void oneUnsignableCoverDoesNotFailTheList() {
         UploadResponse broken = controller
-                .createUpload(LUNA, mp3(), null, null, null, new MockMultipartFile("cover", Mp3Fixtures.png(100)))
+                .createUpload(LUNA, mp3(), null, new MockMultipartFile("cover", Mp3Fixtures.png(100)))
                 .getBody();
         UploadResponse fine = controller
-                .createUpload(LUNA, mp3(), null, null, null, new MockMultipartFile("cover", Mp3Fixtures.png(100)))
+                .createUpload(LUNA, mp3(), null, new MockMultipartFile("cover", Mp3Fixtures.png(100)))
                 .getBody();
         assertThat(broken).isNotNull();
         assertThat(fine).isNotNull();

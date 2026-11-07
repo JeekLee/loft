@@ -43,7 +43,7 @@ description: Use when writing or reviewing Java/Spring code under apps/server
   - 패키지와 모듈은 1:1 이다(`<bc>.domain..` → `<bc>-domain` …, `api..` → `runnable:server`). `ArchitectureTest.everyClassLivesInTheModuleItsPackageNames` 가 강제한다.
   - Flyway 마이그레이션은 BC 모듈이 아니라 `setting/database` 한 곳(전역 버전 순서).
   - 이유: 문서로만 둔 레이어 규칙은 지켜지지 않았다. 의존성을 Gradle 에서 막으면 위반이 빌드 오류가 된다. (`docs/adr/0011-per-bc-modules-connectors-pattern.md`, ADR-0001 대체)
-- BC 패키지: `identity`, `world`(건물, 층, 위치), `studio`(작업실, 분양, 잠금), `playback`, `upload`(업로드·가사·커버, 객체 저장소), `voice`(LiveKit), `moderation`, `admin`(관리자 화면용 유스케이스). BC 간 의존은 ArchUnit **일반 규칙**(`slices().should().notDependOnEachOther()` + 허용 목록)으로 강제한다. BC 마다 규칙을 손으로 나열하지 않는다. `[pfplay-platform: 수동 나열로 누락]`
+- BC 패키지: `identity`, `world`(건물, 층, 위치), `studio`(작업실, 분양, 잠금), `playback`, `upload`(업로드·커버, 객체 저장소), `voice`(LiveKit), `moderation`, `admin`(관리자 화면용 유스케이스). BC 간 의존은 ArchUnit **일반 규칙**(`slices().should().notDependOnEachOther()` + 허용 목록)으로 강제한다. BC 마다 규칙을 손으로 나열하지 않는다. `[pfplay-platform: 수동 나열로 누락]`
   - 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. 공통은 `com.jeeklee.loft.shared..`(모든 BC 가 써도 된다).
   - BC 가 아닌 최상위 패키지 `com.jeeklee.loft.api..`(조립 루트, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(생성 코드)은 BC 슬라이스 밖이다. 의존 규칙은 `docs/CONTEXT_MAP.md` 의 "BC 가 아닌 최상위 패키지" 절. 새 최상위 패키지는 BC 로 추가하거나 그 표에 넣는다(`TOP_LEVEL_PACKAGES_ARE_KNOWN`).
 - **공유 커널은 BC 를 가로지르는 원시 타입만 담는다: 에러 모델, ID·값 객체 기반 타입. 비즈니스 로직은 넣지 않는다.** `shared` 코드는 `shared-kernel` 모듈에만 두고(다른 모듈 안에 `shared` 패키지를 만들지 않는다), 어떤 BC·`api`·`protocol`·Spring·Jakarta·Jackson 에도 의존하지 않는다. Gradle 컨벤션 `loft.shared-kernel`, `SharedKernelClasspathTest`, ArchUnit `SHARED_KERNEL_IS_INDEPENDENT` 가 강제한다. 한 BC 만 쓰는 타입은 그 BC 에 둔다. `[playground: 공유 커널 별도 모듈]`

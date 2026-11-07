@@ -4,9 +4,7 @@ import com.jeeklee.loft.shared.ratelimit.RateLimited;
 import com.jeeklee.loft.upload.api.request.UploadForm;
 import com.jeeklee.loft.upload.api.request.UploadPatchRequest;
 import com.jeeklee.loft.upload.api.response.MyUploadsResponse;
-import com.jeeklee.loft.upload.api.response.UploadLyricsResponse;
 import com.jeeklee.loft.upload.api.response.UploadResponse;
-import com.jeeklee.loft.upload.domain.model.LyricsKind;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -62,8 +60,7 @@ public interface UploadApi {
     @ApiResponse(responseCode = "201", description = "Stored")
     @ApiResponse(
             responseCode = "400",
-            description = "UPL-001: not an mp3; UPL-005: bad lyrics; UPL-006: bad title; UPL-007: bad cover; "
-                    + "COM-400: no file part or a bad lyricsKind",
+            description = "UPL-001: not an mp3; UPL-006: bad title; UPL-007: bad cover; " + "COM-400: no file part",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "401",
@@ -90,9 +87,6 @@ public interface UploadApi {
             @Parameter(hidden = true) Principal principal,
             @Parameter(hidden = true) @RequestPart("file") MultipartFile file,
             @Parameter(hidden = true) @RequestParam(name = "title", required = false) @Nullable String title,
-            @Parameter(hidden = true) @RequestParam(name = "lyrics", required = false) @Nullable String lyrics,
-            @Parameter(hidden = true) @RequestParam(name = "lyricsKind", required = false) @Nullable
-                    LyricsKind lyricsKind,
             @Parameter(hidden = true) @RequestPart(name = "cover", required = false) @Nullable MultipartFile cover);
 
     @GetMapping(path = "/api/me/uploads", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -119,12 +113,12 @@ public interface UploadApi {
     @RateLimited(key = "upload-edit", permits = 30, windowSeconds = 60)
     @Operation(
             operationId = "updateUpload",
-            summary = "Change the title and/or lyrics of my upload",
+            summary = "Change the title of my upload",
             security = @SecurityRequirement(name = "session"))
     @ApiResponse(responseCode = "200", description = "Changed")
     @ApiResponse(
             responseCode = "400",
-            description = "UPL-005: bad lyrics; UPL-006: bad title; COM-400: malformed body",
+            description = "UPL-006: bad title; COM-400: malformed body",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     @ApiResponse(
             responseCode = "401",
@@ -203,21 +197,4 @@ public interface UploadApi {
             description = "UPL-004: no such upload of mine",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
     ResponseEntity<Void> deleteUpload(@Parameter(hidden = true) Principal principal, @PathVariable("id") String id);
-
-    @GetMapping(path = "/api/uploads/{id}/lyrics", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(operationId = "getUploadLyrics", summary = "The lyrics of my upload")
-    @ApiResponse(responseCode = "200", description = "The lyrics")
-    @ApiResponse(
-            responseCode = "401",
-            description = "COM-401: not logged in",
-            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    @ApiResponse(
-            responseCode = "403",
-            description = "IDN-004: onboarding not complete",
-            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    @ApiResponse(
-            responseCode = "404",
-            description = "UPL-004: no such upload of mine",
-            content = @Content(mediaType = "application/json", schema = @Schema(ref = ERROR)))
-    UploadLyricsResponse getUploadLyrics(@Parameter(hidden = true) Principal principal, @PathVariable("id") String id);
 }

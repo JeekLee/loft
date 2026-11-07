@@ -1,5 +1,6 @@
 # ADR-0022: 가방 곡 보관함의 library BC
 
+> 가사 관련 결정은 [ADR-0023](0023-lyrics-removed.md)으로 일부 대체됨 (superseded in part by ADR-0023).
 - Status: Accepted (2026-11-07)
 - 근거: M14 B1, 판정 R1·R3–R7·R11–R14, ADR-0011·0018
 

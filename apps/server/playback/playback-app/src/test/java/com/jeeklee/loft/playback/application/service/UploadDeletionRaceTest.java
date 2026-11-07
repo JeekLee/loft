@@ -17,7 +17,7 @@ class UploadDeletionRaceTest {
     @ValueSource(booleans = {false, true})
     void deletionWaitsForAnAddThatHasAlreadyLookedUpTheUpload(boolean hall) throws Exception {
         PlaybackFixture f = fixture();
-        UploadId upload = f.upload(ADMIN, 60_000, LyricsKind.NONE);
+        UploadId upload = f.upload(ADMIN, 60_000);
         CountDownLatch lookedUp = new CountDownLatch(1),
                 release = new CountDownLatch(1),
                 deleting = new CountDownLatch(1);
@@ -51,7 +51,7 @@ class UploadDeletionRaceTest {
     @ValueSource(booleans = {false, true})
     void anAddAfterCleanupStartedWaitsThenRejectsTheDeletedUpload(boolean hall) throws Exception {
         PlaybackFixture f = fixture();
-        UploadId upload = f.upload(ADMIN, 60_000, LyricsKind.NONE);
+        UploadId upload = f.upload(ADMIN, 60_000);
         add(f, hall, upload);
         CountDownLatch queried = new CountDownLatch(1), release = new CountDownLatch(1), adding = new CountDownLatch(1);
         f.channels.afterUploadQuery = () -> {
@@ -84,7 +84,7 @@ class UploadDeletionRaceTest {
     @Test
     void aClosedChannelInTheQueryDoesNotAbortOtherRemovals() {
         PlaybackFixture f = fixture();
-        UploadId upload = f.upload(ADMIN, 60_000, LyricsKind.NONE);
+        UploadId upload = f.upload(ADMIN, 60_000);
         f.hall.add(ADMIN, upload);
         f.queue.addUpload(ADMIN, PUBLIC_1, upload, false);
         f.channels.afterUploadQuery = () -> f.queue.clear(ChannelId.HALL);
@@ -97,7 +97,7 @@ class UploadDeletionRaceTest {
     @Test
     void aMissedEventIsRecoveredEvenForAnUntouchedPersistedHall() {
         PlaybackFixture f = fixture();
-        UploadId upload = f.upload(ADMIN, 60_000, LyricsKind.NONE);
+        UploadId upload = f.upload(ADMIN, 60_000);
         f.hall.add(ADMIN, upload);
         PlaybackFixture restarted = new PlaybackFixture(f.clock, f.channels);
         restarted.scheduler.advance(Duration.ofSeconds(1));
@@ -107,7 +107,7 @@ class UploadDeletionRaceTest {
     @Test
     void aFailedCleanupIsRetriedAfterTheDatabaseRecovers() {
         PlaybackFixture f = fixture();
-        UploadId upload = f.upload(ADMIN, 60_000, LyricsKind.NONE);
+        UploadId upload = f.upload(ADMIN, 60_000);
         f.hall.add(ADMIN, upload);
         f.queue.addUpload(ADMIN, PUBLIC_1, upload, false);
         f.uploads.remove(upload);
@@ -121,7 +121,7 @@ class UploadDeletionRaceTest {
     @Test
     void aLookupFailureDoesNotMistakeExistingUploadsForMissingOnes() {
         PlaybackFixture f = fixture();
-        UploadId upload = f.upload(ADMIN, 60_000, LyricsKind.NONE);
+        UploadId upload = f.upload(ADMIN, 60_000);
         f.hall.add(ADMIN, upload);
         f.queue.addUpload(ADMIN, PUBLIC_1, upload, false);
         f.uploads.fail(true);
