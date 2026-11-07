@@ -2,11 +2,14 @@ import { type components, http } from "./http";
 
 /** B1 generated REST schemas; public aliases stay stable for library consumers. */
 export type LibraryFolder = components["schemas"]["LibraryFolder"];
-export type LibraryItem = components["schemas"]["LibraryItem"];
-export type Library = components["schemas"]["Library"];
+export type LibraryItem = Pick<components["schemas"]["LibraryItem"],
+  "id" | "source" | "uploadId" | "trackId" | "url" | "title" | "artist" | "durationMs" |
+  "artworkUrl" | "hasCover" | "playable" | "folderIds" | "folderAddedAt" | "addedAt">;
+export type Library = Omit<components["schemas"]["Library"], "items"> & { items: LibraryItem[] };
 export type LibraryResolvedSoundCloud = components["schemas"]["LibrarySoundCloudResolved"];
 export type SaveLibrarySoundCloud = components["schemas"]["SoundCloudSave"];
-export type LibraryPlaybackItem = components["schemas"]["LibraryPlaybackItem"];
+export type LibraryPlaybackItem = Pick<components["schemas"]["LibraryPlaybackItem"],
+  "id" | "source" | "sourceRef" | "sourceUrl" | "title" | "durationMs" | "thumbnailUrl" | "addedBy" | "perform" | "hasCover">;
 const folder = (id: string) => `/api/library/folders/${encodeURIComponent(id)}`;
 const item = (id: string) => `/api/library/items/${encodeURIComponent(id)}`;
 export const libraryApi = {

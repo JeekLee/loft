@@ -26,7 +26,7 @@ function setup(folder = false) {
   const uploads = createUploadMock({ uploads: [{ id: "up", title: "Original", hasCover: true, coverUrl: "https://store.test/signed-old.png" }] });
   const library = createLibraryMock({ uploads: uploads.items, folders: folder ? [{ id: "f", name: "Folder", parentId: null, createdAt: "" }] : [] });
   // Deliberately use the real server contract independently of the library fake.
-  const snapshot = () => ({ ...library.state, items: uploads.items().map(u => ({ id: `item-${u.id}`, source: "UPLOAD", uploadId: u.id, trackId: null, url: null, title: u.title, artist: null, durationMs: u.durationMs, artworkUrl: null, hasCover: u.hasCover, lyricsKind: u.lyricsKind, playable: true, folderIds: [], folderAddedAt: {}, addedAt: u.createdAt })) });
+  const snapshot = () => ({ ...library.state, items: uploads.items().map(u => ({ id: `item-${u.id}`, source: "UPLOAD", uploadId: u.id, trackId: null, url: null, title: u.title, artist: null, durationMs: u.durationMs, artworkUrl: null, hasCover: u.hasCover, playable: true, folderIds: [], folderAddedAt: {}, addedAt: u.createdAt })) });
   server.use(http.get("/api/library", () => HttpResponse.json(snapshot())), ...uploads.handlers);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const view = render(<MemoryRouter><QueryClientProvider client={client}><LibrarySongs /><QueueAddDialog studioId={STUDIO} onClose={() => {}} renderUploadForm={props => <UploadForm {...props} />} /></QueryClientProvider></MemoryRouter>);

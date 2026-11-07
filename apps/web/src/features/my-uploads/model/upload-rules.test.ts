@@ -4,10 +4,8 @@ import { ApiError } from "@/shared/api/http";
 
 import {
   checkCoverFile,
-  checkLyrics,
   checkMp3File,
   checkTitle,
-  detectLyricsKind,
   formatMegabytes,
   MAX_MP3_BYTES,
   uploadErrorKey,
@@ -61,29 +59,6 @@ describe("checkTitle", () => {
   });
 });
 
-describe("checkLyrics", () => {
-  it("allows up to 10,000 code points", () => {
-    expect(checkLyrics("가".repeat(10_000), "TEXT")).toBeNull();
-    expect(checkLyrics("가".repeat(10_001), "TEXT")).toBe("upload.error.lyrics");
-  });
-  it("refuses LRC without a single time tag", () => {
-    expect(checkLyrics("그냥 가사", "LRC")).toBe("upload.error.lrcWithoutTimes");
-    expect(checkLyrics("[00:01.00]하나", "LRC")).toBeNull();
-  });
-});
-
-describe("detectLyricsKind", () => {
-  it("is NONE for nothing, LRC with a [mm:ss(.xx)] line, TEXT otherwise", () => {
-    expect(detectLyricsKind("")).toBe("NONE");
-    expect(detectLyricsKind("  \n ")).toBe("NONE");
-    expect(detectLyricsKind("[ti:제목]\n[00:12.34]첫 줄\n[00:15]둘째 줄")).toBe("LRC");
-    expect(detectLyricsKind("[01:02]하나")).toBe("LRC");
-    expect(detectLyricsKind("[1:5]한 자리 초")).toBe("LRC");
-    expect(detectLyricsKind("[ti:제목]\n그냥 가사")).toBe("TEXT");
-    expect(detectLyricsKind("첫 줄\n[후렴]\n둘째 줄")).toBe("TEXT");
-  });
-});
-
 describe("formatMegabytes", () => {
   it("shows whole MB, one decimal under 10 MB", () => {
     expect(formatMegabytes(57 * 1024 * 1024)).toBe("57MB");
@@ -100,7 +75,6 @@ describe("uploadErrorKey", () => {
     expect(uploadErrorKey(new ApiError(413, null))).toBe("upload.error.tooLarge");
     expect(uploadErrorKey(new ApiError(409, "UPL-003"))).toBe("upload.error.quota");
     expect(uploadErrorKey(new ApiError(404, "UPL-004"))).toBe("upload.error.gone");
-    expect(uploadErrorKey(new ApiError(400, "UPL-005"))).toBe("upload.error.lyricsInvalid");
     expect(uploadErrorKey(new ApiError(400, "UPL-006"))).toBe("upload.error.title");
     expect(uploadErrorKey(new ApiError(400, "UPL-007"))).toBe("upload.error.cover");
     expect(uploadErrorKey(new ApiError(503, "UPL-008"))).toBe("upload.error.storage");

@@ -17,7 +17,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => { cleanup(); server.resetHandlers(); clearToasts(); flags.bagLibrary = true; layout.value = "desktop"; });
 afterAll(() => server.close());
 const ME = "me";
-const item: PlaybackItem = { itemId: "playing", source: "SOUNDCLOUD", sourceRef: "1", sourceUrl: "https://soundcloud.com/forss/flickermood", title: "Forss - Flickermood", durationMs: 252000, thumbnailUrl: null, addedBy: { userId: "other", name: "가람" }, perform: false, lyrics: "NONE", hasCover: false };
+const item: PlaybackItem = { itemId: "playing", source: "SOUNDCLOUD", sourceRef: "1", sourceUrl: "https://soundcloud.com/forss/flickermood", title: "Forss - Flickermood", durationMs: 252000, thumbnailUrl: null, addedBy: { userId: "other", name: "가람" }, perform: false, hasCover: false };
 function setup(overrides: Partial<PlaybackItem> = {}) {
   const mock = createLibraryMock({ folders: [{ id: "a", name: "로파이", parentId: null, createdAt: "" }, { id: "b", name: "집중", parentId: null, createdAt: "" }] });
   server.use(...mock.handlers);

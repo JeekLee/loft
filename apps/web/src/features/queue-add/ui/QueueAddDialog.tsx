@@ -152,7 +152,7 @@ function UploadsTab({ pending, problem, onAdd, renderUploadForm }: TabProps & { 
     onAdd({
       source: "UPLOAD",
       uploadId: upload.id,
-      ...(features.perform && !performUnavailable && performId === upload.id && upload.lyricsKind === "LRC" ? { perform: true } : {}),
+      ...(features.perform && !performUnavailable && performId === upload.id ? { perform: true } : {}),
     });
 
   return (

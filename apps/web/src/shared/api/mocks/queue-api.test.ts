@@ -55,11 +55,11 @@ describe("queueApi against the P5 contract (mock)", () => {
 
 describe("uploads mock (P2 contract: GET /api/me/uploads)", () => {
   it("lists my uploads with the used and limit bytes", async () => {
-    const mock = createUploadMock({ uploads: [{ title: "내 노래", lyricsKind: "LRC" }] });
+    const mock = createUploadMock({ uploads: [{ title: "내 노래" }] });
     server.use(...mock.handlers);
     const response = await fetch(new URL("/api/me/uploads", location.origin));
-    const body = (await response.json()) as { items: { title: string; lyricsKind: string }[]; usedBytes: number; limitBytes: number };
-    expect(body.items).toMatchObject([{ title: "내 노래", lyricsKind: "LRC" }]);
+    const body = (await response.json()) as { items: { title: string }[]; usedBytes: number; limitBytes: number };
+    expect(body.items).toMatchObject([{ title: "내 노래" }]);
     expect(body.limitBytes).toBe(200 * 1024 * 1024);
     expect(body.usedBytes).toBe(body.items.reduce((sum, i) => sum + (i as unknown as { sizeBytes: number }).sizeBytes, 0));
   });

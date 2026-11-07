@@ -3,7 +3,7 @@ import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { usePerformState } from "@/entities/perform";
 import { useWorldState } from "@/entities/world";
 import { features } from "@/shared/config/features";
-import { PerformLyrics } from "@/widgets/perform-lyrics";
+import { PerformTalkback } from "@/widgets/perform-stage";
 import { usePlaybackState } from "@/entities/playback";
 import { useTranslation } from "@/shared/lib/i18n";
 import { NowPlaying } from "@/widgets/now-playing";
@@ -41,7 +41,8 @@ export function StudioPanel() {
 
   return (
     <div data-studio-panel className="flex h-full min-h-0 flex-col" style={{ height: "auto", minHeight: "100%" }}>
-      {playing || performing ? <NowPlaying media={performing ? <PerformLyrics /> : undefined} /> : null}
+      {playing || performing ? <NowPlaying /> : null}
+      {performing ? <PerformTalkback /> : null}
       <div role="tablist" aria-label={t("world.panel.tabs")} className="flex border-b border-border px-2">
         {TABS.map((key) => (
           <button

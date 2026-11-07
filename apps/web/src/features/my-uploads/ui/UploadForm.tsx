@@ -7,10 +7,8 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 
 import { useUploadSettlement } from "../model/use-upload-settlement";
-import { useLyricsDraft } from "../model/lyrics-draft";
 import {
   checkCoverFile,
-  checkLyrics,
   checkMp3File,
   checkTitle,
   COVER_TYPES,
@@ -18,7 +16,7 @@ import {
   type UploadErrorKey,
   uploadErrorKey,
 } from "../model/upload-rules";
-import { fieldClass, LyricsField } from "./LyricsField";
+import { fieldClass } from "./field-class";
 
 type UploadFormProps = {
   /** After a successful upload (the library query is already invalidated). */
@@ -28,14 +26,13 @@ type UploadFormProps = {
 
 /**
  * "mp3 올리기" (plan P9): the mp3 (checked here first: `.mp3` / `audio/mpeg`, ≤ 20 MiB), a title (else the ID3 title or
- * the file name), lyrics (paste or .lrc / .txt, kind guessed) and a cover (jpg / png / webp ≤ 2 MB). Shows the upload
+ * the file name) and a cover (jpg / png / webp ≤ 2 MB). Shows the upload
  * progress; 취소 aborts it. Used by settings "내 업로드" and the 곡 추가 dialog's "내 업로드" tab.
  */
 export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
   const { t } = useTranslation();
   const settle = useUploadSettlement();
   const id = useId();
-  const lyrics = useLyricsDraft();
   const [file, setFile] = useState<File | null>(null);
   const [cover, setCover] = useState<File | null>(null);
   const [title, setTitle] = useState("");
@@ -82,18 +79,15 @@ export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
       setProblem("upload.form.chooseFile");
       return;
     }
-    const { text, kind } = lyrics.draft;
     const invalid =
       checkMp3File(file) ??
       checkTitle(title) ??
-      (kind !== "NONE" ? checkLyrics(text, kind) : null) ??
       (cover !== null ? checkCoverFile(cover) : null);
     setProblem(invalid);
     if (invalid !== null) return;
     upload.mutate({
       file,
       ...(title.trim() !== "" ? { title: title.trim() } : {}),
-      ...(kind !== "NONE" ? { lyrics: text, lyricsKind: kind } : {}),
       ...(cover !== null ? { cover } : {}),
     });
   };
@@ -140,7 +134,6 @@ export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
           className={fieldClass}
         />
       </div>
-      <LyricsField control={lyrics} disabled={pending} />
       <div className="flex flex-col gap-1">
         <label htmlFor={`${id}-cover`} className="text-sm font-semibold text-text">
           {t("upload.form.cover")}

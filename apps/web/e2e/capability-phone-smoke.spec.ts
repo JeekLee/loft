@@ -33,8 +33,8 @@ test("perform capability notice disables the mark while ordinary upload remains 
   await page.addInitScript(() => { if (globalThis.RTCRtpSender) Reflect.deleteProperty(globalThis.RTCRtpSender.prototype, "createEncodedStreams"); });
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
-  await page.route("**/api/me/uploads", route => route.fulfill({ json: { items: [{ id: "lrc", title: "Test song", durationMs: 30000, sizeBytes: 1000, lyricsKind: "LRC", hasCover: false }], usedBytes: 1000, limitBytes: 200000000 } }));
-  await page.route("**/api/library", route => route.fulfill({ json: { folders: [], items: [{ id: "lrc", source: "UPLOAD", uploadId: "lrc", title: "Test song", artist: null, durationMs: 30000, artworkUrl: null, hasCover: false, lyricsKind: "LRC", playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
+  await page.route("**/api/me/uploads", route => route.fulfill({ json: { items: [{ id: "plain", title: "Test song", durationMs: 30000, sizeBytes: 1000, hasCover: false }], usedBytes: 1000, limitBytes: 200000000 } }));
+  await page.route("**/api/library", route => route.fulfill({ json: { folders: [], items: [{ id: "plain", source: "UPLOAD", uploadId: "plain", title: "Test song", artist: null, durationMs: 30000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
   await page.goto("/e2e/fixtures/perform.html");
   await page.getByRole("tab", { name: ko.playback.add.bagTab }).click();
   await expect(page.getByRole("checkbox")).toBeDisabled();
@@ -56,7 +56,7 @@ for (const supported of [false, true]) test(supported
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/playback/items/song/media", route => route.fulfill({ json: {
-    audioUrl: "/capability.mp3", coverUrl: null, lyricsKind: "LRC", lyrics: "[00:00]Test lyrics", expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    audioUrl: "/capability.mp3", coverUrl: null, expiresAt: new Date(Date.now() + 3600000).toISOString(),
   } }));
   const audio = mp3();
   await page.route("**/capability.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: audio }));

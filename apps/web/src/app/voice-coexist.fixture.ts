@@ -75,7 +75,7 @@ const Widget = Object.assign(() => { queueMicrotask(() => callbacks.get("READY")
 const sc = createSoundCloudPlayer({ loadApi: async () => ({ Widget }) as unknown as SCNamespace });
 sc.mount(document.body);
 const music = createPlaybackSession({ audio: native, soundcloud: sc, now: Date.now, clockOffset: () => 0,
-  fetchMedia: async id => ({ audioUrl: `/coexist.mp3?item=${id}`, coverUrl: null, lyrics: null, lyricsKind: "NONE",
+  fetchMedia: async id => ({ audioUrl: `/coexist.mp3?item=${id}`, coverUrl: null,
     encoderDelaySamples: null, encoderPaddingSamples: null, expiresAt: Date.now() + 600000 }),
   storage: null, requestPlayback() {}, unlock: { clear() {}, report() {} } });
 music.setChannel("studio:fixture");
@@ -84,7 +84,7 @@ const replaceMusic = (next: typeof source) => {
   source = next;
   music.receive({ channelId: "studio:fixture", version: ++version, upcoming: [], listenerDelayMs: 0,
     nowPlaying: { startedAtServerMs: Date.now(), delayMs: 0, item: { itemId: String(version), source, sourceRef: String(version),
-      title: "Coexistence", durationMs: 120000, perform: false, hasCover: false, thumbnailUrl: null, lyrics: "NONE", addedBy: { userId: "me", name: "me" } } } });
+      title: "Coexistence", durationMs: 120000, perform: false, hasCover: false, thumbnailUrl: null, addedBy: { userId: "me", name: "me" } } } });
 };
 const ctx = sharedAudio.context();
 const output = ctx.createAnalyser(); output.fftSize = 2048;

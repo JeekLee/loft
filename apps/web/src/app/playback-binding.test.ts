@@ -118,7 +118,6 @@ describe("bindPlaybackSession", () => {
             addedByUserId: "a",
             addedByName: "b",
             perform: false,
-            lyrics: 1,
             hasCover: false,
           },
           startedAtServerMs: 10n,

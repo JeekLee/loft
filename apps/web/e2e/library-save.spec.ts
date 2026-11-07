@@ -4,7 +4,6 @@ import {
   create,
   Facing,
   fromBinary,
-  LyricsKind,
   PlaybackSource,
   PlaybackStateSchema,
   type ServerMessage,
@@ -13,7 +12,6 @@ import {
   toBinary,
 } from "@loft/protocol";
 import { expect, type Page, test } from "./hermetic-fixtures";
-
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
@@ -42,7 +40,7 @@ const item = (itemId: string, title: string, addedByUserId: string, addedByName:
   durationMs: 185_000,
   addedByUserId,
   addedByName,
-  lyrics: LyricsKind.NONE,
+
   ...over,
 });
 
@@ -70,8 +68,6 @@ test.beforeEach(async ({ page }) => {
       json: {
         audioUrl: "/missing.mp3",
         coverUrl: null,
-        lyrics: "[00:00]첫 줄\n[10:00]나중 줄",
-        lyricsKind: "LRC",
         expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
       },
     }),

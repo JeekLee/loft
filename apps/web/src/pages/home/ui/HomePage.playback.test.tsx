@@ -44,7 +44,6 @@ const scTrack: PlaybackItem = {
   thumbnailUrl: null,
   addedBy: { userId: "other", name: "솔" },
   perform: false,
-  lyrics: "NONE",
   hasCover: false,
 };
 

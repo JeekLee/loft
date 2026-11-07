@@ -5,7 +5,6 @@ import {
   create,
   Facing,
   fromBinary,
-  LyricsKind,
   PlaybackSource,
   PlaybackStateSchema,
   type ServerMessage,
@@ -44,7 +43,7 @@ const item = (itemId: string, title: string, addedByUserId: string, addedByName:
   durationMs: 185_000,
   addedByUserId,
   addedByName,
-  lyrics: LyricsKind.NONE,
+
   ...over,
 });
 
@@ -72,8 +71,6 @@ test.beforeEach(async ({ page }) => {
       json: {
         audioUrl: "/missing.mp3",
         coverUrl: null,
-        lyrics: "[00:00]첫 줄\n[10:00]나중 줄",
-        lyricsKind: "LRC",
         expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
       },
     }),
@@ -194,16 +191,17 @@ for (const [duration, oldD, nextD] of [[2000, 400, 400], [2000, 1500, 1500], [20
 }
 
 test("the studio drawer: now playing, the queue with my rights, 곡 추가 with a measured SoundCloud preview, 사람", async ({ page }) => {
-  await serveStudio(page, item("now", "밤의 노래", "other", "솔", { lyrics: LyricsKind.LRC }));
+  await serveStudio(page, item("now", "밤의 노래", "other", "솔"));
   await page.goto("/");
   await page.getByRole("button", { name: panelText("open") }).click();
   const drawer = page.getByRole("dialog", { name: panelText("label") });
 
-  // Now playing: an mp3 with LRC lyrics, someone else's song (no skip for me in a public studio), the progress.
+  // Now playing: an mp3 with its stage, someone else's song (no skip for me in a public studio), the progress.
   const nowPlaying = drawer.getByRole("region", { name: ko.playback.nowPlaying.region });
   await expect(nowPlaying.getByText("밤의 노래")).toBeVisible();
+  await expect(nowPlaying.getByTestId("visualizer")).toBeVisible();
+  await expect(nowPlaying.getByTestId("lp-art")).toBeVisible();
   await expect(nowPlaying.getByText(/^0:(29|3\d) \/ 3:05$/u)).toBeVisible();
-  await expect(nowPlaying.getByRole("list", { name: ko.playback.nowPlaying.lyrics }).locator('[aria-current="true"]')).toHaveText("첫 줄");
   await expect(nowPlaying.getByRole("button", { name: /건너뛰기/u })).toHaveCount(0);
   const volume = nowPlaying.getByRole("slider", { name: ko.playback.nowPlaying.volume });
   await expect(volume).toHaveValue("80");

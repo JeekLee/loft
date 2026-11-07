@@ -1,5 +1,4 @@
 import {
-  LyricsKind as WireLyricsKind,
   type PlaybackItem as WirePlaybackItem,
   type PlaybackState as WirePlaybackState,
   PlaybackSource as WirePlaybackSource,
@@ -10,7 +9,6 @@ import {
  * generated `loft.v1.PlaybackState` (P1, `playback.proto`).
  */
 export type PlaybackSource = "UPLOAD" | "SOUNDCLOUD";
-export type LyricsKind = "NONE" | "TEXT" | "LRC";
 
 export type PlaybackItem = {
   itemId: string;
@@ -24,7 +22,6 @@ export type PlaybackItem = {
   thumbnailUrl: string | null;
   addedBy: { userId: string; name: string };
   perform: boolean;
-  lyrics: LyricsKind;
   hasCover: boolean;
 };
 
@@ -49,10 +46,6 @@ export type PlaybackState = {
 const sourceOf = (value: WirePlaybackSource): PlaybackSource | null =>
   value === WirePlaybackSource.UPLOAD ? "UPLOAD" : value === WirePlaybackSource.SOUNDCLOUD ? "SOUNDCLOUD" : null;
 
-/** UNSPECIFIED (and anything unknown) reads as NONE (Ruling R19). */
-const lyricsOf = (value: WireLyricsKind): LyricsKind =>
-  value === WireLyricsKind.LRC ? "LRC" : value === WireLyricsKind.TEXT ? "TEXT" : "NONE";
-
 /** `null` for an item this client cannot play (unknown source from a newer server). */
 export function toPlaybackItem(wire: WirePlaybackItem): PlaybackItem | null {
   const source = sourceOf(wire.source);
@@ -67,7 +60,6 @@ export function toPlaybackItem(wire: WirePlaybackItem): PlaybackItem | null {
     thumbnailUrl: wire.thumbnailUrl === "" ? null : wire.thumbnailUrl,
     addedBy: { userId: wire.addedByUserId, name: wire.addedByName },
     perform: wire.perform,
-    lyrics: lyricsOf(wire.lyrics),
     hasCover: wire.hasCover,
   };
 }
@@ -93,8 +85,6 @@ export type PlaybackMedia = {
   encoderDelaySamples: number | null;
   encoderPaddingSamples: number | null;
   coverUrl: string | null;
-  lyrics: string | null;
-  lyricsKind: LyricsKind;
   /** Epoch ms. */
   expiresAt: number;
 };

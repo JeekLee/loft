@@ -5,7 +5,7 @@ import { barLevels, createSilenceWatch } from "../model/visualizer";
 const BAR_COUNT = 16;
 
 /**
- * The bar visualizer under an mp3 without lyrics (plan default): the shared mp3 `AnalyserNode` drawn as bars, written
+ * The bar visualizer under an mp3 (plan default): the shared mp3 `AnalyserNode` drawn as bars, written
  * straight to the DOM every frame (no React render per frame). Without an analyser — or with one that only hears
  * silence while the song plays (cross-origin media without CORS) — the bars fall back to a decorative animation.
  */

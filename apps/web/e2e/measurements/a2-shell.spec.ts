@@ -30,7 +30,7 @@ for (const [width, height] of [[1920,1080], [1366,768], [1024,768], [390,844]] a
     await page.route("**/api/me", route => route.fulfill({ status: 401 }));
     await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
     await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
-    await page.route("**/api/playback/items/*/media", route => route.fulfill({ json: { audioUrl: "/test.mp3", coverUrl: null, lyricsKind: "LRC", lyrics: "[00:00]함께 부르는 노래\n[00:05]오늘도 Loft에서\n[00:10]다음 줄", expiresAt: new Date(Date.now()+3600000).toISOString() } }));
+    await page.route("**/api/playback/items/*/media", route => route.fulfill({ json: { audioUrl: "/test.mp3", coverUrl: null, expiresAt: new Date(Date.now()+3600000).toISOString() } }));
     const mp3 = accompaniment();
     await page.route("**/test.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: mp3 }));
     await mockSoundCloud(page);
@@ -49,7 +49,7 @@ for (const [width, height] of [[1920,1080], [1366,768], [1024,768], [390,844]] a
       await talkback.scrollIntoViewIfNeeded();
       await expect(talkback).toBeVisible();
     }
-    if (scene === "perform") await expect(page.getByRole("complementary").getByRole("region", { name: ko.perform.lyrics.region })).toBeVisible();
+    if (scene === "perform") await expect(page.locator("[data-shell-panel]").getByRole("region", { name: ko.perform.talkback.region })).toBeVisible();
     if (scene === "studio" || scene === "perform") {
       const panel = page.locator("[data-shell-panel]");
       const controls = panel.locator("button");

@@ -24,20 +24,19 @@ const codeOf = async (promise: Promise<unknown>) => {
 };
 
 const mp3 = (name = "song.mp3") => new File([new Uint8Array(16)], name, { type: "audio/mpeg" });
-const mine = () => http.get<{ items: { id: string; title: string; lyricsKind: string }[]; usedBytes: number }>("/api/me/uploads");
+const mine = () => http.get<{ items: { id: string; title: string }[]; usedBytes: number }>("/api/me/uploads");
 
 describe("upload mock (P2 contract)", () => {
-  it("uploads, lists newest first, edits, replaces the cover, reads the lyrics and deletes", async () => {
+  it("uploads, lists newest first, edits, replaces the cover and deletes", async () => {
     const mock = createUploadMock({ uploads: [{ id: "old", title: "옛 곡" }] });
     server.use(...mock.handlers);
 
-    const created = await uploadsApi.create({ file: mp3(), title: "새 곡", lyrics: "[00:01.00]하나", lyricsKind: "LRC" });
-    expect(created).toMatchObject({ title: "새 곡", lyricsKind: "LRC", hasCover: false });
+    const created = await uploadsApi.create({ file: mp3(), title: "새 곡" });
+    expect(created).toMatchObject({ title: "새 곡", hasCover: false });
     expect((await mine()).items.map((u) => u.id)).toEqual([created.id, "old"]);
 
-    await uploadsApi.update(created.id, { title: "고친 곡", lyrics: "그냥 가사", lyricsKind: "TEXT" });
-    expect(await uploadsApi.lyrics(created.id)).toEqual({ lyrics: "그냥 가사", lyricsKind: "TEXT" });
-    expect((await mine()).items[0]).toMatchObject({ title: "고친 곡", lyricsKind: "TEXT" });
+    await uploadsApi.update(created.id, { title: "고친 곡" });
+    expect((await mine()).items[0]).toMatchObject({ title: "고친 곡" });
 
     const covered = await uploadsApi.replaceCover(created.id, new File([new Uint8Array(4)], "c.png", { type: "image/png" }));
     expect(covered.hasCover).toBe(true);
@@ -53,7 +52,6 @@ describe("upload mock (P2 contract)", () => {
     expect(await codeOf(uploadsApi.create({ file: new File(["x"], "a.png", { type: "image/png" }) }))).toBe("400 UPL-001");
     expect(await codeOf(uploadsApi.create({ file: mp3() }))).toBe("409 UPL-003");
     mock.items().splice(0);
-    expect(await codeOf(uploadsApi.create({ file: mp3(), lyrics: "시간 없음", lyricsKind: "LRC" }))).toBe("400 UPL-005");
     expect(await codeOf(uploadsApi.create({ file: mp3(), title: "   " }))).toBe("400 UPL-006");
     expect(
       await codeOf(uploadsApi.create({ file: mp3(), cover: new File(["x"], "c.gif", { type: "image/gif" }) })),

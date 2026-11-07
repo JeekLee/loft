@@ -62,7 +62,7 @@ it.each(["error", "timeout", "missing-SC"])("real loader/session recovers %s on 
   const started = Date.now() - 10000;
   session.setChannel("hall"); session.receive({ channelId: "hall", version: 1n, listenerDelayMs: 0, upcoming: [], nowPlaying: {
     startedAtServerMs: started, delayMs: 0, item: { itemId: "sc", source: "SOUNDCLOUD", sourceRef: "123", title: "Recover",
-      durationMs: 180000, thumbnailUrl: null, addedBy: { userId: "u", name: "u" }, perform: false, lyrics: "NONE", hasCover: false },
+      durationMs: 180000, thumbnailUrl: null, addedBy: { userId: "u", name: "u" }, perform: false, hasCover: false },
   } });
   const frame = container.querySelector("iframe")!;
   const script = document.querySelector("script")!;

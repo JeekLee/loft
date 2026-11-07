@@ -12,7 +12,7 @@ const server = setupServer(); beforeAll(() => server.listen({ onUnhandledRequest
 const api = (snippet = false): LoadSoundCloudPreviewApi => async () => ({ Widget: Object.assign(() => ({ bind(event: string, cb: () => void) { if (event === "READY") queueMicrotask(cb); }, unbind() {}, pause() {}, getDuration(cb: (ms: number) => void) { cb(252000); }, getCurrentSound(cb: (sound: { policy: string }) => void) { cb({ policy: snippet ? "SNIP" : "ALLOW" }); } }), { Events: { READY: "READY", ERROR: "ERROR" } }) });
 function setup(snippet = false, duplicate = false) {
   const library = createLibraryMock({ folders: [{ id: "f", parentId: null, name: "로파이", createdAt: "" }] });
-  if (duplicate) library.state.items.push({ id: "old", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, lyricsKind: "NONE", playable: true, folderIds: [], folderAddedAt: {}, addedAt: "" });
+  if (duplicate) library.state.items.push({ id: "old", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "" });
   server.use(...library.handlers); const saved = vi.fn();
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LibraryLinkDialog folderId={library.state.folders[0]!.id} loadApi={api(snippet)} onClose={() => {}} onSaved={saved} /></QueryClientProvider>);
   return { library, saved };

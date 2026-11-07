@@ -71,10 +71,9 @@ export async function startDevMocks(): Promise<void> {
   // M5 P9: my library (upload, edit, delete); deleting an upload takes its queue and hall items too.
   const uploads = createUploadMock({
     uploads: [
-      { id: "demo-upload-1", title: "데모 mp3", durationMs: 95_000, lyricsKind: "LRC" },
-      { id: "demo-upload-2", title: "가사 없는 데모", durationMs: 140_000 },
+      { id: "demo-upload-1", title: "데모 mp3", durationMs: 95_000 },
+      { id: "demo-upload-2", title: "두 번째 데모", durationMs: 140_000 },
     ],
-    lyrics: { "demo-upload-1": "[00:00.00]데모 첫 줄\n[00:05.00]데모 둘째 줄" },
     onDeleted: (id) => playback.removeUpload(id),
   });
   const playback = createPlaybackMock({
@@ -116,8 +115,8 @@ export async function startLibraryFixtureMocks() {
   ];
   const uploads = createUploadMock({ uploads: [{ id: "my-mp3", title: "느린 오후", durationMs: 180000 }] });
   const library = createLibraryMock({ folders, uploads: uploads.items, items: [
-    { id: "track", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, lyricsKind: "NONE", playable: true, folderIds: ["lofi", "night"], folderAddedAt: { lofi: "2026-11-07T01:00:00Z", night: "2026-11-07T01:00:00Z" }, addedAt: "2026-11-07T01:00:00Z" },
-    { id: "unplayable", source: "SOUNDCLOUD", uploadId: null, trackId: "2", url: "https://soundcloud.com/forss/old-demo", title: "old demo", artist: "Forss", durationMs: 180000, artworkUrl: null, hasCover: false, lyricsKind: "NONE", playable: false, folderIds: ["lofi"], folderAddedAt: { lofi: "2026-11-06T00:00:00Z" }, addedAt: "2026-11-06T00:00:00Z" },
+    { id: "track", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, playable: true, folderIds: ["lofi", "night"], folderAddedAt: { lofi: "2026-11-07T01:00:00Z", night: "2026-11-07T01:00:00Z" }, addedAt: "2026-11-07T01:00:00Z" },
+    { id: "unplayable", source: "SOUNDCLOUD", uploadId: null, trackId: "2", url: "https://soundcloud.com/forss/old-demo", title: "old demo", artist: "Forss", durationMs: 180000, artworkUrl: null, hasCover: false, playable: false, folderIds: ["lofi"], folderAddedAt: { lofi: "2026-11-06T00:00:00Z" }, addedAt: "2026-11-06T00:00:00Z" },
   ] });
   const worker = setupWorker(http.get("/mock-media/covers/:file", () => fetch("/apple-touch-icon.png")), ...uploads.handlers, ...library.handlers, ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers);
   await worker.start({ onUnhandledRequest: "bypass", serviceWorker: { url: "/mockServiceWorker.js" }, quiet: true });

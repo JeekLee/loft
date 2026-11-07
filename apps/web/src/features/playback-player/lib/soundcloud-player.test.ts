@@ -133,7 +133,7 @@ describe("SoundCloud listener player", () => {
     session.setChannel("hall");
     session.receive({ channelId: "hall", version: 1n, upcoming: [], listenerDelayMs: 0, nowPlaying: {
       item: { itemId: "sc", source: "SOUNDCLOUD", sourceRef: "381831614", title: "test", durationMs: 120000,
-        thumbnailUrl: null, addedBy: { userId: "me", name: "me" }, perform: false, lyrics: "NONE", hasCover: false },
+        thumbnailUrl: null, addedBy: { userId: "me", name: "me" }, perform: false, hasCover: false },
       startedAtServerMs: Date.now() - 20000, delayMs: 0,
     } });
     try {
@@ -252,7 +252,6 @@ describe("SoundCloud listener player", () => {
   });
 });
 
-
 it("reuses the iframe across loads and rejects stale load callbacks", async () => {
   const f = await setup();
   expect(f.api.Widget).toHaveBeenCalledTimes(1);
@@ -268,7 +267,6 @@ it("reuses the iframe across loads and rejects stale load callbacks", async () =
   f.emit("PAUSE"); expect(f.events).toContain("interrupted");
   f.player.dispose();
 });
-
 
 it("reports wanted natural FINISH and ignores it after stop", async () => {
   const f = await setup(); f.emit("FINISH"); expect(f.events).toContain("ended");
@@ -288,7 +286,7 @@ it("pauses an early hidden SoundCloud source on visible return and resumes on th
   session.receive({ channelId: "hall", version: 1n, upcoming: [], listenerDelayMs: 0, nowPlaying: {
     startedAtServerMs: Date.now() + 1500, delayMs: 0,
     item: { itemId: "early", source: "SOUNDCLOUD", sourceRef: "456", title: "test", durationMs: 1000,
-      thumbnailUrl: null, addedBy: { userId: "me", name: "me" }, perform: false, lyrics: "NONE", hasCover: false },
+      thumbnailUrl: null, addedBy: { userId: "me", name: "me" }, perform: false, hasCover: false },
   } });
   (f.widget.load.mock.calls[0]![1] as { callback(): void }).callback();
   await vi.advanceTimersByTimeAsync(100);
@@ -303,7 +301,6 @@ it("pauses an early hidden SoundCloud source on visible return and resumes on th
   expect(session.store.getState().player).toBe("playing");
   session.dispose(); visibility.mockRestore();
 });
-
 
 it("pauses READY and PLAY budgets while hidden and reports a retryable READY timeout", async () => {
   vi.useFakeTimers();

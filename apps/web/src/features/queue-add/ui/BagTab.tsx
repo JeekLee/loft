@@ -39,7 +39,7 @@ export function BagTab({ studioId, renderUploadForm }: { studioId: string; rende
     inFlight.current.add(item.id);
     setRows(old => ({ ...old, [item.id]: { pending: true } }));
     try {
-      await enqueue.mutateAsync({ id: item.id, studioId, ...(features.perform && !perform.performUnavailable && perform.performId === item.uploadId && item.lyricsKind === "LRC" ? { perform: true } : {}) });
+      await enqueue.mutateAsync({ id: item.id, studioId, ...(features.perform && !perform.performUnavailable && perform.performId === item.uploadId ? { perform: true } : {}) });
       setRows(old => ({ ...old, [item.id]: { done: true } }));
     } catch (error) {
       const library = isApiError(error) && error.code?.startsWith("LIB-");
@@ -62,7 +62,7 @@ export function BagTab({ studioId, renderUploadForm }: { studioId: string; rende
                 {artwork ? <img className="size-10 shrink-0 rounded-lg object-cover" src={artwork} alt="" /> : <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface text-text-muted" aria-label={t("library.cover")}><svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" /><circle cx="16" cy="16" r="5" fill="currentColor" /></svg></span>}
                 <div className="min-w-0"><p className="truncate text-sm text-text" title={item.title}>{item.title}</p><div className="flex flex-wrap items-center gap-1 text-xs text-text-muted"><span>{item.artist ?? t("library.myUpload")}</span><span aria-hidden="true">·</span>{item.source === "SOUNDCLOUD" && item.url ? <SoundCloudCredit url={item.url} compact /> : <span>{t("library.mp3")}</span>}<span aria-hidden="true">·</span><span>{formatSongTime(item.durationMs)}</span></div>{!playable ? <p className="text-xs text-danger">{t("library.unplayable")}</p> : null}</div>
               </div>
-              {item.source === "UPLOAD" ? <UploadPerform upload={{ id: item.uploadId ?? item.id, title: item.title, lyricsKind: item.lyricsKind }} pending={!!state.pending || !!state.done || !playable} state={perform} /> : null}
+              {item.source === "UPLOAD" ? <UploadPerform upload={{ id: item.uploadId ?? item.id, title: item.title }} pending={!!state.pending || !!state.done || !playable} state={perform} /> : null}
               <button data-upload-add type="button" aria-label={state.done ? t("playback.add.bagDone") : t("playback.add.bagAdd", { title: item.title })} disabled={!playable || state.pending || state.done || perform.calibrating} onClick={() => void put(item)} className={`min-h-12 shrink-0 rounded-lg border border-border px-3 text-sm disabled:opacity-60 ${state.done ? "text-live" : "bg-primary text-bg"}`}>{t(state.done ? "playback.add.bagDone" : "playback.add.bagSubmit")}</button>
               {state.error ? <p role="alert" className="queue-bag-error text-sm text-danger">{t(state.error)}</p> : null}
             </li>;

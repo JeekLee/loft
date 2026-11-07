@@ -19,7 +19,6 @@ const song = (title: string): PlaybackItem => ({
   thumbnailUrl: null,
   addedBy: { userId: "admin", name: "관리자" },
   perform: false,
-  lyrics: "NONE",
   hasCover: false,
 });
 

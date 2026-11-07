@@ -3,7 +3,7 @@ import { expectedPositionMs } from "./position";
 
 type Timeline = { item: { durationMs: number }; startedAtServerMs: number; delayMs: number };
 export const POSITION_TICK_MS = 250;
-/** One presentation clock for cards, lyrics, hall and mini player; never drives the audio engine. */
+/** One presentation clock for cards, hall and mini player; never drives the audio engine. */
 export function useTimelinePosition(song: Timeline | null, now: () => number, offset: number | null) {
   const position = () => song ? Math.min(song.item.durationMs, Math.max(0, expectedPositionMs(song, now(), offset))) : 0;
   const [value, setValue] = useState(position);

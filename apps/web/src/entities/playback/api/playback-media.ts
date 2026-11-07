@@ -4,7 +4,7 @@ import { http } from "@/shared/api/http";
 
 import { MEDIA_REFRESH_BEFORE_MS } from "../model/playback-session";
 import type { FetchMedia } from "../model/ports";
-import type { LyricsKind, PlaybackMedia } from "../model/types";
+import type { PlaybackMedia } from "../model/types";
 
 /**
  * `GET /api/playback/items/{itemId}/media` (P5 contract): the upload item's short-lived read URL, for the channel's
@@ -16,8 +16,6 @@ export type PlaybackMediaDto = {
   encoderDelaySamples: number | null;
   encoderPaddingSamples: number | null;
   coverUrl: string | null;
-  lyrics: string | null;
-  lyricsKind: LyricsKind;
   expiresAt: string;
 };
 
@@ -26,8 +24,6 @@ export const toPlaybackMedia = (dto: PlaybackMediaDto): PlaybackMedia => ({
   encoderDelaySamples: dto.encoderDelaySamples,
   encoderPaddingSamples: dto.encoderPaddingSamples,
   coverUrl: dto.coverUrl,
-  lyrics: dto.lyrics,
-  lyricsKind: dto.lyricsKind,
   expiresAt: Date.parse(dto.expiresAt),
 });
 
@@ -40,8 +36,8 @@ const STALE_MARGIN_MS = 1000;
 export const playbackMediaQueryKey = (itemId: string) => ["playback", "media", itemId] as const;
 
 /**
- * The one cache for an item's media (review M4): the engine's first load (audio URL) and the now-playing panel (cover,
- * lyrics) share it, so each listener asks the server once per item. `serverNow` is the server clock (client clock +
+ * The one cache for an item's media (review M4): the engine's first load (audio URL) and the now-playing panel (cover
+ * display) share it, so each listener asks the server once per item. `serverNow` is the server clock (client clock +
  * the socket's offset) because `expiresAt` is a server time; an answer stays fresh until shortly before the engine's
  * URL refresh (1 min before `expiresAt`).
  */
