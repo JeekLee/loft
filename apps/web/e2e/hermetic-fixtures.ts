@@ -12,6 +12,7 @@ export async function stubBulletinFeed(context: BrowserContext) {
 export const test = base.extend({
   context: async ({ context }, use) => {
     await stubBulletinFeed(context);
+    await context.route("**/api/library", route => route.fulfill({ json: { folders: [], items: [], limits: { maxItems: 1000, maxFolders: 200, maxDepth: 10, folderNameMax: 40 } } }));
     await use(context);
   },
 });

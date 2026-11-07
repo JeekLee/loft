@@ -51,10 +51,14 @@ for (const changeTab of [false, true]) test(`Back closes route settings (tab rep
 
 test("inventory Back and nested Modal Back keep separate ownership", async ({ page }) => {
   await page.route("**/api/me/uploads", r => r.fulfill({ json: { items: [{ id: "song", title: "Test", durationMs: 8000, sizeBytes: 1000, lyricsKind: "NONE", hasCover: false }], usedBytes: 1000, limitBytes: 209715200 } }));
+  await page.route("**/api/library", r => r.fulfill({ json: { folders: [], items: [{ id: "bag-song", source: "UPLOAD", uploadId: "song", trackId: null, url: null, title: "Test", artist: null, durationMs: 8000, artworkUrl: null, hasCover: false, lyricsKind: "NONE", playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07T00:00:00Z" }], limits: { maxItems: 1000, maxFolders: 200, maxDepth: 10, folderNameMax: 40 } } }));
   await page.getByRole("button", { name: ko.inventory.title, exact: true }).tap();
   await expect(page.locator(".game-window")).toBeVisible();
+  await page.getByRole("button", { name: "Test 더보기", exact: true }).tap();
   await page.getByRole("button", { name: ko.inventory.edit, exact: true }).tap();
-  await expect(page.locator("[data-phone-modal]")).toBeVisible();
+  await expect(page.locator("[data-phone-modal]")).toHaveCount(2);
+  await page.goBack();
+  await expect(page.locator("[data-phone-modal]")).toHaveCount(1);
   await page.goBack();
   await expect(page.locator("[data-phone-modal]")).toHaveCount(0);
   await expect(page.locator(".game-window")).toBeVisible();

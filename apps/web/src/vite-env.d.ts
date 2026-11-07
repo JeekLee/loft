@@ -1,4 +1,5 @@
 interface ImportMetaEnv {
+  readonly VITE_FEATURE_BAG_LIBRARY?: string;
   readonly VITE_WS_URL?: string;
   /** "true" turns the M4 studio screens on (src/shared/config/client-env.ts `ClientFeatures`). */
   readonly VITE_FEATURE_STUDIOS?: string;

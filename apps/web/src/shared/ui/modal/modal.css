@@ -1,2 +1,5 @@
 [data-phone-modal] :is(button, a[href], input:not([type="checkbox"]):not([type="radio"]), select, textarea) { min-height: var(--modal-target); min-width: var(--modal-target); touch-action: manipulation; }
 [data-phone-modal] :is(input, select, textarea) { font-size: var(--modal-input-size); }
+
+[data-phone-modal][data-phone-sheet] { align-items: flex-end; padding: 0; }
+[data-phone-sheet] > [role=dialog] { max-width: none; max-height: 90dvh; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }

@@ -7,6 +7,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import {
   createIdentityMock,
+  createLibraryMock,
+  createBulletinMock,
   createPlaybackMock,
   createStudioMock,
   createUploadMock,
@@ -48,6 +50,8 @@ function renderSettings(studio: StudioMockOptions = {}, playbackOptions: Playbac
     ...createStudioMock(studio).handlers,
     ...createUploadMock({ uploads: [{ title: "내 곡", sizeBytes: 57 * 1024 * 1024 }] }).handlers,
     ...playback.handlers,
+    ...createLibraryMock().handlers,
+    ...createBulletinMock().handlers,
   );
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -73,7 +77,7 @@ describe("studio computer delay and settings boundaries", () => {
     renderSettings({}, {}, "/#my-uploads");
     const uploads = await screen.findByRole("dialog", { name: t("inventory.title") });
     expect(within(uploads).getByRole("tab", { name: t("inventory.songs") }).getAttribute("aria-selected")).toBe("true");
-    expect(await within(uploads).findByText("57 / 200 MB")).toBeTruthy();
+    expect(await within(uploads).findByText(/mp3 57 \/ 200 MB/u)).toBeTruthy();
   });
 
   it("the owner sets 재생 지연 (0.4–1.5 s, 0.05 s steps) from the studio's current D", async () => {

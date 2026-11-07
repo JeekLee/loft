@@ -8,9 +8,9 @@ export function SoundCloudMark() {
     <path d="M1 11h2v5H1zm4-3h2v9H5zm4-3h2v12H9zm4-2h2v14h-2zm4 1a7 7 0 0 1 12 5 4 4 0 1 1-1 8H17z" />
   </svg>;
 }
-export function SoundCloudCredit({ url, className = "", compact = false }: { url: string | null; className?: string; compact?: boolean }) {
+export function SoundCloudCredit({ url, className = "", compact = false, label: customLabel }: { url: string | null; className?: string; compact?: boolean; label?: string }) {
   const { t } = useTranslation();
-  const label = t("playback.soundcloud.listen");
+  const label = customLabel ?? t("playback.soundcloud.listen");
   const presentation = compact ? "soundcloud-credit-compact" : "";
   const content = <><SoundCloudMark /><span data-soundcloud-credit-label>{label}</span></>;
   if (!url) return <span data-soundcloud-credit aria-label={compact ? label : undefined} title={compact ? label : undefined} className={`flex min-h-12 items-center gap-1 text-xs text-text-muted ${presentation} ${className}`}>{content}</span>;

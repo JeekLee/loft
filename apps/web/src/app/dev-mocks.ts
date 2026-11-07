@@ -3,6 +3,7 @@ import { setupWorker } from "msw/browser";
 import { loadAvatarManifest } from "@/entities/avatar";
 import {
   createIdentityMock,
+  createLibraryMock,
   createAdminNoticeMock,
   createBulletinMock,
   createModerationMock,
@@ -94,6 +95,7 @@ export async function startDevMocks(): Promise<void> {
     ...createModerationMock({ selfUserId: viewer.id }).handlers,
     ...playback.handlers,
     ...uploads.handlers,
+    ...createLibraryMock({ uploads: uploads.items }).handlers,
     worldWsHandler({
       self: { userId: viewer.id, displayName: nickname?.name ?? "", tag: nickname?.tag ?? "" },
       ...(botCount > 0 ? { bots: await extraBots(Math.min(botCount, 200)) } : {}),
@@ -101,4 +103,22 @@ export async function startDevMocks(): Promise<void> {
     }),
   );
   await worker.start({ onUnhandledRequest: "bypass", quiet: true });
+}
+
+/** Dedicated hermetic bag fixture: same stateful handlers as component tests, no backend. */
+export async function startLibraryFixtureMocks() {
+  const folders = [
+    { id: "work", parentId: null, name: "작업용", createdAt: "2026-11-07T00:00:00Z" },
+    { id: "lofi", parentId: "work", name: "로파이", createdAt: "2026-11-07T00:00:00Z" },
+    { id: "rain", parentId: "lofi", name: "비 오는 날", createdAt: "2026-11-07T00:00:00Z" },
+    { id: "night", parentId: null, name: "밤 산책", createdAt: "2026-11-07T00:00:00Z" },
+  ];
+  const uploads = createUploadMock({ uploads: [{ id: "my-mp3", title: "느린 오후", durationMs: 180000 }] });
+  const library = createLibraryMock({ folders, uploads: uploads.items, items: [
+    { id: "track", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, lyricsKind: "NONE", playable: true, folderIds: ["lofi", "night"], folderAddedAt: { lofi: "2026-11-07T01:00:00Z", night: "2026-11-07T01:00:00Z" }, addedAt: "2026-11-07T01:00:00Z" },
+    { id: "unplayable", source: "SOUNDCLOUD", uploadId: null, trackId: "2", url: "https://soundcloud.com/forss/old-demo", title: "old demo", artist: "Forss", durationMs: 180000, artworkUrl: null, hasCover: false, lyricsKind: "NONE", playable: false, folderIds: ["lofi"], folderAddedAt: { lofi: "2026-11-06T00:00:00Z" }, addedAt: "2026-11-06T00:00:00Z" },
+  ] });
+  const worker = setupWorker(...uploads.handlers, ...library.handlers, ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers);
+  await worker.start({ onUnhandledRequest: "bypass", serviceWorker: { url: "/mockServiceWorker.js" }, quiet: true });
+  return library;
 }
