@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 const evidence = process.env.LOFT_B2_EVIDENCE;
@@ -53,9 +54,16 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await page.getByRole("button", { name: /mp3 올리기/u }).click();
     const upload = page.getByRole("form", { name: ko.upload.form.title });
     await upload.locator('input[type=file]').first().setInputFiles({ name: "new.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("fake mp3 bytes") });
+    await upload.locator('input[type=file]').last().setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: readFileSync("public/apple-touch-icon.png") });
     await upload.getByLabel(ko.upload.form.songTitle, { exact: true }).fill("새 mp3");
     await upload.getByRole("button", { name: ko.upload.form.submit, exact: true }).click();
     await expect(page.getByText("새 mp3", { exact: true }).first()).toBeVisible();
+    const covered = page.locator(".bag-song-select").filter({ hasText: "새 mp3" });
+    await covered.click();
+    await expect(covered.locator("img")).toBeVisible();
+    await expect.poll(() => covered.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    if (viewport.width > 767) await expect(page.locator(".bag-detail img")).toBeVisible();
+    if (evidence) await page.screenshot({ animations: "disabled", path: `${evidence}/covered-mp3-${viewport.width}.png` });
     if (viewport.width > 767) await page.getByRole("treeitem", { name: /전체 곡/u }).click();
     else { await page.getByRole("button", { name: ko.library.up }).click(); await page.getByRole("button", { name: ko.library.up }).click(); }
     if (viewport.width <= 767) await page.getByRole("button", { name: "Flickermood 더보기" }).click();
@@ -67,7 +75,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await expect(page.getByText("Flickermood", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: ko.inventory.title })).toBeVisible();
     if (viewport.width <= 767) await page.getByRole("button", { name: "새 mp3 더보기" }).click();
-    else await page.getByRole("button", { name: /곡 커버 새 mp3/u }).click();
+    else await page.locator(".bag-song-select").filter({ hasText: "새 mp3" }).click();
     await page.getByRole("button", { name: ko.library.deleteItem, exact: true }).click();
     await page.getByRole("button", { name: ko.upload.delete.confirm, exact: true }).click();
     await expect(page.getByText("새 mp3", { exact: true })).toHaveCount(0);

@@ -8,11 +8,13 @@ import type { PlaybackItem } from "@/entities/playback";
 import { createLibraryMock } from "@/shared/api/mocks";
 import { toastStore, clearToasts } from "@/shared/ui/toast";
 import { SaveToBagButton } from "./SaveToBagButton";
+const layout = vi.hoisted(() => ({ value: "desktop" }));
+vi.mock("@/shared/lib/media", () => ({ usePhoneLayout: () => layout.value }));
 const flags = vi.hoisted(() => ({ bagLibrary: true }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { cleanup(); server.resetHandlers(); clearToasts(); flags.bagLibrary = true; });
+afterEach(() => { cleanup(); server.resetHandlers(); clearToasts(); flags.bagLibrary = true; layout.value = "desktop"; });
 afterAll(() => server.close());
 const ME = "me";
 const item: PlaybackItem = { itemId: "playing", source: "SOUNDCLOUD", sourceRef: "1", sourceUrl: "https://soundcloud.com/forss/flickermood", title: "Forss - Flickermood", durationMs: 252000, thumbnailUrl: null, addedBy: { userId: "other", name: "가람" }, perform: false, lyrics: "NONE", hasCover: false };
@@ -88,4 +90,14 @@ it("waits for folder creation AND its refresh before submitting the newly select
   const selected = await screen.findByRole("checkbox", { name: folder.name }); await waitFor(() => expect((selected as HTMLInputElement).checked).toBe(true));
   await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false)); fireEvent.click(save);
   await waitFor(() => expect(submitted).toHaveLength(1)); expect(submitted[0]!.folderIds).toContain(folder.id);
+});
+
+it.each(["desktop", "phone"])("credits the canonical SoundCloud permalink inside the %s picker", async mode => {
+  layout.value = mode; setup(); fireEvent.click(screen.getByRole("button", { name: "가방에 담기" }));
+  const dialog = screen.getByRole("dialog");
+  const link = dialog.querySelector("a[data-soundcloud-credit]");
+  expect(link?.getAttribute("href")).toBe(item.sourceUrl);
+  expect(link?.querySelector("[data-soundcloud-mark]")).toBeTruthy();
+  expect(link?.getAttribute("target")).toBe("_blank");
+  expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
 });

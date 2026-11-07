@@ -18,8 +18,8 @@ export function createLibraryMock(options: LibraryMockOptions = {}) {
     state.items = state.items.filter(i => i.source !== "UPLOAD" || uploads.some(u => u.id === i.uploadId));
     for (const u of uploads) {
       let item = state.items.find(i => i.uploadId === u.id);
-      if (!item) { item = { id: crypto.randomUUID(), source: "UPLOAD", uploadId: u.id, trackId: null, url: null, title: u.title, artist: null, durationMs: u.durationMs, artworkUrl: u.coverUrl, hasCover: u.hasCover, lyricsKind: u.lyricsKind, playable: true, folderIds: [], folderAddedAt: {}, addedAt: u.createdAt }; state.items.push(item); }
-      Object.assign(item, { title: u.title, durationMs: u.durationMs, artworkUrl: u.coverUrl, hasCover: u.hasCover, lyricsKind: u.lyricsKind });
+      if (!item) { item = { id: crypto.randomUUID(), source: "UPLOAD", uploadId: u.id, trackId: null, url: null, title: u.title, artist: null, durationMs: u.durationMs, artworkUrl: null, hasCover: u.hasCover, lyricsKind: u.lyricsKind, playable: true, folderIds: [], folderAddedAt: {}, addedAt: u.createdAt }; state.items.push(item); }
+      Object.assign(item, { title: u.title, durationMs: u.durationMs, artworkUrl: null, hasCover: u.hasCover, lyricsKind: u.lyricsKind });
     }
   };
   const descendants = (id: string) => { const ids = new Set([id]); for (let change = true; change;) { change = false; for (const f of state.folders) if (f.parentId && ids.has(f.parentId) && !ids.has(f.id)) { ids.add(f.id); change = true; } } return ids; };

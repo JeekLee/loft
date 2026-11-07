@@ -160,6 +160,13 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     const picker = page.getByRole("dialog", { name: ko.librarySave.pickTitle });
     await expect(picker).toBeVisible();
     await expect(picker.getByText("Flickermood · Forss")).toBeVisible();
+    const pickerCredit = picker.locator("a[data-soundcloud-credit]");
+    await expect(pickerCredit).toHaveAttribute("href", "https://soundcloud.com/forss/flickermood");
+    await expect(pickerCredit.locator("[data-soundcloud-mark]")).toBeVisible();
+    await expect(pickerCredit).toHaveAccessibleName(ko.playback.soundcloud.listen);
+    await expect(pickerCredit).toHaveAttribute("target", "_blank");
+    await expect(pickerCredit).toHaveAttribute("rel", "noopener noreferrer");
+    if (phone) { const box = (await pickerCredit.boundingBox())!; expect(box.height).toBeGreaterThanOrEqual(44); expect(box.width).toBeGreaterThanOrEqual(44); }
     await expect(picker.getByRole("checkbox", { name: ko.library.all })).toBeChecked();
     await expect(picker.getByRole("checkbox", { name: "로파이" })).not.toBeChecked();
     await picker.getByRole("checkbox", { name: "로파이" }).check();
@@ -182,7 +189,16 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     expect(saves[0]).toEqual({ url: "https://soundcloud.com/forss/flickermood", durationMs: 252000, folderIds: ["lofi"] });
     if (phone) await page.getByRole("button", { name: ko.shell.panelOpen }).click();
     const rowButton = page.getByRole("button", { name: "Rain on Glass 가방에 담기" });
+    const row = page.locator("[data-play-queue] li").filter({ hasText: "Rain on Glass" });
+    const credit = row.locator("a[data-soundcloud-credit]");
+    await expect(credit).toHaveAttribute("href", "https://soundcloud.com/hollow-bloom/rain-on-glass");
+    await expect(credit.locator("[data-soundcloud-mark]")).toBeVisible();
+    await expect(credit).toHaveAccessibleName(ko.playback.soundcloud.listen);
+    if (phone) { const box = (await credit.boundingBox())!; expect(box.height).toBeGreaterThanOrEqual(44); expect(box.width).toBeGreaterThanOrEqual(44); }
+    await expect(page.getByText("'Flickermood'를 로파이에 담았어요", { exact: true })).not.toBeVisible();
+    if (process.env.LOFT_B3_EVIDENCE) await page.screenshot({ animations: "disabled", path: `${process.env.LOFT_B3_EVIDENCE}/queue-credit-${viewport.width}.png` });
     await rowButton.click(); await expect(picker).toBeVisible();
+    await expect(picker.locator("a[data-soundcloud-credit]")).toHaveAttribute("href", "https://soundcloud.com/hollow-bloom/rain-on-glass");
     await expect(picker.getByRole("checkbox", { name: "로파이" })).not.toBeChecked();
     await picker.getByRole("button", { name: ko.librarySave.save, exact: true }).click();
     await expect(page.getByText("'Rain on Glass'를 가방에 담았어요", { exact: true })).toBeVisible();

@@ -17,6 +17,7 @@ import { QueueAddDialog } from "@/features/queue-add";
 import { useQueueRights } from "@/features/queue-rights";
 import { queueApi } from "@/shared/api/playback";
 import { useTranslation } from "@/shared/lib/i18n";
+import { SoundCloudCredit } from "@/shared/ui/soundcloud";
 import { formatSongTime } from "@/shared/lib/playback";
 
 type Change = { kind: "move"; itemId: string; index: number } | { kind: "remove"; itemId: string };
@@ -72,6 +73,7 @@ export function PlayQueue() {
                       {t("playback.queue.meta", { name: item.addedBy.name, duration: formatSongTime(item.durationMs) })}
                     </span>
                   </div>
+                  {item.source === "SOUNDCLOUD" ? <SoundCloudCredit url={item.sourceUrl ?? null} compact /> : null}
                   <SaveToBagButton item={item} currentUserId={viewer.data?.id} compact title={item.title} />
                   {movable && index > 0 ? (
                     <IconButton

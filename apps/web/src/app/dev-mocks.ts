@@ -1,3 +1,4 @@
+import { http } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { loadAvatarManifest } from "@/entities/avatar";
@@ -118,7 +119,7 @@ export async function startLibraryFixtureMocks() {
     { id: "track", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, lyricsKind: "NONE", playable: true, folderIds: ["lofi", "night"], folderAddedAt: { lofi: "2026-11-07T01:00:00Z", night: "2026-11-07T01:00:00Z" }, addedAt: "2026-11-07T01:00:00Z" },
     { id: "unplayable", source: "SOUNDCLOUD", uploadId: null, trackId: "2", url: "https://soundcloud.com/forss/old-demo", title: "old demo", artist: "Forss", durationMs: 180000, artworkUrl: null, hasCover: false, lyricsKind: "NONE", playable: false, folderIds: ["lofi"], folderAddedAt: { lofi: "2026-11-06T00:00:00Z" }, addedAt: "2026-11-06T00:00:00Z" },
   ] });
-  const worker = setupWorker(...uploads.handlers, ...library.handlers, ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers);
+  const worker = setupWorker(http.get("/mock-media/covers/:file", () => fetch("/apple-touch-icon.png")), ...uploads.handlers, ...library.handlers, ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers);
   await worker.start({ onUnhandledRequest: "bypass", serviceWorker: { url: "/mockServiceWorker.js" }, quiet: true });
   return library;
 }

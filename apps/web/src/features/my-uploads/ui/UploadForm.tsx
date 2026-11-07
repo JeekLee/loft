@@ -1,11 +1,12 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
-import { myUploadsQueryKey, type Upload } from "@/entities/upload";
+import { type Upload } from "@/entities/upload";
 import { type NewUpload, uploadsApi } from "@/shared/api/uploads";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 
+import { useUploadSettlement } from "../model/use-upload-settlement";
 import { useLyricsDraft } from "../model/lyrics-draft";
 import {
   checkCoverFile,
@@ -32,7 +33,7 @@ type UploadFormProps = {
  */
 export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
+  const settle = useUploadSettlement();
   const id = useId();
   const lyrics = useLyricsDraft();
   const [file, setFile] = useState<File | null>(null);
@@ -59,7 +60,7 @@ export function UploadForm({ onUploaded, onCancel }: UploadFormProps) {
     // Also after an abort or a failure: the server may have stored the file before 취소 (review M1).
     onSettled: () => {
       abortRef.current = null;
-      void queryClient.invalidateQueries({ queryKey: myUploadsQueryKey });
+      settle();
     },
   });
   const pending = upload.isPending;

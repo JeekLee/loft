@@ -258,3 +258,13 @@ it("refetches regular status when a still-mounted drawer is reopened", async () 
   await act(async () => {});
   expect(reads).toBe(0);
 });
+
+it("credits upcoming SoundCloud rows even with bag library off", () => {
+  setup({ upcoming: [item("sc", "SC track", OTHER, { source: "SOUNDCLOUD", sourceUrl: "https://soundcloud.com/forss/flickermood" }), item("mp3", "Upload")] });
+  const row = within(list()).getByText("SC track").closest("li")!;
+  const link = within(row).getByRole("link", { name: t("playback.soundcloud.listen") });
+  expect(link.getAttribute("href")).toBe("https://soundcloud.com/forss/flickermood");
+  expect(link.querySelector("[data-soundcloud-mark]")).toBeTruthy();
+  expect(link.getAttribute("target")).toBe("_blank"); expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  expect(within(list()).getByText("Upload").closest("li")!.querySelector("[data-soundcloud-credit]")).toBeNull();
+});
