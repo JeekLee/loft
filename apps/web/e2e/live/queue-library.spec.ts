@@ -16,7 +16,7 @@ test("bag SoundCloud and mp3 enqueue persist in the real queue; queue-full stays
     const probe = await uploadFrom(page, `한도 확인 ${run}`, 120);
     const saved = await pageApi(page, "POST", "/api/library/items/soundcloud", { url: "https://soundcloud.com/forss/flickermood", durationMs: 252000, folderIds: [] });
     expect([200, 201]).toContain(saved.status());
-    const track = await saved.json() as { title: string };
+    const track = await saved.json() as { title: string; trackId: string };
     await enterPublic(page);
     await page.getByRole("button", { name: ko.playback.queue.add }).click();
     const dialog = page.getByRole("dialog", { name: ko.playback.add.title });
@@ -24,7 +24,10 @@ test("bag SoundCloud and mp3 enqueue persist in the real queue; queue-full stays
     const add = (title: string) => row(title).getByRole("button", { name: ko.playback.add.bagAdd.replace("{{title}}", title) });
     await add(track.title).click();
     await expect(row(track.title).getByText(ko.playback.add.bagDone)).toBeVisible();
-    await expect.poll(async () => (await playbackOf(admin, PUBLIC)).nowPlaying?.item.title).toBe(track.title);
+    await expect.poll(async () => {
+      const response = await page.request.get(`/api/studios/${PUBLIC}/playback`);
+      return (await response.json() as { nowPlaying: { item: { source: string; sourceRef: string } } | null }).nowPlaying?.item;
+    }).toMatchObject({ source: "SOUNDCLOUD", sourceRef: track.trackId });
     await add(upload.title).click();
     await expect(row(upload.title).getByText(ko.playback.add.bagDone)).toBeVisible();
     await expect.poll(async () => (await playbackOf(admin, PUBLIC)).upcoming.map(item => item.title)).toContain(upload.title);
