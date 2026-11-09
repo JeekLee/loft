@@ -1,8 +1,29 @@
+import { ClientMessageSchema, fromBinary, ServerMessageSchema } from "@loft/protocol";
 import { expect, type Page, test } from "@playwright/test";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { ApiSession, approveByName, revokeAllNamed } from "./live-client";
 import { clickDoor, clickMap, mapView, newPage, onboardThroughScreens, pageApi, recordWire, rideTo, troubleOf } from "./world-page";
 import { worldLocation } from "./support/settings";
+
+// A single ordered journal bounds both directions at the destination response. Store only
+// command/event names and target IDs: password payloads never enter this journal.
+function recordVisitTraffic(page: Page) {
+  const traffic: { direction: "sent" | "received"; kind: string; target?: string }[] = [];
+  page.on("websocket", socket => {
+    if (!new URL(socket.url()).pathname.endsWith("/ws")) return;
+    socket.on("framesent", ({ payload }) => {
+      if (typeof payload === "string") return;
+      const { body } = fromBinary(ClientMessageSchema, new Uint8Array(payload));
+      traffic.push({ direction: "sent", kind: body.case ?? "unknown", target: body.case === "visitFriendStudio" ? body.value.friendUserId : undefined });
+    });
+    socket.on("framereceived", ({ payload }) => {
+      if (typeof payload === "string") return;
+      const { body } = fromBinary(ServerMessageSchema, new Uint8Array(payload));
+      traffic.push({ direction: "received", kind: body.case ?? "unknown", target: body.case === "studioEntered" ? body.value.studio?.studioId : undefined });
+    });
+  });
+  return traffic;
+}
 
 async function friends(page: Page) {
   const expand = page.getByRole("button", { name: "패널 펼치기" });
@@ -23,6 +44,7 @@ for (const phone of [false, true]) {
       const a = phone ? await (await browser.newContext({ baseURL, viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })).newPage() : await newPage(browser, baseURL);
       const b = await newPage(browser, baseURL);
       const wire = recordWire(a);
+      const traffic = recordVisitTraffic(a);
       const bName = `달${run}`;
       try {
         const aId = await onboardThroughScreens(a, `별${run}`, "visit-a");
@@ -47,8 +69,23 @@ for (const phone of [false, true]) {
           await expect(panel.getByRole("button", { name: `${bName} 메뉴` })).toBeVisible();
           if (phone) {
             await panel.getByRole("listitem").filter({ has: a.getByRole("button", { name: `${bName} 메뉴` }) }).getByRole("button").first().click();
-            await a.getByRole("dialog").getByRole("button", { name: ko.friends.visitStudio }).click();
-          } else await panel.getByRole("button", { name: ko.friends.visit, exact: true }).click();
+          }
+          // Start immediately before the visit action, after opening the phone row sheet.
+          const start = traffic.length;
+          if (phone) await a.getByRole("dialog").getByRole("button", { name: ko.friends.visitStudio }).click();
+          else await panel.getByRole("button", { name: ko.friends.visit, exact: true }).click();
+          return start;
+        };
+        const assertDirectVisit = async (start: number) => {
+          const destination = () => traffic.findIndex((event, index) => index >= start && event.direction === "received" && event.kind === "studioEntered" && event.target === studio.studioId);
+          await expect.poll(destination, { timeout: 15_000 }).toBeGreaterThanOrEqual(start);
+          // Ignore later traffic even if rendering the room takes longer than its entry response.
+          const scoped = traffic.slice(start, destination() + 1);
+          expect(scoped.filter(event => event.direction === "sent" && event.kind === "visitFriendStudio")).toEqual([
+            { direction: "sent", kind: "visitFriendStudio", target: bId },
+          ]);
+          expect(scoped.filter(event => event.direction === "sent" && ["move", "enterStudio", "leaveStudio", "useElevator"].includes(event.kind)), "visit sends no walking, door, exit or elevator commands").toEqual([]);
+          expect(scoped.filter(event => event.direction === "received" && ["floorChanged", "studioExited"].includes(event.kind)), "visit has no intermediate floor or corridor transition").toEqual([]);
         };
         const entered = async (from: number) => {
           await expect.poll(() => wire.slice(from).filter(m => m.body.case === "studioEntered" && m.body.value.studio?.studioId === studio.studioId).length, { timeout: 15_000 }).toBe(1);
@@ -61,8 +98,9 @@ for (const phone of [false, true]) {
         };
         expect((await mapView(a))?.mapId).toBe("hall-1f");
         let from = wire.length;
-        await visit();
+        const fromHall = await visit();
         await entered(from);
+        await assertDirectVisit(fromHall);
         // Go to another room through its ordinary door, then visit without leaving that room first.
         await clickDoor(a, { target: "exit" });
         await expect.poll(async () => (await mapView(a))?.mapId).toBe("floor-template");
@@ -70,8 +108,9 @@ for (const phone of [false, true]) {
         await clickDoor(a, { target: "public-studio:1" });
         await expect.poll(async () => (await mapView(a))?.mapId).toBe("studio");
         from = wire.length;
-        await visit();
+        const fromRoom = await visit();
         await entered(from);
+        await assertDirectVisit(fromRoom);
         expect((await pageApi(b, "PUT", "/api/me/studio/lock", { password: "4321" })).ok()).toBe(true);
         await clickDoor(a, { target: "exit" });
         await expect.poll(async () => (await mapView(a))?.mapId).toBe("floor-template");
