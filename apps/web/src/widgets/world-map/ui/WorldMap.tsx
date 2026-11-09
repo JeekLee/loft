@@ -24,7 +24,9 @@ type EngineModule = { startMapEngine: (options: MapEngineOptions) => MapEngine }
 const loadPhaserEngine = (): Promise<EngineModule> => import("./engine");
 
 /** The map engine owns the unified in-world interaction prompt; React owns floor/status overlays. */
-export function WorldMap({ loadEngine, safeInsets = zeroInsets, onReportDoorPhoto }: { onReportDoorPhoto?: (studioId: string, photoVersion: number) => void; loadEngine?: () => Promise<EngineModule>; safeInsets?: Insets } = {}) {
+export function WorldMap({ onPersonClicked, loadEngine, safeInsets = zeroInsets, onReportDoorPhoto }: { onPersonClicked?: (userId: string, anchor: { x: number; y: number }) => void; onReportDoorPhoto?: (studioId: string, photoVersion: number) => void; loadEngine?: () => Promise<EngineModule>; safeInsets?: Insets } = {}) {
+  const personRef = useRef(onPersonClicked);
+  personRef.current = onPersonClicked;
   const reportRef = useRef(onReportDoorPhoto);
   reportRef.current = onReportDoorPhoto;
   const insetsRef = useRef(safeInsets);
@@ -70,6 +72,8 @@ export function WorldMap({ loadEngine, safeInsets = zeroInsets, onReportDoorPhot
           world,
           onDoor: studios ? (target) => world.useDoor(target) : () => world.showInteractionFeedback("door-not-ready"),
           studios,
+          friends: features.friends,
+          onPersonClicked: (userId, anchor) => personRef.current?.(userId, anchor),
           studioManagement: features.studioManagement,
           onReportDoorPhoto: (studioId, version) => {
             // K5 owns opening the report form.

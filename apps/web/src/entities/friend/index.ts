@@ -2,3 +2,4 @@ export { friendsApi, type Friend, type FriendUser, type FriendRequest, type Frie
 export { friendsQueryKey, friendsQueryOptions, friendSettingsQueryKey, friendSettingsQueryOptions, useFriends, useFriendBadge, useFriendSettings, useUpdateFriendSettings, useFriendMutations, refreshFriends } from "./api/friends.queries";
 export { friendRequestStore, setReceivedRequestCount, useReceivedRequestCount } from "./model/badge";
 export { friendErrorKey } from "./model/messages";
+export { useFriendRelationship } from "./model/relationship";

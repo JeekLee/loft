@@ -16,6 +16,8 @@ import { t } from "@/shared/lib/i18n";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 import { color, font, presenceOpacity } from "@/shared/ui/tokens";
 
+import { routePersonClick } from "../model/person-hit";
+
 import { createDoorIntroDisclosure } from "../model/door-intro-disclosure";
 import { createDoorPhotos, layoutDoorIntro, visibleDoorIntro } from "../model/door-photo";
 import { attachNotificationBadge } from "../model/notification-badge";
@@ -57,6 +59,8 @@ export type MapEngineOptions = {
   standPrompt?: string;
   /** Rule 11 (M4 studios flag): door sprites and name plates follow the floor's slots. Off = M2 (all doors as placed). */
   studios?: boolean;
+  friends?: boolean;
+  onPersonClicked?: (userId: string, anchor: { x: number; y: number }) => void;
   studioManagement?: boolean;
   /** M3 V7: the voice store, for the `live` speaking ring (me and people I hear); null/absent = voice off. */
   voice?: SpeakingSource | null;
@@ -262,7 +266,17 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       // A click in the dark around a centred map is not a walk target.
       if (!this.map || p.x < 0 || p.y < 0 || p.x >= this.map.widthPx || p.y >= this.map.heightPx) return;
-      this.session?.clickAt({ x: p.x, y: p.y });
+      routePersonClick({
+        enabled: this.options.friends === true,
+        selfUserId: this.options.world.store.getState().selfUserId,
+        avatars: [...this.avatars].filter(([, avatar]) => avatar.sprite.visible).map(([userId, avatar]) => ({ userId, bounds: avatar.sprite.getBounds(), depth: avatar.sprite.depth })),
+        point: p,
+        onPerson: userId => {
+          const rect = this.options.parent.getBoundingClientRect();
+          this.options.onPersonClicked?.(userId, { x: rect.left + pointer.x, y: rect.top + pointer.y });
+        },
+        walk: point => this.session?.clickAt(point),
+      });
     });
     this.scale.on("resize", () => this.fitCamera());
     // Game.destroy emits DESTROY (not SHUTDOWN); listen to both, and startMapEngine().destroy disposes first.

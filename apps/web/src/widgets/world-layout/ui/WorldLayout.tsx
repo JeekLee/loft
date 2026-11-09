@@ -10,6 +10,7 @@ import { attachPhoneViewport } from "../model/phone-viewport";
 import { tokens, wideLayoutQuery } from "@/shared/ui/tokens";
 
 type WorldLayoutProps = {
+  closePanelSignal?: number;
   hud?: ReactNode;
   summary?: ReactNode;
   miniPlayer?: (onOpen: () => void) => ReactNode;
@@ -26,7 +27,7 @@ type WorldLayoutProps = {
 };
 
 /** The same aside and media subtree survive disclosure and breakpoint changes. */
-export function WorldLayout({ map, controls, overlay, notices, panel, hud, summary, panelTitle, panelRequired, miniPlayer }: WorldLayoutProps) {
+export function WorldLayout({ closePanelSignal, map, controls, overlay, notices, panel, hud, summary, panelTitle, panelRequired, miniPlayer }: WorldLayoutProps) {
   const { t } = useTranslation();
   const wide = useMediaQuery(wideLayoutQuery, true);
   const mode = usePhoneLayout();
@@ -148,6 +149,7 @@ export function WorldLayout({ map, controls, overlay, notices, panel, hud, summa
   const close = () => { if (phone) changeSheet("collapsed"); else setOpen(false); toggle.current?.focus(); };
   const closeRef = useRef(close);
   closeRef.current = close;
+  useEffect(() => { if (closePanelSignal) closeRef.current(); }, [closePanelSignal]);
   useEffect(() => {
     if (!full || !rootRef.current || !aside.current) return;
     const container = rootRef.current.closest<HTMLElement>("body > *")!;

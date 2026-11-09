@@ -1,14 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
-import { moderationErrorKey, useBlockUser, useIsBlocked, useUnblockUser } from "@/entities/block";
-import { useIsMuted, useVoice } from "@/entities/voice";
-import { useWorld, type WorldPerson } from "@/entities/world";
-import { openReport } from "@/features/report-user";
+import { type WorldPerson } from "@/entities/world";
+import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { useMenuKeyboard } from "@/shared/ui/menu";
-import { showToast } from "@/shared/ui/toast";
-
-type Action = "mute" | "unmute" | "block" | "unblock" | "report";
+import { PersonActions } from "./PersonActions";
 
 /**
  * A row's `⋯` menu (plan default): 음소거 / 음소거 해제 (this browser only), 차단 / 차단 해제 (server, mutual) and
@@ -18,22 +14,14 @@ type Action = "mute" | "unmute" | "block" | "unblock" | "report";
  */
 export function PersonMenu({ person }: { person: WorldPerson }) {
   const { t } = useTranslation();
-  const world = useWorld();
-  const voice = useVoice();
-  const muted = useIsMuted(person.userId);
-  const blocked = useIsBlocked(person.userId);
-  const block = useBlockUser(world.now);
-  const unblock = useUnblockUser();
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLUListElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const keyboard = useMenuKeyboard({ open, setOpen, trigger, menu });
   /** Opens upward when there is no room below inside the scrolling list (review V7 M4: the last rows). */
   const [dropUp, setDropUp] = useState(false);
-
-  const actions: Action[] = [...(voice ? [muted ? "unmute" : "mute"] as const : []), blocked ? "unblock" : "block", "report"];
 
   useLayoutEffect(() => {
     if (!open) {
@@ -59,16 +47,6 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
 
   const close = keyboard.close;
 
-  const run = (action: Action) => {
-    close();
-    const onError = (error: unknown) => showToast(t(moderationErrorKey(error)), "error");
-    if (action === "mute" || action === "unmute") voice?.setMuted(person.userId, action === "mute");
-    else if (action === "block") block.mutate({ userId: person.userId, name: person.name, tag: person.tag }, { onError });
-    else if (action === "unblock") unblock.mutate(person.userId, { onError });
-    // The dialog lives outside this row (`ReportDialogHost`): it stays if the person leaves meanwhile.
-    else openReport({ userId: person.userId, name: person.name });
-  };
-
   return (
     <div ref={container} className="relative shrink-0">
       <button
@@ -80,7 +58,7 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
         aria-label={t("world.people.menu.open", { name: person.name })}
         onClick={keyboard.onTriggerClick}
         onKeyDown={keyboard.onTriggerKeyDown}
-        className="flex size-10 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-raised hover:text-text aria-expanded:bg-surface-raised aria-expanded:text-text"
+        className={`flex ${features.friends ? "size-12" : "size-10"} items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-raised hover:text-text aria-expanded:bg-surface-raised aria-expanded:text-text`}
       >
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5">
           <rect x="4" y="11" width="3" height="3" />
@@ -89,7 +67,7 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
         </svg>
       </button>
       {open ? (
-        <ul
+        <div
           ref={menu}
           id={menuId}
           role="menu"
@@ -97,22 +75,8 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
           onKeyDown={keyboard.onMenuKeyDown}
           className={`absolute right-0 z-10 flex ${dropUp ? "bottom-full mb-1" : "top-full mt-1"} min-w-32 flex-col rounded-lg border border-border bg-surface-raised p-1 shadow-lg`}
         >
-          {actions.map((action) => (
-            <li key={action} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                onClick={() => run(action)}
-                className={`flex min-h-10 w-full items-center whitespace-nowrap rounded-md px-3 text-left text-sm transition-colors hover:bg-surface focus:bg-surface focus:outline-none ${
-                  action === "block" || action === "report" ? "text-danger" : "text-text"
-                }`}
-              >
-                {t(`world.people.menu.${action}`)}
-              </button>
-            </li>
-          ))}
-        </ul>
+          <PersonActions person={person} menu onDone={close} />
+        </div>
       ) : null}
     </div>
   );

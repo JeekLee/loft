@@ -1,0 +1,41 @@
+import { expect, type Page, test } from "@playwright/test";
+import { fetchViewer } from "./dev-login";
+import { newPage, onboardThroughScreens, recordWire } from "./world-page";
+
+async function openFriends(page: Page) {
+  const expand = page.getByRole("button", { name: "패널 펼치기" });
+  if (await expand.isVisible()) await expand.click();
+  await page.getByRole("tab", { name: /친구/u }).click();
+  return page.getByRole("tabpanel");
+}
+test("two people request by exact handle, receive a pushed badge, accept and unfriend", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const run = Math.random().toString(36).slice(2, 6);
+  const a = await newPage(browser, baseURL), b = await newPage(browser, baseURL);
+  try {
+    const aName = `별${run}`, bName = `달${run}`;
+    await onboardThroughScreens(a, aName, "friends-a");
+    const bWire = recordWire(b);
+    await onboardThroughScreens(b, bName, "friends-b");
+    const bViewer = await fetchViewer(b);
+    const aPanel = await openFriends(a);
+    await aPanel.getByRole("textbox").fill(`${bName}#${bViewer.nickname!.tag}`);
+    await aPanel.getByRole("button", { name: "신청", exact: true }).click();
+    await expect(aPanel.getByRole("status")).toContainText("친구 신청을 보냈어요");
+    // No navigation, tab open or manual refresh on B: this assertion requires the live push binding.
+    await expect(b.getByRole("tab", { name: /친구/u }).getByLabel("받은 친구 신청 1개")).toBeVisible({ timeout: 15_000 });
+    expect(bWire.some(message => message.body.case === "friendsChanged" && message.seq === 0n && !message.scope)).toBe(true);
+    const bPanel = await openFriends(b);
+    await bPanel.getByRole("button", { name: /받은 신청 1/u }).click();
+    await bPanel.getByRole("button", { name: "수락", exact: true }).click();
+    for (const [page, panel, name] of [[a, aPanel, bName], [b, bPanel, aName]] as const) {
+      await expect(panel.getByRole("region", { name: "접속 중 1" }).getByText(name, { exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(panel.getByText("접속 중 · 1F", { exact: true })).toBeVisible();
+      await expect(page.getByRole("tab", { name: /친구/u }).locator("[aria-label^='받은 친구 신청']")).toHaveCount(0);
+    }
+    await aPanel.getByRole("button", { name: `${bName} 메뉴` }).click();
+    await a.getByRole("menuitem", { name: "친구 끊기" }).click();
+    await expect(aPanel.getByText(bName, { exact: true })).toHaveCount(0);
+    await expect(bPanel.getByText(aName, { exact: true })).toHaveCount(0, { timeout: 15_000 });
+  } finally { await a.context().close(); await b.context().close(); }
+});
