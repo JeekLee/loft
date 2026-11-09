@@ -57,3 +57,30 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await expect(page.getByRole("tab", { name: /친구/u })).toBeVisible();
   });
 }
+
+for (const width of [1280, 390]) {
+  for (const floor of [1, 2]) {
+    test(`outside studio floor ${floor} people and friends tabs at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.goto(`/e2e/fixtures/friends.html?floor=${floor}`);
+      if (width === 390) await page.getByRole("button", { name: "패널 펼치기" }).click();
+      const tabs = page.getByRole("tablist", { name: "패널 탭" });
+      await expect(tabs.getByRole("tab")).toHaveCount(2);
+      const friends = tabs.getByRole("tab", { name: /친구/u });
+      await expect(friends.getByLabel("받은 친구 신청 2개")).toBeVisible();
+      if (floor === 1) {
+        const music = page.getByRole("region", { name: "1층 음악" });
+        await expect(music).toBeVisible();
+        const musicBox = await music.boundingBox(), tabsBox = await tabs.boundingBox();
+        expect(musicBox!.y + musicBox!.height).toBeLessThanOrEqual(tabsBox!.y);
+        await expect(page.locator("[data-now-playing]")).toBeVisible();
+      } else {
+        await expect(page.locator("[data-now-playing]")).toHaveCount(0);
+      }
+      await friends.click();
+      await expect(page.getByText("접속 중 · 2F 민트의 작업실")).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "닉네임#태그로 친구 신청" })).toBeVisible();
+      if (evidence) await page.screenshot({ path: `${evidence}/friends-floor-${floor}-${width}.png` });
+    });
+  }
+}
