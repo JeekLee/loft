@@ -28,7 +28,7 @@ import { layoutNameTag } from "../model/name-tag";
 import { avatarDepth, DEPTH, labelDepth, propDepth, seatedDepth } from "../model/depth";
 import { litMapRegions, NIGHT_ALPHA, plateLightCutouts } from "../model/lighting";
 import { type DoorSprite, doorPresentation, doorSprites, fitText } from "../model/doors";
-import { hitTarget, type Interaction } from "../model/interaction";
+import type { Interaction } from "../model/interaction";
 import type { MapModel, Rect, TileImage } from "../model/map-format";
 import { createMapSession, type MapRenderer, type MapSession, type MapStatus } from "../model/map-session";
 import { createSpeakingRings, type SpeakingRings, type SpeakingSource } from "../model/speaking-rings";
@@ -279,7 +279,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       }
       routePersonClick({
         enabled: this.options.friends === true,
-        door: hitTarget(this.map, p)?.kind === "door",
+        map: this.map,
         selfUserId: this.options.world.store.getState().selfUserId,
         avatars: renderedAvatars,
         point: p,
