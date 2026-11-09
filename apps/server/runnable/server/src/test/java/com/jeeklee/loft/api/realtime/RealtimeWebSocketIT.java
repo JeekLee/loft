@@ -129,6 +129,22 @@ class RealtimeWebSocketIT {
     }
 
     @Test
+    void unhandledFriendVisitGetsErrorAndTheSocketStillAnswersPing() throws Exception {
+        session.sendMessage(new BinaryMessage(ClientMessage.newBuilder()
+                .setVisitFriendStudio(com.jeeklee.loft.protocol.v1.VisitFriendStudio.newBuilder()
+                        .setFriendUserId("friend")
+                        .setPassword("never logged"))
+                .build()
+                .toByteArray()));
+        ServerMessage reply = nextMessage();
+        assertThat(reply.getSeq()).isZero();
+        assertThat(reply.getError().getCode()).isEqualTo("COM-400");
+        sendPing(180);
+        assertThat(nextMessage().getPong().getClientSentAtMs()).isEqualTo(180);
+        assertConnectionOpen();
+    }
+
+    @Test
     void emptyClientMessageGetsError() throws Exception {
         session.sendMessage(new BinaryMessage(ClientMessage.getDefaultInstance().toByteArray()));
 

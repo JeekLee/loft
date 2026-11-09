@@ -11,5 +11,7 @@ import org.jspecify.annotations.Nullable;
  * @param floor their floor; in a studio room (M4), the floor of its door
  * @param room their studio room, or null in the open
  * @param position their feet, in the coordinates of the floor or room
+ * @param connected whether the member has a connection (false during disconnect grace)
+ * @param away the explicit away presence flag
  */
-public record Whereabouts(FloorId floor, @Nullable RoomId room, WorldPoint position) {}
+public record Whereabouts(FloorId floor, @Nullable RoomId room, WorldPoint position, boolean connected, boolean away) {}

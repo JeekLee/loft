@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package loft.v1;
+
+option java_multiple_files = true;
+option java_package = "com.jeeklee.loft.protocol.v1";
+
+// Visit a friend's allocated studio. The server resolves the studio and checks friendship and admission.
+message VisitFriendStudio {
+  string friend_user_id = 1;
+  string password = 2;
+}
+
+// Direct hint (seq 0): refetch the current user's friends and requests. Future fields may be added.
+message FriendsChanged {}

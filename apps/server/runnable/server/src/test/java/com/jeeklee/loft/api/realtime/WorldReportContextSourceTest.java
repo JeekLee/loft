@@ -72,6 +72,18 @@ class WorldReportContextSourceTest {
     }
 
     @Test
+    void presence_flags_do_not_change_report_context_during_disconnect_grace() {
+        runtime.start();
+        join(LUNA, "a");
+        join(SOL, "b");
+        runtime.tell(new WorldCommand.SetAway(new ParticipantId(LUNA), new ConnectionId("a"), true));
+        runtime.tell(new WorldCommand.Disconnect(new ParticipantId(SOL), new ConnectionId("b")));
+        assertThat(source.capture(new MemberId(LUNA), target(SOL)))
+                .isEqualTo(new ReportContext(
+                        "솔라#0002", NOW, "1", new ContextPosition(48, 48), new ContextPosition(80, 48)));
+    }
+
+    @Test
     void aTargetWhoIsNotInTheWorldGivesNoLocation() {
         runtime.start();
         join(LUNA, "a");

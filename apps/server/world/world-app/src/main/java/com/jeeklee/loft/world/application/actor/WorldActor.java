@@ -370,6 +370,7 @@ public final class WorldActor {
                 c.ready().complete(ready);
             }
             case WorldCommand.EnterStudio c -> enterStudio(c, now);
+            case WorldCommand.VisitStudio c -> visitStudio(c, now);
             case WorldCommand.KickFromStudio c -> kick(c, now);
             case WorldCommand.KickPersisted c -> kickPersisted(c, now);
             case WorldCommand.LeaveStudio c -> leaveStudio(c, now);
@@ -765,7 +766,14 @@ public final class WorldActor {
         for (ParticipantId id : c.participants()) {
             Member member = members.get(id);
             if (member != null) {
-                found.put(id, new Whereabouts(member.floor.map.id(), member.floor.room, member.presence.position()));
+                found.put(
+                        id,
+                        new Whereabouts(
+                                member.floor.map.id(),
+                                member.floor.room,
+                                member.presence.position(),
+                                member.connection != null,
+                                member.presence.away()));
             }
         }
         c.answer().complete(Map.copyOf(found));
@@ -957,34 +965,61 @@ public final class WorldActor {
             reply(c.connection(), new WorldReply.Rejected(StudioEntryError.TOO_FAR_FROM_DOOR));
             return;
         }
-        if (c.grant() instanceof com.jeeklee.loft.world.application.command.EntryGrant.Banned ban) {
-            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.ENTRY_BANNED, ban.retryAfterMinutes()));
+        admitStudio(member, c.connection(), entry, c.grant(), now);
+    }
+
+    private void visitStudio(WorldCommand.VisitStudio c, Instant now) {
+        Member member = caller(c.userId(), c.connection());
+        if (member == null) return;
+        StudioEntry entry = directory.get(c.studioId());
+        if (entry == null) {
+            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.UNKNOWN_STUDIO));
+            return;
+        }
+        if (member.floor.room != null && member.floor.room.studioId().equals(c.studioId())) {
+            // The client closes its visit UI on StudioEntered, including an idempotent same-room visit.
+            reply(c.connection(), new WorldReply.StudioEntered(entry.info(), snapshot(member.floor, c.userId())));
+            return;
+        }
+        admitStudio(member, c.connection(), entry, c.grant(), now);
+    }
+
+    private void admitStudio(
+            Member member,
+            ConnectionId connection,
+            StudioEntry entry,
+            com.jeeklee.loft.world.application.command.EntryGrant grant,
+            Instant now) {
+        StudioInfo info = entry.info();
+        ParticipantId userId = member.presence.userId();
+        if (grant instanceof com.jeeklee.loft.world.application.command.EntryGrant.Banned ban) {
+            reply(connection, new WorldReply.Rejected(StudioEntryError.ENTRY_BANNED, ban.retryAfterMinutes()));
             return;
         }
         FloorState open = rooms.get(entry.studioId());
         if (open != null && open.members.size() >= StudioEntryRules.CAPACITY) {
-            reply(c.connection(), new WorldReply.Rejected(StudioEntryError.STUDIO_FULL));
+            reply(connection, new WorldReply.Rejected(StudioEntryError.STUDIO_FULL));
             return;
         }
-        StudioEntryError locked = StudioEntryRules.lockRefusal(entry, c.userId(), c.grant());
+        StudioEntryError locked = StudioEntryRules.lockRefusal(entry, userId, grant);
         if (locked != null) {
-            reply(c.connection(), new WorldReply.Rejected(locked));
+            reply(connection, new WorldReply.Rejected(locked));
             return;
         }
-        // Floor first (the entrant still hears its own leave), then the room, then the room snapshot.
-        broadcast(from, new FloorEvent.PresenceLeft(c.userId(), LeaveReason.FLOOR_CHANGED));
-        leaveHearing(member); // no pair state crosses the room boundary (R18/R19)
-        from.members.remove(c.userId());
-        from.dirty.remove(member);
-        FloorState room = openRoom(entry, from);
+        // Validate everything before detaching: refusals leave the member exactly where they were.
+        FloorState from = floorOf(member);
+        StudioEntry previous = studioOf(from);
+        departSpace(member);
+        if (previous != null) slotChanged(previous);
+        FloorState room = openRoom(entry, Objects.requireNonNull(floors.get(info.floor()), "studio floor"));
         member.presence = member.presence.arrivedAt(freeSpawn(room));
         member.floor = room;
         member.roomVisit++;
         member.budget = MoveBudget.empty(now);
-        room.members.put(c.userId(), member);
+        room.members.put(userId, member);
         needsFreshAudibleSet(member);
         broadcast(room, new FloorEvent.PresenceJoined(member.presence));
-        reply(c.connection(), new WorldReply.StudioEntered(info, snapshot(room, c.userId())));
+        reply(connection, new WorldReply.StudioEntered(info, snapshot(room, userId)));
         membershipChanged = true;
         slotChanged(entry);
     }
@@ -1089,14 +1124,8 @@ public final class WorldActor {
 
     private void exitRoom(Member member, StudioEntry studio, StudioExitReason reason, Instant now, long banUntilMs) {
         ParticipantId userId = member.presence.userId();
-        FloorState room = floorOf(member);
         FloorState floor = Objects.requireNonNull(floors.get(studio.info().floor()), "studio floor");
-        stages.stageDeparted(member);
-        broadcast(room, new FloorEvent.PresenceLeft(userId, LeaveReason.FLOOR_CHANGED));
-        leaveHearing(member);
-        room.members.remove(userId);
-        room.dirty.remove(member);
-        dropIfEmpty(room);
+        departSpace(member);
         WorldPoint out = floor.map
                 .door(studio.info().doorTarget())
                 .map(door -> door.centreCell(floor.map.tileSize()))
@@ -1115,6 +1144,18 @@ public final class WorldActor {
         }
         membershipChanged = true;
         floorsChanged = true;
+    }
+
+    /** Shared by normal room exits and direct visits; no destination or intermediate baseline is emitted here. */
+    private void departSpace(Member member) {
+        ParticipantId userId = member.presence.userId();
+        FloorState from = floorOf(member);
+        stages.stageDeparted(member);
+        broadcast(from, new FloorEvent.PresenceLeft(userId, LeaveReason.FLOOR_CHANGED));
+        leaveHearing(member);
+        from.members.remove(userId);
+        from.dirty.remove(member);
+        dropIfEmpty(from);
     }
 
     /** Someone left {@code room} for good (left the world, grace expired): drop it if empty, update the door. */
