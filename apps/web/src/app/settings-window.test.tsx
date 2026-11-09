@@ -9,11 +9,16 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { activeWindowStore, openSettings } from "@/features/game-shell";
-import { createIdentityMock, createModerationMock, createPlaybackMock, createStudioMock, mockViewers } from "@/shared/api/mocks";
+import { createFriendsMock, createIdentityMock, createModerationMock, createPlaybackMock, createStudioMock, mockViewers } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
 
+const friendFlag = vi.hoisted(() => ({ enabled: true }));
+vi.mock("@/shared/config/features", async (original) => {
+  const module = await original<typeof import("@/shared/config/features")>();
+  return { features: { ...module.features, get friends() { return friendFlag.enabled; } } };
+});
 vi.hoisted(() => vi.stubEnv("VITE_FEATURE_PERFORM", "true"));
 
 const mounted = vi.hoisted(() => ({ count: 0 }));
@@ -32,6 +37,7 @@ beforeAll(() => {
   server.events.on("request:start", ({ request }) => requests.push(`${request.method} ${new URL(request.url).pathname}`));
 });
 afterEach(() => {
+  friendFlag.enabled = true;
   cleanup(); server.resetHandlers(); requests.length = 0; mounted.count = 0;
   activeWindowStore.setState({ active: null });
 });
@@ -39,7 +45,7 @@ afterAll(() => server.close());
 function start(path = "/settings", admin = false, voice: Voice | null = null) {
   const viewer = admin ? mockViewers.admin() : mockViewers.onboarded();
   const playback = createPlaybackMock();
-  server.use(...createIdentityMock({ viewer }).handlers,
+  server.use(...createFriendsMock().handlers, ...createIdentityMock({ viewer }).handlers,
     ...createModerationMock({ blocks: [{ userId: "blocked", name: "솔", tag: "1111", blockedAt: "2026-11-05T00:00:00Z" }] }).handlers,
     ...createStudioMock({ studio: { name: "밤", floor: 2, slot: 1 } }).handlers,
     ...playback.handlers);
@@ -194,4 +200,23 @@ it("deferred DELETE keeps confirmation on top through Escape and Tab, then displ
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(screen.getByRole("dialog", { name: t("settingsWindow.title") })).toBeTruthy();
+});
+
+it("friends deep link shows the request toggle and persists its setting", async () => {
+  const router = start("/settings?tab=friends");
+  const toggle = await screen.findByRole("switch", { name: "친구 신청 받기" });
+  await waitFor(() => expect((toggle as HTMLInputElement).disabled).toBe(false));
+  expect((toggle as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByRole("tab", { name: "친구" }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(toggle);
+  await waitFor(() => expect(requests).toContain("PUT /api/me/friend-settings"));
+  expect((toggle as HTMLInputElement).checked).toBe(false);
+  expect(router.state.location.search).toBe("?tab=friends");
+});
+it("friends flag off preserves settings tabs and maps the friends deep link to profile", async () => {
+  friendFlag.enabled = false;
+  start("/settings?tab=friends");
+  expect((await screen.findByRole("tab", { name: t("settingsWindow.profile") })).getAttribute("aria-selected")).toBe("true");
+  expect(screen.queryByRole("tab", { name: "친구" })).toBeNull();
+  expect(requests.some((request) => request.includes("friend"))).toBe(false);
 });

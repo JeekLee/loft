@@ -1,0 +1,59 @@
+import { expect, test } from "@playwright/test";
+
+const evidence = process.env.LOFT_F1_EVIDENCE;
+for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+  test(`friend requests, list and settings with MSW at ${viewport.width}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/e2e/fixtures/friends.html");
+    const tab = page.getByRole("tab", { name: /친구/u });
+    await expect(tab.getByLabel("받은 친구 신청 2개")).toBeVisible();
+    expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await tab.click();
+    await expect(page.getByText("접속 중 · 2F 민트의 작업실")).toBeVisible();
+    await expect(page.getByText("자리 비움 · 1F 공개 작업실 1")).toBeVisible();
+    await expect(page.getByText("접속 중 · 3F 루프탑 작업실 (잠김)")).toBeVisible();
+    if (evidence) await page.screenshot({ path: `${evidence}/friends-${viewport.width}.png` });
+    await expect(page.getByText("별빛", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: /받은 신청 2 · 보낸 신청 1/u }).click();
+    await page.getByRole("button", { name: "수락", exact: true }).first().click();
+    await expect(tab.getByLabel("받은 친구 신청 1개")).toBeVisible();
+    await page.getByRole("button", { name: "거절", exact: true }).click();
+    await expect(tab.locator("[aria-label^='받은 친구 신청']")).toHaveCount(0);
+    await expect(page.getByText("수락 기다리는 중")).toBeVisible();
+    await page.getByRole("button", { name: "취소", exact: true }).click();
+    await expect(page.getByRole("button", { name: /받은 신청/u })).toHaveCount(0);
+    await page.getByRole("textbox").fill("새벽노래#2620");
+    await page.getByRole("button", { name: "신청", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText("새벽노래#2620에게 친구 신청을 보냈어요");
+    if (viewport.width < 768) {
+      await page.getByRole("button", { name: /민트#0415 접속 중/u }).click();
+      const sheet = page.getByRole("dialog", { name: "민트#0415" });
+      await expect(sheet.getByRole("button", { name: "작업실 방문하기" })).toBeVisible();
+      if (evidence) await page.screenshot({ path: `${evidence}/friend-sheet-${viewport.width}.png` });
+      const bounds = await sheet.boundingBox();
+      expect(bounds!.x).toBe(0);
+      expect(bounds!.width).toBe(viewport.width);
+      expect(bounds!.y + bounds!.height).toBe(viewport.height);
+      const targets = await sheet.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+      expect(targets.every((height) => height >= 44)).toBe(true);
+      await sheet.getByRole("button", { name: "친구 끊기" }).click();
+    } else {
+      await page.getByRole("button", { name: "민트 메뉴" }).click();
+      await page.getByRole("menuitem", { name: "친구 끊기" }).click();
+    }
+    await expect(page.getByText("민트", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "시스템 설정", exact: true }).click();
+    const settings = page.getByRole("dialog", { name: "시스템 설정" });
+    await expect(settings.getByRole("tab", { name: "친구", exact: true })).toHaveAttribute("aria-selected", "true");
+    const toggle = settings.getByRole("switch", { name: "친구 신청 받기" });
+    await expect(toggle).toBeEnabled();
+    await expect(toggle).toBeChecked();
+    if (evidence) await page.screenshot({ path: `${evidence}/friend-settings-${viewport.width}.png` });
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeEnabled();
+    await page.reload();
+    // A fresh fixture session starts at the friend list; all data is hermetic MSW state.
+    await expect(page.getByRole("tab", { name: /친구/u })).toBeVisible();
+  });
+}

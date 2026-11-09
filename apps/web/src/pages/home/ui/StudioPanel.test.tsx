@@ -6,11 +6,12 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 
+import { friendsQueryKey } from "@/entities/friend";
 import { blocksQueryKey } from "@/entities/block";
 import { PlaybackProvider, type PlaybackSession, type PlaybackStoreState } from "@/entities/playback";
 import { viewerQueryKey } from "@/entities/viewer";
 import { createWorld, WorldProvider } from "@/entities/world";
-import { mockViewers, worldMessages as m } from "@/shared/api/mocks";
+import { mockFriendsSnapshot, mockViewers, worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
 import { StudioPanel } from "./StudioPanel";
@@ -18,7 +19,12 @@ import { StudioPanel } from "./StudioPanel";
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
 
-afterEach(cleanup);
+const flags = vi.hoisted(() => ({ friends: false }));
+vi.mock("@/shared/config/features", async (original) => {
+  const module = await original<typeof import("@/shared/config/features")>();
+  return { features: { ...module.features, get friends() { return flags.friends; } } };
+});
+afterEach(() => { cleanup(); flags.friends = false; });
 
 function setup() {
   const me = mockViewers.onboarded();
@@ -46,6 +52,7 @@ function setup() {
   }));
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   queryClient.setQueryData(viewerQueryKey, me);
+  queryClient.setQueryData(friendsQueryKey, mockFriendsSnapshot());
   queryClient.setQueryData(blocksQueryKey, []);
   render(
     <MemoryRouter>
@@ -82,4 +89,16 @@ describe("StudioPanel (inside a studio, playback on)", () => {
     expect(screen.getAllByRole("tab")[0]?.getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(screen.getAllByRole("tab")[0]);
   });
+});
+
+it("flag on adds the third friend tab and its accessible received-count badge", async () => {
+  flags.friends = true;
+  setup();
+  expect(screen.getAllByRole("tab")).toHaveLength(3);
+  expect(screen.getByLabelText("받은 친구 신청 2개").textContent).toBe("2");
+});
+it("flag off preserves the original two tabs and no friend badge", () => {
+  setup();
+  expect(screen.getAllByRole("tab")).toHaveLength(2);
+  expect(screen.queryByRole("tab", { name: /친구/u })).toBeNull();
 });

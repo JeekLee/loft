@@ -137,3 +137,9 @@ it("bag library stays off unless explicitly enabled, including the production de
   expect(resolveFeatures({ VITE_FEATURE_BAG_LIBRARY: "false" }).bagLibrary).toBe(false);
   expect(resolveFeatures({ VITE_FEATURE_BAG_LIBRARY: "true" }).bagLibrary).toBe(true);
 });
+
+it("friends defaults off and needs its explicit flag", () => {
+  expect(resolveFeatures({}).friends).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_FRIENDS: "1" }).friends).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_FRIENDS: "true" }).friends).toBe(true);
+});

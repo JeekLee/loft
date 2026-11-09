@@ -4,6 +4,7 @@ import { setupWorker } from "msw/browser";
 import { loadAvatarManifest } from "@/entities/avatar";
 import {
   createIdentityMock,
+  createFriendsMock,
   createLibraryMock,
   createAdminNoticeMock,
   createBulletinMock,
@@ -85,14 +86,16 @@ export async function startDevMocks(): Promise<void> {
     playback.seed("hall", [{ source: "UPLOAD", sourceRef: "hall-demo", title: "홀 데모", durationMs: 30_000 }]);
     playback.seed("studio:public-1", [{ source: "SOUNDCLOUD", sourceRef: "293", sourceUrl: "https://soundcloud.com/forss/flickermood", title: "Forss - Flickermood", durationMs: 213_000 }]);
   }
+  const friends = createFriendsMock();
   const worker = setupWorker(
     ...identity.handlers,
+    ...friends.handlers,
     ...createBulletinMock().handlers,
     ...studio.handlers,
     ...createAdminNoticeMock({ isAdmin: () => identity.viewer?.role === "ADMIN" }).handlers,
     // No LiveKit behind the mocks: the token endpoint answers 404, so voice stays "unavailable" (M3 V6).
     ...createVoiceTokenMock({ unavailable: true }).handlers,
-    ...createModerationMock({ selfUserId: viewer.id }).handlers,
+    ...createModerationMock({ selfUserId: viewer.id, onBlocked: friends.removeUser }).handlers,
     ...playback.handlers,
     ...uploads.handlers,
     ...createLibraryMock({ uploads: uploads.items }).handlers,
@@ -121,4 +124,12 @@ export async function startLibraryFixtureMocks() {
   const worker = setupWorker(http.get("/mock-media/covers/:file", () => fetch("/apple-touch-icon.png")), ...uploads.handlers, ...library.handlers, ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers);
   await worker.start({ onUnhandledRequest: "bypass", serviceWorker: { url: "/mockServiceWorker.js" }, quiet: true });
   return library;
+}
+
+/** Dedicated M16 hermetic fixture uses the same stateful REST handlers as component tests. */
+export async function startFriendsFixtureMocks() {
+  const friends = createFriendsMock();
+  const worker = setupWorker(...friends.handlers, ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers, ...createModerationMock().handlers, ...createPlaybackMock().handlers);
+  await worker.start({ onUnhandledRequest: "bypass", quiet: true });
+  return friends;
 }

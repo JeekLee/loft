@@ -146,3 +146,14 @@ describe("AvatarPreview", () => {
     expect(loaded.some((u) => u.includes("/outfit/"))).toBe(true);
   });
 });
+
+const rowAvatarFailure = new Error("offline");
+it("a compact row avatar failure leaves its row as the only button", async () => {
+  render(<button type="button"><AvatarPreview compact manifest={manifest} look={manifest.default} direction={DOWN} label={LABEL} compose={{
+    createCanvas: () => ({ getContext: () => ({ imageSmoothingEnabled: true, drawImage: () => {} }) }),
+    loadImage: async () => { throw rowAvatarFailure; },
+  }} /></button>);
+  await settle();
+  expect(screen.getAllByRole("button")).toHaveLength(1);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
