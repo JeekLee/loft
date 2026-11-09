@@ -12,6 +12,8 @@ import { errorBody } from "./identity";
  */
 export type ModerationMockOptions = {
   selfUserId?: string;
+  /** Cross-BC fixture cleanup after a successful block (e.g. social friendships). */
+  onBlocked?: (userId: string) => void;
   /** People that exist (name, tag) — blocking or reporting anyone else is a 404. Default: anyone. */
   people?: Record<string, { name: string; tag: string }>;
   blocks?: BlockedUser[];
@@ -66,6 +68,7 @@ export function createModerationMock(options: ModerationMockOptions = {}): Moder
       if (blocks.length >= BLOCK_LIMIT) return HttpResponse.json(errorBody("MOD-003"), { status: 409 });
       const person = options.people?.[userId];
       blocks = [{ userId, name: person?.name ?? null, tag: person?.tag ?? null, blockedAt: now() }, ...blocks];
+      options.onBlocked?.(userId);
       return new HttpResponse(null, { status: 204 });
     }),
     http.delete("*/api/me/blocks/:userId", ({ params }) => {

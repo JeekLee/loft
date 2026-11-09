@@ -1,7 +1,9 @@
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 
 import { usePerformState } from "@/entities/perform";
-import { useWorldState } from "@/entities/world";
+import { useFriendBadge, useReceivedRequestCount } from "@/entities/friend";
+import { FriendsPanel } from "@/widgets/friends-panel";
+import { useWorld, useWorldState } from "@/entities/world";
 import { features } from "@/shared/config/features";
 import { PerformTalkback } from "@/widgets/perform-stage";
 import { usePlaybackState } from "@/entities/playback";
@@ -10,8 +12,8 @@ import { NowPlaying } from "@/widgets/now-playing";
 import { PeopleList, usePeopleCount } from "@/widgets/people-panel";
 import { PlayQueue } from "@/widgets/play-queue";
 
-const TABS = ["queue", "people"] as const;
-type Tab = (typeof TABS)[number];
+const ALL_TABS = ["queue", "people", "friends"] as const;
+type Tab = (typeof ALL_TABS)[number];
 
 /**
  * The right panel inside a studio with playback on (spec §8 B안, plan P8): 지금 재생 on top, then the 큐 / 사람 tabs
@@ -19,6 +21,10 @@ type Tab = (typeof TABS)[number];
  */
 export function StudioPanel() {
   const { t } = useTranslation();
+  const world = useWorld();
+  useFriendBadge();
+  const receivedCount = useReceivedRequestCount();
+  const TABS: readonly Tab[] = features.friends ? ALL_TABS : ["queue", "people"];
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);
   const performing = features.perform && stage !== null && stage.performerUserId === self;
@@ -27,7 +33,7 @@ export function StudioPanel() {
   const queueCount = usePlaybackState((s) => s.state?.upcoming.length ?? 0);
   const peopleCount = usePeopleCount();
   const baseId = useId();
-  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ queue: null, people: null });
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ queue: null, people: null, friends: null });
   const tabId = (key: Tab) => `${baseId}-tab-${key}`;
   const panelId = `${baseId}-panel`;
 
@@ -58,21 +64,21 @@ export function StudioPanel() {
             tabIndex={tab === key ? 0 : -1}
             onClick={() => setTab(key)}
             onKeyDown={onKeyDown}
-            className={`flex min-h-10 items-center gap-2 border-b-2 px-3 text-sm ${
+            className={`flex ${features.friends ? "min-h-12" : "min-h-10"} items-center gap-2 border-b-2 px-3 text-sm ${
               tab === key ? "border-primary font-semibold text-text" : "border-transparent text-text-muted hover:text-text"
             }`}
           >
-            {t(key === "queue" ? "playback.queue.tab" : "world.people.tab")}
-            <span className="text-xs font-normal text-text-muted">
+            {t(key === "queue" ? "playback.queue.tab" : key === "people" ? "world.people.tab" : "friends.tab")}
+            {key === "friends" ? (receivedCount > 0 ? <span aria-label={t("friends.badge", { count: receivedCount })} className="bg-doorPlate-ORANGE px-1 text-xs font-semibold text-primary-on">{receivedCount}</span> : null) : <span className="text-xs font-normal text-text-muted">
               {key === "queue" ? t("playback.queue.count", { count: queueCount }) : t("world.people.count", { count: peopleCount })}
-            </span>
+            </span>}
           </button>
         ))}
       </div>
       <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className="min-h-0 flex-1 overflow-hidden">
         {tab === "queue" ? (
           <PlayQueue />
-        ) : (
+        ) : tab === "friends" ? <FriendsPanel now={world.now} /> : (
           <div className="h-full overflow-y-auto p-2">
             <PeopleList />
           </div>

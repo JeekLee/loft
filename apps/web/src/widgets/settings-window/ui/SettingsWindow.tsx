@@ -12,11 +12,20 @@ import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
-import { tokens, wideLayoutQuery } from "@/shared/ui/tokens";
+import { tokens, phoneLayoutQuery, wideLayoutQuery } from "@/shared/ui/tokens";
 import { GameWindow } from "@/shared/ui/window";
 
+import { FriendSettingsSection } from "./FriendSettingsSection";
 import { BlockListSection } from "./BlockListSection";
 import { MicSection } from "./MicSection";
+
+const friendTabStyles = `
+@media ${phoneLayoutQuery} {
+  .game-window:has(.settings-window-content) .game-window-tabs button {
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+}`;
 
 const compactStyles = `
 .settings-window-content :is(button, input, select, textarea, a[href]) {
@@ -66,7 +75,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
     setViewer(queryClient, next);
     setRenamedTo(next.nickname?.display ?? null);
   };
-  const tabs = (["profile", "blocks", ...(features.perform ? ["perform" as const] : []), "account"] as const).map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
+  const tabs = (["profile", ...(features.friends ? ["friends" as const] : []), "blocks", ...(features.perform ? ["perform" as const] : []), "account"] as const).map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
   return <GameWindow
     historyOwner={historyOwner}
     title={t("settingsWindow.title")}
@@ -85,6 +94,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
     }} onClose={onClose ?? shell.closeSettings}>
     <div className="settings-window-content flex min-w-0 flex-col gap-6">
       <style>{compactStyles}</style>
+      {features.friends ? <style>{friendTabStyles}</style> : null}
       {showStudioMovedHint ? <p role="status" className="border-l border-primary bg-bg p-3 text-sm text-text-muted">{t("settingsWindow.studioMoved")}</p> : null}
       <h3 className="font-sans font-semibold text-xl text-text">{t(shell.tab === "profile" ? "settingsWindow.profileHeading" : `settingsWindow.${shell.tab}`)}</h3>
       {shell.tab === "profile" ? <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
@@ -99,6 +109,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
         </Section>
         {features.voice ? <Section title={t("settings.mic.heading")}><MicSection calibration={false} /></Section> : null}
       </div> : null}
+      {shell.tab === "friends" && features.friends ? <FriendSettingsSection /> : null}
       {shell.tab === "blocks" && features.voice ? <Section title={t("settings.blocks.heading")}><BlockListSection /></Section> : null}
       {shell.tab === "perform" && features.perform ? <Section title={t("settingsWindow.calibration")}><CalibrationSettingsRow /></Section> : null}
       {shell.tab === "account" ? <>

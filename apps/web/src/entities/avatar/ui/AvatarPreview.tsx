@@ -21,6 +21,8 @@ type AvatarPreviewProps = {
   direction: AvatarDirection;
   /** Accessible name of the picture. */
   label: string;
+  /** Decorative list avatar: fills its small box and has no nested retry control. */
+  compact?: boolean;
   /** Tests inject canvases and images; the app uses the browser's. */
   compose?: ComposeOptions<SheetCanvas>;
 };
@@ -32,7 +34,7 @@ type AvatarPreviewProps = {
  * network, a sheet the art track renamed) is recorded (`avatar_preview_failed`) and the preview says so with a
  * retry button; saving the look does not depend on it. Fills its (sized) container.
  */
-export function AvatarPreview({ manifest, look, direction, label, compose = browserCompose }: AvatarPreviewProps) {
+export function AvatarPreview({ manifest, look, direction, label, compact = false, compose = browserCompose }: AvatarPreviewProps) {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
@@ -84,6 +86,7 @@ export function AvatarPreview({ manifest, look, direction, label, compose = brow
     context.drawImage(sheet.canvas as unknown as CanvasImageSource, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
   }, [manifest, sheet, direction, frame, failed]);
 
+  if (failed && compact) return <span aria-hidden="true" className="block h-full w-full bg-surface-raised" />;
   if (failed) {
     return (
       <div role="alert" className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center">
@@ -99,8 +102,9 @@ export function AvatarPreview({ manifest, look, direction, label, compose = brow
     );
   }
 
+  const Frame = compact ? "span" : "div";
   return (
-    <div className="flex h-full w-full items-center justify-center p-4">
+    <Frame className={`flex h-full w-full items-center justify-center ${compact ? "p-0" : "p-4"}`}>
       <canvas
         ref={canvasRef}
         role="img"
@@ -112,6 +116,6 @@ export function AvatarPreview({ manifest, look, direction, label, compose = brow
         data-look={sheet?.key ?? ""}
         className="pixelated h-full w-full"
       />
-    </div>
+    </Frame>
   );
 }

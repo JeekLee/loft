@@ -1,0 +1,30 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { createFriendsMock } from "@/shared/api/mocks";
+import { useFriends, useFriendMutations } from "./friends.queries";
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterEach(() => { cleanup(); server.resetHandlers(); });
+afterAll(() => server.close());
+it("every relationship mutation refetches the shared snapshot before settling", async () => {
+  const mock = createFriendsMock(); server.use(...mock.handlers);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => ({ snapshot: useFriends(), mutations: useFriendMutations() }), { wrapper });
+  await waitFor(() => expect(result.current.snapshot.isSuccess).toBe(true));
+  await act(async () => { await result.current.mutations.request.mutateAsync({ handle: "새벽노래#2620" }); });
+  await waitFor(() => expect(result.current.snapshot.data?.sent).toHaveLength(2));
+  await act(async () => { await result.current.mutations.cancel.mutateAsync("dawn"); });
+  await waitFor(() => expect(result.current.snapshot.data?.sent).toHaveLength(1));
+  await act(async () => { await result.current.mutations.decline.mutateAsync("star"); });
+  await waitFor(() => expect(result.current.snapshot.data?.received).toHaveLength(1));
+  await act(async () => { await result.current.mutations.accept.mutateAsync("sunset"); });
+  await waitFor(() => expect(result.current.snapshot.data?.friends).toHaveLength(6));
+  await act(async () => { await result.current.mutations.remove.mutateAsync("sunset"); });
+  await waitFor(() => expect(result.current.snapshot.data?.friends).toHaveLength(5));
+  expect(mock.calls.filter((call) => call === "GET /api/friends")).toHaveLength(6);
+});

@@ -95,3 +95,10 @@ describe("feature flags per mode", () => {
     }
   });
 });
+
+it("M16 friends are enabled only in dev/test before the launch unit", () => {
+  expect(read(".env.development")).toMatch(/^VITE_FEATURE_FRIENDS=true$/mu);
+  expect(read(".env.test")).toMatch(/^VITE_FEATURE_FRIENDS=true$/mu);
+  expect(read("playwright.config.ts")).toContain('VITE_FEATURE_FRIENDS: "true"');
+  expect(buildStageBeforeBuild()).not.toMatch(/^ARG VITE_FEATURE_FRIENDS=true$/mu);
+});
