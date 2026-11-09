@@ -1,6 +1,6 @@
 import { useMyStudio } from "@/entities/studio";
 import { usePerformState } from "@/entities/perform";
-import { HALL_CHANNEL, usePlaybackState } from "@/entities/playback";
+import { usePlaybackState } from "@/entities/playback";
 import { useWorldState } from "@/entities/world";
 
 import { ElevatorDialog } from "@/features/elevator";
@@ -17,22 +17,20 @@ import { BoardWindow } from "@/widgets/board-window";
 import { StudioComputer } from "@/widgets/studio-computer";
 import { InventoryWindowHost } from "@/widgets/inventory-window";
 import { ConnectionIndicator } from "@/widgets/connection-indicator";
-import { HallMusicBar } from "@/widgets/hall-music-bar";
-import { MiniPlayer, NowPlaying } from "@/widgets/now-playing";
+import { MiniPlayer } from "@/widgets/now-playing";
 import { PerformTurnNotice } from "@/widgets/perform-stage";
-import { PeoplePanel } from "@/widgets/people-panel";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
 import { WorldLayout } from "@/widgets/world-layout";
 import { WorldMap } from "@/widgets/world-map";
 import { WorldNotice } from "@/widgets/world-notice";
 
+import { FloorPanel } from "./FloorPanel";
 import { StudioPanel } from "./StudioPanel";
 
 /** Full-screen world with HUD, quick bar and a floating media/people panel. */
 export function HomePage() {
   const { t } = useTranslation();
   const studioNotices = useMyStudio(features.studios).data?.notices ?? [];
-  const hallPlaying = usePlaybackState((s) => s.channelId === HALL_CHANNEL && s.presentedNowPlaying !== null);
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);
   const performing = features.perform && stage !== null && stage.performerUserId === self;
@@ -62,18 +60,11 @@ export function HomePage() {
         controls={<QuickBar />}
         panel={
           !features.playback ? (
-            <PeoplePanel />
+            <FloorPanel />
           ) : inStudio ? (
             <StudioPanel />
           ) : (
-            // Floor 1 outside the rooms: the hall strip on top (it hides itself elsewhere).
-            <div data-floor-panel className="flex h-full min-h-0 flex-col">
-              {hallPlaying ? <NowPlaying hall /> : null}
-              <HallMusicBar withMetadata={false} />
-              <div className="min-h-0 flex-1">
-                <PeoplePanel />
-              </div>
-            </div>
+            <FloorPanel />
           )
         }
       />

@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 
+import { friendsQueryKey } from "@/entities/friend";
 import { blocksQueryKey } from "@/entities/block";
 import {
   type PlaybackItem,
@@ -16,7 +17,7 @@ import {
 import { myStudioQueryKey } from "@/entities/studio";
 import { setViewer } from "@/entities/viewer";
 import { createWorld, WorldProvider } from "@/entities/world";
-import { mockViewers, worldMessages } from "@/shared/api/mocks";
+import { mockFriendsSnapshot, mockViewers, worldMessages } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
 import { HomePage } from "./HomePage";
@@ -24,11 +25,12 @@ import { HomePage } from "./HomePage";
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
 // One flags object the tests flip: HomePage reads `features.playback` when it renders.
-const flags = vi.hoisted(() => ({ studios: true, voice: true, playback: true, perform: false }));
+const flags = vi.hoisted(() => ({ studios: true, voice: true, playback: true, friends: false, perform: false }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 beforeEach(() => {
   flags.playback = true;
+  flags.friends = false;
 });
 afterEach(() => {
   cleanup();
@@ -93,17 +95,18 @@ function stubViewport(wide: boolean) {
   vi.stubGlobal("matchMedia", () => ({ matches: wide, addEventListener: () => {}, removeEventListener: () => {} }));
 }
 
-function renderHome({ playback = null }: { playback?: PlaybackSession | null } = {}) {
+function renderHome({ playback = null, floorId = "1" }: { playback?: PlaybackSession | null; floorId?: string } = {}) {
   const me = mockViewers.onboarded({ name: "루나", tag: "0427" });
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   setViewer(queryClient, me);
+  queryClient.setQueryData(friendsQueryKey, mockFriendsSnapshot());
   queryClient.setQueryData(myStudioQueryKey, { studio: null, application: null, notices: [] });
   queryClient.setQueryData(blocksQueryKey, []);
   const router = createMemoryRouter([{ path: "/", element: <HomePage /> }], { initialEntries: ["/"] });
   const world = createWorld({ now: () => 0 });
   world.connected(() => {});
   world.receive(
-    worldMessages.snapshot({ seq: 1, selfUserId: me.id, presences: [{ userId: me.id, displayName: "루나", tag: "0427" }] }),
+    worldMessages.snapshot({ floorId, seq: 1, selfUserId: me.id, presences: [{ userId: me.id, displayName: "루나", tag: "0427" }] }),
   );
   render(
     <QueryClientProvider client={queryClient}>
@@ -222,4 +225,19 @@ describe("HomePage right panel with playback off (the production build, ruling R
     renderHome({ playback: hallPlayback() });
     expect(screen.queryByRole("region", { name: t("playback.hall.region") })).toBeNull();
   });
+});
+
+it.each(["1", "2"])("friends enabled outside studios on floor %s adds people and friends tabs with badge", (floorId) => {
+  flags.friends = true;
+  renderHome({ floorId });
+  expect(screen.getAllByRole("tab")).toHaveLength(2);
+  expect(screen.getByRole("tab", { name: /친구/u })).toBeTruthy();
+  expect(screen.getByLabelText("받은 친구 신청 2개")).toBeTruthy();
+});
+it("friends remain available when playback is disabled, including inside a studio", () => {
+  flags.friends = true; flags.playback = false;
+  const { enterStudio } = renderHome(); enterStudio();
+  expect(screen.getAllByRole("tab")).toHaveLength(2);
+  expect(screen.getByRole("tab", { name: /친구/u })).toBeTruthy();
+  expect(screen.queryByRole("tab", { name: /큐/u })).toBeNull();
 });
