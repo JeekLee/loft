@@ -377,3 +377,22 @@ it("a free seat under an avatar starts the reachable sit path from afar", () => 
   expect(cases()).toContain("sit");
   controller.dispose();
 });
+
+it("friends OFF approaches an occupied seat from afar without sitting", () => {
+  const { world, controller, frames, moves, cases } = setup();
+  const seat = hall.seats[0]!;
+  world.receive(m.sit(b(2), "sol", seat.id));
+  const before = controller.selfView();
+  const onPerson = vi.fn();
+  routePersonClick({ controller, enabled: false, selfUserId: "me", point: seat,
+    avatars: [{ userId: "sol", bounds: { x: seat.x - 10, y: seat.y - 10, width: 20, height: 30 } }],
+    onPerson, walk: point => controller.clickAt(point) });
+  frames(300);
+  expect(onPerson).not.toHaveBeenCalled();
+  expect(moves().some(move => move.moving)).toBe(true);
+  const after = controller.selfView();
+  expect(Math.hypot(after.x - seat.x, after.y - seat.y))
+    .toBeLessThan(Math.hypot(before.x - seat.x, before.y - seat.y));
+  expect(cases()).not.toContain("sit");
+  controller.dispose();
+});

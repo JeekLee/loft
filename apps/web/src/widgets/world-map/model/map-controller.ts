@@ -249,7 +249,6 @@ export function createMapController(options: {
       const target = hitTarget(map, point);
       const ctx = context();
       if (target) {
-        if (!interactionAt(point)) return;
         if (target.kind === "seat" && ctx.seatedOn === target.seatId) {
           perform({ kind: "stand" });
           return;
