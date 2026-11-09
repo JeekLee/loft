@@ -29,6 +29,8 @@ export type MapController = {
   interact(): void;
   /** Click or tap at a map pixel: interact with what is there (walking to it first) or walk to that cell. */
   clickAt(point: Point): void;
+  /** Eligible click interaction, including reachable approach paths; never changes movement. */
+  interactionAt(point: Point): InteractionTarget | null;
   /** What E would do now (for the on-map hint). */
   hint(): Interaction | null;
   /** Map pixel under the avatar for the nearest interaction prompt; null out of reach. */
@@ -185,6 +187,20 @@ export function createMapController(options: {
     return true;
   };
 
+  const interactionAt = (point: Point): InteractionTarget | null => {
+    const target = hitTarget(map, point);
+    if (!target) return null;
+    const ctx = context();
+    if (target.kind === "seat") {
+      if (ctx.seatedOn === target.seatId) return target;
+      if (ctx.occupied.has(target.seatId)) return null;
+    }
+    if (ctx.seatedOn === null && canInteract(map, self, target, ctx)) return target;
+    // Use the same approach cells, booth collisions and seated start as click-to-walk.
+    return findPath(walk, walk.cellOf(self), approachCells(map, walk, target), seatOrigin ?? self)
+      ? target : null;
+  };
+
   const leaveSeat = () => {
     if (seatId !== "") seatId = "";
   };
@@ -228,10 +244,12 @@ export function createMapController(options: {
       }
       perform(interaction);
     },
+    interactionAt,
     clickAt(point) {
       const target = hitTarget(map, point);
       const ctx = context();
       if (target) {
+        if (!interactionAt(point)) return;
         if (target.kind === "seat" && ctx.seatedOn === target.seatId) {
           perform({ kind: "stand" });
           return;
