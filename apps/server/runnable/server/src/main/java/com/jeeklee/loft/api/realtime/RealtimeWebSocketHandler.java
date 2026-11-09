@@ -41,6 +41,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
     private final WorldGateway world;
     /** {@code loft.features.studios} (rule 11): off, studio entry is refused as unknown input (COM-400). */
     private final boolean studios;
+
+    private final boolean friends;
     /** M5 P6: answers RequestPlayback (the EMPTY state when playback is not served, Ruling R19). */
     private final Consumer<WebSocketSession> playback;
 
@@ -85,6 +87,19 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
             boolean studios,
             Consumer<WebSocketSession> playback,
             BiConsumer<WebSocketSession, PerformMarginReport> margins) {
+        this(clock, connections, loginCheck, world, studios, playback, margins, false);
+    }
+
+    RealtimeWebSocketHandler(
+            Clock clock,
+            RealtimeConnections connections,
+            RealtimeLoginCheck loginCheck,
+            WorldGateway world,
+            boolean studios,
+            Consumer<WebSocketSession> playback,
+            BiConsumer<WebSocketSession, PerformMarginReport> margins,
+            boolean friends) {
+        this.friends = friends;
         this.margins = margins;
         this.playback = playback;
         this.clock = clock;
@@ -158,7 +173,10 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
         }
         switch (clientMessage.getBodyCase()) {
             case PING -> send(session, ServerMessages.pong(clientMessage.getPing(), clock));
-            case VISIT_FRIEND_STUDIO -> rejectInvalid(session, "friend visits are not served yet");
+            case VISIT_FRIEND_STUDIO -> {
+                if (friends) world.handle(session, clientMessage);
+                else rejectInvalid(session, "friend visits are not served yet");
+            }
             case BODY_NOT_SET -> rejectInvalid(session, "client message without a known body");
             case JOIN_WORLD,
                     MOVE,

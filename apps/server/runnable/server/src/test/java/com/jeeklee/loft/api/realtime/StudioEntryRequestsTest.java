@@ -70,6 +70,108 @@ class StudioEntryRequestsTest {
         assertThat(busy).isZero();
     }
 
+    @Test
+    void visitSharesTheEntryPoolAndBusyStateButSkipsOutsideRoomPreflight() {
+        var visits = new ArrayList<String>();
+        var refused = new ArrayList<com.jeeklee.loft.shared.exception.ErrorCode>();
+        requests.visit(
+                LUNA,
+                CONN,
+                com.jeeklee.loft.protocol.v1.VisitFriendStudio.newBuilder()
+                        .setFriendUserId(LUNA.value())
+                        .setPassword("1234")
+                        .build(),
+                (me, friend) -> {
+                    visits.add(friend.value().toString());
+                    return new com.jeeklee.loft.social.application.port.FriendVisits.Studio("resolved");
+                },
+                this::send,
+                refused::add,
+                () -> busy++);
+        assertThat(visits).isEmpty();
+        assertThat(sent).isEmpty(); // no PrepareStudioEntry: visits work inside rooms
+        enter("other", "");
+        assertThat(busy).isEqualTo(1);
+        pending.removeFirst().run();
+        assertThat(visits).containsExactly(LUNA.value());
+        assertThat(sent)
+                .containsExactly(new WorldCommand.VisitStudio(LUNA, CONN, "resolved", new EntryGrant.PasswordOk(3)));
+        assertThat(refused).isEmpty();
+    }
+
+    @Test
+    void refusedVisitNeverChecksPasswordsAndReleasesTheSocket() {
+        var refused = new ArrayList<com.jeeklee.loft.shared.exception.ErrorCode>();
+        requests.visit(
+                LUNA,
+                CONN,
+                com.jeeklee.loft.protocol.v1.VisitFriendStudio.newBuilder()
+                        .setFriendUserId(LUNA.value())
+                        .build(),
+                (me, friend) -> new com.jeeklee.loft.social.application.port.FriendVisits.Refused(
+                        com.jeeklee.loft.social.application.port.FriendVisits.Refusal.NOT_FRIEND),
+                this::send,
+                refused::add,
+                () -> busy++);
+        pending.removeFirst().run();
+        assertThat(refused)
+                .extracting(com.jeeklee.loft.shared.exception.ErrorCode::code)
+                .containsExactly("SOC-009");
+        assertThat(checked).isEmpty();
+        assertThat(sent).isEmpty();
+        enter("s-1", "1234");
+        assertThat(pending).hasSize(1);
+    }
+
+    @Test
+    void malformedFriendIdNeverRunsSocialOrAdmissionAndTheSocketCanRetry() {
+        var refused = new ArrayList<com.jeeklee.loft.shared.exception.ErrorCode>();
+        requests.visit(
+                LUNA,
+                CONN,
+                com.jeeklee.loft.protocol.v1.VisitFriendStudio.newBuilder()
+                        .setFriendUserId("not-a-user")
+                        .build(),
+                (me, friend) -> {
+                    throw new AssertionError("must not resolve malformed IDs");
+                },
+                this::send,
+                refused::add,
+                () -> busy++);
+        pending.removeFirst().run();
+        assertThat(refused)
+                .extracting(com.jeeklee.loft.shared.exception.ErrorCode::code)
+                .containsExactly("COM-400");
+        assertThat(checked).isEmpty();
+        assertThat(sent).isEmpty();
+        enter("s-1", "1234");
+        assertThat(pending).hasSize(1);
+    }
+
+    @Test
+    void failedSocialLookupFailsClosedBeforeAdmissionAndReleasesTheBusyState() {
+        requests.visit(
+                LUNA,
+                CONN,
+                com.jeeklee.loft.protocol.v1.VisitFriendStudio.newBuilder()
+                        .setFriendUserId(LUNA.value())
+                        .build(),
+                (me, friend) -> {
+                    throw new IllegalStateException("database unavailable");
+                },
+                this::send,
+                error -> {
+                    throw new AssertionError("unexpected refusal");
+                },
+                () -> busy++);
+        pending.removeFirst().run();
+        assertThat(busy).isEqualTo(1);
+        assertThat(checked).isEmpty();
+        assertThat(sent).isEmpty();
+        enter("s-1", "1234");
+        assertThat(pending).hasSize(1);
+    }
+
     private void enter(String studioId, String password) {
         requests.enter(
                 LUNA,
