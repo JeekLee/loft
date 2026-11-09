@@ -1,0 +1,13 @@
+plugins { id("loft.infra") }
+
+dependencies {
+    implementation(project(":shared-kernel"))
+    implementation(project(":social:social-app"))
+    implementation(project(":social:social-domain"))
+    implementation(project(":setting:database"))
+    // Cross-BC adapters follow CONTEXT_MAP: social -> identity, studio, moderation.
+    implementation(project(":identity:identity-app"))
+    implementation(project(":studio:studio-app"))
+    implementation(project(":moderation:moderation-app"))
+    testImplementation(libs.spring.boot.starter.test)
+}

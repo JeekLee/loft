@@ -36,6 +36,8 @@ dependencies {
     implementation(project(":upload:upload-api"))
     implementation(project(":bulletin:bulletin-api"))
     implementation(project(":library:library-api"))
+    implementation(project(":social:social-api"))
+    implementation(project(":social:social-app"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":protocol"))
 

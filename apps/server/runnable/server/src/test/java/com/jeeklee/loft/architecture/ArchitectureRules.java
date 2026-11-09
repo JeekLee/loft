@@ -80,20 +80,21 @@ public final class ArchitectureRules {
      * single source of truth — change that table first, then this map, in the same PR. {@link ArchitectureTest}
      * fails if the two drift apart.
      *
-     * <p>Only these 10 BCs and {@code shared} are slices. The non-BC top-level packages ({@code api} composition
+     * <p>Only these 11 BCs and {@code shared} are slices. The non-BC top-level packages ({@code api} composition
      * root, generated {@code protocol}) are outside slicing — see CONTEXT_MAP "BC 가 아닌 최상위 패키지".
      */
-    static final Map<String, Set<String>> ALLOWED_BC_DEPENDENCIES = Map.of(
-            "admin", Set.of("studio", "identity", "playback"),
-            "studio", Set.of("identity", "upload"),
-            "playback", Set.of("studio", "upload", "identity", "world"),
-            "voice", Set.of("world", "studio"),
-            "moderation", Set.of("identity", "studio"),
-            "world", Set.of("identity", "studio"),
-            "upload", Set.of("identity"),
-            "bulletin", Set.of("identity"),
-            "library", Set.of("playback", "upload"),
-            "identity", Set.of());
+    static final Map<String, Set<String>> ALLOWED_BC_DEPENDENCIES = Map.ofEntries(
+            Map.entry("admin", Set.of("studio", "identity", "playback")),
+            Map.entry("studio", Set.of("identity", "upload")),
+            Map.entry("playback", Set.of("studio", "upload", "identity", "world")),
+            Map.entry("voice", Set.of("world", "studio")),
+            Map.entry("moderation", Set.of("identity", "studio")),
+            Map.entry("world", Set.of("identity", "studio")),
+            Map.entry("upload", Set.of("identity")),
+            Map.entry("bulletin", Set.of("identity")),
+            Map.entry("library", Set.of("playback", "upload")),
+            Map.entry("social", Set.of("identity", "studio", "moderation")),
+            Map.entry("identity", Set.of()));
 
     private static final RuleSet PRODUCTION = forRoot(ROOT_PACKAGE);
 
@@ -114,7 +115,7 @@ public final class ArchitectureRules {
     public static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_INFRASTRUCTURE =
             PRODUCTION.applicationDoesNotDependOnInfrastructure();
 
-    /** Every class under the root is in one of the 10 BCs, {@code shared}, {@code api} or {@code protocol}. */
+    /** Every class under the root is in one of the 11 BCs, {@code shared}, {@code api} or {@code protocol}. */
     public static final ArchRule TOP_LEVEL_PACKAGES_ARE_KNOWN = PRODUCTION.topLevelPackagesAreKnown();
 
     /**

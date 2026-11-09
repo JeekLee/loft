@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Unfinished features stay dark in production (parallel rule 11, M4 Ruling R18): {@code loft.features.*} is false in
  * {@code application.yml} and on in the dev and e2e profiles.
  *
+ * @param friends M16 friend presence, change hints and visits; dark until launch
  * @param studios M4 studios: studio entry over the socket, live notices, the FloorsChanged hint and studio doors on
  *     the floors (the realtime adapter); the studio HTTP endpoints read the same property
  * @param voice M3 voice (Ruling R17): VoiceAudibleSet frames on world sockets (the realtime adapter); the voice and
@@ -21,4 +22,13 @@ public record FeatureProperties(
         @DefaultValue("false") boolean studios,
         @DefaultValue("false") boolean voice,
         @DefaultValue("false") boolean playback,
-        @DefaultValue("false") boolean perform) {}
+        @DefaultValue("false") boolean perform,
+        @DefaultValue("false") boolean friends) {
+    @org.springframework.boot.context.properties.bind.ConstructorBinding
+    public FeatureProperties {}
+
+    /** Existing realtime callers keep friends disabled until they opt in. */
+    public FeatureProperties(boolean studios, boolean voice, boolean playback, boolean perform) {
+        this(studios, voice, playback, perform, false);
+    }
+}

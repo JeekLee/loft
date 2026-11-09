@@ -1358,6 +1358,471 @@
         "tags" : [ "admin-studio" ]
       }
     },
+    "/api/friends" : {
+      "get" : {
+        "operationId" : "getFriends",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FriendsList"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-001 malformed handle; SOC-004 self"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-003 requests disabled; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-002 unknown or blocked user; SOC-009 missing relation"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-005 already friends; SOC-006 friend cap; SOC-007 outgoing cap"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-008 request creation limit"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "My friends, received and sent requests",
+        "tags" : [ "Friends" ]
+      }
+    },
+    "/api/friends/requests" : {
+      "post" : {
+        "operationId" : "requestFriend",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FriendRequestCreate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FriendRequestResult"
+                }
+              }
+            },
+            "description" : "Existing outgoing request"
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FriendRequestResult"
+                }
+              }
+            },
+            "description" : "Created or mutual friendship"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-001 malformed handle; SOC-004 self"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-003 requests disabled; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-002 unknown or blocked user; SOC-009 missing relation"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-005 already friends; SOC-006 friend cap; SOC-007 outgoing cap"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-008 request creation limit"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Request a friend by exact handle or user ID",
+        "tags" : [ "Friends" ]
+      }
+    },
+    "/api/friends/requests/{userId}" : {
+      "delete" : {
+        "operationId" : "cancelFriendRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Cancelled"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-001 malformed handle; SOC-004 self"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-003 requests disabled; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-002 unknown or blocked user; SOC-009 missing relation"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-005 already friends; SOC-006 friend cap; SOC-007 outgoing cap"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-008 request creation limit"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Cancel my outgoing request",
+        "tags" : [ "Friends" ]
+      }
+    },
+    "/api/friends/requests/{userId}/accept" : {
+      "post" : {
+        "operationId" : "acceptFriendRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Accepted"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-001 malformed handle; SOC-004 self"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-003 requests disabled; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-002 unknown or blocked user; SOC-009 missing relation"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-005 already friends; SOC-006 friend cap; SOC-007 outgoing cap"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-008 request creation limit"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Accept a received request",
+        "tags" : [ "Friends" ]
+      }
+    },
+    "/api/friends/requests/{userId}/decline" : {
+      "post" : {
+        "operationId" : "declineFriendRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Declined"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-001 malformed handle; SOC-004 self"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-003 requests disabled; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-002 unknown or blocked user; SOC-009 missing relation"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-005 already friends; SOC-006 friend cap; SOC-007 outgoing cap"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-008 request creation limit"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Quietly decline a received request",
+        "tags" : [ "Friends" ]
+      }
+    },
+    "/api/friends/{userId}" : {
+      "delete" : {
+        "operationId" : "unfriend",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Removed"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-001 malformed handle; SOC-004 self"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-003 requests disabled; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-002 unknown or blocked user; SOC-009 missing relation"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-005 already friends; SOC-006 friend cap; SOC-007 outgoing cap"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-008 request creation limit"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Remove a friendship for both users",
+        "tags" : [ "Friends" ]
+      }
+    },
     "/api/library" : {
       "get" : {
         "operationId" : "getLibrary",
@@ -2859,6 +3324,159 @@
         } ],
         "summary" : "Block a user (idempotent)",
         "tags" : [ "blocks" ]
+      }
+    },
+    "/api/me/friend-settings" : {
+      "get" : {
+        "operationId" : "getFriendSettings",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FriendSettings"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-001 malformed handle; SOC-004 self"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-003 requests disabled; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-002 unknown or blocked user; SOC-009 missing relation"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-005 already friends; SOC-006 friend cap; SOC-007 outgoing cap"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-008 request creation limit"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Read whether I accept new requests",
+        "tags" : [ "Friends" ]
+      },
+      "put" : {
+        "operationId" : "putFriendSettings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FriendSettings"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FriendSettings"
+                }
+              }
+            },
+            "description" : "Updated"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-001 malformed handle; SOC-004 self"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-003 requests disabled; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-002 unknown or blocked user; SOC-009 missing relation"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-005 already friends; SOC-006 friend cap; SOC-007 outgoing cap"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "SOC-008 request creation limit"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Choose whether to accept new requests",
+        "tags" : [ "Friends" ]
       }
     },
     "/api/me/nickname" : {
@@ -5950,6 +6568,206 @@
           }
         },
         "required" : [ "folderIds" ]
+      },
+      "Friend" : {
+        "type" : "object",
+        "properties" : {
+          "presence" : {
+            "$ref" : "#/components/schemas/FriendPresence"
+          },
+          "studio" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/FriendOwnedStudio"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/FriendUser"
+          }
+        },
+        "required" : [ "presence", "studio", "user" ]
+      },
+      "FriendAvatar" : {
+        "type" : "object",
+        "properties" : {
+          "accessory" : {
+            "type" : "string"
+          },
+          "hairColor" : {
+            "type" : "string"
+          },
+          "hairStyle" : {
+            "type" : "string"
+          },
+          "outfit" : {
+            "type" : "string"
+          },
+          "skin" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "accessory", "hairColor", "hairStyle", "outfit", "skin" ]
+      },
+      "FriendOwnedStudio" : {
+        "type" : "object",
+        "properties" : {
+          "floorNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "locked" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "floorNumber", "id", "locked", "name" ]
+      },
+      "FriendPendingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/FriendUser"
+          }
+        },
+        "required" : [ "createdAt", "user" ]
+      },
+      "FriendPresence" : {
+        "type" : "object",
+        "properties" : {
+          "floor" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/FriendPresenceFloor"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ONLINE", "AWAY", "OFFLINE" ]
+          },
+          "studio" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/FriendPresenceStudio"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "floor", "status", "studio" ]
+      },
+      "FriendPresenceFloor" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "id", "number" ]
+      },
+      "FriendPresenceStudio" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "locked" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "locked", "name" ]
+      },
+      "FriendRequestCreate" : {
+        "type" : "object",
+        "properties" : {
+          "handle" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "FriendRequestResult" : {
+        "type" : "object",
+        "properties" : {
+          "result" : {
+            "type" : "string",
+            "enum" : [ "SENT", "FRIENDS" ]
+          }
+        },
+        "required" : [ "result" ]
+      },
+      "FriendSettings" : {
+        "type" : "object",
+        "properties" : {
+          "acceptsRequests" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "acceptsRequests" ]
+      },
+      "FriendUser" : {
+        "type" : "object",
+        "properties" : {
+          "avatar" : {
+            "$ref" : "#/components/schemas/FriendAvatar"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "tag" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "avatar", "nickname", "tag", "userId" ]
+      },
+      "FriendsList" : {
+        "type" : "object",
+        "properties" : {
+          "acceptsRequests" : {
+            "type" : "boolean"
+          },
+          "friends" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Friend"
+            }
+          },
+          "received" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FriendPendingRequest"
+            }
+          },
+          "sent" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FriendPendingRequest"
+            }
+          }
+        },
+        "required" : [ "acceptsRequests", "friends", "received", "sent" ]
       },
       "HallAddRequest" : {
         "type" : "object",

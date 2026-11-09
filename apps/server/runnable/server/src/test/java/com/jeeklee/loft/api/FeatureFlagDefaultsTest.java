@@ -54,6 +54,16 @@ class FeatureFlagDefaultsTest {
         assertThat(property(file, "loft.features.perform")).isEqualTo(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "application.yml, ${LOFT_FEATURES_FRIENDS:false}",
+        "application-dev.yml, true",
+        "application-e2e.yml, true"
+    })
+    void friendsStayDarkUntilLaunch(String file, String expected) throws IOException {
+        assertThat(property(file, "loft.features.friends")).isEqualTo(expected);
+    }
+
     private static String property(String file, String name) throws IOException {
         List<PropertySource<?>> sources = new YamlPropertySourceLoader().load(file, new ClassPathResource(file));
         assertThat(sources).hasSize(1);
