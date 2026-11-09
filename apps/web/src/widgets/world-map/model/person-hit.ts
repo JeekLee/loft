@@ -1,11 +1,11 @@
 type Point = { x: number; y: number };
-type Sprite = { userId: string; bounds: Point & { width: number; height: number }; depth: number };
-/** Route the rendered sprite hit, rather than a stale server position or the name label. */
+type Sprite = { userId: string; bounds: Point & { width: number; height: number } };
+/** Avatars must be in actual rendered back-to-front order, including equal-depth display-list ties. */
 export function routePersonClick({ enabled, selfUserId, avatars, point, onPerson, walk }: {
   enabled: boolean; selfUserId: string | null; avatars: Sprite[]; point: Point;
   onPerson: (userId: string) => void; walk: (point: Point) => void;
 }) {
-  const hit = enabled ? avatars.filter(({ bounds: b }) => point.x >= b.x && point.x <= b.x + b.width && point.y >= b.y && point.y <= b.y + b.height).sort((a, b) => b.depth - a.depth)[0] : undefined;
+  const hit = enabled ? avatars.findLast(({ bounds: b }) => point.x >= b.x && point.x <= b.x + b.width && point.y >= b.y && point.y <= b.y + b.height) : undefined;
   if (hit && hit.userId !== selfUserId) onPerson(hit.userId);
   else walk(point);
 }

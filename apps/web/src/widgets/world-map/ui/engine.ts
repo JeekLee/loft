@@ -266,10 +266,21 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       // A click in the dark around a centred map is not a walk target.
       if (!this.map || p.x < 0 || p.y < 0 || p.x >= this.map.widthPx || p.y >= this.map.heightPx) return;
+      // Phaser retains prior depth-sort order for ties; Map insertion order cannot represent it.
+      const renderedAvatars = [];
+      if (this.options.friends) {
+        this.children.depthSort();
+        const identities = new Map<Phaser.GameObjects.GameObject, string>([...this.avatars].map(([id, avatar]) => [avatar.sprite, id]));
+        for (const object of this.children.list) {
+          const userId = identities.get(object);
+          const sprite = userId ? this.avatars.get(userId)?.sprite : undefined;
+          if (userId && sprite?.visible) renderedAvatars.push({ userId, bounds: sprite.getBounds() });
+        }
+      }
       routePersonClick({
         enabled: this.options.friends === true,
         selfUserId: this.options.world.store.getState().selfUserId,
-        avatars: [...this.avatars].filter(([, avatar]) => avatar.sprite.visible).map(([userId, avatar]) => ({ userId, bounds: avatar.sprite.getBounds(), depth: avatar.sprite.depth })),
+        avatars: renderedAvatars,
         point: p,
         onPerson: userId => {
           const rect = this.options.parent.getBoundingClientRect();

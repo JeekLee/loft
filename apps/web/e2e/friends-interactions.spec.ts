@@ -6,7 +6,8 @@ import { clickVisibleMap } from "./shell";
 
 const mint = { userId: "00000000-0000-4000-8000-000000000100", nickname: "민트", tag: "0415", avatar: avatar.default };
 const star = { userId: "00000000-0000-4000-8000-000000000101", nickname: "별빛", tag: "1204", avatar: avatar.default };
-async function start(page: Page) {
+async function start(page: Page, overlap = false) {
+  let movePerson: ((userId: string, x: number, y: number) => void) | undefined;
   const sent: ClientMessage[] = [];
   let pending = false;
   const snapshot = () => ({ friends: [{ user: mint, presence: { status: "ONLINE", floor: { id: "1", number: 1 }, studio: { id: "public-1", name: "공개 작업실 1", locked: false } }, studio: { id: "private", name: "루프탑 작업실", floorNumber: 3, locked: true } }], sent: pending ? [{ user: star, createdAt: "2026-11-09T00:00:00Z" }] : [], received: [], acceptsRequests: true });
@@ -20,7 +21,9 @@ async function start(page: Page) {
   await page.route("**/api/studios/*", route => route.fulfill({ json: { id: "public-1", name: "공개 작업실 1", kind: "PUBLIC", floorNumber: 1, slot: 1, locked: false, owner: null } }));
   await page.routeWebSocket(/\/ws$/, ws => {
     const send = (body: Parameters<typeof create<typeof ServerMessageSchema>>[1]) => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, body))));
-    const baseline = (studioId = "public-1") => ({ seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "studio" }, studio: { studioId, name: "공개 작업실 1", floorId: "1", kind: StudioKind.PUBLIC }, presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatar.default, x: 208, y: 144, facing: Facing.DOWN }, ...[mint, star].map((user, i) => ({ userId: user.userId, displayName: user.nickname, tag: user.tag, appearance: avatar.default, x: 240 + i * 32, y: 144, facing: Facing.DOWN }))] });
+    let seq = 1n;
+    movePerson = (userId, x, y) => send({ seq: ++seq, scope: { worldId: "loft", studioId: "public-1" }, body: { case: "positionsBatch", value: { positions: [{ userId, x, y, facing: Facing.DOWN, moving: false }] } } });
+    const baseline = (studioId = "public-1") => ({ seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "studio" }, studio: { studioId, name: "공개 작업실 1", floorId: "1", kind: StudioKind.PUBLIC }, presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatar.default, x: overlap ? 160 : 208, y: 144, facing: Facing.DOWN }, ...[mint, star].map((user, i) => ({ userId: user.userId, displayName: user.nickname, tag: user.tag, appearance: avatar.default, x: overlap ? 240 : 240 + i * 32, y: 144, facing: Facing.DOWN }))] });
     ws.onMessage(data => {
       if (typeof data === "string" || answerPing(ws, data)) return;
       const message = fromBinary(ClientMessageSchema, new Uint8Array(data)); sent.push(message);
@@ -34,7 +37,7 @@ async function start(page: Page) {
   });
   await page.goto("/");
   await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView(): { avatars: unknown[] } } }).__LOFT_E2E__?.mapView?.().avatars.length), { timeout: 15_000 }).toBe(3);
-  return sent;
+  return Object.assign(sent, { movePerson: (userId: string, x: number, y: number) => movePerson?.(userId, x, y) });
 }
 for (const phone of [false, true]) {
   test(`avatar ${phone ? "phone sheet" : "desktop popover"}, request and people chips`, async ({ page }) => {
@@ -91,3 +94,33 @@ for (const phone of [false, true]) {
     ]);
   });
 }
+
+
+test("scrolled zoomed engine hits display-list ties and retains a previous depth reorder", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sent = await start(page, true);
+  const read = () => page.evaluate(() => {
+    const hook = (window as unknown as { __LOFT_E2E__?: {
+      mapView(): { camera: { zoom: number; scrollX: number; scrollY: number } | null; avatars: { userId: string; x: number; y: number }[] };
+      mapToClient(x: number, y: number): { x: number; y: number } | null;
+    } }).__LOFT_E2E__;
+    return { view: hook?.mapView(), point: hook?.mapToClient(240, 134) };
+  });
+  await expect.poll(async () => (await read()).view?.camera?.zoom).toBe(2);
+  await expect.poll(async () => Math.abs((await read()).view?.camera?.scrollX ?? 0)).toBeGreaterThan(0);
+  const point = (await read()).point!;
+  expect(point.x).not.toBe(240); // viewport/scroll/zoom conversion must precede the world-bounds hit.
+  await page.mouse.click(point.x, point.y);
+  // Creation order mint, star; the later sprite is on top at the same depth.
+  await expect(page.getByRole("dialog", { name: "별빛#1204" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  sent.movePerson(mint.userId, 240, 152);
+  await expect.poll(async () => (await read()).view?.avatars.find(person => person.userId === mint.userId)?.y).toBe(152);
+  sent.movePerson(mint.userId, 240, 144);
+  await expect.poll(async () => (await read()).view?.avatars.find(person => person.userId === mint.userId)?.y).toBe(144);
+  const after = (await read()).point!;
+  await page.mouse.click(after.x, after.y);
+  // Returning to equal depth retains Phaser's previous order, rather than Map creation order.
+  await expect(page.getByRole("dialog", { name: "민트#0415" })).toBeVisible();
+  expect(sent.filter(message => message.body.case === "move")).toHaveLength(0);
+});

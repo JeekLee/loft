@@ -63,3 +63,38 @@ describe("bindWorldSession", () => {
     expect(world.store.getState().people).toEqual({});
   });
 });
+
+describe("friend visit reconnect lifecycle", () => {
+  it.each(["awaiting reply", "awaiting password", "awaiting password reply"])("forgets %s, cancels its timer and never resends credentials", phase => {
+    const timers = new Map<() => void, boolean>();
+    const world = createWorld({ now: () => 0, schedule: callback => {
+      timers.set(callback, true);
+      return () => { timers.set(callback, false); };
+    } });
+    const socket = fakeClient();
+    const off = bindWorldSession(world, socket.client);
+    socket.emitStatus("open");
+    socket.emit(m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] }));
+    const target = { userId: "friend", owner: "민트", name: "작업실", floorNumber: 3 };
+    world.visitFriendStudio(target);
+    const visitTimer = [...timers.keys()].at(-1)!;
+    if (phase !== "awaiting reply") socket.emit(m.error("STU-002"));
+    if (phase === "awaiting password reply") world.visitFriendStudio(target, "never-resend-this");
+    const passwordTimer = [...timers.keys()].at(-1)!;
+    expect(world.store.getState().entry).not.toBeNull();
+    socket.emitStatus("closed");
+    expect(world.store.getState().entry).toBeNull();
+    expect(timers.get(visitTimer)).toBe(false);
+    expect(timers.get(passwordTimer)).toBe(false);
+    socket.emitStatus("connecting"); socket.emitStatus("open");
+    socket.emit(m.snapshot({ seq: 2, selfUserId: "me", presences: [{ userId: "me" }] }));
+    const reconnected = socket.sent.length;
+    // Even a cancelled callback that was already queued cannot resurrect the old entry or send anything.
+    visitTimer(); passwordTimer();
+    expect(world.store.getState().entry).toBeNull();
+    expect(socket.sent.slice(reconnected)).toEqual([]);
+    expect(socket.sent.filter(message => message.body.case === "visitFriendStudio")).toHaveLength(phase === "awaiting password reply" ? 2 : 1);
+    expect(socket.sent.filter(message => message.body.case === "joinWorld")).toHaveLength(2);
+    off();
+  });
+});
