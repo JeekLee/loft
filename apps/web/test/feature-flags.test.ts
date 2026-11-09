@@ -85,7 +85,7 @@ describe("feature flags per mode", () => {
   });
 
   it("deploy.sh refuses an .env.prod that turns studios, voice, playback or perform off (the web image has them on)", () => {
-    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY; do$/mu);
+    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY LOFT_FEATURES_FRIENDS; do$/mu);
   });
 
   it("no .env file sets a production flag (the image build never sees them)", () => {
@@ -96,9 +96,12 @@ describe("feature flags per mode", () => {
   });
 });
 
-it("M16 friends are enabled only in dev/test before the launch unit", () => {
+it("M16 friends ship matched production flags and remain enabled in dev/test", () => {
   expect(read(".env.development")).toMatch(/^VITE_FEATURE_FRIENDS=true$/mu);
   expect(read(".env.test")).toMatch(/^VITE_FEATURE_FRIENDS=true$/mu);
   expect(read("playwright.config.ts")).toContain('VITE_FEATURE_FRIENDS: "true"');
-  expect(buildStageBeforeBuild()).not.toMatch(/^ARG VITE_FEATURE_FRIENDS=true$/mu);
+  expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_FRIENDS=true$/mu);
+  expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_FRIENDS=\$\{VITE_FEATURE_FRIENDS\}$/mu);
+  expect(repo("infra/compose.prod.yml")).toContain("LOFT_FEATURES_FRIENDS: ${LOFT_FEATURES_FRIENDS:-true}");
+  expect(repo("apps/server/runnable/server/src/main/resources/application.yml")).toContain("friends: ${LOFT_FEATURES_FRIENDS:true}");
 });

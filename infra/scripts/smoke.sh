@@ -162,12 +162,14 @@ if [ -n "$asset" ]; then
   else fail "$asset lacks the admin studio screens"; fi
   if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_VOICE=true"
   else fail "$asset is built with voice off (want VITE_FEATURE_VOICE=true)"; fi
-  for flag in PLAYBACK PERFORM BAG_LIBRARY; do
+  for flag in PLAYBACK PERFORM BAG_LIBRARY FRIENDS; do
     if grep -Eq "VITE_FEATURE_$flag:"'[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_$flag=true"
     elif [ "$flag" = PERFORM ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_PERFORM:' <<<"$entry"; then
       pass "rollback: VITE_FEATURE_PERFORM absent in pre-M6 bundle; skipping only perform flag check"
     elif [ "$flag" = BAG_LIBRARY ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_BAG_LIBRARY:' <<<"$entry"; then
       pass "rollback: VITE_FEATURE_BAG_LIBRARY absent in pre-M14 bundle; skipping only bag library flag check"
+    elif [ "$flag" = FRIENDS ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_FRIENDS:' <<<"$entry"; then
+      pass "rollback: VITE_FEATURE_FRIENDS absent in pre-M16 bundle; skipping only friends flag check"
     else fail "$asset is built with $flag off (want VITE_FEATURE_$flag=true)"; fi
   done
   if grep -q '/api/voice/token' <<<"$entry"; then pass "$asset has the voice client (/api/voice/token)"

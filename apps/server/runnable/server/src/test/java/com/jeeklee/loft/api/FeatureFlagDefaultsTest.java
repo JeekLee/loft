@@ -56,11 +56,11 @@ class FeatureFlagDefaultsTest {
 
     @ParameterizedTest
     @CsvSource({
-        "application.yml, ${LOFT_FEATURES_FRIENDS:false}",
+        "application.yml, ${LOFT_FEATURES_FRIENDS:true}",
         "application-dev.yml, true",
         "application-e2e.yml, true"
     })
-    void friendsStayDarkUntilLaunch(String file, String expected) throws IOException {
+    void friendsAreOnInProductionWithAnEscapeHatchAndOnInDevAndE2e(String file, String expected) throws IOException {
         assertThat(property(file, "loft.features.friends")).isEqualTo(expected);
     }
 
