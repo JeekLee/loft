@@ -8,6 +8,10 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     const tab = page.getByRole("tab", { name: /친구/u });
     await expect(tab.getByLabel("받은 친구 신청 2개")).toBeVisible();
     expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if (viewport.width < 768) {
+      const widths = await page.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().width));
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+    }
     await tab.click();
     await expect(page.getByText("접속 중 · 2F 민트의 작업실")).toBeVisible();
     await expect(page.getByText("자리 비움 · 1F 공개 작업실 1")).toBeVisible();
@@ -36,6 +40,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       expect(bounds!.y + bounds!.height).toBe(viewport.height);
       const targets = await sheet.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
       expect(targets.every((height) => height >= 44)).toBe(true);
+      expect(await sheet.getByRole("button").evaluateAll((buttons) => buttons.every((button) => (button as HTMLElement).tabIndex === 0))).toBe(true);
       await sheet.getByRole("button", { name: "친구 끊기" }).click();
     } else {
       await page.getByRole("button", { name: "민트 메뉴" }).click();
@@ -84,3 +89,31 @@ for (const width of [1280, 390]) {
     });
   }
 }
+
+test("desktop friend menu uses native Tab exit and composite arrow navigation", async ({ page }) => {
+  await page.goto("/e2e/fixtures/friends.html");
+  await page.getByRole("tab", { name: /친구/u }).click();
+  const trigger = page.getByRole("button", { name: "민트 메뉴" });
+  await trigger.focus(); await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitem", { name: "차단" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "작업실 방문하기" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitem", { name: "차단" })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(page.getByRole("menuitem", { name: "작업실 방문하기" })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "차단" })).toBeFocused();
+  expect(await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => (item as HTMLElement).tabIndex))).toEqual([-1, -1, -1]);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "방문", exact: true }).nth(1)).toBeFocused();
+  await trigger.focus(); await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "작업실 방문하기" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "방문", exact: true }).first()).toBeFocused();
+  await trigger.focus(); await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
