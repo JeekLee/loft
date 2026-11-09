@@ -7,6 +7,9 @@ import java.util.List;
 /** Read-only block queries. */
 public interface BlockDao {
 
+    /** One bounded pairwise check, regardless of which direction owns the block. */
+    boolean existsEitherWay(MemberId a, MemberId b);
+
     /** The blocks {@code blocker} made, newest first. */
     List<Block> blocksBy(MemberId blocker);
 }

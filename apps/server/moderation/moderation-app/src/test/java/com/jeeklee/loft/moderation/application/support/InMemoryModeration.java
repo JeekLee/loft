@@ -65,6 +65,11 @@ public final class InMemoryModeration implements BlockRepository, BlockDao, Repo
     }
 
     @Override
+    public boolean existsEitherWay(MemberId a, MemberId b) {
+        return exists(a, b) || exists(b, a);
+    }
+
+    @Override
     public List<Block> blocksBy(MemberId blocker) {
         return blocks.stream()
                 .filter(b -> b.blocker().equals(blocker))

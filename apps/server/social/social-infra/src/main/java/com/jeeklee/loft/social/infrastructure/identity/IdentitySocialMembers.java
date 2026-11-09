@@ -1,5 +1,6 @@
 package com.jeeklee.loft.social.infrastructure.identity;
 
+import com.jeeklee.loft.identity.application.dao.UserLookupDao;
 import com.jeeklee.loft.identity.application.repository.UserRepository;
 import com.jeeklee.loft.identity.application.service.AvatarService;
 import com.jeeklee.loft.identity.domain.model.*;
@@ -8,15 +9,18 @@ import com.jeeklee.loft.social.application.port.SocialMembers;
 import com.jeeklee.loft.social.domain.exception.SocialErrorCode;
 import com.jeeklee.loft.social.domain.model.UserId;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 @Component
 class IdentitySocialMembers implements SocialMembers {
     private final UserRepository users;
     private final AvatarService avatars;
+    private final UserLookupDao lookup;
 
-    IdentitySocialMembers(UserRepository users, AvatarService avatars) {
+    IdentitySocialMembers(UserRepository users, AvatarService avatars, UserLookupDao lookup) {
         this.users = users;
+        this.lookup = lookup;
         this.avatars = avatars;
     }
 
@@ -26,8 +30,12 @@ class IdentitySocialMembers implements SocialMembers {
                 .map(this::member);
     }
 
-    public Optional<Member> exact(String handle) {
-        String[] parts = handle.split("#", -1);
+    @Override
+    public Optional<UserId> resolve(@Nullable UserId id, @Nullable String handle) {
+        if (id != null)
+            return lookup.onboardedId(new com.jeeklee.loft.identity.domain.model.UserId(id.toString()))
+                    .map(found -> UserId.of(found.value()));
+        String[] parts = java.util.Objects.requireNonNull(handle).split("#", -1);
         if (parts.length != 2) throw ExceptionCreator.create(SocialErrorCode.INVALID_HANDLE);
         String name, tag;
         try {
@@ -36,7 +44,7 @@ class IdentitySocialMembers implements SocialMembers {
         } catch (AbstractException | IllegalArgumentException e) {
             throw ExceptionCreator.create(SocialErrorCode.INVALID_HANDLE);
         }
-        return users.findExactNickname(name, tag).filter(User::onboarded).map(this::member);
+        return lookup.exactOnboardedId(name, tag).map(found -> UserId.of(found.value()));
     }
 
     private Member member(User u) {
