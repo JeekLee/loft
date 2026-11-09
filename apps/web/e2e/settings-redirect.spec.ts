@@ -1,6 +1,6 @@
 import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
 import { answerPing } from "./pong";
-import { expect, test, type TestInfo } from "@playwright/test";
+import { expect, test, type TestInfo } from "./hermetic-fixtures";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
