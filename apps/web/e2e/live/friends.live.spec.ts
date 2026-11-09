@@ -31,13 +31,13 @@ test("two people request by exact handle, receive a pushed badge, accept and unf
     // A list fetched before acceptance may retain an empty presence cache for 5s.
     // Allow the specified visible-tab 20s poll to replace that first OFFLINE snapshot.
     for (const [page, panel, name] of [[a, aPanel, bName], [b, bPanel, aName]] as const) {
-      await expect(panel.getByRole("region", { name: "접속 중 1" }).getByText(name, { exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(panel.getByRole("region", { name: "접속 중 1" }).getByRole("button", { name: `${name} 메뉴` })).toBeVisible({ timeout: 30_000 });
       await expect(panel.getByText("접속 중 · 1F", { exact: true })).toBeVisible();
       await expect(page.getByRole("tab", { name: /친구/u }).locator("[aria-label^='받은 친구 신청']")).toHaveCount(0);
     }
     await aPanel.getByRole("button", { name: `${bName} 메뉴` }).click();
     await a.getByRole("menuitem", { name: "친구 끊기" }).click();
-    await expect(aPanel.getByText(bName, { exact: true })).toHaveCount(0);
-    await expect(bPanel.getByText(aName, { exact: true })).toHaveCount(0, { timeout: 15_000 });
+    await expect(aPanel.getByRole("button", { name: `${bName} 메뉴` })).toHaveCount(0);
+    await expect(bPanel.getByRole("button", { name: `${aName} 메뉴` })).toHaveCount(0, { timeout: 15_000 });
   } finally { await a.context().close(); await b.context().close(); }
 });
