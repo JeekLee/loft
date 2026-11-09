@@ -151,7 +151,7 @@ public class SocialService implements FriendVisits {
         requireActive(me);
         requestFrom(me, to, false);
         repo.removeRequest(me, to);
-        notifyAfter(Set.of(to), FriendNotifier.Kind.CANCELLED);
+        notifyAfter(Set.of(me, to), FriendNotifier.Kind.CANCELLED);
     }
 
     @Transactional
