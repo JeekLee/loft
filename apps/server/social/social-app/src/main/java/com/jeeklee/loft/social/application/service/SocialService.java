@@ -56,12 +56,7 @@ public class SocialService implements FriendVisits {
         if ((id == null) == (handle == null)) throw ExceptionCreator.create(INVALID_HANDLE);
         repo.lock();
         requireActive(me);
-        UserId other = id != null
-                ? id
-                : UserId.of(members.exact(Objects.requireNonNull(handle))
-                        .orElseThrow(() -> ExceptionCreator.create(USER_NOT_FOUND))
-                        .userId());
-        requireVisible(me, other);
+        UserId other = visibleTarget(me, id, handle);
         if (me.equals(other)) throw ExceptionCreator.create(SELF);
         Set<UserId> friends = repo.friends(me);
         if (friends.contains(other)) throw ExceptionCreator.create(ALREADY_FRIENDS);
@@ -98,8 +93,19 @@ public class SocialService implements FriendVisits {
         if (members.find(me).isEmpty()) throw ExceptionCreator.create(USER_NOT_FOUND);
     }
 
+    // The nil UUID cannot be an account ID (identity uses UUID v7). Unknown targets still take the same block query.
+    private static final UserId MISSING_TARGET = new UserId(new UUID(0, 0));
+
+    private UserId visibleTarget(UserId me, @Nullable UserId id, @Nullable String handle) {
+        Optional<UserId> resolved = members.resolve(id, handle);
+        UserId target = resolved.orElse(MISSING_TARGET);
+        boolean blocked = blocks.eitherWay(me, target);
+        if (resolved.isEmpty() || blocked) throw ExceptionCreator.create(USER_NOT_FOUND);
+        return target;
+    }
+
     private void requireVisible(UserId me, UserId other) {
-        if (members.find(other).isEmpty() || blocks.eitherWay(me, other)) throw ExceptionCreator.create(USER_NOT_FOUND);
+        visibleTarget(me, other, null);
     }
 
     private FriendRequest requestFrom(UserId me, UserId from, boolean received) {

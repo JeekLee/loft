@@ -2,11 +2,13 @@ package com.jeeklee.loft.social.application.port;
 
 import com.jeeklee.loft.social.domain.model.UserId;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 public interface SocialMembers {
     Optional<Member> find(UserId id);
 
-    Optional<Member> exact(String handle);
+    /** Resolve exactly one selector to an onboarded account ID, without loading profile/avatar data. */
+    Optional<UserId> resolve(@Nullable UserId id, @Nullable String handle);
 
     record Avatar(String skin, String hairStyle, String hairColor, String outfit, String accessory) {}
 

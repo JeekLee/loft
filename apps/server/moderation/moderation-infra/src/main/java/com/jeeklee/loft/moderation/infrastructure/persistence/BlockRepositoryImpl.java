@@ -64,6 +64,11 @@ class BlockRepositoryImpl implements BlockRepository, BlockDao {
     }
 
     @Override
+    public boolean existsEitherWay(MemberId a, MemberId b) {
+        return jpa.existsEitherWay(a.uuid(), b.uuid());
+    }
+
+    @Override
     public List<Block> blocksBy(MemberId blocker) {
         return jpa.findByBlockerNewestFirst(blocker.uuid()).stream()
                 .map(BlockJpaEntity::toDomain)

@@ -31,8 +31,8 @@ class SocialServiceTest {
                     return Optional.of(new Member(id.toString(), "name", "0001", new Avatar("s", "h", "c", "o", "a")));
                 }
 
-                public Optional<Member> exact(String h) {
-                    return find(B);
+                public Optional<UserId> resolve(UserId id, String h) {
+                    return Optional.of(id == null ? B : id);
                 }
             },
             (a, b) -> blocked.contains(a) || blocked.contains(b),
