@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createWorld } from "@/entities/world";
 import { worldMessages as m } from "@/shared/api/mocks";
 
+import { routePersonClick } from "./person-hit";
+import { canInteract } from "./interaction";
 import { createMapController } from "./map-controller";
 import { loadTestMap as loadMap } from "./testing/maps";
 import { createWalkModel } from "./walk";
@@ -358,4 +360,20 @@ it("studios off removes computer prompts, E and click interactions while retaini
   expect(board.controller.hint()).toEqual({ kind: "board" });
   board.controller.interact(); expect(board.notices).toEqual(["board"]);
   board.controller.dispose();
+});
+
+it("a free seat under an avatar starts the reachable sit path from afar", () => {
+  const { controller, frames, cases } = setup();
+  const seat = hall.seats[0]!;
+  const target = { kind: "seat", seatId: seat.id } as const;
+  expect(canInteract(hall, controller.selfView(), target, { occupied: new Set(), seatedOn: null })).toBe(false);
+  expect(controller.interactionAt(seat)).toEqual(target);
+  const onPerson = vi.fn(), walk = vi.fn(point => controller.clickAt(point));
+  routePersonClick({ controller, enabled: true, selfUserId: "me", point: seat,
+    avatars: [{ userId: "other", bounds: { x: seat.x - 10, y: seat.y - 10, width: 20, height: 30 } }], onPerson, walk });
+  expect(walk).toHaveBeenCalledExactlyOnceWith(seat);
+  expect(onPerson).not.toHaveBeenCalled();
+  frames(300);
+  expect(cases()).toContain("sit");
+  controller.dispose();
 });

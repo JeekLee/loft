@@ -279,7 +279,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       }
       routePersonClick({
         enabled: this.options.friends === true,
-        map: this.map,
+        controller: this.session?.controller() ?? null,
         selfUserId: this.options.world.store.getState().selfUserId,
         avatars: renderedAvatars,
         point: p,
