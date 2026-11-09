@@ -18,7 +18,7 @@ import { tokens, layer } from "@/shared/ui/tokens";
 type ModalProps = {
   title: string;
   /** Optional grouped header details; existing modal structure is unchanged by default. */
-  headerDetail?: { leading: ReactNode; subtitle: string; handle?: boolean };
+  headerDetail?: { leading: ReactNode; subtitle: string; trailing?: ReactNode; handle?: boolean };
   hideCloseButton?: boolean;
   /** Opt-in phone bottom sheet for library folder/add workflows. */
   phoneSheet?: boolean;
@@ -103,6 +103,7 @@ export function Modal({
           </div> : <h2 id={titleId} className="font-sans font-semibold text-lg text-text">
             {title}
           </h2>}
+          {headerDetail?.trailing}
           {closeInHeader && !hideCloseButton ? <button type="button" aria-label={t("common.close")} className="min-h-12 min-w-12 border border-border p-2" onClick={() => onCloseRef.current()}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M5 5l14 14M5 19L19 5" stroke="currentColor" fill="none" /></svg></button> : null}
         </div>
         {children}
