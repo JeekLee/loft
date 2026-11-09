@@ -14,7 +14,7 @@ Persist requests (including privately DECLINED), canonical unordered friendships
 
 A synchronous UserBlocked listener joins the blocking transaction, making social cleanup atomic with the block. Notifications run after commit and cannot roll back state; failures are logged. Account deletion follows existing AFTER_COMMIT cleanup with a new transaction and idempotent deletes. Request creation rate limiting is a per-user in-memory rolling hour (only new rows consume permits), since the HTTP mechanism counts idempotent attempts and uses a common error code. Expired windows and presence entries are pruned on use.
 
-Keep REST controllers behind loft.features.friends (default false), enable dev/e2e/integration profiles and defer production launch to the milestone launch commit.
+Pre-launch state (M16 final fix wave; historical dark-launch rationale retained): keep REST controllers behind loft.features.friends (default false), enable dev/e2e/integration profiles and defer production launch to the milestone launch commit.
 
 ## Consequences
 
