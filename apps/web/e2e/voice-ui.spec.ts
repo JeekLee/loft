@@ -28,6 +28,7 @@ test.beforeEach(async ({ page }) => {
       },
     }),
   );
+  await page.route("**/api/friends", route => route.fulfill({ json: { friends: [], received: [], sent: [], acceptsRequests: true } }));
   await page.route("**/api/me/blocks", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
   await page.route("**/api/voice/token", (route) =>
@@ -113,7 +114,7 @@ test("phone width: the people drawer's ⋯ menu opens inside the screen with tou
   await expect(menu).toBeVisible();
   await expectInside(menu);
   const items = menu.getByRole("menuitem");
-  await expect(items).toHaveText([ko.world.people.menu.mute, ko.world.people.menu.block, ko.world.people.menu.report]);
+  await expect(items).toHaveText([ko.friends.person.request, ko.world.people.menu.mute, ko.world.people.menu.block, ko.world.people.menu.report]);
   for (const item of await items.all()) {
     const itemBox = await expectInside(item);
     expect(itemBox.height).toBeGreaterThanOrEqual(44);
