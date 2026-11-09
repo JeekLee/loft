@@ -39,3 +39,12 @@ describe("rendered order rather than numeric depth or creation order", () => {
     expect(onPerson).toHaveBeenCalledWith("a");
   });
 });
+
+// Doors remain usable when another person stands in their approach area.
+it("routes a door click past an overlapping avatar", () => {
+  const onPerson = vi.fn(), walk = vi.fn();
+  routePersonClick({ enabled: true, selfUserId: "me", avatars, point: { x: 55, y: 20 },
+    door: true, onPerson, walk });
+  expect(walk).toHaveBeenCalledWith({ x: 55, y: 20 });
+  expect(onPerson).not.toHaveBeenCalled();
+});

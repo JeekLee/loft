@@ -138,7 +138,10 @@ async function walkTo(page: Page, id: string, target: { x: number; y: number }) 
   const wasOpen = await collapse.isVisible();
   if (wasOpen) await collapse.click();
   try {
-    await clickMap(page, target.x, target.y);
+    // Another user can stand on the destination during disconnect grace. With friends on,
+    // clicking their sprite correctly opens their profile; click the ground below their feet.
+    // Three map pixels stays within this helper's existing four-pixel arrival tolerance.
+    await clickMap(page, target.x, target.y + 3);
     await expect
       .poll(
         async () => {
