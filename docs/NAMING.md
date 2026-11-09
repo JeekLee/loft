@@ -61,9 +61,9 @@
 - 앱 포트 패키지: `<bc>.application.repository`(애그리거트 영속, 애그리거트당 하나), `<bc>.application.dao`(읽기 전용 조회, 앱 DTO 반환), `<bc>.application.port`(외부 호출).
 - 클래스 이름: Spring Data `JpaXxxRepository`, 포트 구현 `XxxRepositoryImpl`·`XxxDaoImpl`, 매퍼 `XxxEntityMapper`, JPA 엔티티 `XxxJpaEntity`, BC 의 JPA 설정 `XxxJpaConfig`(예: `IdentityJpaConfig`), Swagger 인터페이스 `XxxApi` ← `XxxController`(예: `MeApi` ← `MeController`), BC 의 OpenAPI 설정 `XxxApiGroupConfig`.
 - 도메인 모델은 불변 record. 상태 변경 메서드는 동사 이름에 새 인스턴스를 돌려준다(`User.recordLogin`, `promoteToAdmin`, `changeNickname`). `set*` 이름은 쓰지 않는다. record 에 `@CheckReturnValue`(`com.jeeklee.loft.shared.annotation`).
-- BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 10개만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
+- BC 패키지: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`. BC 이름은 `docs/CONTEXT_MAP.md` 의 11개만 쓴다. 공통 코드는 `com.jeeklee.loft.shared..`(`shared-kernel` 모듈에만). BC 가 아닌 최상위 패키지는 `com.jeeklee.loft.api..`(조립 루트: 부팅, 설정, 전역 예외 처리, 실시간 어댑터)와 `com.jeeklee.loft.protocol..`(Protobuf 생성 코드) 둘뿐이고, BC 슬라이스 규칙 밖에 있다(`docs/CONTEXT_MAP.md` "BC 가 아닌 최상위 패키지"). 그 밖의 최상위 패키지는 만들지 않는다.
 - ID 값 객체: `<애그리거트>Id`(`StudioId`, `UserId` …). JSON 에서는 문자열.
-- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN`·`WLD`·`MOD`·`VOC`·`PLY`·`BLT`·`LIB` 외에는 초안. `VOC` 는 M3 가 확정했지만 아직 쓰는 코드가 없다 — 음성 토큰의 실패는 공통 코드 `COM-401`/`403`/`404`/`429` 로 충분했다):
+- 에러 코드: `<BC 3글자>-<3자리>`, 공통은 `COM-`(예: `COM-400`, `COM-500`). BC 접두어는 BC 이름을 대표하는 대문자 3글자다. 첫 세 글자와 다를 수 있다(예: `playback` → `PLB`). 다른 접두어와 겹치지 않고 읽어서 BC 를 알 수 있어야 한다. BC 접두어(`STU`·`COM`·`IDN`·`WLD`·`MOD`·`VOC`·`PLY`·`BLT`·`LIB`·`SOC` 외에는 초안. `VOC` 는 M3 가 확정했지만 아직 쓰는 코드가 없다 — 음성 토큰의 실패는 공통 코드 `COM-401`/`403`/`404`/`429` 로 충분했다):
 
   | BC | 접두어 |
   |---|---|
@@ -77,6 +77,7 @@
   | `moderation` | `MOD` |
   | `admin` | `ADM` |
   | `bulletin` | `BLT` |
+  | `social` | `SOC` |
 
 - 에러 코드 목록(코드에 있는 것만. 새 코드는 BC 의 `XxxErrorCode` enum 과 이 표를 같은 PR 에서 고친다):
 
@@ -216,3 +217,18 @@
 
 - `4000 LEAVING`: client `pagehide` with `persisted=false`, or client teardown (logout/delete), closes without reconnecting; server keeps a silent 10 s `loft.world.leave-grace` (same floor/position/seat/studio, no away), resumes on JoinWorld within it, then emits one `PresenceLeft(DISCONNECTED)` and frees capacity on expiry. `persisted=true` does nothing; hidden tabs and unexpected drops retain ADR-0019 away behavior.
 - Server login revocation keeps `4401 UNAUTHENTICATED` and also removes membership immediately.
+
+## Social (M16) error codes
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| SOC-001 | 400 | Malformed exact nickname#tag or invalid target selector |
+| SOC-002 | 404 | Unknown user or blocked either way (identical response) |
+| SOC-003 | 403 | 신청을 받지 않는 사람이에요 |
+| SOC-004 | 400 | Cannot request oneself |
+| SOC-005 | 409 | Already friends |
+| SOC-006 | 409 | Either user's 200 friend limit reached |
+| SOC-007 | 409 | 50 outgoing requests reached (including DECLINED) |
+| SOC-008 | 429 | 30 new requests per rolling hour exceeded |
+| SOC-009 | 404 | Request/friendship missing; visit target is not a friend |
+| SOC-010 | 404 | Friend has no ALLOCATED studio to visit |

@@ -40,5 +40,9 @@ include(
     "library:library-app",
     "library:library-infra",
     "library:library-api",
+    "social:social-domain",
+    "social:social-app",
+    "social:social-infra",
+    "social:social-api",
     "runnable:server",
 )

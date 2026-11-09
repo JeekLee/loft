@@ -36,6 +36,7 @@ import org.springframework.context.annotation.Import;
             // M5 playback on (ruling R16: on in tests).
             "loft.features.playback=true",
             "loft.features.bag-library=true",
+            "loft.features.friends=true",
             "loft.features.perform=true",
             "loft.voice.livekit.url=ws://127.0.0.1:9",
             "loft.voice.livekit.api-key=test-livekit-key",

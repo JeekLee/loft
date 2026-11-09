@@ -8,7 +8,7 @@
 
 ## BC 목록
 
-BC 는 정확히 10개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
+BC 는 정확히 11개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
 
 | BC | 담당 |
 |---|---|
@@ -21,6 +21,7 @@ BC 는 정확히 10개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `moderation` | 개인 음소거, 차단, 사람·문 사진 신고 |
 | `admin` | 관리자 화면용 유스케이스 |
 | `library` | 사용자 가방 곡·폴더·소속 |
+| `social` | 친구 신청·관계·설정 |
 | `bulletin` | 1층 게시판 공지, 사용자별 공지 확인 시각 |
 
 ## 허용 의존 방향
@@ -39,6 +40,7 @@ BC 는 정확히 10개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `identity` | (없음) |
 | `bulletin` | `identity` |
 | `library` | `playback`, `upload` |
+| `social` | `identity`, `studio`, `moderation` |
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
@@ -60,6 +62,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `studio-infra` | `shared-kernel`, `studio-app`, `studio-domain`, `setting:database`, `identity-app`, `upload-app` |
 | `moderation-infra` | `shared-kernel`, `moderation-app`, `moderation-domain`, `setting:database`, `identity-app`, `studio-app` |
 | `library-infra` | `shared-kernel`, `library-app`, `library-domain`, `setting:database`, `playback-app`, `upload-app` |
+| `social-infra` | `shared-kernel`, `social-app`, `social-domain`, `setting:database`, `identity-app`, `studio-app`, `moderation-app` |
 | `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
 
 ## identity (M1 에서 구현)
@@ -171,7 +174,7 @@ M12 K1의 작은 이미지 객체 유스케이스 `upload-app.ImageObjects`는 `
 
 ## BC 가 아닌 최상위 패키지
 
-BC 슬라이스는 위 **9개 BC 패키지 + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
+BC 슬라이스는 위 **11개 BC 패키지 + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
 아래 두 패키지는 BC 가 아니며 BC 슬라이스 규칙(`BC_SLICES_RESPECT_CONTEXT_MAP`) 밖에 있다. 여기에 BC 코드를 두지 않는다.
 
 | 패키지 | 무엇 | 이 패키지가 의존할 수 있는 것 | 이 패키지를 의존할 수 있는 것 |
@@ -206,6 +209,9 @@ graph LR
   world --> studio
   upload --> identity
   bulletin --> identity
+  social --> identity
+  social --> studio
+  social --> moderation
 ```
 
 ## M6 웹 오디오와 무대 연결
@@ -223,3 +229,15 @@ graph LR
 - **infrastructure** `bulletin_notice`·`bulletin_reader`(Flyway; BC 간 FK 없음), JPA 엔티티·손 매퍼·repository·dao, `BulletinJpaConfig`. `IdentityBulletinMembers`가 identity-app을 연결한다. 탈퇴 AFTER_COMMIT 리스너는 새 트랜잭션으로 reader 삭제·작성자 null 처리를 한다.
 - **api** `GET /api/notices` → `{notices, unread}`, `POST /api/notices/seen` → 204. `GET/POST /api/admin/notices`, `PUT/DELETE /api/admin/notices/{id}`. 세션·온보딩, unsafe CSRF, 현재 DB 관리자 역할 검증, `@RateLimited`(회원 목록 60/분, seen 30/분, 관리자 쓰기 합계 30/분). 플래그 없음.
 - **읽음** null은 처음, 그 외에는 `createdAt > lastSeenAt`인 공지가 있으면 unread다. 수정은 생성 시각을 바꾸지 않아 다시 점을 켜지 않는다. 공지 탭을 열 때 확인 시각을 저장하며, 앱 시작·1층 도착·창 포커스 때 push 없이 재조회한다(R3).
+
+## social (M16)
+
+[ADR-0024](adr/0024-social-bc.md): 친구 신청(PENDING/DECLINED), 대칭 친구 관계, 신청 수신 설정을 소유한다.
+허용 간선은 `social → identity, studio, moderation`뿐이며 다른 BC는 social을 호출하지 않는다.
+
+- **모듈** `:social:social-{domain,app,infra,api}`. API는 infra를 `runtimeOnly`로 조립한다. `social-infra`는 identity 정확한 닉네임·프로필, studio의 ALLOCATED 작업실과 PUBLIC 포함 현재 방 메타데이터, moderation의 양방향 차단을 자체 app 포트로 변환한다.
+- **영속성** JDBC, `social_friend_requests`, `social_friendships`, `social_settings`(Flyway placeholder V960, 병합 때 재번호). BC 간 FK 없음. 단일 PostgreSQL transaction advisory lock으로 social 변경·한도 검사·차단 정리를 직렬화한다. 쓰기 작업은 작고 실시간 presence 조회에는 이 잠금을 사용하지 않는다.
+- **차단** `UserBlocked`의 동기 `@EventListener`가 발행 중인 moderation 트랜잭션에 참여해 친구·양방향 신청을 삭제한다. 블록 롤백 시 삭제도 롤백된다. 알림만 AFTER_COMMIT이다. 계정 삭제는 `UserDeletedEvent` AFTER_COMMIT → `REQUIRES_NEW`의 멱등 전체 삭제다.
+- **실시간 포트** `FriendPresence.locate(Set<UserId>)`(기본 OFFLINE), `FriendNotifier.changed(Set<UserId>, Kind)`(기본 no-op), `FriendVisits.studioToVisit`(Studio 또는 NOT_FRIEND/NO_STUDIO). runnable `api.realtime`가 presence/notifier를 교체한다. 조회자별 5초 presence 캐시를 사용하되 관계·설정·방 메타데이터는 매번 읽는다. OFFLINE은 위치 없음. decline 알림은 거절한 사람에게만 간다.
+- **한도** 친구 200(양쪽), outgoing 50(DECLINED 포함), 실제 새 신청 30/rolling hour. HTTP 인터셉터는 요청 단위라 멱등 재시도까지 차감하므로 사용하지 않는다. `Clock` 기반 per-user 메모리 sliding window를 사용한다(재시작 시 초기화, 단일 인스턴스 ADR-0002).
+- **API/플래그** `/api/friends`와 `/api/me/friend-settings`, `loft.features.friends` 기본 false. dev/e2e/IT true. 오류 SOC-001–010은 NAMING에 등록한다.

@@ -1,0 +1,239 @@
+package com.jeeklee.loft.social.application.service;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.jeeklee.loft.social.application.port.*;
+import com.jeeklee.loft.social.application.repository.SocialRepository;
+import com.jeeklee.loft.social.domain.model.*;
+import java.time.*;
+import java.util.*;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+class SocialServiceTest {
+    static final UserId A = new UserId(new UUID(0, 1)), B = new UserId(new UUID(0, 2));
+    final Memory repo = new Memory();
+    final Time clock = new Time();
+    int lookups;
+    boolean presenceFails;
+    FriendPresence.Status status = FriendPresence.Status.ONLINE;
+    Set<UserId> blocked = new HashSet<>();
+    final List<Notice> notices = new ArrayList<>();
+
+    record Notice(Set<UserId> users, FriendNotifier.Kind kind) {}
+
+    final SocialService social = new SocialService(
+            repo,
+            repo,
+            new SocialMembers() {
+                public Optional<Member> find(UserId id) {
+                    return Optional.of(new Member(id.toString(), "name", "0001", new Avatar("s", "h", "c", "o", "a")));
+                }
+
+                public Optional<Member> exact(String h) {
+                    return find(B);
+                }
+            },
+            (a, b) -> blocked.contains(a) || blocked.contains(b),
+            new FriendStudios() {
+                public Optional<Studio> allocated(UserId id) {
+                    return Optional.empty();
+                }
+
+                public Optional<Studio> find(String id) {
+                    return Optional.of(new Studio(id, "공개 작업실 1", 1, true));
+                }
+            },
+            ids -> {
+                lookups++;
+                if (presenceFails) throw new IllegalStateException("actor unavailable");
+                Map<UserId, FriendPresence.Presence> result = new HashMap<>();
+                ids.forEach(id -> result.put(
+                        id, new FriendPresence.Presence(status, new FriendPresence.Floor("floor-1", 1), "public-1")));
+                return result;
+            },
+            (ids, kind) -> notices.add(new Notice(ids, kind)),
+            clock);
+
+    <T> T commit(Supplier<T> work) {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            T r = work.get();
+            assertThat(notices).isEmpty();
+            var sync = TransactionSynchronizationManager.getSynchronizations();
+            sync.forEach(s -> s.afterCommit());
+            return r;
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            notices.clear();
+        }
+    }
+
+    void run(Runnable work) {
+        commit(() -> {
+            work.run();
+            return true;
+        });
+    }
+
+    @Test
+    void declinePreservesSenderAndTimestampAndNotifiesOnlyDecliner() {
+        run(() -> social.send(A, B, null));
+        var before = social.list(A);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            social.decline(B, A);
+            assertThat(notices).isEmpty();
+            TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCommit());
+            assertThat(notices).containsExactly(new Notice(Set.of(B), FriendNotifier.Kind.DECLINED));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            notices.clear();
+        }
+        assertThat(social.list(A)).isEqualTo(before);
+        assertThat(social.list(B).received()).isEmpty();
+        run(() -> social.send(A, B, null));
+        assertThat(repo.requests(A).getFirst().status()).isEqualTo(FriendRequest.Status.DECLINED);
+        run(() -> social.send(B, A, null));
+        assertThat(repo.friends(A)).containsExactly(B);
+        assertThat(repo.requests(A)).isEmpty();
+    }
+
+    @Test
+    void presenceCacheExpiresAtFiveSecondsAndFreshFriendsAreNeverInvented() {
+        repo.befriend(A, B, clock.instant());
+        assertThat(social.list(A).friends().getFirst().presence().studio().name())
+                .isEqualTo("공개 작업실 1");
+        social.list(A);
+        assertThat(lookups).isEqualTo(1);
+        clock.now = clock.now.plusSeconds(4);
+        social.list(A);
+        assertThat(lookups).isEqualTo(1);
+        clock.now = clock.now.plusSeconds(1);
+        social.list(A);
+        assertThat(lookups).isEqualTo(2);
+        repo.unfriend(A, B);
+        assertThat(social.list(A).friends()).isEmpty();
+        assertThat(lookups).isEqualTo(2);
+    }
+
+    @Test
+    void offlineAlwaysDropsLocationAndActorFailureFallsBack() {
+        repo.befriend(A, B, clock.instant());
+        status = FriendPresence.Status.OFFLINE;
+        var offline = social.list(A).friends().getFirst().presence();
+        assertThat(offline.floor()).isNull();
+        assertThat(offline.studio()).isNull();
+        clock.now = clock.now.plusSeconds(5);
+        presenceFails = true;
+        assertThat(social.list(A).friends().getFirst().presence().status()).isEqualTo(FriendPresence.Status.OFFLINE);
+    }
+
+    @Test
+    void awayIncludesPublicStudioMetadata() {
+        repo.befriend(A, B, clock.instant());
+        status = FriendPresence.Status.AWAY;
+        var away = social.list(A).friends().getFirst().presence();
+        assertThat(away.status()).isEqualTo(FriendPresence.Status.AWAY);
+        assertThat(away.studio().name()).isEqualTo("공개 작업실 1");
+        assertThat(away.studio().locked()).isTrue();
+    }
+
+    @Test
+    void blockedIdsNeverReachPresence() {
+        repo.befriend(A, B, clock.instant());
+        blocked.add(B);
+        assertThat(social.list(A).friends()).isEmpty();
+        assertThatThrownBy(() -> run(() -> social.send(A, B, null))).hasMessageContaining("찾을 수");
+    }
+
+    @Test
+    void rollingHourDoesNotResetAtFirstPermitBoundary() {
+        for (int i = 0; i < 15; i++) {
+            run(() -> social.send(A, B, null));
+            run(() -> social.cancel(A, B));
+        }
+        clock.now = clock.now.plusSeconds(1800);
+        for (int i = 0; i < 15; i++) {
+            run(() -> social.send(A, B, null));
+            run(() -> social.cancel(A, B));
+        }
+        assertThatThrownBy(() -> run(() -> social.send(A, B, null))).hasMessageContaining("30");
+        clock.now = clock.now.plusSeconds(1800);
+        for (int i = 0; i < 15; i++) {
+            run(() -> social.send(A, B, null));
+            run(() -> social.cancel(A, B));
+        }
+        assertThatThrownBy(() -> run(() -> social.send(A, B, null))).hasMessageContaining("30");
+    }
+
+    static class Time extends Clock {
+        Instant now = Instant.parse("2026-11-09T00:00:00Z");
+
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        public Instant instant() {
+            return now;
+        }
+    }
+
+    static class Memory implements SocialRepository {
+        Map<UserId, Set<UserId>> friends = new HashMap<>();
+        List<FriendRequest> requests = new ArrayList<>();
+        Map<UserId, Boolean> settings = new HashMap<>();
+
+        public void lock() {}
+
+        public Set<UserId> friends(UserId id) {
+            return Set.copyOf(friends.getOrDefault(id, Set.of()));
+        }
+
+        public List<FriendRequest> requests(UserId id) {
+            return requests.stream()
+                    .filter(r -> r.requester().equals(id) || r.addressee().equals(id))
+                    .toList();
+        }
+
+        public boolean accepts(UserId id) {
+            return settings.getOrDefault(id, true);
+        }
+
+        public void settings(UserId id, boolean v) {
+            settings.put(id, v);
+        }
+
+        public void request(FriendRequest r) {
+            removeRequest(r.requester(), r.addressee());
+            requests.add(r);
+        }
+
+        public void removeRequest(UserId a, UserId b) {
+            requests.removeIf(r -> r.requester().equals(a) && r.addressee().equals(b));
+        }
+
+        public void befriend(UserId a, UserId b, Instant at) {
+            friends.computeIfAbsent(a, k -> new HashSet<>()).add(b);
+            friends.computeIfAbsent(b, k -> new HashSet<>()).add(a);
+        }
+
+        public boolean unfriend(UserId a, UserId b) {
+            boolean had = friends.computeIfAbsent(a, k -> new HashSet<>()).remove(b);
+            friends.computeIfAbsent(b, k -> new HashSet<>()).remove(a);
+            return had;
+        }
+
+        public void forget(UserId id) {
+            friends.remove(id);
+            friends.values().forEach(v -> v.remove(id));
+            requests.removeIf(r -> r.requester().equals(id) || r.addressee().equals(id));
+            settings.remove(id);
+        }
+    }
+}
