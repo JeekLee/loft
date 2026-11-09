@@ -18,13 +18,13 @@ it("every relationship mutation refetches the shared snapshot before settling", 
   await waitFor(() => expect(result.current.snapshot.isSuccess).toBe(true));
   await act(async () => { await result.current.mutations.request.mutateAsync({ handle: "새벽노래#2620" }); });
   await waitFor(() => expect(result.current.snapshot.data?.sent).toHaveLength(2));
-  await act(async () => { await result.current.mutations.cancel.mutateAsync("dawn"); });
+  await act(async () => { await result.current.mutations.cancel.mutateAsync("00000000-0000-4000-8000-000000000108"); });
   await waitFor(() => expect(result.current.snapshot.data?.sent).toHaveLength(1));
-  await act(async () => { await result.current.mutations.decline.mutateAsync("star"); });
+  await act(async () => { await result.current.mutations.decline.mutateAsync("00000000-0000-4000-8000-000000000105"); });
   await waitFor(() => expect(result.current.snapshot.data?.received).toHaveLength(1));
-  await act(async () => { await result.current.mutations.accept.mutateAsync("sunset"); });
+  await act(async () => { await result.current.mutations.accept.mutateAsync("00000000-0000-4000-8000-000000000106"); });
   await waitFor(() => expect(result.current.snapshot.data?.friends).toHaveLength(6));
-  await act(async () => { await result.current.mutations.remove.mutateAsync("sunset"); });
+  await act(async () => { await result.current.mutations.remove.mutateAsync("00000000-0000-4000-8000-000000000106"); });
   await waitFor(() => expect(result.current.snapshot.data?.friends).toHaveLength(5));
   expect(mock.calls.filter((call) => call === "GET /api/friends")).toHaveLength(6);
 });

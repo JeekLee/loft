@@ -6,6 +6,7 @@ import { type Friend, type FriendUser, friendErrorKey, useFriends, useFriendMuta
 import { FriendRequestForm } from "@/features/friend-request";
 import { useTranslation } from "@/shared/lib/i18n";
 import { usePhoneLayout } from "@/shared/lib/media";
+import { useMenuKeyboard } from "@/shared/ui/menu";
 import { Modal } from "@/shared/ui/modal";
 import { usePanelOpen } from "@/shared/ui/panel-disclosure";
 
@@ -74,6 +75,7 @@ function FriendRow({ friend, onVisit, onRemove, onBlock }: { friend: Friend; onV
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
+  const keyboard = useMenuKeyboard({ open, setOpen, trigger, menu, enabled: !phone });
   const [dropUp, setDropUp] = useState(false);
   useLayoutEffect(() => {
     if (!open || phone || !menu.current || !trigger.current) { setDropUp(false); return; }
@@ -87,30 +89,23 @@ function FriendRow({ friend, onVisit, onRemove, onBlock }: { friend: Friend; onV
   const presence = friend.presence;
   const status = t(presence.status === "OFFLINE" ? "friends.status.offline" : presence.status === "AWAY" ? "friends.status.away" : "friends.status.online");
   const subtitle = presence.status === "OFFLINE" || !presence.floor ? status : t("friends.status.location", { status, floor: presence.floor.number, studio: presence.studio ? ` ${presence.studio.name}${presence.studio.locked ? t("friends.status.locked") : ""}` : "" });
-  const close = () => { setOpen(false); trigger.current?.focus(); };
+  const close = keyboard.close;
   useEffect(() => {
     if (!open || phone) return;
-    menu.current?.querySelector<HTMLButtonElement>("button")?.focus();
     const outside = (event: PointerEvent) => { if (!container.current?.contains(event.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [open, phone]);
   const actions = <>
-    {friend.studio ? <button type="button" role={phone ? undefined : "menuitem"} className={`min-h-12 px-3 text-left text-sm ${phone ? "bg-primary font-semibold text-primary-on" : "text-text hover:bg-surface"}`} onClick={() => { close(); onVisit(); }}>{t("friends.visitStudio")}</button> : null}
-    <button type="button" role={phone ? undefined : "menuitem"} className="min-h-12 px-3 text-left text-sm text-text hover:bg-surface" onClick={() => { close(); onRemove(); }}>{t("friends.remove")}</button>
-    <button type="button" role={phone ? undefined : "menuitem"} className="min-h-12 border-t border-border px-3 text-left text-sm text-danger hover:bg-surface" onClick={() => { close(); onBlock(); }}>{t("world.people.menu.block")}</button>
+    {friend.studio ? <button type="button" role={phone ? undefined : "menuitem"} tabIndex={phone ? undefined : -1} className={`min-h-12 px-3 text-left text-sm ${phone ? "bg-primary font-semibold text-primary-on" : "text-text hover:bg-surface"}`} onClick={() => { close(); onVisit(); }}>{t("friends.visitStudio")}</button> : null}
+    <button type="button" role={phone ? undefined : "menuitem"} tabIndex={phone ? undefined : -1} className="min-h-12 px-3 text-left text-sm text-text hover:bg-surface" onClick={() => { close(); onRemove(); }}>{t("friends.remove")}</button>
+    <button type="button" role={phone ? undefined : "menuitem"} tabIndex={phone ? undefined : -1} className="min-h-12 border-t border-border px-3 text-left text-sm text-danger hover:bg-surface" onClick={() => { close(); onBlock(); }}>{t("world.people.menu.block")}</button>
   </>;
   return <li ref={container} className="relative flex items-center gap-2 border-b border-border px-3 py-1">
     {phone ? <button type="button" className="flex min-h-12 min-w-0 flex-1 items-center gap-2" onClick={() => setOpen(true)}><UserIdentity user={friend.user} subtitle={subtitle} status={presence.status} /></button> : <UserIdentity user={friend.user} subtitle={subtitle} status={presence.status} />}
     {!phone && friend.studio ? <button type="button" className={`${control} border-primary text-primary`} onClick={onVisit}>{t("friends.visit")}</button> : null}
-    <button ref={trigger} type="button" aria-label={t("world.people.menu.open", { name: friend.user.nickname })} aria-expanded={open} aria-haspopup={phone ? "dialog" : "menu"} aria-controls={open && !phone ? id : undefined} className={phone ? "flex size-12 shrink-0 items-center justify-center text-text-muted" : control} onClick={() => setOpen((value) => !value)} onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); } }}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+    <button ref={trigger} type="button" aria-label={t("world.people.menu.open", { name: friend.user.nickname })} aria-expanded={open} aria-haspopup={phone ? "dialog" : "menu"} aria-controls={open && !phone ? id : undefined} className={phone ? "flex size-12 shrink-0 items-center justify-center text-text-muted" : control} onClick={keyboard.onTriggerClick} onKeyDown={keyboard.onTriggerKeyDown}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
     {open && phone ? <Modal title={`${friend.user.nickname}#${friend.user.tag}`} phoneSheet hideCloseButton headerDetail={{ leading: <UserAvatar user={friend.user} />, subtitle, handle: true }} onClose={close}><div className="flex flex-col gap-2">{actions}</div></Modal> : null}
-    {open && !phone ? <div id={id} ref={menu} role="menu" aria-label={t("world.people.menu.label", { name: friend.user.nickname })} className={`absolute right-0 ${dropUp ? "bottom-full" : "top-full"} z-10 flex min-w-48 flex-col border border-primary bg-surface-raised shadow-lg`} onKeyDown={(event) => {
-      const items = [...(menu.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
-      const index = items.indexOf(document.activeElement as HTMLButtonElement);
-      if (event.key === "Escape") { event.stopPropagation(); event.preventDefault(); close(); }
-      else if (event.key === "Tab") setOpen(false);
-      else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) { event.preventDefault(); items[event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus(); }
-    }}>{actions}</div> : null}
+    {open && !phone ? <div id={id} ref={menu} role="menu" aria-label={t("world.people.menu.label", { name: friend.user.nickname })} className={`absolute right-0 ${dropUp ? "bottom-full" : "top-full"} z-10 flex min-w-48 flex-col border border-primary bg-surface-raised shadow-lg`} onKeyDown={keyboard.onMenuKeyDown}>{actions}</div> : null}
   </li>;
 }

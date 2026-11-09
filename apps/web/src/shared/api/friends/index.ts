@@ -1,15 +1,15 @@
 import { http } from "@/shared/api/http";
 import type { components } from "@/shared/api/http";
 
-/** Temporary M16 REST DTOs; replace aliases here with generated social schemas when S1 lands. */
-export type FriendUser = { userId: string; nickname: string; tag: string; avatar: components["schemas"]["ViewerAvatar"] | null };
-export type FriendPresence = { status: "ONLINE" | "AWAY" | "OFFLINE"; floor: { id: string; number: number } | null; studio: { id: string; name: string; locked: boolean } | null };
-export type Friend = { user: FriendUser; presence: FriendPresence; studio: { id: string; name: string; floorNumber: number; locked: boolean } | null };
-export type FriendRequest = { user: FriendUser; createdAt: string };
-export type FriendSettings = { acceptsRequests: boolean };
-export type FriendsSnapshot = FriendSettings & { friends: Friend[]; received: FriendRequest[]; sent: FriendRequest[] };
-export type RequestFriend = { handle: string; userId?: never } | { userId: string; handle?: never };
-export type RequestFriendResult = { result: "SENT" | "FRIENDS" };
+/** Social REST DTOs generated from S1's OpenAPI contract. */
+export type FriendUser = components["schemas"]["FriendUser"];
+export type FriendPresence = components["schemas"]["FriendPresence"];
+export type Friend = components["schemas"]["Friend"];
+export type FriendRequest = components["schemas"]["FriendPendingRequest"];
+export type FriendSettings = components["schemas"]["FriendSettings"];
+export type FriendsSnapshot = components["schemas"]["FriendsList"];
+export type RequestFriend = components["schemas"]["FriendRequestCreate"];
+export type RequestFriendResult = components["schemas"]["FriendRequestResult"];
 const target = (userId: string) => `/api/friends/requests/${encodeURIComponent(userId)}`;
 export const friendsApi = {
   list: (signal?: AbortSignal) => http.get<FriendsSnapshot>("/api/friends", { signal }),

@@ -68,7 +68,7 @@ it("offers visit only for a studio owner, reuses injected visit and supports key
   await screen.findByText("접속 중 · 2F 민트의 작업실");
   expect(screen.getAllByRole("button", { name: "방문" })).toHaveLength(3);
   fireEvent.click(screen.getAllByRole("button", { name: "방문" })[0]!);
-  expect(visit).toHaveBeenCalledWith(expect.objectContaining({ user: expect.objectContaining({ userId: "mint" }) }));
+  expect(visit).toHaveBeenCalledWith(expect.objectContaining({ user: expect.objectContaining({ userId: "00000000-0000-4000-8000-000000000100" }) }));
   const trigger = screen.getByRole("button", { name: "솔 메뉴" });
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
   expect(screen.queryByRole("menuitem", { name: "작업실 방문하기" })).toBeNull();
@@ -85,7 +85,27 @@ it("block uses the existing moderation mutation and refreshes friends", async ()
   await screen.findByText("접속 중 · 2F 민트의 작업실");
   fireEvent.click(screen.getByRole("button", { name: "민트 메뉴" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "차단" }));
-  await waitFor(() => expect(moderation.calls).toContain("PUT /api/me/blocks/mint"));
+  await waitFor(() => expect(moderation.calls).toContain("PUT /api/me/blocks/00000000-0000-4000-8000-000000000100"));
   await waitFor(() => expect(friends.calls.filter((call) => call === "GET /api/friends")).toHaveLength(2));
   await waitFor(() => expect(screen.queryByRole("button", { name: "민트 메뉴" })).toBeNull());
+});
+it("desktop menu enters from either arrow and keeps composite keyboard navigation", async () => {
+  setup(); await screen.findByText("접속 중 · 2F 민트의 작업실");
+  const trigger = screen.getByRole("button", { name: "민트 메뉴" });
+  fireEvent.keyDown(trigger, { key: "ArrowUp" });
+  const menu = screen.getByRole("menu");
+  const items = screen.getAllByRole("menuitem");
+  expect(items.map((item) => item.tabIndex)).toEqual([-1, -1, -1]);
+  expect(document.activeElement).toBe(items[2]);
+  for (const [key, index] of [["ArrowDown", 0], ["ArrowUp", 2], ["Home", 0], ["End", 2]] as const) {
+    fireEvent.keyDown(menu, { key }); expect(document.activeElement).toBe(items[index]);
+  }
+  fireEvent.keyDown(menu, { key: "Escape" }); expect(document.activeElement).toBe(trigger);
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(screen.getAllByRole("menuitem")[0]);
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Tab" });
+  expect(screen.queryByRole("menu")).toBeNull();
+  fireEvent.keyDown(trigger, { key: "ArrowUp" });
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Tab", shiftKey: true });
+  expect(screen.queryByRole("menu")).toBeNull();
 });

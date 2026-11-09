@@ -1,10 +1,11 @@
-import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { moderationErrorKey, useBlockUser, useIsBlocked, useUnblockUser } from "@/entities/block";
 import { useIsMuted, useVoice } from "@/entities/voice";
 import { useWorld, type WorldPerson } from "@/entities/world";
 import { openReport } from "@/features/report-user";
 import { useTranslation } from "@/shared/lib/i18n";
+import { useMenuKeyboard } from "@/shared/ui/menu";
 import { showToast } from "@/shared/ui/toast";
 
 type Action = "mute" | "unmute" | "block" | "unblock" | "report";
@@ -27,9 +28,8 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
   const menuId = useId();
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const items = useRef<(HTMLButtonElement | null)[]>([]);
-  const firstFocus = useRef<"first" | "last">("first");
   const menu = useRef<HTMLUListElement>(null);
+  const keyboard = useMenuKeyboard({ open, setOpen, trigger, menu });
   /** Opens upward when there is no room below inside the scrolling list (review V7 M4: the last rows). */
   const [dropUp, setDropUp] = useState(false);
 
@@ -50,8 +50,6 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
 
   useEffect(() => {
     if (!open) return;
-    const list = items.current.filter((el): el is HTMLButtonElement => el !== null);
-    (firstFocus.current === "last" ? list.at(-1) : list[0])?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!container.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -59,10 +57,7 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
-  const close = () => {
-    setOpen(false);
-    trigger.current?.focus();
-  };
+  const close = keyboard.close;
 
   const run = (action: Action) => {
     close();
@@ -74,44 +69,6 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
     else openReport({ userId: person.userId, name: person.name });
   };
 
-  const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
-    firstFocus.current = event.key === "ArrowUp" ? "last" : "first";
-    setOpen(true);
-  };
-
-  const onMenuKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
-    const list = items.current.filter((el): el is HTMLButtonElement => el !== null);
-    const index = list.indexOf(document.activeElement as HTMLButtonElement);
-    const focus = (i: number) => list[(i + list.length) % list.length]?.focus();
-    switch (event.key) {
-      case "ArrowDown":
-        focus(index + 1);
-        break;
-      case "ArrowUp":
-        focus(index - 1);
-        break;
-      case "Home":
-        focus(0);
-        break;
-      case "End":
-        focus(list.length - 1);
-        break;
-      case "Escape":
-        // Not the drawer's Escape (it closes the whole panel).
-        event.stopPropagation();
-        close();
-        break;
-      case "Tab":
-        setOpen(false);
-        return;
-      default:
-        return;
-    }
-    event.preventDefault();
-  };
-
   return (
     <div ref={container} className="relative shrink-0">
       <button
@@ -121,11 +78,8 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={t("world.people.menu.open", { name: person.name })}
-        onClick={() => {
-          firstFocus.current = "first";
-          setOpen((o) => !o);
-        }}
-        onKeyDown={onTriggerKeyDown}
+        onClick={keyboard.onTriggerClick}
+        onKeyDown={keyboard.onTriggerKeyDown}
         className="flex size-10 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-raised hover:text-text aria-expanded:bg-surface-raised aria-expanded:text-text"
       >
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5">
@@ -140,15 +94,12 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
           id={menuId}
           role="menu"
           aria-label={t("world.people.menu.label", { name: person.name })}
-          onKeyDown={onMenuKeyDown}
+          onKeyDown={keyboard.onMenuKeyDown}
           className={`absolute right-0 z-10 flex ${dropUp ? "bottom-full mb-1" : "top-full mt-1"} min-w-32 flex-col rounded-lg border border-border bg-surface-raised p-1 shadow-lg`}
         >
-          {actions.map((action, i) => (
+          {actions.map((action) => (
             <li key={action} role="none">
               <button
-                ref={(el) => {
-                  items.current[i] = el;
-                }}
                 type="button"
                 role="menuitem"
                 tabIndex={-1}

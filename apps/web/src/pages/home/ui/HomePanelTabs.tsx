@@ -5,6 +5,7 @@ import { FriendsPanel } from "@/widgets/friends-panel";
 import { useWorld } from "@/entities/world";
 import { features } from "@/shared/config/features";
 import { usePlaybackState } from "@/entities/playback";
+import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
 import { PeopleList, usePeopleCount } from "@/widgets/people-panel";
 import { PlayQueue } from "@/widgets/play-queue";
@@ -16,6 +17,7 @@ type Tab = (typeof ALL_TABS)[number];
 export function HomePanelTabs({ withQueue = false }: { withQueue?: boolean }) {
   const { t } = useTranslation();
   const world = useWorld();
+  const equalTabs = usePhoneLayout() !== "desktop" && features.friends;
   useFriendBadge();
   const receivedCount = useReceivedRequestCount();
   const TABS: readonly Tab[] = withQueue ? (features.friends ? ALL_TABS : ["queue", "people"]) : ["people", "friends"];
@@ -52,7 +54,7 @@ export function HomePanelTabs({ withQueue = false }: { withQueue?: boolean }) {
             tabIndex={tab === key ? 0 : -1}
             onClick={() => setTab(key)}
             onKeyDown={onKeyDown}
-            className={`flex ${features.friends ? "min-h-12" : "min-h-10"} items-center gap-2 border-b-2 px-3 text-sm ${
+            className={`flex ${equalTabs ? "flex-1 justify-center" : ""} ${features.friends ? "min-h-12" : "min-h-10"} items-center gap-2 border-b-2 px-3 text-sm ${
               tab === key ? "border-primary font-semibold text-text" : "border-transparent text-text-muted hover:text-text"
             }`}
           >
