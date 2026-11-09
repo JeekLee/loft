@@ -36,6 +36,7 @@ export {
   type DoorTarget,
   parseDoorTarget,
   type StudioEntry,
+  type FriendVisit,
   type WorldSlot,
   type WorldStudio,
   type WorldStudioNotice,

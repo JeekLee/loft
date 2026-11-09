@@ -14,6 +14,11 @@ import { clearToasts, toastStore } from "@/shared/ui/toast";
 
 import { PeoplePanel } from "./PeoplePanel";
 
+// Preserve the pre-friends voice/menu regression suite under the production-off social flag.
+vi.mock("@/shared/config/features", async importOriginal => {
+  const original = await importOriginal<typeof import("@/shared/config/features")>();
+  return { features: { ...original.features, friends: false } };
+});
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 const server = setupServer();

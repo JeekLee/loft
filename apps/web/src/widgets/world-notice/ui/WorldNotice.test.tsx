@@ -140,3 +140,25 @@ it("shows banned-entry remaining minutes in the centre", () => {
   act(() => world.store.setState({ notice: { id: 100, code: "STU-024", minutes: 23 } }));
   expect(screen.getByText(t("management.notice.banned", { minutes: 23 }))).toBeTruthy();
 });
+
+it.each([
+  ["SOC-009", "친구만 작업실을 방문할 수 있어요"],
+  ["SOC-010", "방문할 작업실이 없어요"],
+  ["STU-001", t("world.studio.error.full")],
+  ["STU-005", t("world.studio.error.empty")],
+  ["STU-004", t("world.studio.error.tooManyAttempts")],
+  ["COM-503", t("world.error.generic")],
+])("visit refusal %s uses a global toast and keeps the current place", (code, message) => {
+  const world = setup();
+  act(() => world.receive(m.snapshot({ seq: 1, selfUserId: "u1", presences: [{ userId: "u1" }] })));
+  const floor = world.store.getState().floor;
+  act(() => {
+    world.rememberInteraction("door", { x: 20, y: 20 });
+    world.visitFriendStudio({ userId: "friend", owner: "민트", name: "작업실", floorNumber: 3 });
+    world.receive(m.error(code));
+  });
+  expect(screen.getByRole("status").textContent).toContain(message);
+  expect(world.store.getState().entry).toBeNull();
+  expect(world.store.getState().floor).toEqual(floor);
+  world.dispose();
+});

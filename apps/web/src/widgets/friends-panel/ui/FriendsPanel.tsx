@@ -7,6 +7,7 @@ import { FriendRequestForm } from "@/features/friend-request";
 import { useTranslation } from "@/shared/lib/i18n";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { useMenuKeyboard } from "@/shared/ui/menu";
+import { afterPhoneSheetClose } from "@/shared/ui/overlay";
 import { Modal } from "@/shared/ui/modal";
 import { usePanelOpen } from "@/shared/ui/panel-disclosure";
 
@@ -97,7 +98,7 @@ function FriendRow({ friend, onVisit, onRemove, onBlock }: { friend: Friend; onV
     return () => document.removeEventListener("pointerdown", outside);
   }, [open, phone]);
   const actions = <>
-    {friend.studio ? <button type="button" role={phone ? undefined : "menuitem"} tabIndex={phone ? undefined : -1} className={`min-h-12 px-3 text-left text-sm ${phone ? "bg-primary font-semibold text-primary-on" : "text-text hover:bg-surface"}`} onClick={() => { close(); onVisit(); }}>{t("friends.visitStudio")}</button> : null}
+    {friend.studio ? <button type="button" role={phone ? undefined : "menuitem"} tabIndex={phone ? undefined : -1} className={`min-h-12 px-3 text-left text-sm ${phone ? "bg-primary font-semibold text-primary-on" : "text-text hover:bg-surface"}`} onClick={() => { if (phone) afterPhoneSheetClose(close, onVisit); else { close(); onVisit(); } }}>{t("friends.visitStudio")}</button> : null}
     <button type="button" role={phone ? undefined : "menuitem"} tabIndex={phone ? undefined : -1} className="min-h-12 px-3 text-left text-sm text-text hover:bg-surface" onClick={() => { close(); onRemove(); }}>{t("friends.remove")}</button>
     <button type="button" role={phone ? undefined : "menuitem"} tabIndex={phone ? undefined : -1} className="min-h-12 border-t border-border px-3 text-left text-sm text-danger hover:bg-surface" onClick={() => { close(); onBlock(); }}>{t("world.people.menu.block")}</button>
   </>;

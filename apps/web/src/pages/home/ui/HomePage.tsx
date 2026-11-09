@@ -1,7 +1,8 @@
+import { useEffect, useState } from "react";
 import { useMyStudio } from "@/entities/studio";
 import { usePerformState } from "@/entities/perform";
 import { usePlaybackState } from "@/entities/playback";
-import { useWorldState } from "@/entities/world";
+import { useWorld, useWorldState } from "@/entities/world";
 
 import { ElevatorDialog } from "@/features/elevator";
 import { StartAudioPill } from "@/features/mic-toggle";
@@ -22,6 +23,7 @@ import { PerformTurnNotice } from "@/widgets/perform-stage";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
 import { WorldLayout } from "@/widgets/world-layout";
 import { WorldMap } from "@/widgets/world-map";
+import { PersonPopover, type PersonClick } from "@/widgets/people-panel";
 import { WorldNotice } from "@/widgets/world-notice";
 
 import { FloorPanel } from "./FloorPanel";
@@ -30,6 +32,10 @@ import { StudioPanel } from "./StudioPanel";
 /** Full-screen world with HUD, quick bar and a floating media/people panel. */
 export function HomePage() {
   const { t } = useTranslation();
+  const world = useWorld();
+  const [personClick, setPersonClick] = useState<PersonClick | null>(null);
+  const [entrySuccess, setEntrySuccess] = useState(0);
+  useEffect(() => world.onStudioEntered(visit => { setPersonClick(null); if (features.friends && visit) setEntrySuccess(value => value + 1); }), [world]);
   const studioNotices = useMyStudio(features.studios).data?.notices ?? [];
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);
@@ -43,13 +49,13 @@ export function HomePage() {
 
   return (
     <>
-      <WorldLayout
+      <WorldLayout closePanelSignal={entrySuccess}
         hud={<GameHud connection={<ConnectionIndicator />} />}
         summary={title ?? (inStudio ? studioName : floorNumber === 1 ? t("shell.hall") : t("shell.people", { count: people }))}
         miniPlayer={onOpen => <MiniPlayer onOpen={onOpen} />}
         panelTitle={t(inStudio ? "shell.studioPanel" : floorNumber === 1 ? "shell.hallPanel" : "world.people.tab")}
         panelRequired={performing}
-        map={insets => <WorldMap safeInsets={insets} onReportDoorPhoto={features.studioManagement ? openReportDoorPhoto : undefined} />}
+        map={insets => <WorldMap onPersonClicked={features.friends ? (userId, anchor) => setPersonClick({ userId, anchor }) : undefined} safeInsets={insets} onReportDoorPhoto={features.studioManagement ? openReportDoorPhoto : undefined} />}
         overlay={
           <div className="flex flex-col items-center gap-2">
             {features.voice || features.playback ? <StartAudioPill /> : null}
@@ -68,12 +74,13 @@ export function HomePage() {
           )
         }
       />
+      {features.friends && personClick ? <PersonPopover {...personClick} onClose={() => setPersonClick(null)} /> : null}
       <InventoryWindowHost />
       <BoardWindow />
       {features.studios ? <StudioComputer /> : null}
       <ElevatorDialog />
       {features.studios ? <StudioPasswordDialog /> : null}
-      {features.voice ? <ReportDialogHost /> : null}
+      {features.voice || features.friends ? <ReportDialogHost /> : null}
     </>
   );
 }

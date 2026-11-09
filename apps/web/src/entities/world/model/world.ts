@@ -25,6 +25,7 @@ import {
   entryOutcome,
   parseDoorTarget,
   type StudioEntry,
+  type FriendVisit,
   toSlot,
   toStudio,
   type WorldSlot,
@@ -203,6 +204,9 @@ export type World = {
   kickFromStudio(userId: string, banMinutes: number): boolean;
   /** M4: sends EnterStudio (`password` only for a locked studio); false offline. */
   enterStudio(studioId: string, password?: string): boolean;
+  /** Visit resolves the room server-side; metadata is only for the password UI. */
+  visitFriendStudio(friend: FriendVisit, password?: string): boolean;
+  onStudioEntered(listener: (visit: boolean) => void): () => void;
   /** M4: closes the password dialog / forgets the entry attempt. */
   cancelStudioEntry(): void;
   /** M4: sends LeaveStudio (at the exit door); false offline. */
@@ -327,6 +331,7 @@ export function createWorld(options: WorldOptions): World {
   };
 
   let interaction: { kind: string; anchor: { x: number; y: number }; at: number } | null = null;
+  const studioEnteredListeners = new Set<(visit: boolean) => void>();
   let cancelNotice: (() => void) | null = null;
   let serverOffset = 0;
   let clockSamples: ClockSample[] = [];
@@ -595,9 +600,11 @@ export function createWorld(options: WorldOptions): World {
       );
     },
     studioEntered: (entered, message) => {
+      const visiting = getState().entry?.visit !== undefined;
       cancelEntryTimeout();
       setState({ entry: null });
       applySnapshot(entered.snapshot, message, true, entered.studio);
+      for (const listener of studioEnteredListeners) listener(visiting);
     },
     studioExited: (exited, message) => {
       cancelEntryTimeout();
@@ -686,6 +693,7 @@ export function createWorld(options: WorldOptions): World {
       // the embedded Snapshot covers it, so it is expected, not a scope bug. The same for the room's events
       // before StudioEntered, and the floor's (the studio's door floor) before StudioExited.
       if (scope?.worldId === s.worldId && scope?.floorId === s.elevator.riding && !scope.studioId) return false;
+      if (scope?.worldId === s.worldId && s.entry?.visit && message.body.case === "presenceJoined" && message.body.value.presence?.userId === s.selfUserId) return false;
       if (scope?.worldId === s.worldId && scope.studioId !== "" && scope.studioId === s.entry?.studioId) return false;
       // Only our own arrival on the door floor (just before StudioExited); anything else of that floor reaching a
       // room is a leak and is recorded below (review S6 I1). The exit snapshot replaces the floor state anyway.
@@ -833,6 +841,22 @@ export function createWorld(options: WorldOptions): World {
       return true;
     },
     enterStudio: (studioId, password = "") => enterStudio(studioId, password),
+    visitFriendStudio(friend, password = "") {
+      if (!features.friends || getState().entry?.pending) return false;
+      if (!sendBody({ case: "visitFriendStudio", value: { friendUserId: friend.userId, password } })) return false;
+      interaction = null; // visits have no door anchor; failures belong in the global toast.
+      const previous = getState().entry;
+      setState({ entry: { studioId: "", name: friend.name, visit: friend, pending: true, askPassword: previous?.visit?.userId === friend.userId && previous.askPassword, error: null } });
+      cancelEntryTimeout();
+      cancelEntryTimer = schedule(() => {
+        cancelEntryTimer = null;
+        const entry = getState().entry;
+        if (entry?.visit?.userId !== friend.userId || !entry.pending) return;
+        setState({ entry: null }); notify("COM-503");
+      }, ENTRY_TIMEOUT_MS);
+      return true;
+    },
+    onStudioEntered(listener) { studioEnteredListeners.add(listener); return () => { studioEnteredListeners.delete(listener); }; },
     cancelStudioEntry() {
       // While EnterStudio is in flight its reply still decides (review S6 M1): a cancel then would let
       // StudioEntered take the user in after all.
@@ -852,6 +876,7 @@ export function createWorld(options: WorldOptions): World {
       cancelKick?.();
       cancelNotice?.();
       noticeListeners.clear();
+      studioEnteredListeners.clear();
       cancelEntryTimeout();
       clearTimers();
       cancelResync();

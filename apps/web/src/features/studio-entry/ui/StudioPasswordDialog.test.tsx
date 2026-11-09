@@ -128,3 +128,20 @@ it("keeps only its cancel action and Escape closes the password dialog", () => {
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+it.each(["루프탑 작업실", "민트의 작업실"])("visit mode uses owner/studio once for %s and resends only the friend id", name => {
+  const { world, last } = setup();
+  const visit = { userId: "friend", owner: "민트", name, floorNumber: 3 };
+  act(() => { world.visitFriendStudio(visit); world.receive(m.error("STU-002")); });
+  const title = name.startsWith("민트의") ? name : `민트의 ${name}`;
+  expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
+  expect(screen.getByText("3F · 잠겨 있어요")).toBeTruthy();
+  expect(screen.getByText("친구라도 비밀번호를 알아야 들어갈 수 있어요. 맞으면 바로 작업실 안으로 들어가요.")).toBeTruthy();
+  fireEvent.change(input(), { target: { value: "wrong" } }); fireEvent.submit(input().form!);
+  expect(last()?.body).toMatchObject({ case: "visitFriendStudio", value: { friendUserId: "friend", password: "wrong" } });
+  act(() => world.receive(m.error("STU-003")));
+  expect(screen.getByRole("alert").textContent).toBe(t("world.studio.error.wrongPassword"));
+  fireEvent.change(input(), { target: { value: "right" } }); fireEvent.submit(input().form!);
+  act(() => world.receive(m.studioEntered({ studio: { studioId: "s-visit", name }, selfUserId: "u1", seq: 1, presences: [{ userId: "u1" }] })));
+  expect(screen.queryByRole("dialog")).toBeNull(); world.dispose();
+});

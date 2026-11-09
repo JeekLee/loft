@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 
 import { useFriendBadge, useReceivedRequestCount } from "@/entities/friend";
+import { useVisitFriend } from "@/features/friend-visit";
 import { FriendsPanel } from "@/widgets/friends-panel";
 import { useWorld } from "@/entities/world";
 import { features } from "@/shared/config/features";
@@ -17,6 +18,7 @@ type Tab = (typeof ALL_TABS)[number];
 export function HomePanelTabs({ withQueue = false }: { withQueue?: boolean }) {
   const { t } = useTranslation();
   const world = useWorld();
+  const visit = useVisitFriend();
   const equalTabs = usePhoneLayout() !== "desktop" && features.friends;
   useFriendBadge();
   const receivedCount = useReceivedRequestCount();
@@ -68,7 +70,7 @@ export function HomePanelTabs({ withQueue = false }: { withQueue?: boolean }) {
       <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className="min-h-0 flex-1 overflow-hidden">
         {tab === "queue" ? (
           <PlayQueue />
-        ) : tab === "friends" ? <FriendsPanel now={world.now} /> : (
+        ) : tab === "friends" ? <FriendsPanel now={world.now} onVisit={visit} /> : (
           <div className="h-full overflow-y-auto p-2">
             <PeopleList />
           </div>

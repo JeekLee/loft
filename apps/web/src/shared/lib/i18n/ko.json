@@ -1210,6 +1210,21 @@
       "network": "연결하지 못했어요. 잠시 후 다시 시도해 주세요",
       "missing": "신청이나 친구 관계를 찾을 수 없어요",
       "noStudio": "방문할 작업실이 없어요"
+    },
+    "visitDialog": {
+      "title": "{{owner}}의 {{studio}}",
+      "subtitle": "{{floor}}F · 잠겨 있어요",
+      "lead": "친구라도 비밀번호를 알아야 들어갈 수 있어요. 맞으면 바로 작업실 안으로 들어가요.",
+      "notFriend": "친구만 작업실을 방문할 수 있어요",
+      "noStudio": "방문할 작업실이 없어요"
+    },
+    "person": {
+      "sameStudio": "같은 작업실",
+      "sameFloor": "같은 층 · {{number}}F",
+      "friend": "친구",
+      "sent": "신청 보냄",
+      "request": "친구 신청",
+      "cancel": "신청 취소"
     }
   }
 }
