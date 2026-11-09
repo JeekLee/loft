@@ -1,0 +1,88 @@
+package com.jeeklee.loft.api.realtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import com.jeeklee.loft.api.config.FeatureProperties;
+import com.jeeklee.loft.social.application.port.FriendPresence;
+import com.jeeklee.loft.social.domain.model.UserId;
+import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.port.RoomId;
+import com.jeeklee.loft.world.application.port.Whereabouts;
+import com.jeeklee.loft.world.domain.model.*;
+import java.time.Duration;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class WorldFriendPresenceTest {
+    private static final UserId A = UserId.of("0190f0f0-0000-7000-8000-000000000001");
+    private static final UserId B = UserId.of("0190f0f0-0000-7000-8000-000000000002");
+    private final WorldRuntime world = mock(WorldRuntime.class);
+    private final FeatureProperties on = new FeatureProperties(true, true, true, true, true);
+
+    @Test
+    void oneLocateForTheWholeSetMapsOnlineAwayGraceAndRoom() {
+        doAnswer(call -> {
+                    var c = (WorldCommand.Locate) call.getArgument(0);
+                    assertThat(c.participants())
+                            .containsExactlyInAnyOrder(
+                                    new ParticipantId(A.value().toString()),
+                                    new ParticipantId(B.value().toString()));
+                    c.answer()
+                            .complete(Map.of(
+                                    new ParticipantId(A.value().toString()),
+                                    at(true, false),
+                                    new ParticipantId(B.value().toString()),
+                                    at(true, true)));
+                    return null;
+                })
+                .when(world)
+                .tell(any());
+        var result = new WorldFriendPresence(world, on).locate(Set.of(A, B));
+        assertThat(result.get(A))
+                .isEqualTo(new FriendPresence.Presence(
+                        FriendPresence.Status.ONLINE, new FriendPresence.Floor("3", 3), "room"));
+        assertThat(result.get(B).status()).isEqualTo(FriendPresence.Status.AWAY);
+        verify(world, times(1)).tell(any(WorldCommand.Locate.class));
+    }
+
+    @Test
+    void disconnectGraceIsOfflineWithoutLocation() {
+        doAnswer(call -> {
+                    ((WorldCommand.Locate) call.getArgument(0))
+                            .answer()
+                            .complete(Map.of(new ParticipantId(A.value().toString()), at(false, true)));
+                    return null;
+                })
+                .when(world)
+                .tell(any());
+        assertThat(new WorldFriendPresence(world, on).locate(Set.of(A)))
+                .containsEntry(A, FriendPresence.Presence.offline());
+    }
+
+    @Test
+    void timeoutFailureAndFlagOffHaveNoLocation() {
+        assertThat(new WorldFriendPresence(world, on, Duration.ofMillis(5)).locate(Set.of(A)))
+                .isEmpty();
+        doAnswer(call -> {
+                    ((WorldCommand.Locate) call.getArgument(0))
+                            .answer()
+                            .completeExceptionally(new IllegalStateException("failed"));
+                    return null;
+                })
+                .when(world)
+                .tell(any());
+        assertThat(new WorldFriendPresence(world, on).locate(Set.of(A))).isEmpty();
+        reset(world);
+        assertThat(new WorldFriendPresence(world, new FeatureProperties(true, true, true, true, false))
+                        .locate(Set.of(A)))
+                .isEmpty();
+        verifyNoInteractions(world);
+    }
+
+    private static Whereabouts at(boolean connected, boolean away) {
+        return new Whereabouts(new FloorId("3"), new RoomId("room"), new WorldPoint(48, 48), connected, away);
+    }
+}

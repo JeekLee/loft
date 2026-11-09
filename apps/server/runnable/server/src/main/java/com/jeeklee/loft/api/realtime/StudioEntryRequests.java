@@ -1,7 +1,11 @@
 package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.protocol.v1.EnterStudio;
-import com.jeeklee.loft.world.application.command.EntryGrant;
+import com.jeeklee.loft.protocol.v1.VisitFriendStudio;
+import com.jeeklee.loft.shared.exception.CommonErrorCode;
+import com.jeeklee.loft.shared.exception.ErrorCode;
+import com.jeeklee.loft.social.application.port.FriendVisits;
+import com.jeeklee.loft.social.domain.model.UserId;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioPasswords;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
@@ -24,7 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * {@code EnterStudio} on its way to the actor (M4 S5, M12 R14). Every attempt first confirms on the actor that the
- * sender is outside a room, then checks admission off the actor and off the socket thread, on a small bounded
+ * sender is outside a room (friend visits skip that preflight), then checks admission off the actor and off the socket thread, on a small bounded
  * pool ({@value #CHECKERS} threads, {@value #WAITING} waiting), and only the result enters the actor as the grant; the
  * actor still compares it with the studio's current lock version. One check per socket at a time: a second request
  * while the first is checked, or a full pool, is refused ({@code busy}, the caller answers {@code WLD-004}). The frame
@@ -67,45 +71,97 @@ final class StudioEntryRequests {
             EnterStudio request,
             Consumer<WorldCommand> send,
             Runnable busy) {
-        String studioId = request.getStudioId();
-        String password = request.getPassword();
+        // Door preflight is enqueued at receipt time; a queued check must not turn an in-room entry into a visit.
+        var ready = new CompletableFuture<Boolean>();
+        submit(
+                connection,
+                () -> send.accept(new WorldCommand.PrepareStudioEntry(user, connection, ready)),
+                () -> {
+                    try {
+                        if (!ready.get(5, TimeUnit.SECONDS)) return null;
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        busy.run();
+                        return null;
+                    } catch (ExecutionException | TimeoutException e) {
+                        busy.run();
+                        return null;
+                    }
+                    return new WorldCommand.EnterStudio(
+                            user,
+                            connection,
+                            request.getStudioId(),
+                            passwords.check(request.getStudioId(), user, request.getPassword()));
+                },
+                send,
+                busy);
+    }
+
+    /** Social authorization and admission share the door-entry executor and per-socket busy state (M16 R9). */
+    void visit(
+            ParticipantId user,
+            ConnectionId connection,
+            VisitFriendStudio request,
+            FriendVisits visits,
+            Consumer<WorldCommand> send,
+            Consumer<ErrorCode> refused,
+            Runnable busy) {
+        submit(
+                connection,
+                () -> {},
+                () -> {
+                    UserId friend;
+                    try {
+                        friend = UserId.of(request.getFriendUserId());
+                    } catch (IllegalArgumentException e) {
+                        refused.accept(CommonErrorCode.INVALID_REQUEST);
+                        return null;
+                    }
+                    var result = visits.studioToVisit(UserId.of(user.value()), friend);
+                    if (result instanceof FriendVisits.Refused refusal) {
+                        refused.accept(refusal.reason().errorCode());
+                        return null;
+                    }
+                    String studio = ((FriendVisits.Studio) result).studioId();
+                    return new WorldCommand.VisitStudio(
+                            user, connection, studio, passwords.check(studio, user, request.getPassword()));
+                },
+                send,
+                busy);
+    }
+
+    @FunctionalInterface
+    private interface Check {
+        @Nullable
+        WorldCommand run();
+    }
+
+    private void submit(
+            ConnectionId connection, Runnable prepare, Check check, Consumer<WorldCommand> send, Runnable busy) {
         synchronized (checking) {
             if (!checking.add(connection)) {
                 busy.run();
                 return;
             }
         }
-        // Queue the preflight at receipt time, not when a backlogged checker eventually starts.
-        var ready = new CompletableFuture<Boolean>();
         try {
-            send.accept(new WorldCommand.PrepareStudioEntry(user, connection, ready));
+            prepare.run();
             checks.execute(() -> {
                 boolean handed = false;
                 try {
-                    // A request issued inside must not become a fresh entry after a concurrent kick moves its
-                    // sender to the door. Preflight runs on the actor; only this worker waits or performs I/O.
+                    WorldCommand command;
                     try {
-                        if (!ready.get(5, TimeUnit.SECONDS)) return;
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        busy.run();
-                        return;
-                    } catch (ExecutionException | TimeoutException e) {
-                        busy.run();
-                        return;
-                    }
-                    EntryGrant grant;
-                    try {
-                        grant = passwords.check(studioId, user, password);
+                        command = check.run();
                     } catch (RuntimeException e) {
-                        // A locked door stays shut (STU-002); the client may try again.
-                        log.warn("Studio password check failed for connection {}", connection, e);
+                        // Do not include the exception: an external admission implementation may echo its input.
+                        log.warn("Studio admission check failed for connection {}", connection);
                         busy.run();
                         return;
                     }
+                    if (command == null) return;
                     synchronized (checking) {
                         try {
-                            send.accept(new WorldCommand.EnterStudio(user, connection, studioId, grant));
+                            send.accept(command);
                         } finally {
                             checking.remove(connection);
                             handed = true;
