@@ -101,6 +101,23 @@ class SocialServiceTest {
     }
 
     @Test
+    void cancelNotifiesBothUsersOnlyAfterCommit() {
+        run(() -> social.send(A, B, null));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            social.cancel(A, B);
+            assertThat(notices).isEmpty();
+            TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCommit());
+            assertThat(notices).containsExactly(new Notice(Set.of(A, B), FriendNotifier.Kind.CANCELLED));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            notices.clear();
+        }
+        assertThat(social.list(A).sent()).isEmpty();
+        assertThat(social.list(B).received()).isEmpty();
+    }
+
+    @Test
     void presenceCacheExpiresAtFiveSecondsAndFreshFriendsAreNeverInvented() {
         repo.befriend(A, B, clock.instant());
         assertThat(social.list(A).friends().getFirst().presence().studio().name())

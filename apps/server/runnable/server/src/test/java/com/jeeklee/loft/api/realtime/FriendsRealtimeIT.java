@@ -86,10 +86,31 @@ class FriendsRealtimeIT {
         assertHint(otherTab);
         a.assertNothing(ServerMessage::hasFriendsChanged, 250);
         mutate("DELETE", "/api/friends/requests/" + b.selfId, a, null, 204);
+        assertHint(a);
         assertHint(b);
         assertHint(otherTab);
         friends(a, b);
         assertThat(list(a).path("friends")).hasSize(1);
+    }
+
+    @Test
+    void cancellationInvalidatesEverySenderAndRecipientSocket() throws Exception {
+        var a = user("cancelSender");
+        var b = user("cancelTarget");
+        var senderTab = StudioTestClient.connect(port, a.cookie);
+        clients.add(senderTab);
+        request(a, b);
+        assertHint(a);
+        assertHint(senderTab);
+        assertHint(b);
+        assertThat(list(a).path("sent")).hasSize(1);
+        assertThat(list(b).path("received")).hasSize(1);
+        mutate("DELETE", "/api/friends/requests/" + b.selfId, a, null, 204);
+        assertHint(senderTab);
+        assertHint(a);
+        assertHint(b);
+        assertThat(list(a).path("sent")).isEmpty();
+        assertThat(list(b).path("received")).isEmpty();
     }
 
     @Test
