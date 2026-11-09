@@ -10,3 +10,5 @@ export * from "../gen/ts/loft/v1/perform_pb";
 
 /** Intentional page exit (pagehide without bfcache): silent 10 s leave grace, no away; JoinWorld resumes within it (M9 R36). */
 export const LEAVING_CLOSE_CODE = 4000;
+
+export * from "../gen/ts/loft/v1/social_pb";

@@ -453,6 +453,8 @@ export function createWorld(options: WorldOptions): World {
     },
     // Direct, per-listener voice state (M3): the voice feature consumes it, the world store does not.
     voiceAudibleSet: () => {},
+    // M16 hint: consumed by the friends feature (F2), independent of world state.
+    friendsChanged: () => {},
     // Direct, full playback state (M5): the playback feature consumes it (P7), the world store does not.
     playbackState: () => {},
     // Direct stage state (M6): consumed by the perform feature, not the world store.

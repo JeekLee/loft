@@ -4,6 +4,7 @@ package loft.v1;
 
 import "loft/v1/perform.proto";
 import "loft/v1/playback.proto";
+import "loft/v1/social.proto";
 import "loft/v1/studio.proto";
 import "loft/v1/world.proto";
 
@@ -36,6 +37,8 @@ message ClientMessage {
     PerformMarginReport perform_margin_report = 122;
     // M9 away presence (150–179).
     SetAway set_away = 150;
+    // M16 friends (180–199, social.proto).
+    VisitFriendStudio visit_friend_studio = 180;
   }
 }
 

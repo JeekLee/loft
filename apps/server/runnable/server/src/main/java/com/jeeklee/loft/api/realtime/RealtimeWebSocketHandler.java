@@ -158,6 +158,7 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
         }
         switch (clientMessage.getBodyCase()) {
             case PING -> send(session, ServerMessages.pong(clientMessage.getPing(), clock));
+            case VISIT_FRIEND_STUDIO -> rejectInvalid(session, "friend visits are not served yet");
             case BODY_NOT_SET -> rejectInvalid(session, "client message without a known body");
             case JOIN_WORLD,
                     MOVE,

@@ -160,6 +160,10 @@ public sealed interface WorldCommand {
     record EnterStudio(ParticipantId userId, ConnectionId connection, String studioId, EntryGrant grant)
             implements WorldCommand {}
 
+    /** Visit a studio from any floor or room; the adapter checks friendship and obtains the grant outside the actor. */
+    record VisitStudio(ParticipantId userId, ConnectionId connection, String studioId, EntryGrant grant)
+            implements WorldCommand {}
+
     /** Leave the current studio through its exit door. */
     record LeaveStudio(ParticipantId userId, ConnectionId connection) implements WorldCommand {}
 

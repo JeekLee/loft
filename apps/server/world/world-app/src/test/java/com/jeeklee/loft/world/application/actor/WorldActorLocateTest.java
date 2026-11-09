@@ -34,8 +34,8 @@ class WorldActorLocateTest extends WorldActorTestBase {
         Map<ParticipantId, Whereabouts> found = locate(user(1), user(2), user(9));
 
         assertThat(found).containsOnlyKeys(user(1), user(2));
-        assertThat(found.get(user(1))).isEqualTo(new Whereabouts(FLOOR_1, null, SPAWN_A));
-        assertThat(found.get(user(2))).isEqualTo(new Whereabouts(FLOOR_1, null, SPAWN_B));
+        assertThat(found.get(user(1))).isEqualTo(new Whereabouts(FLOOR_1, null, SPAWN_A, true, false));
+        assertThat(found.get(user(2))).isEqualTo(new Whereabouts(FLOOR_1, null, SPAWN_B, true, false));
     }
 
     @Test
@@ -46,6 +46,18 @@ class WorldActorLocateTest extends WorldActorTestBase {
         actor.tell(new WorldCommand.Disconnect(user(1), conn("a")));
 
         assertThat(locate(user(1)).get(user(1)).floor()).isEqualTo(FLOOR_2);
+        assertThat(locate(user(1)).get(user(1)).connected()).isFalse();
+    }
+
+    @Test
+    void reports_explicit_away_and_reconnection() {
+        join(1, "a");
+        actor.tell(new WorldCommand.SetAway(user(1), conn("a"), true));
+        assertThat(locate(user(1)).get(user(1)).away()).isTrue();
+        assertThat(locate(user(1)).get(user(1)).connected()).isTrue();
+        actor.tell(new WorldCommand.Disconnect(user(1), conn("a")));
+        join(1, "a2");
+        assertThat(locate(user(1)).get(user(1)).connected()).isTrue();
     }
 
     @Test

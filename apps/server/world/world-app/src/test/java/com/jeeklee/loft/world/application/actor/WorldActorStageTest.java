@@ -52,6 +52,41 @@ class WorldActorStageTest extends WorldActorTestBase {
     }
 
     @Test
+    void visiting_another_room_ends_the_performers_stage_and_clears_old_hearing() {
+        setupStage();
+        actor.tell(new WorldCommand.StudioChanged(studio("target", 2, 1, user(9))));
+        actor.tell(new WorldCommand.TalkbackHold(user(2), conn("b"), true));
+        hearing(1);
+        outbox.clear();
+        actor.tell(new WorldCommand.VisitStudio(user(1), conn("a"), "target", EntryGrant.NONE));
+        assertThat(outbox.performStates()).anySatisfy(s -> {
+            assertThat(s.studioId()).isEqualTo("public-2");
+            assertThat(s.itemId()).isEmpty();
+            assertThat(s.talkbackUserIds()).isEmpty();
+        });
+        assertThat(hearing(2).audible()).containsExactly(user(3));
+        assertThat(hearing(1).audible()).isEmpty();
+        assertThat(repliesTo("a")).noneMatch(WorldReply.StudioExited.class::isInstance);
+        assertThat(actor.roomMembership().roomOf(user(1)))
+                .contains(new com.jeeklee.loft.world.application.port.RoomId("target"));
+    }
+
+    @Test
+    void visiting_as_a_listener_releases_talkback_without_ending_the_stage() {
+        setupStage();
+        actor.tell(new WorldCommand.StudioChanged(studio("target", 2, 1, user(9))));
+        actor.tell(new WorldCommand.TalkbackHold(user(2), conn("b"), true));
+        actor.tell(new WorldCommand.VisitStudio(user(2), conn("b"), "target", EntryGrant.NONE));
+        var oldStage = outbox.performStates().stream()
+                .filter(s -> s.studioId().equals("public-2"))
+                .toList()
+                .getLast();
+        assertThat(oldStage.itemId()).isEqualTo("item");
+        assertThat(oldStage.talkbackUserIds()).doesNotContain(user(2));
+        assertThat(hearing(1).audible()).doesNotContain(user(2));
+    }
+
+    @Test
     void begin_teleports_once_and_end_restores_position_and_facing() {
         setupStage();
         assertThat(state().itemId()).isEqualTo("item");
