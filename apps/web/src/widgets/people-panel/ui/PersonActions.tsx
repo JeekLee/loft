@@ -38,8 +38,8 @@ export function PersonActions({ person, onDone, menu = false, sheet = false }: {
   } });
   actions.push({ key: "report", label: t("world.people.menu.report"), danger: true, run: () => openReport({ userId: person.userId, name: person.name }) });
   return <>{actions.map(action => <button key={action.key} type="button" role={menu ? "menuitem" : undefined} tabIndex={menu ? -1 : undefined}
-    onClick={() => { if (sheet && action.key === "visit") afterPhoneSheetClose(onDone, action.run); else { onDone(); action.run(); } }}
-    className={`flex ${features.friends ? "min-h-12" : "min-h-10"} w-full items-center whitespace-nowrap rounded-md px-3 text-left text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary ${!menu && action.primary ? "bg-primary font-semibold text-primary-on hover:bg-primary/90 focus:bg-primary" : `hover:bg-surface focus:bg-surface ${action.danger ? "text-danger" : "text-text"}`}`}>
+    onClick={() => { if (sheet && (action.key === "visit" || action.key === "report")) afterPhoneSheetClose(onDone, action.run); else { onDone(); action.run(); } }}
+    className={`flex ${features.friends ? "min-h-12" : "min-h-10"} w-full items-center whitespace-nowrap rounded-md px-3 text-left text-sm transition-colors focus:outline-none ${features.friends ? "focus:ring-2 focus:ring-primary" : ""} ${!menu && action.primary ? "bg-primary font-semibold text-primary-on hover:bg-primary/90 focus:bg-primary" : `hover:bg-surface focus:bg-surface ${action.danger ? "text-danger" : "text-text"}`}`}>
     {action.label}
   </button>)}</>;
 }

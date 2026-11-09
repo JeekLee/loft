@@ -49,6 +49,10 @@ for (const phone of [false, true]) {
     if (phone) { expect(bounds.x).toBe(0); expect(bounds.y + bounds.height).toBe(844); }
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(phone ? 390 : 1280);
     if (process.env.LOFT_F2_EVIDENCE) await page.screenshot({ path: `${process.env.LOFT_F2_EVIDENCE}/avatar-${phone ? "phone" : "desktop"}.png` });
+    await popover.getByRole("button", { name: "신고", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "별빛 신고" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await clickVisibleMap(page, 272, 134);
     await popover.getByRole("button", { name: "친구 신청", exact: true }).click();
     await expect(popover).toHaveCount(0);
     // Re-open the avatar after REST refresh: same actions and chips as the people list.
