@@ -14,7 +14,7 @@ Persist requests (including privately DECLINED), canonical unordered friendships
 
 A synchronous UserBlocked listener joins the blocking transaction, making social cleanup atomic with the block. Notifications run after commit and cannot roll back state; failures are logged. Account deletion follows existing AFTER_COMMIT cleanup with a new transaction and idempotent deletes. Request creation rate limiting is a per-user in-memory rolling hour (only new rows consume permits), since the HTTP mechanism counts idempotent attempts and uses a common error code. Expired windows and presence entries are pruned on use.
 
-Pre-launch state (M16 final fix wave; historical dark-launch rationale retained): keep REST controllers behind loft.features.friends (default false), enable dev/e2e/integration profiles and defer production launch to the milestone launch commit.
+Historical pre-launch decision (M16 final fix wave): keep REST controllers behind loft.features.friends (default false), enable dev/e2e/integration profiles and defer production launch to the milestone launch commit.
 
 ## Consequences
 
@@ -25,3 +25,7 @@ Rules and persistence have one owner and world remains unaware of social. Four m
 - Identity: would mix consensual relationships and presence policy into account lifecycle and authentication.
 - Moderation: blocks and reports are unilateral safety operations; friendship is a separate mutual consent lifecycle.
 - World: would couple durable social data to ephemeral actor state and make offline friends awkward.
+
+## M16 launch (2026-11-09)
+
+Launched configuration: `application.yml` defaults `loft.features.friends` to `${LOFT_FEATURES_FRIENDS:true}`; `infra/compose.prod.yml` passes the matched default true. The production web Dockerfile sets `VITE_FEATURE_FRIENDS=true` before building (strict true parsing remains). Dev/e2e/IT stay enabled and explicit flag-off tests remain. Disabling requires a coordinated web/server code change, rebuilding both images and updating deploy preflight, server reporting, emitted-bundle and smoke expectations; a server-only false override is rejected. Rollback permits only an absent friends entry in pre-M16 server environments/bundles, never a present false, empty or malformed value. This launch commit prepares production enablement; deployment remains a separate release action.

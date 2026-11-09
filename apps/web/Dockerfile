@@ -20,7 +20,7 @@ COPY apps/web apps/web
 # M8 ships one UI shell without a rollout flag.
 # Production feature flags (parallel rule 11). Set here, never in apps/web/.env.production: .dockerignore drops every
 # .env.* from the build context, so such a file would change local builds but not this image (M4 final review I2).
-# Studios shipped in M4, voice in M3 (ruling R24), playback in M5, perform in M6, studio management in M12, bag library in M14. compose.prod.yml defaults the server to the same, and deploy.sh refuses
+# Studios shipped in M4, voice in M3 (ruling R24), playback in M5, perform in M6, studio management in M12, bag library in M14, friends in M16. compose.prod.yml defaults the server to the same, and deploy.sh refuses
 # LOFT_FEATURES_*=false in .env.prod, so the UI is never on in front of a server that 404s.
 ARG VITE_FEATURE_STUDIOS=true
 ENV VITE_FEATURE_STUDIOS=${VITE_FEATURE_STUDIOS}
@@ -33,6 +33,9 @@ ENV VITE_FEATURE_PERFORM=${VITE_FEATURE_PERFORM}
 # M12 studio management (owner tabs, door photo/plate/intro, regulars, kick, queue policy, photo reports) launched 2026-11-07.
 ARG VITE_FEATURE_STUDIO_MGMT=true
 ENV VITE_FEATURE_STUDIO_MGMT=${VITE_FEATURE_STUDIO_MGMT}
+# M16 friends launched 2026-11-09.
+ARG VITE_FEATURE_FRIENDS=true
+ENV VITE_FEATURE_FRIENDS=${VITE_FEATURE_FRIENDS}
 # M14 bag song library launched 2026-11-07.
 ARG VITE_FEATURE_BAG_LIBRARY=true
 ENV VITE_FEATURE_BAG_LIBRARY=${VITE_FEATURE_BAG_LIBRARY}
