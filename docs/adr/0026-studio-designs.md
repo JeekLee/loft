@@ -1,6 +1,6 @@
 # ADR-0026: Studio designs are studio data, applied by the world actor
 
-- Status: Accepted (M18; number reserved pending parallel M17 integration)
+- Status: Accepted (M18)
 - Date: 2026-11-11
 
 ## Context
@@ -20,7 +20,7 @@ Studio owners need distinct interiors without arranging individual furniture. Th
 
 ## Consequences
 
-Studio persistence and world room authority remain separate. Directory retries and reconciliation repair missed after-commit delivery using the latest committed state. In-memory cooldowns reset with a server restart, consistent with the single-instance authority. A feature rollback hides stored selections safely; enabling the feature restores them. Migrations use the temporary V960 number until integration assigns the next global version.
+Studio persistence and world room authority remain separate. Directory retries and reconciliation repair missed after-commit delivery using the latest committed state. In-memory cooldowns reset with a server restart, consistent with the single-instance authority. A feature rollback hides stored selections safely; enabling the feature restores them. The design column is migration V22.
 
 ## Rejected alternatives
 
