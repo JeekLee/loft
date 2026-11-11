@@ -209,3 +209,34 @@ def test_original_maps_and_all_shared_sprite_images_match_main_baseline():
     assert len(expected) == 95
     for path, digest in expected.items():
         assert hashlib.sha256((REPO / path).read_bytes()).hexdigest() == digest, path
+
+
+def test_vinyl_exit_has_unobscured_bright_door_overlay():
+    """Record sleeves must stay behind the exit, with no new walking obstacle."""
+    from loft_art.maps.tmj import load_map
+
+    m = load_map(REPO / "maps/studio-vinyl.tmj")
+    props = [o for o in m.objects if o.gid]
+    door = next(o for o in props if m.tile(o.gid).name == "glass-door")
+    finish = next(o for o in props if m.tile(o.gid).name == "vinyl-exit-door")
+    assert finish.rect() == door.rect()
+    assert props.index(finish) > max(
+        i for i, o in enumerate(props) if m.tile(o.gid).name == "record-wall"
+    )
+    assert not m.tile(finish.gid).prop("collides")
+
+
+def test_vinyl_exit_finish_keeps_silhouette_and_brightens_glass():
+    from PIL import ImageStat
+
+    from loft_art.interior.doors import glass_door
+    from loft_art.props.studio_designs import vinyl_exit_door
+
+    source = glass_door().image()
+    finish = vinyl_exit_door().image()
+    assert finish.size == source.size == (32, 64)
+    assert finish.getchannel("A").tobytes() == source.getchannel("A").tobytes()
+    pane = (4, 36, 27, 63)
+    assert ImageStat.Stat(finish.convert("L").crop(pane)).mean[0] > (
+        ImageStat.Stat(source.convert("L").crop(pane)).mean[0] + 15
+    )

@@ -172,6 +172,7 @@ PINNED = {
         "bar-back-shelf",
         "bar-pendant",
         "audience-bench",
+        "vinyl-exit-door",
     ],
 }
 
