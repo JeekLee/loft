@@ -215,12 +215,16 @@ def recording():
         r.prop("studio", "equipment-rack", x, 128)
     for x in (32, 64, 352):
         r.prop("studio", "equipment-rack", x, 288)
-    r.prop("studio", "desk-chair-back", 352, 256, seats=1, group="producer")
+    r.prop("studio", "desk-chair-back", 288, 256, seats=1, group="producer")
     r.prop("studio", "pop-filter-mic", 32, 224)
-    for x, y in [(192, 160), (160, 256), (32, 192)]:
-        r.prop("studio", "cable-mat", x, y)
+    r.prop("studio", "cable-mat", 288, 160)
+    r.prop("studio", "leather-sofa-back", 160, 288, seats=2, group="listeners")
+    r.prop("studio", "mood-lamp", 320, 224)
     r.light(80, 112, "#ff9fd8ff", 92, 0.4)
-    r.light(260, 180, "#ff9fd8ff", 104, 0.35)
+    r.light(260, 180, "#ff9fd8ff", 115, 0.55)
+    r.light(336, 210, "#ffffc46a", 100, 0.6)
+    r.light(192, 252, "#ffffc46a", 100, 0.35)
+    r.light(224, 96, "#ffe8e2d0", 140, 0.3)
     r.light(336, 82, "#ff5ee3a1", 70, 0.22)
     return r
 

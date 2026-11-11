@@ -5,7 +5,7 @@ from ..grid import TILE, Canvas
 
 def floor(design: str, variant: int) -> Canvas:
     c = Canvas(TILE, TILE)
-    base = {"listening": "TAN_2", "recording": "GREY_2", "vinyl": "WOOD_2", "live": "GREY_7"}[
+    base = {"listening": "TAN_2", "recording": "GREY_5", "vinyl": "WOOD_2", "live": "GREY_7"}[
         design
     ]
     c.fill(base)
@@ -14,7 +14,7 @@ def floor(design: str, variant: int) -> Canvas:
             if design == "listening" and (x + 2 * y + variant) % 7 == 0:
                 c.px(x, y, "TAN_3" if (x + y) % 3 else "TAN_1")
             elif design == "recording" and (x * 3 + y * 5 + variant) % 31 == 0:
-                c.px(x, y, "GREY_3")
+                c.px(x, y, "GREY_6")
             elif design == "live" and (x * 13 + y * 7 + variant) % 53 == 0:
                 c.px(x, y, "GREY_8" if x % 2 else "GREY_6")
     if design == "vinyl":
@@ -32,7 +32,7 @@ def wall(design: str, *, top: bool) -> Canvas:
     c = Canvas(TILE, TILE)
     base = {
         "listening": "WALL_CREAM_3",
-        "recording": "GREY_2",
+        "recording": "GREY_3",
         "vinyl": "WOOD_2",
         "live": "GREY_5",
     }[design]
@@ -48,10 +48,10 @@ def wall(design: str, *, top: bool) -> Canvas:
     elif design == "recording":
         for y in range(0, 32, 8):
             for x in range(0, 32, 8):
-                c.rect(x + 1, y + 1, x + 6, y + 6, "GREY_4")
-                c.hline(x + 1, x + 6, y + 1, "GREY_6")
-                c.vline(x + 1, y + 1, y + 6, "GREY_5")
-                c.hline(x + 2, x + 5, y + 5, "GREY_1")
+                c.rect(x + 1, y + 1, x + 6, y + 6, "GREY_5")
+                c.hline(x + 1, x + 6, y + 1, "GREY_8")
+                c.vline(x + 1, y + 1, y + 6, "GREY_7")
+                c.hline(x + 2, x + 5, y + 5, "GREY_2")
     elif design == "vinyl":
         for x in (0, 16):
             c.vline(x, 0, 31, "WOOD_1")
