@@ -2260,6 +2260,69 @@
         "tags" : [ "Library" ]
       }
     },
+    "/api/library/items/enqueue-batch" : {
+      "post" : {
+        "operationId" : "enqueueLibraryBatch",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnqueueBatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LibraryBatchResult"
+                }
+              }
+            },
+            "description" : "Added and skipped tracks"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "LIB-011: 1-50 distinct item IDs required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-005/006: outside or not a playlist manager"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "PLY-010: unknown studio, or feature disabled"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Add bag tracks in order, skipping individual failures",
+        "tags" : [ "Library" ]
+      }
+    },
     "/api/library/items/soundcloud" : {
       "post" : {
         "operationId" : "saveLibrarySoundCloud",
@@ -6786,6 +6849,28 @@
         },
         "required" : [ "studioId" ]
       },
+      "EnqueueBatch" : {
+        "type" : "object",
+        "properties" : {
+          "itemIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "studioId" : {
+            "type" : "string",
+            "maxLength" : 36,
+            "minLength" : 0
+          },
+          "target" : {
+            "type" : "string",
+            "enum" : [ "QUEUE", "PLAYLIST" ]
+          }
+        },
+        "required" : [ "itemIds", "studioId", "target" ]
+      },
       "ErrorResponse" : {
         "type" : "object",
         "description" : "Every error body (ErrorResponse)",
@@ -7103,6 +7188,54 @@
           }
         },
         "required" : [ "folders", "items", "limits" ]
+      },
+      "LibraryBatchAdded" : {
+        "type" : "object",
+        "properties" : {
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "queued" : {
+            "$ref" : "#/components/schemas/LibraryPlaybackItem"
+          }
+        },
+        "required" : [ "itemId", "queued" ]
+      },
+      "LibraryBatchResult" : {
+        "type" : "object",
+        "properties" : {
+          "added" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LibraryBatchAdded"
+            }
+          },
+          "skipped" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LibraryBatchSkipped"
+            }
+          }
+        },
+        "required" : [ "added", "skipped" ]
+      },
+      "LibraryBatchSkipped" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "DUPLICATE", "QUEUE_FULL", "UNPLAYABLE", "NOT_FOUND", "UNAVAILABLE", "FAILED" ]
+          }
+        },
+        "required" : [ "code", "itemId", "reason" ]
       },
       "LibraryFolder" : {
         "type" : "object",

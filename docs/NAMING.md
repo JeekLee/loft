@@ -170,6 +170,7 @@
   | `LIB-008` | 409 | 업로드 곡을 가방 API로 삭제하려 함 | `DELETE /api/library/items/{id}` (파일은 기존 upload API로 삭제) |
   | `LIB-009` | 409 | 재생 불가로 표시된 곡 | `POST /api/library/items/{id}/enqueue` |
   | `LIB-010` | 400 | 저장 길이 1초–20분 범위 위반 | `POST /api/library/items/soundcloud` (기존 큐 API의 PLY-003은 그대로) |
+  | `LIB-011` | 400 | 중복 제거 후 일괄 추가 곡 수가 1–50 밖 | `POST /api/library/items/enqueue-batch` |
   | `UPL-001` | 400 | mp3 가 아니다(ID3 태그 뒤에 MPEG Layer III 프레임 헤더 두 개가 이어지지 않음) | `POST /api/uploads` |
   | `UPL-002` | 413 | mp3 가 20MB(20 × 1024 × 1024 바이트)를 넘음. 서블릿 컨테이너가 multipart 본문을 먼저 디스크에 받고(파일 21MiB·요청 24MiB 까지, 넘으면 `COM-413`), 유스케이스는 그 mp3 를 20MiB + 1 바이트까지만 읽는다 | `POST /api/uploads` |
   | `UPL-003` | 409 | 1인 용량 200MB(mp3 + 커버 바이트 합)를 넘음. 같은 사람의 동시 업로드도 사용자별 잠금으로 막는다 | `POST /api/uploads`, `PUT /api/uploads/{id}/cover` |

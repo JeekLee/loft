@@ -27,6 +27,7 @@ class StudioPlaylistDisabledIT {
         String cookie = http.devLogin("playlist-disabled@example.com", "사장님");
         for (String route : List.of(
                 "GET /api/admin/studio-playlists",
+                "POST /api/library/items/enqueue-batch",
                 "GET /api/studios/public-1/playlist",
                 "POST /api/studios/public-1/playlist",
                 "DELETE /api/studios/public-1/playlist/0190a000-0000-7000-8000-000000000000",

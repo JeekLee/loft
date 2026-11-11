@@ -433,6 +433,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/items/enqueue-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add bag tracks in order, skipping individual failures */
+        post: operations["enqueueLibraryBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/library/items/soundcloud": {
         parameters: {
             query?: never;
@@ -1456,6 +1473,12 @@ export interface components {
             perform?: boolean;
             studioId: string;
         };
+        EnqueueBatch: {
+            itemIds: string[];
+            studioId: string;
+            /** @enum {string} */
+            target: "QUEUE" | "PLAYLIST";
+        };
         /** @description Every error body (ErrorResponse) */
         ErrorResponse: {
             /**
@@ -1570,6 +1593,22 @@ export interface components {
             folders: components["schemas"]["LibraryFolder"][];
             items: components["schemas"]["LibraryItem"][];
             limits: components["schemas"]["LibraryLimits"];
+        };
+        LibraryBatchAdded: {
+            /** Format: uuid */
+            itemId: string;
+            queued: components["schemas"]["LibraryPlaybackItem"];
+        };
+        LibraryBatchResult: {
+            added: components["schemas"]["LibraryBatchAdded"][];
+            skipped: components["schemas"]["LibraryBatchSkipped"][];
+        };
+        LibraryBatchSkipped: {
+            code: string;
+            /** Format: uuid */
+            itemId: string;
+            /** @enum {string} */
+            reason: "DUPLICATE" | "QUEUE_FULL" | "UNPLAYABLE" | "NOT_FOUND" | "UNAVAILABLE" | "FAILED";
         };
         LibraryFolder: {
             /** Format: date-time */
@@ -3946,6 +3985,57 @@ export interface operations {
             };
             /** @description Library limits or unplayable item */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enqueueLibraryBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnqueueBatch"];
+            };
+        };
+        responses: {
+            /** @description Added and skipped tracks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryBatchResult"];
+                };
+            };
+            /** @description LIB-011: 1-50 distinct item IDs required */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-005/006: outside or not a playlist manager */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PLY-010: unknown studio, or feature disabled */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

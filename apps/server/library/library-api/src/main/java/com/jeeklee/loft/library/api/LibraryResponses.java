@@ -1,6 +1,7 @@
 package com.jeeklee.loft.library.api;
 
 import com.jeeklee.loft.library.application.port.LibraryPlayback;
+import com.jeeklee.loft.library.application.service.LibraryBatchEnqueue;
 import com.jeeklee.loft.library.application.service.LibraryView;
 import com.jeeklee.loft.library.domain.model.LibraryFolder;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -10,6 +11,43 @@ import org.jspecify.annotations.Nullable;
 
 public final class LibraryResponses {
     private LibraryResponses() {}
+
+    @Schema(name = "LibraryBatchAdded")
+    public record BatchAdded(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            UUID itemId,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            Queued queued) {}
+
+    @Schema(name = "LibraryBatchSkipped")
+    public record BatchSkipped(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            UUID itemId,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            LibraryBatchEnqueue.Reason reason,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            String code) {}
+
+    @Schema(name = "LibraryBatchResult")
+    public record BatchResult(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            List<BatchAdded> added,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            List<BatchSkipped> skipped) {
+        static BatchResult of(LibraryBatchEnqueue.Result result) {
+            return new BatchResult(
+                    result.added().stream()
+                            .map(a -> new BatchAdded(a.itemId(), Queued.of(a.queued())))
+                            .toList(),
+                    result.skipped().stream()
+                            .map(s -> new BatchSkipped(s.itemId(), s.reason(), s.code()))
+                            .toList());
+        }
+    }
 
     public enum Source {
         UPLOAD,

@@ -5,6 +5,17 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 public interface LibraryPlayback {
+    enum Target {
+        QUEUE,
+        PLAYLIST
+    }
+
+    void checkBatch(UUID owner, boolean admin, String studio, Target target);
+
+    /** Null means the source was already present, decided atomically by playback. */
+    @Nullable
+    Queued enqueueUnlessPresent(UUID owner, boolean admin, String studio, LibraryItem item, Target target);
+
     Resolved resolve(String input);
 
     Queued enqueue(UUID owner, boolean sessionAdmin, String studio, LibraryItem item, boolean perform);

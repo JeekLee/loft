@@ -54,6 +54,21 @@ class LibraryApiIT {
     @Autowired
     QueueService queues;
 
+    @Autowired
+    com.jeeklee.loft.library.application.service.LibraryService library;
+
+    @Autowired
+    com.jeeklee.loft.playback.application.service.StudioPlaylistService playlists;
+
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioAllocationService allocation;
+
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioApplicationService applications;
+
+    @Autowired
+    com.jeeklee.loft.playback.application.service.PlaybackEngine engine;
+
     LoftHttp http;
     String session;
     String owner;
@@ -83,6 +98,7 @@ class LibraryApiIT {
         var actor = new com.jeeklee.loft.playback.application.service.Actor(
                 new com.jeeklee.loft.playback.domain.model.MemberId(owner), "가방", true);
         var channel = ChannelId.studio(studio);
+        for (var item : playlists.get(actor, channel).items()) playlists.remove(actor, channel, item.id());
         var state = queues.state(actor, channel);
         for (var item : state.upcoming()) queues.remove(actor, channel, item.id());
         if (state.nowPlaying() != null)
@@ -136,6 +152,264 @@ class LibraryApiIT {
         assertThat(r.statusCode()).as(r.body()).isEqualTo(status);
         assertThat(tree(r).path("code").asText()).isEqualTo(code);
         assertThat(tree(r).path("timestamp").asText()).endsWith("Z");
+    }
+
+    String bagSong(String key) {
+        return bagSong(owner, key);
+    }
+
+    String bagSong(String user, String key) {
+        String url = "https://soundcloud.com/artist/" + key;
+        return library.saveSoundCloud(
+                        UUID.fromString(user),
+                        new com.jeeklee.loft.library.application.port.LibraryPlayback.Resolved(
+                                url, key, key, "Artist", null),
+                        120000,
+                        List.of())
+                .item()
+                .id()
+                .toString();
+    }
+
+    void distinctMetadata() {
+        doAnswer(call -> {
+                    String url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class)
+                            .value();
+                    return new SoundCloudMetadata.TrackInfo(
+                            url.substring(url.lastIndexOf('/') + 1), url, "Song", "Artist", null);
+                })
+                .when(soundcloud)
+                .lookup(any());
+    }
+
+    HttpResponse<String> batch(String studio, String target, List<String> ids) {
+        return send("POST", "/items/enqueue-batch", Map.of("studioId", studio, "target", target, "itemIds", ids));
+    }
+
+    @Test
+    void batchQueuePartialSuccessAndSourceDuplicatesLeaveSingleAddUnchanged() {
+        distinctMetadata();
+        for (int i = 0; i < 3; i++) {
+            String id = bagSong("waiting" + i);
+            assertThat(send("POST", "/items/" + id + "/enqueue", Map.of("studioId", "public-1"))
+                            .statusCode())
+                    .isEqualTo(201);
+        }
+        List<String> ids = java.util.stream.IntStream.range(0, 7)
+                .mapToObj(i -> bagSong("batch" + i))
+                .toList();
+        var response = batch("public-1", "QUEUE", ids);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        JsonNode result = tree(response);
+        assertThat(result.path("added")).hasSize(2);
+        assertThat(result.at("/added/0/itemId").asText()).isEqualTo(ids.get(0));
+        assertThat(result.at("/added/1/itemId").asText()).isEqualTo(ids.get(1));
+        assertThat(result.path("skipped")).hasSize(5);
+        for (int i = 0; i < 5; i++) {
+            assertThat(result.at("/skipped/" + i + "/itemId").asText()).isEqualTo(ids.get(i + 2));
+            assertThat(result.at("/skipped/" + i + "/reason").asText()).isEqualTo("QUEUE_FULL");
+        }
+        var repeat = tree(batch("public-1", "QUEUE", List.of(ids.get(0), ids.get(0))));
+        assertThat(repeat.path("added")).isEmpty();
+        assertThat(repeat.path("skipped")).hasSize(1);
+        assertThat(repeat.at("/skipped/0/reason").asText()).isEqualTo("DUPLICATE");
+    }
+
+    @Test
+    void batchPlaylistAdminOwnBagDedupeAndFiftyCap() throws Exception {
+        distinctMetadata();
+        session = http.devLogin("owner@example.com", "사장님");
+        String adminId =
+                JSON.readTree(http.get("/api/me", session).body()).path("id").asText();
+        List<String> ids = java.util.stream.IntStream.range(0, 50)
+                .mapToObj(i -> bagSong(adminId, "default" + i))
+                .toList();
+        var first = batch("public-1", "PLAYLIST", Collections.nCopies(51, ids.get(0)));
+        assertThat(first.statusCode()).as(first.body()).isEqualTo(200);
+        assertThat(tree(first).path("added")).hasSize(1);
+        var rest = batch("public-1", "PLAYLIST", ids);
+        assertThat(tree(rest).path("added")).hasSize(49);
+        assertThat(tree(rest).at("/skipped/0/reason").asText()).isEqualTo("DUPLICATE");
+        var full = batch("public-1", "PLAYLIST", List.of(bagSong(adminId, "overflow")));
+        assertThat(tree(full).at("/skipped/0/reason").asText()).isEqualTo("QUEUE_FULL");
+        JsonNode summaries =
+                JSON.readTree(http.get("/api/admin/studio-playlists", session).body());
+        assertThat(summaries.get(0).path("studioId").asText()).isEqualTo("public-1");
+        assertThat(summaries.get(0).path("name").asText()).isNotBlank();
+        assertThat(summaries.get(0).path("count").asInt()).isEqualTo(50);
+    }
+
+    @Test
+    void adminBatchUsesOwnUploadAndQueueAndPlaylistHaveIndependentSources() throws Exception {
+        session = http.devLogin("owner@example.com", "사장님");
+        String adminId =
+                JSON.readTree(http.get("/api/me", session).body()).path("id").asText();
+        var upload = uploads.upload(
+                new com.jeeklee.loft.upload.domain.model.MemberId(adminId),
+                new ByteArrayInputStream(Mp3Fixtures.cbr(2300)),
+                "batch.mp3",
+                new UploadMeta("기본 곡"),
+                null);
+        String id = tree(send(
+                        "POST",
+                        "/items/upload",
+                        Map.of("uploadId", upload.uploadId().value(), "folderIds", List.of())))
+                .path("id")
+                .asText();
+        var playlist = tree(batch("public-1", "PLAYLIST", List.of(id)));
+        assertThat(playlist.path("added")).hasSize(1);
+        assertThat(playlist.at("/added/0/queued/perform").asBoolean()).isFalse();
+        var queue = tree(batch("public-1", "QUEUE", List.of(id)));
+        assertThat(queue.path("added")).hasSize(1);
+        assertThat(tree(batch("public-1", "QUEUE", List.of(id)))
+                        .at("/skipped/0/reason")
+                        .asText())
+                .isEqualTo("DUPLICATE");
+        // Legacy single-add still allows duplicates of the same upload.
+        assertThat(send("POST", "/items/" + id + "/enqueue", Map.of("studioId", "public-1"))
+                        .statusCode())
+                .isEqualTo(201);
+    }
+
+    @Test
+    void batchQueueSkipsTheCurrentlyPlayingSource() {
+        distinctMetadata();
+        String id = bagSong("playing");
+        assertThat(tree(batch("public-1", "QUEUE", List.of(id))).path("added")).hasSize(1);
+        var channel = ChannelId.studio("public-1");
+        when(audience.isOccupied(any())).thenReturn(true);
+        try {
+            engine.occupancyChanged(channel, true);
+            assertThat(engine.stateOf(channel).nowPlaying()).isNotNull();
+            assertThat(tree(batch("public-1", "QUEUE", List.of(id)))
+                            .at("/skipped/0/reason")
+                            .asText())
+                    .isEqualTo("DUPLICATE");
+        } finally {
+            when(audience.isOccupied(any())).thenReturn(false);
+            engine.occupancyChanged(channel, false);
+        }
+    }
+
+    @Test
+    void twoRacingBatchesCannotBothAddTheSameSource() throws Exception {
+        String id = bagSong("racing");
+        var ready = new CountDownLatch(2);
+        doAnswer(call -> {
+                    ready.countDown();
+                    assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+                    return new SoundCloudMetadata.TrackInfo(
+                            "racing", "https://soundcloud.com/artist/racing", "Song", "Artist", null);
+                })
+                .when(soundcloud)
+                .lookup(any());
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var one = pool.submit(() -> batch("public-1", "QUEUE", List.of(id)));
+            var two = pool.submit(() -> batch("public-1", "QUEUE", List.of(id)));
+            JsonNode a = tree(one.get(15, TimeUnit.SECONDS)), b = tree(two.get(15, TimeUnit.SECONDS));
+            assertThat(a.path("added").size() + b.path("added").size()).isEqualTo(1);
+            assertThat(a.path("skipped").size() + b.path("skipped").size()).isEqualTo(1);
+            JsonNode skipped = a.path("skipped").isEmpty() ? b.path("skipped") : a.path("skipped");
+            assertThat(skipped.get(0).path("reason").asText()).isEqualTo("DUPLICATE");
+        }
+    }
+
+    @Test
+    void batchWholeRequestRefusalsAndAllocatedOwnerOutside() {
+        distinctMetadata();
+        String id = bagSong("owned");
+        code(batch("public-1", "QUEUE", List.of()), 400, "LIB-011");
+        code(
+                batch(
+                        "public-1",
+                        "QUEUE",
+                        java.util.stream.IntStream.range(0, 51)
+                                .mapToObj(i -> UUID.randomUUID().toString())
+                                .toList()),
+                400,
+                "LIB-011");
+        code(batch("missing", "QUEUE", List.of(id)), 404, "PLY-010");
+        when(audience.isInside(any(), any())).thenReturn(false);
+        code(batch("public-1", "QUEUE", List.of(id)), 403, "PLY-005");
+        code(batch("public-1", "PLAYLIST", List.of(id)), 403, "PLY-006");
+        var member = new com.jeeklee.loft.studio.domain.model.MemberId(owner);
+        var studio = allocation.approve(
+                applications.submit(member, "내 방", ""),
+                new com.jeeklee.loft.studio.domain.model.MemberId(
+                        UUID.randomUUID().toString()));
+        var result = batch(studio.studioId().value(), "PLAYLIST", List.of(id));
+        assertThat(result.statusCode()).as(result.body()).isEqualTo(200);
+        assertThat(tree(result).path("added")).hasSize(1);
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM loft.playback_item WHERE channel_id = 'studio:public-1'", Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void batchMixedReasonsMarkUnplayableAndPreserveCodes() {
+        distinctMetadata();
+        String good = bagSong("good"), bad = bagSong("bad"), unavailable = bagSong("outage");
+        String missing = UUID.randomUUID().toString();
+        doAnswer(call -> {
+                    String url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class)
+                            .value();
+                    if (url.endsWith("bad")) throw ExceptionCreator.create(PlaybackErrorCode.INVALID_SOUNDCLOUD_URL);
+                    if (url.endsWith("outage")) throw ExceptionCreator.create(PlaybackErrorCode.SOUNDCLOUD_UNAVAILABLE);
+                    return new SoundCloudMetadata.TrackInfo("good", url, "Song", "Artist", null);
+                })
+                .when(soundcloud)
+                .lookup(any());
+        var result = batch("public-1", "QUEUE", List.of(good, missing, bad, unavailable));
+        assertThat(result.statusCode()).as(result.body()).isEqualTo(200);
+        assertThat(tree(result).path("added")).hasSize(1);
+        assertThat(tree(result).at("/skipped/0/reason").asText()).isEqualTo("NOT_FOUND");
+        assertThat(tree(result).at("/skipped/1/code").asText()).isEqualTo("PLY-014");
+        assertThat(tree(result).at("/skipped/2/reason").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(tree(batch("public-1", "QUEUE", List.of(bad)))
+                        .at("/skipped/0/code")
+                        .asText())
+                .isEqualTo("LIB-009");
+    }
+
+    @Test
+    void singleAddConsumesLastSlotWhileBatchMetadataIsOutsideLock() throws Exception {
+        distinctMetadata();
+        for (int i = 0; i < 4; i++) {
+            String id = bagSong("prefill" + i);
+            assertThat(send("POST", "/items/" + id + "/enqueue", Map.of("studioId", "public-1"))
+                            .statusCode())
+                    .isEqualTo(201);
+        }
+        String delayed = bagSong("delayed"), single = bagSong("single");
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        doAnswer(call -> {
+                    String url = call.getArgument(0, com.jeeklee.loft.playback.domain.model.SoundCloudUrl.class)
+                            .value();
+                    if (url.endsWith("delayed")) {
+                        entered.countDown();
+                        assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
+                    }
+                    return new SoundCloudMetadata.TrackInfo(
+                            url.substring(url.lastIndexOf('/') + 1), url, "Song", "Artist", null);
+                })
+                .when(soundcloud)
+                .lookup(any());
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var pending = executor.submit(() -> batch("public-1", "QUEUE", List.of(delayed)));
+            try {
+                assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThat(send("POST", "/items/" + single + "/enqueue", Map.of("studioId", "public-1"))
+                                .statusCode())
+                        .isEqualTo(201);
+            } finally {
+                release.countDown();
+            }
+            assertThat(tree(pending.get(10, TimeUnit.SECONDS))
+                            .at("/skipped/0/reason")
+                            .asText())
+                    .isEqualTo("QUEUE_FULL");
+        }
     }
 
     @Test
