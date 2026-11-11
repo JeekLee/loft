@@ -23,19 +23,21 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
   await page.routeWebSocket(/\/ws$/, ws => {
     const presence = { userId: 'me', displayName: '루나', tag: '1234', appearance: avatar.default, x: 208, y: 112, facing: 1 };
     const send = (input: Parameters<typeof create<typeof ServerMessageSchema>>[1]) => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, input))));
-    const hall = { selfUserId: 'me', seq: 1n, floor: { floorId: '1', number: 1, mapId: 'hall-1f' }, presences: [presence] };
-    enter = () => send({ scope: { worldId: 'loft', studioId: room.studioId }, body: { case: 'studioEntered', value: { studio: room, snapshot: { ...hall, studio: room, floor: { ...hall.floor, mapId: 'studio' } } } } });
+    const hall = { selfUserId: 'me', seq: 1n, floor: { floorId: '1', number: 1, mapId: 'hall-1f' }, presences: [{ ...presence, x: 112, y: 112 }] };
+    enter = () => send({ scope: { worldId: 'loft', studioId: room.studioId }, body: { case: 'studioEntered', value: { studio: room, snapshot: { ...hall, studio: room, floor: { ...hall.floor, mapId: 'studio' }, presences: [presence] } } } });
     exit = () => send({ scope: { worldId: 'loft', floorId: '1' }, body: { case: 'studioExited', value: { snapshot: hall } } });
     ws.onMessage(data => {
       if (typeof data === 'string' || answerPing(ws, data)) return;
-      if (fromBinary(ClientMessageSchema, new Uint8Array(data)).body.case === 'joinWorld') send({ scope: { worldId: 'loft', floorId: '1' }, body: { case: 'snapshot', value: hall } });
+      const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
+      if (body.case === 'enterStudio') enter();
+      if (body.case === 'joinWorld') send({ scope: { worldId: 'loft', floorId: '1' }, body: { case: 'snapshot', value: hall } });
     });
   });
   await page.goto('/');
   await expect.poll(() => !!enter).toBe(true);
   await expect(page.locator('[data-shell-panel]')).toBeAttached();
   await expect.poll(() => page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?(): { mapId: string } } }).__LOFT_E2E__?.mapView?.().mapId)).toBe('hall-1f');
-  enter();
+  await page.keyboard.press('e');
   const dialog = page.getByRole('dialog', { name: '루나의 밤 작업실 공지' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('article')).toHaveCount(2);
@@ -50,9 +52,16 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
   await expect(dialog.getByRole('button', { name: ko.common.close })).toBeFocused();
   await dialog.getByRole('button', { name: ko.studioAnnouncement.visitorConfirm }).click();
   await expect(dialog).toHaveCount(0);
+  // A server resume reply has no client entry request and must not reopen the popup.
+  items[0]!.title = '다시 연결한 뒤 갱신된 공지';
+  room.announcementsRevision = 2n;
+  enter();
+  await expect(page.locator('[data-announcement-strip]')).toContainText(items[0]!.title);
+  await expect(dialog).toHaveCount(0);
   exit();
   await expect(page.locator('[data-announcement-strip]')).toHaveCount(0);
-  enter();
+  await expect.poll(() => page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?(): { mapId: string } } }).__LOFT_E2E__?.mapView?.().mapId)).toBe('hall-1f');
+  await page.keyboard.press('e');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('article')).toHaveCount(1);
   await expect(dialog.getByText(items[1]!.title)).toBeVisible();

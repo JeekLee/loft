@@ -210,7 +210,8 @@ export type World = {
   visitFriendStudio(friend: FriendVisit, password?: string): boolean;
   /** Suppress the next redesign toast for this studio for ten seconds; call before its design PUT. */
   expectOwnRedesign(studioId: string): void;
-  onStudioEntered(listener: (visit: boolean) => void): () => void;
+  /** Every StudioEntered reply, including resume; requested means our entry was in flight. */
+  onStudioEntered(listener: (visit: boolean, requested: boolean) => void): () => void;
   /** M4: closes the password dialog / forgets the entry attempt. */
   cancelStudioEntry(): void;
   /** M4: sends LeaveStudio (at the exit door); false offline. */
@@ -336,7 +337,7 @@ export function createWorld(options: WorldOptions): World {
 
   let interaction: { kind: string; anchor: { x: number; y: number }; at: number } | null = null;
   let ownRedesign: { studioId: string; until: number } | null = null;
-  const studioEnteredListeners = new Set<(visit: boolean) => void>();
+  const studioEnteredListeners = new Set<(visit: boolean, requested: boolean) => void>();
   let cancelNotice: (() => void) | null = null;
   let serverOffset = 0;
   let clockSamples: ClockSample[] = [];
@@ -621,11 +622,13 @@ export function createWorld(options: WorldOptions): World {
       );
     },
     studioEntered: (entered, message) => {
-      const visiting = getState().entry?.visit !== undefined;
+      const entry = getState().entry;
+      const visiting = entry?.visit !== undefined;
+      const requested = entry !== null;
       cancelEntryTimeout();
       setState({ entry: null });
       applySnapshot(entered.snapshot, message, true, entered.studio);
-      for (const listener of studioEnteredListeners) listener(visiting);
+      for (const listener of studioEnteredListeners) listener(visiting, requested);
     },
     studioExited: (exited, message) => {
       cancelEntryTimeout();
