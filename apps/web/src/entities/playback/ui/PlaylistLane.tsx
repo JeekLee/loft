@@ -1,11 +1,11 @@
 import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
-import { playlistPanelState } from "../model/playlist-panel";
+import { playlistPanelState, presentedPlaylistState } from "../model/playlist-panel";
 import { usePlaybackState } from "./playback-context";
 /** Shared by the studio panel and phone mini player; hall never acquires a lane chip. */
 export function PlaylistLane({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
-  const state = usePlaybackState(s => s.state);
+  const state = usePlaybackState(presentedPlaylistState);
   const mode = features.studioPlaylist ? playlistPanelState(state) : null;
   if (!mode || !state) return null;
   const title = mode === "B" ? state.upcoming[0]?.title : mode === "C" ? state.playlistNext?.[0]?.title : undefined;

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { playlistQueryKey } from "@/shared/api/playback";
 import { createStudioPlaylistMock } from "@/shared/api/mocks";
 import { StudioPlaylistEditor, StudioPlaylistPreview } from "./StudioPlaylist";
 const STUDIO_ID = "s";
@@ -19,7 +20,7 @@ function setup(count: number, preview = false) {
   const add = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}>{preview ? <StudioPlaylistPreview studioId={STUDIO_ID} /> : <StudioPlaylistEditor studioId={STUDIO_ID} onAdd={add} />}</QueryClientProvider>);
-  return { mock, add };
+  return { mock, add, client };
 }
 it("numbers rows, marks current, disables ends, reorders and removes", async () => {
   const { mock } = setup(3);
@@ -51,7 +52,8 @@ it("guest shows only four rows and the remaining count", async () => {
   expect(screen.getByText("지금 재생 중")).toBeTruthy();
 });
 it("guest hides an empty playlist", async () => {
-  setup(0, true);
-  await new Promise(resolve => setTimeout(resolve, 30));
+  const { client } = setup(0, true);
+  await waitFor(() => expect(client.getQueryState(playlistQueryKey(STUDIO_ID))?.status).toBe("success"));
+  expect(client.getQueryData(playlistQueryKey(STUDIO_ID))).toMatchObject({ items: [] });
   expect(screen.queryByText("기본 재생목록")).toBeNull();
 });
