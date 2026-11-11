@@ -41,3 +41,9 @@ export function createStudioAnnouncementMock(options: { studioId?: string; items
   handlers.push(http.get('/api/admin/studio-announcements', () => HttpResponse.json((options.publicStudios ?? []).map(studio => ({ ...studio, activeCount: get(studio.studioId).filter(item => item.state === 'ACTIVE').length })))));
   return { handlers, get };
 }
+
+/** Visitor read shared by dev and hermetic component fixtures; caller controls live changes. */
+export function createStudioAnnouncementVisitorMock(initial: components['schemas']['AnnouncementVisitor'] = { revision: 0, items: [], nextChangeAt: null }) {
+  const state = { ...initial };
+  return { state, handlers: [http.get('/api/studios/:studioId/announcements', () => HttpResponse.json(state))] };
+}

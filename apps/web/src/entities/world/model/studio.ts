@@ -16,6 +16,7 @@ export type WorldStudio = {
   floorId: string;
   slot: number;
   kind: StudioKind;
+  announcementsRevision?: bigint;
 };
 
 /** One door on the current floor (`StudioSlot`), keyed by its map `slot`. */
@@ -54,6 +55,7 @@ export const toStudio = (info: StudioInfo): WorldStudio => ({
   floorId: info.floorId,
   slot: info.slot,
   kind: info.kind,
+  announcementsRevision: info.announcementsRevision,
 });
 
 export const toSlot = (slot: StudioSlot): WorldSlot => ({
