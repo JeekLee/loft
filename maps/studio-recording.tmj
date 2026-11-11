@@ -643,7 +643,7 @@
           "type": "",
           "visible": true,
           "width": 32,
-          "x": 352,
+          "x": 288,
           "y": 256
         },
         {
@@ -662,7 +662,7 @@
           "type": "",
           "visible": true,
           "width": 32,
-          "x": 352,
+          "x": 288,
           "y": 256
         },
         {
@@ -686,32 +686,51 @@
           "type": "",
           "visible": true,
           "width": 64,
-          "x": 192,
+          "x": 288,
           "y": 160
         },
         {
-          "gid": 3032,
-          "height": 32,
+          "gid": 3016,
+          "height": 64,
           "id": 50,
-          "name": "cable-mat",
+          "name": "leather-sofa-back",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 64,
           "x": 160,
-          "y": 256
+          "y": 288
         },
         {
-          "gid": 3032,
-          "height": 32,
-          "id": 51,
-          "name": "cable-mat",
+          "gid": 3017,
+          "height": 64,
+          "id": 54,
+          "name": "leather-sofa-front",
+          "properties": [
+            {
+              "name": "seatOf",
+              "type": "object",
+              "value": 50
+            }
+          ],
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 64,
-          "x": 32,
-          "y": 192
+          "x": 160,
+          "y": 288
+        },
+        {
+          "gid": 3015,
+          "height": 32,
+          "id": 55,
+          "name": "mood-lamp",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 32,
+          "x": 320,
+          "y": 224
         }
       ],
       "opacity": 1,
@@ -963,7 +982,7 @@
           "type": "collision",
           "visible": true,
           "width": 32,
-          "x": 352,
+          "x": 288,
           "y": 224
         },
         {
@@ -976,6 +995,17 @@
           "width": 32,
           "x": 32,
           "y": 192
+        },
+        {
+          "height": 32,
+          "id": 51,
+          "name": "leather-sofa-back",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 64,
+          "x": 160,
+          "y": 256
         }
       ],
       "opacity": 1,
@@ -1094,8 +1124,66 @@
           "type": "seat",
           "visible": true,
           "width": 0,
-          "x": 368,
+          "x": 304,
           "y": 240
+        },
+        {
+          "height": 0,
+          "id": 52,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "facing",
+              "type": "string",
+              "value": "up"
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "listeners"
+            },
+            {
+              "name": "seatOf",
+              "type": "object",
+              "value": 50
+            }
+          ],
+          "rotation": 0,
+          "type": "seat",
+          "visible": true,
+          "width": 0,
+          "x": 176,
+          "y": 272
+        },
+        {
+          "height": 0,
+          "id": 53,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "facing",
+              "type": "string",
+              "value": "up"
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "listeners"
+            },
+            {
+              "name": "seatOf",
+              "type": "object",
+              "value": 50
+            }
+          ],
+          "rotation": 0,
+          "type": "seat",
+          "visible": true,
+          "width": 0,
+          "x": 208,
+          "y": 272
         }
       ],
       "opacity": 1,
@@ -1110,7 +1198,7 @@
       "objects": [
         {
           "height": 0,
-          "id": 52,
+          "id": 56,
           "name": "",
           "point": true,
           "properties": [
@@ -1139,7 +1227,7 @@
         },
         {
           "height": 0,
-          "id": 53,
+          "id": 57,
           "name": "",
           "point": true,
           "properties": [
@@ -1151,12 +1239,12 @@
             {
               "name": "radius",
               "type": "float",
-              "value": 104
+              "value": 115
             },
             {
               "name": "intensity",
               "type": "float",
-              "value": 0.35
+              "value": 0.55
             }
           ],
           "rotation": 0,
@@ -1168,7 +1256,94 @@
         },
         {
           "height": 0,
-          "id": 54,
+          "id": 58,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "color",
+              "type": "color",
+              "value": "#ffffc46a"
+            },
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 100
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.6
+            }
+          ],
+          "rotation": 0,
+          "type": "light",
+          "visible": true,
+          "width": 0,
+          "x": 336,
+          "y": 210
+        },
+        {
+          "height": 0,
+          "id": 59,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "color",
+              "type": "color",
+              "value": "#ffffc46a"
+            },
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 100
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.35
+            }
+          ],
+          "rotation": 0,
+          "type": "light",
+          "visible": true,
+          "width": 0,
+          "x": 192,
+          "y": 252
+        },
+        {
+          "height": 0,
+          "id": 60,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "color",
+              "type": "color",
+              "value": "#ffe8e2d0"
+            },
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 140
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.3
+            }
+          ],
+          "rotation": 0,
+          "type": "light",
+          "visible": true,
+          "width": 0,
+          "x": 224,
+          "y": 96
+        },
+        {
+          "height": 0,
+          "id": 61,
           "name": "",
           "point": true,
           "properties": [
@@ -1248,7 +1423,7 @@
     }
   ],
   "nextlayerid": 12,
-  "nextobjectid": 55,
+  "nextobjectid": 62,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.11.2",

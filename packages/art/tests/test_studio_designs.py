@@ -150,3 +150,12 @@ def test_armchair_parts_preserve_native_seat():
     assert not any(
         a[3] and b[3] for a, b in zip(palette.pixels(back), palette.pixels(front), strict=True)
     )
+
+
+def test_recording_polish_has_listener_seats_and_tidy_floor():
+    from loft_art.maps.tmj import load_map
+
+    m = load_map(REPO / "maps/studio-recording.tmj")
+    assert len(m.of_type("seat")) >= 3
+    assert sum(m.tile(o.gid).name == "cable-mat" for o in m.objects if o.gid) <= 1
+    assert 5 <= len(m.of_type("light")) <= 12
