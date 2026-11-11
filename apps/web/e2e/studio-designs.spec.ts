@@ -65,7 +65,7 @@ for (const width of [1920, 412]) {
       await expect.poll(async () => (await view(page))?.mapId).toBe(mapFor(design));
       await expect.poll(async () => (await view(page))?.avatars.find(avatar => avatar.userId === "me")).toMatchObject(spawn(design));
       measurements.push({ design, bytes: Buffer.byteLength(readFileSync(resolve("public/assets/art/maps", `${mapFor(design)}.json`))), swapMs: performance.now() - started });
-      if (design !== "default") await expect(page.getByText(ko.studio.design.changed.replace("{{name}}", ko.studio.design.name[design]), { exact: true })).toBeVisible();
+      if (design !== "default") await expect(page.getByText(ko.studio.design.changed[design], { exact: true })).toBeVisible();
       if (width === 1920) {
         const rendered = (await view(page))!;
         const map = mapData(design);
