@@ -29,6 +29,9 @@ class StudioPlaylistPersistenceIT {
     @Autowired
     Clock clock;
 
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     private static final ChannelId CHANNEL = ChannelId.studio("persistence-test");
     private static final MemberId OWNER = MemberId.of(UUID.randomUUID());
     private final UploadId upload = UploadId.of(UUID.randomUUID());
@@ -61,14 +64,21 @@ class StudioPlaylistPersistenceIT {
     }
 
     private QueueItem item(long position, Lane lane) {
+        String source = lane == Lane.PLAYLIST && position == 1
+                ? upload.value()
+                : UUID.randomUUID().toString();
+        // Real application contexts keep reconciling persisted references in the background. Supply their metadata
+        // too, so that cleanup cannot mistake this persistence fixture for a deleted upload mid-assertion.
+        jdbc.update(
+                "insert into loft.uploads (id,owner_id,title,duration_ms,size_bytes,cover_bytes,created_at) values (?::uuid,?::uuid,'song',60000,1,0,current_timestamp)",
+                source,
+                OWNER.value());
         return new QueueItem(
                 ItemId.of(UUID.randomUUID()),
                 CHANNEL,
                 position,
                 ItemSource.UPLOAD,
-                lane == Lane.PLAYLIST && position == 1
-                        ? upload.value()
-                        : UUID.randomUUID().toString(),
+                source,
                 "song",
                 new SongDuration(60000),
                 null,

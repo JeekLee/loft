@@ -19,8 +19,19 @@ public class StudioAdminQueries {
 
     private final StudioQueries queries;
     private final StudioMembers members;
+    private final com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository announcements;
+    private final StudioAnnouncements feature;
+    private final java.time.Clock clock;
 
-    public StudioAdminQueries(StudioQueries queries, StudioMembers members) {
+    public StudioAdminQueries(
+            StudioQueries queries,
+            StudioMembers members,
+            com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository announcements,
+            StudioAnnouncements feature,
+            java.time.Clock clock) {
+        this.announcements = announcements;
+        this.feature = feature;
+        this.clock = clock;
         this.queries = queries;
         this.members = members;
     }
@@ -36,8 +47,10 @@ public class StudioAdminQueries {
     }
 
     /** Every active studio, the public ones included, by floor then slot. */
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public List<ActiveStudio> studios() {
         List<StudioView> studios = queries.directory();
+        var now = clock.instant();
         Map<MemberId, MemberName> names = members.namesOf(studios.stream()
                 .map(StudioView::ownerId)
                 .filter(Objects::nonNull)
@@ -45,7 +58,13 @@ public class StudioAdminQueries {
         return studios.stream()
                 .map(studio -> {
                     MemberId owner = studio.ownerId();
-                    return new ActiveStudio(studio, owner == null ? null : names.get(owner));
+                    long count = feature.enabled()
+                            ? announcements.findByStudio(studio.studioId()).stream()
+                                    .filter(a -> a.state(now)
+                                            != com.jeeklee.loft.studio.domain.model.StudioAnnouncement.State.ENDED)
+                                    .count()
+                            : 0;
+                    return new ActiveStudio(studio, owner == null ? null : names.get(owner), count);
                 })
                 .toList();
     }
@@ -55,5 +74,9 @@ public class StudioAdminQueries {
             StudioApplication application, @Nullable MemberName applicant) {}
 
     /** @param owner null for a public studio, or when the owner's account no longer has a name */
-    public record ActiveStudio(StudioView studio, @Nullable MemberName owner) {}
+    public record ActiveStudio(StudioView studio, @Nullable MemberName owner, long announcementCount) {
+        public ActiveStudio(StudioView studio, @Nullable MemberName owner) {
+            this(studio, owner, 0);
+        }
+    }
 }

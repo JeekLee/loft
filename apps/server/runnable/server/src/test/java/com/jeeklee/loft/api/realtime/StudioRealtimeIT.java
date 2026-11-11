@@ -48,6 +48,55 @@ import org.springframework.test.context.TestPropertySource;
 @ExtendWith(OutputCaptureExtension.class)
 class StudioRealtimeIT {
 
+    @Autowired
+    com.jeeklee.loft.studio.application.service.StudioAnnouncementService announcements;
+
+    @Test
+    void announcementAudienceAndRevisionReachRoomUpdateAndSnapshotThroughRelay() throws Exception {
+        String ownerCookie = http().devLogin("announcement-wire-owner@example.com", "공지주인");
+        String guestCookie = http().devLogin("announcement-wire-guest@example.com", "공지손님");
+        var owner = StudioTestClient.connect(port, ownerCookie);
+        clients.add(owner);
+        owner.join();
+        owner.rideTo("2");
+        var guest = StudioTestClient.connect(port, guestCookie);
+        clients.add(guest);
+        guest.join();
+        guest.rideTo("2");
+        String id = approve(member(owner), "공지방").studioId().value();
+        var today = java.time.LocalDate.now(com.jeeklee.loft.studio.domain.model.AnnouncementDates.ZONE);
+        var item = announcements.create(
+                member(owner),
+                new com.jeeklee.loft.studio.application.service.StudioAnnouncementService.Input(
+                        "공지", "내용", today, today, false));
+        String route = "/api/studios/" + id + "/announcements";
+        assertThat(http().get(route, ownerCookie).statusCode()).isEqualTo(200);
+        assertThat(http().get(route, guestCookie).statusCode()).isEqualTo(403);
+        var loaded = directory.load();
+        world.tell(new WorldCommand.LoadDirectory(loaded.studios(), loaded.floors()));
+        guest.walkToDoor(1);
+        var entered = guest.entered(id, "");
+        assertThat(entered.getStudioEntered().getSnapshot().getStudio().getAnnouncementsRevision())
+                .isEqualTo(1);
+        assertThat(http().get(route, guestCookie).statusCode()).isEqualTo(200);
+        announcements.takeDown(member(owner), item.id(), item.version());
+        var update = guest.next(
+                m -> m.hasStudioUpdated() && m.getStudioUpdated().getStudio().getAnnouncementsRevision() == 2);
+        assertThat(update.getStudioUpdated().getStudio().getAnnouncementsRevision())
+                .isEqualTo(2);
+        guest.send(com.jeeklee.loft.protocol.v1.ClientMessage.newBuilder()
+                .setRequestSnapshot(com.jeeklee.loft.protocol.v1.RequestSnapshot.getDefaultInstance())
+                .build());
+        assertThat(guest.next(ServerMessage::hasSnapshot)
+                        .getSnapshot()
+                        .getStudio()
+                        .getAnnouncementsRevision())
+                .isEqualTo(2);
+        guest.leave();
+        guest.next(ServerMessage::hasStudioExited);
+        assertThat(http().get(route, guestCookie).statusCode()).isEqualTo(403);
+    }
+
     /** A lock password that must never show up in the logs. */
     private static final String SECRET = "쉿-비밀-7319";
 

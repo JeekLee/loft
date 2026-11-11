@@ -143,6 +143,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/studio-announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public studio active announcement counts */
+        get: operations["adminAnnouncementSummaries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/studio-applications": {
         parameters: {
             query?: never;
@@ -276,6 +293,70 @@ export interface paths {
         put?: never;
         /** Take an allocated studio back with a reason shown to the owner (everyone inside is sent out) */
         post: operations["revokeStudio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/studios/{studioId}/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * admin announcement list
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         */
+        get: operations["adminAnnouncementList"];
+        put?: never;
+        /**
+         * admin announcement create
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         */
+        post: operations["adminAnnouncementCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/studios/{studioId}/announcements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * admin announcement edit
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         */
+        put: operations["adminAnnouncementEdit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/studios/{studioId}/announcements/{id}/take-down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * admin announcement takedown
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         */
+        post: operations["adminAnnouncementTakeDown"];
         delete?: never;
         options?: never;
         head?: never;
@@ -743,6 +824,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/studio/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * my announcement list
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         */
+        get: operations["myAnnouncementList"];
+        put?: never;
+        /**
+         * my announcement create
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         */
+        post: operations["myAnnouncementCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/studio/announcements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * my announcement edit
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         */
+        put: operations["myAnnouncementEdit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/studio/announcements/{id}/take-down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * my announcement takedown
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         */
+        post: operations["myAnnouncementTakeDown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/studio/design": {
         parameters: {
             query?: never;
@@ -1056,6 +1201,26 @@ export interface paths {
          * @description Session required. Matching version: private immutable cache for one year; absent or stale: 404.
          */
         get: operations["getDoorPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read active studio announcements
+         * @description Inside the room, owner anywhere, or admin for PUBLIC. Includes next scheduled start/active end as UTC nextChangeAt, without scheduled content.
+         */
+        get: operations["studioAnnouncements"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1423,6 +1588,11 @@ export interface components {
              * @description When it was allocated; null for a public studio
              */
             allocatedAt: string | null;
+            /**
+             * Format: int64
+             * @description Non-ended announcements (active and scheduled); zero while the feature is off
+             */
+            announcementCount: number;
             design: string;
             /** Format: int64 */
             doorPhotoVersion: number;
@@ -1455,6 +1625,63 @@ export interface components {
             name: string;
             /** Format: date-time */
             submittedAt: string;
+        };
+        AnnouncementCreateRequest: {
+            body: string;
+            /** Format: date */
+            endDate: string | null;
+            pinned: boolean;
+            /** Format: date */
+            startDate: string;
+            title: string;
+        };
+        AnnouncementEditRequest: {
+            body: string;
+            /** Format: date */
+            endDate: string | null;
+            pinned: boolean;
+            /** Format: date */
+            startDate: string;
+            title: string;
+            /** Format: int64 */
+            version: number;
+        };
+        AnnouncementItem: {
+            body: string;
+            /** Format: date */
+            endDate: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            id: string;
+            pinned: boolean;
+            /** Format: date */
+            startDate: string;
+            /** @enum {string} */
+            state: "SCHEDULED" | "ACTIVE" | "ENDED";
+            title: string;
+            /** Format: int64 */
+            version: number;
+        };
+        AnnouncementManagement: {
+            ended: components["schemas"]["AnnouncementItem"][];
+            items: components["schemas"]["AnnouncementItem"][];
+        };
+        AnnouncementSummary: {
+            /** Format: int64 */
+            activeCount: number;
+            name: string;
+            studioId: string;
+        };
+        AnnouncementVersionRequest: {
+            /** Format: int64 */
+            version: number;
+        };
+        AnnouncementVisitor: {
+            items: components["schemas"]["AnnouncementItem"][];
+            /** Format: date-time */
+            nextChangeAt: string | null;
+            /** Format: int64 */
+            revision: number;
         };
         AvatarRequest: {
             /**
@@ -2944,6 +3171,62 @@ export interface operations {
             };
         };
     };
+    adminAnnouncementSummaries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public studio announcement counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementSummary"][];
+                };
+            };
+            /** @description STU-036 invalid period or STU-037 invalid text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Owner, administrator or room audience required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Feature off, studio missing or STU-038 announcement missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listStudioApplications: {
         parameters: {
             query?: never;
@@ -3327,6 +3610,252 @@ export interface operations {
                 headers: {
                     /** @description Seconds until a call is allowed again */
                     "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminAnnouncementList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Announcement result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementManagement"];
+                };
+            };
+            /** @description STU-036 invalid period or STU-037 invalid text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Owner, administrator or room audience required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Feature off, studio missing or STU-038 announcement missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminAnnouncementCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Announcement result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementItem"];
+                };
+            };
+            /** @description STU-036 invalid period or STU-037 invalid text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Owner, administrator or room audience required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Feature off, studio missing or STU-038 announcement missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminAnnouncementEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementEditRequest"];
+            };
+        };
+        responses: {
+            /** @description Announcement result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementItem"];
+                };
+            };
+            /** @description STU-036 invalid period or STU-037 invalid text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Owner, administrator or room audience required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Feature off, studio missing or STU-038 announcement missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminAnnouncementTakeDown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Announcement result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementItem"];
+                };
+            };
+            /** @description STU-036 invalid period or STU-037 invalid text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Owner, administrator or room audience required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Feature off, studio missing or STU-038 announcement missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
+            409: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -5248,6 +5777,246 @@ export interface operations {
             };
         };
     };
+    myAnnouncementList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Announcement result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementManagement"];
+                };
+            };
+            /** @description STU-036 invalid period or STU-037 invalid text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Owner, administrator or room audience required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Feature off, studio missing or STU-038 announcement missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    myAnnouncementCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Announcement result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementItem"];
+                };
+            };
+            /** @description STU-036 invalid period or STU-037 invalid text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Owner, administrator or room audience required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Feature off, studio missing or STU-038 announcement missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    myAnnouncementEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementEditRequest"];
+            };
+        };
+        responses: {
+            /** @description Announcement result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementItem"];
+                };
+            };
+            /** @description STU-036 invalid period or STU-037 invalid text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Owner, administrator or room audience required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Feature off, studio missing or STU-038 announcement missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    myAnnouncementTakeDown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Announcement result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementItem"];
+                };
+            };
+            /** @description STU-036 invalid period or STU-037 invalid text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Owner, administrator or room audience required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Feature off, studio missing or STU-038 announcement missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     putStudioDesign: {
         parameters: {
             query?: never;
@@ -6335,6 +7104,64 @@ export interface operations {
                 };
                 content: {
                     "image/png": string;
+                };
+            };
+        };
+    };
+    studioAnnouncements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active announcement content and next transition */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementVisitor"];
+                };
+            };
+            /** @description STU-036 invalid period or STU-037 invalid text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Owner, administrator or room audience required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Feature off, studio missing or STU-038 announcement missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description STU-032 public-only; STU-033/034/035 limits; STU-039 stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

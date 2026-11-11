@@ -21,6 +21,24 @@ class StudioErrorCodeTest {
 
     @Test
     void codesAndStatusesMatchThePlanTable() {
+        StudioErrorCode[] announcements = {
+            StudioErrorCode.ANNOUNCEMENT_PUBLIC_ONLY,
+            StudioErrorCode.ANNOUNCEMENT_CAP,
+            StudioErrorCode.ANNOUNCEMENT_PIN_CAP,
+            StudioErrorCode.ANNOUNCEMENT_OPEN_CAP,
+            StudioErrorCode.INVALID_ANNOUNCEMENT_PERIOD,
+            StudioErrorCode.INVALID_ANNOUNCEMENT_TEXT,
+            StudioErrorCode.ANNOUNCEMENT_NOT_FOUND,
+            StudioErrorCode.ANNOUNCEMENT_VERSION
+        };
+        for (int i = 0; i < announcements.length; i++) {
+            assertThat(announcements[i].code()).isEqualTo("STU-0" + (32 + i));
+            assertThat(announcements[i].type())
+                    .isEqualTo(
+                            i == 4 || i == 5
+                                    ? ErrorType.BAD_REQUEST
+                                    : i == 6 ? ErrorType.NOT_FOUND : ErrorType.CONFLICT);
+        }
         assertThat(StudioErrorCode.PASSWORD_ATTEMPTS_EXCEEDED.code()).isEqualTo("STU-004");
         assertThat(StudioErrorCode.PASSWORD_ATTEMPTS_EXCEEDED.type()).isEqualTo(ErrorType.TOO_MANY_REQUESTS);
         assertThat(StudioErrorCode.ALREADY_HAS_STUDIO_OR_APPLICATION.code()).isEqualTo("STU-008");

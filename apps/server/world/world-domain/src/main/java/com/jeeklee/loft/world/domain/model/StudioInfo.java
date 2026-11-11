@@ -20,7 +20,23 @@ public record StudioInfo(
         String plateColor,
         String intro,
         long photoVersion,
-        String design) {
+        String design,
+        long announcementsRevision) {
+    public StudioInfo(
+            String studioId,
+            String name,
+            @Nullable ParticipantId owner,
+            boolean locked,
+            FloorId floor,
+            int slot,
+            StudioKind kind,
+            String plateColor,
+            String intro,
+            long photoVersion,
+            String design) {
+        this(studioId, name, owner, locked, floor, slot, kind, plateColor, intro, photoVersion, design, 0);
+    }
+
     public StudioInfo(
             String studioId,
             String name,
@@ -53,6 +69,11 @@ public record StudioInfo(
         if (slot < 1) {
             throw new IllegalArgumentException("Studio slot starts at 1");
         }
+    }
+
+    public StudioInfo withAnnouncementsRevision(long revision) {
+        return new StudioInfo(
+                studioId, name, owner, locked, floor, slot, kind, plateColor, intro, photoVersion, design, revision);
     }
 
     /** The map door target of this studio's door. */

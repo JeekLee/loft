@@ -17,6 +17,7 @@ loft:
   features:
     studio-playlist: true
     studio-designs: true
+    studio-notices: true
     friends: true
     bag-library: true
     perform: true

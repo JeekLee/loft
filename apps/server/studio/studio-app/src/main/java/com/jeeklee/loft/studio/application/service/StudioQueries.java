@@ -20,6 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class StudioQueries {
 
     private final StudioDesigns designs;
+    private final StudioAnnouncements announcements;
+
+    private StudioView view(Studio studio) {
+        return designs.view(studio)
+                .withAnnouncementsRevision(announcements.enabled() ? studios.announcementsRevision(studio.id()) : 0);
+    }
+
     private final StudioRepository studios;
     private final StudioApplicationRepository applications;
     private final StudioFloorRepository floors;
@@ -29,12 +36,22 @@ public class StudioQueries {
         this(studios, applications, floors, new StudioDesigns(false));
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
     public StudioQueries(
             StudioRepository studios,
             StudioApplicationRepository applications,
             StudioFloorRepository floors,
             StudioDesigns designs) {
+        this(studios, applications, floors, designs, new StudioAnnouncements(false));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public StudioQueries(
+            StudioRepository studios,
+            StudioApplicationRepository applications,
+            StudioFloorRepository floors,
+            StudioDesigns designs,
+            StudioAnnouncements announcements) {
+        this.announcements = announcements;
         this.designs = designs;
         this.studios = studios;
         this.applications = applications;
@@ -43,22 +60,22 @@ public class StudioQueries {
 
     /** The active studio allocated to this member, if any. */
     public Optional<StudioView> ownedActive(MemberId member) {
-        return studios.findActiveByOwner(member).map(designs::view);
+        return studios.findActiveByOwner(member).map(this::view);
     }
 
     /** Every active studio (the two public ones and every allocated one), by floor then slot. */
     public List<StudioView> directory() {
-        return studios.findActive().stream().map(designs::view).toList();
+        return studios.findActive().stream().map(this::view).toList();
     }
 
     /** The active studio {@code id} (public, or allocated and not revoked or returned), empty otherwise. */
     public Optional<StudioView> active(StudioId id) {
-        return studios.findById(id).filter(Studio::active).map(designs::view);
+        return studios.findById(id).filter(Studio::active).map(this::view);
     }
 
     /** Recorded studio metadata for moderation history, including ended allocations. */
     public Optional<StudioView> recorded(StudioId id) {
-        return studios.findById(id).map(designs::view);
+        return studios.findById(id).map(this::view);
     }
 
     /** The allocation floors (2 and up), lowest first. Floor 1 is static and not listed. */
@@ -69,7 +86,7 @@ public class StudioQueries {
     /** {@code member}'s active studio or pending application. */
     public MyStudio mine(MemberId member) {
         return new MyStudio(
-                studios.findActiveByOwner(member).map(designs::view).orElse(null),
+                studios.findActiveByOwner(member).map(this::view).orElse(null),
                 applications.findPendingByApplicant(member).orElse(null));
     }
 
@@ -82,7 +99,7 @@ public class StudioQueries {
     public List<StudioView> allocated() {
         return studios.findActive().stream()
                 .filter(studio -> studio.kind() == StudioKind.ALLOCATED)
-                .map(designs::view)
+                .map(this::view)
                 .toList();
     }
 }

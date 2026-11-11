@@ -5,7 +5,8 @@ import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createIdentityMock, createStudioMock, type MockViewer, mockViewers, type StudioMockOptions } from "@/shared/api/mocks";
+import { viewerQueryKey } from "@/entities/viewer";
+import { createBulletinMock, createIdentityMock, createStudioMock, type MockViewer, mockViewers, type StudioMockOptions } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
 import { Providers } from "./providers";
@@ -35,9 +36,11 @@ afterEach(() => {
 afterAll(() => server.close());
 
 function renderApp(path: string, viewer: MockViewer, studio: StudioMockOptions = {}) {
-  server.use(...createIdentityMock({ viewer }).handlers, ...createStudioMock({ isAdmin: () => viewer.role === "ADMIN", ...studio }).handlers);
+  server.use(...createIdentityMock({ viewer }).handlers, ...createStudioMock({ isAdmin: () => viewer.role === "ADMIN", ...studio }).handlers, ...createBulletinMock().handlers);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // These cases exercise flags/routes for an already authenticated viewer, not the login-loading transition.
+  queryClient.setQueryData(viewerQueryKey, viewer);
   render(
     <Providers queryClient={queryClient} createRealtimeClient={null}>
       <RouterProvider router={router} />

@@ -16,7 +16,11 @@ import org.springframework.test.context.TestPropertySource;
 @IntegrationTest
 @ActiveProfiles("e2e")
 @TestPropertySource(
-        properties = {"loft.identity.admin-bootstrap.email=owner@example.com", "loft.features.studio-designs=false"})
+        properties = {
+            "loft.identity.admin-bootstrap.email=owner@example.com",
+            "loft.features.studio-designs=false",
+            "loft.features.studio-notices=false"
+        })
 class StudioDesignDisabledIT {
     @LocalServerPort
     int port;

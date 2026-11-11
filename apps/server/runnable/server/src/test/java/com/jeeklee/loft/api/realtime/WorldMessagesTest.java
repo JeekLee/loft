@@ -53,6 +53,32 @@ class WorldMessagesTest {
     private final WorldMessages messages = new WorldMessages("loft");
 
     @Test
+    void announcementRevisionSurvivesUpdateAndReconnectSnapshotWire() throws Exception {
+        var studio = new StudioInfo(
+                "s", "방", LUNA, false, new FloorId("2"), 1, StudioKind.ALLOCATED, "", "", 0, "default", 42);
+        var update = messages.broadcast(new FloorBroadcast(
+                new FloorId("2"),
+                3,
+                new FloorEvent.StudioUpdated(studio),
+                List.of(CONN),
+                java.util.Set.of(),
+                new RoomId("s")));
+        assertThat(ServerMessage.parseFrom(update.toByteArray())
+                        .getStudioUpdated()
+                        .getStudio()
+                        .getAnnouncementsRevision())
+                .isEqualTo(42);
+        var snapshot = new FloorSnapshot(
+                3, LUNA, new FloorInfo(new FloorId("2"), 2, "studio"), List.of(SEATED), List.of(), studio);
+        var wire = messages.reply(new WorldReply.Snapshot(snapshot));
+        assertThat(ServerMessage.parseFrom(wire.toByteArray())
+                        .getSnapshot()
+                        .getStudio()
+                        .getAnnouncementsRevision())
+                .isEqualTo(42);
+    }
+
+    @Test
     void redesign_is_direct_and_keeps_room_scope_and_snapshot_on_the_wire() throws Exception {
         var studio =
                 new StudioInfo("s", "방", LUNA, false, new FloorId("2"), 1, StudioKind.ALLOCATED, "", "", 0, "live");

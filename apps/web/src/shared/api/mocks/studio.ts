@@ -76,6 +76,7 @@ const PUBLIC_STUDIOS: AdminStudio[] = [1, 2].map((n) => ({
   allocatedAt: null,
   doorPhotoVersion: 0,
   design: "default",
+  announcementCount: 0,
 }));
 
 const fail = (status: number, code: string) => HttpResponse.json(errorBody(code), { status });
@@ -359,6 +360,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
               allocatedAt,
               doorPhotoVersion: doorPhotoVersion ?? 0,
               design: "default",
+              announcementCount: 0,
             })),
         ]),
       ),

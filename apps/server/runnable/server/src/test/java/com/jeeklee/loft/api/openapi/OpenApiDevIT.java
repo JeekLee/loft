@@ -38,6 +38,28 @@ class OpenApiDevIT {
     int port;
 
     @Test
+    void announcementContractDocumentsRequiredFieldsAndCreationStatus() throws IOException {
+        JsonNode served =
+                JSON.readTree(new LoftHttp(port).get("/v3/api-docs", null).body());
+        var schemas = served.at("/components/schemas");
+        assertThat(schemas.at("/AdminStudio/required").toString()).contains("announcementCount");
+        assertThat(schemas.at("/AnnouncementVisitor/required").toString())
+                .contains("revision", "items", "nextChangeAt");
+        assertThat(schemas.at("/AnnouncementItem/required").toString())
+                .contains("id", "title", "body", "startDate", "endDate", "pinned", "version", "state", "endedAt");
+        assertThat(schemas.at("/AnnouncementItem/properties/startDate/format").asText())
+                .isEqualTo("date");
+        assertThat(served.at(
+                                "/paths/~1api~1me~1studio~1announcements/post/responses/201/content/application~1json/schema/$ref")
+                        .asText())
+                .isEqualTo("#/components/schemas/AnnouncementItem");
+        assertThat(served.at(
+                                "/paths/~1api~1admin~1studio-announcements/get/responses/200/content/application~1json/schema/items/$ref")
+                        .asText())
+                .isEqualTo("#/components/schemas/AnnouncementSummary");
+    }
+
+    @Test
     void studioDesignOperationsDocumentSuccessAndCooldownErrorSeparately() throws IOException {
         JsonNode served =
                 JSON.readTree(new LoftHttp(port).get("/v3/api-docs", null).body());

@@ -9,6 +9,14 @@ import java.util.Optional;
 /** Port for the {@link Studio} aggregate (public and allocated studios, active and ended). */
 public interface StudioRepository {
 
+    default long announcementsRevision(StudioId id) {
+        return 0;
+    }
+
+    default void bumpAnnouncementsRevision(StudioId id) {
+        throw new UnsupportedOperationException("Announcement revisions require persistence");
+    }
+
     Optional<Studio> findById(StudioId id);
 
     default long nextDoorPhotoVersion(long previous) {

@@ -339,14 +339,14 @@ class StudioApiIT {
         assertThat(studios.statusCode()).isEqualTo(200);
         assertThat(studios.body())
                 .matches("\\[\\{\"id\":\"public-1\",\"kind\":\"PUBLIC\",\"floor\":1,\"slot\":1,\"name\":\"공개 작업실 1\","
-                        + "\"owner\":null,\"locked\":false,\"allocatedAt\":null,\"doorPhotoVersion\":0,\"design\":\"default\"},"
+                        + "\"owner\":null,\"locked\":false,\"allocatedAt\":null,\"doorPhotoVersion\":0,\"design\":\"default\",\"announcementCount\":0},"
                         + "\\{\"id\":\"public-2\",\"kind\":\"PUBLIC\",\"floor\":1,\"slot\":2,\"name\":\"공개 작업실 2\","
-                        + "\"owner\":null,\"locked\":false,\"allocatedAt\":null,\"doorPhotoVersion\":0,\"design\":\"default\"},"
+                        + "\"owner\":null,\"locked\":false,\"allocatedAt\":null,\"doorPhotoVersion\":0,\"design\":\"default\",\"announcementCount\":0},"
                         + "\\{\"id\":\"" + studioId + "\",\"kind\":\"ALLOCATED\",\"floor\":2,\"slot\":1,"
                         + "\"name\":\"루나의 방\",\"owner\":\\{\"userId\":\""
                         + lunaUser.id().value()
                         + "\",\"name\":\"루나\",\"tag\":\"" + tag + "\"},\"locked\":false,\"allocatedAt\":" + TIME
-                        + ",\"doorPhotoVersion\":0,\"design\":\"default\"}]");
+                        + ",\"doorPhotoVersion\":0,\"design\":\"default\",\"announcementCount\":0}]");
 
         // rename
         HttpResponse<String> renamed = put(luna, "/api/me/studio/name", "{\"name\":\" 새 이름 \"}");
