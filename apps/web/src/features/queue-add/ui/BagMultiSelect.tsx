@@ -63,8 +63,7 @@ export function BagMultiSelect({ studioId, target, onClose, renderUploadForm, up
   if (target === "PLAYLIST") for (const item of playlist.data?.items ?? []) existing.add(sourceKey(item.source, item.sourceRef));
   if (target === "QUEUE" && playback?.channelId === `studio:${studioId}`) {
     for (const item of playback.upcoming) existing.add(sourceKey(item.source, item.sourceRef));
-    // TODO(P1): replace the defensive narrow type after the coordinator rebases the playback fields.
-    const now = playback.nowPlaying as (NonNullable<typeof playback.nowPlaying> & { fromPlaylist?: boolean }) | null;
+    const now = playback.nowPlaying;
     if (now && !now.fromPlaylist) existing.add(sourceKey(now.item.source, now.item.sourceRef));
   }
   for (const item of items) if (done.has(item.id) && !newerMembership(revision, done.get(item.id)!)) existing.add(keyOf(item));

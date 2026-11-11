@@ -1,5 +1,7 @@
 import {
   create,
+  fromBinary,
+  toBinary,
   type PlaybackItem,
   PlaybackItemSchema,
   PlaybackSource,
@@ -91,8 +93,6 @@ it("reads queue policy and treats empty or unknown old-server fields as ANYONE",
 });
 
 it("converts additive playlist fields from the P1 wire contract", () => {
-  const wire = wireState({ channelId: "studio:s", nowPlaying: { item: wireItem() } });
-  Object.assign(wire.nowPlaying!, { fromPlaylist: true });
-  Object.assign(wire, { playlistNext: [wireItem({ itemId: "next" })], playlistSize: 6, playlistIndex: 2 });
+  const wire = fromBinary(PlaybackStateSchema, toBinary(PlaybackStateSchema, wireState({ channelId: "studio:s", nowPlaying: { item: wireItem(), fromPlaylist: true }, playlistNext: [wireItem({ itemId: "next" })], playlistSize: 6, playlistIndex: 2 })));
   expect(toPlaybackState(wire)).toMatchObject({ nowPlaying: { fromPlaylist: true }, playlistNext: [{ itemId: "next" }], playlistSize: 6, playlistIndex: 2 });
 });
