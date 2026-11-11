@@ -4,7 +4,7 @@ import { playbackErrorKey, StudioPlaylistRows, useStudioPlaylist } from "@/entit
 import { playlistApi, playlistQueryKey } from "@/shared/api/playback";
 import { useTranslation } from "@/shared/lib/i18n";
 
-export function StudioPlaylistEditor({ studioId, onAdd, admin = false }: { studioId: string; onAdd: () => void; admin?: boolean }) {
+export function StudioPlaylistEditor({ studioId, onAdd, admin = false, heading }: { studioId: string; onAdd: () => void; admin?: boolean; heading?: string }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const query = useStudioPlaylist(studioId);
@@ -14,9 +14,11 @@ export function StudioPlaylistEditor({ studioId, onAdd, admin = false }: { studi
   });
   const data = query.data;
   if (!data) return <p role={query.isError ? "alert" : "status"}>{t(query.isError ? "studio.loadFailed" : "studio.loading")}</p>;
+  const header = <div className="flex flex-wrap items-center gap-2">{heading ? <h2 className="text-lg font-semibold">{heading}</h2> : null}<span className="text-sm text-text-muted">{t("studioPlaylist.count", { count: data.items.length })}</span><button type="button" disabled={data.items.length >= 50} onClick={onAdd} className="ml-auto min-h-12 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-on disabled:opacity-50">{t("studioPlaylist.add")}</button></div>;
   return <div className="flex min-w-0 flex-col gap-4" data-studio-playlist-editor>
+    {admin ? header : null}
     <p className="text-sm leading-relaxed text-text-muted">{t(admin ? "studioPlaylist.adminLead" : "studioPlaylist.lead")}{!admin ? <><br />{t("studioPlaylist.queueLead")}</> : null}</p>
-    <div className="flex items-center justify-between gap-2"><span className="text-sm text-text-muted">{t("studioPlaylist.count", { count: data.items.length })}</span><button type="button" disabled={data.items.length >= 50} onClick={onAdd} className="min-h-12 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-on disabled:opacity-50">{t("studioPlaylist.add")}</button></div>
+    {!admin ? header : null}
     {data.items.length ? <StudioPlaylistRows items={data.items} nowPlayingItemId={data.nowPlayingItemId} controls={(item, index) => <>
       <Control label={t("studioPlaylist.up", { title: item.title })} disabled={change.isPending || index === 0} onClick={() => change.mutate({ id: item.id, index: index - 1 })}><svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 fill-none stroke-current"><path d="m6 14 6-6 6 6" /></svg></Control>
       <Control label={t("studioPlaylist.down", { title: item.title })} disabled={change.isPending || index === data.items.length - 1} onClick={() => change.mutate({ id: item.id, index: index + 1 })}><svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 fill-none stroke-current"><path d="m6 10 6 6 6-6" /></svg></Control>

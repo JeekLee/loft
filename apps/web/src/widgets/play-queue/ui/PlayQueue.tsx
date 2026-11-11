@@ -66,7 +66,7 @@ export function PlayQueue() {
   return (
     <div data-play-queue className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
-        {playlistMode === "B" ? <p className="p-2 text-sm text-text-muted">{t("studioPlaylist.B")}</p> : null}
+        {playlistMode === "B" ? <p className="m-2 border-l-2 border-primary bg-surface-raised p-2 text-sm text-text">{t("studioPlaylist.B")}</p> : null}
         {upcoming.length === 0 ? (
           <p className="p-2 text-sm text-text-muted">{t(playlistMode === "A" ? "studioPlaylist.A" : playlistMode === "C" ? "studioPlaylist.C" : "playback.queue.empty")}</p>
         ) : (
