@@ -25,6 +25,40 @@ class PlaybackMessagesTest {
     private final PlaybackMessages messages = new PlaybackMessages("loft", "1");
 
     @Test
+    void defaultPlaylistFieldsSurviveBinaryWireRoundTrip() throws Exception {
+        ItemView song = new ItemView(
+                new ItemId("0190a000-0000-7000-8000-00000000000a"),
+                ItemSource.UPLOAD,
+                UPLOAD,
+                "song",
+                1000,
+                null,
+                new MemberId(LUNA),
+                "name",
+                false,
+                false);
+        var view = new PlaybackStateView(
+                ChannelId.studio("public-1"),
+                7,
+                new NowPlayingView(song, 1500, 500, true),
+                List.of(),
+                500,
+                com.jeeklee.loft.playback.domain.model.QueuePolicy.ANYONE,
+                List.of(song),
+                4,
+                2);
+        PlaybackState state =
+                ServerMessage.parseFrom(messages.state(view).toByteArray()).getPlaybackState();
+        assertThat(state.getNowPlaying().getFromPlaylist()).isTrue();
+        assertThat(state.getPlaylistNextList())
+                .extracting(PlaybackItem::getItemId)
+                .containsExactly(song.id().value());
+        assertThat(state.getPlaylistSize()).isEqualTo(4);
+        assertThat(state.getPlaylistIndex()).isEqualTo(2);
+        assertThat(state.getUpcomingList()).isEmpty();
+    }
+
+    @Test
     void aStudioStateCarriesEveryFieldAndTheStudioScope() {
         ItemView song = new ItemView(
                 new ItemId("0190a000-0000-7000-8000-00000000000a"),

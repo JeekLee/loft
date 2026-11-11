@@ -1165,6 +1165,31 @@
         "tags" : [ "admin-studio" ]
       }
     },
+    "/api/admin/studio-playlists" : {
+      "get" : {
+        "operationId" : "getAdminStudioPlaylists",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/StudioPlaylistSummary"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Public studios with default playlist counts, by name",
+        "tags" : [ "playback" ]
+      }
+    },
     "/api/admin/studios" : {
       "get" : {
         "operationId" : "listAdminStudios",
@@ -5309,6 +5334,264 @@
         "tags" : [ "playback" ]
       }
     },
+    "/api/studios/{studioId}/playlist" : {
+      "get" : {
+        "operationId" : "getStudioPlaylist",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudioPlaylist"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Read the studio default playlist",
+        "tags" : [ "playback" ]
+      },
+      "post" : {
+        "operationId" : "addToStudioPlaylist",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QueueAddRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlaybackItem"
+                }
+              }
+            },
+            "description" : "Added"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 10 calls in 60 s (budget 'studio-playlist-add', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Add a SoundCloud track or your own upload",
+        "tags" : [ "playback" ]
+      }
+    },
+    "/api/studios/{studioId}/playlist/soundcloud/resolve" : {
+      "get" : {
+        "operationId" : "resolveStudioPlaylistSoundCloud",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "url",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SoundCloudResolveResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 20 calls in 60 s (budget 'playback-soundcloud-resolve', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Resolve a default playlist SoundCloud preview",
+        "tags" : [ "playback" ]
+      }
+    },
+    "/api/studios/{studioId}/playlist/{itemId}" : {
+      "delete" : {
+        "operationId" : "removeFromStudioPlaylist",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Removed"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'studio-playlist-modify', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Remove a default playlist song",
+        "tags" : [ "playback" ]
+      }
+    },
+    "/api/studios/{studioId}/playlist/{itemId}/position" : {
+      "put" : {
+        "operationId" : "moveInStudioPlaylist",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PositionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Moved"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-429: more than 30 calls in 60 s (budget 'studio-playlist-modify', per user); wait Retry-After seconds",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until a call is allowed again",
+                "required" : true,
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Reorder within the default playlist",
+        "tags" : [ "playback" ]
+      }
+    },
     "/api/studios/{studioId}/queue" : {
       "post" : {
         "operationId" : "addToQueue",
@@ -7207,6 +7490,9 @@
             "format" : "int32",
             "description" : "D fixed for this item at its start"
           },
+          "fromPlaylist" : {
+            "type" : "boolean"
+          },
           "item" : {
             "$ref" : "#/components/schemas/PlaybackItem"
           },
@@ -7216,7 +7502,7 @@
             "description" : "Server epoch ms the item starts at"
           }
         },
-        "required" : [ "delayMs", "item", "startedAtServerMs" ]
+        "required" : [ "delayMs", "fromPlaylist", "item", "startedAtServerMs" ]
       },
       "PhotoVersion" : {
         "type" : "object",
@@ -7257,6 +7543,20 @@
               "type" : "null"
             } ]
           },
+          "playlistIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "playlistNext" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlaybackItem"
+            }
+          },
+          "playlistSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "queuePolicy" : {
             "type" : "string",
             "enum" : [ "ANYONE", "OWNER_AND_REGULARS" ]
@@ -7274,7 +7574,7 @@
             "description" : "Strictly increasing per channel, also across restarts"
           }
         },
-        "required" : [ "channelId", "listenerDelayMs", "nowPlaying", "queuePolicy", "upcoming", "version" ]
+        "required" : [ "channelId", "listenerDelayMs", "nowPlaying", "playlistIndex", "playlistNext", "playlistSize", "queuePolicy", "upcoming", "version" ]
       },
       "PlaybackAddedBy" : {
         "type" : "object",
@@ -7719,6 +8019,44 @@
           }
         },
         "required" : [ "name", "tag" ]
+      },
+      "StudioPlaylist" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlaybackItem"
+            }
+          },
+          "max" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nowPlayingItemId" : {
+            "type" : [ "string", "null" ]
+          },
+          "studioId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "max", "nowPlayingItemId", "studioId" ]
+      },
+      "StudioPlaylistSummary" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "studioId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "name", "studioId" ]
       },
       "StudioReasonRequest" : {
         "type" : "object",

@@ -40,7 +40,23 @@ public record Timeline(
         @Nullable NowPlaying nowPlaying,
         @Nullable Cursor cursor,
         @Nullable Long lastEndMs,
-        int lastDelayMs) {
+        int lastDelayMs,
+        @Nullable Cursor playlistCursor,
+        boolean playlistFallback) {
+
+    public Timeline(
+            ChannelKind kind,
+            boolean occupied,
+            @Nullable NowPlaying nowPlaying,
+            @Nullable Cursor cursor,
+            @Nullable Long lastEndMs,
+            int lastDelayMs) {
+        this(kind, occupied, nowPlaying, cursor, lastEndMs, lastDelayMs, null, false);
+    }
+
+    public static Timeline idle(ChannelKind kind, boolean occupied, @Nullable Cursor playlistCursor, boolean fallback) {
+        return new Timeline(kind, occupied, null, null, null, 0, playlistCursor, fallback);
+    }
 
     /** How far ahead of "now" a new item starts (ruling R6). */
     public static final long START_LEAD_MS = 1_500;
@@ -105,7 +121,8 @@ public record Timeline(
             if (nowPlaying == null) {
                 return new Transition(withOccupied(false), Optional.empty(), true);
             }
-            Timeline stopped = new Timeline(kind, false, null, cursor, nowMs, nowPlaying.delayMs());
+            Timeline stopped = new Timeline(
+                    kind, false, null, cursor, nowMs, nowPlaying.delayMs(), playlistCursor, playlistFallback);
             return new Transition(stopped, Optional.of(nowPlaying.itemId()), true);
         }
         Timeline filled = withOccupied(true);
@@ -126,7 +143,8 @@ public record Timeline(
 
     private Transition stopAndAdvance(long endedAtMs, long nowMs, List<QueueItem> items, ListenerDelay delay) {
         NowPlaying stopping = Objects.requireNonNull(nowPlaying);
-        Timeline stopped = new Timeline(kind, occupied, null, cursor, endedAtMs, stopping.delayMs());
+        Timeline stopped = new Timeline(
+                kind, occupied, null, cursor, endedAtMs, stopping.delayMs(), playlistCursor, playlistFallback);
         if (!occupied) {
             return new Transition(stopped, Optional.of(stopping.itemId()), true);
         }
@@ -144,9 +162,16 @@ public record Timeline(
             return new Transition(this, finished, finished.isPresent());
         }
         NowPlaying started = new NowPlaying(
-                next.id(), nextStartAt(nowMs, delay), next.duration().ms(), delay.ms());
-        Timeline playing =
-                new Timeline(kind, occupied, started, new Cursor(next.id(), next.position()), lastEndMs, lastDelayMs);
+                next.id(), nextStartAt(nowMs, delay), next.duration().ms(), delay.ms(), next.lane() == Lane.PLAYLIST);
+        Timeline playing = new Timeline(
+                kind,
+                occupied,
+                started,
+                new Cursor(next.id(), next.position()),
+                lastEndMs,
+                lastDelayMs,
+                next.lane() == Lane.PLAYLIST ? new Cursor(next.id(), next.position()) : playlistCursor,
+                playlistFallback);
         return new Transition(playing, finished, true);
     }
 
@@ -158,10 +183,17 @@ public record Timeline(
         return new Timeline(
                 kind,
                 occupied,
-                new NowPlaying(nowPlaying.itemId(), nextStartAt(nowMs, delay), nowPlaying.durationMs(), delay.ms()),
+                new NowPlaying(
+                        nowPlaying.itemId(),
+                        nextStartAt(nowMs, delay),
+                        nowPlaying.durationMs(),
+                        delay.ms(),
+                        nowPlaying.fromPlaylist()),
                 cursor,
                 lastEndMs,
-                lastDelayMs);
+                lastDelayMs,
+                playlistCursor,
+                playlistFallback);
     }
 
     private long nextStartAt(long nowMs, ListenerDelay delay) {
@@ -170,22 +202,23 @@ public record Timeline(
     }
 
     private @Nullable QueueItem next(List<QueueItem> items, @Nullable ItemId justFinished) {
-        if (items.isEmpty()) {
-            return null;
-        }
         if (kind == ChannelKind.QUEUE) {
-            return items.stream()
+            QueueItem queued = items.stream()
+                    .filter(i -> i.lane() == Lane.QUEUE)
                     .filter(i -> !i.id().equals(justFinished))
                     .findFirst()
                     .orElse(null);
+            if (queued != null || !playlistFallback) return queued;
+            return after(items.stream().filter(i -> i.lane() == Lane.PLAYLIST).toList(), playlistCursor);
         }
-        if (cursor == null) {
-            return items.get(0);
-        }
+        return after(items, cursor);
+    }
+
+    private static @Nullable QueueItem after(List<QueueItem> items, @Nullable Cursor cursor) {
+        if (items.isEmpty()) return null;
+        if (cursor == null) return items.get(0);
         for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).id().equals(cursor.itemId())) {
-                return items.get((i + 1) % items.size());
-            }
+            if (items.get(i).id().equals(cursor.itemId())) return items.get((i + 1) % items.size());
         }
         return items.stream()
                 .filter(i -> i.position() > cursor.position())
@@ -193,8 +226,23 @@ public record Timeline(
                 .orElse(items.get(0));
     }
 
+    /** Distinct default songs after the cursor, wrapping once and excluding the currently playing song. */
+    public List<QueueItem> playlistNext(List<QueueItem> items) {
+        List<QueueItem> lane =
+                items.stream().filter(i -> i.lane() == Lane.PLAYLIST).toList();
+        if (!playlistFallback || lane.size() <= 1) return List.of();
+        QueueItem first = after(lane, playlistCursor);
+        int start = lane.indexOf(first);
+        java.util.ArrayList<QueueItem> result = new java.util.ArrayList<>();
+        for (int n = 0; n < lane.size() && result.size() < 3; n++) {
+            QueueItem item = lane.get((start + n) % lane.size());
+            if (!item.id().equals(playingId())) result.add(item);
+        }
+        return List.copyOf(result);
+    }
+
     private Timeline withOccupied(boolean value) {
-        return new Timeline(kind, value, nowPlaying, cursor, lastEndMs, lastDelayMs);
+        return new Timeline(kind, value, nowPlaying, cursor, lastEndMs, lastDelayMs, playlistCursor, playlistFallback);
     }
 
     /**
@@ -203,19 +251,24 @@ public record Timeline(
      * item is not among {@code items}.
      */
     public Timeline followCursor(List<QueueItem> items) {
-        if (cursor == null) {
-            return this;
-        }
-        for (QueueItem item : items) {
-            if (item.id().equals(cursor.itemId())) {
-                if (item.position() == cursor.position()) {
-                    return this;
-                }
-                return new Timeline(
-                        kind, occupied, nowPlaying, new Cursor(item.id(), item.position()), lastEndMs, lastDelayMs);
-            }
-        }
-        return this;
+        return new Timeline(
+                kind,
+                occupied,
+                nowPlaying,
+                followed(cursor, items),
+                lastEndMs,
+                lastDelayMs,
+                followed(playlistCursor, items),
+                playlistFallback);
+    }
+
+    private static @Nullable Cursor followed(@Nullable Cursor cursor, List<QueueItem> items) {
+        if (cursor == null) return null;
+        return items.stream()
+                .filter(i -> i.id().equals(cursor.itemId()))
+                .map(i -> new Cursor(i.id(), i.position()))
+                .findFirst()
+                .orElse(cursor);
     }
 
     /** No event: this timeline as it is. */

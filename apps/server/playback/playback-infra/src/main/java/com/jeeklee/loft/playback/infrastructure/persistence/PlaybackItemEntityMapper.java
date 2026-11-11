@@ -25,7 +25,8 @@ final class PlaybackItemEntityMapper {
                 item.addedByName(),
                 item.perform(),
                 item.createdAt(),
-                item.sourceUrl());
+                item.sourceUrl(),
+                item.lane());
     }
 
     static QueueItem toDomain(PlaybackItemJpaEntity row) {
@@ -42,6 +43,7 @@ final class PlaybackItemEntityMapper {
                 row.addedByName(),
                 row.perform(),
                 row.createdAt(),
-                row.sourceUrl());
+                row.sourceUrl(),
+                row.lane());
     }
 }

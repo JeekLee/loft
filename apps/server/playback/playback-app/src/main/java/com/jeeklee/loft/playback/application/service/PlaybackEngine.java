@@ -13,6 +13,7 @@ import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ChannelKind;
 import com.jeeklee.loft.playback.domain.model.ItemId;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
+import com.jeeklee.loft.playback.domain.model.Lane;
 import com.jeeklee.loft.playback.domain.model.ListenerDelay;
 import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.playback.domain.model.NowPlaying;
@@ -36,6 +37,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -66,7 +68,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>A channel's timeline starts the first time it is touched: IDLE, occupied as {@link ChannelAudience} says,
  * and (if occupied with items stored) playing its next item — that is how a restarted server resumes a queue. A
- * first look ({@link #stateOf}) only reads storage. A closed channel (a revoked or returned studio) refuses changes
+ * first look ({@link #stateOf}) only reads storage unless studio fallback is enabled: starting a default song
+ * also commits its cursor. A closed channel (a revoked or returned studio) refuses changes
  * with {@code PLY-010} for the rest of this run, so a late change cannot recreate it.
  *
  * <p>Versions (ruling R12): one counter from boot epoch ms × 1000, so every published state is above every
@@ -82,6 +85,13 @@ public class PlaybackEngine {
     public static final Duration MAX_RETRY_BACKOFF = Duration.ofSeconds(30);
 
     private static final System.Logger LOG = System.getLogger(PlaybackEngine.class.getName());
+
+    private boolean studioPlaylist;
+
+    @Autowired
+    void configureStudioPlaylist(@Value("${loft.features.studio-playlist:false}") boolean enabled) {
+        studioPlaylist = enabled;
+    }
 
     private final PlaybackChannelRepository channels;
     private final ChannelAudience audience;
@@ -329,7 +339,8 @@ public class PlaybackEngine {
 
     /**
      * The channel's current state, the same object (same version) the audience got last. A first look reads
-     * storage without writing. A channel closed in this run is {@code PLY-010}.
+     * storage; studio fallback also persists the cursor when first touch starts a default song.
+     * A channel closed in this run is {@code PLY-010}.
      */
     public PlaybackStateView stateOf(ChannelId channel) {
         while (true) {
@@ -340,7 +351,11 @@ public class PlaybackEngine {
                     continue;
                 }
                 if (slot.view == null) {
-                    applyLocked(channel, slot, (c, timeline, now) -> Change.of(c, timeline.unchanged()), true);
+                    applyLocked(
+                            channel,
+                            slot,
+                            (c, timeline, now) -> Change.of(c, timeline.unchanged()),
+                            !studioPlaylist || channel.isHall());
                 }
                 return Objects.requireNonNull(slot.view);
             } finally {
@@ -484,15 +499,25 @@ public class PlaybackEngine {
             PlaybackChannel stored = readOnly ? channels.peek(channel) : channels.lock(channel);
             Timeline timeline = slot.timeline;
             if (timeline == null) {
-                timeline = Timeline.idle(channel.kind(), false)
+                timeline = Timeline.idle(
+                                channel.kind(), false, stored.playlistCursor(), studioPlaylist && !channel.isHall())
                         .onOccupancy(audience.isOccupied(channel), now, stored.items(), stored.delay())
                         .timeline();
             }
             Change<T> outcome = change.apply(stored, timeline, now);
             PlaybackChannel next = outcome.channel();
             if (next.kind() == ChannelKind.QUEUE
-                    && outcome.transition().finished().isPresent()) {
+                    && outcome.transition().finished().isPresent()
+                    && stored.items().stream()
+                            .anyMatch(i -> i.id().equals(outcome.transition()
+                                            .finished()
+                                            .orElseThrow())
+                                    && i.lane() == Lane.QUEUE)) {
                 next = next.removeIfPresent(outcome.transition().finished().get());
+            }
+            Timeline nextTimeline = outcome.transition().timeline().followCursor(next.items());
+            if (studioPlaylist && !channel.isHall()) {
+                next = next.withPlaylistCursor(nextTimeline.playlistCursor());
             }
             if (!next.equals(stored)) {
                 if (readOnly) {
@@ -500,7 +525,6 @@ public class PlaybackEngine {
                 }
                 channels.save(next);
             }
-            Timeline nextTimeline = outcome.transition().timeline().followCursor(next.items());
             int boost = stages.enabled() ? slot.boostMs : 0;
             if (!Objects.equals(slot.playing, nextTimeline.nowPlaying())) {
                 boost = nextTimeline.playing() ? slot.margins.nextBoost(boost) : 0;
@@ -669,19 +693,35 @@ public class PlaybackEngine {
         NowPlaying now = timeline.nowPlaying();
         NowPlayingView nowPlaying = null;
         if (now != null && stored.contains(now.itemId())) {
-            nowPlaying =
-                    new NowPlayingView(itemView(stored.item(now.itemId()), details), now.startedAtMs(), now.delayMs());
+            nowPlaying = new NowPlayingView(
+                    itemView(stored.item(now.itemId()), details), now.startedAtMs(), now.delayMs(), now.fromPlaylist());
         }
         List<ItemView> upcoming = stored.upcoming(timeline.playingId()).stream()
                 .map(item -> itemView(item, details))
                 .toList();
+        List<QueueItem> playlist = stored.playlistItems();
+        int playlistSize = studioPlaylist && !channel.isHall() ? playlist.size() : 0;
+        int playlistIndex = 0;
+        if (playlistSize > 0 && now != null && now.fromPlaylist()) {
+            for (int i = 0; i < playlistSize; i++) {
+                if (playlist.get(i).id().equals(now.itemId())) {
+                    playlistIndex = i + 1;
+                    break;
+                }
+            }
+        }
         return new PlaybackStateView(
                 channel,
                 versions.incrementAndGet(),
                 nowPlaying,
                 upcoming,
                 stored.delay().ms(),
-                stored.queuePolicy());
+                stored.queuePolicy(),
+                timeline.playlistNext(stored.items()).stream()
+                        .map(item -> itemView(item, details))
+                        .toList(),
+                playlistSize,
+                playlistIndex);
     }
 
     /** One item as clients see it; upload details are best effort (never throws). */

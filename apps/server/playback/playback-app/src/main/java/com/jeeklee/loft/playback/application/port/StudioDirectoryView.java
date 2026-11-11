@@ -2,11 +2,18 @@ package com.jeeklee.loft.playback.application.port;
 
 import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.playback.domain.model.StudioKindView;
+import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /** The studios playback may play in, from the studio BC (active ones only: revoked and returned are gone). */
 public interface StudioDirectoryView {
+
+    record PublicStudio(String studioId, String name) {}
+
+    default List<PublicStudio> publicStudios() {
+        return List.of();
+    }
 
     /** An active studio by id, empty when there is none (an empty slot, a revoked or unknown studio). */
     Optional<StudioRef> studio(String studioId);

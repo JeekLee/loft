@@ -72,6 +72,8 @@ message NowPlaying {
   int64 started_at_server_ms = 2;
   // Listener delay D (ms) fixed for this song when it started.
   uint32 delay_ms = 3;
+  // True only for a studio default playlist song.
+  bool from_playlist = 4;
 }
 
 // Server → client, direct (envelope seq 0, scope = the channel's room: world_id + studio_id, or world_id +
@@ -93,4 +95,9 @@ message PlaybackState {
   uint32 listener_delay_ms = 5;
   // ANYONE (default, including empty from an older server) or OWNER_AND_REGULARS.
   string queue_policy = 6;
+  // Next distinct default songs after the cursor (up to 3), excluding the playing song.
+  repeated PlaybackItem playlist_next = 7;
+  uint32 playlist_size = 8;
+  // 1-based index of the playing default song; zero otherwise.
+  uint32 playlist_index = 9;
 }

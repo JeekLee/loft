@@ -34,7 +34,10 @@ public record PlaybackResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "D setting, applies from the next item")
         int listenerDelayMs,
 
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) QueuePolicy queuePolicy) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) QueuePolicy queuePolicy,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<PlaybackItemResponse> playlistNext,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int playlistSize,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int playlistIndex) {
 
     public static PlaybackResponse of(PlaybackStateView state) {
         NowPlayingView now = state.nowPlaying();
@@ -44,6 +47,9 @@ public record PlaybackResponse(
                 now == null ? null : NowPlayingResponse.of(now),
                 state.upcoming().stream().map(PlaybackItemResponse::of).toList(),
                 state.listenerDelayMs(),
-                state.queuePolicy());
+                state.queuePolicy(),
+                state.playlistNext().stream().map(PlaybackItemResponse::of).toList(),
+                state.playlistSize(),
+                state.playlistIndex());
     }
 }

@@ -491,15 +491,11 @@ class StudioApiIT {
     }
 
     @Test
-    void deletedAccountsShowWithANullNameAndTagOnTheAdminLists() {
-        // Ruling R23: the studio keeps member ids only; once the account is gone the admin still sees the row.
+    void deletedApplicantsKeepNullNamesButDeletedOwnersReturnTheirStudios() {
+        // Pending applications retain member IDs for history (R23); M17 returns an owner's active studio.
         String luna = http.devLogin("luna@example.com", "루나");
         String sol = http.devLogin("sol@example.com", "솔라");
         String lunaId = users.findByGoogleSubject("dev:luna@example.com")
-                .orElseThrow()
-                .id()
-                .value();
-        String solId = users.findByGoogleSubject("dev:sol@example.com")
                 .orElseThrow()
                 .id()
                 .value();
@@ -521,12 +517,8 @@ class StudioApiIT {
                 .matches("\\[\\{\"id\":\"" + pending + "\",\"applicant\":\\{\"userId\":\"" + lunaId
                         + "\",\"name\":null,\"tag\":null},\"name\":\"남은 신청\",\"intro\":\"\",\"submittedAt\":"
                         + TIME + "}]");
-        assertThat(http.get("/api/studios/" + studioId, admin).body())
-                .contains("\"owner\":{\"name\":null,\"tag\":null}");
-        assertThat(http.get("/api/admin/studios", admin).body())
-                .contains("{\"id\":\"" + studioId + "\",\"kind\":\"ALLOCATED\",\"floor\":2,\"slot\":1,"
-                        + "\"name\":\"솔라의 방\",\"owner\":{\"userId\":\"" + solId
-                        + "\",\"name\":null,\"tag\":null},\"locked\":false,\"allocatedAt\":");
+        assertThat(http.get("/api/studios/" + studioId, admin).statusCode()).isEqualTo(404);
+        assertThat(http.get("/api/admin/studios", admin).body()).doesNotContain(studioId);
     }
 
     @Test

@@ -32,13 +32,17 @@ final class PlaybackMessages {
                 .setChannelId(view.channelId().value())
                 .setVersion(view.version())
                 .setListenerDelayMs(view.listenerDelayMs())
-                .setQueuePolicy(view.queuePolicy().name());
+                .setQueuePolicy(view.queuePolicy().name())
+                .setPlaylistSize(view.playlistSize())
+                .setPlaylistIndex(view.playlistIndex());
+        view.playlistNext().forEach(item -> state.addPlaylistNext(item(item)));
         NowPlayingView playing = view.nowPlaying();
         if (playing != null) {
             state.setNowPlaying(NowPlaying.newBuilder()
                     .setItem(item(playing.item()))
                     .setStartedAtServerMs(playing.startedAtServerMs())
-                    .setDelayMs(playing.delayMs()));
+                    .setDelayMs(playing.delayMs())
+                    .setFromPlaylist(playing.fromPlaylist()));
         }
         view.upcoming().forEach(item -> state.addUpcoming(item(item)));
         return ServerMessage.newBuilder()

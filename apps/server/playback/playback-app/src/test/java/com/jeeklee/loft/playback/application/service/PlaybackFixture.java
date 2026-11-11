@@ -38,6 +38,7 @@ final class PlaybackFixture {
     final PlaybackEngine engine;
     final QueueService queue;
     final HallPlaylistService hall;
+    final StudioPlaylistService playlist;
     private int videos;
 
     final java.util.List<String> stages = new java.util.ArrayList<>();
@@ -86,6 +87,15 @@ final class PlaybackFixture {
                 uploads,
                 url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
                         "12345", url.value(), "Track", "Artist", "https://i1.sndcdn.com/art.jpg"),
+                ids,
+                clock);
+        playlist = new StudioPlaylistService(
+                engine,
+                studios,
+                audience,
+                uploads,
+                url -> new com.jeeklee.loft.playback.application.port.SoundCloudMetadata.TrackInfo(
+                        "12345", url.value(), "Track", "Artist", null),
                 ids,
                 clock);
         hall = new HallPlaylistService(

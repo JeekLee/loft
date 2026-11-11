@@ -32,7 +32,8 @@ public record QueueItem(
         String addedByName,
         boolean perform,
         Instant createdAt,
-        @Nullable String sourceUrl) {
+        @Nullable String sourceUrl,
+        Lane lane) {
 
     public QueueItem(
             ItemId id,
@@ -63,10 +64,63 @@ public record QueueItem(
                 null);
     }
 
+    public QueueItem(
+            ItemId id,
+            ChannelId channelId,
+            long position,
+            ItemSource source,
+            String sourceRef,
+            String title,
+            SongDuration duration,
+            @Nullable String thumbnailUrl,
+            MemberId addedBy,
+            String addedByName,
+            boolean perform,
+            Instant createdAt,
+            @Nullable String sourceUrl) {
+        this(
+                id,
+                channelId,
+                position,
+                source,
+                sourceRef,
+                title,
+                duration,
+                thumbnailUrl,
+                addedBy,
+                addedByName,
+                perform,
+                createdAt,
+                sourceUrl,
+                Lane.QUEUE);
+    }
+
+    public QueueItem withLane(Lane value) {
+        return new QueueItem(
+                id,
+                channelId,
+                position,
+                source,
+                sourceRef,
+                title,
+                duration,
+                thumbnailUrl,
+                addedBy,
+                addedByName,
+                perform,
+                createdAt,
+                sourceUrl,
+                value);
+    }
+
     public static final int MAX_TITLE_CODE_POINTS = 200;
     public static final int MAX_NAME_CODE_POINTS = 64;
 
     public QueueItem {
+        Objects.requireNonNull(lane, "lane");
+        if (lane == Lane.PLAYLIST && perform) {
+            throw ExceptionCreator.create(PlaybackErrorCode.PLAYLIST_PERFORM);
+        }
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(channelId, "channelId");
         Objects.requireNonNull(source, "source");
@@ -114,7 +168,8 @@ public record QueueItem(
                 addedByName,
                 perform,
                 createdAt,
-                sourceUrl);
+                sourceUrl,
+                lane);
     }
 
     public boolean addedBy(MemberId member) {
