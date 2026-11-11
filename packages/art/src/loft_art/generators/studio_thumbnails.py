@@ -16,7 +16,7 @@ from ..maps.validate import validate_file
 from ..paths import ART
 from ..preview import png
 from ..registry import Generator, collect
-from . import interior, lpbar_props, studio_props
+from . import interior, lpbar_props, studio_design_props, studio_design_tiles, studio_props
 
 CARD_SIZE = (240, 180)
 
@@ -28,7 +28,15 @@ def build() -> dict[str, bytes]:
         if (root / "maps" / name).read_bytes() != data:
             raise ValueError(f"{name}: regenerate with python -m loft_art.maps.studio_designs")
     # Rendering from a temporary snapshot avoids a one-build lag when props change.
-    assets = collect((*interior.GENERATORS, *lpbar_props.GENERATORS, *studio_props.GENERATORS))
+    assets = collect(
+        (
+            *interior.GENERATORS,
+            *lpbar_props.GENERATORS,
+            *studio_props.GENERATORS,
+            *studio_design_props.GENERATORS,
+            *studio_design_tiles.GENERATORS,
+        )
+    )
     out = {}
     with TemporaryDirectory() as directory:
         snapshot = Path(directory)

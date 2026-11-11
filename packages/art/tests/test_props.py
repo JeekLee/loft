@@ -12,11 +12,16 @@ from PIL import Image
 from loft_art import palette
 from loft_art.build import check
 from loft_art.cli import find_repo_root
-from loft_art.generators import lpbar_props, studio_props
+from loft_art.generators import lpbar_props, studio_design_props, studio_props
 from loft_art.registry import collect
 
 ART = "apps/web/public/assets/art"
 SETS = {
+    "studio-designs": (
+        studio_design_props,
+        "maps/tilesets/studio-designs.tsj",
+        f"{ART}/props/studio-designs",
+    ),
     "lpbar": (lpbar_props, "maps/tilesets/lpbar.tsj", f"{ART}/props/lpbar"),
     "studio": (studio_props, "maps/tilesets/studio.tsj", f"{ART}/props/studio"),
 }
@@ -33,6 +38,7 @@ CONTRACT = {
 
 # What the hall/corridor/studio mockups and design §4.2 need (R8).
 REQUIRED = {
+    "studio-designs": {p.name for p in studio_design_props.TILES},
     "lpbar": {
         "bar-counter",
         "bar-counter-end-left",
@@ -144,6 +150,8 @@ PINNED = {
         "leather-sofa-front",
         "desk-chair-back",
         "desk-chair-front",
+    ],
+    "studio-designs": [
         "floor-speaker",
         "mixing-console",
         "record-wall",
@@ -399,9 +407,10 @@ def test_shared_plant_is_drawn_once():
 def test_build_is_deterministic_across_processes():
     code = (
         "import hashlib,sys\n"
-        "from loft_art.generators import lpbar_props, studio_props\n"
+        "from loft_art.generators import lpbar_props, studio_props, studio_design_props\n"
         "from loft_art.registry import collect\n"
-        "out = collect(lpbar_props.GENERATORS + studio_props.GENERATORS)\n"
+        "out = collect(lpbar_props.GENERATORS + studio_props.GENERATORS"
+        " + studio_design_props.GENERATORS)\n"
         "h = hashlib.sha256()\n"
         "[h.update(p.encode() + b) for p, b in out.items()]\n"
         "print(h.hexdigest())\n"

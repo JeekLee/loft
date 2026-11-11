@@ -26,10 +26,16 @@ from loft_art.registry import Generator, collect
 
 def tileset_outputs() -> dict[str, bytes]:
     """``maps/tilesets/*.tsj`` bytes from the generators that write them."""
-    from loft_art.generators import interior, lpbar_props, studio_props
+    from loft_art.generators import (
+        interior,
+        lpbar_props,
+        studio_design_props,
+        studio_design_tiles,
+        studio_props,
+    )
 
     out: dict[str, bytes] = {}
-    for mod in (interior, lpbar_props, studio_props):
+    for mod in (interior, lpbar_props, studio_props, studio_design_props, studio_design_tiles):
         out.update(collect(mod.GENERATORS))
     return {p: b for p, b in out.items() if p.startswith(TILESETS + "/") and p.endswith(".tsj")}
 

@@ -159,3 +159,40 @@ def test_recording_polish_has_listener_seats_and_tidy_floor():
     assert len(m.of_type("seat")) >= 3
     assert sum(m.tile(o.gid).name == "cable-mat" for o in m.objects if o.gid) <= 1
     assert 5 <= len(m.of_type("light")) <= 12
+
+
+def test_shared_tilesets_and_existing_web_maps_keep_main_bytes():
+    import hashlib
+
+    expected = [
+        (
+            "maps/tilesets/interior.tsj",
+            "1ba64d8f89ea44bba895106b1715922c493526e811ab7363930ec39110cee565",
+        ),
+        (
+            "maps/tilesets/studio.tsj",
+            "504714982e376027171717c99e508d79c194241520e3ab17cd1b343ef463f3fa",
+        ),
+        (
+            "maps/tilesets/fixtures.tsj",
+            "aaddd44786c71422536232588216b64420f009cae1c28eca45b30978a2cd358d",
+        ),
+        (
+            "maps/tilesets/lpbar.tsj",
+            "82e2c6773b9833c92f822c95467a7621e1a8e8177bebfdf9c02fa2387b1c202d",
+        ),
+        (
+            "apps/web/public/assets/art/maps/studio.json",
+            "34071ca5d290201cb49f6907f4b30f8e8a640dd018e25991db0ef72135eaba3f",
+        ),
+        (
+            "apps/web/public/assets/art/maps/hall-1f.json",
+            "ba3bc151952fd716d0318a49a343725db1da0b493df6d8ca062c96e37e23bedc",
+        ),
+        (
+            "apps/web/public/assets/art/maps/floor-template.json",
+            "8ea32679001a92fa4249c06a6186b7ae00dea1c55e5a1f5eeaee230655d58d67",
+        ),
+    ]
+    for path, digest in expected:
+        assert hashlib.sha256((REPO / path).read_bytes()).hexdigest() == digest, path
