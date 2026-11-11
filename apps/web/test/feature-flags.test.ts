@@ -85,7 +85,7 @@ describe("feature flags per mode", () => {
   });
 
   it("deploy.sh refuses an .env.prod that turns studios, voice, playback or perform off (the web image has them on)", () => {
-    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY LOFT_FEATURES_FRIENDS LOFT_FEATURES_STUDIO_PLAYLIST; do$/mu);
+    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY LOFT_FEATURES_FRIENDS LOFT_FEATURES_STUDIO_PLAYLIST LOFT_FEATURES_STUDIO_DESIGNS; do$/mu);
   });
 
   it("no .env file sets a production flag (the image build never sees them)", () => {
@@ -114,4 +114,14 @@ it("M17 studio playlist ship matched production flags and remain enabled in dev/
   expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIO_PLAYLIST=\$\{VITE_FEATURE_STUDIO_PLAYLIST\}$/mu);
   expect(repo("infra/compose.prod.yml")).toContain("LOFT_FEATURES_STUDIO_PLAYLIST: ${LOFT_FEATURES_STUDIO_PLAYLIST:-true}");
   expect(repo("apps/server/runnable/server/src/main/resources/application.yml")).toContain("studio-playlist: ${LOFT_FEATURES_STUDIO_PLAYLIST:true}");
+});
+
+it("M18 studio designs ship matched production flags and remain enabled in dev/test", () => {
+  expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_DESIGNS=true$/mu);
+  expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_DESIGNS=true$/mu);
+  expect(read("src/shared/config/client-env.ts")).toContain('studioDesigns: raw.VITE_FEATURE_STUDIO_DESIGNS === "true"');
+  expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIO_DESIGNS=true$/mu);
+  expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIO_DESIGNS=\$\{VITE_FEATURE_STUDIO_DESIGNS\}$/mu);
+  expect(repo("infra/compose.prod.yml")).toContain("LOFT_FEATURES_STUDIO_DESIGNS: ${LOFT_FEATURES_STUDIO_DESIGNS:-true}");
+  expect(repo("apps/server/runnable/server/src/main/resources/application.yml")).toContain("studio-designs: ${LOFT_FEATURES_STUDIO_DESIGNS:true}");
 });

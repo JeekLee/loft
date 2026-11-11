@@ -101,7 +101,8 @@ loft:
   features:
     # M17 launched: default on with an explicit false escape hatch; production matches the web image.
     studio-playlist: ${LOFT_FEATURES_STUDIO_PLAYLIST:true}
-    studio-designs: ${LOFT_FEATURES_STUDIO_DESIGNS:false}
+    # M18 launched: paired with the production web image; explicit false remains supported.
+    studio-designs: ${LOFT_FEATURES_STUDIO_DESIGNS:true}
     friends: ${LOFT_FEATURES_FRIENDS:true}
     bag-library: ${LOFT_FEATURES_BAG_LIBRARY:true}
     perform: ${LOFT_FEATURES_PERFORM:false}

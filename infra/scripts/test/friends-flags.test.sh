@@ -13,7 +13,7 @@ check() {
   fi
   echo "ok $label"
 }
-base_env=$'LOFT_FEATURES_STUDIO_PLAYLIST=true\nLOFT_FEATURES_STUDIOS=true\nLOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PLAYBACK=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_BAG_LIBRARY=true'
+base_env=$'LOFT_FEATURES_STUDIO_DESIGNS=true\nLOFT_FEATURES_STUDIO_PLAYLIST=true\nLOFT_FEATURES_STUDIOS=true\nLOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PLAYBACK=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_BAG_LIBRARY=true'
 for mode in deploy rollback; do
   for value in false yes ''; do
     server_env="$base_env"$'\nLOFT_FEATURES_FRIENDS='"$value"
@@ -31,7 +31,7 @@ bundle_checks="$(sed -n '/^  for flag in PLAYBACK PERFORM.*; do$/,/^  done$/p' "
 pass() { echo "$*"; }
 fail() { echo "$*" >&2; exit 2; }
 asset=/assets/fixture.js
-base_bundle='VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"true",VITE_FEATURE_BAG_LIBRARY:"true"'
+base_bundle='VITE_FEATURE_STUDIO_DESIGNS:"true",VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"true",VITE_FEATURE_BAG_LIBRARY:"true"'
 for mode in deploy rollback; do
   for value in false yes ''; do
     entry="$base_bundle,VITE_FEATURE_FRIENDS:\"$value\""
@@ -48,7 +48,7 @@ check 'rollback accepts absent pre-M16 friends bundle' 0 'rollback.*FRIENDS abse
 preflight="$(sed -n '/^for key in LOFT_FEATURES_STUDIOS /,/^done$/p' "$here/../deploy.sh")"
 env_value() { [ "$1" != LOFT_FEATURES_FRIENDS ] || printf '%s' "$friends_override"; }
 die() { echo "$*" >&2; exit 2; }
-env_file=synthetic.env
+env_file=/dev/null
 for friends_override in false yes; do
   check "preflight rejects friends=$friends_override" 2 'LOFT_FEATURES_FRIENDS' eval "$preflight"
 done
