@@ -1,3 +1,4 @@
+import { PlaylistLane } from "@/entities/playback";
 import { SaveToBagButton } from "@/features/library-save";
 import { useViewer } from "@/entities/viewer";
 import { useQuery } from "@tanstack/react-query";
@@ -64,7 +65,7 @@ export function MiniPlayer({ onOpen }: { onOpen: () => void }) {
   return <div data-mini-player className="mini-player" style={{ "--mini-gap": tokens.spacing[3], "--mini-pad": tokens.spacing[2], "--mini-cover": tokens.spacing[12], "--mini-target": tokens.layout.phone.target, "--mini-muted": tokens.color.text.muted, "--mini-line": tokens.spacing[1] } as CSSProperties}>
     <button type="button" onClick={onOpen} aria-expanded={false} aria-label={t("shell.panelOpen")} className="mini-open">
       {cover && cover !== failedCover ? <img src={cover} onError={() => setFailedCover(cover)} alt="" style={{ imageRendering: "auto" }} className="mini-cover" /> : <LpArt spinning={false} className="mini-cover" />}
-      <span className="mini-labels"><Marquee text={labels.title} /><Marquee text={labels.artist} /><PerformAlignmentNotice item={item} mini /></span>
+      <span className="mini-labels"><Marquee text={labels.title} /><Marquee text={labels.artist} />{!hall ? <PlaylistLane compact /> : null}<PerformAlignmentNotice item={item} mini /></span>
     </button>
     {item?.source === "SOUNDCLOUD" ? <SoundCloudCredit url={soundCloudTrackUrl(item.sourceUrl ?? sound?.permalink_url, item.sourceRef)} className="mini-credit" compact /> : null}
     {item && !hall ? <SaveToBagButton item={item} currentUserId={viewer.data?.id} compact title={labels.title} artist={labels.artist} /> : null}

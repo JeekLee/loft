@@ -8,6 +8,7 @@ const evidencePath = (info: TestInfo, name: string) => process.env.LOFT_N4_EVIDE
 async function start(page: Page, owner: boolean, publicStudio = false, deleted = false) {
   const studio = { id: publicStudio ? "public-1" : "studio-1", name: publicStudio ? "공개 작업실 1" : "달빛 믹스룸", floor: publicStudio ? 1 : 2, slot: publicStudio ? 1 : 3, locked: !publicStudio, intro: "" };
   let push = () => {};
+  await page.route("**/api/studios/*/playlist", (route) => route.fulfill({ json: { studioId: studio.id, items: [], max: 50, nowPlayingItemId: null } }));
   await page.route("**/api/me", (route) => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatar.default } }));
   await page.route("**/api/voice/token", (route) => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
   await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: owner ? studio : null, application: null, notices: [] } }));

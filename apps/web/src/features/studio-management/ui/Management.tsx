@@ -1,3 +1,4 @@
+import { features } from "@/shared/config/features";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMyStudio, updateMyStudio, studioInfoQueryKey } from "@/entities/studio";
@@ -18,7 +19,7 @@ export const plateVariables = Object.fromEntries([
   ...Object.entries(doorPlate).map(([key, value]) => [`--plate-${key}`, value]),
   ...Object.entries(doorPreview).map(([key, value]) => [`--door-${key}`, value]),
 ]) as CSSProperties;
-export const managementTabs = ["basic", "door", "regulars", "kick", "queue"] as const;
+export const managementTabs = ["basic", "door", "regulars", "kick", "queue", ...(features.studioPlaylist ? ["playlist" as const] : [])] as const;
 export type ManagementTab = (typeof managementTabs)[number];
 const regularKey = ["studio", "me", "regulars"] as const;
 export function DoorManagement({ studio }: { studio: WorldStudio }) {

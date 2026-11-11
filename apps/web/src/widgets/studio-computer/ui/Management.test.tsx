@@ -413,3 +413,8 @@ it.each(["intro", "plate"] as const)("retains the %s pending guard after leaving
     else expect(screen.getByRole("radio", { name: /하늘/u })).toHaveProperty("checked", true);
   });
 });
+
+it("playlist flag off has no playlist management tab", () => {
+  setup();
+  expect(screen.queryByRole("tab", { name: "기본 재생목록" })).toBeNull();
+});

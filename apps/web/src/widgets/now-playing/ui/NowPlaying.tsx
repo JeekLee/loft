@@ -1,3 +1,5 @@
+import { StudioKind } from "@loft/protocol";
+import { PlaylistLane } from "@/entities/playback";
 import { features } from "@/shared/config/features";
 import { SaveToBagButton } from "@/features/library-save";
 import { useViewer } from "@/entities/viewer";
@@ -68,6 +70,7 @@ function Playing({ nowPlaying, player, now, hall }: { nowPlaying: NowPlayingStat
 
   return (
     <>
+      {!hall ? <PlaylistLane /> : null}
       <div className="relative">
         {features.bagLibrary && !hall ? <div className="flex justify-end"><SaveToBagButton item={item} currentUserId={viewer.data?.id} title={labels.title} artist={labels.artist} /></div> : null}
         {(item.source === "SOUNDCLOUD" ? <SoundCloudStage item={item} /> : <UploadStage item={item} playing={player === "playing"} now={now} />)}
@@ -163,7 +166,10 @@ function Controls({ nowPlaying }: { nowPlaying: NowPlayingState }) {
   const canModify = useQueueRights();
   const [problem, setProblem] = useState<PlaybackErrorKey | null>(null);
   const { item } = nowPlaying;
-  const canSkip = canModify.skip(item);
+  const viewer = useViewer();
+  const canSkip = features.studioPlaylist && nowPlaying.fromPlaylist
+    ? studio !== null && (studio.kind === StudioKind.ALLOCATED && studio.ownerUserId === viewer.data?.id || studio.kind === StudioKind.PUBLIC && viewer.data?.role === "ADMIN")
+    : canModify.skip(item);
   const skip = useMutation({
     mutationFn: () => queueApi.skip(studio!.studioId, item.itemId),
     onMutate: () => setProblem(null),

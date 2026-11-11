@@ -14,6 +14,7 @@ export const layout = {
     phoneHeight: 500,
   },
   width: {
+    studioPlaylistList: "220px",
     /** The drawer below the breakpoint: most of a phone screen, never wider than the desktop panel. */
     drawer: "min(85vw, 24rem)",
   },

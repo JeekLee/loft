@@ -60,8 +60,10 @@ describe("toPlaybackState (wire → app)", () => {
         },
         startedAtServerMs: 1_730_000_000_000,
         delayMs: 500,
+        fromPlaylist: false,
       },
       upcoming: [expect.objectContaining({ itemId: "i2", source: "SOUNDCLOUD", thumbnailUrl: "https://i1.sndcdn.com/x.jpg" })],
+      playlistNext: [], playlistSize: 0, playlistIndex: 0,
       listenerDelayMs: 700,
       queuePolicy: "ANYONE",
     });
@@ -86,4 +88,11 @@ it("reads queue policy and treats empty or unknown old-server fields as ANYONE",
     expect(toPlaybackState(wireState({ queuePolicy })).queuePolicy).toBe("ANYONE");
   }
   expect(toPlaybackState(wireState({ queuePolicy: "OWNER_AND_REGULARS" })).queuePolicy).toBe("OWNER_AND_REGULARS");
+});
+
+it("converts additive playlist fields from the P1 wire contract", () => {
+  const wire = wireState({ channelId: "studio:s", nowPlaying: { item: wireItem() } });
+  Object.assign(wire.nowPlaying!, { fromPlaylist: true });
+  Object.assign(wire, { playlistNext: [wireItem({ itemId: "next" })], playlistSize: 6, playlistIndex: 2 });
+  expect(toPlaybackState(wire)).toMatchObject({ nowPlaying: { fromPlaylist: true }, playlistNext: [{ itemId: "next" }], playlistSize: 6, playlistIndex: 2 });
 });

@@ -1,3 +1,5 @@
+import { features } from "@/shared/config/features";
+import { playlistPanelState } from "@/entities/playback";
 import { SaveToBagButton } from "@/features/library-save";
 import { useViewer } from "@/entities/viewer";
 import { useMutation } from "@tanstack/react-query";
@@ -32,6 +34,8 @@ const EMPTY: readonly PlaybackItem[] = [];
 export function PlayQueue() {
   const { t } = useTranslation();
   const viewer = useViewer();
+  const playbackState = usePlaybackState(s => s.state);
+  const playlistMode = features.studioPlaylist ? playlistPanelState(playbackState) : null;
   const upcoming = usePlaybackState((s) => s.state?.upcoming ?? EMPTY);
   const version = usePlaybackState((s) => s.state?.version ?? null);
   const studio = useWorldState((s) => s.studio);
@@ -50,11 +54,21 @@ export function PlayQueue() {
   const remove = (itemId: string) => change.mutate({ kind: "remove", itemId });
   if (studio === null) return null;
 
+  const addControl = (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="min-h-10 w-full rounded-lg border border-dashed border-border px-3 text-sm text-text hover:border-primary hover:text-primary"
+        >
+          {t("playback.queue.add")}
+        </button>
+  );
   return (
     <div data-play-queue className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {playlistMode === "B" ? <p className="p-2 text-sm text-text-muted">{t("studioPlaylist.B")}</p> : null}
         {upcoming.length === 0 ? (
-          <p className="p-2 text-sm text-text-muted">{t("playback.queue.empty")}</p>
+          <p className="p-2 text-sm text-text-muted">{t(playlistMode === "A" ? "studioPlaylist.A" : playlistMode === "C" ? "studioPlaylist.C" : "playback.queue.empty")}</p>
         ) : (
           <ol aria-label={t("playback.queue.listLabel")} className="flex flex-col gap-0.5">
             {upcoming.map((item, index) => {
@@ -108,21 +122,15 @@ export function PlayQueue() {
             })}
           </ol>
         )}
+        {playlistMode === "A" ? <div className="p-2">{addControl}</div> : null}
+        {playlistMode === "A" && playbackState?.playlistNext?.length ? <section className="p-2"><h3 className="mb-2 text-xs text-text-muted">{t("studioPlaylist.nextHeading")}</h3><ol className="flex flex-col gap-2">{playbackState.playlistNext.slice(0, 3).map(item => <li key={item.itemId} className="text-sm text-text">{item.title}<span className="block text-xs text-text-muted">{item.addedBy.name}</span></li>)}</ol></section> : null}
         {problem !== null ? (
           <p role="alert" className="p-2 text-xs text-danger">
             {t(problem)}
           </p>
         ) : null}
       </div>
-      <div className="border-t border-border p-2">
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="min-h-10 w-full rounded-lg border border-dashed border-border px-3 text-sm text-text hover:border-primary hover:text-primary"
-        >
-          {t("playback.queue.add")}
-        </button>
-      </div>
+      {playlistMode !== "A" ? <div className="border-t border-border p-2">{addControl}</div> : null}
       {adding ? (
         <QueueAddDialog
           studioId={studio.studioId}

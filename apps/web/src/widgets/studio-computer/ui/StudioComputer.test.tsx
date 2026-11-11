@@ -145,3 +145,9 @@ it("computer validates passwords and removes a saved secret from the mutation ca
   await waitFor(() => expect(queryClient.getMutationCache().getAll().map((mutation) => mutation.state.variables)).not.toContain("쉿-비밀-7319"));
   expect((password as HTMLInputElement).value).toBe("");
 });
+
+it("playlist flag off leaves guest info and owner tabs unchanged", async () => {
+  setup("other");
+  await screen.findByText("루나#1234");
+  expect(screen.queryByText("기본 재생목록")).toBeNull();
+});

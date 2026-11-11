@@ -37,3 +37,7 @@ export {
 } from "./model/types";
 export { PerformBadge } from "./ui/PerformBadge";
 export { PlaybackProvider, usePlayback, usePlaybackState } from "./ui/playback-context";
+export { playlistPanelState } from "./model/playlist-panel";
+export { useStudioPlaylist } from "./api/studio-playlist";
+export { StudioPlaylistRows } from "./ui/StudioPlaylistRows";
+export { PlaylistLane } from "./ui/PlaylistLane";

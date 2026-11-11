@@ -16,6 +16,7 @@ import {
   createVoiceTokenMock,
   mockViewers,
   worldWsHandler,
+  worldMessages,
 } from "@/shared/api/mocks";
 
 /** Walkable hall-1f cells (maps/conformance/hall-1f.walk.json) where extra bots start. */
@@ -138,3 +139,8 @@ export async function startFriendsFixtureMocks() {
   await worker.start({ onUnhandledRequest: "bypass", quiet: true });
   return friends;
 }
+
+
+/** Dev-only screen fixture helpers; isolated from production entrypoints. */
+export const studioPlaylistFixtureMocks = { createStudioPlaylistMock, createStudioMock, createPlaybackMock, createIdentityMock, mockViewers, worldMessages };
+export const startStudioPlaylistFixtureWorker = (...handlers: Parameters<typeof setupWorker>) => setupWorker(...handlers).start({ quiet: true, onUnhandledRequest: "bypass" });

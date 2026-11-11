@@ -7,7 +7,7 @@ import { soundCloudUrl } from "../../lib/soundcloud/soundcloud-url";
 import { errorBody } from "./identity";
 
 /** Stateful M17 REST contract fake shared by dev, component tests and hermetic fixtures. */
-export function createStudioPlaylistMock(options: { libraryItems?: () => LibraryItem[]; queueLimit?: number } = {}) {
+export function createStudioPlaylistMock(options: { libraryItems?: () => LibraryItem[]; queueLimit?: number; publicStudios?: { studioId: string; name: string }[] } = {}) {
   const playlists = new Map<string, StudioPlaylist>();
   const queues = new Map<string, QueueItemDto[]>();
   const requests: EnqueueBatchRequest[] = [];
@@ -18,6 +18,7 @@ export function createStudioPlaylistMock(options: { libraryItems?: () => Library
   const fail = (code: string, status = 409) => HttpResponse.json(errorBody(code), { status });
   const toQueued = (item: LibraryItem): QueueItemDto => ({ id: crypto.randomUUID(), source: item.source, sourceRef: (item.source === "UPLOAD" ? item.uploadId : item.trackId) ?? item.id, sourceUrl: item.url, title: item.title, durationMs: item.durationMs, thumbnailUrl: item.artworkUrl, addedBy: { userId: "me", name: "나" }, perform: false, hasCover: item.hasCover });
   const handlers = [
+    http.get("/api/admin/studio-playlists", () => HttpResponse.json((options.publicStudios ?? []).map(studio => ({ ...studio, count: get(studio.studioId).items.length })).sort((a, b) => a.name.localeCompare(b.name)))),
     http.get("/api/studios/:studioId/playlist/soundcloud/resolve", ({ request }) => {
       const raw = new URL(request.url).searchParams.get("url") ?? "";
       const url = soundCloudUrl(raw);

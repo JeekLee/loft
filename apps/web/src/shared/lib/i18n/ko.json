@@ -541,7 +541,8 @@
       "public": "공개 작업실",
       "reports": "신고",
       "hall": "1층 플레이리스트",
-      "notices": "공지"
+      "notices": "공지",
+      "studioPlaylists": "공개 작업실 음악"
     },
     "applications": {
       "empty": "검토할 신청이 없어요.",
@@ -944,7 +945,8 @@
       "door": "문 꾸미기",
       "regulars": "단골",
       "kick": "내보내기",
-      "queue": "큐 권한"
+      "queue": "큐 권한",
+      "playlist": "기본 재생목록"
     },
     "saving": "저장하고 있어요…",
     "saved": "저장했어요.",
@@ -1238,5 +1240,33 @@
       "request": "친구 신청",
       "cancel": "신청 취소"
     }
+  },
+  "studioPlaylist": {
+    "title": "기본 재생목록",
+    "lead": "큐가 비면 이 곡들이 순서대로 돌아요. 다 돌면 처음부터 다시 나와요.",
+    "queueLead": "누가 큐에 곡을 넣으면 지금 곡이 끝난 다음 큐 곡이 먼저 나와요.",
+    "adminLead": "큐가 비면 이 곡들이 순서대로 돌아요.",
+    "count": "{{count}}곡 · 최대 50곡",
+    "add": "+ 곡 추가",
+    "playing": "지금 재생 중",
+    "upload": "내가 올린 곡 · mp3",
+    "up": "위로 {{title}}",
+    "down": "아래로 {{title}}",
+    "remove": "빼기",
+    "removeLabel": "빼기 {{title}}",
+    "performNote": "공연은 큐에 곡을 넣을 때만 고를 수 있어요. 기본 재생목록 곡은 그대로 재생돼요.",
+    "guestCount": "{{count}}곡 · 큐가 비면 나와요",
+    "more": "외 {{count}}곡",
+    "emptyCount": "0곡 · 비어 있음",
+    "summaryCount": "{{count}}곡",
+    "back": "공개 작업실 목록으로",
+    "A": "곡을 넣으면 지금 곡이 끝난 뒤에 나와요.",
+    "nextHeading": "기본 재생목록 다음 곡",
+    "B": "지금 곡이 끝나면 큐 곡이 나와요.",
+    "C": "큐 곡이 끝나면 기본 재생목록이 다음 곡부터 이어져요.",
+    "index": "{{index}} / {{size}}",
+    "nextQueue": "다음: 큐 곡 {{title}}",
+    "nextPlaylist": "다음: 기본 재생목록 {{title}}",
+    "queue": "큐"
   }
 }

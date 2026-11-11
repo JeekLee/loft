@@ -108,6 +108,7 @@ function fixture() {
             avatar: avatar.default,
           },
         });
+      if (path.endsWith("/playlist")) return route.fulfill({ json: { studioId: "studio-1", items: [], max: 50, nowPlayingItemId: null } });
       if (path === "/api/voice/token") return route.fulfill({ status: 404, json: { code: "VOC-001" } });
       if (path === "/api/me/studio")
         return route.fulfill({

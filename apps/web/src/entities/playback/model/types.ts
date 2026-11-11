@@ -25,7 +25,7 @@ export type PlaybackItem = {
   hasCover: boolean;
 };
 
-export type NowPlaying = { item: PlaybackItem; startedAtServerMs: number; delayMs: number };
+export type NowPlaying = { item: PlaybackItem; startedAtServerMs: number; delayMs: number; fromPlaylist?: boolean };
 
 /** `studio:<studioId>` or `hall` (plan "모델 결정"). */
 export type ChannelId = string;
@@ -37,6 +37,10 @@ export type PlaybackState = {
   version: bigint;
   nowPlaying: NowPlaying | null;
   upcoming: PlaybackItem[];
+  /** M17 compatibility until P1 generated protocol is merged. */
+  playlistNext?: PlaybackItem[];
+  playlistSize?: number;
+  playlistIndex?: number;
   /** The channel's D setting, applied from the next song. */
   listenerDelayMs: number;
   /** Empty or absent on older servers means ANYONE. */
@@ -65,15 +69,19 @@ export function toPlaybackItem(wire: WirePlaybackItem): PlaybackItem | null {
 }
 
 export function toPlaybackState(wire: WirePlaybackState): PlaybackState {
+  const playlist = wire as WirePlaybackState & { playlistNext?: WirePlaybackItem[]; playlistSize?: number; playlistIndex?: number };
   const item = wire.nowPlaying?.item ? toPlaybackItem(wire.nowPlaying.item) : null;
   return {
     channelId: wire.channelId,
     version: wire.version,
     nowPlaying:
       wire.nowPlaying && item
-        ? { item, startedAtServerMs: Number(wire.nowPlaying.startedAtServerMs), delayMs: wire.nowPlaying.delayMs }
+        ? { item, startedAtServerMs: Number(wire.nowPlaying.startedAtServerMs), delayMs: wire.nowPlaying.delayMs, fromPlaylist: (wire.nowPlaying as typeof wire.nowPlaying & { fromPlaylist?: boolean }).fromPlaylist ?? false }
         : null,
     upcoming: wire.upcoming.map(toPlaybackItem).filter((i): i is PlaybackItem => i !== null),
+    playlistNext: (playlist.playlistNext ?? []).map(toPlaybackItem).filter((i): i is PlaybackItem => i !== null),
+    playlistSize: playlist.playlistSize ?? 0,
+    playlistIndex: playlist.playlistIndex ?? 0,
     listenerDelayMs: wire.listenerDelayMs,
     queuePolicy: wire.queuePolicy === "OWNER_AND_REGULARS" ? "OWNER_AND_REGULARS" : "ANYONE",
   };
