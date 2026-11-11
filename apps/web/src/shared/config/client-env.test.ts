@@ -143,3 +143,9 @@ it("friends defaults off and needs its explicit flag", () => {
   expect(resolveFeatures({ VITE_FEATURE_FRIENDS: "1" }).friends).toBe(false);
   expect(resolveFeatures({ VITE_FEATURE_FRIENDS: "true" }).friends).toBe(true);
 });
+
+it("studio playlist remains off unless explicitly enabled", () => {
+  expect(resolveFeatures({}).studioPlaylist).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_PLAYLIST: "false" }).studioPlaylist).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_PLAYLIST: "true" }).studioPlaylist).toBe(true);
+});

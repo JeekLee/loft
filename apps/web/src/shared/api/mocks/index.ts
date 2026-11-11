@@ -49,3 +49,4 @@ export { createAdminNoticeMock } from "./admin-notice";
 export { createBulletinMock, mockNotices } from "./bulletin";
 export { createLibraryMock, type LibraryMockOptions } from "./library";
 export { createFriendsMock, mockFriendsSnapshot, mockFriendUsers, type FriendsMockOptions } from "./friends";
+export { createStudioPlaylistMock } from "./studio-playlist";

@@ -66,7 +66,7 @@ for (const width of [390, 1280]) test(`right-panel performer/listener talkback a
   await page.route("**/api/library", r => r.fulfill({ json: { folders: [], items: [{ id: "plain", source: "UPLOAD", uploadId: "plain", title: "Test song", artist: null, durationMs: 8000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
   await page.goto("/e2e/fixtures/perform.html");
   await page.getByRole("tab", { name: ko.playback.add.bagTab }).click();
-  await page.getByRole("checkbox").click();
+  await page.getByRole("button", { name: ko.playback.multiAdd.perform }).click();
   const calibration = page.getByRole("dialog", {
     name: ko.performCalibration.title,
   });
@@ -74,14 +74,8 @@ for (const width of [390, 1280]) test(`right-panel performer/listener talkback a
   await calibration.getByRole("button", { name: ko.performCalibration.skip }).click();
   await expect(calibration.getByText(ko.performCalibration.estimate)).toBeVisible();
   await calibration.getByRole("button", { name: ko.common.close }).click();
-  await expect(page.getByRole("checkbox")).toBeChecked();
-  await page
-    .getByRole("button", {
-      name: ko.playback.add.bagAdd.replace("{{title}}", "Test song"),
-    })
-    .click();
   await expect.poll(() => posted).toEqual({ studioId: "room", perform: true });
-  await page.getByRole("dialog", { name: ko.playback.add.title }).getByRole("button", { name: ko.common.close }).click();
+  await expect(page.getByRole("dialog", { name: ko.playback.add.title })).toHaveCount(0);
   await page.evaluate(() => (globalThis as unknown as { __performFixture: { next(): void } }).__performFixture.next());
   await expect(page.getByText(ko.perform.turn)).toBeVisible();
   const beforeCanvas = (await page.locator("canvas").boundingBox())!;

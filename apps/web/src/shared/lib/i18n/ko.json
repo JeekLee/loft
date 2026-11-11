@@ -786,6 +786,18 @@
       "player": "SoundCloud · {{title}}",
       "credit": "SoundCloud에서 듣기 · {{title}}",
       "unavailable": "SoundCloud 정보를 가져오지 못했어요. 잠시 후 다시 시도해 주세요."
+    },
+    "multiAdd": {
+      "selected": "{{count}}곡 골랐어요",
+      "clear": "선택 해제",
+      "submit": "{{count}}곡 넣기",
+      "already": "✓ 이미 들어 있어요",
+      "perform": "공연으로 넣기",
+      "partialCap": "{{count}}곡만 넣었어요. 큐에는 한 사람당 5곡까지 넣을 수 있어요.",
+      "queueHint": "여러 곡을 고르면 모두 일반 재생으로 들어가요. 공연은 내 mp3 옆 '공연으로 넣기'로 한 곡씩 넣어요.",
+      "playlistHint": "이미 들어 있는 곡은 고를 수 없어요. 공연 옵션은 없어요.",
+      "playlistTitle": "기본 재생목록에 곡 추가",
+      "folder": "폴더"
     }
   },
   "upload": {

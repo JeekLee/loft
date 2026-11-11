@@ -3,3 +3,4 @@ export { MY_UPLOADS_PATH, QueueAddDialog, type RenderUploadForm } from "./ui/Que
 
 export { SoundCloudTab } from "./ui/SoundCloudTab";
 export type { LoadSoundCloudPreviewApi } from "./model/soundcloud-preview";
+export { PlaylistAddDialog } from "./ui/PlaylistAddDialog";

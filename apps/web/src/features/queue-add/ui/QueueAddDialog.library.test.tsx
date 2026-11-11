@@ -11,7 +11,7 @@ import { t } from "@/shared/lib/i18n";
 import { createPerform, PerformProvider } from "@/entities/perform";
 import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
 import { QueueAddDialog } from "./QueueAddDialog";
-vi.mock("@/shared/config/features", () => ({ features: { bagLibrary: true, perform: true } }));
+vi.mock("@/shared/config/features", () => ({ features: { studioPlaylist: false, bagLibrary: true, perform: true } }));
 const STUDIO = "public-1";
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -26,7 +26,7 @@ function setup(items = [item("Song"), item("Dead", { playable: false })], perfor
   render(<MemoryRouter><QueryClientProvider client={client}><PerformProvider perform={perform}><QueueAddDialog studioId={STUDIO} onClose={onClose} /></PerformProvider></QueryClientProvider></MemoryRouter>);
   return { onClose, mock, client };
 }
-it("defaults to bag, supports arrow tabs and retains success across tab switches", async () => {
+it("with studioPlaylist off, defaults to bag, supports arrow tabs and retains success across tab switches", async () => {
   const { onClose } = setup();
   const bag = screen.getByRole("tab", { name: "가방에서" });
   expect(bag.getAttribute("aria-selected")).toBe("true");
