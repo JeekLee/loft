@@ -37,148 +37,148 @@
         0,
         0,
         0,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
         0,
         0,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
         0,
         0,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
         0,
         0,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
         0,
         0,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
         0,
         0,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
         0,
         0,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
         0,
         0,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
         0,
         0,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
+        54,
+        53,
         0,
         0,
         0,
@@ -210,36 +210,36 @@
     {
       "data": [
         45,
-        21,
-        21,
-        21,
-        21,
-        23,
-        23,
-        23,
-        23,
-        23,
-        23,
-        23,
-        23,
-        23,
-        21,
+        61,
+        61,
+        61,
+        61,
+        61,
+        61,
+        61,
+        61,
+        61,
+        61,
+        61,
+        61,
+        61,
+        61,
         46,
         45,
-        22,
-        22,
-        22,
-        22,
-        24,
-        24,
-        24,
-        24,
-        24,
-        24,
-        24,
-        24,
-        24,
-        22,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
         46,
         38,
         0,
@@ -634,16 +634,16 @@
           "y": 64
         },
         {
-          "gid": 3026,
-          "height": 64,
+          "gid": 3035,
+          "height": 32,
           "id": 8,
-          "name": "stage-platform",
+          "name": "light-truss",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 128,
-          "x": 192,
-          "y": 160
+          "x": 160,
+          "y": 32
         },
         {
           "gid": 3026,
@@ -654,32 +654,44 @@
           "type": "",
           "visible": true,
           "width": 128,
-          "x": 320,
-          "y": 160
+          "x": 160,
+          "y": 192
+        },
+        {
+          "gid": 3035,
+          "height": 32,
+          "id": 10,
+          "name": "light-truss",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 128,
+          "x": 288,
+          "y": 32
+        },
+        {
+          "gid": 3026,
+          "height": 64,
+          "id": 11,
+          "name": "stage-platform",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 128,
+          "x": 288,
+          "y": 192
         },
         {
           "gid": 3025,
           "height": 64,
-          "id": 11,
+          "id": 13,
           "name": "drum-kit",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 64,
-          "x": 288,
-          "y": 128
-        },
-        {
-          "gid": 3024,
-          "height": 32,
-          "id": 13,
-          "name": "amplifier",
-          "rotation": 0,
-          "type": "",
-          "visible": true,
-          "width": 32,
-          "x": 192,
-          "y": 96
+          "x": 256,
+          "y": 160
         },
         {
           "gid": 3024,
@@ -690,79 +702,127 @@
           "type": "",
           "visible": true,
           "width": 32,
-          "x": 416,
-          "y": 96
+          "x": 160,
+          "y": 160
         },
         {
-          "gid": 3006,
-          "height": 64,
+          "gid": 3024,
+          "height": 32,
           "id": 17,
-          "name": "pop-filter-mic",
+          "name": "amplifier",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 32,
           "x": 384,
-          "y": 128
+          "y": 160
         },
         {
-          "gid": 3020,
+          "gid": 3006,
           "height": 64,
           "id": 19,
-          "name": "floor-speaker",
+          "name": "pop-filter-mic",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 32,
-          "x": 160,
+          "x": 352,
           "y": 160
+        },
+        {
+          "gid": 3034,
+          "height": 32,
+          "id": 21,
+          "name": "stage-monitor",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 32,
+          "x": 192,
+          "y": 192
+        },
+        {
+          "gid": 3034,
+          "height": 32,
+          "id": 23,
+          "name": "stage-monitor",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 32,
+          "x": 352,
+          "y": 192
         },
         {
           "gid": 3020,
           "height": 64,
-          "id": 21,
+          "id": 25,
           "name": "floor-speaker",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 32,
-          "x": 448,
-          "y": 160
+          "x": 128,
+          "y": 192
         },
         {
-          "gid": 3001,
+          "gid": 3020,
           "height": 64,
-          "id": 23,
-          "name": "desk-set",
+          "id": 27,
+          "name": "floor-speaker",
           "rotation": 0,
           "type": "",
           "visible": true,
-          "width": 96,
+          "width": 32,
+          "x": 416,
+          "y": 192
+        },
+        {
+          "gid": 3036,
+          "height": 96,
+          "id": 29,
+          "name": "audience-rug",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 192,
+          "x": 160,
+          "y": 320
+        },
+        {
+          "gid": 3033,
+          "height": 64,
+          "id": 30,
+          "name": "foh-mixer",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 64,
           "x": 32,
-          "y": 256
+          "y": 288
         },
         {
           "gid": 3018,
           "height": 32,
-          "id": 26,
+          "id": 33,
           "name": "desk-chair-back",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 32,
           "x": 64,
-          "y": 288
+          "y": 320
         },
         {
           "gid": 3019,
           "height": 32,
-          "id": 29,
+          "id": 36,
           "name": "desk-chair-front",
           "properties": [
             {
               "name": "seatOf",
               "type": "object",
-              "value": 26
+              "value": 33
             }
           ],
           "rotation": 0,
@@ -770,54 +830,54 @@
           "visible": true,
           "width": 32,
           "x": 64,
-          "y": 288
+          "y": 320
         },
         {
-          "gid": 2026,
-          "height": 32,
-          "id": 30,
-          "name": "corridor-bench",
-          "rotation": 0,
-          "type": "",
-          "visible": true,
-          "width": 64,
-          "x": 224,
-          "y": 352
-        },
-        {
-          "gid": 2026,
-          "height": 32,
-          "id": 34,
-          "name": "corridor-bench",
-          "rotation": 0,
-          "type": "",
-          "visible": true,
-          "width": 64,
-          "x": 320,
-          "y": 352
-        },
-        {
-          "gid": 3013,
-          "height": 32,
-          "id": 38,
-          "name": "potted-plant",
-          "rotation": 0,
-          "type": "",
-          "visible": true,
-          "width": 32,
-          "x": 448,
-          "y": 352
-        },
-        {
-          "gid": 3012,
+          "gid": 3031,
           "height": 64,
-          "id": 40,
-          "name": "floor-lamp",
+          "id": 37,
+          "name": "equipment-rack",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 32,
           "x": 128,
+          "y": 352
+        },
+        {
+          "gid": 3032,
+          "height": 32,
+          "id": 39,
+          "name": "cable-mat",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 64,
+          "x": 32,
+          "y": 320
+        },
+        {
+          "gid": 3039,
+          "height": 32,
+          "id": 40,
+          "name": "audience-bench",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 64,
+          "x": 192,
+          "y": 352
+        },
+        {
+          "gid": 3039,
+          "height": 32,
+          "id": 44,
+          "name": "audience-bench",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 64,
+          "x": 288,
           "y": 352
         }
       ],
@@ -877,25 +937,14 @@
         },
         {
           "height": 32,
-          "id": 12,
+          "id": 14,
           "name": "drum-kit",
           "rotation": 0,
           "type": "collision",
           "visible": true,
           "width": 64,
-          "x": 288,
-          "y": 96
-        },
-        {
-          "height": 32,
-          "id": 14,
-          "name": "amplifier",
-          "rotation": 0,
-          "type": "collision",
-          "visible": true,
-          "width": 32,
-          "x": 192,
-          "y": 64
+          "x": 256,
+          "y": 128
         },
         {
           "height": 32,
@@ -905,106 +954,128 @@
           "type": "collision",
           "visible": true,
           "width": 32,
-          "x": 416,
-          "y": 64
-        },
-        {
-          "height": 32,
-          "id": 18,
-          "name": "pop-filter-mic",
-          "rotation": 0,
-          "type": "collision",
-          "visible": true,
-          "width": 32,
-          "x": 384,
-          "y": 96
-        },
-        {
-          "height": 32,
-          "id": 20,
-          "name": "floor-speaker",
-          "rotation": 0,
-          "type": "collision",
-          "visible": true,
-          "width": 32,
           "x": 160,
           "y": 128
         },
         {
           "height": 32,
+          "id": 18,
+          "name": "amplifier",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 32,
+          "x": 384,
+          "y": 128
+        },
+        {
+          "height": 32,
+          "id": 20,
+          "name": "pop-filter-mic",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 32,
+          "x": 352,
+          "y": 128
+        },
+        {
+          "height": 32,
           "id": 22,
+          "name": "stage-monitor",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 32,
+          "x": 192,
+          "y": 160
+        },
+        {
+          "height": 32,
+          "id": 24,
+          "name": "stage-monitor",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 32,
+          "x": 352,
+          "y": 160
+        },
+        {
+          "height": 32,
+          "id": 26,
           "name": "floor-speaker",
           "rotation": 0,
           "type": "collision",
           "visible": true,
           "width": 32,
-          "x": 448,
-          "y": 128
+          "x": 128,
+          "y": 160
         },
         {
           "height": 32,
-          "id": 24,
-          "name": "desk-set",
+          "id": 28,
+          "name": "floor-speaker",
           "rotation": 0,
           "type": "collision",
           "visible": true,
-          "width": 96,
-          "x": 32,
-          "y": 224
+          "width": 32,
+          "x": 416,
+          "y": 160
         },
         {
           "height": 32,
-          "id": 27,
+          "id": 31,
+          "name": "foh-mixer",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 64,
+          "x": 32,
+          "y": 256
+        },
+        {
+          "height": 32,
+          "id": 34,
           "name": "desk-chair-back",
           "rotation": 0,
           "type": "collision",
           "visible": true,
           "width": 32,
           "x": 64,
-          "y": 256
+          "y": 288
         },
         {
           "height": 32,
-          "id": 31,
-          "name": "corridor-bench",
-          "rotation": 0,
-          "type": "collision",
-          "visible": true,
-          "width": 64,
-          "x": 224,
-          "y": 320
-        },
-        {
-          "height": 32,
-          "id": 35,
-          "name": "corridor-bench",
-          "rotation": 0,
-          "type": "collision",
-          "visible": true,
-          "width": 64,
-          "x": 320,
-          "y": 320
-        },
-        {
-          "height": 32,
-          "id": 39,
-          "name": "potted-plant",
-          "rotation": 0,
-          "type": "collision",
-          "visible": true,
-          "width": 32,
-          "x": 448,
-          "y": 320
-        },
-        {
-          "height": 32,
-          "id": 41,
-          "name": "floor-lamp",
+          "id": 38,
+          "name": "equipment-rack",
           "rotation": 0,
           "type": "collision",
           "visible": true,
           "width": 32,
           "x": 128,
+          "y": 320
+        },
+        {
+          "height": 32,
+          "id": 41,
+          "name": "audience-bench",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 64,
+          "x": 192,
+          "y": 320
+        },
+        {
+          "height": 32,
+          "id": 45,
+          "name": "audience-bench",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 64,
+          "x": 288,
           "y": 320
         }
       ],
@@ -1071,7 +1142,7 @@
       "objects": [
         {
           "height": 0,
-          "id": 28,
+          "id": 35,
           "name": "",
           "point": true,
           "properties": [
@@ -1083,12 +1154,12 @@
             {
               "name": "group",
               "type": "string",
-              "value": "desk-chair-back"
+              "value": "sound engineer"
             },
             {
               "name": "seatOf",
               "type": "object",
-              "value": 26
+              "value": 33
             }
           ],
           "rotation": 0,
@@ -1096,18 +1167,18 @@
           "visible": true,
           "width": 0,
           "x": 80,
-          "y": 272
+          "y": 304
         },
         {
           "height": 0,
-          "id": 32,
+          "id": 42,
           "name": "",
           "point": true,
           "properties": [
             {
               "name": "facing",
               "type": "string",
-              "value": "down"
+              "value": "up"
             },
             {
               "name": "group",
@@ -1117,7 +1188,36 @@
             {
               "name": "seatOf",
               "type": "object",
-              "value": 30
+              "value": 40
+            }
+          ],
+          "rotation": 0,
+          "type": "seat",
+          "visible": true,
+          "width": 0,
+          "x": 208,
+          "y": 339
+        },
+        {
+          "height": 0,
+          "id": 43,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "facing",
+              "type": "string",
+              "value": "up"
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "audience"
+            },
+            {
+              "name": "seatOf",
+              "type": "object",
+              "value": 40
             }
           ],
           "rotation": 0,
@@ -1129,14 +1229,14 @@
         },
         {
           "height": 0,
-          "id": 33,
+          "id": 46,
           "name": "",
           "point": true,
           "properties": [
             {
               "name": "facing",
               "type": "string",
-              "value": "down"
+              "value": "up"
             },
             {
               "name": "group",
@@ -1146,26 +1246,26 @@
             {
               "name": "seatOf",
               "type": "object",
-              "value": 30
+              "value": 44
             }
           ],
           "rotation": 0,
           "type": "seat",
           "visible": true,
           "width": 0,
-          "x": 272,
+          "x": 304,
           "y": 339
         },
         {
           "height": 0,
-          "id": 36,
+          "id": 47,
           "name": "",
           "point": true,
           "properties": [
             {
               "name": "facing",
               "type": "string",
-              "value": "down"
+              "value": "up"
             },
             {
               "name": "group",
@@ -1175,7 +1275,7 @@
             {
               "name": "seatOf",
               "type": "object",
-              "value": 34
+              "value": 44
             }
           ],
           "rotation": 0,
@@ -1183,35 +1283,6 @@
           "visible": true,
           "width": 0,
           "x": 336,
-          "y": 339
-        },
-        {
-          "height": 0,
-          "id": 37,
-          "name": "",
-          "point": true,
-          "properties": [
-            {
-              "name": "facing",
-              "type": "string",
-              "value": "down"
-            },
-            {
-              "name": "group",
-              "type": "string",
-              "value": "audience"
-            },
-            {
-              "name": "seatOf",
-              "type": "object",
-              "value": 34
-            }
-          ],
-          "rotation": 0,
-          "type": "seat",
-          "visible": true,
-          "width": 0,
-          "x": 368,
           "y": 339
         }
       ],
@@ -1227,7 +1298,7 @@
       "objects": [
         {
           "height": 0,
-          "id": 42,
+          "id": 48,
           "name": "",
           "point": true,
           "properties": [
@@ -1239,24 +1310,24 @@
             {
               "name": "radius",
               "type": "float",
-              "value": 90
+              "value": 125
             },
             {
               "name": "intensity",
               "type": "float",
-              "value": 0.5
+              "value": 0.55
             }
           ],
           "rotation": 0,
           "type": "light",
           "visible": true,
           "width": 0,
-          "x": 224,
-          "y": 100
+          "x": 176,
+          "y": 110
         },
         {
           "height": 0,
-          "id": 43,
+          "id": 49,
           "name": "",
           "point": true,
           "properties": [
@@ -1268,24 +1339,24 @@
             {
               "name": "radius",
               "type": "float",
-              "value": 90
+              "value": 125
             },
             {
               "name": "intensity",
               "type": "float",
-              "value": 0.5
+              "value": 0.55
             }
           ],
           "rotation": 0,
           "type": "light",
           "visible": true,
           "width": 0,
-          "x": 320,
-          "y": 100
+          "x": 208,
+          "y": 110
         },
         {
           "height": 0,
-          "id": 44,
+          "id": 50,
           "name": "",
           "point": true,
           "properties": [
@@ -1297,49 +1368,136 @@
             {
               "name": "radius",
               "type": "float",
-              "value": 90
+              "value": 125
             },
             {
               "name": "intensity",
               "type": "float",
-              "value": 0.5
+              "value": 0.55
             }
           ],
           "rotation": 0,
           "type": "light",
           "visible": true,
           "width": 0,
-          "x": 416,
-          "y": 100
+          "x": 272,
+          "y": 110
         },
         {
           "height": 0,
-          "id": 45,
+          "id": 51,
           "name": "",
           "point": true,
           "properties": [
             {
               "name": "color",
               "type": "color",
-              "value": "#ffffc46a"
+              "value": "#ffff6fa8"
             },
             {
               "name": "radius",
               "type": "float",
-              "value": 80
+              "value": 125
             },
             {
               "name": "intensity",
               "type": "float",
-              "value": 0.4
+              "value": 0.55
             }
           ],
           "rotation": 0,
           "type": "light",
           "visible": true,
           "width": 0,
-          "x": 144,
-          "y": 306
+          "x": 304,
+          "y": 110
+        },
+        {
+          "height": 0,
+          "id": 52,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "color",
+              "type": "color",
+              "value": "#ff9fd8ff"
+            },
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 125
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.55
+            }
+          ],
+          "rotation": 0,
+          "type": "light",
+          "visible": true,
+          "width": 0,
+          "x": 368,
+          "y": 110
+        },
+        {
+          "height": 0,
+          "id": 53,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "color",
+              "type": "color",
+              "value": "#ffff6fa8"
+            },
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 125
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.55
+            }
+          ],
+          "rotation": 0,
+          "type": "light",
+          "visible": true,
+          "width": 0,
+          "x": 400,
+          "y": 110
+        },
+        {
+          "height": 0,
+          "id": 54,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "color",
+              "type": "color",
+              "value": "#ff9fd8ff"
+            },
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 60
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.2
+            }
+          ],
+          "rotation": 0,
+          "type": "light",
+          "visible": true,
+          "width": 0,
+          "x": 76,
+          "y": 250
         }
       ],
       "opacity": 1,
@@ -1353,15 +1511,15 @@
       "name": "computer",
       "objects": [
         {
-          "height": 20,
-          "id": 25,
-          "name": "",
+          "height": 18,
+          "id": 32,
+          "name": "FOH display",
           "rotation": 0,
           "type": "computer",
           "visible": true,
-          "width": 32,
-          "x": 64,
-          "y": 221
+          "width": 24,
+          "x": 68,
+          "y": 249
         }
       ],
       "opacity": 1,
@@ -1376,14 +1534,14 @@
       "objects": [
         {
           "height": 64,
-          "id": 10,
+          "id": 12,
           "name": "stage",
           "rotation": 0,
           "type": "booth",
           "visible": true,
           "width": 256,
-          "x": 192,
-          "y": 96
+          "x": 160,
+          "y": 128
         }
       ],
       "opacity": 1,
@@ -1394,7 +1552,7 @@
     }
   ],
   "nextlayerid": 12,
-  "nextobjectid": 46,
+  "nextobjectid": 55,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.11.2",

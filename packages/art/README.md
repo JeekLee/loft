@@ -509,11 +509,19 @@ sources that differ from the layout builder, including during `build --check`.
 It renders an in-memory build snapshot, so changed sprites appear in cards in
 the same build. All five 240×180 cards use nearest-neighbour sampling and a dark
 letterbox. Concept export includes native, 3×, numbered object overlays, a 2×
-comparison sheet and layout notes; the renderer shows light markers rather
-than engine glows.
+comparison sheet and layout notes. Concept-only additive radial glows approximate
+map light objects; shipped cards retain the unlit renderer output.
 
 New web studio maps omit unused image-collection tiles to stay below 60 KiB;
 remaining tile IDs and GIDs are preserved. Existing maps keep full tilesets
 for their dynamic corridor door variants. New studio props append to the
 studio tileset: floor speakers, mixing console, record wall, turntable counter,
 amplifier, drum kit and a walkable stage platform.
+
+M18 art review redo: each new design has its own two floor variants and wall
+pair (sand carpet/cream wallpaper, charcoal carpet/acoustic foam, dark walnut,
+concrete/masonry). Appended props add split armchairs, hi-fi cabinet/laptop,
+record cabinets, equipment racks, cable runs, FOH mixer, stage monitors, light
+truss, audience rug, bar back-shelf/pendants and up-facing audience benches.
+The recording booth is on the left with a central control island; every room
+uses a distinct computer surface. Concept notes list materials and workstation.

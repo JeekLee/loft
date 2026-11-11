@@ -29,76 +29,76 @@
         0,
         0,
         0,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
         0,
         0,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
         0,
         0,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
         0,
         0,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
         0,
         0,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
         0,
         0,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
-        2,
-        3,
-        4,
-        1,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
+        47,
+        48,
         0,
         0,
         0,
@@ -126,28 +126,28 @@
     {
       "data": [
         43,
-        18,
-        18,
-        18,
-        18,
-        18,
-        18,
-        18,
-        18,
-        18,
-        18,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
         44,
         43,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
         44,
         33,
         0,
@@ -390,202 +390,197 @@
           "type": "",
           "visible": true,
           "width": 64,
-          "x": 96,
+          "x": 160,
           "y": 64
         },
         {
-          "gid": 3020,
+          "gid": 3029,
           "height": 64,
           "id": 9,
-          "name": "floor-speaker",
+          "name": "hifi-cabinet",
           "rotation": 0,
           "type": "",
           "visible": true,
-          "width": 32,
-          "x": 64,
-          "y": 128
-        },
-        {
-          "gid": 3020,
-          "height": 64,
-          "id": 11,
-          "name": "floor-speaker",
-          "rotation": 0,
-          "type": "",
-          "visible": true,
-          "width": 32,
-          "x": 192,
-          "y": 128
-        },
-        {
-          "gid": 2015,
-          "height": 32,
-          "id": 13,
-          "name": "turntable",
-          "rotation": 0,
-          "type": "",
-          "visible": true,
-          "width": 32,
+          "width": 64,
           "x": 128,
           "y": 128
         },
         {
-          "gid": 3004,
+          "gid": 3020,
           "height": 64,
-          "id": 15,
-          "name": "rug-large",
+          "id": 12,
+          "name": "floor-speaker",
           "rotation": 0,
           "type": "",
           "visible": true,
-          "width": 96,
+          "width": 32,
           "x": 96,
-          "y": 192
+          "y": 128
+        },
+        {
+          "gid": 3020,
+          "height": 64,
+          "id": 14,
+          "name": "floor-speaker",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 32,
+          "x": 224,
+          "y": 128
+        },
+        {
+          "gid": 3030,
+          "height": 64,
+          "id": 16,
+          "name": "record-cabinet",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 64,
+          "x": 32,
+          "y": 128
+        },
+        {
+          "gid": 3030,
+          "height": 64,
+          "id": 18,
+          "name": "record-cabinet",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 64,
+          "x": 288,
+          "y": 128
         },
         {
           "gid": 2018,
           "height": 32,
-          "id": 16,
+          "id": 20,
           "name": "coffee-table",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 64,
-          "x": 112,
+          "x": 128,
           "y": 192
         },
         {
           "gid": 3016,
           "height": 64,
-          "id": 18,
+          "id": 22,
           "name": "leather-sofa-back",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 64,
-          "x": 96,
+          "x": 128,
           "y": 256
         },
         {
           "gid": 3017,
           "height": 64,
-          "id": 22,
+          "id": 26,
           "name": "leather-sofa-front",
           "properties": [
             {
               "name": "seatOf",
               "type": "object",
-              "value": 18
+              "value": 22
             }
           ],
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 64,
-          "x": 96,
+          "x": 128,
           "y": 256
         },
         {
-          "gid": 3012,
+          "gid": 3027,
           "height": 64,
-          "id": 23,
-          "name": "floor-lamp",
+          "id": 27,
+          "name": "armchair-back",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 32,
           "x": 64,
-          "y": 256
-        },
-        {
-          "gid": 3013,
-          "height": 32,
-          "id": 25,
-          "name": "potted-plant",
-          "rotation": 0,
-          "type": "",
-          "visible": true,
-          "width": 32,
-          "x": 192,
-          "y": 256
-        },
-        {
-          "gid": 3001,
-          "height": 64,
-          "id": 27,
-          "name": "desk-set",
-          "rotation": 0,
-          "type": "",
-          "visible": true,
-          "width": 96,
-          "x": 256,
-          "y": 192
-        },
-        {
-          "gid": 3018,
-          "height": 32,
-          "id": 30,
-          "name": "desk-chair-back",
-          "rotation": 0,
-          "type": "",
-          "visible": true,
-          "width": 32,
-          "x": 288,
           "y": 224
         },
         {
-          "gid": 3019,
-          "height": 32,
-          "id": 33,
-          "name": "desk-chair-front",
+          "gid": 3028,
+          "height": 64,
+          "id": 30,
+          "name": "armchair-front",
           "properties": [
             {
               "name": "seatOf",
               "type": "object",
-              "value": 30
+              "value": 27
             }
           ],
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 32,
-          "x": 288,
+          "x": 64,
           "y": 224
         },
         {
-          "gid": 3005,
-          "height": 32,
-          "id": 34,
-          "name": "rug-small",
-          "rotation": 0,
-          "type": "",
-          "visible": true,
-          "width": 64,
-          "x": 256,
-          "y": 128
-        },
-        {
-          "gid": 3006,
+          "gid": 3027,
           "height": 64,
-          "id": 36,
-          "name": "pop-filter-mic",
+          "id": 31,
+          "name": "armchair-back",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 32,
-          "x": 320,
-          "y": 160
+          "x": 224,
+          "y": 224
         },
         {
-          "gid": 3009,
+          "gid": 3028,
           "height": 64,
-          "id": 38,
-          "name": "bookshelf",
+          "id": 34,
+          "name": "armchair-front",
+          "properties": [
+            {
+              "name": "seatOf",
+              "type": "object",
+              "value": 31
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 32,
+          "x": 224,
+          "y": 224
+        },
+        {
+          "gid": 3012,
+          "height": 64,
+          "id": 35,
+          "name": "floor-lamp",
           "rotation": 0,
           "type": "",
           "visible": true,
           "width": 32,
           "x": 32,
-          "y": 128
+          "y": 256
+        },
+        {
+          "gid": 3012,
+          "height": 64,
+          "id": 38,
+          "name": "floor-lamp",
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 32,
+          "x": 288,
+          "y": 256
         }
       ],
       "opacity": 1,
@@ -645,123 +640,123 @@
         {
           "height": 32,
           "id": 10,
-          "name": "floor-speaker",
+          "name": "hifi-cabinet",
           "rotation": 0,
           "type": "collision",
           "visible": true,
-          "width": 32,
-          "x": 64,
-          "y": 96
-        },
-        {
-          "height": 32,
-          "id": 12,
-          "name": "floor-speaker",
-          "rotation": 0,
-          "type": "collision",
-          "visible": true,
-          "width": 32,
-          "x": 192,
-          "y": 96
-        },
-        {
-          "height": 32,
-          "id": 14,
-          "name": "turntable",
-          "rotation": 0,
-          "type": "collision",
-          "visible": true,
-          "width": 32,
+          "width": 64,
           "x": 128,
           "y": 96
         },
         {
           "height": 32,
+          "id": 13,
+          "name": "floor-speaker",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 32,
+          "x": 96,
+          "y": 96
+        },
+        {
+          "height": 32,
+          "id": 15,
+          "name": "floor-speaker",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 32,
+          "x": 224,
+          "y": 96
+        },
+        {
+          "height": 32,
           "id": 17,
+          "name": "record-cabinet",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 64,
+          "x": 32,
+          "y": 96
+        },
+        {
+          "height": 32,
+          "id": 19,
+          "name": "record-cabinet",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 64,
+          "x": 288,
+          "y": 96
+        },
+        {
+          "height": 32,
+          "id": 21,
           "name": "coffee-table",
           "rotation": 0,
           "type": "collision",
           "visible": true,
           "width": 64,
-          "x": 112,
+          "x": 128,
           "y": 160
         },
         {
           "height": 32,
-          "id": 19,
+          "id": 23,
           "name": "leather-sofa-back",
           "rotation": 0,
           "type": "collision",
           "visible": true,
           "width": 64,
-          "x": 96,
-          "y": 224
-        },
-        {
-          "height": 32,
-          "id": 24,
-          "name": "floor-lamp",
-          "rotation": 0,
-          "type": "collision",
-          "visible": true,
-          "width": 32,
-          "x": 64,
-          "y": 224
-        },
-        {
-          "height": 32,
-          "id": 26,
-          "name": "potted-plant",
-          "rotation": 0,
-          "type": "collision",
-          "visible": true,
-          "width": 32,
-          "x": 192,
+          "x": 128,
           "y": 224
         },
         {
           "height": 32,
           "id": 28,
-          "name": "desk-set",
-          "rotation": 0,
-          "type": "collision",
-          "visible": true,
-          "width": 96,
-          "x": 256,
-          "y": 160
-        },
-        {
-          "height": 32,
-          "id": 31,
-          "name": "desk-chair-back",
+          "name": "armchair-back",
           "rotation": 0,
           "type": "collision",
           "visible": true,
           "width": 32,
-          "x": 288,
+          "x": 64,
           "y": 192
         },
         {
           "height": 32,
-          "id": 37,
-          "name": "pop-filter-mic",
+          "id": 32,
+          "name": "armchair-back",
           "rotation": 0,
           "type": "collision",
           "visible": true,
           "width": 32,
-          "x": 320,
-          "y": 128
+          "x": 224,
+          "y": 192
         },
         {
           "height": 32,
-          "id": 39,
-          "name": "bookshelf",
+          "id": 36,
+          "name": "floor-lamp",
           "rotation": 0,
           "type": "collision",
           "visible": true,
           "width": 32,
           "x": 32,
-          "y": 96
+          "y": 224
+        },
+        {
+          "height": 32,
+          "id": 39,
+          "name": "floor-lamp",
+          "rotation": 0,
+          "type": "collision",
+          "visible": true,
+          "width": 32,
+          "x": 288,
+          "y": 224
         }
       ],
       "opacity": 1,
@@ -827,7 +822,7 @@
       "objects": [
         {
           "height": 0,
-          "id": 20,
+          "id": 24,
           "name": "",
           "point": true,
           "properties": [
@@ -844,36 +839,7 @@
             {
               "name": "seatOf",
               "type": "object",
-              "value": 18
-            }
-          ],
-          "rotation": 0,
-          "type": "seat",
-          "visible": true,
-          "width": 0,
-          "x": 112,
-          "y": 240
-        },
-        {
-          "height": 0,
-          "id": 21,
-          "name": "",
-          "point": true,
-          "properties": [
-            {
-              "name": "facing",
-              "type": "string",
-              "value": "up"
-            },
-            {
-              "name": "group",
-              "type": "string",
-              "value": "listening-sofa"
-            },
-            {
-              "name": "seatOf",
-              "type": "object",
-              "value": 18
+              "value": 22
             }
           ],
           "rotation": 0,
@@ -885,7 +851,7 @@
         },
         {
           "height": 0,
-          "id": 32,
+          "id": 25,
           "name": "",
           "point": true,
           "properties": [
@@ -897,19 +863,77 @@
             {
               "name": "group",
               "type": "string",
-              "value": "desk-chair-back"
+              "value": "listening-sofa"
             },
             {
               "name": "seatOf",
               "type": "object",
-              "value": 30
+              "value": 22
             }
           ],
           "rotation": 0,
           "type": "seat",
           "visible": true,
           "width": 0,
-          "x": 304,
+          "x": 176,
+          "y": 240
+        },
+        {
+          "height": 0,
+          "id": 29,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "facing",
+              "type": "string",
+              "value": "up"
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "listening-armchairs"
+            },
+            {
+              "name": "seatOf",
+              "type": "object",
+              "value": 27
+            }
+          ],
+          "rotation": 0,
+          "type": "seat",
+          "visible": true,
+          "width": 0,
+          "x": 80,
+          "y": 208
+        },
+        {
+          "height": 0,
+          "id": 33,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "facing",
+              "type": "string",
+              "value": "up"
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "listening-armchairs"
+            },
+            {
+              "name": "seatOf",
+              "type": "object",
+              "value": 31
+            }
+          ],
+          "rotation": 0,
+          "type": "seat",
+          "visible": true,
+          "width": 0,
+          "x": 240,
           "y": 208
         }
       ],
@@ -925,6 +949,35 @@
       "objects": [
         {
           "height": 0,
+          "id": 37,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "color",
+              "type": "color",
+              "value": "#ffffc46a"
+            },
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 116
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.65
+            }
+          ],
+          "rotation": 0,
+          "type": "light",
+          "visible": true,
+          "width": 0,
+          "x": 48,
+          "y": 210
+        },
+        {
+          "height": 0,
           "id": 40,
           "name": "",
           "point": true,
@@ -937,24 +990,24 @@
             {
               "name": "radius",
               "type": "float",
-              "value": 110
+              "value": 116
             },
             {
               "name": "intensity",
               "type": "float",
-              "value": 0.55
+              "value": 0.65
             }
           ],
           "rotation": 0,
           "type": "light",
           "visible": true,
           "width": 0,
-          "x": 80,
-          "y": 212
+          "x": 304,
+          "y": 210
         },
         {
           "height": 0,
-          "id": 41,
+          "id": 42,
           "name": "",
           "point": true,
           "properties": [
@@ -966,49 +1019,20 @@
             {
               "name": "radius",
               "type": "float",
-              "value": 100
+              "value": 92
             },
             {
               "name": "intensity",
               "type": "float",
-              "value": 0.35
+              "value": 0.3
             }
           ],
           "rotation": 0,
           "type": "light",
           "visible": true,
           "width": 0,
-          "x": 144,
-          "y": 100
-        },
-        {
-          "height": 0,
-          "id": 42,
-          "name": "",
-          "point": true,
-          "properties": [
-            {
-              "name": "color",
-              "type": "color",
-              "value": "#ff9fd8ff"
-            },
-            {
-              "name": "radius",
-              "type": "float",
-              "value": 60
-            },
-            {
-              "name": "intensity",
-              "type": "float",
-              "value": 0.25
-            }
-          ],
-          "rotation": 0,
-          "type": "light",
-          "visible": true,
-          "width": 0,
-          "x": 296,
-          "y": 182
+          "x": 168,
+          "y": 90
         }
       ],
       "opacity": 1,
@@ -1023,14 +1047,14 @@
       "objects": [
         {
           "height": 20,
-          "id": 29,
-          "name": "",
+          "id": 11,
+          "name": "hi-fi laptop",
           "rotation": 0,
           "type": "computer",
           "visible": true,
-          "width": 32,
-          "x": 288,
-          "y": 157
+          "width": 26,
+          "x": 162,
+          "y": 85
         }
       ],
       "opacity": 1,
@@ -1045,14 +1069,14 @@
       "objects": [
         {
           "height": 64,
-          "id": 35,
-          "name": "open listening corner",
+          "id": 41,
+          "name": "listening performance alcove",
           "rotation": 0,
           "type": "booth",
           "visible": true,
           "width": 64,
           "x": 288,
-          "y": 96
+          "y": 128
         }
       ],
       "opacity": 1,
