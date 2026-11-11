@@ -11,12 +11,15 @@ interface JpaStudioAnnouncementRepository extends JpaRepository<StudioAnnounceme
     @Query("delete from StudioAnnouncementJpaEntity a where a.studioId=:studioId")
     int deleteForStudio(String studioId);
 
-    @Query(
-            "select distinct a.studioId from StudioAnnouncementJpaEntity a where coalesce(a.takenDownAt,a.endsAt) < :cutoff order by a.studioId")
-    List<String> studiosWithExpiredBefore(Instant cutoff);
-
     @Modifying
-    @Query(
-            "delete from StudioAnnouncementJpaEntity a where a.studioId=:studioId and coalesce(a.takenDownAt,a.endsAt) < :cutoff")
-    int purgeEndedBefore(String studioId, Instant cutoff);
+    @Query(value = """
+            delete from loft.studio_announcement a
+            where coalesce(a.taken_down_at,a.ends_at) < :cutoff
+              and a.id in (
+                select id from loft.studio_announcement
+                where coalesce(taken_down_at,ends_at) < :cutoff
+                order by id limit :batchSize
+              )
+            """, nativeQuery = true)
+    int purgeEndedBefore(Instant cutoff, int batchSize);
 }

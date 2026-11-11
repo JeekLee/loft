@@ -274,6 +274,88 @@ class StudioAnnouncementApiIT {
                 .isZero();
     }
 
+    @Autowired
+    com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository announcementRows;
+
+    @Autowired
+    com.jeeklee.loft.support.CommittedEventRecorder committedEvents;
+
+    @Test
+    void purgeSplitsOneStudiosLargeHistoryAndKeepsVisibleRowsWithoutRevisionsOrEvents() {
+        Instant now = clock.instant();
+        seedExpired("public-1", 1201, now);
+        for (int offset : List.of(-29, 1, 2)) {
+            jdbc.update(
+                    "insert into loft.studio_announcement (id,studio_id,title,body,starts_at,ends_at,pinned,version,created_at,updated_at) values (?::uuid,'public-1','keep','',?,?,false,0,?,?)",
+                    UUID.randomUUID().toString(),
+                    java.sql.Timestamp.from(now.plus(Duration.ofDays(offset - 1))),
+                    offset == 1 ? null : java.sql.Timestamp.from(now.plus(Duration.ofDays(offset))),
+                    java.sql.Timestamp.from(now.minus(Duration.ofDays(32))),
+                    java.sql.Timestamp.from(now));
+        }
+        jdbc.update("update loft.studio set announcements_revision=41 where id='public-1'");
+        committedEvents.clear();
+        var result = retention.purge();
+        assertThat(result.deleted()).isEqualTo(1201);
+        assertThat(result.batches()).isEqualTo(3);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.studio_announcement where studio_id='public-1'", Integer.class))
+                .isEqualTo(3);
+        assertThat(jdbc.queryForObject(
+                        "select announcements_revision from loft.studio where id='public-1'", Long.class))
+                .isEqualTo(41);
+        assertThat(committedEvents.events())
+                .noneMatch(com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged.class::isInstance);
+    }
+
+    @Test
+    void ownerCanWriteToSameStudioWhileAnExpiredRowDeleteTransactionIsStillOpen() throws Exception {
+        var http = new LoftHttp(port);
+        String admin = http.devLogin("owner@example.com", "사장님");
+        String owner = http.devLogin("purge-parallel-owner@example.com", "정리주인");
+        String studio = StudioDesignApiIT.allocate(http, admin, owner);
+        Instant now = clock.instant();
+        seedExpired(studio, 1, now);
+        var open = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var purge = executor.submit(() -> transaction.execute(status -> {
+                int deleted = announcementRows.purgeEndedBefore(now.minus(Duration.ofDays(30)), 500);
+                open.countDown();
+                try {
+                    if (!finish.await(15, TimeUnit.SECONDS)) throw new IllegalStateException("Batch was not released");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+                return deleted;
+            }));
+            try {
+                assertThat(open.await(10, TimeUnit.SECONDS)).isTrue();
+                var write = executor.submit(
+                        () -> http.send("POST", "/api/me/studio/announcements", owner, payload(false), true));
+                assertThat(write.get(5, TimeUnit.SECONDS).statusCode()).isEqualTo(201);
+            } finally {
+                finish.countDown();
+            }
+            assertThat(purge.get(10, TimeUnit.SECONDS)).isEqualTo(1);
+        }
+        assertThat(jdbc.queryForObject("select announcements_revision from loft.studio where id=?", Long.class, studio))
+                .isEqualTo(1);
+    }
+
+    private void seedExpired(String studio, int count, Instant now) {
+        jdbc.update(
+                "insert into loft.studio_announcement (id,studio_id,title,body,starts_at,ends_at,pinned,version,created_at,updated_at) select gen_random_uuid(),?,'past','',?,?,false,0,?,? from generate_series(1,?)",
+                studio,
+                java.sql.Timestamp.from(now.minus(Duration.ofDays(32))),
+                java.sql.Timestamp.from(now.minus(Duration.ofDays(31))),
+                java.sql.Timestamp.from(now.minus(Duration.ofDays(32))),
+                java.sql.Timestamp.from(now),
+                count);
+    }
+
     @Test
     void purgeAndManagementRetentionUseExclusiveThirtyDayCutoff() throws Exception {
         var http = new LoftHttp(port);

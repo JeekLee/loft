@@ -1,58 +1,81 @@
 package com.jeeklee.loft.studio.application.service;
 
+import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.jeeklee.loft.studio.application.repository.*;
-import com.jeeklee.loft.studio.domain.model.*;
+import com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository;
 import java.time.*;
-import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
 
 class StudioAnnouncementRetentionTest {
+    private final StudioAnnouncementRepository announcements = mock(StudioAnnouncementRepository.class);
+    private final Transactions transactions = new Transactions();
+    private final Instant now = Instant.parse("2026-11-11T00:00:00Z");
+    private final Instant cutoff = now.minus(Duration.ofDays(30));
+    private final StudioAnnouncementRetention retention =
+            new StudioAnnouncementRetention(announcements, Clock.fixed(now, ZoneOffset.UTC), transactions);
+
     @Test
-    void revisionsFollowActualDeletionOnlyWhileFeatureIsEnabled() {
-        for (boolean enabled : List.of(true, false)) {
-            var announcements = mock(StudioAnnouncementRepository.class);
-            var studios = mock(StudioRepository.class);
-            var events = mock(org.springframework.context.ApplicationEventPublisher.class);
-            Instant now = Instant.parse("2026-11-11T00:00:00Z");
-            Instant cutoff = now.minus(Duration.ofDays(30));
-            StudioId id = StudioId.publicStudio(1);
-            when(announcements.studiosWithExpiredBefore(cutoff)).thenReturn(List.of(id));
-            when(studios.lockById(id)).thenReturn(Optional.of(mock(Studio.class)));
-            when(announcements.purgeEndedBefore(id, cutoff)).thenReturn(2);
-            new StudioAnnouncementRetention(
-                            announcements,
-                            studios,
-                            Clock.fixed(now, ZoneOffset.UTC),
-                            new StudioAnnouncements(enabled),
-                            events)
-                    .purge();
-            verify(announcements).purgeEndedBefore(id, cutoff);
-            verify(studios, times(enabled ? 1 : 0)).bumpAnnouncementsRevision(id);
-            verify(events, times(enabled ? 1 : 0))
-                    .publishEvent(new com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged(id));
-        }
+    void largeHistoryUsesBoundedIndependentTransactionsAndOneClockCutoff() {
+        when(announcements.purgeEndedBefore(cutoff, 500)).thenReturn(500, 500, 201);
+        var result = retention.purge();
+        assertThat(result.deleted()).isEqualTo(1201);
+        assertThat(result.batches()).isEqualTo(3);
+        verify(announcements, times(3)).purgeEndedBefore(cutoff, 500);
+        verifyNoMoreInteractions(announcements);
+        assertThat(transactions.begins).isEqualTo(3);
+        assertThat(transactions.commits).isEqualTo(3);
     }
 
     @Test
-    void locksStudioAndUsesInjectedClockMinusThirtyDays() {
-        var announcements = mock(StudioAnnouncementRepository.class);
-        var studios = mock(StudioRepository.class);
-        Instant now = Instant.parse("2026-11-11T00:00:00Z");
-        Instant cutoff = now.minus(Duration.ofDays(30));
-        StudioId id = StudioId.publicStudio(1);
-        when(announcements.studiosWithExpiredBefore(cutoff)).thenReturn(List.of(id));
-        when(studios.lockById(id)).thenReturn(Optional.of(mock(Studio.class)));
-        new StudioAnnouncementRetention(
-                        announcements,
-                        studios,
-                        Clock.fixed(now, ZoneOffset.UTC),
-                        new StudioAnnouncements(true),
-                        mock(org.springframework.context.ApplicationEventPublisher.class))
-                .purge();
-        var order = inOrder(studios, announcements);
-        order.verify(studios).lockById(id);
-        order.verify(announcements).purgeEndedBefore(id, cutoff);
+    void runIsCappedEvenWhenEveryBatchIsFull() {
+        when(announcements.purgeEndedBefore(cutoff, 500)).thenReturn(500);
+        var result = retention.purge();
+        assertThat(result.batches()).isEqualTo(200);
+        assertThat(result.deleted()).isEqualTo(100000);
+        assertThat(transactions.commits).isEqualTo(200);
+    }
+
+    @Test
+    void failureRollsBackOnlyTheFailedBatchAndStopsTheRun() {
+        when(announcements.purgeEndedBefore(cutoff, 500))
+                .thenReturn(500)
+                .thenThrow(new IllegalStateException("database"));
+        assertThatThrownBy(retention::purge)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("database");
+        assertThat(transactions.begins).isEqualTo(2);
+        assertThat(transactions.commits).isEqualTo(1);
+        assertThat(transactions.rollbacks).isEqualTo(1);
+    }
+
+    private static class Transactions extends AbstractPlatformTransactionManager {
+        int begins;
+        int commits;
+        int rollbacks;
+
+        @Override
+        protected Object doGetTransaction() {
+            return new Object();
+        }
+
+        @Override
+        protected void doBegin(Object transaction, TransactionDefinition definition) {
+            assertThat(definition.getPropagationBehavior()).isEqualTo(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            begins++;
+        }
+
+        @Override
+        protected void doCommit(DefaultTransactionStatus status) {
+            commits++;
+        }
+
+        @Override
+        protected void doRollback(DefaultTransactionStatus status) {
+            rollbacks++;
+        }
     }
 }

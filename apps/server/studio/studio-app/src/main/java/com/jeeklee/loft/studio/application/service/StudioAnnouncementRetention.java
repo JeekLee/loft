@@ -1,42 +1,51 @@
 package com.jeeklee.loft.studio.application.service;
 
-import com.jeeklee.loft.studio.application.repository.*;
-import java.time.*;
+import com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
-/** Purge takes the same studio locks as edits, so an edit cannot resurrect a concurrently removed row. */
+/** Expired history is already invisible: purge only announcement rows, without studio locks or delivery events. */
 @Service
 public class StudioAnnouncementRetention {
+    private static final System.Logger LOG = System.getLogger(StudioAnnouncementRetention.class.getName());
+    static final int BATCH_SIZE = 500;
+    static final int MAX_BATCHES = 200;
     private final StudioAnnouncementRepository announcements;
-    private final StudioRepository studios;
     private final Clock clock;
-    private final StudioAnnouncements feature;
-    private final org.springframework.context.ApplicationEventPublisher events;
+    private final TransactionTemplate batch;
 
     public StudioAnnouncementRetention(
-            StudioAnnouncementRepository announcements,
-            StudioRepository studios,
-            Clock clock,
-            StudioAnnouncements feature,
-            org.springframework.context.ApplicationEventPublisher events) {
+            StudioAnnouncementRepository announcements, Clock clock, PlatformTransactionManager transactions) {
         this.announcements = announcements;
-        this.studios = studios;
         this.clock = clock;
-        this.feature = feature;
-        this.events = events;
+        this.batch = new TransactionTemplate(transactions);
+        this.batch.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    @Transactional
-    public void purge() {
+    public record Result(int deleted, int batches) {}
+
+    /** No outer transaction: each batch commits before the next one begins, even if the caller has a transaction. */
+    public Result purge() {
         Instant cutoff = clock.instant().minus(Duration.ofDays(30));
-        for (var studio : announcements.studiosWithExpiredBefore(cutoff)) {
-            if (studios.lockById(studio).isPresent()
-                    && announcements.purgeEndedBefore(studio, cutoff) > 0
-                    && feature.enabled()) {
-                studios.bumpAnnouncementsRevision(studio);
-                events.publishEvent(new com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged(studio));
+        int deleted = 0;
+        int batches = 0;
+        try {
+            while (batches < MAX_BATCHES) {
+                int removed = Objects.requireNonNull(
+                        batch.execute(status -> announcements.purgeEndedBefore(cutoff, BATCH_SIZE)));
+                deleted += removed;
+                batches++;
+                if (removed < BATCH_SIZE) break;
             }
+            return new Result(deleted, batches);
+        } finally {
+            LOG.log(System.Logger.Level.INFO, "Purged " + deleted + " studio announcements in " + batches + " batches");
         }
     }
 }

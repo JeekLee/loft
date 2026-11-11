@@ -11,7 +11,7 @@ public interface StudioAnnouncementRepository {
 
     int deleteByStudio(StudioId studio);
 
-    List<StudioId> studiosWithExpiredBefore(Instant cutoff);
-
-    int purgeEndedBefore(StudioId studio, Instant cutoff);
+    /** At most batchSize already-invisible rows, with expiry rechecked at deletion; caller supplies a transaction.
+     * Does not lock studio rows, change revisions or publish events. */
+    int purgeEndedBefore(Instant cutoff, int batchSize);
 }
