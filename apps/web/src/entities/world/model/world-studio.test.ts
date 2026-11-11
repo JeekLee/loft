@@ -373,7 +373,7 @@ it("carries door customization through snapshots, slot updates and directory sna
 });
 
 describe("M18 protocol compatibility", () => {
-  it("leaves room state and subscriptions unchanged on StudioRedesigned until C1", () => {
+  it("ignores malformed StudioRedesigned without room identity", () => {
     const { world, sent, state } = inSecret();
     const before = state();
     world.receive(create(ServerMessageSchema, {

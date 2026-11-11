@@ -148,3 +148,22 @@ it("aligns fractional bounded camera transforms so adjacent tile edges cannot le
     expect(edge).toBeCloseTo(Math.round(edge), 10);
   }
 });
+
+it("frames a 16 by 12 studio fully at desktop integer zoom", () => {
+  const frame = frameCamera({ viewW: 1920, viewH: 1080 }, { mapW: 512, mapH: 384 });
+  expect(frame.zoom).toBe(2);
+  expect(frame.follow).toEqual({ x: false, y: false });
+  expect(frame.viewport.width).toBe(1024);
+  expect(frame.viewport.height).toBe(768);
+});
+it("follows a 16 by 12 studio at phone width, clamping at both horizontal edges", () => {
+  const frame = frameCamera({ viewW: 412, viewH: 800 }, { mapW: 512, mapH: 384 });
+  expect(frame.zoom).toBe(2);
+  expect(frame.follow).toEqual({ x: true, y: false });
+  for (const x of [48, 256, 464]) {
+    const offset = horizontalFollowOffset(frame, 512, x, 412);
+    const cameraCentre = x - offset;
+    expect(cameraCentre).toBeGreaterThanOrEqual(103);
+    expect(cameraCentre).toBeLessThanOrEqual(409);
+  }
+});

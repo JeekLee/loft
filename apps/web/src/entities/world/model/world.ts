@@ -18,6 +18,8 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 
 import { estimateClockOffset, type ClockSample } from "@/shared/api/realtime";
 import { features } from "@/shared/config/features";
+import { t } from "@/shared/lib/i18n";
+import { showToast } from "@/shared/ui/toast";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import { isJoinRejection, worldNoticeKind, STUDIO_CLOSED_NOTICE } from "./catalog";
@@ -103,7 +105,7 @@ export type WorldNotice = { id: number; code: string; minutes?: number; anchor?:
 export type WorldState = {
   status: WorldStatus;
   worldId: string | null;
-  /** The map shown: a floor, or inside a studio the room's FloorInfo (map `studio`). */
+  /** The map shown: a floor, or inside a studio the room's FloorInfo (the selected design map). */
   floor: WorldFloor | null;
   /** M4: set while inside a studio (the room scope); null on a floor. */
   studio: WorldStudio | null;
@@ -206,6 +208,8 @@ export type World = {
   enterStudio(studioId: string, password?: string): boolean;
   /** Visit resolves the room server-side; metadata is only for the password UI. */
   visitFriendStudio(friend: FriendVisit, password?: string): boolean;
+  /** Suppress the next redesign toast for this studio for ten seconds; call before its design PUT. */
+  expectOwnRedesign(studioId: string): void;
   onStudioEntered(listener: (visit: boolean) => void): () => void;
   /** M4: closes the password dialog / forgets the entry attempt. */
   cancelStudioEntry(): void;
@@ -331,6 +335,7 @@ export function createWorld(options: WorldOptions): World {
   };
 
   let interaction: { kind: string; anchor: { x: number; y: number }; at: number } | null = null;
+  let ownRedesign: { studioId: string; until: number } | null = null;
   const studioEnteredListeners = new Set<(visit: boolean) => void>();
   let cancelNotice: (() => void) | null = null;
   let serverOffset = 0;
@@ -354,7 +359,7 @@ export function createWorld(options: WorldOptions): World {
    * `moved` = FloorChanged / StudioEntered / StudioExited (always a new place). `info` = the StudioEntered's own
    * StudioInfo (else the snapshot's `studio`, set only in a room snapshot).
    */
-  const applySnapshot = (snapshot: Snapshot | undefined, message: ServerMessage, moved: boolean, info?: StudioInfo) => {
+  const applySnapshot = (snapshot: Snapshot | undefined, message: ServerMessage, moved: boolean, info?: StudioInfo, resetInput = false) => {
     if (!snapshot?.floor) {
       recordClientEvent("world_snapshot_invalid");
       return;
@@ -396,6 +401,7 @@ export function createWorld(options: WorldOptions): World {
       emotes: keep(previous.emotes),
       elevator: floorChanged ? { open: false, floors: null, riding: null } : previous.elevator,
       snapshots: previous.snapshots + 1,
+      ...(resetInput ? { input: { ...previous.input, barrier: previous.input.lastSent } } : {}),
     });
     recordClientEvent(floorChanged ? "world_floor_changed" : "world_snapshot", {
       floorId: snapshot.floor.floorId,
@@ -441,8 +447,21 @@ export function createWorld(options: WorldOptions): World {
   };
 
   const handlers: Handlers = {
-    // C1 handles this.
-    studioRedesigned: () => {},
+    studioRedesigned: (redesigned, message) => {
+      const previous = getState();
+      const snapshot = redesigned.snapshot;
+      if (!features.studioDesigns || !previous.studio || !inCurrentScope(message.scope, previous) ||
+        snapshot?.studio?.studioId !== previous.studio.studioId || !snapshot.floor) return;
+      const suppress = ownRedesign?.studioId === previous.studio.studioId && now() < ownRedesign.until;
+      ownRedesign = null;
+      interaction = null;
+      applySnapshot(snapshot, message, false, undefined, true);
+      if (!suppress) {
+        const names = { default: t("studio.design.name.default"), listening: t("studio.design.name.listening"), recording: t("studio.design.name.recording"), vinyl: t("studio.design.name.vinyl"), live: t("studio.design.name.live") };
+        const design = snapshot.studio.design as keyof typeof names;
+        showToast(t("studio.design.changed", { name: names[design] ?? names.default }));
+      }
+    },
     pong: (pong) => {
       clockSamples = [...clockSamples, {
         clientSentAt: Number(pong.clientSentAtMs),
@@ -755,6 +774,7 @@ export function createWorld(options: WorldOptions): World {
   return {
     store,
     now,
+    expectOwnRedesign(studioId) { ownRedesign = { studioId, until: now() + 10_000 }; },
     connected(nextSend) {
       send = nextSend;
       serverOffset = 0; clockSamples = [];

@@ -193,3 +193,35 @@ describe("map session", () => {
     session.dispose();
   });
 });
+
+it("swaps a room map in place, retaining the old render until preparation completes and dropping held input", async () => {
+  const live = await loadTestMap("studio-live");
+  let release: () => void = () => {};
+  const { world, session, renderer, loadMap, statuses, sent } = setup({ loadMap: async (id) => id === "studio-live" ? live : id === "studio" ? studioMap : hall });
+  await flush();
+  const studio = { studioId: "room", floorId: "2" };
+  world.receive(m.studioEntered({ studio, seq: 1, selfUserId: "me", presences: [{ userId: "me", ...studioMap.spawns[0]! }] }));
+  await flush();
+  const clearCount = vi.mocked(renderer.clear).mock.calls.length;
+  vi.mocked(renderer.prepare).mockImplementationOnce(() => new Promise<void>((resolve) => { release = resolve; }));
+  // Start a walk-to-seat intent on the old map before its replacement arrives.
+  const oldSeat = studioMap.seats[0]!;
+  session.clickAt({ x: oldSeat.x, y: oldSeat.y });
+  session.frame(16);
+  press("KeyD");
+  world.receive(m.studioRedesigned({ studio: { ...studio, design: "live" }, seq: 90, selfUserId: "me", presences: [{ userId: "me", ...live.spawns[0]! }] }));
+  await flush();
+  expect(renderer.clear).toHaveBeenCalledTimes(clearCount);
+  expect(statuses.at(-1)).toEqual({ kind: "ready" });
+  expect(session.controller()).toBeNull();
+  release();
+  await flush();
+  expect(loadMap).toHaveBeenLastCalledWith("studio-live");
+  expect(renderer.shown.at(-1)).toBe("studio-live@2");
+  expect(session.controller()?.selfView()).toMatchObject({ x: live.spawns[0]!.x, y: live.spawns[0]!.y, moving: false });
+  sent.length = 0;
+  session.frame(100);
+  expect(sent.filter((message) => ["move", "sit"].includes(message.body.case ?? ""))).toEqual([]);
+  session.dispose();
+  world.dispose();
+});

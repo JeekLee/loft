@@ -81,6 +81,7 @@ export type StudioInput = {
   floorId?: string;
   slot?: number;
   kind?: StudioKind;
+  design?: string;
 };
 
 export const mockStudio = (input: StudioInput) => ({
@@ -91,6 +92,7 @@ export const mockStudio = (input: StudioInput) => ({
   floorId: input.floorId ?? "2",
   slot: input.slot ?? 1,
   kind: input.kind ?? StudioKind.ALLOCATED,
+  design: input.design ?? "default",
 });
 
 /** A door on a floor (M4 `StudioSlot`). EMPTY unless a state is given. */
@@ -118,14 +120,15 @@ type SnapshotInput = {
   presences: PresenceInput[];
   /** Floor snapshot (above floor 1): the doors that are not empty. */
   slots?: SlotInput[];
-  /** Room snapshot: the studio (the map becomes "studio", the scope the room). */
+  /** Room snapshot: the studio selects its design map; the scope is the room. */
   studio?: StudioInput;
+  mapId?: string;
 };
 
-const snapshotBody = ({ floorId = "1", seq = 0, selfUserId, presences, slots, studio }: SnapshotInput) => ({
+const snapshotBody = ({ floorId = "1", seq = 0, selfUserId, presences, slots, studio, mapId }: SnapshotInput) => ({
   seq: BigInt(seq),
   selfUserId,
-  floor: studio ? { ...floorInfo(studio.floorId ?? "2"), mapId: "studio" } : floorInfo(floorId),
+  floor: studio ? { ...floorInfo(studio.floorId ?? "2"), mapId: mapId ?? (studio.design && studio.design !== "default" ? `studio-${studio.design}` : "studio") } : floorInfo(floorId),
   presences: presences.map(mockPresence),
   // Like the server: an allocated floor always lists its four doors; floor 1 and rooms none.
   slots: studio || floorId === "1" ? [] : mockFloorSlots(slots),
@@ -173,7 +176,11 @@ export const worldMessages = {
       input.floorId ?? "1",
     ),
 
-  /** M4: direct reply to EnterStudio, scope = the room; the room snapshot is the room's seq baseline. */
+  /** M18: direct room replacement without exit/entry. */
+  studioRedesigned: (input: SnapshotInput & { studio: StudioInput }): ServerMessage =>
+    direct({ case: "studioRedesigned", value: { snapshot: snapshotBody(input) } }, snapshotScope(input)),
+
+  /** M4: direct reply to EnterStudio; the snapshot is the room's seq baseline. */
   studioEntered: (input: SnapshotInput & { studio: StudioInput }): ServerMessage =>
     direct({ case: "studioEntered", value: { studio: mockStudio(input.studio), snapshot: snapshotBody(input) } }, snapshotScope(input)),
 

@@ -170,3 +170,19 @@ describe("bindVoiceSession", () => {
     expect(handlers.size).toBe(0);
   });
 });
+
+it("keeps the voice connection and hearing scope on a studio redesign", () => {
+  const { world, voice, deliver, join, unbind } = setup();
+  join();
+  const studio = { studioId: "room", floorId: "2" };
+  deliver(m.studioEntered({ studio, seq: 1, selfUserId: "u1", presences: [{ userId: "u1" }] }));
+  vi.mocked(voice.floorChanged).mockClear();
+  deliver(m.studioRedesigned({ studio: { ...studio, design: "live" }, seq: 20, selfUserId: "u1", presences: [{ userId: "u1" }] }));
+  expect(world.store.getState().floor?.mapId).toBe("studio-live");
+  expect(voice.worldJoined).toHaveBeenCalledTimes(1);
+  expect(voice.floorChanged).not.toHaveBeenCalled();
+  expect(voice.worldOffline).not.toHaveBeenCalled();
+  expect(voice.leave).not.toHaveBeenCalled();
+  unbind();
+  world.dispose();
+});
