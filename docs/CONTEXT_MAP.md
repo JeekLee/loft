@@ -13,8 +13,8 @@ BC 는 정확히 11개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | BC | 담당 |
 |---|---|
 | `identity` | 계정, Google 로그인, 닉네임(`이름#1234`), 사용자 역할(관리자 권한), 세션·온보딩 게이트 |
-| `world` | 건물, 층, 위치 |
-| `studio` | 작업실, 분양(신청·승인·회수·반납), 잠금, 문 꾸밈, 단골·입장 금지 |
+| `world` | 건물, 층, 위치, 작업실 디자인의 지도 선택·원자적 재배치 |
+| `studio` | 작업실, 분양(신청·승인·회수·반납), 잠금, 문 꾸밈, 단골·입장 금지, 디자인 선택·저장·권한 |
 | `playback` | 큐·큐 권한, 재생 타임라인, perform |
 | `upload` | 사용자별 mp3 업로드(커버·용량), 작은 이미지 객체, 객체 저장소 |
 | `voice` | LiveKit 입장 토큰, 참가자 제거(구독 강제는 발화자 브라우저의 발행자 쪽 구독 권한, ADR-0014) |
@@ -92,6 +92,8 @@ M6 F2: 작업실 무대(공연자, 부스 이동·복귀, 토크백, 비대칭 �
 - Protobuf 변환(`WorldMessages`), WebSocket 라우팅(`WorldGateway`: 소켓 하나 = 사람 하나, 4409, identity 이벤트 → `UpdateProfile`/`Leave`), 소켓별 송신 큐(`WorldOutbound`), 액터·스레드 조립(`WorldRuntime`)은 `com.jeeklee.loft.api.realtime`(W5)에서 한다.
 
 M12 K2의 입장·내보내기도 기존 `world → studio` 간선을 쓴다. 실시간 조립 루트 `StudioEntryRequests`가 액터에 입장 전 상태를 먼저 확인하고, bounded 입장 실행기에서 `StudioPasswords.check` → `StudioDirectoryAdapter` → `StudioAccessService.admit`를 호출한다. 비밀번호가 빈 요청도 같은 경로로 비관리자 금지 → 주인/단골 → 열림/잠금 순서를 검사하고 액터가 위치·정원을 최종 검사한다. DB/BCrypt I/O는 액터 밖이다. `KickFromStudio`는 액터에서 주인·같은 방 대상·시간·10회/분을 확인한 뒤 world-app `StudioBans` → world-infra `StudioBanAdapter` → studio-app `StudioBanService`로 양수 금지를 비동기 커밋한다. 완료 시 같은 방문인지 다시 확인하고 문 앞으로 이동, 직접 `KickResult`, 대상에게 `StudioExited(KICKED, ban_until_ms)`·복도 스냅샷을 보낸다. 실패하면 이동하지 않고 거절한다. 관리자도 내보낼 수 있지만 금지는 입장을 막지 않는다.
+
+M18 디자인 적용([ADR-0026](adr/0026-studio-designs.md)): 선택·저장·변경 권한은 studio 소유다. studio의 커밋 뒤 이벤트를 기존 AFTER_COMMIT `StudioEventRelay`가 디렉터리에서 다시 읽어 `StudioChanged`로 전달한다. world는 자기 값으로 받은 디자인에 맞는 지도를 고르고 액터에서 같은 방의 지도 교체·좌석 해제·멤버 이동·스냅샷 송신을 원자적으로 처리한다. 선택 → 커밋 뒤 디렉터리 push → world의 지도 선택·재배치 경로이며 기존 `world → studio` 어댑터를 사용하므로 새 BC 의존 간선은 없다.
 
 ## studio (M4 S2 에서 구현)
 
