@@ -51,9 +51,9 @@ const compactStyles = `
   }
 }`;
 
-function Section({ title, children, danger = false }: { title: string; children: ReactNode; danger?: boolean }) {
+function Section({ title, children, danger = false, hideHeading = false }: { title: string; children: ReactNode; danger?: boolean; hideHeading?: boolean }) {
   return <section aria-label={title} className={`flex min-w-0 flex-col gap-4 border-l p-3 sm:p-5 ${danger ? "border-danger" : "border-border"}`}>
-    <h4 className="text-base font-semibold text-text">{title}</h4>
+    {!hideHeading ? <h4 className="text-base font-semibold text-text">{title}</h4> : null}
     {children}
   </section>;
 }
@@ -96,7 +96,6 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
       <style>{compactStyles}</style>
       {features.friends ? <style>{friendTabStyles}</style> : null}
       {showStudioMovedHint ? <p role="status" className="border-l border-primary bg-bg p-3 text-sm text-text-muted">{t("settingsWindow.studioMoved")}</p> : null}
-      <h3 className="font-sans font-semibold text-xl text-text">{t(shell.tab === "profile" ? "settingsWindow.profileHeading" : `settingsWindow.${shell.tab}`)}</h3>
       {shell.tab === "profile" ? <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
         <Section title={t("settings.nickname.heading")}>
           <div className="flex flex-wrap items-center gap-3">
@@ -110,7 +109,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
         {features.voice ? <Section title={t("settings.mic.heading")}><MicSection calibration={false} /></Section> : null}
       </div> : null}
       {shell.tab === "friends" && features.friends ? <FriendSettingsSection /> : null}
-      {shell.tab === "blocks" && features.voice ? <Section title={t("settings.blocks.heading")}><BlockListSection /></Section> : null}
+      {shell.tab === "blocks" && features.voice ? <Section title={t("settings.blocks.heading")} hideHeading><BlockListSection /></Section> : null}
       {shell.tab === "perform" && features.perform ? <Section title={t("settingsWindow.calibration")}><CalibrationSettingsRow /></Section> : null}
       {shell.tab === "account" ? <>
         <Section title={t("settingsWindow.google")}>

@@ -284,7 +284,7 @@ for (const size of [1920, 412]) {
     f.setLocked(true);
     await expect(page.getByRole("button", { name: ko.computer.unlock })).toBeVisible();
     await page
-      .getByRole("heading", { name: f.studio.name, exact: true })
+      .getByLabel(ko.computer.renameLabel, { exact: true })
       .evaluate((el) => el.scrollIntoView({ block: "start" }));
     await capture(page, info, "owner-basic-locked", size);
     f.setLocked(false);

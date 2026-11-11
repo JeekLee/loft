@@ -24,10 +24,10 @@ export function errorKey(error: unknown): ManagementError {
   }
   return "generic";
 }
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="management-section">
-      <h4>{title}</h4>
+      {title ? <h4>{title}</h4> : null}
       {children}
     </section>
   );

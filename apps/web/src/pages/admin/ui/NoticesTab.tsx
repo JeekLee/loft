@@ -66,7 +66,6 @@ export function NoticesTab() {
   return (
     <section className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-sans font-semibold text-xl text-text">{t("admin.notices.title")}</h2>
         <button
           ref={createRef}
           type="button"

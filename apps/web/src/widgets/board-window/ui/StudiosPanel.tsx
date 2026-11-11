@@ -17,7 +17,6 @@ export function StudiosPanel() {
     return () => world.closeStudioDirectory();
   }, [world, status]);
   return <section className="flex min-w-0 flex-col gap-6">
-    <h3 className="font-sans font-semibold text-xl">{t("board.studios")}</h3>
     <p className="border-l-2 border-primary bg-surface-raised p-4 text-base text-text">{t("board.elevatorHint")}</p>
     {directory.floors === null ? <p role="status">{t(status === "offline" ? "board.offline" : "board.loading")}</p> : <>
       {[...directory.floors].sort((a, b) => a.number - b.number).map(floor => <section key={floor.floorId} className="min-w-0">
