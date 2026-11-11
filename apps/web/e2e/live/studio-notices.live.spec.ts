@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/shared/lib/i18n/ko.json' with { type: 'json' };
 import { selectComputerTab } from '../computer-navigation';
 import { E2E_ADMIN_EMAIL } from './admin-email';
-import { devLogin } from './dev-login';
+import { devLogin, fetchViewer } from './dev-login';
 import { ApiSession, approveByName, revokeAllNamed, type Allocation } from './live-client';
 import { closeOpened, leaveStudio, listener, track } from './playback-page';
 import { clickDoor, clickMap, mapView, newPage, pageApi, recordWire, rideTo } from './world-page';
@@ -29,6 +29,8 @@ async function enter(page: Page, room: Allocation) {
   await expect.poll(async () => (await mapView(page))?.mapId, { timeout: 15000 }).toBe('studio');
 }
 async function management(page: Page) {
+  const { id } = await fetchViewer(page);
+  await expect.poll(async () => (await mapView(page))?.avatars.some(avatar => avatar.userId === id) ?? false, { timeout: 15000 }).toBe(true);
   await clickMap(page, 126, 65);
   const dialog = page.getByRole('dialog', { name: ko.computer.manageTitle });
   await expect(dialog).toBeVisible();
@@ -141,12 +143,55 @@ test('socket reconnect resumes inside without reopening the entry popup', async 
   const dialog = popup(guest, name);
   await expect(dialog).toContainText(notice.title);
   await closePopup(guest, name);
-  const from = frames.length, reconnected = guest.waitForEvent('websocket');
-  await guest.evaluate(() => (window as unknown as { __noticeSocket: WebSocket }).__noticeSocket.close(4001, 'notice reconnect test'));
-  await reconnected;
-  await expect.poll(() => frames.slice(from).some(f => f.body.case === 'snapshot' || f.body.case === 'studioEntered')).toBe(true);
-  await expect(strip(guest)).toContainText(notice.title);
-  await expect(dialog).toHaveCount(0);
+  // Hold the guest offline so the write cannot arrive as a pre-disconnect StudioUpdated.
+  await guest.context().setOffline(true);
+  await guest.evaluate(async () => {
+    const socket = (window as unknown as { __noticeSocket: WebSocket }).__noticeSocket;
+    if (socket.readyState === WebSocket.CLOSED) return;
+    await new Promise<void>(resolve => {
+      socket.addEventListener('close', () => resolve(), { once: true });
+      socket.close(4001, 'notice reconnect test');
+    });
+  });
+  const title = '다시 연결한 뒤 바뀐 공지';
+  const changed: Notice = await (await pageApi(owner, 'PUT', `/api/me/studio/announcements/${notice.id}`, { ...notice, title })).json();
+  expect(changed.version).toBeGreaterThan(notice.version);
+
+  // A deliberately held response makes a slow resume-as-entry regression observable.
+  let releaseResponse!: () => void;
+  const responseGate = new Promise<void>(resolve => { releaseResponse = resolve; });
+  const path = `/api/studios/${room.studioId}/announcements`;
+  await guest.route(`**${path}`, async route => {
+    const response = await route.fetch();
+    await responseGate;
+    await route.fulfill({ response });
+  });
+  try {
+    const from = frames.length;
+    const refreshed = guest.waitForRequest(request => new URL(request.url()).pathname === path && request.method() === 'GET');
+    await guest.context().setOffline(false);
+    await expect.poll(() => frames.slice(from).some(f => f.body.case === 'snapshot' || f.body.case === 'studioEntered')).toBe(true);
+    await refreshed;
+    const liveStrip = guest.locator('[data-announcement-strip]');
+    await expect(liveStrip).toContainText(notice.title);
+    releaseResponse();
+    // New content requires the resumed revision and asynchronous REST query to reach the app.
+    await expect(liveStrip).toContainText(title);
+    await expect(dialog).toHaveCount(0);
+    const samples: { title: string; popups: number }[] = [];
+    await expect.poll(async () => {
+      samples.push(await guest.evaluate(() => ({
+        title: document.querySelector('[data-announcement-strip]')?.textContent ?? '',
+        popups: document.querySelectorAll('[data-announcement-popup]').length,
+      })));
+      return samples.length;
+    }, { intervals: [50], timeout: 3000, message: 'updated strip stays settled without a late entry popup' }).toBe(10);
+    expect(samples.every(sample => sample.title.includes(title))).toBe(true);
+    expect(samples.map(sample => sample.popups)).toEqual(Array<number>(10).fill(0));
+  } finally {
+    releaseResponse();
+    await guest.context().setOffline(false);
+  }
 });
 
 test('scheduled KST boundary, concurrent eleventh form error and foreign PUT refusal', async ({ browser, baseURL }) => {
