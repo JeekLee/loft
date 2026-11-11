@@ -1,3 +1,7 @@
+import { useRef, useState } from "react";
+import { features } from "@/shared/config/features";
+import { DesignConfirm, studioDesigns, designThumbnail, designErrorMessage, type StudioDesignId } from "@/entities/studio";
+import { adminStudioApi } from "@/shared/api/studio";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { playbackErrorKey } from "@/entities/playback";
@@ -63,6 +67,7 @@ function PublicStudioCard({ studio }: { studio: AdminStudio }) {
       <section aria-label={studio.name} className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
         <h3 className="font-semibold text-text">{studio.name}</h3>
         <Flash message={flash} />
+        {features.studioDesigns ? <PublicStudioDesign studio={studio} /> : null}
         {state.data === undefined ? (
           state.isError ? (
             <p role="alert" className="text-sm text-danger">
@@ -126,4 +131,34 @@ function PublicStudioCard({ studio }: { studio: AdminStudio }) {
       </section>
     </li>
   );
+}
+
+/** A native select keeps the public-studio tools compact and keyboard accessible. */
+function PublicStudioDesign({ studio }: { studio: AdminStudio }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [selected, setSelected] = useState<StudioDesignId | null>(null);
+  const inFlight = useRef(false);
+  const change = useMutation({
+    mutationFn: (design: StudioDesignId) => adminStudioApi.setDesign(studio.id, design),
+    onSuccess: async () => { await client.invalidateQueries({ queryKey: adminQueryKeys.studios }); setSelected(null); },
+    onSettled: () => { inFlight.current = false; },
+  });
+  const current = studioDesigns.find((entry) => entry.id === studio.design)?.id ?? "default";
+  return <div className="flex min-w-0 items-center gap-3">
+    <img className="h-16 w-20 object-contain" style={{ imageRendering: "pixelated" }} src={designThumbnail(current)} alt={t(`studio.design.name.${current}`)} />
+    <label className="flex min-w-0 flex-col gap-1 text-sm">{t("studio.design.label")}
+      <select className="min-h-12 min-w-0 rounded-lg border border-border bg-bg px-3 text-text focus-visible:outline-primary" value={current} disabled={change.isPending} onChange={(event) => {
+        const design = studioDesigns.find((entry) => entry.id === event.target.value)?.id;
+        if (design && design !== studio.design && !inFlight.current) { change.reset(); setSelected(design); }
+      }}>
+        {studioDesigns.map(({ id }) => <option key={id} value={id}>{t(`studio.design.name.${id}`)}</option>)}
+      </select>
+    </label>
+    {selected ? <DesignConfirm design={selected} busy={change.isPending} error={change.error ? designErrorMessage(change.error) : undefined} onCancel={() => { setSelected(null); change.reset(); }} onConfirm={() => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      change.mutate(selected);
+    }} /> : null}
+  </div>;
 }

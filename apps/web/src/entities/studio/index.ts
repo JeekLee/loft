@@ -14,3 +14,5 @@ export {
 export { LengthCounter } from "./ui/LengthCounter";
 
 export { useStudioInfo, studioInfoQueryKey } from "./api/studio-info.queries";
+export { studioDesigns, designThumbnail, designErrorMessage, type StudioDesignId } from "./model/designs";
+export { DesignConfirm } from "./ui/DesignConfirm";

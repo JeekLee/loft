@@ -12,7 +12,10 @@ import type {
 
 type Signal = { signal?: AbortSignal };
 
+type DesignRequest = components["schemas"]["DesignRequest"];
+
 export const studioApi = {
+  setDesign: (design: DesignRequest["design"]) => http.put<components["schemas"]["DesignResponse"]>("/api/me/studio/design", { design }),
   uploadDoorPhoto: (png: Blob) => http.put<components["schemas"]["PhotoVersion"]>("/api/me/studio/door-photo", undefined, { binary: png }),
   deleteDoorPhoto: () => http.delete<void>("/api/me/studio/door-photo"),
   setDoorPlate: (color: MyStudio["plateColor"]) => http.put<MyStudio>("/api/me/studio/door-plate", { color }),
@@ -38,6 +41,7 @@ export const studioApi = {
 };
 
 export const adminStudioApi = {
+  setDesign: (id: string, design: DesignRequest["design"]) => http.put<components["schemas"]["DesignResponse"]>(`/api/admin/studios/${encodeURIComponent(id)}/design`, { design }),
   /** `GET /api/admin/studio-applications`: pending, oldest first. */
   applications: ({ signal }: Signal = {}) =>
     http.get<AdminStudioApplication[]>("/api/admin/studio-applications", { signal }),
