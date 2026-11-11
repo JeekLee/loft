@@ -46,6 +46,9 @@ public sealed interface WorldReply {
     /** The receiver entered a studio; {@code snapshot} is the room (its seq baseline). */
     record StudioEntered(StudioInfo studio, FloorSnapshot snapshot) implements WorldReply {}
 
+    /** Same room and scope, with its new map and all members already placed (M18). */
+    record StudioRedesigned(FloorSnapshot snapshot) implements WorldReply {}
+
     /** The receiver came out of studio {@code studioId}; {@code snapshot} is the floor it now stands on. */
     record StudioExited(String studioId, StudioExitReason reason, FloorSnapshot snapshot, long banUntilMs)
             implements WorldReply {

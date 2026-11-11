@@ -86,6 +86,30 @@ final class WorldStages {
         stageChanged(room);
     }
 
+    /** Keep the performance, but both its booth and eventual return point belong to the new map (M18 R17). */
+    void relayout(FloorState room, Instant now) {
+        Stage stage = stageOf(room);
+        if (stage == null) return;
+        String studioId = Objects.requireNonNull(room.room).studioId();
+        stages.put(
+                studioId,
+                new Stage(
+                        stage.itemId(),
+                        stage.performer(),
+                        room.map.spawns().getFirst(),
+                        stage.savedFacing(),
+                        stage.talkbackEnabled(),
+                        stage.holders()));
+        WorldPoint target = Stages.boothTarget(room.map).orElse(null);
+        if (target == null) {
+            endStage(studioId, stage.itemId(), now);
+            return;
+        }
+        Member performer = members.get(stage.performer());
+        if (performer != null && performer.floor == room) place(performer, target, performer.presence.facing(), now);
+        stageChanged(room);
+    }
+
     void endStage(String studioId, String itemId, Instant now) {
         if (!perform) return;
         Stage stage = stages.get(studioId);

@@ -221,8 +221,9 @@ class WorldOutboundTest {
         assertThat(resyncs).isEmpty();
     }
 
-    @Test
-    void aSocketThatFellBehindAsksForASnapshotOnceItHasDrainedAndThenResumes() {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void aSocketThatFellBehindAsksForASnapshotOnceItHasDrainedAndThenResumes(boolean redesign) {
         ConnectionId slow = outbound.open(socket("slow"), SLOW_USER);
         CountDownLatch stall = new CountDownLatch(1);
         stalls.put("slow", stall);
@@ -241,15 +242,14 @@ class WorldOutboundTest {
 
         // Still waiting for the snapshot: floor events sequenced before it are covered by it, so they are dropped.
         outbound.broadcast(new FloorBroadcast(FLOOR, 201, stateEvent(SLOW_USER), List.of(slow)));
-        outbound.reply(
-                slow,
-                new WorldReply.Snapshot(
-                        new FloorSnapshot(201, SLOW_USER, new FloorInfo(FLOOR, 1, "hall-1f"), List.of())));
+        var snapshot = new FloorSnapshot(201, SLOW_USER, new FloorInfo(FLOOR, 1, "hall-1f"), List.of());
+        outbound.reply(slow, redesign ? new WorldReply.StudioRedesigned(snapshot) : new WorldReply.Snapshot(snapshot));
         outbound.broadcast(new FloorBroadcast(FLOOR, 202, stateEvent(SLOW_USER), List.of(slow)));
 
         await().atMost(Duration.ofSeconds(10)).until(() -> to(slow).size() == beforeSnapshot + 2);
         List<ServerMessage> tail = to(slow).subList(beforeSnapshot, beforeSnapshot + 2);
-        assertThat(tail.get(0).hasSnapshot()).isTrue();
+        assertThat(redesign ? tail.get(0).hasStudioRedesigned() : tail.get(0).hasSnapshot())
+                .isTrue();
         assertThat(tail.get(1).getSeq()).isEqualTo(202);
         assertThat(resyncs).hasSize(1);
     }
@@ -330,6 +330,11 @@ class WorldOutboundTest {
         // M5 P6: playback pushes the channel state right after a baseline (Ruling R3). Only the Snapshot is reported,
         // and only once it is in the socket's queue (depth 3), so what the listener queues follows it on the wire.
         assertThat(seen).containsExactly(SLOW_USER + "@" + a + " depth 3");
+        held[0].reply(a, new WorldReply.StudioRedesigned(snapshot));
+        assertThat(held[0].depth(a)).isEqualTo(4);
+        assertThat(seen)
+                .as("redesign repairs the baseline without requesting a playback push")
+                .containsExactly(SLOW_USER + "@" + a + " depth 3");
     }
 
     @Test

@@ -1,9 +1,34 @@
 package com.jeeklee.loft.world.application.port;
 
 import com.jeeklee.loft.world.domain.model.FloorMap;
+import java.util.Map;
+import java.util.Objects;
 
-/**
- * The world's maps (M4): floor 1 is the {@code hall}; every floor from 2 up is an instance of {@code floorTemplate}
- * (the actor relabels it with the floor's id and number); every studio room is an instance of {@code studio}.
- */
-public record WorldMaps(FloorMap hall, FloorMap floorTemplate, FloorMap studio) {}
+/** Hall, allocation-floor template and studio interiors, indexed by studio design wire id. */
+public record WorldMaps(FloorMap hall, FloorMap floorTemplate, FloorMap studio, Map<String, FloorMap> studioDesigns) {
+    /** World-owned design to map-id contract, also used by the startup loader. */
+    public static final Map<String, String> STUDIO_MAP_IDS = Map.of(
+            "default",
+            "studio",
+            "listening",
+            "studio-listening",
+            "recording",
+            "studio-recording",
+            "vinyl",
+            "studio-vinyl",
+            "live",
+            "studio-live");
+
+    public WorldMaps {
+        studioDesigns = Map.copyOf(studioDesigns);
+    }
+
+    /** Existing callers with only the default interior (features off). */
+    public WorldMaps(FloorMap hall, FloorMap floorTemplate, FloorMap studio) {
+        this(hall, floorTemplate, studio, Map.of("default", studio));
+    }
+
+    public FloorMap studio(String design) {
+        return Objects.requireNonNull(studioDesigns.get(design), "Missing studio design map: " + design);
+    }
+}
