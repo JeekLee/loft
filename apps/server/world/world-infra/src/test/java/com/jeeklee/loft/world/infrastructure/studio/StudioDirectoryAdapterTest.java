@@ -36,6 +36,11 @@ class StudioDirectoryAdapterTest {
                 7,
                 Instant.EPOCH);
 
+        StudioInfo redesigned = StudioDirectoryAdapter.entry(
+                        view.withDesign(com.jeeklee.loft.studio.domain.model.StudioDesign.LIVE))
+                .info();
+        assertThat(redesigned.design()).isEqualTo("live");
+        assertThat(redesigned).isNotEqualTo(StudioDirectoryAdapter.entry(view).info());
         StudioEntry entry = StudioDirectoryAdapter.entry(view);
 
         assertThat(entry.lockVersion()).isEqualTo(7);

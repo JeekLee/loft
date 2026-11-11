@@ -53,6 +53,24 @@ class WorldMessagesTest {
     private final WorldMessages messages = new WorldMessages("loft");
 
     @Test
+    void studioDesignSurvivesProtobufWireRoundTrip() throws Exception {
+        StudioInfo studio =
+                new StudioInfo("s", "방", LUNA, false, new FloorId("2"), 1, StudioKind.ALLOCATED, "", "", 0, "vinyl");
+        ServerMessage message = messages.broadcast(new FloorBroadcast(
+                new FloorId("2"),
+                3,
+                new FloorEvent.StudioUpdated(studio),
+                List.of(CONN),
+                java.util.Set.of(),
+                new RoomId("s")));
+        assertThat(ServerMessage.parseFrom(message.toByteArray())
+                        .getStudioUpdated()
+                        .getStudio()
+                        .getDesign())
+                .isEqualTo("vinyl");
+    }
+
+    @Test
     void aFloorBroadcastCarriesItsSeqAndTheWorldAndFloorScope() {
         ServerMessage message = messages.broadcast(new FloorBroadcast(
                 new FloorId("2"), 7, new FloorEvent.PresenceLeft(LUNA, LeaveReason.FLOOR_CHANGED), List.of(CONN)));

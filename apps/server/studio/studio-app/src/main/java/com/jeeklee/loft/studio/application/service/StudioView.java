@@ -5,6 +5,7 @@ import com.jeeklee.loft.studio.domain.model.DoorPlateColor;
 import com.jeeklee.loft.studio.domain.model.FloorSlot;
 import com.jeeklee.loft.studio.domain.model.MemberId;
 import com.jeeklee.loft.studio.domain.model.Studio;
+import com.jeeklee.loft.studio.domain.model.StudioDesign;
 import com.jeeklee.loft.studio.domain.model.StudioId;
 import com.jeeklee.loft.studio.domain.model.StudioIntro;
 import com.jeeklee.loft.studio.domain.model.StudioKind;
@@ -30,7 +31,8 @@ public record StudioView(
         Instant allocatedAt,
         @Nullable DoorPlateColor plateColor,
         DoorIntro doorIntro,
-        long doorPhotoVersion) {
+        long doorPhotoVersion,
+        StudioDesign design) {
     public StudioView(
             StudioId studioId,
             StudioKind kind,
@@ -56,6 +58,52 @@ public record StudioView(
                 0);
     }
 
+    public StudioView(
+            StudioId studioId,
+            StudioKind kind,
+            FloorSlot location,
+            StudioName name,
+            StudioIntro intro,
+            @Nullable MemberId ownerId,
+            boolean locked,
+            long lockVersion,
+            Instant allocatedAt,
+            @Nullable DoorPlateColor plateColor,
+            DoorIntro doorIntro,
+            long doorPhotoVersion) {
+        this(
+                studioId,
+                kind,
+                location,
+                name,
+                intro,
+                ownerId,
+                locked,
+                lockVersion,
+                allocatedAt,
+                plateColor,
+                doorIntro,
+                doorPhotoVersion,
+                StudioDesign.DEFAULT);
+    }
+
+    public StudioView withDesign(StudioDesign next) {
+        return new StudioView(
+                studioId,
+                kind,
+                location,
+                name,
+                intro,
+                ownerId,
+                locked,
+                lockVersion,
+                allocatedAt,
+                plateColor,
+                doorIntro,
+                doorPhotoVersion,
+                next);
+    }
+
     public static StudioView of(Studio studio) {
         return new StudioView(
                 studio.id(),
@@ -69,6 +117,7 @@ public record StudioView(
                 studio.allocatedAt(),
                 studio.plateColor(),
                 studio.doorIntro(),
-                studio.doorPhoto() == null ? 0 : studio.doorPhotoVersion());
+                studio.doorPhoto() == null ? 0 : studio.doorPhotoVersion(),
+                studio.design());
     }
 }

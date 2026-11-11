@@ -62,6 +62,8 @@ message StudioInfo {
   // Door slot on that floor: 1..4 on allocated floors (the map's door `slot`), 1..2 for public studios.
   uint32 slot = 6;
   StudioKind kind = 7;
+  // Lowercase design id: default, listening, recording, vinyl or live.
+  string design = 8;
 }
 
 // Client → server: enter a studio through its door. The sender must stand near that door. The server

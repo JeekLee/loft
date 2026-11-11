@@ -26,7 +26,8 @@ public record MyStudioResponse(
         DoorPlateColor plateColor,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String doorIntro,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long doorPhotoVersion) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long doorPhotoVersion,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String design) {
 
     public static MyStudioResponse of(StudioView studio) {
         return new MyStudioResponse(
@@ -38,6 +39,7 @@ public record MyStudioResponse(
                 studio.locked(),
                 studio.plateColor(),
                 studio.doorIntro().value(),
-                studio.doorPhotoVersion());
+                studio.doorPhotoVersion(),
+                studio.design().id());
     }
 }

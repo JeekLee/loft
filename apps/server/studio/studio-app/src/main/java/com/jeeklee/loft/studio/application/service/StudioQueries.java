@@ -19,12 +19,23 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class StudioQueries {
 
+    private final StudioDesigns designs;
     private final StudioRepository studios;
     private final StudioApplicationRepository applications;
     private final StudioFloorRepository floors;
 
     public StudioQueries(
             StudioRepository studios, StudioApplicationRepository applications, StudioFloorRepository floors) {
+        this(studios, applications, floors, new StudioDesigns(false));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public StudioQueries(
+            StudioRepository studios,
+            StudioApplicationRepository applications,
+            StudioFloorRepository floors,
+            StudioDesigns designs) {
+        this.designs = designs;
         this.studios = studios;
         this.applications = applications;
         this.floors = floors;
@@ -32,22 +43,22 @@ public class StudioQueries {
 
     /** The active studio allocated to this member, if any. */
     public Optional<StudioView> ownedActive(MemberId member) {
-        return studios.findActiveByOwner(member).map(StudioView::of);
+        return studios.findActiveByOwner(member).map(designs::view);
     }
 
     /** Every active studio (the two public ones and every allocated one), by floor then slot. */
     public List<StudioView> directory() {
-        return studios.findActive().stream().map(StudioView::of).toList();
+        return studios.findActive().stream().map(designs::view).toList();
     }
 
     /** The active studio {@code id} (public, or allocated and not revoked or returned), empty otherwise. */
     public Optional<StudioView> active(StudioId id) {
-        return studios.findById(id).filter(Studio::active).map(StudioView::of);
+        return studios.findById(id).filter(Studio::active).map(designs::view);
     }
 
     /** Recorded studio metadata for moderation history, including ended allocations. */
     public Optional<StudioView> recorded(StudioId id) {
-        return studios.findById(id).map(StudioView::of);
+        return studios.findById(id).map(designs::view);
     }
 
     /** The allocation floors (2 and up), lowest first. Floor 1 is static and not listed. */
@@ -58,7 +69,7 @@ public class StudioQueries {
     /** {@code member}'s active studio or pending application. */
     public MyStudio mine(MemberId member) {
         return new MyStudio(
-                studios.findActiveByOwner(member).map(StudioView::of).orElse(null),
+                studios.findActiveByOwner(member).map(designs::view).orElse(null),
                 applications.findPendingByApplicant(member).orElse(null));
     }
 
@@ -71,7 +82,7 @@ public class StudioQueries {
     public List<StudioView> allocated() {
         return studios.findActive().stream()
                 .filter(studio -> studio.kind() == StudioKind.ALLOCATED)
-                .map(StudioView::of)
+                .map(designs::view)
                 .toList();
     }
 }

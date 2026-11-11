@@ -19,7 +19,8 @@ public record StudioInfo(
         StudioKind kind,
         String plateColor,
         String intro,
-        long photoVersion) {
+        long photoVersion,
+        String design) {
     public StudioInfo(
             String studioId,
             String name,
@@ -29,6 +30,20 @@ public record StudioInfo(
             int slot,
             StudioKind kind) {
         this(studioId, name, owner, locked, floor, slot, kind, "", "", 0);
+    }
+
+    public StudioInfo(
+            String studioId,
+            String name,
+            @Nullable ParticipantId owner,
+            boolean locked,
+            FloorId floor,
+            int slot,
+            StudioKind kind,
+            String plateColor,
+            String intro,
+            long photoVersion) {
+        this(studioId, name, owner, locked, floor, slot, kind, plateColor, intro, photoVersion, "default");
     }
 
     public StudioInfo {

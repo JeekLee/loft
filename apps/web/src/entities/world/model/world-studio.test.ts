@@ -1,5 +1,7 @@
 import {
   type ClientMessage,
+  create,
+  ServerMessageSchema,
   StudioExitReason,
   StudioKind,
   StudioNoticeKind,
@@ -368,4 +370,17 @@ it("carries door customization through snapshots, slot updates and directory sna
   world.openStudioDirectory();
   world.receive(m.floorList([{ floorId: "2", number: 2, online: 0, slots: [slot] }]));
   expect(state().directory.floors?.[0]?.slots[0]).toMatchObject({ plateColor: "SKY", intro: "A public intro", photoVersion: 23 });
+});
+
+describe("M18 protocol compatibility", () => {
+  it("leaves room state and subscriptions unchanged on StudioRedesigned until C1", () => {
+    const { world, sent, state } = inSecret();
+    const before = state();
+    world.receive(create(ServerMessageSchema, {
+      scope: { worldId: "loft", studioId: secret.studioId },
+      body: { case: "studioRedesigned", value: { snapshot: { selfUserId: "u1", seq: 99n, floor: { mapId: "studio-live" } } } },
+    }));
+    expect(state()).toBe(before);
+    expect(sent).toEqual([]);
+  });
 });

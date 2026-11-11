@@ -69,6 +69,8 @@ message ServerMessage {
     StageMove stage_move = 121;
     // M16 friends (180–199, social.proto).
     FriendsChanged friends_changed = 180;
+    // M18 studio designs (200–209). Direct, seq 0, room snapshot after relayout.
+    StudioRedesigned studio_redesigned = 200;
   }
 }
 
@@ -268,4 +270,9 @@ message StudioExited {
 // state, name or head count. Replaces the slot with the same `StudioSlot.slot`.
 message StudioSlotUpdated {
   StudioSlot slot = 1;
+}
+
+// Direct (seq 0), room snapshot after a design relayout.
+message StudioRedesigned {
+  Snapshot snapshot = 1;
 }

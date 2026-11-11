@@ -125,6 +125,11 @@ public class StudioEventRelay implements DisposableBean {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onDesignChanged(com.jeeklee.loft.studio.application.event.StudioDesignChanged event) {
+        refresh(event.studioId());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onDoorChanged(StudioDoorChanged event) {
         refresh(event.studioId());
     }

@@ -31,7 +31,8 @@ public record StudioInfoResponse(
         DoorPlateColor plateColor,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String doorIntro,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long doorPhotoVersion) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long doorPhotoVersion,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String design) {
     public static StudioInfoResponse of(ActiveStudio active) {
         return of(active, false);
     }
@@ -51,6 +52,7 @@ public record StudioInfoResponse(
                 viewerIsRegular,
                 studio.plateColor(),
                 studio.doorIntro().value(),
-                studio.doorPhotoVersion());
+                studio.doorPhotoVersion(),
+                studio.design().id());
     }
 }

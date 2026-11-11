@@ -37,6 +37,23 @@ class OpenApiDevIT {
     @LocalServerPort
     int port;
 
+    @Test
+    void studioDesignOperationsDocumentSuccessAndCooldownErrorSeparately() throws IOException {
+        JsonNode served =
+                JSON.readTree(new LoftHttp(port).get("/v3/api-docs", null).body());
+        for (String path : new String[] {"~1api~1me~1studio~1design", "~1api~1admin~1studios~1{id}~1design"}) {
+            JsonNode responses = served.at("/paths/" + path + "/put/responses");
+            assertThat(responses
+                            .at("/200/content/application~1json/schema/$ref")
+                            .asText())
+                    .isEqualTo("#/components/schemas/DesignResponse");
+            assertThat(responses
+                            .at("/429/content/application~1json/schema/$ref")
+                            .asText())
+                    .isEqualTo("#/components/schemas/ErrorResponse");
+        }
+    }
+
     /** The hand-written ErrorResponse schema is the real error body: same fields as the record and as a real 401. */
     @Test
     void errorResponseSchemaMatchesTheRealBody() throws IOException {

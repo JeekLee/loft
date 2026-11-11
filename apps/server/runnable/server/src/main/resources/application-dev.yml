@@ -16,6 +16,7 @@ springdoc:
 loft:
   features:
     studio-playlist: true
+    studio-designs: true
     friends: true
     bag-library: true
     perform: true

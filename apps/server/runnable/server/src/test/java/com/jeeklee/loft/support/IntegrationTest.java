@@ -38,6 +38,7 @@ import org.springframework.context.annotation.Import;
             "loft.features.bag-library=true",
             "loft.features.friends=true",
             "loft.features.studio-playlist=true",
+            "loft.features.studio-designs=true",
             "loft.features.perform=true",
             "loft.voice.livekit.url=ws://127.0.0.1:9",
             "loft.voice.livekit.api-key=test-livekit-key",

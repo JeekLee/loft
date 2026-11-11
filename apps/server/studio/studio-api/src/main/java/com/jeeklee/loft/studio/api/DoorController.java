@@ -2,7 +2,9 @@ package com.jeeklee.loft.studio.api;
 
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.api.response.MyStudioResponse;
+import com.jeeklee.loft.studio.application.service.StudioDesigns;
 import com.jeeklee.loft.studio.application.service.StudioDoorService;
+import com.jeeklee.loft.studio.application.service.StudioView;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.DoorPhoto;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,9 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @StudioFeature
 public class DoorController implements DoorApi {
+    private final StudioDesigns designs;
     private final StudioDoorService doors;
 
-    public DoorController(StudioDoorService doors) {
+    public DoorController(StudioDoorService doors, StudioDesigns designs) {
+        this.designs = designs;
         this.doors = doors;
     }
 
@@ -46,11 +50,11 @@ public class DoorController implements DoorApi {
     }
 
     public MyStudioResponse putDoorPlate(Principal principal, PlateRequest request) {
-        return MyStudioResponse.of(doors.plate(StudioIds.member(principal), request.color()));
+        return response(doors.plate(StudioIds.member(principal), request.color()));
     }
 
     public MyStudioResponse putDoorIntro(Principal principal, IntroRequest request) {
-        return MyStudioResponse.of(doors.intro(StudioIds.member(principal), request.intro()));
+        return response(doors.intro(StudioIds.member(principal), request.intro()));
     }
 
     public ResponseEntity<byte[]> getDoorPhoto(String id, long version) {
@@ -63,5 +67,9 @@ public class DoorController implements DoorApi {
     public ResponseEntity<Void> adminDeleteDoorPhoto(String id) {
         doors.removeAsAdmin(StudioIds.studio(id));
         return ResponseEntity.noContent().build();
+    }
+
+    private MyStudioResponse response(StudioView studio) {
+        return MyStudioResponse.of(studio.withDesign(designs.visible(studio.design())));
     }
 }
