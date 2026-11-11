@@ -2,7 +2,7 @@ import type { AnnouncementCreate } from '@/entities/studio-announcement';
 
 const DAY = 86_400_000;
 export const textLength = (value: string) => [...value.normalize('NFC').trim()].length;
-export const normalizeAnnouncement = (value: AnnouncementCreate): AnnouncementCreate => ({ ...value, title: value.title.normalize('NFC').trim(), body: value.body.replace(/\r\n?/gu, '\n').normalize('NFC').trim() });
+export const normalizeAnnouncement = (value: AnnouncementCreate): AnnouncementCreate => ({ title: value.title.normalize('NFC').trim(), body: value.body.replace(/\r\n?/gu, '\n').normalize('NFC').trim(), startDate: value.startDate, endDate: value.endDate, pinned: value.pinned });
 export const kstToday = (now: number) => new Date(now + 9 * 3_600_000).toISOString().slice(0, 10);
 export const addDays = (date: string, count: number) => new Date(Date.parse(`${date}T00:00:00Z`) + count * DAY).toISOString().slice(0, 10);
 export function validateAnnouncement(raw: AnnouncementCreate, today: string): 'text' | 'period' | null {
