@@ -979,7 +979,12 @@
     "locationLabel": "{{floor}}층 {{slot}}번"
   },
   "management": {
-    "groups": { "studio": "작업실", "music": "음악", "people": "사람", "announcements": "공지" },
+    "groups": {
+      "studio": "작업실",
+      "music": "음악",
+      "people": "사람",
+      "announcements": "공지"
+    },
     "announcementsPlaceholder": "공지 관리 화면을 준비하고 있어요.",
     "tabs": {
       "announcements": "공지",
@@ -1311,5 +1316,10 @@
     "nextQueue": "다음: 큐 곡 {{title}}",
     "nextPlaylist": "다음: 기본 재생목록 {{title}}",
     "queue": "큐"
+  },
+  "studioAnnouncement": {
+    "openPeriod": "기간 없이 계속",
+    "calendarDate": "{{month}}월 {{day}}일",
+    "period": "{{start}} ~ {{end}}"
   }
 }
