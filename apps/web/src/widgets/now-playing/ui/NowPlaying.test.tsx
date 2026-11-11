@@ -26,6 +26,7 @@ import { mockViewers, worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
 import { NowPlaying } from "./NowPlaying";
+import { MiniPlayer } from "./MiniPlayer";
 
 const flags = vi.hoisted(() => ({ studioManagement: true, bagLibrary: false, studioPlaylist: false }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
@@ -42,6 +43,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   flags.studioManagement = true;
+  flags.studioPlaylist = false;
   cleanup();
   server.resetHandlers();
   requests.length = 0;
@@ -101,6 +103,7 @@ function setup({
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   playback,
   hall = false,
+  mini = false,
 }: {
   nowPlaying?: PlaybackItem | null;
   player?: PlayerStatus;
@@ -110,6 +113,7 @@ function setup({
   queryClient?: QueryClient;
   playback?: PlaybackSession;
   hall?: boolean;
+  mini?: boolean;
 } = {}) {
   const world = createWorld({ now: () => 0 });
   world.connected(() => {});
@@ -128,6 +132,7 @@ function setup({
       <WorldProvider world={world}>
         <PlaybackProvider playback={session}>
           <NowPlaying now={() => clock.now} hall={hall} />
+          {mini ? <MiniPlayer onOpen={() => {}} /> : null}
         </PlaybackProvider>
       </WorldProvider>
     </QueryClientProvider>,
@@ -491,4 +496,56 @@ it("playlist flag off keeps the original skip rule and hides the lane", () => {
   setup({ playback });
   expect(screen.queryByText("기본 재생목록")).toBeNull();
   expect(screen.getByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: item().title }) })).toBeTruthy();
+});
+
+
+it.each(["P→Q", "Q→P", "P→P"] as const)("desktop and mini lane follow the presented occurrence during %s", async transition => {
+  flags.studioPlaylist = true;
+  vi.useFakeTimers();
+  let now = START;
+  const clock = { now };
+  const playback = createPlaybackSession({
+    now: () => now, clockOffset: () => 0, storage: null, requestPlayback() {},
+    fetchMedia: async () => ({ audioUrl: "/song.mp3", coverUrl: null, encoderDelaySamples: null, encoderPaddingSamples: null, expiresAt: START + 600000 }),
+    audio: { analyser: () => null, load() {}, play() {}, seek() {}, stop() {}, positionMs: () => null, setVolume() {}, onEvent: () => () => {}, dispose() {} },
+    unlock: { report() {}, clear() {} },
+  });
+  const initialPlaylist = transition !== "Q→P";
+  const incomingPlaylist = transition !== "P→Q";
+  const first = { item: item({ itemId: "first", title: "First", source: "UPLOAD", durationMs: 10000 }), startedAtServerMs: START, delayMs: 1000, fromPlaylist: initialPlaylist };
+  // P→P deliberately reuses the item id: the start time identifies the new occurrence.
+  const next = { item: item({ itemId: transition === "P→P" ? "first" : "next", title: "Incoming", source: "UPLOAD", durationMs: 10000 }), startedAtServerMs: START + 10000, delayMs: 1000, fromPlaylist: incomingPlaylist };
+  const initial: PlaybackState = { channelId: "studio:public-1", version: 1n, nowPlaying: first, upcoming: [], listenerDelayMs: 1000, playlistSize: 6, playlistIndex: initialPlaylist ? 2 : 0, playlistNext: [next.item] };
+  playback.setChannel(initial.channelId);
+  playback.receive(initial);
+  setup({ playback, clock, mini: true });
+  const views = () => [region(), document.querySelector("[data-mini-player]") as HTMLElement];
+  const assertLane = (playlist: boolean, index: string, title: string) => {
+    for (const view of views()) {
+      expect(within(view).getByText(title, { exact: true })).toBeTruthy();
+      const lane = view.querySelector("[data-playlist-lane]")!;
+      expect(lane.textContent).toContain(playlist ? "기본 재생목록" : "큐");
+      if (playlist) expect(lane.textContent).toContain(index);
+      else expect(lane.textContent).not.toContain(" / ");
+    }
+  };
+  assertLane(initialPlaylist, "2 / 6", "First");
+  // A same-occurrence playlist edit must update the snapshot before the handoff.
+  act(() => playback.receive({ ...initial, version: 2n, upcoming: incomingPlaylist ? [] : [next.item], playlistSize: 7, playlistIndex: initialPlaylist ? 3 : 0 }));
+  assertLane(initialPlaylist, "3 / 7", "First");
+  if (transition === "P→Q") for (const view of views()) expect(view.querySelector("[data-playlist-lane]")?.textContent).toContain("다음: 큐 곡 Incoming");
+  await act(async () => { now += 10000; clock.now = now; await vi.advanceTimersByTimeAsync(10000); });
+  act(() => playback.receive({ ...initial, version: 3n, nowPlaying: next, upcoming: [], playlistSize: 8, playlistIndex: incomingPlaylist ? 5 : 0, playlistNext: [item({ itemId: "following", title: "Following" })] }));
+  assertLane(initialPlaylist, "3 / 7", "First");
+  for (const view of views()) expect(view.querySelector("[data-playlist-lane]")?.textContent).toContain(transition === "P→Q" ? "다음: 큐 곡 Incoming" : transition === "Q→P" ? "다음: 기본 재생목록 Incoming" : "3 / 7");
+  await act(async () => { now += 999; clock.now = now; await vi.advanceTimersByTimeAsync(999); });
+  assertLane(initialPlaylist, "3 / 7", "First");
+  // A closed/reopened panel must still use the session-owned outgoing snapshot.
+  cleanup();
+  setup({ playback, clock, mini: true });
+  assertLane(initialPlaylist, "3 / 7", "First");
+  await act(async () => { now += 1; clock.now = now; await vi.advanceTimersByTimeAsync(1); });
+  assertLane(incomingPlaylist, "5 / 8", "Incoming");
+  if (!incomingPlaylist) for (const view of views()) expect(view.querySelector("[data-playlist-lane]")?.textContent).toContain("다음: 기본 재생목록 Following");
+  playback.dispose();
 });

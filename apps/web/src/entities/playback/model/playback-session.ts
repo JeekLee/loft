@@ -36,6 +36,8 @@ export type PlaybackStoreState = {
   state: PlaybackState | null;
   /** Item whose player/container is still active, including the natural outgoing audible tail (R39). */
   presentedNowPlaying: NowPlaying | null;
+  /** Metadata snapshot for the presented occurrence, retained through its listener-delay tail. */
+  presentedPlaylistState?: PlaybackState | null;
   player: PlayerStatus;
   /** Optional provider metadata for the active SoundCloud item, before/without READY absent. */
   soundCloudMetadata?: SCSound | null;
@@ -124,6 +126,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     channelId: null,
     state: null,
     presentedNowPlaying: null,
+    presentedPlaylistState: null,
     player: "idle",
     soundCloudMetadata: null,
     alignmentAvailable: false,
@@ -240,7 +243,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     outgoingNatural = false;
     if (!retainedSoundCloud) soundcloudOwnsOutput = false;
     audio.keepAlive?.(transitioning && !retainedSoundCloud);
-    setState({ presentedNowPlaying: null, soundCloudMetadata: null, preciseFallback: false });
+    setState({ presentedNowPlaying: null, presentedPlaylistState: null, soundCloudMetadata: null, preciseFallback: false });
     unlock.clear(UNLOCK_SOURCE);
   };
 
@@ -366,7 +369,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     statusSince = now(); pointerUsed = false;
     activeKey = keyOf(np);
     activeNowPlaying = np;
-    setState({ presentedNowPlaying: np });
+    setState({ presentedNowPlaying: np, presentedPlaylistState: getState().state });
     const mine = generation;
     armCompletion(Math.max(0, position), Math.max(0, -position));
     if (position >= np.item.durationMs) {
@@ -611,7 +614,9 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
         return;
       }
       versions.set(channelId, state.version);
-      setState({ state });
+      const presented = getState().presentedNowPlaying;
+      const sameOccurrence = presented && state.nowPlaying && keyOf(presented) === keyOf(state.nowPlaying);
+      setState({ state, ...(sameOccurrence ? { presentedPlaylistState: state } : {}) });
       apply();
     },
     worldJoined() {
