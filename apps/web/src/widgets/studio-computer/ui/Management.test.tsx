@@ -18,6 +18,7 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   server.resetHandlers();
   activeWindowStore.setState({ active: null });
 });
@@ -78,6 +79,8 @@ async function tab(name: string) {
 it("has all five tabs and saves plate and code-point-counted intro", async () => {
   const { mock } = setup();
   expect(screen.getAllByRole("tab")).toHaveLength(5);
+  expect(screen.queryByRole("tab", { name: t("management.tabs.announcements") })).toBeNull();
+  expect(screen.queryByText(t("management.announcementsPlaceholder"))).toBeNull();
   await tab(t("management.tabs.door"));
   fireEvent.click(await screen.findByRole("radio", { name: /하늘/u }));
   fireEvent.click(screen.getByRole("button", { name: t("management.plate.save") }));
@@ -422,4 +425,28 @@ it("playlist flag off has no playlist management tab", () => {
 it("design flag off has no design management tab", () => {
   setup();
   expect(screen.queryByRole("tab", { name: "디자인" })).toBeNull();
+});
+
+it("phone keeps overall and category last-used items when the computer reopens", async () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  setup();
+  await tab(t("management.tabs.door"));
+  fireEvent.click(screen.getByRole("button", { name: t("management.groups.people") }));
+  await tab(t("management.tabs.kick"));
+  fireEvent.keyDown(document, { key: "Escape" });
+  act(() => openComputer());
+  expect(screen.getByRole("tab", { name: t("management.tabs.kick") }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: t("management.groups.studio") }));
+  expect(screen.getByRole("tab", { name: t("management.tabs.door") }).getAttribute("aria-selected")).toBe("true");
+  vi.unstubAllGlobals();
+});
+
+it("phone hides flag-disabled items and uses only the category for a single queue item", () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  setup();
+  expect(screen.queryByRole("tab", { name: t("management.tabs.design") })).toBeNull();
+  expect(screen.queryByRole("button", { name: t("management.groups.announcements") })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: t("management.groups.music") }));
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.getByRole("tabpanel", { name: t("management.groups.music") })).toBeTruthy();
 });

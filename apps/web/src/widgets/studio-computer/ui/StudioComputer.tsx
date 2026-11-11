@@ -2,7 +2,7 @@ import { StudioPlaylistEditor, StudioPlaylistPreview } from "@/features/studio-p
 import { PlaylistAddDialog } from "@/features/queue-add";
 import { loadSoundCloudApi } from "@/features/playback-player";
 import { StudioKind } from "@loft/protocol";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStudioInfo, useMyStudio } from "@/entities/studio";
 import { useWorldState, type WorldStudio } from "@/entities/world";
 import { useComputerWindow, useWorldWindowShortcut } from "@/features/game-shell";
@@ -17,6 +17,7 @@ import "./computer.css";
 const PLAYLIST_MODE = "owner";
 export function StudioComputer() {
   const state = useComputerWindow();
+  const tabHistoryRef = useRef<Record<string, string>>({});
   const [active, setActive] = useState<ManagementTab>("basic");
   const studio = useWorldState((s) => s.studio);
   const self = useWorldState((s) => s.selfUserId);
@@ -30,6 +31,7 @@ export function StudioComputer() {
   const ownerTab = managed ? active : "basic";
   return (
     <GameWindow kicker={t("computer.kicker")} footer={<p className="text-xs text-text-muted">{t("computer.footer")}</p>} title={t(owner ? "computer.manageTitle" : "computer.infoTitle")} onClose={state.closeComputer}
+      tabHistoryRef={tabHistoryRef}
       tabGroups={managed ? managementTabGroups.map((group) => ({ ...group, label: t(`management.groups.${group.id}`), tabs: group.tabs.map((id) => ({ id, label: t(`management.tabs.${id}`) })) })) : undefined}
       tabs={managed ? undefined : [{ id: tab, label: t(owner ? "computer.manageTab" : "computer.infoTab") }]} activeTab={managed ? active : tab} onTabChange={(id) => setActive(id as ManagementTab)}>
       <div className="studio-computer" data-management={features.studioManagement || undefined} style={plateVariables}>

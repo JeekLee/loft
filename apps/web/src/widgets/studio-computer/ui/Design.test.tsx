@@ -11,9 +11,10 @@ import { StudioComputer } from "@/widgets/studio-computer";
 import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shared/api/mocks";
 import { createPerform, PerformProvider } from "@/entities/perform";
 import { create, PerformStateSchema } from "@loft/protocol";
+import { t } from "@/shared/lib/i18n";
 import palette from "../../../../public/assets/art/palette.json";
 vi.mock("@/shared/config/features", () => ({
-  features: { studios: true, studioManagement: true, playback: true, studioDesigns: true, studioPlaylist: true },
+  features: { studios: true, studioManagement: true, playback: true, studioDesigns: true, studioPlaylist: true, studioNotices: true },
 }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -79,9 +80,9 @@ function setup({ regulars = 0, guests = true, owner = true } = {}) {
 async function tab(name: string) {
   fireEvent.click(screen.getByRole("tab", { name }));
 }
-it("renders the design tab last with five cards and the current marker", async () => {
+it("renders design within the studio category with five cards and the current marker", async () => {
   setup();
-  expect(screen.getAllByRole("tab").at(-1)?.textContent).toBe("디자인");
+  expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["기본 관리", "디자인", "문 꾸미기", "기본 재생목록", "큐 권한", "단골", "내보내기", "공지"]);
   await tab("디자인");
   expect(await screen.findByRole("button", { name: /기본.*지금 디자인/u })).toHaveProperty("disabled", true);
   expect(screen.getByRole("button", { name: /리스닝 룸/u })).toBeTruthy();
@@ -150,4 +151,16 @@ it("disables every card across tab remounts until the request settles", async ()
     expect(puts).toBe(1);
   } finally { done(); }
   await waitFor(() => expect(client.isMutating()).toBe(0));
+});
+
+it("owner has a flagged announcement category while guest stays on Info", async () => {
+  setup();
+  fireEvent.click(screen.getByRole("tab", { name: t("management.tabs.announcements") }));
+  expect(screen.getByText(t("management.announcementsPlaceholder"))).toBeTruthy();
+});
+it("grouped owner navigation does not change the guest Info tab", async () => {
+  setup({ owner: false });
+  expect(screen.getAllByRole("tab")).toHaveLength(1);
+  expect(screen.getByRole("tab", { name: t("computer.infoTab") })).toBeTruthy();
+  expect(screen.queryByRole("tab", { name: t("management.tabs.announcements") })).toBeNull();
 });

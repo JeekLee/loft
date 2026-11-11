@@ -24,6 +24,8 @@ export type GameWindowProps = {
   footer?: ReactNode;
   tabs?: readonly GameWindowTab[];
   tabGroups?: readonly GameWindowTabGroup[];
+  /** Supply from the caller to preserve category choices across window mounts. */
+  tabHistoryRef?: RefObject<Record<string, string>>;
   activeTab?: string;
   onTabChange?: (id: string) => void;
   onClose: () => void;
@@ -86,6 +88,7 @@ export function GameWindow({
   footer,
   tabs,
   tabGroups,
+  tabHistoryRef,
   activeTab,
   onTabChange,
   onClose,
@@ -107,7 +110,8 @@ export function GameWindow({
   const allTabs = groups ? groups.flatMap((group) => group.tabs) : tabs;
   const selected = allTabs?.find((tab) => tab.id === activeTab) ?? allTabs?.[0];
   const selectedGroup = groups?.find((group) => group.tabs.some((tab) => tab.id === selected?.id));
-  const lastUsed = useRef<Record<string, string>>({});
+  const localHistory = useRef<Record<string, string>>({});
+  const lastUsed = tabHistoryRef ?? localHistory;
   const itemTabs = phone && selectedGroup ? selectedGroup.tabs : allTabs;
   const selectTab = (tab: string) => {
     const group = groups?.find((group) => group.tabs.some((item) => item.id === tab));
@@ -194,7 +198,7 @@ export function GameWindow({
                 {phone ? <>
                   <div className="game-window-categories" role="group" aria-label={title}>
                     {groups.map((group) => <button type="button" key={group.id}
-                      id={`${id}-group-${group.id}`} aria-pressed={group.id === selectedGroup?.id}
+                      id={`${id}-group-${group.id}`} aria-controls={`${id}-panel`} aria-pressed={group.id === selectedGroup?.id}
                       onClick={() => selectGroup(group)}>{group.label}</button>)}
                   </div>
                   {selectedGroup && selectedGroup.tabs.length > 1 ? renderTabs(selectedGroup.tabs, selectedGroup.label) : null}

@@ -4,7 +4,7 @@ import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { typ
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { answerPing } from "./pong";
 async function start(page: Page, owner: boolean, publicStudio = false, deleted = false) {
-  const studio = { id: publicStudio ? "public-1" : "studio-1", name: publicStudio ? "공개 작업실 1" : "달빛 믹스룸", floor: publicStudio ? 1 : 2, slot: publicStudio ? 1 : 3, locked: !publicStudio, intro: "" };
+  const studio = { id: publicStudio ? "public-1" : "studio-1", name: publicStudio ? "공개 작업실 1" : "달빛 믹스룸", floor: publicStudio ? 1 : 2, slot: publicStudio ? 1 : 3, locked: !publicStudio, intro: "", design: "default", plateColor: null, doorIntro: "", doorPhotoVersion: 0 };
   let push = () => {};
   await page.route("**/api/studios/*/playlist", (route) => route.fulfill({ json: { studioId: studio.id, items: [], max: 50, nowPlayingItemId: null } }));
   await page.route("**/api/me/studio/regulars", (route) => route.fulfill({ json: { regulars: [], max: 50 } }));
@@ -43,7 +43,7 @@ for (const width of [1920, 412, 360]) {
       if (width < 768) {
         for (const row of await dialog.locator(".game-window-categories, .game-window-tabs").all()) {
           expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-          for (const button of await row.getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          for (const button of await row.locator("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
       }
     };
@@ -59,5 +59,20 @@ for (const width of [1920, 412, 360]) {
     await dialog.getByRole(width < 768 ? "button" : "tab", { name: ko.management.tabs.announcements, exact: true }).click();
     await expect(dialog.getByText(ko.management.announcementsPlaceholder)).toBeVisible();
     await capture("announcements");
+    if (width < 768) {
+      await dialog.getByRole("button", { name: ko.management.groups.studio, exact: true }).click();
+      await dialog.getByRole("tab", { name: ko.management.tabs.door, exact: true }).click();
+      await dialog.getByRole("button", { name: ko.management.groups.people, exact: true }).click();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await page.keyboard.press("e");
+      await expect(dialog.getByRole("tab", { name: ko.management.tabs.regulars, exact: true })).toHaveAttribute("aria-selected", "true");
+      await dialog.getByRole("button", { name: ko.management.groups.studio, exact: true }).click();
+      await expect(dialog.getByRole("tab", { name: ko.management.tabs.door, exact: true })).toHaveAttribute("aria-selected", "true");
+      const door = dialog.getByRole("tab", { name: ko.management.tabs.door, exact: true });
+      await door.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(dialog.getByRole("tab", { name: ko.management.tabs.basic, exact: true })).toBeFocused();
+    }
   });
 }

@@ -1,3 +1,4 @@
+import { selectComputerTab } from "./computer-navigation";
 import {
   create,
   toBinary,
@@ -289,7 +290,7 @@ for (const size of [1920, 412]) {
       .evaluate((el) => el.scrollIntoView({ block: "start" }));
     await capture(page, info, "owner-basic-locked", size);
     f.setLocked(false);
-    await page.getByRole("tab", { name: k.tabs.door }).click();
+    await selectComputerTab(page, "door");
     await expect(page.getByText(k.photo.empty, { exact: true })).toBeVisible();
     await capture(page, info, "owner-photo-empty", size);
     const file = page.getByLabel(k.photo.pick, { exact: true });
@@ -359,7 +360,7 @@ for (const size of [1920, 412]) {
     await page.setViewportSize({ width: size, height: size === 412 ? 915 : 1080 });
     const f = fixture();
     await f.start(page);
-    await page.getByRole("tab", { name: k.tabs.regulars }).click();
+    await selectComputerTab(page, "regulars");
     await expect(page.getByText(k.regulars.empty)).toBeVisible();
     await capture(page, info, "owner-regulars-empty", size);
     const input = page.getByLabel(k.regulars.label);
@@ -411,7 +412,7 @@ for (const size of [1920, 412]) {
       )
       .toBe(ko.world.map.computerPrompt);
     await page.keyboard.press("e");
-    await page.getByRole("tab", { name: k.tabs.regulars }).click();
+    await selectComputerTab(page, "regulars");
     await expect(page.getByText(k.error.cap)).toBeVisible();
     await capture(page, info, "owner-regulars-error-cap", size);
     if (size === 412) {
@@ -430,7 +431,7 @@ for (const size of [1920, 412]) {
     await guest.setViewportSize({ width: size, height: size === 412 ? 915 : 1080 });
     await f.start(guest, "guest");
     await f.start(page);
-    await page.getByRole("tab", { name: k.tabs.queue }).click();
+    await selectComputerTab(page, "queue");
     await expect(page.getByRole("radio", { name: k.queue.ANYONE })).toBeChecked();
     await capture(page, info, "owner-queue-anyone", size);
     await page.getByRole("radio", { name: k.queue.OWNER_AND_REGULARS }).click();
@@ -438,7 +439,7 @@ for (const size of [1920, 412]) {
     await expect(page.getByText(k.saved, { exact: true })).toBeVisible();
     await expect(page.getByRole("radio", { name: k.queue.OWNER_AND_REGULARS })).toBeChecked();
     await capture(page, info, "owner-queue-regulars", size);
-    await page.getByRole("tab", { name: k.tabs.kick }).click();
+    await selectComputerTab(page, "kick");
     await page.getByRole("radio", { name: "솔#1111" }).check();
     await capture(page, info, "owner-kick", size);
     await page.getByRole("button", { name: k.kick.continue }).click();

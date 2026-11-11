@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { t } from "@/shared/lib/i18n";
 import { GameWindow } from "./GameWindow";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const text = {
   open: "open",
   title: "제목",
@@ -141,4 +141,52 @@ it("groups items and returns to the last item used in each category", () => {
   fireEvent.click(screen.getByRole("button", { name: "Studio" }));
   expect(screen.getByRole("tab", { name: "two" }).getAttribute("aria-selected")).toBe("true");
   vi.unstubAllGlobals();
+});
+
+const groupedTabs = [
+  { id: "studio", label: "Studio", tabs: [{ id: "one", label: "one" }, { id: "two", label: "two" }] },
+  { id: "music", label: "Music", tabs: [{ id: "last", label: "last" }] },
+  { id: "empty", label: "Empty", tabs: [] },
+];
+function GroupedKeyboard() {
+  const [active, setActive] = useState(text.one);
+  return <GameWindow title={text.title} onClose={() => {}} tabGroups={groupedTabs}
+    activeTab={active} onTabChange={setActive}>{active}</GameWindow>;
+}
+it("desktop grouped tabs keep every item in one roving vertical tablist", () => {
+  render(<GroupedKeyboard />);
+  expect(screen.getAllByRole("tab")).toHaveLength(3);
+  expect(screen.getAllByRole("tablist")).toHaveLength(1);
+  expect(screen.queryByText("Empty")).toBeNull();
+  const one = screen.getByRole("tab", { name: text.one });
+  const last = screen.getByRole("tab", { name: text.last });
+  one.focus();
+  fireEvent.keyDown(one, { key: "End" });
+  expect(document.activeElement).toBe(last);
+  expect(last.getAttribute("aria-controls")).toBe(screen.getByRole("tabpanel").id);
+  expect(screen.getByRole("tabpanel", { name: text.last })).toBeTruthy();
+  fireEvent.keyDown(last, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(one);
+  fireEvent.keyDown(one, { key: "ArrowUp" });
+  expect(document.activeElement).toBe(last);
+  fireEvent.keyDown(last, { key: "Home" });
+  expect(document.activeElement).toBe(one);
+});
+it("phone grouped item arrows stay within the selected category and label the panel", () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  render(<GroupedKeyboard />);
+  expect(screen.getByRole("group", { name: text.title }).className).toBe("game-window-categories");
+  const one = screen.getByRole("tab", { name: text.one });
+  const two = screen.getByRole("tab", { name: text.two });
+  one.focus();
+  fireEvent.keyDown(one, { key: "ArrowLeft" });
+  expect(document.activeElement).toBe(two);
+  expect(one.tabIndex).toBe(-1);
+  expect(screen.getByRole("tabpanel", { name: text.two })).toBeTruthy();
+  fireEvent.keyDown(two, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(one);
+  fireEvent.click(screen.getByRole("button", { name: "Music" }));
+  expect(screen.getByRole("button", { name: "Music" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.getByRole("tabpanel", { name: "Music" })).toBeTruthy();
 });

@@ -1,3 +1,4 @@
+import { selectComputerTab } from "./computer-navigation";
 import { create, toBinary, fromBinary, ServerMessageSchema, ClientMessageSchema, StudioKind, StudioSlotState } from "@loft/protocol";
 import { expect, test, type Page } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
@@ -75,11 +76,11 @@ for (const width of [1920, 412]) {
   await expect(dialog.getByRole("button", {name: ko.computer.unlock})).toBeVisible();
   await shot(page, "01-owner-basic");
   if (phase === "after") await expect(dialog.getByRole("heading", {name: "달빛 믹스룸"})).toHaveCount(0);
-  await dialog.getByRole("tab", {name: ko.management.tabs.door}).click();
+  await selectComputerTab(dialog, "door");
   await expect(dialog.getByText(ko.management.photo.doorHint)).toBeVisible();
   await shot(page, "02-owner-door");
   for (const [id, name] of [["regulars", "14-owner-regulars"], ["kick", "15-owner-kick"], ["queue", "16-owner-queue"]] as const) {
-   await dialog.getByRole("tab", {name: ko.management.tabs[id]}).click();
+   await selectComputerTab(dialog, id);
    await expect(dialog.getByRole("tabpanel")).toBeVisible();
    await shot(page, name);
    if(id === "queue" && phase === "after") {
