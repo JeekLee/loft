@@ -150,6 +150,14 @@ for (const phone of [false, true]) {
           await b.getByRole("dialog", { name: /내보낼까요/u }).getByRole("button", { name: ko.management.kick.immediate, exact: true }).click();
           await expect(a.getByText(ko.management.notice.kicked, { exact: true })).toBeVisible();
           await expect.poll(async () => (await mapView(a))?.mapId).toBe("floor-template");
+          // mapId changes before Phaser draws the new avatars; wait for the authoritative exit spot.
+          const exit = wire.findLast(message => message.body.case === "studioExited");
+          const spot = exit?.body.case === "studioExited" ? exit.body.value.snapshot?.presences.find(person => person.userId === aId) : undefined;
+          expect(spot, "kick response includes the corridor placement").toBeDefined();
+          await expect.poll(async () => {
+            const avatar = (await mapView(a))?.avatars.find(person => person.userId === aId);
+            return avatar !== undefined && Math.abs(avatar.x - spot!.x) <= 1 && Math.abs(avatar.y - spot!.y) <= 1;
+          }, { message: "kicked avatar is drawn and settled at the exit spot" }).toBe(true);
           const position = (await mapView(a))?.avatars.find(p => p.userId === aId);
           from = wire.length;
           await visit();
