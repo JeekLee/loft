@@ -1,0 +1,15 @@
+.studio-design-grid { @apply grid min-w-0 grid-cols-2 gap-3; }
+.studio-design-card { @apply relative min-h-12 min-w-0 overflow-hidden rounded-lg border border-border bg-surface-raised text-left text-text; }
+.studio-design-card:focus-visible { @apply outline outline-2 outline-offset-2 outline-primary; }
+.studio-design-card:hover:not(:disabled) { @apply border-primary; }
+.studio-design-card:disabled:not([aria-pressed="true"]) { @apply opacity-50; }
+.studio-design-card[aria-pressed="true"] { @apply border-2 border-warm; }
+.studio-design-card img { @apply block w-full bg-bg object-contain; aspect-ratio: 4 / 3; image-rendering: pixelated; }
+.studio-design-copy { @apply flex min-w-0 flex-col gap-1 p-3; }
+.studio-design-current { @apply absolute left-2 top-2 rounded-full bg-warm px-2 py-1 text-xs font-semibold text-bg; }
+@media (max-width: 767px), (max-height: 500px) {
+  .studio-design-grid { @apply grid-cols-1; }
+  .studio-design-card { @apply flex items-center; }
+  .studio-design-card img { @apply w-30 shrink-0; }
+  .studio-design-current { @apply static self-start; }
+}

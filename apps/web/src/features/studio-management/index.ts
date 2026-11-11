@@ -9,3 +9,5 @@ export {
   defaultPlate,
   type ManagementTab,
 } from "./ui/Management";
+
+export { DesignManagement } from "./ui/DesignManagement";

@@ -12,7 +12,7 @@ import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shar
 import { t } from "@/shared/lib/i18n";
 import palette from "../../../../public/assets/art/palette.json";
 vi.mock("@/shared/config/features", () => ({
-  features: { studios: true, studioManagement: true, playback: true },
+  features: { studios: true, studioManagement: true, playback: true, studioDesigns: false },
 }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -417,4 +417,9 @@ it.each(["intro", "plate"] as const)("retains the %s pending guard after leaving
 it("playlist flag off has no playlist management tab", () => {
   setup();
   expect(screen.queryByRole("tab", { name: "기본 재생목록" })).toBeNull();
+});
+
+it("design flag off has no design management tab", () => {
+  setup();
+  expect(screen.queryByRole("tab", { name: "디자인" })).toBeNull();
 });
