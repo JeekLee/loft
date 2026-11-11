@@ -1,5 +1,5 @@
 import { features } from "@/shared/config/features";
-import { playlistPanelState } from "@/entities/playback";
+import { playlistPanelState, presentedPlaylistState } from "@/entities/playback";
 import { SaveToBagButton } from "@/features/library-save";
 import { useViewer } from "@/entities/viewer";
 import { useMutation } from "@tanstack/react-query";
@@ -20,6 +20,7 @@ import { useQueueRights } from "@/features/queue-rights";
 import { queueApi } from "@/shared/api/playback";
 import { useTranslation } from "@/shared/lib/i18n";
 import { SoundCloudCredit } from "@/shared/ui/soundcloud";
+import { soundCloudLabels } from "@/shared/lib/soundcloud";
 import { formatSongTime } from "@/shared/lib/playback";
 
 type Change = { kind: "move"; itemId: string; index: number } | { kind: "remove"; itemId: string };
@@ -34,7 +35,9 @@ const EMPTY: readonly PlaybackItem[] = [];
 export function PlayQueue() {
   const { t } = useTranslation();
   const viewer = useViewer();
-  const playbackState = usePlaybackState(s => s.state);
+  // Explanations follow the audible occurrence through P→Q, Q→P and P→P.
+  // The queue below remains authoritative even while that occurrence is in its delay tail.
+  const playbackState = usePlaybackState(presentedPlaylistState);
   const playlistMode = features.studioPlaylist ? playlistPanelState(playbackState) : null;
   const upcoming = usePlaybackState((s) => s.state?.upcoming ?? EMPTY);
   const version = usePlaybackState((s) => s.state?.version ?? null);
@@ -67,8 +70,9 @@ export function PlayQueue() {
     <div data-play-queue className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {playlistMode === "B" ? <p className="m-2 border-l-2 border-primary bg-surface-raised p-2 text-sm text-text">{t("studioPlaylist.B")}</p> : null}
+        {playlistMode === "A" || playlistMode === "C" ? <p className="p-2 text-sm text-text-muted">{t(`studioPlaylist.${playlistMode}`)}</p> : null}
         {upcoming.length === 0 ? (
-          <p className="p-2 text-sm text-text-muted">{t(playlistMode === "A" ? "studioPlaylist.A" : playlistMode === "C" ? "studioPlaylist.C" : "playback.queue.empty")}</p>
+          playlistMode === null ? <p className="p-2 text-sm text-text-muted">{t("playback.queue.empty")}</p> : null
         ) : (
           <ol aria-label={t("playback.queue.listLabel")} className="flex flex-col gap-0.5">
             {upcoming.map((item, index) => {
@@ -123,7 +127,10 @@ export function PlayQueue() {
           </ol>
         )}
         {playlistMode === "A" ? <div className="p-2">{addControl}</div> : null}
-        {playlistMode === "A" && playbackState?.playlistNext?.length ? <section className="p-2"><h3 className="mb-2 text-xs text-text-muted">{t("studioPlaylist.nextHeading")}</h3><ol className="flex flex-col gap-2">{playbackState.playlistNext.slice(0, 3).map(item => <li key={item.itemId} className="text-sm text-text">{item.title}<span className="block text-xs text-text-muted">{item.addedBy.name}</span></li>)}</ol></section> : null}
+        {playlistMode === "A" && playbackState?.playlistNext?.length ? <section className="p-2"><h3 className="mb-2 text-xs text-text-muted">{t("studioPlaylist.nextHeading")}</h3><ol className="flex flex-col gap-2">{playbackState.playlistNext.slice(0, 3).map(item => {
+          const labels = item.source === "SOUNDCLOUD" ? soundCloudLabels(item.title, item.addedBy.name) : { title: item.title, artist: item.addedBy.name || t("library.myUpload") };
+          return <li key={item.itemId} className="text-sm text-text">{labels.title}<span className="block text-xs text-text-muted">{labels.artist}</span></li>;
+        })}</ol></section> : null}
         {problem !== null ? (
           <p role="alert" className="p-2 text-xs text-danger">
             {t(problem)}

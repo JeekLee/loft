@@ -27,7 +27,11 @@ const world = createWorld({ now: () => 0 }); world.connected(() => {});
 world.receive(m.snapshot({ selfUserId: viewer.id, presences: [{ userId: viewer.id, displayName: "루나" }], studio: { studioId: id, name: "새벽작업실", ownerUserId: mode === "guest" ? "other" : viewer.id, kind: StudioKind.ALLOCATED, floorId: "2", slot: 1 } }));
 const dto = mock.get(id).items[1]!;
 const song = { ...dto, itemId: dto.id };
-const next = mock.get(id).items.slice(2, 5).map(item => ({ ...item, itemId: item.id }));
+const next = mock.get(id).items.slice(2, 5).map(item => ({
+  ...item, itemId: item.id,
+  // Panel A receives the stored SoundCloud title and the member who added it.
+  ...(mode === "A" && item.source === "SOUNDCLOUD" ? { title: `${item.addedBy.name} - ${item.title}`, addedBy: { userId: viewer.id, name: "새벽" } } : {}),
+}));
 const queueItem = { ...song, itemId: "queue", title: "Night Bus" };
 const playing = { item: mode === "C" ? queueItem : song, startedAtServerMs: Date.now() - 68000, delayMs: 0, fromPlaylist: mode !== "C" };
 const store = createStore<PlaybackStoreState>()(() => ({ preciseFallback: false, alignmentAvailable: false, channelId: `studio:${id}`, presentedNowPlaying: playing, state: { channelId: `studio:${id}`, version: 1n, nowPlaying: playing, upcoming: mode === "B" ? [queueItem] : [], playlistNext: next, playlistSize: 6, playlistIndex: mode === "C" ? 0 : 2, listenerDelayMs: 0 }, player: "playing", volume: 0.8, hallVolume: 0.3, hallMuted: false }));

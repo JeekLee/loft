@@ -29,6 +29,7 @@ const server = setupServer(http.get("*/api/studios/:id", () => HttpResponse.json
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   flags.studioManagement = true;
+  flags.studioPlaylist = false;
   cleanup();
   server.resetHandlers();
 });
@@ -277,4 +278,17 @@ it.each(["A", "B", "C"] as const)("playlist panel %s", mode => {
   act(() => store.setState({ state: { ...store.getState().state!, version: 2n } }));
   expect(screen.queryByText(t(`studioPlaylist.${mode}`))).toBeNull();
   if (mode !== "B") expect(screen.getByText(t("playback.queue.empty"))).toBeTruthy();
+});
+
+it("panel A splits server SoundCloud author/title and keeps the upload adder", () => {
+  flags.studioPlaylist = true;
+  const { store } = setup({ upcoming: [] });
+  const song = { item: item("p", "현재"), startedAtServerMs: 0, delayMs: 500, fromPlaylist: true };
+  const next = [item("sc", "Forss - Flickermood", { userId: ME.id, name: "루나" }, { source: "SOUNDCLOUD" }), item("up", "느린 오후", { userId: ME.id, name: "새벽" }), item("fallback", "이름 없는 업로드", { userId: ME.id, name: "" })];
+  act(() => store.setState({ state: { ...store.getState().state!, nowPlaying: song, playlistSize: 3, playlistNext: next }, presentedNowPlaying: song }));
+  const row = screen.getByText("Flickermood").closest("li")!;
+  expect(within(row).getByText("Forss")).toBeTruthy();
+  expect(within(row).queryByText("루나")).toBeNull();
+  expect(within(screen.getByText("느린 오후").closest("li")!).getByText("새벽")).toBeTruthy();
+  expect(within(screen.getByText("이름 없는 업로드").closest("li")!).getByText(t("library.myUpload"))).toBeTruthy();
 });
