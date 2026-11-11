@@ -318,3 +318,25 @@ TILES += (
     BAR_PENDANT,
     AUDIENCE_BENCH,
 )
+
+
+def vinyl_exit_door() -> Canvas:
+    """Bright brass/cream finish, retaining the shared exit's exact silhouette."""
+    from ..interior.doors import glass_door
+    from ..recolor import recolor
+
+    return recolor(
+        glass_door(),
+        {"GREY_14": "BONE", "GLASS_2": "GLASS_3", "GREY_9": "GOLD_PALE"},
+    )
+
+
+TILES += (
+    Prop(
+        "vinyl-exit-door",
+        vinyl_exit_door,
+        collides=False,
+        wall_mounted=True,
+        kind="wall-decor",
+    ),
+)

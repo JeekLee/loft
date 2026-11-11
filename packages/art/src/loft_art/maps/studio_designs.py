@@ -267,6 +267,9 @@ def vinyl():
         r.light(x, 48, "#ffffc46a", 110, 0.65)
     r.light(72, 72, "#ffffb454", 90, 0.4)
     r.light(272, 64, "#ffff6fa8", 88, 0.35)
+    # Wall decorations draw in object order. The shelf overlaps this column;
+    # finish the existing exit above it without changing any interaction geometry.
+    r.prop("studio", "vinyl-exit-door", 9 * TILE, 2 * TILE)
     return r
 
 

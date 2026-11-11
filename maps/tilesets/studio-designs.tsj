@@ -9,7 +9,7 @@
   "name": "studio-designs",
   "objectalignment": "bottomleft",
   "spacing": 0,
-  "tilecount": 20,
+  "tilecount": 21,
   "tiledversion": "1.11.2",
   "tileheight": 96,
   "tiles": [
@@ -1020,6 +1020,54 @@
           "name": "wallMounted",
           "type": "bool",
           "value": false
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "image": "../../apps/web/public/assets/art/props/studio-designs/vinyl-exit-door.png",
+      "imageheight": 64,
+      "imagewidth": 32,
+      "properties": [
+        {
+          "name": "ceiling",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "footprintH",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "footprintW",
+          "type": "int",
+          "value": 1
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall-decor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "vinyl-exit-door"
+        },
+        {
+          "name": "underlay",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "wallMounted",
+          "type": "bool",
+          "value": true
         }
       ]
     }
