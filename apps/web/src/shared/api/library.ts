@@ -10,9 +10,14 @@ export type LibraryResolvedSoundCloud = components["schemas"]["LibrarySoundCloud
 export type SaveLibrarySoundCloud = components["schemas"]["SoundCloudSave"];
 export type LibraryPlaybackItem = Pick<components["schemas"]["LibraryPlaybackItem"],
   "id" | "source" | "sourceRef" | "sourceUrl" | "title" | "durationMs" | "thumbnailUrl" | "addedBy" | "perform" | "hasCover">;
+/** M17 REST contract; switch to generated P2 aliases when its schema lands. */
+export type EnqueueBatchRequest = { studioId: string; target: "QUEUE" | "PLAYLIST"; itemIds: string[] };
+export type BatchSkipReason = "DUPLICATE" | "QUEUE_FULL" | "UNPLAYABLE" | "NOT_FOUND" | "UNAVAILABLE" | "FAILED";
+export type EnqueueBatchResult = { added: { itemId: string; queued: components["schemas"]["PlaybackItem"] }[]; skipped: { itemId: string; reason: BatchSkipReason; code: string }[] };
 const folder = (id: string) => `/api/library/folders/${encodeURIComponent(id)}`;
 const item = (id: string) => `/api/library/items/${encodeURIComponent(id)}`;
 export const libraryApi = {
+  enqueueBatch: (body: EnqueueBatchRequest) => http.post<EnqueueBatchResult>("/api/library/items/enqueue-batch", body),
   get: (signal?: AbortSignal) => http.get<Library>("/api/library", { signal }),
   createFolder: (body: { name: string; parentId: string | null }) => http.post<LibraryFolder>("/api/library/folders", body),
   renameFolder: (id: string, name: string) => http.patch<LibraryFolder>(folder(id), { name }),

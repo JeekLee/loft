@@ -6,6 +6,7 @@ import {
   createIdentityMock,
   createFriendsMock,
   createLibraryMock,
+  createStudioPlaylistMock,
   createAdminNoticeMock,
   createBulletinMock,
   createModerationMock,
@@ -86,6 +87,8 @@ export async function startDevMocks(): Promise<void> {
     playback.seed("hall", [{ source: "UPLOAD", sourceRef: "hall-demo", title: "홀 데모", durationMs: 30_000 }]);
     playback.seed("studio:public-1", [{ source: "SOUNDCLOUD", sourceRef: "293", sourceUrl: "https://soundcloud.com/forss/flickermood", title: "Forss - Flickermood", durationMs: 213_000 }]);
   }
+  const library = createLibraryMock({ uploads: uploads.items });
+  const playlist = createStudioPlaylistMock({ libraryItems: () => library.state.items });
   const friends = createFriendsMock();
   const worker = setupWorker(
     ...identity.handlers,
@@ -98,7 +101,8 @@ export async function startDevMocks(): Promise<void> {
     ...createModerationMock({ selfUserId: viewer.id, onBlocked: friends.removeUser }).handlers,
     ...playback.handlers,
     ...uploads.handlers,
-    ...createLibraryMock({ uploads: uploads.items }).handlers,
+    ...library.handlers,
+    ...playlist.handlers,
     worldWsHandler({
       self: { userId: viewer.id, displayName: nickname?.name ?? "", tag: nickname?.tag ?? "" },
       ...(botCount > 0 ? { bots: await extraBots(Math.min(botCount, 200)) } : {}),
@@ -121,9 +125,10 @@ export async function startLibraryFixtureMocks() {
     { id: "track", source: "SOUNDCLOUD", uploadId: null, trackId: "1", url: "https://soundcloud.com/forss/flickermood", title: "Flickermood", artist: "Forss", durationMs: 252000, artworkUrl: null, hasCover: false, playable: true, folderIds: ["lofi", "night"], folderAddedAt: { lofi: "2026-11-07T01:00:00Z", night: "2026-11-07T01:00:00Z" }, addedAt: "2026-11-07T01:00:00Z" },
     { id: "unplayable", source: "SOUNDCLOUD", uploadId: null, trackId: "2", url: "https://soundcloud.com/forss/old-demo", title: "old demo", artist: "Forss", durationMs: 180000, artworkUrl: null, hasCover: false, playable: false, folderIds: ["lofi"], folderAddedAt: { lofi: "2026-11-06T00:00:00Z" }, addedAt: "2026-11-06T00:00:00Z" },
   ] });
-  const worker = setupWorker(http.get("/mock-media/covers/:file", () => fetch("/apple-touch-icon.png")), ...uploads.handlers, ...library.handlers, ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers);
+  const playlist = createStudioPlaylistMock({ libraryItems: () => library.state.items });
+  const worker = setupWorker(...playlist.handlers, http.get("/mock-media/covers/:file", () => fetch("/apple-touch-icon.png")), ...uploads.handlers, ...library.handlers, ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers);
   await worker.start({ onUnhandledRequest: "bypass", serviceWorker: { url: "/mockServiceWorker.js" }, quiet: true });
-  return library;
+  return { ...library, playlist };
 }
 
 /** Dedicated M16 hermetic fixture uses the same stateful REST handlers as component tests. */

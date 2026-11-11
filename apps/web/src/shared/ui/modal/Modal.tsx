@@ -23,6 +23,7 @@ type ModalProps = {
   /** Opt-in phone bottom sheet for library folder/add workflows. */
   phoneSheet?: boolean;
   maxWidth?: CSSProperties["maxWidth"];
+  height?: CSSProperties["height"];
   closeInHeader?: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -42,6 +43,7 @@ export function Modal({
   hideCloseButton = false,
   phoneSheet = false,
   maxWidth,
+  height,
   closeInHeader = false,
   onClose,
   children,
@@ -88,7 +90,7 @@ export function Modal({
     >
       <div
         ref={panelRef}
-        style={{ maxWidth: phone && phoneSheet ? undefined : maxWidth }}
+        style={{ maxWidth: phone && phoneSheet ? undefined : maxWidth, height: phone ? undefined : height }}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

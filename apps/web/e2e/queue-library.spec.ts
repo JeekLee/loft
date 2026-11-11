@@ -7,15 +7,16 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     const dialog = page.getByRole("dialog", { name: ko.playback.add.title });
     await expect(dialog.getByRole("tab", { name: ko.playback.add.bagTab })).toHaveAttribute("aria-selected", "true");
     const song = dialog.locator("li").filter({ has: page.getByText("Flickermood", { exact: true }) });
-    await song.getByRole("button", { name: "Flickermood 넣기" }).click();
-    await expect(song.getByText(ko.playback.add.bagDone)).toBeVisible();
+    await song.getByRole("checkbox", { name: "Flickermood" }).check();
+    await dialog.getByRole("button", { name: "1곡 넣기" }).click();
+    await expect(song.getByText(ko.playback.multiAdd.already)).toBeVisible();
     await expect(dialog).toBeVisible();
-    await expect(song.getByRole("button")).toBeDisabled();
+    await expect(song.getByRole("checkbox")).toBeDisabled();
     const dead = dialog.locator("li").filter({ has: page.getByText("old demo", { exact: true }) });
-    await expect(dead.getByRole("button")).toBeDisabled();
+    await expect(dead.getByRole("checkbox")).toBeDisabled();
     if (viewport.width > 767) await dialog.getByRole("treeitem", { name: /로파이/ }).click();
     else { await dialog.getByRole("button", { name: /작업용.*곡/ }).click(); await dialog.getByRole("button", { name: /로파이.*곡/ }).click(); }
-    await expect(song.getByText(ko.playback.add.bagDone)).toBeVisible();
+    await expect(song.getByText(ko.playback.multiAdd.already)).toBeVisible();
     if (process.env.LOFT_B4_EVIDENCE) await page.screenshot({ path: `${process.env.LOFT_B4_EVIDENCE}/queue-${viewport.width}.png` });
     if (viewport.width > 767) await dialog.getByRole("treeitem", { name: /작업용/ }).click();
     else await dialog.getByRole("button", { name: ko.library.up }).click();
@@ -23,10 +24,11 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     const mp3 = dialog.locator("li").filter({ has: page.getByText("느린 오후", { exact: true }) });
     await expect(mp3).toBeVisible();
     await page.evaluate(() => (window as unknown as { __queueLibraryFixture: { failNext(status: number, code: string): void } }).__queueLibraryFixture.failNext(409, "PLY-004"));
-    const add = mp3.getByRole("button", { name: "느린 오후 넣기" });
+    await mp3.getByRole("checkbox", { name: "느린 오후" }).check();
+    const add = dialog.getByRole("button", { name: "1곡 넣기" });
     if (viewport.width <= 767) expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await add.click();
-    await expect(mp3.getByRole("alert")).toHaveText(ko.playback.error.queueFull);
+    await expect(dialog.getByRole("status")).toHaveText("0곡만 넣었어요. 큐에는 한 사람당 5곡까지 넣을 수 있어요.");
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: ko.playback.add.newUpload }).click();
     const form = dialog.getByRole("form", { name: ko.upload.form.title });

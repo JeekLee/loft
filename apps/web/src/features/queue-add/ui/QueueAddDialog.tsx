@@ -14,6 +14,7 @@ import { Modal } from "@/shared/ui/modal";
 import "./queue-add.css";
 
 import type { LoadSoundCloudPreviewApi } from "../model/soundcloud-preview";
+import { BagMultiSelect } from "./BagMultiSelect";
 import { BagTab } from "./BagTab";
 import { UploadPerform, useUploadPerform } from "./UploadPerform";
 import { tokens } from "@/shared/ui/tokens";
@@ -72,8 +73,8 @@ export function QueueAddDialog({
   };
 
   return (
-    <Modal hideCloseButton={tab === "uploads" && uploading && !!renderUploadForm} title={t("playback.add.title")} onClose={onClose} closeInHeader={features.bagLibrary} maxWidth={features.bagLibrary ? tokens.layout.window.height : undefined}>
-      <div data-queue-bag-dialog={features.bagLibrary || undefined} className="flex flex-col gap-4">
+    <Modal height={features.studioPlaylist && features.bagLibrary && tab === "uploads" ? tokens.layout.window.height : undefined} hideCloseButton={tab === "uploads" && uploading && !!renderUploadForm} title={t("playback.add.title")} onClose={onClose} closeInHeader={features.bagLibrary} maxWidth={features.bagLibrary ? tokens.layout.window.height : undefined}>
+      <div data-queue-bag-dialog={features.bagLibrary || undefined} data-multi-add-dialog={features.studioPlaylist && features.bagLibrary || undefined} className={features.studioPlaylist && features.bagLibrary ? "flex min-h-0 flex-col gap-4" : "flex flex-col gap-4"}>
         <div role="tablist" aria-label={t("playback.add.tabs")} className="flex border-b border-border">
           {tabs.map((key) => (
             <button
@@ -97,7 +98,7 @@ export function QueueAddDialog({
             </button>
           ))}
         </div>
-        {features.bagLibrary ? <div hidden={tab !== "uploads"} id={panelId("uploads")} role="tabpanel" aria-labelledby={tabId("uploads")}><BagTab uploading={uploading} onUploadingChange={setUploading} studioId={studioId} renderUploadForm={renderUploadForm} /></div> : null}
+        {features.bagLibrary ? <div hidden={tab !== "uploads"} id={panelId("uploads")} role="tabpanel" aria-labelledby={tabId("uploads")}>{features.studioPlaylist ? <BagMultiSelect target="QUEUE" onClose={onClose} uploading={uploading} onUploadingChange={setUploading} studioId={studioId} renderUploadForm={renderUploadForm} /> : <BagTab uploading={uploading} onUploadingChange={setUploading} studioId={studioId} renderUploadForm={renderUploadForm} />}</div> : null}
         <div hidden={features.bagLibrary && tab !== "soundcloud"} id={panelId(features.bagLibrary ? "soundcloud" : tab)} role="tabpanel" aria-labelledby={tabId(features.bagLibrary ? "soundcloud" : tab)}>
           {tab === "soundcloud" ? (
             loadSoundCloudApi ? <SoundCloudTab resolve={resolveSoundCloud} loadApi={loadSoundCloudApi} pending={add.isPending} problem={problem}

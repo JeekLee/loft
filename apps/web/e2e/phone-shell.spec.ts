@@ -134,15 +134,15 @@ test.describe("Pixel 7 portrait", () => {
     await evidence(page, "portrait-perform-assigned-on-phone");
     expect(await page.evaluate(() => (window as unknown as { __performFixture: { transport(): { published: number } } }).__performFixture.transport().published)).toBe(0);
   });
-  test("perform checkbox explains PC-only while normal upload queueing works", async ({ page }) => {
+  test("perform button explains PC-only while normal upload queueing works", async ({ page }) => {
     await page.route("**/api/me", r => r.fulfill({ status: 401 }));
     await page.route("**/api/me/uploads", r => r.fulfill({ json: { items: [{ id: "plain", title: "밤의 연습", durationMs: 8000, sizeBytes: 1000, hasCover: false }], usedBytes: 1000, limitBytes: 209715200 } }));
     let posted: unknown;
-    await page.route("**/api/library/items/plain/enqueue", r => { posted = r.request().postDataJSON(); return r.fulfill({ status: 201, json: { id: "song" } }); });
+    await page.route("**/api/library/items/enqueue-batch", r => { posted = r.request().postDataJSON(); return r.fulfill({ json: { added: [{ itemId: "plain" }], skipped: [] } }); });
     await page.route("**/api/library", r => r.fulfill({ json: { folders: [], items: [{ id: "plain", source: "UPLOAD", uploadId: "plain", title: "밤의 연습", artist: null, durationMs: 8000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
     await page.goto("/e2e/fixtures/perform.html");
     await page.getByRole("tab", { name: ko.playback.add.bagTab }).click();
-    await expect(page.getByRole("checkbox")).toBeDisabled();
+    await expect(page.getByRole("button", { name: ko.playback.multiAdd.perform })).toBeDisabled();
     await expect(page.getByText(ko.perform.phoneOnly)).toBeVisible();
     const row = page.getByRole("list", { name: ko.library.songs }).locator("li").first();
     const title = row.locator("[data-upload-title]");
@@ -150,8 +150,9 @@ test.describe("Pixel 7 portrait", () => {
     const notice = row.getByText(ko.perform.phoneOnly);
     expect((await notice.boundingBox())!.y).toBeGreaterThan((await row.getByRole("checkbox").boundingBox())!.y);
     await evidence(page, "portrait-perform-pc-only");
-    await page.getByRole("button", { name: ko.playback.add.bagAdd.replace("{{title}}", "밤의 연습") }).click();
-    await expect.poll(() => posted).toEqual({ studioId: "room" });
+    await page.getByRole("checkbox", { name: "밤의 연습" }).check();
+    await page.getByRole("button", { name: "1곡 넣기" }).click();
+    await expect.poll(() => posted).toEqual({ studioId: "room", target: "QUEUE", itemIds: ["plain"] });
   });
 
 });
