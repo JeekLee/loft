@@ -22,7 +22,7 @@ test("admin creates, edits, pins and deletes a notice; member list reflects ever
   try {
     await devLogin(page, E2E_ADMIN_EMAIL);
     await page.goto("/admin");
-    await page.getByRole("tab", { name: ko.admin.tabs.notices }).click();
+    await page.getByRole("tab", { name: ko.admin.tabs.notices, exact: true }).click();
     await page.getByRole("button", { name: ko.admin.notices.create, exact: true }).click();
     await page.getByRole("textbox", { name: ko.admin.notices.titleLabel }).fill(title);
     await page.getByRole("textbox", { name: ko.admin.notices.bodyLabel }).fill("<b>본문은 텍스트</b>\n두 번째 줄");

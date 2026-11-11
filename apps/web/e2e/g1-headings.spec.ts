@@ -144,7 +144,7 @@ for (const width of [1920, 412]) {
   await page.route("**/api/admin/studio-applications",r=>r.fulfill({json:[]}));
   await page.route("**/api/admin/notices**",r=>r.fulfill({json:[{id:"welcome",title:"처음 오셨나요? Loft 이용 안내",body:"환영해요.",pinned:true,createdAt:"2026-11-06T00:00:00Z",updatedAt:"2026-11-06T00:00:00Z",author:{name:"지크",tag:"0001"}}]}));
   await page.routeWebSocket(/\/ws$/, () => {});
-  await page.goto("/admin"); await page.getByRole("tab", {name:ko.admin.tabs.notices}).click();
+  await page.goto("/admin"); await page.getByRole("tab", {name:ko.admin.tabs.notices,exact:true}).click();
   await expect(page.getByText("처음 오셨나요? Loft 이용 안내")).toBeVisible();
   await expect(page.getByRole("button", {name:ko.admin.notices.create,exact:true})).toBeVisible();
   await shot(page,"12-admin-notices");
