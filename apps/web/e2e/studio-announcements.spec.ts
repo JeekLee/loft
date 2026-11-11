@@ -45,10 +45,10 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
   await dialog.getByRole('checkbox').first().check();
   await page.screenshot({ path: evidence('dismiss-ticked') });
   // Focus remains inside the dialog in either direction.
-  await dialog.getByRole('button', { name: ko.studioAnnouncement.confirm }).focus();
+  await dialog.getByRole('button', { name: ko.studioAnnouncement.visitorConfirm }).focus();
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: ko.common.close })).toBeFocused();
-  await dialog.getByRole('button', { name: ko.studioAnnouncement.confirm }).click();
+  await dialog.getByRole('button', { name: ko.studioAnnouncement.visitorConfirm }).click();
   await expect(dialog).toHaveCount(0);
   exit();
   await expect(page.locator('[data-announcement-strip]')).toHaveCount(0);
@@ -74,7 +74,7 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
     await expect(dialog.getByRole('article')).toHaveCount(10);
     const list = dialog.locator('[data-announcement-popup]');
     expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
-    const confirm = dialog.getByRole('button', { name: ko.studioAnnouncement.confirm });
+    const confirm = dialog.getByRole('button', { name: ko.studioAnnouncement.visitorConfirm });
     const before = await confirm.boundingBox();
     await dialog.getByRole('checkbox').last().check();
     await expect(confirm).toBeVisible();

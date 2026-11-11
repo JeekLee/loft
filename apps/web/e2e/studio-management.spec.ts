@@ -92,6 +92,7 @@ function fixture() {
         path = url.pathname,
         method = route.request().method();
       if (!path.startsWith("/api/")) return route.fallback();
+      if (path.endsWith("/announcements")) return route.fallback();
       if (error && path.endsWith(error.path))
         return route.fulfill({ status: error.status, json: { code: error.code } });
       if (path === "/api/me")

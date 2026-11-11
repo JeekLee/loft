@@ -15,15 +15,15 @@ import { createAnnouncementStore } from './store';
 import './announcements.css';
 
 /** Mounted once alongside the panel content, including while its phone drawer is collapsed. */
-export function StudioAnnouncements() {
-  return features.studioNotices ? <EnabledAnnouncements /> : null;
+export function StudioAnnouncements({ now = Date.now }: { now?: () => number } = {}) {
+  return features.studioNotices ? <EnabledAnnouncements now={now} /> : null;
 }
-function EnabledAnnouncements() {
+function EnabledAnnouncements({ now }: { now: () => number }) {
   const { t } = useTranslation();
   const world = useWorld();
   const studio = useWorldState(state => state.studio);
   const client = useQueryClient();
-  const [store] = useState(createAnnouncementStore);
+  const [store] = useState(() => createAnnouncementStore(now));
   const { popup, checked, open, close, toggle } = useStore(store);
   const studioId = studio?.studioId;
   const revision = studio?.announcementsRevision;
@@ -67,11 +67,11 @@ function EnabledAnnouncements() {
   useEffect(() => {
     const next = query.data?.nextChangeAt;
     if (!studioId || !next) return;
-    const remaining = Date.parse(next) - Date.now();
+    const remaining = Date.parse(next) - now();
     if (!Number.isFinite(remaining)) return;
     const timer = window.setTimeout(() => { void client.invalidateQueries({ queryKey: announcementKeys.visitor(studioId) }); }, Math.min(86400000, Math.max(0, remaining) + Math.random() * 5000));
     return () => window.clearTimeout(timer);
-  }, [client, studioId, query.data?.nextChangeAt, query.dataUpdatedAt]);
+  }, [client, studioId, query.data?.nextChangeAt, query.dataUpdatedAt, now]);
 
   const items = query.data?.items ?? [];
   const visible = popup && popup.studioId === studioId ? items.filter(item => popup.mode === 'all' || !popup.dismissed[dismissalKey(item)]) : [];
@@ -100,7 +100,7 @@ function EnabledAnnouncements() {
         </article>)}
       </div>
       <div data-announcement-confirm className="flex shrink-0 justify-end border-t border-border pt-3">
-        <button type="button" onClick={close} className="min-h-12 rounded-lg bg-primary px-6 font-semibold text-bg">{t('studioAnnouncement.confirm')}</button>
+        <button type="button" onClick={close} className="min-h-12 rounded-lg bg-primary px-6 font-semibold text-bg">{t('studioAnnouncement.visitorConfirm')}</button>
       </div>
     </Modal> : null}
   </>;

@@ -1320,8 +1320,7 @@
   },
   "studioAnnouncement": {
     "popupTitle": "{{name}} 공지",
-    "pinned": "고정",
-    "confirm": "확인",
+    "visitorConfirm": "확인",
     "dismissWeek": "일주일 동안 안 보기",
     "stripLabel": "공지 ·",
     "stripMore": "외 {{count}}개 ›",
