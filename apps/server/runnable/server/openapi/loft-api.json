@@ -925,6 +925,71 @@
         "tags" : [ "admin" ]
       }
     },
+    "/api/admin/studio-announcements" : {
+      "get" : {
+        "operationId" : "adminAnnouncementSummaries",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AnnouncementSummary"
+                  }
+                }
+              }
+            },
+            "description" : "Public studio announcement counts"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-036 invalid period or STU-037 invalid text"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Owner, administrator or room audience required"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Feature off, studio missing or STU-038 announcement missing"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-032 public-only; STU-033/034/035 limits; STU-039 stale version"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Public studio active announcement counts",
+        "tags" : [ "studio" ]
+      }
+    },
     "/api/admin/studio-applications" : {
       "get" : {
         "operationId" : "listStudioApplications",
@@ -1433,6 +1498,335 @@
         } ],
         "summary" : "Take an allocated studio back with a reason shown to the owner (everyone inside is sent out)",
         "tags" : [ "admin-studio" ]
+      }
+    },
+    "/api/admin/studios/{studioId}/announcements" : {
+      "get" : {
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "operationId" : "adminAnnouncementList",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AnnouncementManagement"
+                }
+              }
+            },
+            "description" : "Announcement result"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-036 invalid period or STU-037 invalid text"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Owner, administrator or room audience required"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Feature off, studio missing or STU-038 announcement missing"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-032 public-only; STU-033/034/035 limits; STU-039 stale version"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "admin announcement list",
+        "tags" : [ "studio" ]
+      },
+      "post" : {
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "operationId" : "adminAnnouncementCreate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnnouncementCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AnnouncementItem"
+                }
+              }
+            },
+            "description" : "Announcement result"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-036 invalid period or STU-037 invalid text"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Owner, administrator or room audience required"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Feature off, studio missing or STU-038 announcement missing"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-032 public-only; STU-033/034/035 limits; STU-039 stale version"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "admin announcement create",
+        "tags" : [ "studio" ]
+      }
+    },
+    "/api/admin/studios/{studioId}/announcements/{id}" : {
+      "put" : {
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "operationId" : "adminAnnouncementEdit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnnouncementEditRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AnnouncementItem"
+                }
+              }
+            },
+            "description" : "Announcement result"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-036 invalid period or STU-037 invalid text"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Owner, administrator or room audience required"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Feature off, studio missing or STU-038 announcement missing"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-032 public-only; STU-033/034/035 limits; STU-039 stale version"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "admin announcement edit",
+        "tags" : [ "studio" ]
+      }
+    },
+    "/api/admin/studios/{studioId}/announcements/{id}/take-down" : {
+      "post" : {
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "operationId" : "adminAnnouncementTakeDown",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnnouncementVersionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AnnouncementItem"
+                }
+              }
+            },
+            "description" : "Announcement result"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-036 invalid period or STU-037 invalid text"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Owner, administrator or room audience required"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Feature off, studio missing or STU-038 announcement missing"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-032 public-only; STU-033/034/035 limits; STU-039 stale version"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "admin announcement takedown",
+        "tags" : [ "studio" ]
       }
     },
     "/api/friends" : {
@@ -3745,6 +4139,305 @@
         "tags" : [ "studio" ]
       }
     },
+    "/api/me/studio/announcements" : {
+      "get" : {
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "operationId" : "myAnnouncementList",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AnnouncementManagement"
+                }
+              }
+            },
+            "description" : "Announcement result"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-036 invalid period or STU-037 invalid text"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Owner, administrator or room audience required"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Feature off, studio missing or STU-038 announcement missing"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-032 public-only; STU-033/034/035 limits; STU-039 stale version"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "my announcement list",
+        "tags" : [ "studio" ]
+      },
+      "post" : {
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "operationId" : "myAnnouncementCreate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnnouncementCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AnnouncementItem"
+                }
+              }
+            },
+            "description" : "Announcement result"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-036 invalid period or STU-037 invalid text"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Owner, administrator or room audience required"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Feature off, studio missing or STU-038 announcement missing"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-032 public-only; STU-033/034/035 limits; STU-039 stale version"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "my announcement create",
+        "tags" : [ "studio" ]
+      }
+    },
+    "/api/me/studio/announcements/{id}" : {
+      "put" : {
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "operationId" : "myAnnouncementEdit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnnouncementEditRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AnnouncementItem"
+                }
+              }
+            },
+            "description" : "Announcement result"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-036 invalid period or STU-037 invalid text"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Owner, administrator or room audience required"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Feature off, studio missing or STU-038 announcement missing"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-032 public-only; STU-033/034/035 limits; STU-039 stale version"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "my announcement edit",
+        "tags" : [ "studio" ]
+      }
+    },
+    "/api/me/studio/announcements/{id}/take-down" : {
+      "post" : {
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "operationId" : "myAnnouncementTakeDown",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnnouncementVersionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AnnouncementItem"
+                }
+              }
+            },
+            "description" : "Announcement result"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-036 invalid period or STU-037 invalid text"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Owner, administrator or room audience required"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Feature off, studio missing or STU-038 announcement missing"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-032 public-only; STU-033/034/035 limits; STU-039 stale version"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "my announcement takedown",
+        "tags" : [ "studio" ]
+      }
+    },
     "/api/me/studio/design" : {
       "put" : {
         "description" : "Unknown design: STU-029 (400); not owner: STU-012 (403). Same design is a no-op.",
@@ -5148,6 +5841,77 @@
           "session" : [ ]
         } ],
         "summary" : "Read the current door image",
+        "tags" : [ "studio" ]
+      }
+    },
+    "/api/studios/{studioId}/announcements" : {
+      "get" : {
+        "description" : "Inside the room, owner anywhere, or admin for PUBLIC. Includes next scheduled start/active end as UTC nextChangeAt, without scheduled content.",
+        "operationId" : "studioAnnouncements",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studioId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AnnouncementVisitor"
+                }
+              }
+            },
+            "description" : "Active announcement content and next transition"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-036 invalid period or STU-037 invalid text"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Owner, administrator or room audience required"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Feature off, studio missing or STU-038 announcement missing"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-032 public-only; STU-033/034/035 limits; STU-039 stale version"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Read active studio announcements",
         "tags" : [ "studio" ]
       }
     },
@@ -6799,6 +7563,11 @@
             "format" : "date-time",
             "description" : "When it was allocated; null for a public studio"
           },
+          "announcementCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Non-ended announcements (active and scheduled); zero while the feature is off"
+          },
           "design" : {
             "type" : "string"
           },
@@ -6841,7 +7610,7 @@
             "example" : 1
           }
         },
-        "required" : [ "allocatedAt", "design", "doorPhotoVersion", "floor", "id", "kind", "locked", "name", "owner", "slot" ]
+        "required" : [ "allocatedAt", "announcementCount", "design", "doorPhotoVersion", "floor", "id", "kind", "locked", "name", "owner", "slot" ]
       },
       "AdminStudioApplication" : {
         "type" : "object",
@@ -6865,6 +7634,164 @@
           }
         },
         "required" : [ "applicant", "id", "intro", "name", "submittedAt" ]
+      },
+      "AnnouncementCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "maxLength" : 300
+          },
+          "endDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "pinned" : {
+            "type" : "boolean"
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 1
+          }
+        },
+        "required" : [ "body", "endDate", "pinned", "startDate", "title" ]
+      },
+      "AnnouncementEditRequest" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "maxLength" : 300
+          },
+          "endDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "pinned" : {
+            "type" : "boolean"
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 1
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "body", "endDate", "pinned", "startDate", "title", "version" ]
+      },
+      "AnnouncementItem" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "endDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "endedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "pinned" : {
+            "type" : "boolean"
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "SCHEDULED", "ACTIVE", "ENDED" ]
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "body", "endDate", "endedAt", "id", "pinned", "startDate", "state", "title", "version" ]
+      },
+      "AnnouncementManagement" : {
+        "type" : "object",
+        "properties" : {
+          "ended" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AnnouncementItem"
+            }
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AnnouncementItem"
+            }
+          }
+        },
+        "required" : [ "ended", "items" ]
+      },
+      "AnnouncementSummary" : {
+        "type" : "object",
+        "properties" : {
+          "activeCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "studioId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "activeCount", "name", "studioId" ]
+      },
+      "AnnouncementVersionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "version" ]
+      },
+      "AnnouncementVisitor" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AnnouncementItem"
+            }
+          },
+          "nextChangeAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "nextChangeAt", "revision" ]
       },
       "AvatarRequest" : {
         "type" : "object",

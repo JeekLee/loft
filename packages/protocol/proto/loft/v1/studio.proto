@@ -64,6 +64,8 @@ message StudioInfo {
   StudioKind kind = 7;
   // Lowercase design id: default, listening, recording, vinyl or live.
   string design = 8;
+  // Announcement content is read through REST; changes invalidate the visitor cache.
+  uint64 announcements_revision = 9;
 }
 
 // Client → server: enter a studio through its door. The sender must stand near that door. The server

@@ -42,8 +42,12 @@ class StudioAdminQueriesTest {
     private final List<Studio> studios = new ArrayList<>();
     private final List<StudioApplication> applications = new ArrayList<>();
     private final RecordingMembers members = new RecordingMembers(Map.of(LUNA, new MemberName("루나", "0427")));
-    private final StudioAdminQueries queries =
-            new StudioAdminQueries(new StudioQueries(studioRepository(), applicationRepository(), floors()), members);
+    private final StudioAdminQueries queries = new StudioAdminQueries(
+            new StudioQueries(studioRepository(), applicationRepository(), floors()),
+            members,
+            org.mockito.Mockito.mock(com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository.class),
+            new StudioAnnouncements(false),
+            java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC));
 
     @Test
     void pendingApplicationsCarryTheApplicantsNameOrNullWhenTheAccountIsGone() {

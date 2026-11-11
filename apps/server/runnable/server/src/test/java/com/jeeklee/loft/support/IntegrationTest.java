@@ -27,6 +27,8 @@ import org.springframework.context.annotation.Import;
         classes = LoftApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
+            // Cached full-app contexts must not reserve ten idle DB connections each (KI-008).
+            "spring.datasource.hikari.minimum-idle=0",
             "spring.security.oauth2.client.registration.google.client-id=test-client-id",
             "spring.security.oauth2.client.registration.google.client-secret=test-client-secret",
             // Voice on (Ruling R17: on in tests). No LiveKit by default: tokens are signed locally and the removal
@@ -39,6 +41,7 @@ import org.springframework.context.annotation.Import;
             "loft.features.friends=true",
             "loft.features.studio-playlist=true",
             "loft.features.studio-designs=true",
+            "loft.features.studio-notices=true",
             "loft.features.perform=true",
             "loft.voice.livekit.url=ws://127.0.0.1:9",
             "loft.voice.livekit.api-key=test-livekit-key",

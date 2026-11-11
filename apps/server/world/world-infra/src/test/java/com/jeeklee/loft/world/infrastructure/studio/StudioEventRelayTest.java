@@ -108,6 +108,16 @@ class StudioEventRelayTest {
     private final StudioEventRelay relay = new StudioEventRelay(directory, feed, queue);
 
     @Test
+    void anAnnouncementChangeUsesTheQueuedDirectoryReread() {
+        relay.onAnnouncementsChanged(
+                new com.jeeklee.loft.studio.application.event.StudioAnnouncementsChanged(new StudioId(STUDIO)));
+        assertThat(fed).isEmpty();
+        active.put(STUDIO, entry("공지방", false, 0));
+        runQueued();
+        assertThat(fed).containsExactly("changed 공지방 locked=false v0");
+    }
+
+    @Test
     void aDesignChangeUsesTheSameQueuedDirectoryPush() {
         relay.onDesignChanged(new com.jeeklee.loft.studio.application.event.StudioDesignChanged(new StudioId(STUDIO)));
         assertThat(fed).isEmpty();
@@ -336,7 +346,7 @@ class StudioEventRelayTest {
                 assertThat(listener.fallbackExecution()).as(method.getName()).isTrue();
             }
         }
-        assertThat(listeners).hasSize(10);
+        assertThat(listeners).hasSize(11);
     }
 
     private List<Duration> retryDelays() {

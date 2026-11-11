@@ -346,6 +346,7 @@ public final class WorldMessages {
                 .setStudioId(studio.studioId())
                 .setName(studio.name())
                 .setDesign(studio.design())
+                .setAnnouncementsRevision(studio.announcementsRevision())
                 .setOwnerUserId(owner == null ? "" : owner.value())
                 .setLocked(studio.locked())
                 .setFloorId(studio.floor().value())

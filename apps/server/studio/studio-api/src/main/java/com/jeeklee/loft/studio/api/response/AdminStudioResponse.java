@@ -45,7 +45,12 @@ public record AdminStudioResponse(
         Instant allocatedAt,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long doorPhotoVersion,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String design) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String design,
+
+        @Schema(
+                requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Non-ended announcements (active and scheduled); zero while the feature is off")
+        long announcementCount) {
 
     public static AdminStudioResponse of(ActiveStudio active) {
         StudioView studio = active.studio();
@@ -61,6 +66,7 @@ public record AdminStudioResponse(
                 studio.locked(),
                 allocated ? studio.allocatedAt() : null,
                 studio.doorPhotoVersion(),
-                studio.design().id());
+                studio.design().id(),
+                active.announcementCount());
     }
 }

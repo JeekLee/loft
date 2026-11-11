@@ -32,7 +32,39 @@ public record StudioView(
         @Nullable DoorPlateColor plateColor,
         DoorIntro doorIntro,
         long doorPhotoVersion,
-        StudioDesign design) {
+        StudioDesign design,
+        long announcementsRevision) {
+    public StudioView(
+            StudioId studioId,
+            StudioKind kind,
+            FloorSlot location,
+            StudioName name,
+            StudioIntro intro,
+            @Nullable MemberId ownerId,
+            boolean locked,
+            long lockVersion,
+            Instant allocatedAt,
+            @Nullable DoorPlateColor plateColor,
+            DoorIntro doorIntro,
+            long doorPhotoVersion,
+            StudioDesign design) {
+        this(
+                studioId,
+                kind,
+                location,
+                name,
+                intro,
+                ownerId,
+                locked,
+                lockVersion,
+                allocatedAt,
+                plateColor,
+                doorIntro,
+                doorPhotoVersion,
+                design,
+                0);
+    }
+
     public StudioView(
             StudioId studioId,
             StudioKind kind,
@@ -87,6 +119,24 @@ public record StudioView(
                 StudioDesign.DEFAULT);
     }
 
+    public StudioView withAnnouncementsRevision(long revision) {
+        return new StudioView(
+                studioId,
+                kind,
+                location,
+                name,
+                intro,
+                ownerId,
+                locked,
+                lockVersion,
+                allocatedAt,
+                plateColor,
+                doorIntro,
+                doorPhotoVersion,
+                design,
+                revision);
+    }
+
     public StudioView withDesign(StudioDesign next) {
         return new StudioView(
                 studioId,
@@ -101,7 +151,8 @@ public record StudioView(
                 plateColor,
                 doorIntro,
                 doorPhotoVersion,
-                next);
+                next,
+                announcementsRevision);
     }
 
     public static StudioView of(Studio studio) {

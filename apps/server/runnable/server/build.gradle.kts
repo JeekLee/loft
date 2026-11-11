@@ -14,6 +14,8 @@ dependencies {
     implementation(project(":identity:identity-app"))
     // The world actor (W2); the realtime adapter (W5) drives it. Also puts world classes under ArchUnit.
     implementation(project(":world:world-app"))
+    // Realtime composition root wires studio's announcement audience to the world's published audience.
+    implementation(project(":studio:studio-app"))
     // Brings world-infra (map loader, identity-backed profiles) at runtime only (ADR-0011).
     implementation(project(":world:world-api"))
     // Studios and allocation (M4); studio-api brings studio-infra at runtime only (ADR-0011).
@@ -53,8 +55,6 @@ dependencies {
     // OpenAPI description of the REST API (dev profile only); the web's TS types are generated from it.
     implementation(libs.springdoc.openapi.starter.webmvc.ui)
     testImplementation(testFixtures(project(":identity:identity-api")))
-    // Studio use-case ITs (StudioAllocationServiceIT) call studio-app services directly.
-    testImplementation(project(":studio:studio-app"))
     // Bulletin persistence regressions exercise the real application ports.
     testImplementation(project(":bulletin:bulletin-app"))
     testImplementation(project(":library:library-app"))

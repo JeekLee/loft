@@ -930,7 +930,12 @@ public final class WorldActor {
             }
             broadcast(room, new FloorEvent.StudioUpdated(info)); // locking keeps everyone inside
         }
-        slotChanged(next);
+        // Revision-only updates are room metadata, not corridor door changes.
+        boolean revisionOnly = previous != null
+                && previous.info()
+                        .withAnnouncementsRevision(info.announcementsRevision())
+                        .equals(info);
+        if (!revisionOnly) slotChanged(next);
     }
 
     /** M18: one mailbox step, same room state/seq/membership and therefore the same voice and playback scope. */

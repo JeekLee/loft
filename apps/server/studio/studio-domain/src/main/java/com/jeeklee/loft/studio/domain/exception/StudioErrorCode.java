@@ -32,7 +32,18 @@ public enum StudioErrorCode implements ErrorCode {
     KICK_RATE_LIMITED("STU-027", "Too many studio kicks", ErrorType.TOO_MANY_REQUESTS),
     INVALID_DESIGN("STU-029", "Unknown studio design", ErrorType.BAD_REQUEST),
     DESIGN_PUBLIC_ONLY("STU-030", "Admins can change only public studio designs", ErrorType.CONFLICT),
-    DESIGN_RATE_LIMITED("STU-031", "Wait ten seconds before changing this studio design", ErrorType.TOO_MANY_REQUESTS);
+    DESIGN_RATE_LIMITED("STU-031", "Wait ten seconds before changing this studio design", ErrorType.TOO_MANY_REQUESTS),
+    ANNOUNCEMENT_PUBLIC_ONLY("STU-032", "Admins can write announcements only for public studios", ErrorType.CONFLICT),
+    ANNOUNCEMENT_CAP("STU-033", "At most 10 non-ended announcements are allowed", ErrorType.CONFLICT),
+    ANNOUNCEMENT_PIN_CAP("STU-034", "A pinned announcement already exists", ErrorType.CONFLICT),
+    ANNOUNCEMENT_OPEN_CAP("STU-035", "An open-ended announcement already exists", ErrorType.CONFLICT),
+    INVALID_ANNOUNCEMENT_PERIOD("STU-036", "Invalid announcement period", ErrorType.BAD_REQUEST),
+    INVALID_ANNOUNCEMENT_TEXT(
+            "STU-037",
+            "Announcement title must be 1-40 characters on one line and body at most 300 plain text characters",
+            ErrorType.BAD_REQUEST),
+    ANNOUNCEMENT_NOT_FOUND("STU-038", "Announcement not found", ErrorType.NOT_FOUND),
+    ANNOUNCEMENT_VERSION("STU-039", "Announcement version does not match", ErrorType.CONFLICT);
 
     private final String code;
     private final String message;

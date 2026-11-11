@@ -53,6 +53,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class StudioAllocationService {
 
     private final StudioRepository studios;
+    private final StudioAnnouncementService announcements;
     private final StudioDoorService doors;
     private final StudioApplicationRepository applications;
     private final StudioFloorRepository floors;
@@ -65,6 +66,7 @@ public class StudioAllocationService {
 
     public StudioAllocationService(
             StudioRepository studios,
+            StudioAnnouncementService announcements,
             StudioDoorService doors,
             StudioApplicationRepository applications,
             StudioFloorRepository floors,
@@ -75,6 +77,7 @@ public class StudioAllocationService {
             Clock clock,
             PlatformTransactionManager transactionManager) {
         this.studios = studios;
+        this.announcements = announcements;
         this.doors = doors;
         this.applications = applications;
         this.floors = floors;
@@ -179,6 +182,7 @@ public class StudioAllocationService {
         Instant now = clock.instant();
         Studio ended = studio.revoke(now);
         doors.cleanup(studioId);
+        announcements.clearForLifecycle(studioId);
         Studio revoked = studios.save(ended);
         MemberId owner = Objects.requireNonNull(revoked.owner(), "allocated studio without owner");
         StudioNotice notice = notices.save(StudioNotice.create(
@@ -199,6 +203,7 @@ public class StudioAllocationService {
                 .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
         Studio ended = studio.returnStudio(clock.instant());
         doors.cleanup(studio.id());
+        announcements.clearForLifecycle(studio.id());
         Studio returned = studios.save(ended);
         events.publishEvent(new StudioReturned(returned.id(), owner, returned.location(), returned.name()));
     }

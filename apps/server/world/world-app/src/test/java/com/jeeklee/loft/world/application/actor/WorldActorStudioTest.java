@@ -42,6 +42,41 @@ import org.junit.jupiter.api.Test;
 /** Studio rooms inside the world actor (M4 S4): entry, scope, capacity, lock, exit, close, floors, hearing. */
 class WorldActorStudioTest extends WorldActorTestBase {
 
+    @Test
+    void announcementRevisionUpdatesRoomAndSnapshotWithoutRelayoutOrCorridorDoorEvent() {
+        var entry = studio("announcements", 2, 2, user(1));
+        load(entry);
+        join(1, "a");
+        ride(1, "a", FLOOR_2);
+        enter(1, "a", entry.studioId());
+        var before = freshSnapshot(1, "a");
+        var i = entry.info();
+        var revised = new com.jeeklee.loft.world.domain.model.StudioInfo(
+                i.studioId(),
+                i.name(),
+                i.owner(),
+                i.locked(),
+                i.floor(),
+                i.slot(),
+                i.kind(),
+                i.plateColor(),
+                i.intro(),
+                i.photoVersion(),
+                i.design(),
+                7);
+        outbox.clear();
+        actor.tell(new WorldCommand.StudioChanged(new StudioEntry(revised, entry.lockVersion())));
+        assertThat(eventsTo("a", FloorEvent.StudioUpdated.class))
+                .singleElement()
+                .satisfies(e -> assertThat(e.studio().announcementsRevision()).isEqualTo(7));
+        assertThat(outbox.broadcasts()).noneMatch(b -> b.event() instanceof FloorEvent.SlotUpdated);
+        assertThat(repliesTo("a")).noneMatch(WorldReply.StudioRedesigned.class::isInstance);
+        var after = freshSnapshot(1, "a");
+        assertThat(after.studio()).isEqualTo(revised);
+        assertThat(after.presences()).isEqualTo(before.presences());
+        assertThat(after.floor()).isEqualTo(before.floor());
+    }
+
     private static final RoomId PUBLIC_2 = new RoomId("public-2");
 
     private void load(StudioEntry... studios) {

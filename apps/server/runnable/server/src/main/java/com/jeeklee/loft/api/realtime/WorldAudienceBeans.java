@@ -19,6 +19,16 @@ class WorldAudienceBeans {
     }
 
     @Bean
+    com.jeeklee.loft.studio.application.port.StudioAnnouncementAudience studioAnnouncementAudience(
+            AudienceDirectory directory) {
+        return (member, studio) -> directory
+                .spaceOf(new com.jeeklee.loft.world.domain.model.ParticipantId(member.value()))
+                .map(space -> space.equals(new com.jeeklee.loft.world.application.port.AudienceSpace.Room(
+                        new com.jeeklee.loft.world.application.port.RoomId(studio.value()))))
+                .orElse(false);
+    }
+
+    @Bean
     OccupancyFeed worldOccupancyFeed(WorldRuntime world) {
         return world.occupancy();
     }

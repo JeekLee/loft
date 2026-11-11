@@ -25,9 +25,21 @@ class StudioRepositoryImpl implements StudioRepository {
     static final String LOCATION_ACTIVE_UNIQUE = "studio_location_active_uk";
 
     private final JpaStudioRepository jpa;
+    private final jakarta.persistence.EntityManager entities;
 
-    StudioRepositoryImpl(JpaStudioRepository jpa) {
+    StudioRepositoryImpl(JpaStudioRepository jpa, jakarta.persistence.EntityManager entities) {
         this.jpa = jpa;
+        this.entities = entities;
+    }
+
+    @Override
+    public long announcementsRevision(StudioId id) {
+        return jpa.announcementsRevision(id.value());
+    }
+
+    @Override
+    public void bumpAnnouncementsRevision(StudioId id) {
+        jpa.bumpAnnouncementsRevision(id.value());
     }
 
     @Override
@@ -37,7 +49,12 @@ class StudioRepositoryImpl implements StudioRepository {
 
     @Override
     public Optional<Studio> lockById(StudioId id) {
-        return jpa.lockById(id.value()).map(StudioEntityMapper::toDomain);
+        return jpa.lockId(id.value()).map(lockedId -> {
+            // The SQL row lock is already held; refresh must precede any managed-entity version comparison.
+            StudioJpaEntity entity = java.util.Objects.requireNonNull(entities.find(StudioJpaEntity.class, lockedId));
+            entities.refresh(entity);
+            return StudioEntityMapper.toDomain(entity);
+        });
     }
 
     @Override
