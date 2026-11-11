@@ -1,3 +1,4 @@
+import { selectComputerTab } from "./computer-navigation";
 import { mkdir } from "node:fs/promises";
 import { expect, test } from "./hermetic-fixtures";
 const evidence = process.env.LOFT_F2_EVIDENCE;
@@ -8,7 +9,7 @@ for (const width of [1920, 412]) {
       test(view, async ({ page }) => {
         await page.goto(`/e2e/fixtures/studio-playlist.html?view=${view}`);
         if (view === "owner") {
-          await page.getByRole("tab", { name: "기본 재생목록" }).click();
+          await selectComputerTab(page, "playlist");
           await expect(page.getByText("6곡 · 최대 50곡")).toBeVisible();
           await expect(page.getByRole("button", { name: "위로 Flickermood" })).toBeDisabled();
           await expect(page.getByText("지금 재생 중")).toBeVisible();

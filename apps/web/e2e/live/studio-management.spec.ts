@@ -1,3 +1,4 @@
+import { selectComputerTab } from "../computer-navigation";
 import { expect, test } from "@playwright/test";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { ApiSession, approveByName, revokeAllNamed } from "./live-client";
@@ -29,7 +30,7 @@ test("owner management: regulars, queue policy, realtime kick and banned entry",
     await expect(owner.getByRole("dialog", { name: ko.computer.manageTitle })).toBeVisible({
       timeout: 15000,
     });
-    await owner.getByRole("tab", { name: ko.management.tabs.regulars }).click();
+    await selectComputerTab(owner, "regulars");
     await owner.getByRole("button", { name: ko.management.regulars.inside }).click();
     await owner
       .getByRole("dialog", { name: ko.management.regulars.inside })
@@ -38,7 +39,7 @@ test("owner management: regulars, queue policy, realtime kick and banned entry",
     await expect(owner.getByText(ko.management.regulars.added)).toBeVisible();
     const regulars = await owner.request.get("/api/me/studio/regulars");
     expect((await regulars.json()).regulars.map((r: { userId: string }) => r.userId)).toEqual([guestId]);
-    await owner.getByRole("tab", { name: ko.management.tabs.queue }).click();
+    await selectComputerTab(owner, "queue");
     await owner.getByRole("radio", { name: ko.management.queue.OWNER_AND_REGULARS }).click();
     await owner.getByRole("button", { name: ko.management.queue.save }).click();
     await expect(owner.getByRole("radio", { name: ko.management.queue.OWNER_AND_REGULARS })).toBeChecked();
@@ -48,7 +49,7 @@ test("owner management: regulars, queue policy, realtime kick and banned entry",
           (await (await owner.request.get(`/api/studios/${studio.studioId}/playback`)).json()).queuePolicy,
       )
       .toBe("OWNER_AND_REGULARS");
-    await owner.getByRole("tab", { name: ko.management.tabs.kick }).click();
+    await selectComputerTab(owner, "kick");
     await owner.getByRole("radio", { name: guestName, exact: true }).check();
     await owner.getByRole("combobox", { name: ko.management.kick.when }).selectOption("10");
     await owner.getByRole("button", { name: ko.management.kick.continue }).click();
@@ -62,7 +63,7 @@ test("owner management: regulars, queue policy, realtime kick and banned entry",
     await expect(
       guest.getByText(ko.management.notice.banned.replace("{{minutes}}", "10"), { exact: true }),
     ).toBeVisible();
-    await owner.getByRole("tab", { name: ko.management.tabs.regulars }).click();
+    await selectComputerTab(owner, "regulars");
     await owner.getByRole("button", { name: ko.management.regulars.remove, exact: true }).click();
     await expect(owner.getByText(ko.management.regulars.removed)).toBeVisible();
     expect((await (await owner.request.get("/api/me/studio/regulars")).json()).regulars).toEqual([]);

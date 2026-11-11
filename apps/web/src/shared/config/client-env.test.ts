@@ -155,3 +155,10 @@ it("studio designs default off and require their own explicit flag", () => {
   expect(resolveFeatures({ VITE_FEATURE_STUDIO_DESIGNS: "1" }).studioDesigns).toBe(false);
   expect(resolveFeatures({ VITE_FEATURE_STUDIO_DESIGNS: "true" }).studioDesigns).toBe(true);
 });
+
+it("studio notices default off and require their own explicit flag", () => {
+  expect(resolveFeatures({}).studioNotices).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_NOTICES: "1" }).studioNotices).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_NOTICES: "false" }).studioNotices).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_NOTICES: "true" }).studioNotices).toBe(true);
+});

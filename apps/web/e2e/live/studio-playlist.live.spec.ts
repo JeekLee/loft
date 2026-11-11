@@ -1,3 +1,4 @@
+import { selectComputerTab } from "../computer-navigation";
 import { fromBinary, ServerMessageSchema, type PlaybackState } from "@loft/protocol";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
@@ -84,7 +85,7 @@ for (const phone of [false, true]) test.describe(phone ? "phone @playlist-phone"
       await expect.poll(async () => (await mapView(page))?.mapId, { timeout: 15000 }).toBe("studio");
     }
     const management = await computer(owner, true);
-    await management.getByRole("tab", { name: playlist.title }).click();
+    await selectComputerTab(management, "playlist");
     await management.getByRole("button", { name: playlist.add, exact: true }).click();
     const result = await batch(owner, songs.map(s => s.title), "PLAYLIST", phone);
     expect(result.skipped).toEqual([]);
