@@ -491,3 +491,29 @@ The existing `partFacing=up` ordering is far < body < near backrest.
 The actual selected texture frame is `up-sit`: manifest row 3, column 3,
 rectangle `(96, 96, 32, 32)`, distinct from `up-walk0` at `(0, 96, 32, 32)`.
 The development map inspection includes each avatar's actual `frame` name.
+
+## M18 studio designs
+
+The original `studio.tmj` stays hand-authored and unchanged. The four additional
+Tiled sources are reproducible layouts in `maps/studio_designs.py`:
+
+```sh
+uv run python -m loft_art.maps.studio_designs # write only maps/studio-*.tmj
+uv run loft-art build                      # sprites, vectors, web maps, cards
+uv run loft-art preview --docs
+uv run python -m loft_art.maps.studio_concept /tmp/studio-concept
+```
+
+The thumbnail generator validates these maps against `MAP_SPECS` and rejects
+sources that differ from the layout builder, including during `build --check`.
+It renders an in-memory build snapshot, so changed sprites appear in cards in
+the same build. All five 240×180 cards use nearest-neighbour sampling and a dark
+letterbox. Concept export includes native, 3×, numbered object overlays, a 2×
+comparison sheet and layout notes; the renderer shows light markers rather
+than engine glows.
+
+New web studio maps omit unused image-collection tiles to stay below 60 KiB;
+remaining tile IDs and GIDs are preserved. Existing maps keep full tilesets
+for their dynamic corridor door variants. New studio props append to the
+studio tileset: floor speakers, mixing console, record wall, turntable counter,
+amplifier, drum kit and a walkable stage platform.

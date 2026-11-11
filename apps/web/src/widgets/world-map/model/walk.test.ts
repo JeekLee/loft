@@ -6,10 +6,12 @@ import { createWalkModel } from "./walk";
 
 describe("walk model vs maps/conformance loft-walk-v2 (R22, packages/art/README.md)", () => {
   it("covers every map", () => {
-    expect(testMapIds()).toEqual(["floor-template", "hall-1f", "studio"]);
+    expect(testMapIds()).toEqual([
+      "floor-template", "hall-1f", "studio", "studio-listening", "studio-live", "studio-recording", "studio-vinyl",
+    ]);
   });
 
-  for (const mapId of ["hall-1f", "floor-template", "studio"]) {
+  for (const mapId of testMapIds()) {
     it(`${mapId}: same collision, blocked cells, blocked steps and object cells as the vector`, async () => {
       const map = await loadMap(mapId);
       const walk = createWalkModel(map);

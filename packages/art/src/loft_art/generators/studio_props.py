@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from loft_art.props import decor, lamps, music, rugs, seating, shelves
+from loft_art.props import decor, lamps, music, rugs, seating, shelves, studio_designs
 from loft_art.props.base import tileset_outputs
 from loft_art.registry import Generator
 
@@ -32,6 +32,7 @@ TILES = (
     seating.LEATHER_SOFA_FRONT,
     seating.DESK_CHAIR_BACK,
     seating.DESK_CHAIR_FRONT,
+    *studio_designs.TILES,
 )
 
 

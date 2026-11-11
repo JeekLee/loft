@@ -30,8 +30,16 @@ def files(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, dict[str, byt
 
 def test_preview_lists_every_map_and_avatar_view(files) -> None:
     _, out = files
-    stems = [p.stem for p in preview.map_paths(REPO)]
-    assert stems == ["floor-template", "hall-1f", "studio"]
+    stems = sorted(p.stem for p in preview.map_paths(REPO))
+    assert stems == [
+        "floor-template",
+        "hall-1f",
+        "studio",
+        "studio-listening",
+        "studio-live",
+        "studio-recording",
+        "studio-vinyl",
+    ]
     for s in stems:
         assert f"maps/{s}.png" in out and f"maps/{s}-debug.png" in out
     for name in ("axis-skin", "axis-outfit", "axis-accessory", "hair-grid", "sheet-0"):

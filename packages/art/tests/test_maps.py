@@ -28,7 +28,15 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 MAPS = REPO / "maps"
 MINI = json.loads((HERE / "fixtures" / "mini.tmj").read_text())
-REAL = ("hall-1f", "floor-template", "studio")
+REAL = (
+    "hall-1f",
+    "floor-template",
+    "studio",
+    "studio-listening",
+    "studio-recording",
+    "studio-vinyl",
+    "studio-live",
+)
 # the fixture is not a real map: the tests give it its own spec
 SPECS = {**v.MAP_SPECS, "mini": v.MapSpec(width=(6, 6), height=(5, 5))}
 
@@ -450,7 +458,12 @@ def test_rule_fails_on_bad_map(tmp_path, case):
 
 
 def test_every_rule_has_a_failing_case():
-    covered = {rule for _, rule in BAD_CASES.values()} | {"required", "size", "map-spec"}
+    covered = {rule for _, rule in BAD_CASES.values()} | {
+        "required",
+        "size",
+        "map-spec",
+        "studio-design",
+    }
     assert covered >= {r.name for r in v.RULES}
 
 
@@ -573,7 +586,15 @@ def test_real_map_sizes():
         n: (load_map(MAPS / f"{n}.tmj").width, load_map(MAPS / f"{n}.tmj").height) for n in REAL
     }
     # M2b: the M2 rooms (12x7, 15x7, 8x7) plus a one-tile frame left, right and bottom
-    assert sizes == {"hall-1f": (14, 8), "floor-template": (17, 8), "studio": (10, 8)}
+    assert sizes == {
+        "hall-1f": (14, 8),
+        "floor-template": (17, 8),
+        "studio": (10, 8),
+        "studio-listening": (12, 9),
+        "studio-recording": (13, 10),
+        "studio-vinyl": (12, 10),
+        "studio-live": (16, 12),
+    }
 
 
 @pytest.mark.parametrize("name", REAL)
@@ -731,7 +752,10 @@ def test_studio_glass_wall_blocks_only_its_steps():
 
 def test_conformance_generator_covers_every_map(tmp_path):
     out = map_conformance.build()
-    assert sorted(out) == [f"maps/conformance/{n}.walk.json" for n in sorted(REAL)]
+    assert sorted(out) == [
+        f"maps/conformance/{n}.walk.json"
+        for n in sorted(REAL, key=lambda name: name + ".walk.json")
+    ]
     d = copy.deepcopy(MINI)
     thin_wall_splits_map(d)
     built = map_conformance.build(write_map(tmp_path, d).parent)
