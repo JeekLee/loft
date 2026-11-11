@@ -15,7 +15,7 @@ export function NoticePanel() {
   const [detail, showDetail] = useState(false);
   const phone = usePhoneLayout() !== "desktop";
   const heading = useRef<HTMLHeadingElement>(null);
-  const listHeading = useRef<HTMLHeadingElement>(null);
+  const listSection = useRef<HTMLElement>(null);
   const restoreList = useRef(false);
   useEffect(() => {
     if (seen.current) return;
@@ -31,14 +31,13 @@ export function NoticePanel() {
   }, [client]);
   useEffect(() => {
     if (phone && detail) heading.current?.focus();
-    else if (restoreList.current) { listHeading.current?.focus(); restoreList.current = false; }
+    else if (restoreList.current) { listSection.current?.focus(); restoreList.current = false; }
   }, [phone, detail]);
   const notices = orderNotices(data?.notices ?? []);
   const selected = notices.find(n => n.id === selectedId) ?? notices[0];
   if (!data) return <p role={isError ? "alert" : "status"}>{t(isError ? "board.loadFailed" : "board.loading")}</p>;
-  return <section className="flex min-w-0 flex-col gap-6">
+  return <section ref={listSection} tabIndex={-1} aria-label={t("board.notices")} className="flex min-w-0 flex-col gap-6">
     {!phone || !detail || !selected ? <>
-      <h3 ref={listHeading} tabIndex={-1} className="font-sans font-semibold text-xl">{t("board.notices")}</h3>
       {notices.length ? <p className="text-sm text-text-muted">{t("board.noticeHint")}</p> : null}
     </> : null}
     {!notices.length ? <div className="py-20 text-center"><h4 className="text-base font-semibold">{t("board.emptyTitle")}</h4><p className="mt-3 text-text-muted">{t("board.emptyBody")}</p></div> :

@@ -79,7 +79,8 @@ it("lock, change password, unlock and delay save use existing endpoints", async 
   fireEvent.click(screen.getByRole("button", { name: t("computer.lockSet") }));
   await screen.findByText(t("studio.owner.lock.lockedDone"));
   act(() => world.store.setState({ studio: { ...world.store.getState().studio!, locked: true, name: "外部変更" } }));
-  expect(screen.getByRole("heading", { name: "外部変更" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "外部変更" })).toBeNull();
+  expect((screen.getByLabelText(t("computer.renameLabel")) as HTMLInputElement).value).toBe("外部変更");
   fireEvent.change(password, { target: { value: "5678" } });
   fireEvent.click(screen.getByRole("button", { name: t("studio.owner.lock.change") }));
   await screen.findByText(t("studio.owner.lock.changedDone"));

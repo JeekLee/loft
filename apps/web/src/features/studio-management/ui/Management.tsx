@@ -473,7 +473,7 @@ export function QueueManagement({ studioId }: { studioId: string }) {
   return (
     <div className="management-stack">
       <p className="text-text-muted">{t("management.queue.hint")}</p>
-      <Section title={t("management.queue.title")}>
+      <Section>
         <fieldset className="management-segment">
           <legend className="sr-only">{t("management.queue.title")}</legend>
           {(["ANYONE", "OWNER_AND_REGULARS"] as const).map((value) => (

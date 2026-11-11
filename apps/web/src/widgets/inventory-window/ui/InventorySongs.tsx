@@ -99,9 +99,6 @@ export function InventorySongs({ studioId }: { studioId: string | null }) {
     <div className="inventory-songs" style={vars}>
       <div className="inventory-toolbar">
         <div>
-          <h3 className="font-sans font-semibold text-xl text-text">
-            {t("inventory.songs")}
-          </h3>
           <p className="text-sm text-text-muted">{t("inventory.hint")}</p>
         </div>
         {uploads.data ? (

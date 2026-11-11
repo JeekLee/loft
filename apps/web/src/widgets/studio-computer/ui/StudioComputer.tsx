@@ -38,10 +38,6 @@ function Owner({ studio, active, onReturned }: { studio: WorldStudio; active: Ma
   const mine = useMyStudio();
   const [stale, setStale] = useState<string | null>(null);
   return <>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h3 className="font-sans font-semibold text-xl text-text">{studio.name}</h3>
-      <span className="text-sm text-warm">{t("computer.location", { location: t("computer.locationLabel", { floor: Number(studio.floorId), slot: studio.slot }), state: t(studio.locked ? "studio.owner.locked" : "studio.owner.open") })}</span>
-    </div>
     {active === "door" ? <p className="text-sm text-text-muted">{t("management.photo.doorHint")}</p> : null}
     {active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
     {stale ? <p role="alert" className="text-sm text-danger">{stale}</p> : null}

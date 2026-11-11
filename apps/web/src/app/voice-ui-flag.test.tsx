@@ -128,6 +128,7 @@ describe("voice UI flag (M3 V7, ruling R17)", () => {
     expect(section("settings.mic.heading")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: t("settingsWindow.blocks") }));
     expect(section("settings.blocks.heading")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: t("settings.blocks.heading") })).toBeNull();
     expect(await screen.findByText(t("settings.blocks.empty"))).toBeTruthy();
   });
 });

@@ -52,7 +52,7 @@ for (const width of [1920, 412]) {
     await expect(board.getByText(/<img src=x>/)).toBeVisible();
     await expect(board.locator("article a, article img")).toHaveCount(0);
     await page.screenshot({ path: info.outputPath(`board-notice-detail-${width}.png`) });
-    if (width === 412) { await board.getByRole("button", { name: ko.board.back }).click(); await expect(board.getByRole("button", { name: /처음 오셨나요/ })).toBeVisible(); }
+    if (width === 412) { await board.getByRole("button", { name: ko.board.back }).click(); await expect(board.getByRole("button", { name: /처음 오셨나요/ })).toBeVisible(); await expect(board.getByRole("region", { name: ko.board.notices })).toBeFocused(); }
     await board.getByRole("tab", { name: ko.board.studios, exact: true }).click();
     await expect(board.getByText(/공개 작업실 1/)).toBeVisible();
     await expect(board.getByText(/비어있음/)).toHaveCount(2);

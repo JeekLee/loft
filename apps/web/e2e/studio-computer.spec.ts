@@ -52,7 +52,9 @@ for (const phone of [false, true]) {
     await page.screenshot({ path: evidencePath(testInfo, `computer-owner-unlocked-scrolled-${size}.png`) });
     await dialog.getByLabel(ko.computer.renameLabel).fill("새 믹스룸");
     await dialog.getByRole("button", { name: ko.studio.owner.rename.submit }).click();
-    await expect(dialog.getByRole("heading", { name: "새 믹스룸" })).toBeVisible();
+    await expect(dialog.getByText(ko.studio.owner.rename.done.replace("{{name}}", "새 믹스룸"))).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "새 믹스룸" })).toHaveCount(0);
+    await expect(dialog.getByLabel(ko.computer.renameLabel)).toHaveValue("새 믹스룸");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
   });

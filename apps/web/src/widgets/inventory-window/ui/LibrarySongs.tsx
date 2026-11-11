@@ -53,7 +53,7 @@ export function LibrarySongs() {
   const used = uploads.data?.usedBytes ?? 0, limit = uploads.data?.limitBytes ?? 200 * 1024 * 1024;
   const addMenu = <div className="bag-menu-host"><button className={buttonClass("primary")} type="button" aria-expanded={menu} onClick={() => setMenu(!menu)}>{t("library.add")}</button>{menu ? <div className="bag-menu"><button type="button" onClick={() => { setMenu(false); open({ kind: "link" }); }}>{t("library.addLink")}</button><button type="button" onClick={() => { setMenu(false); open({ kind: "upload" }); }}>{t("library.addUpload", { remaining: mb(Math.max(0, limit - used)) })}</button></div> : null}</div>;
   return <div className="bag-library" style={vars}>
-    <header className="bag-header"><div className="bag-desktop-title"><h3 className="text-xl font-semibold">{t("inventory.songs")}</h3><p className="text-sm text-text-muted">{t("library.subtitle")}</p></div>
+    <header className="bag-header"><div className="bag-desktop-title"><p className="text-sm text-text-muted">{t("library.subtitle")}</p></div>
       <p className="text-xs text-text-muted">{t("library.capacity", { count: allItems.length, used: mb(used), limit: mb(limit) })}</p>
     </header>
     <p role="status" className={status ? "text-sm text-live" : "sr-only"}>{status}</p>
