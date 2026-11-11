@@ -121,7 +121,10 @@ for (const supported of [false, true]) test(supported
     // The phone sheet makes map controls inert; close it to reach the unlock gesture.
     const close = page.getByRole("button", { name: ko.shell.panelClose });
     if (await close.isVisible()) await close.click();
-    await page.getByRole("button", { name: ko.voice.startAudio }).click();
+    // Closing the panel is also an unlock gesture: playback can start and remove this button mid-click.
+    await page.getByRole("button", { name: ko.voice.startAudio }).click({ timeout: 1000 }).catch(async error => {
+      if (await player() !== "playing") throw error;
+    });
     if (await open.isVisible()) await open.click();
   }
   await expect.poll(player).toBe("playing");
