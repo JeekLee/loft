@@ -457,9 +457,9 @@ export function createWorld(options: WorldOptions): World {
       interaction = null;
       applySnapshot(snapshot, message, false, undefined, true);
       if (!suppress) {
-        const names = { default: t("studio.design.name.default"), listening: t("studio.design.name.listening"), recording: t("studio.design.name.recording"), vinyl: t("studio.design.name.vinyl"), live: t("studio.design.name.live") };
-        const design = snapshot.studio.design as keyof typeof names;
-        showToast(t("studio.design.changed", { name: names[design] ?? names.default }));
+        const messages = { default: t("studio.design.changed.default"), listening: t("studio.design.changed.listening"), recording: t("studio.design.changed.recording"), vinyl: t("studio.design.changed.vinyl"), live: t("studio.design.changed.live") };
+        const design = snapshot.studio.design as keyof typeof messages;
+        showToast(messages[design] ?? messages.default);
       }
     },
     pong: (pong) => {
