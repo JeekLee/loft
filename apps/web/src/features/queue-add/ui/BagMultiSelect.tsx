@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { FolderDrillDown, FolderTree, libraryErrorKey, selectLibraryItems, useLibrary, type LibraryItem } from "@/entities/library";
 import { playbackErrorKey, usePlaybackState } from "@/entities/playback";
@@ -17,6 +17,8 @@ import { tokens } from "@/shared/ui/tokens";
 import { useUploadPerform } from "./UploadPerform";
 import type { RenderUploadForm } from "./QueueAddDialog";
 
+type MembershipRevision = bigint | number | null;
+const newerMembership = (current: MembershipRevision, addedAt: MembershipRevision) => current !== null && (addedAt === null || current > addedAt);
 const sourceKey = (source: string, ref: string | null | undefined) => `${source}:${ref}`;
 const keyOf = (item: LibraryItem) => sourceKey(item.source, item.source === "UPLOAD" ? item.uploadId : item.trackId);
 const reasonKey: Record<BatchSkipReason, "playback.multiAdd.already" | "playback.error.queueFull" | "library.unplayable" | "library.error.LIB-001" | "playback.soundcloud.unavailable" | "playback.error.generic"> = {
@@ -37,7 +39,17 @@ export function BagMultiSelect({ studioId, target, onClose, renderUploadForm, up
   const [folderId, setFolderId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [selection, setSelection] = useState<Set<string>>(new Set());
-  const [done, setDone] = useState<Set<string>>(new Set());
+  // Optimistic only until a later authoritative snapshot arrives, even if it omits the source.
+  const revision: MembershipRevision = target === "QUEUE"
+    ? playback?.channelId === `studio:${studioId}` ? playback.version : null
+    : playlist.isSuccess ? playlist.dataUpdatedAt : null;
+  const [done, setDone] = useState<Map<string, MembershipRevision>>(new Map());
+  useEffect(() => {
+    setDone(old => {
+      const next = new Map([...old].filter(([, addedAt]) => !newerMembership(revision, addedAt)));
+      return next.size === old.size ? old : next;
+    });
+  }, [revision]);
   const [result, setResult] = useState<EnqueueBatchResult | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useRef(false);
@@ -55,7 +67,7 @@ export function BagMultiSelect({ studioId, target, onClose, renderUploadForm, up
     const now = playback.nowPlaying as (NonNullable<typeof playback.nowPlaying> & { fromPlaylist?: boolean }) | null;
     if (now && !now.fromPlaylist) existing.add(sourceKey(now.item.source, now.item.sourceRef));
   }
-  for (const item of items) if (done.has(item.id)) existing.add(keyOf(item));
+  for (const item of items) if (done.has(item.id) && !newerMembership(revision, done.get(item.id)!)) existing.add(keyOf(item));
   const already = (item: LibraryItem) => existing.has(keyOf(item));
   const blocked = (item: LibraryItem) => !item.playable || already(item) || (target === "PLAYLIST" && !playlist.isSuccess);
   const ids = [...selection].filter(id => { const item = items.find(item => item.id === id); return item && !blocked(item); });
@@ -64,7 +76,7 @@ export function BagMultiSelect({ studioId, target, onClose, renderUploadForm, up
     mutationFn: (itemIds: string[]) => libraryApi.enqueueBatch({ studioId, target, itemIds }),
     onSuccess: outcome => {
       setResult(outcome);
-      setDone(old => new Set([...old, ...outcome.added.map(item => item.itemId)]));
+      setDone(old => new Map([...old, ...outcome.added.map(item => [item.itemId, revision] as const)]));
       setSelection(new Set(outcome.skipped.map(item => item.itemId)));
       if (target === "PLAYLIST") void client.invalidateQueries({ queryKey: playlistQueryKey(studioId) });
       if (outcome.skipped.length === 0) onClose();
@@ -116,7 +128,7 @@ export function BagMultiSelect({ studioId, target, onClose, renderUploadForm, up
                 <span className="min-w-0"><span className="block truncate text-sm text-text" title={item.title}>{item.title}</span><span className="block text-xs text-text-muted">{item.artist ?? t("library.myUpload")} · {formatSongTime(item.durationMs)}</span>{!item.playable ? <span className="block text-xs text-danger">{t("library.unplayable")}</span> : null}</span>
               </label>
               {already(item) ? <span className="text-xs text-live">{t("playback.multiAdd.already")}</span> : null}
-              {item.source === "SOUNDCLOUD" && item.url && !already(item) ? <SoundCloudCredit url={item.url} compact /> : null}
+              {item.source === "SOUNDCLOUD" && item.url ? <SoundCloudCredit url={item.url} compact /> : null}
               {target === "QUEUE" && features.perform && item.source === "UPLOAD" ? <div data-bag-perform className="flex flex-col"><button type="button" disabled={disabled || pending || perform.performUnavailable} onClick={() => void addPerform(item)} className="min-h-12 rounded-lg border border-border px-3 text-sm text-primary disabled:opacity-60">{t("playback.multiAdd.perform")}</button>{perform.performUnavailable ? <span className="text-xs text-text-muted">{t("perform.phoneOnly")}</span> : null}</div> : null}
             </li>;
           })}
