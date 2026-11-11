@@ -66,6 +66,8 @@ it('disables creation at ten non-ended notices', async () => {
 });
 it('moderation permits only confirmed, versioned take-down and no edit/create/repost', async () => {
   setup([item], [], true); await screen.findByText(item.title);
+  expect(screen.getByText('게시 중 1개', { exact: true })).toBeTruthy();
+  expect(screen.queryByText(/최대 10개/)).toBeNull();
   let version: unknown;
   server.use(http.post('*/api/admin/studios/a/announcements/one/take-down', async ({ request }) => { version = await request.json(); return HttpResponse.json({ ...item, state: 'ENDED' }); }));
   expect(screen.queryByRole('button', { name: '고치기' })).toBeNull();
