@@ -13,7 +13,7 @@ check() {
   fi
   echo "ok $label"
 }
-base_env=$'LOFT_FEATURES_STUDIO_DESIGNS=true\nLOFT_FEATURES_STUDIO_PLAYLIST=true\nLOFT_FEATURES_STUDIOS=true\nLOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PLAYBACK=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_FRIENDS=true'
+base_env=$'LOFT_FEATURES_STUDIO_NOTICES=true\nLOFT_FEATURES_STUDIO_DESIGNS=true\nLOFT_FEATURES_STUDIO_PLAYLIST=true\nLOFT_FEATURES_STUDIOS=true\nLOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PLAYBACK=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_FRIENDS=true'
 for mode in deploy rollback; do
   for value in false yes ''; do
     server_env="$base_env"$'\nLOFT_FEATURES_BAG_LIBRARY='"$value"
@@ -31,7 +31,7 @@ bundle_checks="$(sed -n '/^  for flag in PLAYBACK PERFORM.*; do$/,/^  done$/p' "
 pass() { echo "$*"; }
 fail() { echo "$*" >&2; exit 2; }
 asset=/assets/fixture.js
-base_bundle='VITE_FEATURE_STUDIO_DESIGNS:"true",VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"true",VITE_FEATURE_FRIENDS:"true"'
+base_bundle='VITE_FEATURE_STUDIO_NOTICES:"true",VITE_FEATURE_STUDIO_DESIGNS:"true",VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"true",VITE_FEATURE_FRIENDS:"true"'
 for mode in deploy rollback; do
   for value in false yes ''; do
     entry="$base_bundle,VITE_FEATURE_BAG_LIBRARY:\"$value\""
