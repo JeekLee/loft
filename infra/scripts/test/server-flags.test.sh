@@ -62,7 +62,7 @@ check() { # check NAME EXPECTED_STATUS EXPECTED_OUTPUT_REGEX -- command...
 check "the fake reproduces N1 for the old argv" 64 "unclosed action" -- \
   ssh "${ssh_opts[@]}" fake-vm docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$FAKE_CONTAINER"
 
-export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","PATH=/usr/bin","LOFT_FEATURES_STUDIOS=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PLAYBACK=true","LOFT_STORAGE_KIND=oci","LOFT_DB_PASSWORD=x y"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_DESIGNS=true","LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","PATH=/usr/bin","LOFT_FEATURES_STUDIOS=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PLAYBACK=true","LOFT_STORAGE_KIND=oci","LOFT_DB_PASSWORD=x y"]'
 check "reads the env through ssh as KEY=VALUE lines" 0 "^LOFT_FEATURES_STUDIOS=true$" -- read_server_env fake-vm "$FAKE_CONTAINER"
 check "values with spaces survive" 0 "^LOFT_DB_PASSWORD=x y$" -- read_server_env fake-vm "$FAKE_CONTAINER"
 check "all on: prints shipped flags, status 0" 0 "server LOFT_FEATURES_VOICE=true" -- server_flags_report fake-vm "$FAKE_CONTAINER"
@@ -70,51 +70,51 @@ check "prints the perform flag (M6)" 0 "server LOFT_FEATURES_PERFORM=true" -- se
 check "prints the playback flag (M5)" 0 "server LOFT_FEATURES_PLAYBACK=true" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 check "prints the storage kind (M5)" 0 "server LOFT_STORAGE_KIND=oci" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 
-export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_VOICE=TRUE"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_DESIGNS=true","LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_VOICE=TRUE"]'
 check "studios unset = the application.yml default (on)" 0 "server LOFT_FEATURES_STUDIOS=unset" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 
-export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_STUDIOS=False","LOFT_FEATURES_VOICE=true"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_DESIGNS=true","LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_STUDIOS=False","LOFT_FEATURES_VOICE=true"]'
 check "studios false: status 2 (the deploy fails)" 2 "studios off" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 
-export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_STUDIOS=yes","LOFT_FEATURES_VOICE=true"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_DESIGNS=true","LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_STUDIOS=yes","LOFT_FEATURES_VOICE=true"]'
 check "studios invalid: status 2" 2 "studios off" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 
 # Voice: application.yml defaults to false, so on the server an unset value is OFF (compose always passes it).
-export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_STUDIOS=true","LOFT_FEATURES_VOICE=false"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_DESIGNS=true","LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_STUDIOS=true","LOFT_FEATURES_VOICE=false"]'
 check "voice false: status 2 (the deploy fails)" 2 "voice off" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 
-export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_STUDIOS=true"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_DESIGNS=true","LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_STUDIOS=true"]'
 check "voice unset on the server = the application.yml default (off): status 2" 2 "voice off" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 
 for value in false yes; do
-  export FAKE_ENV_JSON="[\"LOFT_FEATURES_STUDIO_PLAYLIST=true\",\"LOFT_FEATURES_FRIENDS=true\",\"LOFT_FEATURES_BAG_LIBRARY=true\",\"LOFT_FEATURES_PERFORM=true\",\"LOFT_FEATURES_STUDIOS=true\",\"LOFT_FEATURES_VOICE=true\",\"LOFT_FEATURES_PLAYBACK=$value\"]"
+  export FAKE_ENV_JSON="[\"LOFT_FEATURES_STUDIO_DESIGNS=true\",\"LOFT_FEATURES_STUDIO_PLAYLIST=true\",\"LOFT_FEATURES_FRIENDS=true\",\"LOFT_FEATURES_BAG_LIBRARY=true\",\"LOFT_FEATURES_PERFORM=true\",\"LOFT_FEATURES_STUDIOS=true\",\"LOFT_FEATURES_VOICE=true\",\"LOFT_FEATURES_PLAYBACK=$value\"]"
   check "playback $value refuses deploy" 2 "playback off" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 done
-export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PLAYBACK=TRUE"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_DESIGNS=true","LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PLAYBACK=TRUE"]'
 check "playback TRUE is on" 0 "server LOFT_FEATURES_PLAYBACK=TRUE" -- server_flags_report fake-vm "$FAKE_CONTAINER"
-export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_VOICE=true"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_DESIGNS=true","LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_VOICE=true"]'
 check "playback unset uses the shipped application default" 0 "server LOFT_FEATURES_PLAYBACK=unset" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 
 check "an unreadable env is only a warning (status 1)" 1 "WARNING: could not read" -- server_flags_report fake-vm ffff0000
 check "no container id is only a warning (status 1)" 1 "WARNING: could not read" -- server_flags_report fake-vm ""
 
 for value in false yes ""; do
-  export FAKE_ENV_JSON="[\"LOFT_FEATURES_STUDIO_PLAYLIST=true\",\"LOFT_FEATURES_FRIENDS=true\",\"LOFT_FEATURES_BAG_LIBRARY=true\",\"LOFT_FEATURES_VOICE=true\",\"LOFT_FEATURES_PERFORM=$value\"]"
+  export FAKE_ENV_JSON="[\"LOFT_FEATURES_STUDIO_DESIGNS=true\",\"LOFT_FEATURES_STUDIO_PLAYLIST=true\",\"LOFT_FEATURES_FRIENDS=true\",\"LOFT_FEATURES_BAG_LIBRARY=true\",\"LOFT_FEATURES_VOICE=true\",\"LOFT_FEATURES_PERFORM=$value\"]"
   check "perform ${value:-unset} refuses deploy" 2 "perform off" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 done
-export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PERFORM=TRUE"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_DESIGNS=true","LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_FRIENDS=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PERFORM=TRUE"]'
 check "perform TRUE is on" 0 "server LOFT_FEATURES_PERFORM=TRUE" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 
 # M16 requires explicit runtime proof; only pre-M16 absent entries are compatible on rollback.
 for mode in deploy rollback; do
   for value in false yes ""; do
-    export FAKE_ENV_JSON="[\"LOFT_FEATURES_STUDIO_PLAYLIST=true\",\"LOFT_FEATURES_VOICE=true\",\"LOFT_FEATURES_PERFORM=true\",\"LOFT_FEATURES_BAG_LIBRARY=true\",\"LOFT_FEATURES_FRIENDS=$value\"]"
+    export FAKE_ENV_JSON="[\"LOFT_FEATURES_STUDIO_DESIGNS=true\",\"LOFT_FEATURES_STUDIO_PLAYLIST=true\",\"LOFT_FEATURES_VOICE=true\",\"LOFT_FEATURES_PERFORM=true\",\"LOFT_FEATURES_BAG_LIBRARY=true\",\"LOFT_FEATURES_FRIENDS=$value\"]"
     check "$mode refuses friends ${value:-empty}" 2 "friends off" -- server_flags_report fake-vm "$FAKE_CONTAINER" "$mode"
   done
-  export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_FRIENDS=TRUE"]'
+  export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_DESIGNS=true","LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_BAG_LIBRARY=true","LOFT_FEATURES_FRIENDS=TRUE"]'
   check "$mode accepts friends TRUE" 0 "server LOFT_FEATURES_FRIENDS=TRUE" -- server_flags_report fake-vm "$FAKE_CONTAINER" "$mode"
 done
-export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_BAG_LIBRARY=true"]'
+export FAKE_ENV_JSON='["LOFT_FEATURES_STUDIO_DESIGNS=true","LOFT_FEATURES_STUDIO_PLAYLIST=true","LOFT_FEATURES_VOICE=true","LOFT_FEATURES_PERFORM=true","LOFT_FEATURES_BAG_LIBRARY=true"]'
 check "deploy requires explicit friends env" 2 "friends off" -- server_flags_report fake-vm "$FAKE_CONTAINER"
 check "pre-M16 rollback accepts absent friends env" 0 "rollback.*FRIENDS absent" -- server_flags_report fake-vm "$FAKE_CONTAINER" rollback
 
@@ -131,7 +131,7 @@ preflight="$(sed -n '/^for key in LOFT_FEATURES_STUDIOS /,/^done$/p' "$here/../d
 [ -n "$preflight" ] || { echo "missing deploy flag preflight" >&2; exit 1; }
 env_value() { [ "$1" != LOFT_FEATURES_PERFORM ] || printf '%s' "$PREFLIGHT_PERFORM"; }
 die() { echo "$*" >&2; exit 2; }
-env_file=synthetic.env
+env_file=/dev/null
 for PREFLIGHT_PERFORM in false yes; do
   check "deploy preflight refuses perform $PREFLIGHT_PERFORM" 2 "LOFT_FEATURES_PERFORM" -- eval "$preflight"
 done
@@ -145,7 +145,7 @@ curl() {
   case "${*: -1}" in
     http://bundle/) printf '<script src="/assets/index.js"></script><link rel="modulepreload" href="/assets/shared.js">' ;;
     http://bundle/assets/index.js) printf 'entry without env' ;;
-    http://bundle/assets/shared.js) printf 'VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_FRIENDS:"true",VITE_FEATURE_BAG_LIBRARY:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"true"' ;;
+    http://bundle/assets/shared.js) printf 'VITE_FEATURE_STUDIO_DESIGNS:"true",VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_FRIENDS:"true",VITE_FEATURE_BAG_LIBRARY:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"true"' ;;
     *) return 99 ;;
   esac
 }
@@ -155,17 +155,17 @@ eval "$fetch_bundle"
 unset -f curl
 
 # Run the public bundle checks from smoke.sh against synthetic emitted entries.
-bundle_checks="$(sed -n '/^  for flag in PLAYBACK PERFORM BAG_LIBRARY FRIENDS STUDIO_PLAYLIST; do$/,/^  done$/p' "$here/../smoke.sh")"
+bundle_checks="$(sed -n '/^  for flag in PLAYBACK PERFORM BAG_LIBRARY FRIENDS STUDIO_PLAYLIST STUDIO_DESIGNS; do$/,/^  done$/p' "$here/../smoke.sh")"
 [ -n "$bundle_checks" ] || { echo "missing public bundle checks" >&2; exit 1; }
 pass() { echo "$*"; }
 fail() { echo "$*" >&2; exit 2; }
 mode=deploy
 asset=/assets/index-test.js
-entry='VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_FRIENDS:"true",VITE_FEATURE_BAG_LIBRARY:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"true"'
+entry='VITE_FEATURE_STUDIO_DESIGNS:"true",VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_FRIENDS:"true",VITE_FEATURE_BAG_LIBRARY:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"true"'
 check "public bundle has perform on" 0 "VITE_FEATURE_PERFORM=true" -- eval "$bundle_checks"
-entry='VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_FRIENDS:"true",VITE_FEATURE_BAG_LIBRARY:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"false"'
+entry='VITE_FEATURE_STUDIO_DESIGNS:"true",VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_FRIENDS:"true",VITE_FEATURE_BAG_LIBRARY:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"false"'
 check "public bundle rejects perform off" 2 "PERFORM off" -- eval "$bundle_checks"
-entry='VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_FRIENDS:"true",VITE_FEATURE_BAG_LIBRARY:"true",VITE_FEATURE_PLAYBACK:"true"'
+entry='VITE_FEATURE_STUDIO_DESIGNS:"true",VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_FRIENDS:"true",VITE_FEATURE_BAG_LIBRARY:"true",VITE_FEATURE_PLAYBACK:"true"'
 check "public bundle rejects absent perform" 2 "PERFORM off" -- eval "$bundle_checks"
 
 if [ "$failures" -gt 0 ]; then
