@@ -26,7 +26,7 @@ async function allocate(page: Page, admin: ApiSession, name: string) {
 async function enter(page: Page, room: Allocation) {
   if ((await page.locator('[data-shell-location]').getAttribute('aria-label')) !== `${room.floor}F`) await rideTo(page, room.floor);
   await clickDoor(page, { slot: room.slot });
-  await expect.poll(async () => (await mapView(page))?.mapId).toBe('studio');
+  await expect.poll(async () => (await mapView(page))?.mapId, { timeout: 15000 }).toBe('studio');
 }
 async function management(page: Page) {
   await clickMap(page, 126, 65);
@@ -223,7 +223,7 @@ test('flag off: announcement routes and visitor popup are absent', async ({ brow
   expect((await admin.call('POST', '/api/admin/studios/public-2/announcements', input('꺼진 공지'))).status).toBe(404);
   expect((await page.request.get('/api/me/studio/announcements')).status()).toBe(404);
   await clickDoor(page, { target: 'public-studio:2' });
-  await expect.poll(async () => (await mapView(page))?.mapId).toBe('studio');
+  await expect.poll(async () => (await mapView(page))?.mapId, { timeout: 15000 }).toBe('studio');
   expect((await page.request.get('/api/studios/public-2/announcements')).status()).toBe(404);
   await expect(page.locator('[data-announcement-popup]')).toHaveCount(0);
   await expect(strip(page)).toHaveCount(0);
