@@ -32,12 +32,7 @@ class StudioAnnouncementRepositoryImpl implements StudioAnnouncementRepository {
     }
 
     @Override
-    public List<StudioId> studiosWithExpiredBefore(Instant cutoff) {
-        return jpa.studiosWithExpiredBefore(cutoff).stream().map(StudioId::new).toList();
-    }
-
-    @Override
-    public int purgeEndedBefore(StudioId studio, Instant cutoff) {
-        return jpa.purgeEndedBefore(studio.value(), cutoff);
+    public int purgeEndedBefore(Instant cutoff, int batchSize) {
+        return jpa.purgeEndedBefore(cutoff, batchSize);
     }
 }
