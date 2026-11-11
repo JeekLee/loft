@@ -505,3 +505,13 @@
 - 증상: 꾸민 작업실 문 바로 앞에서 머리·상체가 문 뒤에 숨고 이름표만 보였다.
 - 원인: 무색조 명판·사진을 위해 `DEPTH.vignette + 0.1`에 올린 문이 전체 `avatarDepth(y)` 밴드보다 앞에 그려졌다.
 - 피하는 법: 문·사진·명판 배경·글자는 `DEPTH.wall`에서 최대 +0.5까지만 쓴다. 명판 표면을 제외한 night Graphics와 lamp 출력 clip/scissor로 승인된 RGB·INK와 실제 대비 4.5:1 이상을 유지한다. ADD lamp 이미지에 GeometryMask를 쓰면 Phaser 3.90 Canvas가 alpha·합성 모드를 덮어쓰므로 금지한다. 흰색 혼합은 additive lamp의 채널 clipping으로 8색이 회색처럼 수렴할 수 있으므로 쓰지 않는다. 벽 장식을 조명 밴드 위로 올려 색을 보존하지 않는다. 이름표·상호작용 안내의 기존 밴드만 유지한다.
+
+
+### KI-055: StudioPlaylistPersistenceIT에서 PostgreSQL deadlock이 간헐적으로 발생한다 (M17 IT, M18 관측)
+
+- 상태: Open (원인 미확정)
+- 영역: backend / test
+- 근거: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/playback/application/service/StudioPlaylistPersistenceIT.java`, M18 진행 레저 `.superpowers/sdd/2026-11-11-m18-studio-designs/progress.md`의 R1 merge gate·Deadlock classification 기록.
+- 증상: R1 merge gate에서 IT 340개 중 1개가 `playback_channel` 삭제 중 PostgreSQL deadlock으로 실패했다. R1은 playback 코드를 변경하지 않았다. `97c74ef8`의 깨끗한 detached 체크아웃에서 해당 IT만 순차·격리 실행한 유효 재검증은 3/3 통과했다(`main-playlistIT-{1,2,3}.log`). 그 전 두 실행 루프가 겹친 재시도는 유효한 격리 근거에서 제외한다.
+- 원인: 미확정. 관측된 테스트 신뢰성 한계이며 이 증거만으로 M18 런타임 회귀나 특정 잠금 경합 원인을 확정하지 않는다.
+- 진단: 다른 Gradle 실행을 끝내고 한 번에 하나의 Gradle 프로세스로 해당 IT만 격리하여 `apps/server`에서 순차 실행한다(`./gradlew :runnable:server:integrationTest --tests '*StudioPlaylistPersistenceIT' --no-daemon`, 무거운 실행은 공통 heavy runner 사용). 실패 로그·PostgreSQL deadlock 상세·트랜잭션/잠금 순서와 실행 커밋을 보존해 원인을 조사한다. 3회 통과는 향후 실패를 면제하는 근거가 아니며 일괄 재시도나 검증 생략으로 실패를 숨기지 않는다.
