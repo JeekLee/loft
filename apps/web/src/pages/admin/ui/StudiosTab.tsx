@@ -1,3 +1,5 @@
+import { AnnouncementManagement } from "@/features/studio-announcement-management";
+import { Modal } from "@/shared/ui/modal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -18,12 +20,14 @@ import { ReasonDialog } from "./ReasonDialog";
 import { userDisplay } from "./user-display";
 
 /** Allocated studios (public ones have their own tab): revoke with a reason. */
+const ANNOUNCEMENT_MODE = "moderation";
 export function StudiosTab() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const query = useQuery(studiosQuery());
   const [flash, setFlash] = useFlash();
   const [revoking, setRevoking] = useState<AdminStudio | null>(null);
+  const [announcements, setAnnouncements] = useState<AdminStudio | null>(null);
   const allocated = query.data?.filter((studio) => studio.kind === "ALLOCATED");
 
   const revoke = useMutation({
@@ -79,6 +83,7 @@ export function StudiosTab() {
                 </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
+                  {features.studioNotices && studio.announcementCount > 0 ? <button type="button" className="min-h-11 px-3 text-sm text-primary underline" onClick={() => setAnnouncements(studio)}>{t("studioAnnouncement.link", { count: studio.announcementCount })}</button> : null}
                   {features.studioManagement ? <DoorPhotoRemoval studioId={studio.id} name={studio.name} version={studio.doorPhotoVersion} short /> : null}
                   <button
                     type="button"
@@ -97,6 +102,7 @@ export function StudiosTab() {
           </ul>
         )}
       </ListState>
+      {announcements ? <Modal closeInHeader title={t("studioAnnouncement.moderationTitle", { name: announcements.name })} onClose={() => setAnnouncements(null)}><AnnouncementManagement studioId={announcements.id} mode={ANNOUNCEMENT_MODE} /></Modal> : null}
       {revoking !== null ? (
         <ReasonDialog
           title={t("admin.studios.revokeTitle", { name: revoking.name })}
