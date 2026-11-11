@@ -27,12 +27,26 @@ class Room:
         self.tiles = {}
         self.refs = []
         outputs = tileset_outputs()
-        for name, first in [("interior", 1), ("fixtures", 1001), ("lpbar", 2001), ("studio", 3001)]:
+        for name, first in [
+            ("interior", 1),
+            ("fixtures", 1001),
+            ("lpbar", 2001),
+            ("studio", 3001),
+            ("studio-design-interior", 4001),
+            ("studio-designs", 5001),
+        ]:
             self.refs.append(dict(firstgid=first, source=f"tilesets/{name}.tsj"))
             ts = json.loads(outputs[f"maps/tilesets/{name}.tsj"])
             for tile in ts["tiles"]:
                 props = {p["name"]: p["value"] for p in tile["properties"]}
                 self.tiles[(name, props["name"])] = (first + tile["id"], tile, props)
+        # Layouts resolve by semantic family/name; their M18-only names now
+        # live in dedicated tilesets, preserving every original shared tileset.
+        for (family, name), value in list(self.tiles.items()):
+            if family == "studio-design-interior":
+                self.tiles[("interior", name)] = value
+            elif family == "studio-designs":
+                self.tiles[("studio", name)] = value
         self.layers = []
         for name in ("floor", "walls", "glass"):
             self.layers.append(

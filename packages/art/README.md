@@ -515,7 +515,7 @@ map light objects; shipped cards retain the unlit renderer output.
 New web studio maps omit unused image-collection tiles to stay below 60 KiB;
 remaining tile IDs and GIDs are preserved. Existing maps keep full tilesets
 for their dynamic corridor door variants. New studio props append to the
-studio tileset: floor speakers, mixing console, record wall, turntable counter,
+dedicated `studio-designs` tileset: floor speakers, mixing console, record wall, turntable counter,
 amplifier, drum kit and a walkable stage platform.
 
 M18 art review redo: each new design has its own two floor variants and wall
@@ -525,3 +525,11 @@ record cabinets, equipment racks, cable runs, FOH mixer, stage monitors, light
 truss, audience rug, bar back-shelf/pendants and up-facing audience benches.
 The recording booth is on the left with a central control island; every room
 uses a distinct computer surface. Concept notes list materials and workstation.
+
+M18 asset isolation: the original `interior`, `studio`, `lpbar` and `fixtures`
+tilesets stay byte-identical to the pre-M18 baseline, so the three existing web
+maps do not grow. Only the four design maps reference `studio-design-interior`
+(firstgid 4001, dedicated grid atlas) and `studio-designs` (firstgid 5001,
+dedicated image collection under `props/studio-designs/`). New entries append
+within these sets. The layout builder resolves material/prop names into their
+owning tileset; the appearance and object/collision layouts are unchanged.
