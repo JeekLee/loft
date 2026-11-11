@@ -1,12 +1,12 @@
 {
   "columns": 8,
   "image": "../../apps/web/public/assets/art/tiles/interior.png",
-  "imageheight": 192,
+  "imageheight": 256,
   "imagewidth": 256,
   "margin": 0,
   "name": "interior",
   "spacing": 0,
-  "tilecount": 48,
+  "tilecount": 64,
   "tiledversion": "1.11.2",
   "tileheight": 32,
   "tiles": [
@@ -927,6 +927,326 @@
           "name": "name",
           "type": "string",
           "value": "frame-grey-right-wall"
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "floor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "listening-floor-1"
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "floor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "listening-floor-2"
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "floor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "recording-floor-1"
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "floor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "recording-floor-2"
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "floor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "vinyl-floor-1"
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "floor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "vinyl-floor-2"
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "floor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "live-floor-1"
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "floor"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "live-floor-2"
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "listening-wall-top"
+        }
+      ]
+    },
+    {
+      "id": 55,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "listening-wall-base"
+        }
+      ]
+    },
+    {
+      "id": 56,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "recording-wall-top"
+        }
+      ]
+    },
+    {
+      "id": 57,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "recording-wall-base"
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "vinyl-wall-top"
+        }
+      ]
+    },
+    {
+      "id": 59,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "vinyl-wall-base"
+        }
+      ]
+    },
+    {
+      "id": 60,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "live-wall-top"
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "properties": [
+        {
+          "name": "collides",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "value": "wall"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "value": "live-wall-base"
         }
       ]
     }

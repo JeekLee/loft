@@ -87,9 +87,11 @@ SEATS = {
     "desk-chair": "up",
     "leather-sofa-back": "up",
     "desk-chair-back": "up",
+    "armchair-back": "up",
+    "audience-bench": "up",
 }
-UNDERLAYS = {"rug-large", "rug-small", "stage-platform"}
-CEILING = {"pendant-flower", "pendant-dome", "rail-light"}
+UNDERLAYS = {"rug-large", "rug-small", "stage-platform", "cable-mat", "audience-rug"}
+CEILING = {"pendant-flower", "pendant-dome", "rail-light", "light-truss", "bar-pendant"}
 
 # Tile id -> name, pinned: maps reference GIDs, so this list only grows.
 PINNED = {
@@ -149,6 +151,19 @@ PINNED = {
         "amplifier",
         "drum-kit",
         "stage-platform",
+        "armchair-back",
+        "armchair-front",
+        "hifi-cabinet",
+        "record-cabinet",
+        "equipment-rack",
+        "cable-mat",
+        "foh-mixer",
+        "stage-monitor",
+        "light-truss",
+        "audience-rug",
+        "bar-back-shelf",
+        "bar-pendant",
+        "audience-bench",
     ],
 }
 

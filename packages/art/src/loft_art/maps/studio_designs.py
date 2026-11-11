@@ -19,10 +19,11 @@ DESIGNS = {
 
 
 class Room:
-    def __init__(self, width: int, height: int, door: int, *, warm: bool = False):
+    def __init__(self, width: int, height: int, door: int, *, design: str):
         from ..generators.web_maps import tileset_outputs
 
         self.w, self.h = width, height
+        warm = design in ("listening", "vinyl")
         self.tiles = {}
         self.refs = []
         outputs = tileset_outputs()
@@ -55,14 +56,10 @@ class Room:
         for y in range(height):
             for x in range(width):
                 if 1 <= x < width - 1 and 2 <= y < height - 1:
-                    self.tile("floor", x, y, "wood-floor-" + str(1 + (x + 2 * y) % 4))
+                    self.tile("floor", x, y, f"{design}-floor-{1 + (x + y) % 2}")
                 wall = None
                 if y < 2:
-                    wall = (
-                        ("wall-cream-top-plain" if y == 0 else "wall-cream-wainscot")
-                        if warm
-                        else ("wall-grey-top" if y == 0 else "wall-grey-bottom")
-                    )
+                    wall = f"{design}-wall-{'top' if y == 0 else 'base'}"
                 if x in (0, width - 1):
                     side = "left" if x == 0 else "right"
                     wall = (
@@ -174,115 +171,112 @@ class Room:
 
 
 def listening():
-    r = Room(12, 9, 8, warm=True)
-    r.prop("fixtures", "night-window", 96, 64)
-    r.prop("studio", "floor-speaker", 64, 128)
-    r.prop("studio", "floor-speaker", 192, 128)
-    r.prop("lpbar", "turntable", 128, 128)
-    r.prop("studio", "rug-large", 96, 192)
-    r.prop("lpbar", "coffee-table", 112, 192)
-    r.prop("studio", "leather-sofa-back", 96, 256, seats=2, group="listening-sofa")
-    r.prop("studio", "floor-lamp", 64, 256)
-    r.prop("studio", "potted-plant", 192, 256)
-    r.prop("studio", "desk-set", 256, 192, computer=True)
-    r.prop("studio", "desk-chair-back", 288, 224, seats=1)
-    r.prop("studio", "rug-small", 256, 128)
-    r.obj("booth", 288, 96, 64, 64, name="open listening corner")
-    r.prop("studio", "pop-filter-mic", 320, 160)
-    r.prop("studio", "bookshelf", 32, 128)
-    r.light(80, 212, "#ffffc46a", 110, 0.55)
-    r.light(144, 100, "#ffffc46a", 100, 0.35)
-    r.light(296, 182, "#ff9fd8ff", 60, 0.25)
+    r = Room(12, 9, 8, design="listening")
+    r.prop("fixtures", "night-window", 160, 64)
+    r.prop("studio", "hifi-cabinet", 128, 128)
+    r.obj("computer", 162, 85, 26, 20, name="hi-fi laptop")
+    for x in (96, 224):
+        r.prop("studio", "floor-speaker", x, 128)
+    for x in (32, 288):
+        r.prop("studio", "record-cabinet", x, 128)
+    r.prop("lpbar", "coffee-table", 128, 192)
+    r.prop("studio", "leather-sofa-back", 128, 256, seats=2, group="listening-sofa")
+    for x in (64, 224):
+        r.prop("studio", "armchair-back", x, 224, seats=1, group="listening-armchairs")
+    for x in (32, 288):
+        r.prop("studio", "floor-lamp", x, 256)
+        r.light(x + 16, 210, "#ffffc46a", 116, 0.65)
+    r.obj("booth", 288, 128, 64, 64, name="listening performance alcove")
+    r.light(168, 90, "#ffffc46a", 92, 0.3)
     return r
 
 
 def recording():
-    r = Room(13, 10, 7)
-    for x in (1, 2, 3, 4, 9, 10, 11):
-        r.tile("walls", x, 0, "acoustic-panel")
-        r.tile("walls", x, 1, "acoustic-panel-base")
-    r.prop("studio", "mixing-console", 64, 128, computer=True)
-    r.prop("studio", "monitor-speaker", 32, 128)
-    r.prop("studio", "monitor-speaker", 160, 128)
-    r.prop("studio", "desk-chair-back", 96, 160, seats=1)
-    r.prop("studio", "rug-large", 64, 256)
-    r.prop("studio", "leather-sofa-back", 64, 288, seats=2, group="control-sofa")
-    r.prop("studio", "bass-trap", 32, 96)
-    r.prop("studio", "bookshelf", 192, 288)
-    r.prop("studio", "headphones", 320, 58)
-    # Existing glass vocabulary, with an open doorway at row 6.
+    r = Room(13, 10, 7, design="recording")
+    # A left-side tracking booth opens at row 5; the control island is central.
     for y, name in [
         (1, "glass-wall-cap"),
         (2, "glass-wall-pane-top"),
         (3, "glass-wall-pane-bottom"),
-        (4, "glass-wall-pane"),
-        (5, "glass-wall-end-top"),
-        (7, "glass-wall-end-bottom"),
+        (4, "glass-wall-end-top"),
     ]:
-        r.tile("glass", 9, y, name)
-        # Exact alpha coverage of each 8px pane, including cap; opening stays walkable.
-        r.obj("collision", 288, y * TILE, 8, TILE, name="vocal booth glass")
-    for y in range(2, 9):
-        for x in range(9, 12):
-            r.tile("floor", x, y, "booth-floor-" + str(1 + (x + y) % 2))
-    r.obj("booth", 296, 96, 88, 160, name="vocal booth")
-    r.prop("studio", "pop-filter-mic", 352, 160)
-    r.prop("studio", "bass-trap", 352, 96)
-    r.prop("studio", "rug-small", 320, 224)
-    r.prop("studio", "floor-lamp", 256, 288)
-    r.light(112, 92, "#ff9fd8ff", 100, 0.4)
-    r.light(344, 180, "#ffe8e2d0", 100, 0.4)
-    r.light(272, 238, "#ffff6fa8", 70, 0.4)
+        r.tile("glass", 4, y, name)
+        r.obj("collision", 128, y * TILE, 8, TILE, name="tracking booth glass")
+    r.obj("booth", 32, 64, 96, 128, name="left tracking booth")
+    r.prop("studio", "pop-filter-mic", 64, 128)
+    r.prop("studio", "bass-trap", 32, 96)
+    r.prop("studio", "headphones", 64, 56)
+    r.prop("studio", "mixing-console", 192, 224)
+    r.obj("computer", 258, 185, 24, 18, name="console display")
+    r.prop("studio", "desk-chair-back", 224, 256, seats=1, group="engineer")
+    for x in (160, 288):
+        r.prop("studio", "monitor-speaker", x, 224)
+    for x in (160, 288, 320, 352):
+        r.prop("studio", "equipment-rack", x, 128)
+    for x in (32, 64, 352):
+        r.prop("studio", "equipment-rack", x, 288)
+    r.prop("studio", "desk-chair-back", 352, 256, seats=1, group="producer")
+    r.prop("studio", "pop-filter-mic", 32, 224)
+    for x, y in [(192, 160), (160, 256), (32, 192)]:
+        r.prop("studio", "cable-mat", x, y)
+    r.light(80, 112, "#ff9fd8ff", 92, 0.4)
+    r.light(260, 180, "#ff9fd8ff", 104, 0.35)
+    r.light(336, 82, "#ff5ee3a1", 70, 0.22)
     return r
 
 
 def vinyl():
-    r = Room(12, 10, 9, warm=True)
-    for x in (32, 128, 224):
+    r = Room(12, 10, 9, design="vinyl")
+    r.prop("studio", "bar-back-shelf", 32, 64)
+    for x in (128, 224):
         r.prop("studio", "record-wall", x, 64)
-    r.prop("studio", "turntable-counter", 64, 128)
-    for x in (64, 96, 128):
-        r.prop("lpbar", "bar-stool", x, 160, seats=1, group="bar")
-    r.prop("studio", "desk-set", 224, 256, computer=True)
-    r.prop("studio", "desk-chair-back", 256, 288, seats=1)
-    r.prop("lpbar", "record-crate", 32, 224)
-    r.prop("lpbar", "record-crate", 32, 256)
-    r.prop("lpbar", "cafe-table", 128, 256)
-    r.prop("lpbar", "cafe-chair-facing-right", 96, 256, seats=1, group="cafe")
-    r.prop("lpbar", "cafe-chair-facing-left", 160, 256, seats=1, group="cafe")
-    r.prop("studio", "rug-small", 224, 160)
-    r.obj("booth", 224, 96, 64, 96, name="DJ guest corner")
-    r.prop("studio", "pop-filter-mic", 320, 160)
-    r.prop("studio", "potted-plant", 32, 288)
-    r.light(96, 96, "#ffffc46a", 110, 0.5)
-    r.light(192, 52, "#ffff6fa8", 90, 0.4)
-    r.light(272, 140, "#ffffc46a", 70, 0.4)
+    r.prop("studio", "bar-pendant", 128, 32)
+    for x in (32, 64, 96, 128):
+        r.prop("lpbar", "bar-counter", x, 160)
+    r.prop("studio", "turntable-counter", 160, 160)
+    r.obj("computer", 192, 132, 32, 16, name="DJ controls")
+    for x in (64, 128, 192, 256):
+        r.prop("lpbar", "bar-stool", x, 192, seats=1, group="bar")
+    r.obj("booth", 32, 64, 128, 64, name="behind the bar DJ area")
+    r.prop("studio", "pop-filter-mic", 32, 96)
+    r.prop("lpbar", "cafe-table", 96, 256)
+    r.prop("lpbar", "cafe-chair-facing-right", 64, 256, seats=1, group="cafe")
+    r.prop("lpbar", "cafe-chair-facing-left", 128, 256, seats=1, group="cafe")
+    r.prop("studio", "record-cabinet", 256, 288)
+    for y in (256, 288):
+        r.prop("lpbar", "record-crate", 32, y)
+    for x in (144, 177):
+        r.light(x, 48, "#ffffc46a", 110, 0.65)
+    r.light(72, 72, "#ffffb454", 90, 0.4)
+    r.light(272, 64, "#ffff6fa8", 88, 0.35)
     return r
 
 
 def live():
-    r = Room(16, 12, 2)
-    for x in range(5, 14):
-        r.tile("walls", x, 0, "acoustic-panel")
-        r.tile("walls", x, 1, "acoustic-panel-base")
-    for x in (192, 320):
-        r.prop("studio", "stage-platform", x, 160)
-    r.obj("booth", 192, 96, 256, 64, name="stage")
-    r.prop("studio", "drum-kit", 288, 128)
-    r.prop("studio", "amplifier", 192, 96)
-    r.prop("studio", "amplifier", 416, 96)
-    r.prop("studio", "pop-filter-mic", 384, 128)
-    r.prop("studio", "floor-speaker", 160, 160)
-    r.prop("studio", "floor-speaker", 448, 160)
-    r.prop("studio", "desk-set", 32, 256, computer=True)
-    r.prop("studio", "desk-chair-back", 64, 288, seats=1)
-    for x in (224, 320):
-        r.prop("lpbar", "corridor-bench", x, 352, seats=2, group="audience")
-    r.prop("studio", "potted-plant", 448, 352)
-    r.prop("studio", "floor-lamp", 128, 352)
-    for x in (224, 320, 416):
-        r.light(x, 100, "#ffff6fa8" if x == 320 else "#ff9fd8ff", 90, 0.5)
-    r.light(144, 306, "#ffffc46a", 80, 0.4)
+    r = Room(16, 12, 2, design="live")
+    for x in (160, 288):
+        r.prop("studio", "light-truss", x, 32)
+        r.prop("studio", "stage-platform", x, 192)
+    r.obj("booth", 160, 128, 256, 64, name="stage")
+    r.prop("studio", "drum-kit", 256, 160)
+    for x in (160, 384):
+        r.prop("studio", "amplifier", x, 160)
+    r.prop("studio", "pop-filter-mic", 352, 160)
+    for x in (192, 352):
+        r.prop("studio", "stage-monitor", x, 192)
+    for x in (128, 416):
+        r.prop("studio", "floor-speaker", x, 192)
+    r.prop("studio", "audience-rug", 160, 320)
+    r.prop("studio", "foh-mixer", 32, 288)
+    r.obj("computer", 68, 249, 24, 18, name="FOH display")
+    r.prop("studio", "desk-chair-back", 64, 320, seats=1, group="sound engineer")
+    r.prop("studio", "equipment-rack", 128, 352)
+    r.prop("studio", "cable-mat", 32, 320)
+    for x in (192, 288):
+        r.prop("studio", "audience-bench", x, 352, seats=2, group="audience")
+    for i, x in enumerate((176, 208, 272, 304, 368, 400)):
+        r.light(x, 110, "#ffff6fa8" if i % 2 else "#ff9fd8ff", 125, 0.55)
+    r.light(76, 250, "#ff9fd8ff", 60, 0.2)
     return r
 
 

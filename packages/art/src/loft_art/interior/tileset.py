@@ -15,7 +15,7 @@ from ..grid import TILE, Canvas
 from ..paths import ART, TILESETS
 from ..sheet import pack, png_bytes
 from ..tiled import GridTile, SpriteTile, collection_tileset, grid_tileset, tileset_bytes
-from . import board, doors, elevator, floors, glass_wall, wall_decor, walls, window
+from . import board, doors, elevator, floors, glass_wall, studio_designs, wall_decor, walls, window
 
 INTERIOR_PNG = f"{ART}/tiles/interior.png"
 INTERIOR_TSJ = f"{TILESETS}/interior.tsj"
@@ -66,6 +66,16 @@ GRID_TILES: tuple[tuple[GridTile, Canvas], ...] = (
     *(
         _wall(f"frame-grey-{side}", walls.frame(side, walls.FRAME_GREY))
         for side in walls.FRAME_WALL_SIDES
+    ),
+    *(
+        _floor(f"{design}-floor-{variant}", studio_designs.floor(design, variant))
+        for design in ("listening", "recording", "vinyl", "live")
+        for variant in (1, 2)
+    ),
+    *(
+        _wall(f"{design}-wall-{part}", studio_designs.wall(design, top=part == "top"))
+        for design in ("listening", "recording", "vinyl", "live")
+        for part in ("top", "base")
     ),
 )
 

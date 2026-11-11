@@ -107,3 +107,46 @@ def test_entry_and_furniture_remain_accessible_outside_performer_region(design):
         assert client_approaches(m, computer, grid) & reachable
     for seat in m.of_type("seat"):
         assert set(neighbours(seat_cell(seat))) & reachable
+
+
+def test_redo_has_distinct_materials_and_workstations():
+    from loft_art.maps.tmj import load_map
+
+    workstations = {
+        "listening": "hifi-cabinet",
+        "recording": "mixing-console",
+        "vinyl": "turntable-counter",
+        "live": "foh-mixer",
+    }
+    for design in IDS:
+        m = load_map(REPO / "maps" / f"studio-{design}.tmj")
+        floor = next(layer for layer in m.layers if layer["name"] == "floor")
+        assert all(m.tile(gid).name.startswith(design + "-") for gid in floor["data"] if gid)
+        names = {m.tile(o.gid).name for o in m.objects if o.gid}
+        assert workstations[design] in names
+        workstation = next(
+            o for o in m.objects if o.gid and m.tile(o.gid).name == workstations[design]
+        )
+        x0, y0, x1, y1 = workstation.rect()
+        computer = m.of_type("computer")[0]
+        cx0, cy0, cx1, cy1 = computer.rect()
+        assert x0 <= cx0 < cx1 <= x1 and y0 <= cy0 < cy1 <= y1
+        assert not {"desk-set", "rug-large", "rug-small", "potted-plant"} & names
+        if design == "live":
+            assert all(seat.prop("facing") == "up" for seat in m.of_type("seat"))
+        if design == "recording":
+            assert m.of_type("booth")[0].x < m.width * 32 / 2
+
+
+def test_armchair_parts_preserve_native_seat():
+    from PIL import Image
+
+    from loft_art import palette
+    from loft_art.props.studio_designs import armchair, armchair_part
+
+    source = armchair().image()
+    back, front = armchair_part(False).image(), armchair_part(True).image()
+    assert Image.alpha_composite(back, front).tobytes() == source.tobytes()
+    assert not any(
+        a[3] and b[3] for a, b in zip(palette.pixels(back), palette.pixels(front), strict=True)
+    )
