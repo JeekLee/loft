@@ -49,3 +49,40 @@ for (const width of [1920, 412]) test(`long bag scroll keeps the selection bar r
   await page.getByRole("checkbox", { name: "Long 40", exact: true }).check();
   await expect(bar.getByRole("button", { name: "2곡 넣기" })).toBeInViewport();
 });
+
+// Touch context and normal pointer clicks reproduce the phone upload-link interception.
+test.describe("phone bag flow", () => {
+  test.use({ viewport: { width: 412, height: 915 }, hasTouch: true });
+  for (const mode of ["queue", "playlist", "admin"]) test(`every ${mode} row remains clear of the upload link`, async ({ page }) => {
+    await page.goto(`/e2e/fixtures/multi-select-add.html?long${mode === "queue" ? "" : `&playlist&${mode}`}`);
+    const dialog = page.getByRole("dialog");
+    const rows = dialog.locator("[data-bag-pick-row]");
+    await expect(rows).toHaveCount(43);
+    const upload = dialog.getByRole("link", { name: ko.playback.add.newUpload });
+    if (mode !== "queue") await expect(upload).toHaveCount(0);
+    if (process.env.LOFT_PF_EVIDENCE) await page.screenshot({ path: `${process.env.LOFT_PF_EVIDENCE}/${mode}-412.png` });
+    for (const row of await rows.all()) {
+      const checkbox = row.getByRole("checkbox");
+      await checkbox.scrollIntoViewIfNeeded();
+      if (mode === "queue") {
+        const linkBox = await upload.boundingBox();
+        const rowBoxes = await rows.evaluateAll(elements => elements.map(element => { const { x, y, width, height } = element.getBoundingClientRect(); return { x, y, width, height }; }));
+        expect(linkBox).not.toBeNull();
+        for (const box of rowBoxes) expect(linkBox!.x >= box.x + box.width || linkBox!.x + linkBox!.width <= box.x || linkBox!.y >= box.y + box.height || linkBox!.y + linkBox!.height <= box.y).toBe(true);
+      }
+      if (await checkbox.isDisabled()) continue;
+      await checkbox.click();
+      await expect(checkbox).toBeChecked();
+      await expect(dialog.locator("[data-bag-selection-bar]").getByRole("button", { name: /곡 넣기/ })).toBeInViewport();
+    }
+    if (mode === "queue") {
+      await upload.scrollIntoViewIfNeeded();
+      await expect(upload).toBeInViewport();
+      const linkBox = (await upload.boundingBox())!;
+      const barBox = (await dialog.locator("[data-bag-selection-bar]").boundingBox())!;
+      expect(linkBox.height).toBeGreaterThanOrEqual(44);
+      expect(linkBox.y + linkBox.height).toBeLessThanOrEqual(barBox.y);
+    }
+    if (process.env.LOFT_PF_EVIDENCE) await page.screenshot({ path: `${process.env.LOFT_PF_EVIDENCE}/${mode}-scrolled-412.png` });
+  });
+});

@@ -7,7 +7,7 @@ import { libraryApi } from "@/shared/api/library";
 import { clientEnv } from "@/shared/config/client-env";
 import { startLibraryFixtureMocks } from "./dev-mocks";
 import "./styles.css";
-const MODE = "owner";
+const MODE = new URLSearchParams(window.location.search).has("admin") ? "admin" : "owner";
 const STUDIO = "public-1";
 if (!clientEnv.isDev) throw new Error("Test fixture is dev-only");
 const params = new URLSearchParams(window.location.search);

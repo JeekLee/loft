@@ -1,0 +1,40 @@
+
+> @loft/web@0.0.0 e2e /home/jeek_lee/orca/workspaces/loft/m17-pf/apps/web
+> playwright test multi-select-add.spec.ts --workers=1 --grep 'every queue'
+
+[WebServer] (node:2292232) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2292307) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✘  1 [chromium] › e2e/multi-select-add.spec.ts:56:54 › phone bag flow › every queue row remains clear of the upload link (1.2s)
+
+
+  1) [chromium] › e2e/multi-select-add.spec.ts:56:54 › phone bag flow › every queue row remains clear of the upload link 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+      69 |         const rowBoxes = await rows.evaluateAll(elements => elements.map(element => { const { x, y, width, height } = element.getBoundingClientRect(); return { x, y, width, height }; }));
+      70 |         expect(linkBox).not.toBeNull();
+    > 71 |         for (const box of rowBoxes) expect(linkBox!.x >= box.x + box.width || linkBox!.x + linkBox!.width <= box.x || linkBox!.y >= box.y + box.height || linkBox!.y + linkBox!.height <= box.y).toBe(true);
+         |                                                                                                                                                                                                  ^
+      72 |       }
+      73 |       if (await checkbox.isDisabled()) continue;
+      74 |       await checkbox.click();
+        at /home/jeek_lee/orca/workspaces/loft/m17-pf/apps/web/e2e/multi-select-add.spec.ts:71:194
+
+    Error Context: test-results/hermetic/multi-select-add-phone-bag-4506b-ns-clear-of-the-upload-link-chromium/error-context.md
+
+  1 failed
+    [chromium] › e2e/multi-select-add.spec.ts:56:54 › phone bag flow › every queue row remains clear of the upload link 
+/home/jeek_lee/orca/workspaces/loft/m17-pf/apps/web:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @loft/web@0.0.0 e2e: `playwright test multi-select-add.spec.ts --workers=1 --grep 'every queue'`
+Exit status 1

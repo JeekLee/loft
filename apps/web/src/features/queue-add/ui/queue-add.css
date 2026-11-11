@@ -27,7 +27,10 @@
 [data-bag-multi] .queue-bag-row { flex-wrap: nowrap; cursor: pointer; }
 [data-bag-multi] .queue-bag-layout { flex: 1; min-height: 0; }
 [data-phone-modal] [data-bag-multi] .queue-bag-layout { flex: 1; overflow-y: auto; }
-[data-phone-modal] [data-bag-multi] .queue-bag-songs { overflow-y: visible; }
+/* The layout owns phone scrolling. Keep its children at their content height:
+   shrinking a visible-overflow list puts the following upload link over its rows. */
+[data-phone-modal] [data-bag-multi] .queue-bag-layout > * { flex-shrink: 0; }
+[data-phone-modal] [data-bag-multi] .queue-bag-songs { overflow-y: visible; flex-shrink: 0; }
 [data-phone-modal] [data-bag-multi] [data-bag-artwork] { display: none; }
 [data-phone-modal] [data-bag-multi] [data-bag-selection-bar] { margin-top: auto; }
 [data-phone-modal] [data-bag-multi] > p:last-child { margin-top: 0; }
