@@ -215,6 +215,10 @@ public final class WorldMessages {
                         .setStudioEntered(StudioEntered.newBuilder()
                                 .setStudio(studioInfo(r.studio()))
                                 .setSnapshot(snapshot(r.snapshot())));
+            case WorldReply.StudioRedesigned r ->
+                message.setScope(snapshotScope(r.snapshot()))
+                        .setStudioRedesigned(com.jeeklee.loft.protocol.v1.StudioRedesigned.newBuilder()
+                                .setSnapshot(snapshot(r.snapshot())));
             case WorldReply.StudioExited r ->
                 message.setScope(snapshotScope(r.snapshot()))
                         .setStudioExited(StudioExited.newBuilder()

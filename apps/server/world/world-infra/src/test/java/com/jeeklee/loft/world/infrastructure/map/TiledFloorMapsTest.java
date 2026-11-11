@@ -1,6 +1,7 @@
 package com.jeeklee.loft.world.infrastructure.map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jeeklee.loft.world.application.port.WorldMaps;
 import com.jeeklee.loft.world.domain.model.FloorId;
@@ -8,6 +9,25 @@ import com.jeeklee.loft.world.domain.model.FloorInfo;
 import org.junit.jupiter.api.Test;
 
 class TiledFloorMapsTest {
+
+    @Test
+    void loads_every_design_and_fails_startup_when_one_is_missing() {
+        WorldMaps maps = new TiledFloorMaps().load();
+        for (String design : java.util.List.of("default", "listening", "recording", "vinyl", "live")) {
+            assertThat(maps.studio(design).info().mapId())
+                    .isEqualTo(design.equals("default") ? "studio" : "studio-" + design);
+            assertThat(maps.studio(design).door("exit")).isPresent();
+        }
+        ClassLoader missing = new ClassLoader(TiledFloorMaps.class.getClassLoader()) {
+            @Override
+            public java.io.InputStream getResourceAsStream(String name) {
+                return name.equals("maps/studio-vinyl.tmj") ? null : super.getResourceAsStream(name);
+            }
+        };
+        assertThatThrownBy(() -> new TiledFloorMaps(missing).load())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("maps/studio-vinyl.tmj");
+    }
 
     @Test
     void theWorldHasTheHallTheFloorTemplateAndTheStudio() {

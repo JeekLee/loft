@@ -200,7 +200,8 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         if (reply instanceof WorldReply.Snapshot
                 || reply instanceof WorldReply.FloorChanged
                 || reply instanceof WorldReply.StudioEntered
-                || reply instanceof WorldReply.StudioExited) {
+                || reply instanceof WorldReply.StudioExited
+                || reply instanceof WorldReply.StudioRedesigned) {
             kind = Kind.BASELINE;
         } else if (reply instanceof WorldReply.Rejected r && r.code() == WorldErrorCode.NOT_JOINED) {
             kind = Kind.NOT_JOINED;
@@ -211,7 +212,8 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
             listener.joinRefused(outlet.user, to);
         }
         outlet.offer(messages.reply(reply), kind);
-        if (kind == Kind.BASELINE) {
+        // A redesign repairs the room baseline but must not request another playback push.
+        if (kind == Kind.BASELINE && !(reply instanceof WorldReply.StudioRedesigned)) {
             listener.baseline(outlet.user, to);
         }
     }

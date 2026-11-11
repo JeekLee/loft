@@ -27,3 +27,7 @@ Studio persistence and world room authority remain separate. Directory retries a
 - Free-form furniture placement or colors: outside the requested preset design scope and harder to validate.
 - A separate room scope per design or leaving and re-entering: would disrupt room subscriptions, voice, playback and stage continuity.
 - A switching ClientMessage: duplicates authenticated REST ownership and administration rules instead of reusing the directory boundary.
+
+## Implementation (R1)
+
+Ruling R17 clarifies stage continuity across maps: relayout replaces the stage's saved return position with the new spawn and retains its saved facing, item and talkback state. Both normal stage end and the no-booth removal path therefore return to a position on the current map, rather than restoring an old-map coordinate that may now be inside a wall. `StudioRedesigned` also repairs the outbound snapshot baseline without invoking the playback baseline callback, so applying a design does not cause a playback push.

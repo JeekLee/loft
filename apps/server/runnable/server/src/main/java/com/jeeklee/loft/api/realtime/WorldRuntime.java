@@ -82,7 +82,9 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
             Clock clock,
             MeterRegistry meters,
             FeatureProperties features,
-            com.jeeklee.loft.world.application.port.StudioBans bans) {
+            com.jeeklee.loft.world.application.port.StudioBans bans,
+            @org.springframework.beans.factory.annotation.Value("${loft.features.studio-designs:false}")
+                    boolean studioDesigns) {
         this(
                 floorMaps.load(),
                 properties,
@@ -93,7 +95,8 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
                 features.studios(),
                 features.voice(),
                 features.perform(),
-                bans);
+                bans,
+                studioDesigns);
     }
 
     /** The same wiring without metrics (tests). */
@@ -190,6 +193,21 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
             boolean voice,
             boolean perform,
             com.jeeklee.loft.world.application.port.StudioBans bans) {
+        this(maps, properties, sender, closeSlow, clock, metrics, studios, voice, perform, bans, false);
+    }
+
+    WorldRuntime(
+            WorldMaps maps,
+            WorldProperties properties,
+            WorldOutbound.Sender sender,
+            Consumer<WebSocketSession> closeSlow,
+            Clock clock,
+            WorldMetrics metrics,
+            boolean studios,
+            boolean voice,
+            boolean perform,
+            com.jeeklee.loft.world.application.port.StudioBans bans,
+            boolean studioDesigns) {
         this.mailboxCapacity = properties.mailboxCapacity();
         WorldSettings defaults = WorldSettings.defaults();
         WorldSettings settings = new WorldSettings(
@@ -242,7 +260,18 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
         // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
         // migration seeds floor 2, so it always exists).
         this.actor = new WorldActor(
-                settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics, occupancy, perform, bans);
+                settings,
+                maps,
+                outbound,
+                outbound,
+                this::schedule,
+                clock,
+                mailbox,
+                metrics,
+                occupancy,
+                perform,
+                bans,
+                studioDesigns);
     }
 
     @Override

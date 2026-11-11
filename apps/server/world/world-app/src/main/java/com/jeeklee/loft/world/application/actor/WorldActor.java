@@ -130,6 +130,7 @@ public final class WorldActor {
 
     private final StudioDirectoryState directory = new StudioDirectoryState();
     private final WorldMaps maps;
+    private final boolean studioDesigns;
     /** Room membership changed in the command being handled: publish a new copy when it finishes. */
     private boolean membershipChanged;
     /** Something the elevator list shows changed since the last FloorsChanged hint. */
@@ -221,6 +222,35 @@ public final class WorldActor {
             Executor occupancyEvents,
             boolean perform,
             com.jeeklee.loft.world.application.port.StudioBans bans) {
+        this(
+                settings,
+                maps,
+                outbox,
+                connections,
+                scheduler,
+                clock,
+                mailbox,
+                metrics,
+                occupancyEvents,
+                perform,
+                bans,
+                false);
+    }
+
+    public WorldActor(
+            WorldSettings settings,
+            WorldMaps maps,
+            WorldOutbox outbox,
+            WorldConnections connections,
+            WorldScheduler scheduler,
+            Clock clock,
+            Executor mailbox,
+            WorldMetrics metrics,
+            Executor occupancyEvents,
+            boolean perform,
+            com.jeeklee.loft.world.application.port.StudioBans bans,
+            boolean studioDesigns) {
+        this.studioDesigns = studioDesigns;
         this.bans = bans;
         this.stages = new WorldStages(perform, clock, rooms, members, this::reply, this::broadcast, pending::add);
         this.roomRegistry = new RoomRegistry(occupancyEvents, maps.hall().id());
@@ -895,9 +925,32 @@ public final class WorldActor {
         }
         FloorState room = rooms.get(next.studioId());
         if (room != null && previous != null) {
+            if (studioDesigns && !previous.info().design().equals(info.design())) {
+                redesignRoom(room, info.design(), now);
+            }
             broadcast(room, new FloorEvent.StudioUpdated(info)); // locking keeps everyone inside
         }
         slotChanged(next);
+    }
+
+    /** M18: one mailbox step, same room state/seq/membership and therefore the same voice and playback scope. */
+    private void redesignRoom(FloorState room, String design, Instant now) {
+        FloorMap next = maps.studio(design);
+        room.map = next.withInfo(new FloorInfo(
+                room.map.id(), room.map.info().number(), next.info().mapId()));
+        WorldPoint spawn = room.map.spawns().getFirst();
+        for (Member member : room.members.values()) {
+            member.presence = member.presence.standing().movedTo(spawn, member.presence.facing(), false);
+            member.budget = MoveBudget.empty(now);
+            room.dirty.add(member);
+        }
+        room.hearingChanged = true;
+        stages.relayout(room, now);
+        for (Member member : room.members.values()) {
+            if (member.connection != null) {
+                reply(member.connection, new WorldReply.StudioRedesigned(snapshot(room, member.presence.userId())));
+            }
+        }
     }
 
     /** Everyone inside comes out at the door (CLOSED), the slot empties and the studio leaves the directory. */
@@ -1171,7 +1224,7 @@ public final class WorldActor {
     private FloorState openRoom(StudioEntry studio, FloorState floor) {
         FloorState room = rooms.get(studio.studioId());
         if (room == null) {
-            FloorMap map = maps.studio();
+            FloorMap map = studioDesigns ? maps.studio(studio.info().design()) : maps.studio();
             FloorInfo info = new FloorInfo(
                     floor.map.id(), floor.map.info().number(), map.info().mapId());
             room = new FloorState(map.withInfo(info), new RoomId(studio.studioId()));
@@ -1452,7 +1505,7 @@ public final class WorldActor {
      * set, M4) is the same machinery with its own scope and seq.
      */
     static final class FloorState {
-        final FloorMap map;
+        FloorMap map;
         final @Nullable RoomId room;
         long seq;
         final Map<ParticipantId, Member> members = new LinkedHashMap<>();
