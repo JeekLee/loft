@@ -189,7 +189,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   studioName = `${PREFIX}${run} 믹스`;
   await management.getByLabel(ko.computer.renameLabel).fill(studioName);
   await management.getByRole("button", { name: ko.studio.owner.rename.submit }).click();
-  await expect(management.getByRole("heading", { name: studioName })).toBeVisible();
+  await expect(management.getByRole("status").filter({ hasText: studioName })).toHaveText(ko.studio.owner.rename.done.replace("{{name}}", studioName));
   await management.getByLabel(ko.studio.owner.lock.newPassword).fill("4321");
   await management.getByRole("button", { name: ko.computer.lockSet }).click();
   await expect(management.getByRole("button", { name: ko.studio.owner.lock.change })).toBeVisible();
