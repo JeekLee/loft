@@ -979,7 +979,10 @@
     "locationLabel": "{{floor}}층 {{slot}}번"
   },
   "management": {
+    "groups": { "studio": "작업실", "music": "음악", "people": "사람", "announcements": "공지" },
+    "announcementsPlaceholder": "공지 관리 화면을 준비하고 있어요.",
     "tabs": {
+      "announcements": "공지",
       "basic": "기본 관리",
       "door": "문 꾸미기",
       "regulars": "단골",

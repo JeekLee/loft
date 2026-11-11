@@ -19,8 +19,14 @@ export const plateVariables = Object.fromEntries([
   ...Object.entries(doorPlate).map(([key, value]) => [`--plate-${key}`, value]),
   ...Object.entries(doorPreview).map(([key, value]) => [`--door-${key}`, value]),
 ]) as CSSProperties;
-export const managementTabs = ["basic", "door", "regulars", "kick", "queue", ...(features.studioPlaylist ? ["playlist" as const] : []), ...(features.studioDesigns ? ["design" as const] : [])] as const;
-export type ManagementTab = (typeof managementTabs)[number];
+export type ManagementTab = "basic" | "design" | "door" | "playlist" | "queue" | "regulars" | "kick" | "announcements";
+export const managementTabGroups: { id: "studio" | "music" | "people" | "announcements"; tabs: ManagementTab[] }[] = [
+  { id: "studio", tabs: ["basic", ...(features.studioDesigns ? ["design" as const] : []), "door"] },
+  { id: "music", tabs: [...(features.studioPlaylist ? ["playlist" as const] : []), "queue"] },
+  { id: "people", tabs: ["regulars", "kick"] },
+  ...(features.studioNotices ? [{ id: "announcements" as const, tabs: ["announcements" as const] }] : []),
+];
+export const managementTabs = managementTabGroups.flatMap((group) => group.tabs);
 const regularKey = ["studio", "me", "regulars"] as const;
 export function DoorManagement({ studio }: { studio: WorldStudio }) {
   const mine = useMyStudio();

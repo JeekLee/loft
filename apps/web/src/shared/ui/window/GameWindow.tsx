@@ -16,12 +16,14 @@ import { tokens } from "@/shared/ui/tokens";
 import "./window.css";
 
 export type GameWindowTab = { id: string; label: string };
+export type GameWindowTabGroup = { id: string; label: string; tabs: readonly GameWindowTab[] };
 export type GameWindowProps = {
   title: string;
   kicker?: string;
   children: ReactNode;
   footer?: ReactNode;
   tabs?: readonly GameWindowTab[];
+  tabGroups?: readonly GameWindowTabGroup[];
   activeTab?: string;
   onTabChange?: (id: string) => void;
   onClose: () => void;
@@ -83,6 +85,7 @@ export function GameWindow({
   children,
   footer,
   tabs,
+  tabGroups,
   activeTab,
   onTabChange,
   onClose,
@@ -100,8 +103,47 @@ export function GameWindow({
   closeRef.current = onClose;
   const returnRef = useRef(returnFocusRef);
   returnRef.current = returnFocusRef;
-  const selected = tabs?.find((tab) => tab.id === activeTab) ?? tabs?.[0];
+  const groups = tabGroups?.filter((group) => group.tabs.length);
+  const allTabs = groups ? groups.flatMap((group) => group.tabs) : tabs;
+  const selected = allTabs?.find((tab) => tab.id === activeTab) ?? allTabs?.[0];
+  const selectedGroup = groups?.find((group) => group.tabs.some((tab) => tab.id === selected?.id));
+  const lastUsed = useRef<Record<string, string>>({});
+  const itemTabs = phone && selectedGroup ? selectedGroup.tabs : allTabs;
+  const selectTab = (tab: string) => {
+    const group = groups?.find((group) => group.tabs.some((item) => item.id === tab));
+    if (group) lastUsed.current[group.id] = tab;
+    onTabChange?.(tab);
+  };
+  const selectGroup = (group: GameWindowTabGroup) => {
+    if (selectedGroup && selected) lastUsed.current[selectedGroup.id] = selected.id;
+    selectTab(group.tabs.find((tab) => tab.id === lastUsed.current[group.id])?.id ?? group.tabs[0]!.id);
+  };
   const tabId = (tab: string) => `${id}-tab-${tab}`;
+  function renderTab(tab: GameWindowTab) {
+    const index = itemTabs?.findIndex((item) => item.id === tab.id) ?? 0;
+    return <button type="button" role="tab" id={tabId(tab.id)} key={tab.id}
+      aria-controls={`${id}-panel`} aria-selected={selected?.id === tab.id}
+      tabIndex={selected?.id === tab.id ? 0 : -1}
+      onClick={() => selectTab(tab.id)} onKeyDown={(event) => {
+        if (!itemTabs?.length) return;
+        let next: number;
+        if (event.key === (phone ? "ArrowRight" : "ArrowDown")) next = (index + 1) % itemTabs.length;
+        else if (event.key === (phone ? "ArrowLeft" : "ArrowUp")) next = (index - 1 + itemTabs.length) % itemTabs.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = itemTabs.length - 1;
+        else return;
+        event.preventDefault();
+        const targetTab = itemTabs[next];
+        if (targetTab) {
+          selectTab(targetTab.id);
+          document.getElementById(tabId(targetTab.id))?.focus();
+        }
+      }}>{tab.label}</button>;
+  }
+  function renderTabs(items: readonly GameWindowTab[], label: string) {
+    return <div className="game-window-tabs" role="tablist" aria-label={label}
+      aria-orientation={phone ? "horizontal" : "vertical"}>{items.map(renderTab)}</div>;
+  }
   useEffect(() => {
     const previous =
       document.activeElement instanceof HTMLElement
@@ -147,50 +189,28 @@ export function GameWindow({
             </button>
           </header>
           <div className="game-window-body">
-            {tabs?.length ? (
-              <div
-                className="game-window-tabs"
-                role="tablist"
-                aria-label={title}
-                aria-orientation={phone ? "horizontal" : "vertical"}
-              >
-                {tabs.map((tab, index) => (
-                  <button
-                    type="button"
-                    role="tab"
-                    id={tabId(tab.id)}
-                    key={tab.id}
-                    aria-controls={`${id}-panel`}
-                    aria-selected={selected?.id === tab.id}
-                    tabIndex={selected?.id === tab.id ? 0 : -1}
-                    onClick={() => onTabChange?.(tab.id)}
-                    onKeyDown={(event) => {
-                      let next: number;
-                      if (event.key === (phone ? "ArrowRight" : "ArrowDown"))
-                        next = (index + 1) % tabs.length;
-                      else if (event.key === (phone ? "ArrowLeft" : "ArrowUp"))
-                        next = (index - 1 + tabs.length) % tabs.length;
-                      else if (event.key === "Home") next = 0;
-                      else if (event.key === "End") next = tabs.length - 1;
-                      else return;
-                      event.preventDefault();
-                      const targetTab = tabs[next];
-                      if (targetTab) {
-                        onTabChange?.(targetTab.id);
-                        document.getElementById(tabId(targetTab.id))?.focus();
-                      }
-                    }}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+            {groups?.length ? (
+              <div className="game-window-grouped-nav">
+                {phone ? <>
+                  <div className="game-window-categories" role="group" aria-label={title}>
+                    {groups.map((group) => <button type="button" key={group.id}
+                      id={`${id}-group-${group.id}`} aria-pressed={group.id === selectedGroup?.id}
+                      onClick={() => selectGroup(group)}>{group.label}</button>)}
+                  </div>
+                  {selectedGroup && selectedGroup.tabs.length > 1 ? renderTabs(selectedGroup.tabs, selectedGroup.label) : null}
+                </> : <div className="game-window-tabs game-window-group-items" role="tablist" aria-label={title} aria-orientation="vertical">
+                  {groups.map((group) => <div className="game-window-tab-group" role="presentation" key={group.id}>
+                    {group.tabs.length === 1 && group.tabs[0]?.label === group.label ? null : <p className="game-window-category-label">{group.label}</p>}
+                    {group.tabs.map(renderTab)}
+                  </div>)}
+                </div>}
               </div>
-            ) : null}
+            ) : !groups && tabs?.length ? renderTabs(tabs, title) : null}
             <div
               className="game-window-content"
               id={`${id}-panel`}
               role={selected ? "tabpanel" : undefined}
-              aria-labelledby={selected ? tabId(selected.id) : undefined}
+              aria-labelledby={selected ? phone && selectedGroup?.tabs.length === 1 ? `${id}-group-${selectedGroup.id}` : tabId(selected.id) : undefined}
               tabIndex={selected ? 0 : undefined}
             >
               {children}

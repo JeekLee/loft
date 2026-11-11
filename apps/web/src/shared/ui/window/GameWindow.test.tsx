@@ -119,3 +119,26 @@ it("phone windows use horizontal tabs with matching arrow order", () => {
   expect(document.activeElement).toBe(screen.getByRole("tab", { name: text.two }));
   vi.unstubAllGlobals();
 });
+
+it("groups items and returns to the last item used in each category", () => {
+  const groups = [
+    { id: "studio", label: "Studio", tabs: [{ id: "one", label: "one" }, { id: "two", label: "two" }] },
+    { id: "music", label: "Music", tabs: [{ id: "last", label: "last" }] },
+    { id: "empty", label: "Empty", tabs: [] },
+  ];
+  function Grouped() {
+    const [active, setActive] = useState("one");
+    return <GameWindow title={text.title} onClose={() => {}} activeTab={active} onTabChange={setActive}
+      tabGroups={groups}>{active}</GameWindow>;
+  }
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  render(<Grouped />);
+  expect(screen.queryByRole("button", { name: "Empty" })).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "two" }));
+  fireEvent.click(screen.getByRole("button", { name: "Music" }));
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.getByRole("tabpanel", { name: "Music" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Studio" }));
+  expect(screen.getByRole("tab", { name: "two" }).getAttribute("aria-selected")).toBe("true");
+  vi.unstubAllGlobals();
+});

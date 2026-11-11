@@ -5,6 +5,7 @@ export {
   KickManagement,
   QueueManagement,
   managementTabs,
+  managementTabGroups,
   plateVariables,
   defaultPlate,
   type ManagementTab,

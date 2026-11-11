@@ -1,2 +1,2 @@
 export { GameWindow } from "./GameWindow";
-export type { GameWindowProps, GameWindowTab } from "./GameWindow";
+export type { GameWindowProps, GameWindowTab, GameWindowTabGroup } from "./GameWindow";
