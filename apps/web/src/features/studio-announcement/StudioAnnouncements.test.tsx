@@ -35,9 +35,10 @@ function setup(initial = false, owner = false) {
   world.receive(m.snapshot({ presences: [], selfUserId: owner ? 'owner' : 'guest', studio: initial ? room : undefined, seq: 1 }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><WorldProvider world={world}><StudioAnnouncements now={now} /></WorldProvider></QueryClientProvider>);
-  const enter = () => act(() => world.receive(m.studioEntered({ presences: [], studio: room, selfUserId: owner ? 'owner' : 'guest', seq: 1 })));
+  const resume = () => act(() => world.receive(m.studioEntered({ presences: [], studio: room, selfUserId: owner ? 'owner' : 'guest', seq: 1 })));
+  const enter = () => { act(() => { world.enterStudio(room.studioId); }); resume(); };
   const exit = () => act(() => world.store.setState({ studio: null }));
-  return { world, client, enter, exit };
+  return { world, client, enter, resume, exit };
 }
 const dialog = () => screen.queryByRole('dialog', { name: '밤 작업실 공지' });
 it('opens only on entry, persists ticks on confirmation and shows all from the strip', async () => {
@@ -218,5 +219,16 @@ it.each(['Escape', 'backdrop'])('persists the shown version on %s close at the i
   else fireEvent.mouseDown(screen.getByTestId('modal-backdrop'));
   await waitFor(() => expect(dialog()).toBeNull());
   expect(JSON.parse(localStorage.getItem(DISMISSED_STORAGE_KEY)!)).toEqual({ 'a:1': now() + 7 * 86400000 });
+  world.dispose();
+});
+
+it('loads the strip on a guest resume StudioEntered without opening a popup', async () => {
+  const { world, resume } = setup();
+  expect(world.store.getState().entry).toBeNull();
+  resume();
+  await screen.findByText('첫 공지');
+  expect(requests).toBeGreaterThan(0);
+  expect(screen.getByRole('button', { name: /공지 ·/ })).toBeTruthy();
+  expect(dialog()).toBeNull();
   world.dispose();
 });

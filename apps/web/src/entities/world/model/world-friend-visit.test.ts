@@ -46,3 +46,16 @@ describe("friend visits", () => {
     expect(world.visitFriendStudio(friend)).toBe(false); expect(sent).toEqual([]); world.dispose();
   });
 });
+
+it.each(['resume', 'enterStudio', 'friend'] as const)('reports whether %s StudioEntered answers a requested entry', path => {
+  const { world, state } = setup();
+  const listener = vi.fn();
+  world.onStudioEntered(listener);
+  if (path === 'enterStudio') expect(world.enterStudio('new')).toBe(true);
+  if (path === 'friend') expect(world.visitFriendStudio(friend)).toBe(true);
+  expect(state().entry !== null).toBe(path !== 'resume');
+  world.receive(m.studioEntered({ studio: { studioId: 'new', name: 'room' }, selfUserId: 'me', seq: 1, presences: [{ userId: 'me' }] }));
+  expect(listener).toHaveBeenCalledWith(path === 'friend', path !== 'resume');
+  expect(state().entry).toBeNull();
+  world.dispose();
+});

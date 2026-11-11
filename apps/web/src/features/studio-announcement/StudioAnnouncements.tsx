@@ -39,12 +39,13 @@ function EnabledAnnouncements({ now }: { now: () => number }) {
     const unsubscribe = world.store.subscribe((next, previous) => {
       if (next.studio?.studioId !== previous.studio?.studioId) { generation++; store.getState().close(); }
     });
-    const offEntry = world.onStudioEntered(() => {
+    const offEntry = world.onStudioEntered((_visiting, requested) => {
+      if (!requested) return;
       const { studio: entered, selfUserId } = world.store.getState();
       const request = ++generation;
       store.getState().close();
       if (!entered || entered.kind === StudioKind.ALLOCATED && entered.ownerUserId === selfUserId) return;
-      // Only this event opens entry mode. Snapshots and redesigns may refresh data but never open it.
+      // Only a reply to our own entry request opens entry mode; resume replies only refresh data.
       void client.fetchQuery({ queryKey: announcementKeys.visitor(entered.studioId), queryFn: ({ signal }) => visitorAnnouncementApi.list(entered.studioId, { signal }), staleTime: 0 }).then(result => {
         if (generation !== request || world.store.getState().studio?.studioId !== entered.studioId || !result.items.length) return;
         store.getState().open(entered.studioId, 'entry');
