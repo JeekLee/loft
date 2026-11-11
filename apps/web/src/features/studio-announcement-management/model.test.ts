@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { kstToday, validateAnnouncement, repostAnnouncement, announcementErrorKey, textLength } from './model';
+import { kstToday, validateAnnouncement, repostAnnouncement, announcementErrorKey, textLength, normalizeAnnouncement } from './model';
 const value = { title: '공지', body: '', startDate: '2026-11-11', endDate: '2026-12-10', pinned: false };
 it('uses KST midnight and counts normalized Unicode code points', () => {
   expect(kstToday(Date.parse('2026-11-10T15:00:00Z'))).toBe('2026-11-11');
@@ -24,4 +24,9 @@ it('reposts from today retaining inclusive duration capped at 30 days or no end'
 });
 it('maps every announcement server code', () => {
   for (let n = 32; n <= 39; n++) expect(announcementErrorKey({ code: `STU-0${n}` })).toBe(`studioAnnouncement.errors.STU-0${n}`);
+});
+
+it('sends only editable fields when prefilling from a server item', () => {
+  const serverItem = { ...value, id: 'n', version: 5, state: 'ACTIVE', endedAt: null };
+  expect(normalizeAnnouncement(serverItem)).toEqual(value);
 });
