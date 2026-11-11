@@ -7,7 +7,7 @@ import { useStudioInfo, useMyStudio } from "@/entities/studio";
 import { useWorldState, type WorldStudio } from "@/entities/world";
 import { useComputerWindow, useWorldWindowShortcut } from "@/features/game-shell";
 import { features } from "@/shared/config/features";
-import { DesignManagement, DoorManagement, RegularsManagement, KickManagement, QueueManagement, managementTabs, plateVariables, StudioDoorInfo, type ManagementTab } from "@/features/studio-management";
+import { DesignManagement, DoorManagement, RegularsManagement, KickManagement, QueueManagement, managementTabGroups, plateVariables, StudioDoorInfo, type ManagementTab } from "@/features/studio-management";
 import { StudioOwnerPanel } from "@/features/studio-owner";
 import { StudioDelaySetting } from "@/features/playback-delay";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -27,10 +27,11 @@ export function StudioComputer() {
   const owner = studio.kind === StudioKind.ALLOCATED && studio.ownerUserId === self;
   const tab = owner ? "manage" : "info";
   const managed = owner && features.studioManagement;
-  const ownerTab = managed ? active : managementTabs[0];
+  const ownerTab = managed ? active : "basic";
   return (
     <GameWindow kicker={t("computer.kicker")} footer={<p className="text-xs text-text-muted">{t("computer.footer")}</p>} title={t(owner ? "computer.manageTitle" : "computer.infoTitle")} onClose={state.closeComputer}
-      tabs={managed ? managementTabs.map((id) => ({ id, label: t(`management.tabs.${id}`) })) : [{ id: tab, label: t(owner ? "computer.manageTab" : "computer.infoTab") }]} activeTab={managed ? active : tab} onTabChange={(id) => setActive(id as ManagementTab)}>
+      tabGroups={managed ? managementTabGroups.map((group) => ({ ...group, label: t(`management.groups.${group.id}`), tabs: group.tabs.map((id) => ({ id, label: t(`management.tabs.${id}`) })) })) : undefined}
+      tabs={managed ? undefined : [{ id: tab, label: t(owner ? "computer.manageTab" : "computer.infoTab") }]} activeTab={managed ? active : tab} onTabChange={(id) => setActive(id as ManagementTab)}>
       <div className="studio-computer" data-management={features.studioManagement || undefined} style={plateVariables}>
         {owner ? <Owner key={studio.studioId} studio={studio} active={ownerTab} onReturned={state.closeComputer} /> : <Info key={studio.studioId} studio={studio} />}
       </div>
@@ -46,7 +47,7 @@ function Owner({ studio, active, onReturned }: { studio: WorldStudio; active: Ma
   return <>
     {adding ? <PlaylistAddDialog studioId={studio.studioId} mode={PLAYLIST_MODE} onClose={() => setAdding(false)} loadSoundCloudApi={loadSoundCloudApi} /> : null}
     {active === "door" ? <p className="text-sm text-text-muted">{t("management.photo.doorHint")}</p> : null}
-    {active === "design" && features.studioDesigns ? <DesignManagement studioId={studio.studioId} /> : active === "playlist" && features.studioPlaylist ? <StudioPlaylistEditor studioId={studio.studioId} onAdd={() => setAdding(true)} /> : active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
+    {active === "announcements" && features.studioNotices ? <p className="text-text-muted">{t("management.announcementsPlaceholder")}</p> : active === "design" && features.studioDesigns ? <DesignManagement studioId={studio.studioId} /> : active === "playlist" && features.studioPlaylist ? <StudioPlaylistEditor studioId={studio.studioId} onAdd={() => setAdding(true)} /> : active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
     {stale ? <p role="alert" className="text-sm text-danger">{stale}</p> : null}
     {stale && mine.data?.studio === null ? null : <StudioOwnerPanel studio={{ design, id: studio.studioId, name: studio.name, locked: studio.locked, floor: Number(studio.floorId), slot: studio.slot, intro: "", plateColor: null, doorIntro: "", doorPhotoVersion: 0 }} onReturned={onReturned} onStale={setStale}
       beforeReturn={<section className="computer-delay"><StudioDelaySetting studioId={studio.studioId} /></section>} />}
