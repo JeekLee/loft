@@ -12,7 +12,15 @@ from loft_art.generators import web_maps
 from loft_art.paths import ART, WEB_MAPS
 
 REPO = Path(__file__).resolve().parents[3]
-NAMES = ("floor-template", "hall-1f", "studio")
+NAMES = (
+    "floor-template",
+    "hall-1f",
+    "studio",
+    "studio-listening",
+    "studio-live",
+    "studio-recording",
+    "studio-vinyl",
+)
 
 
 @pytest.fixture(scope="module")
@@ -21,7 +29,7 @@ def built() -> dict[str, bytes]:
 
 
 def test_one_web_map_per_source_map(built):
-    assert sorted(built) == [f"{WEB_MAPS}/{n}.json" for n in NAMES]
+    assert sorted(built) == sorted(f"{WEB_MAPS}/{n}.json" for n in NAMES)
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -36,7 +44,12 @@ def test_web_map_embeds_tilesets_and_keeps_everything_else(built, name):
     for ts, ref in zip(web["tilesets"], src["tilesets"], strict=True):
         assert "source" not in ts
         tsj = json.loads((REPO / "maps" / ref["source"]).read_text())
-        assert ts["name"] == tsj["name"] and len(ts["tiles"]) == len(tsj["tiles"])
+        assert ts["name"] == tsj["name"]
+        if name.startswith("studio-"):
+            source_ids = {t["id"] for t in tsj["tiles"]}
+            assert all(t["id"] in source_ids for t in ts["tiles"])
+        else:
+            assert len(ts["tiles"]) == len(tsj["tiles"])
         images = [ts["image"]] if "image" in ts else [t["image"] for t in ts["tiles"]]
         for image in images:
             assert not image.startswith(("/", ".")), image

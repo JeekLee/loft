@@ -796,3 +796,65 @@ def _size(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
     (w0, w1), (h0, h1) = spec.width, spec.height
     if not (w0 <= m.width <= w1 and h0 <= m.height <= h1):
         yield (f"{m.name} is {m.width}x{m.height} tiles; its spec allows {w0}..{w1} x {h0}..{h1}")
+
+
+STUDIO_DESIGNS = ("studio-listening", "studio-recording", "studio-vinyl", "studio-live")
+for _design in STUDIO_DESIGNS:
+    MAP_SPECS[_design] = MapSpec(
+        width=(10, 16), height=(8, 12), kinds=("computer", "seat", "booth"), doors=("exit",)
+    )
+
+
+@rule("studio-design")
+def _studio_design(m: TiledMap, spec: MapSpec | None) -> Iterator[str]:
+    """R8/R9: one top-wall exit, connected floor, bounded interactive layout."""
+    if m.name not in STUDIO_DESIGNS:
+        return
+    for kind, low, high in [
+        ("computer", 1, 1),
+        ("door", 1, 1),
+        ("spawn", 1, 1),
+        ("seat", 1, 10),
+        ("light", 0, 12),
+    ]:
+        if not low <= len(m.of_type(kind)) <= high:
+            yield f"{kind} count must be {low}..{high}"
+    required = {
+        "floor",
+        "walls",
+        "glass",
+        "props",
+        "collision",
+        "spawn",
+        "door",
+        "seat",
+        "light",
+        "computer",
+        "booth",
+    }
+    if missing := required - {layer.get("name") for layer in m.layers}:
+        yield f"missing layers: {sorted(missing)}"
+    doors, spawns = m.of_type("door"), m.of_type("spawn")
+    if len(doors) != 1 or len(spawns) != 1:
+        return
+    door, spawn = doors[0], spawns[0]
+    if door.y != 2 * TILE or door.width != TILE or door.height != TILE or door.x % TILE:
+        yield "exit must be one tile directly in front of the top wall (y=64)"
+    if (spawn.x, spawn.y, spawn.width, spawn.height) != (door.x, door.y + TILE, TILE, TILE):
+        yield "spawn must be the walkable tile directly below the exit"
+    glass_doors = [
+        o for o in m.objects if o.gid and m.tile(o.gid) and m.tile(o.gid).name == "glass-door"
+    ]
+    if not any(o.x == door.x and o.y == door.y for o in glass_doors):
+        yield "exit needs the default glass-door sprite in the top wall"
+    grid = WalkGrid.from_map(m)
+    reachable = grid.reachable(cells_of(spawn))
+    walkable = {(x, y) for y in range(m.height) for x in range(m.width) if grid.walkable((x, y))}
+    if unreachable := walkable - reachable:
+        yield f"disconnected walkable cells: {sorted(unreachable)}"
+    if not any(c in reachable for booth in m.of_type("booth") for c in cells_of(booth)):
+        yield "booth needs a reachable unblocked cell for the performer"
+    from ..generators.web_maps import map_bytes, tileset_outputs, web_map
+
+    if len(map_bytes(web_map(m.raw, tileset_outputs(), used_only=True))) > 60 * 1024:
+        yield "web map exceeds 60 KB"

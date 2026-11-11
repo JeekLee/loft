@@ -28,7 +28,7 @@ def test_parts_reconstruct_original_without_seams(original, back, front):
 def test_split_tiles_append_and_legacy_images_remain():
     assert TILES[2] is seating.LEATHER_SOFA
     assert TILES[13] is seating.DESK_CHAIR
-    assert [p.name for p in TILES[15:]] == [
+    assert [p.name for p in TILES[15:19]] == [
         "leather-sofa-back",
         "leather-sofa-front",
         "desk-chair-back",

@@ -52,7 +52,9 @@ def embed(tsj_path: str, firstgid: int, tsj: dict[str, Any]) -> dict[str, Any]:
     return {"firstgid": firstgid, **ts}
 
 
-def web_map(tmj: dict[str, Any], tilesets: dict[str, bytes]) -> dict[str, Any]:
+def web_map(
+    tmj: dict[str, Any], tilesets: dict[str, bytes], *, used_only: bool = False
+) -> dict[str, Any]:
     out = copy.deepcopy(tmj)
     embedded = []
     for ref in tmj.get("tilesets", []):
@@ -60,6 +62,13 @@ def web_map(tmj: dict[str, Any], tilesets: dict[str, bytes]) -> dict[str, Any]:
         if path not in tilesets:
             raise ValueError(f"tileset {ref['source']!r} is not produced by a generator")
         embedded.append(embed(path, int(ref["firstgid"]), json.loads(tilesets[path])))
+    if used_only:
+        # New studio maps have no runtime-swapped corridor fixtures. Keep stable
+        # GIDs while omitting unused collection images from their web payload.
+        used = {o["gid"] for layer in tmj["layers"] for o in layer.get("objects", []) if "gid" in o}
+        for ts in embedded:
+            if "image" not in ts:
+                ts["tiles"] = [t for t in ts["tiles"] if ts["firstgid"] + t["id"] in used]
     out["tilesets"] = embedded
     return out
 
@@ -77,7 +86,11 @@ def build(maps_dir: Path | None = None) -> dict[str, bytes]:
     tilesets = tileset_outputs()
     return {
         f"{WEB_MAPS}/{p.stem}.json": map_bytes(
-            web_map(json.loads(p.read_text(encoding="utf-8")), tilesets)
+            web_map(
+                json.loads(p.read_text(encoding="utf-8")),
+                tilesets,
+                used_only=p.stem.startswith("studio-"),
+            )
         )
         for p in sorted(maps_dir.glob("*.tmj"))
     }
