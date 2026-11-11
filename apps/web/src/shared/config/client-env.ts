@@ -29,6 +29,7 @@ export interface ClientFeatures {
   readonly friends: boolean;
   /** M12 studio management surfaces, dark until the final GO. */
   readonly studioManagement: boolean;
+  readonly studioDesigns: boolean;
   /**
    * M3 voice and safety (ruling R17): the LiveKit connection and token fetch (`entities/voice`), and V7's mic
    * button, speaking ring, people-tab menu and settings sections. Off: no voice code runs at all.
@@ -53,6 +54,7 @@ export interface RawClientEnv {
   readonly VITE_FEATURE_STUDIO_PLAYLIST?: string;
   readonly VITE_FEATURE_STUDIOS?: string;
   readonly VITE_FEATURE_STUDIO_MGMT?: string;
+  readonly VITE_FEATURE_STUDIO_DESIGNS?: string;
   readonly VITE_FEATURE_VOICE?: string;
   readonly VITE_FEATURE_PLAYBACK?: string;
   readonly VITE_FEATURE_PERFORM?: string;
@@ -65,6 +67,7 @@ export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
     studioPlaylist: raw.VITE_FEATURE_STUDIO_PLAYLIST === "true",
     studios: raw.VITE_FEATURE_STUDIOS === "true",
     studioManagement: raw.VITE_FEATURE_STUDIO_MGMT === "true",
+    studioDesigns: raw.VITE_FEATURE_STUDIO_DESIGNS === "true",
     voice: raw.VITE_FEATURE_VOICE === "true",
     playback: raw.VITE_FEATURE_PLAYBACK === "true",
     perform: raw.VITE_FEATURE_PERFORM === "true",

@@ -149,3 +149,9 @@ it("studio playlist remains off unless explicitly enabled", () => {
   expect(resolveFeatures({ VITE_FEATURE_STUDIO_PLAYLIST: "false" }).studioPlaylist).toBe(false);
   expect(resolveFeatures({ VITE_FEATURE_STUDIO_PLAYLIST: "true" }).studioPlaylist).toBe(true);
 });
+
+it("studio designs default off and require their own explicit flag", () => {
+  expect(resolveFeatures({}).studioDesigns).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_DESIGNS: "1" }).studioDesigns).toBe(false);
+  expect(resolveFeatures({ VITE_FEATURE_STUDIO_DESIGNS: "true" }).studioDesigns).toBe(true);
+});

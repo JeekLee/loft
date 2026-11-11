@@ -15,6 +15,7 @@ const INTERACT = "KeyE";
 export type Keyboard = {
   /** Sum of the held direction keys (each axis −1, 0 or 1); zero while a modal dialog is open. */
   direction(): KeyDirection;
+  reset(): void;
   dispose(): void;
 };
 
@@ -53,6 +54,7 @@ export function createKeyboard(target: Window, handlers: { onInteract: () => voi
   target.addEventListener("blur", onBlur);
 
   return {
+    reset() { held.clear(); },
     direction() {
       if (modalOpen(doc)) return { dx: 0, dy: 0 };
       let dx = 0;

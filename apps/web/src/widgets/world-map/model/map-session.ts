@@ -83,15 +83,20 @@ export function createMapSession(options: {
     setHint(null);
   };
 
-  const load = () => {
+  const load = (inPlace = false) => {
     const floor = store.getState().floor;
     const current = ++generation;
-    drop();
+    if (inPlace) {
+      controller?.dispose();
+      controller = null;
+      setHint(null);
+    } else drop();
     if (floor === null) return;
-    setStatus({ kind: "loading" });
+    if (!inPlace) setStatus({ kind: "loading" });
     void (async () => {
       try {
         const [map, avatars] = await Promise.all([loadMap(floor.mapId), loadManifest()]);
+        if (disposed || current !== generation) return;
         await renderer.prepare(map, avatars);
         if (disposed || current !== generation) return;
         manifest = avatars;
@@ -112,8 +117,11 @@ export function createMapSession(options: {
       state.floor?.floorId !== previous.floor?.floorId ||
       state.floor?.mapId !== previous.floor?.mapId ||
       state.studio?.studioId !== previous.studio?.studioId
-    )
-      load();
+    ) {
+      const inPlace = state.studio !== null && state.studio.studioId === previous.studio?.studioId;
+      if (inPlace) keyboard.reset();
+      load(inPlace);
+    }
     // A fresh Snapshot after a failure (reconnect, resync) is a good moment to try again.
     else if (status?.kind === "error" && state.snapshots !== previous.snapshots) load();
   });

@@ -507,6 +507,16 @@
       "reason": "사유: {{reason}}",
       "ack": "확인",
       "ackFailed": "확인을 저장하지 못했어요. 다시 눌러 주세요."
+    },
+    "design": {
+      "name": {
+        "default": "기본",
+        "listening": "리스닝 룸",
+        "recording": "녹음 스튜디오",
+        "vinyl": "바이닐 바",
+        "live": "라이브 룸"
+      },
+      "changed": "작업실 디자인이 바뀌었어요 · {{name}}"
     }
   },
   "admin": {
