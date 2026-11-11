@@ -24,7 +24,15 @@ async function allocate(page: Page, admin: ApiSession, name: string) {
   return approveByName(admin, name);
 }
 async function enter(page: Page, room: Allocation) {
+  const { id } = await fetchViewer(page);
   if ((await page.locator('[data-shell-location]').getAttribute('aria-label')) !== `${room.floor}F`) await rideTo(page, room.floor);
+  // Static door geometry appears before the first hydrated frame and camera follow.
+  // Wait for our avatar and the allocated door before projecting a canvas click.
+  await expect.poll(async () => {
+    const view = await mapView(page);
+    return view?.avatars.some(avatar => avatar.userId === id) === true
+      && view.slots.some(slot => slot.slot === room.slot && slot.sprite === 'studio-door-occupied');
+  }, { timeout: 15000, message: 'viewer and allocated door rendered before entry' }).toBe(true);
   await clickDoor(page, { slot: room.slot });
   await expect.poll(async () => (await mapView(page))?.mapId, { timeout: 15000 }).toBe('studio');
 }
