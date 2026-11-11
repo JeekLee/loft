@@ -161,7 +161,7 @@
   | `PLY-013` | 404 | 업로드를 찾을 수 없어요(없는 업로드 또는 남의 업로드, 판정 R26) | 큐·홀에 업로드 추가 |
   | `PLY-014` | 400 | 이 링크는 추가할 수 없어요(잘못된 SoundCloud 주소·세트·비공개·시크릿·트랙 id 없음) | 큐·홀에 SoundCloud 추가 |
   | `PLY-015` | 503 | SoundCloud 일시 장애(시간 초과·5xx·I/O); 잠시 후 재시도 | 큐·홀에 SoundCloud 추가 |
-  | `PLY-016` | 409 | 기본 재생목록에 같은 출처가 이미 있음 | 기본 재생목록 추가 |
+  | `PLY-016` | 409 | 기본 재생목록에 같은 출처가 이미 있음; 일괄 추가에서는 QUEUE·PLAYLIST 어느 대상 레인이든 `DUPLICATE` | 기본 재생목록 추가·일괄 추가(기존 큐 한 곡 추가 중복 규칙은 그대로) |
   | `PLY-017` | 400 | 기본 재생목록 곡은 공연할 수 없음 | 기본 재생목록 추가 |
   | `LIB-001` | 404 | 없거나 다른 사용자의 가방 곡·폴더·업로드 | `/api/library/**` 조회·쓰기·enqueue |
   | `LIB-002` | 400 | 폴더 이름 strip 후 1–40 코드 포인트 위반·줄바꿈 | 폴더 생성·이름 바꾸기 |
@@ -173,7 +173,7 @@
   | `LIB-008` | 409 | 업로드 곡을 가방 API로 삭제하려 함 | `DELETE /api/library/items/{id}` (파일은 기존 upload API로 삭제) |
   | `LIB-009` | 409 | 재생 불가로 표시된 곡 | `POST /api/library/items/{id}/enqueue` |
   | `LIB-010` | 400 | 저장 길이 1초–20분 범위 위반 | `POST /api/library/items/soundcloud` (기존 큐 API의 PLY-003은 그대로) |
-  | `LIB-011` | 400 | 중복 제거 후 일괄 추가 곡 수가 1–50 밖 | `POST /api/library/items/enqueue-batch` |
+  | `LIB-011` | 400 | 요청 itemIds를 처음 나온 순서로 중복 제거한 뒤 서로 다른 id 수가 1–50 밖 | `POST /api/library/items/enqueue-batch` |
   | `UPL-001` | 400 | mp3 가 아니다(ID3 태그 뒤에 MPEG Layer III 프레임 헤더 두 개가 이어지지 않음) | `POST /api/uploads` |
   | `UPL-002` | 413 | mp3 가 20MB(20 × 1024 × 1024 바이트)를 넘음. 서블릿 컨테이너가 multipart 본문을 먼저 디스크에 받고(파일 21MiB·요청 24MiB 까지, 넘으면 `COM-413`), 유스케이스는 그 mp3 를 20MiB + 1 바이트까지만 읽는다 | `POST /api/uploads` |
   | `UPL-003` | 409 | 1인 용량 200MB(mp3 + 커버 바이트 합)를 넘음. 같은 사람의 동시 업로드도 사용자별 잠금으로 막는다 | `POST /api/uploads`, `PUT /api/uploads/{id}/cover` |

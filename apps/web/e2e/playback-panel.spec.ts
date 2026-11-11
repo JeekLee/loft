@@ -7,6 +7,7 @@ import {
   fromBinary,
   PlaybackSource,
   PlaybackStateSchema,
+  type PlaybackState,
   type ServerMessage,
   ServerMessageSchema,
   StudioKind,
@@ -78,10 +79,12 @@ test.beforeEach(async ({ page }) => {
   await mockSoundCloud(page);
 });
 
+type PlaylistMetadata = Partial<Pick<PlaybackState, "nowPlaying" | "upcoming" | "playlistNext" | "playlistSize" | "playlistIndex">>;
+
 /** /ws: puts me in public studio 1 and pushes its PlaybackState with `nowPlaying` (also on RequestPlayback). */
 async function serveStudio(page: Page, nowPlaying: ReturnType<typeof item>, timeline = {
   startedAtServerMs: Date.now() - 30_000, delayMs: 500,
-}) {
+}, metadata: PlaylistMetadata = {}) {
   let push = () => {};
   const state = create(PlaybackStateSchema, {
     channelId: "studio:public-1",
@@ -93,6 +96,7 @@ async function serveStudio(page: Page, nowPlaying: ReturnType<typeof item>, time
     },
     upcoming: [item("a", "내 곡", ME, "루나"), item("b", "남의 곡", "other", "솔", { perform: true })],
     listenerDelayMs: 500,
+    ...metadata,
   });
   await page.routeWebSocket(/\/ws$/, (ws) => {
     const send = (message: ServerMessage) => ws.send(Buffer.from(toBinary(ServerMessageSchema, message)));
@@ -132,10 +136,11 @@ async function serveStudio(page: Page, nowPlaying: ReturnType<typeof item>, time
       }
     });
   });
-  return (np: typeof state.nowPlaying) => {
+  return (np: typeof state.nowPlaying, update: PlaylistMetadata = {}) => {
     state.version += 1n;
     state.nowPlaying = np;
     state.upcoming = create(PlaybackStateSchema, { upcoming: [item("observed", "전환 확인", ME, "루나")] }).upcoming;
+    Object.assign(state, update);
     push();
   };
 }
@@ -453,5 +458,61 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     if (process.env.LOFT_EVIDENCE_DIR) await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView?(): { mapId: string | null } } }).__LOFT_E2E__?.mapView?.().mapId)).toBe("hall-1f");
     if (process.env.LOFT_EVIDENCE_DIR) await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapStats?(): { frames: number } } }).__LOFT_E2E__?.mapStats?.().frames ?? 0)).toBeGreaterThan(5);
     if (process.env.LOFT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.LOFT_EVIDENCE_DIR}/hall-${viewport.width}.png` });
+  });
+}
+
+for (const width of [1920, 412]) {
+  test.describe(`presented playlist panel ${width}px`, () => {
+    test.use({ viewport: { width, height: width === 1920 ? 1080 : 915 } });
+    for (const handoff of ["P→Q", "Q→P", "P→P"] as const) {
+      test(`${handoff} keeps copy, preview and add placement with the audible song`, async ({ page }) => {
+        const start = Date.now();
+        await page.clock.setFixedTime(new Date(start));
+        const queue = item("q", "큐 다음 곡", ME, "루나");
+        const old = item("old", "이전 곡", ME, "루나", { source: PlaybackSource.SOUNDCLOUD, sourceRef: "101", durationMs: 2000 });
+        const upcoming = create(PlaybackStateSchema, { upcoming: handoff === "P→Q" ? [queue] : [] }).upcoming;
+        const preview = create(PlaybackStateSchema, { playlistNext: [item("preview", "Forss - Flickermood", ME, "루나", { source: PlaybackSource.SOUNDCLOUD })] }).playlistNext;
+        const push = await serveStudio(page, old, { startedAtServerMs: start - 500, delayMs: 500 }, {
+          nowPlaying: create(PlaybackStateSchema, { nowPlaying: { item: old, startedAtServerMs: BigInt(start - 500), delayMs: 500, fromPlaylist: handoff !== "Q→P" } }).nowPlaying,
+          upcoming, playlistNext: preview, playlistSize: 6, playlistIndex: 2,
+        });
+        await page.goto("/");
+        await expect(page.locator('iframe[src*="tracks%2F101"]')).toHaveCount(1);
+        if (width === 412) {
+          await page.getByRole("button", { name: panelText("open") }).click();
+          await expect(page.locator(".game-shell")).toHaveAttribute("data-sheet-state", "full");
+        }
+        const panel = page.locator("[data-play-queue]");
+        const chip = page.locator("[data-now-playing] [data-playlist-lane]");
+        const before = handoff === "P→Q" ? "B" : handoff === "Q→P" ? "C" : "A";
+        const after = handoff === "P→Q" ? "C" : "A";
+        const check = async (mode: "A" | "B" | "C", nextTitle: string) => {
+          await expect(panel.getByText(ko.studioPlaylist[mode], { exact: true })).toBeVisible();
+          await expect(chip).toContainText(mode === "C" ? ko.studioPlaylist.queue : ko.studioPlaylist.title);
+          expect(await panel.getByRole("button", { name: ko.playback.queue.add }).evaluate(el => el.parentElement!.classList.contains("border-t"))).toBe(mode !== "A");
+          if (mode === "A") await expect(panel.locator("section li").filter({ hasText: nextTitle })).toBeVisible();
+          else await expect(panel.getByText(ko.studioPlaylist.nextHeading, { exact: true })).toHaveCount(0);
+        };
+        await check(before, "Flickermood");
+        await page.clock.install({ time: new Date(start - 1000) });
+        await page.clock.pauseAt(new Date(start));
+        await page.clock.runFor(1500);
+        push(create(PlaybackStateSchema, { nowPlaying: {
+          item: item(handoff === "P→P" ? "old" : "next", "새 곡", ME, "루나", { source: PlaybackSource.SOUNDCLOUD, sourceRef: "102" }),
+          startedAtServerMs: BigInt(start + 3000), delayMs: 500, fromPlaylist: handoff !== "P→Q",
+        } }).nowPlaying, {
+          upcoming: [], playlistIndex: 3,
+          playlistNext: create(PlaybackStateSchema, { playlistNext: [item("new-preview", "새 다음 곡", ME, "루나")] }).playlistNext,
+        });
+        await expect(panel.getByRole("list", { name: ko.playback.queue.listLabel })).toHaveCount(0);
+        await page.clock.runFor(499);
+        await check(before, "Flickermood");
+        // At completion the session presents the incoming occurrence (including its start wait).
+        await page.clock.runFor(1);
+        await check(after, "새 다음 곡");
+        await expect(chip).toContainText(after === "A" ? "3 / 6" : ko.studioPlaylist.queue);
+        await expect(panel.locator("section li").filter({ hasText: "Flickermood" })).toHaveCount(0);
+      });
+    }
   });
 }
