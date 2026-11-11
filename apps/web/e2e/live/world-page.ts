@@ -93,6 +93,13 @@ export const avatarOf = async (page: Page, userId: string) => (await mapView(pag
 
 /** Clicks the map at a map pixel (the camera follows the viewer, so the screen point is computed right before). */
 export async function clickMap(page: Page, x: number, y: number) {
+  const { id } = await fetchViewer(page);
+  // A new map's static geometry appears before avatars and camera follow settle.
+  // All live canvas interactions (doors, elevators and laptops) share this wait.
+  await expect.poll(() => avatarOf(page, id), {
+    timeout: 15_000,
+    message: "own avatar rendered before projecting a map click",
+  }).not.toBeNull();
   return clickVisibleMap(page, x, y);
 }
 
