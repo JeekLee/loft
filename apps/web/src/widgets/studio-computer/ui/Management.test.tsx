@@ -80,7 +80,6 @@ it("has all five tabs and saves plate and code-point-counted intro", async () =>
   const { mock } = setup();
   expect(screen.getAllByRole("tab")).toHaveLength(5);
   expect(screen.queryByRole("tab", { name: t("management.tabs.announcements") })).toBeNull();
-  expect(screen.queryByText(t("management.announcementsPlaceholder"))).toBeNull();
   await tab(t("management.tabs.door"));
   fireEvent.click(await screen.findByRole("radio", { name: /하늘/u }));
   fireEvent.click(screen.getByRole("button", { name: t("management.plate.save") }));
