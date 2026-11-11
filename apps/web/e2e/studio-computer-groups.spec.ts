@@ -7,6 +7,7 @@ async function start(page: Page, owner: boolean, publicStudio = false, deleted =
   const studio = { id: publicStudio ? "public-1" : "studio-1", name: publicStudio ? "공개 작업실 1" : "달빛 믹스룸", floor: publicStudio ? 1 : 2, slot: publicStudio ? 1 : 3, locked: !publicStudio, intro: "", design: "default", plateColor: null, doorIntro: "", doorPhotoVersion: 0 };
   let push = () => {};
   await page.route("**/api/studios/*/playlist", (route) => route.fulfill({ json: { studioId: studio.id, items: [], max: 50, nowPlayingItemId: null } }));
+  await page.route("**/api/me/studio/announcements", (route) => route.fulfill({ json: { items: [], ended: [] } }));
   await page.route("**/api/me/studio/regulars", (route) => route.fulfill({ json: { regulars: [], max: 50 } }));
   await page.route("**/api/me", (route) => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatar.default } }));
   await page.route("**/api/voice/token", (route) => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
@@ -57,7 +58,8 @@ for (const width of [1920, 412, 360]) {
     await expect(dialog.getByLabel(ko.management.regulars.label)).toBeVisible();
     await capture("people-regulars");
     await dialog.getByRole(width < 768 ? "button" : "tab", { name: ko.management.tabs.announcements, exact: true }).click();
-    await expect(dialog.getByText(ko.management.announcementsPlaceholder)).toBeVisible();
+    await expect(dialog.getByText(ko.studioAnnouncement.empty, { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: ko.studioAnnouncement.create, exact: true })).toBeVisible();
     await capture("announcements");
     if (width < 768) {
       await dialog.getByRole("button", { name: ko.management.groups.studio, exact: true }).click();
