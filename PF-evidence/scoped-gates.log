@@ -1,0 +1,103 @@
+heavy.sh: slot /tmp/loft-m13-heavy-3.lock acquired after 0s  15:15:27 up 16 days,  5:03,  1 user,  load average: 11.41, 10.51, 10.40
+
+> @loft/web@0.0.0 e2e /home/jeek_lee/orca/workspaces/loft/m17-pf/apps/web
+> playwright test multi-select-add queue-library phone-shell capability-phone-smoke --workers=1
+
+[WebServer] (node:2295398) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 32 tests using 1 worker
+
+(node:2295565) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium] › e2e/capability-phone-smoke.spec.ts:19:1 › phone shell keeps composer and panel reachable (1.9s)
+  ✓   2 [chromium] › e2e/capability-phone-smoke.spec.ts:34:41 › touch-primary perform capability › perform capability notice disables the per-row action while ordinary upload remains available (1.3s)
+  ✓   3 [chromium] › e2e/capability-phone-smoke.spec.ts:34:41 › touch-primary perform capability › perform capability notice disables the legacy mark (playlist flag off) while ordinary upload remains available (1.2s)
+  ✓   4 [chromium] › e2e/capability-phone-smoke.spec.ts:92:40 › missing listen transform keeps normal mp3 and voice fallback with a notice (4.3s)
+  ✓   5 [chromium] › e2e/capability-phone-smoke.spec.ts:92:40 › script-transform-only listener supports aligned playback without a notice (2.0s)
+  ✓   6 [chromium] › e2e/capability-phone-smoke.spec.ts:141:1 › missing voice APIs show a notice in the mic controls (456ms)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓   7 [chromium] › e2e/multi-select-add.spec.ts:4:41 › cross-folder queue batch at 1920 (643ms)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓   8 [chromium] › e2e/multi-select-add.spec.ts:4:41 › cross-folder playlist batch at 1920 (632ms)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓   9 [chromium] › e2e/multi-select-add.spec.ts:30:3 › partial cap retains skipped selection at 1920 (563ms)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓  10 [chromium] › e2e/multi-select-add.spec.ts:4:41 › cross-folder queue batch at 412 (702ms)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓  11 [chromium] › e2e/multi-select-add.spec.ts:4:41 › cross-folder playlist batch at 412 (729ms)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓  12 [chromium] › e2e/multi-select-add.spec.ts:30:3 › partial cap retains skipped selection at 412 (556ms)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓  13 [chromium] › e2e/multi-select-add.spec.ts:42:34 › long bag scroll keeps the selection bar reachable at 1920 (542ms)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓  14 [chromium] › e2e/multi-select-add.spec.ts:42:34 › long bag scroll keeps the selection bar reachable at 412 (512ms)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓  15 [chromium] › e2e/multi-select-add.spec.ts:56:54 › phone bag flow › every queue row remains clear of the upload link (5.2s)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓  16 [chromium] › e2e/multi-select-add.spec.ts:56:54 › phone bag flow › every playlist row remains clear of the upload link (4.9s)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓  17 [chromium] › e2e/multi-select-add.spec.ts:56:54 › phone bag flow › every admin row remains clear of the upload link (4.7s)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓  18 [chromium] › e2e/queue-library.spec.ts:4:3 › queue from bag at 1920 (849ms)
+[WebServer] Assets in public directory cannot be imported from JavaScript.
+[WebServer] If you intend to import that asset, put the file in the src directory, and use /src/assets/art/avatar/avatar-manifest.json?raw instead of /public/assets/art/avatar/avatar-manifest.json?raw.
+[WebServer] If you intend to use the URL of that asset, use /assets/art/avatar/avatar-manifest.json?url&raw.
+  ✓  19 [chromium] › e2e/queue-library.spec.ts:4:3 › queue from bag at 412 (872ms)
+(node:2303126) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  20 [chromium] › e2e/phone-shell.spec.ts:27:3 › phone review regressions › Send tap submits the composer without revealing controls on blur (1.8s)
+  ✓  21 [chromium] › e2e/phone-shell.spec.ts:37:3 › phone review regressions › keyboard height resize preserves portrait and width rotation changes orientation (1.5s)
+  ✓  22 [chromium] › e2e/phone-shell.spec.ts:54:3 › phone review regressions › portaled queue Modal controls have phone touch targets (601ms)
+  ✓  23 [chromium] › e2e/phone-shell.spec.ts:69:35 › phone review regressions › compact HUD and consistent quick icons at 375 (1.5s)
+  ✓  24 [chromium] › e2e/phone-shell.spec.ts:69:35 › phone review regressions › compact HUD and consistent quick icons at 412 (1.5s)
+  ✓  25 [chromium] › e2e/phone-shell.spec.ts:90:3 › Pixel 7 portrait › mini bar, full sheet, back, keyboard and inventory (1.7s)
+[WebServer] 3:16:13 PM [vite] http proxy error: /api/playback/items/song/media
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:8080
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1705:16)
+  ✓  26 [chromium] › e2e/phone-shell.spec.ts:125:3 › Pixel 7 portrait › studio queue and defensive perform gate keep listening without publishing (1.6s)
+  ✓  27 [chromium] › e2e/phone-shell.spec.ts:137:3 › Pixel 7 portrait › perform button explains PC-only while normal upload queueing works (715ms)
+  ✓  28 [chromium] › e2e/phone-shell.spec.ts:162:43 › phone landscape › uses a full sheet with touch-sized controls in hall (1.4s)
+  ✓  29 [chromium] › e2e/phone-shell.spec.ts:162:43 › phone landscape › uses a full sheet with touch-sized controls in studio (1.4s)
+[WebServer] 3:16:17 PM [vite] http proxy error: /api/voice/token
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:8080
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1705:16)
+[WebServer] 3:16:18 PM [vite] http proxy error: /api/voice/token
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:8080
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1705:16)
+[WebServer] 3:16:19 PM [vite] http proxy error: /api/voice/token
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:8080
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1705:16)
+[WebServer] 3:16:20 PM [vite] http proxy error: /api/voice/token
+[WebServer] Error: connect ECONNREFUSED 127.0.0.1:8080
+[WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1705:16)
+  ✓  30 [chromium] › e2e/phone-shell.spec.ts:180:3 › real phone route and map input › enters hall, settings fills screen, collapsed bar permits map taps, HUD does not move, enters studio (3.1s)
+  ✓  31 [chromium] › e2e/phone-shell.spec.ts:224:62 › desktop layout contract › unchanged shell geometry at 1920 (1.4s)
+  ✓  32 [chromium] › e2e/phone-shell.spec.ts:224:62 › desktop layout contract › unchanged shell geometry at 1366 (1.3s)
+
+  32 passed (55.0s)
+heavy.sh: released rc=0
