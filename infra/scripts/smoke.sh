@@ -162,7 +162,7 @@ if [ -n "$asset" ]; then
   else fail "$asset lacks the admin studio screens"; fi
   if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_VOICE=true"
   else fail "$asset is built with voice off (want VITE_FEATURE_VOICE=true)"; fi
-  for flag in PLAYBACK PERFORM BAG_LIBRARY FRIENDS STUDIO_PLAYLIST STUDIO_DESIGNS; do
+  for flag in PLAYBACK PERFORM BAG_LIBRARY FRIENDS STUDIO_PLAYLIST STUDIO_DESIGNS STUDIO_NOTICES; do
     if grep -Eq "VITE_FEATURE_$flag:"'[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_$flag=true"
     elif [ "$flag" = PERFORM ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_PERFORM:' <<<"$entry"; then
       pass "rollback: VITE_FEATURE_PERFORM absent in pre-M6 bundle; skipping only perform flag check"
@@ -174,6 +174,8 @@ if [ -n "$asset" ]; then
       pass "rollback: VITE_FEATURE_STUDIO_PLAYLIST absent in pre-M17 bundle; skipping only studio playlist flag check"
     elif [ "$flag" = STUDIO_DESIGNS ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_STUDIO_DESIGNS:' <<<"$entry"; then
       pass "rollback: VITE_FEATURE_STUDIO_DESIGNS absent in pre-M18 bundle; skipping only studio designs flag check"
+    elif [ "$flag" = STUDIO_NOTICES ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_STUDIO_NOTICES:' <<<"$entry"; then
+      pass "rollback: VITE_FEATURE_STUDIO_NOTICES absent in pre-M19 bundle; skipping only studio notices flag check"
     else fail "$asset is built with $flag off (want VITE_FEATURE_$flag=true)"; fi
   done
   if grep -q '/api/voice/token' <<<"$entry"; then pass "$asset has the voice client (/api/voice/token)"

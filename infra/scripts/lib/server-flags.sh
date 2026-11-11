@@ -16,7 +16,7 @@ flag_state() {
 }
 
 # env_flag_state VALUE: a LOFT_FEATURES_* value from .env.prod. Unset means compose.prod.yml's default, which is true
-# for studios (M4), voice (M3), playback (M5), perform (M6), bag library (M14) and friends (M16) studio playlist (M17) and studio designs (M18), so it resolves "on"; otherwise like flag_state.
+# for studios (M4), voice (M3), playback (M5), perform (M6), bag library (M14) and friends (M16), studio playlist (M17), studio designs (M18) and studio notices (M19), so it resolves "on"; otherwise like flag_state.
 env_flag_state() {
   local state
   state="$(flag_state "$1")"
@@ -38,19 +38,19 @@ for entry in json.loads(sys.stdin.read()):
 }
 
 # server_flags_report HOST CONTAINER_ID [deploy|rollback]: prints the server's LOFT_FEATURES_* (and LOFT_STORAGE_KIND, M5) and decides.
-#   0 = studios, voice, playback, perform, bag library, friends, studio playlist and studio designs on; 1 = could not read the env (cosmetic: a warning, the deploy goes on); 2 = a flag resolves
-#   off or to an invalid value (the caller fails the deploy: the web image has all eight on at build time).
-# Unset in the container means application.yml's default: studios/playback/bag/friends/playlist/designs true, voice/perform false (a bare jar without LiveKit must
-# start). compose.prod.yml always passes all eight, so an unset voice/perform only shows up on a VM that differs.
-# M14/M16/M17/M18: require explicit bag/friends/playlist/designs flags on deploy, since older images defaulted off.
-# Rollback alone tolerates missing perform/bag/friends/playlist/designs entries from pre-M6/pre-M14/pre-M16/pre-M17/pre-M18 targets; a present empty/off/invalid entry fails.
+#   0 = studios, voice, playback, perform, bag library, friends, studio playlist, studio designs and studio notices on; 1 = could not read the env (cosmetic: a warning, the deploy goes on); 2 = a flag resolves
+#   off or to an invalid value (the caller fails the deploy: the web image has all nine on at build time).
+# Unset in the container means application.yml's default: studios/playback/bag/friends/playlist/designs/notices true, voice/perform false (a bare jar without LiveKit must
+# start). compose.prod.yml always passes all nine, so an unset voice/perform only shows up on a VM that differs.
+# M14/M16/M17/M18/M19: require explicit bag/friends/playlist/designs/notices flags on deploy, since older images defaulted off.
+# Rollback alone tolerates missing perform/bag/friends/playlist/designs/notices entries from pre-M6/pre-M14/pre-M16/pre-M17/pre-M18/pre-M19 targets; a present empty/off/invalid entry fails.
 server_flags_report() {
-  local host="$1" id="$2" mode="${3:-deploy}" env flag value studios voice playback perform bag friends playlist designs status=0
+  local host="$1" id="$2" mode="${3:-deploy}" env flag value studios voice playback perform bag friends playlist designs notices status=0
   if ! env="$(read_server_env "$host" "$id")"; then
     echo "deploy: WARNING: could not read the server's feature flags on $host (container ${id:-none}); the env file check before shipping still applies" >&2
     return 1
   fi
-  for flag in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY LOFT_FEATURES_FRIENDS LOFT_FEATURES_STUDIO_PLAYLIST LOFT_FEATURES_STUDIO_DESIGNS LOFT_STORAGE_KIND; do
+  for flag in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY LOFT_FEATURES_FRIENDS LOFT_FEATURES_STUDIO_PLAYLIST LOFT_FEATURES_STUDIO_DESIGNS LOFT_FEATURES_STUDIO_NOTICES LOFT_STORAGE_KIND; do
     value="$(sed -n "s/^$flag=//p" <<<"$env" | tail -n 1)"
     echo "deploy: server $flag=${value:-unset}"
   done
@@ -105,6 +105,13 @@ server_flags_report() {
     echo "deploy: rollback: LOFT_FEATURES_STUDIO_DESIGNS absent in pre-M18 server env; skipping only studio designs flag check"
   elif [ "$(flag_state "$designs")" != on ]; then
     echo "deploy: the running server has LOFT_FEATURES_STUDIO_DESIGNS=${designs:-unset} (studio-designs off) while the web image has it on" >&2
+    status=2
+  fi
+  notices="$(sed -n 's/^LOFT_FEATURES_STUDIO_NOTICES=//p' <<<"$env" | tail -n 1)"
+  if [ "$mode" = rollback ] && ! grep -q '^LOFT_FEATURES_STUDIO_NOTICES=' <<<"$env"; then
+    echo "deploy: rollback: LOFT_FEATURES_STUDIO_NOTICES absent in pre-M19 server env; skipping only studio notices flag check"
+  elif [ "$(flag_state "$notices")" != on ]; then
+    echo "deploy: the running server has LOFT_FEATURES_STUDIO_NOTICES=${notices:-unset} (studio-notices off) while the web image has it on" >&2
     status=2
   fi
   return "$status"

@@ -86,6 +86,17 @@ class FeatureFlagDefaultsTest {
         assertThat(property(file, "loft.features.studio-designs")).isEqualTo(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "application.yml, ${LOFT_FEATURES_STUDIO_NOTICES:true}",
+        "application-dev.yml, true",
+        "application-e2e.yml, true"
+    })
+    void studioNoticesIsOnInProductionWithAnEscapeHatchAndOnInDevAndE2e(String file, String expected)
+            throws IOException {
+        assertThat(property(file, "loft.features.studio-notices")).isEqualTo(expected);
+    }
+
     private static String property(String file, String name) throws IOException {
         List<PropertySource<?>> sources = new YamlPropertySourceLoader().load(file, new ClassPathResource(file));
         assertThat(sources).hasSize(1);
