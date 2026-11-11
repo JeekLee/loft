@@ -13,3 +13,6 @@ export const playlistApi = {
   remove: (studioId: string, itemId: string) => http.delete(`${path(studioId)}/${encodeURIComponent(itemId)}`),
   move: (studioId: string, itemId: string, index: number) => http.put<void>(`${path(studioId)}/${encodeURIComponent(itemId)}/position`, { index }),
 };
+/** P1 REST contract; replace with generated schema after the coordinated rebase. */
+export type StudioPlaylistSummary = { studioId: string; name: string; count: number };
+export const studioPlaylistSummaryApi = (signal?: AbortSignal) => http.get<StudioPlaylistSummary[]>("/api/admin/studio-playlists", { signal });

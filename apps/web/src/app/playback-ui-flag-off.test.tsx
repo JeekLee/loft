@@ -70,3 +70,9 @@ describe("playback and perform off: settings redirect and admin", () => {
     noPlaybackRequests();
   });
 });
+
+it("playlist flag off has no public studio music tab", async () => {
+  renderApp("/admin", { ...mockViewers.onboarded(), role: "ADMIN" });
+  await screen.findByRole("tab", { name: t("admin.tabs.public") });
+  expect(screen.queryByRole("tab", { name: "공개 작업실 음악" })).toBeNull();
+});

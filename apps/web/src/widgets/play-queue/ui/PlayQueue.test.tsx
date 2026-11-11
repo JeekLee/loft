@@ -18,7 +18,7 @@ import { t } from "@/shared/lib/i18n";
 
 import { PlayQueue } from "./PlayQueue";
 
-const flags = vi.hoisted(() => ({ studioManagement: true }));
+const flags = vi.hoisted(() => ({ studioManagement: true, studioPlaylist: false }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
@@ -264,4 +264,17 @@ it("credits upcoming SoundCloud rows even with bag library off", () => {
   expect(link.querySelector("[data-soundcloud-mark]")).toBeTruthy();
   expect(link.getAttribute("target")).toBe("_blank"); expect(link.getAttribute("rel")).toBe("noopener noreferrer");
   expect(within(list()).getByText("Upload").closest("li")!.querySelector("[data-soundcloud-credit]")).toBeNull();
+});
+
+it.each(["A", "B", "C"] as const)("playlist panel %s", mode => {
+  flags.studioPlaylist = true;
+  const { store } = setup({ upcoming: mode === "B" ? [item("queue", "큐 곡 제목")] : [] });
+  const song = { item: item("current", "지금 곡"), startedAtServerMs: 0, delayMs: 0, fromPlaylist: mode !== "C" };
+  act(() => store.setState({ state: { ...store.getState().state!, nowPlaying: song, playlistSize: 6, playlistIndex: 2, playlistNext: [item("next", "다음 목록 곡")] }, presentedNowPlaying: song }));
+  expect(screen.getByText(t(`studioPlaylist.${mode}`))).toBeTruthy();
+  if (mode === "A") expect(screen.getByText("다음 목록 곡")).toBeTruthy();
+  flags.studioPlaylist = false;
+  act(() => store.setState({ state: { ...store.getState().state!, version: 2n } }));
+  expect(screen.queryByText(t(`studioPlaylist.${mode}`))).toBeNull();
+  if (mode !== "B") expect(screen.getByText(t("playback.queue.empty"))).toBeTruthy();
 });

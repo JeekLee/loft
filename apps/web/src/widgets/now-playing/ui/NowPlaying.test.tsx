@@ -27,7 +27,7 @@ import { t } from "@/shared/lib/i18n";
 
 import { NowPlaying } from "./NowPlaying";
 
-const flags = vi.hoisted(() => ({ studioManagement: true, bagLibrary: false }));
+const flags = vi.hoisted(() => ({ studioManagement: true, bagLibrary: false, studioPlaylist: false }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
@@ -463,4 +463,32 @@ it("bag library flag off preserves the original now-playing layout without a sav
   setup({ nowPlaying: item() });
   expect(screen.queryByRole("button", { name: t("librarySave.label") })).toBeNull();
   expect(region().querySelector(".justify-end")).toBeNull();
+});
+
+
+it.each([
+  ["owner", ME.id, "USER", true],
+  ["guest", "someone", "USER", false],
+  ["allocated admin", "someone", "ADMIN", false],
+  ["public admin", "", "ADMIN", true],
+  ["public adder", "", "USER", false],
+] as const)("playlist skip: %s", (_, ownerUserId, role, expected) => {
+  flags.studioPlaylist = true;
+  const playback = fakeSession(item());
+  const state = playback.store.getState();
+  playback.store.setState({ state: { ...state.state!, nowPlaying: { ...state.state!.nowPlaying!, fromPlaylist: true }, playlistSize: 2, playlistIndex: 1 }, presentedNowPlaying: { ...state.presentedNowPlaying!, fromPlaylist: true } });
+  setup({ playback, ownerUserId, viewer: { ...ME, role } });
+  expect(!!screen.queryByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: item().title }) })).toBe(expected);
+  cleanup();
+  flags.studioPlaylist = false;
+});
+
+it("playlist flag off keeps the original skip rule and hides the lane", () => {
+  flags.studioPlaylist = false;
+  const playback = fakeSession(item());
+  const state = playback.store.getState();
+  playback.store.setState({ state: { ...state.state!, nowPlaying: { ...state.state!.nowPlaying!, fromPlaylist: true }, playlistSize: 2, playlistIndex: 1 }, presentedNowPlaying: { ...state.presentedNowPlaying!, fromPlaylist: true } });
+  setup({ playback });
+  expect(screen.queryByText("기본 재생목록")).toBeNull();
+  expect(screen.getByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: item().title }) })).toBeTruthy();
 });
