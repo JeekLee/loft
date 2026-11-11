@@ -4,7 +4,7 @@ import liveMap from "../../public/assets/art/maps/studio-live.json" with { type:
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { panelText } from "../shell";
 import { ApiSession, approveByName, revokeAllNamed } from "./live-client";
-import { closeOpened, listener, playing, queueUpload, sample, uploadFrom } from "./playback-page";
+import { closeOpened, listener, playbackOf, playing, queueUpload, sample, uploadFrom } from "./playback-page";
 import { enableSinger, participant, queuePerform, stage, uploadPerform } from "./perform-page";
 import { worldLocation } from "./support/settings";
 import { avatarOf, clickDoor, clickMap, mapView, pageApi, rideTo } from "./world-page";
@@ -130,27 +130,69 @@ test("admin public redesign preserves active performer and returns them to the n
   test.setTimeout(120_000);
   const admin = await ApiSession.admin();
   const singer = await participant(browser, baseURL, "공연디자인", "design-perform");
-  await clickDoor(singer.page, { target: "public-studio:1" });
-  await expect.poll(async () => (await mapView(singer.page))?.mapId).toBe("studio");
-  if (process.env.VITE_FEATURE_PERFORM === "true") await enableSinger(singer.page);
-  const upload = await uploadPerform(singer.page, 24);
-  await queuePerform(singer.page, upload.id);
-  await expect.poll(() => stage(singer.wire)?.performerUserId).toBe(singer.id);
-  await admin.ok("PUT", "/api/admin/studios/public-1/design", { design: "live" });
-  await expect.poll(async () => (await mapView(singer.page))?.mapId).toBe("studio-live");
-  const redesigned = singer.wire.findLast(message => message.body.case === "studioRedesigned");
-  if (redesigned?.body.case !== "studioRedesigned") throw new Error("Missing stage redesign");
-  const position = redesigned.body.value.snapshot?.presences.find(person => person.userId === singer.id);
-  const booth = liveMap.layers.flatMap(layer => "objects" in layer ? layer.objects : []).find(object => object?.type === "booth")!;
-  expect(position!.x).toBeGreaterThanOrEqual(booth.x);
-  expect(position!.x).toBeLessThan(booth.x + booth.width);
-  expect(position!.y).toBeGreaterThanOrEqual(booth.y);
-  expect(position!.y).toBeLessThan(booth.y + booth.height);
-  await expect.poll(() => avatarOf(singer.page, singer.id)).toMatchObject({ x: position!.x, y: position!.y });
-  expect(stage(singer.wire)?.performerUserId).toBe(singer.id);
-  await expect.poll(() => stage(singer.wire)?.performerUserId, { timeout: 40_000 }).toBe("");
-  await expect.poll(() => avatarOf(singer.page, singer.id)).toMatchObject(spawn);
-  await admin.ok("PUT", "/api/admin/studios/public-1/design", { design: "default" });
+  const original = (await admin.ok<{ id: string; design: string }[]>("GET", "/api/admin/studios")).find(room => room.id === "public-1")!;
+  try {
+    await clickDoor(singer.page, { target: "public-studio:1" });
+    await expect.poll(async () => (await mapView(singer.page))?.mapId).toBe("studio");
+    if (process.env.VITE_FEATURE_PERFORM === "true") await enableSinger(singer.page);
+    const upload = await uploadPerform(singer.page, 24);
+    const item = await queuePerform(singer.page, upload.id);
+    await playing(singer.page, item.id);
+    await expect.poll(() => stage(singer.wire)?.performerUserId).toBe(singer.id);
+    const baselineStage = stage(singer.wire)!;
+    expect(baselineStage.itemId).toBe(item.id);
+    const baselinePlayback = (await playbackOf(admin, "public-1")).nowPlaying!;
+    expect(baselinePlayback.item.id).toBe(item.id);
+    const naturalEnd = baselinePlayback.startedAtServerMs + item.durationMs;
+    const stageFrom = singer.wire.length;
+    await admin.ok("PUT", "/api/admin/studios/public-1/design", { design: "live" });
+    await expect.poll(async () => (await mapView(singer.page))?.mapId).toBe("studio-live");
+    const redesigned = singer.wire.findLast(message => message.body.case === "studioRedesigned");
+    if (redesigned?.body.case !== "studioRedesigned") throw new Error("Missing stage redesign");
+    const position = redesigned.body.value.snapshot?.presences.find(person => person.userId === singer.id);
+    const booth = liveMap.layers.flatMap(layer => "objects" in layer ? layer.objects : []).find(object => object?.type === "booth")!;
+    expect(position!.x).toBeGreaterThanOrEqual(booth.x);
+    expect(position!.x).toBeLessThan(booth.x + booth.width);
+    expect(position!.y).toBeGreaterThanOrEqual(booth.y);
+    expect(position!.y).toBeLessThan(booth.y + booth.height);
+    await expect.poll(() => avatarOf(singer.page, singer.id)).toMatchObject({ x: position!.x, y: position!.y });
+    await expect.poll(() => stage(singer.wire)?.version).toBeGreaterThan(baselineStage.version);
+    const redesignedStage = stage(singer.wire)!;
+    expect({ ...redesignedStage, version: baselineStage.version }).toEqual(baselineStage);
+    expect((await playbackOf(admin, "public-1")).nowPlaying).toEqual(baselinePlayback);
+    await playing(singer.page, item.id);
+    const prematureRemoval: { observedAt: number; itemId: string; performer: string }[] = [];
+    let checked = stageFrom;
+    await expect.poll(async () => {
+      // The harness server and test runner share the host clock; server natural end is start + duration
+      // (the audience delay does not extend stage lifetime). Keep failures durable across poll retries.
+      const observedAt = Date.now();
+      for (const message of singer.wire.slice(checked)) {
+        if (message.body.case === "performState" && observedAt < naturalEnd &&
+          (message.body.value.itemId !== item.id || message.body.value.performerUserId !== singer.id)) {
+          prematureRemoval.push({ observedAt, itemId: message.body.value.itemId, performer: message.body.value.performerUserId });
+        }
+      }
+      checked = singer.wire.length;
+      return (await playbackOf(admin, "public-1")).nowPlaying === null;
+    }, { message: "the same perform item plays to its natural end", timeout: 40_000, intervals: [50] }).toBe(true);
+    expect(Date.now(), "playback ended at or after the item's original natural end").toBeGreaterThanOrEqual(naturalEnd);
+    expect(prematureRemoval, "no stage removal while the original item was still before its natural end").toEqual([]);
+    await expect.poll(() => stage(singer.wire)?.itemId).toBe("");
+    await expect.poll(() => stage(singer.wire)?.performerUserId).toBe("");
+    await expect.poll(() => avatarOf(singer.page, singer.id)).toMatchObject(spawn);
+  } finally {
+    await test.step("restore public design even after failure, retrying its cooldown", async () => {
+      await expect.poll(async () => {
+        const response = await admin.call("PUT", "/api/admin/studios/public-1/design", { design: original.design });
+        if (response.status === 429) expect(await response.json()).toMatchObject({ code: "STU-031" });
+        else expect(response.status).toBe(200);
+        return response.status;
+      }, { timeout: 15_000, intervals: [250] }).toBe(200);
+      const rooms = await admin.ok<{ id: string; design: string }[]>("GET", "/api/admin/studios");
+      expect(rooms.find(room => room.id === "public-1")?.design).toBe(original.design);
+    });
+  }
 });
 
 test("flag off: design API is absent and studio keeps the default map", async ({ browser, baseURL }) => {
