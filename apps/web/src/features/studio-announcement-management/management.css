@@ -1,0 +1,4 @@
+[data-phone-modal]:has([data-announcement-form]) { padding: 0; }
+[data-phone-modal] > [role=dialog]:has([data-announcement-form]) { height: 100%; max-width: none; border-radius: 0; }
+[data-phone-modal] [data-announcement-form] { flex: 1; }
+[data-phone-modal] [data-announcement-form] > :last-child { margin-top: auto; }

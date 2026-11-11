@@ -1,3 +1,4 @@
+import { StudioAnnouncementsTab } from "./StudioAnnouncementsTab";
 import { StudioPlaylistsTab } from "./StudioPlaylistsTab";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -14,10 +15,10 @@ import { PublicStudiosTab } from "./PublicStudiosTab";
 import { ReportsTab } from "./ReportsTab";
 import { StudiosTab } from "./StudiosTab";
 
-const ALL_TABS = ["applications", "studios", "public", "hall", "studioPlaylists", "reports", "notices"] as const;
+const ALL_TABS = ["applications", "studios", "public", "hall", "studioPlaylists", "studioAnnouncements", "reports", "notices"] as const;
 type Tab = (typeof ALL_TABS)[number];
 /** Only the 1층 플레이리스트 tab depends on playback (M5 P9); notices are always available. */
-const TABS: readonly Tab[] = ALL_TABS.filter(tab => (tab !== "hall" || features.playback) && (tab !== "studioPlaylists" || features.playback && features.studioPlaylist));
+const TABS: readonly Tab[] = ALL_TABS.filter(tab => (tab !== "studioAnnouncements" || features.studioNotices) && (tab !== "hall" || features.playback) && (tab !== "studioPlaylists" || features.playback && features.studioPlaylist));
 
 /**
  * `/admin` (ADMIN only, behind the admin guard): 신청 (approve / reject with a reason), 분양 작업실 (revoke
@@ -63,7 +64,7 @@ export function AdminPage() {
           {t("admin.backHome")}
         </Link>
       </header>
-      <main className={`mx-auto flex w-full ${tab === "studioPlaylists" ? "max-w-6xl" : "max-w-3xl"} flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10`}>
+      <main className={`mx-auto flex w-full ${tab === "studioPlaylists" || tab === "studioAnnouncements" ? "max-w-6xl" : "max-w-3xl"} flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10`}>
         <h1 className="font-sans font-semibold text-xl text-text">{t("admin.title")}</h1>
         <div
           role="tablist"
@@ -88,7 +89,7 @@ export function AdminPage() {
                 aria-controls={selected ? panelId(name) : undefined}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setTab(name)}
-                className={`-mb-px min-h-10 border-b-2 px-4 text-sm transition-colors ${
+                className={`-mb-px min-h-11 border-b-2 px-4 text-sm transition-colors ${
                   selected ? "border-primary font-semibold text-text" : "border-transparent text-text-muted hover:text-text"
                 }`}
               >
@@ -109,6 +110,7 @@ export function AdminPage() {
           ) : null}
           {tab === "hall" ? <HallPlaylistTab /> : null}
           {tab === "studioPlaylists" ? <StudioPlaylistsTab /> : null}
+          {tab === "studioAnnouncements" ? <StudioAnnouncementsTab /> : null}
           {tab === "reports" ? <ReportsTab /> : null}
           {tab === "notices" ? <NoticesTab /> : null}
         </div>

@@ -1,0 +1,1 @@
+export { AnnouncementManagement } from './Management';

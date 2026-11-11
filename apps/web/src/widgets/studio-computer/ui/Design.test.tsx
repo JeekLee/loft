@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { activeWindowStore, openComputer } from "@/features/game-shell";
 import { StudioComputer } from "@/widgets/studio-computer";
-import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shared/api/mocks";
+import { createStudioMock, createStudioAnnouncementMock, createPlaybackMock, worldMessages as m } from "@/shared/api/mocks";
 import { createPerform, PerformProvider } from "@/entities/perform";
 import { create, PerformStateSchema } from "@loft/protocol";
 import { t } from "@/shared/lib/i18n";
@@ -38,6 +38,7 @@ function setup({ regulars = 0, guests = true, owner = true } = {}) {
   });
   server.use(
     ...mock.handlers,
+    ...createStudioAnnouncementMock().handlers,
     http.get("*/api/studios/studio-1/playlist", () => HttpResponse.json({ studioId: "studio-1", items: [], max: 50, nowPlayingItemId: null })),
     ...createPlaybackMock({ isOwner: () => true }).handlers,
     http.get("*/assets/art/palette.json", () => HttpResponse.json(palette)),
@@ -156,7 +157,8 @@ it("disables every card across tab remounts until the request settles", async ()
 it("owner has a flagged announcement category while guest stays on Info", async () => {
   setup();
   fireEvent.click(screen.getByRole("tab", { name: t("management.tabs.announcements") }));
-  expect(screen.getByText(t("management.announcementsPlaceholder"))).toBeTruthy();
+  expect(await screen.findByRole("button", { name: t("studioAnnouncement.create") })).toBeTruthy();
+  expect(screen.getByText(t("studioAnnouncement.empty"))).toBeTruthy();
 });
 it("grouped owner navigation does not change the guest Info tab", async () => {
   setup({ owner: false });

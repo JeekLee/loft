@@ -1,4 +1,4 @@
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { loadAvatarManifest } from "@/entities/avatar";
@@ -7,6 +7,7 @@ import {
   createFriendsMock,
   createLibraryMock,
   createStudioPlaylistMock,
+  createStudioAnnouncementMock,
   createAdminNoticeMock,
   createBulletinMock,
   createModerationMock,
@@ -144,3 +145,7 @@ export async function startFriendsFixtureMocks() {
 /** Dev-only screen fixture helpers; isolated from production entrypoints. */
 export const studioPlaylistFixtureMocks = { createStudioPlaylistMock, createStudioMock, createPlaybackMock, createIdentityMock, mockViewers, worldMessages };
 export const startStudioPlaylistFixtureWorker = (...handlers: Parameters<typeof setupWorker>) => setupWorker(...handlers).start({ quiet: true, onUnhandledRequest: "bypass" });
+
+export const studioAnnouncementFixtureMocks = { createStudioAnnouncementMock, createStudioMock, createPlaybackMock, createIdentityMock, mockViewers, worldMessages };
+
+export const announcementAdminListFixtureHandler = (studios: () => unknown[]) => http.get("/api/admin/studios", () => HttpResponse.json(studios()));

@@ -1,3 +1,4 @@
+import { AnnouncementManagement } from "@/features/studio-announcement-management";
 import { StudioPlaylistEditor, StudioPlaylistPreview } from "@/features/studio-playlist";
 import { PlaylistAddDialog } from "@/features/queue-add";
 import { loadSoundCloudApi } from "@/features/playback-player";
@@ -49,7 +50,7 @@ function Owner({ studio, active, onReturned }: { studio: WorldStudio; active: Ma
   return <>
     {adding ? <PlaylistAddDialog studioId={studio.studioId} mode={PLAYLIST_MODE} onClose={() => setAdding(false)} loadSoundCloudApi={loadSoundCloudApi} /> : null}
     {active === "door" ? <p className="text-sm text-text-muted">{t("management.photo.doorHint")}</p> : null}
-    {active === "announcements" && features.studioNotices ? <p className="text-text-muted">{t("management.announcementsPlaceholder")}</p> : active === "design" && features.studioDesigns ? <DesignManagement studioId={studio.studioId} /> : active === "playlist" && features.studioPlaylist ? <StudioPlaylistEditor studioId={studio.studioId} onAdd={() => setAdding(true)} /> : active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
+    {active === "announcements" && features.studioNotices ? <AnnouncementManagement studioId={studio.studioId} /> : active === "design" && features.studioDesigns ? <DesignManagement studioId={studio.studioId} /> : active === "playlist" && features.studioPlaylist ? <StudioPlaylistEditor studioId={studio.studioId} onAdd={() => setAdding(true)} /> : active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
     {stale ? <p role="alert" className="text-sm text-danger">{stale}</p> : null}
     {stale && mine.data?.studio === null ? null : <StudioOwnerPanel studio={{ design, id: studio.studioId, name: studio.name, locked: studio.locked, floor: Number(studio.floorId), slot: studio.slot, intro: "", plateColor: null, doorIntro: "", doorPhotoVersion: 0 }} onReturned={onReturned} onStale={setStale}
       beforeReturn={<section className="computer-delay"><StudioDelaySetting studioId={studio.studioId} /></section>} />}
