@@ -7,6 +7,7 @@ import { useWorld, useWorldState } from "@/entities/world";
 import { ElevatorDialog } from "@/features/elevator";
 import { StartAudioPill } from "@/features/mic-toggle";
 import { openReportDoorPhoto, ReportDialogHost } from "@/features/report-user";
+import { StudioAnnouncements } from "@/features/studio-announcement";
 import { StudioPasswordDialog } from "@/features/studio-entry";
 
 import { features } from "@/shared/config/features";
@@ -46,6 +47,7 @@ export function HomePage() {
   const floorNumber = useWorldState(s => s.floor?.number);
   const title = usePlaybackState(s => s.presentedNowPlaying?.item.title);
   const people = useWorldState(s => Object.keys(s.people).length);
+  const panelContent = !features.playback || !inStudio ? <FloorPanel /> : <StudioPanel />;
 
   return (
     <>
@@ -64,15 +66,10 @@ export function HomePage() {
         }
         notices={<WorldNotice hasPersistent={features.studios && studioNotices.length > 0} persistent={<StudioNoticeCards />} />}
         controls={<QuickBar />}
-        panel={
-          !features.playback ? (
-            <FloorPanel />
-          ) : inStudio ? (
-            <StudioPanel />
-          ) : (
-            <FloorPanel />
-          )
-        }
+        panel={features.studioNotices ? <div className="flex h-full min-h-0 flex-col">
+          <StudioAnnouncements />
+          <div className="min-h-0 flex-1">{panelContent}</div>
+        </div> : panelContent}
       />
       {features.friends && personClick ? <PersonPopover {...personClick} onClose={() => setPersonClick(null)} /> : null}
       <InventoryWindowHost />

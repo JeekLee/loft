@@ -1319,6 +1319,13 @@
     "queue": "큐"
   },
   "studioAnnouncement": {
+    "popupTitle": "{{name}} 공지",
+    "pinned": "고정",
+    "confirm": "확인",
+    "dismissWeek": "일주일 동안 안 보기",
+    "stripLabel": "공지 ·",
+    "stripMore": "외 {{count}}개 ›",
+    "stripArrow": "›",
     "openPeriod": "기간 없이 계속",
     "calendarDate": "{{month}}월 {{day}}일",
     "period": "{{start}} ~ {{end}}",

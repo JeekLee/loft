@@ -82,6 +82,7 @@ export type StudioInput = {
   slot?: number;
   kind?: StudioKind;
   design?: string;
+  announcementsRevision?: bigint;
 };
 
 export const mockStudio = (input: StudioInput) => ({
@@ -93,6 +94,7 @@ export const mockStudio = (input: StudioInput) => ({
   slot: input.slot ?? 1,
   kind: input.kind ?? StudioKind.ALLOCATED,
   design: input.design ?? "default",
+  announcementsRevision: input.announcementsRevision ?? 0n,
 });
 
 /** A door on a floor (M4 `StudioSlot`). EMPTY unless a state is given. */

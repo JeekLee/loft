@@ -1,0 +1,16 @@
+[role=dialog]:has([data-announcement-popup]) { overflow: hidden; border-top: theme("borderWidth.2") solid theme("colors.warm"); }
+[data-announcement-popup] { overflow-wrap: anywhere; }
+[data-phone-sheet] [role=dialog]:has([data-announcement-popup]) { min-height: 0; }
+[data-phone-sheet] .announcement-card-footer { align-items: flex-start; flex-direction: column; gap: 0; }
+[data-phone-sheet] [data-announcement-confirm] button { width: 100%; }
+[data-announcement-strip] { width: calc(100% - 2 * theme("spacing.3")); }
+
+[data-phone-sheet] [role=dialog]:has([data-announcement-popup])::before {
+  content: "";
+  align-self: center;
+  flex-shrink: 0;
+  width: theme("spacing.10");
+  height: theme("spacing.1");
+  background: theme("colors.border.DEFAULT");
+  border-radius: theme("borderRadius.lg");
+}

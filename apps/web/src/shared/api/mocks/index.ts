@@ -50,4 +50,4 @@ export { createBulletinMock, mockNotices } from "./bulletin";
 export { createLibraryMock, type LibraryMockOptions } from "./library";
 export { createFriendsMock, mockFriendsSnapshot, mockFriendUsers, type FriendsMockOptions } from "./friends";
 export { createStudioPlaylistMock } from "./studio-playlist";
-export { createStudioAnnouncementMock } from './studio-announcement';
+export { createStudioAnnouncementMock, createStudioAnnouncementVisitorMock } from './studio-announcement';

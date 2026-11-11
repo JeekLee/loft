@@ -162,6 +162,7 @@ describe("entering a studio (M4)", () => {
       floorId: "2",
       slot: 2,
       kind: StudioKind.ALLOCATED,
+      announcementsRevision: 0n,
     });
     expect(state().floor?.mapId).toBe("studio");
     expect(state().seq).toBe(3n);

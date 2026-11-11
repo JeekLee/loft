@@ -8,6 +8,7 @@ import {
   createLibraryMock,
   createStudioPlaylistMock,
   createStudioAnnouncementMock,
+  createStudioAnnouncementVisitorMock,
   createAdminNoticeMock,
   createBulletinMock,
   createModerationMock,
@@ -105,6 +106,7 @@ export async function startDevMocks(): Promise<void> {
     ...uploads.handlers,
     ...library.handlers,
     ...playlist.handlers,
+    ...createStudioAnnouncementVisitorMock().handlers,
     worldWsHandler({
       self: { userId: viewer.id, displayName: nickname?.name ?? "", tag: nickname?.tag ?? "" },
       ...(botCount > 0 ? { bots: await extraBots(Math.min(botCount, 200)) } : {}),
