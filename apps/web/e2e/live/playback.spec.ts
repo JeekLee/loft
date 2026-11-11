@@ -79,9 +79,10 @@ test("public studio: same position, a late comer, drift correction, skip, and th
   await a.getByRole("button", { name: ko.playback.queue.add }).click();
   const dialog = a.getByRole("dialog", { name: ko.playback.add.title });
   await dialog.getByRole("tab", { name: ko.playback.add.bagTab }).click();
-  await dialog.getByRole("button", { name: t(ko.playback.add.bagAdd, { title: first }) }).click();
-  await expect(dialog.getByText(ko.playback.add.bagDone)).toBeVisible();
-  await dialog.getByRole("button", { name: ko.common.close }).click();
+  await dialog.getByRole("checkbox", { name: first, exact: true }).check();
+  const added = a.waitForResponse(response => response.url().endsWith("/api/library/items/enqueue-batch") && response.request().method() === "POST");
+  await dialog.getByRole("button", { name: t(ko.playback.multiAdd.submit, { count: 1 }), exact: true }).click();
+  expect((await added).status()).toBe(200);
   await expect(dialog).toHaveCount(0);
   const item1 = (await playbackOf(admin, PUBLIC)).nowPlaying?.item;
   expect(item1?.title).toBe(first);

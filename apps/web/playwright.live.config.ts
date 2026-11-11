@@ -37,6 +37,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      grepInvert: /@playlist-phone/u,
       use: {
         ...devices["Desktop Chrome"],
         // M3 V9 voice: a fake microphone playing a steady 440 Hz tone, no permission prompt, and audio that plays
@@ -49,6 +50,15 @@ export default defineConfig({
             `--use-file-for-fake-audio-capture=${fakeToneWav()}`,
           ],
         },
+      },
+    },
+    {
+      name: "studio-playlist-phone",
+      testMatch: "studio-playlist.live.spec.ts",
+      grep: /@playlist-phone/u,
+      use: {
+        ...devices["Pixel 7"],
+        launchOptions: { args: ["--autoplay-policy=no-user-gesture-required", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
       },
     },
   ],
