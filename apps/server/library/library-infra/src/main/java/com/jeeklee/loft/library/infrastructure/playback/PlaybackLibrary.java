@@ -6,6 +6,7 @@ import com.jeeklee.loft.playback.application.port.SoundCloudMetadata;
 import com.jeeklee.loft.playback.application.service.*;
 import com.jeeklee.loft.playback.domain.model.*;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -13,11 +14,14 @@ class PlaybackLibrary implements LibraryPlayback {
     private final SoundCloudMetadata metadata;
     private final QueueService queue;
     private final PlaybackActors actors;
+    private final StudioPlaylistService playlist;
 
-    PlaybackLibrary(SoundCloudMetadata metadata, QueueService queue, PlaybackActors actors) {
+    PlaybackLibrary(
+            SoundCloudMetadata metadata, QueueService queue, PlaybackActors actors, StudioPlaylistService playlist) {
         this.metadata = metadata;
         this.queue = queue;
         this.actors = actors;
+        this.playlist = playlist;
     }
 
     @Override
@@ -33,6 +37,48 @@ class PlaybackLibrary implements LibraryPlayback {
     }
 
     @Override
+    public void checkBatch(UUID owner, boolean admin, String studio, Target target) {
+        Actor actor = actors.actor(new MemberId(owner.toString()), admin);
+        ChannelId channel = ChannelId.studio(studio);
+        if (target == Target.QUEUE) queue.checkCanAdd(actor, channel);
+        else playlist.checkCanWrite(actor, channel);
+    }
+
+    @Override
+    public @Nullable Queued enqueueUnlessPresent(
+            UUID owner, boolean admin, String studio, LibraryItem item, Target target) {
+        Actor actor = actors.actor(new MemberId(owner.toString()), admin);
+        ChannelId channel = ChannelId.studio(studio);
+        var outcome = target == Target.QUEUE
+                ? (item.source() == LibraryItem.Source.SOUNDCLOUD
+                        ? queue.addSoundCloudUnlessPresent(
+                                actor, channel, Objects.requireNonNull(item.url()), OptionalInt.of(item.durationMs()))
+                        : queue.addUploadUnlessPresent(
+                                actor,
+                                channel,
+                                new UploadId(
+                                        Objects.requireNonNull(item.uploadId()).toString())))
+                : (item.source() == LibraryItem.Source.SOUNDCLOUD
+                        ? playlist.addSoundCloud(
+                                actor,
+                                channel,
+                                Objects.requireNonNull(item.url()),
+                                OptionalInt.of(item.durationMs()),
+                                false,
+                                true)
+                        : playlist.addUpload(
+                                actor,
+                                channel,
+                                new UploadId(
+                                        Objects.requireNonNull(item.uploadId()).toString()),
+                                false,
+                                true));
+        return outcome.status() == StudioPlaylistService.AddStatus.DUPLICATE
+                ? null
+                : queued(Objects.requireNonNull(outcome.item()));
+    }
+
+    @Override
     public Queued enqueue(UUID owner, boolean sessionAdmin, String studio, LibraryItem item, boolean perform) {
         Actor actor = actors.actor(new MemberId(owner.toString()), sessionAdmin);
         ChannelId channel = ChannelId.studio(studio);
@@ -44,6 +90,10 @@ class PlaybackLibrary implements LibraryPlayback {
                         channel,
                         new UploadId(Objects.requireNonNull(item.uploadId()).toString()),
                         perform);
+        return queued(view);
+    }
+
+    private static Queued queued(ItemView view) {
         return new Queued(
                 view.id().value(),
                 view.source().name(),

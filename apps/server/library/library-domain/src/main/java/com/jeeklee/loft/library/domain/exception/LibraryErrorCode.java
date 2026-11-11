@@ -13,7 +13,8 @@ public enum LibraryErrorCode implements ErrorCode {
     MAX_ITEMS("LIB-007", "Bag item limit reached", ErrorType.CONFLICT),
     DELETE_UPLOAD("LIB-008", "Delete the upload using the uploads endpoint", ErrorType.CONFLICT),
     UNPLAYABLE("LIB-009", "Saved track cannot be played; save it again to retry", ErrorType.CONFLICT),
-    INVALID_DURATION("LIB-010", "Duration must be 1000-1200000 milliseconds", ErrorType.BAD_REQUEST);
+    INVALID_DURATION("LIB-010", "Duration must be 1000-1200000 milliseconds", ErrorType.BAD_REQUEST),
+    INVALID_BATCH_SIZE("LIB-011", "Batch must contain 1-50 distinct items", ErrorType.BAD_REQUEST);
     private final String code;
     private final String message;
     private final ErrorType type;

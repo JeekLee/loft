@@ -52,7 +52,7 @@ export function createStudioPlaylistMock(options: { libraryItems?: () => Library
         const queued = toQueued(item);
         if (lane.some(item => item.source === queued.source && item.sourceRef === queued.sourceRef)) { result.skipped.push({ itemId, reason: "DUPLICATE", code: "PLY-016" }); continue; }
         if (lane.length >= (body.target === "PLAYLIST" ? 50 : options.queueLimit ?? 5)) { result.skipped.push({ itemId, reason: "QUEUE_FULL", code: "PLY-004" }); continue; }
-        lane.push(queued); result.added.push({ itemId, queued });
+        lane.push(queued); result.added.push({ itemId, queued: { ...queued, addedBy: { id: queued.addedBy.userId, name: queued.addedBy.name } } });
       }
       return HttpResponse.json(result);
     }),

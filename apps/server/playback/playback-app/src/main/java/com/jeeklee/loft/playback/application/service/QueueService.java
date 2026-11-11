@@ -85,6 +85,40 @@ public class QueueService {
         return add(channel, soundCloudItem(actor, channel, url, durationMs, soundcloud, ids, clock));
     }
 
+    /** Batch variant; duplicate detection and the add share one channel change. */
+    public StudioPlaylistService.AddOutcome addSoundCloudUnlessPresent(
+            Actor actor, ChannelId channel, String url, OptionalInt durationMs) {
+        checkCanAdd(actor, channel);
+        return addUnlessPresent(channel, soundCloudItem(actor, channel, url, durationMs, soundcloud, ids, clock));
+    }
+
+    public StudioPlaylistService.AddOutcome addUploadUnlessPresent(Actor actor, ChannelId channel, UploadId uploadId) {
+        checkCanAdd(actor, channel);
+        return engine.uploadLocked(
+                uploadId,
+                () -> addUnlessPresent(channel, uploadItem(actor, channel, uploadId, false, ids, clock, uploads)));
+    }
+
+    private StudioPlaylistService.AddOutcome addUnlessPresent(ChannelId channel, QueueItem item) {
+        return Objects.requireNonNull(engine.change(channel, (stored, timeline, now) -> {
+            boolean duplicate = stored.items().stream()
+                    .anyMatch(i -> i.lane() == Lane.QUEUE
+                            && i.source() == item.source()
+                            && i.sourceRef().equals(item.sourceRef()));
+            if (duplicate)
+                return new Change<>(
+                        stored,
+                        timeline.unchanged(),
+                        new StudioPlaylistService.AddOutcome(StudioPlaylistService.AddStatus.DUPLICATE, null));
+            PlaybackChannel next = stored.add(item, timeline.playingId());
+            return new Change<>(
+                    next,
+                    timeline.onItemAdded(now, next.items(), next.delay()),
+                    new StudioPlaylistService.AddOutcome(
+                            StudioPlaylistService.AddStatus.ADDED, engine.itemView(next.item(item.id()))));
+        }));
+    }
+
     /** Shared authorization for adding and resolving a preview, before external I/O. */
     public void checkCanAdd(Actor actor, ChannelId channel) {
         studio(channel);

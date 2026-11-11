@@ -1,5 +1,6 @@
 package com.jeeklee.loft.library.api;
 
+import com.jeeklee.loft.library.application.port.LibraryPlayback.Target;
 import jakarta.validation.constraints.*;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
@@ -26,6 +27,11 @@ public final class LibraryRequests {
             @NotNull @Size(max = 200) List<@NotNull UUID> folderIds) {}
 
     public record Folders(@NotNull @Size(max = 200) List<@NotNull UUID> folderIds) {}
+
+    public record EnqueueBatch(
+            @NotBlank @Size(max = 36) String studioId,
+            @NotNull Target target,
+            @NotNull List<@NotNull UUID> itemIds) {}
 
     public record Enqueue(
             @NotBlank @Size(max = 36) String studioId,

@@ -12,8 +12,17 @@ class LibraryErrorCodeTest {
         var codes = Arrays.stream(LibraryErrorCode.values())
                 .collect(Collectors.toMap(LibraryErrorCode::code, c -> c.type().status()));
         assertThat(codes)
-                .containsExactlyInAnyOrderEntriesOf(Map.of(
-                        "LIB-001", 404, "LIB-002", 400, "LIB-003", 409, "LIB-004", 409, "LIB-005", 409, "LIB-006", 409,
-                        "LIB-007", 409, "LIB-008", 409, "LIB-009", 409, "LIB-010", 400));
+                .containsExactlyInAnyOrderEntriesOf(Map.ofEntries(
+                        Map.entry("LIB-001", 404),
+                        Map.entry("LIB-002", 400),
+                        Map.entry("LIB-003", 409),
+                        Map.entry("LIB-004", 409),
+                        Map.entry("LIB-005", 409),
+                        Map.entry("LIB-006", 409),
+                        Map.entry("LIB-007", 409),
+                        Map.entry("LIB-008", 409),
+                        Map.entry("LIB-009", 409),
+                        Map.entry("LIB-010", 400),
+                        Map.entry("LIB-011", 400)));
     }
 }

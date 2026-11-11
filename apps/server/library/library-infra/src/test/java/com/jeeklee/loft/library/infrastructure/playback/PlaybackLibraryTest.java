@@ -13,7 +13,11 @@ class PlaybackLibraryTest {
     @Test
     void resolvedTitleUsesQueueLengthAndFallbackRulesWithoutAddingArtist() {
         SoundCloudMetadata metadata = mock(SoundCloudMetadata.class);
-        PlaybackLibrary library = new PlaybackLibrary(metadata, mock(QueueService.class), mock(PlaybackActors.class));
+        PlaybackLibrary library = new PlaybackLibrary(
+                metadata,
+                mock(QueueService.class),
+                mock(PlaybackActors.class),
+                mock(com.jeeklee.loft.playback.application.service.StudioPlaylistService.class));
         when(metadata.lookup(any()))
                 .thenReturn(new SoundCloudMetadata.TrackInfo(
                         "123", "https://soundcloud.com/a/b", "🎵".repeat(250) + " BY Artist", " Artist ", null));
