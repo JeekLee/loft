@@ -7,6 +7,8 @@ import com.jeeklee.loft.studio.application.service.StudioQueries;
 import com.jeeklee.loft.studio.application.service.StudioRegularsService;
 import com.jeeklee.loft.studio.domain.model.StudioId;
 import com.jeeklee.loft.studio.domain.model.StudioKind;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -20,6 +22,15 @@ class PlaybackStudioDirectory implements StudioDirectoryView {
     PlaybackStudioDirectory(StudioQueries queries, StudioRegularsService regulars) {
         this.queries = queries;
         this.regulars = regulars;
+    }
+
+    @Override
+    public List<PublicStudio> publicStudios() {
+        return queries.directory().stream()
+                .filter(s -> s.kind() == StudioKind.PUBLIC)
+                .map(s -> new PublicStudio(s.studioId().value(), s.name().value()))
+                .sorted(Comparator.comparing(PublicStudio::name))
+                .toList();
     }
 
     @Override

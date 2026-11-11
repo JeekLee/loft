@@ -21,7 +21,20 @@ public record PlaybackStateView(
         @Nullable NowPlayingView nowPlaying,
         List<ItemView> upcoming,
         int listenerDelayMs,
-        QueuePolicy queuePolicy) {
+        QueuePolicy queuePolicy,
+        List<ItemView> playlistNext,
+        int playlistSize,
+        int playlistIndex) {
+
+    public PlaybackStateView(
+            ChannelId channelId,
+            long version,
+            @Nullable NowPlayingView nowPlaying,
+            List<ItemView> upcoming,
+            int listenerDelayMs,
+            QueuePolicy queuePolicy) {
+        this(channelId, version, nowPlaying, upcoming, listenerDelayMs, queuePolicy, List.of(), 0, 0);
+    }
 
     public PlaybackStateView(
             ChannelId channelId,
@@ -34,5 +47,6 @@ public record PlaybackStateView(
 
     public PlaybackStateView {
         upcoming = List.copyOf(upcoming);
+        playlistNext = List.copyOf(playlistNext);
     }
 }

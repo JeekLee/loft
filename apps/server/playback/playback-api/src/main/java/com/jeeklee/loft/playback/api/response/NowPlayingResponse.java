@@ -12,9 +12,12 @@ public record NowPlayingResponse(
         long startedAtServerMs,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "D fixed for this item at its start")
-        int delayMs) {
+        int delayMs,
+
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean fromPlaylist) {
 
     public static NowPlayingResponse of(NowPlayingView now) {
-        return new NowPlayingResponse(PlaybackItemResponse.of(now.item()), now.startedAtServerMs(), now.delayMs());
+        return new NowPlayingResponse(
+                PlaybackItemResponse.of(now.item()), now.startedAtServerMs(), now.delayMs(), now.fromPlaylist());
     }
 }

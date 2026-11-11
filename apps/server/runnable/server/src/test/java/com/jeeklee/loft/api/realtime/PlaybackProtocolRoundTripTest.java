@@ -152,8 +152,13 @@ class PlaybackProtocolRoundTripTest {
                                         "now_playing",
                                         "upcoming",
                                         "listener_delay_ms",
-                                        "queue_policy")),
-                        entry("loft.v1.NowPlaying", List.of("item", "started_at_server_ms", "delay_ms")),
+                                        "queue_policy",
+                                        "playlist_next",
+                                        "playlist_size",
+                                        "playlist_index")),
+                        entry(
+                                "loft.v1.NowPlaying",
+                                List.of("item", "started_at_server_ms", "delay_ms", "from_playlist")),
                         entry(
                                 "loft.v1.PlaybackItem",
                                 List.of(

@@ -99,6 +99,7 @@ springdoc:
 
 loft:
   features:
+    studio-playlist: ${LOFT_FEATURES_STUDIO_PLAYLIST:false}
     friends: ${LOFT_FEATURES_FRIENDS:true}
     bag-library: ${LOFT_FEATURES_BAG_LIBRARY:true}
     perform: ${LOFT_FEATURES_PERFORM:false}

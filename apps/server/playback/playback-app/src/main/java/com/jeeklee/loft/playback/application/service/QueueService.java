@@ -11,6 +11,7 @@ import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ItemId;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
+import com.jeeklee.loft.playback.domain.model.Lane;
 import com.jeeklee.loft.playback.domain.model.ListenerDelay;
 import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
 import com.jeeklee.loft.playback.domain.model.QueueItem;
@@ -219,6 +220,11 @@ public class QueueService {
 
     private void check(
             Action action, StudioRef studio, Actor actor, PlaybackChannel stored, QueueItem item, boolean inside) {
+        if (item.lane() == Lane.PLAYLIST) {
+            if (action != Action.SKIP) throw ExceptionCreator.create(PlaybackErrorCode.ITEM_NOT_FOUND);
+            PlaybackPermissions.checkPlaylist(studio.kind(), actor.id(), studio.owner(), actor.admin());
+            return;
+        }
         // Only restricted, inside checks that do not qualify for the own-item exception need studio I/O.
         // Owner short-circuits it; otherwise perform exactly one regular lookup against the locked policy/item.
         boolean needsPrivilege = inside

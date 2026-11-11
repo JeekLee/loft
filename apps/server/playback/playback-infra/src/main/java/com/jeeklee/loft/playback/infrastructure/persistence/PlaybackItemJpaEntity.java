@@ -1,6 +1,7 @@
 package com.jeeklee.loft.playback.infrastructure.persistence;
 
 import com.jeeklee.loft.playback.domain.model.ItemSource;
+import com.jeeklee.loft.playback.domain.model.Lane;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,6 +16,14 @@ import org.jspecify.annotations.Nullable;
 @Entity
 @Table(name = "playback_item")
 class PlaybackItemJpaEntity {
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lane", nullable = false, updatable = false, length = 16)
+    private Lane lane = Lane.QUEUE;
+
+    Lane lane() {
+        return lane;
+    }
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
@@ -73,7 +82,9 @@ class PlaybackItemJpaEntity {
             String addedByName,
             boolean perform,
             Instant createdAt,
-            @Nullable String sourceUrl) {
+            @Nullable String sourceUrl,
+            Lane lane) {
+        this.lane = lane;
         this.id = id;
         this.channelId = channelId;
         this.position = position;

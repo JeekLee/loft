@@ -103,6 +103,11 @@ public final class PlaybackPermissions {
         }
     }
 
+    /** Default playlist rights never inherit queue policy or the own-item exception. */
+    public static void checkPlaylist(StudioKindView kind, MemberId actor, @Nullable MemberId owner, boolean admin) {
+        checkDelay(kind, actor, owner, admin);
+    }
+
     public static void checkQueuePolicy(StudioKindView kind, MemberId actor, @Nullable MemberId owner) {
         if (kind != StudioKindView.ALLOCATED || !actor.equals(owner)) {
             throw ExceptionCreator.create(PlaybackErrorCode.NOT_ALLOWED);

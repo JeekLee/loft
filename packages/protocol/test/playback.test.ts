@@ -94,6 +94,21 @@ describe("playback messages round-trip (M5 P1)", () => {
     expect(fromBinary(PlaybackStateSchema, new Uint8Array()).queuePolicy).toBe("");
   });
 
+  it("round-trips default playlist state and defaults old frames to empty fields", () => {
+    const original = create(PlaybackStateSchema, {
+      nowPlaying: { fromPlaylist: true }, playlistNext: [{ title: "next" }], playlistSize: 4, playlistIndex: 2,
+    });
+    const decoded = fromBinary(PlaybackStateSchema, toBinary(PlaybackStateSchema, original));
+    expect(decoded.nowPlaying?.fromPlaylist).toBe(true);
+    expect(decoded.playlistNext.map((item) => item.title)).toEqual(["next"]);
+    expect(decoded.playlistSize).toBe(4);
+    expect(decoded.playlistIndex).toBe(2);
+    const old = fromBinary(PlaybackStateSchema, new Uint8Array());
+    expect(old.playlistNext).toEqual([]);
+    expect(old.playlistSize).toBe(0);
+    expect(old.playlistIndex).toBe(0);
+  });
+
   it("round-trips RequestPlayback", () => {
     const original = create(ClientMessageSchema, { body: { case: "requestPlayback", value: {} } });
 
@@ -113,8 +128,8 @@ describe("playback messages round-trip (M5 P1)", () => {
 
     // A new field anywhere under PlaybackState must be added here on purpose (and must not be a media locator).
     expect(fields).toEqual({
-      "loft.v1.PlaybackState": ["channel_id", "version", "now_playing", "upcoming", "listener_delay_ms", "queue_policy"],
-      "loft.v1.NowPlaying": ["item", "started_at_server_ms", "delay_ms"],
+      "loft.v1.PlaybackState": ["channel_id", "version", "now_playing", "upcoming", "listener_delay_ms", "queue_policy", "playlist_next", "playlist_size", "playlist_index"],
+      "loft.v1.NowPlaying": ["item", "started_at_server_ms", "delay_ms", "from_playlist"],
       "loft.v1.PlaybackItem": [
         "item_id",
         "source",

@@ -194,6 +194,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/studio-playlists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public studios with default playlist counts, by name */
+        get: operations["getAdminStudioPlaylists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/studios": {
         parameters: {
             query?: never;
@@ -1058,6 +1075,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/studios/{studioId}/playlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the studio default playlist */
+        get: operations["getStudioPlaylist"];
+        put?: never;
+        /** Add a SoundCloud track or your own upload */
+        post: operations["addToStudioPlaylist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/playlist/soundcloud/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve a default playlist SoundCloud preview */
+        get: operations["resolveStudioPlaylistSoundCloud"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/playlist/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a default playlist song */
+        delete: operations["removeFromStudioPlaylist"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studios/{studioId}/playlist/{itemId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder within the default playlist */
+        put: operations["moveInStudioPlaylist"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/studios/{studioId}/queue": {
         parameters: {
             query?: never;
@@ -1655,6 +1741,7 @@ export interface components {
              * @description D fixed for this item at its start
              */
             delayMs: number;
+            fromPlaylist: boolean;
             item: components["schemas"]["PlaybackItem"];
             /**
              * Format: int64
@@ -1680,6 +1767,11 @@ export interface components {
             listenerDelayMs: number;
             /** @description null when nothing plays */
             nowPlaying: components["schemas"]["NowPlaying"] | null;
+            /** Format: int32 */
+            playlistIndex: number;
+            playlistNext: components["schemas"]["PlaybackItem"][];
+            /** Format: int32 */
+            playlistSize: number;
             /** @enum {string} */
             queuePolicy: "ANYONE" | "OWNER_AND_REGULARS";
             /** @description A queue's waiting items; the hall's whole playlist */
@@ -1901,6 +1993,19 @@ export interface components {
         StudioOwner: {
             name: string | null;
             tag: string | null;
+        };
+        StudioPlaylist: {
+            items: components["schemas"]["PlaybackItem"][];
+            /** Format: int32 */
+            max: number;
+            nowPlayingItemId: string | null;
+            studioId: string;
+        };
+        StudioPlaylistSummary: {
+            /** Format: int32 */
+            count: number;
+            name: string;
+            studioId: string;
         };
         StudioReasonRequest: {
             /**
@@ -2933,6 +3038,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAdminStudioPlaylists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StudioPlaylistSummary"][];
                 };
             };
         };
@@ -6256,6 +6381,168 @@ export interface operations {
                 };
             };
             /** @description COM-429: more than 30 calls in 60 s (budget 'playback-modify', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getStudioPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StudioPlaylist"];
+                };
+            };
+        };
+    };
+    addToStudioPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueAddRequest"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlaybackItem"];
+                };
+            };
+            /** @description COM-429: more than 10 calls in 60 s (budget 'studio-playlist-add', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resolveStudioPlaylistSoundCloud: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path: {
+                studioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SoundCloudResolveResponse"];
+                };
+            };
+            /** @description COM-429: more than 20 calls in 60 s (budget 'playback-soundcloud-resolve', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeFromStudioPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'studio-playlist-modify', per user); wait Retry-After seconds */
+            429: {
+                headers: {
+                    /** @description Seconds until a call is allowed again */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    moveInStudioPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studioId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionRequest"];
+            };
+        };
+        responses: {
+            /** @description Moved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COM-429: more than 30 calls in 60 s (budget 'studio-playlist-modify', per user); wait Retry-After seconds */
             429: {
                 headers: {
                     /** @description Seconds until a call is allowed again */

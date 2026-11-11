@@ -18,6 +18,7 @@ server:
 
 loft:
   features:
+    studio-playlist: true
     friends: true
     bag-library: true
     perform: true

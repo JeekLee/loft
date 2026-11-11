@@ -16,7 +16,9 @@ public enum PlaybackErrorCode implements ErrorCode {
     /** An unknown upload or someone else's (ruling R26). */
     UPLOAD_NOT_FOUND("PLY-013", "Upload not found", ErrorType.NOT_FOUND),
     INVALID_SOUNDCLOUD_URL("PLY-014", "이 링크는 추가할 수 없어요", ErrorType.BAD_REQUEST),
-    SOUNDCLOUD_UNAVAILABLE("PLY-015", "SoundCloud에 연결할 수 없어요. 잠시 후 다시 시도해 주세요", ErrorType.SERVICE_UNAVAILABLE);
+    SOUNDCLOUD_UNAVAILABLE("PLY-015", "SoundCloud에 연결할 수 없어요. 잠시 후 다시 시도해 주세요", ErrorType.SERVICE_UNAVAILABLE),
+    DUPLICATE_SOURCE("PLY-016", "This song is already in the playlist", ErrorType.CONFLICT),
+    PLAYLIST_PERFORM("PLY-017", "Default playlist songs cannot be performed", ErrorType.BAD_REQUEST);
 
     private final String code;
     private final String message;

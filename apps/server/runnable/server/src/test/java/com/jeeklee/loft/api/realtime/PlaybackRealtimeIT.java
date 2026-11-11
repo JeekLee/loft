@@ -74,6 +74,9 @@ class PlaybackRealtimeIT {
     PlaybackEngine engine;
 
     @Autowired
+    com.jeeklee.loft.playback.application.service.StudioPlaylistService playlists;
+
+    @Autowired
     UploadService uploads;
 
     @Autowired
@@ -115,6 +118,32 @@ class PlaybackRealtimeIT {
         await().atMost(Duration.ofSeconds(10))
                 .until(() -> engine.stateOf(PUBLIC_1).nowPlaying() == null
                         && engine.stateOf(ChannelId.HALL).nowPlaying() == null);
+    }
+
+    @Test
+    void defaultPlaylistStateAndUploadDeletionReachTheRealSocket() throws Exception {
+        StudioTestClient admin = inHall("owner@example.com", "사장님");
+        Actor manager = new Actor(member(admin), "사장님", true);
+        UploadView firstUpload = upload(admin, "기본 첫 곡");
+        ItemView first = playlists.addUpload(manager, PUBLIC_1, uploadId(firstUpload), false);
+        ItemView second = playlists.addUpload(manager, PUBLIC_1, uploadId(upload(admin, "기본 둘째 곡")), false);
+        enterPublic(admin, 1);
+        PlaybackState state = latestUntil(admin, value -> value.getPlaylistSize() == 2 && value.hasNowPlaying());
+        assertThat(state.getNowPlaying().getFromPlaylist()).isTrue();
+        assertThat(state.getNowPlaying().getItem().getItemId())
+                .isEqualTo(first.id().value());
+        assertThat(state.getPlaylistIndex()).isEqualTo(1);
+        assertThat(state.getUpcomingList()).isEmpty();
+        assertThat(state.getPlaylistNextList())
+                .extracting(value -> value.getItemId())
+                .containsExactly(second.id().value());
+        uploads.delete(new com.jeeklee.loft.upload.domain.model.MemberId(admin.selfId), firstUpload.uploadId());
+        PlaybackState advanced = latestUntil(admin, value -> value.getPlaylistSize() == 1 && value.hasNowPlaying());
+        assertThat(advanced.getNowPlaying().getItem().getItemId())
+                .isEqualTo(second.id().value());
+        assertThat(advanced.getNowPlaying().getFromPlaylist()).isTrue();
+        assertThat(advanced.getPlaylistIndex()).isEqualTo(1);
+        assertThat(advanced.getPlaylistNextList()).isEmpty();
     }
 
     @Test
