@@ -515,3 +515,36 @@
 - 증상: R1 merge gate에서 IT 340개 중 1개가 `playback_channel` 삭제 중 PostgreSQL deadlock으로 실패했다. R1은 playback 코드를 변경하지 않았다. `97c74ef8`의 깨끗한 detached 체크아웃에서 해당 IT만 순차·격리 실행한 유효 재검증은 3/3 통과했다(`main-playlistIT-{1,2,3}.log`). 그 전 두 실행 루프가 겹친 재시도는 유효한 격리 근거에서 제외한다.
 - 원인: 미확정. 관측된 테스트 신뢰성 한계이며 이 증거만으로 M18 런타임 회귀나 특정 잠금 경합 원인을 확정하지 않는다.
 - 진단: 다른 Gradle 실행을 끝내고 한 번에 하나의 Gradle 프로세스로 해당 IT만 격리하여 `apps/server`에서 순차 실행한다(`./gradlew :runnable:server:integrationTest --tests '*StudioPlaylistPersistenceIT' --no-daemon`, 무거운 실행은 공통 heavy runner 사용). 실패 로그·PostgreSQL deadlock 상세·트랜잭션/잠금 순서와 실행 커밋을 보존해 원인을 조사한다. 3회 통과는 향후 실패를 면제하는 근거가 아니며 일괄 재시도나 검증 생략으로 실패를 숨기지 않는다.
+
+
+### KI-056: settings-window의 legacy studio arrival 테스트가 전체 실행 중 한 번 실패했다 (M19)
+
+- 상태: Open (원인 미확정)
+- 영역: frontend / test
+- 근거: [S1 전체 root 실패 로그](../.superpowers/sdd/2026-11-11-m19-studio-notices/S1-gate-root-run1.log), [S1 진행 기록](../.superpowers/sdd/2026-11-11-m19-studio-notices/progress.md).
+- 관측: `settings-window.test.tsx`의 `legacy studio arrival replaces history, shows the hint once, and contains only calibration`이 전체 suite 부하가 있는 실행에서 `waitFor` 중 실패했다. 같은 S1 코드의 격리 실행은 3/3 통과했고, 같은 SHA의 root 재실행도 통과했다. untouched base에서 같은 실패를 재현한 증거는 없다.
+- 확인: 부하가 원인이라고 확정하지 않는다. 재발하면 실패 로그를 보존하고 격리 실행과 필수 전체 gate를 다시 확인한다. 이 기록은 실패 면제가 아니다.
+
+### KI-057: hermetic 전체 실행에서 지도 시작·프롬프트 실패가 간헐 관측됐다 (M19 T1)
+
+- 상태: Open (원인 미확정)
+- 영역: frontend / hermetic e2e
+- 근거: [T1 보고서](../.superpowers/sdd/2026-11-11-m19-studio-notices/T1-report.md), [원본·격리 재실행 로그](../.superpowers/sdd/2026-11-11-m19-studio-notices/T1-evidence/), [T1 merge gate 기록](../.superpowers/sdd/2026-11-11-m19-studio-notices/progress.md).
+- 관측: 전체 실행 두 번에서 서로 다른 한 건씩 실패했다. 휴대폰 regulars는 reload 뒤 컴퓨터를 열기 전 지도 프롬프트 대기 시간이 끝났고, desktop board approved는 창을 열기 전 지도 로드 오류를 보였다. 각 격리 재실행은 1/1 통과했다. 이후 T1의 필수 merge gate는 전체 hermetic을 포함해 통과했다. untouched base의 아래 KI-059 실패는 다른 시나리오이며 이 지도 실패의 base 재현 증거가 아니다.
+- 확인: 지도 시작 실패의 원인은 확정하지 않았다. 격리 통과만으로 전체 실행 실패를 무시하지 않고 로그와 재실행 결과를 함께 평가한다.
+
+### KI-058: precise-mp3 정밀 측정이 병렬 hermetic 실행에서 한 번 한도를 넘었다 (M19 W2)
+
+- 상태: Open (원인 미확정)
+- 영역: frontend / hermetic e2e / audio
+- 근거: [W2 보고서](../.superpowers/sdd/2026-11-11-m19-studio-notices/W2-report.md), [병렬 실행](../.superpowers/sdd/2026-11-11-m19-studio-notices/W2-evidence/full-hermetic-parallel.log), [격리 실행](../.superpowers/sdd/2026-11-11-m19-studio-notices/W2-evidence/precise-mp3-isolated.log), [직렬 전체 실행](../.superpowers/sdd/2026-11-11-m19-studio-notices/W2-evidence/full-hermetic-serial.log).
+- 관측: 2-worker 전체 실행의 `precise-mp3.spec.ts:157`에서 절대 클릭 오차가 약 2.667ms로 ≤1ms 기준을 넘었다(257 passed / 13 skipped / 1 failed). 1-worker 격리 실행은 2/2 통과하고 측정 오차는 0ms였으며, 1-worker 전체 재실행도 258 passed / 13 skipped로 통과했다. untouched base에서 이 실패를 재현한 증거는 없다.
+- 확인: 병렬 부하가 원인이라고 확정하거나 기존 실패라고 분류하지 않는다. 재발 시 측정값과 실행 조건을 남기고 격리·직렬 및 필수 gate 결과를 확인한다. 정밀도 기준을 완화하는 근거로 쓰지 않는다.
+
+### KI-059: untouched base의 SoundCloud 자연 다음 곡 hermetic 시나리오가 한 번 실패했다 (M19 기준선)
+
+- 상태: Open (원인 미확정)
+- 영역: frontend / hermetic e2e / playback
+- 근거: [untouched a5059eac 전체 실행](../.superpowers/sdd/2026-11-11-m19-studio-notices/base-hermetic-1.log), [기준선 실행 기록](../.superpowers/sdd/2026-11-11-m19-studio-notices/progress.md).
+- 관측: 변경하지 않은 `a5059eac`에서 `playback-panel.spec.ts:150`의 `natural SoundCloud next: 2000 ms, D 400→400, preserves actual adapter output/container (R39)`가 `toHaveCount` 검증에서 한 번 실패했다. 전체 결과는 252 passed / 13 skipped / 1 failed다. 이 로그에는 해당 기준선 시나리오의 격리 재실행 결과가 없다.
+- 확인: 이 한 건은 기준선에서도 실패가 관측됐다는 증거다. KI-056–058의 동일 원인이나 기준선 재현을 입증하지 않으며, 향후 재생 실패를 무시하는 면제가 아니다.
