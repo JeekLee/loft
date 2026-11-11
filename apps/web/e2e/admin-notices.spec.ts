@@ -76,7 +76,7 @@ for (const width of [1920, 412]) {
     });
     await page.routeWebSocket(/\/ws$/, () => {});
     await page.goto("/admin");
-    await page.getByRole("tab", { name: ko.admin.tabs.notices }).click();
+    await page.getByRole("tab", { name: ko.admin.tabs.notices, exact: true }).click();
     await expect(page.getByText("<b>HTML이 아니에요</b>")).toBeVisible();
     await expect(page.locator('a[href="https://example.com"]')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
