@@ -196,3 +196,16 @@ def test_shared_tilesets_and_existing_web_maps_keep_main_bytes():
     ]
     for path, digest in expected:
         assert hashlib.sha256((REPO / path).read_bytes()).hexdigest() == digest, path
+
+
+def test_original_maps_and_all_shared_sprite_images_match_main_baseline():
+    """Ruling: M18 must not change even unused shared sprites or original Tiled sources."""
+    import hashlib
+    import json
+
+    expected = json.loads(
+        (Path(__file__).parent / "fixtures/pre-m18-shared-assets.json").read_text()
+    )
+    assert len(expected) == 95
+    for path, digest in expected.items():
+        assert hashlib.sha256((REPO / path).read_bytes()).hexdigest() == digest, path
