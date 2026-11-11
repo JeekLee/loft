@@ -64,7 +64,7 @@ export function AdminPage() {
           {t("admin.backHome")}
         </Link>
       </header>
-      <main className={`mx-auto flex w-full ${tab === "studioPlaylists" || tab === "studioAnnouncements" ? "max-w-6xl" : "max-w-3xl"} flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10`}>
+      <main className={`mx-auto flex w-full ${features.studioNotices || tab === "studioPlaylists" ? "max-w-6xl" : "max-w-3xl"} flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10`}>
         <h1 className="font-sans font-semibold text-xl text-text">{t("admin.title")}</h1>
         <div
           role="tablist"
@@ -98,7 +98,7 @@ export function AdminPage() {
             );
           })}
         </div>
-        <div role="tabpanel" id={panelId(tab)} aria-labelledby={tabId(tab)} tabIndex={0} className="outline-none">
+        <div role="tabpanel" id={panelId(tab)} aria-labelledby={tabId(tab)} tabIndex={0} className={`mx-auto w-full outline-none ${tab === "studioPlaylists" || tab === "studioAnnouncements" ? "max-w-6xl" : "max-w-3xl"}`}>
           {tab === "applications" ? <ApplicationsTab /> : null}
           {tab === "studios" ? <StudiosTab /> : null}
           {tab === "public" ? (

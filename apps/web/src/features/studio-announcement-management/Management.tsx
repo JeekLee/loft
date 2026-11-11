@@ -65,7 +65,7 @@ export function AnnouncementManagement({ studioId, mode = 'owner', now = systemN
     {query.isError ? <p role="alert" className="text-sm text-danger">{t(announcementErrorKey(query.error))}</p> : null}
     {query.isPending ? <p role="status">{t('admin.loading')}</p> : query.data ? <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-text-muted">{t('studioAnnouncement.count', { count: items.length })}</p>
+        <p className="text-sm text-text-muted">{t(canWrite ? 'studioAnnouncement.count' : 'studioAnnouncement.activeCount', { count: items.length })}</p>
         {canWrite ? <button type="button" disabled={items.length >= 10} aria-describedby={items.length >= 10 ? 'announcement-limit' : undefined} className={`${buttonClass('primary')} min-h-11`} onClick={() => { setMessage(null); setEditing({ item: null, repost: false }); }}>{t('studioAnnouncement.create')}</button> : null}
       </div>
       {canWrite && items.length >= 10 ? <p id="announcement-limit" className="text-sm text-text-muted">{t('studioAnnouncement.errors.STU-033')}</p> : null}

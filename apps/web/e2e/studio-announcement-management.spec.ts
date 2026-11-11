@@ -47,6 +47,7 @@ for (const width of [1920, 412, 360]) {
       await page.getByRole('tab', { name: '공개 작업실 공지' }).click();
       await expect(page.getByRole('button', { name: /공개 작업실 1.*게시 중 1개/ })).toBeVisible();
       await expect(page.getByText('금요일 밤 공개 감상회')).toBeVisible();
+      await expect(page.getByText('게시 중 1개 · 최대 10개', { exact: true })).toBeVisible();
       await capture(page, `admin-${width}`);
       await page.getByRole('button', { name: '+ 공지 쓰기' }).click();
       await page.getByLabel('제목', { exact: true }).fill('관리자 새 공지');
@@ -58,6 +59,8 @@ for (const width of [1920, 412, 360]) {
       await page.getByRole('button', { name: '공지 4개' }).click();
       const moderation = page.getByRole('dialog', { name: '새벽작업실 공지' });
       await expect(moderation.getByText('오늘 밤 9시 라이브')).toBeVisible();
+      await expect(moderation.getByText('게시 중 4개', { exact: true })).toBeVisible();
+      await expect(moderation.getByText(/최대 10개/)).toHaveCount(0);
       await expect(moderation.getByRole('button', { name: '고치기' })).toHaveCount(0);
       await expect(moderation.getByRole('button', { name: '+ 공지 쓰기' })).toHaveCount(0);
       await capture(page, `admin-moderation-${width}`);
@@ -65,5 +68,30 @@ for (const width of [1920, 412, 360]) {
       await page.getByRole('dialog', { name: '공지를 내릴까요?' }).getByRole('button', { name: '내리기' }).click();
       await expect(moderation.getByText('공지를 내렸어요.')).toBeVisible();
     });
+  });
+}
+
+for (const width of [1920, 1280]) {
+  test(`admin navigation stays on one row across panels at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1080 });
+    await page.goto('/e2e/fixtures/studio-announcement-management.html?view=admin');
+    const navigation = page.getByRole('tablist');
+    await expect(navigation.getByRole('tab')).toHaveCount(8);
+    const assertSingleRow = async () => {
+      const boxes = await navigation.getByRole('tab').evaluateAll(tabs => tabs.map(tab => {
+        const { top, bottom } = tab.getBoundingClientRect(); return { top, bottom };
+      }));
+      expect(boxes).toHaveLength(8);
+      expect(new Set(boxes.map(box => box.top)).size).toBe(1);
+      return navigation.boundingBox();
+    };
+    const initial = await assertSingleRow();
+    await capture(page, `admin-applications-${width}`);
+    await page.getByRole('tab', { name: '공개 작업실 공지' }).click();
+    await expect(page.getByText('금요일 밤 공개 감상회')).toBeVisible();
+    const announcements = await assertSingleRow();
+    expect(announcements?.width).toBe(initial?.width);
+    expect(announcements?.x).toBe(initial?.x);
+    await capture(page, `admin-${width}`);
   });
 }
