@@ -341,6 +341,7 @@ public final class WorldMessages {
         return com.jeeklee.loft.protocol.v1.StudioInfo.newBuilder()
                 .setStudioId(studio.studioId())
                 .setName(studio.name())
+                .setDesign(studio.design())
                 .setOwnerUserId(owner == null ? "" : owner.value())
                 .setLocked(studio.locked())
                 .setFloorId(studio.floor().value())

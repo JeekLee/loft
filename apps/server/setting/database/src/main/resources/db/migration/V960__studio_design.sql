@@ -1,0 +1,2 @@
+ALTER TABLE studio ADD COLUMN design varchar(16) NOT NULL DEFAULT 'DEFAULT';
+ALTER TABLE studio ADD CONSTRAINT studio_design_check CHECK (design IN ('DEFAULT', 'LISTENING', 'RECORDING', 'VINYL', 'LIVE'));

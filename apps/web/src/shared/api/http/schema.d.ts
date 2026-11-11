@@ -228,6 +228,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/studios/{id}/design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Admin changes a public studio design
+         * @description DB-backed ADMIN required. Allocated studio: STU-030 (409); unknown design: STU-029 (400).
+         */
+        put: operations["adminPutStudioDesign"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/studios/{id}/door-photo": {
         parameters: {
             query?: never;
@@ -716,6 +736,26 @@ export interface paths {
         /** The viewer's active studio, pending application and unacknowledged notices */
         get: operations["getMyStudio"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/studio/design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the owner's active studio design
+         * @description Unknown design: STU-029 (400); not owner: STU-012 (403). Same design is a no-op.
+         */
+        put: operations["putStudioDesign"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1383,6 +1423,7 @@ export interface components {
              * @description When it was allocated; null for a public studio
              */
             allocatedAt: string | null;
+            design: string;
             /** Format: int64 */
             doorPhotoVersion: number;
             /**
@@ -1468,6 +1509,13 @@ export interface components {
              * @example 500
              */
             delayMs: number;
+        };
+        DesignRequest: {
+            /** @enum {string} */
+            design: "default" | "listening" | "recording" | "vinyl" | "live";
+        };
+        DesignResponse: {
+            design: string;
         };
         Enqueue: {
             perform?: boolean;
@@ -1678,6 +1726,7 @@ export interface components {
             url: string;
         };
         MyStudio: {
+            design: string;
             doorIntro: string;
             /** Format: int64 */
             doorPhotoVersion: number;
@@ -1975,6 +2024,7 @@ export interface components {
             studioId: string;
         };
         StudioInfo: {
+            design: string;
             doorIntro: string;
             /** Format: int64 */
             doorPhotoVersion: number;
@@ -3130,6 +3180,41 @@ export interface operations {
             };
             /** @description COM-403: not an admin */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminPutStudioDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignRequest"];
+            };
+        };
+        responses: {
+            /** @description Selected studio design */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignResponse"];
+                };
+            };
+            /** @description STU-031: one change per studio per ten seconds */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5154,6 +5239,39 @@ export interface operations {
             };
             /** @description COM-401: not logged in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putStudioDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignRequest"];
+            };
+        };
+        responses: {
+            /** @description Selected studio design */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignResponse"];
+                };
+            };
+            /** @description STU-031: one change per studio per ten seconds */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

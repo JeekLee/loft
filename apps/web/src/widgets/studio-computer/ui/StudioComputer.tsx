@@ -41,13 +41,14 @@ function Owner({ studio, active, onReturned }: { studio: WorldStudio; active: Ma
   const { t } = useTranslation();
   const mine = useMyStudio();
   const [adding, setAdding] = useState(false);
+  const design = mine.data?.studio?.design ?? "default";
   const [stale, setStale] = useState<string | null>(null);
   return <>
     {adding ? <PlaylistAddDialog studioId={studio.studioId} mode={PLAYLIST_MODE} onClose={() => setAdding(false)} loadSoundCloudApi={loadSoundCloudApi} /> : null}
     {active === "door" ? <p className="text-sm text-text-muted">{t("management.photo.doorHint")}</p> : null}
     {active === "playlist" && features.studioPlaylist ? <StudioPlaylistEditor studioId={studio.studioId} onAdd={() => setAdding(true)} /> : active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
     {stale ? <p role="alert" className="text-sm text-danger">{stale}</p> : null}
-    {stale && mine.data?.studio === null ? null : <StudioOwnerPanel studio={{ id: studio.studioId, name: studio.name, locked: studio.locked, floor: Number(studio.floorId), slot: studio.slot, intro: "", plateColor: null, doorIntro: "", doorPhotoVersion: 0 }} onReturned={onReturned} onStale={setStale}
+    {stale && mine.data?.studio === null ? null : <StudioOwnerPanel studio={{ design, id: studio.studioId, name: studio.name, locked: studio.locked, floor: Number(studio.floorId), slot: studio.slot, intro: "", plateColor: null, doorIntro: "", doorPhotoVersion: 0 }} onReturned={onReturned} onStale={setStale}
       beforeReturn={<section className="computer-delay"><StudioDelaySetting studioId={studio.studioId} /></section>} />}
     </>}
   </>;

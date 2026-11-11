@@ -41,7 +41,45 @@ public record Studio(
         @Nullable DoorPlateColor plateColor,
         DoorIntro doorIntro,
         @Nullable DoorPhoto doorPhoto,
-        long doorPhotoVersion) {
+        long doorPhotoVersion,
+        StudioDesign design) {
+
+    public Studio(
+            StudioId id,
+            StudioKind kind,
+            FloorSlot location,
+            StudioName name,
+            StudioIntro intro,
+            @Nullable MemberId owner,
+            @Nullable String lockHash,
+            long lockVersion,
+            StudioStatus status,
+            Instant allocatedAt,
+            @Nullable Instant endedAt,
+            @Nullable Long version,
+            @Nullable DoorPlateColor plateColor,
+            DoorIntro doorIntro,
+            @Nullable DoorPhoto doorPhoto,
+            long doorPhotoVersion) {
+        this(
+                id,
+                kind,
+                location,
+                name,
+                intro,
+                owner,
+                lockHash,
+                lockVersion,
+                status,
+                allocatedAt,
+                endedAt,
+                version,
+                plateColor,
+                doorIntro,
+                doorPhoto,
+                doorPhotoVersion,
+                StudioDesign.DEFAULT);
+    }
 
     public Studio(
             StudioId id,
@@ -76,6 +114,7 @@ public record Studio(
     }
 
     public Studio {
+        Objects.requireNonNull(design, "design");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(location, "location");
@@ -167,7 +206,8 @@ public record Studio(
                 plateColor,
                 doorIntro,
                 doorPhoto,
-                doorPhotoVersion);
+                doorPhotoVersion,
+                design);
     }
 
     /**
@@ -194,7 +234,8 @@ public record Studio(
                 plateColor,
                 doorIntro,
                 doorPhoto,
-                doorPhotoVersion);
+                doorPhotoVersion,
+                design);
     }
 
     /**
@@ -223,7 +264,8 @@ public record Studio(
                 plateColor,
                 doorIntro,
                 doorPhoto,
-                doorPhotoVersion);
+                doorPhotoVersion,
+                design);
     }
 
     /**
@@ -262,7 +304,8 @@ public record Studio(
                 plateColor,
                 doorIntro,
                 null,
-                doorPhotoVersion);
+                doorPhotoVersion,
+                StudioDesign.DEFAULT);
     }
 
     public Studio changePlateColor(@Nullable DoorPlateColor color) {
@@ -307,7 +350,41 @@ public record Studio(
                 color,
                 text,
                 photo,
-                counter);
+                counter,
+                design);
+    }
+
+    public Studio changeDesign(MemberId actor, StudioDesign next) {
+        requireActiveAllocated();
+        if (!actor.equals(owner)) throw ExceptionCreator.create(StudioErrorCode.NOT_STUDIO_OWNER);
+        return withDesign(next);
+    }
+
+    public Studio changeDesignAsAdmin(StudioDesign next) {
+        if (kind != StudioKind.PUBLIC) throw ExceptionCreator.create(StudioErrorCode.DESIGN_PUBLIC_ONLY);
+        if (!active()) throw ExceptionCreator.create(StudioErrorCode.INVALID_STATE);
+        return withDesign(next);
+    }
+
+    private Studio withDesign(StudioDesign next) {
+        return new Studio(
+                id,
+                kind,
+                location,
+                name,
+                intro,
+                owner,
+                lockHash,
+                lockVersion,
+                status,
+                allocatedAt,
+                endedAt,
+                version,
+                plateColor,
+                doorIntro,
+                doorPhoto,
+                doorPhotoVersion,
+                next);
     }
 
     private void requireActiveAllocated() {

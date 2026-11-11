@@ -79,7 +79,8 @@ public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords 
                         },
                         view.plateColor() == null ? "" : view.plateColor().name(),
                         view.doorIntro().value(),
-                        view.doorPhotoVersion()),
+                        view.doorPhotoVersion(),
+                        view.design().id()),
                 view.lockVersion());
     }
 

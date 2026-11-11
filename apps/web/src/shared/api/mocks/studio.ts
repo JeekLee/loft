@@ -75,6 +75,7 @@ const PUBLIC_STUDIOS: AdminStudio[] = [1, 2].map((n) => ({
   locked: false,
   allocatedAt: null,
   doorPhotoVersion: 0,
+  design: "default",
 }));
 
 const fail = (status: number, code: string) => HttpResponse.json(errorBody(code), { status });
@@ -167,7 +168,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
   let photoSequence = myStudio()?.doorPhotoVersion ?? 0;
   let regulars = [...(options.regulars ?? [])];
   const regularResponse = () => ({ max: 50, regulars });
-  const ownerResponse = () => { const s = myStudio(); return s && { id: s.id, name: s.name, intro: s.intro, floor: s.floor, slot: s.slot, locked: s.locked, ...door, doorPhotoVersion: s.doorPhotoVersion ?? 0 }; };
+  const ownerResponse = () => { const s = myStudio(); return s && { design: "default", id: s.id, name: s.name, intro: s.intro, floor: s.floor, slot: s.slot, locked: s.locked, ...door, doorPhotoVersion: s.doorPhotoVersion ?? 0 }; };
   const handlers: HttpHandler[] = [
     http.put("*/api/me/studio/door-photo", async ({ request }) => {
       if (!myStudio()) return fail(409, "STU-013");
@@ -202,13 +203,14 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
     http.get("*/api/studios/:id", ({ params }) => {
       const studio = PUBLIC_STUDIOS.find((s) => s.id === params.id) ?? studios.find((s) => s.id === params.id);
       if (!studio) return fail(404, "COM-404");
-      return HttpResponse.json<StudioInfo>({ viewerIsRegular: false, ...(studio.id === myStudio()?.id ? door : { plateColor: null, doorIntro: "" }), doorPhotoVersion: studio.doorPhotoVersion ?? 0, id: studio.id, kind: "kind" in studio ? studio.kind : "ALLOCATED", name: studio.name, floorNumber: studio.floor, slot: studio.slot, locked: studio.locked, owner: studio.owner ? { name: studio.owner.name, tag: studio.owner.tag } : null });
+      return HttpResponse.json<StudioInfo>({ design: "default", viewerIsRegular: false, ...(studio.id === myStudio()?.id ? door : { plateColor: null, doorIntro: "" }), doorPhotoVersion: studio.doorPhotoVersion ?? 0, id: studio.id, kind: "kind" in studio ? studio.kind : "ALLOCATED", name: studio.name, floorNumber: studio.floor, slot: studio.slot, locked: studio.locked, owner: studio.owner ? { name: studio.owner.name, tag: studio.owner.tag } : null });
     }),
     http.get("*/api/me/studio", () => {
       const studio = myStudio();
       const application = myApplication();
       return HttpResponse.json({
         studio: studio && {
+          design: "default",
           id: studio.id,
           name: studio.name,
           intro: studio.intro,
@@ -356,6 +358,7 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
               locked,
               allocatedAt,
               doorPhotoVersion: doorPhotoVersion ?? 0,
+              design: "default",
             })),
         ]),
       ),

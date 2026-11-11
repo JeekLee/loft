@@ -29,7 +29,10 @@ public enum StudioErrorCode implements ErrorCode {
     ENTRY_BANNED("STU-024", "Studio entry is temporarily banned", ErrorType.FORBIDDEN),
     INVALID_KICK("STU-025", "This studio kick is not allowed", ErrorType.FORBIDDEN),
     INVALID_BAN_MINUTES("STU-026", "Ban minutes must be 0, 10, 30 or 60", ErrorType.BAD_REQUEST),
-    KICK_RATE_LIMITED("STU-027", "Too many studio kicks", ErrorType.TOO_MANY_REQUESTS);
+    KICK_RATE_LIMITED("STU-027", "Too many studio kicks", ErrorType.TOO_MANY_REQUESTS),
+    INVALID_DESIGN("STU-029", "Unknown studio design", ErrorType.BAD_REQUEST),
+    DESIGN_PUBLIC_ONLY("STU-030", "Admins can change only public studio designs", ErrorType.CONFLICT),
+    DESIGN_RATE_LIMITED("STU-031", "Wait ten seconds before changing this studio design", ErrorType.TOO_MANY_REQUESTS);
 
     private final String code;
     private final String message;

@@ -1235,6 +1235,58 @@
         "tags" : [ "admin-studio" ]
       }
     },
+    "/api/admin/studios/{id}/design" : {
+      "put" : {
+        "description" : "DB-backed ADMIN required. Allocated studio: STU-030 (409); unknown design: STU-029 (400).",
+        "operationId" : "adminPutStudioDesign",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DesignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DesignResponse"
+                }
+              }
+            },
+            "description" : "Selected studio design"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-031: one change per studio per ten seconds"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Admin changes a public studio design",
+        "tags" : [ "studio" ]
+      }
+    },
     "/api/admin/studios/{id}/door-photo" : {
       "delete" : {
         "operationId" : "adminDeleteDoorPhoto",
@@ -3690,6 +3742,50 @@
           "session" : [ ]
         } ],
         "summary" : "The viewer's active studio, pending application and unacknowledged notices",
+        "tags" : [ "studio" ]
+      }
+    },
+    "/api/me/studio/design" : {
+      "put" : {
+        "description" : "Unknown design: STU-029 (400); not owner: STU-012 (403). Same design is a no-op.",
+        "operationId" : "putStudioDesign",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DesignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DesignResponse"
+                }
+              }
+            },
+            "description" : "Selected studio design"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "STU-031: one change per studio per ten seconds"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Change the owner's active studio design",
         "tags" : [ "studio" ]
       }
     },
@@ -6703,6 +6799,9 @@
             "format" : "date-time",
             "description" : "When it was allocated; null for a public studio"
           },
+          "design" : {
+            "type" : "string"
+          },
           "doorPhotoVersion" : {
             "type" : "integer",
             "format" : "int64"
@@ -6742,7 +6841,7 @@
             "example" : 1
           }
         },
-        "required" : [ "allocatedAt", "doorPhotoVersion", "floor", "id", "kind", "locked", "name", "owner", "slot" ]
+        "required" : [ "allocatedAt", "design", "doorPhotoVersion", "floor", "id", "kind", "locked", "name", "owner", "slot" ]
       },
       "AdminStudioApplication" : {
         "type" : "object",
@@ -6834,6 +6933,25 @@
           }
         },
         "required" : [ "delayMs" ]
+      },
+      "DesignRequest" : {
+        "type" : "object",
+        "properties" : {
+          "design" : {
+            "type" : "string",
+            "enum" : [ "default", "listening", "recording", "vinyl", "live" ]
+          }
+        },
+        "required" : [ "design" ]
+      },
+      "DesignResponse" : {
+        "type" : "object",
+        "properties" : {
+          "design" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "design" ]
       },
       "Enqueue" : {
         "type" : "object",
@@ -7415,6 +7533,9 @@
       "MyStudio" : {
         "type" : "object",
         "properties" : {
+          "design" : {
+            "type" : "string"
+          },
           "doorIntro" : {
             "type" : "string"
           },
@@ -7453,7 +7574,7 @@
             "example" : 1
           }
         },
-        "required" : [ "doorIntro", "doorPhotoVersion", "floor", "id", "intro", "locked", "name", "plateColor", "slot" ]
+        "required" : [ "design", "doorIntro", "doorPhotoVersion", "floor", "id", "intro", "locked", "name", "plateColor", "slot" ]
       },
       "MyStudioApplication" : {
         "type" : "object",
@@ -8037,6 +8158,9 @@
       "StudioInfo" : {
         "type" : "object",
         "properties" : {
+          "design" : {
+            "type" : "string"
+          },
           "doorIntro" : {
             "type" : "string"
           },
@@ -8081,7 +8205,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "doorIntro", "doorPhotoVersion", "floorNumber", "id", "kind", "locked", "name", "owner", "plateColor", "slot", "viewerIsRegular" ]
+        "required" : [ "design", "doorIntro", "doorPhotoVersion", "floorNumber", "id", "kind", "locked", "name", "owner", "plateColor", "slot", "viewerIsRegular" ]
       },
       "StudioLockRequest" : {
         "type" : "object",

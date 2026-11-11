@@ -13,6 +13,7 @@ import com.jeeklee.loft.studio.api.response.StudioNoticeResponse;
 import com.jeeklee.loft.studio.application.service.MyStudio;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
+import com.jeeklee.loft.studio.application.service.StudioDesigns;
 import com.jeeklee.loft.studio.application.service.StudioNoticeService;
 import com.jeeklee.loft.studio.application.service.StudioQueries;
 import com.jeeklee.loft.studio.application.service.StudioView;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @StudioFeature
 public class MyStudioController implements MyStudioApi {
 
+    private final StudioDesigns designs;
     private final StudioQueries queries;
     private final StudioNoticeService notices;
     private final StudioApplicationService applications;
@@ -38,7 +40,9 @@ public class MyStudioController implements MyStudioApi {
             StudioQueries queries,
             StudioNoticeService notices,
             StudioApplicationService applications,
-            StudioAllocationService allocation) {
+            StudioAllocationService allocation,
+            StudioDesigns designs) {
+        this.designs = designs;
         this.queries = queries;
         this.notices = notices;
         this.applications = applications;
@@ -52,7 +56,7 @@ public class MyStudioController implements MyStudioApi {
         StudioView studio = mine.studio();
         StudioApplication application = mine.pendingApplication();
         return new MyStudioStateResponse(
-                studio == null ? null : MyStudioResponse.of(studio),
+                studio == null ? null : response(studio),
                 application == null ? null : MyStudioApplicationResponse.of(application),
                 notices.notices(viewer).stream().map(StudioNoticeResponse::of).toList());
     }
@@ -74,7 +78,7 @@ public class MyStudioController implements MyStudioApi {
 
     @Override
     public MyStudioResponse renameMyStudio(Principal principal, StudioNameRequest request) {
-        return MyStudioResponse.of(allocation.rename(member(principal), request.name()));
+        return response(allocation.rename(member(principal), request.name()));
     }
 
     @Override
@@ -94,5 +98,9 @@ public class MyStudioController implements MyStudioApi {
     public ResponseEntity<Void> returnMyStudio(Principal principal) {
         allocation.returnStudio(member(principal));
         return ResponseEntity.noContent().build();
+    }
+
+    private MyStudioResponse response(StudioView studio) {
+        return MyStudioResponse.of(studio.withDesign(designs.visible(studio.design())));
     }
 }

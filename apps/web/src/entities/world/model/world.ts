@@ -441,6 +441,8 @@ export function createWorld(options: WorldOptions): World {
   };
 
   const handlers: Handlers = {
+    // C1 handles this.
+    studioRedesigned: () => {},
     pong: (pong) => {
       clockSamples = [...clockSamples, {
         clientSentAt: Number(pong.clientSentAtMs),

@@ -34,7 +34,8 @@ final class StudioEntityMapper {
                 studio.plateColor(),
                 studio.doorIntro().value(),
                 studio.doorPhoto() == null ? null : studio.doorPhoto().key(),
-                studio.doorPhotoVersion());
+                studio.doorPhotoVersion(),
+                studio.design());
     }
 
     static Studio toDomain(StudioJpaEntity entity) {
@@ -61,6 +62,7 @@ final class StudioEntityMapper {
                 entity.plateColor(),
                 DoorIntro.of(entity.doorIntro()),
                 photoKey == null ? null : new DoorPhoto(photoKey, entity.doorPhotoVersion()),
-                entity.doorPhotoVersion());
+                entity.doorPhotoVersion(),
+                entity.design());
     }
 }

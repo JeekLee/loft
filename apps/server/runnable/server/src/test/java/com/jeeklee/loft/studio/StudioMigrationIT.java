@@ -58,6 +58,17 @@ class StudioMigrationIT {
     }
 
     @Test
+    void studioDesignMigrationDefaultsExistingSeedRowsAndChecksValues() {
+        assertThat(jdbc.queryForList("select design from loft.studio order by id", String.class))
+                .containsExactly("DEFAULT", "DEFAULT");
+        assertThatThrownBy(() -> jdbc.update("update loft.studio set design='unknown' where id='public-1'"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("studio_design_check");
+        assertThatThrownBy(() -> jdbc.update("update loft.studio set design=null where id='public-1'"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
     void seedsFloorTwoAndTheTwoPublicStudios() {
         assertThat(jdbc.queryForList("select number from loft.studio_floor", Integer.class))
                 .containsExactly(2);

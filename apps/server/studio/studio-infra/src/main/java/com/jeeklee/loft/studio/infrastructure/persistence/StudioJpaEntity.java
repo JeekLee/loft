@@ -1,6 +1,7 @@
 package com.jeeklee.loft.studio.infrastructure.persistence;
 
 import com.jeeklee.loft.studio.domain.model.DoorPlateColor;
+import com.jeeklee.loft.studio.domain.model.StudioDesign;
 import com.jeeklee.loft.studio.domain.model.StudioKind;
 import com.jeeklee.loft.studio.domain.model.StudioStatus;
 import jakarta.persistence.Column;
@@ -70,6 +71,14 @@ class StudioJpaEntity {
     @Column(name = "door_photo_version", nullable = false)
     private long doorPhotoVersion;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "design", nullable = false, length = 16)
+    private StudioDesign design;
+
+    StudioDesign design() {
+        return design;
+    }
+
     /** Null for a studio never saved: Spring Data then persists instead of merging. */
     @Version
     @Column(name = "version", nullable = false)
@@ -96,7 +105,9 @@ class StudioJpaEntity {
             @Nullable DoorPlateColor plateColor,
             String doorIntro,
             @Nullable String doorPhotoKey,
-            long doorPhotoVersion) {
+            long doorPhotoVersion,
+            StudioDesign design) {
+        this.design = design;
         this.id = id;
         this.kind = kind;
         this.floor = floor;
