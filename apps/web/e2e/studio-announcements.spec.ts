@@ -68,4 +68,19 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
   await strip.click();
   await expect(dialog.getByRole('article')).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (width === 412) {
+    items.push(...Array.from({ length: 8 }, (_, index) => ({ ...items[1]!, id: `extra-${index}`, title: `추가 공지 ${index + 1}`, body: '스크롤해서 읽는 공지예요.\n'.repeat(12) })));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(dialog.getByRole('article')).toHaveCount(10);
+    const list = dialog.locator('[data-announcement-popup]');
+    expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    const confirm = dialog.getByRole('button', { name: ko.studioAnnouncement.confirm });
+    const before = await confirm.boundingBox();
+    await dialog.getByRole('checkbox').last().check();
+    await expect(confirm).toBeVisible();
+    expect((await confirm.boundingBox())!.y).toBe(before!.y);
+    await page.screenshot({ path: evidence('phone-scroll-fixed-confirm') });
+    await confirm.click();
+    await expect(dialog).toHaveCount(0);
+  }
 });

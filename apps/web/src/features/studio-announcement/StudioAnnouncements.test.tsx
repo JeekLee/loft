@@ -196,3 +196,12 @@ it('refetches on window focus without re-opening the popup', async () => {
   expect(dialog()).toBeNull();
   world.dispose();
 });
+it('a visitor relayout and movement never open an entry popup', async () => {
+  const { world } = setup(true);
+  await screen.findByText('첫 공지');
+  act(() => world.receive(m.studioRedesigned({ presences: [{ userId: 'guest' }], studio: room, selfUserId: 'guest', seq: 2 })));
+  act(() => world.sendMove({ x: 210, y: 112, facing: 1, moving: true }));
+  await act(async () => { await Promise.resolve(); });
+  expect(dialog()).toBeNull();
+  world.dispose();
+});
