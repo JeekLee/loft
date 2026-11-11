@@ -19,7 +19,10 @@ const room = { studioId: 's', name: '밤 작업실', ownerUserId: 'owner', kind:
 const notice = (id: string, title: string, version = 1) => ({ id, title, version, body: '<b>내용</b>\n다음 줄', startDate: '2026-11-11', endDate: null, pinned: id === 'a', state: 'ACTIVE' as const, endedAt: null });
 let response: AnnouncementVisitor;
 let requests = 0;
+let time: number;
+const now = () => time;
 beforeEach(() => {
+  time = Date.parse('2026-11-11T12:00:00Z');
   localStorage.clear(); requests = 0; Object.assign(features, { studioNotices: true });
   response = { items: [notice('a', '첫 공지'), notice('b', '둘째 공지')], revision: 1, nextChangeAt: null };
   server.use(http.get('/api/studios/:id/announcements', () => { requests++; return HttpResponse.json(response); }));
@@ -27,11 +30,11 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); server.close(); server.resetHandlers(); vi.restoreAllMocks(); });
 function setup(initial = false, owner = false) {
-  const world = createWorld({ now: Date.now });
+  const world = createWorld({ now });
   world.connected(() => {});
   world.receive(m.snapshot({ presences: [], selfUserId: owner ? 'owner' : 'guest', studio: initial ? room : undefined, seq: 1 }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><WorldProvider world={world}><StudioAnnouncements /></WorldProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><WorldProvider world={world}><StudioAnnouncements now={now} /></WorldProvider></QueryClientProvider>);
   const enter = () => act(() => world.receive(m.studioEntered({ presences: [], studio: room, selfUserId: owner ? 'owner' : 'guest', seq: 1 })));
   const exit = () => act(() => world.store.setState({ studio: null }));
   return { world, client, enter, exit };
@@ -93,7 +96,7 @@ it('refetches revision updates without opening, follows edits and removals while
   world.dispose();
 });
 it('re-shows a new version, and ticks save on the close button', async () => {
-  localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify({ 'a:1': Date.now() + 100000 }));
+  localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify({ 'a:1': now() + 100000 }));
   response.items = [notice('a', '새 버전', 2)];
   const { world, enter } = setup(); enter();
   await waitFor(() => expect(dialog()).not.toBeNull());
@@ -122,13 +125,13 @@ it('flag off has no fetch, strip or popup even on entry', async () => {
   world.dispose();
 });
 it('scheduled refetch updates the strip without opening and clears its timer on exit', async () => {
-  response.nextChangeAt = new Date(Date.now() + 20000).toISOString();
+  response.nextChangeAt = new Date(now() + 20000).toISOString();
   const { world, exit } = setup(true);
   await screen.findByText('첫 공지');
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
     // Re-arm the timer under the fake clock with a changed deadline.
-    response = { ...response, nextChangeAt: new Date(Date.now() + 30000).toISOString() };
+    response = { ...response, nextChangeAt: new Date(now() + 30000).toISOString() };
     act(() => world.receive(m.studioUpdated({ studioId: 's', seq: 2 }, { ...room, announcementsRevision: 2n })));
     await act(async () => { await vi.advanceTimersByTimeAsync(100); });
     response = { ...response, items: [notice('a', '예약 게시')], nextChangeAt: null };
@@ -154,7 +157,7 @@ it('blocked browser storage keeps showing the same notices on re-entry', async (
   world.dispose();
 });
 it('no popup remains when every entry notice is dismissed or the server list is empty', async () => {
-  localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify({ 'a:1': Date.now() + 100000, 'b:1': Date.now() + 100000 }));
+  localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify({ 'a:1': now() + 100000, 'b:1': now() + 100000 }));
   const { world, enter, exit } = setup(); enter();
   await screen.findByText('첫 공지');
   await act(async () => { await Promise.resolve(); });
@@ -175,7 +178,7 @@ it('snapshot revision changes refetch without opening a reconnect popup', async 
   world.dispose();
 });
 it('caps distant scheduled refetches at one day and cancels the timer on a studio change', async () => {
-  response.nextChangeAt = new Date(Date.now() + 20 * 86400000).toISOString();
+  response.nextChangeAt = new Date(now() + 20 * 86400000).toISOString();
   const timer = vi.spyOn(window, 'setTimeout');
   const clear = vi.spyOn(window, 'clearTimeout');
   const { world } = setup(true);
@@ -203,5 +206,17 @@ it('a visitor relayout and movement never open an entry popup', async () => {
   act(() => world.sendMove({ x: 210, y: 112, facing: 1, moving: true }));
   await act(async () => { await Promise.resolve(); });
   expect(dialog()).toBeNull();
+  world.dispose();
+});
+
+it.each(['Escape', 'backdrop'])('persists the shown version on %s close at the injected close time', async method => {
+  const { world, enter } = setup(); enter();
+  await waitFor(() => expect(dialog()).not.toBeNull());
+  fireEvent.click(within(dialog()!).getAllByRole('checkbox')[0]!);
+  time += 60000;
+  if (method === 'Escape') fireEvent.keyDown(document, { key: 'Escape' });
+  else fireEvent.mouseDown(screen.getByTestId('modal-backdrop'));
+  await waitFor(() => expect(dialog()).toBeNull());
+  expect(JSON.parse(localStorage.getItem(DISMISSED_STORAGE_KEY)!)).toEqual({ 'a:1': now() + 7 * 86400000 });
   world.dispose();
 });
