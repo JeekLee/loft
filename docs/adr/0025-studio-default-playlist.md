@@ -14,7 +14,9 @@ Persist the last **started** default playlist item's ID and position on `playbac
 
 The default lane has 50 songs including the playing song, source uniqueness, and no perform. Allocated owners and public-studio administrators manage and skip default songs from anywhere; queue permissions do not apply. Upload deletion removes matching items from both lanes. Studio return/revoke and owner account deletion close the channel; a reallocated slot receives a fresh studio ID and empty channel.
 
-`loft.features.studio-playlist` defaults to false. Disabled endpoints are absent, fallback stays off, and additive state fields remain empty. Development, e2e and integration tests enable it.
+Before launch, `loft.features.studio-playlist` defaulted to false to keep production unchanged during implementation. The M17 launch commit (2026-11-11) defaults `${LOFT_FEATURES_STUDIO_PLAYLIST:true}` and production compose to true, paired with `VITE_FEATURE_STUDIO_PLAYLIST=true` in the web Dockerfile. Development, e2e, Vitest and integration tests also enable it; actual deployment follows the separate release procedure.
+
+Explicit false remains supported: disabled endpoints are absent, fallback stays off, and additive state fields remain empty. Disabling requires matched server/web builds and aligned deploy preflight, running-container flag report, emitted-bundle check and smoke expectations. Ordinary deploys require explicit true in the running container; rollback to pre-M17 images tolerates an absent flag only, never present false, empty or invalid values.
 
 ## Consequences
 

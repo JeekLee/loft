@@ -16,7 +16,7 @@ flag_state() {
 }
 
 # env_flag_state VALUE: a LOFT_FEATURES_* value from .env.prod. Unset means compose.prod.yml's default, which is true
-# for studios (M4), voice (M3), playback (M5), perform (M6), bag library (M14) and friends (M16), so it resolves "on"; otherwise like flag_state.
+# for studios (M4), voice (M3), playback (M5), perform (M6), bag library (M14) and friends (M16) and studio playlist (M17), so it resolves "on"; otherwise like flag_state.
 env_flag_state() {
   local state
   state="$(flag_state "$1")"
@@ -38,19 +38,19 @@ for entry in json.loads(sys.stdin.read()):
 }
 
 # server_flags_report HOST CONTAINER_ID [deploy|rollback]: prints the server's LOFT_FEATURES_* (and LOFT_STORAGE_KIND, M5) and decides.
-#   0 = studios, voice, playback, perform, bag library and friends on; 1 = could not read the env (cosmetic: a warning, the deploy goes on); 2 = a flag resolves
-#   off or to an invalid value (the caller fails the deploy: the web image has all six on at build time).
-# Unset in the container means application.yml's default: studios/playback/bag/friends true, voice/perform false (a bare jar without LiveKit must
-# start). compose.prod.yml always passes all six, so an unset voice/perform only shows up on a VM that differs.
-# M14/M16: require explicit bag/friends flags on deploy, since older images defaulted off.
-# Rollback alone tolerates missing perform/bag/friends entries from pre-M6/pre-M14/pre-M16 targets; a present empty/off/invalid entry fails.
+#   0 = studios, voice, playback, perform, bag library, friends and studio playlist on; 1 = could not read the env (cosmetic: a warning, the deploy goes on); 2 = a flag resolves
+#   off or to an invalid value (the caller fails the deploy: the web image has all seven on at build time).
+# Unset in the container means application.yml's default: studios/playback/bag/friends/playlist true, voice/perform false (a bare jar without LiveKit must
+# start). compose.prod.yml always passes all seven, so an unset voice/perform only shows up on a VM that differs.
+# M14/M16/M17: require explicit bag/friends/playlist flags on deploy, since older images defaulted off.
+# Rollback alone tolerates missing perform/bag/friends/playlist entries from pre-M6/pre-M14/pre-M16/pre-M17 targets; a present empty/off/invalid entry fails.
 server_flags_report() {
-  local host="$1" id="$2" mode="${3:-deploy}" env flag value studios voice playback perform bag friends status=0
+  local host="$1" id="$2" mode="${3:-deploy}" env flag value studios voice playback perform bag friends playlist status=0
   if ! env="$(read_server_env "$host" "$id")"; then
     echo "deploy: WARNING: could not read the server's feature flags on $host (container ${id:-none}); the env file check before shipping still applies" >&2
     return 1
   fi
-  for flag in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY LOFT_FEATURES_FRIENDS LOFT_STORAGE_KIND; do
+  for flag in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY LOFT_FEATURES_FRIENDS LOFT_FEATURES_STUDIO_PLAYLIST LOFT_STORAGE_KIND; do
     value="$(sed -n "s/^$flag=//p" <<<"$env" | tail -n 1)"
     echo "deploy: server $flag=${value:-unset}"
   done
@@ -91,6 +91,13 @@ server_flags_report() {
     echo "deploy: rollback: LOFT_FEATURES_FRIENDS absent in pre-M16 server env; skipping only friends flag check"
   elif [ "$(flag_state "$friends")" != on ]; then
     echo "deploy: the running server has LOFT_FEATURES_FRIENDS=${friends:-unset} (friends off) while the web image has it on" >&2
+    status=2
+  fi
+  playlist="$(sed -n 's/^LOFT_FEATURES_STUDIO_PLAYLIST=//p' <<<"$env" | tail -n 1)"
+  if [ "$mode" = rollback ] && ! grep -q '^LOFT_FEATURES_STUDIO_PLAYLIST=' <<<"$env"; then
+    echo "deploy: rollback: LOFT_FEATURES_STUDIO_PLAYLIST absent in pre-M17 server env; skipping only studio playlist flag check"
+  elif [ "$(flag_state "$playlist")" != on ]; then
+    echo "deploy: the running server has LOFT_FEATURES_STUDIO_PLAYLIST=${playlist:-unset} (studio-playlist off) while the web image has it on" >&2
     status=2
   fi
   return "$status"
