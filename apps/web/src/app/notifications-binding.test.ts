@@ -27,3 +27,13 @@ it("flag off subscribes to nothing", () => {
   expect(onMessage).not.toHaveBeenCalled(); expect(onStatus).not.toHaveBeenCalled();
   Reflect.set(features, "notifications", original);
 });
+it("teardown prevents a queued reconnect fetch from reviving the previous account's cache", async () => {
+  const client = new QueryClient();
+  let status!: (status: "open") => void;
+  const list = vi.spyOn(notificationApi, "list").mockResolvedValue({ items: [], unreadCount: 0, nextBefore: null });
+  const off = bindNotificationsSession(client, { onMessage: () => () => {}, onStatus: fn => { status = fn; return () => {}; } });
+  status("open"); off();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(list).not.toHaveBeenCalled();
+  expect(client.getQueryData(notificationsQueryKey)).toBeUndefined();
+});

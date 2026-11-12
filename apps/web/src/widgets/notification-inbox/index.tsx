@@ -69,7 +69,7 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   return <div ref={root} className="relative">
     <button ref={bell} type="button" aria-label={t("notification.badge", { count: query.data?.pages[0]?.unreadCount ?? 0 })} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} className={`relative flex size-12 items-center justify-center border bg-surface text-text hover:border-primary ${open ? "border-primary" : "border-border"}`}>
       <svg aria-hidden="true" className="size-5" viewBox="0 0 10 10" shapeRendering="crispEdges" fill="currentColor"><path d="M4 0h2v1H4zM3 1h4v1H3zM2 2h6v4H2zM1 6h8v1H1zM0 7h10v1H0zM4 8h2v2H4z" /></svg>
-      {badge ? <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center border-2 border-bg bg-danger px-1 text-xs font-semibold text-text">{badge}</span> : null}
+      {badge ? <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center border-2 border-bg bg-danger px-1 text-xs font-semibold text-primary-on">{badge}</span> : null}
     </button>
     {open ? phone ? <Modal title={t("notification.title")} onClose={close} phoneSheet closeInHeader headerDetail={{ leading: null, subtitle: t("notification.retention"), handle: true }}><div id={id}>{content}</div></Modal> : <section ref={dialog} id={id} tabIndex={-1} role="dialog" aria-label={t("notification.title")} className="absolute right-0 top-full mt-2 border border-border border-t-primary bg-surface-raised text-text outline-none" style={{ width: tokens.layout.notification.width, maxWidth: `calc(100vw - ${tokens.spacing[6]})`, boxShadow: tokens.shadow.floating }}>
       <header className="flex min-h-12 items-center justify-between gap-2 border-b border-border px-4"><h2 className="font-semibold">{t("notification.title")}</h2><span className="text-xs text-text-muted">{t("notification.retention")}</span></header>{content}
@@ -88,7 +88,7 @@ function NotificationRow({ item, onClose, onOpenFriends }: { item: NotificationI
   const mutations = useFriendMutations();
   const [expanded, setExpanded] = useState(false);
   const [optimistic, setOptimistic] = useState<{ source: NotificationItem; state: "ACCEPTED" | "DECLINED" } | null>(null);
-  const state = optimistic?.source.friendRequest === item.friendRequest ? optimistic.state : item.friendRequest?.state;
+  const state = optimistic !== null && optimistic.source.friendRequest?.state === item.friendRequest?.state ? optimistic.state : item.friendRequest?.state;
   const actorActive = item.actor?.displayName != null;
   const pending = mutations.accept.isPending || mutations.decline.isPending;
   const canVisit = item.kind === "STUDIO_APPROVED" && item.studio?.floor != null && item.studio.slot != null && mine && mine.id !== currentStudio;
@@ -105,7 +105,7 @@ function NotificationRow({ item, onClose, onOpenFriends }: { item: NotificationI
   const strongText = item.actor ? name : item.studio?.floor != null && item.studio.slot != null ? t("notification.location", { floor: item.studio.floor, slot: item.studio.slot }) : "";
   const index = strongText ? sentence.indexOf(strongText) : -1;
   const text = index < 0 ? sentence : <>{sentence.slice(0, index)}<strong className="font-semibold">{strongText}</strong>{sentence.slice(index + strongText.length)}</>;
-  return <li data-notification-id={item.id} data-unread={!item.read || undefined} className={`flex gap-2.5 border-b border-border px-3 py-3 text-sm ${item.read ? "text-text-muted" : "bg-surface text-text"}`} style={{ wordBreak: "keep-all" }}>
+  return <li data-notification-id={item.id} data-unread={!item.read || undefined} className={`flex gap-2.5 border-b border-border px-3 py-3 text-sm ${item.read ? "text-text-muted" : "bg-primary/10 text-text"}`} style={{ wordBreak: "keep-all" }}>
     <span aria-hidden="true" className={`mt-3 size-2 shrink-0 ${item.read ? "" : "bg-primary"}`} />
     <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center border border-current bg-bg ${colors[item.kind]}`}><svg className="size-4" viewBox="0 0 10 10" fill="currentColor" shapeRendering="crispEdges"><path d={icons[item.kind]} /></svg></span>
     <div className="flex min-w-0 flex-1 flex-col gap-1">

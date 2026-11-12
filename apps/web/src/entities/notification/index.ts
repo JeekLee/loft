@@ -34,8 +34,6 @@ export function applyNotificationsChanged(client: QueryClient, change: { upserte
     const next = pages.map(page => ({ ...page, unreadCount: change.unreadCount, items: page.items.map(item => incoming.get(item.id) ?? item).filter(item => { if (seen.has(item.id)) return false; seen.add(item.id); return true; }) }));
     next[0]!.items.push(...change.upserted.filter(item => !seen.has(item.id)));
     next[0]!.items.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
-    // Read pushes contain only the total; zero proves every cached item has been read.
-    if (change.unreadCount === 0) for (const page of next) page.items = page.items.map(item => ({ ...item, read: true }));
     return { pages: next, pageParams: previous?.pageParams ?? [null] };
   });
 }

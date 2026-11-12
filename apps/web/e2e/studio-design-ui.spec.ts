@@ -22,6 +22,7 @@ function fixture() {
     await page.route("**/api/**", async (route) => {
       const url = new URL(route.request().url());
       const pathname = url.pathname;
+      if (new URL(route.request().url()).pathname.startsWith("/api/me/notifications")) return route.fallback();
       if (!pathname.startsWith("/api/")) return route.fallback();
       if (pathname.endsWith("/announcements")) return route.fallback();
       if (pathname === "/api/me") return route.fulfill({ json: { id: "me", email: "me@example.com", role: admin ? "ADMIN" : "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatar.default } });

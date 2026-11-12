@@ -6,15 +6,21 @@ import { features } from "@/shared/config/features";
 /** Direct personal pushes bypass world sequence admission; reconnect always repairs missed delivery. */
 export function bindNotificationsSession(client: QueryClient, socket: Pick<SocketClient, "onMessage" | "onStatus">): () => void {
   if (!features.notifications) return () => {};
+  let disposed = false;
+  let generation = 0;
   const offMessage = socket.onMessage(message => {
     if (message.body.case === "notificationsChanged") applyNotificationPush(client, message.body.value);
   });
   const offStatus = socket.onStatus(status => {
-    if (status !== "open") return;
+    if (status !== "open" || disposed) return;
+    const version = ++generation;
     // Drop old cursors: a reconnect loads a fresh first page, rather than replaying pages or events.
     void client.cancelQueries({ queryKey: notificationsQueryKey }).then(() => {
-      return client.resetQueries({ queryKey: notificationsQueryKey }).then(() => client.fetchInfiniteQuery(notificationsQueryOptions()));
+      if (disposed || generation !== version) return;
+      return client.resetQueries({ queryKey: notificationsQueryKey }).then(() => {
+        if (!disposed && generation === version) return client.fetchInfiniteQuery(notificationsQueryOptions());
+      });
     }).catch(() => {});
   });
-  return () => { offMessage(); offStatus(); };
+  return () => { disposed = true; offMessage(); offStatus(); };
 }
