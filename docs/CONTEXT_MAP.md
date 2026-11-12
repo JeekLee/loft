@@ -240,15 +240,15 @@ graph LR
 ## social (M16)
 
 [ADR-0024](adr/0024-social-bc.md): 친구 신청(PENDING/DECLINED), 대칭 친구 관계, 신청 수신 설정을 소유한다.
-허용 간선은 `social → identity, studio, moderation`뿐이며 다른 BC는 social을 호출하지 않는다.
+social의 호출 간선은 `social → identity, studio, moderation`이며 notification-infra는 social-app의 이벤트 계약을 소비한다.
 
 - **모듈** `:social:social-{domain,app,infra,api}`. API는 infra를 `runtimeOnly`로 조립한다. `social-infra`는 identity 정확한 닉네임·프로필, studio의 ALLOCATED 작업실과 PUBLIC 포함 현재 방 메타데이터, moderation의 양방향 차단을 자체 app 포트로 변환한다.
 - **영속성** JDBC, `social_friend_requests`, `social_friendships`, `social_settings`(Flyway V20). BC 간 FK 없음. 단일 PostgreSQL transaction advisory lock으로 social 변경·한도 검사·차단 정리를 직렬화한다. 쓰기 작업은 작고 실시간 presence 조회에는 이 잠금을 사용하지 않는다.
-- **차단** `UserBlocked`의 동기 `@EventListener`가 발행 중인 moderation 트랜잭션에 참여해 친구·양방향 신청을 삭제한다. 블록 롤백 시 삭제도 롤백된다. 알림만 AFTER_COMMIT이다. 계정 삭제는 `UserDeletedEvent` AFTER_COMMIT → `REQUIRES_NEW`의 멱등 전체 삭제다.
+- **차단** `UserBlocked`의 동기 `@EventListener`가 발행 중인 moderation 트랜잭션에 참여해 친구·양방향 신청을 삭제한다. 블록 롤백 시 삭제와 notification 저장도 롤백된다. 실시간 push는 AFTER_COMMIT이다. 계정 삭제는 `UserDeletedEvent` AFTER_COMMIT → `REQUIRES_NEW`의 멱등 전체 삭제다.
 - **실시간 포트** `FriendPresence.locate(Set<UserId>)`(기본 OFFLINE), `FriendNotifier.changed(Set<UserId>, Kind)`(기본 no-op), `FriendVisits.studioToVisit`(Studio 또는 NOT_FRIEND/NO_STUDIO). runnable `api.realtime`가 presence/notifier를 교체한다. 조회자별 5초 presence 캐시를 사용하되 관계·설정·방 메타데이터는 매번 읽는다. OFFLINE은 위치 없음. decline 알림은 거절한 사람에게만 간다.
 - **한도** 친구 200(양쪽), outgoing 50(DECLINED 포함), 실제 새 신청 30/rolling hour. HTTP 인터셉터는 요청 단위라 멱등 재시도까지 차감하므로 사용하지 않는다. `Clock` 기반 per-user 메모리 sliding window를 사용한다(재시작 시 초기화, 단일 인스턴스 ADR-0002).
 - **API/플래그** `/api/friends`와 `/api/me/friend-settings`, `loft.features.friends` 기본 true(M16 LAUNCH, 2026-11-09). 출시 전에는 기본 false로 유지했던 이력이 있으며, LAUNCH에서 서버 `LOFT_FEATURES_FRIENDS` 기본값·compose 및 Docker 웹 `VITE_FEATURE_FRIENDS=true`를 함께 켰다. dev/e2e/IT true. 실제 배포는 별도 릴리스 절차다. 오류 SOC-001–010은 NAMING에 등록한다.
 
 ## notification (M20)
 
-[ADR-0028](adr/0028-notification-bc.md): four `notification-{domain,app,api,infra}` modules own inbox items, read state, dedupe, push and 30-day retention. Event flow is studio → notification and social → notification; compile dependencies point from notification-infra to producer app modules. Producers only publish and never call notification. Notification → identity resolves current actor names in one batch and consumes account deletion. Studio events are consumed BEFORE_COMMIT in the producer transaction; push is after commit through the realtime composition root. Legacy studio_notice writes and push remain for bidirectional flag rollback this release.
+[ADR-0028](adr/0028-notification-bc.md): four `notification-{domain,app,api,infra}` modules own inbox items, read state, dedupe, push and 30-day retention. Event flow is studio → notification and social → notification; compile dependencies point from notification-infra to producer app modules. Producers only publish and never call notification. Notification → identity resolves current actor names in one batch and consumes account deletion. Social emits FriendRequestSent/Accepted/Closed (social → notification); its consumer stores received/accepted items and closes only the addressee’s matching pending item. Studio and social events are consumed BEFORE_COMMIT in the producer transaction; push is after commit through the realtime composition root. Legacy studio_notice writes and push remain for bidirectional flag rollback this release.

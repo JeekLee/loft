@@ -31,6 +31,39 @@ class NotificationDisabledIT {
     NotificationService notifications;
 
     @Test
+    void storesSocialLifecycleWithFlagOffAndDoesNotPush() throws Exception {
+        var http = new LoftHttp(port);
+        String a = http.devLogin("social-notification-off-a@example.com", "친구가");
+        String b = http.devLogin("social-notification-off-b@example.com", "친구나");
+        var json = new ObjectMapper();
+        String aid = json.readTree(http.get("/api/me", a).body()).path("id").asText();
+        String bid = json.readTree(http.get("/api/me", b).body()).path("id").asText();
+        var client = StudioTestClient.connect(port, b);
+        try {
+            assertThat(http.send("POST", "/api/friends/requests", a, "{\"userId\":\"" + bid + "\"}", true)
+                            .statusCode())
+                    .isEqualTo(201);
+            assertThat(notifications.page(UUID.fromString(bid), null, 20).items())
+                    .hasSize(1);
+            assertThat(http.send("POST", "/api/friends/requests/" + aid + "/decline", b, null, true)
+                            .statusCode())
+                    .isEqualTo(204);
+            assertThat(notifications
+                            .page(UUID.fromString(bid), null, 20)
+                            .items()
+                            .getFirst()
+                            .friendRequest()
+                            .state()
+                            .name())
+                    .isEqualTo("DECLINED");
+            client.assertNothing(ServerMessage::hasNotificationsChanged, 200);
+            assertThat(http.get("/api/me/notifications", b).statusCode()).isEqualTo(404);
+        } finally {
+            client.close();
+        }
+    }
+
+    @Test
     void storesStudioResultsButApiIs404AndNoNotificationPush() throws Exception {
         var http = new LoftHttp(port);
         String cookie = http.devLogin("notification-off@example.com", "꺼진알림");

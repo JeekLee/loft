@@ -2,6 +2,7 @@ package com.jeeklee.loft.social.application.service;
 
 import static org.assertj.core.api.Assertions.*;
 
+import com.jeeklee.loft.social.application.event.*;
 import com.jeeklee.loft.social.application.port.*;
 import com.jeeklee.loft.social.application.repository.SocialRepository;
 import com.jeeklee.loft.social.domain.model.*;
@@ -19,6 +20,7 @@ class SocialServiceTest {
     boolean presenceFails;
     FriendPresence.Status status = FriendPresence.Status.ONLINE;
     Set<UserId> blocked = new HashSet<>();
+    final List<Object> events = new ArrayList<>();
     final List<Notice> notices = new ArrayList<>();
 
     record Notice(Set<UserId> users, FriendNotifier.Kind kind) {}
@@ -54,7 +56,8 @@ class SocialServiceTest {
                 return result;
             },
             (ids, kind) -> notices.add(new Notice(ids, kind)),
-            clock);
+            clock,
+            events::add);
 
     <T> T commit(Supplier<T> work) {
         TransactionSynchronizationManager.initSynchronization();
@@ -75,6 +78,81 @@ class SocialServiceTest {
             work.run();
             return true;
         });
+    }
+
+    @Test
+    void requestEventUsesPersistedMicrosecondPrecision() {
+        clock.now = Instant.parse("2026-11-09T00:00:00.123456789Z");
+        run(() -> social.send(A, B, null));
+        var at = Instant.parse("2026-11-09T00:00:00.123456Z");
+        assertThat(repo.requests(A).getFirst().createdAt()).isEqualTo(at);
+        assertThat(events).containsExactly(new FriendRequestSent(A, B, at));
+    }
+
+    @Test
+    void mutualAfterDeclineCreatesAcceptedEventWithoutReclosingDeclinedRequest() {
+        run(() -> social.send(A, B, null));
+        run(() -> social.decline(B, A));
+        events.clear();
+        run(() -> social.send(B, A, null));
+        assertThat(events).containsExactly(new FriendRequestAccepted(A, B, clock.instant()));
+    }
+
+    @Test
+    void acceptAndMutualPublishClosedAndAcceptedWithOriginalDirection() {
+        for (boolean mutual : List.of(false, true)) {
+            run(() -> social.send(A, B, null));
+            var original = repo.requests(A).getFirst();
+            events.clear();
+            clock.now = clock.now.plusSeconds(1);
+            if (mutual) run(() -> social.send(B, A, null));
+            else run(() -> social.accept(B, A));
+            assertThat(events)
+                    .containsExactly(
+                            new FriendRequestClosed(A, B, original.createdAt(), FriendRequestClosed.Outcome.ACCEPTED),
+                            new FriendRequestAccepted(A, B, clock.instant()));
+            events.clear();
+            run(() -> social.unfriend(A, B));
+            assertThat(events).isEmpty();
+        }
+    }
+
+    @Test
+    void cancelBlockAndForgetCloseOnlyPendingRequests() {
+        for (String path : List.of("cancel", "block", "forgetRequester", "forgetAddressee")) {
+            run(() -> social.send(A, B, null));
+            var original = repo.requests(A).getFirst();
+            events.clear();
+            run(() -> {
+                switch (path) {
+                    case "cancel" -> social.cancel(A, B);
+                    case "block" -> social.blocked(B, A);
+                    case "forgetRequester" -> social.forget(A);
+                    case "forgetAddressee" -> social.forget(B);
+                    default -> throw new AssertionError();
+                }
+            });
+            assertThat(events)
+                    .containsExactly(
+                            new FriendRequestClosed(A, B, original.createdAt(), FriendRequestClosed.Outcome.CANCELLED));
+        }
+    }
+
+    @Test
+    void publishesLifecycleEventsAndRepeatedDeclinedSendIsSilent() {
+        run(() -> social.send(A, B, null));
+        assertThat(events).hasSize(1);
+        assertThat(events.getFirst().getClass().getSimpleName()).isEqualTo("FriendRequestSent");
+        run(() -> social.decline(B, A));
+        assertThat(events).hasSize(2);
+        assertThat(events.getLast().getClass().getSimpleName()).isEqualTo("FriendRequestClosed");
+        run(() -> assertThat(social.send(A, B, null).created()).isFalse());
+        assertThat(events).hasSize(2);
+        run(() -> social.cancel(A, B));
+        assertThat(events).hasSize(2);
+        clock.now = clock.now.plusSeconds(1);
+        run(() -> social.send(A, B, null));
+        assertThat(events).hasSize(3);
     }
 
     @Test

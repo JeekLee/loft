@@ -1,6 +1,7 @@
 package com.jeeklee.loft.notification.infrastructure.persistence;
 
 import com.jeeklee.loft.notification.application.repository.NotificationRepository;
+import com.jeeklee.loft.notification.domain.model.FriendRequestState;
 import com.jeeklee.loft.notification.domain.model.Notification;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -34,6 +35,17 @@ class NotificationRepositoryImpl implements NotificationRepository {
                         .setParameter("read", n.readAt())
                         .executeUpdate()
                 == 1;
+    }
+
+    @Override
+    public Optional<String> closeFriendRequest(UUID recipient, String dedupeKey, FriendRequestState state) {
+        List<?> rows = em.createNativeQuery(
+                        "update loft.notification set payload=jsonb_build_object('state',:state) where recipient_id=:recipient and dedupe_key=:dedupe and kind='FRIEND_REQUEST_RECEIVED' and payload->>'state'='PENDING' returning id")
+                .setParameter("state", state.name())
+                .setParameter("recipient", recipient)
+                .setParameter("dedupe", dedupeKey)
+                .getResultList();
+        return rows.isEmpty() ? Optional.empty() : Optional.of((String) rows.getFirst());
     }
 
     @Override
