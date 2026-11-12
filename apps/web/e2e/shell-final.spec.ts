@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "./hermetic-fixtures";
+import { expect, test, waitForFirstMap, type Locator, type Page } from "./hermetic-fixtures";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 async function shell(page: Page, scene = "studio") {
@@ -6,6 +6,7 @@ async function shell(page: Page, scene = "studio") {
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/me/uploads", route => route.fulfill({ json: { items: [], usedBytes: 0, limitBytes: 209715200 } }));
   await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
+  await waitForFirstMap(page, scene === "hall" ? "hall-1f" : "studio");
   await expect(page.locator("canvas")).toBeVisible();
   await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView(): { camera: unknown } } }).__LOFT_E2E__?.mapView().camera ?? null)).not.toBeNull();
 }
