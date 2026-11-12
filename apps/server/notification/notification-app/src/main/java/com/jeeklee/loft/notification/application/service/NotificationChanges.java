@@ -4,6 +4,8 @@ import com.jeeklee.loft.notification.application.dao.NotificationDao;
 import com.jeeklee.loft.notification.application.port.NotificationPusher;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.*;
 import org.springframework.transaction.support.*;
@@ -13,6 +15,9 @@ import org.springframework.transaction.support.*;
 public class NotificationChanges {
     private static final System.Logger LOG = System.getLogger(NotificationChanges.class.getName());
     private final Object key = new Object();
+    // Bounded stripes avoid retaining a lock for every recipient ever seen. ReentrantLock does not pin virtual threads.
+    private final List<ReentrantLock> deliveryLocks =
+            IntStream.range(0, 256).mapToObj(ignored -> new ReentrantLock()).toList();
     private final NotificationDao dao;
     private final NotificationViews views;
     private final NotificationPusher pusher;
@@ -58,6 +63,10 @@ public class NotificationChanges {
                 @Override
                 public void afterCommit() {
                     pending.forEach((user, changed) -> {
+                        // Acquire only after the producer commit, before any projection/count reads.
+                        // Enqueue under the same lock so an older snapshot cannot follow a newer delivery.
+                        var deliveryLock = deliveryLocks.get(Math.floorMod(user.hashCode(), deliveryLocks.size()));
+                        deliveryLock.lock();
                         try {
                             read.executeWithoutResult(s -> {
                                 var cutoff = clock.instant().minus(Duration.ofDays(30));
@@ -71,6 +80,8 @@ public class NotificationChanges {
                                     System.Logger.Level.WARNING,
                                     "Notification push failed; REST refetch restores inbox",
                                     e);
+                        } finally {
+                            deliveryLock.unlock();
                         }
                     });
                 }
