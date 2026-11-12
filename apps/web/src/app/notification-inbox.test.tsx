@@ -171,4 +171,16 @@ describe("notification inbox", () => {
     expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).find(i => i.id === "arrival")?.read).toBe(false);
   });
 
+  it("I5 reconnect resets keep arrivals excluded while reading genuinely fetched history", async () => {
+    const { client } = mount([item()]); open();
+    await waitFor(() => expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey))[0]?.read).toBe(true));
+    act(() => applyNotificationsChanged(client, { upserted: [item("arrival")], unreadCount: 1 }));
+    const reads = vi.spyOn(notificationApi, "read");
+    vi.spyOn(notificationApi, "list").mockResolvedValue({ items: [item("arrival"), item("fetched-history")], unreadCount: 2, nextBefore: null });
+    await act(async () => { await client.resetQueries({ queryKey: notificationsQueryKey, exact: true }); });
+    await waitFor(() => expect(reads.mock.calls.flatMap(call => call[0])).toContain("fetched-history"));
+    expect(reads.mock.calls.flatMap(call => call[0])).not.toContain("arrival");
+    expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).find(i => i.id === "arrival")?.read).toBe(false);
+  });
+
 });
