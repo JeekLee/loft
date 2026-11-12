@@ -31,12 +31,12 @@ export function useFriendBadge() {
     if (event.type === "removed" && event.query.queryKey[0] === friendsQueryKey[0]) setReceivedRequestCount(0);
   }), [client]);
 }
-/** Poll only the mounted, disclosed list while the browser document is visible. */
+/** Visible mounted lists repair missed pushes slowly; flag off keeps legacy polling. */
 export function useFriends(active = true) {
   const pageVisible = useSyncExternalStore(subscribeVisibility, visible);
   const enabled = features.friends && active && pageVisible;
   const client = useQueryClient();
-  const query = useQuery({ ...friendsQueryOptions(), enabled, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchInterval: enabled ? 20_000 : false });
+  const query = useQuery({ ...friendsQueryOptions(), enabled, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchInterval: enabled ? (features.notifications ? 300_000 : 20_000) : false });
   useEffect(() => {
     if (!enabled) return;
     const focus = () => { if (document.visibilityState === "visible") void client.refetchQueries({ queryKey: friendsQueryKey, type: "active" }); };

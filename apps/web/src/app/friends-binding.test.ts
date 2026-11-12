@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { create, ServerMessageSchema } from "@loft/protocol";
+import { create, NotificationKind, ServerMessageSchema } from "@loft/protocol";
 import { createElement } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
@@ -69,4 +69,40 @@ it("repairs the cached badge and relationship on socket reopen and takeover with
   expect(statuses.size).toBe(0);
   relationship.unmount();
   query.clear();
+});
+
+it.each([false, true].flatMap(enabled => [NotificationKind.FRIEND_REQUEST_RECEIVED, NotificationKind.FRIEND_REQUEST_ACCEPTED].map(kind => ({ enabled, kind }))))("coalesces friend notification kind $kind with notifications=$enabled", async ({ enabled, kind }) => {
+  vi.useFakeTimers();
+  const previous = features.notifications;
+  Reflect.set(features, "notifications", enabled);
+  try {
+    const query = new QueryClient();
+    const invalidate = vi.spyOn(query, "invalidateQueries").mockResolvedValue();
+    let emit: Parameters<Parameters<typeof bindFriendsSession>[1]["onMessage"]>[0] = () => {};
+    const off = bindFriendsSession(query, { onStatus: () => () => {}, onMessage: listener => { emit = listener; return () => {}; } });
+    const hint = (kinds: NotificationKind[]) => create(ServerMessageSchema, { body: { case: "notificationsChanged", value: { upserted: kinds.map(kind => ({ kind })), unreadCount: 1 } } });
+    emit(hint([NotificationKind.STUDIO_APPROVED, NotificationKind.STUDIO_REJECTED, NotificationKind.STUDIO_REVOKED]));
+    emit(hint([]));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(invalidate).not.toHaveBeenCalled();
+    emit(hint([kind]));
+    emit(hint([kind]));
+    await vi.advanceTimersByTimeAsync(999);
+    expect(invalidate).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(invalidate).toHaveBeenCalledTimes(enabled ? 1 : 0);
+    expect(query.getQueryData(["me", "notifications"])).toBeUndefined();
+    if (enabled) {
+      emit(hint([kind]));
+      emit(create(ServerMessageSchema, { body: { case: "friendsChanged", value: {} } }));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(invalidate).toHaveBeenCalledTimes(2);
+    }
+    emit(hint([NotificationKind.FRIEND_REQUEST_ACCEPTED]));
+    off();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(invalidate).toHaveBeenCalledTimes(enabled ? 2 : 0);
+  } finally {
+    Reflect.set(features, "notifications", previous);
+  }
 });
