@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { applyNotificationsChanged, notificationBadge, notificationRelativeTime, notificationsQueryKey, type NotificationItem, type NotificationsData } from "./index";
+import { applyNotificationsChanged, notificationBadge, notificationRelativeTime, notificationsQueryKey, notificationItems, type NotificationItem, type NotificationsData } from "./index";
 const item = (id: string, createdAt = "2026-11-12T00:00:00Z"): NotificationItem => ({ id, createdAt, read: false, kind: "STUDIO_APPROVED", actor: null, studio: null, friendRequest: null });
 describe("notification cache", () => {
   it("upserts in newest order across pages without duplicate ids and survives 30 pushes", () => {
@@ -34,4 +34,21 @@ it("read pushes identify the changed item even while other unread items remain",
   expect(data.pages[0]?.items.find(i => i.id === "studio")?.read).toBe(true);
   expect(data.pages[0]?.items.find(i => i.id === "friend")?.read).toBe(false);
   expect(data.pages[0]?.unreadCount).toBe(1);
+});
+
+it("I4 globally orders an uncached historical read upsert without changing cursors", () => {
+  const client = new QueryClient();
+  client.setQueryData<NotificationsData>(notificationsQueryKey, { pages: [{ items: [item("b", "2026-11-12T03:00:00Z")], unreadCount: 2, nextBefore: "b" }, { items: [item("a", "2026-11-12T02:00:00Z")], unreadCount: 2, nextBefore: "a" }], pageParams: [null, "b"] });
+  applyNotificationsChanged(client, { upserted: [{ ...item("old", "2026-11-12T01:00:00Z"), read: true }], unreadCount: 2 });
+  const data = client.getQueryData<NotificationsData>(notificationsQueryKey)!;
+  expect(notificationItems(data).map(i => i.id)).toEqual(["b", "a", "old"]);
+  expect(data.pages.map(p => p.nextBefore)).toEqual(["b", "a"]);
+});
+it("I1 independent unread-studio cache orders inserts and removes read upserts", async () => {
+  const { unreadStudioNotificationsQueryKey } = await import("./index");
+  const client = new QueryClient();
+  applyNotificationsChanged(client, { upserted: [item("new", "2026-11-12T03:00:00Z"), item("old", "2026-11-12T01:00:00Z")], unreadCount: 2 });
+  expect(client.getQueryData<{ items: NotificationItem[] }>(unreadStudioNotificationsQueryKey)?.items.map(i => i.id)).toEqual(["old", "new"]);
+  applyNotificationsChanged(client, { upserted: [{ ...item("old"), read: true }], unreadCount: 1 });
+  expect(client.getQueryData<{ items: NotificationItem[] }>(unreadStudioNotificationsQueryKey)?.items.map(i => i.id)).toEqual(["new"]);
 });

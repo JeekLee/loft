@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { notificationBadge, notificationItems, notificationRelativeTime, notificationSentence, notificationsQueryKey, useNotifications, useReadNotifications, type NotificationItem } from "@/entities/notification";
+import { acknowledgeNotificationVisit, subscribeNotificationPushes, notificationBadge, notificationItems, notificationRelativeTime, notificationSentence, notificationsQueryKey, useNotifications, useReadNotifications, type NotificationItem } from "@/entities/notification";
 import { refreshFriends, useFriendMutations } from "@/entities/friend";
 import { useMyStudio } from "@/entities/studio";
 import { useWorld, useWorldState } from "@/entities/world";
@@ -14,6 +14,10 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   const { t } = useTranslation();
   const query = useNotifications();
   const read = useReadNotifications();
+  const client = useQueryClient();
+  const openRef = useRef(false);
+  const arrivals = useRef(new Set<string>());
+  const [emphasis, setEmphasis] = useState(new Set<string>());
   const [open, setOpen] = useState(false);
   const phone = usePhoneLayout() !== "desktop";
   const root = useRef<HTMLDivElement>(null);
@@ -25,45 +29,56 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   // The set is a snapshot of loaded ids at open. Push arrivals never enter it.
   const eligible = useRef(new Set<string>());
   const attempted = useRef(new Set<string>());
-  const pageCount = useRef(0);
+
   const markLoaded = (ids: string[]) => {
     const unread = ids.filter(id => !attempted.current.has(id));
     unread.forEach(id => attempted.current.add(id));
-    if (unread.length) read.mutate(unread);
+    if (unread.length) {
+      setEmphasis(previous => new Set([...previous, ...unread]));
+      read.mutate(unread);
+    }
   };
   const toggle = () => {
     if (!open) {
       eligible.current = new Set(items.filter(i => !i.read).map(i => i.id));
       attempted.current = new Set();
-      pageCount.current = query.data?.pages.length ?? 0;
+      arrivals.current = new Set();
+      setEmphasis(new Set());
       markLoaded([...eligible.current]);
     }
+    openRef.current = !open;
     setOpen(!open);
   };
+  const markRef = useRef(markLoaded);
+  markRef.current = markLoaded;
   useEffect(() => {
-    if (!open || !query.data) return;
-    if (query.data.pages.length > pageCount.current) {
-      markLoaded(query.data.pages.slice(pageCount.current).flatMap(p => p.items.filter(i => !i.read).map(i => i.id)));
-      pageCount.current = query.data.pages.length;
-    }
-  });
+    const offPush = subscribeNotificationPushes(client, items => {
+      if (openRef.current) for (const item of items) if (!item.read && !attempted.current.has(item.id)) arrivals.current.add(item.id);
+    });
+    const offFetch = client.getQueryCache().subscribe(event => {
+      if (!openRef.current || event.type !== "updated" || event.query.queryKey.length !== notificationsQueryKey.length || event.query.queryKey.some((key: unknown, index: number) => key !== notificationsQueryKey[index]) || event.action.type !== "success" || event.action.manual) return;
+      const data = event.query.state.data as typeof query.data;
+      markRef.current(notificationItems(data).filter(item => !item.read && !arrivals.current.has(item.id)).map(item => item.id));
+    });
+    return () => { offPush(); offFetch(); };
+  }, [client]);
   useEffect(() => {
     if (!open || phone) return;
     dialog.current?.focus();
-    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); bell.current?.focus(); } };
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) { openRef.current = false; setOpen(false); } };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); openRef.current = false; setOpen(false); bell.current?.focus(); } };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, [open, phone]);
-  const close = () => { setOpen(false); bell.current?.focus(); };
+  const close = () => { openRef.current = false; setOpen(false); bell.current?.focus(); };
   const content = <>
     {read.isError || query.isError ? <p role="alert" className="px-4 py-3 text-sm text-danger">{t("notification.loadFailed")}</p> : null}
     <div className="min-h-0 overflow-y-auto" style={{ maxHeight: tokens.layout.notification.maxHeight }} onScroll={event => {
       const target = event.currentTarget;
       if (target.scrollHeight - target.scrollTop - target.clientHeight < parseFloat(tokens.spacing[12]) && query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
     }}>
-      {items.length ? <ul>{items.map(item => <NotificationRow key={item.id} item={item} onClose={close} onOpenFriends={onOpenFriends} />)}</ul> : <p className="px-4 py-16 text-center text-sm text-text-muted">{t(query.isPending ? "notification.loading" : "notification.empty")}</p>}
+      {items.length ? <ul>{items.map(item => <NotificationRow key={item.id} item={item} emphasized={emphasis.has(item.id)} onClose={close} onOpenFriends={onOpenFriends} />)}</ul> : <p className="px-4 py-16 text-center text-sm text-text-muted">{t(query.isPending ? "notification.loading" : "notification.empty")}</p>}
     </div>
   </>;
   return <div ref={root} className="relative">
@@ -79,8 +94,10 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
 
 const icons = { STUDIO_APPROVED: "M1 5h2v2h2V5h2V3h2V1H7v2H5v2H3V3H1z", STUDIO_REJECTED: "M1 1h2v2h2V1h2v2H5v2h2v2H5V5H3v2H1V5h2V3H1z", STUDIO_REVOKED: "M3 0h2v5H3zM3 7h2v2H3z", FRIEND_REQUEST_RECEIVED: "M3 0h2v3h3v2H5v3H3V5H0V3h3z", FRIEND_REQUEST_ACCEPTED: "M0 1h3v1h2V1h3v4H6v2H5v1H3V7H2V5H0z" };
 const colors = { STUDIO_APPROVED: "text-live", STUDIO_REJECTED: "text-danger", STUDIO_REVOKED: "text-warm", FRIEND_REQUEST_RECEIVED: "text-primary", FRIEND_REQUEST_ACCEPTED: "text-accent" };
-function NotificationRow({ item, onClose, onOpenFriends }: { item: NotificationItem; onClose: () => void; onOpenFriends: () => void }) {
+function NotificationRow({ item, emphasized, onClose, onOpenFriends }: { item: NotificationItem; emphasized: boolean; onClose: () => void; onOpenFriends: () => void }) {
   const { t } = useTranslation();
+  const read = useReadNotifications();
+  const unreadLook = !item.read || emphasized;
   const world = useWorld();
   const currentStudio = useWorldState(s => s.studio?.studioId);
   const mine = useMyStudio().data?.studio;
@@ -105,12 +122,12 @@ function NotificationRow({ item, onClose, onOpenFriends }: { item: NotificationI
   const strongText = item.actor ? name : item.studio?.floor != null && item.studio.slot != null ? t("notification.location", { floor: item.studio.floor, slot: item.studio.slot }) : "";
   const index = strongText ? sentence.indexOf(strongText) : -1;
   const text = index < 0 ? sentence : <>{sentence.slice(0, index)}<strong className="font-semibold">{strongText}</strong>{sentence.slice(index + strongText.length)}</>;
-  return <li data-notification-id={item.id} data-unread={!item.read || undefined} className={`flex gap-2.5 border-b border-border px-3 py-3 text-sm ${item.read ? "text-text-muted" : "bg-primary/10 text-text"}`} style={{ wordBreak: "keep-all" }}>
-    <span aria-hidden="true" className={`mt-3 size-2 shrink-0 ${item.read ? "" : "bg-primary"}`} />
+  return <li data-notification-id={item.id} data-unread={unreadLook || undefined} className={`flex gap-2.5 border-b border-border px-3 py-3 text-sm ${!unreadLook ? "text-text-muted" : "bg-primary/10 text-text"}`} style={{ wordBreak: "keep-all" }}>
+    <span aria-hidden="true" className={`mt-3 size-2 shrink-0 ${!unreadLook ? "" : "bg-primary"}`} />
     <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center border border-current bg-bg ${colors[item.kind]}`}><svg className="size-4" viewBox="0 0 10 10" fill="currentColor" shapeRendering="crispEdges"><path d={icons[item.kind]} /></svg></span>
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       {item.kind === "FRIEND_REQUEST_ACCEPTED" && actorActive ? <button type="button" className="min-h-12 text-left hover:text-primary" onClick={() => { onClose(); onOpenFriends(); }}>{text}</button> : <p>{text}</p>}
-      {canVisit ? <button type="button" className={`${buttonClass("secondary")} min-h-12 self-start`} onClick={() => { world.visitOwnStudio(); onClose(); }}>{t("notification.visit")}</button> : null}
+      {canVisit ? <button type="button" className={`${buttonClass("secondary")} min-h-12 self-start`} onClick={() => { acknowledgeNotificationVisit(() => world.visitOwnStudio(), () => read.mutate([item.id])); onClose(); }}>{t("notification.visit")}</button> : null}
       {item.kind === "STUDIO_REJECTED" || item.kind === "STUDIO_REVOKED" ? <>
         <button type="button" aria-expanded={expanded} className="min-h-12 self-start text-primary" onClick={() => setExpanded(!expanded)}>{t("notification.reason")}<svg aria-hidden="true" className="ml-1 inline size-3" viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d={expanded ? "m2 7 3-3 3 3" : "m2 3 3 3 3-3"} /></svg></button>
         {expanded ? <p className="whitespace-pre-wrap border border-border bg-bg p-3 text-text-muted">{item.studio?.reason}</p> : null}

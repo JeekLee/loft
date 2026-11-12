@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { applyNotificationPush, notificationsQueryKey, notificationsQueryOptions } from "@/entities/notification";
+import { applyNotificationPush, notificationsQueryKey, notificationsQueryOptions, unreadStudioNotificationsQueryOptions } from "@/entities/notification";
 import type { SocketClient } from "@/shared/api/realtime";
 import { features } from "@/shared/config/features";
 
@@ -18,7 +18,7 @@ export function bindNotificationsSession(client: QueryClient, socket: Pick<Socke
     void client.cancelQueries({ queryKey: notificationsQueryKey }).then(() => {
       if (disposed || generation !== version) return;
       return client.resetQueries({ queryKey: notificationsQueryKey }).then(() => {
-        if (!disposed && generation === version) return client.fetchInfiniteQuery(notificationsQueryOptions());
+        if (!disposed && generation === version) return Promise.all([client.fetchInfiniteQuery(notificationsQueryOptions()), client.fetchQuery(unreadStudioNotificationsQueryOptions())]);
       });
     }).catch(() => {});
   });

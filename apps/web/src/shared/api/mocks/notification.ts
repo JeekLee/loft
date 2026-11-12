@@ -15,6 +15,7 @@ export function createNotificationMock(options: { items?: Item[]; enabled?: bool
       http.get("/api/me/notifications", ({ request }) => {
         if (options.enabled === false) return new HttpResponse(null, { status: 404 });
         const url = new URL(request.url);
+        if (url.searchParams.get("filter") === "unread-studio") return HttpResponse.json({ items: sorted().filter(item => !item.read && item.kind.startsWith("STUDIO_")).reverse().slice(0, 50), unreadCount: unreadCount(), nextBefore: null });
         const limit = Number(url.searchParams.get("limit") ?? 20);
         const before = url.searchParams.get("before");
         const all = sorted();

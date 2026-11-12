@@ -1,4 +1,4 @@
-import { notificationItems, useNotifications, useReadNotifications, type NotificationItem } from "@/entities/notification";
+import { acknowledgeNotificationVisit, useUnreadStudioNotifications, useReadNotifications, type NotificationItem } from "@/entities/notification";
 import { useWorld, useWorldState } from "@/entities/world";
 import { features } from "@/shared/config/features";
 import type { TFunction } from "i18next";
@@ -21,9 +21,9 @@ export function StudioNoticeCards() {
 
 function NotificationCards() {
   const { t } = useTranslation();
-  const query = useNotifications();
+  const query = useUnreadStudioNotifications();
   const read = useReadNotifications();
-  const item = notificationItems(query.data).filter(item => !item.read && item.kind.startsWith("STUDIO_")).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
+  const item = query.data?.items[0];
   if (!item) return null;
   const notice = asStudioNotice(item);
   return <section data-global-notice aria-live="polite" aria-label={t("studio.notice.region")} className="flex w-full max-w-md flex-col gap-2"><Card notice={notice} notification onAck={() => read.mutate([item.id])} pending={read.isPending} error={read.isError} /></section>;
@@ -89,7 +89,7 @@ function Card({ notice, onAck, pending, error, notification = false }: { notice:
         </p>
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
-      {canVisit ? <button type="button" disabled={pending} className={`${buttonClass("secondary")} pointer-events-auto min-h-12`} onClick={() => { if (world.visitOwnStudio()) onAck(); }}>{t("notification.visit")}</button> : null}
+      {canVisit ? <button type="button" disabled={pending} className={`${buttonClass("secondary")} pointer-events-auto min-h-12`} onClick={() => { acknowledgeNotificationVisit(() => world.visitOwnStudio(), onAck); }}>{t("notification.visit")}</button> : null}
       <button
         type="button"
         onClick={onAck}

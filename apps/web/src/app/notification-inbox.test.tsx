@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
 import { createWorld, WorldProvider } from "@/entities/world";
-import { applyNotificationsChanged, notificationItems, notificationsQueryKey, type NotificationsData, type NotificationItem } from "@/entities/notification";
+import { applyNotificationsChanged, notificationApi, notificationItems, notificationsQueryKey, type NotificationsData, type NotificationItem } from "@/entities/notification";
 import { createNotificationMock, createFriendsMock, createStudioMock, worldMessages } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
@@ -15,11 +15,11 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 afterEach(() => { cleanup(); server.resetHandlers(); vi.restoreAllMocks(); });
 const item = (id = "n1", kind: NotificationItem["kind"] = "FRIEND_REQUEST_RECEIVED"): NotificationItem => ({ id, kind, createdAt: "2026-11-12T00:00:00Z", read: false, actor: kind.startsWith("FRIEND_") ? { userId: "u1", displayName: "루나", tag: "1234" } : null, friendRequest: kind === "FRIEND_REQUEST_RECEIVED" ? { state: "PENDING" } : null, studio: kind.startsWith("STUDIO_") ? { name: "밤", floor: 2, slot: 3, reason: "첫 줄\n<script>둘째</script>" } : null });
-function mount(items: NotificationItem[], { cards = false, mine = false }: { cards?: boolean; mine?: boolean } = {}) {
+function mount(items: NotificationItem[], { cards = false, mine = false, pending = false, studioItems = [] }: { cards?: boolean; mine?: boolean; pending?: boolean; studioItems?: NotificationItem[] } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
-  const mock = createNotificationMock({ items });
+  const mock = createNotificationMock({ items: [...items, ...studioItems] });
   server.use(...mock.handlers, ...createFriendsMock().handlers, ...createStudioMock().handlers);
-  client.setQueryData<NotificationsData>(notificationsQueryKey, { pages: [{ items, unreadCount: items.filter(i => !i.read).length, nextBefore: null }], pageParams: [null] });
+  if (!pending) client.setQueryData<NotificationsData>(notificationsQueryKey, { pages: [{ items, unreadCount: items.filter(i => !i.read).length, nextBefore: null }], pageParams: [null] });
   if (mine) client.setQueryData(["studio", "me"], { studio: { id: "my-room", name: "밤", floor: 2, slot: 3 }, application: null, notices: [] });
   const world = createWorld({ now: () => Date.parse("2026-11-12T01:00:00Z") });
   const visit = vi.fn(() => true);
@@ -135,6 +135,40 @@ describe("notification inbox", () => {
     await waitFor(() => expect(screen.queryByRole("region", { name: t("studio.notice.region") })).toBeNull());
     expect(screen.getByRole("button", { name: "알림 1개" })).toBeTruthy();
     expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).find(i => i.id === "friend")?.read).toBe(false);
+  });
+
+  it("I1 discovers oldest unread studio cards outside the newest inbox page", async () => {
+    const oldest = { ...item("oldest", "STUDIO_APPROVED"), createdAt: "2026-11-10T00:00:00Z" };
+    const { client } = mount(Array.from({ length: 20 }, (_, n) => item(`friend-${n}`)), { cards: true, studioItems: [oldest, item("newer", "STUDIO_REVOKED")] });
+    expect(await screen.findByRole("region", { name: t("studio.notice.region") })).toBeTruthy();
+    expect(screen.getByText(t("studio.notice.approved.title"))).toBeTruthy();
+    expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey))).toHaveLength(20);
+  });
+  it("I2 travel reads an approval that arrived after opening", async () => {
+    const { client, visit } = mount([], { mine: true }); open();
+    act(() => applyNotificationsChanged(client, { upserted: [item("late-approval", "STUDIO_APPROVED")], unreadCount: 1 }));
+    fireEvent.click(await screen.findByRole("button", { name: "작업실로 이동하기" }));
+    expect(visit).toHaveBeenCalledOnce();
+    await waitFor(() => expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).find(i => i.id === "late-approval")?.read).toBe(true));
+  });
+  it("I3 immediate cache reads preserve this opening's emphasis until reopening", async () => {
+    const { client } = mount([item()]); open();
+    await waitFor(() => expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey))[0]?.read).toBe(true));
+    expect(document.querySelector('[data-notification-id="n1"]')?.getAttribute("data-unread")).toBe("true");
+    fireEvent.keyDown(document, { key: "Escape" }); open();
+    expect(document.querySelector('[data-notification-id="n1"]')?.hasAttribute("data-unread")).toBe(false);
+  });
+  it("I5 an arrival while initial GET is pending is not auto-read when GET resolves", async () => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const reads = vi.spyOn(notificationApi, "read");
+    vi.spyOn(notificationApi, "list").mockImplementation(async () => { await held; return { items: [item("arrival")], unreadCount: 1, nextBefore: null }; });
+    const { client } = mount([], { pending: true });
+    open();
+    await act(async () => { applyNotificationsChanged(client, { upserted: [item("arrival")], unreadCount: 1 }); await new Promise(resolve => setTimeout(resolve, 10)); });
+    release(); await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    expect(reads).not.toHaveBeenCalled();
+    expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).find(i => i.id === "arrival")?.read).toBe(false);
   });
 
 });
