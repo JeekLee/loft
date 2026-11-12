@@ -155,6 +155,9 @@ describe("notification inbox", () => {
     const { client } = mount([item()]); open();
     await waitFor(() => expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey))[0]?.read).toBe(true));
     expect(document.querySelector('[data-notification-id="n1"]')?.getAttribute("data-unread")).toBe("true");
+    await act(async () => { applyNotificationsChanged(client, { upserted: [item("arrived")], unreadCount: 1 }); await new Promise(resolve => setTimeout(resolve, 10)); });
+    await act(async () => { applyNotificationsChanged(client, { upserted: [{ ...item("arrived"), read: true }], unreadCount: 0 }); await new Promise(resolve => setTimeout(resolve, 10)); });
+    expect(document.querySelector('[data-notification-id="arrived"]')?.getAttribute("data-unread")).toBe("true");
     fireEvent.keyDown(document, { key: "Escape" }); open();
     expect(document.querySelector('[data-notification-id="n1"]')?.hasAttribute("data-unread")).toBe(false);
   });

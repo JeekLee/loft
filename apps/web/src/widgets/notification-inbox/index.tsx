@@ -53,7 +53,10 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   markRef.current = markLoaded;
   useEffect(() => {
     const offPush = subscribeNotificationPushes(client, items => {
-      if (openRef.current) for (const item of items) if (!item.read && !attempted.current.has(item.id)) arrivals.current.add(item.id);
+      if (!openRef.current) return;
+      const unread = items.filter(item => !item.read);
+      for (const item of unread) if (!attempted.current.has(item.id)) arrivals.current.add(item.id);
+      if (unread.length) setEmphasis(previous => new Set([...previous, ...unread.map(item => item.id)]));
     });
     const offFetch = client.getQueryCache().subscribe(event => {
       if (!openRef.current || event.type !== "updated" || event.query.queryKey.length !== notificationsQueryKey.length || event.query.queryKey.some((key: unknown, index: number) => key !== notificationsQueryKey[index]) || event.action.type !== "success" || event.action.manual) return;
