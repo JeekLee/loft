@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { notificationItems, useNotifications } from "@/entities/notification";
+import { useUnreadStudioNotifications } from "@/entities/notification";
 import { useMyStudio } from "@/entities/studio";
 import { usePerformState } from "@/entities/perform";
 import { usePlaybackState } from "@/entities/playback";
@@ -40,8 +40,8 @@ export function HomePage() {
   const [personClick, setPersonClick] = useState<PersonClick | null>(null);
   const [entrySuccess, setEntrySuccess] = useState(0);
   useEffect(() => world.onStudioEntered(visit => { setPersonClick(null); if (features.friends && visit) setEntrySuccess(value => value + 1); }), [world]);
-  const notifications = useNotifications(features.notifications);
-  const hasStudioNotifications = notificationItems(notifications.data).some(item => !item.read && item.kind.startsWith("STUDIO_"));
+  const notifications = useUnreadStudioNotifications(features.notifications);
+  const hasStudioNotifications = (notifications.data?.items.length ?? 0) > 0;
   const studioNotices = useMyStudio(features.studios).data?.notices ?? [];
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);

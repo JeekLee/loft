@@ -11,7 +11,7 @@ async function setup(page: Page, items: Item[]) {
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: { id: "my-room", name: "밤 작업실", floor: 2, slot: 3, locked: false, intro: "" }, application: null, notices: [] } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404 }));
-  await page.route("**/api/me/notifications?*", route => route.fulfill({ json: { items, unreadCount: items.filter(i => !i.read).length, nextBefore: null } }));
+  await page.route("**/api/me/notifications?*", route => route.fulfill({ json: { items: new URL(route.request().url()).searchParams.has("filter") ? items.filter(i => !i.read && i.kind.startsWith("STUDIO_")).slice().reverse() : items, unreadCount: items.filter(i => !i.read).length, nextBefore: null } }));
   await page.route("**/api/me/notifications/read", async route => {
     const body = route.request().postDataJSON() as { ids: string[] };
     items = items.map(i => body.ids.includes(i.id) ? { ...i, read: true } : i);

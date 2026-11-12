@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions, useQuery, useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import type { NotificationsChanged } from "@loft/protocol";
 import { http, type components } from "@/shared/api/http";
 import { t } from "@/shared/lib/i18n";
@@ -8,12 +8,21 @@ export type NotificationKind = NotificationItem["kind"];
 export type NotificationPage = components["schemas"]["NotificationPage"];
 export type NotificationsData = InfiniteData<NotificationPage, string | null>;
 export const notificationsQueryKey = ["me", "notifications"] as const;
+export const unreadStudioNotificationsQueryKey = ["me", "notifications", "unread-studio"] as const;
+const pushListeners = new WeakMap<QueryClient, Set<(items: NotificationItem[]) => void>>();
+export function subscribeNotificationPushes(client: QueryClient, listener: (items: NotificationItem[]) => void) {
+  let listeners = pushListeners.get(client);
+  if (!listeners) { listeners = new Set(); pushListeners.set(client, listeners); }
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 export const notificationApi = {
   list: ({ before, limit = 20, signal }: { before?: string | null; limit?: number; signal?: AbortSignal } = {}) => {
     const params = new URLSearchParams({ limit: String(limit) });
     if (before) params.set("before", before);
     return http.get<NotificationPage>(`/api/me/notifications?${params}`, { signal });
   },
+  unreadStudio: (signal?: AbortSignal) => http.get<NotificationPage>("/api/me/notifications?filter=unread-studio", { signal }),
   read: (ids: string[]) => http.post<components["schemas"]["NotificationReadResult"]>("/api/me/notifications/read", { ids }),
 };
 export const notificationsQueryOptions = () => infiniteQueryOptions({
@@ -22,11 +31,27 @@ export const notificationsQueryOptions = () => infiniteQueryOptions({
   initialPageParam: null as string | null,
   getNextPageParam: (last: NotificationPage) => last.nextBefore,
 });
+export const unreadStudioNotificationsQueryOptions = () => queryOptions({ queryKey: unreadStudioNotificationsQueryKey, queryFn: ({ signal }) => notificationApi.unreadStudio(signal) });
+export const useUnreadStudioNotifications = (enabled = true) => useQuery({ ...unreadStudioNotificationsQueryOptions(), enabled });
+export function acknowledgeNotificationVisit(visit: () => boolean, acknowledge: () => void): boolean {
+  if (!visit()) return false;
+  acknowledge();
+  return true;
+}
 export const useNotifications = (enabled = true) => useInfiniteQuery({ ...notificationsQueryOptions(), enabled });
 export function notificationItems(data: InfiniteData<NotificationPage> | undefined): NotificationItem[] {
-  return [...new Map(data?.pages.flatMap(p => p.items).map(item => [item.id, item]) ?? []).values()];
+  return [...new Map(data?.pages.flatMap(p => p.items).map(item => [item.id, item]) ?? []).values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
 }
 export function applyNotificationsChanged(client: QueryClient, change: { upserted: NotificationItem[]; unreadCount: number }): void {
+  pushListeners.get(client)?.forEach(listener => listener(change.upserted));
+  client.setQueryData<NotificationPage>(unreadStudioNotificationsQueryKey, previous => {
+    const items = new Map((previous?.items ?? []).map(item => [item.id, item]));
+    for (const item of change.upserted) {
+      if (!item.kind.startsWith("STUDIO_")) continue;
+      if (item.read) items.delete(item.id); else items.set(item.id, item);
+    }
+    return { items: [...items.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).slice(0, 50), unreadCount: change.unreadCount, nextBefore: null };
+  });
   client.setQueryData<NotificationsData>(notificationsQueryKey, previous => {
     const pages = previous?.pages ?? [{ items: [], unreadCount: 0, nextBefore: null }];
     const incoming = new Map(change.upserted.map(item => [item.id, item]));
@@ -61,6 +86,7 @@ export function useReadNotifications() {
     return result;
   }, onSuccess: (result, ids) => {
     const read = new Set(ids);
+    client.setQueryData<NotificationPage>(unreadStudioNotificationsQueryKey, previous => previous ? { ...previous, unreadCount: result.unreadCount, items: previous.items.filter(item => !read.has(item.id)) } : previous);
     client.setQueryData<NotificationsData>(notificationsQueryKey, previous => previous ? { ...previous, pages: previous.pages.map(page => ({ ...page, unreadCount: result.unreadCount, items: page.items.map(item => read.has(item.id) ? { ...item, read: true } : item) })) } : previous);
   } });
 }
