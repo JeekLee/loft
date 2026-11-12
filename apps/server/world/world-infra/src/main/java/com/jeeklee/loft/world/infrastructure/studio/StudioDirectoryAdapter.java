@@ -7,6 +7,7 @@ import com.jeeklee.loft.studio.application.service.StudioView;
 import com.jeeklee.loft.studio.domain.model.MemberId;
 import com.jeeklee.loft.studio.domain.model.StudioId;
 import com.jeeklee.loft.world.application.command.EntryGrant;
+import com.jeeklee.loft.world.application.port.OwnStudios;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioPasswords;
 import com.jeeklee.loft.world.domain.model.FloorId;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Component;
  * values. Both are blocking (database, BCrypt): callers keep them off the actor thread.
  */
 @Component
-public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords {
+public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords, OwnStudios {
 
     private final StudioQueries queries;
     private final StudioAccessService access;
@@ -49,6 +50,13 @@ public class StudioDirectoryAdapter implements StudioDirectory, StudioPasswords 
                 .filter(view -> view.studioId().value().equals(studioId))
                 .findFirst()
                 .map(StudioDirectoryAdapter::entry);
+    }
+
+    @Override
+    public Optional<String> allocatedTo(ParticipantId owner) {
+        return queries.ownedActive(new MemberId(owner.value()))
+                .filter(view -> view.kind() == com.jeeklee.loft.studio.domain.model.StudioKind.ALLOCATED)
+                .map(view -> view.studioId().value());
     }
 
     @Override

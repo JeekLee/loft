@@ -208,6 +208,8 @@ export type World = {
   enterStudio(studioId: string, password?: string): boolean;
   /** Visit resolves the room server-side; metadata is only for the password UI. */
   visitFriendStudio(friend: FriendVisit, password?: string): boolean;
+  /** Visit the caller’s current allocation; no target is supplied by the client. */
+  visitOwnStudio(): boolean;
   /** Suppress the next redesign toast for this studio for ten seconds; call before its design PUT. */
   expectOwnRedesign(studioId: string): void;
   /** Every StudioEntered reply, including resume; requested means our entry was in flight. */
@@ -717,7 +719,7 @@ export function createWorld(options: WorldOptions): World {
       // the embedded Snapshot covers it, so it is expected, not a scope bug. The same for the room's events
       // before StudioEntered, and the floor's (the studio's door floor) before StudioExited.
       if (scope?.worldId === s.worldId && scope?.floorId === s.elevator.riding && !scope.studioId) return false;
-      if (scope?.worldId === s.worldId && s.entry?.visit && message.body.case === "presenceJoined" && message.body.value.presence?.userId === s.selfUserId) return false;
+      if (scope?.worldId === s.worldId && (s.entry?.visit || s.entry?.ownVisit) && message.body.case === "presenceJoined" && message.body.value.presence?.userId === s.selfUserId) return false;
       if (scope?.worldId === s.worldId && scope.studioId !== "" && scope.studioId === s.entry?.studioId) return false;
       // Only our own arrival on the door floor (just before StudioExited); anything else of that floor reaching a
       // room is a leak and is recorded below (review S6 I1). The exit snapshot replaces the floor state anyway.
@@ -881,6 +883,20 @@ export function createWorld(options: WorldOptions): World {
       }, ENTRY_TIMEOUT_MS);
       return true;
     },
+    visitOwnStudio() {
+      const s = getState();
+      if (s.entry?.pending || isInsideOwnStudio(s)) return false;
+      if (!sendBody({ case: "visitOwnStudio", value: {} })) return false;
+      interaction = null;
+      setState({ entry: { ...newEntry(""), ownVisit: true } });
+      cancelEntryTimeout();
+      cancelEntryTimer = schedule(() => {
+        cancelEntryTimer = null;
+        if (!getState().entry?.ownVisit || !getState().entry?.pending) return;
+        setState({ entry: null }); notify("COM-503");
+      }, ENTRY_TIMEOUT_MS);
+      return true;
+    },
     onStudioEntered(listener) { studioEnteredListeners.add(listener); return () => { studioEnteredListeners.delete(listener); }; },
     cancelStudioEntry() {
       // While EnterStudio is in flight its reply still decides (review S6 M1): a cancel then would let
@@ -909,4 +925,9 @@ export function createWorld(options: WorldOptions): World {
       setState(initialState());
     },
   };
+}
+
+/** Used by navigation entry points to hide the action while already inside the viewer's allocation. */
+export function isInsideOwnStudio(state: WorldState): boolean {
+  return state.selfUserId !== null && state.studio?.kind === StudioKind.ALLOCATED && state.studio.ownerUserId === state.selfUserId;
 }

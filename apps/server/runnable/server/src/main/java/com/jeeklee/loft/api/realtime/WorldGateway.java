@@ -8,6 +8,7 @@ import com.jeeklee.loft.protocol.v1.ClientMessage;
 import com.jeeklee.loft.social.application.port.FriendVisits;
 import com.jeeklee.loft.world.application.command.EntryGrant;
 import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.port.OwnStudios;
 import com.jeeklee.loft.world.application.port.ParticipantProfiles;
 import com.jeeklee.loft.world.application.port.StudioPasswords;
 import com.jeeklee.loft.world.domain.event.WorldReply;
@@ -75,6 +76,7 @@ public class WorldGateway implements DisposableBean {
     private final InboundBudget inbound;
     private final StudioEntryRequests studioEntries;
     private final FriendVisits friendVisits;
+    private final OwnStudios ownStudios;
     /**
      * The connection each user joined with (or is joining with). A join the actor refuses for capacity is removed
      * again ({@link #joinRefused}), so a refused tab is never "the user's tab" for a later 4409.
@@ -134,7 +136,6 @@ public class WorldGateway implements DisposableBean {
                 (me, friend) -> new FriendVisits.Refused(FriendVisits.Refusal.NOT_FRIEND));
     }
 
-    @Autowired
     public WorldGateway(
             WorldRuntime world,
             ParticipantProfiles profiles,
@@ -144,6 +145,30 @@ public class WorldGateway implements DisposableBean {
             RealtimeProperties properties,
             Clock clock,
             FriendVisits friendVisits) {
+        this(
+                world,
+                profiles,
+                passwords,
+                blocks,
+                connections,
+                properties,
+                clock,
+                friendVisits,
+                owner -> java.util.Optional.empty());
+    }
+
+    @Autowired
+    public WorldGateway(
+            WorldRuntime world,
+            ParticipantProfiles profiles,
+            StudioPasswords passwords,
+            WorldBlocks blocks,
+            RealtimeConnections connections,
+            RealtimeProperties properties,
+            Clock clock,
+            FriendVisits friendVisits,
+            OwnStudios ownStudios) {
+        this.ownStudios = ownStudios;
         this.friendVisits = friendVisits;
         this.studioEntries = new StudioEntryRequests(passwords);
         this.world = world;
@@ -257,6 +282,16 @@ public class WorldGateway implements DisposableBean {
                     connection,
                     message.getEnterStudio(),
                     command -> send(socket, command),
+                    () -> outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED)));
+            return;
+        }
+        if (kind == ClientMessage.BodyCase.VISIT_OWN_STUDIO) {
+            studioEntries.visitOwn(
+                    user,
+                    connection,
+                    ownStudios,
+                    command -> send(socket, command),
+                    error -> outbound.direct(connection, ServerMessages.error(error)),
                     () -> outbound.direct(connection, messages.error(WorldErrorCode.RATE_LIMITED)));
             return;
         }

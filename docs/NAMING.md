@@ -30,6 +30,7 @@
 | 비어있음 | `EMPTY` (칸 상태) | 게시판·엘리베이터의 미분양 칸 UI 표시. 배정 규칙의 “빈 칸”은 설명 문구 |
 | 신청 | `StudioApplication` | 분양 신청 애그리거트 |
 | 회수 / 반납 | revoke (`StudioRevoked`) / return (`StudioReturned`) | 관리자가 거둬감 / 주인이 스스로 돌려줌 |
+| 내 작업실로 이동 | `VisitOwnStudio`, `visitOwnStudio` | 서버가 호출자의 현재 분양 작업실을 찾아 바로 입장. 클라이언트는 대상 ID를 보내지 않음 |
 | 주인 | `owner` | 분양 작업실의 고정 관리자. `Studio` 의 단일 필드 |
 | 잠금 | lock | 주인이 비밀번호로 작업실 출입을 막는 것 |
 | 컨트롤룸 / 녹음 부스 | control room / `booth` | 작업실 안 두 구역 |

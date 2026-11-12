@@ -2,6 +2,7 @@ export {
   bubbleDurationMs,
   codePointLength,
   createWorld,
+  isInsideOwnStudio,
   currentScopeKey,
   EMOTE_DURATION_MS,
   type ElevatorFloor,
