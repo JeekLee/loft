@@ -16,6 +16,18 @@ for (const width of [1920, 412, 360]) {
       await page.goto('/e2e/fixtures/studio-announcement-management.html');
       await selectComputerTab(page, 'announcements');
       await expect(page.getByText('게시 중 4개 · 최대 10개')).toBeVisible();
+      const nav = page.locator('.game-window-grouped-nav');
+      if (width === 1920) {
+        const heading = nav.getByRole('tab', {name: '공지', exact: true});
+        await expect(heading).toHaveClass(/game-window-category-label/);
+        await expect(heading).toHaveAttribute('aria-selected', 'true');
+      } else {
+        await expect(nav.getByRole('group', {name: '작업실 관리'})).toBeVisible();
+        await expect(nav.getByRole('tablist')).toHaveCount(0);
+        await expect(nav.getByRole('button', {name: '공지', exact: true})).toHaveAttribute('aria-pressed', 'true');
+      }
+      const rowTitle = page.locator('[data-announcement-row] h3').first();
+      expect(await rowTitle.evaluate(el => getComputedStyle(el).wordBreak)).toBe('keep-all');
       await expect(page.getByText('예약됨')).toBeVisible();
       await capture(page, `owner-${width}`);
       await page.getByRole('button', { name: '+ 공지 쓰기' }).click();

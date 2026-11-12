@@ -196,6 +196,32 @@ it("desktop single-item category is the selectable heading with its decorative i
     tabGroups={[{ id: text.one, label: text.one, icon: <svg aria-hidden="true" />, tabs: [{ id: text.one, label: text.one }] }]}>{text.last}</GameWindow>);
   const tab = screen.getByRole("tab", { name: text.one });
   expect(tab.classList.contains("game-window-category-label")).toBe(true);
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+  expect(tab.tabIndex).toBe(0);
+  expect(screen.getByRole("tabpanel", { name: text.one }).getAttribute("aria-labelledby")).toBe(tab.id);
   expect(tab.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   expect(screen.getAllByText(text.one)).toHaveLength(1);
+});
+
+it("desktop guide containers separate category headings from indented items", () => {
+  render(<GroupedKeyboard />);
+  const one = screen.getByRole("tab", { name: text.one });
+  expect(one.parentElement?.className).toBe("game-window-category-items");
+  expect(one.parentElement?.previousElementSibling?.className).toBe("game-window-category-label");
+});
+it("desktop single-item heading activates and participates in arrow navigation", () => {
+  function HeadingTabs() {
+    const [active, setActive] = useState(text.one);
+    return <GameWindow title={text.title} onClose={() => {}} activeTab={active} onTabChange={setActive}
+      tabGroups={[...groupedTabs, {id: text.last, label: text.title, tabs: [{id: text.last + text.one, label: text.title}]}]}>{active}</GameWindow>;
+  }
+  render(<HeadingTabs />);
+  const heading = screen.getByRole("tab", {name: text.title, selected: false});
+  const category = document.querySelector<HTMLButtonElement>(".game-window-category-tab")!;
+  expect(heading).toBeTruthy();
+  fireEvent.click(category);
+  expect(category.getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(category.id);
+  fireEvent.keyDown(category, {key: "ArrowDown"});
+  expect(document.activeElement).toBe(screen.getByRole("tab", {name: text.one}));
 });
