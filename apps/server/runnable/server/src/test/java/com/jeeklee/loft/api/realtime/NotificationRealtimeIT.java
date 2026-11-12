@@ -89,7 +89,9 @@ class NotificationRealtimeIT {
             for (var client : List.of(one, two)) {
                 var changed =
                         client.next(ServerMessage::hasNotificationsChanged).getNotificationsChanged();
-                assertThat(changed.getUpsertedCount()).isZero();
+                assertThat(changed.getUpsertedCount()).isEqualTo(1);
+                assertThat(changed.getUpserted(0).getId()).isEqualTo(id);
+                assertThat(changed.getUpserted(0).getRead()).isTrue();
                 assertThat(changed.getUnreadCount()).isEqualTo(1);
             }
             assertCode(http.get("/api/me/notifications?limit=wat", cookie), "NTF-002");

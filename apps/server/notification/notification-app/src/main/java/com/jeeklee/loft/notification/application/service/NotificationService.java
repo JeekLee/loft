@@ -67,8 +67,8 @@ public class NotificationService {
     public ReadResult markRead(UUID recipient, @Nullable List<String> ids) {
         if (ids == null || ids.isEmpty() || ids.size() > 100 || ids.stream().anyMatch(Objects::isNull))
             throw ExceptionCreator.create(NotificationErrorCode.INVALID_IDS);
-        repository.markRead(recipient, ids, clock.instant());
-        changes.changed(recipient, List.of());
+        var changedIds = repository.markRead(recipient, ids, clock.instant());
+        changes.changed(recipient, changedIds);
         return new ReadResult(dao.unreadCount(recipient, cutoff()));
     }
 

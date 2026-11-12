@@ -37,8 +37,18 @@ class NotificationRepositoryImpl implements NotificationRepository {
     }
 
     @Override
-    public void markRead(UUID recipient, Collection<String> ids, Instant now) {
-        jpa.markRead(recipient, ids, now);
+    public List<String> markRead(UUID recipient, Collection<String> ids, Instant now) {
+        em.flush();
+        @SuppressWarnings("unchecked")
+        List<String> changed = em.createNativeQuery(
+                        "update loft.notification set read_at=:now where recipient_id=:recipient and id in (:ids) and read_at is null returning id",
+                        String.class)
+                .setParameter("now", now)
+                .setParameter("recipient", recipient)
+                .setParameter("ids", ids)
+                .getResultList();
+        em.clear();
+        return List.copyOf(changed);
     }
 
     @Override

@@ -80,7 +80,7 @@
 
 ## 실시간 (S1)
 
-- `NotificationsChanged`(= 220): `{ repeated NotificationItem upserted = 1; uint32 unread_count = 2; }`. **받는 사람 자신의 연결에만, direct(seq 0)**, 월드 범위. 새 알림, 친구 요청 상태 변경, 읽음 처리(빈 `upserted` + 개수, 다른 탭 배지 맞춤)마다 보낸다.
+- `NotificationsChanged`(= 220): `{ repeated NotificationItem upserted = 1; uint32 unread_count = 2; }`. **받는 사람 자신의 연결에만, direct(seq 0)**, 월드 범위. 새 알림, 친구 요청 상태 변경, 읽음 처리(R21: 이 요청이 실제 읽음으로 바꾼 항목만 `read=true`로 upsert + 개수; 이미 읽음·남의 id·없는 id 제외, 변경 없으면 개수만 push)마다 보낸다.
 - **저장 먼저, 그다음 push.** push 는 커밋 뒤에만. 오프라인이면 다음 로드에 REST 로.
 - **재연결·resume 은 이벤트가 아니다(M19 R18):** 연결될 때(처음·재연결) 웹은 REST 첫 페이지를 다시 받는다. 카드는 "안 읽은 작업실 알림" 상태에서 그려지므로 resume 이 카드를 새로 띄우지 않는다.
 
