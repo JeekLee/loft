@@ -22,6 +22,13 @@ public class NotificationWriter {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
+    public void closeFriendRequest(UUID recipient, String dedupeKey, FriendRequestState state) {
+        repository
+                .closeFriendRequest(recipient, dedupeKey, state)
+                .ifPresent(id -> changes.changed(recipient, List.of(id)));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
     public void create(
             UUID recipient,
             NotificationKind kind,

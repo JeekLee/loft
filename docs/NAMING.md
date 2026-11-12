@@ -261,3 +261,11 @@
 |---|---|---|
 | NTF-001 | 400 | Read IDs must contain 1..100 entries |
 | NTF-002 | 400 | Invalid filter, page limit or before cursor; unread-studio filter cannot combine with paging |
+
+### Social notification events (M20)
+
+| Term | Meaning |
+|---|---|
+| `FriendRequestSent` | New pending request, with requester, addressee and requestCreatedAt |
+| `FriendRequestAccepted` | Friendship created from a request, preserving original requester/addressee and friendshipCreatedAt |
+| `FriendRequestClosed` | Pending request ended; requestCreatedAt identifies the original request and outcome is ACCEPTED, DECLINED or CANCELLED |

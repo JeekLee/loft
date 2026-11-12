@@ -53,7 +53,8 @@ class SocialTargetPrivacyTest {
             },
             ids -> Map.of(),
             (ids, kind) -> {},
-            Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+            Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+            event -> {});
 
     static SocialMembers.Member member(UserId id) {
         return new SocialMembers.Member(
