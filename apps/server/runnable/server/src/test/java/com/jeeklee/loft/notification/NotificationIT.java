@@ -1,6 +1,7 @@
 package com.jeeklee.loft.notification;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
@@ -17,6 +18,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -24,6 +26,7 @@ import org.springframework.core.Ordered;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -45,6 +48,9 @@ class NotificationIT {
 
     @Autowired
     NotificationRetention retention;
+
+    @Autowired
+    NotificationChanges changes;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -397,8 +403,14 @@ class NotificationIT {
                 assertThat(secondCommitted.await(10, TimeUnit.SECONDS))
                         .as("B commits while A's delivery is paused")
                         .isTrue();
-                // Before the fix B overtakes A. With serialization B waits here until A can enqueue.
-                secondDelivered.await(2, TimeUnit.SECONDS);
+                // Release A only after B has attempted serialization (queued), or has
+                // overtaken A in an implementation without snapshot serialization.
+                @SuppressWarnings("unchecked")
+                var locks = (List<ReentrantLock>) ReflectionTestUtils.getField(changes, "deliveryLocks");
+                assertThat(locks).isNotNull();
+                var recipientLock = locks.get(Math.floorMod(user.hashCode(), locks.size()));
+                await().atMost(Duration.ofSeconds(10))
+                        .until(() -> recipientLock.hasQueuedThreads() || secondDelivered.getCount() == 0);
                 releaseFirstEnqueue.countDown();
                 a.get(10, TimeUnit.SECONDS);
                 b.get(10, TimeUnit.SECONDS);
