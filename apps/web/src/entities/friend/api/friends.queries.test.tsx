@@ -18,7 +18,7 @@ function setup(active = true) {
 }
 it.each([false, true])("uses visible mounted polling and focus refetch with notifications=%s", async (notifications) => {
   Reflect.set(features, "notifications", notifications);
-  const interval = notifications ? 300_000 : 20_000;
+  const interval = notifications ? 30_000 : 20_000;
   let visibility = "visible";
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility as DocumentVisibilityState);
   const list = vi.spyOn(friendsApi, "list").mockResolvedValue(mockFriendsSnapshot());
