@@ -1,3 +1,6 @@
+import { notificationItems, useNotifications, useReadNotifications, type NotificationItem } from "@/entities/notification";
+import { useWorld, useWorldState } from "@/entities/world";
+import { features } from "@/shared/config/features";
 import type { TFunction } from "i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId } from "react";
@@ -13,6 +16,24 @@ import { buttonClass } from "@/shared/ui/button";
  * a result that arrived while away shows on the next visit.
  */
 export function StudioNoticeCards() {
+  return features.notifications ? <NotificationCards /> : <LegacyCards />;
+}
+
+function NotificationCards() {
+  const { t } = useTranslation();
+  const query = useNotifications();
+  const read = useReadNotifications();
+  const item = notificationItems(query.data).filter(item => !item.read && item.kind.startsWith("STUDIO_")).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
+  if (!item) return null;
+  const notice = asStudioNotice(item);
+  return <section data-global-notice aria-live="polite" aria-label={t("studio.notice.region")} className="flex w-full max-w-md flex-col gap-2"><Card notice={notice} notification onAck={() => read.mutate([item.id])} pending={read.isPending} error={read.isError} /></section>;
+}
+
+function asStudioNotice(item: NotificationItem): StudioNotice {
+  return { id: item.id, kind: item.kind === "STUDIO_APPROVED" ? "APPROVED" : item.kind === "STUDIO_REJECTED" ? "REJECTED" : "REVOKED", studioName: item.studio?.name ?? "", reason: item.studio?.reason ?? null, floor: item.studio?.floor ?? null, slot: item.studio?.slot ?? null, createdAt: item.createdAt };
+}
+
+function LegacyCards() {
   const { t } = useTranslation();
   const { data } = useMyStudio();
   const notices = [...(data?.notices ?? [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -28,8 +49,7 @@ export function StudioNoticeCards() {
 }
 
 function NoticeCard({ notice }: { notice: StudioNotice }) {
-  const { t } = useTranslation();
-  const titleId = useId();
+
   const queryClient = useQueryClient();
   const ack = useMutation({
     mutationFn: () => studioApi.ackNotice(notice.id),
@@ -40,6 +60,16 @@ function NoticeCard({ notice }: { notice: StudioNotice }) {
     },
   });
 
+  return <Card notice={notice} onAck={() => ack.mutate()} pending={ack.isPending} error={ack.isError} />;
+}
+
+function Card({ notice, onAck, pending, error, notification = false }: { notice: StudioNotice; onAck: () => void; pending: boolean; error: boolean; notification?: boolean }) {
+  const { t } = useTranslation();
+  const titleId = useId();
+  const world = useWorld();
+  const currentStudio = useWorldState(s => s.studio?.studioId);
+  const mine = useMyStudio().data?.studio;
+  const canVisit = notification && notice.kind === "APPROVED" && notice.floor !== null && notice.slot !== null && mine && mine.id !== currentStudio;
   const { title, body, border } = noticeText(notice, t);
   return (
     <article
@@ -49,23 +79,26 @@ function NoticeCard({ notice }: { notice: StudioNotice }) {
       <h2 id={titleId} className="font-semibold">
         {title}
       </h2>
-      <p className="break-words">{body}</p>
+      <p className={notification ? "break-keep" : "break-words"}>{body}</p>
       {notice.reason !== null ? (
-        <p className="break-words text-text-muted">{t("studio.notice.reason", { reason: notice.reason })}</p>
+        <p className={notification ? "whitespace-pre-wrap break-keep text-text-muted" : "break-words text-text-muted"}>{t("studio.notice.reason", { reason: notice.reason })}</p>
       ) : null}
-      {ack.isError ? (
+      {error ? (
         <p role="alert" className="text-danger">
           {t("studio.notice.ackFailed")}
         </p>
       ) : null}
+      <div className="flex flex-wrap justify-end gap-2">
+      {canVisit ? <button type="button" disabled={pending} className={`${buttonClass("secondary")} pointer-events-auto min-h-12`} onClick={() => { if (world.visitOwnStudio()) onAck(); }}>{t("notification.visit")}</button> : null}
       <button
         type="button"
-        onClick={() => ack.mutate()}
-        disabled={ack.isPending}
-        className={`${buttonClass("secondary")} pointer-events-auto min-h-10 self-end`}
+        onClick={onAck}
+        disabled={pending}
+        className={`${buttonClass("secondary")} pointer-events-auto ${notification ? "min-h-12" : "min-h-10"} self-end`}
       >
         {t("studio.notice.ack")}
       </button>
+      </div>
     </article>
   );
 }

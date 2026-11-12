@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { notificationItems, useNotifications } from "@/entities/notification";
 import { useMyStudio } from "@/entities/studio";
 import { usePerformState } from "@/entities/perform";
 import { usePlaybackState } from "@/entities/playback";
@@ -13,6 +14,7 @@ import { StudioPasswordDialog } from "@/features/studio-entry";
 import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 
+import { NotificationInbox } from "@/widgets/notification-inbox";
 import { GameHud } from "@/widgets/game-hud";
 import { QuickBar } from "@/widgets/quick-bar";
 import { BoardWindow } from "@/widgets/board-window";
@@ -34,9 +36,12 @@ import { StudioPanel } from "./StudioPanel";
 export function HomePage() {
   const { t } = useTranslation();
   const world = useWorld();
+  const [friendsSignal, setFriendsSignal] = useState(0);
   const [personClick, setPersonClick] = useState<PersonClick | null>(null);
   const [entrySuccess, setEntrySuccess] = useState(0);
   useEffect(() => world.onStudioEntered(visit => { setPersonClick(null); if (features.friends && visit) setEntrySuccess(value => value + 1); }), [world]);
+  const notifications = useNotifications(features.notifications);
+  const hasStudioNotifications = notificationItems(notifications.data).some(item => !item.read && item.kind.startsWith("STUDIO_"));
   const studioNotices = useMyStudio(features.studios).data?.notices ?? [];
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);
@@ -47,12 +52,12 @@ export function HomePage() {
   const floorNumber = useWorldState(s => s.floor?.number);
   const title = usePlaybackState(s => s.presentedNowPlaying?.item.title);
   const people = useWorldState(s => Object.keys(s.people).length);
-  const panelContent = !features.playback || !inStudio ? <FloorPanel /> : <StudioPanel />;
+  const panelContent = !features.playback || !inStudio ? <FloorPanel friendsSignal={friendsSignal} /> : <StudioPanel friendsSignal={friendsSignal} />;
 
   return (
     <>
-      <WorldLayout closePanelSignal={entrySuccess}
-        hud={<GameHud connection={<ConnectionIndicator />} />}
+      <WorldLayout openPanelSignal={friendsSignal} closePanelSignal={entrySuccess}
+        hud={<GameHud connection={<ConnectionIndicator />} notification={features.notifications ? <NotificationInbox onOpenFriends={() => setFriendsSignal(n => n + 1)} /> : undefined} />}
         summary={title ?? (inStudio ? studioName : floorNumber === 1 ? t("shell.hall") : t("shell.people", { count: people }))}
         miniPlayer={onOpen => <MiniPlayer onOpen={onOpen} />}
         panelTitle={t(inStudio ? "shell.studioPanel" : floorNumber === 1 ? "shell.hallPanel" : "world.people.tab")}
@@ -64,7 +69,7 @@ export function HomePage() {
             {features.perform ? <PerformTurnNotice /> : null}
           </div>
         }
-        notices={<WorldNotice hasPersistent={features.studios && studioNotices.length > 0} persistent={<StudioNoticeCards />} />}
+        notices={<WorldNotice hasPersistent={features.studios && (features.notifications ? hasStudioNotifications : studioNotices.length > 0)} persistent={<StudioNoticeCards />} />}
         controls={<QuickBar />}
         panel={features.studioNotices ? <div className="flex h-full min-h-0 flex-col">
           <StudioAnnouncements />

@@ -11,6 +11,7 @@ import { tokens, wideLayoutQuery } from "@/shared/ui/tokens";
 
 type WorldLayoutProps = {
   closePanelSignal?: number;
+  openPanelSignal?: number;
   hud?: ReactNode;
   summary?: ReactNode;
   miniPlayer?: (onOpen: () => void) => ReactNode;
@@ -27,7 +28,7 @@ type WorldLayoutProps = {
 };
 
 /** The same aside and media subtree survive disclosure and breakpoint changes. */
-export function WorldLayout({ closePanelSignal, map, controls, overlay, notices, panel, hud, summary, panelTitle, panelRequired, miniPlayer }: WorldLayoutProps) {
+export function WorldLayout({ openPanelSignal, closePanelSignal, map, controls, overlay, notices, panel, hud, summary, panelTitle, panelRequired, miniPlayer }: WorldLayoutProps) {
   const { t } = useTranslation();
   const wide = useMediaQuery(wideLayoutQuery, true);
   const mode = usePhoneLayout();
@@ -48,6 +49,7 @@ export function WorldLayout({ closePanelSignal, map, controls, overlay, notices,
     setOpen(true);
     if (phone && sheetRef.current === "collapsed") changeSheet("full");
   }, [panelRequired, phone]);
+  useEffect(() => { if (openPanelSignal) { setOpen(true); changeSheet("full"); } }, [openPanelSignal]);
   const id = useId();
   const dragStart = useRef<number | null>(null);
   const dragged = useRef(false);

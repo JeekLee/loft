@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
 import { useFriendBadge, useReceivedRequestCount } from "@/entities/friend";
 import { useVisitFriend } from "@/features/friend-visit";
@@ -15,7 +15,7 @@ const ALL_TABS = ["queue", "people", "friends"] as const;
 type Tab = (typeof ALL_TABS)[number];
 
 /** Shared studio / corridor / hall tabs (R12), including keyboard navigation and the received badge. */
-export function HomePanelTabs({ withQueue = false }: { withQueue?: boolean }) {
+export function HomePanelTabs({ withQueue = false, friendsSignal }: { withQueue?: boolean; friendsSignal?: number }) {
   const { t } = useTranslation();
   const world = useWorld();
   const visit = useVisitFriend();
@@ -24,6 +24,7 @@ export function HomePanelTabs({ withQueue = false }: { withQueue?: boolean }) {
   const receivedCount = useReceivedRequestCount();
   const TABS: readonly Tab[] = withQueue ? (features.friends ? ALL_TABS : ["queue", "people"]) : ["people", "friends"];
   const [tab, setTab] = useState<Tab>(withQueue ? "queue" : "people");
+  useEffect(() => { if (friendsSignal) setTab("friends"); }, [friendsSignal]);
   const queueCount = usePlaybackState((s) => s.state?.upcoming.length ?? 0);
   const peopleCount = usePeopleCount();
   const baseId = useId();

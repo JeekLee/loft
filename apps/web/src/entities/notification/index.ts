@@ -23,7 +23,7 @@ export const notificationsQueryOptions = () => infiniteQueryOptions({
   getNextPageParam: (last: NotificationPage) => last.nextBefore,
 });
 export const useNotifications = (enabled = true) => useInfiniteQuery({ ...notificationsQueryOptions(), enabled });
-export function notificationItems(data: NotificationsData | undefined): NotificationItem[] {
+export function notificationItems(data: InfiniteData<NotificationPage> | undefined): NotificationItem[] {
   return [...new Map(data?.pages.flatMap(p => p.items).map(item => [item.id, item]) ?? []).values()];
 }
 export function applyNotificationsChanged(client: QueryClient, change: { upserted: NotificationItem[]; unreadCount: number }): void {
@@ -82,5 +82,5 @@ export function notificationRelativeTime(createdAt: string, now: () => number): 
 export function notificationSentence(item: NotificationItem): string {
   const name = item.actor?.displayName ?? t("notification.deletedActor");
   const location = item.studio?.floor != null && item.studio.slot != null ? t("notification.location", { floor: item.studio.floor, slot: item.studio.slot }) : "";
-  return t(`notification.kind.${item.kind}`, { name, location });
+  return t(`notification.kind.${item.kind}`, { name, location }).replace(/ · $/, "");
 }
