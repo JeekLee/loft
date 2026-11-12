@@ -1,7 +1,6 @@
 package com.jeeklee.loft.notification.api;
 
 import com.jeeklee.loft.notification.application.service.NotificationService;
-import com.jeeklee.loft.notification.domain.exception.NotificationErrorCode;
 import com.jeeklee.loft.shared.exception.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
@@ -26,17 +25,8 @@ public class NotificationsController implements NotificationsApi {
     }
 
     @Override
-    public NotificationResponses.Page list(@Nullable String before, @Nullable String limit) {
-        UUID user = me();
-        int size = 20;
-        if (limit != null) {
-            try {
-                size = Integer.parseInt(limit);
-            } catch (NumberFormatException e) {
-                throw ExceptionCreator.create(NotificationErrorCode.INVALID_PAGING);
-            }
-        }
-        return NotificationResponses.Page.of(notifications.page(user, before, size));
+    public NotificationResponses.Page list(@Nullable String before, @Nullable String limit, @Nullable String filter) {
+        return NotificationResponses.Page.of(notifications.list(me(), filter, before, limit));
     }
 
     @Override

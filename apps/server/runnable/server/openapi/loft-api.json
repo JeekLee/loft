@@ -4109,6 +4109,7 @@
     },
     "/api/me/notifications" : {
       "get" : {
+        "description" : "Default: newest-first inbox pages. filter=unread-studio: oldest-first unread studio results, capped at 50, nextBefore null; before/limit forbidden.",
         "operationId" : "getNotifications",
         "parameters" : [ {
           "in" : "query",
@@ -4126,6 +4127,15 @@
             "default" : 20,
             "maximum" : 50,
             "minimum" : 1
+          }
+        }, {
+          "description" : "Unread studio card feed; cannot combine with before or limit",
+          "in" : "query",
+          "name" : "filter",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "unread-studio" ]
           }
         } ],
         "responses" : {
@@ -4147,7 +4157,7 @@
                 }
               }
             },
-            "description" : "NTF-001 ids must contain 1..100 entries; NTF-002 invalid cursor or limit"
+            "description" : "NTF-001 ids must contain 1..100 entries; NTF-002 invalid filter, cursor or limit"
           },
           "401" : {
             "content" : {
@@ -4173,7 +4183,7 @@
         "security" : [ {
           "session" : [ ]
         } ],
-        "summary" : "My notifications from the last 30 days, newest first",
+        "summary" : "My notifications from the last 30 days",
         "tags" : [ "Notifications" ]
       }
     },
@@ -4209,7 +4219,7 @@
                 }
               }
             },
-            "description" : "NTF-001 ids must contain 1..100 entries; NTF-002 invalid cursor or limit"
+            "description" : "NTF-001 ids must contain 1..100 entries; NTF-002 invalid filter, cursor or limit"
           },
           "401" : {
             "content" : {

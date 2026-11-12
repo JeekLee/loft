@@ -12,5 +12,7 @@ public interface NotificationDao {
 
     List<Notification> findAll(UUID recipient, Collection<String> ids, Instant cutoff);
 
+    List<Notification> unreadStudio(UUID recipient, Instant cutoff, int limit);
+
     long unreadCount(UUID recipient, Instant cutoff);
 }

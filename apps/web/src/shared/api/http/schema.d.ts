@@ -814,7 +814,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My notifications from the last 30 days, newest first */
+        /**
+         * My notifications from the last 30 days
+         * @description Default: newest-first inbox pages. filter=unread-studio: oldest-first unread studio results, capped at 50, nextBefore null; before/limit forbidden.
+         */
         get: operations["getNotifications"];
         put?: never;
         post?: never;
@@ -5829,6 +5832,8 @@ export interface operations {
             query?: {
                 before?: string;
                 limit?: number;
+                /** @description Unread studio card feed; cannot combine with before or limit */
+                filter?: "unread-studio";
             };
             header?: never;
             path?: never;
@@ -5845,7 +5850,7 @@ export interface operations {
                     "application/json": components["schemas"]["NotificationPage"];
                 };
             };
-            /** @description NTF-001 ids must contain 1..100 entries; NTF-002 invalid cursor or limit */
+            /** @description NTF-001 ids must contain 1..100 entries; NTF-002 invalid filter, cursor or limit */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5896,7 +5901,7 @@ export interface operations {
                     "application/json": components["schemas"]["NotificationReadResult"];
                 };
             };
-            /** @description NTF-001 ids must contain 1..100 entries; NTF-002 invalid cursor or limit */
+            /** @description NTF-001 ids must contain 1..100 entries; NTF-002 invalid filter, cursor or limit */
             400: {
                 headers: {
                     [name: string]: unknown;
