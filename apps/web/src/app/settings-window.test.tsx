@@ -9,7 +9,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { activeWindowStore, openSettings } from "@/features/game-shell";
-import { createFriendsMock, createIdentityMock, createModerationMock, createPlaybackMock, createStudioMock, mockViewers } from "@/shared/api/mocks";
+import { createBulletinMock, createFriendsMock, createIdentityMock, createModerationMock, createPlaybackMock, createStudioMock, mockViewers } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
@@ -45,7 +45,7 @@ afterAll(() => server.close());
 function start(path = "/settings", admin = false, voice: Voice | null = null) {
   const viewer = admin ? mockViewers.admin() : mockViewers.onboarded();
   const playback = createPlaybackMock();
-  server.use(...createFriendsMock().handlers, ...createIdentityMock({ viewer }).handlers,
+  server.use(...createBulletinMock().handlers, ...createFriendsMock().handlers, ...createIdentityMock({ viewer }).handlers,
     ...createModerationMock({ blocks: [{ userId: "blocked", name: "솔", tag: "1111", blockedAt: "2026-11-05T00:00:00Z" }] }).handlers,
     ...createStudioMock({ studio: { name: "밤", floor: 2, slot: 1 } }).handlers,
     ...playback.handlers);
@@ -80,7 +80,7 @@ it("legacy studio arrival replaces history, shows the hint once, and contains on
   await waitFor(() => expect(router.state.location.search).toBe("?tab=perform"));
   expect(router.state.historyAction).toBe("REPLACE");
   expect(tab.getAttribute("aria-selected")).toBe("true");
-  expect(screen.getByText("작업실 신청은 1층 게시판, 관리는 작업실 컴퓨터에서 해요")).toBeTruthy();
+  expect(await screen.findByText("작업실 신청은 1층 게시판, 관리는 작업실 컴퓨터에서 해요")).toBeTruthy();
   expect(screen.queryByRole("slider")).toBeNull();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.queryByRole("button", { name: t("studio.apply.submit") })).toBeNull();

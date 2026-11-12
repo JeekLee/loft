@@ -103,7 +103,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   await a.goto("/");
   await expect(a.getByTestId("connection-indicator")).toHaveAttribute("data-status", "open", { timeout: 15_000 });
 
-  // The admin approves it on /admin; A, connected, gets the notice live (StudioNotice) and acknowledges it.
+  // The admin approves it on /admin; A receives its notification-backed card and reads it.
   await adminPage.goto("/admin");
   await adminPage.getByRole("button", { name: t(ko.admin.applications.approveLabel, { name: studioName }) }).click();
   await expect.poll(async () => (await myStudio(a)).studio?.name, { timeout: 15_000 }).toBe(studioName);
@@ -117,7 +117,12 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   await expect(approved.getByText(t(ko.studio.notice.approved.body, { name: studioName, location }))).toBeVisible();
   await approved.getByRole("button", { name: ko.studio.notice.ack }).click();
   await expect(approved).toHaveCount(0);
-  expect((await myStudio(a)).notices).toEqual([]);
+  const inbox = await a.request.get("/api/me/notifications");
+  expect(inbox.ok()).toBe(true);
+  const notifications = await inbox.json() as { items: { kind: string; read: boolean; studio: { name: string } | null }[] };
+  expect(notifications.items.find(item => item.kind === "STUDIO_APPROVED" && item.studio?.name === studioName)?.read).toBe(true);
+  // R4 keeps legacy notices untouched for the flag-off fallback this release.
+  expect((await myStudio(a)).notices.some(item => item.kind === "APPROVED")).toBe(true);
 
   // Both ride to the studio's floor: its door is in use and its plate shows the name.
   await rideTo(a, floor);
