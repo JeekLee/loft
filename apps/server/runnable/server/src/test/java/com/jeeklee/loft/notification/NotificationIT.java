@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.jeeklee.loft.identity.application.event.UserDeletedEvent;
+import com.jeeklee.loft.notification.application.dao.NotificationDao;
 import com.jeeklee.loft.notification.application.port.NotificationPusher;
 import com.jeeklee.loft.notification.application.service.*;
 import com.jeeklee.loft.notification.domain.model.*;
@@ -14,12 +15,20 @@ import com.jeeklee.loft.support.*;
 import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.Ordered;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @IntegrationTest
@@ -40,6 +49,9 @@ class NotificationIT {
     NotificationRetention retention;
 
     @Autowired
+    NotificationChanges changes;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
@@ -56,6 +68,9 @@ class NotificationIT {
 
     @MockitoBean
     NotificationPusher pusher;
+
+    @MockitoSpyBean
+    NotificationDao dao;
 
     private final MemberId admin = new MemberId(UUID.randomUUID().toString());
     private UUID user;
@@ -265,6 +280,104 @@ class NotificationIT {
         });
         assertThat(service.page(user, null, 20).items()).hasSize(1);
         verifyNoMoreInteractions(pusher);
+    }
+
+    private record Delivery(List<NotificationItem> items, long unreadCount) {}
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void committedReadCannotBeOvertakenByAnOlderUnreadSnapshot(boolean includeUpdatedItem) throws Exception {
+        var delivered = overlapDelivery(
+                () -> {
+                    String id = service.page(user, null, 20).items().getFirst().id();
+                    service.markRead(user, List.of(id));
+                    // Exercise both the mark-read empty-upsert contract and a full updated-item projection.
+                    if (includeUpdatedItem) changes.changed(user, List.of(id));
+                },
+                0);
+        var stored = service.page(user, null, 20);
+        assertThat(stored.items().getFirst().read()).isTrue();
+        assertThat(delivered.getLast().unreadCount())
+                .isEqualTo(stored.unreadCount())
+                .isZero();
+        if (includeUpdatedItem) {
+            assertThat(delivered.getLast().items())
+                    .containsExactly(stored.items().getFirst());
+        } else {
+            assertThat(delivered.getLast().items()).isEmpty();
+        }
+    }
+
+    @Test
+    void overlappingCreationsCannotDeliverCountsInReverseOrder() throws Exception {
+        var delivered = overlapDelivery(() -> create(user, "overlap:second"), 2);
+        assertThat(delivered).extracting(Delivery::unreadCount).containsExactly(1L, 2L);
+        assertThat(delivered.getLast().unreadCount())
+                .isEqualTo(service.page(user, null, 20).unreadCount());
+    }
+
+    /** A pauses after all reads but before enqueue; B commits independently while A is paused. */
+    private List<Delivery> overlapDelivery(Runnable secondWrite, long secondCount) throws Exception {
+        var firstSnapshotRead = new CountDownLatch(1);
+        var releaseFirstEnqueue = new CountDownLatch(1);
+        var secondCommitted = new CountDownLatch(1);
+        var secondDelivered = new CountDownLatch(1);
+        var first = new AtomicBoolean(true);
+        List<Delivery> delivered = new CopyOnWriteArrayList<>();
+        // Pause in the DAO after obtaining A's count, before the pusher is called at all.
+        // A lock around only the pusher would still allow B's fresh delivery to overtake this snapshot.
+        doAnswer(call -> {
+                    long count = (long) call.callRealMethod();
+                    if (first.compareAndSet(true, false)) {
+                        firstSnapshotRead.countDown();
+                        assertThat(releaseFirstEnqueue.await(15, TimeUnit.SECONDS))
+                                .isTrue();
+                    }
+                    return count;
+                })
+                .when(dao)
+                .unreadCount(eq(user), any());
+        doAnswer(call -> {
+                    List<NotificationItem> items = List.copyOf(call.getArgument(1));
+                    long count = call.getArgument(2);
+                    delivered.add(new Delivery(items, count));
+                    if (count == secondCount) secondDelivered.countDown();
+                    return null;
+                })
+                .when(pusher)
+                .changed(eq(user), anyList(), anyLong());
+        try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            var a = workers.submit(() -> tx().executeWithoutResult(s -> create(user, "overlap:first")));
+            try {
+                assertThat(firstSnapshotRead.await(10, TimeUnit.SECONDS)).isTrue();
+                var b = workers.submit(() -> tx().executeWithoutResult(s -> {
+                    secondWrite.run();
+                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                        @Override
+                        public int getOrder() {
+                            return Ordered.HIGHEST_PRECEDENCE;
+                        }
+
+                        @Override
+                        public void afterCommit() {
+                            secondCommitted.countDown();
+                        }
+                    });
+                }));
+                assertThat(secondCommitted.await(10, TimeUnit.SECONDS))
+                        .as("B commits while A's delivery is paused")
+                        .isTrue();
+                // Before the fix B overtakes A. With serialization B waits here until A can enqueue.
+                secondDelivered.await(2, TimeUnit.SECONDS);
+                releaseFirstEnqueue.countDown();
+                a.get(10, TimeUnit.SECONDS);
+                b.get(10, TimeUnit.SECONDS);
+            } finally {
+                releaseFirstEnqueue.countDown();
+            }
+        }
+        assertThat(delivered).hasSize(2);
+        return List.copyOf(delivered);
     }
 
     @Test
