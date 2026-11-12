@@ -14,6 +14,9 @@ import { fakeToneWav } from "./e2e/live/fake-tone";
 const serverPort = Number(process.env.LOFT_E2E_SERVER_PORT ?? 18080);
 const webPort = Number(process.env.LOFT_E2E_WEB_PORT ?? 15173);
 const baseURL = `http://localhost:${webPort}`;
+// Test-only paired flag override; unset keeps notifications on. Run the legacy scenario with:
+// LOFT_E2E_NOTIFICATIONS=false corepack pnpm e2e:live notifications-flag-off.live.spec.ts
+const notifications = process.env.LOFT_E2E_NOTIFICATIONS === "false" ? "false" : "true";
 // 127.0.0.1, not localhost: the server binds only there (SERVER_ADDRESS below).
 const backendURL = `http://127.0.0.1:${serverPort}`;
 
@@ -82,6 +85,7 @@ export default defineConfig({
         // Context.close can bypass pagehide: expire those unexpected drops between specs (R34).
         // Production keeps application.yml's 10 minutes.
         LOFT_WORLD_GRACE: "20s",
+        LOFT_FEATURES_NOTIFICATIONS: notifications,
         // R36: leave-grace stays at application.yml's production 10 s for intentional-exit.spec.
         LOFT_DB_URL: required("LOFT_E2E_DB_URL"),
         LOFT_DB_USER: process.env.LOFT_E2E_DB_USER ?? "loft",
@@ -105,7 +109,7 @@ export default defineConfig({
       env: {
         LOFT_DEV_BACKEND_URL: backendURL,
         VITE_FEATURE_STUDIOS: "true", VITE_FEATURE_STUDIO_MGMT: "true",
-        VITE_FEATURE_NOTIFICATIONS: "true",
+        VITE_FEATURE_NOTIFICATIONS: notifications,
         VITE_FEATURE_VOICE: "true",
         VITE_FEATURE_PLAYBACK: "true",
       },
