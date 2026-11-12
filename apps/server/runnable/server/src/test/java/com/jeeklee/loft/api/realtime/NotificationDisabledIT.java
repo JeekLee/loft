@@ -30,6 +30,9 @@ class NotificationDisabledIT {
     @Autowired
     NotificationService notifications;
 
+    @Autowired
+    StudioNoticeService studioNotices;
+
     @Test
     void storesSocialLifecycleWithFlagOffAndDoesNotPush() throws Exception {
         var http = new LoftHttp(port);
@@ -84,11 +87,22 @@ class NotificationDisabledIT {
             assertThat(http.send("POST", "/api/me/notifications/read", cookie, "{\"ids\":[\"x\"]}", true)
                             .statusCode())
                     .isEqualTo(404);
+            assertThat(client.next(ServerMessage::hasStudioNotice).hasStudioNotice())
+                    .isTrue();
+            var member = new MemberId(id);
+            studioNotices.ackNotice(
+                    member, studioNotices.notices(member).getFirst().id());
+            assertThat(notifications
+                            .page(UUID.fromString(id), null, 20)
+                            .items()
+                            .getFirst()
+                            .read())
+                    .isTrue();
             client.assertNothing(ServerMessage::hasNotificationsChanged, 200);
             assertThat(json.readTree(http.get("/api/me/studio", cookie).body())
                             .get("notices")
                             .size())
-                    .isEqualTo(1);
+                    .isEqualTo(0);
         } finally {
             client.close();
         }

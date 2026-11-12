@@ -22,6 +22,13 @@ public class NotificationWriter {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
+    public void acknowledgeStudioNotice(UUID recipient, String noticeId) {
+        repository
+                .markReadByDedupeKey(recipient, "studio-notice:" + noticeId, clock.instant())
+                .ifPresent(id -> changes.changed(recipient, List.of(id)));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
     public void closeFriendRequest(UUID recipient, String dedupeKey, FriendRequestState state) {
         repository
                 .closeFriendRequest(recipient, dedupeKey, state)
