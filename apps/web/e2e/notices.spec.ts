@@ -83,7 +83,7 @@ for (const [zoom, width, height] of [[2, 412, 915], [3, 1920, 1080], [4, 3000, 1
   for (const actor of ["self", "other"] as const) test(`feedback avoids moving ${actor} names at zoom ${zoom}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const { moveOther } = await start(page, actor === "other");
-    await expect.poll(async () => (await view(page))?.camera.zoom).toBe(zoom);
+    await expect.poll(async () => (await view(page))?.camera?.zoom).toBe(zoom);
     await page.keyboard.press("e");
     await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.studio.error.empty);
     if (actor === "self") await page.keyboard.down("ArrowDown");
