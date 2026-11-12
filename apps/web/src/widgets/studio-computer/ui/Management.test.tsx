@@ -449,3 +449,15 @@ it("phone hides flag-disabled items and uses only the category for a single queu
   expect(screen.queryByRole("tablist")).toBeNull();
   expect(screen.getByRole("tabpanel", { name: t("management.groups.music") })).toBeTruthy();
 });
+
+
+it("owner categories have decorative pixel icons and indented item guides while notices are off", () => {
+  setup();
+  const headings = document.querySelectorAll(".game-window-category-label");
+  expect(headings).toHaveLength(3);
+  for (const heading of headings) {
+    expect(heading.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(heading.nextElementSibling?.className).toBe("game-window-category-items");
+  }
+  expect(screen.queryByRole("tab", {name: t("management.tabs.announcements")})).toBeNull();
+});

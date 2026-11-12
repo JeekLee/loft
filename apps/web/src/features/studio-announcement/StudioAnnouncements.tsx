@@ -87,7 +87,7 @@ function EnabledAnnouncements({ now }: { now: () => number }) {
     {popup && visible.length ? <Modal title={t('studioAnnouncement.popupTitle', { name: studio.name })} onClose={close} phoneSheet closeInHeader maxWidth={tokens.layout.inventory.linkDialog}>
       <div data-announcement-popup className="flex min-h-0 flex-col gap-3 overflow-y-auto">
         {visible.map(item => <article key={item.id} className={`flex flex-col gap-2 border border-border bg-surface p-4 ${item.pinned ? 'border-l-4 border-l-warm' : ''}`}>
-          <h3 className="flex flex-wrap items-center gap-2 break-words font-semibold text-text">
+          <h3 className="flex flex-wrap items-center gap-2 font-semibold text-text">
             {item.pinned ? <span className="bg-warm px-2 py-1 text-xs text-bg">{t('studioAnnouncement.pinned')}</span> : null}{item.title}
           </h3>
           <AnnouncementBody body={item.body} />

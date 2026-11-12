@@ -8,7 +8,7 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
   await page.setViewportSize({ width, height: width === 412 ? 915 : 1080 });
   const room = { studioId: 'public-1', name: '루나의 밤 작업실', kind: StudioKind.PUBLIC, floorId: '1', announcementsRevision: 1n };
   const items = [
-    { id: 'live', version: 1, title: '오늘 밤 9시 라이브', body: '새로 만든 곡 세 곡 처음 들려드려요.\n늦게 오셔도 괜찮아요!', startDate: '2026-11-11', endDate: '2026-11-12', pinned: true, state: 'ACTIVE', endedAt: null },
+    { id: 'live', version: 1, title: '오늘 밤 9시 라이브', body: '새로 만든 곡 세 곡 처음 들려드려요.\n늦게 오셔도 정말 정말 정말 정말 정말 정말 정말 괜찮아요!\nhttps://example.com/' + 'a'.repeat(150), startDate: '2026-11-11', endDate: '2026-11-12', pinned: true, state: 'ACTIVE', endedAt: null },
     { id: 'lofi', version: 1, title: '이번 주는 로파이 위주로 틀어요', body: '작업하면서 듣기 좋은 곡 위주예요. 추천 곡은 큐에 넣어 주세요.', startDate: '2026-11-10', endDate: '2026-11-16', pinned: false, state: 'ACTIVE', endedAt: null },
   ];
   await page.route('**/api/me', route => route.fulfill({ json: { id: 'me', email: 'luna@example.com', role: 'USER', onboarding: 'COMPLETE', nickname: { name: '루나', tag: '1234', display: '루나#1234' }, avatar: avatar.default } }));
@@ -41,6 +41,21 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
   const dialog = page.getByRole('dialog', { name: '루나의 밤 작업실 공지' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('article')).toHaveCount(2);
+  if (width === 412) {
+    const title = dialog.locator('article h3').first();
+    expect(await title.evaluate(el => getComputedStyle(el).wordBreak)).toBe('keep-all');
+    expect(await title.evaluate(el => getComputedStyle(el).overflowWrap)).toBe('anywhere');
+    const prose = dialog.locator('article > p').first();
+    expect(await prose.evaluate(el => getComputedStyle(el).wordBreak)).toBe('keep-all');
+    expect(await prose.evaluate(el => {
+      const node = el.firstChild!;
+      const start = node.textContent!.indexOf('괜찮아요!');
+      const range = document.createRange();
+      range.setStart(node, start); range.setEnd(node, start + 5);
+      return range.getClientRects().length;
+    })).toBe(1);
+    expect(await prose.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
   await expect.poll(() => page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?(): { mapId: string } } }).__LOFT_E2E__?.mapView?.().mapId)).toBe('studio');
   const evidence = (name: string) => process.env.LOFT_W2_EVIDENCE_DIR ? `${process.env.LOFT_W2_EVIDENCE_DIR}/${name}-${width}.png` : info.outputPath(`${name}-${width}.png`);
   await page.screenshot({ path: evidence('entry-popup') });
@@ -71,6 +86,7 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
   if (width === 412) await page.locator('[data-mini-player] button').first().click();
   const strip = page.locator('[data-announcement-strip]');
   await expect(strip).toBeVisible();
+  expect(await strip.evaluate(el => getComputedStyle(el).wordBreak)).toBe('keep-all');
   await expect(strip).toContainText('외 1개 ›');
   expect(await strip.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   await page.screenshot({ path: evidence('panel-strip') });

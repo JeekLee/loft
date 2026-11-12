@@ -51,6 +51,8 @@ it("non-owner sees owner identity, live name/lock/people, and closes with room",
   expect(await screen.findByText("루나#1234")).toBeTruthy();
   expect(screen.getByRole("dialog", { name: "작업실 정보" })).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
+  expect(document.querySelector(".game-window-grouped-nav")).toBeNull();
+  expect(screen.getAllByRole("tab")).toHaveLength(1);
   act(() => world.receive(m.studioUpdated({ studioId: "studio-1", seq: 1 }, { studioId: "studio-1", name: "변경됨", locked: true, ownerUserId: "other" })));
   act(() => world.receive(m.joined({ studioId: "studio-1", seq: 2 }, { userId: "new", displayName: "새 사람" })));
   expect(screen.getByText("새 사람")).toBeTruthy();

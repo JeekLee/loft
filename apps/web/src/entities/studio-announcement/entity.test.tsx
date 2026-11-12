@@ -18,7 +18,10 @@ it('renders markup as plain text and preserves line breaks', () => {
   const body = '<img src=x>\n둘째 줄';
   const { container } = render(<AnnouncementBody body={body} />);
   expect(container.querySelector('img')).toBeNull();
-  expect(screen.getByText(/<img src=x>/).style.whiteSpace).toBe('pre-line');
+  const prose = screen.getByText(/<img src=x>/);
+  expect(prose.style.whiteSpace).toBe('pre-line');
+  expect(prose.style.wordBreak).toBe('keep-all');
+  expect(prose.style.overflowWrap).toBe('anywhere');
 });
 it('uses separate visitor and management cache keys', () => {
   expect(announcementKeys.visitor('a')).toEqual(['studio', 'a', 'announcements']);
