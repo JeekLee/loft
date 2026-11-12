@@ -2,3 +2,5 @@
 [data-phone-modal] > [role=dialog]:has([data-announcement-form]) { height: 100%; max-width: none; border-radius: 0; }
 [data-phone-modal] [data-announcement-form] { flex: 1; }
 [data-phone-modal] [data-announcement-form] > :last-child { margin-top: auto; }
+
+[data-announcement-row] { word-break: keep-all; overflow-wrap: anywhere; }

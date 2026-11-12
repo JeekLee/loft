@@ -16,7 +16,7 @@ import { tokens } from "@/shared/ui/tokens";
 import "./window.css";
 
 export type GameWindowTab = { id: string; label: string };
-export type GameWindowTabGroup = { id: string; label: string; tabs: readonly GameWindowTab[] };
+export type GameWindowTabGroup = { id: string; label: string; icon?: ReactNode; tabs: readonly GameWindowTab[] };
 export type GameWindowProps = {
   title: string;
   kicker?: string;
@@ -53,6 +53,11 @@ const variables = {
   "--gw-raised": color.surface.raised,
   "--gw-border": color.border.DEFAULT,
   "--gw-primary": color.primary.DEFAULT,
+  "--gw-accent": color.accent,
+  "--gw-on-accent": color.bg,
+  "--gw-radius": tokens.radius.full,
+  "--gw-label": font.size.base[0],
+  "--gw-item": font.size.sm[0],
   "--gw-text": color.text.DEFAULT,
   "--gw-muted": color.text.muted,
   "--gw-line": line.hair,
@@ -123,9 +128,10 @@ export function GameWindow({
     selectTab(group.tabs.find((tab) => tab.id === lastUsed.current[group.id])?.id ?? group.tabs[0]!.id);
   };
   const tabId = (tab: string) => `${id}-tab-${tab}`;
-  function renderTab(tab: GameWindowTab) {
+  function renderTab(tab: GameWindowTab, category?: GameWindowTabGroup) {
     const index = itemTabs?.findIndex((item) => item.id === tab.id) ?? 0;
     return <button type="button" role="tab" id={tabId(tab.id)} key={tab.id}
+      className={category ? "game-window-category-label game-window-category-tab" : undefined}
       aria-controls={`${id}-panel`} aria-selected={selected?.id === tab.id}
       tabIndex={selected?.id === tab.id ? 0 : -1}
       onClick={() => selectTab(tab.id)} onKeyDown={(event) => {
@@ -142,11 +148,11 @@ export function GameWindow({
           selectTab(targetTab.id);
           document.getElementById(tabId(targetTab.id))?.focus();
         }
-      }}>{tab.label}</button>;
+      }}>{category?.icon}{category?.label ?? tab.label}</button>;
   }
   function renderTabs(items: readonly GameWindowTab[], label: string) {
     return <div className="game-window-tabs" role="tablist" aria-label={label}
-      aria-orientation={phone ? "horizontal" : "vertical"}>{items.map(renderTab)}</div>;
+      aria-orientation={phone ? "horizontal" : "vertical"}>{items.map((tab) => renderTab(tab))}</div>;
   }
   useEffect(() => {
     const previous =
@@ -199,13 +205,15 @@ export function GameWindow({
                   <div className="game-window-categories" role="group" aria-label={title}>
                     {groups.map((group) => <button type="button" key={group.id}
                       id={`${id}-group-${group.id}`} aria-controls={`${id}-panel`} aria-pressed={group.id === selectedGroup?.id}
-                      onClick={() => selectGroup(group)}>{group.label}</button>)}
+                      onClick={() => selectGroup(group)}>{group.icon}{group.label}</button>)}
                   </div>
                   {selectedGroup && selectedGroup.tabs.length > 1 ? renderTabs(selectedGroup.tabs, selectedGroup.label) : null}
                 </> : <div className="game-window-tabs game-window-group-items" role="tablist" aria-label={title} aria-orientation="vertical">
                   {groups.map((group) => <div className="game-window-tab-group" role="presentation" key={group.id}>
-                    {group.tabs.length === 1 && group.tabs[0]?.label === group.label ? null : <p className="game-window-category-label">{group.label}</p>}
-                    {group.tabs.map(renderTab)}
+                    {group.tabs.length === 1 && group.tabs[0]?.label === group.label ? renderTab(group.tabs[0]!, group) : <>
+                      <p className="game-window-category-label">{group.icon}{group.label}</p>
+                      <div className="game-window-category-items">{group.tabs.map((tab) => renderTab(tab))}</div>
+                    </>}
                   </div>)}
                 </div>}
               </div>

@@ -81,7 +81,7 @@ function EnabledAnnouncements({ now }: { now: () => number }) {
   return <>
     <button type="button" data-announcement-strip onClick={() => open(studio.studioId, 'all')} className="m-3 flex min-h-12 w-auto max-w-full shrink-0 items-center gap-2 border border-warm bg-surface-raised px-3 text-left text-sm text-text hover:bg-surface">
       <span className="shrink-0 font-semibold text-warm">{t('studioAnnouncement.stripLabel')}</span>
-      <span className="min-w-0 flex-1 truncate">{items[0]!.title}</span>
+      <span className="min-w-0 flex-1 py-2">{items[0]!.title}</span>
       <span className="shrink-0 text-xs text-text-muted">{t(items.length > 1 ? 'studioAnnouncement.stripMore' : 'studioAnnouncement.stripArrow', { count: items.length - 1 })}</span>
     </button>
     {popup && visible.length ? <Modal title={t('studioAnnouncement.popupTitle', { name: studio.name })} onClose={close} phoneSheet closeInHeader maxWidth={tokens.layout.inventory.linkDialog}>

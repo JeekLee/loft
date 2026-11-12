@@ -13,6 +13,7 @@ import { StudioOwnerPanel } from "@/features/studio-owner";
 import { StudioDelaySetting } from "@/features/playback-delay";
 import { useTranslation } from "@/shared/lib/i18n";
 import { GameWindow } from "@/shared/ui/window";
+import { ComputerCategoryIcon } from "./ComputerCategoryIcon";
 import "./computer.css";
 
 const PLAYLIST_MODE = "owner";
@@ -33,7 +34,7 @@ export function StudioComputer() {
   return (
     <GameWindow kicker={t("computer.kicker")} footer={<p className="text-xs text-text-muted">{t("computer.footer")}</p>} title={t(owner ? "computer.manageTitle" : "computer.infoTitle")} onClose={state.closeComputer}
       tabHistoryRef={tabHistoryRef}
-      tabGroups={managed ? managementTabGroups.map((group) => ({ ...group, label: t(`management.groups.${group.id}`), tabs: group.tabs.map((id) => ({ id, label: t(`management.tabs.${id}`) })) })) : undefined}
+      tabGroups={managed ? managementTabGroups.map((group) => ({ ...group, icon: <ComputerCategoryIcon category={group.id} />, label: t(`management.groups.${group.id}`), tabs: group.tabs.map((id) => ({ id, label: t(`management.tabs.${id}`) })) })) : undefined}
       tabs={managed ? undefined : [{ id: tab, label: t(owner ? "computer.manageTab" : "computer.infoTab") }]} activeTab={managed ? active : tab} onTabChange={(id) => setActive(id as ManagementTab)}>
       <div className="studio-computer" data-management={features.studioManagement || undefined} style={plateVariables}>
         {owner ? <Owner key={studio.studioId} studio={studio} active={ownerTab} onReturned={state.closeComputer} /> : <Info key={studio.studioId} studio={studio} />}

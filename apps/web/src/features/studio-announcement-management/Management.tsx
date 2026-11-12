@@ -44,7 +44,7 @@ export function AnnouncementManagement({ studioId, mode = 'owner', now = systemN
   });
   const items = query.data?.items ?? [];
   const canWrite = mode !== 'moderation';
-  const row = (item: StudioAnnouncement, ended = false) => <li key={item.id} className="flex min-w-0 flex-col gap-3 border-b border-border px-2 py-4 sm:flex-row">
+  const row = (item: StudioAnnouncement, ended = false) => <li data-announcement-row key={item.id} className="flex min-w-0 flex-col gap-3 border-b border-border px-2 py-4 sm:flex-row">
     <div className="min-w-0 flex-1 break-words">
       <div className="flex flex-wrap items-center gap-2">
         {item.pinned ? <span className="rounded-lg bg-warm px-2 text-xs font-semibold text-bg">{t('studioAnnouncement.pinned')}</span> : null}
