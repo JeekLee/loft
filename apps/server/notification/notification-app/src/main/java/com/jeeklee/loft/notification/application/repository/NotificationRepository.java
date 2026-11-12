@@ -7,7 +7,8 @@ import java.util.*;
 public interface NotificationRepository {
     boolean insertIfAbsent(Notification item);
 
-    void markRead(UUID recipient, Collection<String> ids, Instant now);
+    /** Atomically marks unread owned rows and returns only IDs changed by this request. */
+    List<String> markRead(UUID recipient, Collection<String> ids, Instant now);
 
     void deleteInbox(UUID recipient);
 

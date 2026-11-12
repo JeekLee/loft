@@ -25,11 +25,6 @@ interface JpaNotificationRepository extends JpaRepository<NotificationJpaEntity,
             "select count(n) from NotificationJpaEntity n where n.recipient=:recipient and n.createdAt>:cutoff and n.readAt is null")
     long unread(UUID recipient, Instant cutoff);
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query(
-            "update NotificationJpaEntity n set n.readAt=:now where n.recipient=:recipient and n.id in :ids and n.readAt is null")
-    void markRead(UUID recipient, Collection<String> ids, Instant now);
-
     @Modifying
     @Query("delete from NotificationJpaEntity n where n.recipient=:recipient")
     void deleteInbox(UUID recipient);

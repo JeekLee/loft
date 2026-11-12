@@ -60,7 +60,16 @@ class NotificationServiceTest {
     }
 
     @Test
+    void readPublishesOnlyIdsReturnedByTheAtomicUpdate() {
+        when(repository.markRead(eq(user), anyList(), eq(clock.instant()))).thenReturn(List.of("changed"));
+        service.markRead(user, List.of("changed", "already-read", "foreign", "unknown"));
+        verify(changes).changed(user, List.of("changed"));
+    }
+
+    @Test
     void readScopesIdsToOwnerAndNotifiesEvenIfAllUnknown() {
+        when(repository.markRead(user, List.of("foreign", "unknown"), clock.instant()))
+                .thenReturn(List.of());
         service.markRead(user, List.of("foreign", "unknown"));
         verify(repository).markRead(user, List.of("foreign", "unknown"), clock.instant());
         verify(changes).changed(user, List.of());

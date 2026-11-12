@@ -18,8 +18,6 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.*;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.Ordered;
@@ -47,9 +45,6 @@ class NotificationIT {
 
     @Autowired
     NotificationRetention retention;
-
-    @Autowired
-    NotificationChanges changes;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -248,7 +243,7 @@ class NotificationIT {
     }
 
     @Test
-    void burstCoalescesPerRecipientAndReadPushHasEmptyUpserts() {
+    void burstCoalescesPerRecipientAndReadPushUpsertsReadItem() {
         UUID second = UUID.randomUUID();
         tx().executeWithoutResult(s -> {
             create(user, "a");
@@ -264,7 +259,13 @@ class NotificationIT {
         assertThat(service.markRead(user, List.of(own, foreign, "unknown")).unreadCount())
                 .isEqualTo(1);
         assertThat(service.page(second, null, 20).unreadCount()).isEqualTo(1);
-        verify(pusher).changed(user, List.of(), 1L);
+        verify(pusher)
+                .changed(
+                        eq(user),
+                        argThat(items -> items.size() == 1
+                                && items.getFirst().id().equals(own)
+                                && items.getFirst().read()),
+                        eq(1L));
     }
 
     @Test
@@ -282,17 +283,51 @@ class NotificationIT {
         verifyNoMoreInteractions(pusher);
     }
 
+    @Test
+    void partialReadPushesOnlyNewlyReadItemsAndRepeatStillPushesCount() {
+        UUID other = UUID.randomUUID();
+        tx().executeWithoutResult(s -> {
+            create(user, "partial:a");
+            create(user, "partial:b");
+            create(user, "partial:c");
+            create(other, "partial:foreign");
+        });
+        var ids = service.page(user, null, 20).items().stream()
+                .map(NotificationItem::id)
+                .toList();
+        String foreign = service.page(other, null, 20).items().getFirst().id();
+        reset(pusher);
+        List<Delivery> delivered = new ArrayList<>();
+        doAnswer(call -> {
+                    delivered.add(new Delivery(List.copyOf(call.getArgument(1)), call.getArgument(2)));
+                    return null;
+                })
+                .when(pusher)
+                .changed(eq(user), anyList(), anyLong());
+        var request = List.of(ids.get(0), ids.get(1), foreign, "unknown");
+        assertThat(service.markRead(user, request).unreadCount()).isEqualTo(1);
+        assertThat(delivered).hasSize(1);
+        assertThat(delivered.getFirst().items()).hasSize(2);
+        assertThat(delivered.getFirst().items())
+                .extracting(NotificationItem::id)
+                .containsExactlyInAnyOrder(ids.get(0), ids.get(1));
+        assertThat(delivered.getFirst().items()).allMatch(NotificationItem::read);
+        assertThat(delivered.getFirst().unreadCount()).isEqualTo(1);
+        service.markRead(user, request);
+        assertThat(delivered).hasSize(2);
+        assertThat(delivered.getLast().items()).isEmpty();
+        assertThat(delivered.getLast().unreadCount()).isEqualTo(1);
+        assertThat(service.page(other, null, 20).unreadCount()).isEqualTo(1);
+    }
+
     private record Delivery(List<NotificationItem> items, long unreadCount) {}
 
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void committedReadCannotBeOvertakenByAnOlderUnreadSnapshot(boolean includeUpdatedItem) throws Exception {
+    @Test
+    void committedReadCannotBeOvertakenByAnOlderUnreadSnapshot() throws Exception {
         var delivered = overlapDelivery(
                 () -> {
                     String id = service.page(user, null, 20).items().getFirst().id();
                     service.markRead(user, List.of(id));
-                    // Exercise both the mark-read empty-upsert contract and a full updated-item projection.
-                    if (includeUpdatedItem) changes.changed(user, List.of(id));
                 },
                 0);
         var stored = service.page(user, null, 20);
@@ -300,12 +335,7 @@ class NotificationIT {
         assertThat(delivered.getLast().unreadCount())
                 .isEqualTo(stored.unreadCount())
                 .isZero();
-        if (includeUpdatedItem) {
-            assertThat(delivered.getLast().items())
-                    .containsExactly(stored.items().getFirst());
-        } else {
-            assertThat(delivered.getLast().items()).isEmpty();
-        }
+        assertThat(delivered.getLast().items()).containsExactly(stored.items().getFirst());
     }
 
     @Test
