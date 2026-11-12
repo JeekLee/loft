@@ -27,8 +27,9 @@ export function createNotificationMock(options: { items?: Item[]; enabled?: bool
         if (options.enabled === false) return new HttpResponse(null, { status: 404 });
         const { ids } = await request.json() as { ids: string[] };
         if (!Array.isArray(ids) || !ids.length || ids.length > 100) return HttpResponse.json({ code: "NTF-001" }, { status: 400 });
-        items = items.map(i => ids.includes(i.id) ? { ...i, read: true } : i);
-        notify([]);
+        const changed = items.filter(i => ids.includes(i.id) && !i.read).map(i => ({ ...i, read: true }));
+        items = items.map(i => changed.find(read => read.id === i.id) ?? i);
+        notify(changed);
         return HttpResponse.json({ unreadCount: unreadCount() });
       }),
     ],

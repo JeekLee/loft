@@ -105,6 +105,7 @@ export default defineConfig({
       env: {
         LOFT_DEV_BACKEND_URL: backendURL,
         VITE_FEATURE_STUDIOS: "true", VITE_FEATURE_STUDIO_MGMT: "true",
+        VITE_FEATURE_NOTIFICATIONS: "true",
         VITE_FEATURE_VOICE: "true",
         VITE_FEATURE_PLAYBACK: "true",
       },

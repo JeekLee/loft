@@ -26,3 +26,12 @@ describe("notification cache", () => {
     expect(notificationRelativeTime("2026-11-10T16:00:00Z", now)).toBe("11월 11일");
   });
 });
+it("read pushes identify the changed item even while other unread items remain", () => {
+  const client = new QueryClient();
+  applyNotificationsChanged(client, { upserted: [item("studio"), item("friend")], unreadCount: 2 });
+  applyNotificationsChanged(client, { upserted: [{ ...item("studio"), read: true }], unreadCount: 1 });
+  const data = client.getQueryData<NotificationsData>(notificationsQueryKey)!;
+  expect(data.pages[0]?.items.find(i => i.id === "studio")?.read).toBe(true);
+  expect(data.pages[0]?.items.find(i => i.id === "friend")?.read).toBe(false);
+  expect(data.pages[0]?.unreadCount).toBe(1);
+});

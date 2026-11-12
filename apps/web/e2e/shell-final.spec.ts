@@ -24,6 +24,8 @@ for (const width of [900, 1024]) {
     await page.setViewportSize({ width, height: 768 });
     let acknowledged = false;
     await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: kind === "RECOVERY" || acknowledged ? [] : [{ id: "result", kind, studioName: "한밤의 음악 작업실", reason: kind === "APPROVED" ? null : "이름을 확인해 주세요", floor: 2, slot: 1, createdAt: "2026-11-05T00:00:00Z" }] } }));
+    await page.route("**/api/me/notifications?*", route => route.fulfill({ json: { items: kind === "RECOVERY" || acknowledged ? [] : [{ id: "result", kind: `STUDIO_${kind}`, read: false, actor: null, friendRequest: null, studio: { name: "한밤의 음악 작업실", reason: kind === "APPROVED" ? null : "이름을 확인해 주세요", floor: 2, slot: 1 }, createdAt: "2026-11-05T00:00:00Z" }], unreadCount: acknowledged || kind === "RECOVERY" ? 0 : 1, nextBefore: null } }));
+    await page.route("**/api/me/notifications/read", route => { acknowledged = true; return route.fulfill({ json: { unreadCount: 0 } }); });
     await page.route("**/api/me/studio/notices/*/ack", route => { acknowledged = true; return route.fulfill({ status: 204 }); });
     await shell(page);
     await expect(page.getByRole("button", { name: ko.shell.panelClose })).toBeVisible();

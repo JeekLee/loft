@@ -51,6 +51,8 @@ describe("notification inbox", () => {
     // A pending mark-read reply replaces DTO objects but must not resurrect request buttons.
     act(() => client.setQueryData<NotificationsData>(notificationsQueryKey, previous => previous ? { ...previous, pages: previous.pages.map(page => ({ ...page, items: page.items.map(i => ({ ...i, read: true })) })) } : previous));
     await waitFor(() => expect(screen.queryByRole("button", { name: "수락" })).toBeNull());
+    await act(async () => { applyNotificationsChanged(client, { upserted: [{ ...item(), read: true, friendRequest: { state: "PENDING" } }], unreadCount: 0 }); await new Promise(resolve => setTimeout(resolve, 10)); });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "수락" })).toBeNull());
     act(() => applyNotificationsChanged(client, { upserted: [{ ...item(), friendRequest: { state: "CANCELLED" } }], unreadCount: 0 }));
     expect(await screen.findByText("취소된 요청이에요")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "수락" })).toBeNull();
@@ -123,6 +125,16 @@ describe("notification inbox", () => {
     open();
     await screen.findByRole("dialog");
     expect(screen.queryByRole("button", { name: "작업실로 이동하기" })).toBeNull();
+  });
+
+  it("a read upsert from another tab dismisses its studio card while preserving other unread items", async () => {
+    const studio = item("studio", "STUDIO_APPROVED");
+    const { client } = mount([studio, item("friend")], { cards: true });
+    await screen.findByRole("region", { name: t("studio.notice.region") });
+    act(() => applyNotificationsChanged(client, { upserted: [{ ...studio, read: true }], unreadCount: 1 }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: t("studio.notice.region") })).toBeNull());
+    expect(screen.getByRole("button", { name: "알림 1개" })).toBeTruthy();
+    expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).find(i => i.id === "friend")?.read).toBe(false);
   });
 
 });
