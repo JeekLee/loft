@@ -8,7 +8,7 @@ import {
   StudioKind,
   StudioExitReason,
 } from "@loft/protocol";
-import { expect, test, type Page, type TestInfo, type WebSocketRoute } from "./hermetic-fixtures";
+import { expect, test, waitForFirstMap, type Page, type TestInfo, type WebSocketRoute } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { answerPing } from "./pong";
@@ -212,6 +212,7 @@ function fixture() {
       });
     });
     await page.goto("/");
+    await waitForFirstMap(page, "studio");
     await expect
       .poll(() =>
         page.evaluate(
