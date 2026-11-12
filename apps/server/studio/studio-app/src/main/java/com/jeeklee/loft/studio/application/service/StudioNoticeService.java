@@ -2,12 +2,14 @@ package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
+import com.jeeklee.loft.studio.application.event.StudioNoticeAcknowledged;
 import com.jeeklee.loft.studio.application.repository.StudioNoticeRepository;
 import com.jeeklee.loft.studio.domain.model.MemberId;
 import com.jeeklee.loft.studio.domain.model.NoticeId;
 import com.jeeklee.loft.studio.domain.model.StudioNotice;
 import java.time.Clock;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,10 +19,12 @@ public class StudioNoticeService {
 
     private final StudioNoticeRepository notices;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    public StudioNoticeService(StudioNoticeRepository notices, Clock clock) {
+    public StudioNoticeService(StudioNoticeRepository notices, Clock clock, ApplicationEventPublisher events) {
         this.notices = notices;
         this.clock = clock;
+        this.events = events;
     }
 
     /** {@code member}'s unacknowledged notices, oldest first. */
@@ -42,6 +46,7 @@ public class StudioNoticeService {
                 .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
         if (!notice.acked()) {
             notices.save(notice.ack(clock.instant()));
+            events.publishEvent(new StudioNoticeAcknowledged(member, noticeId));
         }
     }
 }

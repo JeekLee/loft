@@ -17,6 +17,12 @@ class StudioNotificationSource {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void acknowledged(StudioNoticeAcknowledged e) {
+        writer.acknowledgeStudioNotice(
+                UUID.fromString(e.recipient().value()), e.noticeId().value());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void approved(StudioApplicationApproved e) {
         writer.create(
                 UUID.fromString(e.applicantId().value()),

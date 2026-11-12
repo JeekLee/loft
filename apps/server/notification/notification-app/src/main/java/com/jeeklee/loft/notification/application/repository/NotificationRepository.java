@@ -14,6 +14,9 @@ public interface NotificationRepository {
     /** Atomically marks unread owned rows and returns only IDs changed by this request. */
     List<String> markRead(UUID recipient, Collection<String> ids, Instant now);
 
+    /** Marks an owned unread item by its producer key; empty if absent or already read. */
+    Optional<String> markReadByDedupeKey(UUID recipient, String dedupeKey, Instant now);
+
     void deleteInbox(UUID recipient);
 
     int purgeBefore(Instant cutoff, int limit);

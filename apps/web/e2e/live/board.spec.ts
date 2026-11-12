@@ -44,6 +44,7 @@ test("admin notice → B unread → read persists after reload; B applies and re
     await admin.ok("POST", `/api/admin/studio-applications/${application!.id}/approve`);
     await expect(board.getByRole("heading", { name: /\d+층 \d+번 작업실이 배정됐어요/ })).toBeVisible();
     const state = await (await b.request.get("/api/me/studio")).json(); studioId = state.studio.id;
+    await expect(b.getByRole("region", { name: ko.studio.notice.region })).toBeVisible();
     await board.getByRole("button", { name: ko.board.ack }).click();
     await expect(board.getByText(ko.board.owned)).toBeVisible();
     await expect(b.getByRole("region", { name: ko.studio.notice.region })).toHaveCount(0);

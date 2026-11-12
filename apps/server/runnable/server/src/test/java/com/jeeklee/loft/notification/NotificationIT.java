@@ -99,6 +99,104 @@ class NotificationIT {
                 key);
     }
 
+    @Autowired
+    StudioNoticeService studioNotices;
+
+    @Autowired
+    CommittedEventRecorder committed;
+
+    @Test
+    void legacyAckReadsOnlyOwnedNotificationAfterCommitAndIsIdempotent() {
+        allocation.reject(apply(user), admin, "이유");
+        var member = new MemberId(user.toString());
+        var notice = studioNotices.notices(member).getFirst();
+        reset(pusher);
+        assertThatThrownBy(() ->
+                        studioNotices.ackNotice(new MemberId(UUID.randomUUID().toString()), notice.id()))
+                .isInstanceOf(RuntimeException.class);
+        assertThat(service.page(user, null, 20).unreadCount()).isEqualTo(1);
+        verifyNoInteractions(pusher);
+        tx().executeWithoutResult(s -> {
+            studioNotices.ackNotice(member, notice.id());
+            verifyNoInteractions(pusher);
+        });
+        assertThat(service.page(user, null, 20).items().getFirst().read()).isTrue();
+        verify(pusher)
+                .changed(
+                        eq(user),
+                        argThat(items -> items.size() == 1 && items.getFirst().read()),
+                        eq(0L));
+        reset(pusher);
+        studioNotices.ackNotice(member, notice.id());
+        verifyNoInteractions(pusher);
+        assertThat(committed.events().stream().filter(StudioNoticeAcknowledged.class::isInstance))
+                .hasSize(1);
+    }
+
+    @Test
+    void concurrentLegacyAcksPublishOnlyOneTransition() throws Exception {
+        allocation.reject(apply(user), admin, "이유");
+        var member = new MemberId(user.toString());
+        var notice = studioNotices.notices(member).getFirst();
+        reset(pusher);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var start = new CountDownLatch(1);
+            Callable<Void> ack = () -> {
+                start.await();
+                studioNotices.ackNotice(member, notice.id());
+                return null;
+            };
+            var first = executor.submit(ack);
+            var second = executor.submit(ack);
+            start.countDown();
+            first.get(10, TimeUnit.SECONDS);
+            second.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(committed.events().stream().filter(StudioNoticeAcknowledged.class::isInstance))
+                .hasSize(1);
+        verify(pusher, times(1))
+                .changed(
+                        eq(user),
+                        argThat(items -> items.size() == 1 && items.getFirst().read()),
+                        eq(0L));
+    }
+
+    @Test
+    void ackEventsIgnoreForeignRecipientsAndAlreadyReadItems() {
+        allocation.reject(apply(user), admin, "이유");
+        var member = new MemberId(user.toString());
+        var notice = studioNotices.notices(member).getFirst();
+        reset(pusher);
+        tx().executeWithoutResult(s -> events.publishEvent(
+                new StudioNoticeAcknowledged(new MemberId(UUID.randomUUID().toString()), notice.id())));
+        assertThat(service.page(user, null, 20).unreadCount()).isEqualTo(1);
+        verifyNoInteractions(pusher);
+        service.markRead(
+                user, List.of(service.page(user, null, 20).items().getFirst().id()));
+        reset(pusher);
+        studioNotices.ackNotice(member, notice.id());
+        verifyNoInteractions(pusher);
+    }
+
+    @Test
+    void legacyAckRollbackAndMissingNotificationAreHarmless() {
+        allocation.reject(apply(user), admin, "이유");
+        var member = new MemberId(user.toString());
+        var notice = studioNotices.notices(member).getFirst();
+        reset(pusher);
+        tx().executeWithoutResult(s -> {
+            studioNotices.ackNotice(member, notice.id());
+            s.setRollbackOnly();
+        });
+        assertThat(service.page(user, null, 20).unreadCount()).isEqualTo(1);
+        assertThat(studioNotices.notices(member)).hasSize(1);
+        verifyNoInteractions(pusher);
+        jdbc.update("delete from loft.notification where recipient_id=?", user);
+        studioNotices.ackNotice(member, notice.id());
+        assertThat(studioNotices.notices(member)).isEmpty();
+        verifyNoInteractions(pusher);
+    }
+
     @Test
     void approveRejectRevokeInsertOnceAndPushOnlyAfterCommit() {
         var application = apply(user);
