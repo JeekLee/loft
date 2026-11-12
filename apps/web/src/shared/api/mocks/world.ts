@@ -636,6 +636,7 @@ export type WorldWsHandlerOptions = Omit<MockWorldOptions, "now"> & {
   now?: () => number;
   /** Bot step interval, default 100 ms; `null` = no bots moving (deterministic tests). */
   tickMs?: number | null;
+  onConnected?: (send: (message: ServerMessage) => void) => () => void;
 };
 
 /** An ArrayBuffer frame: what a browser socket with `binaryType = "arraybuffer"` delivers (MSW passes typed arrays through as-is). */
@@ -643,11 +644,12 @@ const frame = (message: ServerMessage): ArrayBuffer => toBinary(ServerMessageSch
 
 /** MSW `ws` handler running a `createMockWorld` per connection (binary frames, like the real `/ws`). */
 export function worldWsHandler(options: WorldWsHandlerOptions) {
-  const { url = /\/ws$/, now = () => Date.now(), tickMs = 100, ...worldOptions } = options;
+  const { url = /\/ws$/, now = () => Date.now(), tickMs = 100, onConnected, ...worldOptions } = options;
   const link = ws.link(url);
   return link.addEventListener("connection", ({ client }) => {
     const world = createMockWorld({ ...worldOptions, now });
     world.onSend((message) => client.send(frame(message)));
+    const offPersonal = onConnected?.(message => client.send(frame(message)));
     const timer = tickMs === null ? null : setInterval(world.tick, tickMs);
     client.addEventListener("message", (event) => {
       const data: unknown = event.data;
@@ -665,6 +667,7 @@ export function worldWsHandler(options: WorldWsHandlerOptions) {
     });
     client.addEventListener("close", () => {
       if (timer !== null) clearInterval(timer);
+      offPersonal?.();
       world.dispose();
     });
   });

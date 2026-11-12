@@ -7,7 +7,7 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { GearIcon } from "@/shared/ui/icons";
 import { tokens } from "@/shared/ui/tokens";
 
-export function GameHud({ connection }: { connection: ReactNode }) {
+export function GameHud({ connection, notification }: { connection: ReactNode; notification?: ReactNode }) {
   const { t } = useTranslation();
   const { data: viewer } = useViewer();
   const floor = useWorldState(s => s.floor);
@@ -25,8 +25,11 @@ export function GameHud({ connection }: { connection: ReactNode }) {
         {studio?.locked ? <svg role="img" aria-label={t("world.studio.locked")} className="size-4 shrink-0 text-warm" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><rect x={5} y={10} width={14} height={11} rx={2} /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg> : null}
       </p>
     </div>
-    <Link to={routePaths.settings} aria-label={t("settingsWindow.title")} className="absolute right-3 top-3 flex size-12 items-center justify-center border border-border bg-surface text-text hover:border-primary" style={{ zIndex: tokens.layer.HUD }}>
+    <div data-shell-actions data-has-notification={!!notification || undefined} className="absolute right-3 top-3 flex gap-2" style={{ zIndex: notification ? tokens.layer.panel + 2 : tokens.layer.HUD }}>
+    {notification}
+    <Link to={routePaths.settings} aria-label={t("settingsWindow.title")} className="flex size-12 items-center justify-center border border-border bg-surface text-text hover:border-primary" style={{ zIndex: tokens.layer.HUD }}>
       <GearIcon />
     </Link>
+    </div>
   </>;
 }

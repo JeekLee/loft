@@ -11,6 +11,7 @@ import { bindWorldSession, type World } from "@/entities/world";
 import { createSocketClient, type SocketClient } from "@/shared/api/realtime";
 import { clientEnv } from "@/shared/config/client-env";
 
+import { bindNotificationsSession } from "./notifications-binding";
 import { bindFriendsSession } from "./friends-binding";
 import { type AppPlayback, bindPlaybackSession } from "./playback-binding";
 import { bindPerformSession, type PerformAudioPorts } from "./perform-binding";
@@ -58,6 +59,7 @@ export function useRealtimeConnection(
     const client = createClient();
     const unbind = bindConnectionStore(client);
     const unbindFriends = bindFriendsSession(queryClient, client);
+    const unbindNotifications = bindNotificationsSession(queryClient, client);
     const unbindWorld = world ? bindWorldSession(world, client) : () => {};
     // M4: a live allocation result means the viewer's studio state changed (notice cards, settings).
     const offStudioNotice = world?.onStudioNotice(() => void queryClient.invalidateQueries({ queryKey: myStudioQueryKey }));
@@ -151,6 +153,7 @@ export function useRealtimeConnection(
       offRejected();
       offStudioNotice?.();
       unbindFriends();
+      unbindNotifications();
       unbind();
       unbindPerform();
       unbindVoice();

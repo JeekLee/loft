@@ -1,9 +1,11 @@
+import type { ServerMessage } from "@loft/protocol";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { loadAvatarManifest } from "@/entities/avatar";
 import {
   createIdentityMock,
+  createNotificationMock,
   createFriendsMock,
   createLibraryMock,
   createStudioPlaylistMock,
@@ -93,6 +95,8 @@ export async function startDevMocks(): Promise<void> {
   const library = createLibraryMock({ uploads: uploads.items });
   const playlist = createStudioPlaylistMock({ libraryItems: () => library.state.items });
   const friends = createFriendsMock();
+  const personalConnections = new Set<(message: ServerMessage) => void>();
+  const notifications = createNotificationMock({ onChanged: message => personalConnections.forEach(send => send(message)) });
   const worker = setupWorker(
     ...identity.handlers,
     ...friends.handlers,
@@ -100,6 +104,7 @@ export async function startDevMocks(): Promise<void> {
     ...studio.handlers,
     ...createAdminNoticeMock({ isAdmin: () => identity.viewer?.role === "ADMIN" }).handlers,
     // No LiveKit behind the mocks: the token endpoint answers 404, so voice stays "unavailable" (M3 V6).
+    ...notifications.handlers,
     ...createVoiceTokenMock({ unavailable: true }).handlers,
     ...createModerationMock({ selfUserId: viewer.id, onBlocked: friends.removeUser }).handlers,
     ...playback.handlers,
@@ -108,6 +113,7 @@ export async function startDevMocks(): Promise<void> {
     ...playlist.handlers,
     ...createStudioAnnouncementVisitorMock().handlers,
     worldWsHandler({
+      onConnected: send => { personalConnections.add(send); return () => { personalConnections.delete(send); }; },
       self: { userId: viewer.id, displayName: nickname?.name ?? "", tag: nickname?.tag ?? "" },
       ...(botCount > 0 ? { bots: await extraBots(Math.min(botCount, 200)) } : {}),
       playback,

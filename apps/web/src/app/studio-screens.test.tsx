@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import {
   createIdentityMock,
+  createNotificationMock,
   createAdminNoticeMock,
   createPlaybackMock,
   createStudioMock,
@@ -25,6 +26,11 @@ import { Providers } from "./providers";
 import { routes } from "./router";
 
 
+const notificationFlag = vi.hoisted(() => ({ enabled: true }));
+vi.mock("@/shared/config/features", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/shared/config/features")>();
+  return { features: { ...actual.features, get notifications() { return notificationFlag.enabled; } } };
+});
 const server = setupServer();
 const requests: string[] = [];
 
@@ -39,6 +45,7 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
 afterEach(() => {
+  notificationFlag.enabled = true;
   cleanup();
   server.resetHandlers();
   requests.length = 0;
@@ -49,7 +56,7 @@ afterAll(() => server.close());
 function renderApp(path: string, { viewer = mockViewers.onboarded(), ...studio }: StudioMockOptions & { viewer?: MockViewer } = {}) {
   const identity = createIdentityMock({ viewer });
   const studioMock = createStudioMock({ isAdmin: () => viewer.role === "ADMIN", ...studio });
-  server.use(...identity.handlers, ...studioMock.handlers, ...createAdminNoticeMock().handlers);
+  server.use(...createNotificationMock().handlers, ...identity.handlers, ...studioMock.handlers, ...createAdminNoticeMock().handlers);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -143,7 +150,8 @@ describe("studio application form (now hosted by the board)", () => {
 
 });
 
-describe("home: studio notice cards", () => {
+describe("home: studio notice cards (notifications flag off)", () => {
+  beforeEach(() => { notificationFlag.enabled = false; });
   const notices = [
     { id: "n1", kind: "APPROVED", studioName: "밤 작업실", reason: null, floor: 2, slot: 3, createdAt: "2026-11-05T00:00:00Z" },
     { id: "n2", kind: "REJECTED", studioName: "새벽", reason: "이름이 겹쳐요", floor: null, slot: null, createdAt: "2026-11-05T00:00:01Z" },
@@ -162,6 +170,7 @@ describe("home: studio notice cards", () => {
 
     await waitFor(() => expect(within(region).queryByText(t("studio.notice.approved.title"))).toBeNull());
     expect(studio.calls).toEqual(["ack n1"]);
+    expect(screen.queryByRole("button", { name: /^알림 \d+개$/ })).toBeNull();
     expect(within(region).getByText(t("studio.notice.rejected.title"))).toBeTruthy();
   });
 

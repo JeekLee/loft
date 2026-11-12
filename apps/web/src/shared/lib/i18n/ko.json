@@ -1394,10 +1394,10 @@
     },
     "kind": {
       "STUDIO_APPROVED": "작업실 신청이 승인됐어요 · {{location}}",
-      "STUDIO_REJECTED": "작업실 신청이 반려됐어요",
-      "STUDIO_REVOKED": "작업실이 회수됐어요",
+      "STUDIO_REJECTED": "작업실 신청이 거절됐어요",
+      "STUDIO_REVOKED": "작업실이 회수됐어요 · {{location}}",
       "FRIEND_REQUEST_RECEIVED": "{{name}}님이 친구 요청을 보냈어요",
-      "FRIEND_REQUEST_ACCEPTED": "{{name}}님과 친구가 됐어요"
+      "FRIEND_REQUEST_ACCEPTED": "{{name}}님이 친구 요청을 수락했어요"
     },
     "time": {
       "now": "방금",
@@ -1405,6 +1405,8 @@
       "hours": "{{count}}시간 전",
       "yesterday": "어제",
       "date": "{{month}}월 {{day}}일"
-    }
+    },
+    "loadFailed": "알림을 불러오지 못했어요.",
+    "loading": "불러오는 중…"
   }
 }

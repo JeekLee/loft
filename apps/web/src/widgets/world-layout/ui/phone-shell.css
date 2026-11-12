@@ -16,7 +16,7 @@ html:has(.game-shell[data-phone]), body:has(.game-shell[data-phone]) { overflow:
 }
 .game-shell[data-phone] [data-shell-hud] { pointer-events: auto; top: var(--safe-top); left: var(--safe-left); padding: var(--phone-gap) var(--phone-pad); gap: var(--phone-pad); max-width: calc(100% - var(--safe-left) - var(--safe-right) - var(--shell-target) - var(--phone-gap)) !important; }
 .game-shell[data-phone] [data-shell-location] { white-space: nowrap; padding-left: var(--phone-pad); gap: var(--phone-gap); }
-.game-shell[data-phone] [data-shell-hud-host] > a { top: var(--safe-top); right: var(--safe-right); }
+.game-shell[data-phone] [data-shell-actions] { top: var(--safe-top); right: var(--safe-right); }
 .game-shell[data-phone] [data-shell-controls] { bottom: var(--safe-bottom); transform: translateY(calc(-1 * var(--phone-keyboard, 0px))); padding-left: var(--safe-left); padding-right: var(--safe-right); }
 .game-shell[data-phone] [data-shell-summary] { display: none; }
 .game-shell[data-phone] [data-shell-panel] { border-top-color: var(--shell-primary); overscroll-behavior: contain; }
@@ -136,3 +136,5 @@ html:has(.game-shell[data-phone]), body:has(.game-shell[data-phone]) { overflow:
 .centre-notice { pointer-events: none; animation: notice-arrive 160ms ease-out; }
 @keyframes notice-arrive { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .centre-notice { animation: none; } }
+
+.game-shell[data-phone]:has([data-shell-actions][data-has-notification]) [data-shell-hud] { max-width: calc(100% - var(--safe-left) - var(--safe-right) - var(--shell-target) * 2 - var(--phone-gap) * 2) !important; }

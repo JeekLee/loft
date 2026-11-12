@@ -11,10 +11,10 @@ import { closeBoard, openBoard } from "@/features/game-shell";
 import { createBulletinMock, createStudioMock, worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { BoardWindow } from "@/widgets/board-window";
-const flags = vi.hoisted(() => ({ studioManagement: true }));
+const flags = vi.hoisted(() => ({ studioManagement: true, notifications: false }));
 vi.mock("@/shared/config/features", async importOriginal => {
   const actual = await importOriginal<typeof import("@/shared/config/features")>();
-  return { features: { ...actual.features, get studioManagement() { return flags.studioManagement; } } };
+  return { features: { ...actual.features, notifications: false, get studioManagement() { return flags.studioManagement; } } };
 });
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
