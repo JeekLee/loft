@@ -1,3 +1,4 @@
+import { NotificationKind } from "@loft/protocol";
 import { type QueryClient } from "@tanstack/react-query";
 import { refreshFriends } from "@/entities/friend";
 import { type SocketClient } from "@/shared/api/realtime";
@@ -16,6 +17,9 @@ export function bindFriendsSession(queryClient: QueryClient, client: Pick<Socket
   };
   const offMessage = client.onMessage(message => {
     if (message.body.case === "friendsChanged") scheduleRefresh();
+    if (features.notifications && message.body.case === "notificationsChanged"
+      && message.body.value.upserted.some(item => item.kind === NotificationKind.FRIEND_REQUEST_RECEIVED
+        || item.kind === NotificationKind.FRIEND_REQUEST_ACCEPTED)) scheduleRefresh();
   });
   const offStatus = client.onStatus(status => {
     if (status === "open") scheduleRefresh();
