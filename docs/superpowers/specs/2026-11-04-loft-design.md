@@ -461,6 +461,10 @@ A/B/C 문구·다음 목록·곡 추가 위치는 **사용자가 듣고 보는 �
 
 승인 목업은 [① 주인 목록](../../../.superpowers/sdd/2026-11-11-m19-studio-notices/mockup/project/OwnerNotices.dc.html), [② 작성 양식](../../../.superpowers/sdd/2026-11-11-m19-studio-notices/mockup/project/NoticeForm.dc.html), [③ 입장 팝업](../../../.superpowers/sdd/2026-11-11-m19-studio-notices/mockup/project/EntryPopup.dc.html), [④ 패널 띠](../../../.superpowers/sdd/2026-11-11-m19-studio-notices/mockup/project/PanelStrip.dc.html), [⑤ 휴대폰 팝업](../../../.superpowers/sdd/2026-11-11-m19-studio-notices/mockup/project/PhonePopup.dc.html), [⑥ 관리자](../../../.superpowers/sdd/2026-11-11-m19-studio-notices/mockup/project/AdminNotices.dc.html)다. Loft 토큰·M8 창·Pretendard를 쓰고 휴대폰 터치 대상은 44px 이상이며 가로 스크롤이 없다.
 
+#### 알림함 출시 (결정, M20)
+
+- **플래그 (2026-11-12):** 웹 `VITE_FEATURE_NOTIFICATIONS` → `features.notifications`와 서버 `loft.features.notifications`(`LOFT_FEATURES_NOTIFICATIONS`)를 짝으로 관리한다. LAUNCH에서 서버·운영 compose 기본 true와 Docker 웹 빌드 `VITE_FEATURE_NOTIFICATIONS=true`를 함께 켰다. dev·e2e·vitest·IT도 켠다. 실제 배포는 별도 릴리스 절차다. 명시 false는 알림 API 404·push 없음·벨 없음·기존 분양 카드와 친구 polling을 유지하는 escape hatch다. 저장은 플래그와 무관하다. 끌 때는 두 이미지와 deploy preflight/서버 보고/번들 검사/smoke 기대값을 함께 맞추고 재빌드한다. pre-M20 롤백은 플래그 자체가 없을 때만 허용하며 명시 false·빈 값·잘못된 값은 거절한다.
+
 ### 8.1 시각 정체성 (Visual identity)
 
 방향 **A "Midnight Studio"** — 밤의 다락 작업실, 무드등 아래에서 같이 듣고 떠드는 곳. (결정, M1) 값의 유일한 출처는 `apps/web/src/shared/ui/tokens` 이고, 여기 적힌 값과 다르면 토큰이 맞다(바꿀 때는 이 절도 고친다).

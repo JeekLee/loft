@@ -1,6 +1,6 @@
 # ADR-0028: Notification bounded context and atomic event ingestion
 
-- Status: Accepted (2026-11-12)
+- Status: Accepted; launched in code 2026-11-12 (deployment recorded separately)
 - References: ADR-0003, ADR-0011, M20 rulings R1–R11, R17
 
 ## Context
@@ -15,7 +15,7 @@ Business BCs only publish their own application events inside their business tra
 
 NotificationChanges registers one synchronization per transaction. It collects item IDs by recipient and, only after commit, opens a fresh read transaction to resolve upserted views and the unread count. One push per recipient includes every created item; mark-read atomically returns only the owned IDs whose read_at changed and pushes those fresh read=true items plus the count (R21). Already-read, foreign and unknown IDs are excluded; a request that changes nothing still sends a count-only push. Per-recipient bounded lock stripes serialize the entire after-commit fresh read through enqueue, without locking producer commits. The realtime adapter calls outbound().toUser directly, seq 0, including unjoined tabs. No outbox is introduced (ADR-0003): inbox storage is atomic with the business write, and clients refetch REST on load/reconnect to recover missed push. Push failure cannot roll back committed business data.
 
-The notifications flag gates REST (404) and push only. Storage runs with either setting. This release studio also writes studio_notice and continues its deprecated StudioNotice push and ack API. Migration copies only unacked results newer than 30 days using the same dedupe key, without deleting or modifying legacy rows. Turning the flag off after launch is supported; legacy cards may reappear even if already read in the inbox. The compatibility path is removed one release after launch.
+M20 launched in code 2026-11-12: `loft.features.notifications` defaults true (`LOFT_FEATURES_NOTIFICATIONS`), paired with production compose and the Docker web build `VITE_FEATURE_NOTIFICATIONS=true`; dev/e2e/IT remain enabled. Deployment is recorded separately. Explicit false remains the application escape hatch; disabling requires paired web/server image rebuilds and matching deploy preflight, runtime report, bundle and smoke expectations. Deploy rejects explicit false/empty/invalid overrides; rollback tolerates only absent notifications flags in pre-M20 images. The notifications flag gates REST (404) and push only. Storage runs with either setting. This release studio also writes studio_notice and continues its deprecated StudioNotice push and ack API. Migration copies only unacked results newer than 30 days using the same dedupe key, without deleting or modifying legacy rows. Turning the flag off after launch is supported; legacy cards may reappear even if already read in the inbox. The compatibility path is removed one release after launch.
 
 Reads and unread counts include only items newer than 30 days. Daily cleanup deletes at most 500 rows per short REQUIRES_NEW transaction, at most 200 batches per run, using an injected Clock and SKIP LOCKED. The created_at index supports cleanup. Reads order by created_at then id descending; a before ID is scoped to the current recipient.
 

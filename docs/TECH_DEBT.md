@@ -358,7 +358,7 @@
 
 - Status: Open
 - Area: studio / notification / frontend
-- Remove one release after notification launch: studio_notice table, its writes and repository, StudioNoticeService, acknowledgement endpoint, deprecated protobuf StudioNotice push and the legacy card path.
+- Launch baseline: 2026-11-12 (M20 code launch; deployment recorded separately). Remove in the first release after this launch, once the rollback window closes: studio_notice table, its writes and repository, StudioNoticeService, acknowledgement endpoint, deprecated protobuf StudioNotice push and the legacy card path.
 - Until then both data paths stay populated with notifications enabled or disabled. Turning the flag off may show a legacy card already read in the inbox; this is the accepted escape-hatch cost.
 - Keep the notification migration additive and remove the compatibility path together after the rollback window closes.
 

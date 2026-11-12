@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Unfinished features stay dark in production (parallel rule 11, M4 Ruling R18). Shipped defaults are set in
  * {@code application.yml}/production compose; dev and e2e profiles enable features for verification.
  *
+ * @param notifications M20 inbox REST and push; application.yml defaults on since launch 2026-11-12
  * @param friends M16 friend presence, change hints and visits; application.yml defaults on since launch
  * @param studios M4 studios: studio entry over the socket, live notices, the FloorsChanged hint and studio doors on
  *     the floors (the realtime adapter); the studio HTTP endpoints read the same property

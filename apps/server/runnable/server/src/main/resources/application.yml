@@ -99,7 +99,8 @@ springdoc:
 
 loft:
   features:
-    notifications: ${LOFT_FEATURES_NOTIFICATIONS:false}
+    # M20 launched in code 2026-11-12; paired with the production web image. Explicit false is the escape hatch.
+    notifications: ${LOFT_FEATURES_NOTIFICATIONS:true}
     # M17 launched: default on with an explicit false escape hatch; production matches the web image.
     studio-playlist: ${LOFT_FEATURES_STUDIO_PLAYLIST:true}
     # M18 launched: paired with the production web image; explicit false remains supported.

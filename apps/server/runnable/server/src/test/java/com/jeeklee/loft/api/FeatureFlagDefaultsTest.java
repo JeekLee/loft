@@ -99,11 +99,12 @@ class FeatureFlagDefaultsTest {
 
     @ParameterizedTest
     @CsvSource({
-        "application.yml, ${LOFT_FEATURES_NOTIFICATIONS:false}",
+        "application.yml, ${LOFT_FEATURES_NOTIFICATIONS:true}",
         "application-dev.yml, true",
         "application-e2e.yml, true"
     })
-    void notificationsAreDarkInProductionAndEnabledForDevelopment(String file, String expected) throws IOException {
+    void notificationsAreOnInProductionWithAnEscapeHatchAndEnabledForDevelopment(String file, String expected)
+            throws IOException {
         assertThat(property(file, "loft.features.notifications")).isEqualTo(expected);
     }
 
