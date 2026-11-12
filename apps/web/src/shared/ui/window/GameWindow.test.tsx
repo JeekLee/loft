@@ -190,3 +190,12 @@ it("phone grouped item arrows stay within the selected category and label the pa
   expect(screen.queryByRole("tablist")).toBeNull();
   expect(screen.getByRole("tabpanel", { name: "Music" })).toBeTruthy();
 });
+
+it("desktop single-item category is the selectable heading with its decorative icon", () => {
+  render(<GameWindow title={text.title} onClose={() => {}} activeTab={text.one}
+    tabGroups={[{ id: text.one, label: text.one, icon: <svg aria-hidden="true" />, tabs: [{ id: text.one, label: text.one }] }]}>{text.last}</GameWindow>);
+  const tab = screen.getByRole("tab", { name: text.one });
+  expect(tab.classList.contains("game-window-category-label")).toBe(true);
+  expect(tab.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  expect(screen.getAllByText(text.one)).toHaveLength(1);
+});

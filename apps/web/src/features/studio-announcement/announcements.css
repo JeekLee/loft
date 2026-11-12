@@ -1,5 +1,5 @@
 [role=dialog]:has([data-announcement-popup]) { overflow: hidden; border-top: theme("borderWidth.2") solid theme("colors.warm"); }
-[data-announcement-popup] { overflow-wrap: anywhere; }
+[data-announcement-popup], [data-announcement-strip] { word-break: keep-all; overflow-wrap: anywhere; }
 [data-phone-sheet] [role=dialog]:has([data-announcement-popup]) { min-height: 0; }
 [data-phone-sheet] .announcement-card-footer { align-items: flex-start; flex-direction: column; gap: 0; }
 [data-phone-sheet] [data-announcement-confirm] button { width: 100%; }
