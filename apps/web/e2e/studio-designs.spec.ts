@@ -88,11 +88,12 @@ for (const width of [1920, 412]) {
         await expect.poll(async () => (await view(page))?.avatars.find(avatar => avatar.userId === "me")?.x).toBe(x);
         await expect.poll(async () => page.evaluate(({ mapW, mapH }) => {
           const hook = (globalThis as { __LOFT_E2E__?: { mapToClient(x: number, y: number): { x: number; y: number }; mapView(): View } }).__LOFT_E2E__!;
+          const viewport = hook.mapView()?.camera?.viewport;
+          if (!viewport) return false;
           const left = hook.mapToClient(0, 0).x;
           const right = hook.mapToClient(mapW, 0).x;
           const top = hook.mapToClient(0, 0).y;
           const bottom = hook.mapToClient(0, mapH).y;
-          const viewport = hook.mapView().camera.viewport;
           return left <= viewport.x + 1 && right >= viewport.x + viewport.width - 1 &&
             top <= viewport.y + 1 && bottom >= viewport.y + viewport.height - 1;
         }, { mapW, mapH })).toBe(true);

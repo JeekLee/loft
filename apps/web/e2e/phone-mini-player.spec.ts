@@ -159,8 +159,8 @@ test("desktop quick icons and labels use the same baseline", async ({ page }) =>
   const targets = await Promise.all([emotes.getByRole("button").first(), page.getByRole("button", { name: ko.inventory.title, exact: true })].map(button => button.boundingBox()));
   expect(Math.abs((targets[0]!.y + targets[0]!.height / 2) - (targets[1]!.y + targets[1]!.height / 2))).toBeLessThanOrEqual(1);
   await expect.poll(() => page.evaluate(() => {
-    const view = (window as unknown as { __LOFT_E2E__?: { mapView?(): { camera: { viewport: { x: number; width: number } } } } }).__LOFT_E2E__?.mapView?.();
-    return view ? view.camera.viewport.x + view.camera.viewport.width / 2 : 0;
+    const view = (window as unknown as { __LOFT_E2E__?: { mapView?(): { camera: { viewport: { x: number; width: number } } | null } } }).__LOFT_E2E__?.mapView?.();
+    return view?.camera ? view.camera.viewport.x + view.camera.viewport.width / 2 : 0;
   })).toBe(960);
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await capture(page, "desktop-emoji-inline-1920");

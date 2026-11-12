@@ -97,8 +97,8 @@ for (const scene of ["hall", "perform"]) for (const width of [1024, 1366, 1920])
   for (const open of [true, false]) {
     if (!open) await page.getByRole("button", { name: ko.shell.panelClose }).click();
     await expect.poll(() => page.evaluate(() => {
-      const view = (globalThis as unknown as { __LOFT_E2E__: { mapView(): { camera: { viewport: { x: number; width: number } } } } }).__LOFT_E2E__.mapView();
-      return view.camera.viewport.x + view.camera.viewport.width / 2;
+      const view = (globalThis as unknown as { __LOFT_E2E__: { mapView(): { camera: { viewport: { x: number; width: number } } | null } } }).__LOFT_E2E__.mapView();
+      return view?.camera ? view.camera.viewport.x + view.camera.viewport.width / 2 : 0;
     })).toBe(width / 2);
     const bar = page.locator(".quick-bar");
     if (width >= 1366 || !open) {
