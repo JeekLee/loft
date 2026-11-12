@@ -172,6 +172,45 @@ class StudioEntryRequestsTest {
         assertThat(pending).hasSize(1);
     }
 
+    @Test
+    void ownVisitResolvesOnlyCallerOffThreadAndSharesBusyAdmission() {
+        var resolved = new ArrayList<ParticipantId>();
+        requests.visitOwn(
+                LUNA,
+                CONN,
+                owner -> {
+                    resolved.add(owner);
+                    return java.util.Optional.of("own-room");
+                },
+                this::send,
+                error -> {
+                    throw new AssertionError(error);
+                },
+                () -> busy++);
+        assertThat(resolved).isEmpty();
+        enter("other", "");
+        assertThat(busy).isEqualTo(1);
+        pending.removeFirst().run();
+        assertThat(resolved).containsExactly(LUNA);
+        assertThat(checked).containsExactly("own-room/" + LUNA.value() + "/");
+        assertThat(sent)
+                .containsExactly(new WorldCommand.VisitStudio(LUNA, CONN, "own-room", EntryGrant.PASSWORD_WRONG));
+    }
+
+    @Test
+    void ownVisitWithoutCurrentAllocationRefusesAndNeverChecksAdmission() {
+        var refused = new ArrayList<com.jeeklee.loft.shared.exception.ErrorCode>();
+        requests.visitOwn(LUNA, CONN, owner -> java.util.Optional.empty(), this::send, refused::add, () -> busy++);
+        pending.removeFirst().run();
+        assertThat(refused)
+                .extracting(com.jeeklee.loft.shared.exception.ErrorCode::code)
+                .containsExactly("STU-005");
+        assertThat(sent).isEmpty();
+        assertThat(checked).isEmpty();
+        enter("other", "");
+        assertThat(pending).hasSize(1);
+    }
+
     private void enter(String studioId, String password) {
         requests.enter(
                 LUNA,

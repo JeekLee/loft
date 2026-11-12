@@ -112,3 +112,7 @@ message StudioNotice {
 message KickFromStudio { string user_id = 1; int32 ban_minutes = 2; }
 // Direct success reply to the owner; failures use Error.
 message KickResult { string user_id = 1; }
+
+// Client → server: visit the caller’s current allocated studio, from any space.
+// Target resolved server-side; no allocation (including revoked/returned) gives STU-005.
+message VisitOwnStudio {}

@@ -39,6 +39,8 @@ message ClientMessage {
     SetAway set_away = 150;
     // M16 friends (180–199, social.proto).
     VisitFriendStudio visit_friend_studio = 180;
+    // M20 owner navigation (220–229; 220 is unused in this envelope).
+    VisitOwnStudio visit_own_studio = 221;
   }
 }
 

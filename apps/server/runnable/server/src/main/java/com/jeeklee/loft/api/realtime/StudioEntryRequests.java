@@ -7,7 +7,9 @@ import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.social.application.port.FriendVisits;
 import com.jeeklee.loft.social.domain.model.UserId;
 import com.jeeklee.loft.world.application.command.WorldCommand;
+import com.jeeklee.loft.world.application.port.OwnStudios;
 import com.jeeklee.loft.world.application.port.StudioPasswords;
+import com.jeeklee.loft.world.domain.exception.StudioEntryError;
 import com.jeeklee.loft.world.domain.model.ConnectionId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.util.Set;
@@ -28,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * {@code EnterStudio} on its way to the actor (M4 S5, M12 R14). Every attempt first confirms on the actor that the
- * sender is outside a room (friend visits skip that preflight), then checks admission off the actor and off the socket thread, on a small bounded
+ * sender is outside a room (visits skip that preflight), then checks admission off the actor and off the socket thread, on a small bounded
  * pool ({@value #CHECKERS} threads, {@value #WAITING} waiting), and only the result enters the actor as the grant; the
  * actor still compares it with the studio's current lock version. One check per socket at a time: a second request
  * while the first is checked, or a full pool, is refused ({@code busy}, the caller answers {@code WLD-004}). The frame
@@ -125,6 +127,30 @@ final class StudioEntryRequests {
                     String studio = ((FriendVisits.Studio) result).studioId();
                     return new WorldCommand.VisitStudio(
                             user, connection, studio, passwords.check(studio, user, request.getPassword()));
+                },
+                send,
+                busy);
+    }
+
+    /** Own visits use the same bounded admission checks; the client cannot name a target. */
+    void visitOwn(
+            ParticipantId user,
+            ConnectionId connection,
+            OwnStudios studios,
+            Consumer<WorldCommand> send,
+            Consumer<ErrorCode> refused,
+            Runnable busy) {
+        submit(
+                connection,
+                () -> {},
+                () -> {
+                    var studio = studios.allocatedTo(user);
+                    if (studio.isEmpty()) {
+                        refused.accept(StudioEntryError.UNKNOWN_STUDIO);
+                        return null;
+                    }
+                    String id = studio.orElseThrow();
+                    return new WorldCommand.VisitStudio(user, connection, id, passwords.check(id, user, ""));
                 },
                 send,
                 busy);

@@ -512,6 +512,7 @@ public final class WorldMessages {
                     JOIN_WORLD,
                     ENTER_STUDIO,
                     VISIT_FRIEND_STUDIO,
+                    VISIT_OWN_STUDIO,
                     REQUEST_PLAYBACK,
                     PERFORM_MARGIN_REPORT,
                     BODY_NOT_SET ->

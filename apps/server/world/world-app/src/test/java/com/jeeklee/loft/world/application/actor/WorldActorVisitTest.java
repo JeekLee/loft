@@ -135,4 +135,27 @@ class WorldActorVisitTest extends WorldActorTestBase {
         visit(3, "c3", "target", new EntryGrant.Privileged());
         for (int i = 1; i <= 3; i++) entered("c" + i, "target");
     }
+
+    @Test
+    void owner_visit_keeps_capacity_and_ban_checks_and_same_room_is_a_noop() {
+        load(locked(studio("own", 2, 1, user(9)), 4));
+        for (int i = 1; i <= 8; i++) {
+            join(i, "c" + i);
+            visit(i, "c" + i, "own", new EntryGrant.PasswordOk(4));
+        }
+        join(9, "owner");
+        visit(9, "owner", "own", new EntryGrant.Privileged());
+        assertThat(lastReplyTo("owner")).isEqualTo(new WorldReply.Rejected(StudioEntryError.STUDIO_FULL));
+        actor.tell(new WorldCommand.Leave(user(8)));
+        visit(9, "owner", "own", new EntryGrant.Banned(10));
+        assertThat(lastReplyTo("owner")).isEqualTo(new WorldReply.Rejected(StudioEntryError.ENTRY_BANNED, 10));
+        visit(9, "owner", "own", new EntryGrant.Privileged());
+        entered("owner", "own");
+        var before = freshSnapshot(9, "owner");
+        outbox.clear();
+        visit(9, "owner", "own", new EntryGrant.Privileged());
+        assertThat(snapshotOf("owner")).isEqualTo(before);
+        assertThat(repliesTo("owner")).hasSize(1);
+        assertThat(outbox.broadcasts()).isEmpty();
+    }
 }

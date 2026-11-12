@@ -232,3 +232,13 @@ it('loads the strip on a guest resume StudioEntered without opening a popup', as
   expect(dialog()).toBeNull();
   world.dispose();
 });
+
+it('owner teleport into own studio never opens an announcement popup', async () => {
+  const { world, resume } = setup(false, true);
+  act(() => { expect(world.visitOwnStudio()).toBe(true); });
+  resume();
+  await screen.findByText('첫 공지');
+  expect(requests).toBeGreaterThan(0);
+  expect(dialog()).toBeNull();
+  world.dispose();
+});
