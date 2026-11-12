@@ -102,6 +102,10 @@ voice="$(tail -n 1 <<<"$voice_body")"
 if [ "$voice" = 401 ] && grep -q '"code":"COM-401"' <<<"$voice_body"; then pass "POST /api/voice/token anonymous -> 401 COM-401"
 else fail "POST /api/voice/token anonymous -> $voice (want 401 COM-401; never a token)"; fi
 
+# M20: anonymous security boundary; paired bundle/runtime checks prove flag enablement.
+notifications="$(status_of "$base/api/me/notifications")"
+[ "$notifications" = 401 ] && pass "GET /api/me/notifications anonymous -> 401" || fail "GET /api/me/notifications anonymous -> $notifications (want 401)"
+
 # The API description is dev-only. nginx does not proxy /v3 or /swagger-ui at all (SPA fallback), and the
 # server has no springdoc in production (anonymous 401, OpenApiProductionIT): never an OpenAPI document.
 for path in /v3/api-docs /swagger-ui.html /api/v3/api-docs; do
@@ -162,7 +166,7 @@ if [ -n "$asset" ]; then
   else fail "$asset lacks the admin studio screens"; fi
   if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_VOICE=true"
   else fail "$asset is built with voice off (want VITE_FEATURE_VOICE=true)"; fi
-  for flag in PLAYBACK PERFORM BAG_LIBRARY FRIENDS STUDIO_PLAYLIST STUDIO_DESIGNS STUDIO_NOTICES; do
+  for flag in PLAYBACK PERFORM BAG_LIBRARY FRIENDS STUDIO_PLAYLIST STUDIO_DESIGNS STUDIO_NOTICES NOTIFICATIONS; do
     if grep -Eq "VITE_FEATURE_$flag:"'[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_$flag=true"
     elif [ "$flag" = PERFORM ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_PERFORM:' <<<"$entry"; then
       pass "rollback: VITE_FEATURE_PERFORM absent in pre-M6 bundle; skipping only perform flag check"
@@ -176,6 +180,8 @@ if [ -n "$asset" ]; then
       pass "rollback: VITE_FEATURE_STUDIO_DESIGNS absent in pre-M18 bundle; skipping only studio designs flag check"
     elif [ "$flag" = STUDIO_NOTICES ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_STUDIO_NOTICES:' <<<"$entry"; then
       pass "rollback: VITE_FEATURE_STUDIO_NOTICES absent in pre-M19 bundle; skipping only studio notices flag check"
+    elif [ "$flag" = NOTIFICATIONS ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_NOTIFICATIONS:' <<<"$entry"; then
+      pass "rollback: VITE_FEATURE_NOTIFICATIONS absent in pre-M20 bundle; skipping only notifications flag check"
     else fail "$asset is built with $flag off (want VITE_FEATURE_$flag=true)"; fi
   done
   if grep -q '/api/voice/token' <<<"$entry"; then pass "$asset has the voice client (/api/voice/token)"

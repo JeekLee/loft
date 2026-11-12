@@ -73,6 +73,7 @@ services:
       # M17 studio playlist: keep matched with the web image build flag.
       LOFT_FEATURES_STUDIO_PLAYLIST: ${LOFT_FEATURES_STUDIO_PLAYLIST:-true}
       LOFT_FEATURES_STUDIO_DESIGNS: ${LOFT_FEATURES_STUDIO_DESIGNS:-true}
+      LOFT_FEATURES_NOTIFICATIONS: ${LOFT_FEATURES_NOTIFICATIONS:-true}
       LOFT_FEATURES_STUDIO_NOTICES: ${LOFT_FEATURES_STUDIO_NOTICES:-true}
       # M14 bag library: keep matched with the web image build flag.
       LOFT_FEATURES_BAG_LIBRARY: ${LOFT_FEATURES_BAG_LIBRARY:-true}

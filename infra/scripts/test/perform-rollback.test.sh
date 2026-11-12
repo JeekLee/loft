@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/../lib/server-flags.sh"
-bundle_checks="$(sed -n '/^  for flag in PLAYBACK PERFORM BAG_LIBRARY FRIENDS STUDIO_PLAYLIST STUDIO_DESIGNS STUDIO_NOTICES; do$/,/^  done$/p' "$here/../smoke.sh")"
+bundle_checks="$(sed -n '/^  for flag in PLAYBACK PERFORM BAG_LIBRARY FRIENDS STUDIO_PLAYLIST STUDIO_DESIGNS STUDIO_NOTICES NOTIFICATIONS; do$/,/^  done$/p' "$here/../smoke.sh")"
 [ -n "$bundle_checks" ]
 pass() { echo "$*"; }
 fail() { echo "$*" >&2; exit 2; }
@@ -38,9 +38,9 @@ for mode in deploy rollback; do
     entry="VITE_FEATURE_PLAYBACK:\"true\",VITE_FEATURE_PERFORM:$value"
     check "$mode refuses present bundle perform=$value" 2 "PERFORM off" eval "$bundle_checks"
   done
-  entry='VITE_FEATURE_STUDIO_NOTICES:"true",VITE_FEATURE_STUDIO_DESIGNS:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_PERFORM:"true",VITE_FEATURE_FRIENDS:"true",VITE_FEATURE_BAG_LIBRARY:"true"'
+  entry='VITE_FEATURE_NOTIFICATIONS:"true",VITE_FEATURE_STUDIO_NOTICES:"true",VITE_FEATURE_STUDIO_DESIGNS:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_STUDIO_PLAYLIST:"true",VITE_FEATURE_PERFORM:"true",VITE_FEATURE_FRIENDS:"true",VITE_FEATURE_BAG_LIBRARY:"true"'
   check "$mode accepts perform ON bundle" 0 "VITE_FEATURE_PERFORM=true" eval "$bundle_checks"
-  entry='VITE_FEATURE_STUDIO_NOTICES:"true",VITE_FEATURE_STUDIO_DESIGNS:"true",VITE_FEATURE_PLAYBACK:"false"'
+  entry='VITE_FEATURE_NOTIFICATIONS:"true",VITE_FEATURE_STUDIO_NOTICES:"true",VITE_FEATURE_STUDIO_DESIGNS:"true",VITE_FEATURE_PLAYBACK:"false"'
   check "$mode still refuses playback off" 2 "PLAYBACK off" eval "$bundle_checks"
 
   # Faithful old docker inspect env surface (M5): no LOFT_FEATURES_PERFORM entry.
@@ -51,12 +51,12 @@ for mode in deploy rollback; do
     check "normal deploy requires server perform" 2 "perform off" server_flags_report fake-vm 0123 "$mode"
   fi
   for value in false yes ""; do
-    server_env=$'LOFT_FEATURES_STUDIO_NOTICES=true\nLOFT_FEATURES_STUDIO_DESIGNS=true\nLOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM='"$value"
+    server_env=$'LOFT_FEATURES_NOTIFICATIONS=true\nLOFT_FEATURES_STUDIO_NOTICES=true\nLOFT_FEATURES_STUDIO_DESIGNS=true\nLOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM='"$value"
     check "$mode refuses present server perform=${value:-empty}" 2 "perform off" server_flags_report fake-vm 0123 "$mode"
   done
-  server_env=$'LOFT_FEATURES_STUDIO_NOTICES=true\nLOFT_FEATURES_STUDIO_DESIGNS=true\nLOFT_FEATURES_STUDIO_PLAYLIST=true\nLOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_BAG_LIBRARY=true\nLOFT_FEATURES_FRIENDS=true'
+  server_env=$'LOFT_FEATURES_NOTIFICATIONS=true\nLOFT_FEATURES_STUDIO_NOTICES=true\nLOFT_FEATURES_STUDIO_DESIGNS=true\nLOFT_FEATURES_STUDIO_PLAYLIST=true\nLOFT_FEATURES_VOICE=true\nLOFT_FEATURES_PERFORM=true\nLOFT_FEATURES_BAG_LIBRARY=true\nLOFT_FEATURES_FRIENDS=true'
   check "$mode accepts perform ON server" 0 "LOFT_FEATURES_PERFORM=true" server_flags_report fake-vm 0123 "$mode"
-  server_env=$'LOFT_FEATURES_STUDIO_NOTICES=true\nLOFT_FEATURES_STUDIO_DESIGNS=true\nLOFT_FEATURES_VOICE=false'
+  server_env=$'LOFT_FEATURES_NOTIFICATIONS=true\nLOFT_FEATURES_STUDIO_NOTICES=true\nLOFT_FEATURES_STUDIO_DESIGNS=true\nLOFT_FEATURES_VOICE=false'
   check "$mode still refuses voice off" 2 "voice off" server_flags_report fake-vm 0123 "$mode"
 done
 

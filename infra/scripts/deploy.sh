@@ -169,15 +169,15 @@ wait_stack_healthy() {
 
 # Prints the running server's feature flags (compose always passes them; application.yml binds the same names). The
 # smoke cannot see them without a session (the security chain answers before routing). Reading them is cosmetic: a
-# failure is only a warning (re-review N1). Studios, voice, playback, perform, bag library, friends, studio playlist, studio designs or studio notices resolving off fails the deploy
-# R35: rollback permits only absent perform/bag/friends/playlist/designs/notices entries on pre-M6/pre-M14/pre-M16/pre-M17/pre-M18/pre-M19 targets; all other flag checks still apply.
-# (the shipped web image has all nine on; the env file was already checked before shipping, so this only catches a VM
+# failure is only a warning (re-review N1). Studios, voice, playback, perform, bag library, friends, studio playlist, studio designs, studio notices or notifications resolving off fails the deploy
+# R35: rollback permits only absent perform/bag/friends/playlist/designs/notices/notifications entries on pre-M6/pre-M14/pre-M16/pre-M17/pre-M18/pre-M19/pre-M20 targets; all other flag checks still apply.
+# (the shipped web image has all ten on; the env file was already checked before shipping, so this only catches a VM
 # that differs). Tested: infra/scripts/test/server-flags.test.sh.
 server_flags() {
   local id status=0
   id="$(remote "$compose ${profiles[*]} ps -q server" 2>/dev/null)" || id=""
   server_flags_report "$host" "$id" "$mode" || status=$?
-  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_STUDIOS, LOFT_FEATURES_VOICE, LOFT_FEATURES_PLAYBACK, LOFT_FEATURES_PERFORM, LOFT_FEATURES_BAG_LIBRARY, LOFT_FEATURES_FRIENDS, LOFT_FEATURES_STUDIO_PLAYLIST, LOFT_FEATURES_STUDIO_DESIGNS and LOFT_FEATURES_STUDIO_NOTICES must be true in the container (check $remote_dir/.env.prod)"
+  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_STUDIOS, LOFT_FEATURES_VOICE, LOFT_FEATURES_PLAYBACK, LOFT_FEATURES_PERFORM, LOFT_FEATURES_BAG_LIBRARY, LOFT_FEATURES_FRIENDS, LOFT_FEATURES_STUDIO_PLAYLIST, LOFT_FEATURES_STUDIO_DESIGNS, LOFT_FEATURES_STUDIO_NOTICES and LOFT_FEATURES_NOTIFICATIONS must be true in the container (check $remote_dir/.env.prod)"
 }
 
 # smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
@@ -341,13 +341,13 @@ done
 for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (LiveKit key pair; the server needs it once voice is on)"
 done
-# M4 studios, M3 voice, M5 playback, M6 perform, M14 bag library, M16 friends, M17 studio playlist, M18 studio designs and M19 studio notices: on by default (compose.prod.yml) and in the web image (apps/web/Dockerfile ARG/ENV,
+# M4 studios, M3 voice, M5 playback, M6 perform, M14 bag library, M16 friends, M17 studio playlist, M18 studio designs, M19 studio notices and M20 notifications: on by default (compose.prod.yml) and in the web image (apps/web/Dockerfile ARG/ENV,
 # build-time). A false here would ship a server with the feature off behind a web build that shows it (voice: a mic
 # button whose token request 404s), so it is refused before anything is built or shipped. Anything but true/false
 # (any case, optionally quoted, as compose strips quotes) is refused too: Spring turns a flag on only for `true`.
-for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY LOFT_FEATURES_FRIENDS LOFT_FEATURES_STUDIO_PLAYLIST LOFT_FEATURES_STUDIO_DESIGNS LOFT_FEATURES_STUDIO_NOTICES; do
-  # M18/M19: distinguish an absent override from a present empty value, including quoted empties.
-  if { [ "$key" = LOFT_FEATURES_STUDIO_DESIGNS ] || [ "$key" = LOFT_FEATURES_STUDIO_NOTICES ]; } && grep -q "^$key=" "$env_file"; then
+for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY LOFT_FEATURES_FRIENDS LOFT_FEATURES_STUDIO_PLAYLIST LOFT_FEATURES_STUDIO_DESIGNS LOFT_FEATURES_STUDIO_NOTICES LOFT_FEATURES_NOTIFICATIONS; do
+  # M18/M19/M20: distinguish an absent override from a present empty value, including quoted empties.
+  if { [ "$key" = LOFT_FEATURES_STUDIO_DESIGNS ] || [ "$key" = LOFT_FEATURES_STUDIO_NOTICES ] || [ "$key" = LOFT_FEATURES_NOTIFICATIONS ]; } && grep -q "^$key=" "$env_file"; then
     [ "$(flag_state "$(env_value "$key")")" = on ] || die "$key in $env_file must be true (explicit empty/off/invalid overrides are refused)"
   fi
   [ "$(env_flag_state "$(env_value "$key")")" = on ] \
