@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NotificationService {
+    private static final System.Logger LOG = System.getLogger(NotificationService.class.getName());
     private final NotificationRepository repository;
     private final NotificationDao dao;
     private final NotificationViews views;
@@ -39,6 +40,30 @@ public class NotificationService {
             @Nullable String nextBefore) {}
 
     public record ReadResult(long unreadCount) {}
+
+    @Transactional(readOnly = true)
+    public Page list(UUID recipient, @Nullable String filter, @Nullable String before, @Nullable String limit) {
+        if (filter != null) {
+            if (!filter.equals("unread-studio") || before != null || limit != null)
+                throw ExceptionCreator.create(NotificationErrorCode.INVALID_PAGING);
+            Instant cutoff = cutoff();
+            var found = dao.unreadStudio(recipient, cutoff, 51);
+            if (found.size() > 50) LOG.log(System.Logger.Level.WARNING, "Unread studio notifications capped at 50");
+            return new Page(
+                    views.items(found.subList(0, Math.min(50, found.size()))),
+                    dao.unreadCount(recipient, cutoff),
+                    null);
+        }
+        int size = 20;
+        if (limit != null) {
+            try {
+                size = Integer.parseInt(limit);
+            } catch (NumberFormatException e) {
+                throw ExceptionCreator.create(NotificationErrorCode.INVALID_PAGING);
+            }
+        }
+        return page(recipient, before, size);
+    }
 
     @Transactional(readOnly = true)
     public Page page(UUID recipient, @Nullable String before, int limit) {

@@ -45,6 +45,13 @@ class NotificationDaoImpl implements NotificationDao {
     }
 
     @Override
+    public List<Notification> unreadStudio(UUID recipient, Instant cutoff, int limit) {
+        return jpa.unreadStudio(recipient, cutoff, limit).stream()
+                .map(mapper::domain)
+                .toList();
+    }
+
+    @Override
     public long unreadCount(UUID recipient, Instant cutoff) {
         return jpa.unread(recipient, cutoff);
     }

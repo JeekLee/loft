@@ -22,6 +22,41 @@ class NotificationServiceTest {
     private final UUID user = UUID.randomUUID();
 
     @Test
+    void studioFilterRejectsPagingAndUnknownValuesBeforeQuerying() {
+        for (String filter : List.of("unknown", ""))
+            assertThatThrownBy(() -> service.list(user, filter, null, null))
+                    .isInstanceOfSatisfying(
+                            AbstractException.class,
+                            e -> assertThat(e.errorCode().code()).isEqualTo("NTF-002"));
+        assertThatThrownBy(() -> service.list(user, "unread-studio", "", null)).isInstanceOf(AbstractException.class);
+        assertThatThrownBy(() -> service.list(user, "unread-studio", null, "20"))
+                .isInstanceOf(AbstractException.class);
+        verifyNoInteractions(dao);
+    }
+
+    @Test
+    void studioFilterUsesThirtyDayCutoffAndFiftyOneProbeWithNoCursor() {
+        var item = new Notification(
+                new NotificationId(UUID.randomUUID().toString()),
+                new UserId(user),
+                NotificationKind.STUDIO_APPROVED,
+                null,
+                new NotificationPayload.Studio("room", 2, 1, null),
+                "filter",
+                clock.instant(),
+                null);
+        when(dao.unreadStudio(user, clock.instant().minus(Duration.ofDays(30)), 51))
+                .thenReturn(Collections.nCopies(51, item));
+        when(dao.unreadCount(any(), any())).thenReturn(60L);
+        var page = service.list(user, "unread-studio", null, null);
+        assertThat(page.items()).hasSize(50);
+        assertThat(page.nextBefore()).isNull();
+        assertThat(page.unreadCount()).isEqualTo(60);
+        verify(dao).unreadStudio(user, clock.instant().minus(Duration.ofDays(30)), 51);
+        verifyNoInteractions(members);
+    }
+
+    @Test
     void rejectsBadLimitsCursorsAndReadSizesWithStableCodes() {
         assertThatThrownBy(() -> service.page(user, null, 0))
                 .isInstanceOfSatisfying(

@@ -260,4 +260,4 @@
 | Code | HTTP | Meaning |
 |---|---|---|
 | NTF-001 | 400 | Read IDs must contain 1..100 entries |
-| NTF-002 | 400 | Invalid page limit or before cursor |
+| NTF-002 | 400 | Invalid filter, page limit or before cursor; unread-studio filter cannot combine with paging |

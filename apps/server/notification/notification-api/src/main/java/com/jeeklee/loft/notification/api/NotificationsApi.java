@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping(value = "/api/me/notifications", produces = "application/json")
 @ApiResponse(
         responseCode = "400",
-        description = "NTF-001 ids must contain 1..100 entries; NTF-002 invalid cursor or limit",
+        description = "NTF-001 ids must contain 1..100 entries; NTF-002 invalid filter, cursor or limit",
         content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
 @ApiResponse(
         responseCode = "401",
@@ -37,14 +37,24 @@ public interface NotificationsApi {
             List<String> ids) {}
 
     @GetMapping
-    @Operation(operationId = "getNotifications", summary = "My notifications from the last 30 days, newest first")
+    @Operation(
+            operationId = "getNotifications",
+            summary = "My notifications from the last 30 days",
+            description =
+                    "Default: newest-first inbox pages. filter=unread-studio: oldest-first unread studio results, capped at 50, nextBefore null; before/limit forbidden.")
     @ApiResponse(responseCode = "200", description = "Inbox page and total unread count")
     NotificationResponses.Page list(
             @RequestParam(required = false) @Nullable String before,
             @Parameter(schema = @Schema(type = "integer", minimum = "1", maximum = "50", defaultValue = "20"))
                     @RequestParam(required = false)
                     @Nullable
-                    String limit);
+                    String limit,
+            @Parameter(
+                            description = "Unread studio card feed; cannot combine with before or limit",
+                            schema = @Schema(allowableValues = {"unread-studio"}))
+                    @RequestParam(required = false)
+                    @Nullable
+                    String filter);
 
     @PostMapping(value = "/read", consumes = "application/json")
     @Operation(

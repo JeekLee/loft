@@ -25,6 +25,12 @@ interface JpaNotificationRepository extends JpaRepository<NotificationJpaEntity,
             "select count(n) from NotificationJpaEntity n where n.recipient=:recipient and n.createdAt>:cutoff and n.readAt is null")
     long unread(UUID recipient, Instant cutoff);
 
+    @Query(
+            value =
+                    "select * from loft.notification where recipient_id=:recipient and read_at is null and kind in ('STUDIO_APPROVED','STUDIO_REJECTED','STUDIO_REVOKED') and created_at>:cutoff order by created_at asc,id asc limit :limit",
+            nativeQuery = true)
+    List<NotificationJpaEntity> unreadStudio(UUID recipient, Instant cutoff, int limit);
+
     @Modifying
     @Query("delete from NotificationJpaEntity n where n.recipient=:recipient")
     void deleteInbox(UUID recipient);

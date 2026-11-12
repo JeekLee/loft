@@ -45,6 +45,9 @@ class NotificationDisabledIT {
             assertThat(notifications.page(UUID.fromString(id), null, 20).items())
                     .hasSize(1);
             assertThat(http.get("/api/me/notifications", cookie).statusCode()).isEqualTo(404);
+            assertThat(http.get("/api/me/notifications?filter=unread-studio", cookie)
+                            .statusCode())
+                    .isEqualTo(404);
             assertThat(http.send("POST", "/api/me/notifications/read", cookie, "{\"ids\":[\"x\"]}", true)
                             .statusCode())
                     .isEqualTo(404);

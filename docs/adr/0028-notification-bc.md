@@ -24,3 +24,5 @@ Names are never persisted in payloads. A batched identity port resolves current 
 ## Consequences
 
 A notification insert failure rolls back the producer action. This intentionally couples availability so an approved studio can never commit without its stored notification; integration tests force an insert constraint failure to verify it. Inserts stay local and trivial. HTTP remains the recovery source for offline delivery and process crashes. The additive migration permits code rollback without restoring a backup because legacy data remains intact. Multi-instance or external durable consumers would require revisiting ADR-0003.
+
+R23: `GET /api/me/notifications?filter=unread-studio` is a separate oldest-first unread studio card feed within 30 days, capped at 50 with a warning and no cursor; it rejects paging parameters and uses the existing partial unread index so newer friend items cannot hide allocation results.
