@@ -361,3 +361,13 @@
 - Remove one release after notification launch: studio_notice table, its writes and repository, StudioNoticeService, acknowledgement endpoint, deprecated protobuf StudioNotice push and the legacy card path.
 - Until then both data paths stay populated with notifications enabled or disabled. Turning the flag off may show a legacy card already read in the inbox; this is the accepted escape-hatch cost.
 - Keep the notification migration additive and remove the compatibility path together after the rollback window closes.
+
+
+### TD-039: hermetic suite 장시간 실행의 준비 대기가 취약하다 (M20 R25)
+
+- 상태: Open
+- 영역: frontend / test
+- 기록된 flake: M20 `hermetic-flakes.log`의 `studio-announcement-management.spec.ts:15`, `interaction-prompt.spec.ts:184`(각 격리 3회 통과).
+- 진단·반영: phone-mini-player/shell-final/notices/studio-designs의 null camera 접근을 준비될 때까지 기다리도록 고쳤다. `waitForFirstMap`(기대 mapId, 15초)을 S2-fix1의 9개 spec과 studio-management·shell-final 2개 spec에 추가했다. 5초 기본 대기는 약 8분 직렬 실행 후반의 호스트 부하에 취약했다.
+- 남은 한계: W2-fix1의 합성 12배 CPU 스트레스에서 15초 초과 실행 1건은 원인 추적을 마치지 못했다. 뒤의 격리 5회·잠금 아래 trace 5회 통과가 이 예산 한계를 해소하지 않는다.
+- 상환: navigation·초기 지도·프롬프트의 spec별 준비 헬퍼를 suite 전체에 적용하고 기본 workers에서 전체 실행 3회 연속 green을 확보한다. 시간·허용 오차를 무조건 늘리거나 제품 검증을 생략하지 않는다. 그동안 KI-061의 R25 진단·게이트 규칙을 따른다.

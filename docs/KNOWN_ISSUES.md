@@ -548,3 +548,19 @@
 - 근거: [untouched a5059eac 전체 실행](../.superpowers/sdd/2026-11-11-m19-studio-notices/base-hermetic-1.log), [기준선 실행 기록](../.superpowers/sdd/2026-11-11-m19-studio-notices/progress.md).
 - 관측: 변경하지 않은 `a5059eac`에서 `playback-panel.spec.ts:150`의 `natural SoundCloud next: 2000 ms, D 400→400, preserves actual adapter output/container (R39)`가 `toHaveCount` 검증에서 한 번 실패했다. 전체 결과는 252 passed / 13 skipped / 1 failed다. 이 로그에는 해당 기준선 시나리오의 격리 재실행 결과가 없다.
 - 확인: 이 한 건은 기준선에서도 실패가 관측됐다는 증거다. KI-056–058의 동일 원인이나 기준선 재현을 입증하지 않으며, 향후 재생 실패를 무시하는 면제가 아니다.
+
+
+### KI-060: Spotless 8.11의 오래된 spotless-clean 사본이 검사 실패를 만든다 (M20 R24)
+
+- 상태: Open (upstream [diffplug/spotless#2992](https://github.com/diffplug/spotless/issues/2992))
+- 영역: backend / build
+- 증상: rebase 뒤 오래된 `build/spotless-clean` 사본과 소스가 바이트 단위로 같아도 `spotlessJavaCheck`가 "0 lint error(s)"로 실패한다. `spotlessApply`는 이를 가려 원인을 놓치게 한다.
+- 복구: 저장소 루트에서 `rm -rf apps/server/**/build/spotless-clean`로 오래된 사본만 지우고 검사를 다시 실행한다(중첩 모듈까지 포함하도록 Bash `globstar`를 켜거나 해당 디렉터리를 각각 지운다). R24에 따라 공용 빌드 로직에 우회 코드는 넣지 않는다.
+
+### KI-061: hermetic 직렬 장시간 실행에서 첫 지도 준비가 5초를 넘는다 (M20 R25)
+
+- 상태: Open (TD-039)
+- 영역: frontend / hermetic e2e
+- 증상: 약 8분 직렬 전체 실행 후반부에 호스트 부하로 첫 지도·초기 프롬프트의 기본 5초 대기가 실패한다. navigation 뒤 `waitForFirstMap`(15초, 기대 mapId 검증)을 사용하고 카메라가 없을 때 아직 준비되지 않은 상태로 기다린다.
+- 게이트(R25): 전체 실행은 필수다. 실패가 2개 이하면 해당 spec만 `--repeat-each=3`으로 격리 재실행하여 전부 통과한 경우 기록된 flake로 처리한다. 단 M20에서 변경·추가한 spec(`f21aa8fc..HEAD`)과 notification/friend/studio-notice/inbox 관련 spec은 이 경로를 쓰지 않고 진단한다. 같은 test id가 마일스톤에서 두 번 흔들려도 진단한다. 2개 초과 실패나 격리 실패는 hard fail이다.
+- 근거: M20 레저의 `hermetic-flakes.log`, S1-fix4·S2-fix1/fix2·W2-fix1 보고서. 격리 통과가 준비 상태 검증이나 전체 게이트를 대신하지 않는다.
