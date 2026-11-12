@@ -28,7 +28,7 @@ async function setup(page: Page, items: Item[]) {
 }
 for (const phone of [false, true]) test(`${phone ? "phone sheet" : "desktop dropdown"}: open, 9+, reason, close and empty`, async ({ page }) => {
   await page.setViewportSize(phone ? { width: 412, height: 915 } : { width: 1920, height: 1080 });
-  const items = [sample("received", "FRIEND_REQUEST_RECEIVED"), sample("approved", "STUDIO_APPROVED"), sample("accepted", "FRIEND_REQUEST_ACCEPTED"), sample("rejected", "STUDIO_REJECTED"), sample("revoked", "STUDIO_REVOKED"), ...Array.from({ length: 5 }, (_, n) => sample(`extra-${n}`, "FRIEND_REQUEST_ACCEPTED"))];
+  const items = [sample("received", "FRIEND_REQUEST_RECEIVED"), sample("approved", "STUDIO_APPROVED"), sample("accepted", "FRIEND_REQUEST_ACCEPTED"), sample("rejected", "STUDIO_REJECTED"), sample("revoked", "STUDIO_REVOKED"), ...Array.from({ length: 7 }, (_, n) => sample(`extra-${n}`, "FRIEND_REQUEST_ACCEPTED"))].map((item, index) => ({ ...item, read: index === 3 || index === 4, createdAt: new Date(Date.now() - (index + 1) * 60_000).toISOString() }));
   await setup(page, items);
   const bell = page.getByRole("button", { name: "알림 10개" });
   await expect(bell).toContainText("9+");
