@@ -1375,5 +1375,36 @@
       "STU-039": "다른 곳에서 고쳐졌어요. 다시 확인해 주세요.",
       "other": "공지를 불러오거나 저장하지 못했어요. 다시 시도해 주세요."
     }
+  },
+  "notification": {
+    "title": "알림",
+    "retention": "30일 지나면 저절로 지워져요",
+    "empty": "새 알림이 없어요.",
+    "badge": "알림 {{count}}개",
+    "deletedActor": "탈퇴한 사용자",
+    "location": "{{floor}}층 {{slot}}번",
+    "visit": "작업실로 이동하기",
+    "reason": "이유 보기",
+    "accept": "수락",
+    "decline": "거절",
+    "state": {
+      "ACCEPTED": "친구가 됐어요",
+      "DECLINED": "거절했어요",
+      "CANCELLED": "취소된 요청이에요"
+    },
+    "kind": {
+      "STUDIO_APPROVED": "작업실 신청이 승인됐어요 · {{location}}",
+      "STUDIO_REJECTED": "작업실 신청이 반려됐어요",
+      "STUDIO_REVOKED": "작업실이 회수됐어요",
+      "FRIEND_REQUEST_RECEIVED": "{{name}}님이 친구 요청을 보냈어요",
+      "FRIEND_REQUEST_ACCEPTED": "{{name}}님과 친구가 됐어요"
+    },
+    "time": {
+      "now": "방금",
+      "minutes": "{{count}}분 전",
+      "hours": "{{count}}시간 전",
+      "yesterday": "어제",
+      "date": "{{month}}월 {{day}}일"
+    }
   }
 }
