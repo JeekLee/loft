@@ -156,3 +156,9 @@
 /* Floating map actions share the speech pill's radius. Padding contains the
    2px focus outline plus its 2px offset inside the scrolling row. */
 .quick-bar-row, .quick-bar button { border-radius: theme("borderRadius.full"); }
+
+@layer utilities {
+  .wrap-anywhere {
+    overflow-wrap: anywhere;
+  }
+}

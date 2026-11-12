@@ -16,6 +16,46 @@ export function subscribeNotificationPushes(client: QueryClient, listener: (item
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
+type Change = { upserted: NotificationItem[]; unreadCount: number };
+type FetchOverlay = { items: Map<string, NotificationItem>; readIds: Set<string>; unreadCount?: number };
+type Reconciliation = { pushVersion: number; mutationSequence: number; completedMutation: number; fetching: Map<string, FetchOverlay> };
+const reconciliation = new WeakMap<QueryClient, Reconciliation>();
+function bookkeeping(client: QueryClient): Reconciliation {
+  let state = reconciliation.get(client);
+  if (state) return state;
+  state = { pushVersion: 0, mutationSequence: 0, completedMutation: 0, fetching: new Map() };
+  reconciliation.set(client, state);
+  const current = state;
+  // Reconcile the committed aggregate, not individual queryFn pages: an infinite
+  // refetch can receive a push after an earlier page has already resolved.
+  client.getQueryCache().subscribe(event => {
+    const overlay = current.fetching.get(event.query.queryHash);
+    if (!overlay) return;
+    if (event.type === "updated" && event.action.type === "success" && !event.action.manual) {
+      current.fetching.delete(event.query.queryHash);
+      if (overlay.unreadCount !== undefined || overlay.items.size || overlay.readIds.size) {
+        const change = { upserted: [...overlay.items.values()], unreadCount: overlay.unreadCount };
+        if (event.query.queryKey.length === 2) patchInbox(client, change);
+        else patchStudio(client, change);
+        patchReadCaches(client, overlay.readIds);
+      }
+    } else if (event.type === "removed" || (event.type === "updated" && event.query.state.fetchStatus === "idle")) {
+      current.fetching.delete(event.query.queryHash);
+    }
+  });
+  return state;
+}
+function trackFetch(client: QueryClient, key: readonly string[]): void {
+  const state = bookkeeping(client);
+  const query = client.getQueryCache().find({ queryKey: key, exact: true });
+  if (query && !state.fetching.has(query.queryHash)) state.fetching.set(query.queryHash, { items: new Map(), readIds: new Set() });
+}
+function recordChange(client: QueryClient, change: Change): void {
+  for (const overlay of bookkeeping(client).fetching.values()) {
+    for (const item of change.upserted) overlay.items.set(item.id, item);
+    overlay.unreadCount = change.unreadCount;
+  }
+}
 export const notificationApi = {
   list: ({ before, limit = 20, signal }: { before?: string | null; limit?: number; signal?: AbortSignal } = {}) => {
     const params = new URLSearchParams({ limit: String(limit) });
@@ -27,11 +67,11 @@ export const notificationApi = {
 };
 export const notificationsQueryOptions = () => infiniteQueryOptions({
   queryKey: notificationsQueryKey,
-  queryFn: ({ pageParam, signal }) => notificationApi.list({ before: pageParam, signal }),
+  queryFn: ({ pageParam, signal, client }) => { trackFetch(client, notificationsQueryKey); return notificationApi.list({ before: pageParam, signal }); },
   initialPageParam: null as string | null,
   getNextPageParam: (last: NotificationPage) => last.nextBefore,
 });
-export const unreadStudioNotificationsQueryOptions = () => queryOptions({ queryKey: unreadStudioNotificationsQueryKey, queryFn: ({ signal }) => notificationApi.unreadStudio(signal) });
+export const unreadStudioNotificationsQueryOptions = () => queryOptions({ queryKey: unreadStudioNotificationsQueryKey, queryFn: ({ signal, client }) => { trackFetch(client, unreadStudioNotificationsQueryKey); return notificationApi.unreadStudio(signal); } });
 export const useUnreadStudioNotifications = (enabled = true) => useQuery({ ...unreadStudioNotificationsQueryOptions(), enabled });
 export function acknowledgeNotificationVisit(visit: () => boolean, acknowledge: () => void): boolean {
   if (!visit()) return false;
@@ -42,25 +82,31 @@ export const useNotifications = (enabled = true) => useInfiniteQuery({ ...notifi
 export function notificationItems(data: InfiniteData<NotificationPage> | undefined): NotificationItem[] {
   return [...new Map(data?.pages.flatMap(p => p.items).map(item => [item.id, item]) ?? []).values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
 }
-export function applyNotificationsChanged(client: QueryClient, change: { upserted: NotificationItem[]; unreadCount: number }): void {
-  pushListeners.get(client)?.forEach(listener => listener(change.upserted));
+function patchStudio(client: QueryClient, change: { upserted: NotificationItem[]; unreadCount?: number }, now: () => number = Date.now): void {
   client.setQueryData<NotificationPage>(unreadStudioNotificationsQueryKey, previous => {
     const items = new Map((previous?.items ?? []).map(item => [item.id, item]));
-    for (const item of change.upserted) {
-      if (!item.kind.startsWith("STUDIO_")) continue;
-      if (item.read) items.delete(item.id); else items.set(item.id, item);
-    }
-    return { items: [...items.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).slice(0, 50), unreadCount: change.unreadCount, nextBefore: null };
+    for (const item of change.upserted) items.set(item.id, item);
+    const cutoff = now() - 30 * 86_400_000;
+    return { items: [...items.values()].filter(item => item.kind.startsWith("STUDIO_") && !item.read && Date.parse(item.createdAt) > cutoff).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).slice(0, 50), unreadCount: change.unreadCount ?? previous?.unreadCount ?? 0, nextBefore: null };
   });
+}
+function patchInbox(client: QueryClient, change: { upserted: NotificationItem[]; unreadCount?: number }): void {
   client.setQueryData<NotificationsData>(notificationsQueryKey, previous => {
     const pages = previous?.pages ?? [{ items: [], unreadCount: 0, nextBefore: null }];
     const incoming = new Map(change.upserted.map(item => [item.id, item]));
     const seen = new Set<string>();
-    const next = pages.map(page => ({ ...page, unreadCount: change.unreadCount, items: page.items.map(item => incoming.get(item.id) ?? item).filter(item => { if (seen.has(item.id)) return false; seen.add(item.id); return true; }) }));
+    const next = pages.map(page => ({ ...page, unreadCount: change.unreadCount ?? page.unreadCount, items: page.items.map(item => incoming.get(item.id) ?? item).filter(item => { if (seen.has(item.id)) return false; seen.add(item.id); return true; }) }));
     next[0]!.items.push(...change.upserted.filter(item => !seen.has(item.id)));
     next[0]!.items.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
     return { pages: next, pageParams: previous?.pageParams ?? [null] };
   });
+}
+export function applyNotificationsChanged(client: QueryClient, change: Change): void {
+  bookkeeping(client).pushVersion++;
+  recordChange(client, change);
+  pushListeners.get(client)?.forEach(listener => listener(change.upserted));
+  patchStudio(client, change);
+  patchInbox(client, change);
 }
 export function applyNotificationPush(client: QueryClient, change: NotificationsChanged): void {
   const kinds = [null, "STUDIO_APPROVED", "STUDIO_REJECTED", "STUDIO_REVOKED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED"] as const;
@@ -78,16 +124,30 @@ export function applyNotificationPush(client: QueryClient, change: Notifications
     }),
   });
 }
+function patchReadCaches(client: QueryClient, read: Set<string>, unreadCount?: number): void {
+  if (!read.size) return;
+  client.setQueryData<NotificationPage>(unreadStudioNotificationsQueryKey, previous => previous ? { ...previous, unreadCount: unreadCount ?? previous.unreadCount, items: previous.items.filter(item => !read.has(item.id)) } : previous);
+  client.setQueryData<NotificationsData>(notificationsQueryKey, previous => previous ? { ...previous, pages: previous.pages.map(page => ({ ...page, unreadCount: unreadCount ?? page.unreadCount, items: page.items.map(item => read.has(item.id) ? { ...item, read: true } : item) })) } : previous);
+}
 export function useReadNotifications() {
   const client = useQueryClient();
-  return useMutation({ mutationFn: async (ids: string[]) => {
+  return useMutation({ onMutate: () => {
+    const state = bookkeeping(client);
+    return { sequence: ++state.mutationSequence, pushVersion: state.pushVersion };
+  }, mutationFn: async (ids: string[]) => {
     let result = { unreadCount: 0 };
     for (let index = 0; index < ids.length; index += 100) result = await notificationApi.read(ids.slice(index, index + 100));
     return result;
-  }, onSuccess: (result, ids) => {
+  }, onSuccess: (result, ids, context) => {
+    const state = bookkeeping(client);
+    const acceptCount = context.pushVersion === state.pushVersion && context.sequence > state.completedMutation;
+    state.completedMutation = Math.max(state.completedMutation, context.sequence);
     const read = new Set(ids);
-    client.setQueryData<NotificationPage>(unreadStudioNotificationsQueryKey, previous => previous ? { ...previous, unreadCount: result.unreadCount, items: previous.items.filter(item => !read.has(item.id)) } : previous);
-    client.setQueryData<NotificationsData>(notificationsQueryKey, previous => previous ? { ...previous, pages: previous.pages.map(page => ({ ...page, unreadCount: result.unreadCount, items: page.items.map(item => read.has(item.id) ? { ...item, read: true } : item) })) } : previous);
+    patchReadCaches(client, read, acceptCount ? result.unreadCount : undefined);
+    for (const overlay of state.fetching.values()) {
+      for (const id of ids) overlay.readIds.add(id);
+      if (acceptCount) overlay.unreadCount = result.unreadCount;
+    }
   } });
 }
 export const notificationBadge = (count: number): string | null => count === 0 ? null : count > 9 ? "9+" : String(count);

@@ -67,3 +67,41 @@ it.each([true, false])("overlapping reads order counts by start, reverse complet
   expect(client.getQueryData<NotificationsData>(notificationsQueryKey)?.pages[0]?.unreadCount).toBe(0);
   expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).every(i => i.read)).toBe(true);
 });
+it("a push during the last page of a refetch also repairs its already fetched first page", async () => {
+  const client = new QueryClient(); const last = deferred<NotificationPage>();
+  const original = item("first");
+  client.setQueryData<NotificationsData>(notificationsQueryKey, { pages: [page([original], 2, "old"), page([item("old")], 2)], pageParams: [null, "old"] });
+  const list = vi.spyOn(notificationApi, "list").mockResolvedValueOnce(page([original], 2, "old")).mockReturnValueOnce(last.promise);
+  const fetch = client.fetchInfiniteQuery(notificationsQueryOptions());
+  await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  applyNotificationsChanged(client, { upserted: [{ ...original, read: true }], unreadCount: 1 });
+  last.resolve(page([item("old")], 2)); await fetch;
+  const data = client.getQueryData<NotificationsData>(notificationsQueryKey)!;
+  expect(notificationItems(data).find(i => i.id === "first")?.read).toBe(true);
+  expect(data.pages.map(p => p.unreadCount)).toEqual([1, 1]);
+  expect(data.pages.map(p => p.nextBefore)).toEqual(["old", null]);
+});
+it("both held keys keep the latest push by id, count-only changes, and studio membership", async () => {
+  const client = new QueryClient(); const inbox = deferred<NotificationPage>(); const studio = deferred<NotificationPage>();
+  vi.spyOn(notificationApi, "list").mockReturnValue(inbox.promise);
+  vi.spyOn(notificationApi, "unreadStudio").mockReturnValue(studio.promise);
+  const fetches = [client.fetchInfiniteQuery(notificationsQueryOptions()), client.fetchQuery(unreadStudioNotificationsQueryOptions())];
+  const a = item("a"); const expired = { ...item("expired"), createdAt: new Date(Date.now() - 31 * 86_400_000).toISOString() };
+  applyNotificationsChanged(client, { upserted: [a, expired, { ...item("friend"), kind: "FRIEND_REQUEST_ACCEPTED" }], unreadCount: 3 });
+  applyNotificationsChanged(client, { upserted: [{ ...a, read: true }], unreadCount: 2 });
+  applyNotificationsChanged(client, { upserted: [], unreadCount: 7 });
+  inbox.resolve(page([a])); studio.resolve(page([a])); await Promise.all(fetches);
+  expect(client.getQueryData<NotificationPage>(unreadStudioNotificationsQueryKey)).toMatchObject({ items: [], unreadCount: 7 });
+  const data = client.getQueryData<NotificationsData>(notificationsQueryKey)!;
+  expect(notificationItems(data).find(i => i.id === "a")?.read).toBe(true);
+  expect(data.pages[0]?.unreadCount).toBe(7);
+});
+it("query clients do not share reconciliation state", async () => {
+  const first = new QueryClient(); const second = new QueryClient(); const a = deferred<NotificationPage>(); const b = deferred<NotificationPage>();
+  vi.spyOn(notificationApi, "list").mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+  const fetches = [first.fetchInfiniteQuery(notificationsQueryOptions()), second.fetchInfiniteQuery(notificationsQueryOptions())];
+  applyNotificationsChanged(first, { upserted: [item("private")], unreadCount: 1 });
+  a.resolve(page([])); b.resolve(page([])); await Promise.all(fetches);
+  expect(notificationItems(first.getQueryData<NotificationsData>(notificationsQueryKey))).toHaveLength(1);
+  expect(notificationItems(second.getQueryData<NotificationsData>(notificationsQueryKey))).toEqual([]);
+});
