@@ -13,7 +13,7 @@ import {
   StudioKind,
   toBinary,
 } from "@loft/protocol";
-import { expect, type Page, test } from "./hermetic-fixtures";
+import { waitForFirstMap, expect, type Page, test } from "./hermetic-fixtures";
 
 import { answerPing } from "./pong";
 
@@ -455,7 +455,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await expect(page.getByRole("link", { name: ko.playback.soundcloud.listen })).toBeVisible();
     await expect(page.getByText(ko.playback.hall.label.replace("{{title}}", "Artist - Hall track"), { exact: true }).first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __scWidgets?: { playing: boolean }[] }).__scWidgets?.[0]?.playing)).toBe(true);
-    if (process.env.LOFT_EVIDENCE_DIR) await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView?(): { mapId: string | null } } }).__LOFT_E2E__?.mapView?.().mapId)).toBe("hall-1f");
+    if (process.env.LOFT_EVIDENCE_DIR) await waitForFirstMap(page, "hall-1f");
     if (process.env.LOFT_EVIDENCE_DIR) await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapStats?(): { frames: number } } }).__LOFT_E2E__?.mapStats?.().frames ?? 0)).toBeGreaterThan(5);
     if (process.env.LOFT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.LOFT_EVIDENCE_DIR}/hall-${viewport.width}.png` });
   });

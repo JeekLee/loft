@@ -1,5 +1,5 @@
 import { create, ServerMessageSchema, toBinary, ClientMessageSchema, fromBinary, StudioSlotState } from "@loft/protocol";
-import { expect, test } from "./hermetic-fixtures";
+import { waitForFirstMap, expect, test } from "./hermetic-fixtures";
 import { answerPing } from "./pong";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import { color } from "../src/shared/ui/tokens/color";
@@ -41,6 +41,7 @@ for (const width of [1920, 412, 2560]) {
     });
     const view = () => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?(): MapView } }).__LOFT_E2E__?.mapView?.());
     await page.goto("/");
+    await waitForFirstMap(page, "floor-template");
     await expect.poll(async () => (await view())?.slots[0]?.photoKey).toBe("door-photo:sky:1");
     expect((await view())?.camera?.zoom).toBe(width === 412 ? 2 : width === 2560 ? 4 : 3);
     // Assert actual Phaser depths, including the engine-created photo and plate fill.

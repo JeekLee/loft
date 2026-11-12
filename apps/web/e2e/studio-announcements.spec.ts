@@ -1,5 +1,5 @@
 import { create, toBinary, fromBinary, ServerMessageSchema, ClientMessageSchema, StudioKind } from '@loft/protocol';
-import { expect, test } from './hermetic-fixtures';
+import { waitForFirstMap, expect, test } from './hermetic-fixtures';
 import { answerPing } from './pong';
 import avatar from '../public/assets/art/avatar/avatar-manifest.json' with { type: 'json' };
 import ko from '../src/shared/lib/i18n/ko.json' with { type: 'json' };
@@ -36,7 +36,7 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
   await page.goto('/');
   await expect.poll(() => !!enter).toBe(true);
   await expect(page.locator('[data-shell-panel]')).toBeAttached();
-  await expect.poll(() => page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?(): { mapId: string } } }).__LOFT_E2E__?.mapView?.().mapId)).toBe('hall-1f');
+  await waitForFirstMap(page, 'hall-1f');
   await page.keyboard.press('e');
   const dialog = page.getByRole('dialog', { name: '루나의 밤 작업실 공지' });
   await expect(dialog).toBeVisible();

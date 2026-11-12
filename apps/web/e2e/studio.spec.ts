@@ -11,7 +11,7 @@ import {
   StudioSlotState,
   toBinary,
 } from "@loft/protocol";
-import { expect, type Page, test } from "./hermetic-fixtures";
+import { waitForFirstMap, expect, type Page, test } from "./hermetic-fixtures";
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
@@ -133,6 +133,7 @@ async function clickMap(page: Page, x: number, y: number) {
 
 test("floor doors by slot state, the locked studio's password dialog, the studio map and leaving", async ({ page }) => {
   await page.goto("/");
+  await waitForFirstMap(page, "floor-template");
   const map = page.getByRole("region", { name: ko.world.map.region });
   const location = page.locator("[data-shell-location]");
   await expect(location.getByText(floorText(2), { exact: true })).toBeVisible();

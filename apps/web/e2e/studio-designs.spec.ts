@@ -5,7 +5,7 @@ import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, S
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
-import { expect, test, type Page } from "./hermetic-fixtures";
+import { expect, test, waitForFirstMap, type Page } from "./hermetic-fixtures";
 import { clickVisibleMap } from "./shell";
 import { answerPing } from "./pong";
 
@@ -45,7 +45,7 @@ async function setup(page: Page, initial = "default") {
     });
   });
   await page.goto("/");
-  await expect.poll(async () => (await view(page))?.mapId).toBe(mapFor(initial));
+  await waitForFirstMap(page, mapFor(initial));
   return { sent, moveTo(x: number, y: number) { push(create(ServerMessageSchema, { body: { case: "stageMove", value: { x, y, facing: Facing.DOWN } } })); }, switchTo(design: string) { push(create(ServerMessageSchema, { scope: { worldId: "loft", studioId: studio.studioId }, body: { case: "studioRedesigned", value: { snapshot: snapshot(design) } } })); } };
 }
 
