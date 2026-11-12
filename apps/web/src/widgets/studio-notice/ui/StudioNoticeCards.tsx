@@ -79,9 +79,9 @@ function Card({ notice, onAck, pending, error, notification = false }: { notice:
       <h2 id={titleId} className="font-semibold">
         {title}
       </h2>
-      <p className={notification ? "break-keep" : "break-words"}>{body}</p>
+      <p className={notification ? "wrap-anywhere break-keep" : "break-words"}>{body}</p>
       {notice.reason !== null ? (
-        <p className={notification ? "whitespace-pre-wrap break-keep text-text-muted" : "break-words text-text-muted"}>{t("studio.notice.reason", { reason: notice.reason })}</p>
+        <p className={notification ? "wrap-anywhere whitespace-pre-wrap break-keep text-text-muted" : "break-words text-text-muted"}>{t("studio.notice.reason", { reason: notice.reason })}</p>
       ) : null}
       {error ? (
         <p role="alert" className="text-danger">

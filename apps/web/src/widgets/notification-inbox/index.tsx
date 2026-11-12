@@ -125,7 +125,7 @@ function NotificationRow({ item, emphasized, onClose, onOpenFriends }: { item: N
   const strongText = item.actor ? name : item.studio?.floor != null && item.studio.slot != null ? t("notification.location", { floor: item.studio.floor, slot: item.studio.slot }) : "";
   const index = strongText ? sentence.indexOf(strongText) : -1;
   const text = index < 0 ? sentence : <>{sentence.slice(0, index)}<strong className="font-semibold">{strongText}</strong>{sentence.slice(index + strongText.length)}</>;
-  return <li data-notification-id={item.id} data-unread={unreadLook || undefined} className={`flex gap-2.5 border-b border-border px-3 py-3 text-sm ${!unreadLook ? "text-text-muted" : "bg-primary/10 text-text"}`} style={{ wordBreak: "keep-all" }}>
+  return <li data-notification-id={item.id} data-unread={unreadLook || undefined} className={`wrap-anywhere flex gap-2.5 border-b border-border px-3 py-3 text-sm ${!unreadLook ? "text-text-muted" : "bg-primary/10 text-text"}`} style={{ wordBreak: "keep-all" }}>
     <span aria-hidden="true" className={`mt-3 size-2 shrink-0 ${!unreadLook ? "" : "bg-primary"}`} />
     <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center border border-current bg-bg ${colors[item.kind]}`}><svg className="size-4" viewBox="0 0 10 10" fill="currentColor" shapeRendering="crispEdges"><path d={icons[item.kind]} /></svg></span>
     <div className="flex min-w-0 flex-1 flex-col gap-1">
