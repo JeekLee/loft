@@ -1,0 +1,26 @@
+# ADR-0028: Notification bounded context and atomic event ingestion
+
+- Status: Accepted (2026-11-12)
+- References: ADR-0003, ADR-0011, M20 rulings R1–R11, R17
+
+## Context
+
+Allocation results lived in studio_notice while friend requests depended on polling. An inbox has its own identity, deduplication, read state, delivery and retention lifecycle. It belongs to a notification BC with four ADR-0011 modules, rather than to studio or the realtime composition root.
+
+## Decision
+
+Business BCs only publish their own application events inside their business transaction. They never call notification to send a message. Notification infrastructure consumes studio events with BEFORE_COMMIT and inserts into the producer's transaction. Event contracts contain recipient, studio name, floor/slot when applicable, reason and legacy notice ID; notification never reads studio tables. Rejected applications have no allocated floor or slot.
+
+`notification.dedupe_key` is unique. Atomic `ON CONFLICT (dedupe_key) DO NOTHING` makes repeated events and migration/live overlap harmless. Studio uses `studio-notice:<noticeId>`; social uses `friend-request:<requester>:<addressee>:<request created_at epoch microseconds>` and `friend-accepted:<requester>:<addressee>:<friendship created_at epoch microseconds>` (the social consumer follows in S2).
+
+NotificationChanges registers one synchronization per transaction. It collects item IDs by recipient and, only after commit, opens a fresh read transaction to resolve upserted views and the unread count. One push per recipient includes every created item; mark-read sends empty upserts plus the count. The realtime adapter calls outbound().toUser directly, seq 0, including unjoined tabs. No outbox is introduced (ADR-0003): inbox storage is atomic with the business write, and clients refetch REST on load/reconnect to recover missed push. Push failure cannot roll back committed business data.
+
+The notifications flag gates REST (404) and push only. Storage runs with either setting. This release studio also writes studio_notice and continues its deprecated StudioNotice push and ack API. Migration copies only unacked results newer than 30 days using the same dedupe key, without deleting or modifying legacy rows. Turning the flag off after launch is supported; legacy cards may reappear even if already read in the inbox. The compatibility path is removed one release after launch.
+
+Reads and unread counts include only items newer than 30 days. Daily cleanup deletes at most 500 rows per short REQUIRES_NEW transaction, at most 200 batches per run, using an injected Clock and SKIP LOCKED. The created_at index supports cleanup. Reads order by created_at then id descending; a before ID is scoped to the current recipient.
+
+Names are never persisted in payloads. A batched identity port resolves current names and tags on reads/push; deleted actors retain their user ID with null displayName and tag. Foreign and unknown IDs in mark-read are silently ignored; cursor errors reveal neither. Identity account deletion triggers an AFTER_COMMIT cleanup in a new transaction that deletes only that user's inbox.
+
+## Consequences
+
+A notification insert failure rolls back the producer action. This intentionally couples availability so an approved studio can never commit without its stored notification; integration tests force an insert constraint failure to verify it. Inserts stay local and trivial. HTTP remains the recovery source for offline delivery and process crashes. The additive migration permits code rollback without restoring a backup because legacy data remains intact. Multi-instance or external durable consumers would require revisiting ADR-0003.

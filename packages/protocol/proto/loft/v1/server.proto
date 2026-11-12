@@ -3,6 +3,7 @@ syntax = "proto3";
 package loft.v1;
 
 import "loft/v1/common.proto";
+import "loft/v1/notification.proto";
 import "loft/v1/perform.proto";
 import "loft/v1/playback.proto";
 import "loft/v1/social.proto";
@@ -60,7 +61,7 @@ message ServerMessage {
     StudioSlotUpdated studio_slot_updated = 62;
     StudioUpdated studio_updated = 63;
     FloorsChanged floors_changed = 64;
-    StudioNotice studio_notice = 65;
+    StudioNotice studio_notice = 65 [deprecated = true];
     KickResult kick_result = 66;
     // M5 playback (90–119, playback.proto). Direct, full state, versioned; always seq 0.
     PlaybackState playback_state = 90;
@@ -69,6 +70,8 @@ message ServerMessage {
     StageMove stage_move = 121;
     // M16 friends (180–199, social.proto).
     FriendsChanged friends_changed = 180;
+    // M20 notifications (220–229).
+    NotificationsChanged notifications_changed = 220;
     // M18 studio designs (200–209). Direct, seq 0, room snapshot after relayout.
     StudioRedesigned studio_redesigned = 200;
   }

@@ -23,12 +23,17 @@ public record FeatureProperties(
         @DefaultValue("false") boolean voice,
         @DefaultValue("false") boolean playback,
         @DefaultValue("false") boolean perform,
-        @DefaultValue("false") boolean friends) {
+        @DefaultValue("false") boolean friends,
+        @DefaultValue("false") boolean notifications) {
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public FeatureProperties {}
 
+    public FeatureProperties(boolean studios, boolean voice, boolean playback, boolean perform, boolean friends) {
+        this(studios, voice, playback, perform, friends, false);
+    }
+
     /** Legacy four-argument callers explicitly keep friends disabled; production binding uses application.yml. */
     public FeatureProperties(boolean studios, boolean voice, boolean playback, boolean perform) {
-        this(studios, voice, playback, perform, false);
+        this(studios, voice, playback, perform, false, false);
     }
 }

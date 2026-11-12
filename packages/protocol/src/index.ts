@@ -12,3 +12,5 @@ export * from "../gen/ts/loft/v1/perform_pb";
 export const LEAVING_CLOSE_CODE = 4000;
 
 export * from "../gen/ts/loft/v1/social_pb";
+
+export * from "../gen/ts/loft/v1/notification_pb";

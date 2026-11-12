@@ -1,0 +1,100 @@
+package com.jeeklee.loft.notification.api;
+
+import com.jeeklee.loft.notification.application.service.NotificationItem;
+import com.jeeklee.loft.notification.application.service.NotificationService;
+import com.jeeklee.loft.notification.domain.model.*;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
+import java.util.*;
+import org.jspecify.annotations.Nullable;
+
+public final class NotificationResponses {
+    private NotificationResponses() {}
+
+    @Schema(name = "NotificationPage")
+    public record Page(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            List<Item> items,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            long unreadCount,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            String nextBefore) {
+        static Page of(NotificationService.Page page) {
+            return new Page(page.items().stream().map(Item::of).toList(), page.unreadCount(), page.nextBefore());
+        }
+    }
+
+    @Schema(name = "NotificationReadResult")
+    public record ReadResult(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            long unreadCount) {}
+
+    @Schema(name = "NotificationItem")
+    public record Item(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            String id,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            NotificationKind kind,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            Instant createdAt,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean read,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            Actor actor,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            Studio studio,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            FriendRequest friendRequest) {
+        static Item of(NotificationItem item) {
+            var a = item.actor();
+            var s = item.studio();
+            var f = item.friendRequest();
+            return new Item(
+                    item.id(),
+                    item.kind(),
+                    item.createdAt(),
+                    item.read(),
+                    a == null ? null : new Actor(a.userId(), a.displayName(), a.tag()),
+                    s == null ? null : new Studio(s.name(), s.floor(), s.slot(), s.reason()),
+                    f == null ? null : new FriendRequest(f.state()));
+        }
+    }
+
+    @Schema(name = "NotificationActor")
+    public record Actor(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            UUID userId,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            String displayName,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            String tag) {}
+
+    @Schema(name = "NotificationStudio")
+    public record Studio(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            String name,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            Integer floor,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            Integer slot,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            String reason) {}
+
+    @Schema(name = "NotificationFriendRequest")
+    public record FriendRequest(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            FriendRequestState state) {}
+}

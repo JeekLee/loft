@@ -109,6 +109,8 @@ class ArchitectureTest {
     void expectedModuleDirectoryFollowsThePackage() {
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.domain.model"))
                 .isEqualTo("/identity/identity-domain/");
+        assertThat(expectedModuleDirectory("com.jeeklee.loft.notification.application.port"))
+                .isEqualTo("/notification/notification-app/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.world.application.port"))
                 .isEqualTo("/world/world-app/");
         assertThat(expectedModuleDirectory("com.jeeklee.loft.identity.infrastructure.persistence"))

@@ -353,3 +353,11 @@
 - 영역: frontend / rollout
 - 내용: `VITE_FEATURE_STUDIO_MGMT` → `features.studioManagement`는 문 꾸밈·관리·사진 신고/관리자 UI를 숨기며 운영 빌드 기본값은 꺼짐이다. 개발·테스트·live 하네스는 켜져 있다. flag-off 전용 분기·테스트·문 legacy 스프라이트가 공존한다.
 - 갚는 시점: 최종 출시 승인과 운영 확인 뒤 단일 UI로 정리한다. 환경·하네스 설정, legacy 자산/생성 경로와 flag-off 테스트도 함께 제거하고 새 기본 동작을 검증한다.
+
+### TD-038: Remove legacy studio allocation result delivery after notification launch (M20 R4)
+
+- Status: Open
+- Area: studio / notification / frontend
+- Remove one release after notification launch: studio_notice table, its writes and repository, StudioNoticeService, acknowledgement endpoint, deprecated protobuf StudioNotice push and the legacy card path.
+- Until then both data paths stay populated with notifications enabled or disabled. Turning the flag off may show a legacy card already read in the inbox; this is the accepted escape-hatch cost.
+- Keep the notification migration additive and remove the compatibility path together after the rollback window closes.

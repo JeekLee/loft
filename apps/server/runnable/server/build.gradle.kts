@@ -40,6 +40,8 @@ dependencies {
     implementation(project(":library:library-api"))
     implementation(project(":social:social-api"))
     implementation(project(":social:social-app"))
+    implementation(project(":notification:notification-api"))
+    implementation(project(":notification:notification-app"))
     // Generated loft.v1 classes for the realtime adapter.
     implementation(project(":protocol"))
 
@@ -132,3 +134,8 @@ val verifyBootJarAvatarManifest = tasks.register("verifyBootJarAvatarManifest") 
     }
 }
 tasks.named("check") { dependsOn(verifyBootJarAvatarManifest) }
+
+// Full integration runs retain many Boot/JPA contexts; the additional notification BC exceeds Gradle's 512m default.
+tasks.named<Test>("integrationTest") {
+    maxHeapSize = "1g"
+}

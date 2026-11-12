@@ -1,0 +1,28 @@
+package com.jeeklee.loft.notification.application.service;
+
+import com.jeeklee.loft.notification.domain.model.*;
+import java.time.Instant;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+public record NotificationItem(
+        String id,
+        NotificationKind kind,
+        Instant createdAt,
+        boolean read,
+        @Nullable Actor actor,
+        @Nullable Studio studio,
+        @Nullable FriendRequest friendRequest) {
+    public record Actor(
+            UUID userId,
+            @Nullable String displayName,
+            @Nullable String tag) {}
+
+    public record Studio(
+            String name,
+            @Nullable Integer floor,
+            @Nullable Integer slot,
+            @Nullable String reason) {}
+
+    public record FriendRequest(FriendRequestState state) {}
+}

@@ -484,6 +484,8 @@ export function createWorld(options: WorldOptions): World {
     voiceAudibleSet: () => {},
     // M16 hint: consumed by the friends feature (F2), independent of world state.
     friendsChanged: () => {},
+    // Inbox updates are consumed outside world state (M20).
+    notificationsChanged: () => {},
     // Direct, full playback state (M5): the playback feature consumes it (P7), the world store does not.
     playbackState: () => {},
     // Direct stage state (M6): consumed by the perform feature, not the world store.

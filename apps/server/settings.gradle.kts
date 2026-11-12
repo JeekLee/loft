@@ -44,5 +44,9 @@ include(
     "social:social-app",
     "social:social-infra",
     "social:social-api",
+    "notification:notification-domain",
+    "notification:notification-app",
+    "notification:notification-api",
+    "notification:notification-infra",
     "runnable:server",
 )
