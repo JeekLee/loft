@@ -1,5 +1,5 @@
 import { create, ServerMessageSchema, toBinary, ClientMessageSchema, fromBinary, StudioSlotState } from "@loft/protocol";
-import { expect, type Page, test } from "./hermetic-fixtures";
+import { expect, waitForFirstMap, type Page, test } from "./hermetic-fixtures";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { answerPing } from "./pong";
@@ -32,6 +32,7 @@ async function start(page: Page, state = "form") {
     });
   });
   await page.goto("/");
+  await waitForFirstMap(page, "hall-1f");
   await expect.poll(() => page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?: () => { prompt?: { text: string } } } }).__LOFT_E2E__?.mapView?.()?.prompt?.text)).toBe(ko.world.map.boardPrompt);
 }
 async function dot(page: Page) {

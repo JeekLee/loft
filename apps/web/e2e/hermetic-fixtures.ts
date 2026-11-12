@@ -1,6 +1,20 @@
-import { test as base, type BrowserContext } from "@playwright/test";
+import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 
 export * from "@playwright/test";
+
+/**
+ * Navigation also cold-loads the lazy Phaser engine, boots its scene, and prepares
+ * map/font/avatar/tile assets. Allow 15 s on the shared CI/Orca host (the default
+ * 5 s assertion budget can expire during boot); later map transitions stay strict.
+ */
+export async function waitForFirstMap(page: Page, mapId: string) {
+  await expect.poll(() => page.evaluate(() =>
+    (globalThis as { __LOFT_E2E__?: { mapView?(): { mapId: string | null } | null } })
+      .__LOFT_E2E__?.mapView?.()?.mapId), {
+    timeout: 15_000,
+    message: `first map ${mapId} ready after navigation`,
+  }).toBe(mapId);
+}
 
 /** Default for authenticated fixture viewers; page routes retain priority for stateful board cases. */
 export async function stubBulletinFeed(context: BrowserContext) {

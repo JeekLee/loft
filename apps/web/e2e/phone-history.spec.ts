@@ -1,7 +1,7 @@
 import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import { answerPing } from "./pong";
-import { devices, expect, test } from "./hermetic-fixtures";
+import { devices, expect, waitForFirstMap, test } from "./hermetic-fixtures";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 test.use({ ...devices["Pixel 7"], deviceScaleFactor: 1 });
@@ -21,6 +21,7 @@ test.beforeEach(async ({ page }) => {
     });
   });
   await page.goto("/");
+  await waitForFirstMap(page, "hall-1f");
   await expect(page.locator("canvas")).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?: () => { avatars: unknown[] } } }).__LOFT_E2E__?.mapView?.()?.avatars.length ?? 0), { timeout: 15000 }).toBe(1);
 });
