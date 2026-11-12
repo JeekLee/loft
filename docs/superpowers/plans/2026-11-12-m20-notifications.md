@@ -27,14 +27,14 @@
 
 | 종류 | 행 글자 | 동작 |
 |---|---|---|
-| 신청 승인 | 작업실 신청이 승인됐어요 · **2층 3번** | "작업실로 가는 길 ›" (R12) |
+| 신청 승인 | 작업실 신청이 승인됐어요 · **2층 3번** | "작업실로 이동하기" (`VisitOwnStudio`, R12) |
 | 신청 거절 | 작업실 신청이 거절됐어요 | "이유 보기 ⌄" → 이유를 행 안에 펼침(③) |
 | 회수 | 작업실이 회수됐어요 · 3층 1번 | "이유 보기 ⌄" |
 | 친구 요청 받음 | **○○**님이 친구 요청을 보냈어요 | 행 안 **수락 / 거절**. 누른 뒤 결과("친구가 됐어요" / "거절했어요") |
 | 친구 요청 수락됨 | **○○**님이 친구 요청을 수락했어요 | 누르면 오른쪽 패널 친구 탭 |
 
 - 다른 곳에서 이미 수락·거절·취소된 친구 요청은 버튼 대신 마지막 상태를 보인다. 낡은 동작은 절대 내지 않는다.
-- **작업실 결과 카드는 남는다.** 오늘처럼 들어올 때 크게 뜬다. 카드의 "확인" = 그 알림 읽음, 알림함에서 읽음 = 카드 확인. 단 하나의 진실: 알림 항목.
+- **작업실 결과 카드는 남는다.** 오늘처럼 들어올 때 크게 뜬다. 카드의 "확인" = 그 알림 읽음, 알림함에서 읽음 = 카드 확인. 승인 카드·행의 "작업실로 이동하기"는 `VisitOwnStudio`로 현재 자기 작업실에 바로 입장하고 성공 시 읽음 처리한다(이미 안에 있거나 회수·반납된 경우 숨김, R12). 단 하나의 진실: 알림 항목.
 - **범위 밖:** 모바일 push, 메일, 종류별 끄기, 쪽지, 게시판·작업실 공지(각 BC 의 콘텐츠로 남음).
 - Loft 토큰·프레임·픽셀 스타일, M17 반복 글자 금지. 한국어 문장은 `word-break: keep-all`(M19 공지 글자와 같이).
 
@@ -74,6 +74,7 @@
 | 메서드·경로 | 몸통 / 응답 |
 |---|---|
 | `GET /api/me/notifications?before=<id>&limit=<1..50, 기본 20>` | `{ items: NotificationItem[], unreadCount, nextBefore: string \| null }` 최신순(30일 이내) |
+| `GET /api/me/notifications?filter=unread-studio` | 30일 이내 안 읽은 `STUDIO_*`, 오래된 순 최대 50개, 같은 응답 모양·`nextBefore=null` (R23) |
 | `POST /api/me/notifications/read` | `{ ids: string[] }` (1–100개, 남의 id·없는 id 는 조용히 무시) → `{ unreadCount }` |
 
 `NotificationItem` = `{ id, kind, createdAt, read, actor: { userId, displayName, tag } \| null, studio: { name, floor, slot, reason } \| null, friendRequest: { state } \| null }`. 탈퇴한 상대는 `actor.displayName = null` → 웹이 "탈퇴한 사용자"(기존 문구)로 보인다(R10).
@@ -86,10 +87,11 @@
 
 ## 웹 (W1, W2)
 
-- `entities/notification`: 타입, `notificationApi`, 쿼리 키 `["me", "notifications"]`, push 적용(upsert + 개수), 배지 값, 상대 시간 형식, 행 문장(종류 → 문장).
+- `entities/notification`: 타입, `notificationApi`, 쿼리 키 `["me", "notifications"]`(페이지)·`["me", "notifications", "unread-studio"]`(카드), push 적용(R21: 읽음 항목도 upsert + 개수), 배지 값, 상대 시간 형식, 행 문장(종류 → 문장).
 - `widgets/notification-inbox`: 종 + 데스크톱 드롭다운 + 폰 시트 + 행. `GameHud` 는 설정 톱니 왼쪽 자리(slot prop)를 열고, `pages/home` 이 플래그 켜졌을 때 종을 넣는다(위젯끼리 import 금지).
-- 작업실 결과 카드(`widgets/studio-notice`): 플래그 켜지면 `entities/notification` 의 안 읽은 `STUDIO_*` 알림을 카드로, "확인" = `read { ids:[id] }`. 꺼지면 오늘 그대로.
-- 친구(W2): 받은 요청 행의 수락·거절은 **기존 social 엔드포인트**(`useFriendMutations`), 성공 뒤 서버 push 가 행 상태를 바꾼다(낙관적 표시는 해도 되지만 서버 상태가 이긴다). 플래그 켜지면 친구 목록 20초 폴링 없음(R9), push(`FriendsChanged`, 친구 종류 알림)가 무효화한다.
+- 작업실 결과 카드(`widgets/studio-notice`): 플래그 켜지면 `entities/notification` 의 별도 `unread-studio` 쿼리(R23)로 안 읽은 `STUDIO_*` 알림을 오래된 순 카드로, "확인" = `read { ids:[id] }`. 꺼지면 오늘 그대로.
+- 친구 행(W1, R19): 수락·거절은 **기존 social 엔드포인트**(`useFriendMutations`), 성공 뒤 서버 push 가 행 상태를 바꾼다(낙관적 표시보다 서버 상태 우선). 수락됨 행의 친구 탭 열기도 W1 소유다.
+- 친구 갱신(W2, R22): `FriendsChanged`·친구 종류 알림이 무효화한다. presence에는 이벤트가 없어 목록이 열리고 문서가 보일 때만 30초 갱신하며 focus/visibility 갱신도 유지한다. 플래그 off는 기존 20초다.
 
 ## 오류 코드 (`docs/NAMING.md`)
 
@@ -107,8 +109,8 @@
 | PLAN | 이 문서 | — |
 | S1 | notification BC 4모듈 + V24(표·이전) + 작업실 이벤트 소비 + REST + proto 220 + push 어댑터 + 30일 정리 + 계정 삭제 + 플래그 + ADR-0028 + NAMING·CONTEXT_MAP. 친구 종류는 **계약(종류·payload·proto)까지** 정의 | PLAN |
 | S2 | social 이벤트(요청 보냄·수락·닫힘) + notification 의 친구 소비자(받음/수락됨 생성, 요청 상태 갱신 + push) | S1 |
-| W1 | `entities/notification` + 종·드롭다운·시트·행(모든 종류의 그림과 글자, 작업실 동작) + 카드 이전 | S1 계약 |
-| W2 | 친구 행 수락·거절·결과·낡은 상태, 수락됨 → 친구 탭, 폴링 제거·무효화 | W1 entity 커밋, S2 계약 |
+| W1 | `entities/notification` + 종·드롭다운·시트·행(모든 종류의 그림과 글자, 작업실 동작·친구 수락/거절/상태·친구 탭 열기) + 카드 이전 (R19) | S1 계약 |
+| W2 | 친구 폴링·presence 30초 갱신·push 무효화만 (R19·R22) | W1 entity 커밋, S2 계약 |
 | L | live spec: 친구 요청 실시간 배지, 알림함에서 수락, 승인 카드 ↔ 알림 읽음, resume 중복 없음, 플래그 off | S1·S2·W1·W2 |
 | WRAP | 최종 리뷰, FW, LAUNCH(플래그 켬), 전체 e2e 1회, 스크린샷 GO, 배포 | 모두 |
 
@@ -121,8 +123,8 @@
 ### Task W1 — 알림함 (apps/web)
 판정 R8, R12, R14–R16. 목업 ①–⑥. 레저 `W1-spec.md`.
 
-### Task W2 — 친구 알림 (apps/web)
-판정 R9, R13. 레저 `W2-spec.md`.
+### Task W2 — 친구 갱신 (apps/web)
+판정 R19, R22. 레저 `W2-spec.md`.
 
 ### Task L — live spec
 레저 `L-spec.md`.
