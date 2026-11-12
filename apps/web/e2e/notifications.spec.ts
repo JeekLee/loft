@@ -58,3 +58,23 @@ for (const phone of [false, true]) test(`${phone ? "phone sheet" : "desktop drop
   await expect(page.getByText("새 알림이 없어요.")).toBeVisible();
   if (!phone) await page.screenshot({ path: `${evidence}/04-empty-1920.png` });
 });
+
+for (const width of [412, 375]) for (const reason of ["x".repeat(200), `https://example.com/${"long-path".repeat(20)}`]) {
+  test(`long reason wraps in card and expanded inbox at ${width}px (${reason.startsWith("https") ? "URL" : "token"})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 915 });
+    const rejected = sample("long-reason", "STUDIO_REJECTED");
+    rejected.studio!.reason = reason;
+    await setup(page, [rejected]);
+    const card = page.getByRole("article").filter({ hasText: reason });
+    await expect(card).toBeVisible();
+    const fits = async (selector: string) => page.locator(selector).evaluateAll(elements => elements.every(element => element.scrollWidth <= element.clientWidth));
+    expect(await fits(".centre-notice, .centre-notice p")).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole("button", { name: "알림 1개" }).click();
+    const dialog = page.getByRole("dialog", { name: "알림" });
+    await dialog.getByRole("button", { name: "이유 보기" }).click();
+    await expect(dialog.getByText(reason, { exact: true })).toBeVisible();
+    expect(await fits('[role="dialog"], [role="dialog"] ul, [data-notification-id], [data-notification-id] p')).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
