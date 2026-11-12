@@ -28,8 +28,12 @@ test("two people request by exact handle, receive a pushed badge, accept and unf
     const bPanel = await openFriends(b);
     await bPanel.getByRole("button", { name: /받은 신청 1/u }).click();
     await bPanel.getByRole("button", { name: "수락", exact: true }).click();
-    // A list fetched before acceptance may retain an empty presence cache for 5s.
-    // Allow the specified visible-tab 20s poll to replace that first OFFLINE snapshot.
+    // Acceptance pushes can still read the server's pre-acceptance 5s presence cache.
+    // Exercise the retained focus refresh after expiry, independently of interval timing.
+    await a.waitForTimeout(5_100);
+    for (const page of [a, b]) {
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    }
     for (const [page, panel, name] of [[a, aPanel, bName], [b, bPanel, aName]] as const) {
       await expect(panel.getByRole("region", { name: "접속 중 1" }).getByRole("button", { name: `${name} 메뉴` })).toBeVisible({ timeout: 30_000 });
       await expect(panel.getByText("접속 중 · 1F", { exact: true })).toBeVisible();
