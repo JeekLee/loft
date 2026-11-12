@@ -8,7 +8,7 @@
 
 ## BC 목록
 
-BC 는 정확히 11개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
+BC 는 정확히 12개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
 
 | BC | 담당 |
 |---|---|
@@ -22,6 +22,7 @@ BC 는 정확히 11개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `admin` | 관리자 화면용 유스케이스 |
 | `library` | 사용자 가방 곡·폴더·소속 |
 | `social` | 친구 신청·관계·설정 |
+| `notification` | 사용자 알림함·읽음·30일 보관 |
 | `bulletin` | 1층 게시판 공지, 사용자별 공지 확인 시각 |
 
 ## 허용 의존 방향
@@ -41,6 +42,7 @@ BC 는 정확히 11개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `bulletin` | `identity` |
 | `library` | `playback`, `upload` |
 | `social` | `identity`, `studio`, `moderation` |
+| `notification` | `identity`, `studio`, `social` |
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
@@ -176,7 +178,7 @@ M12 K1의 작은 이미지 객체 유스케이스 `upload-app.ImageObjects`는 `
 
 ## BC 가 아닌 최상위 패키지
 
-BC 슬라이스는 위 **11개 BC 패키지 + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
+BC 슬라이스는 위 **12개 BC 패키지 + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
 아래 두 패키지는 BC 가 아니며 BC 슬라이스 규칙(`BC_SLICES_RESPECT_CONTEXT_MAP`) 밖에 있다. 여기에 BC 코드를 두지 않는다.
 
 | 패키지 | 무엇 | 이 패키지가 의존할 수 있는 것 | 이 패키지를 의존할 수 있는 것 |
@@ -214,6 +216,9 @@ graph LR
   social --> identity
   social --> studio
   social --> moderation
+  notification --> identity
+  notification --> studio
+  notification --> social
 ```
 
 ## M6 웹 오디오와 무대 연결
@@ -243,3 +248,7 @@ graph LR
 - **실시간 포트** `FriendPresence.locate(Set<UserId>)`(기본 OFFLINE), `FriendNotifier.changed(Set<UserId>, Kind)`(기본 no-op), `FriendVisits.studioToVisit`(Studio 또는 NOT_FRIEND/NO_STUDIO). runnable `api.realtime`가 presence/notifier를 교체한다. 조회자별 5초 presence 캐시를 사용하되 관계·설정·방 메타데이터는 매번 읽는다. OFFLINE은 위치 없음. decline 알림은 거절한 사람에게만 간다.
 - **한도** 친구 200(양쪽), outgoing 50(DECLINED 포함), 실제 새 신청 30/rolling hour. HTTP 인터셉터는 요청 단위라 멱등 재시도까지 차감하므로 사용하지 않는다. `Clock` 기반 per-user 메모리 sliding window를 사용한다(재시작 시 초기화, 단일 인스턴스 ADR-0002).
 - **API/플래그** `/api/friends`와 `/api/me/friend-settings`, `loft.features.friends` 기본 true(M16 LAUNCH, 2026-11-09). 출시 전에는 기본 false로 유지했던 이력이 있으며, LAUNCH에서 서버 `LOFT_FEATURES_FRIENDS` 기본값·compose 및 Docker 웹 `VITE_FEATURE_FRIENDS=true`를 함께 켰다. dev/e2e/IT true. 실제 배포는 별도 릴리스 절차다. 오류 SOC-001–010은 NAMING에 등록한다.
+
+## notification (M20)
+
+[ADR-0028](adr/0028-notification-bc.md): four `notification-{domain,app,api,infra}` modules own inbox items, read state, dedupe, push and 30-day retention. Event flow is studio → notification and social → notification; compile dependencies point from notification-infra to producer app modules. Producers only publish and never call notification. Notification → identity resolves current actor names in one batch and consumes account deletion. Studio events are consumed BEFORE_COMMIT in the producer transaction; push is after commit through the realtime composition root. Legacy studio_notice writes and push remain for bidirectional flag rollback this release.

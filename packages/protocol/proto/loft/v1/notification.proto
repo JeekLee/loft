@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package loft.v1;
+
+option java_multiple_files = true;
+option java_package = "com.jeeklee.loft.protocol.v1";
+
+// Stored inbox item, matching the REST representation. Names are resolved at read time.
+message NotificationItem {
+  string id = 1;
+  NotificationKind kind = 2;
+  int64 created_at_ms = 3;
+  bool read = 4;
+  NotificationActor actor = 5;
+  NotificationStudio studio = 6;
+  FriendRequestState friend_request_state = 7;
+}
+
+enum NotificationKind {
+  NOTIFICATION_KIND_UNSPECIFIED = 0;
+  NOTIFICATION_KIND_STUDIO_APPROVED = 1;
+  NOTIFICATION_KIND_STUDIO_REJECTED = 2;
+  NOTIFICATION_KIND_STUDIO_REVOKED = 3;
+  NOTIFICATION_KIND_FRIEND_REQUEST_RECEIVED = 4;
+  NOTIFICATION_KIND_FRIEND_REQUEST_ACCEPTED = 5;
+}
+
+message NotificationActor {
+  string user_id = 1;
+  optional string display_name = 2;
+  optional string tag = 3;
+}
+
+message NotificationStudio {
+  string name = 1;
+  optional uint32 floor_number = 2;
+  optional uint32 slot = 3;
+  optional string reason = 4;
+}
+
+enum FriendRequestState {
+  FRIEND_REQUEST_STATE_UNSPECIFIED = 0;
+  FRIEND_REQUEST_STATE_PENDING = 1;
+  FRIEND_REQUEST_STATE_ACCEPTED = 2;
+  FRIEND_REQUEST_STATE_DECLINED = 3;
+  FRIEND_REQUEST_STATE_CANCELLED = 4;
+}
+
+// Direct (seq 0), after commit, to all the recipient's connections including unjoined tabs.
+message NotificationsChanged {
+  repeated NotificationItem upserted = 1;
+  uint32 unread_count = 2;
+}

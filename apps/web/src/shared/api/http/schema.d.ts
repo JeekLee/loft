@@ -807,6 +807,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My notifications from the last 30 days, newest first */
+        get: operations["getNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark my notifications read; foreign and unknown IDs are silently ignored */
+        post: operations["readNotifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/studio": {
         parameters: {
             query?: never;
@@ -2049,6 +2083,48 @@ export interface components {
              * @example 새 소식
              */
             title: string;
+        };
+        NotificationActor: {
+            displayName: string | null;
+            tag: string | null;
+            /** Format: uuid */
+            userId: string;
+        };
+        NotificationFriendRequest: {
+            /** @enum {string} */
+            state: "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED";
+        };
+        NotificationItem: {
+            actor: components["schemas"]["NotificationActor"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            friendRequest: components["schemas"]["NotificationFriendRequest"] | null;
+            id: string;
+            /** @enum {string} */
+            kind: "STUDIO_APPROVED" | "STUDIO_REJECTED" | "STUDIO_REVOKED" | "FRIEND_REQUEST_RECEIVED" | "FRIEND_REQUEST_ACCEPTED";
+            read: boolean;
+            studio: components["schemas"]["NotificationStudio"] | null;
+        };
+        NotificationPage: {
+            items: components["schemas"]["NotificationItem"][];
+            nextBefore: string | null;
+            /** Format: int64 */
+            unreadCount: number;
+        };
+        NotificationReadRequest: {
+            ids: string[];
+        };
+        NotificationReadResult: {
+            /** Format: int64 */
+            unreadCount: number;
+        };
+        NotificationStudio: {
+            /** Format: int32 */
+            floor: number | null;
+            name: string;
+            reason: string | null;
+            /** Format: int32 */
+            slot: number | null;
         };
         NowPlaying: {
             /**
@@ -5740,6 +5816,107 @@ export interface operations {
                 headers: {
                     /** @description Seconds until a call is allowed again */
                     "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNotifications: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inbox page and total unread count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPage"];
+                };
+            };
+            /** @description NTF-001 ids must contain 1..100 entries; NTF-002 invalid cursor or limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Notifications disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationReadRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated unread count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationReadResult"];
+                };
+            };
+            /** @description NTF-001 ids must contain 1..100 entries; NTF-002 invalid cursor or limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Notifications disabled */
+            404: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

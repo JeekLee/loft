@@ -250,3 +250,14 @@
 | SOC-008 | 429 | 30 new requests per rolling hour exceeded |
 | SOC-009 | 404 | Request/friendship missing; visit target is not a friend |
 | SOC-010 | 404 | Friend has no ALLOCATED studio to visit |
+
+## Notification (M20)
+
+- `notification` BC owns `Notification`, `NotificationKind`, `NotificationPayload` and the conceptual inbox (no Inbox table). `StudioNotice` is the legacy allocation result; `StudioAnnouncement` and bulletin `Notice` remain separate content.
+- Five kinds: `STUDIO_APPROVED`, `STUDIO_REJECTED`, `STUDIO_REVOKED`, `FRIEND_REQUEST_RECEIVED`, `FRIEND_REQUEST_ACCEPTED`. Request state: `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`.
+- REST `NotificationItem` and proto `NotificationItem` are read-time views, with current actor names. `NotificationsChanged` is direct seq 0, field 220.
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| NTF-001 | 400 | Read IDs must contain 1..100 entries |
+| NTF-002 | 400 | Invalid page limit or before cursor |

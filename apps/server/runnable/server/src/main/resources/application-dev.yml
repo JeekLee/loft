@@ -15,6 +15,7 @@ springdoc:
 
 loft:
   features:
+    notifications: true
     studio-playlist: true
     studio-designs: true
     studio-notices: true

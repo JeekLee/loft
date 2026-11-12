@@ -1,0 +1,9 @@
+package com.jeeklee.loft.notification.domain.model;
+
+public enum NotificationKind {
+    STUDIO_APPROVED,
+    STUDIO_REJECTED,
+    STUDIO_REVOKED,
+    FRIEND_REQUEST_RECEIVED,
+    FRIEND_REQUEST_ACCEPTED
+}

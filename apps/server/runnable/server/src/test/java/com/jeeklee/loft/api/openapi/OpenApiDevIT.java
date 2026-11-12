@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -36,6 +37,25 @@ class OpenApiDevIT {
 
     @LocalServerPort
     int port;
+
+    @Test
+    void notificationContractDocumentsRequiredNullableFieldsAndPagingBounds() throws IOException {
+        var served = JSON.readTree(new LoftHttp(port).get("/v3/api-docs", null).body());
+        var schemas = served.at("/components/schemas");
+        assertThat(schemas.at("/NotificationItem/required").toString())
+                .contains("actor", "studio", "friendRequest", "id", "kind", "createdAt", "read");
+        for (String field : List.of("actor", "studio", "friendRequest")) {
+            assertThat(schemas.at("/NotificationItem/properties/" + field + "/oneOf")
+                            .size())
+                    .isEqualTo(2);
+        }
+        assertThat(schemas.at("/NotificationActor/properties/displayName/type").toString())
+                .contains("null", "string");
+        assertThat(schemas.at("/NotificationPage/required").toString()).contains("items", "unreadCount", "nextBefore");
+        assertThat(served.at("/paths/~1api~1me~1notifications/get/parameters/1/schema/maximum")
+                        .asInt())
+                .isEqualTo(50);
+    }
 
     @Test
     void announcementContractDocumentsRequiredFieldsAndCreationStatus() throws IOException {
