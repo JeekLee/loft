@@ -15,7 +15,7 @@ async function start(page: Page, withOther = false) {
   let error: (code: string) => void = () => {};
   await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
   await page.routeWebSocket(/\/ws$/, ws => {
     moveOther = () => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, {

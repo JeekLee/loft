@@ -36,7 +36,6 @@ class StudioApiDisabledIT {
                 http.send("POST", "/api/studio-applications", luna, "{\"name\":\"방\",\"intro\":\"\"}", true),
                 404,
                 "COM-404");
-        assertCode(http.send("POST", "/api/me/studio/notices/" + id + "/ack", luna, null, true), 404, "COM-404");
         assertCode(http.send("PUT", "/api/me/studio/name", luna, "{\"name\":\"방\"}", true), 404, "COM-404");
         assertCode(
                 http.send("PUT", "/api/me/studio/lock", luna, "{\"password\":\"open-sesame\"}", true), 404, "COM-404");

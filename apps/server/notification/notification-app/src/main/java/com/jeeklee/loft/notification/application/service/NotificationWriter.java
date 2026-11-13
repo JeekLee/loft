@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
-/** Producer event adapters call this inside the producer's transaction, independent of the presentation flag. */
+/** Producer event adapters call this inside the producer's transaction. */
 @Service
 public class NotificationWriter {
     private final NotificationRepository repository;
@@ -19,13 +19,6 @@ public class NotificationWriter {
         this.repository = repository;
         this.changes = changes;
         this.clock = clock;
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void acknowledgeStudioNotice(UUID recipient, String noticeId) {
-        repository
-                .markReadByDedupeKey(recipient, "studio-notice:" + noticeId, clock.instant())
-                .ifPresent(id -> changes.changed(recipient, List.of(id)));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

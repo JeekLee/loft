@@ -42,7 +42,6 @@ async function myStudio(page: Page) {
   expect(response.ok()).toBe(true);
   return (await response.json()) as {
     studio: { id: string; name: string; floor: number; slot: number; locked: boolean } | null;
-    notices: { id: string; kind: string }[];
   };
 }
 
@@ -121,8 +120,7 @@ test("apply, approve, notice; two people inside and outside; lock and password; 
   expect(inbox.ok()).toBe(true);
   const notifications = await inbox.json() as { items: { kind: string; read: boolean; studio: { name: string } | null }[] };
   expect(notifications.items.find(item => item.kind === "STUDIO_APPROVED" && item.studio?.name === studioName)?.read).toBe(true);
-  // R4 keeps legacy notices untouched for the flag-off fallback this release.
-  expect((await myStudio(a)).notices.some(item => item.kind === "APPROVED")).toBe(true);
+  expect(await myStudio(a)).not.toHaveProperty("notices");
 
   // Both ride to the studio's floor: its door is in use and its plate shows the name.
   await rideTo(a, floor);

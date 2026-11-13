@@ -28,7 +28,7 @@ function fixture() {
       if (pathname === "/api/me") return route.fulfill({ json: { id: "me", email: "me@example.com", role: admin ? "ADMIN" : "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatar.default } });
       if (pathname === "/api/friends" || pathname === "/api/me/friend-settings" || pathname === "/api/library") return route.fallback();
       if (pathname === `/api/studios/${studio.id}`) return route.fulfill({ json: { ...studio, kind: "ALLOCATED", floorNumber: 2, owner: { userId: "me", name: "루나", tag: "1234" }, viewerIsRegular: false } });
-      if (pathname === "/api/me/studio") return route.fulfill({ json: { studio, application: null, notices: [] } });
+      if (pathname === "/api/me/studio") return route.fulfill({ json: { studio, application: null } });
       if (pathname === "/api/admin/studios") return route.fulfill({ json: [{ ...studio, kind: "PUBLIC" }] });
       if (pathname === "/api/admin/studio-applications") return route.fulfill({ json: [] });
       if (pathname.endsWith("/design")) {

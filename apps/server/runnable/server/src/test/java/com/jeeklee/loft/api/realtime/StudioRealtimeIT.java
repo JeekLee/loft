@@ -3,11 +3,11 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.protocol.v1.FloorSummary;
+import com.jeeklee.loft.protocol.v1.NotificationKind;
 import com.jeeklee.loft.protocol.v1.PresenceLeftReason;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.protocol.v1.StudioExitReason;
 import com.jeeklee.loft.protocol.v1.StudioKind;
-import com.jeeklee.loft.protocol.v1.StudioNoticeKind;
 import com.jeeklee.loft.protocol.v1.StudioSlot;
 import com.jeeklee.loft.protocol.v1.StudioSlotState;
 import com.jeeklee.loft.studio.application.service.AllocatedStudio;
@@ -238,13 +238,17 @@ class StudioRealtimeIT {
         String studioId = studio.studioId().value();
 
         // The applicant, connected, gets the notice live; everyone on floor 2 sees the door open.
-        ServerMessage notice = luna.next(ServerMessage::hasStudioNotice);
+        ServerMessage notice = luna.next(ServerMessage::hasNotificationsChanged);
         assertThat(notice.getSeq()).isZero();
-        assertThat(notice.getStudioNotice().getKind()).isEqualTo(StudioNoticeKind.STUDIO_NOTICE_KIND_APPROVED);
-        assertThat(notice.getStudioNotice().getNoticeId()).isNotBlank();
-        assertThat(notice.getStudioNotice().getStudioName()).isEqualTo("루나의 방");
-        assertThat(notice.getStudioNotice().getFloorNumber()).isEqualTo(2);
-        assertThat(notice.getStudioNotice().getSlot()).isEqualTo(1);
+        assertThat(notice.getNotificationsChanged().getUpserted(0).getKind())
+                .isEqualTo(NotificationKind.NOTIFICATION_KIND_STUDIO_APPROVED);
+        assertThat(notice.getNotificationsChanged().getUpserted(0).getId()).isNotBlank();
+        assertThat(notice.getNotificationsChanged().getUpserted(0).getStudio().getName())
+                .isEqualTo("루나의 방");
+        assertThat(notice.getNotificationsChanged().getUpserted(0).getStudio().getFloorNumber())
+                .isEqualTo(2);
+        assertThat(notice.getNotificationsChanged().getUpserted(0).getStudio().getSlot())
+                .isEqualTo(1);
         ServerMessage opened = sol.next(ServerMessage::hasStudioSlotUpdated);
         assertThat(opened.getScope().getFloorId()).isEqualTo("2");
         assertThat(opened.getSeq()).isPositive();
@@ -341,8 +345,8 @@ class StudioRealtimeIT {
 
         // The notice goes straight to the owner's socket, the exit comes from the actor: either may be first.
         List<ServerMessage> toLuna = new ArrayList<>(luna.until(ServerMessage::hasStudioExited));
-        if (toLuna.stream().noneMatch(ServerMessage::hasStudioNotice)) {
-            toLuna.add(luna.next(ServerMessage::hasStudioNotice));
+        if (toLuna.stream().noneMatch(ServerMessage::hasNotificationsChanged)) {
+            toLuna.add(luna.next(ServerMessage::hasNotificationsChanged));
         }
         for (ServerMessage out : List.of(
                 toLuna.stream()
@@ -357,11 +361,13 @@ class StudioRealtimeIT {
                     .isEqualTo(StudioSlotState.STUDIO_SLOT_STATE_EMPTY);
         }
         ServerMessage notice = toLuna.stream()
-                .filter(ServerMessage::hasStudioNotice)
+                .filter(ServerMessage::hasNotificationsChanged)
                 .findFirst()
                 .orElseThrow();
-        assertThat(notice.getStudioNotice().getKind()).isEqualTo(StudioNoticeKind.STUDIO_NOTICE_KIND_REVOKED);
-        assertThat(notice.getStudioNotice().getReason()).isEqualTo("규칙 위반");
+        assertThat(notice.getNotificationsChanged().getUpserted(0).getKind())
+                .isEqualTo(NotificationKind.NOTIFICATION_KIND_STUDIO_REVOKED);
+        assertThat(notice.getNotificationsChanged().getUpserted(0).getStudio().getReason())
+                .isEqualTo("규칙 위반");
     }
 
     @Test

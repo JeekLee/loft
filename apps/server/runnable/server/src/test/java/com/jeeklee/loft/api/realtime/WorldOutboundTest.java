@@ -425,8 +425,7 @@ class WorldOutboundTest {
         ConnectionId second = outbound.open(socket("second"), SLOW_USER);
         ConnectionId stranger = outbound.open(socket("stranger"), other);
         ServerMessage notice = ServerMessage.newBuilder()
-                .setStudioNotice(
-                        com.jeeklee.loft.protocol.v1.StudioNotice.newBuilder().setNoticeId("n"))
+                .setNotificationsChanged(com.jeeklee.loft.protocol.v1.NotificationsChanged.getDefaultInstance())
                 .build();
 
         assertThat(outbound.toUser(SLOW_USER, notice)).isEqualTo(2);

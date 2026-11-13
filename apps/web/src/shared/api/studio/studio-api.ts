@@ -28,8 +28,6 @@ export const studioApi = {
   me: ({ signal }: Signal = {}) => http.get<MyStudioState>("/api/me/studio", { signal }),
   /** `POST /api/studio-applications` → 201 `{id}`. */
   apply: (body: { name: string; intro: string }) => http.post<{ id: string }>("/api/studio-applications", body),
-  /** `POST /api/me/studio/notices/{id}/ack` → 204. */
-  ackNotice: (id: string) => http.post(`/api/me/studio/notices/${encodeURIComponent(id)}/ack`),
   /** `PUT /api/me/studio/name` → the studio. */
   rename: (name: string) => http.put<MyStudio>("/api/me/studio/name", { name }),
   /** `PUT /api/me/studio/lock` → 204 (sets or changes the password). */

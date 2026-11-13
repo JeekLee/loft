@@ -19,7 +19,6 @@ import com.jeeklee.loft.playback.domain.model.MemberId;
 import com.jeeklee.loft.playback.domain.model.QueueItem;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
 import com.jeeklee.loft.studio.domain.model.FloorSlot;
-import com.jeeklee.loft.studio.domain.model.NoticeId;
 import com.jeeklee.loft.studio.domain.model.Reason;
 import com.jeeklee.loft.studio.domain.model.StudioId;
 import com.jeeklee.loft.studio.domain.model.StudioName;
@@ -217,8 +216,7 @@ class QueueServiceIT {
                                 UUID.randomUUID().toString()),
                         FloorSlot.of(2, 1),
                         StudioName.of("방"),
-                        Reason.of("규칙 위반"),
-                        new NoticeId(UUID.randomUUID().toString()))));
+                        Reason.of("규칙 위반"))));
 
         assertThat(count(channel)).isZero();
     }

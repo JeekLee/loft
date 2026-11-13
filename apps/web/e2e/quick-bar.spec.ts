@@ -90,7 +90,7 @@ for (const scene of ["hall", "studio"]) for (const [width, height] of [[1920, 10
 async function openQuickShell(page: Page, scene: string) {
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/uploads", route => route.fulfill({ json: { items: [], usedBytes: 0, limitBytes: 209715200 } }));
   await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
   await expect(page.locator('.quick-bar button[aria-keyshortcuts="M"]')).toBeVisible({ timeout: 15000 });

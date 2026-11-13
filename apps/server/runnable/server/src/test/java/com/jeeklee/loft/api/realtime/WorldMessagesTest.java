@@ -8,13 +8,11 @@ import com.jeeklee.loft.protocol.v1.PresenceLeftReason;
 import com.jeeklee.loft.protocol.v1.SendEmote;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.protocol.v1.Sit;
-import com.jeeklee.loft.protocol.v1.StudioNoticeKind;
 import com.jeeklee.loft.protocol.v1.StudioSlotState;
 import com.jeeklee.loft.protocol.v1.UseElevator;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.RoomId;
-import com.jeeklee.loft.world.application.port.StudioNotice;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.StudioEntryError;
@@ -406,31 +404,5 @@ class WorldMessagesTest {
                 CONN);
 
         assertThat(leave.command()).isEqualTo(new WorldCommand.LeaveStudio(LUNA, CONN));
-    }
-
-    @Test
-    void aStudioNoticeIsADirectWorldScopedMessage() {
-        ServerMessage approved = new WorldMessages("loft")
-                .notice(new StudioNotice("n-1", StudioNotice.Kind.APPROVED, "루나의 방", null, 3, 2));
-        ServerMessage revoked = new WorldMessages("loft")
-                .notice(new StudioNotice("n-2", StudioNotice.Kind.REVOKED, "루나의 방", "규칙 위반", 3, 2));
-        ServerMessage rejected = new WorldMessages("loft")
-                .notice(new StudioNotice("n-3", StudioNotice.Kind.REJECTED, "다른 방", "부적절한 이름", 0, 0));
-
-        assertThat(approved.getSeq()).isZero();
-        assertThat(approved.getScope().getWorldId()).isEqualTo("loft");
-        assertThat(approved.getScope().getFloorId()).isEmpty();
-        assertThat(approved.getStudioNotice())
-                .isEqualTo(com.jeeklee.loft.protocol.v1.StudioNotice.newBuilder()
-                        .setNoticeId("n-1")
-                        .setKind(StudioNoticeKind.STUDIO_NOTICE_KIND_APPROVED)
-                        .setStudioName("루나의 방")
-                        .setFloorNumber(3)
-                        .setSlot(2)
-                        .build());
-        assertThat(revoked.getStudioNotice().getKind()).isEqualTo(StudioNoticeKind.STUDIO_NOTICE_KIND_REVOKED);
-        assertThat(revoked.getStudioNotice().getReason()).isEqualTo("규칙 위반");
-        assertThat(rejected.getStudioNotice().getKind()).isEqualTo(StudioNoticeKind.STUDIO_NOTICE_KIND_REJECTED);
-        assertThat(rejected.getStudioNotice().getFloorNumber()).isZero();
     }
 }

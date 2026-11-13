@@ -58,7 +58,7 @@ test.beforeEach(async ({ page }) => {
     }),
   );
   await page.route("**/api/me/blocks", (route) => route.fulfill({ json: [] }));
-  await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/voice/token", (route) =>
     route.fulfill({ status: 404, json: { code: "COM-404", message: "voice off", timestamp: "2026-11-05T00:00:00Z" } }),
   );

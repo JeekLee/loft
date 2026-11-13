@@ -20,7 +20,7 @@ function mount(items: NotificationItem[], { cards = false, mine = false, pending
   const mock = createNotificationMock({ items: [...items, ...studioItems] });
   server.use(...mock.handlers, ...createFriendsMock().handlers, ...createStudioMock().handlers);
   if (!pending) client.setQueryData<NotificationsData>(notificationsQueryKey, { pages: [{ items, unreadCount: items.filter(i => !i.read).length, nextBefore: null }], pageParams: [null] });
-  if (mine) client.setQueryData(["studio", "me"], { studio: { id: "my-room", name: "밤", floor: 2, slot: 3 }, application: null, notices: [] });
+  if (mine) client.setQueryData(["studio", "me"], { studio: { id: "my-room", name: "밤", floor: 2, slot: 3 }, application: null });
   const world = createWorld({ now: () => Date.parse("2026-11-12T01:00:00Z") });
   const visit = vi.fn(() => true);
   Object.assign(world, { visitOwnStudio: visit });

@@ -17,7 +17,7 @@ for (const width of [1920, 412]) {
       if (evidence) await page.screenshot({ path: `${evidence}/${name}-${width}.png`, animations: "disabled", fullPage: true });
     };
     await page.route("**/api/me", r => r.fulfill({ json: { id: "me", email: "me@example.com", role: "ADMIN", nickname: { name: "하늘", tag: "0001", display: "하늘#0001" }, avatar: avatar.default, onboarding: "COMPLETE" } }));
-    await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null, notices: [] } }));
+    await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null } }));
     await page.route("**/api/me/blocks", r => r.fulfill({ json: [] }));
     await page.route("**/api/voice/token", r => r.fulfill({ status: 404, json: { code: "COM-404" } }));
     await page.route("**/api/studios/room", r => r.fulfill({ json: { id: "room", kind: "ALLOCATED", name: "새벽작업실", floorNumber: 2, slot: 1, owner: { name: "루나", tag: "1234" }, locked: false, viewerIsRegular: false, plateColor: null, doorIntro: "", doorPhotoVersion: version } }));

@@ -100,7 +100,7 @@ function renderHome({ playback = null, floorId = "1" }: { playback?: PlaybackSes
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   setViewer(queryClient, me);
   queryClient.setQueryData(friendsQueryKey, mockFriendsSnapshot());
-  queryClient.setQueryData(myStudioQueryKey, { studio: null, application: null, notices: [] });
+  queryClient.setQueryData(myStudioQueryKey, { studio: null, application: null });
   queryClient.setQueryData(blocksQueryKey, []);
   const router = createMemoryRouter([{ path: "/", element: <HomePage /> }], { initialEntries: ["/"] });
   const world = createWorld({ now: () => 0 });

@@ -10,7 +10,7 @@ if (process.env.LOFT_SC_REAL_WIDGET) test.use({ launchOptions: { args: ["--autop
 async function setup(page: Page, studio: boolean, real = false) {
   await page.route("**/api/me", r => r.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatar.default, onboarding: "COMPLETE" } }));
   await page.route("**/api/me/blocks", r => r.fulfill({ json: [] }));
-  await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/voice/token", r => r.fulfill({ status: 404 }));
   await page.route("https://i1.sndcdn.com/loft-fixture.svg", r => r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#8b5cf6"/><circle cx="48" cy="48" r="30" fill="#22162e"/><circle cx="48" cy="48" r="8" fill="#ee719f"/></svg>' }));
   if (!real) await mockSoundCloud(page);

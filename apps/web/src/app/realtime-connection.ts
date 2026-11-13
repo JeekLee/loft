@@ -4,7 +4,6 @@ import { useEffect } from "react";
 
 import { bindConnectionStore, useConnectionStore } from "@/entities/connection";
 import type { Perform } from "@/entities/perform";
-import { myStudioQueryKey } from "@/entities/studio";
 import { isOnboarded, useViewer, type Viewer, viewerQueryKey } from "@/entities/viewer";
 import type { Voice } from "@/entities/voice";
 import { bindWorldSession, type World } from "@/entities/world";
@@ -35,7 +34,7 @@ const createDefaultClient: CreateRealtimeClient = () =>
  * A 4409 (`replaced`: the same user opened the world in another tab) is not a session problem: nothing is
  * re-checked, the client stays stopped and the connection store offers `useHere()`, which resumes it.
  * The `world` is bound to each client: JoinWorld on every open (re-join + Snapshot after a reconnect), reset
- * when the client stops. A live StudioNotice (M4) invalidates the viewer's studio query.
+ * when the client stops. Notification changes refresh the viewer's studio query.
  * The `voice` session (M3, `null` when `features.voice` is off) follows the world: it starts on the join, fails
  * closed while the socket is down, and leaves on a 4409 takeover and whenever this effect tears down (logout,
  * account deleted, any 401, unmount) — `bindVoiceSession`.
@@ -61,8 +60,6 @@ export function useRealtimeConnection(
     const unbindFriends = bindFriendsSession(queryClient, client);
     const unbindNotifications = bindNotificationsSession(queryClient, client);
     const unbindWorld = world ? bindWorldSession(world, client) : () => {};
-    // M4: a live allocation result means the viewer's studio state changed (notice cards, settings).
-    const offStudioNotice = world?.onStudioNotice(() => void queryClient.invalidateQueries({ queryKey: myStudioQueryKey }));
     // After the world binding: voice reads the world state the Snapshot just produced.
     const unbindVoice = world && voice ? bindVoiceSession(voice, world, client) : () => {};
     const unbindPlayback = world && playback ? bindPlaybackSession(playback.session, world, client, document, false) : () => {};
@@ -151,7 +148,6 @@ export function useRealtimeConnection(
       useConnectionStore.setState({ replaced: null });
       client.disconnect();
       offRejected();
-      offStudioNotice?.();
       unbindFriends();
       unbindNotifications();
       unbind();

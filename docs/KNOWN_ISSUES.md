@@ -281,9 +281,9 @@
 
 - 상태: Open
 - 영역: realtime
-- 근거 파일: `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/StudioWorldFeed.java`, `apps/server/world/world-infra/src/main/java/com/jeeklee/loft/world/infrastructure/studio/StudioEventRelay.java`
+- 근거 파일: `apps/server/runnable/server/src/main/java/com/jeeklee/loft/api/realtime/WorldNotificationPusher.java`, `apps/server/world/world-infra/src/main/java/com/jeeklee/loft/world/infrastructure/studio/StudioEventRelay.java`
 - 증상: 작업실 안에 있던 주인이 회수되면 홈의 "작업실이 회수됐어요" 카드가 맵이 복도로 바뀌기 전에 보일 수 있다.
-- 원인: `StudioNotice` 는 액터를 거치지 않고 사용자 소켓에 직접 가고, 내보내기(`StudioClosed` → `StudioExited`)는 액터 명령으로 간다(ADR-0013).
+- 원인: 알림함의 `NotificationsChanged`는 액터를 거치지 않고 사용자 소켓에 직접 가고, 내보내기(`StudioClosed` → `StudioExited`)는 액터 명령으로 간다(ADR-0013).
 - 피하는 법: 웹은 두 메시지의 순서를 가정하지 않는다. 테스트도 둘을 따로 기다린다(`apps/web/e2e/live/studio.spec.ts`).
 
 ### KI-029: 탈퇴한 사용자의 작업실과 대기 중인 신청이 남는다 (관리자가 정리) (M4)
@@ -315,12 +315,9 @@
 
 ### KI-032: 390px 화면에서 작업실 알림 카드가 힌트 버튼을 가릴 수 있다 (M4)
 
-- 상태: Open
+- 상태: Resolved (M20b, 2026-11-13)
 - 영역: frontend
-- 근거 파일: `apps/web/src/widgets/studio-notice/ui/StudioNoticeCards.tsx`, 맵의 힌트 버튼(`widgets/world-map`)
-- 증상: 알림 카드가 여러 장이면 좁은 화면(390×844)에서 맵 왼쪽 위의 힌트 버튼을 덮을 수 있다. "확인"으로 카드를 닫으면 보인다(S7 리뷰 M8).
-- 원인: 카드와 버튼이 같은 모서리를 쓴다. 모바일은 비목표(설계 §8).
-- 피하는 법: 카드를 확인해 닫는다. 화면 배치를 바꾸려면 먼저 사용자에게 묻는다(CLAUDE.md).
+- 옛 여러 장의 모서리 카드 경로가 제거됐다. `widgets/studio-notice`는 알림함의 가장 오래된 미확인 결과 한 장을 중앙 overlay로 표시한다(M11b 배치, M20 R23, ADR-0029).
 
 ### KI-033: 서버를 재시작하면 작업실 큐 곡은 처음부터, 홀은 맨 앞부터 나온다 (M5·M17)
 

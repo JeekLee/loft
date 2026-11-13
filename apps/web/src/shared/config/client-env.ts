@@ -27,7 +27,6 @@ export interface ClientFeatures {
   readonly bagLibrary: boolean;
   readonly studioPlaylist: boolean;
   readonly friends: boolean;
-  readonly notifications: boolean;
   /** M12 studio management surfaces, dark until the final GO. */
   readonly studioManagement: boolean;
   readonly studioDesigns: boolean;
@@ -52,7 +51,6 @@ export interface ClientFeatures {
 export interface RawClientEnv {
   readonly VITE_WS_URL?: string;
   readonly VITE_FEATURE_FRIENDS?: string;
-  readonly VITE_FEATURE_NOTIFICATIONS?: string;
   readonly VITE_FEATURE_BAG_LIBRARY?: string;
   readonly VITE_FEATURE_STUDIO_PLAYLIST?: string;
   readonly VITE_FEATURE_STUDIOS?: string;
@@ -67,7 +65,6 @@ export interface RawClientEnv {
 export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
   return {
     friends: raw.VITE_FEATURE_FRIENDS === "true",
-    notifications: raw.VITE_FEATURE_NOTIFICATIONS === "true",
     bagLibrary: raw.VITE_FEATURE_BAG_LIBRARY === "true",
     studioPlaylist: raw.VITE_FEATURE_STUDIO_PLAYLIST === "true",
     studios: raw.VITE_FEATURE_STUDIOS === "true",

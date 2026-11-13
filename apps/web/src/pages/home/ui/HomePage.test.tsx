@@ -23,7 +23,7 @@ const page = (name: string) => <p>{name}</p>;
 function renderHome() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   setViewer(queryClient, mockViewers.onboarded({ name: "루나", tag: "0427" }));
-  queryClient.setQueryData(myStudioQueryKey, { studio: null, application: null, notices: [] });
+  queryClient.setQueryData(myStudioQueryKey, { studio: null, application: null });
   const router = createMemoryRouter(
     [
       { path: "/", element: <HomePage /> },

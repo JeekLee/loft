@@ -30,12 +30,14 @@ option java_package = "com.jeeklee.loft.protocol.v1";
 // after its own PresenceJoined was sequenced, so every floor seq either reaches it or is covered by
 // its Snapshot.seq baseline.
 //
-// Studios (M4): StudioEntered, StudioExited, FloorsChanged and StudioNotice are direct (seq 0);
+// Studios (M4): StudioEntered, StudioExited, and FloorsChanged are direct (seq 0);
 // StudioSlotUpdated is a floor-scoped broadcast (floor seq). StudioUpdated and every sequenced broadcast
 // inside a studio (PositionsBatch, PresenceJoined/Left/Updated, SitState) are room-scoped
 // (scope.studio_id, floor_id empty) and count per room. Speech bubbles and emotes never consume a room
 // seq (M3 makes ChatBubble/Emote unsequenced direct sends, seq 0, on floors and in rooms alike).
 message ServerMessage {
+  reserved 65;
+  reserved "studio_notice";
   // 0 = direct reply, >= 1 = per-scope broadcast sequence number.
   uint64 seq = 1;
   Scope scope = 2;
@@ -61,7 +63,6 @@ message ServerMessage {
     StudioSlotUpdated studio_slot_updated = 62;
     StudioUpdated studio_updated = 63;
     FloorsChanged floors_changed = 64;
-    StudioNotice studio_notice = 65 [deprecated = true];
     KickResult kick_result = 66;
     // M5 playback (90–119, playback.proto). Direct, full state, versioned; always seq 0.
     PlaybackState playback_state = 90;

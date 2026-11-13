@@ -11,10 +11,10 @@ import { closeBoard, openBoard } from "@/features/game-shell";
 import { createBulletinMock, createStudioMock, worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { BoardWindow } from "@/widgets/board-window";
-const flags = vi.hoisted(() => ({ studioManagement: true, notifications: false }));
+const flags = vi.hoisted(() => ({ studioManagement: true }));
 vi.mock("@/shared/config/features", async importOriginal => {
   const actual = await importOriginal<typeof import("@/shared/config/features")>();
-  return { features: { ...actual.features, notifications: false, get studioManagement() { return flags.studioManagement; } } };
+  return { features: { ...actual.features, get studioManagement() { return flags.studioManagement; } } };
 });
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -87,25 +87,9 @@ it("form submits to pending with submitted time", async () => {
   expect(await screen.findByText(t("board.pending"))).toBeTruthy();
   expect(screen.getByText(/결과가 나오면/)).toBeTruthy();
 });
-it("approved notice acknowledges to owned state", async () => {
-  const studio = createStudioMock({ studio: { name: "My room", floor: 2, slot: 3 }, notices: [{ id: "a", kind: "APPROVED", studioName: "My room", floor: 2, slot: 3, reason: null, createdAt: "2026-11-06T00:00:00Z" }] });
-  setup(studio); act(() => openBoard("apply"));
-  expect(await screen.findByText("2층 3번 작업실이 배정됐어요")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: t("board.ack") }));
+it("owned studio displays its current location", async () => {
+  setup(createStudioMock({ studio: { name: "My room", floor: 2, slot: 1 } })); act(() => openBoard("apply"));
   expect(await screen.findByText(t("board.owned"))).toBeTruthy();
-  expect(studio.calls).toContain("ack a");
-});
-it("owned studio takes precedence over an old rejection", async () => {
-  setup(createStudioMock({ studio: { name: "My room", floor: 2, slot: 1 }, notices: [{ id: "old", kind: "REJECTED", studioName: "Old", floor: null, slot: null, reason: "Old reason", createdAt: "2026-11-01T00:00:00Z" }] })); act(() => openBoard("apply"));
-  expect(await screen.findByText(t("board.owned"))).toBeTruthy();
-});
-it("rejection shows the reason and acks before returning to form", async () => {
-  const studio = createStudioMock({ notices: [{ id: "r", kind: "REJECTED", studioName: "Test", floor: null, slot: null, reason: "More detail", createdAt: "2026-11-06T00:00:00Z" }] });
-  setup(studio); act(() => openBoard("apply"));
-  expect(await screen.findByText(/More detail/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: t("board.reapply") }));
-  expect(await screen.findByLabelText(t("studio.apply.name"))).toBeTruthy();
-  expect(studio.calls).toContain("ack r");
 });
 it("refreshes directory on StudioUpdated while open, and ignores updates after closing", () => {
   const { world, sent } = setup();
@@ -118,29 +102,8 @@ it("refreshes directory on StudioUpdated while open, and ignores updates after c
   act(() => world.receive(m.floorsChanged()));
   expect(sent.length).toBe(before + 1);
 });
-it("keeps pending ahead of an old rejection", async () => {
-  setup(createStudioMock({ application: { name: "Again" }, notices: [{ id: "old", kind: "REJECTED", studioName: "Old", floor: null, slot: null, reason: "Old reason", createdAt: "2026-11-01T00:00:00Z" }] }));
-  act(() => openBoard("apply"));
-  expect(await screen.findByText(t("board.pending"))).toBeTruthy();
-  expect(screen.queryByText(/Old reason/)).toBeNull();
-});
-for (const fromBoard of [true, false]) {
-  it(`shares acknowledgement with the home cards (${fromBoard ? "board" : "home"} dismisses)`, async () => {
-    setup(createStudioMock({ studio: { name: "My room", floor: 2, slot: 3 }, notices: [{ id: "a", kind: "APPROVED", studioName: "My room", floor: 2, slot: 3, reason: null, createdAt: "2026-11-06T00:00:00Z" }] }), true);
-    act(() => openBoard("apply"));
-    await screen.findByText("2층 3번 작업실이 배정됐어요");
-    if (fromBoard) fireEvent.click(screen.getByRole("button", { name: t("board.ack") }));
-    else {
-      act(() => closeBoard());
-      const cards = screen.getByRole("region", { name: t("studio.notice.region") });
-      fireEvent.click(within(cards).getByRole("button", { name: t("studio.notice.ack") }));
-      await waitFor(() => expect(screen.queryByRole("region", { name: t("studio.notice.region") })).toBeNull());
-      act(() => openBoard("apply"));
-    }
-    await screen.findByText(t("board.owned"));
-    expect(screen.queryByRole("region", { name: t("studio.notice.region") })).toBeNull();
-  });
-}
+
+
 
 it("shows a customized plate chip and full intro below the allocated name only", () => {
   const { world } = setup();

@@ -42,12 +42,15 @@ test("admin notice → B unread → read persists after reload; B applies and re
     const apps = await admin.ok<{ id: string; name: string }[]>("GET", "/api/admin/studio-applications");
     const application = apps.find(a => a.name === name); expect(application).toBeDefined();
     await admin.ok("POST", `/api/admin/studio-applications/${application!.id}/approve`);
-    await expect(board.getByRole("heading", { name: /\d+층 \d+번 작업실이 배정됐어요/ })).toBeVisible();
-    const state = await (await b.request.get("/api/me/studio")).json(); studioId = state.studio.id;
-    await expect(b.getByRole("region", { name: ko.studio.notice.region })).toBeVisible();
-    await board.getByRole("button", { name: ko.board.ack }).click();
     await expect(board.getByText(ko.board.owned)).toBeVisible();
+    const state = await (await b.request.get("/api/me/studio")).json(); studioId = state.studio.id;
+    await board.getByRole("button", { name: ko.common.close }).click();
+    await expect(b.getByRole("region", { name: ko.studio.notice.region })).toBeVisible();
+    await b.getByRole("region", { name: ko.studio.notice.region }).getByRole("button", { name: ko.studio.notice.ack }).click();
     await expect(b.getByRole("region", { name: ko.studio.notice.region })).toHaveCount(0);
+    await openBoard(b);
+    await board.getByRole("tab", { name: ko.board.apply, exact: true }).click();
+    await expect(board.getByText(ko.board.owned)).toBeVisible();
   } finally {
     await admin.ok("DELETE", `/api/admin/notices/${notice.id}`);
     if (!studioId) { const state = await (await b.request.get("/api/me/studio")).json(); studioId = state.studio?.id ?? null; }

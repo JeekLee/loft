@@ -29,9 +29,9 @@ const codeOf = async (promise: Promise<unknown>) => {
 };
 
 describe("studio MSW handlers (S3 contract)", () => {
-  it("starts with no studio, no application, no notices", async () => {
+  it("starts with no studio, no application", async () => {
     use();
-    await expect(studioApi.me()).resolves.toEqual({ studio: null, application: null, notices: [] });
+    await expect(studioApi.me()).resolves.toEqual({ studio: null, application: null });
   });
 
   it("applies (201 {id}), then a second application is STU-008", async () => {
@@ -49,7 +49,7 @@ describe("studio MSW handlers (S3 contract)", () => {
     expect(await codeOf(studioApi.apply({ name: "a", intro: "가".repeat(201) }))).toBe("400 STU-010");
   });
 
-  it("approve allocates the lowest free slot (2층 1–4, then 3층), notifies the applicant", async () => {
+  it("approve allocates the lowest free slot (2층 1–4, then 3층)", async () => {
     use({ pendingApplications: 5 });
     const apps = await adminStudioApi.applications();
     const results = [];
@@ -59,26 +59,21 @@ describe("studio MSW handlers (S3 contract)", () => {
     expect(await codeOf(adminStudioApi.approve(apps[0]!.id))).toBe("409 STU-013");
   });
 
-  it("the viewer's own application: approve → studio + APPROVED notice; ack hides it", async () => {
+  it("the viewer's own application: approve → studio", async () => {
     use();
     const { id } = await studioApi.apply({ name: "루나룸", intro: "" });
     await adminStudioApi.approve(id);
     const me = await studioApi.me();
     expect(me.studio).toMatchObject({ name: "루나룸", floor: 2, slot: 1, locked: false });
     expect(me.application).toBeNull();
-    expect(me.notices).toEqual([expect.objectContaining({ kind: "APPROVED", floor: 2, slot: 1 })]);
-    await studioApi.ackNotice(me.notices[0]!.id);
-    await expect(studioApi.me()).resolves.toMatchObject({ notices: [] });
   });
 
-  it("reject needs a reason (STU-014) and leaves a REJECTED notice with it", async () => {
+  it("reject needs a reason (STU-014) and closes the application", async () => {
     use();
     const { id } = await studioApi.apply({ name: "루나룸", intro: "" });
     expect(await codeOf(adminStudioApi.reject(id, "  "))).toBe("400 STU-014");
     await adminStudioApi.reject(id, "이름이 부적절해요");
-    expect((await studioApi.me()).notices).toEqual([
-      expect.objectContaining({ kind: "REJECTED", studioName: "루나룸", reason: "이름이 부적절해요" }),
-    ]);
+    expect((await studioApi.me()).application).toBeNull();
   });
 
   it("owner: rename, lock (STU-011), unlock, return; without a studio STU-012", async () => {
@@ -94,7 +89,7 @@ describe("studio MSW handlers (S3 contract)", () => {
     expect(await codeOf(studioApi.rename("x"))).toBe("403 STU-012");
   });
 
-  it("revoke: reason required, the owner loses the studio and gets a REVOKED notice", async () => {
+  it("revoke: reason required, the owner loses the studio ", async () => {
     use({ studio: { name: "원래", floor: 2, slot: 1 } });
     const studios = await adminStudioApi.studios();
     const mine = studios.find((s) => s.kind === "ALLOCATED")!;
@@ -103,7 +98,6 @@ describe("studio MSW handlers (S3 contract)", () => {
     await adminStudioApi.revoke(mine.id, "규칙 위반");
     const me = await studioApi.me();
     expect(me.studio).toBeNull();
-    expect(me.notices).toEqual([expect.objectContaining({ kind: "REVOKED", reason: "규칙 위반" })]);
     expect(await codeOf(adminStudioApi.revoke(mine.id, "다시"))).toBe("409 STU-013");
   });
 
@@ -113,7 +107,6 @@ describe("studio MSW handlers (S3 contract)", () => {
     expect(await codeOf(adminStudioApi.reject("no-such-application", "사유"))).toBe("404 COM-404");
     expect(await codeOf(adminStudioApi.revoke("no-such-studio", "사유"))).toBe("404 COM-404");
     expect(await codeOf(adminStudioApi.revoke("public-1", "사유"))).toBe("409 STU-013");
-    expect(await codeOf(studioApi.ackNotice("no-such-notice"))).toBe("404 COM-404");
   });
 
   it("admin endpoints answer 403 COM-403 to a non-admin", async () => {

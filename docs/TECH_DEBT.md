@@ -222,7 +222,7 @@
 
 - 상태: Open
 - 영역: frontend
-- 위치: `apps/web/src/widgets/studio-notice/ui/StudioNoticeCards.tsx:82`
+- 위치: `apps/web/src/widgets/studio-notice/ui/StudioNoticeCards.tsx`
 - 내용: 층이나 칸이 null 이면 문장이 어색해진다. 서버가 APPROVED 에는 늘 위치를 넣으므로 지금은 일어나지 않는다(S7 리뷰 M6, 최종 리뷰 M19).
 - 이유: 생성 타입이 nullable 이지만 서버 계약상 채워진다.
 - 갚는 시점: 알림 카드를 다시 고칠 때. 위치가 없으면 위치 없는 문장을 쓴다.
@@ -354,15 +354,12 @@
 - 내용: `VITE_FEATURE_STUDIO_MGMT` → `features.studioManagement`는 문 꾸밈·관리·사진 신고/관리자 UI를 숨기며 운영 빌드 기본값은 꺼짐이다. 개발·테스트·live 하네스는 켜져 있다. flag-off 전용 분기·테스트·문 legacy 스프라이트가 공존한다.
 - 갚는 시점: 최종 출시 승인과 운영 확인 뒤 단일 UI로 정리한다. 환경·하네스 설정, legacy 자산/생성 경로와 flag-off 테스트도 함께 제거하고 새 기본 동작을 검증한다.
 
-### TD-038: Remove legacy studio allocation result delivery after notification launch (M20 R4)
+### TD-038: 옛 작업실 분양 결과 전달 제거 (M20 R4)
 
-- Status: Open
-- Area: studio / notification / frontend
-- Launch baseline: 2026-11-12 (M20 code launch; deployment recorded separately). Remove in the first release after this launch, once the rollback window closes: studio_notice table, its writes and repository, StudioNoticeService, acknowledgement endpoint, deprecated protobuf StudioNotice push and the legacy card path.
-- Until then both data paths stay populated with notifications enabled or disabled. Turning the flag off may show a legacy card already read in the inbox; this is the accepted escape-hatch cost.
-- Legacy `studio_notice` acknowledgement can lag notification reads until removal: inbox/card reads leave the board’s redundant, idempotent acknowledgement available; sync is deliberately one-way to keep notification downstream (R26).
-- Keep the notification migration additive and remove the compatibility path together after the rollback window closes.
-
+- 상태: 상환됨 (2026-11-13, M20b)
+- 영역: studio / notification / frontend
+- 상환: 옛 테이블·쓰기·확인 API·푸시·웹 카드와 R26 다리를 제거하고 알림함으로 통합했다. 알림 플래그와 꺼짐 경로도 제거했다.
+- V25는 파괴적이다. V24가 복사한 30일 이내 미확인 행 외의 옛 데이터는 사라진다. 롤백은 서버 중지 → 배포 전 백업 복원 → 이전 이미지 배포이며 복원한 V24 DB에 M20b 서버를 먼저 시작하지 않는다([ADR-0029](adr/0029-legacy-studio-result-delivery-removed.md), [런북](runbooks/db-backup-restore.md)).
 
 ### TD-039: hermetic suite 장시간 실행의 준비 대기가 취약하다 (M20 R25)
 

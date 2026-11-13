@@ -21,10 +21,6 @@ import org.springframework.web.bind.annotation.*;
         responseCode = "401",
         description = "COM-401 authentication required",
         content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
-@ApiResponse(
-        responseCode = "404",
-        description = "Notifications disabled",
-        content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
 public interface NotificationsApi {
     @Schema(name = "NotificationReadRequest")
     record ReadRequest(

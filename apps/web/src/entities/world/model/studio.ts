@@ -1,4 +1,4 @@
-import type { StudioInfo, StudioKind, StudioNoticeKind, StudioSlot, StudioSlotState } from "@loft/protocol";
+import type { StudioInfo, StudioKind, StudioSlot, StudioSlotState } from "@loft/protocol";
 
 /**
  * M4 studios on the client: a studio interior is a "room" of the world (its own scope `studio_id`, seq,
@@ -38,15 +38,6 @@ export type StudioEntry = {
   error: string | null;
 };
 
-/** A live allocation result (direct StudioNotice); the same notice is also stored server-side until acknowledged. */
-export type WorldStudioNotice = {
-  noticeId: string;
-  kind: StudioNoticeKind;
-  studioName: string;
-  reason: string;
-  floorNumber: number;
-  slot: number;
-};
 
 export const toStudio = (info: StudioInfo): WorldStudio => ({
   studioId: info.studioId,

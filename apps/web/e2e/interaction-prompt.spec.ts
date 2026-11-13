@@ -25,7 +25,7 @@ async function start(page: Page, x: number, y: number, mapId = "hall-1f", initia
   } }));
   await page.route("**/api/voice/token", (route) => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
   await page.route("**/api/studios/public-1", (route) => route.fulfill({ json: { id: "public-1", kind: "PUBLIC", name: "공개 작업실 1", owner: null, floorNumber: 1, slot: 1, locked: false } }));
-  await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: null, application: null } }));
   await page.routeWebSocket(/\/ws$/, (ws) => {
     const sendSnapshot = (seatedOn = "") => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, {
       scope: { worldId: "loft", ...(mapId === "studio" ? { studioId: "public-1" } : { floorId: "1" }) }, body: { case: "snapshot", value: {

@@ -10,7 +10,7 @@ async function startStudio(page: Page, owner: boolean, publicStudio = false, del
   let push = () => {};
   await page.route("**/api/me", (route) => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatar.default } }));
   await page.route("**/api/voice/token", (route) => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
-  await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: owner ? studio : null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: owner ? studio : null, application: null } }));
   await page.route("**/api/studios/*/playback", (route) => route.fulfill({ json: { channelId: `studio:${studio.id}`, version: 1, nowPlaying: null, upcoming: [], listenerDelayMs: 800 } }));
   await page.route("**/api/studios/*", (route) => route.fulfill({ json: { ...studio, kind: publicStudio ? "PUBLIC" : "ALLOCATED", floorNumber: studio.floor, owner: publicStudio ? null : { name: deleted ? null : "루나", tag: deleted ? null : "1234" } } }));
   await page.route("**/api/me/studio/name", async (route) => { studio.name = (route.request().postDataJSON() as { name: string }).name; await route.fulfill({ json: studio }); push(); });
@@ -34,11 +34,9 @@ async function startBoard(page: Page, state = "form") {
   let unread = true;
   let application: unknown = state === "pending" ? { id: "app", name: "달빛 믹스룸", intro: "", status: "PENDING", submittedAt: "2026-11-06T05:30:00Z" } : null;
   const studio = state === "approved" || state === "owned" ? { id: "studio", name: "달빛 믹스룸", floor: 2, slot: 3, intro: "", locked: false, allocatedAt: "2026-11-06T00:00:00Z" } : null;
-  let notices = state === "approved" || state === "rejected" ? [{ id: "result", kind: state === "approved" ? "APPROVED" : "REJECTED", studioName: "달빛 믹스룸", floor: studio?.floor ?? null, slot: studio?.slot ?? null, reason: state === "rejected" ? "작업실에서 어떤 작업을 할지 조금 더 알려 주세요." : null, createdAt: "2026-11-06T00:00:00Z" }] : [];
   await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default } }));
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio, application, notices } }));
-  await page.route("**/api/me/studio/notices/*/ack", route => { notices = []; return route.fulfill({ status: 204 }); });
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio, application } }));
   await page.route("**/api/studio-applications", route => { application = { id: "app", ...route.request().postDataJSON(), status: "PENDING", submittedAt: "2026-11-06T05:30:00Z" }; return route.fulfill({ status: 201, json: { id: "app" } }); });
   await page.route("**/api/notices", route => route.fulfill({ json: { unread, notices: state === "empty" ? [] : [
     { id: "welcome", title: "처음 오셨나요? Loft 이용 안내", body: "Loft에 오신 걸 환영해요.\n\n홀에서는 자유롭게 이야기하고 음악을 들어요.\n작업실이 필요하면 신청 탭에서 신청해 주세요.\n\n<img src=x>\nhttps://example.com", pinned: true, createdAt: "2026-11-06T00:00:00Z", updatedAt: "2026-11-06T00:00:00Z" },

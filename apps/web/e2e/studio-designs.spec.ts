@@ -31,7 +31,7 @@ async function setup(page: Page, initial = "default") {
   await page.route("**/api/studios/design-room/playback", route => route.fulfill({ json: { channelId: `studio:${studio.studioId}`, version: 1, nowPlaying: null, upcoming: [], listenerDelayMs: 500 } }));
   await page.route("**/api/studios/design-room/playlist", route => route.fulfill({ json: { studioId: studio.studioId, items: [], max: 50, nowPlayingItemId: null } }));
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/studios/design-room", route => route.fulfill({ json: { studioId: studio.studioId, name: studio.name, owner: { userId: "me", name: "루나", tag: "1234" }, kind: "ALLOCATED", floorNumber: 2, slot: 1, locked: false, design: initial, online: 1, capacity: 8, viewerIsRegular: false, queuePolicy: "ANYONE" } }));
   let push: (message: ServerMessage) => void = () => { throw new Error("socket not ready"); };
   const sent: string[] = [];

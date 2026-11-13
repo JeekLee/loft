@@ -7,12 +7,10 @@ import { answerPing } from "./pong";
 async function start(page: Page, state = "form") {
   let unread = true;
   let application: unknown = state === "pending" ? { id: "app", name: "달빛 믹스룸", intro: "", status: "PENDING", submittedAt: "2026-11-06T05:30:00Z" } : null;
-  const studio = state === "approved" || state === "owned" ? { id: "studio", name: "달빛 믹스룸", floor: 2, slot: 3, intro: "", locked: false, allocatedAt: "2026-11-06T00:00:00Z" } : null;
-  let notices = state === "approved" || state === "rejected" ? [{ id: "result", kind: state === "approved" ? "APPROVED" : "REJECTED", studioName: "달빛 믹스룸", floor: studio?.floor ?? null, slot: studio?.slot ?? null, reason: state === "rejected" ? "작업실에서 어떤 작업을 할지 조금 더 알려 주세요." : null, createdAt: "2026-11-06T00:00:00Z" }] : [];
+  const studio = state === "owned" ? { id: "studio", name: "달빛 믹스룸", floor: 2, slot: 3, intro: "", locked: false, allocatedAt: "2026-11-06T00:00:00Z" } : null;
   await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default } }));
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio, application, notices } }));
-  await page.route("**/api/me/studio/notices/*/ack", route => { notices = []; return route.fulfill({ status: 204 }); });
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio, application } }));
   await page.route("**/api/studio-applications", route => { application = { id: "app", ...route.request().postDataJSON(), status: "PENDING", submittedAt: "2026-11-06T05:30:00Z" }; return route.fulfill({ status: 201, json: { id: "app" } }); });
   await page.route("**/api/notices", route => route.fulfill({ json: { unread, notices: state === "empty" ? [] : [
     { id: "welcome", title: "처음 오셨나요? Loft 이용 안내", body: "Loft에 오신 걸 환영해요.\n\n홀에서는 자유롭게 이야기하고 음악을 들어요.\n작업실이 필요하면 신청 탭에서 신청해 주세요.\n\n<img src=x>\nhttps://example.com", pinned: true, createdAt: "2026-11-06T00:00:00Z", updatedAt: "2026-11-06T00:00:00Z" },
@@ -69,7 +67,7 @@ for (const width of [1920, 412]) {
     await expect(board.getByText(ko.board.pending)).toBeVisible();
     await page.screenshot({ path: info.outputPath(`board-apply-pending-${width}.png`) });
   });
-  for (const state of ["approved", "rejected", "owned", "empty"]) {
+  for (const state of ["owned", "empty"]) {
     test(`board ${state} at ${width}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: width === 412 ? 915 : 1080 });
       await start(page, state); await page.keyboard.press("e");
@@ -77,11 +75,9 @@ for (const width of [1920, 412]) {
       if (state === "empty") await expect(board.getByText(ko.board.emptyTitle)).toBeVisible();
       else {
         await board.getByRole("tab", { name: ko.board.apply, exact: true }).click();
-        await expect(board.getByRole("heading", { name: state === "approved" ? "2층 3번 작업실이 배정됐어요" : state === "owned" ? ko.board.owned : ko.board.rejected })).toBeVisible();
+        await expect(board.getByRole("heading", { name: ko.board.owned })).toBeVisible();
       }
       await page.screenshot({ path: info.outputPath(`board-${state === "empty" ? "notices-empty" : `apply-${state}`}-${width}.png`) });
-      if (state === "approved") { await board.getByRole("button", { name: ko.board.ack }).click(); await expect(board.getByText(ko.board.owned)).toBeVisible(); }
-      if (state === "rejected") { await board.getByRole("button", { name: ko.board.reapply }).click(); await expect(board.getByLabel(ko.studio.apply.name)).toBeVisible(); }
     });
   }
 }

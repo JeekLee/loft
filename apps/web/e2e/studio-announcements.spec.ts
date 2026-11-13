@@ -12,7 +12,7 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
     { id: 'lofi', version: 1, title: '이번 주는 로파이 위주로 틀어요', body: '작업하면서 듣기 좋은 곡 위주예요. 추천 곡은 큐에 넣어 주세요.', startDate: '2026-11-10', endDate: '2026-11-16', pinned: false, state: 'ACTIVE', endedAt: null },
   ];
   await page.route('**/api/me', route => route.fulfill({ json: { id: 'me', email: 'luna@example.com', role: 'USER', onboarding: 'COMPLETE', nickname: { name: '루나', tag: '1234', display: '루나#1234' }, avatar: avatar.default } }));
-  await page.route('**/api/me/studio', route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route('**/api/me/studio', route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route('**/api/voice/token', route => route.fulfill({ status: 404, json: { code: 'VOC-001' } }));
   await page.route('**/api/studios/*/announcements', route => route.fulfill({ json: { revision: 1, items, nextChangeAt: null } }));
   await page.route('**/api/studios/*/playback', route => route.fulfill({ json: { channelId: 'studio:public-1', version: 1, nowPlaying: null, upcoming: [], listenerDelayMs: 800 } }));

@@ -39,7 +39,6 @@ import org.springframework.context.annotation.Import;
             "loft.features.playback=true",
             "loft.features.bag-library=true",
             "loft.features.friends=true",
-            "loft.features.notifications=true",
             "loft.features.studio-playlist=true",
             "loft.features.studio-designs=true",
             "loft.features.studio-notices=true",

@@ -24,10 +24,9 @@ for (const width of [900, 1024]) {
   for (const kind of ["APPROVED", "REJECTED", "REVOKED", "RECOVERY"]) test(`notice action ${kind} stays reachable with open panel at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 768 });
     let acknowledged = false;
-    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: kind === "RECOVERY" || acknowledged ? [] : [{ id: "result", kind, studioName: "한밤의 음악 작업실", reason: kind === "APPROVED" ? null : "이름을 확인해 주세요", floor: 2, slot: 1, createdAt: "2026-11-05T00:00:00Z" }] } }));
+    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
     await page.route("**/api/me/notifications?*", route => route.fulfill({ json: { items: kind === "RECOVERY" || acknowledged ? [] : [{ id: "result", kind: `STUDIO_${kind}`, read: false, actor: null, friendRequest: null, studio: { name: "한밤의 음악 작업실", reason: kind === "APPROVED" ? null : "이름을 확인해 주세요", floor: 2, slot: 1 }, createdAt: "2026-11-05T00:00:00Z" }], unreadCount: acknowledged || kind === "RECOVERY" ? 0 : 1, nextBefore: null } }));
     await page.route("**/api/me/notifications/read", route => { acknowledged = true; return route.fulfill({ json: { unreadCount: 0 } }); });
-    await page.route("**/api/me/studio/notices/*/ack", route => { acknowledged = true; return route.fulfill({ status: 204 }); });
     await shell(page);
     await expect(page.getByRole("button", { name: ko.shell.panelClose })).toBeVisible();
     if (kind === "RECOVERY") await page.evaluate(() => (globalThis as unknown as { __performFixture: { recover(): void } }).__performFixture.recover());
@@ -46,7 +45,7 @@ for (const width of [900, 1024]) {
 }
 for (const [width, height] of [[1366,768], [390,844]]) test(`inventory upload controls are 44px at ${width}`, async ({ page }) => {
   await page.setViewportSize({ width: width!, height: height! });
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await shell(page);
   await page.getByRole("button", { name: ko.inventory.title, exact: true }).click();
   await page.getByRole("button", { name: ko.library.add }).click();
@@ -70,7 +69,7 @@ for (const [width, height] of [[1366,768], [390,844]]) test(`inventory upload co
 });
 for (const [width, height] of [[800,600], [844,390]]) test(`short viewport preserves avatar/name and prompt at ${width}x${height}`, async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await shell(page);
   await page.setViewportSize({ width: width!, height: height! });
   await expect(page.getByRole("button", { name: ko.shell.panelOpen })).toBeVisible();
@@ -94,7 +93,7 @@ for (const [width, height] of [[800,600], [844,390]]) test(`short viewport prese
 
 for (const scene of ["hall", "perform"]) for (const width of [1024, 1366, 1920]) test(`full-width ${scene} map and reachable rounded quick bar at ${width}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 1080 });
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await shell(page, scene);
   const avatarX = scene === "hall" ? 400 : 208;
   for (const open of [true, false]) {
@@ -142,7 +141,7 @@ for (const scene of ["hall", "perform"]) for (const width of [1024, 1366, 1920])
 
 for (const width of [1920, 1366]) test(`mic hint and label never overlap at ${width}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 1080 });
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await shell(page, "hall");
   const mic = page.locator('.quick-bar button[aria-keyshortcuts="M"]');
   await expect(mic).toBeVisible();

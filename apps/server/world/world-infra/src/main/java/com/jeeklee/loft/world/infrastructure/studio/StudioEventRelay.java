@@ -2,21 +2,15 @@ package com.jeeklee.loft.world.infrastructure.studio;
 
 import com.jeeklee.loft.studio.application.event.FloorAdded;
 import com.jeeklee.loft.studio.application.event.StudioAllocated;
-import com.jeeklee.loft.studio.application.event.StudioApplicationApproved;
-import com.jeeklee.loft.studio.application.event.StudioApplicationRejected;
 import com.jeeklee.loft.studio.application.event.StudioDoorChanged;
 import com.jeeklee.loft.studio.application.event.StudioLockChanged;
 import com.jeeklee.loft.studio.application.event.StudioRenamed;
 import com.jeeklee.loft.studio.application.event.StudioReturned;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
-import com.jeeklee.loft.studio.domain.model.FloorSlot;
-import com.jeeklee.loft.studio.domain.model.MemberId;
 import com.jeeklee.loft.studio.domain.model.StudioId;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
-import com.jeeklee.loft.world.application.port.StudioNotice;
 import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -39,7 +33,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * from the directory and told as it is then ({@code changed}), or {@code closed} if it has ended. The tasks run one
  * after another, and each read sees at least every commit whose event was queued before it, so two changes committed
  * close together (lock, then unlock) can never leave the older state in the world. Ends and new floors are facts that
- * do not go stale and go through as they are. Notices go to the applicant or former owner.
+ * do not go stale and go through as they are.
  *
  * <p><b>Failures (final review M1).</b> A failed re-read (pool exhausted, database blip) must not leave a lock
  * unapplied, so it is retried on the same thread after {@link #RETRY_DELAYS} (each retry re-reads, so it still tells
@@ -152,15 +146,6 @@ public class StudioEventRelay implements DisposableBean {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRevoked(StudioRevoked event) {
         run("revoked", () -> feed.closed(event.studioId().value()));
-        notice(
-                event.ownerId(),
-                new StudioNotice(
-                        event.noticeId().value(),
-                        StudioNotice.Kind.REVOKED,
-                        event.name().value(),
-                        event.reason().value(),
-                        floor(event.location()),
-                        slot(event.location())));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
@@ -173,32 +158,6 @@ public class StudioEventRelay implements DisposableBean {
         run(
                 "floor added",
                 () -> feed.floorAdded(new FloorId(String.valueOf(event.floor().value()))));
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onApproved(StudioApplicationApproved event) {
-        notice(
-                event.applicantId(),
-                new StudioNotice(
-                        event.noticeId().value(),
-                        StudioNotice.Kind.APPROVED,
-                        event.name().value(),
-                        null,
-                        floor(event.location()),
-                        slot(event.location())));
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onRejected(StudioApplicationRejected event) {
-        notice(
-                event.applicantId(),
-                new StudioNotice(
-                        event.noticeId().value(),
-                        StudioNotice.Kind.REJECTED,
-                        event.name().value(),
-                        event.reason().value(),
-                        0,
-                        0));
     }
 
     /** Queues a re-read of the whole directory behind the changes already queued (the periodic reconcile). */
@@ -238,10 +197,6 @@ public class StudioEventRelay implements DisposableBean {
         }
     }
 
-    private void notice(MemberId member, StudioNotice notice) {
-        run("notice", () -> feed.notice(new ParticipantId(member.value()), notice));
-    }
-
     private void run(String what, Runnable task) {
         sync(() -> {
             try {
@@ -269,14 +224,6 @@ public class StudioEventRelay implements DisposableBean {
         } catch (RejectedExecutionException e) {
             LOG.log(System.Logger.Level.DEBUG, "Studio sync stopped; dropped a retry");
         }
-    }
-
-    private static int floor(FloorSlot location) {
-        return location.floor().value();
-    }
-
-    private static int slot(FloorSlot location) {
-        return location.slot().value();
     }
 
     @Override

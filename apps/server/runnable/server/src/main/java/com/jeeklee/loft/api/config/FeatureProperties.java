@@ -7,9 +7,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Unfinished features stay dark in production (parallel rule 11, M4 Ruling R18). Shipped defaults are set in
  * {@code application.yml}/production compose; dev and e2e profiles enable features for verification.
  *
- * @param notifications M20 inbox REST and push; application.yml defaults on since launch 2026-11-12
  * @param friends M16 friend presence, change hints and visits; application.yml defaults on since launch
- * @param studios M4 studios: studio entry over the socket, live notices, the FloorsChanged hint and studio doors on
+ * @param studios M4 studios: studio entry over the socket, the FloorsChanged hint and studio doors on
  *     the floors (the realtime adapter); the studio HTTP endpoints read the same property
  * @param voice M3 voice (Ruling R17): VoiceAudibleSet frames on world sockets (the realtime adapter); the voice and
  *     moderation endpoints read the same property ({@code VoiceFeature}, {@code ModerationFeature})
@@ -24,17 +23,12 @@ public record FeatureProperties(
         @DefaultValue("false") boolean voice,
         @DefaultValue("false") boolean playback,
         @DefaultValue("false") boolean perform,
-        @DefaultValue("false") boolean friends,
-        @DefaultValue("false") boolean notifications) {
+        @DefaultValue("false") boolean friends) {
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public FeatureProperties {}
 
-    public FeatureProperties(boolean studios, boolean voice, boolean playback, boolean perform, boolean friends) {
-        this(studios, voice, playback, perform, friends, false);
-    }
-
     /** Legacy four-argument callers explicitly keep friends disabled; production binding uses application.yml. */
     public FeatureProperties(boolean studios, boolean voice, boolean playback, boolean perform) {
-        this(studios, voice, playback, perform, false, false);
+        this(studios, voice, playback, perform, false);
     }
 }

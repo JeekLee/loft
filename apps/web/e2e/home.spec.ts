@@ -9,7 +9,7 @@ import { floorText } from "./shell";
 
 // Hermetic: no server runs here, so answer /api/me with an onboarded viewer (screens are guarded client-side).
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404 }));
   await page.routeWebSocket(/\/ws$/, ws => {

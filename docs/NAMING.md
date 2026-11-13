@@ -15,8 +15,8 @@
 | 분양 작업실 | `ALLOCATED` (작업실 종류) | 2층 이상, 분양받은 사용자가 주인 |
 | 분양 | allocation (`StudioAllocated`) | 신청 → 승인으로 작업실을 배정받는 것 |
 | 게시판 | bulletin board (`bulletin` BC) | 1층 홀의 공지·작업실 목록·신청 창 |
-| 공지 | `Notice`, `NoticeReader` (`bulletin`) | 게시판 공지와 사용자별 마지막 확인 시각. M4 분양 결과 알림 `StudioNotice`와 구별 |
-| 작업실 공지 | `StudioAnnouncement`, `studio_announcement`, REST `/announcements`, 웹 `studio-announcement` | 작업실 방문자용 공지. 분양 결과 `StudioNotice`·`studio_notice` 및 게시판 `Notice`와 별개. 기능 플래그만 `studio-notices` 이름 유지 |
+| 공지 | `Notice`, `NoticeReader` (`bulletin`) | 게시판 공지와 사용자별 마지막 확인 시각. 분양 결과는 notification BC 소유 |
+| 작업실 공지 | `StudioAnnouncement`, `studio_announcement`, REST `/announcements`, 웹 `studio-announcement` | 작업실 방문자용 공지. 분양 결과 알림 및 게시판 `Notice`와 별개. 기능 플래그만 `studio-notices` 이름 유지 |
 | 작업실 컴퓨터 | studio computer | 작업실 안 주인 관리 / 읽기 전용 작업실 정보 창 |
 | 문 사진 | `DoorPhoto`, `DoorPhotoStore`, `StudioDoorService` | 원본을 보내지 않는 20×20 팔레트 PNG, 객체 키·버전 |
 | 명판 색 | `DoorPlateColor` | 8색 enum, null은 칸 번호 기본색 |
@@ -195,7 +195,7 @@
 
   M12 할당 범위 중 `STU-019`, `STU-028`·`029`는 미사용이며 구현된 에러가 아니다. 큐 권한 거절은 기존 `PLY-005`(방 밖)·`PLY-006`(권한 없음)을 쓴다.
 
-  게시판 공지(bulletin, M11; 작업실 분양 결과 `StudioNotice`와 별개):
+  게시판 공지(bulletin, M11; 작업실 분양 결과 알림과 별개):
 
   | 코드 | HTTP | 뜻 | 쓰는 곳 |
   |---|---|---|---|
@@ -207,7 +207,7 @@
   없는 공지 id(UUID가 아닌 경로 포함)는 `COM-404`, 낙관적 잠금 충돌은 `COM-409`다.
 
 - identity 용어: 계정 `User`(`UserId`, UUID v7 문자열), 역할 `Role`(`USER`, `ADMIN`), 닉네임 `Nickname` = 이름 `NicknameName`(정규화 값 `value()`, 비교 키 `key()`) + 태그 `NicknameTag`(4자리 `0000`–`9999`), 표기 `display` = `이름#1234`. 웹에서 로그인한 사람은 `viewer`(`entities/viewer`), 전체 표기 컴포넌트는 `DisplayName`. 온보딩 = 첫 로그인 뒤 닉네임, 그다음 아바타를 정하는 것(`OnboardingStep` `NICKNAME` → `AVATAR` → `COMPLETE`, 둘 다 끝나면 `onboarded()`). 아바타 외형 `AvatarAppearance`(축 `skin`, `hairStyle`, `hairColor`, `outfit`, `accessory`, id 는 매니페스트 문자열).
-- studio 용어: 작업실 `Studio`(`StudioId`: 분양마다 새 UUID v7 문자열, 공개 작업실은 고정 `public-1`·`public-2`), 종류 `StudioKind`(`PUBLIC`, `ALLOCATED`), 상태 `StudioStatus`(`ALLOCATED` = 쓰는 중(공개 작업실 포함), `REVOKED` 회수, `RETURNED` 반납), 신청 `StudioApplication`(`ApplicationId`, `ApplicationStatus` `PENDING`→`APPROVED`|`REJECTED`), 알림 `StudioNotice`(`NoticeId`, `NoticeKind` `APPROVED`·`REJECTED`·`REVOKED`), 층 `FloorNumber`(1층은 고정, 분양 층은 2층부터), 칸 `SlotNumber`(1–4), 위치 `FloorSlot`(예: "3층 2호"), 값 `StudioName`·`StudioIntro`·`Reason`·`StudioPassword`(평문, `toString` 가림), 잠금 판(版) `lockVersion`(잠금·풀기·회수·반납마다 1 증가, 들어가기 허가가 맞춰 보는 값). studio 쪽 사용자 id 는 `MemberId`(identity `UserId` 의 문자열 값; studio-domain 은 identity 타입을 import 하지 않는다). 목록 갱신 이벤트 `StudioRenamed`, `StudioLockChanged`.
+- studio 용어: 작업실 `Studio`(`StudioId`: 분양마다 새 UUID v7 문자열, 공개 작업실은 고정 `public-1`·`public-2`), 종류 `StudioKind`(`PUBLIC`, `ALLOCATED`), 상태 `StudioStatus`(`ALLOCATED` = 쓰는 중(공개 작업실 포함), `REVOKED` 회수, `RETURNED` 반납), 신청 `StudioApplication`(`ApplicationId`, `ApplicationStatus` `PENDING`→`APPROVED`|`REJECTED`), 층 `FloorNumber`(1층은 고정, 분양 층은 2층부터), 칸 `SlotNumber`(1–4), 위치 `FloorSlot`(예: "3층 2호"), 값 `StudioName`·`StudioIntro`·`Reason`·`StudioPassword`(평문, `toString` 가림), 잠금 판(版) `lockVersion`(잠금·풀기·회수·반납마다 1 증가, 들어가기 허가가 맞춰 보는 값). studio 쪽 사용자 id 는 `MemberId`(identity `UserId` 의 문자열 값; studio-domain 은 identity 타입을 import 하지 않는다). 목록 갱신 이벤트 `StudioRenamed`, `StudioLockChanged`.
 - moderation 용어: 차단 `Block`(차단한 사람 `blocker`, 차단당한 사람 `blocked`; 월드 쪽 순서 없는 쌍은 `BlockedPairs`), 신고 `Report`(`ReportId`, 사유 `ReportReason` `HARASSMENT`·`SEXUAL`·`SPAM`·`OTHER`, 설명 `detail`, 맥락 `ReportContext`), moderation 쪽 사용자 id `MemberId`. 이벤트 `UserBlocked`, `UserUnblocked`. 기능 플래그 `loft.features.voice`(판정 R17).
 - voice 용어: LiveKit 방 `VoiceRoom`(건물 하나 = 방 하나, 이름 `loft-<worldId>` = `loft-loft`), 참가자 `VoiceParticipant`(identity = `UserId` 문자열 = 월드 `ParticipantId`, name = 닉네임 이름, 태그 없음), 입장 토큰 `VoiceToken`(`{token, url}`). 기능 플래그는 `loft.features.<name>`(`loft.features.voice`), LiveKit 설정은 `loft.voice.livekit.*`(env `LOFT_VOICE_LIVEKIT_*`), 메트릭 `loft.voice.livekit.calls{call,outcome}`.
 - M17 기본 재생목록 출시 플래그(2026-11-11): `loft.features.studio-playlist` / `LOFT_FEATURES_STUDIO_PLAYLIST`와 운영 compose 기본 true, 웹 Docker 빌드 `VITE_FEATURE_STUDIO_PLAYLIST=true`. 명시 false 동작은 유지하며 끌 때는 두 이미지와 배포 검사 기대값을 함께 맞춘다(ADR-0025).
@@ -253,7 +253,7 @@
 
 ## Notification (M20)
 
-- `notification` BC owns `Notification`, `NotificationKind`, `NotificationPayload` and the conceptual inbox (no Inbox table). `StudioNotice` is the legacy allocation result; `StudioAnnouncement` and bulletin `Notice` remain separate content.
+- `notification` BC owns `Notification`, `NotificationKind`, `NotificationPayload` and the conceptual inbox (no Inbox table). `StudioAnnouncement` and bulletin `Notice` remain separate content.
 - Five kinds: `STUDIO_APPROVED`, `STUDIO_REJECTED`, `STUDIO_REVOKED`, `FRIEND_REQUEST_RECEIVED`, `FRIEND_REQUEST_ACCEPTED`. Request state: `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`.
 - REST `NotificationItem` and proto `NotificationItem` are read-time views, with current actor names. `NotificationsChanged` is direct seq 0, field 220.
 
@@ -269,3 +269,6 @@
 | `FriendRequestSent` | New pending request, with requester, addressee and requestCreatedAt |
 | `FriendRequestAccepted` | Friendship created from a request, preserving original requester/addressee and friendshipCreatedAt |
 | `FriendRequestClosed` | Pending request ended; requestCreatedAt identifies the original request and outcome is ACCEPTED, DECLINED or CANCELLED |
+
+- M20b 폐기 이름: studio 도메인의 `StudioNotice`·`NoticeId`·`NoticeKind`, 프로토콜 `StudioNotice`·`StudioNoticeKind`, 봉투 65/`studio_notice`(영구 예약). bulletin `NoticeId`는 유지한다. 옛 확인 API의 전용 에러 번호는 없으며 번호 재사용은 하지 않는다(ADR-0029).
+- Studio notification dedupe: `studio-decision:application:<applicationId>:approved` / `:rejected`, `studio-decision:allocation:<studioId>:revoked` (B5). V24의 `studio-notice:<id>`는 저장된 키로만 남는다.

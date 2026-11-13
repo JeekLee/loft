@@ -12,7 +12,7 @@ async function start(page: Page, overlap = false) {
   let pending = false;
   const snapshot = () => ({ friends: [{ user: mint, presence: { status: "ONLINE", floor: { id: "1", number: 1 }, studio: { id: "public-1", name: "공개 작업실 1", locked: false } }, studio: { id: "private", name: "루프탑 작업실", floorNumber: 3, locked: true } }], sent: pending ? [{ user: star, createdAt: "2026-11-09T00:00:00Z" }] : [], received: [], acceptsRequests: true });
   await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "me@loft.test", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatar.default } }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/friends", route => route.fulfill({ json: snapshot() }));
   await page.route("**/api/friends/requests", route => { pending = true; return route.fulfill({ status: 201, json: { result: "SENT" } }); });

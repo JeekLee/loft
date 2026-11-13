@@ -2,11 +2,10 @@ import { NotificationKind } from "@loft/protocol";
 import { expect, test } from "@playwright/test";
 import { fetchViewer } from "./dev-login";
 import { ApiSession, revokeAllNamed } from "./live-client";
-import { allocate, bell, captureSocket, dropSocket, inbox, ko, notificationFlagOff, notificationPrefix, notifications, openFriends, receivedText, resultCard, sendRequest, t } from "./notifications-page";
+import { allocate, bell, captureSocket, dropSocket, inbox, ko, notificationPrefix, notifications, openFriends, receivedText, resultCard, sendRequest, t } from "./notifications-page";
 import { closeOpened, runId, track } from "./playback-page";
 import { mapView, newPage, onboardThroughScreens, pageApi, recordWire } from "./world-page";
 
-test.skip(notificationFlagOff, "notifications require the flag-on live server");
 test.use({ actionTimeout: 15_000 });
 test.beforeEach(() => { test.setTimeout(120_000); });
 test.afterEach(async () => {

@@ -6,7 +6,6 @@ import type {
   AdminStudio,
   StudioInfo,
   MyStudioApplication,
-  StudioNotice,
   StudioUserRef,
 } from "@/shared/api/studio";
 import { checkIntro, checkPassword, checkReason, checkStudioName } from "@/shared/lib/studio";
@@ -16,8 +15,8 @@ import { errorBody } from "./identity";
 
 /**
  * Stateful fake of the M4 studio REST contract (plan unit S3) for tests and the dev mocks: the viewer's
- * studio/application/notices plus the admin endpoints, sharing one state, so an admin approving the
- * viewer's own application shows up as the viewer's studio and an APPROVED notice. Allocation follows the
+ * studio/application plus the admin endpoints, sharing one state, so an admin approving the
+ * viewer's own application shows up as the viewer's studio. Allocation follows the
  * plan: lowest floor (from 2), smallest free slot 1–4, a full floor adds the next one.
  */
 
@@ -30,8 +29,6 @@ export type StudioMockOptions = {
   studio?: { name: string; floor: number; slot: number; intro?: string; locked?: boolean; doorPhotoVersion?: number };
   /** The viewer has a pending application with this name. */
   application?: { name: string; intro?: string };
-  /** Unacknowledged notices of the viewer. */
-  notices?: StudioNotice[];
   /** Number of other people's pending applications. */
   pendingApplications?: number;
   /** Other people's allocated studios. */
@@ -99,11 +96,9 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
 
   const studios: Allocated[] = [];
   const applications: Application[] = [];
-  let notices: StudioNotice[] = [...(options.notices ?? [])];
   // Like the server: an unknown id is 404 COM-404, a known one in the wrong state 409 STU-013.
   const decidedApplications = new Set<string>();
   const endedStudios = new Set<string>();
-  const ackedNotices = new Set<string>();
   const unknownOr409 = (seen: Set<string>, id: unknown) =>
     seen.has(String(id)) ? fail(409, "STU-013") : fail(404, "COM-404");
   let floors = FIRST_STUDIO_FLOOR;
@@ -145,10 +140,6 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
 
   const myStudio = () => studios.find((s) => s.owner.userId === self.userId) ?? null;
   const myApplication = () => applications.find((a) => a.applicant.userId === self.userId) ?? null;
-  const notify = (owner: StudioUserRef, notice: Omit<StudioNotice, "id" | "createdAt">) => {
-    if (owner.userId !== self.userId) return;
-    notices.push({ ...notice, id: nextId("notice"), createdAt: stamp() });
-  };
 
   /** Lowest floor, smallest free slot; a full building gets the next floor. */
   const freeSlot = () => {
@@ -227,7 +218,6 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
           status: application.status,
           submittedAt: application.submittedAt,
         },
-        notices,
       });
     }),
 
@@ -250,14 +240,6 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
       return HttpResponse.json({ id: application.id }, { status: 201 });
     }),
 
-    http.post("*/api/me/studio/notices/:id/ack", ({ params }) => {
-      calls.push(`ack ${String(params.id)}`);
-      const id = String(params.id);
-      if (!ackedNotices.has(id) && !notices.some((n) => n.id === id)) return fail(404, "COM-404");
-      ackedNotices.add(id);
-      notices = notices.filter((n) => n.id !== id);
-      return noContent();
-    }),
 
     http.put("*/api/me/studio/name", async ({ request }) => {
       const studio = myStudio();
@@ -317,7 +299,6 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
           allocatedAt: stamp(),
         };
         studios.push(studio);
-        notify(studio.owner, { kind: "APPROVED", studioName: studio.name, reason: null, floor, slot });
         return HttpResponse.json({ studioId: studio.id, floor, slot });
       }),
     ),
@@ -331,13 +312,6 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
         if (!application) return unknownOr409(decidedApplications, params.id);
         applications.splice(applications.indexOf(application), 1);
         decidedApplications.add(application.id);
-        notify(application.applicant, {
-          kind: "REJECTED",
-          studioName: application.name,
-          reason: reason.value,
-          floor: null,
-          slot: null,
-        });
         return noContent();
       }),
     ),
@@ -394,13 +368,6 @@ export function createStudioMock(options: StudioMockOptions = {}): StudioMock {
         if (!studio) return unknownOr409(endedStudios, params.id);
         studios.splice(studios.indexOf(studio), 1);
         endedStudios.add(studio.id);
-        notify(studio.owner, {
-          kind: "REVOKED",
-          studioName: studio.name,
-          reason: reason.value,
-          floor: studio.floor,
-          slot: studio.slot,
-        });
         return noContent();
       }),
     ),

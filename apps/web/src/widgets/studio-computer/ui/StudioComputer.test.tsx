@@ -101,7 +101,7 @@ it("request errors stay in the window and stale ownership removes controls", asy
   fireEvent.click(screen.getByRole("button", { name: t("studio.owner.rename.submit") }));
   expect(await screen.findByRole("alert")).toBeTruthy();
   fireEvent.change(name, { target: { value: "retry" } });
-  server.use(http.put("*/api/me/studio/name", () => HttpResponse.json({ code: "STU-012" }, { status: 403 })), http.get("*/api/me/studio", () => HttpResponse.json({ studio: null, application: null, notices: [] })));
+  server.use(http.put("*/api/me/studio/name", () => HttpResponse.json({ code: "STU-012" }, { status: 403 })), http.get("*/api/me/studio", () => HttpResponse.json({ studio: null, application: null })));
   fireEvent.click(screen.getByRole("button", { name: t("studio.owner.rename.submit") }));
   await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
   expect(screen.getByRole("alert")).toBeTruthy();

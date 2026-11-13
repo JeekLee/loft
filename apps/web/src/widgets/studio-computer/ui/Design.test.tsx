@@ -112,7 +112,7 @@ it.each([true, false])("applies with guests=%s, marks own redesign before PUT an
   const { world, client } = setup({ guests });
   const own = vi.spyOn(world, "expectOwnRedesign");
   let current = "default";
-  server.use(http.get("*/api/me/studio", () => HttpResponse.json({ studio: { id: "studio-1", design: current }, notices: [], application: null })), http.put("*/api/me/studio/design", async ({ request }) => {
+  server.use(http.get("*/api/me/studio", () => HttpResponse.json({ studio: { id: "studio-1", design: current }, application: null })), http.put("*/api/me/studio/design", async ({ request }) => {
     expect(own).toHaveBeenCalledWith("studio-1");
     current = (await request.json() as { design: string }).design;
     return HttpResponse.json({ design: current });

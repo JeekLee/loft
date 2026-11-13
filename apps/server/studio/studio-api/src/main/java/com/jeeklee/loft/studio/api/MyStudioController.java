@@ -9,12 +9,10 @@ import com.jeeklee.loft.studio.api.response.ApplicationCreatedResponse;
 import com.jeeklee.loft.studio.api.response.MyStudioApplicationResponse;
 import com.jeeklee.loft.studio.api.response.MyStudioResponse;
 import com.jeeklee.loft.studio.api.response.MyStudioStateResponse;
-import com.jeeklee.loft.studio.api.response.StudioNoticeResponse;
 import com.jeeklee.loft.studio.application.service.MyStudio;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
 import com.jeeklee.loft.studio.application.service.StudioDesigns;
-import com.jeeklee.loft.studio.application.service.StudioNoticeService;
 import com.jeeklee.loft.studio.application.service.StudioQueries;
 import com.jeeklee.loft.studio.application.service.StudioView;
 import com.jeeklee.loft.studio.domain.model.MemberId;
@@ -32,19 +30,16 @@ public class MyStudioController implements MyStudioApi {
 
     private final StudioDesigns designs;
     private final StudioQueries queries;
-    private final StudioNoticeService notices;
     private final StudioApplicationService applications;
     private final StudioAllocationService allocation;
 
     public MyStudioController(
             StudioQueries queries,
-            StudioNoticeService notices,
             StudioApplicationService applications,
             StudioAllocationService allocation,
             StudioDesigns designs) {
         this.designs = designs;
         this.queries = queries;
-        this.notices = notices;
         this.applications = applications;
         this.allocation = allocation;
     }
@@ -57,8 +52,7 @@ public class MyStudioController implements MyStudioApi {
         StudioApplication application = mine.pendingApplication();
         return new MyStudioStateResponse(
                 studio == null ? null : response(studio),
-                application == null ? null : MyStudioApplicationResponse.of(application),
-                notices.notices(viewer).stream().map(StudioNoticeResponse::of).toList());
+                application == null ? null : MyStudioApplicationResponse.of(application));
     }
 
     @Override
@@ -68,12 +62,6 @@ public class MyStudioController implements MyStudioApi {
                 .submit(member(principal), request.name(), request.intro())
                 .value();
         return ResponseEntity.status(HttpStatus.CREATED).body(new ApplicationCreatedResponse(id));
-    }
-
-    @Override
-    public ResponseEntity<Void> ackStudioNotice(Principal principal, String id) {
-        notices.ackNotice(member(principal), StudioIds.notice(id));
-        return ResponseEntity.noContent().build();
     }
 
     @Override

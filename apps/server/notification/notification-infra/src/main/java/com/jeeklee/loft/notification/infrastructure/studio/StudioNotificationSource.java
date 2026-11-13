@@ -17,12 +17,6 @@ class StudioNotificationSource {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
-    public void acknowledged(StudioNoticeAcknowledged e) {
-        writer.acknowledgeStudioNotice(
-                UUID.fromString(e.recipient().value()), e.noticeId().value());
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void approved(StudioApplicationApproved e) {
         writer.create(
                 UUID.fromString(e.applicantId().value()),
@@ -33,7 +27,7 @@ class StudioNotificationSource {
                         e.location().floor().value(),
                         e.location().slot().value(),
                         null),
-                "studio-notice:" + e.noticeId().value());
+                "studio-decision:application:" + e.applicationId().value() + ":approved");
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
@@ -44,7 +38,7 @@ class StudioNotificationSource {
                 null,
                 new NotificationPayload.Studio(
                         e.name().value(), null, null, e.reason().value()),
-                "studio-notice:" + e.noticeId().value());
+                "studio-decision:application:" + e.applicationId().value() + ":rejected");
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
@@ -58,6 +52,6 @@ class StudioNotificationSource {
                         e.location().floor().value(),
                         e.location().slot().value(),
                         e.reason().value()),
-                "studio-notice:" + e.noticeId().value());
+                "studio-decision:allocation:" + e.studioId().value() + ":revoked");
     }
 }

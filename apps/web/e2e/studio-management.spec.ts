@@ -115,7 +115,7 @@ function fixture() {
       if (path === "/api/voice/token") return route.fulfill({ status: 404, json: { code: "VOC-001" } });
       if (path === "/api/me/studio")
         return route.fulfill({
-          json: { studio: self === "me" ? studio : null, application: null, notices: [] },
+          json: { studio: self === "me" ? studio : null, application: null },
         });
       if (path === "/api/studios/studio-1")
         return route.fulfill({

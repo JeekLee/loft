@@ -40,5 +40,4 @@ export {
   type FriendVisit,
   type WorldSlot,
   type WorldStudio,
-  type WorldStudioNotice,
 } from "./model/studio";

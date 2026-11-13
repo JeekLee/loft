@@ -54,7 +54,7 @@ test("without encoded streams a visitor can sign in and enter the world", async 
     // navigation with an HTML redirect while keeping the authenticated session stub hermetic.
     return route.fulfill({ contentType: "text/html", body: '<!doctype html><meta http-equiv="refresh" content="0;url=/">' });
   });
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404 }));
   await page.routeWebSocket(/\/ws$/, ws => ws.onMessage(data => {

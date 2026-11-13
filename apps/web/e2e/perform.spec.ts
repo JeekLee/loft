@@ -152,7 +152,7 @@ test.describe("touch-primary phone listener", () => {
   test.use({ hasTouch: true, isMobile: true });
   test("keeps the stage, disclosure and talkback reachable without publishing", async ({ page }) => {
     await page.route("**/api/me", route => route.fulfill({ status: 401 }));
-    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
     await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
     await page.route("**/api/playback/items/song/media", route => route.fulfill({ json: {
       audioUrl: "/touch.mp3", coverUrl: null, expiresAt: new Date(Date.now() + 3600000).toISOString(),
@@ -186,7 +186,7 @@ test.describe("phone alignment fallback notice", () => {
   test.use({ hasTouch: true, isMobile: true });
   test("shows precise decoder fallback in the collapsed mini player and expanded sheet", async ({ page }) => {
     await page.route("**/api/me", route => route.fulfill({ status: 401 }));
-    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
     await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
     await page.route("**/api/playback/items/song/media", route => route.fulfill({ json: {
       audioUrl: "/broken.mp3", coverUrl: null, expiresAt: new Date(Date.now() + 3600000).toISOString(),
@@ -212,7 +212,7 @@ test.describe("phone alignment fallback notice", () => {
 for (const width of [1920, 412]) test(`studio performer and listener stage sanity at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 1080 });
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/playback/items/song/media", route => route.fulfill({ json: {
     audioUrl: "/sanity.mp3", coverUrl: null, expiresAt: new Date(Date.now() + 3600000).toISOString(),

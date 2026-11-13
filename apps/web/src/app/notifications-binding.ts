@@ -1,15 +1,21 @@
+import { NotificationKind } from "@loft/protocol";
+import { myStudioQueryKey } from "@/entities/studio";
 import type { QueryClient } from "@tanstack/react-query";
 import { applyNotificationPush, notificationsQueryKey, notificationsQueryOptions, unreadStudioNotificationsQueryOptions } from "@/entities/notification";
 import type { SocketClient } from "@/shared/api/realtime";
-import { features } from "@/shared/config/features";
 
 /** Direct personal pushes bypass world sequence admission; reconnect always repairs missed delivery. */
 export function bindNotificationsSession(client: QueryClient, socket: Pick<SocketClient, "onMessage" | "onStatus">): () => void {
-  if (!features.notifications) return () => {};
   let disposed = false;
   let generation = 0;
   const offMessage = socket.onMessage(message => {
-    if (message.body.case === "notificationsChanged") applyNotificationPush(client, message.body.value);
+    if (message.body.case === "notificationsChanged") {
+      applyNotificationPush(client, message.body.value);
+      if (message.body.value.upserted.some(item => item.kind === NotificationKind.STUDIO_APPROVED
+        || item.kind === NotificationKind.STUDIO_REJECTED || item.kind === NotificationKind.STUDIO_REVOKED)) {
+        void client.invalidateQueries({ queryKey: myStudioQueryKey });
+      }
+    }
   });
   const offStatus = socket.onStatus(status => {
     if (status !== "open" || disposed) return;

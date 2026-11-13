@@ -114,9 +114,7 @@ class StudioRealtimeDisabledIT {
         assertThat(fifth).isNotNull();
         assertThat(fifth.location().floor().value()).isEqualTo(3);
 
-        luna.assertNothing(
-                m -> m.hasStudioNotice() || m.hasStudioSlotUpdated() || m.hasFloorsChanged() || m.hasStudioExited(),
-                2500);
+        luna.assertNothing(m -> m.hasStudioSlotUpdated() || m.hasFloorsChanged() || m.hasStudioExited(), 2500);
         luna.listFloors();
         var list = luna.next(ServerMessage::hasFloorList).getFloorList();
         assertThat(list.getPublicStudiosList()).isEmpty();
