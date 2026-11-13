@@ -24,9 +24,11 @@ import { afterEach, vi } from "vitest";
 import { createPlaybackSession, type AudioTrackPlayer, type NowPlaying, type PlaybackMedia } from "@/entities/playback";
 import type { SharedAudio } from "@/shared/lib/audio";
 
+import { stubDecoderWorker } from "@/shared/lib/testing/fake-decoder-worker";
+
 import { createPreciseMp3Player, type DecodedAudio } from "./precise-mp3-player";
 
-function harness(options: { late?: boolean; unsupported?: boolean; suspended?: boolean; bytes?: Uint8Array; delayed?: boolean; realFallback?: boolean; calibration?: boolean; delayProbe?: (rate: number) => Promise<number> } = {}) {
+function harness(options: { browser?: boolean; late?: boolean; unsupported?: boolean; suspended?: boolean; bytes?: Uint8Array; delayed?: boolean; realFallback?: boolean; calibration?: boolean; delayProbe?: (rate: number) => Promise<number> } = {}) {
   vi.useFakeTimers();
   let offset = 0;
   let running = !options.suspended;
@@ -71,8 +73,8 @@ function harness(options: { late?: boolean; unsupported?: boolean; suspended?: b
       resume, isRunning: () => running } satisfies SharedAudio,
     fallback: options.realFallback ? realFallback : fallback, now: () => 100000, performanceNow: () => 2000, clockOffset: () => offset,
     fetchBytes: async () => options.delayed ? bytesReady : (options.bytes ?? frames).buffer as ArrayBuffer,
-    decoderDelay: options.delayProbe ?? (options.calibration ? mp3DecoderDelay : undefined),
-    codecs: () => {
+    decoderDelay: options.browser ? async () => 529 : options.delayProbe ?? (options.calibration ? mp3DecoderDelay : undefined),
+    codecs: options.browser ? undefined : () => {
       return { chunk: (_data, timestamp) => timestamp, create(init) {
         if (options.unsupported) throw new Error("unsupported");
         errorCallback = init.error;
@@ -139,6 +141,69 @@ it.each([true, false])("falls back and disables alignment on unsupported=%s or a
   expect(h.fallback.play).toHaveBeenCalledOnce();
   expect(warning).toHaveBeenCalled();
   h.player.dispose(); warning.mockRestore();
+});
+
+/** The browser's mp3 AudioDecoder as the worker sees it: one 1152-sample mono output per packet. */
+function workerMp3() {
+  const decoded: number[] = [], errors: ((e: unknown) => void)[] = [];
+  const AudioDecoder = class {
+    state = "unconfigured";
+    constructor(readonly init: { output(a: object): void; error(e: unknown): void }) { errors.push(init.error); }
+    configure() { this.state = "configured"; }
+    decode(chunk: { timestamp: number }) { decoded.push(chunk.timestamp); this.init.output({ timestamp: chunk.timestamp, numberOfFrames: 1152, numberOfChannels: 1, sampleRate: 44100, copyTo: vi.fn(), close: vi.fn() }); }
+    async flush() {} close() { this.state = "closed"; }
+  };
+  return { ...stubDecoderWorker({ AudioDecoder }), decoded, errors };
+}
+it("decodes the browser's mp3 in a worker, never on the main thread's AudioDecoder (M21 P3)", async () => {
+  // Chromium advances an AudioDecoder one packet per turn of its owner's event loop; on a busy page the main-thread
+  // backing decoder fell behind (live: decodeQueueSize 100-200, scheduled lead 0, 238 late chunks discarded).
+  const w = workerMp3();
+  vi.stubGlobal("AudioDecoder", class { constructor() { throw new Error("main-thread AudioDecoder used"); } });
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const h = harness({ browser: true });
+  h.player.load("mp3", 0); h.player.play();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(warning).not.toHaveBeenCalled(); expect(h.fallback.load).not.toHaveBeenCalled();
+  expect(h.player.alignmentAvailable()).toBe(true);
+  expect(w.workers).toHaveLength(1); expect(w.decoded.length).toBeGreaterThan(0);
+  expect(h.sources[0]!.start).toHaveBeenCalledWith(11, 0);
+  h.player.dispose(); expect(w.live()).toBe(0);
+  warning.mockRestore(); vi.unstubAllGlobals();
+});
+it("keeps at most one decoder worker: terminated on seek, anchor move, track change, stop and dispose", async () => {
+  const w = workerMp3();
+  const h = harness({ browser: true, late: true });
+  h.player.load("mp3", 1000); h.player.play();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(w.workers).toHaveLength(1); expect(w.live()).toBe(1);
+  h.player.seek(2000); await vi.advanceTimersByTimeAsync(0);
+  expect(w.workers[0]!.terminate).toHaveBeenCalledOnce(); expect(w.workers).toHaveLength(2); expect(w.live()).toBe(1);
+  h.move(); await vi.advanceTimersByTimeAsync(0);
+  expect(w.workers).toHaveLength(3); expect(w.live()).toBe(1);
+  h.player.prepare({ startedAtServerMs: 102000, delayMs: 0, item: { durationMs: 1000 } } as NowPlaying, { audioUrl: "mp3-2" } as PlaybackMedia);
+  expect(w.live()).toBe(0);
+  const again = () => h.player.prepare({ startedAtServerMs: 101000, delayMs: 0, item: { durationMs: 200 * 1152 / 44100 * 1000 } } as NowPlaying,
+    { audioUrl: "mp3", encoderDelaySamples: 576, encoderPaddingSamples: 1000 } as PlaybackMedia);
+  again(); h.player.load("mp3", 0); h.player.play(); await vi.advanceTimersByTimeAsync(0);
+  expect(w.live()).toBe(1);
+  h.player.stop(); expect(w.live()).toBe(0);
+  again(); h.player.load("mp3", 0); h.player.play(); await vi.advanceTimersByTimeAsync(0);
+  expect(w.live()).toBe(1);
+  h.player.dispose(); expect(w.live()).toBe(0);
+  vi.unstubAllGlobals();
+});
+it("a worker decode error takes the existing fallback path and leaves no worker", async () => {
+  const w = workerMp3();
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const h = harness({ browser: true });
+  h.player.load("mp3", 0); h.player.play();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(h.player.alignmentAvailable()).toBe(true);
+  w.errors.at(-1)!(new Error("EncodingError")); await vi.advanceTimersByTimeAsync(0);
+  expect(h.player.alignmentAvailable()).toBe(false); expect(h.fallback.load).toHaveBeenCalledWith("mp3", 0);
+  expect(String(warning.mock.calls[0]![1])).toMatch(/EncodingError/u); expect(w.live()).toBe(0);
+  h.player.dispose(); warning.mockRestore(); vi.unstubAllGlobals();
 });
 
 it("trims final padding after compensating the decoder's synthesis delay", async () => {

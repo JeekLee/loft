@@ -1,3 +1,5 @@
+import { createAudioDecoder } from "@/shared/lib/webcodecs";
+
 /** WebCodecs Audio types are not yet part of TypeScript's DOM declarations. */
 export type DecodedAudio = { timestamp: number; numberOfFrames: number; copyTo(p: Float32Array<ArrayBuffer>, options: { planeIndex: number; format: string }): void; close(): void };
 export type Decoder = { readonly state: string; decode(data: Uint8Array<ArrayBuffer>, timestampUs: number): void; close(): void };
@@ -16,36 +18,14 @@ export function opusDecoder(output: (audio: DecodedAudio) => void, error: (error
   };
 }
 
-type WorkerMessage = { type: "output"; timestamp: number; pcm: Float32Array<ArrayBuffer> } | { type: "error"; message: string };
 /**
- * Continuous decoding in a dedicated worker (M21 P3, ADR-0017). Chromium's AudioDecoder keeps one decode in flight and
- * needs a turn of its owner's event loop for each packet, so on a busy main thread (task-queue cycle > 20 ms) it falls
- * below real time and the backlog never drains. The worker's loop only serves the decoder; outputs come back in order.
+ * The listener ring's continuous decoder runs in a dedicated worker (M21 P3, ADR-0017; shared/lib/webcodecs): a
+ * main-thread AudioDecoder falls below real time on a busy page and the ring's backlog never drains.
  */
 export function opusWorkerDecoder(output: (audio: DecodedAudio) => void, error: (error: unknown) => void): Decoder {
-  const worker = new Worker(new URL("./opus-decoder.worker.js", import.meta.url), { type: "module" });
-  let state = "configured";
-  const failed = (cause: unknown) => {
-    if (state === "closed") return;
-    state = "closed"; worker.terminate(); error(cause);
-  };
-  worker.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
-    if (state === "closed") return;
-    if (data.type === "error") { failed(new Error(`PRF-decode: ${data.message}`)); return; }
-    const pcm = data.pcm;
-    output({ timestamp: data.timestamp, numberOfFrames: pcm.length, copyTo: (target) => target.set(pcm), close: () => {} });
-  };
-  worker.onerror = (event) => { event.preventDefault(); failed(new Error(`PRF-decode: worker ${event.message}`)); };
-  worker.onmessageerror = () => failed(new Error("PRF-decode: worker message"));
-  return {
-    get state() { return state; },
-    decode: (data, timestampUs) => {
-      if (state === "closed") throw new Error("PRF-decode: decoder closed");
-      const copy = data.slice();
-      worker.postMessage({ type: "decode", timestamp: timestampUs, data: copy }, [copy.buffer]);
-    },
-    close: () => { if (state !== "closed") { state = "closed"; worker.terminate(); } },
-  };
+  const decoder = createAudioDecoder({ output, error });
+  decoder.configure(OPUS);
+  return decoder;
 }
 export function decodePacket(decoder: Decoder, data: Uint8Array<ArrayBuffer>, rtp: number) {
   decoder.decode(data, Math.round(rtp / 48000 * 1e6));
