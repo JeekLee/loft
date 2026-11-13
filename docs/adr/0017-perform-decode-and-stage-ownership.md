@@ -34,7 +34,7 @@ SongAnchor 의 기준점은 두 부분의 합이다. 출력 부분 `contextTime 
 청중 정렬 링의 Opus 디코더와 정밀 mp3 플레이어의 반주 디코더는 메인 스레드가 아니라 전용 워커에서 돈다. 둘 다 같은 `shared/lib/webcodecs` 의 `createAudioDecoder`(워커 `audio-decoder.worker.js`)를 쓴다. Chromium 의 오디오 디코더는 디코드 요청을 하나씩만 진행하고 패킷마다 소유 스레드의 이벤트 루프 한 바퀴가 필요하다. 그래서 메인 스레드 작업 큐 한 바퀴가 패킷 길이(Opus 20ms, mp3 26ms)를 넘으면 처리량이 실시간 아래로 떨어지고 밀린 양이 줄지 않는다. 느린 기기에서는 목소리가 늦어 링에서 버려지고 메타데이터 128개에서 `PRF-decode: backlog` 로 링이 꺼졌다. 반주도 예약 여유가 0 이 되어 늦은 PCM 이 버려졌다. 측정값은 다음과 같다.
 
 - 라이브 4코어(taskset 10-13): 링 `decodeQueueSize` 0 → 106, 반주 100–200, 늦게 버린 반주 조각 238개.
-- 결정적 재현(`e2e/perform-decoder-load.spec.ts`, 48ms 작업 큐): 메인 디코더는 Opus 301 중 125, mp3 308 중 167만 냈다. 워커는 최대 9·5 밀렸다.
+- 결정적 재현(`e2e/perform-decoder-load.spec.ts`, 48ms 작업 큐): 메인 디코더는 Opus 301 중 125, mp3 308 중 167만 냈다. 워커는 Opus 최대 9, mp3 최대 7 밀렸다.
 
 R30 규칙은 그대로다.
 
@@ -44,4 +44,4 @@ R30 규칙은 그대로다.
 - 닫힌(교체된) 디코더의 늦은 출력은 전달되지 않는다.
 - 워커는 디코더와 수명이 같다. 정지·탐색·기준점 재정렬·곡 변경·퇴장·언마운트에서 닫혀 종료되고, 세션에 남지 않는다.
 
-워커에 `AudioDecoder` 가 없거나 워커를 띄울 수 없으면, 먼저 받은 명령을 같은 순서로 메인 스레드 디코더에서 다시 실행한다(같은 계약). Chromium 156·Firefox 157·WebKit 27.2(Playwright)는 모두 워커에서 Opus·mp3 를 지원한다. 공연자 쪽 잠금 보정의 짧은 디코드와 코덱 지연 측정은 메인 스레드에 남는다.
+워커에 `AudioDecoder` 가 없거나 워커를 띄울 수 없으면, 먼저 받은 명령을 같은 순서로 메인 스레드 디코더에서 다시 실행한다(같은 계약). 이 대체는 이 보정이 피하려는 경로이므로 조용히 하지 않는다. `audio_decoder_main_thread`(이유 `unsupported`·`worker_failed`·`constructor_threw`)를 기록하고, 디코더 스레드를 링 통계(`decoderThread`)와 재생 진단(`__loftPlayback.decoderThread()`)에 보인다. 라이브 perform 측정은 둘 다 `worker` 인지 확인한다. Chromium 156·Firefox 157·WebKit 27.2(Playwright)는 모두 워커에서 Opus·mp3 를 지원한다. 공연자 쪽 잠금 보정의 짧은 디코드와 코덱 지연 측정은 메인 스레드에 남는다.

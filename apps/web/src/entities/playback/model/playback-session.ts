@@ -74,6 +74,8 @@ export type PlaybackDebugView = {
   positionMs(): number | null;
   channelId(): string | null;
   itemId(): string | null;
+  /** The precise mp3 decoder's thread (M21 P3): "worker", or "main" after a recorded fallback; null when not in use. */
+  decoderThread(): string | null;
 };
 
 export type PlaybackSession = {
@@ -716,6 +718,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
       positionMs: () => active?.positionMs() ?? null,
       channelId: () => getState().channelId,
       itemId: () => activeNowPlaying?.item.itemId ?? null,
+      decoderThread: () => options.preciseAudio?.decoderThread?.() ?? null,
     }),
     dispose() {
       disposed = true;

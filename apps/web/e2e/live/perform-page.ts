@@ -127,7 +127,9 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
     const offsets = complete.map((beat) => beat.clickOffsetMs).sort((a, b) => a - b);
     const clickOffsetMedianMs = offsets.length ? offsets[Math.floor(offsets.length / 2)]! : null;
     const stats = complete.length ? dsp.summariseErrors(complete.map((beat) => beat.errorMs)) : { n: 0, p50: null, p95: null, max: null };
-    return { traceSummary, requestedN: beats.length, measuredN, skippedBeats, anchorMoves: moves, clickOffsetMedianMs, dropoutPct: 100 * (measuredN - complete.length) / Math.max(1, measuredN), diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...stats };
+    return { traceSummary, requestedN: beats.length, measuredN, skippedBeats, anchorMoves: moves, clickOffsetMedianMs, dropoutPct: 100 * (measuredN - complete.length) / Math.max(1, measuredN), diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null,
+      // Where the backing's precise mp3 decoder runs (M21 P3); the ring's is receiver.decoderThread.
+      backingDecoderThread: (globalThis as { __loftPlayback?: { decoderThread?(): string | null } }).__loftPlayback?.decoderThread?.() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...stats };
   }, { firstBeat, lastBeat });
   if (result.diagnostics.length) {
     const tracePath = test.info().outputPath(`perform-trace-${test.info().attachments.length}.json`);
@@ -242,13 +244,18 @@ const performPageState = (page: Page) => page.evaluate(() => {
     sender: read("__loftPerform", "sender"), receiver: read("__loftPerform", "receiver"),
     voice: { status: read("__loftVoice", "status"), version: read("__loftVoice", "version"),
       subscribed: read("__loftVoice", "subscribedIds"), allowed: read("__loftVoice", "allowedIds") },
-    playback: { pos: read("__loftPlayback", "positionMs"), channel: read("__loftPlayback", "channelId"), item: read("__loftPlayback", "itemId") },
+    playback: { pos: read("__loftPlayback", "positionMs"), channel: read("__loftPlayback", "channelId"), item: read("__loftPlayback", "itemId"),
+      decoderThread: read("__loftPlayback", "decoderThread") },
     scriptProbe: g.__loftScriptProbe ?? null,
     events: ((g.__LOFT_E2E__?.events ?? []) as unknown[]).slice(-120),
   };
 });
 
 export function assertMeasurement(result: Awaited<ReturnType<typeof measure>>) {
+  // M21 P3: both continuous decoders run in their worker; "main" is the recorded fallback that falls below real time on
+  // a busy page (audio_decoder_main_thread). Every engine in the live matrix (Chromium, Firefox) has worker WebCodecs.
+  expect({ ring: result.receiver?.decoderThread ?? null, backing: result.backingDecoderThread },
+    "the ring's and the backing's decoders run in their worker").toEqual({ ring: "worker", backing: "worker" });
   expect(result.gaps, "no lost or duplicated final-mix capture blocks").toBe(0);
   // Only a beat swept by a recorded forward re-anchor may be missing, and at most one per browser (a run cannot pass
   // by skipping).

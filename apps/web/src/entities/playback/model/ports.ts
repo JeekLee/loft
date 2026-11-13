@@ -77,6 +77,8 @@ export type PreciseAudioTrackPlayer = AudioTrackPlayer & {
   onAudibilityChange?(cb: (audible: boolean) => void): () => void;
   /** Only the media-element fallback emits native interruption/completion events. */
   usingFallback?(): boolean;
+  /** Where the precise decoder runs ("worker" | "main" | "pending"), null without one (M21 P3, diagnostics). */
+  decoderThread?(): string | null;
   alignmentAvailable(): boolean;
   onAlignmentChange(cb: (available: boolean) => void): () => void;
   /** Re-measure the shared mapping. "visible": the tab came back, so output stamps from before it was hidden are dropped. */

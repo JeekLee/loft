@@ -582,3 +582,13 @@
 - 원인: Tomcat 의 연결당 요청 상한(기본 100)에 걸린 마지막 요청에 `Connection: close` 를 붙이는 처리가 upgrade 응답에도 적용된다.
 - 수정: 연결당 요청 상한을 없앴다(`-1`). keep-alive·연결 timeout 과 `maxConnections` 는 그대로 연결을 묶는다. 운영은 영향이 없었다: nginx 가 요청마다 새 upstream 연결을 열고(upstream keepalive 없음) Tomcat 은 공개되지 않는다.
 - 다시 볼 때: Spring Boot·Tomcat 을 올릴 때 `WebSocketUpgradeKeepAliveIT` 가 지키는지 보고, Tomcat 이 upgrade 응답에서 `Connection: close` 를 빼면 상한(-1)을 되돌릴지 판단한다. nginx 에 upstream keepalive 를 켤 때도 이 항목을 본다.
+
+### KI-063: Chromium 의 AudioDecoder 는 소유 스레드 이벤트 루프에 묶인다 (M21 P3)
+
+- 상태: Resolved (2026-11-14, M21 P3 #511)
+- 영역: frontend / perform 오디오
+- 근거: ADR-0017 "보정: 연속 디코더는 워커에서", `apps/web/src/shared/lib/webcodecs/audio-decoder.ts`, `e2e/perform-decoder-load.spec.ts`, [P3 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/P3-report.md), 라이브 flake L9(`perform.spec.ts:35` encoded-streams 를 느린 4코어에서 돌리면 `receiver: null`).
+- 증상: 메인 스레드가 바쁘면(작업 큐 한 바퀴가 패킷 길이 Opus 20ms·mp3 26ms 를 넘음) 메인 스레드 `AudioDecoder` 의 `decodeQueueSize` 가 계속 늘어난다. 청중 링은 늦은 목소리를 버리다가 `PRF-decode: backlog` 로 꺼지고, 정밀 mp3 반주는 예약 여유가 0 이 되어 몇 초씩 조용해진다.
+- 원인: Chromium 의 오디오 디코더는 디코드 요청을 하나씩만 진행하고, 패킷마다 소유 스레드의 이벤트 루프 한 바퀴가 필요하다. CPU 사용량 문제가 아니라 큐 깊이 문제다. 긴 작업 사이에 쉬는 틈이 있으면 재현되지 않는다.
+- 수정: 연속 디코더(링 Opus, 정밀 mp3)를 전용 워커에서 돌린다. 워커에 `AudioDecoder` 가 없으면 메인 스레드로 대체하되 `audio_decoder_main_thread`(이유 포함)로 기록하고, 디코더 스레드를 진단(`decoderThread`)에 보인다. 라이브 perform 측정이 `worker` 를 확인한다.
+- 다시 볼 때: 새 연속 `AudioDecoder`/`VideoDecoder` 를 메인 스레드에 두지 않는다. 짧은 일회성 디코드(공연자 잠금 보정, 코덱 지연 측정)만 예외다. 운영 이벤트에 `audio_decoder_main_thread` 가 보이면 워커 자산·CSP(`worker-src`)부터 본다.

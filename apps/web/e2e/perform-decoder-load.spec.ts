@@ -81,13 +81,12 @@ async function underLoad(page: Page, input: { packets: Packet[] | "opus"; period
 }
 
 function judge(results: Result[], label: string, minControlBacklog: number, maxProductBacklog: number) {
-  console.log(`M21 P3 ${label} decoder under main-thread load`, JSON.stringify(results));
   const [main, product] = results;
-  expect(main!.backlogAtEnd, "the load must reproduce the main-thread decoder falling behind").toBeGreaterThan(minControlBacklog);
-  expect(product!.thread, "the product decoder runs in its worker").toBe("worker");
-  expect(product!.failure).toBeNull();
-  expect(product!.maxBacklog, "product decoder backlog (packets)").toBeLessThanOrEqual(maxProductBacklog);
-  expect(product!.backlogAtEnd).toBeLessThanOrEqual(maxProductBacklog);
+  expect(main!.backlogAtEnd, `${label}: the load must reproduce the main-thread decoder falling behind`).toBeGreaterThan(minControlBacklog);
+  expect(product!.thread, `${label}: the product decoder runs in its worker`).toBe("worker");
+  expect(product!.failure, `${label}: product decoder failure`).toBeNull();
+  expect(product!.maxBacklog, `${label}: product decoder backlog (packets)`).toBeLessThanOrEqual(maxProductBacklog);
+  expect(product!.backlogAtEnd, `${label}: product decoder backlog at the end`).toBeLessThanOrEqual(maxProductBacklog);
 }
 
 test("listener ring Opus decoding keeps real time while the main thread's task queue is saturated", async ({ page }, info) => {

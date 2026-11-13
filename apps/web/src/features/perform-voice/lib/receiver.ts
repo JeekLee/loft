@@ -184,7 +184,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
       return true;
     } catch (error) { fail(error); return false; }
   })();
-  const stats = () => ({ ...margins.stats(), untagged, decoded, decoderResyncs, pendingMetadata: metadata.length, drops: { ...drops }, dropped: untagged + Object.values(drops).reduce((a, b) => a + b, 0), reorderWaitMs: queue.waitMs(), stopped });
+  const stats = () => ({ ...margins.stats(), decoderThread: decoder?.thread ?? null, untagged, decoded, decoderResyncs, pendingMetadata: metadata.length, drops: { ...drops }, dropped: untagged + Object.values(drops).reduce((a, b) => a + b, 0), reorderWaitMs: queue.waitMs(), stopped });
   if (clientEnv.features.perform && !stopped) offDebug = attachPerformDebug("receiver", stats);
   return { ready, stop, stats, drain: () => {
     // Retain the ring/anchor and authorization subscription; only already received frames may drain.

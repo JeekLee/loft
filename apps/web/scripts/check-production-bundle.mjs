@@ -15,9 +15,17 @@ try {
   for (const flag of ["VOICE", "PERFORM"]) {
     if (!enabled(`VITE_FEATURE_${flag}`)) throw new Error(`${flag} must be on`);
   }
-  const allScripts = readdirSync(path.join(dist, "assets"), { recursive: true })
-    .filter((asset) => asset.endsWith(".js"))
-    .map((asset) => readFileSync(path.join(dist, "assets", asset), "utf8")).join("\n");
+  const scriptFiles = readdirSync(path.join(dist, "assets"), { recursive: true }).filter((asset) => asset.endsWith(".js"));
+  const allScripts = scriptFiles.map((asset) => readFileSync(path.join(dist, "assets", asset), "utf8")).join("\n");
+  // M21 P3 (ADR-0017, KI-063): the ring and the precise mp3 decoders run in this worker. Without it they fall back to a
+  // main-thread decoder that falls below real time on a busy page, so the image must ship it and load it.
+  const decoderWorker = scriptFiles.find((asset) => /(^|\/)audio-decoder\.worker-[^/]+\.js$/u.test(asset));
+  if (!decoderWorker) throw new Error("decoder worker asset audio-decoder.worker-*.js must be emitted");
+  if (!readFileSync(path.join(dist, "assets", decoderWorker), "utf8").includes("AudioDecoder")) throw new Error(`decoder worker ${decoderWorker} must decode`);
+  const workerName = path.basename(decoderWorker);
+  if (!scriptFiles.some((asset) => asset !== decoderWorker && readFileSync(path.join(dist, "assets", asset), "utf8").includes(workerName))) {
+    throw new Error(`decoder worker ${workerName} must be loaded by an emitted chunk`);
+  }
   for (const hook of ["__loftPerformTest", "__loftPerform", "__loftTraceEvent", "__loftAnchorMoves", "__loftCalibration",
     "__loftTestScriptReceiver", "__loftTestLateScriptReceiver"]) {
     if (allScripts.includes(hook)) throw new Error(`dev hook ${hook} must be absent`);
@@ -25,7 +33,7 @@ try {
   for (const surface of ["data-shell-hud", "data-shell-controls", "inventory-window-marker", "settings-window-content"]) {
     if (!allScripts.includes(surface)) throw new Error(`shipped UI surface ${surface} must be present`);
   }
-  console.log("production bundle: voice/perform on; HUD/settings/inventory shipped; dev hooks absent");
+  console.log("production bundle: voice/perform on; HUD/settings/inventory and the decoder worker shipped; dev hooks absent");
 } catch (error) {
   console.error(`production bundle: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
