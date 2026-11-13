@@ -8,7 +8,11 @@ import { mapView, ownAvatar, type LoftHooks, type MapView } from "./hooks";
 /**
  * The one cold-boot budget (M21 T8): navigation → lazy Phaser chunk, scene boot, map/font/texture/avatar assets →
  * first map drawn with the own avatar. Every later wait uses Playwright's default 5 s.
- * Measured: TODO(H) n, median, p95, max at `taskset -c 0-3`, default workers.
+ * Measured 2026-11-13 (M21 H, `first-boot-ms` annotation = page `performance.now()` at readiness, N1 runs excluded):
+ * - `taskset -c 0-3`, full suite, default workers (2): n=55, median 4.9 s, p95 6.7 s, max 9.4 s (two-page away.spec).
+ * - `taskset -c 0-3`, scoped specs/6 viewports, 1 worker: n=105, median 3.6 s, p95 6.4 s, max 7.0 s.
+ * - all cores, full suite, default workers: n=55, median 2.0 s, p95 2.2 s, max 2.3 s.
+ * 15 s = 1.6× the worst throttled boot, 2.2× its p95; a slower boot is a regression worth a red run.
  */
 export const FIRST_BOOT_MS = 15_000;
 
