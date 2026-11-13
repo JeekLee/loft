@@ -200,8 +200,6 @@ export const worldMessages = {
   /** M4: world hint (seq 0), the floor list changed. */
   floorsChanged: (): ServerMessage => direct({ case: "floorsChanged", value: {} }, worldScope()),
 
-  /** M4: direct (seq 0) allocation result for the receiver. */
-
   positions: (b: Broadcast, positions: Omit<PositionUpdate, "$typeName">[]): ServerMessage =>
     broadcast(b, { case: "positionsBatch", value: { positions } }),
 
