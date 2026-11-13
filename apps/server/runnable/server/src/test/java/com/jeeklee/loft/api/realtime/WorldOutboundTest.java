@@ -92,7 +92,6 @@ class WorldOutboundTest {
                     joinRefusals.add(connection);
                 }
             },
-            false,
             true);
 
     @AfterEach
@@ -154,7 +153,6 @@ class WorldOutboundTest {
                                         .build());
                     }
                 },
-                true,
                 true);
         ConnectionId to = holder[0].open(socket("stage"), FAST_USER);
         var info = new FloorInfo(FLOOR, 1, "studio");
@@ -381,17 +379,6 @@ class WorldOutboundTest {
     }
 
     @Test
-    void theFloorsChangedHintIsHeldBackWhileStudiosAreOff() {
-        ConnectionId a = outbound.open(socket("a"), SLOW_USER);
-
-        outbound.reply(a, new WorldReply.FloorsChanged()); // Rule 11: loft.features.studios is off here
-        outbound.reply(a, new WorldReply.Rejected(WorldErrorCode.RATE_LIMITED));
-
-        await().atMost(Duration.ofSeconds(10)).until(() -> to(a).size() == 1);
-        assertThat(to(a).get(0).hasError()).isTrue();
-    }
-
-    @Test
     void withStudiosOnTheFloorsChangedHintReachesTheClient() {
         WorldOutbound on = new WorldOutbound(
                 new WorldMessages("loft"),
@@ -407,8 +394,7 @@ class WorldOutboundTest {
 
                     @Override
                     public void overflow(WebSocketSession socket) {}
-                },
-                true);
+                });
         ConnectionId a = on.open(socket("a"), SLOW_USER);
 
         on.reply(a, new WorldReply.FloorsChanged());
@@ -567,7 +553,6 @@ class WorldOutboundTest {
                     @Override
                     public void overflow(WebSocketSession socket) {}
                 },
-                false,
                 false);
         ConnectionId listener = dark.open(socket("listener"), SLOW_USER);
 

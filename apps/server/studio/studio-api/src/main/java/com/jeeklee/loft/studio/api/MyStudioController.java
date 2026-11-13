@@ -12,7 +12,6 @@ import com.jeeklee.loft.studio.api.response.MyStudioStateResponse;
 import com.jeeklee.loft.studio.application.service.MyStudio;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
-import com.jeeklee.loft.studio.application.service.StudioDesigns;
 import com.jeeklee.loft.studio.application.service.StudioQueries;
 import com.jeeklee.loft.studio.application.service.StudioView;
 import com.jeeklee.loft.studio.domain.model.MemberId;
@@ -25,20 +24,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** {@link MyStudioApi}: the viewer (principal name = identity {@code UserId}) acting on their own studio. */
 @RestController
-@StudioFeature
 public class MyStudioController implements MyStudioApi {
 
-    private final StudioDesigns designs;
     private final StudioQueries queries;
     private final StudioApplicationService applications;
     private final StudioAllocationService allocation;
 
     public MyStudioController(
-            StudioQueries queries,
-            StudioApplicationService applications,
-            StudioAllocationService allocation,
-            StudioDesigns designs) {
-        this.designs = designs;
+            StudioQueries queries, StudioApplicationService applications, StudioAllocationService allocation) {
         this.queries = queries;
         this.applications = applications;
         this.allocation = allocation;
@@ -89,6 +82,6 @@ public class MyStudioController implements MyStudioApi {
     }
 
     private MyStudioResponse response(StudioView studio) {
-        return MyStudioResponse.of(studio.withDesign(designs.visible(studio.design())));
+        return MyStudioResponse.of(studio);
     }
 }

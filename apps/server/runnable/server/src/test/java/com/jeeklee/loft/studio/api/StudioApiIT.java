@@ -22,7 +22,7 @@ import org.springframework.test.context.TestPropertySource;
 
 /**
  * The studio HTTP contract (M4 plan unit S3) over real HTTP, PostgreSQL and sessions, logged in through the dev
- * login ({@code e2e} profile, where {@code loft.features.studios} is on). {@code owner@example.com} is the
+ * login ({@code e2e} profile). {@code owner@example.com} is the
  * bootstrap admin. Same context configuration as {@code MeApiIT}, so the context is shared (KI-008).
  *
  * <p>Assumes the migration's seed rows (floor 2, {@code public-1}, {@code public-2}) exist in every test.

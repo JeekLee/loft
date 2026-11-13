@@ -3,7 +3,6 @@ package com.jeeklee.loft.api.realtime;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.*;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.protocol.v1.FriendsChanged;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.social.application.port.FriendNotifier;
@@ -26,14 +25,10 @@ class WorldFriendNotifierTest {
         var pa = new ParticipantId(a.value().toString());
         var pb = new ParticipantId(b.value().toString());
         when(outbound.toUser(pa, message)).thenThrow(new IllegalStateException("failed"));
-        var adapter = new WorldFriendNotifier(world, new FeatureProperties(true, true, true, true, true));
+        var adapter = new WorldFriendNotifier(world);
         assertThatCode(() -> adapter.changed(Set.of(a, b), FriendNotifier.Kind.ACCEPTED))
                 .doesNotThrowAnyException();
         verify(outbound).toUser(pa, message);
         verify(outbound).toUser(pb, message);
-        reset(world);
-        new WorldFriendNotifier(world, new FeatureProperties(true, true, true, true, false))
-                .changed(Set.of(a), FriendNotifier.Kind.REQUESTED);
-        verifyNoInteractions(world);
     }
 }

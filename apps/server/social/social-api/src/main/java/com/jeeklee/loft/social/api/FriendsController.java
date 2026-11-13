@@ -9,7 +9,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@SocialFeature
 public class FriendsController implements FriendsApi {
     private final SocialService social;
     private final HttpServletRequest request;

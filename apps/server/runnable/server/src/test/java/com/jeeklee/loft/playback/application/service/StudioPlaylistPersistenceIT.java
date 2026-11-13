@@ -115,7 +115,6 @@ class StudioPlaylistPersistenceIT {
                 },
                 clock,
                 transactions);
-        engine.configureStudioPlaylist(true);
         return engine;
     }
 }

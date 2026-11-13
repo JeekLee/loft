@@ -308,13 +308,13 @@ export interface paths {
         };
         /**
          * admin announcement list
-         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.
          */
         get: operations["adminAnnouncementList"];
         put?: never;
         /**
          * admin announcement create
-         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.
          */
         post: operations["adminAnnouncementCreate"];
         delete?: never;
@@ -333,7 +333,7 @@ export interface paths {
         get?: never;
         /**
          * admin announcement edit
-         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.
          */
         put: operations["adminAnnouncementEdit"];
         post?: never;
@@ -354,7 +354,7 @@ export interface paths {
         put?: never;
         /**
          * admin announcement takedown
-         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.
          */
         post: operations["adminAnnouncementTakeDown"];
         delete?: never;
@@ -870,13 +870,13 @@ export interface paths {
         };
         /**
          * my announcement list
-         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.
          */
         get: operations["myAnnouncementList"];
         put?: never;
         /**
          * my announcement create
-         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.
          */
         post: operations["myAnnouncementCreate"];
         delete?: never;
@@ -895,7 +895,7 @@ export interface paths {
         get?: never;
         /**
          * my announcement edit
-         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.
          */
         put: operations["myAnnouncementEdit"];
         post?: never;
@@ -916,7 +916,7 @@ export interface paths {
         put?: never;
         /**
          * my announcement takedown
-         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.
+         * @description STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.
          */
         post: operations["myAnnouncementTakeDown"];
         delete?: never;
@@ -1610,7 +1610,7 @@ export interface components {
             allocatedAt: string | null;
             /**
              * Format: int64
-             * @description Non-ended announcements (active and scheduled); zero while the feature is off
+             * @description Non-ended announcements (active and scheduled)
              */
             announcementCount: number;
             design: string;
@@ -3245,7 +3245,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feature off, studio missing or STU-038 announcement missing */
+            /** @description Studio missing or STU-038 announcement missing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3694,7 +3694,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feature off, studio missing or STU-038 announcement missing */
+            /** @description Studio missing or STU-038 announcement missing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3756,7 +3756,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feature off, studio missing or STU-038 announcement missing */
+            /** @description Studio missing or STU-038 announcement missing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3819,7 +3819,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feature off, studio missing or STU-038 announcement missing */
+            /** @description Studio missing or STU-038 announcement missing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3882,7 +3882,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feature off, studio missing or STU-038 announcement missing */
+            /** @description Studio missing or STU-038 announcement missing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4686,7 +4686,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PLY-010: unknown studio, or feature disabled */
+            /** @description PLY-010: unknown studio */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5936,7 +5936,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feature off, studio missing or STU-038 announcement missing */
+            /** @description Studio missing or STU-038 announcement missing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5996,7 +5996,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feature off, studio missing or STU-038 announcement missing */
+            /** @description Studio missing or STU-038 announcement missing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6058,7 +6058,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feature off, studio missing or STU-038 announcement missing */
+            /** @description Studio missing or STU-038 announcement missing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6120,7 +6120,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feature off, studio missing or STU-038 announcement missing */
+            /** @description Studio missing or STU-038 announcement missing */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6521,7 +6521,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description STU-022: no member matches; COM-404: studios disabled */
+            /** @description STU-022: no member matches */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6590,7 +6590,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description STU-022: no member matches; COM-404: studios disabled */
+            /** @description STU-022: no member matches */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6666,7 +6666,7 @@ export interface operations {
                     "*/*": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description STU-022: no member matches; COM-404: studios disabled */
+            /** @description STU-022: no member matches */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7127,7 +7127,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description COM-404: unknown, revoked or returned studio, or studios disabled */
+            /** @description COM-404: unknown, revoked or returned studio */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7211,7 +7211,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feature off, studio missing or STU-038 announcement missing */
+            /** @description Studio missing or STU-038 announcement missing */
             404: {
                 headers: {
                     [name: string]: unknown;

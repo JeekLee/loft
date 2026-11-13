@@ -130,7 +130,6 @@ public final class WorldActor {
 
     private final StudioDirectoryState directory = new StudioDirectoryState();
     private final WorldMaps maps;
-    private final boolean studioDesigns;
     /** Room membership changed in the command being handled: publish a new copy when it finishes. */
     private boolean membershipChanged;
     /** Something the elevator list shows changed since the last FloorsChanged hint. */
@@ -222,35 +221,6 @@ public final class WorldActor {
             Executor occupancyEvents,
             boolean perform,
             com.jeeklee.loft.world.application.port.StudioBans bans) {
-        this(
-                settings,
-                maps,
-                outbox,
-                connections,
-                scheduler,
-                clock,
-                mailbox,
-                metrics,
-                occupancyEvents,
-                perform,
-                bans,
-                false);
-    }
-
-    public WorldActor(
-            WorldSettings settings,
-            WorldMaps maps,
-            WorldOutbox outbox,
-            WorldConnections connections,
-            WorldScheduler scheduler,
-            Clock clock,
-            Executor mailbox,
-            WorldMetrics metrics,
-            Executor occupancyEvents,
-            boolean perform,
-            com.jeeklee.loft.world.application.port.StudioBans bans,
-            boolean studioDesigns) {
-        this.studioDesigns = studioDesigns;
         this.bans = bans;
         this.stages = new WorldStages(perform, clock, rooms, members, this::reply, this::broadcast, pending::add);
         this.roomRegistry = new RoomRegistry(occupancyEvents, maps.hall().id());
@@ -925,7 +895,7 @@ public final class WorldActor {
         }
         FloorState room = rooms.get(next.studioId());
         if (room != null && previous != null) {
-            if (studioDesigns && !previous.info().design().equals(info.design())) {
+            if (!previous.info().design().equals(info.design())) {
                 redesignRoom(room, info.design(), now);
             }
             broadcast(room, new FloorEvent.StudioUpdated(info)); // locking keeps everyone inside
@@ -1229,7 +1199,7 @@ public final class WorldActor {
     private FloorState openRoom(StudioEntry studio, FloorState floor) {
         FloorState room = rooms.get(studio.studioId());
         if (room == null) {
-            FloorMap map = studioDesigns ? maps.studio(studio.info().design()) : maps.studio();
+            FloorMap map = maps.studio(studio.info().design());
             FloorInfo info = new FloorInfo(
                     floor.map.id(), floor.map.info().number(), map.info().mapId());
             room = new FloorState(map.withInfo(info), new RoomId(studio.studioId()));

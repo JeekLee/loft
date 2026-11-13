@@ -27,7 +27,7 @@ public interface LibraryBatchApi {
             content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
     @ApiResponse(
             responseCode = "404",
-            description = "PLY-010: unknown studio, or feature disabled",
+            description = "PLY-010: unknown studio",
             content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
     BatchResult enqueueBatch(@Valid @RequestBody EnqueueBatch body);
 }

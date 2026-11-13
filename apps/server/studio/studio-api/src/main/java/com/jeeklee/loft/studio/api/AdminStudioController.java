@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** {@link AdminStudioApi}. The security chain has already checked the admin role (session and stored, KI-005). */
 @RestController
-@StudioFeature
 public class AdminStudioController implements AdminStudioApi {
 
     private final StudioAdminQueries queries;

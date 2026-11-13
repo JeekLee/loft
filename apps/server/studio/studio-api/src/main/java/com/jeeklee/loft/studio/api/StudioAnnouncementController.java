@@ -8,12 +8,9 @@ import java.security.Principal;
 import java.time.*;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@StudioFeature
-@ConditionalOnProperty(prefix = "loft.features", name = "studio-notices", havingValue = "true")
 public class StudioAnnouncementController implements StudioAnnouncementApi {
     private final StudioAnnouncementService service;
     private final Clock clock;

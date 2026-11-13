@@ -16,7 +16,6 @@ import org.springframework.context.annotation.Configuration;
  * {@code StudioInfo.owner} to {@code oneOf: [<schema>, null]}, as {@code IdentityApiGroupConfig} does for the viewer.
  */
 @Configuration(proxyBeanMethods = false)
-@StudioFeature
 public class StudioApiGroupConfig {
 
     @Bean

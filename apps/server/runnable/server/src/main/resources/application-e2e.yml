@@ -18,18 +18,9 @@ server:
 
 loft:
   features:
-    studio-playlist: true
-    studio-designs: true
-    studio-notices: true
-    friends: true
-    bag-library: true
     perform: true
     # M3 voice and safety endpoints (ruling R17).
     voice: true
-    # M4 studios (on in production too since the M4 final fix wave, application.yml).
-    studios: true
-    # M5 playback (ruling R16).
-    playback: true
   voice:
     livekit:
       # Placeholders until e2e:live starts a LiveKit container (M3 V9 sets LOFT_VOICE_LIVEKIT_*). Tokens are only

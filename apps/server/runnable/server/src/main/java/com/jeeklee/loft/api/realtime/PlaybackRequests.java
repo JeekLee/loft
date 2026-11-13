@@ -35,7 +35,7 @@ import org.springframework.web.socket.WebSocketSession;
  * each is queued on the socket's world queue, behind its baseline. Any state published meanwhile went to the audience
  * copy that already had this socket, and {@code stateOf} returns that state or a newer one, so nothing is missed.
  *
- * <p>Ruling R19: a request that cannot be served (flag off, nowhere with music, a channel closed by a revoke) gets the
+ * <p>Ruling R19: a request that cannot be served (nowhere with music, a channel closed by a revoke) gets the
  * EMPTY state, never an Error. Ruling R37: so does a request or baseline push whose state cannot be read (a database
  * error on a channel's first look): an answer, never silence; the client asks again on its own triggers.
  *
@@ -54,7 +54,6 @@ public class PlaybackRequests implements DisposableBean {
     private final PerformMarginService margins;
     private final PlaybackMetrics metrics;
     private final PlaybackMessages messages;
-    private final boolean enabled;
     private final ThreadPoolExecutor pushes = new ThreadPoolExecutor(
             1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY), daemon("playback-push"));
 
@@ -75,17 +74,14 @@ public class PlaybackRequests implements DisposableBean {
         this.metrics = metrics;
         metrics.pushQueue(() -> this.pushes.getQueue().size());
         this.messages = pushes.messages();
-        this.enabled = pushes.enabled();
-        if (enabled) {
-            world.onBaseline(this::afterBaseline);
-        }
+        world.onBaseline(this::afterBaseline);
     }
 
     /** A client's {@code RequestPlayback}: the state of its current channel, or the EMPTY state. */
     public void request(WebSocketSession socket) {
         ConnectionId connection = new ConnectionId(socket.getId());
         UserId userId = RealtimeSessionAttributes.userId(socket);
-        if (!enabled || userId == null) {
+        if (userId == null) {
             world.outbound().direct(connection, ServerMessages.emptyPlayback());
             return;
         }
@@ -103,7 +99,7 @@ public class PlaybackRequests implements DisposableBean {
     /** 122 runs on the bounded playback executor, never the actor or its baseline callback. */
     public void margin(WebSocketSession socket, PerformMarginReport report) {
         UserId userId = RealtimeSessionAttributes.userId(socket);
-        if (!enabled || userId == null) {
+        if (userId == null) {
             return;
         }
         ParticipantId user = new ParticipantId(userId.value());

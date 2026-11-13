@@ -16,7 +16,7 @@ class StudioPlaylistTest {
     @Test
     void queueDoesNotInterruptAndPlaylistResumesAfterCursorAndLoops() {
         var items = List.of(a, b);
-        Timeline first = Timeline.idle(ChannelKind.QUEUE, true, null, true)
+        Timeline first = Timeline.idle(ChannelKind.QUEUE, true, null)
                 .onItemAdded(0, items, DELAY)
                 .timeline();
         assertThat(first.playingId()).isEqualTo(a.id());
@@ -37,32 +37,27 @@ class StudioPlaylistTest {
     }
 
     @Test
-    void emptyRoomAndRestartResumeAfterLastStartedItemAndFlagOffIsSilent() {
-        Timeline playing = Timeline.idle(ChannelKind.QUEUE, true, null, true)
+    void emptyRoomAndRestartResumeAfterLastStartedItem() {
+        Timeline playing = Timeline.idle(ChannelKind.QUEUE, true, null)
                 .onItemAdded(0, List.of(a, b), DELAY)
                 .timeline();
         Timeline empty = playing.onOccupancy(false, 1, List.of(a, b), DELAY).timeline();
         assertThat(empty.playing()).isFalse();
         assertThat(empty.onOccupancy(true, 2, List.of(a, b), DELAY).timeline().playingId())
                 .isEqualTo(b.id());
-        Timeline restarted = Timeline.idle(ChannelKind.QUEUE, false, playing.playlistCursor(), true);
+        Timeline restarted = Timeline.idle(ChannelKind.QUEUE, false, playing.playlistCursor());
         assertThat(restarted
                         .onOccupancy(true, 3, List.of(a, b), DELAY)
                         .timeline()
                         .playingId())
                 .isEqualTo(b.id());
-        assertThat(Timeline.idle(ChannelKind.QUEUE, true)
-                        .onItemAdded(0, List.of(a, b), DELAY)
-                        .timeline()
-                        .playing())
-                .isFalse();
     }
 
     @Test
     void removingPlayingPlaylistAdvancesAndMovingItFollowsTheNewOrder() {
         QueueItem c = song(STUDIO, 3, 1000).withLane(Lane.PLAYLIST);
         var channel = new PlaybackChannel(STUDIO, DELAY, List.of(a, b, c));
-        Timeline playing = Timeline.idle(ChannelKind.QUEUE, true, null, true)
+        Timeline playing = Timeline.idle(ChannelKind.QUEUE, true, null)
                 .onItemAdded(0, channel.items(), DELAY)
                 .timeline();
         var moved = channel.move(a.id(), 1, a.id());
@@ -81,7 +76,7 @@ class StudioPlaylistTest {
     @Test
     void playlistPreviewWrapsOnceExcludesPlayingAndIsEmptyForOneSong() {
         QueueItem c = song(STUDIO, 3, 1000).withLane(Lane.PLAYLIST);
-        Timeline playing = Timeline.idle(ChannelKind.QUEUE, true, null, true)
+        Timeline playing = Timeline.idle(ChannelKind.QUEUE, true, null)
                 .onItemAdded(0, List.of(a, b, c), DELAY)
                 .timeline();
         assertThat(playing.playlistNext(List.of(a, b, c))).containsExactly(b, c);

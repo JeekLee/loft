@@ -11,7 +11,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@StudioFeature
 public class StudioRegularsController implements StudioRegularsApi {
     private final StudioRegularsService service;
 

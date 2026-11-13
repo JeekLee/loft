@@ -33,8 +33,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * items follows PlaybackPermissions: public studios keep adder/admin rights, allocated studios follow their queue
  * policy (§4.2.1, M12 ruling R15). Queue policy is allocated-owner-only; delay is the owner's (allocated) or admins'
  * (public). Admins act on public studios from outside. Rate limits: add 10/min, remove·move·skip 30/min together,
- * queue policy 30/min, delay 10/min, media 60/min. Behind
- * {@code loft.features.playback} (off: 404).
+ * queue policy 30/min, delay 10/min, media 60/min.
  */
 @Tag(name = "playback", description = "Studio queues, synced playback and uploaded items' media")
 @SecurityRequirement(name = "session")

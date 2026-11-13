@@ -27,8 +27,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 /**
  * The viewer's studio (M4 plan unit S3): their studio, pending application; applying; and the owner's
  * rename, lock, unlock and return. {@link MyStudioController} implements it. Every call needs the session; unsafe
- * calls also the CSRF header (one requirement, {@code IdentityApiGroupConfig}). Behind {@code
- * loft.features.studios} (off: 404).
+ * calls also the CSRF header (one requirement, {@code IdentityApiGroupConfig}).
  */
 @Tag(name = "studio", description = "The logged-in user's studio and studio application")
 @SecurityRequirement(name = "session")

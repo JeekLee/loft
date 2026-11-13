@@ -19,12 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class StudioQueries {
 
-    private final StudioDesigns designs;
-    private final StudioAnnouncements announcements;
-
     private StudioView view(Studio studio) {
-        return designs.view(studio)
-                .withAnnouncementsRevision(announcements.enabled() ? studios.announcementsRevision(studio.id()) : 0);
+        return StudioView.of(studio).withAnnouncementsRevision(studios.announcementsRevision(studio.id()));
     }
 
     private final StudioRepository studios;
@@ -33,26 +29,6 @@ public class StudioQueries {
 
     public StudioQueries(
             StudioRepository studios, StudioApplicationRepository applications, StudioFloorRepository floors) {
-        this(studios, applications, floors, new StudioDesigns(false));
-    }
-
-    public StudioQueries(
-            StudioRepository studios,
-            StudioApplicationRepository applications,
-            StudioFloorRepository floors,
-            StudioDesigns designs) {
-        this(studios, applications, floors, designs, new StudioAnnouncements(false));
-    }
-
-    @org.springframework.beans.factory.annotation.Autowired
-    public StudioQueries(
-            StudioRepository studios,
-            StudioApplicationRepository applications,
-            StudioFloorRepository floors,
-            StudioDesigns designs,
-            StudioAnnouncements announcements) {
-        this.announcements = announcements;
-        this.designs = designs;
         this.studios = studios;
         this.applications = applications;
         this.floors = floors;

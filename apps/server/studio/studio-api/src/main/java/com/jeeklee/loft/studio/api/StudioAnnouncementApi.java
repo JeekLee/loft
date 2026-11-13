@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.*;
                             schema = @Schema(ref = "#/components/schemas/ErrorResponse"))),
     @ApiResponse(
             responseCode = "404",
-            description = "Feature off, studio missing or STU-038 announcement missing",
+            description = "Studio missing or STU-038 announcement missing",
             content =
                     @io.swagger.v3.oas.annotations.media.Content(
                             schema = @Schema(ref = "#/components/schemas/ErrorResponse"))),
@@ -142,7 +142,7 @@ public interface StudioAnnouncementApi {
             operationId = "myAnnouncementList",
             summary = "my announcement list",
             description =
-                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.")
+                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
     AnnouncementManagement myAnnouncementList(Principal principal);
 
@@ -152,7 +152,7 @@ public interface StudioAnnouncementApi {
             operationId = "myAnnouncementCreate",
             summary = "my announcement create",
             description =
-                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.")
+                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "201", description = "Announcement result")
     AnnouncementItem myAnnouncementCreate(Principal principal, @RequestBody AnnouncementCreateRequest request);
 
@@ -161,7 +161,7 @@ public interface StudioAnnouncementApi {
             operationId = "myAnnouncementEdit",
             summary = "my announcement edit",
             description =
-                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.")
+                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
     AnnouncementItem myAnnouncementEdit(
             Principal principal, @PathVariable String id, @RequestBody AnnouncementEditRequest request);
@@ -171,7 +171,7 @@ public interface StudioAnnouncementApi {
             operationId = "myAnnouncementTakeDown",
             summary = "my announcement takedown",
             description =
-                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.")
+                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
     AnnouncementItem myAnnouncementTakeDown(
             Principal principal, @PathVariable String id, @RequestBody AnnouncementVersionRequest request);
@@ -181,7 +181,7 @@ public interface StudioAnnouncementApi {
             operationId = "adminAnnouncementList",
             summary = "admin announcement list",
             description =
-                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.")
+                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
     AnnouncementManagement adminAnnouncementList(Principal principal, @PathVariable String studioId);
 
@@ -191,7 +191,7 @@ public interface StudioAnnouncementApi {
             operationId = "adminAnnouncementCreate",
             summary = "admin announcement create",
             description =
-                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.")
+                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "201", description = "Announcement result")
     AnnouncementItem adminAnnouncementCreate(
             Principal principal, @PathVariable String studioId, @RequestBody AnnouncementCreateRequest request);
@@ -201,7 +201,7 @@ public interface StudioAnnouncementApi {
             operationId = "adminAnnouncementEdit",
             summary = "admin announcement edit",
             description =
-                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.")
+                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
     AnnouncementItem adminAnnouncementEdit(
             Principal principal,
@@ -214,7 +214,7 @@ public interface StudioAnnouncementApi {
             operationId = "adminAnnouncementTakeDown",
             summary = "admin announcement takedown",
             description =
-                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.")
+                    "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.")
     @ApiResponse(responseCode = "200", description = "Announcement result")
     AnnouncementItem adminAnnouncementTakeDown(
             Principal principal,

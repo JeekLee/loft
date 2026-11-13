@@ -29,7 +29,7 @@ public interface StudioInfoApi {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = MyStudioApi.ERROR)))
     @ApiResponse(
             responseCode = "404",
-            description = "COM-404: unknown, revoked or returned studio, or studios disabled",
+            description = "COM-404: unknown, revoked or returned studio",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = MyStudioApi.ERROR)))
     StudioInfoResponse getStudioInfo(@PathVariable String id, java.security.Principal principal);
 }

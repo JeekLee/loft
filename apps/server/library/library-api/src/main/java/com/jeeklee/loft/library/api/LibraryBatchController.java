@@ -6,12 +6,9 @@ import com.jeeklee.loft.library.application.service.LibraryBatchEnqueue;
 import com.jeeklee.loft.shared.exception.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@LibraryFeature
-@ConditionalOnProperty(prefix = "loft.features", name = "studio-playlist", havingValue = "true")
 public class LibraryBatchController implements LibraryBatchApi {
     private final LibraryBatchEnqueue batch;
     private final HttpServletRequest request;

@@ -276,7 +276,7 @@ public class WorldGateway implements DisposableBean {
             return;
         }
         if (kind == ClientMessage.BodyCase.ENTER_STUDIO) {
-            // M4 S5: a password is checked off the actor first (only reaches here with loft.features.studios on).
+            // M4 S5: a password is checked off the actor first.
             studioEntries.enter(
                     user,
                     connection,
