@@ -32,6 +32,11 @@ export function createDiagnostics() {
     /** Attaches diagnostics when `testInfo` failed; always forgets the pages. */
     async finish(testInfo: TestInfo) {
       try {
+        const changed = pages.reduce((sum, record) => sum + record.networkChanged, 0);
+        // Annotated on passing tests too: boot-time measurements (T8) exclude runs the host network disturbed.
+        if (changed > 0) {
+          testInfo.annotations.push({ type: "N1", description: `host network changed during the test: ${changed}× ${NETWORK_CHANGED} (INV N1; attribution, not a retry)` });
+        }
         if (testInfo.status === testInfo.expectedStatus) return;
         const report = await Promise.all(pages.map(async record => ({
           page: record.label,
@@ -40,10 +45,6 @@ export function createDiagnostics() {
           loft: record.page.isClosed() ? record.state : await read(record.page),
           wire: fakeWorldsOf(record.page).map(world => world.wire()),
         })));
-        const changed = report.reduce((sum, page) => sum + page.networkChanged, 0);
-        if (changed > 0) {
-          testInfo.annotations.push({ type: "N1", description: `host network changed during the test: ${changed}× ${NETWORK_CHANGED} (INV N1; attribution, not a retry)` });
-        }
         await testInfo.attach("loft-diagnostics", { body: JSON.stringify(report, (_, v: unknown) => typeof v === "bigint" ? Number(v) : v, 2), contentType: "application/json" });
       } finally {
         for (const record of pages) forgetFakeWorlds(record.page);

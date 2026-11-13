@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { clickVisibleMap } from "../shell";
@@ -13,13 +13,14 @@ import { mapView, ownAvatar, type LoftHooks, type MapView } from "./hooks";
 export const FIRST_BOOT_MS = 15_000;
 
 export type WorldReady = { mapId?: string; self?: string; settle?: boolean; timeout?: number };
+type MapWait = Omit<WorldReady, "mapId"> & { /** First map after a navigation: annotate `first-boot-ms`. */ boot?: boolean };
 
 /**
  * Waits for: `mapView().mapId === mapId` (any map when omitted) with a camera, and the own avatar
  * (`worldState().selfUserId`, or `self`) drawn. Fails at once with the client's reason when the map reports
  * `mapStatus() === "error"` (asset/engine fetch failed — e.g. N1 host network change), instead of timing out.
  */
-export async function waitForMap(page: Page, mapId?: string, { self, settle = true, timeout = 5_000 }: Omit<WorldReady, "mapId"> = {}): Promise<MapView> {
+export async function waitForMap(page: Page, mapId?: string, { self, settle = true, timeout = 5_000, boot = false }: MapWait = {}): Promise<MapView> {
   const handle = await page.waitForFunction(({ mapId, self }) => {
     const hooks = (globalThis as { __LOFT_E2E__?: LoftHooks }).__LOFT_E2E__;
     if (hooks?.mapStatus?.() === "error") return { error: true };
@@ -39,6 +40,8 @@ export async function waitForMap(page: Page, mapId?: string, { self, settle = tr
       .filter(e => e.name === "world_map_load_failed" || e.name === "world_map_engine_load_failed"));
     throw new Error(`map load failed (mapStatus "error"): ${JSON.stringify(failures)}`);
   }
+  // Navigation start → first map with own avatar, from the page's own clock (T8 budget evidence in every run).
+  if (boot) test.info().annotations.push({ type: "first-boot-ms", description: String(Math.round(await page.evaluate(() => performance.now()))) });
   if (settle) await waitForCameraSettled(page);
   return (await mapView(page))!;
 }
@@ -46,13 +49,13 @@ export async function waitForMap(page: Page, mapId?: string, { self, settle = tr
 /** `page.goto(url)`, then `waitForMap` on the single first-boot budget (`FIRST_BOOT_MS`). */
 export async function gotoWorld(page: Page, { url = "/", ...ready }: WorldReady & { url?: string } = {}) {
   await page.goto(url);
-  return waitForMap(page, ready.mapId, { timeout: FIRST_BOOT_MS, ...ready });
+  return waitForMap(page, ready.mapId, { timeout: FIRST_BOOT_MS, boot: true, ...ready });
 }
 
 /** `page.reload()`, then `waitForMap` on the first-boot budget (a reload cold-boots the engine again). */
 export async function reloadWorld(page: Page, ready: WorldReady = {}) {
   await page.reload();
-  return waitForMap(page, ready.mapId, { timeout: FIRST_BOOT_MS, ...ready });
+  return waitForMap(page, ready.mapId, { timeout: FIRST_BOOT_MS, boot: true, ...ready });
 }
 
 /** Waits for the own avatar drawn, optionally within 1 px of `at` (e.g. a snapshot or correction position). */
