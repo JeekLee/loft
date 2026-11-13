@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
 import ko from "../src/shared/lib/i18n/ko.json";
+import { doorPlate } from "../src/shared/ui/tokens/door-plate";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
 const files = ["src", "e2e", "test", "public/assets"].flatMap(dir =>
@@ -11,24 +12,51 @@ const files = ["src", "e2e", "test", "public/assets"].flatMap(dir =>
     .map(entry => `${entry.parentPath}/${entry.name}`));
 const consumers = files.filter(file => !file.endsWith("/ko.json") && !file.endsWith("/i18n-usage.test.ts"))
   .map(file => readFileSync(file, "utf8")).join("\n");
-// These families are assembled from runtime enums, settings tabs, or manifest IDs.
-// Keep this list explicit so a new unused family is still caught.
+// This is a lexical inventory, not a translation-call or reachability analysis:
+// quoted tokens in comments, tests, and manifests count too. Computed suffixes
+// are not validated for the families below; an actual template-prefix token
+// must exist before a family can exempt a leaf. Avatar labels instead require
+// complete literal tokens from the manifest's nameKey fields.
 const dynamic = [
-  "avatar.", "nickname.issue.", "settingsWindow.phone.", "connection.status.",
+  "nickname.issue.", "settingsWindow.phone.", "settingsWindow.", "connection.status.",
   "studio.design.name.", "studio.design.confirm.", "voice.mic.state.", "report.reasons.",
-  "management.groups.", "management.tabs.", "management.error.", "management.plate.", "management.photo.", "studioPlaylist.",
-  "notification.state.", "notification.kind.",
+  "management.groups.", "management.tabs.", "management.error.", "management.photo.", "studioPlaylist.",
+  "notification.state.", "notification.kind.", "admin.tabs.", "library.",
 ];
-const settingsTabs = new Set(["settingsWindow.perform", "settingsWindow.friends"]);
+const plateKeys = new Set(Object.keys(doorPlate).map(color => `management.plate.${color.toUpperCase()}`));
+function inventory(source: string) {
+  const literals = new Set([...source.matchAll(/(["'`])([A-Za-z][\w.-]*)\1/gu)].map(match => match[2]));
+  const prefixes = new Set([...source.matchAll(/`([A-Za-z][\w.-]*)\$\{/gu)].map(match => match[1]));
+  return (key: string) => literals.has(key) ||
+    (key.startsWith("management.plate.") && plateKeys.has(key) && prefixes.has("management.plate.")) ||
+    dynamic.some(prefix => key.startsWith(prefix) && prefixes.has(prefix));
+}
 function keys(value: object, prefix = ""): string[] {
   return Object.entries(value).flatMap(([name, child]) => {
     const key = prefix ? `${prefix}.${name}` : name;
     return typeof child === "object" ? keys(child as object, key) : [key];
   });
 }
-it("has a consumer for every translation, including dynamic families and manifest labels", () => {
-  expect(keys(ko).filter(key => !consumers.includes(key) && !settingsTabs.has(key) && !dynamic.some(prefix => key.startsWith(prefix))))
-    .toEqual([]);
+it("limits leaves without complete literal tokens or known template prefixes to the reviewed baseline", () => {
+  const referenced = inventory(consumers);
+  // M1 only changes the guard: do not silently grandfather an entire namespace.
+  // The first key is a dot-property reference in g1-headings; the other two
+  // are existing dead keys previously hidden by longer literal substrings.
+  expect(keys(ko).filter(key => !referenced(key))).toEqual([
+    "board.applicationTitle", "management.kick.confirmBan", "management.info.plate",
+  ]);
+});
+it("requires complete quoted keys or template-prefix tokens", () => {
+  const referenced = inventory('t("example.longer"); t(`management.photo.${direction}`); "management.plate.VIOLET"');
+  expect(referenced("example.longer")).toBe(true);
+  expect(referenced("example.long")).toBe(false);
+  expect(referenced("example")).toBe(false);
+  expect(referenced("management.photo.left")).toBe(true);
+  expect(inventory('"management.photo.left"')("management.photo.right")).toBe(false);
+  expect(inventory('"prefix management.photo.${direction}"')("management.photo.right")).toBe(false);
+  expect(inventory('`management.plate.${color}`')("management.plate.VIOLET")).toBe(true);
+  expect(inventory('`management.plate.${color}`')("management.plate.UNUSED")).toBe(false);
+  expect(inventory('"avatar.skin.known"')("avatar.skin.unused")).toBe(false);
 });
 it("does not reintroduce launched feature gates in application source", () => {
   const source = files.filter(file => file.includes("/src/") && !file.includes(".test."))
