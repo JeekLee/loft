@@ -57,7 +57,7 @@ test.describe("phone review regressions", () => {
     // The queue Modal is this fixture's first screen: its cold boot gets the shared first-boot budget (M21 F23).
     await gotoFixture(page, "/e2e/fixtures/perform.html", { ready: dialog });
     const controls = dialog.locator("button, input:not([type=checkbox]):not([type=radio]), select");
-    expect(await controls.count()).toBeGreaterThanOrEqual(5);
+    await expect.poll(() => controls.count()).toBeGreaterThanOrEqual(5);
     for (const control of await controls.all()) {
       const box = (await control.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(44);

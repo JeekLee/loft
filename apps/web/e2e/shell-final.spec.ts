@@ -24,7 +24,7 @@ async function reachable(controls: Locator) {
     const hit = doc.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
     const problems = [
       ...doc.activeElement === element ? [] : ["not focused"],
-      ...element === hit || element.contains(hit) ? [] : [`covered by <${hit?.tagName.toLowerCase()} class="${hit?.getAttribute("class") ?? ""}">`],
+      ...element === hit || element.contains(hit) ? [] : [hit ? `covered by <${hit.tagName.toLowerCase()} class="${hit.getAttribute("class") ?? ""}">` : "no element at its centre"],
       ...box.top >= 0 && box.bottom <= doc.documentElement.clientHeight ? [] : ["outside the viewport"],
     ];
     return problems.length ? [`#${index} ${element.getAttribute("aria-label") ?? element.textContent?.trim()}: ${problems.join(", ")}`] : [];
@@ -75,7 +75,10 @@ for (const [width, height] of [[1366,768], [390,844]]) test(`inventory upload co
     expect(target.height).toBeGreaterThanOrEqual(44);
     expect(target.width).toBeGreaterThanOrEqual(44);
   }
-  await reachable(form.getByRole("button", { name: ko.upload.form.cancel }));
+  const cancel = form.getByRole("button", { name: ko.upload.form.cancel });
+  // `reachable` checks every match; the old strict-mode `locator.focus()` also required exactly one Cancel.
+  await expect(cancel).toHaveCount(1);
+  await reachable(cancel);
 });
 for (const [width, height] of [[800,600], [844,390]]) test(`short viewport preserves avatar/name and prompt at ${width}x${height}`, async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });

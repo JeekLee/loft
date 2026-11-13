@@ -90,24 +90,33 @@ for (const supported of [false, true]) test(supported
   // Open the collapsed sheet on phone; the desktop panel is already visible.
   await expect(page.locator(".game-shell")).toBeVisible();
   const open = page.getByRole("button", { name: ko.shell.panelOpen });
-  if ((page.viewportSize()?.width ?? 1280) < 900) await open.click();
+  const phone = (page.viewportSize()?.width ?? 1280) < 900;
+  if (phone) await open.click();
   await page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.stage("other"));
   const notice = page.getByRole("status").filter({ hasText: ko.browserSupport.performListenUnavailable });
   if (supported) await expect(notice).toHaveCount(0);
   else await expect(notice).toBeVisible();
   const player = () => page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.player());
-  // Local media budget (not a boot budget: the map is already up): the 500 ms start lead, then fetching and decoding
-  // the 30 s mp3 (precise WebCodecs path or the <audio> fallback) before the player reports playing/blocked.
-  await expect.poll(player, { timeout: 15000 }).toMatch(/^(playing|blocked)$/);
-  if (await player() === "blocked") {
-    // The phone sheet makes map controls inert; close it to reach the unlock gesture.
-    const close = page.getByRole("button", { name: ko.shell.panelClose });
-    if (await close.isVisible()) await close.click();
-    // Closing the panel is also an unlock gesture: playback can start and remove this button mid-click.
-    await page.getByRole("button", { name: ko.voice.startAudio }).click({ timeout: 1000 }).catch(async error => {
-      if (await player() !== "playing") throw error;
-    });
-    if (await open.isVisible()) await open.click();
+  // Default budget: stage → playing/blocked (500 ms start lead + fetching and decoding the 30 s mp3) measured at 4 slow
+  // cores (M21 A3 fix1, `player-settle-ms`): n=50 incl. the forced-blocked branch, max 737 ms, so the 5 s default
+  // keeps a >6× margin — the former ad-hoc 15 s had no basis.
+  const staged = Date.now();
+  let settled = "";
+  await expect.poll(async () => (settled = await player())).toMatch(/^(playing|blocked)$/);
+  info.annotations.push({ type: "player-settle-ms", description: String(Date.now() - staged) }, { type: "player-branch", description: settled });
+  if (settled === "blocked") {
+    // The panel (phone sheet, desktop side panel) is open here; close it to reach the unlock gesture (the phone
+    // sheet makes map controls inert).
+    await page.getByRole("button", { name: ko.shell.panelClose }).click();
+    // Closing the panel is also an unlock gesture: playback may start on its own and remove the button. Decide from
+    // observable state, not a timed click: either the player is playing or the unlock button is there to press.
+    const startAudio = page.getByRole("button", { name: ko.voice.startAudio });
+    let unlock = "pending";
+    await expect.poll(async () => (unlock = await player() === "playing" ? "playing" : await startAudio.isVisible() ? "button" : "pending"), { message: "playing or the start-audio button" }).not.toBe("pending");
+    info.annotations.push({ type: "player-unlock", description: unlock });
+    // A click that loses the race (playback started and removed the button mid-click) is fine; the poll below judges.
+    if (unlock === "button") await startAudio.click().catch(() => {});
+    await open.click();
   }
   await expect.poll(player).toBe("playing");
   await expect.poll(() => page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.aligned())).toBe(supported);
