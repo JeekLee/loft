@@ -94,7 +94,7 @@ export function BagMultiSelect({ studioId, target, onClose, renderUploadForm, up
   };
   const addPerform = async (item: LibraryItem) => {
     if (busy.current || pending || blocked(item) || perform.performUnavailable || !perform.calibration) return;
-    busy.current = true; setProblem(null); perform.setCalibrationFailed(false);
+    busy.current = true; setProblem(null);
     try {
       if (perform.calibration.getLatency() === null) {
         perform.setCalibrating(true);
@@ -104,7 +104,7 @@ export function BagMultiSelect({ studioId, target, onClose, renderUploadForm, up
       perform.setCalibrating(false);
       await single.mutateAsync(item.id).catch(() => { /* The mutation displays the API error. */ });
     } catch {
-      recordClientEvent("perform_calibration_open_failed"); perform.setCalibrationFailed(true); setProblem(t("perform.add.calibrationFailed"));
+      recordClientEvent("perform_calibration_open_failed"); setProblem(t("perform.add.calibrationFailed"));
     } finally { perform.setCalibrating(false); busy.current = false; }
   };
   const select = (id: string | null) => { setFolderId(id); setSearch(""); };

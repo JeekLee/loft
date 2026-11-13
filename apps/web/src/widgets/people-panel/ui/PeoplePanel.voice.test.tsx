@@ -15,10 +15,7 @@ import { clearToasts, toastStore } from "@/shared/ui/toast";
 import { PeoplePanel } from "./PeoplePanel";
 
 // Voice and moderation actions coexist with the friend menu.
-vi.mock("@/shared/config/features", async importOriginal => {
-  const original = await importOriginal<typeof import("@/shared/config/features")>();
-  return { features: { ...original.features, } };
-});
+
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 const server = setupServer();
