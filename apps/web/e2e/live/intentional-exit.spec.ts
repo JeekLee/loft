@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 
 import { ApiSession, BotSocket } from "./live-client";
 import { clickDoor, mapView, newPage, onboardThroughScreens, recordWire } from "./world-page";

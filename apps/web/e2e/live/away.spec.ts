@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { newPage, onboardThroughScreens, peopleList, recordWire } from "./world-page";
 

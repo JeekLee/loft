@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { E2E_ADMIN_EMAIL } from "./e2e/live/admin-email";
 import { startSoundCloudProvider } from "./e2e/live/soundcloud-provider";
 import { fakeToneWav } from "./e2e/live/fake-tone";
+import { SOUNDCLOUD_REAL } from "./e2e/live/support/live-env";
 
 // Live end-to-end run: the real server (Spring profile `e2e`, which enables POST /api/dev/login) on a
 // throwaway PostgreSQL, behind the Vite dev proxy. Start it with `corepack pnpm e2e:live` from the repo
@@ -23,7 +24,8 @@ const required = (name: string): string => {
   return value;
 };
 
-const soundCloudProvider = process.env.LOFT_E2E_SOUNDCLOUD_FAKE === "true" ? await startSoundCloudProvider() : {};
+// SoundCloud lookups use the in-process fake provider unless LOFT_E2E_SOUNDCLOUD_REAL=1 (support/live-env.ts).
+const soundCloudProvider = SOUNDCLOUD_REAL ? {} : await startSoundCloudProvider();
 
 export default defineConfig({
   testDir: "./e2e/live",
@@ -101,10 +103,12 @@ export default defineConfig({
       cwd: fileURLToPath(new URL(".", import.meta.url)),
       url: baseURL,
       reuseExistingServer: false,
-      // LiveKit voice is enabled in e2e:live.
+      // The shipped web configuration: voice (M3) and perform (on in production since M20b, apps/web/Dockerfile) are
+      // both on, so a plain e2e:live tests what users get.
       env: {
         LOFT_DEV_BACKEND_URL: backendURL,
         VITE_FEATURE_VOICE: "true",
+        VITE_FEATURE_PERFORM: "true",
       },
     },
   ],

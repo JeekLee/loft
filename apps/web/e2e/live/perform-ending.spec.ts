@@ -1,11 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 
 import { ApiSession } from "./live-client";
-import { clearPublic, closeOpened, enterPublic, playbackOf, playing, PUBLIC } from "./playback-page";
+import { clearPublic, closeOpened, onFailureServerPlayback, enterPublic, playbackOf, playing, PUBLIC } from "./playback-page";
 import { participant, queuePerform, stage, startCapture, uploadPerform } from "./perform-page";
 import type { analyseBeat } from "./perform-measurement";
 
-test.skip(process.env.VITE_FEATURE_PERFORM !== "true", "perform live acceptance opts into the feature");
 test.afterEach(async () => {
   await closeOpened();
   const admin = await ApiSession.admin(); await clearPublic(admin, PUBLIC);
@@ -36,7 +36,7 @@ async function endingMix(page: Page, zero: number, expectedMs: number) {
 for (const delayMs of [400, 1500]) for (const next of [false, true]) {
   test(`final vocal drains after server end and performer never replays: D=${delayMs}, ${next ? "next perform" : "IDLE"}`, async ({ browser, baseURL }, info) => {
     test.setTimeout(65_000);
-    const admin = await ApiSession.admin(); await clearPublic(admin, PUBLIC);
+    const admin = await ApiSession.admin(); await clearPublic(admin, PUBLIC); onFailureServerPlayback(admin, PUBLIC);
     await admin.ok("PUT", `/api/studios/${PUBLIC}/playback/delay`, { delayMs });
     const a = await participant(browser, baseURL, "끝가수", `ending-a-${delayMs}-${next}`);
     const b = await participant(browser, baseURL, "끝청중", `ending-b-${delayMs}-${next}`);

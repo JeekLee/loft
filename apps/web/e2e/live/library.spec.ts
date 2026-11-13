@@ -1,13 +1,16 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import avatar from "../../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import type { components } from "../../src/shared/api/http/schema";
 type Library = components["schemas"]["Library"];
 import { devLogin, uniqueEmail } from "./dev-login";
+import { SOUNDCLOUD_REAL } from "./support/live-env";
 import { pageApi } from "./world-page";
 import { silentMp3 } from "./mp3";
 
-test.skip(process.env.LOFT_E2E_SOUNDCLOUD_FAKE !== "true", "Requires the opt-in local public-provider transport fixture");
+// The fake provider's fixture track and short link (soundcloud-provider.ts); the default run uses it (support/live-env.ts).
+test.skip(SOUNDCLOUD_REAL, "LOFT_E2E_SOUNDCLOUD_REAL=1: this scenario saves the fake provider's fixture track and short link");
 const snapshot = async (page: Page): Promise<Library> => {
   const response = await page.request.get("/api/library"); expect(response.status()).toBe(200); return response.json() as Promise<Library>;
 };

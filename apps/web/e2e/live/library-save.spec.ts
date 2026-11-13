@@ -1,11 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { mockSoundCloud } from "../soundcloud";
 import { ApiSession } from "./live-client";
 import { clearPublic, closeOpened, enterPublic, listener, playing, PUBLIC, runId } from "./playback-page";
+import { SOUNDCLOUD_TRACK_URL } from "./support/live-env";
 import { pageApi } from "./world-page";
 
-const TRACK_URL = process.env.LOFT_E2E_SOUNDCLOUD_FAKE === "true" ? "https://soundcloud.com/loft-e2e/library-track" : "https://soundcloud.com/forss/flickermood";
+const TRACK_URL = SOUNDCLOUD_TRACK_URL;
 
 test.afterEach(closeOpened);
 test("saves a playing SoundCloud song into a newly created folder through the real library server", async ({ browser, baseURL }) => {

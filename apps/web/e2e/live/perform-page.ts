@@ -8,6 +8,7 @@ import { analyseBeat, beatMs, beepHz, clickHz, summariseErrors } from "./perform
 import { installPerformObservers } from "./perform-trace";
 import { performMp3 } from "./perform-mp3";
 import { type ItemDto, PUBLIC, track } from "./playback-page";
+import { onFailure, pageLabel, watchContext, wireSummary } from "./support/diagnostics";
 import { onboardThroughScreens, pageApi, recordWire } from "./world-page";
 
 type Chunk = { frame: number; renderFrame: number; sequence: number; pcm: Float32Array };
@@ -110,6 +111,8 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
     await test.info().attach("perform-trace.json", { path: tracePath, contentType: "application/json" });
   }
   console.log("M6 alignment", JSON.stringify({ ...result, diagnostics: undefined }));
+  // Kept with the test before any assertion, so a failed measurement has its beats and clock anomalies (L1).
+  await test.info().attach("perform-measurement.json", { body: JSON.stringify({ ...result, diagnostics: undefined }, null, 2), contentType: "application/json" });
   if (validate) assertMeasurement(result);
   return result;
 }
@@ -118,6 +121,8 @@ export async function participant(browser: Browser, baseURL: string | undefined,
   const context = await browser.newContext({ baseURL,
     ...(browser.browserType().name() === "firefox" ? {} : { permissions: ["microphone", "local-network-access"] }),
   });
+  // perform.spec launches its own Firefox: watch its contexts too.
+  watchContext(context);
   if (scriptReceiver) await context.addInitScript((late: boolean) => {
     (globalThis as { __loftTestLateScriptReceiver?: boolean }).__loftTestLateScriptReceiver = late;
     const globals = globalThis as { __loftTestScriptReceiver?: boolean; __loftScriptConnections?: RTCPeerConnection[]; __loftScriptProbe?: { frames: number; errors: number; first?: object; last?: object } };
@@ -187,8 +192,28 @@ export async function participant(browser: Browser, baseURL: string | undefined,
     });
   });
   const id = await onboardThroughScreens(page, name, label);
+  // L1 attribution (M18 DBG-report): the Node-side wire first, the page's own view last (it may be stalled).
+  onFailure(`perform ${label} wire`, "node", async () => ({ page: pageLabel(page), userId: id, browser: browser.browserType().name(),
+    ...wireSummary(wire), sent: sent.slice(-100).map((m) => m.body.case) }));
+  onFailure(`perform ${label} page`, "page", () => performPageState(page));
   return { page, id, wire, sent };
 }
+
+/** One participant's perform/voice/playback state as its page sees it. */
+const performPageState = (page: Page) => page.evaluate(() => {
+  const g = globalThis as Globals & { __loftVoice?: { status(): string; version(): string };
+    __loftPlayback?: { positionMs(): number | null; channelId(): string | null; itemId(): string | null };
+    __loftScriptProbe?: object; __LOFT_E2E__?: { events?: { name: string }[] } };
+  return {
+    url: location.href, visibility: document.visibilityState, at: performance.timeOrigin + performance.now(),
+    sender: g.__loftPerform?.sender() ?? null, receiver: g.__loftPerform?.receiver() ?? null,
+    voice: g.__loftVoice ? { status: g.__loftVoice.status(), version: g.__loftVoice.version(),
+      subscribed: g.__loftVoice.subscribedIds(), allowed: g.__loftVoice.allowedIds() } : null,
+    playback: g.__loftPlayback ? { pos: g.__loftPlayback.positionMs(), channel: g.__loftPlayback.channelId(), item: g.__loftPlayback.itemId() } : null,
+    scriptProbe: g.__loftScriptProbe ?? null,
+    events: (g.__LOFT_E2E__?.events ?? []).slice(-120),
+  };
+});
 
 export function assertMeasurement(result: Awaited<ReturnType<typeof measure>>) {
   expect(result.gaps, "no lost or duplicated final-mix capture blocks").toBe(0);

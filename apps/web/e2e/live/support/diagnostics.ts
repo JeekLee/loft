@@ -1,0 +1,163 @@
+import { readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { loadavg } from "node:os";
+
+import { test as base, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import type { ServerMessage } from "@loft/protocol";
+
+// Failure attribution for the live suite (M21 L). No retries and no extra waits: this only records.
+//  - N1 (INV-report: Chromium aborts requests with net::ERR_NETWORK_CHANGED when any Docker container on the host
+//    starts or stops): every page's ERR_NETWORK_CHANGED console lines and failed requests are counted, and a test
+//    that saw any gets an "N1" annotation (also printed, so the run log can be grepped), passed or failed.
+//  - Failure-time evidence (L1 perform, L4 playback.spec late comer): helpers register collectors with `onFailure`;
+//    on a failed test they run once, Node-side ones (wire buffers, server state, host load) before page-side ones
+//    (`page.evaluate` can itself hang on a stalled page, M18 DBG-report), each bounded, into one attachment
+//    `live-failure-diagnostics.json`.
+// Specs import `test`/`expect` from here; `closeOpened` (playback-page.ts) collects before it closes the contexts.
+
+const N1 = "ERR_NETWORK_CHANGED";
+const COLLECT_MS = 10_000;
+
+type Watched = { label: string; page: Page; n1Console: number; n1Requests: number };
+type Collector = { label: string; side: "node" | "page"; collect: () => Promise<unknown> };
+
+let pages: Watched[] = [];
+let collectors: Collector[] = [];
+let collected = false;
+const watchedContexts = new WeakSet<BrowserContext>();
+const patchedBrowsers = new WeakSet<Browser>();
+
+function entry(page: Page): Watched {
+  let found = pages.find((p) => p.page === page);
+  if (!found) pages.push((found = { label: `page${pages.length + 1}`, page, n1Console: 0, n1Requests: 0 }));
+  return found;
+}
+
+/** The page's label in this test's diagnostics (`page1`, `page2`, … in creation order). */
+export const pageLabel = (page: Page) => entry(page).label;
+
+/** Counts N1 lines on every page of `context`. Contexts made by `browser.newContext` are watched automatically. */
+export function watchContext(context: BrowserContext) {
+  if (watchedContexts.has(context)) return;
+  watchedContexts.add(context);
+  for (const page of context.pages()) entry(page);
+  context.on("page", (page) => void entry(page));
+  context.on("console", (message) => {
+    const page = message.page();
+    if (page && message.text().includes(N1)) entry(page).n1Console++;
+  });
+  context.on("requestfailed", (request) => {
+    if (!request.failure()?.errorText.includes(N1)) return;
+    try {
+      entry(request.frame().page()).n1Requests++;
+    } catch {
+      // A service-worker request has no frame.
+    }
+  });
+}
+
+/** Watches every context this browser makes from now on (the `browser` fixture, or one a spec launches itself). */
+export function watchBrowser(browser: Browser) {
+  if (patchedBrowsers.has(browser)) return;
+  patchedBrowsers.add(browser);
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (...args: Parameters<Browser["newContext"]>) => {
+    const context = await newContext(...args);
+    watchContext(context);
+    return context;
+  };
+}
+
+/** Runs `collect` if the current test fails (Node-side collectors first). Registered collectors last one test. */
+export function onFailure(label: string, side: Collector["side"], collect: () => Promise<unknown>) {
+  collectors.push({ label, side, collect });
+}
+
+const bounded = (work: Promise<unknown>) =>
+  Promise.race([
+    work.catch((error: unknown) => ({ error: String(error) })),
+    new Promise((resolve) => setTimeout(() => resolve({ error: `no answer within ${COLLECT_MS} ms` }), COLLECT_MS).unref()),
+  ]);
+
+function hostLoad() {
+  const read = (path: string) => {
+    try {
+      return readFileSync(path, "utf8").trim();
+    } catch {
+      return null;
+    }
+  };
+  return { loadavg: loadavg(), cpuPressure: read("/proc/pressure/cpu"), ioPressure: read("/proc/pressure/io") };
+}
+
+const n1Summary = () =>
+  pages
+    .filter((p) => p.n1Console + p.n1Requests > 0)
+    .map((p) => ({ page: p.label, url: p.page.url(), consoleLines: p.n1Console, failedRequests: p.n1Requests }));
+
+/** Collects once per test, only when it failed. Safe to call from several hooks. */
+export async function collectFailureDiagnostics() {
+  const info = base.info();
+  const todo = collectors;
+  collectors = [];
+  if (collected || info.status === info.expectedStatus) return;
+  collected = true;
+  const report: Record<string, unknown> = { status: info.status, host: hostLoad(), n1: n1Summary() };
+  for (const side of ["node", "page"] as const) {
+    for (const collector of todo.filter((c) => c.side === side)) {
+      report[`${side}: ${collector.label}`] = await bounded(collector.collect());
+    }
+  }
+  // On disk in the test's output directory (kept with its trace), not only in the reporter's memory.
+  const path = info.outputPath("live-failure-diagnostics.json");
+  await writeFile(path, JSON.stringify(report, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value), 2));
+  await info.attach("live-failure-diagnostics.json", { path, contentType: "application/json" });
+}
+
+/** The last `limit` decoded server messages: seq and case, plus the body of the state-carrying ones. */
+export function wireSummary(frames: readonly ServerMessage[], limit = 300) {
+  const kept = new Set(["performState", "stageMove", "playbackState", "voiceAudibleSet", "error", "studioEntered", "studioExited"]);
+  return {
+    total: frames.length,
+    last: frames.slice(-limit).map((m) => {
+      const value = kept.has(m.body.case ?? "") ? stripSnapshot(m.body.value) : undefined;
+      return value === undefined ? { seq: m.seq, case: m.body.case } : { seq: m.seq, case: m.body.case, value };
+    }),
+  };
+}
+
+// StudioEntered/Exited carry a whole room snapshot; keep only its scalar fields.
+function stripSnapshot(value: unknown): unknown {
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([key]) => key !== "$typeName")
+      .map(([key, field]) => [key, field && typeof field === "object" && !Array.isArray(field) && key === "snapshot" ? "(snapshot)" : field]),
+  );
+}
+
+export const test = base.extend<{ liveDiagnostics: void; context: BrowserContext }>({
+  liveDiagnostics: [
+    async ({ browser }, use) => {
+      pages = [];
+      collectors = [];
+      collected = false;
+      watchBrowser(browser);
+      await use();
+      await collectFailureDiagnostics();
+      for (const n1 of n1Summary()) {
+        const description = `${n1.page} ${n1.url}: ${n1.consoleLines} console lines, ${n1.failedRequests} failed requests`;
+        base.info().annotations.push({ type: "N1 ERR_NETWORK_CHANGED", description });
+        console.log(`N1 ERR_NETWORK_CHANGED ${base.info().titlePath.join(" › ")}: ${description}`);
+      }
+      pages = [];
+    },
+    { auto: true },
+  ],
+  context: async ({ context }, use) => {
+    watchContext(context);
+    await use(context);
+  },
+});
+
+export { expect } from "@playwright/test";

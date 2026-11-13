@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import avatar from "../../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 type CoexistHarness = {
   join(): Promise<void>; leave(): void; enableMic(): Promise<string>; disableMic(): Promise<void>;

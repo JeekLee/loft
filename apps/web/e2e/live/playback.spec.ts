@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
@@ -13,6 +13,7 @@ import {
   type Media,
   leaveStudio,
   listener,
+  onFailureServerPlayback,
   clientEvents,
   outOfScope,
   playbackOf,
@@ -52,6 +53,7 @@ test("public studio: same position, a late comer, drift correction, skip, and th
   const run = runId();
   const admin = await ApiSession.admin();
   await clearPublic(admin, PUBLIC);
+  onFailureServerPlayback(admin, PUBLIC);
 
   const { page: a } = await listener(browser, baseURL, `첫곡${run}`, "play-a");
   const { page: b } = await listener(browser, baseURL, `둘곡${run}`, "play-b");
