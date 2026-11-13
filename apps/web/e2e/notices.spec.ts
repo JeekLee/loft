@@ -8,7 +8,8 @@ import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 type Bounds = { x: number; y: number; width: number; height: number };
 type View = { camera: { zoom: number; scrollX: number; scrollY: number }; prompt: { x: number; y: number; text: string; bounds: Bounds } | null; avatars: { userId: string; x: number; y: number; labelBounds: Bounds }[] };
 const view = (page: Page) => page.evaluate(() => (window as unknown as { __LOFT_E2E__: { mapView(): View } }).__LOFT_E2E__?.mapView?.());
-const screens = "/home/jeek_lee/work/personal/loft/.superpowers/sdd/2026-11-06-m11b-notices/screens";
+// Evidence screenshots stay in the test output dir unless LOFT_E2E_SCREENS_DIR asks for a ledger (M21 T12).
+const screens = () => process.env.LOFT_E2E_SCREENS_DIR ?? test.info().outputPath("screens");
 
 async function start(page: Page, withOther = false) {
   let moveOther = () => {};
@@ -45,12 +46,12 @@ for (const [name, width, height] of [["desktop", 1920, 1080], ["phone", 412, 915
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const { error } = await start(page);
-    await mkdir(screens, { recursive: true });
+    await mkdir(screens(), { recursive: true });
     const canvas = page.locator("canvas");
     const before = { canvas: await canvas.boundingBox(), camera: (await view(page)).camera };
     expect(Number.isFinite(before.camera.scrollX)).toBe(true);
     expect(Number.isFinite(before.camera.scrollY)).toBe(true);
-    await page.screenshot({ path: `${screens}/${name}-before-notice.png` });
+    await page.screenshot({ path: `${screens()}/${name}-before-notice.png` });
     await page.keyboard.press("e");
     await expect.poll(async () => (await view(page))?.prompt?.text).toBe(ko.world.studio.error.empty);
     expect({ canvas: await canvas.boundingBox(), camera: (await view(page)).camera }).toEqual(before);
@@ -58,7 +59,7 @@ for (const [name, width, height] of [["desktop", 1920, 1080], ["phone", 412, 915
     const label = drawn.avatars.find(a => a.userId === "me")!.labelBounds;
     expect(drawn.prompt!.bounds.y).toBeGreaterThanOrEqual(label.y + label.height);
     expect(drawn.prompt!.bounds.y - (label.y + label.height)).toBeLessThan(160);
-    await page.screenshot({ path: `${screens}/${name}-after-empty-door-pill.png` });
+    await page.screenshot({ path: `${screens()}/${name}-after-empty-door-pill.png` });
     error("WLD-004");
     const global = page.locator("[data-centre-notices] [data-global-notice]");
     await expect(global).toContainText(ko.world.error.tooFast);
@@ -69,7 +70,7 @@ for (const [name, width, height] of [["desktop", 1920, 1080], ["phone", 412, 915
     expect(await global.evaluate(e => getComputedStyle(e).pointerEvents)).toBe("none");
     expect(await global.locator(".centre-notice").evaluate(e => getComputedStyle(e).animationName)).toBe("none");
     expect(await global.evaluate(e => { const b = e.getBoundingClientRect(); return document.elementFromPoint(b.x + 8, b.y + b.height / 2)?.tagName; })).toBe("CANVAS");
-    await page.screenshot({ path: `${screens}/${name}-after-centre-global.png` });
+    await page.screenshot({ path: `${screens()}/${name}-after-centre-global.png` });
     error("WLD-003");
     await expect(global).toContainText(ko.world.error.chatInvalid);
     await expect(global.locator(".centre-notice")).toHaveCount(1);
@@ -119,8 +120,8 @@ for (const [zoom, width, height] of [[2, 412, 915], [3, 1920, 1080], [4, 3000, 1
     expect(samples.overlaps).toBe(0);
     expect(samples.maxDistance).toBeLessThan(48);
     if (actor === "other") {
-      await mkdir(screens, { recursive: true });
-      await page.screenshot({ path: `${screens}/fix-round1-moving-other-zoom-${zoom}.png` });
+      await mkdir(screens(), { recursive: true });
+      await page.screenshot({ path: `${screens()}/fix-round1-moving-other-zoom-${zoom}.png` });
     }
   });
 }
