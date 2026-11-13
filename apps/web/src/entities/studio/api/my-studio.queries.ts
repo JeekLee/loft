@@ -10,7 +10,7 @@ export const myStudioQueryOptions = () =>
     queryFn: ({ signal }) => studioApi.me({ signal }),
   });
 
-/** `GET /api/me/studio`: the viewer's studio, pending application and unacknowledged notices. */
+/** `GET /api/me/studio`: the viewer's studio and pending application. */
 export function useMyStudio(enabled = true) {
   return useQuery({ ...myStudioQueryOptions(), enabled });
 }

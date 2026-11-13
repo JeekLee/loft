@@ -230,8 +230,6 @@ public final class WorldMessages {
         return message.build();
     }
 
-    /** A live studio notice for its user (M4 S5): direct, seq 0, world scope. */
-
     /** A WLD error found by the adapter itself (seq 0, world scope). */
     public ServerMessage error(WorldErrorCode code) {
         return ServerMessage.newBuilder()
