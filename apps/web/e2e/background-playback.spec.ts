@@ -151,7 +151,8 @@ test("Android hidden boundary keeps native output alive and starts the new item 
   const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; hidden: boolean; triggerError: string | null; secondPlayingAt: number | null; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean } }).transitionProbe());
   await expect.poll(async () => (await probe()).status).toBe("playing");
   // At the server boundary the listener is still playing its last 500ms.
-  await expect.poll(async () => { const p = await probe(); return p.triggerError ?? p.hidden; }, { message: "hidden at the server boundary (else the in-page trigger's error)" }).toBe(true);
+  // A rejected in-page trigger fails at once (a throw inside the poll callback is not retried).
+  await expect.poll(async () => { const p = await probe(); expect(p.triggerError, "in-page trigger").toBeNull(); return p.hidden; }, { message: "hidden at the server boundary" }).toBe(true);
   await expect.poll(async () => (await probe()).id).toBe("second");
   await expect.poll(async () => (await probe()).status).toBe("playing");
   const result = await probe();
@@ -246,7 +247,8 @@ test("Android normal to perform keeps native continuity through delayed bytes an
   const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; hidden: boolean; triggerError: string | null; secondPlayingAt: number | null; loopAtSecondPlaying: boolean | null; audibleAt: number | null; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean; audible: boolean; aligned: boolean } }).transitionProbe());
   await expect.poll(async () => (await probe()).status).toBe("playing");
   // At the server boundary the listener is still playing its last 500ms.
-  await expect.poll(async () => { const p = await probe(); return p.triggerError ?? p.hidden; }, { message: "hidden at the server boundary (else the in-page trigger's error)" }).toBe(true);
+  // A rejected in-page trigger fails at once (a throw inside the poll callback is not retried).
+  await expect.poll(async () => { const p = await probe(); expect(p.triggerError, "in-page trigger").toBeNull(); return p.hidden; }, { message: "hidden at the server boundary" }).toBe(true);
   await expect.poll(async () => (await probe()).id).toBe("second");
   await expect.poll(async () => (await probe()).status).toBe("playing");
   const result = await probe();

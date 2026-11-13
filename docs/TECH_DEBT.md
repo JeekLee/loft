@@ -362,14 +362,14 @@
 
 ### TD-039: hermetic suite 장시간 실행의 준비 대기가 취약하다 (M20 R25)
 
-- 상태: 상환됨 (2026-11-14, M21 #509)
+- 상태: Open (M21 #509 에서 원인 해결 — 종료 기준 실행(FINAL) 기록 후 닫는다)
 - 영역: frontend / test
 - 기록된 flake(M20): `hermetic-flakes.log`의 `studio-announcement-management.spec.ts:15`, `interaction-prompt.spec.ts:184`. M21 flake 표의 F15·F06 이다.
 - 진단·반영(M20): phone-mini-player/shell-final/notices/studio-designs의 null camera 접근을 준비될 때까지 기다리도록 고쳤다. `waitForFirstMap`(기대 mapId, 15초)을 S2-fix1의 9개 spec과 studio-management·shell-final 2개 spec에 추가했다. 5초 기본 대기는 약 8분 직렬 실행 후반의 호스트 부하에 취약했다.
 - 남은 한계(M20): W2-fix1의 합성 12배 CPU 스트레스에서 15초 초과 실행 1건은 원인 추적을 마치지 못했다. M21 은 합성 스트레스 대신 4 느린 코어에서 첫 부팅을 재서(n=160, max 9.4초) 예산을 정했다(flake 표 F18).
 - 상환(M21 테스트 안정화): 실패마다 근본 원인을 [flake 표](../.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md)에 적고 고쳤다. 전체 hermetic 은 `--network none` 컨테이너 러너 `corepack pnpm e2e:hermetic` 로 돌려 N1(`ERR_NETWORK_CHANGED`)을 없앴다(X). 준비 대기는 `apps/web/e2e/support` 공용 헬퍼로 suite 전체에 적용했다(H, A1–A5). 첫 부팅 예산은 측정한 `FIRST_BOOT_MS` = 15초 하나다. 실제 제품 race 는 P 단위에서 RED 테스트와 함께 고쳤다. 전역 timeout 증가, retries, skip, assertion 완화는 없다.
 - 게이트: R25 경로와 `--workers=1` 은 없앴다. 규칙은 KI-061 에 있다.
-- 종료 기준 실행(기본 workers 전체 hermetic 3회 연속 green + 4 느린 코어 1회, 전체 `e2e:live` 2회 연속 green)은 M21 FINAL 이 원장에 기록한다.
+- 종료 기준 실행(기본 workers 전체 hermetic 3회 연속 green + 4 느린 코어 1회, 전체 `e2e:live` 2회 연속 green)은 M21 FINAL 이 원장에 기록하고, 그 실행 수치와 함께 이 항목과 KI-061·KI-057 을 닫는다. 빨간 실행이면 열린 채로 진단한다.
 
 ### TD-040: Chromium 시계 오프셋 추정이 재고정 문턱 근처에서 흔들린다 (M21 L10)
 

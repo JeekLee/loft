@@ -527,7 +527,7 @@
 
 ### KI-057: hermetic 전체 실행에서 지도 시작·프롬프트 실패가 간헐 관측됐다 (M19 T1)
 
-- 상태: Resolved (2026-11-14, M21 X #491·H #490·A1–A5 #498–#502)
+- 상태: Open (M21 X #491·H #490·A1–A5 #498–#502 에서 원인 해결 — 종료 기준 실행(FINAL) 기록 후 닫는다)
 - 영역: frontend / hermetic e2e
 - 근거: [T1 보고서](../.superpowers/sdd/2026-11-11-m19-studio-notices/T1-report.md), [M21 flake 표](../.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md) N1·F13·F14, [X 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/X-report.md), [H 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/H-report.md).
 - 관측(M19): 전체 실행 두 번에서 서로 다른 한 건씩 실패했다. 휴대폰 regulars는 reload 뒤 컴퓨터를 열기 전 지도 프롬프트 대기 시간이 끝났고, desktop board approved는 창을 열기 전 지도 로드 오류를 보였다. 각 격리 재실행은 1/1 통과했다. 이후 T1의 필수 merge gate는 전체 hermetic을 포함해 통과했다. untouched base의 아래 KI-059 실패는 다른 시나리오이며 이 지도 실패의 base 재현 증거가 아니다.
@@ -562,7 +562,7 @@
 
 ### KI-061: hermetic 직렬 장시간 실행에서 첫 지도 준비가 5초를 넘는다 (M20 R25)
 
-- 상태: Resolved (2026-11-14, M21 #509, TD-039)
+- 상태: Open (M21 에서 원인 해결 — 종료 기준 실행(FINAL) 기록 후 닫는다, #509, TD-039)
 - 영역: frontend / hermetic e2e
 - 증상(M20): 약 8분 직렬 전체 실행 후반부에 첫 지도·초기 프롬프트의 기본 5초 대기가 실패했다. M20 은 R25 flake 경로(≤2 실패 → 격리 `--repeat-each=3`)와 `--workers=1` 로 게이트를 막았다.
 - 원인(M21): (1) N1 호스트 네트워크 변경(`ERR_NETWORK_CHANGED`, 위 KI-057) → 컨테이너 러너(X). (2) 준비 전에 동작하는 spec → `e2e/support` 공용 헬퍼(H, A1–A5). (3) 첫 부팅 예산: 4 느린 코어에서 n=160 부팅을 재서(max 9.4초) `FIRST_BOOT_MS` = 15초 하나로 정했다(H). 나머지 원인은 [M21 flake 표](../.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md)의 행마다 적었다.
