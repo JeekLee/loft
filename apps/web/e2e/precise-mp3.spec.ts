@@ -29,7 +29,7 @@ function clickMp3(sampleRate: number) {
 test("generated click MP3: raw decoder delay and final scheduled mix, with/without Info LAME tag", async ({ page }) => {
   await page.route("**/api/me", (route) => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
   await page.goto("/");
-  let measured = 0;
+  let measured = 0, refreshesMoved = 0;
   for (const sampleRate of [48000, 44100]) {
   const mp3 = clickMp3(sampleRate);
   const results = await page.evaluate(async ({ bytes, sampleRate }) => {
@@ -46,7 +46,7 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
     };
     const raw = new Uint8Array(bytes);
     type Move = { deltaMs: number; contextTime: number; zeroAfter: number; planned: boolean };
-    const output: { tagged: boolean; droppedFrames: number; rawDelaySamples: number; errorsMs: number[]; swept: number[]; refreshSlipMs: number | null;
+    const output: { tagged: boolean; droppedFrames: number; rawDelaySamples: number; errorsMs: number[]; swept: number[]; refreshSlipMs: number | null; refreshMoved: boolean;
       startup: number; moves: Move[] }[] = [];
     for (const tagged of [false, true]) {
       // A standards-shaped Info metadata frame carrying LAME's delay/padding fields; no encoded audio in it.
@@ -130,8 +130,10 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       const moves: Move[] = [];
       let planned = false;
       let offMove: (() => void) | undefined;
+      let initialZero = NaN;
       const offAligned = player.onAlignmentChange((available: boolean) => {
         const moved = player.anchor()!;
+        if (available && !offMove) initialZero = moved.ctxTimeAt(0);
         if (available && !offMove) offMove = moved.onMove((deltaMs: number) => moves.push({ deltaMs, contextTime: ctx.currentTime, zeroAfter: moved.ctxTimeAt(0), planned }));
       });
       // Wait on the audio clock and the captured mix, not wall-clock sleeps: a contended main
@@ -151,6 +153,7 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       const anchor = player.anchor();
 
       let refreshSlipMs: number | null = null;
+      let refreshMoved = false;
       if (tagged) {
         const beforeMove = anchor.ctxTimeAt(0);
         offset = sampleRate === 48000 ? -40 : 40;
@@ -162,7 +165,7 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
         const expectedZero = stamp.contextTime! + (start - (clockNow() + offset + stamp.performanceTime! - performance.now())) / 1000;
         const expectedMs = (expectedZero - beforeMove) * 1000;
         refreshSlipMs = expectedMs + offset;
-        const moved = anchor.ctxTimeAt(0) !== beforeMove;
+        const moved = refreshMoved = anchor.ctxTimeAt(0) !== beforeMove;
         // 2 ms: two output-timestamp readings straddling a render callback, not the click threshold.
         if (moved ? Math.abs(anchor.ctxTimeAt(0) - expectedZero) > .002 : Math.abs(expectedMs) > 22) {
           throw new Error(`Expected ADR-0017 anchor refresh: expected ${expectedMs.toFixed(1)} ms (slip ${refreshSlipMs.toFixed(1)} ms), moved ${((anchor.ctxTimeAt(0) - beforeMove) * 1000).toFixed(1)} ms`);
@@ -174,8 +177,9 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
         () => anchor.ctxTimeAt(1500) + 5, () => `frame ${lastFrame()}, last delivered ${captured.at(-1)?.frame}`);
       // Guard the label model. A stale label may only heal onto the contiguous count; a heal
       // below it, or currentFrame going backwards, would mean repeated frames. A forward step is a
-      // quantum the worklet never processed (dropped under load, permanent in the data); taking it
-      // cannot hide a mis-scheduled click, which would still read as an error.
+      // quantum the worklet never processed (dropped under load, permanent in the data). Only a
+      // label-only step exactly cancelling a mis-schedule could hide one, and the data shows no
+      // such steps: every click reads 0 ms after them, and a −128-frame mis-schedule still fails.
       const labelFaults = captured.flatMap((block, i) => {
         const previous = captured[i - 1];
         if (!previous) return [];
@@ -199,19 +203,30 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
         const placement = scheduled.findLast(entry => !entry.cancelled && songMs >= entry.from && songMs < entry.to);
         if (!placement && sweptBy(songMs)) { swept.push(songMs); continue; }
         if (!placement) throw new Error(`Click never scheduled: ${songMs} ms, moves ${JSON.stringify(moves)}`);
+        // The click must play on the mapping in force when it plays, not just the one its source was
+        // scheduled with: a player that ignored a move would keep a stale, uncancelled source. Within
+        // 10 ms of a move (main-thread vs render time) either side's mapping is accepted.
+        const inForce = new Set([initialZero]);
+        for (const move of moves) {
+          const playsAt = [...inForce].map(zero => zero + songMs / 1000);
+          if (playsAt.every(at => move.contextTime < at - .01)) inForce.clear();
+          if (playsAt.some(at => move.contextTime < at + .01)) inForce.add(move.zeroAfter);
+        }
+        if (![...inForce].some(zero => Math.abs(zero - placement.zero) < 1e-9)) {
+          throw new Error(`Click ${songMs} ms scheduled on a stale anchor: zero ${placement.zero}, in force ${JSON.stringify([...inForce])}, moves ${JSON.stringify(moves)}`);
+        }
         const expectedFrame = Math.round((placement.zero + songMs / 1000) * 48000);
         let best = { value: 0, frame: 0 };
         for (const block of captured) for (let i = 0; i < block.pcm.length; i++) {
           const frame = block.frame + i;
           if (Math.abs(frame - expectedFrame) < 300 && Math.abs(block.pcm[i]!) > best.value) best = { value: Math.abs(block.pcm[i]!), frame };
         }
-        if (best.value < 0.1 && sweptBy(songMs)) { swept.push(songMs); continue; }
         if (best.value < 0.1) throw new Error(`Missing click in final mix: ${songMs} ms, moves ${JSON.stringify(moves)}`);
         errorsMs.push((best.frame - expectedFrame) / 48);
       }
       for (const move of moves) if (Math.abs(move.deltaMs) <= 20) throw new Error("Anchor refreshed below ADR-0017 threshold");
       offMove?.(); offAligned();
-      output.push({ tagged, droppedFrames, rawDelaySamples: peak - sampleRate / 2, errorsMs, swept, refreshSlipMs, moves, startup: moves.filter(move => move.contextTime < .7).length });
+      output.push({ tagged, refreshMoved, droppedFrames, rawDelaySamples: peak - sampleRate / 2, errorsMs, swept, refreshSlipMs, moves, startup: moves.filter(move => move.contextTime < .7).length });
       player.dispose(); capture.disconnect(); await ctx.close();
     }
     return output;
@@ -221,10 +236,13 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
     expect(result.rawDelaySamples).toBe(1105);
     for (const error of result.errorsMs) expect(Math.abs(error)).toBeLessThanOrEqual(1);
     measured += result.errorsMs.length;
+    if (result.refreshMoved) refreshesMoved++;
   }
   }
   // Swept clicks are rare (one load-induced slip); a run cannot pass by skipping its clicks.
   expect(measured).toBeGreaterThanOrEqual(7);
+  // A concurrent slip may cancel one injected refresh, not every one: the move path must run.
+  expect(refreshesMoved).toBeGreaterThanOrEqual(1);
 });
 
 
