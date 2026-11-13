@@ -78,8 +78,9 @@ export function createAudioDecoder(init: AudioDecoderInit): ContinuousAudioDecod
     if (state === "closed") throw new Error("AudioDecoder closed");
     if (thread === "main") { run(command); return; }
     // `command.data` is decode()'s own copy (the caller may reuse its buffer). While the worker has not reported, that
-    // copy is also kept for a main-thread replay, so it is cloned to the worker rather than transferred: one copy, and
-    // never a use-after-transfer. Once the worker is confirmed, the copy is transferred.
+    // copy is also kept for a main-thread replay, so it is cloned to the worker rather than transferred: one explicit
+    // copy plus the structured clone postMessage makes (an implicit second copy, only for the few packets sent before
+    // the worker reports), and never a use-after-transfer. Once the worker is confirmed, the copy is transferred.
     if (thread === "pending") early.push(command);
     if (!worker) return;
     if (command.type === "decode" && thread === "worker") worker.postMessage(command, [command.data.buffer]);
