@@ -43,7 +43,7 @@ export default defineConfig({
       LOFT_E2E_HERMETIC: "1",
       // M21 F29: an un-stubbed /api, /oauth2 or /ws request must never reach a real backend (a `pnpm dev` server on
       // :8080). Port 9 (discard) is privileged, so no unprivileged dev server can listen there: the Vite proxy gets
-      // ECONNREFUSED and answers 500, exactly what un-stubbed calls already saw when :8080 was closed. A context
+      // ECONNREFUSED and answers 502, exactly what un-stubbed calls already saw when :8080 was closed. A context
       // catch-all 404 was rejected: it would change those calls' semantics (404 means "feature off" to some
       // clients, e.g. the voice token) and does not see requests served through the fixtures' MSW service worker.
       LOFT_DEV_BACKEND_URL: "http://127.0.0.1:9",
