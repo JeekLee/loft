@@ -30,10 +30,31 @@ export const enableSinger = (page: Page) => page.evaluate(() => {
 });
 export const locked = (page: Page) => page.evaluate(() => (globalThis as Globals).__loftPerform?.sender()?.locked ?? false);
 export const decoded = (page: Page) => page.evaluate(() => (globalThis as Globals).__loftPerform?.receiver()?.decoded ?? 0);
+type ThreadCounts = Record<string, number>;
+type DecoderThreads = { ring: ThreadCounts; backing: ThreadCounts; fallbacks: unknown[]; samples: number };
 export async function startCapture(page: Page) {
   await page.evaluate(async () => {
     const hook = (globalThis as Globals).__loftPerformTest;
     if (!hook) throw new Error("Dev perform hook missing");
+    // M21 P3: where both continuous decoders run, over the whole capture window, not one read at its end. A decoder
+    // rebuilt by an allowed anchor move is briefly "pending" until its worker reports; a fallback to "main" (or a
+    // replaced decoder that fell back) must still be seen. Every 50 ms: count each thread value and latch any
+    // audio_decoder_main_thread client event (the event ring holds 200, far more than 50 ms of events).
+    type Sampler = DecoderThreads & { timer: ReturnType<typeof setInterval> };
+    const g = globalThis as { __loftDecoderThreads?: Sampler; __loftPlayback?: { decoderThread?(): string | null };
+      __loftPerform?: { receiver(): { decoderThread?: string | null } | null }; __LOFT_E2E__?: { events?: readonly { name: string; at: number; data?: object }[] } };
+    if (g.__loftDecoderThreads) clearInterval(g.__loftDecoderThreads.timer);
+    const seen = new Set<unknown>();
+    const sampler: Sampler = { ring: {}, backing: {}, fallbacks: [], samples: 0, timer: setInterval(() => {
+      sampler.samples++;
+      const ring = String(g.__loftPerform?.receiver()?.decoderThread ?? "none"), backing = String(g.__loftPlayback?.decoderThread?.() ?? "none");
+      sampler.ring[ring] = (sampler.ring[ring] ?? 0) + 1;
+      sampler.backing[backing] = (sampler.backing[backing] ?? 0) + 1;
+      for (const event of g.__LOFT_E2E__?.events ?? []) {
+        if (event.name === "audio_decoder_main_thread" && !seen.has(event)) { seen.add(event); sampler.fallbacks.push(event); }
+      }
+    }, 50) };
+    g.__loftDecoderThreads = sampler;
     await hook.startRecording();
   });
 }
@@ -63,6 +84,9 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
     const hook = (globalThis as Globals).__loftPerformTest!;
     hook.stopRecording();
     const { chunks, rate, gaps } = hook.recording();
+    const sampler = (globalThis as { __loftDecoderThreads?: DecoderThreads & { timer: ReturnType<typeof setInterval> } }).__loftDecoderThreads;
+    if (sampler) clearInterval(sampler.timer);
+    const decoderThreads: DecoderThreads | null = sampler ? { ring: sampler.ring, backing: sampler.backing, fallbacks: sampler.fallbacks, samples: sampler.samples } : null;
     if (!chunks.length) throw new Error("No captured final mix");
     const origin = chunks[0]!.frame, end = chunks.at(-1)!.frame + chunks.at(-1)!.pcm.length;
     const pcm = new Float32Array(end - origin);
@@ -128,8 +152,7 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
     const clickOffsetMedianMs = offsets.length ? offsets[Math.floor(offsets.length / 2)]! : null;
     const stats = complete.length ? dsp.summariseErrors(complete.map((beat) => beat.errorMs)) : { n: 0, p50: null, p95: null, max: null };
     return { traceSummary, requestedN: beats.length, measuredN, skippedBeats, anchorMoves: moves, clickOffsetMedianMs, dropoutPct: 100 * (measuredN - complete.length) / Math.max(1, measuredN), diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null,
-      // Where the backing's precise mp3 decoder runs (M21 P3); the ring's is receiver.decoderThread.
-      backingDecoderThread: (globalThis as { __loftPlayback?: { decoderThread?(): string | null } }).__loftPlayback?.decoderThread?.() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...stats };
+      decoderThreads, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...stats };
   }, { firstBeat, lastBeat });
   if (result.diagnostics.length) {
     const tracePath = test.info().outputPath(`perform-trace-${test.info().attachments.length}.json`);
@@ -254,8 +277,13 @@ const performPageState = (page: Page) => page.evaluate(() => {
 export function assertMeasurement(result: Awaited<ReturnType<typeof measure>>) {
   // M21 P3: both continuous decoders run in their worker; "main" is the recorded fallback that falls below real time on
   // a busy page (audio_decoder_main_thread). Every engine in the live matrix (Chromium, Firefox) has worker WebCodecs.
-  expect({ ring: result.receiver?.decoderThread ?? null, backing: result.backingDecoderThread },
-    "the ring's and the backing's decoders run in their worker").toEqual({ ring: "worker", backing: "worker" });
+  // Judged over the whole capture window (startCapture's sampler), never one instantaneous read: "pending" (a decoder
+  // rebuilt by an allowed anchor move, until its worker reports) and "none" (before the song) are not failures.
+  const threads = result.decoderThreads;
+  expect(threads, "decoder-thread sampler installed by startCapture").not.toBeNull();
+  expect(threads!.fallbacks, "no audio_decoder_main_thread client event during the measurement").toEqual([]);
+  expect({ ring: threads!.ring.main ?? 0, backing: threads!.backing.main ?? 0 }, "neither decoder ever ran on the main thread").toEqual({ ring: 0, backing: 0 });
+  expect({ ring: (threads!.ring.worker ?? 0) > 0, backing: (threads!.backing.worker ?? 0) > 0 }, "both decoders were seen running in their worker").toEqual({ ring: true, backing: true });
   expect(result.gaps, "no lost or duplicated final-mix capture blocks").toBe(0);
   // Only a beat swept by a recorded forward re-anchor may be missing, and at most one per browser (a run cannot pass
   // by skipping).

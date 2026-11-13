@@ -591,4 +591,4 @@
 - 증상: 메인 스레드가 바쁘면(작업 큐 한 바퀴가 패킷 길이 Opus 20ms·mp3 26ms 를 넘음) 메인 스레드 `AudioDecoder` 의 `decodeQueueSize` 가 계속 늘어난다. 청중 링은 늦은 목소리를 버리다가 `PRF-decode: backlog` 로 꺼지고, 정밀 mp3 반주는 예약 여유가 0 이 되어 몇 초씩 조용해진다.
 - 원인: Chromium 의 오디오 디코더는 디코드 요청을 하나씩만 진행하고, 패킷마다 소유 스레드의 이벤트 루프 한 바퀴가 필요하다. CPU 사용량 문제가 아니라 큐 깊이 문제다. 긴 작업 사이에 쉬는 틈이 있으면 재현되지 않는다.
 - 수정: 연속 디코더(링 Opus, 정밀 mp3)를 전용 워커에서 돌린다. 워커에 `AudioDecoder` 가 없으면 메인 스레드로 대체하되 `audio_decoder_main_thread`(이유 포함)로 기록하고, 디코더 스레드를 진단(`decoderThread`)에 보인다. 라이브 perform 측정이 `worker` 를 확인한다.
-- 다시 볼 때: 새 연속 `AudioDecoder`/`VideoDecoder` 를 메인 스레드에 두지 않는다. 짧은 일회성 디코드(공연자 잠금 보정, 코덱 지연 측정)만 예외다. 운영 이벤트에 `audio_decoder_main_thread` 가 보이면 워커 자산·CSP(`worker-src`)부터 본다.
+- 다시 볼 때: 새 연속 `AudioDecoder`/`VideoDecoder` 를 메인 스레드에 두지 않는다. 짧은 일회성 디코드(공연자 잠금 보정, 코덱 지연 측정)만 예외다. 이 이벤트는 서버로 보내지 않는다. 클라이언트 이벤트(`__LOFT_E2E__.events`, 개발 콘솔)와 진단(링 통계 `decoderThread`, `__loftPlayback.decoderThread()`)에만 남는다. 거기에 `audio_decoder_main_thread` 가 보이면 워커 자산·CSP(`worker-src`)부터 본다. 운영 이미지에서는 `check-production-bundle` 의 워커 자산 검사와 라이브 perform 측정의 스레드 검사가 막는다.
