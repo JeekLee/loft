@@ -83,53 +83,60 @@ for (const [name, width, height] of [["desktop", 1920, 1080], ["phone", 412, 915
   });
 }
 
-type Samples = { frames: number; overlaps: number; maxDistance: number; travel: number };
+type Samples = { frames: number; overlaps: number; maxDistance: number; travel: number; elapsed: number };
+/** The door pill's lifetime (world store `notify`): frames only count while it is up, so sampling stays inside it. */
+const PILL_MS = 2400;
 for (const [zoom, width, height] of [[2, 412, 915], [3, 1920, 1080], [4, 3000, 1500]] as const) {
   for (const actor of ["self", "other"] as const) test(`feedback avoids moving ${actor} names at zoom ${zoom}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
+    const clock = await freezeClock(page);
     const { moveOther } = await start(page, actor === "other");
     await expect.poll(async () => (await view(page))?.camera?.zoom).toBe(zoom);
+    // F01: the pill lives 2.4 s and the old test sampled a fixed 650 ms of real time after several round trips; at
+    // low fps that held 3–5 frames and < 20 px of travel (or the pill was gone). Time now stops before E, so the
+    // pill's lifetime, the walk and the remote interpolation all run on the same explicitly advanced clock, and
+    // frames are sampled until the state under test is reached (≥ 650 ms, > 5 prompt frames, > 20 px travel).
+    await clock.pause();
     await page.keyboard.press("e");
+    await clock.runFor(50);
     await waitForPrompt(page, ko.world.studio.error.empty);
-    // F01: sample frames until the state under test is reached, not for a fixed 650 ms window (at low fps that window
-    // held 3–5 frames and < 20 px of travel). The sampler starts first and records the pre-move position, then the
-    // move is triggered (a remote move interpolates in 100 ms and was often over before a late sampler started).
-    // It samples at least the old 650 ms and until > 5 prompt frames and > 20 px travel; 5 s (the default expect
-    // budget) caps it, and the thresholds below are unchanged.
-    await page.evaluate(({ text, actor }) => new Promise<void>(started => {
-      const hook = (window as unknown as { __LOFT_E2E__: { mapView(): View } }).__LOFT_E2E__;
+    await page.evaluate(({ text, actor }) => {
+      const w = window as unknown as { __LOFT_E2E__: { mapView(): View }; __a1Samples: Samples };
       const t0 = performance.now();
-      const s = { frames: 0, overlaps: 0, maxDistance: 0, travel: 0 };
+      const s: Samples = w.__a1Samples = { frames: 0, overlaps: 0, maxDistance: 0, travel: 0, elapsed: 0 };
       let minY = Infinity;
       let maxY = -Infinity;
-      (window as unknown as { __a1Samples: Promise<Samples> }).__a1Samples = new Promise<Samples>(done => {
-        const tick = () => {
-          const v = hook.mapView();
-          if (v.prompt?.text === text) {
-            s.frames++;
-            const moving = v.avatars.find(a => a.userId === (actor === "self" ? "me" : "other"))!;
-            minY = Math.min(minY, moving.y);
-            maxY = Math.max(maxY, moving.y);
-            s.travel = maxY - minY;
-            const p = v.prompt.bounds;
-            for (const a of v.avatars) {
-              const b = a.labelBounds;
-              if (p.x < b.x + b.width && p.x + p.width > b.x && p.y < b.y + b.height && p.y + p.height > b.y) s.overlaps++;
-            }
-            s.maxDistance = Math.max(s.maxDistance, Math.hypot(v.prompt.x + p.width / v.camera.zoom / 2 - 336, v.prompt.y - 112));
-            if (s.frames === 1) started();
+      const tick = () => {
+        const v = w.__LOFT_E2E__.mapView();
+        s.elapsed = performance.now() - t0;
+        if (v.prompt?.text === text) {
+          s.frames++;
+          const moving = v.avatars.find(a => a.userId === (actor === "self" ? "me" : "other"))!;
+          minY = Math.min(minY, moving.y);
+          maxY = Math.max(maxY, moving.y);
+          s.travel = maxY - minY;
+          const p = v.prompt.bounds;
+          for (const a of v.avatars) {
+            const b = a.labelBounds;
+            if (p.x < b.x + b.width && p.x + p.width > b.x && p.y < b.y + b.height && p.y + p.height > b.y) s.overlaps++;
           }
-          const elapsed = performance.now() - t0;
-          if ((elapsed >= 650 && s.frames > 5 && s.travel > 20) || elapsed >= 5_000) { started(); done(s); }
-          else requestAnimationFrame(tick);
-        };
+          s.maxDistance = Math.max(s.maxDistance, Math.hypot(v.prompt.x + p.width / v.camera.zoom / 2 - 336, v.prompt.y - 112));
+        }
         requestAnimationFrame(tick);
-      });
-    }), { text: ko.world.studio.error.empty, actor });
+      };
+      requestAnimationFrame(tick);
+    }, { text: ko.world.studio.error.empty, actor });
     if (actor === "self") await page.keyboard.down("ArrowDown");
     else moveOther();
-    const samples = await page.evaluate(() => (window as unknown as { __a1Samples: Promise<Samples> }).__a1Samples);
+    const read = () => page.evaluate(() => (window as unknown as { __a1Samples: Samples }).__a1Samples);
+    let samples = await read();
+    // Fake time, not a wait budget: the loop stops before the pill (shown ≤ 50 ms before sampling began) expires.
+    while (!(samples.elapsed >= 650 && samples.frames > 5 && samples.travel > 20) && samples.elapsed < PILL_MS - 400) {
+      await clock.runFor(50);
+      samples = await read();
+    }
     if (actor === "self") await page.keyboard.up("ArrowDown");
+    await page.clock.resume();
     expect(samples.frames).toBeGreaterThan(5);
     expect(samples.travel).toBeGreaterThan(20);
     expect(samples.overlaps).toBe(0);
