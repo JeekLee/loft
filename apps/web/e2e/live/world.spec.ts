@@ -157,7 +157,7 @@ test("two people see each other move, talk, emote and ride the elevator; a secon
   await expect.poll(async () => await avatarOf(b, aId)).toBeNull();
   await expect(peopleList(b).getByText(aName, { exact: true })).toHaveCount(0);
 
-  // A door of a slot nobody has been allocated says so (M4, VITE_FEATURE_STUDIOS on; click it: A walks onto it).
+  // A door of a slot nobody has been allocated says so (M4; click it: A walks onto it).
   // The door is chosen by its drawn state, not its number, so the step holds whatever slots are taken.
   const emptySlot = upstairs?.slots.find((s) => s.sprite === "studio-door-empty")?.slot;
   expect(emptySlot, "an empty door on floor 2").toBeDefined();

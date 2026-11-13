@@ -14,58 +14,19 @@ const buildStageBeforeBuild = () => {
   return stage.slice(0, stage.indexOf("--filter @loft/web run build"));
 };
 
-/**
- * Rule 11 (parallel-rules-m3-m4, ruling R18): unfinished features are on in dev, Vitest and the e2e runs
- * (all `vite` serve = mode development, or mode test). The production image turns a feature on in the Dockerfile's
- * build stage — never in `.env.production`, which `.dockerignore` (`**\/.env.*`) drops from the image build context
- * (M4 final review I2). M4 shipped studios and M3 voice (ruling R24): both on in the image, and compose.prod.yml
- * defaults the server to the same (deploy.sh refuses `false` in `.env.prod`). Playback ships with M5.
- */
+/** Voice/perform remain LiveKit and capability gates, with shipped production defaults. */
 describe("feature flags per mode", () => {
-
-  it("M12 studio management is enabled for dev/tests/e2e and shipped in production (launched 2026-11-07)", () => {
-    expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_MGMT=true$/mu);
-    expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_MGMT=true$/mu);
-    expect(read("playwright.config.ts")).toContain('VITE_FEATURE_STUDIO_MGMT: "true"');
-    expect(read("playwright.live.config.ts")).toContain('VITE_FEATURE_STUDIO_MGMT: "true"');
-    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIO_MGMT=true$/mu);
-    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIO_MGMT=\$\{VITE_FEATURE_STUDIO_MGMT\}$/mu);
-  });
-  it("dev (pnpm dev, hermetic e2e, e2e:live) and vitest turn studios on", () => {
-    expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIOS=true$/mu);
-    expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIOS=true$/mu);
-  });
 
   it("dev and vitest turn voice on (M3, ruling R17)", () => {
     expect(read(".env.development")).toMatch(/^VITE_FEATURE_VOICE=true$/mu);
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_VOICE=true$/mu);
   });
 
-  it("dev and vitest turn playback on (M5, ruling R16)", () => {
-    expect(read(".env.development")).toMatch(/^VITE_FEATURE_PLAYBACK=true$/mu);
-    expect(read(".env.test")).toMatch(/^VITE_FEATURE_PLAYBACK=true$/mu);
-  });
-
-  it("the hermetic and live e2e runs turn playback on", () => {
-    expect(read("playwright.config.ts")).toMatch(/VITE_FEATURE_PLAYBACK: "true"/u);
-    expect(read("playwright.live.config.ts")).toMatch(/VITE_FEATURE_PLAYBACK: "true"/u);
-  });
-
-  it("the production image turns playback on before the web build (M5 final rollout)", () => {
-    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_PLAYBACK=true$/mu);
-    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_PLAYBACK=\$\{VITE_FEATURE_PLAYBACK\}$/mu);
-    expect(read("Dockerfile")).toContain("--filter @loft/web run check:production-bundle");
-  });
-
   it("the production image turns perform on before building (M6 final rollout)", () => {
     expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_PERFORM=true$/mu);
     expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_PERFORM=\$\{VITE_FEATURE_PERFORM\}$/mu);
+    expect(read("Dockerfile")).toContain("--filter @loft/web run check:production-bundle");
     expect(repo("infra/compose.prod.yml")).toMatch(/^\s+LOFT_FEATURES_PERFORM: \$\{LOFT_FEATURES_PERFORM:-true\}$/mu);
-  });
-
-  it("the production image build turns studios on in the Dockerfile's build stage, before the web build", () => {
-    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIOS=true$/mu);
-    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIOS=\$\{VITE_FEATURE_STUDIOS\}$/mu);
   });
 
   it("the production image build turns voice on in the Dockerfile's build stage, before the web build (M3, R24)", () => {
@@ -75,12 +36,7 @@ describe("feature flags per mode", () => {
 
   it("compose.prod.yml defaults the server to the same flags the web image ships with", () => {
     const compose = repo("infra/compose.prod.yml");
-    expect(compose).toMatch(/^\s+LOFT_FEATURES_STUDIOS: \$\{LOFT_FEATURES_STUDIOS:-true\}$/mu);
     expect(compose).toMatch(/^\s+LOFT_FEATURES_VOICE: \$\{LOFT_FEATURES_VOICE:-true\}$/mu);
-  });
-
-  it("deploy.sh still checks studios, voice, playback and perform", () => {
-    expect(repo("infra/scripts/deploy.sh")).toContain("for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM");
   });
 
   it("no .env file sets a production flag (the image build never sees them)", () => {

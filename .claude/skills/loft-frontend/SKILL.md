@@ -122,4 +122,6 @@ description: Use when writing or reviewing code under apps/web
 
 ## M20b 출시 플래그 정리
 
-친구·가방 라이브러리·기본 재생목록·작업실 디자인·작업실 공지는 항상 제공한다. 해당 웹 환경 플래그와 꺼짐 전용 업로드 그리드·단건 가방 추가 경로는 제거했다. 현재 가방은 `LibrarySongs`, 큐 추가는 `BagMultiSelect`를 쓴다. `voice`·`perform` 및 브라우저 능력·SoundCloud 대체 경로와 `/settings?tab=studio` 재지정은 유지한다.
+작업실·재생·작업실 관리·친구·가방 라이브러리·기본 재생목록·작업실 디자인·작업실 공지는 항상 제공한다. 해당 웹 환경 플래그와 꺼짐 전용 업로드 그리드·단건 가방 추가 경로는 제거했다. 현재 가방은 `LibrarySongs`, 큐 추가는 `BagMultiSelect`를 쓴다. `voice`·`perform` 및 브라우저 능력·SoundCloud 대체 경로와 `/settings?tab=studio` 재지정은 유지한다.
+
+작업실 관리 OFF 전용 문 아트와 UI는 제거했다(TD-037). 웹 플래그는 LiveKit 설정 의존 `voice`와 음성·브라우저 능력 의존 `perform`만 남는다.

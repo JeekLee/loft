@@ -18,7 +18,7 @@ import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 import { answerPing } from "./pong";
 
-// Hermetic (no server, VITE_FEATURE_STUDIOS=true): /ws is answered here. M4 S6: floor 2 doors drawn by slot
+// Hermetic (no server): /ws is answered here. M4 S6: floor 2 doors drawn by slot
 // state with name plates, a locked studio asks for its password, the studio map and its name, and leaving
 // through the glass door. Phone width (390×844): the dialog's controls are touch-sized.
 test.use({ viewport: { width: 390, height: 844 } });

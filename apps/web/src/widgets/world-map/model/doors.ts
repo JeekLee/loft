@@ -14,14 +14,14 @@ import type { MapModel, MapProp, Rect } from "./map-format";
  * Sprites are found by tileset + tile name (loft-art), never by number.
  */
 const DOOR_TILESET = "fixtures";
-export function doorSpriteName(slot: number, state: StudioSlotState, plateColor = "", studioManagement = true): string {
-  const selected = resolveDoorPlate(slot, studioManagement ? plateColor : "");
+export function doorSpriteName(slot: number, state: StudioSlotState, plateColor = ""): string {
+  const selected = resolveDoorPlate(slot, plateColor);
   const colour = selected === "VIOLET" ? "" : `-${selected.toLowerCase()}`;
   switch (state) {
     case StudioSlotState.OCCUPIED:
-      return `studio-door-occupied${colour}${studioManagement ? "" : "-legacy"}`;
+      return `studio-door-occupied${colour}`;
     case StudioSlotState.LOCKED:
-      return `studio-door-locked${colour}${studioManagement ? "" : "-legacy"}`;
+      return `studio-door-locked${colour}`;
     default:
       return "studio-door-empty";
   }
@@ -34,7 +34,7 @@ export type DoorSprite = {
   /** Where the studio name goes; null when the map has no plate for this slot. */
   plate: Rect | null;
   /** Gid of the sprite for a state; null when the tileset has no tile of that name (the caller reports it). */
-  gidOf(state: StudioSlotState, plateColor?: string, studioManagement?: boolean): number | null;
+  gidOf(state: StudioSlotState, plateColor?: string): number | null;
   photoRect(state: StudioSlotState, plateColor?: string): Rect | null;
 };
 
@@ -47,7 +47,7 @@ export function doorSprites(map: MapModel): DoorSprite[] {
       slot: prop.slot,
       prop,
       plate: map.nameplates.find((p) => p.slot === prop.slot)?.rect ?? null,
-      gidOf: (state: StudioSlotState, plateColor?: string, studioManagement = true) => map.tileGids.get(`${DOOR_TILESET}/${doorSpriteName(prop.slot, state, plateColor, studioManagement)}`) ?? null,
+      gidOf: (state: StudioSlotState, plateColor?: string) => map.tileGids.get(`${DOOR_TILESET}/${doorSpriteName(prop.slot, state, plateColor)}`) ?? null,
       photoRect: (state: StudioSlotState, plateColor?: string) => {
         const gid = map.tileGids.get(`${DOOR_TILESET}/${doorSpriteName(prop.slot, state, plateColor)}`);
         return gid === undefined ? null : map.tilePhotoRects?.get(gid) ?? null;
@@ -77,11 +77,11 @@ export function litDoorPlate(slot: number, plateColor = ""): number {
 }
 
 /** R-HF-DOOR-1: all door parts are wall-mounted, below every avatar and the night tint. */
-export function doorPresentation(studioManagement: boolean, slot: number, state: StudioSlotState, plateColor = "") {
+export function doorPresentation(slot: number, state: StudioSlotState, plateColor = "") {
   const filled = state === StudioSlotState.OCCUPIED || state === StudioSlotState.LOCKED;
-  return { sprite: doorSpriteName(slot, state, plateColor, studioManagement),
-    textColor: studioManagement && filled ? color.bg : color.text.DEFAULT,
+  return { sprite: doorSpriteName(slot, state, plateColor),
+    textColor: filled ? color.bg : color.text.DEFAULT,
     depth: DEPTH.wall,
-    plateFill: studioManagement && filled ? litDoorPlate(slot, plateColor) : null,
-    showPhoto: studioManagement && filled };
+    plateFill: filled ? litDoorPlate(slot, plateColor) : null,
+    showPhoto: filled };
 }

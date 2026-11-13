@@ -38,7 +38,7 @@ const createDefaultClient: CreateRealtimeClient = () =>
  * The `voice` session (M3, `null` when `features.voice` is off) follows the world: it starts on the join, fails
  * closed while the socket is down, and leaves on a 4409 takeover and whenever this effect tears down (logout,
  * account deleted, any 401, unmount) — `bindVoiceSession`.
- * The `playback` engine (M5, `null` when `features.playback` is off) follows the world's place and takes
+ * The `playback` engine (M5) follows the world's place and takes
  * `PlaybackState` from the socket; `RequestPlayback` goes out on this client while it is the current one.
  */
 export function useRealtimeConnection(

@@ -7,12 +7,10 @@ import { useWorld } from "@/entities/world";
 import { openBoard, openComputer } from "@/features/game-shell";
 import { useTranslation } from "@/shared/lib/i18n";
 import { clientEnv } from "@/shared/config/client-env";
-import { features } from "@/shared/config/features";
 import { recordClientEvent } from "@/shared/lib/telemetry";
 
 import type { MapStatus } from "../model/map-session";
 import type { MapEngine, MapEngineOptions } from "./engine";
-
 
 /** Phaser needs a real canvas; jsdom (unit tests) has none. */
 const canRunEngine = () => typeof navigator !== "undefined" && !/jsdom/i.test(navigator.userAgent);
@@ -35,8 +33,6 @@ export function WorldMap({ onPersonClicked, loadEngine, safeInsets = zeroInsets,
   const world = useWorld();
   /** M3 V7: the engine draws speaking rings from this store by subscription (null with voice off). */
   const voiceStore = useVoice()?.store ?? null;
-  /** Rule 11: M4 studios stay dark (M2 "준비 중" doors) unless the flag is on. Fixed for the page's life. */
-  const [studios] = useState(() => features.studios);
   const container = useRef<HTMLDivElement>(null);
   const engine = useRef<MapEngine | null>(null);
   const [status, setStatus] = useState<MapStatus>({ kind: "loading" });
@@ -70,10 +66,8 @@ export function WorldMap({ onPersonClicked, loadEngine, safeInsets = zeroInsets,
           parent,
           safeInsets: insetsRef.current,
           world,
-          onDoor: studios ? (target) => world.useDoor(target) : () => world.showInteractionFeedback("door-not-ready"),
-          studios,
+          onDoor: (target) => world.useDoor(target),
           onPersonClicked: (userId, anchor) => personRef.current?.(userId, anchor),
-          studioManagement: features.studioManagement,
           onReportDoorPhoto: (studioId, version) => {
             // K5 owns opening the report form.
             reportRef.current?.(studioId, version);
@@ -118,7 +112,7 @@ export function WorldMap({ onPersonClicked, loadEngine, safeInsets = zeroInsets,
         for (const hook of ["mapStats", "mapView", "mapToClient", "setBoardUnread"]) delete w.__LOFT_E2E__[hook];
       }
     };
-  }, [world, loadEngine, attempt, studios, voiceStore]);
+  }, [world, loadEngine, attempt, voiceStore]);
 
   useEffect(() => {
     engine.current?.setOpenPrompt(openPrompt, seatPrompt, standPrompt);
@@ -131,7 +125,6 @@ export function WorldMap({ onPersonClicked, loadEngine, safeInsets = zeroInsets,
     if (engine.current) engine.current.retry();
     else setAttempt((n) => n + 1);
   };
-
 
   return (
     <section

@@ -18,7 +18,7 @@ import { t } from "@/shared/lib/i18n";
 
 import { PlayQueue } from "./PlayQueue";
 
-const flags = vi.hoisted(() => ({ studioManagement: true, }));
+const flags = vi.hoisted(() => ({ }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
@@ -28,7 +28,6 @@ vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Prom
 const server = setupServer(http.get("*/api/studios/:id", () => HttpResponse.json({ viewerIsRegular: false })));
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
-  flags.studioManagement = true;
 
   cleanup();
   server.resetHandlers();
@@ -260,7 +259,6 @@ it.each(["A", "B", "C"] as const)("playlist panel %s", mode => {
   act(() => store.setState({ state: { ...store.getState().state!, nowPlaying: song, playlistSize: 6, playlistIndex: 2, playlistNext: [item("next", "다음 목록 곡")] }, presentedNowPlaying: song }));
   expect(screen.getByText(t(`studioPlaylist.${mode}`))).toBeTruthy();
   if (mode === "A") expect(screen.getByText("다음 목록 곡")).toBeTruthy();
-
 
 });
 

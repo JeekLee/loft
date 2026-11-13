@@ -144,3 +144,7 @@ uv run ruff check && uv run ruff format --check
 
 - 2026-11-04 M2b 테두리 후 `apps/web/public/assets/art/**` 284,001 B + `maps/**` 153,160 B = **437,161 B**(목표 ≤ 1 MB). 웹용 맵(타일셋을 박아 넣어서)이 약 150 KB, 아바타 시트가 110 KB, 타일셋 JSON 이 81 KB 로 가장 크다.
 - `tests/test_preview.py` 가 1 MB 를 넘으면 실패한다. 현재 값은 미리보기의 Size 표에 있다.
+
+## M20b 문 아트 정리
+
+작업실 관리 OFF 전용 문 스프라이트를 제거했다(TD-037). 현행 8색 문 PNG와 fixtures 타일 ID 0–30은 유지한다. 제거된 꼬리 ID 31–38은 비었으며 다음 append는 31을 사용한다. 생성기의 기존 ID·이름 보호 검사는 유지한다.

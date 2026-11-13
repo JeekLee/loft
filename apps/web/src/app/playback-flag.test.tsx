@@ -7,14 +7,9 @@ import { type PlaybackSession, usePlayback } from "@/entities/playback";
 
 import { Providers } from "./providers";
 
-const flags = vi.hoisted(() => ({ playback: false }));
 vi.mock("@/shared/config/features", () => ({
   features: {
-    studios: true,
     voice: false,
-    get playback() {
-      return flags.playback;
-    },
   },
 }));
 
@@ -39,17 +34,9 @@ function renderProviders() {
   return { playback: () => seen };
 }
 
-describe("VITE_FEATURE_PLAYBACK (ruling R16)", () => {
-  it("off: no playback session, no SoundCloud script, no test hook", () => {
-    flags.playback = false;
-    const { playback } = renderProviders();
-    expect(playback()).toBeNull();
-    expect(document.querySelector('script[src*="soundcloud"]')).toBeNull();
-    expect("__loftPlayback" in window).toBe(false);
-  });
+describe("playback session", () => {
 
-  it("on: an idle session (nothing loads until a song plays) with the test hook outside production", () => {
-    flags.playback = true;
+  it("an idle session (nothing loads until a song plays) with the test hook outside production", () => {
     const { playback } = renderProviders();
     expect(playback()).not.toBeNull();
     expect(playback()?.store.getState()).toMatchObject({ channelId: null, player: "idle" });

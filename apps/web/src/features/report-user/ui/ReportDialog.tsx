@@ -5,7 +5,6 @@ import { moderationErrorKey } from "@/entities/block";
 import { studioInfoQueryKey } from "@/entities/studio";
 import { isApiError } from "@/shared/api/http";
 import { moderationApi, REPORT_DETAIL_MAX, type ReportReason, reportReasons } from "@/shared/api/moderation";
-import { features } from "@/shared/config/features";
 import { studioApi } from "@/shared/api/studio";
 import { DoorPhoto } from "@/shared/ui/door-photo";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -31,7 +30,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
     queryKey: studioInfoQueryKey(photo?.studioId ?? ""),
     queryFn: ({ signal }) => studioApi.info(photo!.studioId, { signal }),
     retry: false,
-    enabled: features.studioManagement && photo !== null && photo.name === undefined,
+    enabled: photo !== null && photo.name === undefined,
   });
   const name = target.name ?? info.data?.name ?? t("report.photoKind");
   const floor = photo?.floor ?? info.data?.floorNumber;
@@ -67,8 +66,6 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
     setProblem(null);
     report.mutate({ ...(target.kind === "DOOR_PHOTO" ? { subject: { kind: "DOOR_PHOTO" as const, studioId: target.studioId } } : { targetUserId: target.userId }), reason, ...(text === "" ? {} : { detail: text }) });
   };
-
-  if (photo !== null && !features.studioManagement) return null;
 
   return (
     <Modal title={photo !== null ? t("report.photoTitle") : t("report.title", { name })} onClose={onClose} hideCloseButton={photo !== null}>

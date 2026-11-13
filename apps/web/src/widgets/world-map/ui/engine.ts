@@ -57,10 +57,7 @@ export type MapEngineOptions = {
   onWindow?: (kind: "board" | "computer") => void;
   seatPrompt?: string;
   standPrompt?: string;
-  /** Rule 11 (M4 studios flag): door sprites and name plates follow the floor's slots. Off = M2 (all doors as placed). */
-  studios?: boolean;
   onPersonClicked?: (userId: string, anchor: { x: number; y: number }) => void;
-  studioManagement?: boolean;
   /** M3 V7: the voice store, for the `live` speaking ring (me and people I hear); null/absent = voice off. */
   voice?: SpeakingSource | null;
 };
@@ -217,7 +214,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private plateLighting: { night: Phaser.GameObjects.Graphics; regions: Rect[] | null } | null = null;
   private mapObjects: Phaser.GameObjects.GameObject[] = [];
   private readonly avatars = new Map<string, AvatarObjects>();
-  /** M4 (studios on): the floor's slotted doors and plates; refreshed when `state.slots` changes. */
+  /** M4: the floor's slotted doors and plates; refreshed when `state.slots` changes. */
   private readonly doorObjects = new Map<number, DoorObjects>();
   private readonly photos = createDoorPhotos({
     load: (key, url, signal) => this.loadDoorPhoto(key, url, signal),
@@ -300,7 +297,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       onStatus: this.options.onStatus,
       onDoor: this.options.onDoor,
       onWindow: this.options.onWindow,
-      studios: this.options.studios,
+
       onHint: this.options.onHint,
     });
   }
@@ -328,7 +325,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   async prepare(map: MapModel, manifest: AvatarManifest): Promise<void> {
     // Canvas text does not redraw when a web font arrives later: load the tag font first (M3).
     await document.fonts?.load('10px "Galmuri9"').catch(() => undefined);
-    await this.loadTileTextures(map, this.options.studios ? this.doorStateImages(map) : []);
+    await this.loadTileTextures(map, this.doorStateImages(map));
     await this.ensureLook(manifest, manifest.default);
   }
 
@@ -477,7 +474,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         this.addTile(gid, (i % layer.width) * map.tile, Math.floor(i / layer.width) * map.tile, depth, map);
       });
     });
-    const doors = this.options.studios ? doorSprites(map) : [];
+    const doors = doorSprites(map);
     for (const prop of map.props) {
       const object = this.addTile(prop.gid, prop.x, prop.y, propDepth(prop), map);
       object?.setDisplaySize(prop.width, prop.height);
@@ -782,9 +779,9 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     for (const door of this.doorObjects.values()) {
       const slot = slots[door.sprite.slot];
       const state = slot?.state ?? StudioSlotState.EMPTY;
-      const presentation = doorPresentation(this.options.studioManagement === true, door.sprite.slot, state, slot?.plateColor);
+      const presentation = doorPresentation(door.sprite.slot, state, slot?.plateColor);
       const name = presentation.sprite;
-      const gid = door.sprite.gidOf(state, slot?.plateColor, this.options.studioManagement === true);
+      const gid = door.sprite.gidOf(state, slot?.plateColor);
       const image = gid === null ? undefined : map.tileImages.get(gid);
       const key = image ? tileKey(image) : null;
       if (image?.kind === "image" && key && this.textures.exists(key)) {
@@ -872,7 +869,6 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   }
 
   private updateDoorIntro() {
-    if (!this.options.studioManagement) { this.destroyIntro(); return; }
     const hint = this.session?.controller()?.hint() ?? null;
     const slotNumber = hint?.kind === "door" ? Number(hint.target.split(":")[1]) : 0;
     const data = visibleDoorIntro(hint, this.options.world.store.getState().slots[slotNumber]);

@@ -175,7 +175,7 @@ def test_shared_tilesets_and_existing_web_maps_keep_main_bytes():
         ),
         (
             "maps/tilesets/fixtures.tsj",
-            "aaddd44786c71422536232588216b64420f009cae1c28eca45b30978a2cd358d",
+            "3bc595d177f1297e9da0acf6b70a6d3b0a57e509112f3f2549746a1337c9ba39",
         ),
         (
             "maps/tilesets/lpbar.tsj",
@@ -183,15 +183,15 @@ def test_shared_tilesets_and_existing_web_maps_keep_main_bytes():
         ),
         (
             "apps/web/public/assets/art/maps/studio.json",
-            "34071ca5d290201cb49f6907f4b30f8e8a640dd018e25991db0ef72135eaba3f",
+            "870e0b145fd781d70b24e0af954542ef209a8ea3e1cf9675b49cec99247da782",
         ),
         (
             "apps/web/public/assets/art/maps/hall-1f.json",
-            "ba3bc151952fd716d0318a49a343725db1da0b493df6d8ca062c96e37e23bedc",
+            "158051269c8b7f5ee0dccb3f3af6bdf01f5532006b16494494f333fabf53a845",
         ),
         (
             "apps/web/public/assets/art/maps/floor-template.json",
-            "8ea32679001a92fa4249c06a6186b7ae00dea1c55e5a1f5eeaee230655d58d67",
+            "4f7932250d5d37e70f3ab1eedbbe8c37f5a405a40529d60837d8982323a97c55",
         ),
     ]
     for path, digest in expected:
@@ -199,14 +199,14 @@ def test_shared_tilesets_and_existing_web_maps_keep_main_bytes():
 
 
 def test_original_maps_and_all_shared_sprite_images_match_main_baseline():
-    """Ruling: M18 must not change even unused shared sprites or original Tiled sources."""
+    """Shared bytes stay fixed; M20b retired eight OFF-only doors."""
     import hashlib
     import json
 
     expected = json.loads(
         (Path(__file__).parent / "fixtures/pre-m18-shared-assets.json").read_text()
     )
-    assert len(expected) == 95
+    assert len(expected) == 87
     for path, digest in expected.items():
         assert hashlib.sha256((REPO / path).read_bytes()).hexdigest() == digest, path
 

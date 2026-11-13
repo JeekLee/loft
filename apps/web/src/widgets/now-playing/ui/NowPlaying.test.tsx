@@ -28,7 +28,7 @@ import { t } from "@/shared/lib/i18n";
 import { NowPlaying } from "./NowPlaying";
 import { MiniPlayer } from "./MiniPlayer";
 
-const flags = vi.hoisted(() => ({ studioManagement: true, }));
+const flags = vi.hoisted(() => ({ }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
@@ -42,7 +42,6 @@ beforeAll(() => {
   });
 });
 afterEach(() => {
-  flags.studioManagement = true;
 
   cleanup();
   server.resetHandlers();

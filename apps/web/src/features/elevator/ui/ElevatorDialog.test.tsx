@@ -10,13 +10,9 @@ import { t } from "@/shared/lib/i18n";
 import { ElevatorDialog } from "./ElevatorDialog";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
-// Rule 11: the studios flag per test (build-time `features`; on in Vitest via .env.test).
-const flags = vi.hoisted(() => ({ studios: true }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 afterEach(() => {
   cleanup();
-  flags.studios = true;
 });
 
 const MAP = "map";
@@ -143,7 +139,7 @@ describe("ElevatorDialog", () => {
     expect(second.getAttribute("aria-disabled")).toBe("false");
   });
 
-  describe("studios on (VITE_FEATURE_STUDIOS, M4)", () => {
+  describe("studio doors (M4)", () => {
     const studioFloors = () =>
       m.floorList([
         { floorId: "1", number: 1, online: 3 },
@@ -174,17 +170,6 @@ describe("ElevatorDialog", () => {
       act(() => world.openElevator());
       act(() => world.receive(m.floorsChanged()));
       expect(sent.filter((s) => s.body.case === "listFloors")).toHaveLength(2);
-    });
-
-    it("flag off: names only, no lock or head count (M2 look)", () => {
-      flags.studios = false;
-      const { world } = setup();
-      act(() => world.openElevator());
-      act(() => world.receive(studioFloors()));
-      const second = screen.getByRole("button", { name: new RegExp(t("world.elevator.go", { number: 2 })) });
-      expect(within(second).getByText("솔의 방")).toBeTruthy();
-      expect(within(second).queryByText(t("world.elevator.slotLocked"))).toBeNull();
-      expect(within(second).queryByText(t("world.elevator.slotOnline", { count: 2 }))).toBeNull();
     });
   });
 });

@@ -20,7 +20,7 @@ import { answerPing } from "./pong";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-// Hermetic (no server, VITE_FEATURE_PLAYBACK=true): M5 P8's studio panel at phone width (390×844), where the right
+// Hermetic (no server): M5 P8's studio panel at phone width (390×844), where the right
 // panel is a drawer. /ws puts me straight into public studio 1 and pushes its PlaybackState; the SoundCloud IFrame API is
 // a fake script (a real player needs the network) whose preview reports a 213 s video.
 test.use({ viewport: { width: 390, height: 844 } });

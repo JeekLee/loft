@@ -229,7 +229,6 @@
       "openPrompt": "E 또는 탭으로 열기",
       "seatPrompt": "E 또는 탭으로 앉기",
       "standPrompt": "E 또는 탭으로 일어나기",
-      "doorNotReady": "이 방은 아직 준비 중이에요.",
       "loadFailed": "맵을 불러오지 못했어요.",
       "retry": "다시 불러오기"
     },
@@ -599,7 +598,6 @@
       "pending": "처리하는 중…"
     },
     "public": {
-      "placeholder": "공개 작업실 큐 관리는 M5 에서 생겨요.",
       "nowPlaying": "지금 재생",
       "nothing": "재생 중인 곡이 없어요.",
       "queue": "다음 곡",
@@ -906,7 +904,6 @@
   "computer": {
     "manageTitle": "작업실 관리",
     "infoTitle": "작업실 정보",
-    "manageTab": "관리",
     "infoTab": "정보",
     "publicOwner": "공개 작업실 · 관리자 관리",
     "publicLocation": "1층 · 누구나 들어올 수 있어요.",

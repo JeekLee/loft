@@ -22,7 +22,7 @@ function check(env: string, inPreload = false, shell = true) {
 }
 
 describe("production built-bundle flag smoke", () => {
-  const shipped = 'VITE_FEATURE_STUDIOS:"true",VITE_FEATURE_VOICE:"true",VITE_FEATURE_PLAYBACK:"true",VITE_FEATURE_PERFORM:"true"';
+  const shipped = 'VITE_FEATURE_VOICE:"true",VITE_FEATURE_PERFORM:"true"';
   it("accepts the shipped perform bundle", () => {
     expect(check(shipped).status).toBe(0);
   });
@@ -40,8 +40,7 @@ describe("production built-bundle flag smoke", () => {
       expect(check(`${shipped},hook:"${hook}"`, true).status).toBe(1);
     },
   );
-  it.each([shipped.replace('VITE_FEATURE_PLAYBACK:"true"', 'VITE_FEATURE_PLAYBACK:"false"'),
-    shipped.replace(',VITE_FEATURE_PLAYBACK:"true"', ''), shipped.replace('VITE_FEATURE_PERFORM:"true"', 'VITE_FEATURE_PERFORM:"false"'),
+  it.each([shipped.replace('VITE_FEATURE_PERFORM:"true"', 'VITE_FEATURE_PERFORM:"false"'),
     shipped.replace(',VITE_FEATURE_PERFORM:"true"', '')])(
     "rejects a bundle with incorrect shipped flags: %s", (env) => {
       const result = check(env);

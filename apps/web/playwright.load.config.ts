@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test";
 import { LOAD_ADMIN_EMAIL, LOAD_ORIGIN } from "./e2e/load/origin";
 
 // Load smokes (docs/load-smoke.md): fake clients against the real server jar under the `dev` profile (POST
-// /api/dev/login, /actuator/metrics, loft.features.studios) on a throwaway PostgreSQL. No browser: Playwright is only
+// /api/dev/login, /actuator/metrics) on a throwaway PostgreSQL. No browser: Playwright is only
 // the TypeScript runner that resolves @loft/protocol. One smoke per run, so each gets a fresh server and building:
 // `corepack pnpm load:smoke` (world, W9: 50 clients) or `corepack pnpm load:smoke:studios` (M4 S8: 4 studios × 8 +
 // 10 in the corridors) from the repo root (infra/scripts/load-smoke.sh builds the jar, starts the database and sets
@@ -40,7 +40,7 @@ export default defineConfig({
       LOFT_DB_USER: "loft",
       LOFT_DB_PASSWORD: "loft",
       LOFT_WS_ALLOWED_ORIGINS: LOAD_ORIGIN,
-      // The studio smoke's admin (approves its two studios). The dev profile turns loft.features.studios on.
+      // The studio smoke's admin (approves its two studios). The dev profile supplies the test login.
       LOFT_ADMIN_BOOTSTRAP_EMAIL: LOAD_ADMIN_EMAIL,
       // The dev profile turns M3 voice on, which needs LiveKit credentials to start; no LiveKit runs here (tokens are
       // only signed locally, like e2e:live's placeholders). Voice stays on so the hearing work is part of the load.

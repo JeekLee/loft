@@ -88,6 +88,11 @@ it("legacy studio arrival replaces history, shows the hint once, and contains on
 });
 it("direct Perform entry has calibration without a relocation hint", async () => {
   start("/settings?tab=perform");
+  // Retained from the retired studio-OFF suite: calibration is independent of studio screens.
+  await screen.findByRole("dialog", { name: t("settingsWindow.title") });
+  expect(screen.queryByRole("region", { name: "작업실" })).toBeNull();
+  expect(screen.getByRole("tab", { name: "Perform" }).getAttribute("aria-selected")).toBe("true");
+  expect(requests).not.toContain("GET /api/me/studio");
   expect(await screen.findByRole("button", { name: t("performCalibration.recalibrate") })).toBeTruthy();
   expect(screen.queryByText("작업실 신청은 1층 게시판, 관리는 작업실 컴퓨터에서 해요")).toBeNull();
 });

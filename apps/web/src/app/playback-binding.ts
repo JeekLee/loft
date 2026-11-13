@@ -37,7 +37,7 @@ export type PlaybackRequester = {
 
 /**
  * The session lives as long as the app, sockets come and go: `RequestPlayback` goes to whichever client is attached.
- * Only ever created while `features.playback` is on (Ruling R19 (1)).
+ * Created for each connected app session (Ruling R19 (1)).
  */
 export function createPlaybackRequester(): PlaybackRequester {
   let current: Pick<SocketClient, "send"> | null = null;

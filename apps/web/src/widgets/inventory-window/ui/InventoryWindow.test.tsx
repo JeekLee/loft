@@ -22,7 +22,7 @@ import { t } from "@/shared/lib/i18n";
 import { tokens } from "@/shared/ui/tokens";
 import { InventoryWindow, InventoryWindowHost } from "./InventoryWindow";
 vi.mock("@/shared/config/features", () => ({
-  features: { playback: true, },
+  features: { },
 }));
 const legacyLocation = ["/settings#my-uploads"];
 const server = setupServer();

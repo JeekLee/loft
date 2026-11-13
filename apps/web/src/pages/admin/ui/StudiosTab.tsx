@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { isStaleStudioError, studioErrorMessage, studioLocation } from "@/entities/studio";
-import { features } from "@/shared/config/features";
 import { type AdminStudio, adminStudioApi } from "@/shared/api/studio";
 import { useTranslation } from "@/shared/lib/i18n";
 import { formatStudioTime } from "@/shared/lib/studio";
@@ -53,12 +52,12 @@ export function StudiosTab() {
           <ul className="flex flex-col gap-3">
             {studios.map((studio) => (
               <li key={studio.id} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
-                <div className={features.studioManagement ? "flex items-center gap-3" : "contents"}>
-                {features.studioManagement && studio.doorPhotoVersion > 0 ? <DoorPhoto studioId={studio.id} version={studio.doorPhotoVersion} alt={t("admin.doorPhoto.current")} /> : null}
-                <div className={features.studioManagement ? "flex min-w-0 flex-1 flex-col gap-2" : "contents"}>
+                <div className="flex items-center gap-3">
+                {studio.doorPhotoVersion > 0 ? <DoorPhoto studioId={studio.id} version={studio.doorPhotoVersion} alt={t("admin.doorPhoto.current")} /> : null}
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="min-w-0 break-words font-semibold text-text">{studio.name}</p>
-                  {features.studioManagement && studio.doorPhotoVersion > 0 ? <span className="rounded-lg border border-border px-2 text-xs text-text-muted">{t("admin.doorPhoto.kind")}</span> : null}
+                  {studio.doorPhotoVersion > 0 ? <span className="rounded-lg border border-border px-2 text-xs text-text-muted">{t("admin.doorPhoto.kind")}</span> : null}
                   <span className="rounded-lg border border-border px-2 text-xs text-text-muted">
                     {studioLocation(studio.floor, studio.slot)}
                   </span>
@@ -78,13 +77,13 @@ export function StudiosTab() {
                       <span>{t("admin.studios.allocatedAt", { time: formatStudioTime(studio.allocatedAt) })}</span>
                     </>
                   ) : null}
-                  {features.studioManagement && studio.doorPhotoVersion === 0 ? <span className="ml-2">{t("admin.doorPhoto.empty")}</span> : null}
+                  {studio.doorPhotoVersion === 0 ? <span className="ml-2">{t("admin.doorPhoto.empty")}</span> : null}
                 </p>
                 </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
                   {studio.announcementCount > 0 ? <button type="button" className="min-h-11 px-3 text-sm text-primary underline" onClick={() => setAnnouncements(studio)}>{t("studioAnnouncement.link", { count: studio.announcementCount })}</button> : null}
-                  {features.studioManagement ? <DoorPhotoRemoval studioId={studio.id} name={studio.name} version={studio.doorPhotoVersion} short /> : null}
+                  <DoorPhotoRemoval studioId={studio.id} name={studio.name} version={studio.doorPhotoVersion} short />
                   <button
                     type="button"
                     aria-label={t("admin.studios.revokeLabel", { name: studio.name })}

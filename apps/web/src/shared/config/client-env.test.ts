@@ -72,41 +72,16 @@ describe("clientEnv", () => {
   });
 });
 
-describe("resolveFeatures (rule 11: unfinished features stay dark)", () => {
-  it("is off unless the flag is exactly \"true\"", () => {
-    expect(resolveFeatures({}).studios).toBe(false);
-    expect(resolveFeatures({ VITE_FEATURE_STUDIOS: "false" }).studios).toBe(false);
-    expect(resolveFeatures({ VITE_FEATURE_STUDIOS: "1" }).studios).toBe(false);
-    expect(resolveFeatures({ VITE_FEATURE_STUDIOS: "true" }).studios).toBe(true);
-  });
-
-  it("clientEnv.features reads VITE_FEATURE_STUDIOS", () => {
-    vi.stubEnv("VITE_FEATURE_STUDIOS", "false");
-    expect(clientEnv.features.studios).toBe(false);
-    vi.stubEnv("VITE_FEATURE_STUDIOS", "true");
-    expect(clientEnv.features.studios).toBe(true);
-  });
+describe("resolveFeatures (LiveKit and capability switches)", () => {
 
   it("voice (M3, ruling R17) is its own flag, off unless exactly \"true\"", () => {
     expect(resolveFeatures({}).voice).toBe(false);
     expect(resolveFeatures({ VITE_FEATURE_VOICE: "yes" }).voice).toBe(false);
     expect(resolveFeatures({ VITE_FEATURE_VOICE: "true" }).voice).toBe(true);
-    expect(resolveFeatures({ VITE_FEATURE_STUDIOS: "true" }).voice).toBe(false);
     vi.stubEnv("VITE_FEATURE_VOICE", "true");
     expect(clientEnv.features.voice).toBe(true);
     vi.stubEnv("VITE_FEATURE_VOICE", "");
     expect(clientEnv.features.voice).toBe(false);
-  });
-
-  it("playback (M5, ruling R16) is its own flag, off unless exactly \"true\"", () => {
-    expect(resolveFeatures({}).playback).toBe(false);
-    expect(resolveFeatures({ VITE_FEATURE_PLAYBACK: "1" }).playback).toBe(false);
-    expect(resolveFeatures({ VITE_FEATURE_PLAYBACK: "true" }).playback).toBe(true);
-    expect(resolveFeatures({ VITE_FEATURE_VOICE: "true" }).playback).toBe(false);
-    vi.stubEnv("VITE_FEATURE_PLAYBACK", "true");
-    expect(clientEnv.features.playback).toBe(true);
-    vi.stubEnv("VITE_FEATURE_PLAYBACK", "");
-    expect(clientEnv.features.playback).toBe(false);
   });
 });
 
@@ -122,12 +97,5 @@ describe("clientEnv.isProduction", () => {
     expect(resolveFeatures({}).perform).toBe(false);
     expect(resolveFeatures({ VITE_FEATURE_PERFORM: "1" }).perform).toBe(false);
     expect(resolveFeatures({ VITE_FEATURE_PERFORM: "true" }).perform).toBe(true);
-    expect(resolveFeatures({ VITE_FEATURE_PLAYBACK: "true" }).perform).toBe(false);
   });
-});
-
-it("studio management stays off unless its own flag is exactly true", () => {
-  expect(resolveFeatures({}).studioManagement).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_MGMT: "1" }).studioManagement).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_MGMT: "true" }).studioManagement).toBe(true);
 });

@@ -3,7 +3,7 @@ import { noticeKinds, worldNoticeKind } from "./catalog";
 
 describe("notice routing", () => {
   it("classifies every known world and studio code", () => {
-    expect(Object.keys(noticeKinds)).toHaveLength(22);
+    expect(Object.keys(noticeKinds)).toHaveLength(21);
     for (let n = 1; n <= 11; n++) expect(noticeKinds).toHaveProperty(`WLD-${String(n).padStart(3, "0")}`);
     for (let n = 1; n <= 7; n++) expect(noticeKinds).toHaveProperty(`STU-${String(n).padStart(3, "0")}`);
     expect(worldNoticeKind("STU-005")).toBe("interaction");

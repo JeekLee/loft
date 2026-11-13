@@ -44,7 +44,7 @@ def _leaf(c: Canvas, wood: str, panel: str, panel_y1: int) -> None:
     c.rect(W - 7, 40, W - 6, 41, "GOLD_PALE")  # handle
 
 
-def studio_door(state: str, plate: str = "violet", *, customized: bool = True) -> Canvas:
+def studio_door(state: str, plate: str = "violet") -> Canvas:
     if state not in DOOR_STATES:
         raise ValueError(f"unknown door state {state!r}")
     c = Canvas(W, H)
@@ -54,9 +54,8 @@ def studio_door(state: str, plate: str = "violet", *, customized: bool = True) -
         c.rect(PLATE[0] + 1, PLATE[1] + 1, PLATE[2] - 1, PLATE[3] - 1, "GREY_3")
         return outline(c)
     _leaf(c, "WOOD_7", "WOOD_8", 38)
-    if customized:
-        c.rect(5, 17, 26, 38, "OUTLINE")
-        c.rect(6, 18, 25, 37, "WOOD_8")
+    c.rect(5, 17, 26, 38, "OUTLINE")
+    c.rect(6, 18, 25, 37, "WOOD_8")
     c.rect(*PLATE, "VIOLET", cut=1)
     if state == "locked":
         cx = W // 2

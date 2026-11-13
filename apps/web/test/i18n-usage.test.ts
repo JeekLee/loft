@@ -61,8 +61,8 @@ it("requires complete quoted keys or template-prefix tokens", () => {
 it("does not reintroduce launched feature gates in application source", () => {
   const source = files.filter(file => file.includes("/src/") && !file.includes(".test."))
     .map(file => readFileSync(file, "utf8")).join("\n");
-  const retired = ["friends", "bagLibrary", "studioPlaylist", "studioDesigns", "studioNotices"];
+  const retired = ["friends", "bagLibrary", "studioPlaylist", "studioDesigns", "studioNotices", "studios", "playback", "studioManagement"];
   expect(source).not.toMatch(new RegExp(`features\\.(?:${retired.join("|")})\\b`, "u"));
-  const env = ["FRIENDS", "BAG_LIBRARY", "STUDIO_PLAYLIST", "STUDIO_DESIGNS", "STUDIO_NOTICES"];
+  const env = ["FRIENDS", "BAG_LIBRARY", "STUDIO_PLAYLIST", "STUDIO_DESIGNS", "STUDIO_NOTICES", "STUDIOS", "PLAYBACK", "STUDIO_MGMT"];
   expect(source).not.toMatch(new RegExp(`VITE_FEATURE_(?:${env.join("|")})\\b`, "u"));
 });

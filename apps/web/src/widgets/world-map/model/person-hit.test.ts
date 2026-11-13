@@ -76,7 +76,7 @@ describe("real map interaction precedence over overlapping avatars", () => {
   });
 });
 
-function controllerFor(map: MapModel, occupied = "", studios = true) {
+function controllerFor(map: MapModel, occupied = "") {
   const world = createWorld({ now: () => 10000, schedule: () => () => {} });
   world.connected(() => {});
   world.receive(m.snapshot({ seq: 1, selfUserId: "me", presences: [
@@ -84,14 +84,12 @@ function controllerFor(map: MapModel, occupied = "", studios = true) {
   ] }));
   if (occupied) world.store.setState(state => ({ people: { ...state.people,
     other: { ...state.people.other!, seatId: occupied } } }));
-  return createMapController({ world, map, studios, now: () => 10000, onDoor: () => {} });
+  return createMapController({ world, map, now: () => 10000, onDoor: () => {} });
 }
 
-it.each(["occupied seat", "disabled computer"] as const)("selects a person overlapping an unavailable %s", kind => {
-  const map = kind === "occupied seat" ? hall : studio;
-  const rect = studio.computers[0]!;
-  const point = kind === "occupied seat" ? hall.seats[0]! : { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-  const controller = controllerFor(map, kind === "occupied seat" ? hall.seats[0]!.id : "", kind !== "disabled computer");
+it("selects a person overlapping an occupied seat", () => {
+  const point = hall.seats[0]!;
+  const controller = controllerFor(hall, point.id);
   const onPerson = vi.fn(), walk = vi.fn();
   routePersonClick({ controller, selfUserId: "me", point,
     avatars: [{ userId: "other", bounds: { x: point.x - 10, y: point.y - 10, width: 20, height: 30 } }], onPerson, walk });

@@ -15,26 +15,16 @@ export interface ClientEnv {
 }
 
 /**
- * Unfinished user-visible features stay dark in production (parallel rule 11, M4 ruling R18): each is a
- * build-time `VITE_FEATURE_<NAME>`, on only when exactly `"true"`. `.env.development` (dev server, hermetic
- * and live e2e) and `.env.test` (Vitest) turn them on; the production image turns a shipped one on in the build stage
- * of `apps/web/Dockerfile` (studios since M4, voice since M3 F1, playback since M5, perform since M6), never in `.env.production` (`.dockerignore` drops it).
+ * Only voice and perform remain build-time switches (M20b B1). Voice depends on LiveKit
+ * configuration, so environments without it can stay off. Perform depends on voice/LiveKit
+ * and browser capabilities (ADR-0021). Each is enabled only by the exact value `"true"`.
  */
 export interface ClientFeatures {
-  /** M4 studio screens: board application, studio computer, home notice cards, `/admin`. */
-  readonly studios: boolean;
-  /** M12 studio management surfaces, dark until the final GO. */
-  readonly studioManagement: boolean;
   /**
    * M3 voice and safety (ruling R17): the LiveKit connection and token fetch (`entities/voice`), and V7's mic
    * button, speaking ring, people-tab menu and settings sections. Off: no voice code runs at all.
    */
   readonly voice: boolean;
-  /**
-   * M5 queue and synced playback (ruling R16): the playback engine (`entities/playback`: state, sync, SoundCloud and
-   * mp3 players, hall music) and every playback screen. Off: no playback code runs, no audio, no `RequestPlayback`.
-   */
-  readonly playback: boolean;
   /**
    * M6 singing: queue checkbox, calibration, aligned voice/precise playback, talkback.
    * Shipped on in the production image together with the server perform flag.
@@ -44,19 +34,13 @@ export interface ClientFeatures {
 
 export interface RawClientEnv {
   readonly VITE_WS_URL?: string;
-  readonly VITE_FEATURE_STUDIOS?: string;
-  readonly VITE_FEATURE_STUDIO_MGMT?: string;
   readonly VITE_FEATURE_VOICE?: string;
-  readonly VITE_FEATURE_PLAYBACK?: string;
   readonly VITE_FEATURE_PERFORM?: string;
 }
 
 export function resolveFeatures(raw: RawClientEnv): ClientFeatures {
   return {
-    studios: raw.VITE_FEATURE_STUDIOS === "true",
-    studioManagement: raw.VITE_FEATURE_STUDIO_MGMT === "true",
     voice: raw.VITE_FEATURE_VOICE === "true",
-    playback: raw.VITE_FEATURE_PLAYBACK === "true",
     perform: raw.VITE_FEATURE_PERFORM === "true",
   };
 }

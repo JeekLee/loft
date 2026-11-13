@@ -72,7 +72,7 @@ export default defineConfig({
       stdout: process.env.LOFT_E2E_SERVER_LOGS === "1" ? "pipe" : "ignore",
       stderr: "pipe",
       env: {
-        // Also turns loft.features.studios (and voice) on: rule 11 / Ruling R18 (application-e2e.yml).
+        // Enables voice for the live harness (application-e2e.yml).
         // The opt-in load uses the same local-only metrics exposure as playwright.load.config.ts.
         ...soundCloudProvider,
         SPRING_PROFILES_ACTIVE: process.env.LOFT_PERFORM_LOAD === "true" ? "dev,e2e" : "e2e",
@@ -101,12 +101,10 @@ export default defineConfig({
       cwd: fileURLToPath(new URL(".", import.meta.url)),
       url: baseURL,
       reuseExistingServer: false,
-      // Rule 11 / Ruling R18: unfinished features are on in e2e:live.
+      // LiveKit voice is enabled in e2e:live.
       env: {
         LOFT_DEV_BACKEND_URL: backendURL,
-        VITE_FEATURE_STUDIOS: "true", VITE_FEATURE_STUDIO_MGMT: "true",
         VITE_FEATURE_VOICE: "true",
-        VITE_FEATURE_PLAYBACK: "true",
       },
     },
   ],

@@ -19,7 +19,6 @@ export const emoteEmoji = (kind: EmoteKind): string => emotes.find((e) => e.kind
 const noticeKeys = {
   "SOC-009": "friends.visitDialog.notFriend",
   "SOC-010": "friends.visitDialog.noStudio",
-  "door-not-ready": "world.map.doorNotReady",
   "WLD-001": "world.error.full",
   "WLD-002": "world.error.notJoined",
   "WLD-003": "world.error.chatInvalid",
@@ -46,7 +45,6 @@ const noticeKeys = {
 export const noticeKinds = {
   "SOC-009": "global",
   "SOC-010": "global",
-  "door-not-ready": "interaction",
   "WLD-001": "global",
   "WLD-002": "global",
   "WLD-003": "global",

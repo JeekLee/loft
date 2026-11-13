@@ -52,11 +52,10 @@ const createDefaultVoice: CreateVoice = (world, queryClient) =>
     : null;
 
 /**
- * M5 playback (ruling R16): the synced player engine, or `null` when `features.playback` is off (no playback code
- * runs, no audio, no RequestPlayback). Real clock and the socket's clock offset are injected here.
+ * The synced player engine. Real clock and the socket's clock offset are injected here.
  */
 const createDefaultPlayback = (queryClient: QueryClient): AppPlayback | null => {
-  if (!features.playback) return null;
+
   const now = () => Date.now();
   const clockOffset = () => useConnectionStore.getState().clockOffsetMs;
   return createBrowserPlayback({

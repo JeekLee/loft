@@ -12,7 +12,7 @@ try {
     .map((match) => match[1]);
   const bundle = [entry, ...preloads].map((asset) => readFileSync(path.join(dist, asset.slice(1)), "utf8")).join("\n");
   const enabled = (flag) => new RegExp(`${flag}:["'\x60]true["'\x60]`, "u").test(bundle);
-  for (const flag of ["STUDIOS", "VOICE", "PLAYBACK", "PERFORM"]) {
+  for (const flag of ["VOICE", "PERFORM"]) {
     if (!enabled(`VITE_FEATURE_${flag}`)) throw new Error(`${flag} must be on`);
   }
   const allScripts = readdirSync(path.join(dist, "assets"), { recursive: true })
@@ -24,7 +24,7 @@ try {
   for (const surface of ["data-shell-hud", "data-shell-controls", "inventory-window-marker", "settings-window-content"]) {
     if (!allScripts.includes(surface)) throw new Error(`shipped UI surface ${surface} must be present`);
   }
-  console.log("production bundle: studios/voice/playback/perform on; HUD/settings/inventory shipped; dev hooks absent");
+  console.log("production bundle: voice/perform on; HUD/settings/inventory shipped; dev hooks absent");
 } catch (error) {
   console.error(`production bundle: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;

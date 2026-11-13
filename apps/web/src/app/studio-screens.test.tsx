@@ -25,7 +25,6 @@ import { t } from "@/shared/lib/i18n";
 import { Providers } from "./providers";
 import { routes } from "./router";
 
-
 const server = setupServer();
 const requests: string[] = [];
 
@@ -250,13 +249,12 @@ describe("/admin", () => {
     expect(within(studios).getByText(t("admin.studios.owner", { display: t("admin.deletedUser") }))).toBeTruthy();
   });
 
-  it("public studios tab: with playback on (M5 P9) it manages public studios 1·2 (flag off: placeholder, playback-flag-off test)", async () => {
+  it("public studios tab: with playback on (M5 P9) it manages public studios 1·2", async () => {
     renderApp("/admin", { viewer: admin });
     server.use(...createPlaybackMock({ isAdmin: () => true }).handlers);
     fireEvent.click(await screen.findByRole("tab", { name: t("admin.tabs.public") }));
     const panel = await screen.findByRole("tabpanel");
     expect(await within(panel).findByRole("region", { name: "공개 작업실 1" })).toBeTruthy();
-    expect(within(panel).queryByText(t("admin.public.placeholder"))).toBeNull();
   });
 
   it("reports tab: placeholder only while the endpoint is 404 (moderation off)", async () => {

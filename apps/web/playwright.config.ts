@@ -30,7 +30,7 @@ export default defineConfig({
     command: `vite --port ${port} --strictPort`,
     url: baseURL,
     reuseExistingServer: false,
-    // Rule 11 / Ruling R18: features are on in the hermetic e2e (production builds set their flags in apps/web/Dockerfile).
-    env: { VITE_FEATURE_STUDIOS: "true", VITE_FEATURE_STUDIO_MGMT: "true", VITE_FEATURE_PLAYBACK: "true", VITE_FEATURE_PERFORM: "true" },
+    // Exercise perform capability UI in hermetic e2e.
+    env: { VITE_FEATURE_PERFORM: "true" },
   },
 });

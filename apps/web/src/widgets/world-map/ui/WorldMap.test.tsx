@@ -12,13 +12,9 @@ import type { MapEngineOptions } from "./engine";
 import { WorldMap } from "./WorldMap";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
-// Rule 11: the studios flag per test (build-time `features`; on in Vitest via .env.test).
-const flags = vi.hoisted(() => ({ studios: true }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 afterEach(() => {
   cleanup();
-  flags.studios = true;
 });
 
 function renderMap(snapshot = m.snapshot({ seq: 1, selfUserId: "me", presences: [{ userId: "me" }] }), voice: Voice | null = null, realTimers = false) {
@@ -109,23 +105,6 @@ describe("WorldMap", () => {
     }
   });
 
-  it("flag off (rule 11): a studio door is not ready yet, then the notice clears; the engine draws no door states", async () => {
-    flags.studios = false;
-    vi.useFakeTimers();
-    try {
-      const { options, world } = renderMap(undefined, null, true);
-      await act(async () => {});
-      expect(options().studios).toBe(false);
-      act(() => { world.rememberInteraction("door", { x: 120, y: 144 }); options().onDoor("studio:2"); });
-      expect(world.store.getState().notice).toMatchObject({ code: "door-not-ready", anchor: { x: 120, y: 144 } });
-      expect(screen.queryByText(t("world.map.doorNotReady"))).toBeNull();
-      act(() => vi.advanceTimersByTime(2400));
-      expect(world.store.getState().notice).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it("destroys the engine when unmounted and drops the e2e hooks that point at it (review W9 M4)", async () => {
     const { engine, view } = renderMap();
     await act(async () => {});
@@ -157,7 +136,7 @@ describe("WorldMap", () => {
     }
   });
 
-  describe("studios on (VITE_FEATURE_STUDIOS, M4)", () => {
+  describe("studio doors (M4)", () => {
     const floor2 = () =>
       m.snapshot({
         floorId: "2",
@@ -170,10 +149,8 @@ describe("WorldMap", () => {
     it("a door enters its studio instead of the '준비 중' notice; the engine draws door states", async () => {
       const { options, world } = renderMap(floor2());
       await act(async () => {});
-      expect(options().studios).toBe(true);
       act(() => options().onDoor("studio:2"));
       expect(world.store.getState().entry).toMatchObject({ studioId: "s-sol", pending: true });
-      expect(screen.queryByText(t("world.map.doorNotReady"))).toBeNull();
     });
 
     it("inside a studio: labels belong to the HUD and doors still work", async () => {

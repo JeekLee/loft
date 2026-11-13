@@ -50,7 +50,7 @@ export function HomePage() {
   const floorNumber = useWorldState(s => s.floor?.number);
   const title = usePlaybackState(s => s.presentedNowPlaying?.item.title);
   const people = useWorldState(s => Object.keys(s.people).length);
-  const panelContent = !features.playback || !inStudio ? <FloorPanel friendsSignal={friendsSignal} /> : <StudioPanel friendsSignal={friendsSignal} />;
+  const panelContent = !inStudio ? <FloorPanel friendsSignal={friendsSignal} /> : <StudioPanel friendsSignal={friendsSignal} />;
 
   return (
     <>
@@ -60,14 +60,14 @@ export function HomePage() {
         miniPlayer={onOpen => <MiniPlayer onOpen={onOpen} />}
         panelTitle={t(inStudio ? "shell.studioPanel" : floorNumber === 1 ? "shell.hallPanel" : "world.people.tab")}
         panelRequired={performing}
-        map={insets => <WorldMap onPersonClicked={(userId, anchor) => setPersonClick({ userId, anchor })} safeInsets={insets} onReportDoorPhoto={features.studioManagement ? openReportDoorPhoto : undefined} />}
+        map={insets => <WorldMap onPersonClicked={(userId, anchor) => setPersonClick({ userId, anchor })} safeInsets={insets} onReportDoorPhoto={openReportDoorPhoto} />}
         overlay={
           <div className="flex flex-col items-center gap-2">
-            {features.voice || features.playback ? <StartAudioPill /> : null}
+            <StartAudioPill />
             {features.perform ? <PerformTurnNotice /> : null}
           </div>
         }
-        notices={<WorldNotice hasPersistent={features.studios && hasStudioNotifications} persistent={<StudioNoticeCards />} />}
+        notices={<WorldNotice hasPersistent={hasStudioNotifications} persistent={<StudioNoticeCards />} />}
         controls={<QuickBar />}
         panel={<div className="flex h-full min-h-0 flex-col">
           <StudioAnnouncements />
@@ -77,9 +77,9 @@ export function HomePage() {
       {personClick ? <PersonPopover {...personClick} onClose={() => setPersonClick(null)} /> : null}
       <InventoryWindowHost />
       <BoardWindow />
-      {features.studios ? <StudioComputer /> : null}
+      <StudioComputer />
       <ElevatorDialog />
-      {features.studios ? <StudioPasswordDialog /> : null}
+      <StudioPasswordDialog />
       <ReportDialogHost />
     </>
   );
