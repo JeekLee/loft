@@ -118,7 +118,7 @@ description: Use when writing or reviewing code under apps/web
 ## M6 perform 검증과 화면
 
 - perform 표시 mp3 는 공연자 유무와 무관하게 정밀 WebCodecs 경로다. LAME 메타+Chromium 529 샘플 지연을 정규화하고 반주/링이 같은 SongAnchor 를 쓴다. anchor 는 getOutputTimestamp 로 매핑하며 20ms 초과 이동을 양방향으로 적용한다. 출력 부분(`contextTime − performanceTime`)은 서로 다른 출력 도장 최근 셋의 중앙값이라 한 도장짜리 튐(Firefox 늦은 그래프 반복)은 기준점을 옮기지 않고, 시계 오프셋 재추정은 바로 반영한다(ADR-0017 보정, M21 P2). seek 는 서버 anchor 재정렬일 뿐 사용자 탐색이 아니다.
-- 공연자 D=0, 청중은 해당 곡의 실제 D. 디코더 실패 시 링을 끄고 NetEq 를 복원한다. 개인 음소거/듣기 집합/연결 상태는 정렬 PCM 에도 적용한다. 마이크 상태 복원은 voice 의 공통 lease 를 사용하고 비동기 release 실패를 숨기지 않는다.
+- 공연자 D=0, 청중은 해당 곡의 실제 D. 청중 링의 Opus 디코더는 전용 워커(`opusWorkerDecoder`)에서 돈다: Chromium 디코더는 패킷마다 소유 스레드 이벤트 루프 한 바퀴가 필요해 바쁜 메인 스레드에서는 실시간 아래로 떨어진다(ADR-0017 M21 P3 보정). 디코더·워커 실패 시 링을 끄고 NetEq 를 복원한다. 개인 음소거/듣기 집합/연결 상태는 정렬 PCM 에도 적용한다. 마이크 상태 복원은 voice 의 공통 lease 를 사용하고 비동기 release 실패를 숨기지 않는다.
 - 공연자와 청중의 지금 재생은 커버(없으면 LP) + 막대 비주얼라이저다(ADR-0023). 공연자에게는 작업실 패널 무대 바로 아래·탭 위의 작은 토크백 블록(둥근 `bg-bg p-3`, 최소 높이 없음)에 "토크백 받기" 스위치와 발화자 상태를 둔다. 차례 안내·패널 자동 열기(900px 미만 시트 펼침)·맵 캔버스와 H2b 안내는 유지한다. 토크백 버튼은 작업실 밖에서 숨기고, 공연이 없으면 이유 툴팁과 함께 비활성이다.
 - F10 `e2e/live/perform.spec.ts` 는 실제 서버/LiveKit/MP3 정규화/최종 믹스를 잰다. dev-only `__loftPerformTest` 는 실제 반주 anchor 에 맞춘 합성 입력과 master 녹음용이다. 음향 보정 정확도/실기기 검증을 대신하지 않는다. 운영에서는 설치하지 않는다.
 

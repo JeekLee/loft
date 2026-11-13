@@ -46,6 +46,23 @@ export function installPerformObservers(diagnostics: boolean) {
     }
   };
   if (!diagnostics) return;
+  // The listener ring decodes Opus in a dedicated worker (M21 P3): trace its traffic like the main-thread decoder.
+  const NativeWorker = Worker;
+  globalThis.Worker = class extends NativeWorker {
+    constructor(url: string | URL, options?: WorkerOptions) {
+      super(url, options);
+      if (!String(url).includes("opus-decoder.worker")) return;
+      this.addEventListener("message", ({ data }: MessageEvent<{ type: string; timestamp?: number; pcm?: Float32Array; message?: string }>) => {
+        if (data.type === "output") { decodedTimestamp = data.timestamp; trace("decoded", { timestamp: data.timestamp, frames: data.pcm?.length }); }
+        else if (data.type === "error") trace("decoder-error", { codec: "opus", error: data.message });
+      });
+    }
+    override postMessage(message: unknown, options?: Transferable[] | StructuredSerializeOptions) {
+      const data = message as { type?: string; timestamp?: number };
+      if (data.type === "decode") trace("decode-input", { timestamp: data.timestamp });
+      super.postMessage(message, options as StructuredSerializeOptions);
+    }
+  };
   type Data = { timestamp: number; numberOfFrames: number };
   type Init = { output(data: Data): void; error(error: unknown): void };
   type Config = { codec: string };

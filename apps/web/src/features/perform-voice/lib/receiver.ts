@@ -13,7 +13,7 @@ import { createMarginWindow, createReorderQueue } from "../model/receiver-state"
 import { unwrapRtp } from "../model/timing";
 import { createAlignedOwnership } from "./aligned-ownership";
 import { attachPerformDebug } from "./debug";
-import { decodePacket, opusDecoder, packetSamples, type Decoder } from "./codec";
+import { decodePacket, opusWorkerDecoder, packetSamples, type Decoder } from "./codec";
 import ringUrl from "./ring-worklet.js?url";
 import type { PerformAudibility } from "./transport";
 
@@ -137,7 +137,7 @@ export function startPerformReceiver(options: PerformReceiverOptions) {
         else margins.add(data.marginMs, data.chunks);
       };
       offAnchor = options.anchor.onMove((deltaMs) => ring?.port.postMessage({ type: "move", frames: Math.round(deltaMs * 48) }));
-      const installDecoder = () => { const epoch = ++decoderEpoch; decoder = opusDecoder((data) => {
+      const installDecoder = () => { const epoch = ++decoderEpoch; decoder = opusWorkerDecoder((data) => {
         try {
           if (stopped || epoch !== decoderEpoch) { drops.stopped++; return; }
           let index = 0;
