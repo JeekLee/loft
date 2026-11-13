@@ -1,0 +1,11 @@
+/* Compact desktop actions keep their labels close to the shared time-line gap. */
+.notification-row button { padding-block: theme("spacing.1"); }
+
+@media (max-width: 767px), (max-height: 500px) {
+  .notification-row button { min-height: theme("spacing.12"); min-width: theme("spacing.12"); }
+}
+
+/* In the drawer breakpoint, leave the trailing handle outside the inbox frame. */
+@media (min-width: 768px) and (max-width: 899px) and (min-height: 501px) {
+  .notification-inbox > section { right: theme("spacing.16"); }
+}

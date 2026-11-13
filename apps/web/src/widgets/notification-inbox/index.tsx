@@ -9,6 +9,7 @@ import { usePhoneLayout } from "@/shared/lib/media";
 import { Modal } from "@/shared/ui/modal";
 import { buttonClass } from "@/shared/ui/button";
 import { tokens } from "@/shared/ui/tokens";
+import "./notification-inbox.css";
 
 export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void }) {
   const { t } = useTranslation();
@@ -84,7 +85,7 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
       {items.length ? <ul>{items.map(item => <NotificationRow key={item.id} item={item} emphasized={emphasis.has(item.id)} onClose={close} onOpenFriends={onOpenFriends} />)}</ul> : <p className="px-4 py-16 text-center text-sm text-text-muted">{t(query.isPending ? "notification.loading" : "notification.empty")}</p>}
     </div>
   </>;
-  return <div ref={root} className="relative">
+  return <div ref={root} className="notification-inbox relative">
     <button ref={bell} type="button" aria-label={t("notification.badge", { count: query.data?.pages[0]?.unreadCount ?? 0 })} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} className={`relative flex size-12 items-center justify-center border bg-surface text-text hover:border-primary ${open ? "border-primary" : "border-border"}`}>
       <svg aria-hidden="true" className="size-5" viewBox="0 0 10 10" shapeRendering="crispEdges" fill="currentColor"><path d="M4 0h2v1H4zM3 1h4v1H3zM2 2h6v4H2zM1 6h8v1H1zM0 7h10v1H0zM4 8h2v2H4z" /></svg>
       {badge ? <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center border-2 border-bg bg-danger px-1 text-xs font-semibold text-primary-on">{badge}</span> : null}
@@ -125,17 +126,17 @@ function NotificationRow({ item, emphasized, onClose, onOpenFriends }: { item: N
   const strongText = item.actor ? name : item.studio?.floor != null && item.studio.slot != null ? t("notification.location", { floor: item.studio.floor, slot: item.studio.slot }) : "";
   const index = strongText ? sentence.indexOf(strongText) : -1;
   const text = index < 0 ? sentence : <>{sentence.slice(0, index)}<strong className="font-semibold">{strongText}</strong>{sentence.slice(index + strongText.length)}</>;
-  return <li data-notification-id={item.id} data-unread={unreadLook || undefined} className={`wrap-anywhere flex gap-2.5 border-b border-border px-3 py-3 text-sm ${!unreadLook ? "text-text-muted" : "bg-primary/10 text-text"}`} style={{ wordBreak: "keep-all" }}>
+  return <li data-notification-id={item.id} data-unread={unreadLook || undefined} className={`notification-row wrap-anywhere flex gap-2.5 border-b border-border px-3 py-3 text-sm ${!unreadLook ? "text-text-muted" : "bg-primary/10 text-text"}`} style={{ wordBreak: "keep-all" }}>
     <span aria-hidden="true" className={`mt-3 size-2 shrink-0 ${!unreadLook ? "" : "bg-primary"}`} />
     <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center border border-current bg-bg ${colors[item.kind]}`}><svg className="size-4" viewBox="0 0 10 10" fill="currentColor" shapeRendering="crispEdges"><path d={icons[item.kind]} /></svg></span>
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      {item.kind === "FRIEND_REQUEST_ACCEPTED" && actorActive ? <button type="button" className="min-h-12 text-left hover:text-primary" onClick={() => { onClose(); onOpenFriends(); }}>{text}</button> : <p>{text}</p>}
-      {canVisit ? <button type="button" className={`${buttonClass("secondary")} min-h-12 self-start`} onClick={() => { acknowledgeNotificationVisit(() => world.visitOwnStudio(), () => read.mutate([item.id])); onClose(); }}>{t("notification.visit")}</button> : null}
+      {item.kind === "FRIEND_REQUEST_ACCEPTED" && actorActive ? <button type="button" className="min-h-8 text-left hover:text-primary" onClick={() => { onClose(); onOpenFriends(); }}>{text}</button> : <p>{text}</p>}
+      {canVisit ? <button type="button" className={`${buttonClass("secondary")} min-h-8 self-start`} onClick={() => { acknowledgeNotificationVisit(() => world.visitOwnStudio(), () => read.mutate([item.id])); onClose(); }}>{t("notification.visit")}</button> : null}
       {item.kind === "STUDIO_REJECTED" || item.kind === "STUDIO_REVOKED" ? <>
-        <button type="button" aria-expanded={expanded} className="min-h-12 self-start text-primary" onClick={() => setExpanded(!expanded)}>{t("notification.reason")}<svg aria-hidden="true" className="ml-1 inline size-3" viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d={expanded ? "m2 7 3-3 3 3" : "m2 3 3 3 3-3"} /></svg></button>
+        <button type="button" aria-expanded={expanded} className="min-h-8 self-start text-primary" onClick={() => setExpanded(!expanded)}>{t("notification.reason")}<svg aria-hidden="true" className="ml-1 inline size-3" viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d={expanded ? "m2 7 3-3 3 3" : "m2 3 3 3 3-3"} /></svg></button>
         {expanded ? <p className="whitespace-pre-wrap border border-border bg-bg p-3 text-text-muted">{item.studio?.reason}</p> : null}
       </> : null}
-      {item.kind === "FRIEND_REQUEST_RECEIVED" && actorActive ? state === "PENDING" ? <div className="flex gap-2"><button type="button" disabled={pending} className={`${buttonClass("primary")} min-h-12`} onClick={() => decide(true)}>{t("notification.accept")}</button><button type="button" disabled={pending} className={`${buttonClass("secondary")} min-h-12`} onClick={() => decide(false)}>{t("notification.decline")}</button></div> : state ? <p className="text-text-muted">{t(`notification.state.${state}`)}</p> : null : null}
+      {item.kind === "FRIEND_REQUEST_RECEIVED" && actorActive ? state === "PENDING" ? <div className="flex gap-2"><button type="button" disabled={pending} className={`${buttonClass("primary")} min-h-8`} onClick={() => decide(true)}>{t("notification.accept")}</button><button type="button" disabled={pending} className={`${buttonClass("secondary")} min-h-8`} onClick={() => decide(false)}>{t("notification.decline")}</button></div> : state ? <p className="text-text-muted">{t(`notification.state.${state}`)}</p> : null : null}
       <time dateTime={item.createdAt} className="text-xs text-text-muted">{notificationRelativeTime(item.createdAt, world.now)}</time>
     </div>
   </li>;
