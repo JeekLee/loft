@@ -75,6 +75,8 @@ for (const width of [1920, 412]) {
         json: notices.find((n) => n.id === (id ?? "created")),
       });
     });
+    // Joining the fake world starts the voice binding: 404 = voice unavailable (no retries, nothing proxied).
+    await page.route("**/api/voice/token", (r) => r.fulfill({ status: 404 }));
     // The app-wide socket opens for the onboarded admin; the shared fake answers Ping and the join, so the page is
     // not torn by a Pong-watchdog reconnect mid-test.
     await fakeWorld(page, { snapshot: () => ({ seq: 1n, selfUserId: "admin", floor: { floorId: "1", number: 1, mapId: "hall-1f" } }) });

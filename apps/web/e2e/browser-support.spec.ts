@@ -63,6 +63,7 @@ test("without encoded streams a visitor can sign in and enter the world", async 
   await gotoFixture(page, "/login", { ready: google });
   await google.click();
   // The provider's return navigation is a full page load (cold boot of the app shell): the one first-boot budget.
+  // Not waitForHud: it runs on the default 5 s, too short for a cold boot; this test asserts the name only.
   const name = page.locator("[data-shell-hud] [data-display-name]");
   await expect(name).toBeVisible({ timeout: FIRST_BOOT_MS });
   await expect(name).toHaveText("루나#1234");
