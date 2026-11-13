@@ -3,12 +3,14 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { clientEnv } from "@/shared/config/client-env";
 import type { SharedAudio, SongAnchor } from "@/shared/lib/audio";
 import { stamp } from "@/shared/lib/perform-audio/opus-padding";
+import { recordClientEvent } from "@/shared/lib/telemetry";
 import { stubDecoderWorker } from "@/shared/lib/testing/fake-decoder-worker";
 
 import { startPerformReceiver } from "./receiver";
 import { startPerformSender } from "./sender";
 
 vi.mock("@/shared/lib/codec-delay", () => ({ opusDecoderAdjustment: async () => 0 }));
+vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 function flowing(g: ReturnType<typeof graph>) {
   const ring = g.nodes.find(n => n.port.onmessage)!;
@@ -19,7 +21,7 @@ const anchor: SongAnchor = { ctxTimeAt: (p) => 1 + p / 1000, songPosAt: (t) => (
 /** Decoder outputs and errors cross the worker boundary asynchronously, as in the browser. */
 const delivered = () => vi.advanceTimersByTimeAsync(0);
 function deferred<T>() { let resolve!: (v: T) => void; const promise = new Promise<T>((r) => { resolve = r; }); return { promise, resolve }; }
-function graph(timestampOffset = 0, deferredDecode = false, throwsDecode = false) {
+function graph(timestampOffset = 0, deferredDecode = false, throwsDecode = false, workerHasDecoder = true) {
   const nodes: {
     connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; start: ReturnType<typeof vi.fn>;
     port: { onmessage: ((e: { data: object }) => void) | null; postMessage: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
@@ -50,7 +52,7 @@ function graph(timestampOffset = 0, deferredDecode = false, throwsDecode = false
   vi.stubGlobal("AudioDecoder", FakeDecoder);
   vi.stubGlobal("EncodedAudioChunk", class { constructor(init: object) { return init; } });
   // The listener ring decodes in a dedicated worker (shared/lib/webcodecs): the real worker source over the fake decoder.
-  const { workers, live } = stubDecoderWorker({ AudioDecoder: FakeDecoder, EncodedAudioChunk: globalThis.EncodedAudioChunk });
+  const { workers, live } = stubDecoderWorker(workerHasDecoder ? { AudioDecoder: FakeDecoder, EncodedAudioChunk: globalThis.EncodedAudioChunk } : {});
   return { audio, ctx, open, nodes, track, inputTrack, decoders, outputs, workers, live };
 }
 beforeEach(() => { vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true }); });
@@ -97,7 +99,21 @@ it("listener ring decodes in a worker, never on the main thread's AudioDecoder (
   await vi.advanceTimersByTimeAsync(100);
   expect(onError).not.toHaveBeenCalled();
   expect(r.stats().decoded).toBe(3); expect(g.workers).toHaveLength(1);
+  expect(r.stats().decoderThread).toBe("worker");
   r.stop(); expect(g.workers[0]!.terminate).toHaveBeenCalledOnce(); vi.useRealTimers();
+});
+it("a worker without AudioDecoder falls back to the main thread, recorded and visible in the receiver stats", async () => {
+  vi.useFakeTimers(); vi.mocked(recordClientEvent).mockClear(); const g = graph(0, false, false, false);
+  let tap: ((f: RTCEncodedAudioFrame) => void) | null = null;
+  const hooks = { setSenderTransform: vi.fn(), setReceiverTap: vi.fn((_id, _name, fn) => { tap = fn; }) };
+  const r = startPerformReceiver({ hooks, performerIdentity: "p", itemId: "i", anchor, audio: g.audio, onError: vi.fn(),
+    audibility: { current: () => true, subscribe: () => () => {} }, setNetEqMuted() {}, sendReport() {} });
+  expect(await r.ready).toBe(true);
+  tap!({ data: stamp(new Uint8Array([0xf8, 0]), 48000).buffer, getMetadata: () => ({ rtpTimestamp: 1000, synchronizationSource: 1 }) } as RTCEncodedAudioFrame);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(r.stats().decoded).toBe(1); expect(r.stats().decoderThread).toBe("main");
+  expect(recordClientEvent).toHaveBeenCalledWith("audio_decoder_main_thread", { reason: "unsupported" });
+  r.stop(); vi.useRealTimers();
 });
 it("leaves no decoder worker behind across a session of songs: stop, drain then stop, source change, decoder failure", async () => {
   vi.useFakeTimers(); const g = graph();

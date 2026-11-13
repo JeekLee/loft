@@ -2,7 +2,7 @@ import { createAudioDecoder } from "@/shared/lib/webcodecs";
 
 /** WebCodecs Audio types are not yet part of TypeScript's DOM declarations. */
 export type DecodedAudio = { timestamp: number; numberOfFrames: number; copyTo(p: Float32Array<ArrayBuffer>, options: { planeIndex: number; format: string }): void; close(): void };
-export type Decoder = { readonly state: string; decode(data: Uint8Array<ArrayBuffer>, timestampUs: number): void; close(): void };
+export type Decoder = { readonly state: string; /** Where decoding runs (continuous decoders only). */ readonly thread?: string; decode(data: Uint8Array<ArrayBuffer>, timestampUs: number): void; close(): void };
 type NativeDecoder = { state: string; configure(c: object): void; decode(chunk: unknown): void; close(): void };
 const OPUS = { codec: "opus", sampleRate: 48000, numberOfChannels: 1 };
 

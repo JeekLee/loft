@@ -1,5 +1,6 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { recordClientEvent } from "@/shared/lib/telemetry";
 import { stubDecoderWorker } from "@/shared/lib/testing/fake-decoder-worker";
 
 import { createAudioDecoder, type DecodedAudioData } from "./audio-decoder";
@@ -23,7 +24,10 @@ function fakeCodec() {
 }
 const settle = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 const read = (audio: DecodedAudioData, planeIndex = 0) => { const plane = new Float32Array(audio.numberOfFrames); audio.copyTo(plane, { planeIndex, format: "f32-planar" }); return [...plane]; };
+vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
+beforeEach(() => { vi.mocked(recordClientEvent).mockClear(); });
 afterEach(() => { vi.unstubAllGlobals(); });
+const mainThreadEvents = () => vi.mocked(recordClientEvent).mock.calls.filter(([name]) => name === "audio_decoder_main_thread");
 
 it("decodes in the worker: configure, copied packets, ordered multi-channel outputs, flush after them", async () => {
   const codec = fakeCodec(), { workers } = stubDecoderWorker(codec);
@@ -44,6 +48,7 @@ it("decodes in the worker: configure, copied packets, ordered multi-channel outp
   expect(outputs.map((audio) => [audio.timestamp, audio.numberOfChannels, audio.sampleRate])).toEqual([[26122, 2, 44100], [52244, 2, 44100]]);
   expect(read(outputs[0]!, 1)).toEqual([27.122, 27.122, 27.122, 27.122].map(Math.fround));
   expect(flushed).toHaveBeenCalledOnce(); expect(error).not.toHaveBeenCalled();
+  expect(mainThreadEvents()).toEqual([]);
   decoder.close(); expect(workers[0]!.terminate).toHaveBeenCalledOnce();
 });
 
@@ -59,6 +64,7 @@ it("falls back to a main-thread decoder when the worker has no AudioDecoder, rep
   expect(decoder.thread).toBe("pending");
   await settle();
   expect(decoder.thread).toBe("main");
+  expect(mainThreadEvents()).toEqual([["audio_decoder_main_thread", { reason: "unsupported" }]]);
   expect(main.instances[0]!.config).toEqual({ codec: "opus", sampleRate: 48000, numberOfChannels: 1 });
   decoder.decode(new Uint8Array([8]), 40000);
   expect(main.instances[0]!.chunks.map((chunk) => [chunk.timestamp, [...chunk.data]])).toEqual([[20000, [7]], [40000, [8]]]);
@@ -67,7 +73,7 @@ it("falls back to a main-thread decoder when the worker has no AudioDecoder, rep
   decoder.close(); expect(main.instances[0]!.closed).toBe(true);
 });
 
-it.each(["constructor throws", "fails before ready"])("falls back to the main thread when the worker %s", async (how) => {
+it.each([["constructor throws", "constructor_threw", "Error: CSP"], ["fails before ready", "worker_failed", "load failed"]])("falls back to the main thread when the worker %s, and records it (%s)", async (how, reason, detail) => {
   const main = fakeCodec();
   vi.stubGlobal("AudioDecoder", main.AudioDecoder); vi.stubGlobal("EncodedAudioChunk", main.EncodedAudioChunk);
   let failWorker = () => {};
@@ -79,9 +85,51 @@ it.each(["constructor throws", "fails before ready"])("falls back to the main th
   const error = vi.fn();
   const decoder = createAudioDecoder({ output: vi.fn(), error });
   decoder.configure({ codec: "opus", sampleRate: 48000, numberOfChannels: 1 }); decoder.decode(new Uint8Array([1]), 0);
-  failWorker();
+  expect(decoder.thread).toBe("pending");
+  failWorker(); await settle();
   expect(decoder.thread).toBe("main"); expect(error).not.toHaveBeenCalled();
+  expect(mainThreadEvents()).toEqual([["audio_decoder_main_thread", { reason, detail }]]);
+  expect(main.instances[0]!.config).toEqual({ codec: "opus", sampleRate: 48000, numberOfChannels: 1 });
   expect(main.instances[0]!.chunks).toHaveLength(1);
+});
+
+it("a construction-time failure never re-enters the caller: the error arrives after create() returns, once", async () => {
+  // No worker and no main-thread AudioDecoder: the caller still gets a handle it can configure, then one error.
+  vi.stubGlobal("Worker", class { constructor() { throw new Error("CSP"); } });
+  vi.stubGlobal("AudioDecoder", undefined);
+  const order: string[] = [];
+  const decoder = createAudioDecoder({ output: vi.fn(), error: (e) => order.push(`error ${String(e)}`) });
+  order.push("created");
+  expect(() => decoder.configure({ codec: "mp3", sampleRate: 44100, numberOfChannels: 2 })).not.toThrow();
+  order.push("configured");
+  await settle();
+  expect(order).toEqual(["created", "configured", "error Error: AudioDecoder unavailable"]);
+  expect(decoder.state).toBe("closed"); expect(decoder.thread).toBe("main");
+  expect(mainThreadEvents()).toEqual([["audio_decoder_main_thread", { reason: "constructor_threw", detail: "Error: CSP" }]]);
+});
+
+it("close before a pending fallback leaves nothing to start and records nothing", async () => {
+  vi.stubGlobal("Worker", class { constructor() { throw new Error("CSP"); } });
+  const decoder = createAudioDecoder({ output: vi.fn(), error: vi.fn() });
+  decoder.close(); await settle();
+  expect(decoder.thread).toBe("pending"); expect(mainThreadEvents()).toEqual([]);
+});
+
+it("while pending, a packet is cloned to the worker (kept for a replay), and transferred once the worker is confirmed", async () => {
+  const sent: { transfer?: unknown[] }[] = [];
+  let reply: (data: object) => void = () => {};
+  vi.stubGlobal("Worker", class {
+    onmessage: ((e: { data: object }) => void) | null = null;
+    constructor() { reply = (data) => this.onmessage?.({ data }); }
+    postMessage(_message: unknown, transfer?: unknown[]) { sent.push({ transfer }); }
+    terminate = vi.fn();
+  });
+  const decoder = createAudioDecoder({ output: vi.fn(), error: vi.fn() });
+  decoder.decode(new Uint8Array([1]), 0);
+  reply({ type: "ready", supported: true });
+  decoder.decode(new Uint8Array([2]), 20000);
+  expect(sent.map(({ transfer }) => transfer?.length ?? 0)).toEqual([0, 1]);
+  decoder.close();
 });
 
 it.each(["decode error message", "worker crash after ready", "undeliverable message"])("a %s fails once: error path, worker terminated, pending flush rejected, nothing after", async (kind) => {

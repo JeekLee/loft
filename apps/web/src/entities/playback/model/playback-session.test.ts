@@ -838,6 +838,7 @@ describe("PlaybackSession: video mount and debug view", () => {
     expect(view.channelId()).toBe(STUDIO);
     expect(view.itemId()).toBe("item-1");
     expect(view.positionMs()).toBe(5000);
+    expect(view.decoderThread()).toBeNull();
   });
 
   it("dispose stops and disposes both players", () => {
@@ -856,7 +857,7 @@ it("selects precise for every perform upload, prebuffers before start, shares it
   let alignmentChanged: (available: boolean) => void = vi.fn();
   let fallback = false;
   const precise = Object.assign(fake, {
-    usingFallback: () => fallback,
+    usingFallback: () => fallback, decoderThread: () => "worker",
     prepare: vi.fn(), anchor: () => anchor, alignmentAvailable: () => true, refreshAnchor: vi.fn(), setDelay: vi.fn(),
     onAlignmentChange(cb: (available: boolean) => void) { alignmentChanged = cb; return () => {}; },
   });
@@ -869,6 +870,7 @@ it("selects precise for every perform upload, prebuffers before start, shares it
     expect(fake.calls).toContain("play");
     expect(h.audio.calls).not.toContain("play");
     expect(h.session.songAnchor()).toBe(anchor);
+    expect(h.session.debugView().decoderThread()).toBe("worker");
     h.session.visibilityChanged(true);
     expect(precise.refreshAnchor).toHaveBeenCalledWith("visible");
     h.session.setPerformDelay(0);

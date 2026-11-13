@@ -24,7 +24,10 @@ import { afterEach, vi } from "vitest";
 import { createPlaybackSession, type AudioTrackPlayer, type NowPlaying, type PlaybackMedia } from "@/entities/playback";
 import type { SharedAudio } from "@/shared/lib/audio";
 
+import { recordClientEvent } from "@/shared/lib/telemetry";
 import { stubDecoderWorker } from "@/shared/lib/testing/fake-decoder-worker";
+
+vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
 import { createPreciseMp3Player, type DecodedAudio } from "./precise-mp3-player";
 
@@ -168,8 +171,28 @@ it("decodes the browser's mp3 in a worker, never on the main thread's AudioDecod
   expect(h.player.alignmentAvailable()).toBe(true);
   expect(w.workers).toHaveLength(1); expect(w.decoded.length).toBeGreaterThan(0);
   expect(h.sources[0]!.start).toHaveBeenCalledWith(11, 0);
-  h.player.dispose(); expect(w.live()).toBe(0);
+  expect(h.player.decoderThread()).toBe("worker");
+  h.player.dispose(); expect(w.live()).toBe(0); expect(h.player.decoderThread()).toBeNull();
   warning.mockRestore(); vi.unstubAllGlobals();
+});
+it("a worker without AudioDecoder falls back to the main thread, recorded and visible to diagnostics", async () => {
+  stubDecoderWorker({}); vi.mocked(recordClientEvent).mockClear();
+  const decoded: number[] = [];
+  vi.stubGlobal("AudioDecoder", class {
+    state = "unconfigured";
+    constructor(readonly init: { output(a: object): void }) {}
+    configure() { this.state = "configured"; }
+    decode(chunk: { timestamp: number }) { decoded.push(chunk.timestamp); this.init.output({ timestamp: chunk.timestamp, numberOfFrames: 1152, numberOfChannels: 1, sampleRate: 44100, copyTo: vi.fn(), close: vi.fn() }); }
+    async flush() {} close() { this.state = "closed"; }
+  });
+  vi.stubGlobal("EncodedAudioChunk", class { constructor(init: object) { return init; } });
+  const h = harness({ browser: true });
+  h.player.load("mp3", 0); h.player.play();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(h.player.alignmentAvailable()).toBe(true); expect(decoded.length).toBeGreaterThan(0);
+  expect(h.player.decoderThread()).toBe("main");
+  expect(recordClientEvent).toHaveBeenCalledWith("audio_decoder_main_thread", { reason: "unsupported" });
+  h.player.dispose(); vi.unstubAllGlobals();
 });
 it("keeps at most one decoder worker: terminated on seek, anchor move, track change, stop and dispose", async () => {
   const w = workerMp3();

@@ -20,6 +20,8 @@ export type DecodedAudio = {
   close(): void;
 };
 export type Mp3Decoder = {
+  /** Where decoding runs: "worker", or "main" after the recorded fallback (M21 P3). */
+  readonly thread?: string;
   configure(config: { codec: string; sampleRate: number; numberOfChannels: number }): void;
   decode(chunk: unknown): void;
   flush(): Promise<void>;
@@ -38,7 +40,7 @@ function browserCodecs(): Mp3Codecs {
   return {
     create: (init) => {
       const decoder = createAudioDecoder(init);
-      return { configure: (config) => decoder.configure(config), decode: (chunk) => { const { data, timestamp } = chunk as Packet; decoder.decode(data, timestamp); },
+      return { get thread() { return decoder.thread; }, configure: (config) => decoder.configure(config), decode: (chunk) => { const { data, timestamp } = chunk as Packet; decoder.decode(data, timestamp); },
         flush: () => decoder.flush(), close: () => decoder.close() };
     },
     chunk: (data, timestamp): Packet => ({ data, timestamp }),
@@ -52,6 +54,7 @@ export type PreciseMp3Player = AudioTrackPlayer & {
   isAudible(): boolean;
   onAudibilityChange(cb: (audible: boolean) => void): () => void;
   usingFallback(): boolean;
+  decoderThread(): string | null;
   alignmentAvailable(): boolean;
   onAlignmentChange(cb: (available: boolean) => void): () => void;
   refreshAnchor(reason?: "visible"): void;
@@ -360,6 +363,7 @@ export function createPreciseMp3Player(options: {
     isAudible: () => audible,
     onAudibilityChange(cb) { audibilityListeners.add(cb); return () => { audibilityListeners.delete(cb); }; },
     usingFallback: () => fallbackMode,
+    decoderThread: () => decoder?.thread ?? null,
     alignmentAvailable: () => anchor !== null && decoder !== null && !fallbackMode,
     onAlignmentChange(cb) { alignmentListeners.add(cb); return () => { alignmentListeners.delete(cb); }; },
     refreshAnchor: (reason) => {

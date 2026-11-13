@@ -93,7 +93,7 @@ it("connects real F7 lifecycle ports to F5 anchor, F6 hooks, R23 lease, mute own
   const senderStop = vi.fn(async () => {}), receiverStop = vi.fn();
   vi.mocked(startPerformSender).mockReturnValue({ ready: Promise.resolve(true), stop: senderStop, stats: () => ({ locked: true, k: 1, stamped: 0, stopped: false }) });
   vi.mocked(startPerformReceiver).mockReturnValue({ ready: Promise.resolve(true), stop: receiverStop, drain: vi.fn(),
-    stats: () => ({ chunks: 0, lateChunks: 0, minMarginMs: 0, p01MarginMs: 0, decoded: 0, untagged: 0, decoderResyncs: 0, pendingMetadata: 0, dropped: 0,
+    stats: () => ({ chunks: 0, lateChunks: 0, minMarginMs: 0, p01MarginMs: 0, decoderThread: "worker", decoded: 0, untagged: 0, decoderResyncs: 0, pendingMetadata: 0, dropped: 0,
       drops: { unavailable: 0, stopped: 0, inaudible: 0, unmatched: 0, missingRtp: 0, invalidDuration: 0, backlog: 0, cleared: 0, decodeError: 0, outputError: 0, ringUnavailable: 0, reorder: 0 }, reorderWaitMs: 40, stopped: false }) });
   const audio = createBrowserPerformAudio(playback, voice);
   audio.sender!.start({ itemId: "song", anchor, latencyMs: 120 });

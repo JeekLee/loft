@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 const checker = fileURLToPath(new URL("../scripts/check-production-bundle.mjs", import.meta.url));
 
-function check(env: string, inPreload = false, shell = true) {
+function check(env: string, inPreload = false, shell = true, worker: "loaded" | "unreferenced" | "missing" = "loaded") {
   const dir = mkdtempSync(path.join(tmpdir(), "loft-bundle-"));
   try {
     mkdirSync(path.join(dir, "assets"));
@@ -16,7 +16,9 @@ function check(env: string, inPreload = false, shell = true) {
       (inPreload ? '<link rel="modulepreload" href="/assets/shared-test.js">' : ''));
     writeFileSync(path.join(dir, "assets/index-test.js"), inPreload ? '' : `const env={${env}};`);
     if (inPreload) writeFileSync(path.join(dir, "assets/shared-test.js"), `const env={${env}};`);
-    writeFileSync(path.join(dir, "assets/shell.js"), shell ? 'const surfaces="data-shell-hud data-shell-controls inventory-window-marker settings-window-content";' : "");
+    writeFileSync(path.join(dir, "assets/shell.js"), (shell ? 'const surfaces="data-shell-hud data-shell-controls inventory-window-marker settings-window-content";' : "") +
+      (worker === "loaded" ? 'new Worker(new URL("/assets/audio-decoder.worker-Ab1.js",import.meta.url),{type:"module"});' : ""));
+    if (worker !== "missing") writeFileSync(path.join(dir, "assets/audio-decoder.worker-Ab1.js"), "const d=new AudioDecoder({});");
     return spawnSync(process.execPath, [checker, dir], { encoding: "utf8" });
   } finally { rmSync(dir, { recursive: true }); }
 }
@@ -35,6 +37,13 @@ describe("production built-bundle flag smoke", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("shipped UI surface");
   });
+  it.each([["missing", "must be emitted"], ["unreferenced", "must be loaded by an emitted chunk"]] as const)(
+    "rejects an image whose decoder worker is %s (M21 P3, KI-063)", (worker, message) => {
+      const result = check(shipped, false, true, worker);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(message);
+    },
+  );
   it.each(["__loftPerformTest", "__loftPerform", "__loftTraceEvent", "__loftAnchorMoves", "__loftCalibration",
     "__loftTestScriptReceiver", "__loftTestLateScriptReceiver"])(
     "rejects dev-only hook %s in emitted chunks", (hook) => {
