@@ -342,8 +342,6 @@ for (const size of [1920, 412]) {
     await expect(page.getByText(k.photo.empty, { exact: true })).toBeVisible();
   });
   test(`owner regulars add remove picker errors cap ${size}`, async ({ page }, info) => {
-    // Long multi-step management flow (pre-M21 local budget, kept): 19–23 s here at 4 A725 cores (M21 A2, --cpus 10-13); kept with its siblings, which run 29–34 s.
-    test.setTimeout(120000);
     await page.setViewportSize({ width: size, height: size === 412 ? 915 : 1080 });
     const f = fixture();
     await f.start(page);

@@ -79,6 +79,8 @@ for (const width of [1920, 412, 2560]) {
   // M21 F04: the live replacement flow (each step a round trip into a page whose full-size canvas keeps the CPU busy at
   // these widths) is split from the rendering checks above and into one test per replacement, so each stays well
   // inside the unchanged 30 s test budget under CPU contention. Assertion mapping: A2-report.md.
+  // No longer exercised on one page: reopening the full intro after a live update once an earlier tooltip was opened
+  // and closed (the old 2n tooltip → 0n tooltip → intro-only sequence). Each test below starts from the v2 long intro.
   test(`live replacement draws photo v2 and truncates a long intro at ${width}`, async ({ page }, info) => {
     const { update, photoRequests } = await corridor(page, width);
     await longIntroWithPhotoV2(page, update);
@@ -127,34 +129,66 @@ async function longIntroWithPhotoV2(page: Page, update: Update) {
   await expect.poll(async () => (await view(page))?.slots[0]?.photoKey).toBe("door-photo:sky:2");
 }
 
+type Box = { x: number; y: number; width: number; height: number };
+type Overlay = {
+  fullText?: string; photoKey?: string | null; truncated?: boolean; prompt?: Box;
+  read: { visible: boolean; x: number; y: number }; tooltip: { visible: boolean; text: string; opacity: string; bounds: Box }; report: boolean;
+};
+/**
+ * The door intro overlay in one round trip (M21 F04: each read into the busy 2560 page costs ~0.6 s at 4 slow cores).
+ * `visible` follows Playwright's rule (non-empty box, not `visibility: hidden`); `text` is whitespace-normalized like
+ * `toHaveText`. The elements are the engine's native controls (`data-door-intro-read`, `data-door-intro-full` =
+ * role tooltip, `data-door-photo-report` = the "신고" button).
+ */
+const overlay = (page: Page) => page.evaluate((): Overlay => {
+  const box = (el: Element | null) => { const r = el?.getBoundingClientRect(); return { x: r?.x ?? 0, y: r?.y ?? 0, width: r?.width ?? 0, height: r?.height ?? 0 }; };
+  const visible = (el: Element | null) => { const r = box(el); return !!el && r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
+  const view = (window as unknown as { __LOFT_E2E__?: { mapView?(): MapView } }).__LOFT_E2E__?.mapView?.();
+  const read = document.querySelector("[data-door-intro-read]");
+  const tooltip = document.querySelector("[data-door-intro-full]");
+  const readBox = box(read);
+  return {
+    fullText: view?.doorIntro?.fullText, photoKey: view?.slots[0]?.photoKey, truncated: view?.doorIntro?.text.endsWith("…"), prompt: view?.prompt?.bounds,
+    read: { visible: visible(read), x: readBox.x + readBox.width / 2, y: readBox.y + readBox.height / 2 },
+    tooltip: { visible: visible(tooltip), text: (tooltip?.textContent ?? "").replace(/\s+/gu, " ").trim(), opacity: tooltip ? getComputedStyle(tooltip).opacity : "", bounds: box(tooltip) },
+    report: visible(document.querySelector("[data-door-photo-report]")),
+  };
+});
+
 /** The truncated intro opens in full (keyboard at 1920, touch otherwise), photo `version` 2 kept or 0 removed. */
 async function fullIntroTooltip(page: Page, update: Update, width: number, version: bigint, screenshot: string) {
-  const report = page.getByRole("button", { name: ko.world.map.reportDoorPhoto, exact: true });
   update(version, fullIntro);
-  // Full intro, photo kept/removed and the truncated pill, read together (one round trip per poll, M21 F04).
+  // Full intro, photo kept/removed, the truncated pill and its visible read control, read together (one round trip per
+  // poll, M21 F04). The read control was `toBeVisible({ timeout: 2000 })` after the intro poll; it is drawn in the same
+  // frame as the intro, so it is now part of this poll.
+  let at: Overlay | undefined;
   await expect.poll(async () => {
-    const now = await view(page);
-    return { fullText: now?.doorIntro?.fullText, photoKey: now?.slots[0]?.photoKey, truncated: now?.doorIntro?.text.endsWith("…") };
-  }).toEqual({ fullText: fullIntro, photoKey: version > 0 ? "door-photo:sky:2" : null, truncated: true });
+    at = await overlay(page);
+    return { fullText: at.fullText, photoKey: at.photoKey, truncated: at.truncated, readVisible: at.read.visible };
+  }).toEqual({ fullText: fullIntro, photoKey: version > 0 ? "door-photo:sky:2" : null, truncated: true, readVisible: true });
   const readIntro = page.getByRole("button", { name: ko.world.map.readDoorIntro, exact: true });
-  await expect(readIntro).toBeVisible({ timeout: 2000 });
+  // Touch: a real tap at the read control's centre (the element on top there receives it, as with `locator.tap`),
+  // without the multi-frame actionability waits that cost ~3.3 s per tap on the starved 2560 page (M21 F04).
+  const tapRead = () => page.touchscreen.tap(at!.read.x, at!.read.y);
   if (width === 1920) {
     for (let n = 0; n < 30 && !await readIntro.evaluate(el => el === document.activeElement); n++) await page.keyboard.press("Tab");
     await expect(readIntro).toBeFocused();
-  } else await readIntro.tap();
-  const fullText = page.getByRole("tooltip");
-  await expect(fullText).toBeVisible();
-  await expect(fullText).toHaveText(fullIntro);
-  expect(await fullText.evaluate(el => getComputedStyle(el).opacity)).toBe("1");
-  const bounds = (await fullText.boundingBox())!;
+  } else await tapRead();
+  // Tooltip visible with the full text at full opacity, inside the viewport and clear of the prompt; the report button
+  // shown only with a photo. One poll for all of it (was seven separate round trips, M21 F04).
+  let open: Overlay | undefined;
+  await expect.poll(async () => {
+    open = await overlay(page);
+    return { visible: open.tooltip.visible, text: open.tooltip.text, opacity: open.tooltip.opacity, report: open.report };
+  }).toEqual({ visible: true, text: fullIntro, opacity: "1", report: version > 0 });
+  const bounds = open!.tooltip.bounds;
   expect(bounds.height).toBeGreaterThan(20);
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-  const promptBounds = (await view(page))!.prompt!.bounds;
+  const promptBounds = open!.prompt!;
   expect(bounds.x + bounds.width <= promptBounds.x || bounds.x >= promptBounds.x + promptBounds.width || bounds.y + bounds.height <= promptBounds.y || bounds.y >= promptBounds.y + promptBounds.height).toBe(true);
-  if (version > 0) await expect(report).toBeVisible();
-  else await expect(report).toBeHidden();
   await page.screenshot({ path: screenshot });
+  const fullText = page.getByRole("tooltip");
   if (width === 1920) {
     await page.keyboard.press("Escape");
     await expect(fullText).toBeHidden();
@@ -162,7 +196,7 @@ async function fullIntroTooltip(page: Page, update: Update, width: number, versi
     await expect(fullText).toBeVisible();
     await readIntro.blur();
   } else {
-    await readIntro.tap();
+    await tapRead();
   }
   await expect(fullText).toBeHidden();
 }
