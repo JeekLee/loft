@@ -1,14 +1,21 @@
 import { expect, type Page } from "@playwright/test";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
-import { waitForCameraSettled } from "./support/camera";
 export const panelText = (action: "open" | "close" | "label") => ({ open: ko.shell.panelOpen, close: ko.shell.panelClose, label: ko.shell.panelRegion })[action];
 export const floorText = (number: number) => ko.shell.floorLocation.replace("{{floor}}", String(number));
 
 /**
- * Walk visible waypoints when safe camera framing puts a distant destination offscreen. Each step waits for the
- * camera to settle before reading `mapToClient` (M21: a read mid-follow-lerp clicks the wrong map pixel).
+ * Optional waits around `clickVisibleMap`'s reads and waypoint clicks (hermetic `support/world.ts` `walkTo` passes
+ * them: camera settled before each `mapToClient` read, and each waypoint leg walked to a stop). Without them the
+ * behaviour is the original one (live suite, unmigrated specs).
  */
-export async function clickVisibleMap(page: Page, x: number, y: number) {
+export type MapClickWaits = {
+  beforeRead?: () => Promise<void>;
+  /** Performs `click` (a waypoint at page point `to`) and waits for that leg's walk. */
+  waypoint?: (click: () => Promise<void>, to: { x: number; y: number }) => Promise<void>;
+};
+
+/** Walk visible waypoints when safe camera framing puts a distant destination offscreen. */
+export async function clickVisibleMap(page: Page, x: number, y: number, waits: MapClickWaits = {}) {
   const read = () => page.evaluate(([x, y]) => {
     const hook = (globalThis as unknown as { __LOFT_E2E__?: { mapToClient(x: number, y: number): { x: number; y: number } | null; mapView(): { camera: { viewport: { x: number; y: number; width: number; height: number } } | null; avatars: { x: number; y: number }[] } } }).__LOFT_E2E__;
     const panel = document.querySelector<HTMLElement>("[data-shell-panel]");
@@ -19,7 +26,7 @@ export async function clickVisibleMap(page: Page, x: number, y: number) {
     } : null;
   }, [x, y]);
   for (let step = 0; step < 24; step++) {
-    await waitForCameraSettled(page);
+    await waits.beforeRead?.();
     const state = await read();
     expect(state?.point).toBeTruthy();
     const p = state!.point!, viewport = state!.view.camera!.viewport;
@@ -34,7 +41,10 @@ export async function clickVisibleMap(page: Page, x: number, y: number) {
     const inside = p.x >= safe.left + 6 && p.x <= safe.right - 6 && p.y >= safe.top + 6 && p.y <= safe.bottom - 6;
     if (inside) { await page.mouse.click(p.x, p.y); return; }
     const old = p;
-    await page.mouse.click(Math.max(safe.left + 12, Math.min(p.x, safe.right - 12)), Math.max(safe.top + 12, Math.min(p.y, safe.bottom - 12)));
+    const to = { x: Math.max(safe.left + 12, Math.min(p.x, safe.right - 12)), y: Math.max(safe.top + 12, Math.min(p.y, safe.bottom - 12)) };
+    const click = () => page.mouse.click(to.x, to.y);
+    if (waits.waypoint) await waits.waypoint(click, to);
+    else await click();
     await expect.poll(async () => { const now = (await read())?.point; return now ? Math.hypot(now.x - old.x, now.y - old.y) : 0; }).toBeGreaterThan(4);
   }
   throw new Error("Destination did not enter the safe camera viewport");

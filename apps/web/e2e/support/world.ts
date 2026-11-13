@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { clickVisibleMap } from "../shell";
 import { waitForCameraSettled } from "./camera";
+import { RAF_GRACE_MS, withDeadline } from "./deadline";
 import { mapView, ownAvatar, type LoftHooks, type MapView } from "./hooks";
 
 /**
@@ -17,14 +18,18 @@ import { mapView, ownAvatar, type LoftHooks, type MapView } from "./hooks";
 export const FIRST_BOOT_MS = 15_000;
 
 export type WorldReady = { mapId?: string; self?: string; settle?: boolean; timeout?: number };
-type MapWait = Omit<WorldReady, "mapId"> & { /** First map after a navigation: annotate `first-boot-ms`. */ boot?: boolean };
 
 /**
  * Waits for: `mapView().mapId === mapId` (any map when omitted) with a camera, and the own avatar
  * (`worldState().selfUserId`, or `self`) drawn. Fails at once with the client's reason when the map reports
  * `mapStatus() === "error"` (asset/engine fetch failed — e.g. N1 host network change), instead of timing out.
  */
-export async function waitForMap(page: Page, mapId?: string, { self, settle = true, timeout = 5_000, boot = false }: MapWait = {}): Promise<MapView> {
+export async function waitForMap(page: Page, mapId?: string, ready: Omit<WorldReady, "mapId"> = {}): Promise<MapView> {
+  return waitForMapAfter(page, mapId, ready, false);
+}
+
+/** `boot`: the first map right after a navigation (gotoWorld/reloadWorld only) — annotate `first-boot-ms`. */
+async function waitForMapAfter(page: Page, mapId: string | undefined, { self, settle = true, timeout = 5_000 }: Omit<WorldReady, "mapId">, boot: boolean): Promise<MapView> {
   const handle = await page.waitForFunction(({ mapId, self }) => {
     const hooks = (globalThis as { __LOFT_E2E__?: LoftHooks }).__LOFT_E2E__;
     if (hooks?.mapStatus?.() === "error") return { error: true };
@@ -53,13 +58,13 @@ export async function waitForMap(page: Page, mapId?: string, { self, settle = tr
 /** `page.goto(url)`, then `waitForMap` on the single first-boot budget (`FIRST_BOOT_MS`). */
 export async function gotoWorld(page: Page, { url = "/", ...ready }: WorldReady & { url?: string } = {}) {
   await page.goto(url);
-  return waitForMap(page, ready.mapId, { timeout: FIRST_BOOT_MS, boot: true, ...ready });
+  return waitForMapAfter(page, ready.mapId, { timeout: FIRST_BOOT_MS, ...ready }, true);
 }
 
 /** `page.reload()`, then `waitForMap` on the first-boot budget (a reload cold-boots the engine again). */
 export async function reloadWorld(page: Page, ready: WorldReady = {}) {
   await page.reload();
-  return waitForMap(page, ready.mapId, { timeout: FIRST_BOOT_MS, boot: true, ...ready });
+  return waitForMapAfter(page, ready.mapId, { timeout: FIRST_BOOT_MS, ...ready }, true);
 }
 
 /** Waits for the own avatar drawn, optionally within 1 px of `at` (e.g. a snapshot or correction position). */
@@ -78,18 +83,20 @@ export async function waitForPrompt(page: Page, text: string) {
 }
 
 /**
- * Clicks map pixel (x, y) through `clickVisibleMap` (camera settled first), then waits until the own avatar stands
- * still — within `tolerance` px of `arrive` when given, otherwise after it moved at all — for 3 animation frames.
- * Local budget (documented, M21): 2 s + 4 × Manhattan distance / 128 px/s (walk speed); ×4 covers A* detours and
- * the frame clamp (`locomotion.ts` MAX_FRAME_MS) at low fps. Never less than the default 5 s.
+ * Local walk budget (documented, M21): 2 s + 4 × Manhattan distance (map px) / 128 px/s walk speed, never less than
+ * the default 5 s. ×4 covers A* detours and the frame clamp (`locomotion.ts` MAX_FRAME_MS) at low fps.
  */
-export async function walkTo(page: Page, target: { x: number; y: number }, { arrive, tolerance = 2, self }: { arrive?: { x: number; y: number }; tolerance?: number; self?: string } = {}) {
-  const start = await ownAvatar(page, self);
-  expect(start, "own avatar drawn before walking").toBeTruthy();
-  const goal = arrive ?? target;
-  const timeout = Math.max(5_000, 2_000 + 4 * 1_000 * (Math.abs(goal.x - start!.x) + Math.abs(goal.y - start!.y)) / 128);
-  await clickVisibleMap(page, target.x, target.y);
-  const result = await page.evaluate(({ start, arrive, tolerance, self, timeout }) => new Promise<{ ok: boolean; at: { x: number; y: number } | null }>(resolve => {
+export const walkBudget = (from: { x: number; y: number }, to: { x: number; y: number }) =>
+  Math.max(5_000, 2_000 + 4 * 1_000 * (Math.abs(to.x - from.x) + Math.abs(to.y - from.y)) / 128);
+
+type Stop = { ok: boolean; at: { x: number; y: number } | null; reason: string };
+
+/**
+ * Waits until the own avatar stands still for 3 animation frames — within `tolerance` px of `arrive` when given,
+ * otherwise after it has left `start` at all.
+ */
+async function waitForWalkStop(page: Page, { start, arrive, tolerance, self, timeout, what }: { start: { x: number; y: number }; arrive: { x: number; y: number } | null; tolerance: number; self: string | null; timeout: number; what: string }) {
+  const result = await withDeadline(page.evaluate(({ start, arrive, tolerance, self, timeout }) => new Promise<Stop>(resolve => {
     const hooks = (globalThis as { __LOFT_E2E__?: LoftHooks }).__LOFT_E2E__;
     const read = () => { const id = self ?? hooks?.worldState?.().selfUserId; return hooks?.mapView?.()?.avatars.find(a => a.userId === id) ?? null; };
     const end = performance.now() + timeout;
@@ -100,14 +107,49 @@ export async function walkTo(page: Page, target: { x: number; y: number }, { arr
       still = now && previous && now.x === previous.x && now.y === previous.y ? still + 1 : 0;
       previous = now;
       const there = arrive ? !!now && Math.abs(now.x - arrive.x) <= tolerance && Math.abs(now.y - arrive.y) <= tolerance : moved;
-      if (there && still >= 3) resolve({ ok: true, at: now });
-      else if (performance.now() > end) resolve({ ok: false, at: now });
+      if (there && still >= 3) resolve({ ok: true, at: now && { x: now.x, y: now.y }, reason: "" });
+      else if (performance.now() > end) resolve({ ok: false, at: now && { x: now.x, y: now.y }, reason: !now ? "own avatar not drawn" : !moved ? "never moved" : still < 3 ? "still walking" : "stopped elsewhere" });
       else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  }), { start: { x: start!.x, y: start!.y }, arrive: arrive ?? null, tolerance, self: self ?? null, timeout });
-  expect(result.ok, `own avatar ${arrive ? `arrived at ${arrive.x},${arrive.y}` : "walked and stopped"} within ${timeout} ms (at ${JSON.stringify(result.at)})`).toBe(true);
+  }), { start, arrive, tolerance, self, timeout }), timeout + RAF_GRACE_MS, () => ({ ok: false, at: null, reason: "no animation frame ran (page hidden or fake clock paused)" }));
+  expect(result.ok, `${what} within ${Math.round(timeout)} ms: ${result.reason} (at ${JSON.stringify(result.at)})`).toBe(true);
   return result.at!;
+}
+
+/**
+ * Clicks map pixel (x, y) through `clickVisibleMap`, then waits until the own avatar stands still — within
+ * `tolerance` px of `arrive` when given, otherwise after it moved at all — for 3 animation frames. Before every
+ * `mapToClient` read the camera is settled; each offscreen waypoint leg is walked to a stop on its own `walkBudget`
+ * (leg length = page distance / zoom), and the final leg on `walkBudget(its start, arrive ?? target)`.
+ */
+export async function walkTo(page: Page, target: { x: number; y: number }, { arrive, tolerance = 2, self }: { arrive?: { x: number; y: number }; tolerance?: number; self?: string } = {}) {
+  const first = await ownAvatar(page, self);
+  expect(first, "own avatar drawn before walking").toBeTruthy();
+  // Where the avatar stood before the final click (after any waypoint legs): the last leg must start from here.
+  let start = { x: first!.x, y: first!.y };
+  await clickVisibleMap(page, target.x, target.y, {
+    beforeRead: async () => {
+      await waitForCameraSettled(page);
+      const now = await ownAvatar(page, self);
+      if (now) start = { x: now.x, y: now.y };
+    },
+    waypoint: async (click, to) => {
+      const leg = await page.evaluate(({ to, self }) => {
+        const hooks = (globalThis as { __LOFT_E2E__?: LoftHooks }).__LOFT_E2E__;
+        const id = self ?? hooks?.worldState?.().selfUserId;
+        const view = hooks?.mapView?.();
+        const avatar = view?.avatars.find(a => a.userId === id);
+        const at = avatar && hooks?.mapToClient?.(avatar.x, avatar.y);
+        return avatar && at && view?.camera ? { start: { x: avatar.x, y: avatar.y }, mapPx: Math.hypot(to.x - at.x, to.y - at.y) / view.camera.zoom } : null;
+      }, { to, self: self ?? null });
+      expect(leg, "own avatar and camera before a waypoint click").toBeTruthy();
+      await click();
+      await waitForWalkStop(page, { start: leg!.start, arrive: null, tolerance, self: self ?? null, timeout: walkBudget({ x: 0, y: 0 }, { x: leg!.mapPx, y: 0 }), what: `waypoint leg (${Math.round(leg!.mapPx)} map px) walked and stopped` });
+    },
+  });
+  const goal = arrive ?? target;
+  return waitForWalkStop(page, { start, arrive: arrive ?? null, tolerance, self: self ?? null, timeout: walkBudget(start, goal), what: `own avatar ${arrive ? `arrived at ${arrive.x},${arrive.y}` : "walked and stopped"}` });
 }
 
 /** Waits for the shell HUD: the viewer's display name and the connection status "연결됨" (socket open). */

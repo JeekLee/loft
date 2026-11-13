@@ -1,0 +1,79 @@
+import { Facing } from "@loft/protocol";
+import { expect, test, type Page } from "./hermetic-fixtures";
+import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
+import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
+import {
+  fakeWorld, freezeClock, gotoFixture, gotoWorld, mapView, ownAvatar, reloadWorld, waitForAudioReady,
+  waitForCameraSettled, waitForHud, waitForMap, waitForOwnAvatar, waitForPrompt, walkTo,
+} from "./support";
+
+// Self-test of the shared e2e helpers (M21 H): every exported helper runs here once, on the real app.
+
+/** A hall world whose server position follows the client's Moves, so a reload restores where the avatar walked. */
+async function hall(page: Page, at: { x: number; y: number }) {
+  await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "me@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatar.default } }));
+  await page.route("**/api/voice/token", route => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
+  let position = at;
+  const world = await fakeWorld(page, {
+    snapshot: () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatar.default, ...position, facing: Facing.DOWN }] }),
+    onClient: ({ body }) => { if (body.case === "move") position = { x: body.value.x, y: body.value.y }; },
+  });
+  return { world, position: () => position };
+}
+
+test("world readiness, walking to the board prompt and reload restore the walked position", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  const { world, position } = await hall(page, { x: 176, y: 192 });
+  const view = await gotoWorld(page, { mapId: "hall-1f" });
+  expect(view.camera).not.toBeNull();
+  await waitForHud(page);
+  await waitForOwnAvatar(page, { at: { x: 176, y: 192 } });
+  await waitForCameraSettled(page);
+  const at = await walkTo(page, { x: 176, y: 112 });
+  expect(Math.abs(at.x - 176) + Math.abs(at.y - 112)).toBeLessThanOrEqual(32);
+  await waitForPrompt(page, ko.world.map.boardPrompt);
+  await expect.poll(() => position()).toEqual(at);
+  await reloadWorld(page, { mapId: "hall-1f" });
+  await waitForMap(page, "hall-1f");
+  await waitForOwnAvatar(page, { at });
+  expect(world.cases().filter(c => c === "joinWorld")).toHaveLength(2);
+});
+
+test("walkTo walks offscreen waypoint legs on a phone camera", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await hall(page, { x: 64, y: 192 });
+  await gotoWorld(page, { mapId: "hall-1f" });
+  // Precondition: the destination starts outside the followed camera, so clickVisibleMap walks waypoints.
+  const offscreen = await page.evaluate(() => {
+    const hooks = (globalThis as unknown as { __LOFT_E2E__: { mapToClient(x: number, y: number): { x: number } | null } }).__LOFT_E2E__;
+    return (hooks.mapToClient(400, 192)?.x ?? 0) > innerWidth;
+  });
+  expect(offscreen).toBe(true);
+  const at = await walkTo(page, { x: 400, y: 192 });
+  expect(Math.abs(at.x - 400) + Math.abs(at.y - 192)).toBeLessThanOrEqual(32);
+  expect((await ownAvatar(page))?.x).toBe(at.x);
+  expect((await mapView(page))?.mapId).toBe("hall-1f");
+});
+
+test("freezeClock installs before navigation, pauses a running page and moves time explicitly", async ({ page }) => {
+  const clock = await freezeClock(page);
+  await gotoFixture(page, "/e2e/fixtures/library.html");
+  await expect(freezeClock(page)).rejects.toThrow(/before navigation/);
+  const pausedAt = await clock.pause();
+  const t1 = await page.evaluate(() => Date.now());
+  expect(t1).toBe(pausedAt);
+  await page.locator("html").evaluate(el => el.dataset.loftFixtureReady); // another round trip of real time
+  expect(await page.evaluate(() => Date.now())).toBe(t1);
+  await clock.runFor(1_000);
+  expect(await page.evaluate(() => Date.now())).toBe(t1 + 1_000);
+});
+
+test("waitForAudioReady waits for playable media", async ({ page }) => {
+  // 0.25 s of 8 kHz 8-bit mono silence as a WAV data URI.
+  const samples = 2_000, wav = Buffer.alloc(44 + samples, 0x80);
+  wav.write("RIFF", 0); wav.writeUInt32LE(36 + samples, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8_000, 24); wav.writeUInt32LE(8_000, 28);
+  wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write("data", 36); wav.writeUInt32LE(samples, 40);
+  await page.setContent(`<audio preload="auto" src="data:audio/wav;base64,${wav.toString("base64")}"></audio>`);
+  await waitForAudioReady(page.locator("audio"));
+});

@@ -18,7 +18,7 @@ export function createDiagnostics() {
   const watch = (page: Page) => {
     const record: PageRecord = { page, label: `page${pages.length + 1}`, networkChanged: 0, state: null };
     pages.push(record);
-    page.on("console", message => { if (message.text().includes(NETWORK_CHANGED)) record.networkChanged++; });
+    // One count per aborted request (the matching "Failed to load resource" console line is not counted again).
     page.on("requestfailed", request => { if (request.failure()?.errorText.includes(NETWORK_CHANGED)) record.networkChanged++; });
     // A page the spec closes before teardown keeps its last readable state.
     page.on("close", () => { if (record.state === null) record.state = "closed before teardown"; });
