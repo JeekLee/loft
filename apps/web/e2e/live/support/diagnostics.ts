@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { open, writeFile } from "node:fs/promises";
 import { loadavg } from "node:os";
 
 import { test as base, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import type { ServerMessage } from "@loft/protocol";
+
+import { SERVER_LOG } from "./live-env";
 
 // Failure attribution for the live suite (M21 L). No retries and no extra waits: this only records.
 //  - N1 (INV-report: Chromium aborts requests with net::ERR_NETWORK_CHANGED when any Docker container on the host
@@ -12,7 +14,10 @@ import type { ServerMessage } from "@loft/protocol";
 //  - Failure-time evidence (L1 perform, L4 playback.spec late comer): helpers register collectors with `onFailure`;
 //    on a failed test they run once, Node-side ones (wire buffers, server state, host load) before page-side ones
 //    (`page.evaluate` can itself hang on a stalled page, M18 DBG-report), each bounded, into one attachment
-//    `live-failure-diagnostics.json`.
+//    `live-failure-diagnostics.json`. The file is written after the Node phase and again after the (parallel) page
+//    phase, so a teardown that runs out of time still leaves the Node-side evidence. Always included: the tail of
+//    the server log (support/live-env.ts SERVER_LOG). Times are ms since the test started plus ISO wall clock, to
+//    line up with the server log, journalctl and docker events.
 // Specs import `test`/`expect` from here; `closeOpened` (playback-page.ts) collects before it closes the contexts.
 
 const N1 = "ERR_NETWORK_CHANGED";
@@ -25,9 +30,13 @@ let pages: Watched[] = [];
 let collectors: Collector[] = [];
 let collected = false;
 // Page/context/browser lifecycle of this test (a page that closes or crashes mid-test is evidence by itself).
-let lifecycle: { at: number; what: string }[] = [];
+let lifecycle: { at: number; iso: string; what: string }[] = [];
 let testStart = Date.now();
-const noteLifecycle = (what: string) => lifecycle.push({ at: Date.now() - testStart, what });
+const noteLifecycle = (what: string) => {
+  const now = Date.now();
+  lifecycle.push({ at: now - testStart, iso: new Date(now).toISOString(), what });
+};
+const SERVER_LOG_TAIL_BYTES = 256 * 1024;
 const watchedContexts = new WeakSet<BrowserContext>();
 const patchedBrowsers = new WeakSet<Browser>();
 
@@ -44,14 +53,17 @@ export const pageLabel = (page: Page) => entry(page).label;
 export function watchContext(context: BrowserContext) {
   if (watchedContexts.has(context)) return;
   watchedContexts.add(context);
+  // Labels kept as pages appear: when the context's close event fires, its pages are already gone.
+  const labels: string[] = [];
   const watchPage = (page: Page) => {
     const label = entry(page).label;
+    labels.push(label);
     page.on("crash", () => noteLifecycle(`${label} crashed`));
     page.on("close", () => noteLifecycle(`${label} closed`));
   };
   context.pages().forEach(watchPage);
   context.on("page", watchPage);
-  context.on("close", () => noteLifecycle(`context of ${context.pages().map((p) => entry(p).label).join(",") || "(no pages)"} closed`));
+  context.on("close", () => noteLifecycle(`context of ${labels.join(",") || "(no pages)"} closed`));
   context.on("console", (message) => {
     const page = message.page();
     if (page && message.text().includes(N1)) entry(page).n1Console++;
@@ -122,22 +134,56 @@ const n1Summary = () =>
     .filter((p) => p.n1Console + p.n1Requests > 0)
     .map((p) => ({ page: p.label, url: p.page.url(), consoleLines: p.n1Console, failedRequests: p.n1Requests }));
 
-/** Collects once per test, only when it failed. Safe to call from several hooks. */
+/** The last lines of the server log (at most 256 KB), or why there are none. */
+async function serverLogTail() {
+  try {
+    const file = await open(SERVER_LOG, "r");
+    try {
+      const { size } = await file.stat();
+      const length = Math.min(size, SERVER_LOG_TAIL_BYTES);
+      const { buffer } = await file.read(Buffer.alloc(length), 0, length, size - length);
+      const lines = buffer.toString("utf8").split("\n");
+      return { path: SERVER_LOG, size, lines: size > length ? lines.slice(1) : lines };
+    } finally {
+      await file.close();
+    }
+  } catch (error) {
+    return { path: SERVER_LOG, error: String(error) };
+  }
+}
+
+/**
+ * Collects once per test, only when it failed. Safe to call from several hooks: a call that still sees the test
+ * passing (e.g. cleanup in the test's own `finally`) keeps the collectors for the fixture's call after the test.
+ */
 export async function collectFailureDiagnostics() {
   const info = base.info();
-  const todo = collectors;
-  collectors = [];
   if (collected || info.status === info.expectedStatus) return;
   collected = true;
-  const report: Record<string, unknown> = { status: info.status, host: hostLoad(), n1: n1Summary(), lifecycleMsSinceTestStart: [...lifecycle] };
-  for (const side of ["node", "page"] as const) {
-    for (const collector of todo.filter((c) => c.side === side)) {
-      report[`${side}: ${collector.label}`] = await bounded(collector.collect());
-    }
-  }
+  const todo = collectors;
+  collectors = [];
+  const report: Record<string, unknown> = {
+    status: info.status,
+    testStartedAt: new Date(testStart).toISOString(),
+    collectedAt: new Date().toISOString(),
+    host: hostLoad(),
+    n1: n1Summary(),
+    lifecycle: [...lifecycle],
+  };
   // On disk in the test's output directory (kept with its trace), not only in the reporter's memory.
   const path = info.outputPath("live-failure-diagnostics.json");
-  await writeFile(path, JSON.stringify(report, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value), 2));
+  const write = () => writeFile(path, JSON.stringify(report, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value), 2));
+  report["node: server log tail"] = await bounded(serverLogTail());
+  for (const collector of todo.filter((c) => c.side === "node")) {
+    report[`node: ${collector.label}`] = await bounded(collector.collect());
+  }
+  await write();
+  // Independent pages: at most one bound (10 s) for all of them, not one per page.
+  const pageSide = todo.filter((c) => c.side === "page");
+  const results = await Promise.all(pageSide.map((c) => bounded(c.collect())));
+  pageSide.forEach((c, i) => (report[`page: ${c.label}`] = results[i]));
+  report.pageCollectedAt = new Date().toISOString();
+  await write();
   await info.attach("live-failure-diagnostics.json", { path, contentType: "application/json" });
 }
 

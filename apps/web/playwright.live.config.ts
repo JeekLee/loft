@@ -5,7 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { E2E_ADMIN_EMAIL } from "./e2e/live/admin-email";
 import { startSoundCloudProvider } from "./e2e/live/soundcloud-provider";
 import { fakeToneWav } from "./e2e/live/fake-tone";
-import { SOUNDCLOUD_REAL } from "./e2e/live/support/live-env";
+import { SERVER_LOG, SOUNDCLOUD_REAL } from "./e2e/live/support/live-env";
 
 // Live end-to-end run: the real server (Spring profile `e2e`, which enables POST /api/dev/login) on a
 // throwaway PostgreSQL, behind the Vite dev proxy. Start it with `corepack pnpm e2e:live` from the repo
@@ -90,6 +90,11 @@ export default defineConfig({
         LOFT_DB_PASSWORD: process.env.LOFT_E2E_DB_PASSWORD ?? "loft",
         // The browser's origin is the Vite page; the proxy keeps it on the WebSocket handshake.
         LOFT_WS_ALLOWED_ORIGINS: baseURL,
+        // The server log, bounded, for failure diagnostics (support/live-env.ts SERVER_LOG).
+        LOGGING_FILE_NAME: SERVER_LOG,
+        LOGGING_LOGBACK_ROLLINGPOLICY_MAX_FILE_SIZE: "10MB",
+        LOGGING_LOGBACK_ROLLINGPOLICY_TOTAL_SIZE_CAP: "40MB",
+        LOGGING_LOGBACK_ROLLINGPOLICY_CLEAN_HISTORY_ON_START: "true",
         // The admin of the studio scenarios (M4 S8): dev login with this email becomes ADMIN, as in production.
         LOFT_ADMIN_BOOTSTRAP_EMAIL: E2E_ADMIN_EMAIL,
         // M3 V9: the run's throwaway LiveKit (e2e-live.sh). The e2e profile turns loft.features.voice on.
