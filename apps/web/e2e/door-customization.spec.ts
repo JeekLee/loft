@@ -132,13 +132,16 @@ async function longIntroWithPhotoV2(page: Page, update: Update) {
 type Box = { x: number; y: number; width: number; height: number };
 type Overlay = {
   fullText?: string; photoKey?: string | null; truncated?: boolean; prompt?: Box;
-  read: { visible: boolean; x: number; y: number }; tooltip: { visible: boolean; text: string; opacity: string; bounds: Box }; report: boolean;
+  read: { visible: boolean; x: number; y: number; hit: boolean }; tooltip: { visible: boolean; laidOut: boolean; text: string; opacity: string; bounds: Box }; report: boolean;
 };
 /**
  * The door intro overlay in one round trip (M21 F04: each read into the busy 2560 page costs ~0.6 s at 4 slow cores).
  * `visible` follows Playwright's rule (non-empty box, not `visibility: hidden`); `text` is whitespace-normalized like
  * `toHaveText`. The elements are the engine's native controls (`data-door-intro-read`, `data-door-intro-full` =
  * role tooltip, `data-door-photo-report` = the "신고" button).
+ * `read.hit`: the element on top at the read control's centre is the control (or inside it), so a tap there lands on it.
+ * `tooltip.laidOut`: `show()` only unhides the tooltip; the engine sizes and places it (`style.width`, then the prompt
+ * moves clear of it in the same frame) on the next game frame. Only the engine sets `style.width`.
  */
 const overlay = (page: Page) => page.evaluate((): Overlay => {
   const box = (el: Element | null) => { const r = el?.getBoundingClientRect(); return { x: r?.x ?? 0, y: r?.y ?? 0, width: r?.width ?? 0, height: r?.height ?? 0 }; };
@@ -147,16 +150,20 @@ const overlay = (page: Page) => page.evaluate((): Overlay => {
   const read = document.querySelector("[data-door-intro-read]");
   const tooltip = document.querySelector("[data-door-intro-full]");
   const readBox = box(read);
+  const centre = { x: readBox.x + readBox.width / 2, y: readBox.y + readBox.height / 2 };
+  const top = document.elementFromPoint(centre.x, centre.y);
   return {
     fullText: view?.doorIntro?.fullText, photoKey: view?.slots[0]?.photoKey, truncated: view?.doorIntro?.text.endsWith("…"), prompt: view?.prompt?.bounds,
-    read: { visible: visible(read), x: readBox.x + readBox.width / 2, y: readBox.y + readBox.height / 2 },
-    tooltip: { visible: visible(tooltip), text: (tooltip?.textContent ?? "").replace(/\s+/gu, " ").trim(), opacity: tooltip ? getComputedStyle(tooltip).opacity : "", bounds: box(tooltip) },
+    read: { visible: visible(read), ...centre, hit: !!read && !!top && read.contains(top) },
+    tooltip: { visible: visible(tooltip), laidOut: !!(tooltip as HTMLElement | null)?.style.width, text: (tooltip?.textContent ?? "").replace(/\s+/gu, " ").trim(), opacity: tooltip ? getComputedStyle(tooltip).opacity : "", bounds: box(tooltip) },
     report: visible(document.querySelector("[data-door-photo-report]")),
   };
 });
 
 /** The truncated intro opens in full (keyboard at 1920, touch otherwise), photo `version` 2 kept or 0 removed. */
 async function fullIntroTooltip(page: Page, update: Update, width: number, version: bigint, screenshot: string) {
+  // Touch widths tap the read control, so its hit target is checked there (the 1920 path uses the keyboard).
+  const touch = width !== 1920;
   update(version, fullIntro);
   // Full intro, photo kept/removed, the truncated pill and its visible read control, read together (one round trip per
   // poll, M21 F04). The read control was `toBeVisible({ timeout: 2000 })` after the intro poll; it is drawn in the same
@@ -164,23 +171,25 @@ async function fullIntroTooltip(page: Page, update: Update, width: number, versi
   let at: Overlay | undefined;
   await expect.poll(async () => {
     at = await overlay(page);
-    return { fullText: at.fullText, photoKey: at.photoKey, truncated: at.truncated, readVisible: at.read.visible };
-  }).toEqual({ fullText: fullIntro, photoKey: version > 0 ? "door-photo:sky:2" : null, truncated: true, readVisible: true });
+    return { fullText: at.fullText, photoKey: at.photoKey, truncated: at.truncated, readVisible: at.read.visible, readHit: touch ? at.read.hit : null };
+  }).toEqual({ fullText: fullIntro, photoKey: version > 0 ? "door-photo:sky:2" : null, truncated: true, readVisible: true, readHit: touch ? true : null });
   const readIntro = page.getByRole("button", { name: ko.world.map.readDoorIntro, exact: true });
   // Touch: a real tap at the read control's centre (the element on top there receives it, as with `locator.tap`),
   // without the multi-frame actionability waits that cost ~3.3 s per tap on the starved 2560 page (M21 F04).
-  const tapRead = () => page.touchscreen.tap(at!.read.x, at!.read.y);
-  if (width === 1920) {
+  const tapRead = (point: Overlay) => page.touchscreen.tap(point.read.x, point.read.y);
+  if (!touch) {
     for (let n = 0; n < 30 && !await readIntro.evaluate(el => el === document.activeElement); n++) await page.keyboard.press("Tab");
     await expect(readIntro).toBeFocused();
-  } else await tapRead();
+  } else await tapRead(at!);
   // Tooltip visible with the full text at full opacity, inside the viewport and clear of the prompt; the report button
-  // shown only with a photo. One poll for all of it (was seven separate round trips, M21 F04).
+  // shown only with a photo. One poll for all of it (was seven separate round trips, M21 F04). The bounds are judged
+  // only on a laid-out snapshot (not in the frame gap after `show()`), and the read control must still be on top at
+  // the tap point, so the closing tap proves "tapping the control again closes it", not just "a tap elsewhere blurs".
   let open: Overlay | undefined;
   await expect.poll(async () => {
     open = await overlay(page);
-    return { visible: open.tooltip.visible, text: open.tooltip.text, opacity: open.tooltip.opacity, report: open.report };
-  }).toEqual({ visible: true, text: fullIntro, opacity: "1", report: version > 0 });
+    return { visible: open.tooltip.visible, laidOut: open.tooltip.laidOut, text: open.tooltip.text, opacity: open.tooltip.opacity, report: open.report, readHit: touch ? open.read.hit : null };
+  }).toEqual({ visible: true, laidOut: true, text: fullIntro, opacity: "1", report: version > 0, readHit: touch ? true : null });
   const bounds = open!.tooltip.bounds;
   expect(bounds.height).toBeGreaterThan(20);
   expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -196,7 +205,7 @@ async function fullIntroTooltip(page: Page, update: Update, width: number, versi
     await expect(fullText).toBeVisible();
     await readIntro.blur();
   } else {
-    await tapRead();
+    await tapRead(open!);
   }
   await expect(fullText).toBeHidden();
 }
