@@ -869,6 +869,8 @@ it("selects precise for every perform upload, prebuffers before start, shares it
     expect(fake.calls).toContain("play");
     expect(h.audio.calls).not.toContain("play");
     expect(h.session.songAnchor()).toBe(anchor);
+    h.session.visibilityChanged(true);
+    expect(precise.refreshAnchor).toHaveBeenCalledWith("visible");
     h.session.setPerformDelay(0);
     expect(precise.setDelay).toHaveBeenCalledWith(0);
     h.session.setPerformDelay(null);

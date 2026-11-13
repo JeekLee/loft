@@ -629,7 +629,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     visibilityChanged(visible) {
       if (!visible) return;
       if (getState().channelId !== null) requestPlayback();
-      options.preciseAudio?.refreshAnchor();
+      options.preciseAudio?.refreshAnchor("visible");
       updatePreciseCompletion();
       if (earlyHiddenStart && active && activeNowPlaying) {
         const position = expected(activeNowPlaying);

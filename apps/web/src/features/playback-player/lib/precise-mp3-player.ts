@@ -47,7 +47,7 @@ export type PreciseMp3Player = AudioTrackPlayer & {
   usingFallback(): boolean;
   alignmentAvailable(): boolean;
   onAlignmentChange(cb: (available: boolean) => void): () => void;
-  refreshAnchor(): void;
+  refreshAnchor(reason?: "visible"): void;
   setDelay(delayMs: number): void;
 };
 
@@ -355,7 +355,11 @@ export function createPreciseMp3Player(options: {
     usingFallback: () => fallbackMode,
     alignmentAvailable: () => anchor !== null && decoder !== null && !fallbackMode,
     onAlignmentChange(cb) { alignmentListeners.add(cb); return () => { alignmentListeners.delete(cb); }; },
-    refreshAnchor: () => { for (const mapping of anchors.values()) mapping.refresh(); },
+    refreshAnchor: (reason) => {
+      for (const mapping of anchors.values()) {
+        if (reason === "visible") mapping.visibilityChanged(true); else mapping.refresh();
+      }
+    },
     setDelay: (delayMs) => { if (preparation) preparation.delayMs = delayMs; anchor?.setDelay(delayMs); },
     dispose() { stop(); offFallback(); gain?.disconnect(); analyser?.disconnect(); fallback.dispose(); events.clear(); alignmentListeners.clear(); audibilityListeners.clear(); },
   };

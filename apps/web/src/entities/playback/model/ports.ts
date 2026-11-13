@@ -79,6 +79,7 @@ export type PreciseAudioTrackPlayer = AudioTrackPlayer & {
   usingFallback?(): boolean;
   alignmentAvailable(): boolean;
   onAlignmentChange(cb: (available: boolean) => void): () => void;
-  refreshAnchor(): void;
+  /** Re-measure the shared mapping. "visible": the tab came back, so output stamps from before it was hidden are dropped. */
+  refreshAnchor(reason?: "visible"): void;
   setDelay(delayMs: number): void;
 };

@@ -21,10 +21,13 @@ const OUTPUT_WINDOW = 3;
  *
  * zero = output part + server part:
  * - output part `contextTime − performanceTime` from `getOutputTimestamp()`. One stamp can be stale: Firefox returns
- *   `{ currentTime − outputLatency, performance.now() }`, so a late graph iteration reads 20–45 ms early and the next
- *   iteration reads normal again (M21 P2, live trace). Following that stamp re-anchors forward and then back, and the
- *   forward leg makes the precise-mp3 player skip content. So the output part is the median of the last three distinct
- *   stamps: a one-stamp transient never moves the mapping, a sustained shift moves it at the next fresh stamp.
+ *   `{ currentTime − outputLatency, performance.now() }`, so a late graph iteration reads early by the stall (tens of
+ *   ms, about 20–65 ms in the M21 P2 live trace) and the next iteration reads normal again. Following that stamp
+ *   re-anchors forward and then back, and the forward leg makes the precise-mp3 player skip content. So the output part is the median of the last three distinct
+ *   stamps: a one-stamp transient never moves the mapping, a sustained shift moves it at the next fresh stamp. Two
+ *   stale stamps in a row (a stall over about one pump) are not filtered. The window starts from one stamp, so a stale
+ *   first stamp costs one extra pump to correct (a single move). Becoming visible starts a new window: stamps from
+ *   before the tab was hidden say nothing about the output clock now, so the first visible stamp corrects on its own.
  * - server part from the injected clocks and the clock-offset estimate. These are not noisy readings, so an offset
  *   re-estimate (`PlaybackSession.clockOffsetChanged`) applies at once.
  */
@@ -77,6 +80,10 @@ export function createSongAnchor(options: {
       zero += deltaMs / 1000;
       listeners.forEach((cb) => cb(deltaMs));
     },
-    visibilityChanged(visible) { if (visible) refresh(); },
+    visibilityChanged(visible) {
+      if (!visible) return;
+      outputs.length = 0;
+      refresh();
+    },
   };
 }
