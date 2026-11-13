@@ -22,3 +22,9 @@ WebCodecs 출력은 제출 순서 FIFO 로 입력 메타데이터와 대응하�
 사이트 진입은 core API만 검사하고, 공연·음성·공연 청취는 기능별로 판정한다(ADR-0021). 청중은 legacy encoded stream 또는 RTCRtpScriptTransform을 사용하며, 정렬이 불가능하면 일반 mp3/NetEq로 듣는다. encoded stream 변환은 perform 플래그 뒤에 있으며 E2EE 와 함께 쓰지 않는다. padding 에 비영 값을 쓰는 것은 RFC 6716 인코더 MUST 위반이다. SFU 가 도장을 지우면 해당 프레임은 링에서 제외한다. RTP ↔ 곡 위치 데이터 채널 방식은 향후 대안이다.
 
 S1 의 공연자 반주+목소리 혼합 방식은 상향 손실이 반주까지 깨뜨리고 시작 시 목소리가 빠져 채택하지 않았다. 합성 가수의 실제 서버+LiveKit 최종 믹스 p95 ≤30ms 검증과 수치는 [S1 M6 측정](../spikes/S1-perform-sync.md), [부하 스모크](../load-smoke.md)에 둔다. 음향 루프백 보정과 USB/내장 마이크, 유선/Bluetooth 실기기 정확도는 별도 확인 대상이다. 재시작하면 메모리 무대는 닫히고 곡은 playback 재시작 정책을 따른다.
+
+## 보정 (2026-11-14, M21 P2): 출력 시계 한 번의 튐은 기준점을 옮기지 않는다
+
+SongAnchor 의 기준점은 두 부분의 합이다. 출력 부분 `contextTime − performanceTime`(`getOutputTimestamp`)과 서버 부분(주입한 시계 + 시계 오프셋 추정)이다. Firefox 는 `{ currentTime − outputLatency, performance.now() }` 를 돌려주므로 오디오 그래프 한 반복이 늦으면 그 도장 하나가 20–45ms 이르게 읽히고 다음 반복에서 원래대로 돌아온다. 라이브 perform(Firefox 청중, 4코어 제한)에서 이 도장이 기준점을 앞으로 옮겼다가 0.13–0.22초 뒤 되돌렸고, 앞으로 옮길 때마다 정밀 mp3 플레이어가 그 구간을 건너뛰어 박자 하나가 빠졌다.
+
+그래서 출력 부분은 **서로 다른 출력 도장 최근 셋의 중앙값**으로 쓴다. 같은 `contextTime` 을 다시 읽은 것은 새 도장이 아니다. 한 도장짜리 튐은 기준점을 옮기지 않고, 지속되는 출력 시계 이동은 다음 새 도장(약 100ms 뒤 pump 한 번)에서 옮긴다. 서버 부분(시계 오프셋 재추정)은 잡음 섞인 읽기가 아니므로 지금처럼 바로 반영한다. 20ms 문턱, 양방향 이동, 반주와 링이 함께 따르는 규칙은 그대로다. 테스트: `apps/web/src/shared/lib/audio/song-anchor.test.ts`(기록한 Firefox 도장).
