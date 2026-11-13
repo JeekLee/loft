@@ -348,6 +348,16 @@ describe("client-only board/computer windows", () => {
   });
 });
 
+it("keeps a standalone board hint and interaction available", () => {
+  const rect = { x: 128, y: 128, width: 32, height: 32 };
+  const map = { ...hall, computers: [], boards: [rect], seats: [], doors: [], elevators: [] };
+  const board = setup({ x: 144, y: 144 }, map);
+  expect(board.controller.hint()).toEqual({ kind: "board" });
+  board.controller.interact();
+  expect(board.notices).toEqual(["board"]);
+  board.controller.dispose();
+});
+
 it("a free seat under an avatar starts the reachable sit path from afar", () => {
   const { controller, frames, cases } = setup();
   const seat = hall.seats[0]!;

@@ -181,6 +181,7 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     expect(panel().querySelector("section")?.getAttribute("aria-label")).toBe(t("playback.nowPlaying.region"));
     expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
     expect(screen.getByRole("button", { name: t("playback.queue.add") })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /친구/u })).toBeTruthy();
   });
 
   it("below 900px a studio SoundCloud song gets its player with the drawer closed, and keeps it across open and close (R30)", () => {

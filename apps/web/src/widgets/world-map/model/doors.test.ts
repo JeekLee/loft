@@ -81,6 +81,13 @@ describe("M12 customized doors", () => {
   });
 });
 
+it("presents customized occupied doors with dark text and photos at wall depth", () => {
+  expect(doorPresentation(1, StudioSlotState.OCCUPIED, "SKY")).toMatchObject({
+    sprite: "studio-door-occupied-sky", textColor: "#15121d", showPhoto: true,
+  });
+  expect(doorPresentation(1, StudioSlotState.EMPTY, "SKY").depth).toBe(3);
+});
+
 // avatarDepth is increasing for y >= 0, so y=0 proves the entire walkable band.
 it("all door parts stay below every walkable avatar", () => {
   for (const state of Object.values(StudioSlotState).filter((v): v is StudioSlotState => typeof v === "number")) {
