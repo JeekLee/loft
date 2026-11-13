@@ -18,7 +18,7 @@ try {
   const allScripts = readdirSync(path.join(dist, "assets"), { recursive: true })
     .filter((asset) => asset.endsWith(".js"))
     .map((asset) => readFileSync(path.join(dist, "assets", asset), "utf8")).join("\n");
-  for (const hook of ["__loftPerformTest", "__loftPerform", "__loftTraceEvent"]) {
+  for (const hook of ["__loftPerformTest", "__loftPerform", "__loftTraceEvent", "__loftAnchorMoves"]) {
     if (allScripts.includes(hook)) throw new Error(`dev hook ${hook} must be absent`);
   }
   for (const surface of ["data-shell-hud", "data-shell-controls", "inventory-window-marker", "settings-window-content"]) {
