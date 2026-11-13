@@ -142,6 +142,9 @@ export class BotSocket {
   private inputSeq = 0;
   private readonly socket: WebSocket;
   closed = false;
+  /** How the socket ended (close event), for failure messages. */
+  closeInfo: { code: number; reason: string } | null = null;
+  private readonly openedAt = Date.now();
 
   private constructor(session: ApiSession, onFrame?: (message: ServerMessage, at: number) => void) {
     this.socket = new WebSocket(`${backendURL.replace(/^http/u, "ws")}/ws`, {
@@ -166,8 +169,9 @@ export class BotSocket {
       this.frames.push(message);
       onFrame?.(message, Date.now());
     };
-    this.socket.onclose = () => {
+    this.socket.onclose = (event: { code: number; reason: string }) => {
       this.closed = true;
+      this.closeInfo = { code: event.code, reason: event.reason };
     };
   }
 
@@ -177,8 +181,17 @@ export class BotSocket {
    */
   static async join(session: ApiSession, onFrame?: (message: ServerMessage, at: number) => void): Promise<BotSocket> {
     const bot = new BotSocket(session, onFrame);
-    await expect.poll(() => bot.userId, { timeout: 15_000 }).not.toBe("");
+    await expect.poll(() => bot.userId, { timeout: 15_000, message: "the bot's join snapshot" }).not.toBe("").catch((error: unknown) => {
+      // What the socket did instead (no snapshot): its state, close code and every frame it got.
+      throw new Error(`${String(error)}\nbot socket after ${Date.now() - bot.openedAt} ms: ${bot.state()}`);
+    });
     return bot;
+  }
+
+  /** readyState, close code and the frames received (case and seq), for failure messages. */
+  state() {
+    const frames = this.frames.map((m) => `${m.body.case ?? "?"}#${m.seq}${m.body.case === "error" ? `:${m.body.value.code}` : ""}`);
+    return JSON.stringify({ readyState: this.socket.readyState, close: this.closeInfo, frames });
   }
 
   send(body: ClientBodyInit) {
