@@ -78,3 +78,51 @@ for (const width of [412, 375]) for (const reason of ["x".repeat(200), `https://
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
+
+for (const layout of ["1920-panel-open", "1920-panel-collapsed", "412-sheet"] as const) {
+  test(`inbox layout rhythm and panel clearance: ${layout}`, async ({ page }) => {
+    const phone = layout === "412-sheet";
+    await page.setViewportSize(phone ? { width: 412, height: 915 } : { width: 1920, height: 1080 });
+    const items = [sample("received", "FRIEND_REQUEST_RECEIVED"), sample("rejected", "STUDIO_REJECTED"), sample("approved", "STUDIO_APPROVED"), sample("revoked", "STUDIO_REVOKED"), sample("accepted", "FRIEND_REQUEST_ACCEPTED"), { ...sample("resolved", "FRIEND_REQUEST_RECEIVED"), friendRequest: { state: "ACCEPTED" as const } }].map((item, index) => ({ ...item, read: true, createdAt: new Date(Date.now() - (index + 1) * 60_000).toISOString() }));
+    await setup(page, items);
+    if (layout === "1920-panel-collapsed") await page.locator("[data-shell-summary] button").click();
+    await page.getByRole("button", { name: "알림 0개" }).click();
+    const dialog = page.getByRole("dialog", { name: "알림", exact: true });
+    await dialog.locator('[data-notification-id="rejected"]').getByRole("button", { name: "이유 보기" }).click();
+    await page.screenshot({ path: `/home/jeek_lee/work/personal/loft/.superpowers/sdd/2026-11-13-m20b-cleanup/shots/P-${process.env.LOFT_P_SHOT_PHASE ?? "after"}-${layout}.png` });
+    if (!phone) {
+      const inbox = await dialog.boundingBox();
+      const handle = await page.locator("[data-shell-summary] button").boundingBox();
+      const panel = await page.locator("[data-shell-summary]").boundingBox();
+      expect(inbox!.x + inbox!.width).toBeLessThanOrEqual(panel!.x - 8);
+      expect(inbox!.x + inbox!.width).toBeLessThanOrEqual(handle!.x - 8);
+      const buttons = await dialog.locator("[data-notification-id] button").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
+      for (const height of buttons) expect(height).toBeLessThanOrEqual(36);
+    }
+    const assertRhythm = async () => {
+      const rows = await dialog.locator("[data-notification-id]").evaluateAll(elements => elements.map(row => {
+        const content = row.lastElementChild!;
+        const time = content.querySelector("time")!.getBoundingClientRect();
+        const preceding = content.querySelector("time")!.previousElementSibling!.getBoundingClientRect();
+        return { gap: time.top - preceding.bottom, padding: getComputedStyle(row).paddingBlock, lineGap: getComputedStyle(content).rowGap };
+      }));
+      for (const row of rows) {
+        expect(Math.abs(row.gap - rows[0]!.gap)).toBeLessThanOrEqual(1);
+        expect(row.gap).toBe(4);
+        expect(row.padding).toBe(rows[0]!.padding);
+        expect(row.lineGap).toBe(rows[0]!.lineGap);
+      }
+    };
+    await assertRhythm();
+    // Both reason kinds retain the same rhythm when their disclosure changes.
+    await dialog.locator('[data-notification-id="rejected"]').getByRole("button", { name: "이유 보기" }).click();
+    await dialog.locator('[data-notification-id="revoked"]').getByRole("button", { name: "이유 보기" }).click();
+    await assertRhythm();
+    expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    if (phone) for (const button of await dialog.getByRole("button").all()) {
+      const rect = await button.boundingBox();
+      expect(rect!.height).toBeGreaterThanOrEqual(44);
+      expect(rect!.width).toBeGreaterThanOrEqual(44);
+    }
+  });
+}
