@@ -7,8 +7,6 @@ export function useUploadPerform() {
   const calibration = usePerform()?.calibration;
   const touchPrimary = useTouchPrimary();
   const performUnavailable = touchPrimary || !detectBrowserSupport(globalThis).perform.supported;
-  const [performId, setPerformId] = useState<string | null>(null);
   const [calibrating, setCalibrating] = useState(false);
-  const [calibrationFailed, setCalibrationFailed] = useState(false);
-  return { calibration, performUnavailable, performId, setPerformId, calibrating, setCalibrating, calibrationFailed, setCalibrationFailed };
+  return { calibration, performUnavailable, calibrating, setCalibrating };
 }
