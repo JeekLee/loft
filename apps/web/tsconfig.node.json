@@ -9,7 +9,6 @@
   "include": [
     "vite.config.ts",
     "playwright.config.ts",
-    "playwright.a2.config.ts",
     "playwright.calibration.config.ts",
     "playwright.live.config.ts",
     "playwright.load.config.ts",
