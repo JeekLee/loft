@@ -1,4 +1,0 @@
-/* Keep the inbox frame and both panel handles in separate horizontal lanes. */
-@media (min-width: 900px) and (min-height: 501px) {
-  [data-shell-actions][data-has-notification] { right: var(--hud-panel-clearance); }
-}

@@ -79,23 +79,41 @@ for (const width of [412, 375]) for (const reason of ["x".repeat(200), `https://
   });
 }
 
-for (const layout of ["1920-panel-open", "1920-panel-collapsed", "412-sheet"] as const) {
+for (const layout of ["1920-panel-open", "1920-panel-collapsed", "800-panel-open", "800-panel-collapsed", "412-sheet"] as const) {
   test(`inbox layout rhythm and panel clearance: ${layout}`, async ({ page }) => {
     const phone = layout === "412-sheet";
-    await page.setViewportSize(phone ? { width: 412, height: 915 } : { width: 1920, height: 1080 });
+    await page.setViewportSize(phone ? { width: 412, height: 915 } : { width: layout.startsWith("800") ? 800 : 1920, height: 1080 });
     const items = [sample("received", "FRIEND_REQUEST_RECEIVED"), sample("rejected", "STUDIO_REJECTED"), sample("approved", "STUDIO_APPROVED"), sample("revoked", "STUDIO_REVOKED"), sample("accepted", "FRIEND_REQUEST_ACCEPTED"), { ...sample("resolved", "FRIEND_REQUEST_RECEIVED"), friendRequest: { state: "ACCEPTED" as const } }].map((item, index) => ({ ...item, read: true, createdAt: new Date(Date.now() - (index + 1) * 60_000).toISOString() }));
     await setup(page, items);
-    if (layout === "1920-panel-collapsed") await page.locator("[data-shell-summary] button").click();
+    if (!phone) {
+      const handle = page.locator("[data-shell-summary] button");
+      const expanded = String(layout.endsWith("panel-open"));
+      if (await handle.getAttribute("aria-expanded") !== expanded) await handle.click();
+      await expect(handle).toHaveAttribute("aria-expanded", expanded);
+    }
     await page.getByRole("button", { name: "알림 0개" }).click();
     const dialog = page.getByRole("dialog", { name: "알림", exact: true });
     await dialog.locator('[data-notification-id="rejected"]').getByRole("button", { name: "이유 보기" }).click();
-    await page.screenshot({ path: `/home/jeek_lee/work/personal/loft/.superpowers/sdd/2026-11-13-m20b-cleanup/shots/P-${process.env.LOFT_P_SHOT_PHASE ?? "after"}-${layout}.png` });
+    if (!layout.startsWith("800")) await page.screenshot({ path: `/home/jeek_lee/work/personal/loft/.superpowers/sdd/2026-11-13-m20b-cleanup/shots/P-${process.env.LOFT_P_SHOT_PHASE ?? "after"}-${layout}.png` });
     if (!phone) {
       const inbox = await dialog.boundingBox();
-      const handle = await page.locator("[data-shell-summary] button").boundingBox();
-      const panel = await page.locator("[data-shell-summary]").boundingBox();
-      expect(inbox!.x + inbox!.width).toBeLessThanOrEqual(panel!.x - 8);
-      expect(inbox!.x + inbox!.width).toBeLessThanOrEqual(handle!.x - 8);
+      const gear = await page.getByRole("link", { name: "설정" }).boundingBox();
+      expect(Math.abs(inbox!.x + inbox!.width - gear!.x - gear!.width)).toBeLessThanOrEqual(1);
+      const headers = [page.locator("[data-shell-summary]")];
+      if (layout.endsWith("panel-open")) headers.push(page.locator('[data-shell-panel] [role="tablist"]'));
+      for (const headerElement of headers) {
+        const header = await headerElement.boundingBox();
+        expect(header!.x).toBeGreaterThanOrEqual(inbox!.x);
+        expect(header!.y).toBeGreaterThanOrEqual(inbox!.y);
+        expect(header!.x + header!.width).toBeLessThanOrEqual(inbox!.x + inbox!.width);
+        expect(header!.y + header!.height).toBeLessThanOrEqual(inbox!.y + inbox!.height);
+        // Sample borders, tab edges and disclosure controls for actual occlusion.
+        expect(await dialog.evaluate((element, rect) => {
+          const xs = [rect.x + 1, rect.x + rect.width / 2, rect.x + rect.width - 1];
+          const ys = [rect.y + 1, rect.y + rect.height / 2, rect.y + rect.height - 1];
+          return xs.every(x => ys.every(y => element.contains(document.elementFromPoint(x, y))));
+        }, header!)).toBe(true);
+      }
       const buttons = await dialog.locator("[data-notification-id] button").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
       for (const height of buttons) expect(height).toBeLessThanOrEqual(36);
     }
