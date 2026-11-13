@@ -44,7 +44,7 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       EncodedAudioChunk: new (init: object) => unknown;
     };
     const raw = new Uint8Array(bytes);
-    const output: { tagged: boolean; rawDelaySamples: number; errorsMs: number[]; startup: number; moves: { deltaMs: number; contextTime: number }[] }[] = [];
+    const output: { tagged: boolean; droppedFrames: number; rawDelaySamples: number; errorsMs: number[]; startup: number; moves: { deltaMs: number; contextTime: number }[] }[] = [];
     for (const tagged of [false, true]) {
       // A standards-shaped Info metadata frame carrying LAME's delay/padding fields; no encoded audio in it.
       const header = new Uint8Array(Math.floor(144000 * 128 / sampleRate));
@@ -75,15 +75,16 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       // `currentFrame` can stay at X for k blocks, then jump to X + 128·(k + 1): the rendered
       // stream is contiguous, only the label is stale (F20/KI-058, P1-report). A click in such a
       // block reads exactly one quantum early, so label each block max(currentFrame, previous + 128).
+      // The raw label travels along so the model is checked, not trusted (labelFaults below).
       const worklet = `class Capture extends AudioWorkletProcessor {
         process(inputs) { const p = inputs[0]?.[0]; if (!p) return true;
           this.next = Math.max(currentFrame, this.next ?? 0);
-          this.port.postMessage({frame:this.next, pcm:p.slice()}); this.next += p.length; return true; }
+          this.port.postMessage({frame:this.next, raw:currentFrame, pcm:p.slice()}); this.next += p.length; return true; }
       } registerProcessor('capture',Capture);`;
       const url = URL.createObjectURL(new Blob([worklet], { type: "text/javascript" }));
       await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
       const capture = new AudioWorkletNode(ctx, "capture"); master.connect(capture); capture.connect(ctx.destination);
-      const captured: { frame: number; pcm: Float32Array }[] = [];
+      const captured: { frame: number; raw: number; pcm: Float32Array }[] = [];
       // Capture the mapping used to schedule each buffer, rather than reinterpreting
       // already-rendered audio using an anchor that legitimately moved afterward.
       const scheduled: { from: number; to: number; zero: number; cancelled: boolean }[] = [];
@@ -128,10 +129,18 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       });
       // Wait on the audio clock and the captured mix, not wall-clock sleeps: a contended main
       // thread delivers capture messages late and runs timers late.
-      const until = async (done: () => boolean) => { while (!done()) await new Promise<void>((resolve) => setTimeout(resolve, 20)); };
+      // The deadline is in audio time and only turns a hang into a descriptive failure.
+      const until = async (label: string, done: () => boolean, deadlineCtx: () => number, detail: () => string) => {
+        while (!done()) {
+          if (ctx.currentTime > deadlineCtx()) throw new Error(`${label} (ctx ${ctx.currentTime.toFixed(3)} s): ${detail()}`);
+          await new Promise<void>((resolve) => setTimeout(resolve, 20));
+        }
+      };
       player.load("click", 0); player.play();
       // The first click has rendered under the startup anchor (pump refreshes it every 100 ms).
-      await until(() => player.alignmentAvailable() && ctx.currentTime > player.anchor()!.ctxTimeAt(500) + .1);
+      await until("first click never rendered under an aligned player",
+        () => player.alignmentAvailable() && ctx.currentTime > player.anchor()!.ctxTimeAt(500) + .1, () => 8,
+        () => `aligned ${player.alignmentAvailable()}, click 500 at ctx ${player.anchor()?.ctxTimeAt(500).toFixed(3)} s`);
       const anchor = player.anchor();
 
       if (tagged) {
@@ -141,7 +150,23 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
         if (Math.abs(anchor.ctxTimeAt(0) - beforeMove) <= .02) throw new Error("Expected ADR-0017 anchor refresh");
       }
       // Both clicks, plus the search window, have reached this thread from the capture worklet.
-      await until(() => (captured.at(-1)?.frame ?? 0) > (anchor.ctxTimeAt(1500) + .05) * 48000);
+      const lastFrame = () => Math.round((anchor.ctxTimeAt(1500) + .05) * 48000);
+      await until("capture never reached the second click", () => (captured.at(-1)?.frame ?? 0) > lastFrame(),
+        () => anchor.ctxTimeAt(1500) + 5, () => `frame ${lastFrame()}, last delivered ${captured.at(-1)?.frame}`);
+      // Guard the label model. A stale label may only heal onto the contiguous count; a heal
+      // below it, or currentFrame going backwards, would mean repeated frames. A forward step is a
+      // quantum the worklet never processed (dropped under load, permanent in the data); taking it
+      // cannot hide a mis-scheduled click, which would still read as an error.
+      const labelFaults = captured.flatMap((block, i) => {
+        const previous = captured[i - 1];
+        if (!previous) return [];
+        const next = previous.frame + 128;
+        const healed = previous.raw < previous.frame && block.raw !== previous.raw;
+        return block.raw < previous.raw || (healed && block.raw < next)
+          ? [{ block: i, raw: block.raw, previousRaw: previous.raw, next }] : [];
+      });
+      const droppedFrames = captured.at(-1)!.frame - captured[0]!.frame - 128 * (captured.length - 1);
+      if (labelFaults.length) throw new Error(`Capture label left the stale-label model: ${JSON.stringify(labelFaults.slice(0, 5))}`);
       const errorsMs: number[] = [];
       for (const songMs of [500, 1500]) {
         const placement = scheduled.findLast(entry => !entry.cancelled && songMs >= entry.from && songMs < entry.to);
@@ -157,7 +182,7 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       }
       for (const move of moves) if (Math.abs(move.deltaMs) <= 20) throw new Error("Anchor refreshed below ADR-0017 threshold");
       offMove?.(); offAligned();
-      output.push({ tagged, rawDelaySamples: peak - sampleRate / 2, errorsMs, moves, startup: moves.filter(move => move.contextTime < .7).length });
+      output.push({ tagged, droppedFrames, rawDelaySamples: peak - sampleRate / 2, errorsMs, moves, startup: moves.filter(move => move.contextTime < .7).length });
       player.dispose(); capture.disconnect(); await ctx.close();
     }
     return output;
