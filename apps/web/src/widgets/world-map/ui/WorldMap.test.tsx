@@ -117,6 +117,23 @@ describe("WorldMap", () => {
     expect(hooks().mapToClient).toBeUndefined();
   });
 
+  it("exposes dev-only mapStatus and worldState readiness hooks from mount until unmount (M21 T6)", async () => {
+    type Hooks = { mapStatus?: () => string; worldState?: () => unknown };
+    const hooks = () => ((window as { __LOFT_E2E__?: Hooks }).__LOFT_E2E__ ?? {}) as Hooks;
+    const { options, view } = renderMap(m.snapshot({ seq: 7, selfUserId: "me", presences: [{ userId: "me" }] }));
+    // Installed before the engine chunk resolves, so an engine-load failure is observable too.
+    expect(hooks().mapStatus?.()).toBe("loading");
+    expect(hooks().worldState?.()).toMatchObject({ status: "joined", selfUserId: "me", seq: 7, mapId: "hall-1f" });
+    await act(async () => {});
+    act(() => options().onStatus({ kind: "ready" }));
+    expect(hooks().mapStatus?.()).toBe("ready");
+    act(() => options().onStatus({ kind: "error" }));
+    expect(hooks().mapStatus?.()).toBe("error");
+    view.unmount();
+    expect(hooks().mapStatus).toBeUndefined();
+    expect(hooks().worldState).toBeUndefined();
+  });
+
   it("a language change re-labels the open prompt without restarting the engine (review W9 M5)", async () => {
     const { engine, loadEngine } = renderMap();
     await act(async () => {});

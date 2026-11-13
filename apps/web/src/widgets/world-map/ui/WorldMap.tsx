@@ -36,6 +36,8 @@ export function WorldMap({ onPersonClicked, loadEngine, safeInsets = zeroInsets,
   const container = useRef<HTMLDivElement>(null);
   const engine = useRef<MapEngine | null>(null);
   const [status, setStatus] = useState<MapStatus>({ kind: "loading" });
+  const statusRef = useRef(status);
+  statusRef.current = status;
   /** Bumped by the retry button when the engine chunk itself failed to load. */
   const [attempt, setAttempt] = useState(0);
   /** The prompt text the engine starts with; later language changes go through `setOpenPrompt` (no restart). */
@@ -113,6 +115,24 @@ export function WorldMap({ onPersonClicked, loadEngine, safeInsets = zeroInsets,
       }
     };
   }, [world, loadEngine, attempt, voiceStore]);
+
+  // Dev-only readiness hooks for hermetic e2e (M21 T6): installed with the map slot, before the engine chunk
+  // loads, so a helper can fail fast on "error" (map/engine load failure) instead of waiting out its budget.
+  useEffect(() => {
+    if (!clientEnv.isDev) return;
+    const w = window as E2EWindow;
+    w.__LOFT_E2E__ = {
+      ...w.__LOFT_E2E__,
+      mapStatus: () => statusRef.current.kind,
+      worldState: () => {
+        const { status: worldStatus, selfUserId, seq, floor } = world.store.getState();
+        return { status: worldStatus, selfUserId, seq: Number(seq), mapId: floor?.mapId ?? null };
+      },
+    };
+    return () => {
+      if (w.__LOFT_E2E__) for (const hook of ["mapStatus", "worldState"]) delete w.__LOFT_E2E__[hook];
+    };
+  }, [world]);
 
   useEffect(() => {
     engine.current?.setOpenPrompt(openPrompt, seatPrompt, standPrompt);

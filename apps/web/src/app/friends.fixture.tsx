@@ -1,6 +1,7 @@
 import { create, ServerMessageSchema } from "@loft/protocol";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
+import { FixtureReady } from "./fixture-ready";
 import { MemoryRouter } from "react-router";
 import { createStore } from "zustand/vanilla";
 import { PlaybackProvider, type PlaybackItem, type PlaybackSession, type PlaybackStoreState } from "@/entities/playback";
@@ -30,4 +31,4 @@ function Fixture() {
   if (floor) return <WorldLayout panelTitle={t(floor === "1" ? "shell.hallPanel" : "world.people.tab")} map={null} controls={null} panel={<FloorPanel />} />;
   return <main className="mx-auto flex h-dvh max-w-md flex-col bg-surface"><button type="button" className="min-h-12 text-text" onClick={() => openSettings("friends")}>{t("settingsWindow.title")}</button><div className="min-h-0 flex-1"><StudioPanel /></div><SettingsWindow /></main>;
 }
-createRoot(document.getElementById("root")!).render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><WorldProvider world={world}><PlaybackProvider playback={{ store, mountSoundCloud: () => {}, analyser: () => null, setHallVolume: () => {}, setHallMuted: () => {}, setVolume: () => {} } as unknown as PlaybackSession}><Fixture /></PlaybackProvider></WorldProvider></QueryClientProvider></MemoryRouter>);
+createRoot(document.getElementById("root")!).render(<><MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><WorldProvider world={world}><PlaybackProvider playback={{ store, mountSoundCloud: () => {}, analyser: () => null, setHallVolume: () => {}, setHallMuted: () => {}, setVolume: () => {} } as unknown as PlaybackSession}><Fixture /></PlaybackProvider></WorldProvider></QueryClientProvider></MemoryRouter><FixtureReady /></>);

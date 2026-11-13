@@ -29,6 +29,10 @@ function mswDevWorker(): Plugin {
 // it never collides with a `pnpm dev` server on 8080.
 const backend = process.env.LOFT_DEV_BACKEND_URL ?? "http://localhost:8080";
 
+// Hermetic e2e only (set by playwright.config.ts's webServer, M21 F05): no file watcher and no HMR client, so an
+// edit in the worktree during a run never reloads or remounts a page under test. Every other use keeps HMR.
+const frozen = process.env.LOFT_E2E_HERMETIC === "1";
+
 export default defineConfig(({ command }) => ({
   plugins: [react(), mswDevWorker()],
   // `pnpm dev` without the Spring server: VITE_LOFT_MOCKS=true starts the MSW browser mocks (src/app/dev-mocks.ts).
@@ -39,6 +43,7 @@ export default defineConfig(({ command }) => ({
   },
   server: {
     port: 5173,
+    ...(frozen ? { hmr: false, watch: null } : {}),
     // Same routes as nginx (apps/web/nginx.conf). No changeOrigin: the server must see the browser's
     // Host (localhost:5173) so the OAuth redirect_uri, post-login redirects and the session cookie
     // all point at this page, as they point at loft.jeeklee.com in production.

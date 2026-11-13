@@ -1,0 +1,7 @@
+/** Shared hermetic e2e readiness helpers (M21 H). Readiness is observable state only; see each helper's JSDoc. */
+export { waitForCameraSettled } from "./camera";
+export { freezeClock } from "./clock";
+export { answerPing, fakeWorld, type FakeSocket, type FakeWorld, type FakeWorldOptions, type ServerBody } from "./fake-world";
+export { gotoFixture } from "./fixture";
+export { mapView, ownAvatar, type MapView } from "./hooks";
+export { FIRST_BOOT_MS, gotoWorld, reloadWorld, waitForAudioReady, waitForHud, waitForMap, waitForOwnAvatar, waitForPrompt, walkTo } from "./world";
