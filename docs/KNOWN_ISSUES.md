@@ -517,35 +517,40 @@
 
 ### KI-056: settings-window의 legacy studio arrival 테스트가 전체 실행 중 한 번 실패했다 (M19)
 
-- 상태: Open (원인 미확정)
+- 상태: Resolved (2026-11-14, M21 G #509)
 - 영역: frontend / test
-- 근거: [S1 전체 root 실패 로그](../.superpowers/sdd/2026-11-11-m19-studio-notices/S1-gate-root-run1.log), [S1 진행 기록](../.superpowers/sdd/2026-11-11-m19-studio-notices/progress.md).
-- 관측: `settings-window.test.tsx`의 `legacy studio arrival replaces history, shows the hint once, and contains only calibration`이 전체 suite 부하가 있는 실행에서 `waitFor` 중 실패했다. 같은 S1 코드의 격리 실행은 3/3 통과했고, 같은 SHA의 root 재실행도 통과했다. untouched base에서 같은 실패를 재현한 증거는 없다.
-- 확인: 부하가 원인이라고 확정하지 않는다. 재발하면 실패 로그를 보존하고 격리 실행과 필수 전체 gate를 다시 확인한다. 이 기록은 실패 면제가 아니다.
+- 근거: `apps/web/src/app/settings-window.test.tsx`(legacy studio arrival), [S1 전체 root 실패 로그](../.superpowers/sdd/2026-11-11-m19-studio-notices/S1-gate-root-run1.log), [G 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/G-report.md).
+- 관측(M19): `settings-window.test.tsx`의 `legacy studio arrival replaces history, shows the hint once, and contains only calibration`이 전체 suite 부하가 있는 실행에서 `waitFor` 중 실패했다. 같은 S1 코드의 격리 실행은 3/3 통과했고, 같은 SHA의 root 재실행도 통과했다. untouched base에서 같은 실패를 재현한 증거는 없다.
+- 원인: 테스트의 동기 조회다. `waitFor` 는 `router.state.location.search` 만 기다렸고, react-router 는 그 값을 React 가 새 `location.state`(`studioMoved`)로 다시 그리기 전에 바꾼다. 실패한 줄은 바로 뒤의 동기 `getByText(안내)` 였다(로그의 DOM 에 Perform 탭은 있고 안내는 아직 없다). 4 느린 코어(`taskset -c 10-13`)에서 파일 4개를 동시에 돌리면 router 대기 직후 안내가 아직 없는 경우가 20회 중 3회 재현됐다. 제품 문제는 아니다.
+- 수정: 안내 표시는 `findByText`(M20 1420b961), 탭을 다시 고른 뒤의 안내 사라짐도 DOM 상태 대기로 바꿨다(M21 G). 같은 조건 20/20 통과.
+- 피하는 법: 라우터 상태가 바뀐 뒤의 화면 검사는 동기 `getBy*`/`queryBy*` 대신 `findBy*`/`waitFor` 로 DOM 을 기다린다.
 
 ### KI-057: hermetic 전체 실행에서 지도 시작·프롬프트 실패가 간헐 관측됐다 (M19 T1)
 
-- 상태: Open (원인 미확정)
+- 상태: Resolved (2026-11-14, M21 X #491·H #490·A1–A5 #498–#502)
 - 영역: frontend / hermetic e2e
-- 근거: [T1 보고서](../.superpowers/sdd/2026-11-11-m19-studio-notices/T1-report.md), [원본·격리 재실행 로그](../.superpowers/sdd/2026-11-11-m19-studio-notices/T1-evidence/), [T1 merge gate 기록](../.superpowers/sdd/2026-11-11-m19-studio-notices/progress.md).
-- 관측: 전체 실행 두 번에서 서로 다른 한 건씩 실패했다. 휴대폰 regulars는 reload 뒤 컴퓨터를 열기 전 지도 프롬프트 대기 시간이 끝났고, desktop board approved는 창을 열기 전 지도 로드 오류를 보였다. 각 격리 재실행은 1/1 통과했다. 이후 T1의 필수 merge gate는 전체 hermetic을 포함해 통과했다. untouched base의 아래 KI-059 실패는 다른 시나리오이며 이 지도 실패의 base 재현 증거가 아니다.
-- 확인: 지도 시작 실패의 원인은 확정하지 않았다. 격리 통과만으로 전체 실행 실패를 무시하지 않고 로그와 재실행 결과를 함께 평가한다.
+- 근거: [T1 보고서](../.superpowers/sdd/2026-11-11-m19-studio-notices/T1-report.md), [M21 flake 표](../.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md) N1·F13·F14, [X 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/X-report.md), [H 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/H-report.md).
+- 관측(M19): 전체 실행 두 번에서 서로 다른 한 건씩 실패했다. 휴대폰 regulars는 reload 뒤 컴퓨터를 열기 전 지도 프롬프트 대기 시간이 끝났고, desktop board approved는 창을 열기 전 지도 로드 오류를 보였다. 각 격리 재실행은 1/1 통과했다. 이후 T1의 필수 merge gate는 전체 hermetic을 포함해 통과했다. untouched base의 아래 KI-059 실패는 다른 시나리오이며 이 지도 실패의 base 재현 증거가 아니다.
+- 원인: 둘이다. (1) N1: 호스트 veth 가 IPv6 link-local 주소를 얻고 거두면(다른 컨테이너·`e2e:live` 의 Postgres/LiveKit) Chromium 이 `ERR_NETWORK_CHANGED` 로 진행 중 요청을 끊어 지도 로드 오류(desktop board approved)가 난다. (2) 준비 대기: reload 뒤 첫 지도 대기 없이 기본 5초로 프롬프트를 기다렸다(휴대폰 regulars). M19 실행의 trace 는 남지 않아 두 건의 판정은 PLAUSIBLE(F14·F13)이고, 같은 증상을 M21 기준선에서 N1·준비 대기로 trace 했다(F15·F16·F19).
+- 수정: 전체 hermetic 은 `--network none` 컨테이너 러너 `corepack pnpm e2e:hermetic` 로 돈다(X). 준비는 `e2e/support` 헬퍼(`gotoWorld`·`reloadWorld`·`waitForPrompt` 등)의 관찰 가능한 상태로 기다리고(H), 모든 spec 에 적용했다(A1–A5).
 
 ### KI-058: precise-mp3 정밀 측정이 병렬 hermetic 실행에서 한 번 한도를 넘었다 (M19 W2)
 
-- 상태: Open (원인 미확정)
+- 상태: Resolved (2026-11-14, M21 P1 #492)
 - 영역: frontend / hermetic e2e / audio
-- 근거: [W2 보고서](../.superpowers/sdd/2026-11-11-m19-studio-notices/W2-report.md), [병렬 실행](../.superpowers/sdd/2026-11-11-m19-studio-notices/W2-evidence/full-hermetic-parallel.log), [격리 실행](../.superpowers/sdd/2026-11-11-m19-studio-notices/W2-evidence/precise-mp3-isolated.log), [직렬 전체 실행](../.superpowers/sdd/2026-11-11-m19-studio-notices/W2-evidence/full-hermetic-serial.log).
-- 관측: 2-worker 전체 실행의 `precise-mp3.spec.ts:157`에서 절대 클릭 오차가 약 2.667ms로 ≤1ms 기준을 넘었다(257 passed / 13 skipped / 1 failed). 1-worker 격리 실행은 2/2 통과하고 측정 오차는 0ms였으며, 1-worker 전체 재실행도 258 passed / 13 skipped로 통과했다. untouched base에서 이 실패를 재현한 증거는 없다.
-- 확인: 병렬 부하가 원인이라고 확정하거나 기존 실패라고 분류하지 않는다. 재발 시 측정값과 실행 조건을 남기고 격리·직렬 및 필수 gate 결과를 확인한다. 정밀도 기준을 완화하는 근거로 쓰지 않는다.
+- 근거: [W2 보고서](../.superpowers/sdd/2026-11-11-m19-studio-notices/W2-report.md), [P1 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/P1-report.md), M21 flake 표 F20.
+- 관측(M19): 2-worker 전체 실행의 `precise-mp3.spec.ts:157`에서 절대 클릭 오차가 약 2.667ms로 ≤1ms 기준을 넘었다(257 passed / 13 skipped / 1 failed). 1-worker 격리 실행은 2/2 통과하고 측정 오차는 0ms였으며, 1-worker 전체 재실행도 258 passed / 13 skipped로 통과했다. untouched base에서 이 실패를 재현한 증거는 없다.
+- 원인: 테스트 측정 artefact 다. CPU 경합에서 Chromium AudioWorklet 의 `currentFrame` 라벨이 k 블록 동안 멈췄다가 128(k+1) 프레임 뛴다. 스트림은 이어져 있는데 라벨로 잰 클릭 위치가 한 render quantum(128 프레임, 2.667ms @48kHz) 어긋나 보였다. 제품 정밀 경로는 맞다.
+- 수정: 이어진 프레임 수로 재고(라벨은 단조·이어진 수 아래로 내려가지 않음을 검사, 실제로 떨어진 render quantum 은 따로 센다), sleep 은 오디오 시계·캡처 대기로 바꿨다. 기준(≤1ms)은 그대로다. 테스트만 바뀌었다.
 
 ### KI-059: untouched base의 SoundCloud 자연 다음 곡 hermetic 시나리오가 한 번 실패했다 (M19 기준선)
 
-- 상태: Open (원인 미확정)
+- 상태: Resolved (2026-11-14, M21 A4 #501)
 - 영역: frontend / hermetic e2e / playback
-- 근거: [untouched a5059eac 전체 실행](../.superpowers/sdd/2026-11-11-m19-studio-notices/base-hermetic-1.log), [기준선 실행 기록](../.superpowers/sdd/2026-11-11-m19-studio-notices/progress.md).
-- 관측: 변경하지 않은 `a5059eac`에서 `playback-panel.spec.ts:150`의 `natural SoundCloud next: 2000 ms, D 400→400, preserves actual adapter output/container (R39)`가 `toHaveCount` 검증에서 한 번 실패했다. 전체 결과는 252 passed / 13 skipped / 1 failed다. 이 로그에는 해당 기준선 시나리오의 격리 재실행 결과가 없다.
-- 확인: 이 한 건은 기준선에서도 실패가 관측됐다는 증거다. KI-056–058의 동일 원인이나 기준선 재현을 입증하지 않으며, 향후 재생 실패를 무시하는 면제가 아니다.
+- 근거: [untouched a5059eac 전체 실행](../.superpowers/sdd/2026-11-11-m19-studio-notices/base-hermetic-1.log), [A4 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/A4-report.md), M21 flake 표 F21.
+- 관측(M19): 변경하지 않은 `a5059eac`에서 `playback-panel.spec.ts:150`의 `natural SoundCloud next: 2000 ms, D 400→400, preserves actual adapter output/container (R39)`가 `toHaveCount` 검증에서 한 번 실패했다. 전체 결과는 252 passed / 13 skipped / 1 failed다. 이 로그에는 해당 기준선 시나리오의 격리 재실행 결과가 없다.
+- 원인: 테스트 준비 대기다. `goto` 뒤 첫 검증이 앱 부팅·스냅샷·재생 상태·SoundCloud 위젯 준비를 기본 5초로 기다렸고, 위젯이 재생을 시작하기 전에 시계를 넘겨 경계 위치가 어긋났다(4 느린 코어 3/40 재현).
+- 수정: `gotoWorld` 뒤 위젯의 `playing` 상태(관찰 가능한 상태)를 기다린 다음 고정 시계를 `pauseFixedClock` 으로 넘긴다. 테스트만 바뀌었다.
 
 
 ### KI-060: Spotless 8.11의 오래된 spotless-clean 사본이 검사 실패를 만든다 (M20 R24)
@@ -557,8 +562,23 @@
 
 ### KI-061: hermetic 직렬 장시간 실행에서 첫 지도 준비가 5초를 넘는다 (M20 R25)
 
-- 상태: Open (TD-039)
+- 상태: Resolved (2026-11-14, M21 #509, TD-039)
 - 영역: frontend / hermetic e2e
-- 증상: 약 8분 직렬 전체 실행 후반부에 호스트 부하로 첫 지도·초기 프롬프트의 기본 5초 대기가 실패한다. navigation 뒤 `waitForFirstMap`(15초, 기대 mapId 검증)을 사용하고 카메라가 없을 때 아직 준비되지 않은 상태로 기다린다.
-- 게이트(R25): 전체 실행은 필수다. 실패가 2개 이하면 해당 spec만 `--repeat-each=3`으로 격리 재실행하여 전부 통과한 경우 기록된 flake로 처리한다. 단 M20에서 변경·추가한 spec(`f21aa8fc..HEAD`)과 notification/friend/studio-notice/inbox 관련 spec은 이 경로를 쓰지 않고 진단한다. 같은 test id가 마일스톤에서 두 번 흔들려도 진단한다. 2개 초과 실패나 격리 실패는 hard fail이다.
-- 근거: M20 레저의 `hermetic-flakes.log`, S1-fix4·S2-fix1/fix2·W2-fix1 보고서. 격리 통과가 준비 상태 검증이나 전체 게이트를 대신하지 않는다.
+- 증상(M20): 약 8분 직렬 전체 실행 후반부에 첫 지도·초기 프롬프트의 기본 5초 대기가 실패했다. M20 은 R25 flake 경로(≤2 실패 → 격리 `--repeat-each=3`)와 `--workers=1` 로 게이트를 막았다.
+- 원인(M21): (1) N1 호스트 네트워크 변경(`ERR_NETWORK_CHANGED`, 위 KI-057) → 컨테이너 러너(X). (2) 준비 전에 동작하는 spec → `e2e/support` 공용 헬퍼(H, A1–A5). (3) 첫 부팅 예산: 4 느린 코어에서 n=160 부팅을 재서(max 9.4초) `FIRST_BOOT_MS` = 15초 하나로 정했다(H). 나머지 원인은 [M21 flake 표](../.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md)의 행마다 적었다.
+- 게이트(M21, R25 경로 폐지):
+  - 단위마다 root(`lint`·`typecheck`·`test`·`build`)와 전체 hermetic 을 **기본 workers**(`playwright.config.ts` 의 2)로 `corepack pnpm e2e:hermetic`(컨테이너 러너, `--network none`)에서 돌린다. 라이브에 영향이 있는 단위는 전체 `corepack pnpm e2e:live` 도, 서버를 바꾸면 `./gradlew build integrationTest` 도 돈다.
+  - 빨간 실행은 진단한다. 실패한 spec 만 격리해 다시 돌려 통과시키는 것은 근거가 아니다.
+  - 새 실패는 그 마일스톤 원장의 flake 표(M21 은 `INV-report.md`)에 행과 근본 원인을 남긴다. 이미 표에 있고 아직 merge 하지 않은 다른 단위 몫의 실패만 그 행을 가리켜 기록하고 그 단위의 실패로 따지지 않는다(M21 T2).
+  - retries, timeout 증가, flake 경로는 없다(`playwright.config.ts` `retries: 0`).
+- 피하는 법: `.claude/skills/loft-frontend/SKILL.md` "flaky 하지 않은 spec 쓰는 법".
+
+### KI-062: Tomcat 10.1.55 은 keep-alive 연결의 100번째 요청으로 온 WebSocket upgrade 에 `Connection` 헤더를 둘 보낸다 (M21 R)
+
+- 상태: Resolved (2026-11-14, M21 R #495, a5df7df5)
+- 영역: backend / realtime
+- 근거: `apps/server/runnable/server/src/main/resources/application.yml`(`server.tomcat.max-keep-alive-requests: -1`), `WebSocketUpgradeKeepAliveIT`, [R 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/R-report.md), 라이브 flake L8(`studio.spec.ts` 정원: 유예 안 재입장 봇이 15초 안에 Snapshot 을 못 받음).
+- 증상: 연결을 재사용하는 클라이언트(Node undici WebSocket, 라이브 e2e 봇)가 keep-alive 연결의 100번째 요청으로 upgrade 를 보내면 Tomcat 이 `101` 에 `Connection: upgrade` 와 `Connection: close` 를 함께 보낸다. undici 는 이 핸드셰이크를 거절해(1006) 소켓이 열리지 않는다.
+- 원인: Tomcat 의 연결당 요청 상한(기본 100)에 걸린 마지막 요청에 `Connection: close` 를 붙이는 처리가 upgrade 응답에도 적용된다.
+- 수정: 연결당 요청 상한을 없앴다(`-1`). keep-alive·연결 timeout 과 `maxConnections` 는 그대로 연결을 묶는다. 운영은 영향이 없었다: nginx 가 요청마다 새 upstream 연결을 열고(upstream keepalive 없음) Tomcat 은 공개되지 않는다.
+- 다시 볼 때: Spring Boot·Tomcat 을 올릴 때 `WebSocketUpgradeKeepAliveIT` 가 지키는지 보고, Tomcat 이 upgrade 응답에서 `Connection: close` 를 빼면 상한(-1)을 되돌릴지 판단한다. nginx 에 upstream keepalive 를 켤 때도 이 항목을 본다.
