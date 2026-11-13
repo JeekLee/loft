@@ -1,8 +1,8 @@
-import { create, ServerMessageSchema, toBinary, ClientMessageSchema, fromBinary, StudioSlotState } from "@loft/protocol";
-import { expect, waitForFirstMap, type Page, test } from "./hermetic-fixtures";
+import { StudioSlotState } from "@loft/protocol";
+import { expect, type Page, test } from "./hermetic-fixtures";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
-import { answerPing } from "./pong";
+import { fakeWorld, gotoWorld, waitForPrompt } from "./support";
 
 async function start(page: Page, state = "form") {
   let unread = true;
@@ -17,21 +17,18 @@ async function start(page: Page, state = "form") {
     { id: "apply", title: "11월 작업실 신청을 받고 있어요", body: "하고 싶은 작업을 알려 주세요.", pinned: false, createdAt: "2026-11-05T00:00:00Z", updatedAt: "2026-11-05T00:00:00Z" },
   ] } }));
   await page.route("**/api/notices/seen", route => { unread = false; return route.fulfill({ status: 204 }); });
-  await page.routeWebSocket(/\/ws$/, ws => {
-    const send = (body: Parameters<typeof create<typeof ServerMessageSchema>>[1]) => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, body))));
-    ws.onMessage(data => {
-      if (typeof data === "string" || answerPing(ws, data)) return;
-      const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
-      if (body.case === "joinWorld") send({ scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: { seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatarManifest.default, x: 176, y: 112 }] } } });
-      if (body.case === "listFloors") send({ body: { case: "floorList", value: { floors: [
+  await fakeWorld(page, {
+    snapshot: () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatarManifest.default, x: 176, y: 112 }] }),
+    onClient: ({ body }, socket) => {
+      if (body.case === "listFloors") socket.send({ body: { case: "floorList", value: { floors: [
         { floorId: "1", number: 1, online: 5 },
         { floorId: "2", number: 2, online: 3, slots: [{ slot: 1, state: StudioSlotState.OCCUPIED, name: "달빛 믹스룸", online: 2, plateColor: "SKY", intro: "새벽까지 천천히, 같이 곡을 만들어요." }, { slot: 2, state: StudioSlotState.LOCKED, name: "밤의 피아노", online: 1 }, { slot: 3, state: StudioSlotState.EMPTY }, { slot: 4, state: StudioSlotState.EMPTY }] },
       ], publicStudios: [{ slot: 1, state: StudioSlotState.OCCUPIED, name: "공개 작업실 1", online: 3 }, { slot: 2, state: StudioSlotState.OCCUPIED, name: "공개 작업실 2", online: 2 }] } } });
-    });
+    },
   });
-  await page.goto("/");
-  await waitForFirstMap(page, "hall-1f");
-  await expect.poll(() => page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?: () => { prompt?: { text: string } } } }).__LOFT_E2E__?.mapView?.()?.prompt?.text)).toBe(ko.world.map.boardPrompt);
+  // Fails fast with the load-failure reason when the map shows its error UI (F14 / INV N1) instead of timing out.
+  await gotoWorld(page, { mapId: "hall-1f" });
+  await waitForPrompt(page, ko.world.map.boardPrompt);
 }
 async function dot(page: Page) {
   return page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?: () => { boardUnreadDot: boolean } } }).__LOFT_E2E__?.mapView?.()?.boardUnreadDot);

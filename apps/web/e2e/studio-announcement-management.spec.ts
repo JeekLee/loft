@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 
 import { selectComputerTab } from './computer-navigation';
 import { expect, test, type Page } from './hermetic-fixtures';
+import { gotoFixture } from './support';
 
 const evidence = process.env.LOFT_W1_EVIDENCE;
 async function capture(page: Page, name: string) {
@@ -13,7 +14,7 @@ for (const width of [1920, 412, 360]) {
   test.describe(`${width}px announcements`, () => {
     test.use({ viewport: { width, height: width === 1920 ? 1080 : 915 } });
     test('owner creates, edits, takes down and reposts plain-text announcements', async ({ page }) => {
-      await page.goto('/e2e/fixtures/studio-announcement-management.html');
+      await gotoFixture(page, '/e2e/fixtures/studio-announcement-management.html');
       await selectComputerTab(page, 'announcements');
       await expect(page.getByText('게시 중 4개 · 최대 10개')).toBeVisible();
       const nav = page.locator('.game-window-grouped-nav');
@@ -55,7 +56,7 @@ for (const width of [1920, 412, 360]) {
       await expect(page.getByRole('listitem').filter({ hasText: '고친 공지' })).toBeVisible();
     });
     test('admin manages public notices and moderates allocated notices', async ({ page }) => {
-      await page.goto('/e2e/fixtures/studio-announcement-management.html?view=admin');
+      await gotoFixture(page, '/e2e/fixtures/studio-announcement-management.html?view=admin');
       await page.getByRole('tab', { name: '공개 작업실 공지' }).click();
       await expect(page.getByRole('button', { name: /공개 작업실 1.*게시 중 1개/ })).toBeVisible();
       await expect(page.getByText('금요일 밤 공개 감상회')).toBeVisible();
@@ -86,7 +87,7 @@ for (const width of [1920, 412, 360]) {
 for (const width of [1920, 1280]) {
   test(`admin navigation stays on one row across panels at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1080 });
-    await page.goto('/e2e/fixtures/studio-announcement-management.html?view=admin');
+    await gotoFixture(page, '/e2e/fixtures/studio-announcement-management.html?view=admin');
     const navigation = page.getByRole('tablist');
     await expect(navigation.getByRole('tab')).toHaveCount(8);
     const assertSingleRow = async () => {

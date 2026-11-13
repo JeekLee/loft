@@ -1,5 +1,6 @@
 import { StudioKind } from "@loft/protocol";
 import { createRoot } from "react-dom/client";
+import { FixtureReady } from "./fixture-ready";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { createStore } from "zustand/vanilla";
@@ -37,4 +38,4 @@ const playing = { item: mode === "C" ? queueItem : song, startedAtServerMs: Date
 const store = createStore<PlaybackStoreState>()(() => ({ preciseFallback: false, alignmentAvailable: false, channelId: `studio:${id}`, presentedNowPlaying: playing, state: { channelId: `studio:${id}`, version: 1n, nowPlaying: playing, upcoming: mode === "B" ? [queueItem] : [], playlistNext: next, playlistSize: 6, playlistIndex: mode === "C" ? 0 : 2, listenerDelayMs: 0 }, player: "playing", volume: 0.8, hallVolume: 0.3, hallMuted: false }));
 const playback = { store, mountSoundCloud() {}, analyser: () => null, setVolume: (volume: number) => store.setState({ volume }) } as unknown as PlaybackSession;
 openComputer();
-createRoot(document.getElementById("root")!).render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><WorldProvider world={world}><PlaybackProvider playback={playback}>{mode === "admin" ? <AdminPage /> : mode === "owner" || mode === "guest" ? <StudioComputer /> : <div className="mx-auto flex h-dvh max-w-lg flex-col bg-surface"><NowPlaying /><div className="min-h-0 flex-1"><PlayQueue /></div><div className="h-24 shrink-0"><MiniPlayer onOpen={() => {}} /></div></div>}</PlaybackProvider></WorldProvider></QueryClientProvider></MemoryRouter>);
+createRoot(document.getElementById("root")!).render(<><MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><WorldProvider world={world}><PlaybackProvider playback={playback}>{mode === "admin" ? <AdminPage /> : mode === "owner" || mode === "guest" ? <StudioComputer /> : <div className="mx-auto flex h-dvh max-w-lg flex-col bg-surface"><NowPlaying /><div className="min-h-0 flex-1"><PlayQueue /></div><div className="h-24 shrink-0"><MiniPlayer onOpen={() => {}} /></div></div>}</PlaybackProvider></WorldProvider></QueryClientProvider></MemoryRouter><FixtureReady /></>);

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StudioKind } from '@loft/protocol';
 import { createRoot } from 'react-dom/client';
+import { FixtureReady } from './fixture-ready';
 import { MemoryRouter } from 'react-router';
 
 import { createWorld, WorldProvider } from '@/entities/world';
@@ -36,4 +37,4 @@ const world = createWorld({ now: () => 0 });
 world.connected(() => {});
 world.receive(m.snapshot({ selfUserId: viewer.id, presences: [{ userId: viewer.id, displayName: '새벽' }], studio: { studioId: id, name: '새벽작업실', ownerUserId: viewer.id, kind: StudioKind.ALLOCATED, floorId: '2', slot: 1 } }));
 openComputer();
-createRoot(document.getElementById('root')!).render(<MemoryRouter><QueryClientProvider client={client}><WorldProvider world={world}>{mode === 'admin' ? <AdminPage /> : <StudioComputer />}</WorldProvider></QueryClientProvider></MemoryRouter>);
+createRoot(document.getElementById('root')!).render(<><MemoryRouter><QueryClientProvider client={client}><WorldProvider world={world}>{mode === 'admin' ? <AdminPage /> : <StudioComputer />}</WorldProvider></QueryClientProvider></MemoryRouter><FixtureReady /></>);

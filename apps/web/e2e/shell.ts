@@ -1,9 +1,13 @@
 import { expect, type Page } from "@playwright/test";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
+import { waitForCameraSettled } from "./support/camera";
 export const panelText = (action: "open" | "close" | "label") => ({ open: ko.shell.panelOpen, close: ko.shell.panelClose, label: ko.shell.panelRegion })[action];
 export const floorText = (number: number) => ko.shell.floorLocation.replace("{{floor}}", String(number));
 
-/** Walk visible waypoints when safe camera framing puts a distant destination offscreen. */
+/**
+ * Walk visible waypoints when safe camera framing puts a distant destination offscreen. Each step waits for the
+ * camera to settle before reading `mapToClient` (M21: a read mid-follow-lerp clicks the wrong map pixel).
+ */
 export async function clickVisibleMap(page: Page, x: number, y: number) {
   const read = () => page.evaluate(([x, y]) => {
     const hook = (globalThis as unknown as { __LOFT_E2E__?: { mapToClient(x: number, y: number): { x: number; y: number } | null; mapView(): { camera: { viewport: { x: number; y: number; width: number; height: number } } | null; avatars: { x: number; y: number }[] } } }).__LOFT_E2E__;
@@ -15,6 +19,7 @@ export async function clickVisibleMap(page: Page, x: number, y: number) {
     } : null;
   }, [x, y]);
   for (let step = 0; step < 24; step++) {
+    await waitForCameraSettled(page);
     const state = await read();
     expect(state?.point).toBeTruthy();
     const p = state!.point!, viewport = state!.view.camera!.viewport;
