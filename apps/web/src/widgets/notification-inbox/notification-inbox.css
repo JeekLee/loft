@@ -5,7 +5,6 @@
   .notification-row button { min-height: theme("spacing.12"); min-width: theme("spacing.12"); }
 }
 
-/* In the drawer breakpoint, leave the trailing handle outside the inbox frame. */
-@media (min-width: 768px) and (max-width: 899px) and (min-height: 501px) {
-  .notification-inbox > section { right: theme("spacing.16"); }
-}
+/* The bell precedes the gear by one control and one gap. Align the frame
+   with the entire HUD cluster so it covers the panel header edge to edge. */
+.notification-inbox > section { right: calc(-1 * (theme("spacing.12") + theme("spacing.2"))); }
