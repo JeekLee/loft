@@ -75,6 +75,9 @@ it("legacy studio arrival replaces history, shows the hint once, and contains on
   await waitFor(() => expect(router.state.location.search).toBe("?tab=perform"));
   expect(router.state.historyAction).toBe("REPLACE");
   expect(tab.getAttribute("aria-selected")).toBe("true");
+  // KI-056 (M21 G): `router.state` changes before React commits the render that reads the new `location.state`, so
+  // every DOM check that depends on the redirect waits for the DOM itself. A synchronous `getByText` here failed
+  // 1×/M19 under suite load, reproduced 3/20 at 4 slow cores (10-13) with 4 files in parallel.
   expect(await screen.findByText("작업실 신청은 1층 게시판, 관리는 작업실 컴퓨터에서 해요")).toBeTruthy();
   expect(screen.queryByRole("slider")).toBeNull();
   expect(screen.queryByRole("textbox")).toBeNull();
@@ -82,7 +85,10 @@ it("legacy studio arrival replaces history, shows the hint once, and contains on
   expect(screen.queryByRole("button", { name: t("computer.giveBack") })).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: t("settingsWindow.account") }));
   fireEvent.click(screen.getByRole("tab", { name: "Perform" }));
-  expect(screen.queryByText("작업실 신청은 1층 게시판, 관리는 작업실 컴퓨터에서 해요")).toBeNull();
+  // Same lag (KI-056): the tab changes replace the location without `studioMoved`; wait for that render. A hint that
+  // stays would time out here.
+  await waitFor(() => expect(router.state.location.search).toBe("?tab=perform"));
+  await waitFor(() => expect(screen.queryByText("작업실 신청은 1층 게시판, 관리는 작업실 컴퓨터에서 해요")).toBeNull());
   fireEvent.click(screen.getByRole("button", { name: t("performCalibration.recalibrate") }));
   expect(await screen.findByRole("dialog", { name: t("performCalibration.title") })).toBeTruthy();
 });
