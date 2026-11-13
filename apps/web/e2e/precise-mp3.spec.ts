@@ -71,8 +71,14 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       const ctx = new AudioContext({ sampleRate: 48000 });
       await ctx.resume();
       const master = ctx.createGain(); master.connect(ctx.destination);
+      // Under CPU contention Chromium renders several quanta per callback and the worklet's
+      // `currentFrame` can stay at X for k blocks, then jump to X + 128·(k + 1): the rendered
+      // stream is contiguous, only the label is stale (F20/KI-058, P1-report). A click in such a
+      // block reads exactly one quantum early, so label each block max(currentFrame, previous + 128).
       const worklet = `class Capture extends AudioWorkletProcessor {
-        process(inputs) { const p = inputs[0]?.[0]; if (p) this.port.postMessage({frame:currentFrame, pcm:p.slice()}); return true; }
+        process(inputs) { const p = inputs[0]?.[0]; if (!p) return true;
+          this.next = Math.max(currentFrame, this.next ?? 0);
+          this.port.postMessage({frame:this.next, pcm:p.slice()}); this.next += p.length; return true; }
       } registerProcessor('capture',Capture);`;
       const url = URL.createObjectURL(new Blob([worklet], { type: "text/javascript" }));
       await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
@@ -120,8 +126,12 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       const offAligned = player.onAlignmentChange((available: boolean) => {
         if (available && !offMove) offMove = player.anchor()!.onMove((deltaMs: number) => moves.push({ deltaMs, contextTime: ctx.currentTime }));
       });
+      // Wait on the audio clock and the captured mix, not wall-clock sleeps: a contended main
+      // thread delivers capture messages late and runs timers late.
+      const until = async (done: () => boolean) => { while (!done()) await new Promise<void>((resolve) => setTimeout(resolve, 20)); };
       player.load("click", 0); player.play();
-      await new Promise<void>((resolve) => setTimeout(resolve, 1400));
+      // The first click has rendered under the startup anchor (pump refreshes it every 100 ms).
+      await until(() => player.alignmentAvailable() && ctx.currentTime > player.anchor()!.ctxTimeAt(500) + .1);
       const anchor = player.anchor();
 
       if (tagged) {
@@ -130,7 +140,8 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
         player.refreshAnchor();
         if (Math.abs(anchor.ctxTimeAt(0) - beforeMove) <= .02) throw new Error("Expected ADR-0017 anchor refresh");
       }
-      await new Promise<void>((resolve) => setTimeout(resolve, 1500));
+      // Both clicks, plus the search window, have reached this thread from the capture worklet.
+      await until(() => (captured.at(-1)?.frame ?? 0) > (anchor.ctxTimeAt(1500) + .05) * 48000);
       const errorsMs: number[] = [];
       for (const songMs of [500, 1500]) {
         const placement = scheduled.findLast(entry => !entry.cancelled && songMs >= entry.from && songMs < entry.to);
