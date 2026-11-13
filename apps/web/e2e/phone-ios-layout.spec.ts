@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "./hermetic-fixtures";
+import { gotoWorld } from "./support";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 async function shell(page: Page) {
   await page.route("**/api/me", r => r.fulfill({ status: 401 }));
   await page.route("**/api/me/blocks", r => r.fulfill({ json: [] }));
   await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null } }));
-  await page.goto("/e2e/fixtures/perform.html?shell=hall");
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?(): { avatars: unknown[] } } }).__LOFT_E2E__?.mapView?.()?.avatars.length ?? 0), { timeout: 15000 }).toBeGreaterThan(0);
+  // Map, camera and own avatar on the shared first-boot budget instead of an ad-hoc 15 s avatar poll.
+  await gotoWorld(page, { url: "/e2e/fixtures/perform.html?shell=hall", mapId: "hall-1f" });
   await page.evaluate(() => document.fonts.ready);
   await page.emulateMedia({ reducedMotion: "reduce" });
 }

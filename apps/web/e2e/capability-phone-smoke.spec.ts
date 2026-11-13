@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import { expect, test } from "./hermetic-fixtures";
 import { capabilityEvidence } from "./capability-evidence";
+import { gotoFixture, gotoWorld } from "./support";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 type Fixture = { stage(id: string): void; aligned(): boolean; player(): string };
@@ -20,7 +21,7 @@ test("phone shell keeps composer and panel reachable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
-  await page.goto("/e2e/fixtures/perform.html?shell=studio");
+  await gotoWorld(page, { url: "/e2e/fixtures/perform.html?shell=studio", mapId: "studio" });
   await expect(page.locator(".game-shell")).toHaveAttribute("data-phone", "portrait");
   await page.getByRole("button", { name: ko.world.bubble.open }).click();
   await expect(page.getByRole("textbox", { name: ko.world.bubble.label })).toBeVisible();
@@ -48,7 +49,7 @@ test.describe("touch-primary perform capability", () => {
       posted = route.request().postDataJSON();
       return route.fulfill({ json: {} });
     });
-    await page.goto("/e2e/fixtures/perform.html");
+    await gotoFixture(page, "/e2e/fixtures/perform.html");
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches)).toBe(true);
     await page.getByRole("tab", { name: ko.playback.add.bagTab }).click();
     const row = page.getByRole("list", { name: ko.library.songs }).getByRole("listitem");
@@ -85,7 +86,7 @@ for (const supported of [false, true]) test(supported
   } }));
   const audio = mp3();
   await page.route("**/capability.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: audio }));
-  await page.goto("/e2e/fixtures/perform.html?shell=studio");
+  await gotoWorld(page, { url: "/e2e/fixtures/perform.html?shell=studio", mapId: "studio" });
   // Open the collapsed sheet on phone; the desktop panel is already visible.
   await expect(page.locator(".game-shell")).toBeVisible();
   const open = page.getByRole("button", { name: ko.shell.panelOpen });
@@ -95,6 +96,8 @@ for (const supported of [false, true]) test(supported
   if (supported) await expect(notice).toHaveCount(0);
   else await expect(notice).toBeVisible();
   const player = () => page.evaluate(() => (window as unknown as { __performFixture: Fixture }).__performFixture.player());
+  // Local media budget (not a boot budget: the map is already up): the 500 ms start lead, then fetching and decoding
+  // the 30 s mp3 (precise WebCodecs path or the <audio> fallback) before the player reports playing/blocked.
   await expect.poll(player, { timeout: 15000 }).toMatch(/^(playing|blocked)$/);
   if (await player() === "blocked") {
     // The phone sheet makes map controls inert; close it to reach the unlock gesture.
@@ -121,7 +124,7 @@ test("missing voice APIs show a notice in the mic controls", async ({ page }, in
   await page.addInitScript(() => { Reflect.deleteProperty(globalThis, "RTCPeerConnection"); });
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
-  await page.goto("/e2e/fixtures/perform.html?shell=studio");
+  await gotoWorld(page, { url: "/e2e/fixtures/perform.html?shell=studio", mapId: "studio" });
   await expect(page.getByText(ko.browserSupport.voiceUnavailable)).toBeVisible();
   await expect(page.getByRole("button", { name: ko.voice.mic.label })).toHaveCount(0);
   for (const name of [ko.shell.emoteOpen, ko.world.bubble.open, ko.inventory.title]) {

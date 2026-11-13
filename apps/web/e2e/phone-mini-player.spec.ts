@@ -3,7 +3,7 @@ import { devices, expect, test, type Page } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { mockSoundCloud } from "./soundcloud";
-import { answerPing } from "./pong";
+import { answerPing, gotoWorld } from "./support";
 
 const title = process.env.LOFT_MF_REAL_WIDGET ? "WHATISMA HAPPINESS (Prod. by Add Blessed)" : "A late night session with friends — a very long track title that only scrolls when it overflows";
 const artist = process.env.LOFT_MF_REAL_WIDGET ? "Small Kidd" : "Loft session artist with a very long overflowing name";
@@ -28,28 +28,30 @@ async function setup(page: Page, studio: boolean, playing = true, mini = true) {
       if (typeof data === "string" || answerPing(ws, data)) return;
       const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
       if (body.case) sent.push(body.case);
-      if (body.case === "joinWorld") {
-        const snapshot = { seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: studio ? "studio" : "hall-1f" }, studio: studio ? room : undefined,
-          presences: [{ userId: "me", displayName: "루나", tag: "1234", x: 208, y: 200, facing: Facing.DOWN, appearance: avatar.default, away: false }, { userId: "friend", displayName: "솔", tag: "5678", x: 144, y: 144, facing: Facing.DOWN, appearance: avatar.default }] };
-        send({ scope, body: studio ? { case: "studioEntered", value: { studio: room, snapshot } } : { case: "snapshot", value: snapshot } });
-      }
+      const snapshot = { seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: studio ? "studio" : "hall-1f" }, studio: studio ? room : undefined,
+        presences: [{ userId: "me", displayName: "루나", tag: "1234", x: 208, y: 200, facing: Facing.DOWN, appearance: avatar.default, away: false }, { userId: "friend", displayName: "솔", tag: "5678", x: 144, y: 144, facing: Facing.DOWN, appearance: avatar.default }] };
+      if (body.case === "joinWorld") send({ scope, body: studio ? { case: "studioEntered", value: { studio: room, snapshot } } : { case: "snapshot", value: snapshot } });
+      // A resync gets the (static) current state instead of silence.
+      if (body.case === "requestSnapshot") send({ scope, body: { case: "snapshot", value: snapshot } });
       if (body.case === "joinWorld" || body.case === "requestPlayback") send({ scope, body: { case: "playbackState", value: state } });
     });
   });
-  await page.goto("/");
+  // Map, camera and own avatar on the shared first-boot budget (M21 F22: the canvas had 5 s after a cold goto).
+  await gotoWorld(page, { mapId: studio ? "studio" : "hall-1f" });
   await expect(page.locator("canvas")).toBeVisible();
   if (mini) {
     await expect(page.locator("[data-mini-player]")).toBeVisible();
     await expect(page.locator(".mini-labels")).toContainText(playing ? title : "재생 중인 곡 없음");
   }
   if (process.env.LOFT_MF_REAL_WIDGET && playing) {
-    await expect.poll(() => page.evaluate(() => new Promise<number>(resolve => {
-      const api = (window as unknown as { SC?: { Widget(frame: HTMLIFrameElement): { getCurrentSound(callback: (sound: { id: number }) => void): void } } }).SC;
+    // Opt-in real widget (network): ask the widget for its sound on every poll and read the last answer, instead of
+    // racing each answer against an in-page 1 s timer. 30 s is the real SoundCloud load budget (opt-in only).
+    await expect.poll(() => page.evaluate(() => {
+      const w = window as unknown as { SC?: { Widget(frame: HTMLIFrameElement): { getCurrentSound(callback: (sound: { id: number } | null) => void): void } }; __mfSoundId?: number };
       const frame = document.querySelector<HTMLIFrameElement>('iframe[src*="w.soundcloud.com"]');
-      if (!api || !frame) { resolve(0); return; }
-      const timer = setTimeout(() => resolve(0), 1000);
-      api.Widget(frame).getCurrentSound(sound => { clearTimeout(timer); resolve(sound.id); });
-    })), { timeout: 30000 }).toBe(579996300);
+      if (w.SC && frame) w.SC.Widget(frame).getCurrentSound(sound => { if (sound) w.__mfSoundId = sound.id; });
+      return w.__mfSoundId ?? 0;
+    }), { timeout: 30000 }).toBe(579996300);
   }
   return sent;
 }
@@ -130,7 +132,15 @@ test("overflow-only marquee and quick bar share icon and label baselines", async
   const lines = page.locator("[data-marquee]");
   await expect(lines).toHaveCount(process.env.LOFT_MF_REAL_WIDGET ? 1 : 2);
   await expect.poll(() => lines.first().locator("span").evaluate(el => getComputedStyle(el).transform)).not.toBe("none");
-  if (process.env.LOFT_MF_EVIDENCE) { await page.waitForTimeout(5000); await capture(page, "marquee-mid-scroll"); }
+  if (process.env.LOFT_MF_EVIDENCE) {
+    // Evidence only: capture once the marquee is past half its scroll distance, not after a fixed 5 s. Local budget
+    // 12 s = one `mini-marquee` animation cycle (mini-player.css), the longest it can take to get there.
+    await expect.poll(() => lines.first().locator("span").evaluate(el => {
+      const style = getComputedStyle(el);
+      return Math.abs(new DOMMatrix(style.transform).m41) >= Math.abs(parseFloat(style.getPropertyValue("--marquee-distance"))) / 2;
+    }), { timeout: 12_000 }).toBe(true);
+    await capture(page, "marquee-mid-scroll");
+  }
   const buttons = [ko.voice.mic.label, ko.shell.emoteOpen, ko.world.bubble.open, ko.inventory.title].map(name => page.getByRole("button", { name, exact: true }));
   const icons = await Promise.all(buttons.map(b => b.locator("svg").boundingBox()));
   expect(Math.max(...icons.map(b => b!.y)) - Math.min(...icons.map(b => b!.y))).toBeLessThanOrEqual(1);
