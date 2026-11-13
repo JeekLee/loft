@@ -29,6 +29,7 @@ function clickMp3(sampleRate: number) {
 test("generated click MP3: raw decoder delay and final scheduled mix, with/without Info LAME tag", async ({ page }) => {
   await page.route("**/api/me", (route) => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
   await page.goto("/");
+  let measured = 0;
   for (const sampleRate of [48000, 44100]) {
   const mp3 = clickMp3(sampleRate);
   const results = await page.evaluate(async ({ bytes, sampleRate }) => {
@@ -44,7 +45,9 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       EncodedAudioChunk: new (init: object) => unknown;
     };
     const raw = new Uint8Array(bytes);
-    const output: { tagged: boolean; droppedFrames: number; rawDelaySamples: number; errorsMs: number[]; startup: number; moves: { deltaMs: number; contextTime: number }[] }[] = [];
+    type Move = { deltaMs: number; contextTime: number; zeroAfter: number; planned: boolean };
+    const output: { tagged: boolean; droppedFrames: number; rawDelaySamples: number; errorsMs: number[]; swept: number[]; refreshSlipMs: number | null;
+      startup: number; moves: Move[] }[] = [];
     for (const tagged of [false, true]) {
       // A standards-shaped Info metadata frame carrying LAME's delay/padding fields; no encoded audio in it.
       const header = new Uint8Array(Math.floor(144000 * 128 / sampleRate));
@@ -122,10 +125,14 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
         fetchBytes: async () => file.buffer });
       player.prepare({ startedAtServerMs: start, delayMs: 0, item: { durationMs: splitMp3(raw).length * 1152 / sampleRate * 1000 } }, { audioUrl: "click", encoderDelaySamples: 576,
         encoderPaddingSamples: padding });
-      const moves: { deltaMs: number; contextTime: number }[] = [];
+      // Every anchor move is recorded; only the injected refresh below is planned. Under load the
+      // product also follows output-clock slips (ADR-0017), and those are modelled, not ignored.
+      const moves: Move[] = [];
+      let planned = false;
       let offMove: (() => void) | undefined;
       const offAligned = player.onAlignmentChange((available: boolean) => {
-        if (available && !offMove) offMove = player.anchor()!.onMove((deltaMs: number) => moves.push({ deltaMs, contextTime: ctx.currentTime }));
+        const moved = player.anchor()!;
+        if (available && !offMove) offMove = moved.onMove((deltaMs: number) => moves.push({ deltaMs, contextTime: ctx.currentTime, zeroAfter: moved.ctxTimeAt(0), planned }));
       });
       // Wait on the audio clock and the captured mix, not wall-clock sleeps: a contended main
       // thread delivers capture messages late and runs timers late.
@@ -143,11 +150,23 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
         () => `aligned ${player.alignmentAvailable()}, click 500 at ctx ${player.anchor()?.ctxTimeAt(500).toFixed(3)} s`);
       const anchor = player.anchor();
 
+      let refreshSlipMs: number | null = null;
       if (tagged) {
         const beforeMove = anchor.ctxTimeAt(0);
         offset = sampleRate === 48000 ? -40 : 40;
-        player.refreshAnchor();
-        if (Math.abs(anchor.ctxTimeAt(0) - beforeMove) <= .02) throw new Error("Expected ADR-0017 anchor refresh");
+        planned = true; player.refreshAnchor(); planned = false;
+        // The refresh must land on the product's own output-timestamp mapping, which includes any
+        // output-clock slip since the last move (the 20 ms deadband lets up to 20 ms accumulate,
+        // and a stall can add more). Expected = injected −offset + that slip.
+        const stamp = ctx.getOutputTimestamp();
+        const expectedZero = stamp.contextTime! + (start - (clockNow() + offset + stamp.performanceTime! - performance.now())) / 1000;
+        const expectedMs = (expectedZero - beforeMove) * 1000;
+        refreshSlipMs = expectedMs + offset;
+        const moved = anchor.ctxTimeAt(0) !== beforeMove;
+        // 2 ms: two output-timestamp readings straddling a render callback, not the click threshold.
+        if (moved ? Math.abs(anchor.ctxTimeAt(0) - expectedZero) > .002 : Math.abs(expectedMs) > 22) {
+          throw new Error(`Expected ADR-0017 anchor refresh: expected ${expectedMs.toFixed(1)} ms (slip ${refreshSlipMs.toFixed(1)} ms), moved ${((anchor.ctxTimeAt(0) - beforeMove) * 1000).toFixed(1)} ms`);
+        }
       }
       // Both clicks, plus the search window, have reached this thread from the capture worklet.
       const lastFrame = () => Math.round((anchor.ctxTimeAt(1500) + .05) * 48000);
@@ -168,21 +187,31 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
       const droppedFrames = captured.at(-1)!.frame - captured[0]!.frame - 128 * (captured.length - 1);
       if (labelFaults.length) throw new Error(`Capture label left the stale-label model: ${JSON.stringify(labelFaults.slice(0, 5))}`);
       const errorsMs: number[] = [];
+      const swept: number[] = [];
+      // An unplanned forward move skips the song positions between the old and the new mapping at
+      // that instant (ADR-0017: stay on the shared timeline). A click there is legitimately never
+      // heard; 10 ms covers main-thread vs render-thread time at the move. Any other absence fails.
+      const sweptBy = (songMs: number) => moves.find((move) => {
+        const after = (move.contextTime - move.zeroAfter) * 1000, before = after + move.deltaMs;
+        return !move.planned && move.deltaMs < 0 && songMs >= before - 10 && songMs <= after + 10;
+      });
       for (const songMs of [500, 1500]) {
         const placement = scheduled.findLast(entry => !entry.cancelled && songMs >= entry.from && songMs < entry.to);
-        if (!placement) throw new Error("Click never scheduled");
+        if (!placement && sweptBy(songMs)) { swept.push(songMs); continue; }
+        if (!placement) throw new Error(`Click never scheduled: ${songMs} ms, moves ${JSON.stringify(moves)}`);
         const expectedFrame = Math.round((placement.zero + songMs / 1000) * 48000);
         let best = { value: 0, frame: 0 };
         for (const block of captured) for (let i = 0; i < block.pcm.length; i++) {
           const frame = block.frame + i;
           if (Math.abs(frame - expectedFrame) < 300 && Math.abs(block.pcm[i]!) > best.value) best = { value: Math.abs(block.pcm[i]!), frame };
         }
-        if (best.value < 0.1) throw new Error("Missing click in final mix");
+        if (best.value < 0.1 && sweptBy(songMs)) { swept.push(songMs); continue; }
+        if (best.value < 0.1) throw new Error(`Missing click in final mix: ${songMs} ms, moves ${JSON.stringify(moves)}`);
         errorsMs.push((best.frame - expectedFrame) / 48);
       }
       for (const move of moves) if (Math.abs(move.deltaMs) <= 20) throw new Error("Anchor refreshed below ADR-0017 threshold");
       offMove?.(); offAligned();
-      output.push({ tagged, droppedFrames, rawDelaySamples: peak - sampleRate / 2, errorsMs, moves, startup: moves.filter(move => move.contextTime < .7).length });
+      output.push({ tagged, droppedFrames, rawDelaySamples: peak - sampleRate / 2, errorsMs, swept, refreshSlipMs, moves, startup: moves.filter(move => move.contextTime < .7).length });
       player.dispose(); capture.disconnect(); await ctx.close();
     }
     return output;
@@ -191,8 +220,11 @@ test("generated click MP3: raw decoder delay and final scheduled mix, with/witho
   for (const result of results) {
     expect(result.rawDelaySamples).toBe(1105);
     for (const error of result.errorsMs) expect(Math.abs(error)).toBeLessThanOrEqual(1);
+    measured += result.errorsMs.length;
   }
   }
+  // Swept clicks are rare (one load-induced slip); a run cannot pass by skipping its clicks.
+  expect(measured).toBeGreaterThanOrEqual(7);
 });
 
 
@@ -202,7 +234,12 @@ test("a pending calibration fetch never blocks application render", async ({ pag
   let probes = 0;
   await page.route("**/mp3-48000.mp3", () => { probes++; /* Hold until the browser's abort deadline. */ });
   await page.route("**/api/me", route => route.fulfill({ status: 401, json: {} }));
+  // The probe is fired while the app's module graph evaluates. Wait for that request in real time
+  // first: a cold graph at 4 cores takes several seconds (M21 INV ready gap), and the paused page
+  // clock keeps the 2 s calibration deadline from moving meanwhile. Then only render frames remain.
+  const probed = page.waitForRequest("**/mp3-48000.mp3");
   await page.goto("/", { waitUntil: "commit" });
+  await probed;
   await expect.poll(async () => {
     // React's scheduler/animations may need a frame, but the 2s deadline stays pending.
     await page.clock.runFor(16);
