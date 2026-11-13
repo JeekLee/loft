@@ -147,7 +147,7 @@ class StudioResultMigrationIT {
                         .containsEntry("read_at", null);
                 assertThat(upgrade.queryForObject("select count(*) from loft.studio_notice", Integer.class))
                         .isEqualTo(3);
-                flyway.migrate(); // All remaining migrations, including the destructive drop (V960 before renumbering).
+                flyway.migrate(); // All remaining migrations, including the destructive drop (V25).
                 assertThat(upgrade.queryForObject("select to_regclass('loft.studio_notice')", String.class))
                         .isNull();
                 assertThat(upgrade.queryForMap("select * from loft.notification where id=?", ELIGIBLE))
