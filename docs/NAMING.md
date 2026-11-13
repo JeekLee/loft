@@ -16,7 +16,7 @@
 | 분양 | allocation (`StudioAllocated`) | 신청 → 승인으로 작업실을 배정받는 것 |
 | 게시판 | bulletin board (`bulletin` BC) | 1층 홀의 공지·작업실 목록·신청 창 |
 | 공지 | `Notice`, `NoticeReader` (`bulletin`) | 게시판 공지와 사용자별 마지막 확인 시각. 분양 결과는 notification BC 소유 |
-| 작업실 공지 | `StudioAnnouncement`, `studio_announcement`, REST `/announcements`, 웹 `studio-announcement` | 작업실 방문자용 공지. 분양 결과 알림 및 게시판 `Notice`와 별개. 기능 플래그만 `studio-notices` 이름 유지 |
+| 작업실 공지 | `StudioAnnouncement`, `studio_announcement`, REST `/announcements`, 웹 `studio-announcement` | 작업실 방문자용 공지. 분양 결과 알림 및 게시판 `Notice`와 별개. 항상 제공한다 |
 | 작업실 컴퓨터 | studio computer | 작업실 안 주인 관리 / 읽기 전용 작업실 정보 창 |
 | 문 사진 | `DoorPhoto`, `DoorPhotoStore`, `StudioDoorService` | 원본을 보내지 않는 20×20 팔레트 PNG, 객체 키·버전 |
 | 명판 색 | `DoorPlateColor` | 8색 enum, null은 칸 번호 기본색 |

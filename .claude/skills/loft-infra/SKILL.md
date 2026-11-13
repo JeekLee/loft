@@ -43,6 +43,7 @@ description: Use when touching the repo-root infra/ directory, Docker, CI workfl
     - 운영 서버에는 Spring 프로필을 주지 않는다(`dev`/`e2e` 는 개발용 로그인과 비보안 쿠키를 켠다).
 - 시크릿 위치(경로만, 값은 어디에도 적지 않는다): 배포하는 호스트에 터널 자격 증명 `/home/jeek_lee/work/personal/secrets/loft/cloudflared-loft.json`, Google 값 `…/secrets/loft/google-oauth.env`, DB 비밀번호는 메인 체크아웃의 `infra/.env.prod`. VM 에는 `deploy.sh` 가 ssh 로 `/opt/loft/secrets/cloudflared-loft.json`(0400, ubuntu 1001 → cloudflared 를 그 uid 로 실행)과 `/opt/loft/.env.prod`(0600)를 쓴다. VM 에 GitHub 자격 증명, 레지스트리, 소스는 없다. 백업은 인스턴스 주체(키 없음, R7).
 - 배포: 메인 체크아웃(Orca worktree `~/orca/workspaces/loft/<name>` 아님)의 깨끗한 `main`(코디네이터가 merge 후 fast-forward 한 상태) 에서 `corepack pnpm run deploy`(= `infra/scripts/deploy.sh`). `pnpm deploy` 는 pnpm 내장 명령이라 **`run` 을 꼭 붙인다**. 이 호스트에서는 아무것도 `up` 하지 않는다. 스크립트(R6):
+  - **V25 배포 전 필수**: 런북대로 배포 전 백업을 생성하고 복원 검증을 통과한 객체 이름을 배포 기록에 남긴다. 검증된 백업과 기록된 객체 이름 없이는 배포하지 않는다(`docs/runbooks/db-backup-restore.md`의 V25 절).
   - 확인: 메인 체크아웃·`main`·깨끗한 트리, `.env.prod` 의 DB·Origin·자격 증명 경로·Google 값, `change-me` 없음, 관리자 알림, 양쪽 aarch64 → `git pull --ff-only`.
   - pull 로 HEAD 가 바뀌면 새 `deploy.sh` 로 한 번 재실행한다(`LOFT_DEPLOY_REEXEC=1` 로 두 번째 pull 방지). 이 수정이 없는 옛 스크립트로 처음 진입하면 재실행할 수 없으므로, 최초 적용 때는 배포 호출 전에 `git pull --ff-only` 로 수정본을 먼저 받는다.
   - 이 호스트에서 `docker compose … build server web` 로 `loft-server:<sha>`·`loft-web:<sha>`(짧은 SHA) → `docker save | zstd` → `ssh prod-app-01 'zstd -d | docker load'`(VM 에 같은 태그가 있으면 건너뜀). 서버 155M·웹 29M 정도, 각 10초 안팎.

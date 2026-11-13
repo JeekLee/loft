@@ -7,7 +7,7 @@ import { DEFAULT_HALL_VOLUME, DEFAULT_STUDIO_VOLUME } from "../model/preferences
 
 const PlaybackContext = createContext<PlaybackSession | null>(null);
 
-/** Inert state for readers outside a playback session (feature flag off): nothing plays. */
+/** Inert state for readers outside a playback session in isolated compositions: nothing plays. */
 const inertStore = createStore<PlaybackStoreState>()(() => ({
   channelId: null,
   state: null,
@@ -24,12 +24,12 @@ export function PlaybackProvider({ playback, children }: { playback: PlaybackSes
   return <PlaybackContext.Provider value={playback}><SoundCloudHost />{children}</PlaybackContext.Provider>;
 }
 
-/** The playback engine (`mountSoundCloud`, `analyser`, volumes, `store`), or `null` when playback is off. */
+/** The playback engine (`mountSoundCloud`, `analyser`, volumes, `store`), or `null` in isolated compositions without a session. */
 export function usePlayback(): PlaybackSession | null {
   return useContext(PlaybackContext);
 }
 
-/** Selects from the playback state (the inert default when playback is off). */
+/** Selects from the playback state (the inert fallback in isolated compositions without a session). */
 export function usePlaybackState<T>(selector: (state: PlaybackStoreState) => T): T {
   return useStore(usePlayback()?.store ?? inertStore, selector);
 }

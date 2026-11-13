@@ -590,7 +590,7 @@ export function createPlaybackSession(options: PlaybackSessionOptions): Playback
     receive(state) {
       const channelId = getState().channelId;
       if (state.channelId === "") {
-        // Ruling R19: the server's answer to a RequestPlayback it cannot serve (flag off, no music here): nothing
+        // Ruling R19: the server's answer to a RequestPlayback it cannot serve (no channel or no music here): nothing
         // plays. Not a versioned state of any channel, so the version floor stays.
         stopActive();
         setState({ state: null, player: "idle" });

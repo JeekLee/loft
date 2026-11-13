@@ -21,6 +21,7 @@
 # Rollback (Ruling R9): SHA must be listed in /opt/loft/state/deployed-tags (the last 3 deployed SHAs). It only
 # changes LOFT_IMAGE_TAG in the VM env and runs up/health/smoke. Flyway migrations are forward-only: if a newer
 # release changed the schema, the old server may not start; restore the pre-deploy dump BEFORE rollback across V25 (ADR-0029; docs/runbooks/db-backup-restore.md); never start the new server on restored V24 first.
+# Before deploying V25: a verified pre-deploy backup with its object name recorded is mandatory (operator step, not automated here).
 # The next normal deploy goes back to main's SHA.
 #
 # Environment:
@@ -281,7 +282,7 @@ if [ "$mode" = rollback ]; then
   read_markers
   current="$(remote "sed -n 's/^LOFT_IMAGE_TAG=//p' $remote_dir/.env.prod" | tail -n 1)"
   note "ROLLBACK on $host: $current -> $rollback_tag (no build, no ship). Flyway is forward-only: if $current" \
-    "migrated the schema, $rollback_tag may not start; restore the pre-deploy dump BEFORE rollback across V25 (ADR-0029; docs/runbooks/db-backup-restore.md); never start the new server on restored V24 first."
+    "migrated the schema, $rollback_tag may not start; V25 prerequisite: verified pre-deploy backup, object name recorded; restore the pre-deploy dump BEFORE rollback across V25 (ADR-0029; docs/runbooks/db-backup-restore.md); never start the new server on restored V24 first."
   # Only LOFT_IMAGE_TAG changes; values are never printed.
   remote "set -e; umask 077; f=$remote_dir/.env.prod; { grep -v '^LOFT_IMAGE_TAG=' \$f; echo LOFT_IMAGE_TAG=$rollback_tag; } >\$f.tmp && chmod 0600 \$f.tmp && mv -f \$f.tmp \$f"
   up_stack
