@@ -4,7 +4,7 @@ import { expect, test, type Page } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { mockSoundCloud } from "./soundcloud";
-import { answerPing } from "./pong";
+import { answerPing, gotoFixture, gotoWorld } from "./support";
 
 if (process.env.LOFT_SC_REAL_WIDGET) test.use({ launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] } });
 async function setup(page: Page, studio: boolean, real = false) {
@@ -49,7 +49,7 @@ async function setup(page: Page, studio: boolean, real = false) {
       if (body.case === "joinWorld" || body.case === "requestPlayback") send({ scope, body: { case: "playbackState", value: state } });
     });
   });
-  await page.goto("/");
+  await gotoWorld(page, { mapId: studio ? "studio" : "hall-1f" });
 }
 async function hiddenEngine(page: Page) {
   const frame = page.locator('iframe[src*="w.soundcloud.com"]');
@@ -63,6 +63,10 @@ async function hiddenEngine(page: Page) {
   })).toEqual({ width: 320, height: 166, hitIsFrame: false, hitExists: true });
   return frame;
 }
+/**
+ * The widget's position in ms, or -1 when the page has no widget yet or the widget did not answer within 1 s (a
+ * deadline on one request, not a wait: callers poll). The hermetic fake answers synchronously.
+ */
 async function position(page: Page) {
   return page.evaluate(() => new Promise<number>(resolve => {
     const api = (window as unknown as { SC?: { Widget(frame: HTMLIFrameElement): { getPosition(cb: (ms: number) => void): void } } }).SC;
@@ -73,13 +77,18 @@ async function position(page: Page) {
     (fixture ?? api.Widget(frame)).getPosition(ms => { clearTimeout(timer); resolve(ms); });
   }));
 }
+/** A baseline position the widget actually answered (a -1 "no answer" baseline would make `> first + 500` vacuous). */
+async function answeredPosition(page: Page) {
+  await expect.poll(() => position(page), { message: "SoundCloud widget answers getPosition" }).toBeGreaterThanOrEqual(0);
+  return position(page);
+}
 for (const phone of [false, true]) for (const studio of [false, true]) test(`hidden engine and Loft metadata ${phone ? "phone" : "desktop"} ${studio ? "studio" : "hall"}`, async ({ page }, testInfo) => {
   const engine = testInfo.project.name;
   await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
   await setup(page, studio);
   const frame = await hiddenEngine(page), original = await frame.elementHandle();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __scWidgets: { playing: boolean }[] }).__scWidgets?.[0]?.playing)).toBe(true);
-  const first = await position(page); await expect.poll(() => position(page)).toBeGreaterThan(first + 500);
+  const first = await answeredPosition(page); await expect.poll(() => position(page)).toBeGreaterThan(first + 500);
   const evidence = process.env.LOFT_I3_EVIDENCE;
   if (phone) {
     const mini = page.locator("[data-mini-player]");
@@ -108,15 +117,17 @@ for (const phone of [false, true]) for (const studio of [false, true]) test(`hid
 
 test("external Chromium: real SoundCloud PLAY and progress survive a clipped full-size iframe", async ({ page, browserName }) => {
   test.skip(!process.env.LOFT_SC_REAL_WIDGET || browserName !== "chromium", "opt-in actual SoundCloud network check");
+  // Local budgets (unchanged): this opt-in check loads and plays the real SoundCloud widget over the network, so its
+  // waits track real CDN/streaming time, not hermetic readiness.
   test.setTimeout(90000);
   await setup(page, true, true); await hiddenEngine(page);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __scProof?: { plays: number; progress: number } }).__scProof), { timeout: 60000 }).toMatchObject({ plays: expect.any(Number), progress: expect.any(Number) });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __scProof: { plays: number; progress: number } }).__scProof.plays), { timeout: 60000 }).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __scProof: { plays: number; progress: number } }).__scProof.progress), { timeout: 60000 }).toBeGreaterThan(2);
-  const first = await position(page); await expect.poll(() => position(page), { timeout: 15000 }).toBeGreaterThan(first + 500);
+  const first = await answeredPosition(page); await expect.poll(() => position(page), { timeout: 15000 }).toBeGreaterThan(first + 500);
   await page.getByRole("button", { name: ko.shell.panelClose, exact: true }).click();
   await hiddenEngine(page);
-  const collapsed = await position(page);
+  const collapsed = await answeredPosition(page);
   await expect.poll(() => position(page), { timeout: 15000 }).toBeGreaterThan(collapsed + 500);
   console.log("actual hidden SoundCloud proof", await page.evaluate(() => (window as unknown as { __scProof: unknown }).__scProof));
 });
@@ -139,7 +150,7 @@ for (const width of [375, 390, 430]) test(`compact attribution fits mini, expand
   await assertCompact(page.locator("[data-mini-player]"));
   await page.getByRole("button", { name: ko.shell.panelOpen, exact: true }).click();
   await assertCompact(page.locator("[data-now-playing] [data-soundcloud-card]"));
-  await page.goto("/e2e/fixtures/perform.html");
+  await gotoFixture(page, "/e2e/fixtures/perform.html");
   await page.getByRole("tab", { name: ko.playback.add.linkTab }).click();
   await page.getByRole("textbox", { name: ko.playback.soundcloud.label }).fill("https://soundcloud.com/forss/flickermood");
   await assertCompact(page.locator("[data-soundcloud-card]"));

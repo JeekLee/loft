@@ -11,7 +11,8 @@ import {
   StudioKind,
   toBinary,
 } from "@loft/protocol";
-import { waitForFirstMap, expect, type Page, test } from "./hermetic-fixtures";
+import { expect, type Page, test } from "./hermetic-fixtures";
+import { gotoWorld } from "./support";
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
@@ -148,10 +149,9 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
       return route.fulfill({ status: saves.length === 1 ? 201 : 200, json: { id: "saved", title: "server metadata differs" } });
     });
     await serveStudio(page, item("current", "Forss - Flickermood", "other", "가람", { source: PlaybackSource.SOUNDCLOUD, sourceRef: "1", sourceUrl: "https://soundcloud.com/forss/flickermood", durationMs: 252000 }));
-    await page.goto("/");
+    await gotoWorld(page, { mapId: "studio" });
     const phone = viewport.width < 768;
     const first = phone ? page.locator("[data-mini-player]").getByRole("button", { name: /가방에 담기/ }) : page.locator("[data-now-playing]").getByRole("button", { name: ko.librarySave.label });
-    await waitForFirstMap(page, "studio");
     await first.click();
     const picker = page.getByRole("dialog", { name: ko.librarySave.pickTitle });
     await expect(picker).toBeVisible();

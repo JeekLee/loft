@@ -117,9 +117,15 @@ test("Android hidden boundary keeps native output alive and starts the new item 
     }, { once: true });
     const gaps: number[] = [];
     let observing = false;
-    const observer = setInterval(() => { if (observing && elements.every(el => el.paused || el.ended)) gaps.push(Date.now()); }, 10);
+    // Product times measured in the page (10 ms sampler), not when a Node poll happens to look: under CPU pressure each
+    // poll round trip costs hundreds of ms, which made `time < expectedStart` measure the harness (F27).
+    let secondPlayingAt: number | null = null, hidden = false;
+    const observer = setInterval(() => {
+      if (observing && elements.every(el => el.paused || el.ended)) gaps.push(Date.now());
+      if (secondPlayingAt === null && session.debugView().itemId() === "second" && session.store.getState().player === "playing") secondPlayingAt = Date.now();
+    }, 10);
     Object.assign(window, { transitionProbe: () => ({ id: session.debugView().itemId(), status: session.store.getState().player,
-      gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
+      hidden, secondPlayingAt, gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
       endedItems: elements.filter(el => el.src.includes("transition.mp3") && el.ended).length,
       loopPlaying: elements.some(el => el.src.startsWith("blob:") && !el.paused && !el.ended),
       items: elements.filter(el => el.src.includes("transition.mp3")).length }),
@@ -131,20 +137,31 @@ test("Android hidden boundary keeps native output alive and starts the new item 
         // Arrives at the server end; preserve D's outgoing tail, then start the future next item at zero.
         session.receive(state("second", start + 4500, 2n));
       }, disposeTransition: () => { clearInterval(observer); session.dispose(); } });
+    // The scenario clock runs in the page: once the first item plays (the precondition the Node side used to poll for
+    // before calling hideAndQueue), hide at the server boundary. A Node-driven call arrived late whenever poll round
+    // trips under CPU pressure outlasted the boundary, shifting the whole scenario (F27).
+    document.body.addEventListener("click", () => void (async () => {
+      while (session.store.getState().player !== "playing") await new Promise(resolve => setTimeout(resolve, 10));
+      await (window as unknown as { hideAndQueue(): Promise<void> }).hideAndQueue();
+      hidden = true;
+    })(), { once: true });
   });
   await page.locator("body").click({ position: { x: 4, y: 4 } });
-  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean } }).transitionProbe());
+  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; hidden: boolean; secondPlayingAt: number | null; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean } }).transitionProbe());
   await expect.poll(async () => (await probe()).status).toBe("playing");
   // At the server boundary the listener is still playing its last 500ms.
-  await page.evaluate(() => (window as unknown as { hideAndQueue(): Promise<void> }).hideAndQueue());
+  await expect.poll(async () => (await probe()).hidden).toBe(true);
   await expect.poll(async () => (await probe()).id).toBe("second");
   await expect.poll(async () => (await probe()).status).toBe("playing");
   const result = await probe();
-  expect(result.time).toBeLessThan(result.expectedStart);
+  expect(result.secondPlayingAt).not.toBeNull();
+  expect(result.secondPlayingAt!).toBeLessThan(result.expectedStart);
   expect(result.items).toBe(2);
   expect(result.playing).toBeGreaterThan(0);
   expect(result.gaps).toBe(0);
   // The hidden source ends early too: keep the channel alive while no next state arrives.
+  // Local budget (unchanged): real media time — the 3 s second item starts at expectedStart (start + 5 s) and ends about
+  // 3 s later, i.e. up to ~5 s after this poll starts near the boundary, plus playback slack.
   await expect.poll(async () => (await probe()).endedItems, { timeout: 10000 }).toBe(2);
   const completed = await probe();
   expect(completed.loopPlaying).toBe(true);
@@ -191,9 +208,18 @@ test("Android normal to perform keeps native continuity through delayed bytes an
     }, { once: true });
     const gaps: number[] = [];
     let observing = false;
-    const observer = setInterval(() => { if (observing && elements.every(el => el.paused || el.ended) && !preciseAudio.isAudible()) gaps.push(Date.now()); }, 10);
+    // Product times measured in the page (10 ms sampler), not when a Node poll happens to look (F27, see above).
+    let secondPlayingAt: number | null = null, loopAtSecondPlaying: boolean | null = null, audibleAt: number | null = null, hidden = false;
+    const observer = setInterval(() => {
+      if (observing && elements.every(el => el.paused || el.ended) && !preciseAudio.isAudible()) gaps.push(Date.now());
+      if (secondPlayingAt === null && session.debugView().itemId() === "second" && session.store.getState().player === "playing") {
+        secondPlayingAt = Date.now();
+        loopAtSecondPlaying = elements.some(el => el.src.startsWith("blob:") && !el.paused && !el.ended);
+      }
+      if (audibleAt === null && observing && preciseAudio.isAudible()) audibleAt = Date.now();
+    }, 10);
     Object.assign(window, { transitionProbe: () => ({ id: session.debugView().itemId(), status: session.store.getState().player,
-      aligned: preciseAudio.alignmentAvailable(), audible: preciseAudio.isAudible(), gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
+      aligned: preciseAudio.alignmentAvailable(), audible: preciseAudio.isAudible(), hidden, secondPlayingAt, loopAtSecondPlaying, audibleAt, gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
       endedItems: elements.filter(el => el.src.includes("transition.mp3") && el.ended).length,
       loopPlaying: elements.some(el => el.src.startsWith("blob:") && !el.paused && !el.ended),
       items: elements.filter(el => el.src.includes("transition.mp3")).length }),
@@ -205,21 +231,32 @@ test("Android normal to perform keeps native continuity through delayed bytes an
         // Arrives at the server end; preserve D's outgoing tail, then start the future next item at zero.
         session.receive(state("second", start + 4500, 2n));
       }, disposeTransition: () => { clearInterval(observer); session.dispose(); } });
+    // The scenario clock runs in the page: once the first item plays (the precondition the Node side used to poll for
+    // before calling hideAndQueue), hide at the server boundary. A Node-driven call arrived late whenever poll round
+    // trips under CPU pressure outlasted the boundary, shifting the whole scenario (F27).
+    document.body.addEventListener("click", () => void (async () => {
+      while (session.store.getState().player !== "playing") await new Promise(resolve => setTimeout(resolve, 10));
+      await (window as unknown as { hideAndQueue(): Promise<void> }).hideAndQueue();
+      hidden = true;
+    })(), { once: true });
   });
   await page.locator("body").click({ position: { x: 4, y: 4 } });
-  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean; audible: boolean; aligned: boolean } }).transitionProbe());
+  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; hidden: boolean; secondPlayingAt: number | null; loopAtSecondPlaying: boolean | null; audibleAt: number | null; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean; audible: boolean; aligned: boolean } }).transitionProbe());
   await expect.poll(async () => (await probe()).status).toBe("playing");
   // At the server boundary the listener is still playing its last 500ms.
-  await page.evaluate(() => (window as unknown as { hideAndQueue(): Promise<void> }).hideAndQueue());
+  await expect.poll(async () => (await probe()).hidden).toBe(true);
   await expect.poll(async () => (await probe()).id).toBe("second");
   await expect.poll(async () => (await probe()).status).toBe("playing");
   const result = await probe();
-  expect(result.time).toBeLessThan(result.expectedStart);
-  expect(result.loopPlaying).toBe(true);
+  expect(result.secondPlayingAt).not.toBeNull();
+  expect(result.secondPlayingAt!).toBeLessThan(result.expectedStart);
+  // Read at that same instant: once the precise lead takes over at expectedStart the loop rightly stops.
+  expect(result.loopAtSecondPlaying).toBe(true);
   expect(result.gaps).toBe(0);
   await expect.poll(async () => (await probe()).audible).toBe(true);
   const audible = await probe();
-  expect(audible.time).toBeGreaterThanOrEqual(audible.expectedStart);
+  expect(audible.audibleAt).not.toBeNull();
+  expect(audible.audibleAt!).toBeGreaterThanOrEqual(audible.expectedStart);
   expect(audible.aligned).toBe(true);
   expect(audible.loopPlaying).toBe(false);
   expect(audible.gaps).toBe(0);

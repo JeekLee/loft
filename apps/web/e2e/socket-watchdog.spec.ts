@@ -24,6 +24,8 @@ type Watchdog = {
   openedAt: number;
   closedAt: number | null;
   block: { start: number; end: number } | null;
+  /** Production ping/watchdog ticks (the client's `setInterval(…, pingIntervalMs)` callbacks) that ran after `block`. */
+  ticksAfterBlock: number;
   arm: boolean;
   stop(): void;
 };
@@ -39,7 +41,7 @@ async function start(page: Page, url: string) {
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
     document.dispatchEvent(new Event("visibilitychange"));
     const state: Watchdog = {
-      statuses: [], pongs: 0, openedAt: 0, closedAt: null, block: null, arm: false, stop() {},
+      statuses: [], pongs: 0, openedAt: 0, closedAt: null, block: null, ticksAfterBlock: 0, arm: false, stop() {},
     };
     let active: WebSocket | null = null;
     const ObservedWebSocket = new Proxy(WebSocket, {
@@ -54,6 +56,7 @@ async function start(page: Page, url: string) {
     const schedule = window.setInterval.bind(window);
     window.setInterval = ((handler: TimerHandler, delay?: number) => schedule(() => {
       if (typeof handler === "function") handler();
+      if (delay === interval && state.block) state.ticksAfterBlock += 1;
       if (!state.arm || Date.now() - state.openedAt < timeout + interval) return;
       state.arm = false;
       const start = Date.now();
@@ -113,13 +116,17 @@ for (const healthy of [true, false]) test(`hidden real socket ${healthy ? "survi
       await expect.poll(() => page.evaluate(() => (window as unknown as { watchdog: Watchdog }).watchdog.block)).not.toBeNull();
       const block = await page.evaluate(() => (window as unknown as { watchdog: Watchdog }).watchdog.block!);
       expect(sentAt.some(at => at > block.start && at < block.end)).toBe(true);
-      // Wait beyond another complete watchdog window using real browser time and real network replies.
-      await page.waitForTimeout(timeout + grace + interval * 2);
+      // Real time by design (the watchdog under test races real network Pongs against its own timers; the socket is a
+      // real Node server, so no fake clock can drive both). Instead of a fixed Node-side sleep — which passes vacuously
+      // when a starved renderer runs no timers in that window — wait until the production client itself has ticked
+      // through another complete watchdog window after the frozen renderer: (timeout + grace) / interval ticks + 2
+      // more, which also takes at least that long in browser time (setInterval never fires early).
+      await expect.poll(() => page.evaluate(() => (window as unknown as { watchdog: Watchdog }).watchdog.ticksAfterBlock))
+        .toBeGreaterThanOrEqual((timeout + grace) / interval + 2);
       expect(await page.evaluate(() => (window as unknown as { watchdog: Watchdog }).watchdog.statuses)).toEqual(["connecting", "open"]);
     } else {
-      await expect.poll(() => page.evaluate(() => (window as unknown as { watchdog: Watchdog }).watchdog.closedAt), {
-        timeout: timeout + grace + interval * 2 + 1000,
-      }).not.toBeNull();
+      // The close deadline itself is asserted below in browser time (`age`), not by this poll's Node-side budget.
+      await expect.poll(() => page.evaluate(() => (window as unknown as { watchdog: Watchdog }).watchdog.closedAt)).not.toBeNull();
       const age = await page.evaluate(() => {
         const state = (window as unknown as { watchdog: Watchdog }).watchdog;
         return state.closedAt! - state.openedAt;
