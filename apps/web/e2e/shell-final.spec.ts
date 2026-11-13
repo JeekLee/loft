@@ -1,24 +1,34 @@
-import { expect, test, waitForFirstMap, type Locator, type Page } from "./hermetic-fixtures";
+import { expect, test, type Locator, type Page } from "./hermetic-fixtures";
+import { gotoWorld } from "./support";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 async function shell(page: Page, scene = "studio") {
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/me/uploads", route => route.fulfill({ json: { items: [], usedBytes: 0, limitBytes: 209715200 } }));
-  await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
-  await waitForFirstMap(page, scene === "hall" ? "hall-1f" : "studio");
+  // Map, camera and own avatar on the shared first-boot budget (M21 F18).
+  await gotoWorld(page, { url: `/e2e/fixtures/perform.html?shell=${scene}`, mapId: scene === "hall" ? "hall-1f" : "studio" });
   await expect(page.locator("canvas")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView(): { camera: unknown } } }).__LOFT_E2E__?.mapView().camera ?? null)).not.toBeNull();
 }
-async function reachable(control: Locator) {
-  await control.focus();
-  await expect(control).toBeFocused();
-  await expect.poll(() => control.evaluate(element => {
+/**
+ * Every control matched by `controls` (at least one): focusing it makes it the active element, and the topmost
+ * element at its centre is the control (or inside it), within the viewport height. One in-page pass per retry
+ * (M21 F17): per-control focus + `toBeFocused` + `evaluate` round trips (~2 s per button at 4 cores while the WebGL
+ * canvas saturates the main thread) used up the test budget on the quick bar.
+ */
+async function reachable(controls: Locator) {
+  await expect.poll(() => controls.evaluateAll(elements => elements.length === 0 ? ["no control matched"] : elements.flatMap((element, index) => {
+    (element as HTMLElement).focus();
     const box = element.getBoundingClientRect();
     const doc = element.ownerDocument;
     const hit = doc.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    return (element === hit || element.contains(hit)) && box.top >= 0 && box.bottom <= doc.documentElement.clientHeight;
-  })).toBe(true);
+    const problems = [
+      ...doc.activeElement === element ? [] : ["not focused"],
+      ...element === hit || element.contains(hit) ? [] : [`covered by <${hit?.tagName.toLowerCase()} class="${hit?.getAttribute("class") ?? ""}">`],
+      ...box.top >= 0 && box.bottom <= doc.documentElement.clientHeight ? [] : ["outside the viewport"],
+    ];
+    return problems.length ? [`#${index} ${element.getAttribute("aria-label") ?? element.textContent?.trim()}: ${problems.join(", ")}`] : [];
+  })), { message: "controls focusable, hit-testable and inside the viewport" }).toEqual([]);
 }
 for (const width of [900, 1024]) {
   for (const kind of ["APPROVED", "REJECTED", "REVOKED", "RECOVERY"]) test(`notice action ${kind} stays reachable with open panel at ${width}`, async ({ page }) => {
@@ -109,7 +119,7 @@ for (const scene of ["hall", "perform"]) for (const width of [1024, 1366, 1920])
     }
     const buttons = bar.locator("button");
     expect(await buttons.count()).toBeGreaterThan(0);
-    for (const button of await buttons.all()) await reachable(button);
+    await reachable(buttons);
     // Read static geometry together: per-button protocol round trips used up the
     // test budget at large WebGL viewport sizes without finding an occlusion.
     const geometry = await buttons.evaluateAll(elements => {

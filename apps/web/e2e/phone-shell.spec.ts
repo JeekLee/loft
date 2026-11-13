@@ -1,7 +1,6 @@
-import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, StudioKind, toBinary } from "@loft/protocol";
+import { Facing, StudioKind } from "@loft/protocol";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
-import { answerPing } from "./pong";
-import { clickVisibleMap } from "./shell";
+import { fakeWorld, gotoFixture, gotoWorld, waitForMap, walkTo } from "./support";
 import { devices, expect, test, type Page } from "./hermetic-fixtures";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
@@ -16,8 +15,8 @@ async function shell(page: Page, scene = "hall") {
   await page.route("**/api/me/blocks", r => r.fulfill({ json: [] }));
   await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/uploads", r => r.fulfill({ json: { items: [], usedBytes: 0, limitBytes: 209715200 } }));
-  await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?: () => { avatars: unknown[] } } }).__LOFT_E2E__?.mapView?.()?.avatars.length ?? 0), { timeout: 15000 }).toBeGreaterThan(0);
+  // Map, camera and own avatar on the shared first-boot budget (M21 F23) instead of an ad-hoc 15 s avatar poll.
+  await gotoWorld(page, { url: `/e2e/fixtures/perform.html?shell=${scene}`, mapId: scene === "hall" ? "hall-1f" : "studio" });
 }
 
 test.use({ ...devices["Pixel 7"], deviceScaleFactor: 1 });
@@ -54,9 +53,9 @@ test.describe("phone review regressions", () => {
   test("portaled queue Modal controls have phone touch targets", async ({ page }) => {
     await page.route("**/api/me", r => r.fulfill({ status: 401 }));
     await page.route("**/api/library", r => r.fulfill({ json: { folders: [], items: [{ id: "plain", source: "UPLOAD", uploadId: "plain", title: "밤의 연습", artist: null, durationMs: 8000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
-    await page.goto("/e2e/fixtures/perform.html");
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
+    // The queue Modal is this fixture's first screen: its cold boot gets the shared first-boot budget (M21 F23).
+    await gotoFixture(page, "/e2e/fixtures/perform.html", { ready: dialog });
     const controls = dialog.locator("button, input:not([type=checkbox]):not([type=radio]), select");
     expect(await controls.count()).toBeGreaterThanOrEqual(5);
     for (const control of await controls.all()) {
@@ -140,7 +139,7 @@ test.describe("Pixel 7 portrait", () => {
     let posted: unknown;
     await page.route("**/api/library/items/enqueue-batch", r => { posted = r.request().postDataJSON(); return r.fulfill({ json: { added: [{ itemId: "plain" }], skipped: [] } }); });
     await page.route("**/api/library", r => r.fulfill({ json: { folders: [], items: [{ id: "plain", source: "UPLOAD", uploadId: "plain", title: "밤의 연습", artist: null, durationMs: 8000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
-    await page.goto("/e2e/fixtures/perform.html");
+    await gotoFixture(page, "/e2e/fixtures/perform.html");
     await page.getByRole("tab", { name: ko.playback.add.bagTab }).click();
     await expect(page.getByRole("button", { name: ko.playback.multiAdd.perform })).toBeDisabled();
     await expect(page.getByText(ko.perform.phoneOnly)).toBeVisible();
@@ -181,39 +180,46 @@ test.describe("real phone route and map input", () => {
     await page.route("**/api/me", r => r.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default, onboarding: "COMPLETE" } }));
     await page.route("**/api/me/blocks", r => r.fulfill({ json: [] }));
     await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null } }));
-    let moves = 0;
-    await page.routeWebSocket(/\/ws$/, ws => {
-      const person = { userId: "me", displayName: "루나", tag: "1234", x: 144, y: 144, facing: Facing.DOWN, appearance: avatarManifest.default };
-      ws.onMessage(data => {
-        if (typeof data === "string" || answerPing(ws, data)) return;
-        const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
-        if (body.case === "move") moves++;
-        if (body.case === "joinWorld") ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, { scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: { seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [person] } } }))));
-        if (body.case === "enterStudio") {
-          const studio = { studioId: "room", name: "공개 작업실 1", floorId: "1", slot: 1, kind: StudioKind.PUBLIC, ownerUserId: "", locked: false };
-          ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, { scope: { worldId: "loft", studioId: "room" }, body: { case: "studioEntered", value: { studio, snapshot: { seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "studio" }, studio, presences: [{ ...person, x: 208, y: 200 }] } } } }))));
+    const studio = { studioId: "room", name: "공개 작업실 1", floorId: "1", slot: 1, kind: StudioKind.PUBLIC, ownerUserId: "", locked: false };
+    // Current server state: a resync (`requestSnapshot`) or rejoin answers with where the client last moved, never
+    // the initial position (fakeWorld). Entering the studio stays scenario-specific.
+    const person = { userId: "me", displayName: "루나", tag: "1234", x: 144, y: 144, facing: Facing.DOWN, appearance: avatarManifest.default };
+    let inStudio = false;
+    const snapshot = () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: inStudio ? "studio" : "hall-1f" }, studio: inStudio ? studio : undefined, presences: [{ ...person }] });
+    const world = await fakeWorld(page, {
+      snapshot,
+      scope: value => value.studio ? { worldId: "loft", studioId: "room" } : { worldId: "loft", floorId: "1" },
+      onClient: (message, socket) => {
+        if (message.body.case === "move") Object.assign(person, { x: message.body.value.x, y: message.body.value.y });
+        if (message.body.case === "enterStudio") {
+          inStudio = true;
+          Object.assign(person, { x: 208, y: 200 });
+          socket.send({ scope: { worldId: "loft", studioId: "room" }, body: { case: "studioEntered", value: { studio, snapshot: snapshot() } } });
         }
-      });
+      },
     });
-    await page.goto("/");
+    const moves = () => world.cases().filter(c => c === "move").length;
+    await gotoWorld(page, { mapId: "hall-1f" });
     await expect(page.locator("canvas")).toBeVisible();
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?: () => { avatars: unknown[] } } }).__LOFT_E2E__?.mapView?.()?.avatars.length ?? 0), { timeout: 15000 }).toBe(1);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?: () => { avatars: unknown[] } } }).__LOFT_E2E__?.mapView?.()?.avatars.length ?? 0)).toBe(1);
     await page.getByRole("link", { name: ko.settingsWindow.title }).click();
     await expect(page.locator(".game-window")).toBeVisible();
     expect(await page.locator(".game-window").boundingBox()).toMatchObject({ x: 0, y: 0, width: 412, height: 915 });
     await evidence(page, "portrait-settings");
     await page.getByRole("button", { name: ko.common.close, exact: true }).click();
     await expect(page.locator(".game-window")).toHaveCount(0);
-    await clickVisibleMap(page, 176, 144);
-    await expect.poll(() => moves).toBeGreaterThan(0);
+    await walkTo(page, { x: 176, y: 144 }, { arrive: { x: 176, y: 144 } });
+    await expect.poll(moves).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__: { mapView(): { avatars: { x: number }[] } } }).__LOFT_E2E__.mapView().avatars[0]!.x)).toBe(176);
     await page.locator("[data-shell-hud] [data-display-name]").tap();
     await page.locator("[data-shell-location]").tap();
     await page.getByRole("button", { name: ko.shell.emoteOpen }).tap();
     expect(await page.evaluate(() => (window as unknown as { __LOFT_E2E__: { mapView(): { avatars: { x: number }[] } } }).__LOFT_E2E__.mapView().avatars[0]!.x)).toBe(176);
     await page.keyboard.press("Escape");
-    await clickVisibleMap(page, 112, 112);
-    await expect(page.getByText("공개 작업실 1", { exact: true }).first()).toBeVisible({ timeout: 15000 });
+    // Tapping the studio door walks there and opens it; the studio map replaces the hall.
+    await walkTo(page, { x: 112, y: 112 });
+    await waitForMap(page, "studio");
+    await expect(page.getByText("공개 작업실 1", { exact: true }).first()).toBeVisible();
     await page.getByRole("button", { name: ko.shell.panelOpen }).click();
     await expect(page.getByRole("tab", { name: /큐/ })).toBeVisible();
   });

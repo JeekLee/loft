@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./hermetic-fixtures";
+import { gotoWorld } from "./support";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 for (const scene of ["hall", "studio"]) for (const [width, height] of [[1920, 1080], [1366, 768], [412, 915]]) {
@@ -92,9 +93,9 @@ async function openQuickShell(page: Page, scene: string) {
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/uploads", route => route.fulfill({ json: { items: [], usedBytes: 0, limitBytes: 209715200 } }));
-  await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
-  await expect(page.locator('.quick-bar button[aria-keyshortcuts="M"]')).toBeVisible({ timeout: 15000 });
-  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView?: () => { camera: unknown } } }).__LOFT_E2E__?.mapView?.().camera ?? null), { timeout: 15000 }).not.toBeNull();
+  // Map, camera and own avatar on the shared first-boot budget (M21 F24) instead of ad-hoc 15 s waits.
+  await gotoWorld(page, { url: `/e2e/fixtures/perform.html?shell=${scene}`, mapId: scene === "hall" ? "hall-1f" : "studio" });
+  await expect(page.locator('.quick-bar button[aria-keyshortcuts="M"]')).toBeVisible();
 }
 
 for (const scene of ["hall", "studio"]) for (const [width, height] of [[1920, 1080], [1366, 768]]) {
