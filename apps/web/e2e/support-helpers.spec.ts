@@ -68,6 +68,22 @@ test("freezeClock installs before navigation, pauses a running page and moves ti
   expect(await page.evaluate(() => Date.now())).toBe(t1 + 1_000);
 });
 
+test("freezeClock pauses at a whole millisecond when the round trip is slow", async ({ page }) => {
+  // A 70 ms (> 250 ms / 4) round trip makes the lead 4× a fractional measurement, as on a loaded host.
+  const slow = new Proxy(page, {
+    get(target, key) {
+      if (key === "evaluate") return async (...args: Parameters<Page["evaluate"]>) => { await new Promise(r => setTimeout(r, 70)); return target.evaluate(...args); };
+      const value = Reflect.get(target, key) as unknown;
+      return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+    },
+  });
+  const clock = await freezeClock(slow);
+  await gotoFixture(page, "/e2e/fixtures/library.html");
+  const pausedAt = await clock.pause();
+  expect(Number.isInteger(pausedAt)).toBe(true);
+  expect(await page.evaluate(() => Date.now())).toBe(pausedAt);
+});
+
 test("waitForAudioReady waits for playable media", async ({ page }) => {
   // 0.25 s of 8 kHz 8-bit mono silence as a WAV data URI.
   const samples = 2_000, wav = Buffer.alloc(44 + samples, 0x80);

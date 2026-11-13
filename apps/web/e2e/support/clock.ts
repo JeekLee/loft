@@ -21,7 +21,8 @@ export async function freezeClock(page: Page, at: number | Date = Date.now()) {
     async pause() {
       const sent = performance.now();
       const now = await page.evaluate(() => Date.now());
-      const pausedAt = now + Math.max(PAUSE_LEAD_MS, 4 * (performance.now() - sent));
+      // Whole ms: `pauseAt` takes an integer, and 4× a measured round trip is fractional.
+      const pausedAt = now + Math.ceil(Math.max(PAUSE_LEAD_MS, 4 * (performance.now() - sent)));
       await page.clock.pauseAt(pausedAt);
       return pausedAt;
     },
