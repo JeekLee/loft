@@ -124,8 +124,10 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
     const complete = beats.filter((beat) => beat.kind === "ok");
     const skippedBeats = beats.filter((beat) => beat.skippedBy).map((beat) => ({ beat: beat.beat, kind: beat.kind, move: beat.skippedBy }));
     const measuredN = beats.length - skippedBeats.length;
+    const offsets = complete.map((beat) => beat.clickOffsetMs).sort((a, b) => a - b);
+    const clickOffsetMedianMs = offsets.length ? offsets[Math.floor(offsets.length / 2)]! : null;
     const stats = complete.length ? dsp.summariseErrors(complete.map((beat) => beat.errorMs)) : { n: 0, p50: null, p95: null, max: null };
-    return { traceSummary, requestedN: beats.length, measuredN, skippedBeats, anchorMoves: moves, dropoutPct: 100 * (measuredN - complete.length) / Math.max(1, measuredN), diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...stats };
+    return { traceSummary, requestedN: beats.length, measuredN, skippedBeats, anchorMoves: moves, clickOffsetMedianMs, dropoutPct: 100 * (measuredN - complete.length) / Math.max(1, measuredN), diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...stats };
   }, { firstBeat, lastBeat });
   if (result.diagnostics.length) {
     const tracePath = test.info().outputPath(`perform-trace-${test.info().attachments.length}.json`);
@@ -252,10 +254,13 @@ export function assertMeasurement(result: Awaited<ReturnType<typeof measure>>) {
   // by skipping).
   expect(result.measuredN, "all requested beats but at most one are measured").toBeGreaterThanOrEqual(result.requestedN - 1);
   expect(result.beats.filter((beat) => beat.kind !== "ok" && !beat.skippedBy), "every requested beat is complete and detected (or swept by a recorded forward re-anchor)").toEqual([]);
-  // The backing plays where the anchor in force puts it: within the product's own 20 ms re-anchor tolerance
-  // (song-anchor.ts). A backing that ignored a move would sit a whole move away.
-  expect(result.beats.filter((beat) => beat.kind === "ok" && Math.abs(beat.clickOffsetMs) > 20).map((beat) => ({ beat: beat.beat, clickOffsetMs: beat.clickOffsetMs })),
-    "every complete beat's click is within 20 ms of the anchor in force").toEqual([]);
+  // The backing follows the anchor in force: every complete click keeps the same offset from it. The absolute offset
+  // is not judged: the test recorder's frame labels can start whole 512-frame blocks off the context clock (0, −10.7,
+  // −21.3 ms observed; P1's capture-label artefact), while within one recording the spread is ~0.1 ms. A backing that
+  // ignored a move would sit a whole move (> 20 ms, the product's re-anchor threshold) off the others; 10 ms is half of it.
+  expect(result.beats.filter((beat) => beat.kind === "ok" && Math.abs(beat.clickOffsetMs - (result.clickOffsetMedianMs ?? 0)) > 10)
+    .map((beat) => ({ beat: beat.beat, clickOffsetMs: beat.clickOffsetMs, medianMs: result.clickOffsetMedianMs })),
+  "every complete beat's click keeps the median offset from the anchor in force (±10 ms)").toEqual([]);
   expect(result.dropoutPct, "normal-network dropout %").toBeLessThanOrEqual(2);
   expect(result.p95, "absolute final beep−MP3-click error p95 ms").toBeLessThanOrEqual(30);
 }
