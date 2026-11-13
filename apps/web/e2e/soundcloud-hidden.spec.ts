@@ -79,8 +79,10 @@ async function position(page: Page) {
 }
 /** A baseline position the widget actually answered (a -1 "no answer" baseline would make `> first + 500` vacuous). */
 async function answeredPosition(page: Page) {
-  await expect.poll(() => position(page), { message: "SoundCloud widget answers getPosition" }).toBeGreaterThanOrEqual(0);
-  return position(page);
+  // Return the answer the poll saw: a second call could time out (-1) on the real-network opt-in (review-A4 M2).
+  let answered = -1;
+  await expect.poll(async () => (answered = await position(page)), { message: "SoundCloud widget answers getPosition" }).toBeGreaterThanOrEqual(0);
+  return answered;
 }
 for (const phone of [false, true]) for (const studio of [false, true]) test(`hidden engine and Loft metadata ${phone ? "phone" : "desktop"} ${studio ? "studio" : "hall"}`, async ({ page }, testInfo) => {
   const engine = testInfo.project.name;

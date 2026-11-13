@@ -115,7 +115,9 @@ for (const supported of [false, true]) test(supported
     await expect.poll(async () => (unlock = await player() === "playing" ? "playing" : await startAudio.isVisible() ? "button" : "pending"), { message: "playing or the start-audio button" }).not.toBe("pending");
     info.annotations.push({ type: "player-unlock", description: unlock });
     // A click that loses the race (playback started and removed the button mid-click) is fine; the poll below judges.
-    if (unlock === "button") await startAudio.click().catch(() => {});
+    // No actionTimeout is configured, so bound the click itself: a pill that unmounts before it is actionable would
+    // otherwise hold the click until the 30 s test timeout (M21 rereview-A3 N1). 5 s = the default expect budget.
+    if (unlock === "button") await startAudio.click({ timeout: 5_000 }).catch(() => {});
     await open.click();
   }
   await expect.poll(player).toBe("playing");
