@@ -1,15 +1,13 @@
 import { expect, test } from "./hermetic-fixtures";
+import { gotoFixture } from "./support";
 
 for (const reverse of [false, true]) {
   test(`overlay stack and native keyboard boundaries (${reverse ? "window above legacy" : "legacy above window"})`, async ({
     page,
   }) => {
-    await page.goto(
-      `/test/fixtures/overlay/index.html${reverse ? "?reverse" : ""}`,
-    );
-    await page
-      .getByRole("button", { name: "open parent", exact: true })
-      .click();
+    const openParent = page.getByRole("button", { name: "open parent", exact: true });
+    await gotoFixture(page, `/test/fixtures/overlay/index.html${reverse ? "?reverse" : ""}`, { ready: openParent });
+    await openParent.click();
     const parent = page.getByRole("dialog", { name: "Parent", exact: true });
     const parentFirst = reverse
       ? parent.getByRole("button", { name: "open child", exact: true })

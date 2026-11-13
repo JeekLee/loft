@@ -1,9 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./hermetic-fixtures";
+import { gotoFixture } from "./support";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915 }]) {
   test(`queue from bag at ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/e2e/fixtures/queue-library.html");
+    await gotoFixture(page, "/e2e/fixtures/queue-library.html");
     const dialog = page.getByRole("dialog", { name: ko.playback.add.title });
     await expect(dialog.getByRole("tab", { name: ko.playback.add.bagTab })).toHaveAttribute("aria-selected", "true");
     const song = dialog.locator("li").filter({ has: page.getByText("Flickermood", { exact: true }) });

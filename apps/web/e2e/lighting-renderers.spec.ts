@@ -1,4 +1,5 @@
 import { expect, test } from "./hermetic-fixtures";
+import { FIRST_BOOT_MS } from "./support";
 
 // Real installed Phaser renderers, comparing the production helpers to the original
 // unmasked ADD images / rectangle tint over the actual map art and a probe card.
@@ -6,7 +7,8 @@ for (const renderer of ["canvas", "webgl"]) for (const map of ["probe", "hall-1f
   test(`${renderer} preserves base lamp/night pixels outside plates on ${map}`, async ({ page }, info) => {
     await page.setViewportSize({ width: 2300, height: 800 });
     await page.goto(`/e2e/harness/lighting.html?renderer=${renderer}&map=${map}&zoom=2`);
-    await expect.poll(() => page.evaluate(() => (window as unknown as { lightingHarness?: { ready: number } }).lightingHarness?.ready)).toBe(2);
+    // Cold boot of the harness (Phaser chunk + map art for both canvases): the one first-boot budget (support/world.ts).
+    await expect.poll(() => page.evaluate(() => (window as unknown as { lightingHarness?: { ready: number } }).lightingHarness?.ready), { timeout: FIRST_BOOT_MS }).toBe(2);
     const base = await page.locator("canvas").nth(0).screenshot({ path: info.outputPath(`${renderer}-${map}-base.png`) });
     const fixed = await page.locator("canvas").nth(1).screenshot({ path: info.outputPath(`${renderer}-${map}-fixed.png`) });
     const result = await page.evaluate(async ({ a, b }) => {

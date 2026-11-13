@@ -1,4 +1,5 @@
 import { expect, test } from "./hermetic-fixtures";
+import { fakeWorld, gotoFixture } from "./support";
 
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
@@ -74,9 +75,12 @@ for (const width of [1920, 412]) {
         json: notices.find((n) => n.id === (id ?? "created")),
       });
     });
-    await page.routeWebSocket(/\/ws$/, () => {});
-    await page.goto("/admin");
-    await page.getByRole("tab", { name: ko.admin.tabs.notices, exact: true }).click();
+    // The app-wide socket opens for the onboarded admin; the shared fake answers Ping and the join, so the page is
+    // not torn by a Pong-watchdog reconnect mid-test.
+    await fakeWorld(page, { snapshot: () => ({ seq: 1n, selfUserId: "admin", floor: { floorId: "1", number: 1, mapId: "hall-1f" } }) });
+    const noticesTab = page.getByRole("tab", { name: ko.admin.tabs.notices, exact: true });
+    await gotoFixture(page, "/admin", { ready: noticesTab });
+    await noticesTab.click();
     await expect(page.getByText("<b>HTML이 아니에요</b>")).toBeVisible();
     await expect(page.locator('a[href="https://example.com"]')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

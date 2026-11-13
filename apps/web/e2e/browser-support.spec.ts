@@ -1,6 +1,5 @@
-import { ClientMessageSchema, create, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
 import { expect, test } from "./hermetic-fixtures";
-import { answerPing } from "./pong";
+import { fakeWorld, FIRST_BOOT_MS, gotoFixture } from "./support";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
@@ -8,7 +7,8 @@ import { capabilityEvidence } from "./capability-evidence";
 
 test("measured browser API surface permits login without a site-wide perform gate", async ({ page, browserName }) => {
   await page.route("**/api/me", route => route.fulfill({ status: 401, body: "{}" }));
-  await page.goto("/login");
+  const google = page.getByRole("link", { name: ko.login.continueWithGoogle });
+  await gotoFixture(page, "/login", { ready: google });
   const surface = await page.evaluate(() => ({
     core: [globalThis.WebSocket, globalThis.AudioContext].every(api => typeof api === "function"),
     decode: [globalThis.AudioDecoder, globalThis.AudioWorkletNode].every(api => typeof api === "function"),
@@ -17,7 +17,7 @@ test("measured browser API surface permits login without a site-wide perform gat
       typeof (api?.prototype as { createEncodedStreams?: unknown })?.createEncodedStreams === "function"),
   }));
   expect(surface).toEqual({ core: true, decode: true, scriptTransform: browserName === "chromium", legacy: browserName === "chromium" });
-  await expect(page.getByRole("link", { name: ko.login.continueWithGoogle })).toBeVisible();
+  await expect(google).toBeVisible();
   await expect(page.getByRole("heading", { name: ko.browserSupport.title })).toHaveCount(0);
 });
 
@@ -27,8 +27,9 @@ test("missing core shows only the notice before login, API and sockets", async (
   page.on("request", request => { if (new URL(request.url()).pathname.startsWith("/api/")) requests++; });
   page.on("websocket", socket => { if (new URL(socket.url()).pathname === "/ws") sockets++; });
   await page.addInitScript(() => { Reflect.deleteProperty(globalThis, "AudioContext"); });
-  await page.goto("/login");
-  await expect(page.getByRole("heading", { name: ko.browserSupport.title })).toBeInViewport();
+  const notice = page.getByRole("heading", { name: ko.browserSupport.title });
+  await gotoFixture(page, "/login", { ready: notice });
+  await expect(notice).toBeInViewport();
   await expect(page.getByText(ko.browserSupport.description)).toBeVisible();
   await expect(page.getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("link")).toHaveCount(0);
@@ -57,16 +58,13 @@ test("without encoded streams a visitor can sign in and enter the world", async 
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404 }));
-  await page.routeWebSocket(/\/ws$/, ws => ws.onMessage(data => {
-    if (typeof data === "string" || answerPing(ws, data)) return;
-    if (fromBinary(ClientMessageSchema, new Uint8Array(data)).body.case !== "joinWorld") return;
-    ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, {
-      scope: { worldId: "loft", floorId: "1" },
-      body: { case: "snapshot", value: { seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" } } },
-    }))));
-  }));
-  await page.goto("/login");
-  await page.getByRole("link", { name: ko.login.continueWithGoogle }).click();
-  await expect(page.locator("[data-shell-hud] [data-display-name]")).toHaveText("루나#1234");
+  await fakeWorld(page, { snapshot: () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" } }) });
+  const google = page.getByRole("link", { name: ko.login.continueWithGoogle });
+  await gotoFixture(page, "/login", { ready: google });
+  await google.click();
+  // The provider's return navigation is a full page load (cold boot of the app shell): the one first-boot budget.
+  const name = page.locator("[data-shell-hud] [data-display-name]");
+  await expect(name).toBeVisible({ timeout: FIRST_BOOT_MS });
+  await expect(name).toHaveText("루나#1234");
   await expect(page.getByRole("heading", { name: ko.browserSupport.title })).toHaveCount(0);
 });

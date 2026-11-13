@@ -1,13 +1,14 @@
 import { selectComputerTab } from "./computer-navigation";
 import { mkdir } from "node:fs/promises";
 import { expect, test } from "./hermetic-fixtures";
+import { gotoFixture } from "./support";
 const evidence = process.env.LOFT_F2_EVIDENCE;
 for (const width of [1920, 412]) {
   test.describe(`${width}px playlist`, () => {
     test.use({ viewport: { width, height: width === 1920 ? 1080 : 915 } });
     for (const view of ["owner", "guest", "admin", "A", "B", "C"]) {
       test(view, async ({ page }) => {
-        await page.goto(`/e2e/fixtures/studio-playlist.html?view=${view}`);
+        await gotoFixture(page, `/e2e/fixtures/studio-playlist.html?view=${view}`);
         if (view === "owner") {
           await selectComputerTab(page, "playlist");
           await expect(page.getByText("6곡 · 최대 50곡")).toBeVisible();
