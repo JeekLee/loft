@@ -30,7 +30,10 @@ export type FakeWorldOptions = {
   snapshot: () => SnapshotInit;
   /** Snapshot scope; default `{ worldId: "loft", floorId: snapshot.floor.floorId }`. */
   scope?: (snapshot: SnapshotInit) => NonNullable<ServerBody>["scope"];
-  /** Every other client message (scenario-specific replies stay in the spec). Runs after the snapshot reply. */
+  /**
+   * Every client message except Ping, including `joinWorld`/`requestSnapshot` (after their snapshot reply).
+   * Scenario-specific replies stay in the spec.
+   */
   onClient?: (message: ClientMessage, socket: FakeSocket) => void;
   /** Server clock for Pong. */
   now?: () => number;
@@ -50,7 +53,17 @@ export type FakeWorld = {
   wire(): string[];
 };
 
-const live = new Map<Page, FakeWorld[]>();
+// Weak: pages from raw `browser.newContext()` (not watched by diagnostics) must not be kept alive per worker.
+/** Wire detail for client messages whose value matters when diagnosing (M21 H review M4). */
+function detail(message: ClientMessage) {
+  switch (message.body.case) {
+    case "setAway": return ` away=${message.body.value.away}`;
+    case "move": return ` ${message.body.value.x},${message.body.value.y}${message.body.value.moving ? "" : " stop"}`;
+    default: return "";
+  }
+}
+
+const live = new WeakMap<Page, FakeWorld[]>();
 /** Fake worlds routed on `page` (diagnostics attaches their wire on failure, then forgets them). */
 export const fakeWorldsOf = (page: Page) => live.get(page) ?? [];
 export const forgetFakeWorlds = (page: Page) => live.delete(page);
@@ -70,8 +83,9 @@ export async function fakeWorld(page: Page, options: FakeWorldOptions): Promise<
     let open = true;
     const socket: FakeSocket = {
       send(body) {
-        if (!open) return;
         const message = create(ServerMessageSchema, body);
+        // A broadcast lost in a reconnect gap must be visible in the wire attachment.
+        if (!open) { log(`#${n} ⊘ ${message.body.case} (closed, not sent)`); return; }
         log(`#${n} ← ${message.body.case}${message.seq ? ` seq=${message.seq}` : ""}`);
         ws.send(Buffer.from(toBinary(ServerMessageSchema, message)));
       },
@@ -84,7 +98,7 @@ export async function fakeWorld(page: Page, options: FakeWorldOptions): Promise<
       if (typeof data === "string" || answerPing(ws, data, options.now)) return;
       const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
       sent.push(message);
-      log(`#${n} → ${message.body.case}`);
+      log(`#${n} → ${message.body.case}${detail(message)}`);
       if (message.body.case === "joinWorld" || message.body.case === "requestSnapshot") {
         const value = options.snapshot();
         socket.send({ scope: options.scope?.(value) ?? { worldId: "loft", floorId: value.floor?.floorId ?? "1" }, body: { case: "snapshot", value } });

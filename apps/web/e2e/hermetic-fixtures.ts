@@ -10,7 +10,7 @@ export * from "@playwright/test";
  * the shared first-boot budget (`support/world.ts` FIRST_BOOT_MS). New code uses `gotoWorld`/`waitForMap`.
  */
 export async function waitForFirstMap(page: Page, mapId: string) {
-  await waitForMap(page, mapId, { timeout: FIRST_BOOT_MS, settle: false, boot: true });
+  await waitForMap(page, mapId, { timeout: FIRST_BOOT_MS, settle: false });
 }
 
 /** Default for authenticated fixture viewers; page routes retain priority for stateful board cases. */
