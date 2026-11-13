@@ -16,8 +16,8 @@ option java_package = "com.jeeklee.loft.protocol.v1";
 
 // Client → server: "send me the state of my current channel". Used after a reconnect, when the tab wakes up
 // and when a song ended but no new state arrived within 3 s. Answered with a direct PlaybackState of the
-// sender's current channel. When the server cannot serve it (loft.features.playback off, playback not wired
-// yet, or the sender is where no music plays) the reply is the EMPTY PlaybackState: channel_id "", version 0,
+// sender's current channel. When the server cannot serve it (no channel, a closed channel, or a runtime
+// read failure) the reply is the EMPTY PlaybackState: channel_id "", version 0,
 // no now_playing, no upcoming, listener_delay_ms 0, no envelope scope. Never an Error (M5 Ruling R19), so
 // the reply can never be mistaken for the answer to another pending request.
 message RequestPlayback {}

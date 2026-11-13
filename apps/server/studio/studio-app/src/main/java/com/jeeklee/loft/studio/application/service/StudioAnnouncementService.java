@@ -144,7 +144,7 @@ public class StudioAnnouncementService {
                                 .count()))
                 .toList();
     }
-    /** Allocation lifecycle cleanup is flag-independent and joins the caller's transaction. */
+    /** Allocation lifecycle cleanup joins the caller's transaction. */
     @Transactional
     public void clearForLifecycle(StudioId id) {
         locked(id);

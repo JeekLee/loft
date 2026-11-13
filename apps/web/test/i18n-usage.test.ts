@@ -40,10 +40,9 @@ function keys(value: object, prefix = ""): string[] {
 it("limits leaves without complete literal tokens or known template prefixes to the reviewed baseline", () => {
   const referenced = inventory(consumers);
   // M1 only changes the guard: do not silently grandfather an entire namespace.
-  // The first key is a dot-property reference in g1-headings; the other two
-  // are existing dead keys previously hidden by longer literal substrings.
+  // This key is a dot-property reference in g1-headings.
   expect(keys(ko).filter(key => !referenced(key))).toEqual([
-    "board.applicationTitle", "management.kick.confirmBan", "management.info.plate",
+    "board.applicationTitle",
   ]);
 });
 it("requires complete quoted keys or template-prefix tokens", () => {

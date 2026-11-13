@@ -23,7 +23,7 @@ public record WorldMaps(FloorMap hall, FloorMap floorTemplate, FloorMap studio, 
         studioDesigns = Map.copyOf(studioDesigns);
     }
 
-    /** Existing callers with only the default interior (features off). */
+    /** Test convenience constructor with only the default interior map. */
     public WorldMaps(FloorMap hall, FloorMap floorTemplate, FloorMap studio) {
         this(hall, floorTemplate, studio, Map.of("default", studio));
     }

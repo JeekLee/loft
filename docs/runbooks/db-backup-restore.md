@@ -55,14 +55,17 @@ oci os object list -ns ax4yxkqaarae -bn loft-backups-prod --prefix postgres/ --q
 - 끝에 모든 테이블의 행 수(`count(*)`)를 출력한다. `--compare` 는 같은 수를 운영 DB 에서도 세어 다르면 실패한다(throwaway 대상에서만). `loft.spring_session*` 은 비교하지 않는다(매일 백업에 세션 행이 없다).
 - 내려받은 파일은 `/opt/loft/backups/restore/`(0700)에 두었다가 끝나면 지운다.
 
-### 운영 DB 로 되살리기 (사고 복구, 컷오버)
+### 운영 DB 로 되살리기 (동일 버전 사고 복구, 컷오버)
+
+이 블록은 백업과 서버가 동일 버전일 때만 사용한다. V25 경계를 되돌릴 때는 아래 전용 롤백 절차를 사용한다.
 
 ```sh
 ssh prod-app-01
 dc="docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod"
 $dc stop server                                  # 쓰기를 멈춘다(복원 스크립트가 확인한다)
 bash /opt/loft/scripts/restore-db.sh --target loft [--object postgres/loft-….dump.zst]
-$dc start server                                 # 서버 healthy 확인: $dc ps
+$dc start server                                 # 동일 버전만! V25 롤백은 이 줄 금지: 아래 절차로 이전 이미지를 먼저 배포한다.
+$dc ps                                           # 서버 healthy 확인
 ```
 
 매일 백업에는 세션이 없으므로 되살린 뒤에는 모든 사용자가 다시 로그인한다(데이터는 그대로).
@@ -135,6 +138,23 @@ ssh prod-app-01 'set -e
 
 ## M20b V25 파괴적 마이그레이션 복구 (ADR-0029)
 
-배포 전 백업을 반드시 남긴다. V25는 옛 작업실 결과 테이블을 인덱스·제약과 함께 삭제한다. V24가 복사한 30일 이내 미확인 결과는 알림함에 남지만 오래되거나 확인된 옛 행은 사라진다.
+배포 전 백업을 반드시 생성하고 검증한 뒤 객체 이름을 배포 기록에 남긴다. V25는 옛 작업실 결과 테이블을 인덱스·제약과 함께 삭제한다. V24가 복사한 30일 이내 미확인 결과는 알림함에 남지만 오래되거나 확인된 옛 행은 사라진다.
 
-롤백은 서버 중지 → 위 절차로 배포 전 백업 복원 → 이전 이미지 배포 → 서버 시작 순서다. 복원한 V24 DB에 M20b 서버를 먼저 시작하면 V25가 다시 적용되므로 먼저 시작하지 않는다. 이미지 태그만 되돌리는 롤백으로는 복구할 수 없다.
+배포 전 VM에서 `sudo systemctl start loft-db-backup.service`를 실행하고 `journalctl -u loft-db-backup -n 10 --no-pager -o cat`의 성공한 `uploaded …` 객체 이름을 기록한다. 그 이름을 명시한 `bash /opt/loft/scripts/restore-db.sh --object <기록한 객체 이름> --compare`가 성공해야 한다. 검증된 배포 전 객체 이름과 이전 배포 SHA를 배포 기록에 함께 보관한다. 최신 객체를 자동 선택하지 않는다.
+
+V25 이전으로 롤백할 때는 **배포 호스트의 메인 체크아웃**에서 다음 블록을 실행한다. 프롬프트에는 배포 기록의 검증된 배포 전 객체 이름과 이전 SHA를 입력한다. 복원 뒤 `deploy.sh --rollback`이 이전 이미지로 컨테이너를 생성·시작하므로 별도 `start server`는 실행하지 않는다.
+
+```bash
+(
+  set -euo pipefail
+  read -r -p 'Verified pre-deploy object (postgres/loft-…dump.zst): ' pre_deploy_object
+  read -r -p 'Previous deployed SHA: ' previous_sha
+  [[ "$pre_deploy_object" =~ ^postgres/loft-[A-Za-z0-9._-]+[.]dump[.]zst$ ]]
+  [[ "$previous_sha" =~ ^[0-9a-f]{7,40}$ ]]
+  ssh prod-app-01 'env -u COMPOSE_PROFILES docker compose -p loft -f /opt/loft/compose.prod.yml --env-file /opt/loft/.env.prod stop server'
+  ssh prod-app-01 "bash /opt/loft/scripts/restore-db.sh --target loft --object '$pre_deploy_object'"
+  bash infra/scripts/deploy.sh --rollback "$previous_sha"
+)
+```
+
+순서는 서버 중지 → 기록한 배포 전 백업 복원 → 배포 호스트에서 이전 이미지 롤백 → 그 이전 이미지만 시작이다. 복원한 V24 DB에 현재 M20b 컨테이너를 먼저 시작하면 V25가 다시 적용되어 복원한 테이블이 삭제된다. 이미지 태그만 되돌리는 롤백으로는 복구할 수 없다.

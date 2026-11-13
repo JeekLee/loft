@@ -358,7 +358,7 @@
 - 상태: 상환됨 (2026-11-13, M20b)
 - 영역: studio / notification / frontend
 - 상환: 옛 테이블·쓰기·확인 API·푸시·웹 카드와 R26 다리를 제거하고 알림함으로 통합했다. 알림 플래그와 꺼짐 경로도 제거했다.
-- V25는 파괴적이다. V24가 복사한 30일 이내 미확인 행 외의 옛 데이터는 사라진다. 롤백은 서버 중지 → 배포 전 백업 복원 → 이전 이미지 배포이며 복원한 V24 DB에 M20b 서버를 먼저 시작하지 않는다([ADR-0029](adr/0029-legacy-studio-result-delivery-removed.md), [런북](runbooks/db-backup-restore.md)).
+- V25 배포 전 백업 생성·복원 검증 및 객체 이름 기록은 필수다. V25는 파괴적이다. V24가 복사한 30일 이내 미확인 행 외의 옛 데이터는 사라진다. 롤백은 서버 중지 → 배포 전 백업 복원 → 이전 이미지 배포이며 복원한 V24 DB에 M20b 서버를 먼저 시작하지 않는다([ADR-0029](adr/0029-legacy-studio-result-delivery-removed.md), [런북](runbooks/db-backup-restore.md)).
 
 ### TD-039: hermetic suite 장시간 실행의 준비 대기가 취약하다 (M20 R25)
 
