@@ -3,7 +3,7 @@ import { expect, test } from "./hermetic-fixtures";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-import { answerPing } from "./pong";
+import { answerPing, gotoFixture } from "./support";
 
 // Hermetic (no server): a viewer with a nickname but no avatar (an M1 user after W4) lands on the avatar step.
 // User decision (msg_7f62e830f4f5): it works at 390 px, touch targets ≥ 40 px, nothing hover-only.
@@ -30,7 +30,8 @@ test("phone width: the avatar step fits, walks the preview, and saving goes home
     ws.onMessage((data) => void answerPing(ws, data));
   });
 
-  await page.goto("/");
+  // The avatar step is a DOM page (no map): its heading is the page's readiness, on the first-boot budget.
+  await gotoFixture(page, "/", { ready: page.getByRole("heading", { level: 1, name: ko.onboarding.avatar.title }) });
   await expect(page).toHaveURL(/\/onboarding$/u);
   await expect(page.getByRole("heading", { level: 1, name: ko.onboarding.avatar.title })).toBeVisible();
   const preview = page.getByRole("img", { name: ko.avatar.editor.preview });
@@ -57,12 +58,12 @@ test("phone width: the avatar step fits, walks the preview, and saving goes home
 
   // The preview draws the composited avatar and walks; the rotate button turns it.
   await expect(preview).not.toHaveAttribute("data-look", "");
+  // Walking = the drawn frame changes: sample until a second frame shows (was 8 reads 70 ms apart).
   const frames = new Set<string>();
-  for (let i = 0; i < 8; i++) {
+  await expect.poll(async () => {
     frames.add((await preview.getAttribute("data-frame")) ?? "");
-    await page.waitForTimeout(70);
-  }
-  expect(frames.size).toBeGreaterThan(1);
+    return frames.size;
+  }, { intervals: [50] }).toBeGreaterThan(1);
   await page.getByRole("button", { name: ko.avatar.editor.rotate }).click();
   await expect(preview).toHaveAttribute("data-direction", "left");
   type Canvas = {

@@ -1,12 +1,12 @@
 import { panelText, floorText } from "./shell";
-import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
+import { Facing } from "@loft/protocol";
 import { expect, test } from "./hermetic-fixtures";
 
 import hallMap from "../public/assets/art/maps/hall-1f.json" with { type: "json" };
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-import { answerPing } from "./pong";
+import { fakeWorld, gotoWorld } from "./support";
 
 // Hermetic (no server): /api/me is stubbed and /ws is answered here with real protocol frames, so the map
 // loads floor 1 (hall-1f) with two people. User decision (msg_7f62e830f4f5): at 390×844 the page loads,
@@ -26,41 +26,28 @@ test.beforeEach(async ({ page }) => {
       },
     }),
   );
-  await page.routeWebSocket(/\/ws$/, (ws) => {
-    ws.onMessage((data) => {
-      if (typeof data === "string" || answerPing(ws, data)) return;
-      const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
-      if (message.body.case !== "joinWorld") return;
-      const person = (userId: string, displayName: string, tag: string, x: number) => ({
-        userId,
-        displayName,
-        tag,
-        x,
-        y: 144,
-        facing: Facing.DOWN,
-        // Not in the manifest: drawn with the manifest default look (R11).
-        appearance: { skin: "x", hairStyle: "x", hairColor: "x", outfit: "x", accessory: "x" },
-      });
-      const snapshot = create(ServerMessageSchema, {
-        seq: 0n,
-        scope: { worldId: "loft", floorId: "1" },
-        body: {
-          case: "snapshot",
-          value: {
-            seq: 1n,
-            selfUserId: "me",
-            floor: { floorId: "1", number: 1, mapId: "hall-1f" },
-            presences: [person("me", "루나", "1234", 144), person("sol", "솔", "1111", 240)],
-          },
-        },
-      });
-      ws.send(Buffer.from(toBinary(ServerMessageSchema, snapshot)));
-    });
+  const person = (userId: string, displayName: string, tag: string, x: number) => ({
+    userId,
+    displayName,
+    tag,
+    x,
+    y: 144,
+    facing: Facing.DOWN,
+    // Not in the manifest: drawn with the manifest default look (R11).
+    appearance: { skin: "x", hairStyle: "x", hairColor: "x", outfit: "x", accessory: "x" },
+  });
+  await fakeWorld(page, {
+    snapshot: () => ({
+      seq: 1n,
+      selfUserId: "me",
+      floor: { floorId: "1", number: 1, mapId: "hall-1f" },
+      presences: [person("me", "루나", "1234", 144), person("sol", "솔", "1111", 240)],
+    }),
   });
 });
 
 test("phone width: the map canvas renders the floor and the people drawer toggles", async ({ page }) => {
-  await page.goto("/");
+  await gotoWorld(page, { mapId: "hall-1f" });
 
   const map = page.getByRole("region", { name: ko.world.map.region });
   await expect(map).toBeVisible();
@@ -109,9 +96,8 @@ const camera = (page: import("@playwright/test").Page) =>
 
 test("M2b framing: whole-number zoom, the hall centred where it fits, followed where it does not", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto("/");
+  await gotoWorld(page, { mapId: "hall-1f" });
   const canvas = page.getByRole("region", { name: ko.world.map.region }).locator("[data-world-map-canvas] canvas");
-  await expect.poll(() => camera(page)).not.toBeNull();
 
   const centred = async () => {
     const box = (await canvas.boundingBox())!;
@@ -151,8 +137,7 @@ test("M2b framing: whole-number zoom, the hall centred where it fits, followed w
 test("M2b U2: Enter toggles the speech-bubble input (opens; empty Enter closes; text Enter sends and closes)", async ({
   page,
 }) => {
-  await page.goto("/");
-  await expect.poll(() => camera(page)).not.toBeNull();
+  await gotoWorld(page, { mapId: "hall-1f" });
   const input = page.getByRole("textbox", { name: ko.world.bubble.label });
 
   await page.locator("body").press("Enter");

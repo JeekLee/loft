@@ -1,7 +1,7 @@
-import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
+import { Facing } from "@loft/protocol";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
-import { answerPing } from "./pong";
-import { devices, expect, waitForFirstMap, test } from "./hermetic-fixtures";
+import { devices, expect, test } from "./hermetic-fixtures";
+import { fakeWorld, gotoWorld } from "./support";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 test.use({ ...devices["Pixel 7"], deviceScaleFactor: 1 });
@@ -10,20 +10,12 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/me/blocks", r => r.fulfill({ json: [] }));
   await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/voice/token", r => r.fulfill({ status: 404 }));
-  await page.routeWebSocket(/\/ws$/, ws => {
-    const person = { userId: "me", displayName: "루나", tag: "1234", x: 144, y: 144, facing: Facing.DOWN, appearance: avatarManifest.default };
-    ws.onMessage(data => {
-      if (typeof data === "string" || answerPing(ws, data)) return;
-      const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
-
-      if (body.case === "joinWorld") ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, { scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: { seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [person] } } }))));
-
-    });
+  await fakeWorld(page, {
+    snapshot: () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [{ userId: "me", displayName: "루나", tag: "1234", x: 144, y: 144, facing: Facing.DOWN, appearance: avatarManifest.default }] }),
   });
-  await page.goto("/");
-  await waitForFirstMap(page, "hall-1f");
+  await gotoWorld(page, { mapId: "hall-1f" });
   await expect(page.locator("canvas")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?: () => { avatars: unknown[] } } }).__LOFT_E2E__?.mapView?.()?.avatars.length ?? 0), { timeout: 15000 }).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?: () => { avatars: unknown[] } } }).__LOFT_E2E__?.mapView?.()?.avatars.length ?? 0)).toBe(1);
 });
 
 test("settings tabs and close leave no orphan entry for Back", async ({ page }) => {

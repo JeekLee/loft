@@ -1,11 +1,11 @@
 import { panelText } from "./shell";
-import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
+import { Facing } from "@loft/protocol";
 import { expect, type Locator, type Page, test } from "./hermetic-fixtures";
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-import { answerPing } from "./pong";
+import { fakeWorld, gotoWorld } from "./support";
 
 // Hermetic (no server), M3 V7: with VITE_FEATURE_VOICE on (dev server), at phone width (390×844, user decision
 // msg_7f62e830f4f5) the mic button sits next to the emote bar and the people drawer's ⋯ menu opens, both
@@ -34,35 +34,22 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/voice/token", (route) =>
     route.fulfill({ status: 404, json: { code: "COM-404", message: "voice off", timestamp: "2026-11-05T00:00:00Z" } }),
   );
-  await page.routeWebSocket(/\/ws$/, (ws) => {
-    ws.onMessage((data) => {
-      if (typeof data === "string" || answerPing(ws, data)) return;
-      const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
-      if (message.body.case !== "joinWorld") return;
-      const person = (userId: string, displayName: string, tag: string, x: number) => ({
-        userId,
-        displayName,
-        tag,
-        x,
-        y: 144,
-        facing: Facing.DOWN,
-        appearance: avatarManifest.default,
-      });
-      const snapshot = create(ServerMessageSchema, {
-        seq: 0n,
-        scope: { worldId: "loft", floorId: "1" },
-        body: {
-          case: "snapshot",
-          value: {
-            seq: 1n,
-            selfUserId: "me",
-            floor: { floorId: "1", number: 1, mapId: "hall-1f" },
-            presences: [person("me", "루나", "1234", 144), person("sol", "솔", "1111", 240)],
-          },
-        },
-      });
-      ws.send(Buffer.from(toBinary(ServerMessageSchema, snapshot)));
-    });
+  const person = (userId: string, displayName: string, tag: string, x: number) => ({
+    userId,
+    displayName,
+    tag,
+    x,
+    y: 144,
+    facing: Facing.DOWN,
+    appearance: avatarManifest.default,
+  });
+  await fakeWorld(page, {
+    snapshot: () => ({
+      seq: 1n,
+      selfUserId: "me",
+      floor: { floorId: "1", number: 1, mapId: "hall-1f" },
+      presences: [person("me", "루나", "1234", 144), person("sol", "솔", "1111", 240)],
+    }),
   });
 });
 
@@ -83,7 +70,7 @@ const noHorizontalScroll = (page: Page) =>
     .toBeLessThanOrEqual(WIDTH);
 
 test("phone width: the mic button sits by the emote bar, touch-sized, without overflow", async ({ page }) => {
-  await page.goto("/");
+  await gotoWorld(page, { mapId: "hall-1f" });
   const mic = page.getByRole("button", { name: ko.voice.mic.label, exact: true });
   await expect(mic).toBeVisible();
   // The token endpoint said 404: voice is unavailable here, and the button says so (inert, crossed out).
@@ -100,7 +87,7 @@ test("phone width: the mic button sits by the emote bar, touch-sized, without ov
 });
 
 test("phone width: the people drawer's ⋯ menu opens inside the screen with touch-sized items", async ({ page }) => {
-  await page.goto("/");
+  await gotoWorld(page, { mapId: "hall-1f" });
   await page.getByRole("button", { name: panelText("open") }).click();
   const drawer = page.getByRole("dialog", { name: panelText("label") });
   await expect(drawer.getByText("솔", { exact: true })).toBeVisible();

@@ -1,10 +1,10 @@
-import { ClientMessageSchema, create, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
+import { Facing } from "@loft/protocol";
 import { expect, test } from "./hermetic-fixtures";
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-import { answerPing } from "./pong";
+import { fakeWorld, gotoWorld } from "./support";
 import { floorText } from "./shell";
 
 // Hermetic: no server runs here, so answer /api/me with an onboarded viewer (screens are guarded client-side).
@@ -12,16 +12,10 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404 }));
-  await page.routeWebSocket(/\/ws$/, ws => {
-    ws.onMessage(data => {
-      if (typeof data === "string" || answerPing(ws, data)) return;
-      const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
-      if (message.body.case !== "joinWorld") return;
-      ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, {
-        scope: { worldId: "loft", floorId: "1" },
-        body: { case: "snapshot", value: { seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" } } },
-      }))));
-    });
+  await fakeWorld(page, {
+    snapshot: () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" },
+      // The own presence (as the server always sends it) makes the first map observable for gotoWorld.
+      presences: [{ userId: "me", displayName: "루나", tag: "1234", x: 144, y: 144, facing: Facing.DOWN, appearance: avatarManifest.default }] }),
   });
   await page.route("**/api/me", (route) =>
     route.fulfill({
@@ -38,7 +32,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("home keeps the localized document title and shows identity without a HUD wordmark", async ({ page }) => {
-  await page.goto("/");
+  await gotoWorld(page, { mapId: "hall-1f" });
 
   await expect(page).toHaveTitle(ko.app.name);
   const hud = page.locator("[data-shell-hud]");
