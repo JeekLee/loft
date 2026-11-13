@@ -41,6 +41,7 @@ it("orders pinned then newest, renders HTML-looking bodies as plain text and mar
   expect(screen.queryByRole("img")).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
   await waitFor(() => expect(bulletin.calls.filter(c => c === "seen")).toHaveLength(1));
+  expect(bulletin.calls).toContain("list");
   expect(boardUnreadStore.getState().boardUnread).toBe(false);
   fireEvent.click(within(list).getByRole("button", { name: /Newest/ }));
   expect(bulletin.calls.filter(c => c === "seen")).toHaveLength(1);
