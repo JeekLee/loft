@@ -54,6 +54,12 @@ server:
     # forward-headers-strategy=framework, ForwardedHeaderFilter would otherwise make them absolute from
     # X-Forwarded-Host, leaving nginx as the only guard against an open redirect (ForwardedHeadersIT).
     use-relative-redirects: true
+    # No per-connection request limit (Tomcat's default is 100). On a keep-alive connection's last allowed request
+    # Tomcat adds `Connection: close` even to a WebSocket upgrade's 101, next to `Connection: upgrade`; a client that
+    # reuses pooled connections for the upgrade (Node's WebSocket/undici: e2e bots, load smokes) then rejects the
+    # handshake and the socket never opens (M21 unit R, live L8, WebSocketUpgradeKeepAliveIT). Idle keep-alive
+    # connections still close after the keep-alive timeout.
+    max-keep-alive-requests: -1
   servlet:
     session:
       cookie:
