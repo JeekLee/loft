@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 
 import { expect, test } from "./hermetic-fixtures";
+import { gotoWorld } from "./support";
 
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
@@ -64,7 +65,8 @@ for (const width of [390, 1280]) test(`right-panel performer/listener talkback a
   const mp3 = accompaniment();
   await page.route("**/test.mp3", (route) => route.fulfill({ contentType: "audio/mpeg", body: mp3 }));
   await page.route("**/api/library", r => r.fulfill({ json: { folders: [], items: [{ id: "plain", source: "UPLOAD", uploadId: "plain", title: "Test song", artist: null, durationMs: 8000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
-  await page.goto("/e2e/fixtures/perform.html");
+  // The plain fixture also mounts the studio map (canvas, H2b prompt asserted below): wait for it, not just the dialog.
+  await gotoWorld(page, { url: "/e2e/fixtures/perform.html", mapId: "studio" });
   await page.getByRole("tab", { name: ko.playback.add.bagTab }).click();
   await page.getByRole("button", { name: ko.playback.multiAdd.perform }).click();
   const calibration = page.getByRole("dialog", {
@@ -159,7 +161,7 @@ test.describe("touch-primary phone listener", () => {
     } }));
     const mp3 = accompaniment();
     await page.route("**/touch.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: mp3 }));
-    await page.goto("/e2e/fixtures/perform.html?shell=studio");
+    await gotoWorld(page, { url: "/e2e/fixtures/perform.html?shell=studio", mapId: "studio" });
     await expect(page.locator(".game-shell")).toHaveAttribute("data-phone", "portrait");
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
     await page.evaluate(() => (window as unknown as { __performFixture: { stage(id: string): void } }).__performFixture.stage("other"));
@@ -192,7 +194,7 @@ test.describe("phone alignment fallback notice", () => {
       audioUrl: "/broken.mp3", coverUrl: null, expiresAt: new Date(Date.now() + 3600000).toISOString(),
     } }));
     await page.route("**/broken.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: "invalid MP3" }));
-    await page.goto("/e2e/fixtures/perform.html?shell=studio");
+    await gotoWorld(page, { url: "/e2e/fixtures/perform.html?shell=studio", mapId: "studio" });
     await expect(page.locator(".game-shell")).toBeVisible();
     expect(await page.evaluate(() => typeof AudioDecoder === "function" && typeof AudioWorkletNode === "function" && typeof (RTCRtpReceiver.prototype as { createEncodedStreams?: unknown }).createEncodedStreams === "function")).toBe(true);
     await page.evaluate(() => (window as unknown as { __performFixture: { stage(id: string): void } }).__performFixture.stage("other"));
@@ -219,7 +221,7 @@ for (const width of [1920, 412]) test(`studio performer and listener stage sanit
   } }));
   const mp3 = accompaniment();
   await page.route("**/sanity.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: mp3 }));
-  await page.goto("/e2e/fixtures/perform.html?shell=studio");
+  await gotoWorld(page, { url: "/e2e/fixtures/perform.html?shell=studio", mapId: "studio" });
   await expect(page.locator("canvas")).toBeVisible();
   await page.evaluate(() => (window as unknown as { __performFixture: { stage(id?: string): void } }).__performFixture.stage());
   const panel = page.locator("[data-studio-panel]");

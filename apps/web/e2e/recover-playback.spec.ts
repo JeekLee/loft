@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { devices, expect, test } from "./hermetic-fixtures";
+import { freezeClock } from "./support";
 
 const pixel = { ...devices["Pixel 7"] };
 Reflect.deleteProperty(pixel, "defaultBrowserType");
@@ -10,9 +11,11 @@ for (const mode of ["hidden-loading", "timeout", "blocked"] as const) {
   test(`Android recovers ${blocked ? "blocked on first tap" : mode === "timeout" ? "transient READY timeout on return" : "frozen SoundCloud READY on return"} at the timeline position`, async ({ page }) => {
     await page.route("**/api/me", route => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
     await page.route("https://w.soundcloud.com/**", route => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
+    // Installed before navigation and paused a lead ahead of the page's own fake now: the old install-after-goto +
+    // `pauseAt(Node now + 1 s)` threw "Cannot fast-forward to the past" whenever the two calls were > 1 s apart.
+    const clock = await freezeClock(page);
     await page.goto("/");
-    await page.clock.install();
-    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    await clock.pause();
     await page.evaluate(async (blocked) => {
       const playerPath = "/src/features/playback-player/lib/soundcloud-player.ts";
       const sessionPath = "/src/entities/playback/model/playback-session.ts";

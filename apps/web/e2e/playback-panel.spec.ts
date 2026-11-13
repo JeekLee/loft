@@ -13,9 +13,9 @@ import {
   StudioKind,
   toBinary,
 } from "@loft/protocol";
-import { waitForFirstMap, expect, type Page, test } from "./hermetic-fixtures";
+import { expect, type Page, test } from "./hermetic-fixtures";
 
-import { answerPing } from "./pong";
+import { answerPing, gotoWorld, waitForMap } from "./support";
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
@@ -78,6 +78,29 @@ test.beforeEach(async ({ page }) => {
   );
   await mockSoundCloud(page);
 });
+
+/**
+ * Readiness for the fixed-clock boundary tests: the SoundCloud adapter has the hidden widget for `track` playing
+ * (READY → seek → play), not just its iframe mounted — the iframe exists before the fake API's READY, and a widget that
+ * starts only after the clock hand-over begins at the wrong position (F21, x-t4: 1467 instead of 500).
+ */
+async function widgetPlaying(page: Page, track: string) {
+  await expect.poll(() => page.evaluate(track => (globalThis as unknown as { __scWidgets?: {
+    playing: boolean; frame: HTMLIFrameElement; url: string;
+  }[] }).__scWidgets?.some(output => output.playing && output.frame.isConnected && /tracks\/(\d+)/u.exec(output.url)?.[1] === track) ?? false, track),
+  { message: `SoundCloud widget for track ${track} playing` }).toBe(true);
+}
+
+/**
+ * Hands the boot-time `setFixedTime(at)` clock over to paused, explicitly advanced time starting at the same instant.
+ * Pause first (the fixed "now" is `at`, so `pauseAt(at)` is never in the past), then unfix `Date.now` at `at`. The old
+ * `install(at - 1000)` + `pauseAt(at)` let the clock flow from `at - 1000` between the two calls and threw "Cannot
+ * fast-forward to the past" when they were more than 1 s apart (x-t4 playback-panel:468 under 4 cores).
+ */
+async function pauseFixedClock(page: Page, at: number) {
+  await page.clock.pauseAt(at);
+  await page.clock.setSystemTime(at);
+}
 
 type PlaylistMetadata = Partial<Pick<PlaybackState, "nowPlaying" | "upcoming" | "playlistNext" | "playlistSize" | "playlistIndex">>;
 
@@ -154,12 +177,12 @@ for (const [duration, oldD, nextD] of [[2000, 400, 400], [2000, 1500, 1500], [20
       const push = await serveStudio(page, item("old", "끝까지 듣는 곡", ME, "루나", {
         source: PlaybackSource.SOUNDCLOUD, sourceRef: "101", durationMs: duration,
       }), { startedAtServerMs: startedAt, delayMs: oldD });
-      await page.goto("/");
+      await gotoWorld(page, { mapId: "studio" });
       const video = page.locator('iframe[src*="tracks%2F101"]');
       // Start the real SoundCloud adapter, then deliver the server's natural boundary while D remains audible.
       await expect(video).toHaveCount(1);
-      await page.clock.install({ time: new Date(start - 1000) });
-      await page.clock.pauseAt(new Date(start));
+      await widgetPlaying(page, "101");
+      await pauseFixedClock(page, start);
       const boundary = Math.max(100, duration - oldD);
       await page.clock.runFor(boundary);
       await expect(video).toHaveCount(1);
@@ -197,7 +220,7 @@ for (const [duration, oldD, nextD] of [[2000, 400, 400], [2000, 1500, 1500], [20
 
 test("the studio drawer: now playing, the queue with my rights, 곡 추가 with a measured SoundCloud preview, 사람", async ({ page }) => {
   await serveStudio(page, item("now", "밤의 노래", "other", "솔"));
-  await page.goto("/");
+  await gotoWorld(page, { mapId: "studio" });
   await page.getByRole("button", { name: panelText("open") }).click();
   const drawer = page.getByRole("dialog", { name: panelText("label") });
 
@@ -252,7 +275,7 @@ test("the studio drawer: now playing, the queue with my rights, 곡 추가 with 
 
 test("a studio SoundCloud song stays mounted while the panel is collapsed", async ({ page }) => {
   await serveStudio(page, item("yt", "영상 곡", "other", "솔", { source: PlaybackSource.SOUNDCLOUD, sourceRef: "104", durationMs: 213_000 }));
-  await page.goto("/");
+  await gotoWorld(page, { mapId: "studio" });
   const toggle = page.getByRole("button", { name: panelText("open") });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   // The collapsed panel hides the player while preserving its output and instance.
@@ -312,7 +335,7 @@ test("hall SoundCloud keeps playing across panel disclosure and stops when enter
       else answerPing(ws, data);
     });
   });
-  await page.goto("/");
+  await gotoWorld(page, { mapId: "hall-1f" });
   await page.getByRole("button", { name: panelText("open") }).click();
   const stage = page.locator("[data-now-playing] [data-soundcloud-card]");
   await expect(stage).toBeVisible();
@@ -328,6 +351,8 @@ test("hall SoundCloud keeps playing across panel disclosure and stops when enter
     expect(await page.evaluate(() => (globalThis as unknown as { __scWidgets: unknown[] }).__scWidgets.length)).toBe(1);
   }
   for (const event of ["PAUSE", "SEEK"]) {
+    // Local budget (unchanged, stricter than the default): part of the product claim — an external PAUSE/SEEK is
+    // corrected back onto the hall timeline within 2 s.
     await page.evaluate(event => {
       const output = (window as unknown as { __scWidgets: { emit(name: string, data?: { currentPosition: number }): void }[] }).__scWidgets[0]!;
       output.emit(event, event === "SEEK" ? { currentPosition: 100_000 } : undefined);
@@ -340,6 +365,7 @@ test("hall SoundCloud keeps playing across panel disclosure and stops when enter
     }, Number(hallState.nowPlaying!.startedAtServerMs)), { timeout: 2000 }).toBeLessThanOrEqual(200);
   }
   enterStudio();
+  await waitForMap(page, "studio");
   await expect(video).toHaveCount(0);
   await expect(page.getByText(ko.playback.hall.label.replace("{{title}}", "홀 영상"))).toHaveCount(0);
 });
@@ -351,7 +377,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
     await serveStudio(page, item("sc", "Artist - Track", ME, "루나", {
       source: PlaybackSource.SOUNDCLOUD, sourceRef: "293", sourceUrl: "https://soundcloud.com/forss/flickermood",
     }));
-    await page.goto("/");
+    await gotoWorld(page, { mapId: "studio" });
     await expect(page.locator('iframe[src*="w.soundcloud.com"]')).toHaveCount(1);
     const open = page.getByRole("button", { name: panelText("open") });
     if (await open.isVisible()) await open.click();
@@ -448,14 +474,13 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
         else answerPing(ws, data);
       });
     });
-    await page.goto("/");
+    await gotoWorld(page, { mapId: "hall-1f" });
     await expect(page.locator('iframe[src*="w.soundcloud.com"]')).toHaveCount(1);
     const open = page.getByRole("button", { name: panelText("open") });
     if (await open.isVisible()) await open.click();
     await expect(page.getByRole("link", { name: ko.playback.soundcloud.listen })).toBeVisible();
     await expect(page.getByText(ko.playback.hall.label.replace("{{title}}", "Artist - Hall track"), { exact: true }).first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __scWidgets?: { playing: boolean }[] }).__scWidgets?.[0]?.playing)).toBe(true);
-    if (process.env.LOFT_EVIDENCE_DIR) await waitForFirstMap(page, "hall-1f");
     if (process.env.LOFT_EVIDENCE_DIR) await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapStats?(): { frames: number } } }).__LOFT_E2E__?.mapStats?.().frames ?? 0)).toBeGreaterThan(5);
     if (process.env.LOFT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.LOFT_EVIDENCE_DIR}/hall-${viewport.width}.png` });
   });
@@ -476,8 +501,9 @@ for (const width of [1920, 412]) {
           nowPlaying: create(PlaybackStateSchema, { nowPlaying: { item: old, startedAtServerMs: BigInt(start - 500), delayMs: 500, fromPlaylist: handoff !== "Q→P" } }).nowPlaying,
           upcoming, playlistNext: preview, playlistSize: 6, playlistIndex: 2,
         });
-        await page.goto("/");
+        await gotoWorld(page, { mapId: "studio" });
         await expect(page.locator('iframe[src*="tracks%2F101"]')).toHaveCount(1);
+        await widgetPlaying(page, "101");
         if (width === 412) {
           await page.getByRole("button", { name: panelText("open") }).click();
           await expect(page.locator(".game-shell")).toHaveAttribute("data-sheet-state", "full");
@@ -494,8 +520,7 @@ for (const width of [1920, 412]) {
           else await expect(panel.getByText(ko.studioPlaylist.nextHeading, { exact: true })).toHaveCount(0);
         };
         await check(before, "Flickermood");
-        await page.clock.install({ time: new Date(start - 1000) });
-        await page.clock.pauseAt(new Date(start));
+        await pauseFixedClock(page, start);
         await page.clock.runFor(1500);
         push(create(PlaybackStateSchema, { nowPlaying: {
           item: item(handoff === "P→P" ? "old" : "next", "새 곡", ME, "루나", { source: PlaybackSource.SOUNDCLOUD, sourceRef: "102" }),

@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
-import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
+import { Facing } from "@loft/protocol";
 import { expect, test } from "./hermetic-fixtures";
 import { silentMp3 } from "./live/mp3";
-import { answerPing } from "./pong";
+import { fakeWorld, gotoWorld } from "./support";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 
 for (const resume of ["visibilitychange", "pageshow"] as const) {
@@ -11,41 +11,38 @@ for (const resume of ["visibilitychange", "pageshow"] as const) {
       nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatar.default, onboarding: "COMPLETE" } }));
     await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
     await page.route("**/api/voice/token", route => route.fulfill({ status: 403, json: {} }));
-    const wire: string[] = [];
-    await page.routeWebSocket(/\/ws$/, ws => {
-      ws.onMessage(data => {
-        if (typeof data === "string" || answerPing(ws, data)) return;
-        const { body } = fromBinary(ClientMessageSchema, new Uint8Array(data));
-        wire.push(body.case === "setAway" ? `away:${body.value.away}` : body.case ?? "unknown");
-        if (body.case === "joinWorld" || body.case === "requestSnapshot") ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, {
-          scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: { seq: 1n, selfUserId: "me",
-            floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [{ userId: "me", displayName: "루나", tag: "1234",
-              appearance: avatar.default, x: 176, y: 144, facing: Facing.DOWN, away: false }] } },
-        }))));
-      });
+    // The snapshot (join and every resync) carries the server's CURRENT away flag, as the real server's would: the
+    // old fake always answered `away: false`, so the return resync contradicted the away it had just been sent.
+    let away = false;
+    const world = await fakeWorld(page, {
+      snapshot: () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [{
+        userId: "me", displayName: "루나", tag: "1234", appearance: avatar.default, x: 176, y: 144, facing: Facing.DOWN, away,
+      }] }),
+      onClient: message => { if (message.body.case === "setAway") away = message.body.value.away; },
     });
-    await page.goto("/");
-    await expect.poll(() => wire.filter(c => c === "requestPlayback").length).toBeGreaterThan(0);
+    const wire = () => world.sent.map(m => m.body.case === "setAway" ? `away:${m.body.value.away}` : m.body.case ?? "unknown");
+    await gotoWorld(page, { mapId: "hall-1f" });
+    await expect.poll(() => wire().filter(c => c === "requestPlayback").length).toBeGreaterThan(0);
     await page.evaluate(() => {
       Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await expect.poll(() => wire.at(-1)).toBe("away:true");
+    await expect.poll(() => wire().at(-1)).toBe("away:true");
     // A bfcache pageshow while still hidden must not clear away.
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
-    expect(wire.at(-1)).toBe("away:true");
-    const playbackBefore = wire.filter(c => c === "requestPlayback").length;
-    const snapshotsBefore = wire.filter(c => c === "requestSnapshot").length;
-    const joinsBefore = wire.filter(c => c === "joinWorld").length;
+    expect(wire().at(-1)).toBe("away:true");
+    const playbackBefore = wire().filter(c => c === "requestPlayback").length;
+    const snapshotsBefore = wire().filter(c => c === "requestSnapshot").length;
+    const joinsBefore = wire().filter(c => c === "joinWorld").length;
     await page.evaluate(resume => {
       Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
       if (resume === "pageshow") window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
       else document.dispatchEvent(new Event("visibilitychange"));
     }, resume);
-    await expect.poll(() => wire.filter(c => c === "requestPlayback").length).toBeGreaterThan(playbackBefore);
-    await expect.poll(() => wire.filter(c => c === "requestSnapshot").length).toBeGreaterThan(snapshotsBefore);
-    await expect.poll(() => wire.at(-1)).toBe("away:false");
-    expect(wire.filter(c => c === "joinWorld")).toHaveLength(joinsBefore);
+    await expect.poll(() => wire().filter(c => c === "requestPlayback").length).toBeGreaterThan(playbackBefore);
+    await expect.poll(() => wire().filter(c => c === "requestSnapshot").length).toBeGreaterThan(snapshotsBefore);
+    await expect.poll(() => wire().at(-1)).toBe("away:false");
+    expect(wire().filter(c => c === "joinWorld")).toHaveLength(joinsBefore);
   });
 }
 
