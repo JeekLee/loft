@@ -119,13 +119,13 @@ test("Android hidden boundary keeps native output alive and starts the new item 
     let observing = false;
     // Product times measured in the page (10 ms sampler), not when a Node poll happens to look: under CPU pressure each
     // poll round trip costs hundreds of ms, which made `time < expectedStart` measure the harness (F27).
-    let secondPlayingAt: number | null = null, hidden = false;
+    let secondPlayingAt: number | null = null, hidden = false, triggerError: string | null = null;
     const observer = setInterval(() => {
       if (observing && elements.every(el => el.paused || el.ended)) gaps.push(Date.now());
       if (secondPlayingAt === null && session.debugView().itemId() === "second" && session.store.getState().player === "playing") secondPlayingAt = Date.now();
     }, 10);
     Object.assign(window, { transitionProbe: () => ({ id: session.debugView().itemId(), status: session.store.getState().player,
-      hidden, secondPlayingAt, gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
+      hidden, triggerError, secondPlayingAt, gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
       endedItems: elements.filter(el => el.src.includes("transition.mp3") && el.ended).length,
       loopPlaying: elements.some(el => el.src.startsWith("blob:") && !el.paused && !el.ended),
       items: elements.filter(el => el.src.includes("transition.mp3")).length }),
@@ -144,13 +144,14 @@ test("Android hidden boundary keeps native output alive and starts the new item 
       while (session.store.getState().player !== "playing") await new Promise(resolve => setTimeout(resolve, 10));
       await (window as unknown as { hideAndQueue(): Promise<void> }).hideAndQueue();
       hidden = true;
-    })(), { once: true });
+      // A rejected trigger would otherwise vanish and fail only as `hidden` false at the poll timeout (review-A4 M3).
+    })().catch((error: unknown) => { triggerError = String(error); }), { once: true });
   });
   await page.locator("body").click({ position: { x: 4, y: 4 } });
-  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; hidden: boolean; secondPlayingAt: number | null; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean } }).transitionProbe());
+  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; hidden: boolean; triggerError: string | null; secondPlayingAt: number | null; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean } }).transitionProbe());
   await expect.poll(async () => (await probe()).status).toBe("playing");
   // At the server boundary the listener is still playing its last 500ms.
-  await expect.poll(async () => (await probe()).hidden).toBe(true);
+  await expect.poll(async () => { const p = await probe(); return p.triggerError ?? p.hidden; }, { message: "hidden at the server boundary (else the in-page trigger's error)" }).toBe(true);
   await expect.poll(async () => (await probe()).id).toBe("second");
   await expect.poll(async () => (await probe()).status).toBe("playing");
   const result = await probe();
@@ -209,7 +210,7 @@ test("Android normal to perform keeps native continuity through delayed bytes an
     const gaps: number[] = [];
     let observing = false;
     // Product times measured in the page (10 ms sampler), not when a Node poll happens to look (F27, see above).
-    let secondPlayingAt: number | null = null, loopAtSecondPlaying: boolean | null = null, audibleAt: number | null = null, hidden = false;
+    let secondPlayingAt: number | null = null, loopAtSecondPlaying: boolean | null = null, audibleAt: number | null = null, hidden = false, triggerError: string | null = null;
     const observer = setInterval(() => {
       if (observing && elements.every(el => el.paused || el.ended) && !preciseAudio.isAudible()) gaps.push(Date.now());
       if (secondPlayingAt === null && session.debugView().itemId() === "second" && session.store.getState().player === "playing") {
@@ -219,7 +220,7 @@ test("Android normal to perform keeps native continuity through delayed bytes an
       if (audibleAt === null && observing && preciseAudio.isAudible()) audibleAt = Date.now();
     }, 10);
     Object.assign(window, { transitionProbe: () => ({ id: session.debugView().itemId(), status: session.store.getState().player,
-      aligned: preciseAudio.alignmentAvailable(), audible: preciseAudio.isAudible(), hidden, secondPlayingAt, loopAtSecondPlaying, audibleAt, gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
+      aligned: preciseAudio.alignmentAvailable(), audible: preciseAudio.isAudible(), hidden, triggerError, secondPlayingAt, loopAtSecondPlaying, audibleAt, gaps: gaps.length, time: Date.now(), expectedStart: start + 5000, playing: elements.filter(el => !el.paused && !el.ended).length,
       endedItems: elements.filter(el => el.src.includes("transition.mp3") && el.ended).length,
       loopPlaying: elements.some(el => el.src.startsWith("blob:") && !el.paused && !el.ended),
       items: elements.filter(el => el.src.includes("transition.mp3")).length }),
@@ -238,13 +239,14 @@ test("Android normal to perform keeps native continuity through delayed bytes an
       while (session.store.getState().player !== "playing") await new Promise(resolve => setTimeout(resolve, 10));
       await (window as unknown as { hideAndQueue(): Promise<void> }).hideAndQueue();
       hidden = true;
-    })(), { once: true });
+      // A rejected trigger would otherwise vanish and fail only as `hidden` false at the poll timeout (review-A4 M3).
+    })().catch((error: unknown) => { triggerError = String(error); }), { once: true });
   });
   await page.locator("body").click({ position: { x: 4, y: 4 } });
-  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; hidden: boolean; secondPlayingAt: number | null; loopAtSecondPlaying: boolean | null; audibleAt: number | null; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean; audible: boolean; aligned: boolean } }).transitionProbe());
+  const probe = () => page.evaluate(() => (window as unknown as { transitionProbe(): { id: string; status: string; hidden: boolean; triggerError: string | null; secondPlayingAt: number | null; loopAtSecondPlaying: boolean | null; audibleAt: number | null; gaps: number; time: number; expectedStart: number; playing: number; items: number; endedItems: number; loopPlaying: boolean; audible: boolean; aligned: boolean } }).transitionProbe());
   await expect.poll(async () => (await probe()).status).toBe("playing");
   // At the server boundary the listener is still playing its last 500ms.
-  await expect.poll(async () => (await probe()).hidden).toBe(true);
+  await expect.poll(async () => { const p = await probe(); return p.triggerError ?? p.hidden; }, { message: "hidden at the server boundary (else the in-page trigger's error)" }).toBe(true);
   await expect.poll(async () => (await probe()).id).toBe("second");
   await expect.poll(async () => (await probe()).status).toBe("playing");
   const result = await probe();

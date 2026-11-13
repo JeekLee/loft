@@ -362,9 +362,29 @@
 
 ### TD-039: hermetic suite 장시간 실행의 준비 대기가 취약하다 (M20 R25)
 
+- 상태: 상환됨 (2026-11-14, M21 #509)
+- 영역: frontend / test
+- 기록된 flake(M20): `hermetic-flakes.log`의 `studio-announcement-management.spec.ts:15`, `interaction-prompt.spec.ts:184`. M21 flake 표의 F15·F06 이다.
+- 진단·반영(M20): phone-mini-player/shell-final/notices/studio-designs의 null camera 접근을 준비될 때까지 기다리도록 고쳤다. `waitForFirstMap`(기대 mapId, 15초)을 S2-fix1의 9개 spec과 studio-management·shell-final 2개 spec에 추가했다. 5초 기본 대기는 약 8분 직렬 실행 후반의 호스트 부하에 취약했다.
+- 남은 한계(M20): W2-fix1의 합성 12배 CPU 스트레스에서 15초 초과 실행 1건은 원인 추적을 마치지 못했다. M21 은 합성 스트레스 대신 4 느린 코어에서 첫 부팅을 재서(n=160, max 9.4초) 예산을 정했다(flake 표 F18).
+- 상환(M21 테스트 안정화): 실패마다 근본 원인을 [flake 표](../.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md)에 적고 고쳤다. 전체 hermetic 은 `--network none` 컨테이너 러너 `corepack pnpm e2e:hermetic` 로 돌려 N1(`ERR_NETWORK_CHANGED`)을 없앴다(X). 준비 대기는 `apps/web/e2e/support` 공용 헬퍼로 suite 전체에 적용했다(H, A1–A5). 첫 부팅 예산은 측정한 `FIRST_BOOT_MS` = 15초 하나다. 실제 제품 race 는 P 단위에서 RED 테스트와 함께 고쳤다. 전역 timeout 증가, retries, skip, assertion 완화는 없다.
+- 게이트: R25 경로와 `--workers=1` 은 없앴다. 규칙은 KI-061 에 있다.
+- 종료 기준 실행(기본 workers 전체 hermetic 3회 연속 green + 4 느린 코어 1회, 전체 `e2e:live` 2회 연속 green)은 M21 FINAL 이 원장에 기록한다.
+
+### TD-040: Chromium 시계 오프셋 추정이 재고정 문턱 근처에서 흔들린다 (M21 L10)
+
+- 상태: Open
+- 영역: realtime / frontend
+- 위치: `apps/web/src/shared/api/realtime/socket-client.ts`(`estimateClockOffset`, 최근 8개 Pong 중 최소 RTT), `apps/web/src/shared/lib/audio/song-anchor.ts`(20ms 재고정), [P2 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/P2-report.md) C2, M21 원장 T22.
+- 내용: Chromium 에서 오프셋 추정이 ±13–20ms 씩 계단으로 바뀐다. 이 값이 20ms 재고정 문턱 근처에 있으면 song anchor 가 몇 초 간격으로 반대 방향 ±20ms 이동 한 쌍을 만든다(live 측정: +20.5ms 뒤 3.9초 만에 −20.1ms, 합 0.4ms). 지금까지 잃은 박자는 없고 라이브 판정은 기록된 이동으로 정당하게 면제한다.
+- 이유: 추정기나 서버 쪽 이동의 문턱을 바꾸면 드리프트 보정과 SoundCloud 정렬(KI-037)이 함께 바뀐다. M21 은 테스트 안정화 범위라 하지 않았다(P2 는 Firefox 출력 타임스탬프 쌍만 고쳤다).
+- 갚는 시점: perform 동기를 다시 만질 때. 오프셋 추정에 평활화를 넣거나 서버 쪽 이동에 히스테리시스를 둔다. 드리프트 보정(지속 드리프트는 여전히 재고정)과 SoundCloud 정렬(KI-037)을 함께 검증하고, 바뀌는 의미는 ADR-0017 에 적는다.
+
+### TD-041: 공용 가짜 월드에 작업실 입장과 시계 맞춘 Pong 이 없다 (M21 A4)
+
 - 상태: Open
 - 영역: frontend / test
-- 기록된 flake: M20 `hermetic-flakes.log`의 `studio-announcement-management.spec.ts:15`, `interaction-prompt.spec.ts:184`(각 격리 3회 통과).
-- 진단·반영: phone-mini-player/shell-final/notices/studio-designs의 null camera 접근을 준비될 때까지 기다리도록 고쳤다. `waitForFirstMap`(기대 mapId, 15초)을 S2-fix1의 9개 spec과 studio-management·shell-final 2개 spec에 추가했다. 5초 기본 대기는 약 8분 직렬 실행 후반의 호스트 부하에 취약했다.
-- 남은 한계: W2-fix1의 합성 12배 CPU 스트레스에서 15초 초과 실행 1건은 원인 추적을 마치지 못했다. 뒤의 격리 5회·잠금 아래 trace 5회 통과가 이 예산 한계를 해소하지 않는다.
-- 상환: navigation·초기 지도·프롬프트의 spec별 준비 헬퍼를 suite 전체에 적용하고 기본 workers에서 전체 실행 3회 연속 green을 확보한다. 시간·허용 오차를 무조건 늘리거나 제품 검증을 생략하지 않는다. 그동안 KI-061의 R25 진단·게이트 규칙을 따른다.
+- 위치: `apps/web/e2e/support/fake-world.ts`, `apps/web/e2e/playback-panel.spec.ts`·`library-save.spec.ts`(spec 안 `/ws` 라우팅), `soundcloud-hidden.spec.ts` 작업실 경우, [review-A4](../.superpowers/sdd/2026-11-13-m21-test-stability/review-A4.md) M4.
+- 내용: `fakeWorld` 는 층 스냅샷과 실제 `Date.now()` Pong 만 준다. 작업실 입장 응답(`studioEntered`)과 가짜 시계에 맞춘 Pong(`clientSentAtMs` 메아리 또는 `now(clientSentAtMs)`)이 없어 위 spec 은 `/ws` 를 직접 라우팅한다.
+- 이유: 옵션 두 개(`join?: (snapshot) => ServerBody`, Pong 시계)를 더하고 세 spec 을 옮기면 공용 hot file 과 재생 spec 을 크게 바꾼다. 지금 spec 은 결정적으로 통과한다(A4).
+- 갚는 시점: 다음에 이 spec 들의 `/ws` 시나리오를 바꿀 때. 옵션을 더하고 `support-helpers.spec.ts` 에 자체 검사를 넣은 뒤 옮긴다. 홀 전용 가짜(`playback-panel` 의 둘)는 지금 `onClient` 로도 옮길 수 있다.
