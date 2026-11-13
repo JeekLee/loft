@@ -286,7 +286,7 @@ M13: 청중은 receiver `createEncodedStreams`가 없으면 `RTCRtpScriptTransfo
 - S1 시제품에서 전송·정렬 방법을 검증했고 M6 에서 실제 앱 경로의 최종 믹스를 잰다. 장치 보정과 실제 마이크 정확도는 별도 실기기 검증 대상이다.
 - 30ms는 "이보다 크면 어긋나게 들린다"는 품질 기준이지 기능을 접는 선이 아니다.
 - 공연자 쪽에서 반주까지 섞어 보내는 대안은 S1 에서 비교 후 채택하지 않았다. M6 의 정밀 디코더 실패 fallback 은 일반 반주+NetEq(정렬 보장 없음)이며 반주 스트림 전환 방식이 아니다.
-- **S1에서 채택한 decode 경로**: Opus padding 의 `S`+uint32 BE 48kHz 곡 위치를 청중이 읽어 WebCodecs Opus 디코드 → AudioWorklet 링으로 재생한다. 원래 패킷은 NetEq 로 계속 흐르고 공연자 NetEq 출력만 0 이다. 도장 없는 패킷은 링에 넣지 않는다. E2EE 와 함께 쓰지 않는다. 비영 padding 은 RFC 6716 인코더 MUST 위반이며 SFU/egress 가 지우면 정렬 음성이 빠진다. [S1 보고서](../../spikes/S1-perform-sync.md), ADR-0017 참조.
+- **S1에서 채택한 decode 경로**: Opus padding 의 `S`+uint32 BE 48kHz 곡 위치를 청중이 읽어 WebCodecs Opus 디코드(전용 워커, 바쁜 메인 스레드에서도 실시간 유지 — ADR-0017 M21 P3 보정) → AudioWorklet 링으로 재생한다. 원래 패킷은 NetEq 로 계속 흐르고 공연자 NetEq 출력만 0 이다. 도장 없는 패킷은 링에 넣지 않는다. E2EE 와 함께 쓰지 않는다. 비영 padding 은 RFC 6716 인코더 MUST 위반이며 SFU/egress 가 지우면 정렬 음성이 빠진다. [S1 보고서](../../spikes/S1-perform-sync.md), ADR-0017 참조.
 
 ### 6.3 보정과 자동 D
 

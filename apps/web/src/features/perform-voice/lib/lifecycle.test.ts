@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { clientEnv } from "@/shared/config/client-env";
@@ -15,6 +18,7 @@ function flowing(g: ReturnType<typeof graph>) {
   ring.port.onmessage!({ data: { type: "played" } });
 }
 const anchor: SongAnchor = { ctxTimeAt: (p) => 1 + p / 1000, songPosAt: (t) => (t - 1) * 1000, onMove: () => () => {} };
+const workerSource = readFileSync(new URL("./opus-decoder.worker.js", import.meta.url), "utf8");
 function deferred<T>() { let resolve!: (v: T) => void; const promise = new Promise<T>((r) => { resolve = r; }); return { promise, resolve }; }
 function graph(timestampOffset = 0, deferredDecode = false, throwsDecode = false) {
   const nodes: {
@@ -37,15 +41,31 @@ function graph(timestampOffset = 0, deferredDecode = false, throwsDecode = false
   vi.stubGlobal("AudioWorkletNode", class { constructor() { return node(); } });
   const outputs: (() => void)[] = [];
   const decoders: { state: string; close: ReturnType<typeof vi.fn>; error(e: unknown): void }[] = [];
-  vi.stubGlobal("AudioDecoder", class {
+  const FakeDecoder = class {
     state = "configured";
     constructor(readonly init: { output(d: object): void; error(e: unknown): void }) { decoders.push({ state: this.state, close: this.close, error: init.error }); }
     configure() {}
     decode(c: { timestamp: number }) { if (throwsDecode) throw new Error("bad input"); const output = () => this.init.output({ timestamp: c.timestamp + timestampOffset, numberOfFrames: 960, copyTo: (p: Float32Array) => p.fill(0.25), close: vi.fn() }); if (deferredDecode) outputs.push(output); else output(); }
     close = vi.fn(() => { this.state = "closed"; });
-  });
+  };
+  vi.stubGlobal("AudioDecoder", FakeDecoder);
   vi.stubGlobal("EncodedAudioChunk", class { constructor(init: object) { return init; } });
-  return { audio, ctx, open, nodes, track, inputTrack, decoders, outputs };
+  // The listener ring decodes in a dedicated worker (codec.ts opusWorkerDecoder): run the real worker source over the
+  // same fake AudioDecoder, delivering messages synchronously in order.
+  const workers: { terminate: ReturnType<typeof vi.fn> }[] = [];
+  vi.stubGlobal("Worker", class {
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    onerror = null; onmessageerror = null;
+    private terminated = false;
+    private readonly scope = { onmessage: null as ((e: { data: unknown }) => void) | null, postMessage: (data: unknown) => { if (!this.terminated) this.onmessage?.({ data }); } };
+    constructor() {
+      workers.push(this);
+      vm.runInNewContext(workerSource, { self: this.scope, AudioDecoder: FakeDecoder, EncodedAudioChunk: globalThis.EncodedAudioChunk, Float32Array, String });
+    }
+    postMessage(data: unknown) { if (!this.terminated) this.scope.onmessage?.({ data }); }
+    terminate = vi.fn(() => { this.terminated = true; });
+  });
+  return { audio, ctx, open, nodes, track, inputTrack, decoders, outputs, workers };
 }
 beforeEach(() => { vi.spyOn(clientEnv, "features", "get").mockReturnValue({ ...clientEnv.features, perform: true }); });
 it("receiver never decodes an unstamped frame, places stamped PCM via the shared anchor and unmutes fallback", async () => {
@@ -74,6 +94,24 @@ it("receiver never decodes an unstamped frame, places stamped PCM via the shared
   g.decoders.at(-1)!.error(new Error("decode")); expect(mute.mock.calls.map(([v]) => v)).toEqual([true, false]);
   expect(tap).toBeNull(); expect(worklet.port.postMessage).toHaveBeenCalledWith({ type: "stop" });
   expect(worklet.port.close).toHaveBeenCalledOnce(); r.stop(); vi.useRealTimers();
+});
+it("listener ring decodes in a worker, never on the main thread's AudioDecoder (M21 P3)", async () => {
+  // Chromium advances an AudioDecoder one packet per turn of its owner's event loop; on a busy page the main-thread
+  // decoder falls below real time (live L9: decodeQueueSize 0 → 106, then PRF-decode: backlog). Only the worker may decode.
+  vi.useFakeTimers(); const g = graph();
+  vi.stubGlobal("AudioDecoder", class { constructor() { throw new Error("main-thread AudioDecoder used"); } });
+  let tap: ((f: RTCEncodedAudioFrame) => void) | null = null;
+  const hooks = { setSenderTransform: vi.fn(), setReceiverTap: vi.fn((_id, _name, fn) => { tap = fn; }) };
+  const onError = vi.fn();
+  const r = startPerformReceiver({ hooks, performerIdentity: "p", itemId: "i", anchor, audio: g.audio, onError,
+    audibility: { current: () => true, subscribe: () => () => {} }, setNetEqMuted() {}, sendReport() {} });
+  expect(await r.ready).toBe(true);
+  for (let i = 0; i < 3; i++) tap!({ data: stamp(new Uint8Array([0xf8, 0]), 48000 + i * 960).buffer,
+    getMetadata: () => ({ rtpTimestamp: 1000 + i * 960, synchronizationSource: 1 }) } as RTCEncodedAudioFrame);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(onError).not.toHaveBeenCalled();
+  expect(r.stats().decoded).toBe(3); expect(g.workers).toHaveLength(1);
+  r.stop(); expect(g.workers[0]!.terminate).toHaveBeenCalledOnce(); vi.useRealTimers();
 });
 it("stop during microphone acquisition releases late tracks and restores baseline once", async () => {
   const g = graph(), acquire = deferred<MediaStream>(); const restore = vi.fn();
@@ -141,9 +179,9 @@ it("receiver releases NetEq and other resources despite a hook cleanup failure, 
     audibility: { current: () => true, subscribe: () => () => {} }, setNetEqMuted: mute, sendReport() {}, onError });
   expect(await r.ready).toBe(true);
   flowing(g); hooks.setReceiverTap.mockImplementationOnce(() => { throw new Error("tap detach failed"); });
-  r.stop(); expect(mute).toHaveBeenLastCalledWith(false); expect(g.decoders[0]!.close).toHaveBeenCalledOnce();
+  r.stop(); expect(mute).toHaveBeenLastCalledWith(false); expect(g.workers[0]!.terminate).toHaveBeenCalledOnce();
   expect(onError).toHaveBeenCalledOnce(); expect((onError.mock.calls[0]![0] as AggregateError).errors).toHaveLength(1);
-  r.stop(); expect(hooks.setReceiverTap).toHaveBeenCalledTimes(3); expect(g.decoders[0]!.close).toHaveBeenCalledOnce();
+  r.stop(); expect(hooks.setReceiverTap).toHaveBeenCalledTimes(3); expect(g.workers[0]!.terminate).toHaveBeenCalledOnce();
 });
 
 it.each([-1, 1])("associates decoded PCM when WebCodecs rounds timestamp by %s microsecond", async (offset) => {
@@ -193,8 +231,9 @@ it.each([false, true])("clears metadata on decoder error/reset and rejects stale
   if (throwsDecode) {
     expect(onError).toHaveBeenCalledOnce(); expect(r.stats().drops.decodeError).toBe(1);
   } else {
-    tap!(frame(2)); g.outputs[0]!();
-    expect(r.stats().decoded).toBe(0); expect(r.stats().drops.stopped).toBe(1);
+    // A new source replaces the decoder; the old worker is terminated, so its late output never reaches the ring.
+    tap!(frame(2)); expect(g.workers[0]!.terminate).toHaveBeenCalledOnce(); g.outputs[0]!();
+    expect(r.stats().decoded).toBe(0);
     await vi.advanceTimersByTimeAsync(50);
     g.decoders.at(-1)!.error(new Error("decoder failed"));
     expect(onError).toHaveBeenCalledOnce();
