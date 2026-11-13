@@ -19,8 +19,8 @@ export default defineConfig({
   // `corepack pnpm e2e:hermetic` (no `--workers` override); a red run is diagnosed, never rerun (KI-061, M21).
   workers: 2,
   forbidOnly: !!process.env.CI,
-  // No local retries (KI-061): a flake is a bug with a root cause. The CI value predates M21; CI is off (TD-002).
-  retries: process.env.CI ? 2 : 0,
+  // No retries anywhere, CI included (KI-061, M21): a flake is a bug with a root cause, not a rerun.
+  retries: 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL,

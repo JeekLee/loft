@@ -38,7 +38,9 @@ describe("production built-bundle flag smoke", () => {
   it.each(["__loftPerformTest", "__loftPerform", "__loftTraceEvent", "__loftAnchorMoves", "__loftCalibration",
     "__loftTestScriptReceiver", "__loftTestLateScriptReceiver"])(
     "rejects dev-only hook %s in emitted chunks", (hook) => {
-      expect(check(`${shipped},hook:"${hook}"`, true).status).toBe(1);
+      const result = check(`${shipped},hook:"${hook}"`, true);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(`dev hook ${hook} must be absent`);
     },
   );
   it.each([shipped.replace('VITE_FEATURE_PERFORM:"true"', 'VITE_FEATURE_PERFORM:"false"'),
