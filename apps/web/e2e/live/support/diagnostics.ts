@@ -24,6 +24,10 @@ type Collector = { label: string; side: "node" | "page"; collect: () => Promise<
 let pages: Watched[] = [];
 let collectors: Collector[] = [];
 let collected = false;
+// Page/context/browser lifecycle of this test (a page that closes or crashes mid-test is evidence by itself).
+let lifecycle: { at: number; what: string }[] = [];
+let testStart = Date.now();
+const noteLifecycle = (what: string) => lifecycle.push({ at: Date.now() - testStart, what });
 const watchedContexts = new WeakSet<BrowserContext>();
 const patchedBrowsers = new WeakSet<Browser>();
 
@@ -40,8 +44,14 @@ export const pageLabel = (page: Page) => entry(page).label;
 export function watchContext(context: BrowserContext) {
   if (watchedContexts.has(context)) return;
   watchedContexts.add(context);
-  for (const page of context.pages()) entry(page);
-  context.on("page", (page) => void entry(page));
+  const watchPage = (page: Page) => {
+    const label = entry(page).label;
+    page.on("crash", () => noteLifecycle(`${label} crashed`));
+    page.on("close", () => noteLifecycle(`${label} closed`));
+  };
+  context.pages().forEach(watchPage);
+  context.on("page", watchPage);
+  context.on("close", () => noteLifecycle(`context of ${context.pages().map((p) => entry(p).label).join(",") || "(no pages)"} closed`));
   context.on("console", (message) => {
     const page = message.page();
     if (page && message.text().includes(N1)) entry(page).n1Console++;
@@ -60,11 +70,28 @@ export function watchContext(context: BrowserContext) {
 export function watchBrowser(browser: Browser) {
   if (patchedBrowsers.has(browser)) return;
   patchedBrowsers.add(browser);
+  browser.on("disconnected", () => noteLifecycle(`${browser.browserType().name()} browser disconnected`));
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (...args: Parameters<Browser["newContext"]>) => {
     const context = await newContext(...args);
     watchContext(context);
     return context;
+  };
+}
+
+/**
+ * A `logger` for `browserType.launch` that keeps the browser process's own output (stderr, exit) and puts its tail
+ * into the failure diagnostics, e.g. why a Firefox content process went away.
+ */
+export function browserProcessLogger(name: string) {
+  const lines: string[] = [];
+  onFailure(`${name} process log`, "node", async () => lines.slice(-200));
+  return {
+    isEnabled: (kind: string) => kind === "browser",
+    log: (_kind: string, _severity: string, message: string | Error) => {
+      lines.push(`${new Date().toISOString()} ${String(message)}`);
+      if (lines.length > 2000) lines.splice(0, lines.length - 2000);
+    },
   };
 }
 
@@ -102,7 +129,7 @@ export async function collectFailureDiagnostics() {
   collectors = [];
   if (collected || info.status === info.expectedStatus) return;
   collected = true;
-  const report: Record<string, unknown> = { status: info.status, host: hostLoad(), n1: n1Summary() };
+  const report: Record<string, unknown> = { status: info.status, host: hostLoad(), n1: n1Summary(), lifecycleMsSinceTestStart: [...lifecycle] };
   for (const side of ["node", "page"] as const) {
     for (const collector of todo.filter((c) => c.side === side)) {
       report[`${side}: ${collector.label}`] = await bounded(collector.collect());
@@ -142,6 +169,8 @@ export const test = base.extend<{ liveDiagnostics: void; context: BrowserContext
       pages = [];
       collectors = [];
       collected = false;
+      lifecycle = [];
+      testStart = Date.now();
       watchBrowser(browser);
       await use();
       await collectFailureDiagnostics();
