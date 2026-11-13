@@ -22,6 +22,10 @@ describe("feature flags per mode", () => {
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_VOICE=true$/mu);
   });
 
+  it("the production image checks the built bundle", () => {
+    expect(read("Dockerfile")).toContain("--filter @loft/web run check:production-bundle");
+  });
+
   it("the production image turns perform on before building (M6 final rollout)", () => {
     expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_PERFORM=true$/mu);
     expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_PERFORM=\$\{VITE_FEATURE_PERFORM\}$/mu);
@@ -37,6 +41,10 @@ describe("feature flags per mode", () => {
   it("compose.prod.yml defaults the server to the same flags the web image ships with", () => {
     const compose = repo("infra/compose.prod.yml");
     expect(compose).toMatch(/^\s+LOFT_FEATURES_VOICE: \$\{LOFT_FEATURES_VOICE:-true\}$/mu);
+  });
+
+  it("deploy.sh still checks voice and perform", () => {
+    expect(repo("infra/scripts/deploy.sh")).toContain("for key in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM");
   });
 
   it("no .env file sets a production flag (the image build never sees them)", () => {
