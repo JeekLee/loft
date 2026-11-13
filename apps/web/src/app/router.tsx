@@ -4,7 +4,6 @@ import { AuthGuard, type GuardAccess } from "@/features/auth-guard";
 import { AdminPage } from "@/pages/admin";
 import { LoginPage } from "@/pages/login";
 import { OnboardingPage } from "@/pages/onboarding";
-import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 
 import { WorldSettingsRoute } from "./WorldSettingsRoute";
@@ -24,8 +23,7 @@ export const routes: RouteObject[] = [
       { path: routePaths.settings, element: null },
     ] },
   ]),
-  // Absent while the flag is off: /admin then falls to the * redirect (rule 11).
-  ...(features.studios ? [guarded("admin", [{ path: routePaths.admin, element: <AdminPage /> }])] : []),
+  guarded("admin", [{ path: routePaths.admin, element: <AdminPage /> }]),
   { path: "*", element: <Navigate to={routePaths.home} replace /> },
 ];
 

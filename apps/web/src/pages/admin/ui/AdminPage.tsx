@@ -3,7 +3,6 @@ import { StudioPlaylistsTab } from "./StudioPlaylistsTab";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
-import { features } from "@/shared/config/features";
 import { routePaths } from "@/shared/config/routes";
 import { useTranslation } from "@/shared/lib/i18n";
 import { Wordmark } from "@/shared/ui/wordmark";
@@ -17,8 +16,8 @@ import { StudiosTab } from "./StudiosTab";
 
 const ALL_TABS = ["applications", "studios", "public", "hall", "studioPlaylists", "studioAnnouncements", "reports", "notices"] as const;
 type Tab = (typeof ALL_TABS)[number];
-/** Only the 1층 플레이리스트 tab depends on playback (M5 P9); notices are always available. */
-const TABS: readonly Tab[] = ALL_TABS.filter(tab => (tab !== "hall" || features.playback) && (tab !== "studioPlaylists" || features.playback));
+/** All launched admin surfaces are always available. */
+const TABS: readonly Tab[] = ALL_TABS;
 
 /**
  * `/admin` (ADMIN only, behind the admin guard): 신청 (approve / reject with a reason), 분양 작업실 (revoke
@@ -101,13 +100,7 @@ export function AdminPage() {
         <div role="tabpanel" id={panelId(tab)} aria-labelledby={tabId(tab)} tabIndex={0} className={`mx-auto w-full outline-none ${tab === "studioPlaylists" || tab === "studioAnnouncements" ? "max-w-6xl" : "max-w-3xl"}`}>
           {tab === "applications" ? <ApplicationsTab /> : null}
           {tab === "studios" ? <StudiosTab /> : null}
-          {tab === "public" ? (
-            features.playback ? (
-              <PublicStudiosTab />
-            ) : (
-              <p className="text-sm text-text-muted">{t("admin.public.placeholder")}</p>
-            )
-          ) : null}
+          {tab === "public" ? <PublicStudiosTab /> : null}
           {tab === "hall" ? <HallPlaylistTab /> : null}
           {tab === "studioPlaylists" ? <StudioPlaylistsTab /> : null}
           {tab === "studioAnnouncements" ? <StudioAnnouncementsTab /> : null}

@@ -46,7 +46,6 @@ export function createMapSession(options: {
   target: Window;
   onStatus: (status: MapStatus) => void;
   onDoor: (target: string) => void;
-  studios?: boolean;
   onWindow?: (kind: "board" | "computer") => void;
   onHint: (hint: Interaction | null) => void;
   loadMap?: (mapId: string) => Promise<MapModel>;
@@ -101,7 +100,7 @@ export function createMapSession(options: {
         if (disposed || current !== generation) return;
         manifest = avatars;
         renderer.show(map, floor);
-        controller = createMapController({ world, map, studios: options.studios, now: world.now, onDoor, onWindow: options.onWindow });
+        controller = createMapController({ world, map, now: world.now, onDoor, onWindow: options.onWindow });
         setStatus({ kind: "ready" });
       } catch (error) {
         if (disposed || current !== generation) return;

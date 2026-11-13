@@ -13,7 +13,7 @@ import { friendsQueryKey } from "@/entities/friend";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 // The production build: VITE_FEATURE_VOICE unset (ruling R17).
-vi.mock("@/shared/config/features", () => ({ features: { studios: true, voice: false } }));
+vi.mock("@/shared/config/features", () => ({ features: { voice: false } }));
 
 afterEach(cleanup);
 

@@ -81,21 +81,12 @@ describe("M12 customized doors", () => {
   });
 });
 
-it("flag off selects the original unframed door and slot default despite customization", async () => {
-  const { doorPresentation } = await import("./doors");
-  const presentation = doorPresentation(false, 1, StudioSlotState.OCCUPIED, "SKY");
-  expect(presentation).toMatchObject({ sprite: "studio-door-occupied-legacy", textColor: "#ece6f5", depth: 3, showPhoto: false });
-  expect(doorPresentation(true, 1, StudioSlotState.OCCUPIED, "SKY")).toMatchObject({ sprite: "studio-door-occupied-sky", textColor: "#15121d", showPhoto: true });
-  expect(doorPresentation(true, 1, StudioSlotState.EMPTY, "SKY").depth).toBe(3);
-
-});
-
 // avatarDepth is increasing for y >= 0, so y=0 proves the entire walkable band.
-it.each([false, true])("all door parts stay below every walkable avatar (management=%s)", (enabled) => {
+it("all door parts stay below every walkable avatar", () => {
   for (const state of Object.values(StudioSlotState).filter((v): v is StudioSlotState => typeof v === "number")) {
     for (const plate of ["", ...Object.keys(color.doorPlate)]) {
       for (const slot of [1, 2, 3, 4]) {
-        const { depth } = doorPresentation(enabled, slot, state, plate);
+        const { depth } = doorPresentation(slot, state, plate);
         for (const offset of [0, 0.1, 0.2, 0.5]) expect(depth + offset).toBeLessThan(avatarDepth(0));
       }
     }

@@ -1,4 +1,3 @@
-import { features } from "@/shared/config/features";
 import { useBoardWindow, useWorldWindowShortcut } from "@/features/game-shell";
 import { useTranslation } from "@/shared/lib/i18n";
 import { GameWindow } from "@/shared/ui/window";
@@ -13,12 +12,10 @@ export function BoardWindow() {
   useWorldWindowShortcut("board");
   const tabs = [
     { id: "notices", label: t("board.notices") },
-    ...(features.studios ? [
       { id: "studios", label: t("board.studios") },
       { id: "apply", label: t("board.apply") },
-    ] : []),
   ];
-  const tab = features.studios ? state.tab : "notices";
+  const tab = state.tab;
   const changeTab = (id: string) => state.openBoard(id === "apply" ? "apply" : id === "studios" ? "studios" : "notices");
   if (!state.open) return null;
   return (

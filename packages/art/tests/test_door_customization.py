@@ -41,11 +41,6 @@ def test_photo_frame_and_metadata():
             for p in t["properties"]
         )
     ]
-    filled = [
-        t
-        for t in filled
-        if not any(p["name"] == "name" and p["value"].endswith("-legacy") for p in t["properties"])
-    ]
     assert len(filled) == 16
     for tile in filled:
         assert (
@@ -60,11 +55,3 @@ def test_pipeline_rejects_a_broken_window_frame():
     broken.px(5, 17, "WOOD_8")
     with pytest.raises(ValueError, match="frame"):
         validate_photo_window(broken)
-
-
-def test_flag_off_preserves_the_old_panel_and_plate():
-    image = studio_door("occupied", customized=False)
-    assert image.get(5, 17) == "WOOD_7"
-    assert image.get(5, 18) == "WOOD_8"
-    assert image.get(26, 38) == "WOOD_8"
-    assert image.get(15, 9) == "VIOLET"

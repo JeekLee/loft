@@ -3,7 +3,7 @@ import { StudioKind } from "@loft/protocol";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 
 import { friendsQueryKey } from "@/entities/friend";
@@ -24,14 +24,10 @@ import { HomePage } from "./HomePage";
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
-// One flags object the tests flip: HomePage reads `features.playback` when it renders.
-const flags = vi.hoisted(() => ({ studios: true, voice: true, playback: true, perform: false }));
+// Keep the perform capability gate off in these playback layout cases.
+const flags = vi.hoisted(() => ({ voice: true, perform: false }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 
-beforeEach(() => {
-  flags.playback = true;
-
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -207,38 +203,10 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
   });
 });
 
-describe("HomePage right panel with playback off (the production build, ruling R16)", () => {
-  it("inside a studio: the people and friends panel, no now playing, no queue", () => {
-    flags.playback = false;
-    const { enterStudio } = renderHome();
-    enterStudio();
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(2);
-    expect(tabs[0]?.textContent).toContain(t("world.people.tab"));
-    expect(screen.getByRole("list", { name: t("world.people.listLabelStudio") })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: t("playback.nowPlaying.region") })).toBeNull();
-    expect(screen.queryByRole("button", { name: t("playback.queue.add") })).toBeNull();
-    expect(panel().textContent).not.toContain(t("playback.queue.tab"));
-  });
-
-  it("floor 1 outside a studio: no hall strip", () => {
-    flags.playback = false;
-    renderHome({ playback: hallPlayback() });
-    expect(screen.queryByRole("region", { name: t("playback.hall.region") })).toBeNull();
-  });
-});
-
 it.each(["1", "2"])("friends enabled outside studios on floor %s adds people and friends tabs with badge", (floorId) => {
 
   renderHome({ floorId });
   expect(screen.getAllByRole("tab")).toHaveLength(2);
   expect(screen.getByRole("tab", { name: /친구/u })).toBeTruthy();
   expect(screen.getByLabelText("받은 친구 신청 2개")).toBeTruthy();
-});
-it("friends remain available when playback is disabled, including inside a studio", () => {
-   flags.playback = false;
-  const { enterStudio } = renderHome(); enterStudio();
-  expect(screen.getAllByRole("tab")).toHaveLength(2);
-  expect(screen.getByRole("tab", { name: /친구/u })).toBeTruthy();
-  expect(screen.queryByRole("tab", { name: /큐/u })).toBeNull();
 });

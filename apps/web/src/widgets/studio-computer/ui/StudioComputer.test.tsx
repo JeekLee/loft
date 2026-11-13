@@ -10,7 +10,7 @@ import { activeWindowStore, openComputer } from "@/features/game-shell";
 import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { StudioComputer } from "./StudioComputer";
-vi.mock("@/shared/config/features", () => ({ features: { studios: true, studioManagement: false } }));
+vi.mock("@/shared/config/features", () => ({ features: { } }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => { cleanup(); server.resetHandlers(); activeWindowStore.setState({ active: null }); });
@@ -30,7 +30,7 @@ function setup(owner = "self", kind = StudioKind.ALLOCATED, deleted = false, inf
 it("owner sees management with rename, lock, D and return confirmation", async () => {
   setup();
   expect(await screen.findByRole("dialog", { name: "작업실 관리" })).toBeTruthy();
-  expect(screen.getAllByRole("tab")).toHaveLength(1);
+  expect(screen.getAllByRole("tab")).toHaveLength(8);
   const name = await screen.findByLabelText(t("computer.renameLabel"));
   fireEvent.change(name, { target: { value: "새 이름" } });
   fireEvent.click(screen.getByRole("button", { name: t("studio.owner.rename.submit") }));
@@ -57,7 +57,7 @@ it("non-owner sees owner identity, live name/lock/people, and closes with room",
   act(() => world.receive(m.joined({ studioId: "studio-1", seq: 2 }, { userId: "new", displayName: "새 사람" })));
   expect(screen.getByText("새 사람")).toBeTruthy();
   act(() => world.store.setState({ people: {} }));
-  expect(screen.getByText("변경됨")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "변경됨" })).toBeTruthy();
   expect(screen.getByText("안에 있는 사람 · 0명")).toBeTruthy();
   act(() => world.store.setState({ studio: null }));
   expect(screen.queryByRole("dialog")).toBeNull();

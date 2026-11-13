@@ -21,7 +21,7 @@ beforeEach(() => {
   t = 10_000;
 });
 
-function setup(self = { x: 144, y: 144 }, map = hall, studios = true) {
+function setup(self = { x: 144, y: 144 }, map = hall) {
   const sent: ClientMessage[] = [];
   const world = createWorld({ now: () => t, schedule: () => () => {} });
   world.connected((message) => sent.push(message));
@@ -36,7 +36,7 @@ function setup(self = { x: 144, y: 144 }, map = hall, studios = true) {
     }),
   );
   const notices: string[] = [];
-  const controller = createMapController({ world, map, studios, now: () => t, onDoor: (target) => notices.push(target), onWindow: (kind) => notices.push(kind) });
+  const controller = createMapController({ world, map, now: () => t, onDoor: (target) => notices.push(target), onWindow: (kind) => notices.push(kind) });
   const frames = (n: number, dir = { dx: 0, dy: 0 }) => {
     for (let i = 0; i < n; i++) {
       t += 16;
@@ -346,20 +346,6 @@ describe("client-only board/computer windows", () => {
     expect(s.cases().every((kind) => kind === "move" || kind === "joinWorld")).toBe(true);
     s.controller.dispose();
   });
-});
-
-it("studios off removes computer prompts, E and click interactions while retaining the board", () => {
-  const rect = { x: 128, y: 128, width: 32, height: 32 };
-  const map = { ...hall, computers: [rect], boards: [], seats: [], doors: [], elevators: [] };
-  const { controller, notices, frames } = setup({ x: 144, y: 144 }, map, false);
-  expect(controller.hint()).toBeNull();
-  controller.interact(); controller.clickAt({ x: 144, y: 144 }); frames(10);
-  expect(notices).toEqual([]);
-  controller.dispose();
-  const board = setup({ x: 144, y: 144 }, { ...map, computers: [], boards: [rect] }, false);
-  expect(board.controller.hint()).toEqual({ kind: "board" });
-  board.controller.interact(); expect(board.notices).toEqual(["board"]);
-  board.controller.dispose();
 });
 
 it("a free seat under an avatar starts the reachable sit path from afar", () => {

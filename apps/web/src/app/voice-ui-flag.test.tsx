@@ -21,7 +21,6 @@ beforeEach(stubChromiumCapabilities);
 const flags = vi.hoisted(() => ({ voice: false }));
 vi.mock("@/shared/config/features", () => ({
   features: {
-    studios: false,
     get voice() {
       return flags.voice;
     },

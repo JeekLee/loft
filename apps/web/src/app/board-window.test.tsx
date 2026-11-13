@@ -4,22 +4,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { boardUnreadStore, setBoardUnread } from "@/entities/bulletin";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { closeBoard, openBoard } from "@/features/game-shell";
 import { createBulletinMock, createStudioMock, worldMessages as m } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { BoardWindow } from "@/widgets/board-window";
-const flags = vi.hoisted(() => ({ studioManagement: true }));
-vi.mock("@/shared/config/features", async importOriginal => {
-  const actual = await importOriginal<typeof import("@/shared/config/features")>();
-  return { features: { ...actual.features, get studioManagement() { return flags.studioManagement; } } };
-});
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
-afterEach(() => { flags.studioManagement = true; cleanup(); closeBoard(); server.resetHandlers(); });
+afterEach(() => { cleanup(); closeBoard(); server.resetHandlers(); });
 function setup(studio = createStudioMock(), homeNotices = false) {
   const bulletin = createBulletinMock({ notices: [
     { id: "new", title: "Newest", body: "new body", pinned: false, createdAt: "2026-11-06T10:00:00Z", updatedAt: "2026-11-06T10:00:00Z" },
@@ -103,8 +98,6 @@ it("refreshes directory on StudioUpdated while open, and ignores updates after c
   expect(sent.length).toBe(before + 1);
 });
 
-
-
 it("shows a customized plate chip and full intro below the allocated name only", () => {
   const { world } = setup();
   act(() => openBoard("studios"));
@@ -117,13 +110,4 @@ it("shows a customized plate chip and full intro below the allocated name only",
   expect(row.querySelector("[data-plate-color=SKY]")).toBeTruthy();
   expect(screen.queryByText("Private data")).toBeNull();
   expect(within(row).queryByRole("button")).toBeNull();
-});
-
-it("flag off keeps board rows without customization", () => {
-  flags.studioManagement = false;
-  const { world } = setup();
-  act(() => openBoard("studios"));
-  act(() => world.receive(m.floorList([{ floorId: "2", number: 2, online: 0, slots: [{ slot: 1, studioId: "s", name: "Old row", state: 2, plateColor: "SKY", intro: "Hidden intro" }] }])));
-  expect(screen.queryByText("Hidden intro")).toBeNull();
-  expect(screen.getByText(/Old row/).closest("li")!.querySelector("[data-plate-color]")).toBeNull();
 });

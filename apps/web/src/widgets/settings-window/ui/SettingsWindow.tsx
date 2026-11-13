@@ -115,7 +115,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
         <Section title={t("settingsWindow.google")}>
           <p className="break-all text-sm text-text-muted">{t("settings.account.signedInAs", { email: viewer.email })}</p>
           <div><LogoutButton /></div>
-          {features.studios && viewer.role === "ADMIN" ? <Link to={routePaths.admin} className="flex min-h-10 items-center text-primary underline">{t("home.openAdmin")}</Link> : null}
+          {viewer.role === "ADMIN" ? <Link to={routePaths.admin} className="flex min-h-10 items-center text-primary underline">{t("home.openAdmin")}</Link> : null}
         </Section>
         <Section title={t("settings.danger.heading")} danger>
           <p className="text-sm text-text-muted">{t("settings.danger.description")}</p>

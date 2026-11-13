@@ -256,3 +256,5 @@ social의 호출 간선은 `social → identity, studio, moderation`이며 notif
 M20b removes the notification feature flag and legacy acknowledgement bridge; inbox REST and push are always enabled (ADR-0029).
 
 M20b WA removes the launched web gates for friends, bag library, studio playlists, studio designs, and studio announcements; these surfaces always use their shipped paths. Bag inventory uses `LibrarySongs`; queue selection uses `BagMultiSelect`. Voice/perform flags, capability gates, SoundCloud fallbacks, and the legacy settings redirect remain.
+
+M20b WB: 웹 작업실·재생·작업실 관리 화면과 문 꾸밈은 항상 제공한다. 해당 웹 플래그와 OFF 전용 문 스프라이트는 제거했다(TD-037). `ClientFeatures`는 LiveKit 설정 게이트 `voice`와 음성·브라우저 능력 게이트 `perform`만 가진다. SoundCloud 대체 경로와 `/settings?tab=studio` 재지정·`#my-uploads` 앵커는 유지한다.

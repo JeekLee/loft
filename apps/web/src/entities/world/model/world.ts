@@ -17,7 +17,6 @@ import {
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import { estimateClockOffset, type ClockSample } from "@/shared/api/realtime";
-import { features } from "@/shared/config/features";
 import { t } from "@/shared/lib/i18n";
 import { showToast } from "@/shared/ui/toast";
 import { recordClientEvent } from "@/shared/lib/telemetry";
@@ -342,7 +341,7 @@ export function createWorld(options: WorldOptions): World {
   let cancelKick: (() => void) | null = null;
   const notify = (code: string, minutes?: number) => {
     cancelNotice?.();
-    const family = (code.startsWith("STU-") || code === "door-not-ready") ? "door" : ["WLD-007", "WLD-008"].includes(code) ? "elevator" : "seat";
+    const family = code.startsWith("STU-") ? "door" : ["WLD-007", "WLD-008"].includes(code) ? "elevator" : "seat";
     const target = worldNoticeKind(code) === "interaction" && interaction &&
       (interaction.kind === family || family === "seat" && interaction.kind === "stand") && now() - interaction.at < 10000
       ? interaction.anchor : undefined;
@@ -488,12 +487,12 @@ export function createWorld(options: WorldOptions): World {
     performState: () => {},
     error: (error) => {
       const s = getState();
-      if (features.studioManagement && s.kick.status === "pending" && ["STU-025", "STU-026", "STU-027", "WLD-002", "WLD-004"].includes(error.code)) {
+      if (s.kick.status === "pending" && ["STU-025", "STU-026", "STU-027", "WLD-002", "WLD-004"].includes(error.code)) {
         cancelKick?.(); cancelKick = null;
         setState({ kick: { ...s.kick, status: "error", code: error.code } });
         return;
       }
-      if (features.studioManagement && error.code === "STU-024") {
+      if (error.code === "STU-024") {
         cancelEntryTimeout(); setState({ entry: null });
         notify(error.code, Math.max(1, Math.ceil(error.retryAfterMinutes)));
         return;
@@ -634,8 +633,8 @@ export function createWorld(options: WorldOptions): World {
       cancelEntryTimeout();
       setState({ entry: null });
       applySnapshot(exited.snapshot, message, true);
-      if (exited.reason === StudioExitReason.KICKED && features.studioManagement) notify("studio-kicked", Math.max(0, Math.ceil((Number(exited.banUntilMs) - (now() + serverOffset)) / 60000)));
-      else if (exited.reason === StudioExitReason.CLOSED || exited.reason === StudioExitReason.KICKED) notify(STUDIO_CLOSED_NOTICE);
+      if (exited.reason === StudioExitReason.KICKED) notify("studio-kicked", Math.max(0, Math.ceil((Number(exited.banUntilMs) - (now() + serverOffset)) / 60000)));
+      else if (exited.reason === StudioExitReason.CLOSED) notify(STUDIO_CLOSED_NOTICE);
     },
     studioSlotUpdated: (updated) => {
       const slot = updated.slot;
@@ -848,7 +847,7 @@ export function createWorld(options: WorldOptions): World {
     },
     kickFromStudio(userId, banMinutes) {
       const s = getState();
-      if (!features.studioManagement || s.status !== "joined" || !s.studio || s.studio.kind !== StudioKind.ALLOCATED || s.studio.ownerUserId !== s.selfUserId || s.selfUserId === userId || !s.people[userId] || ![0,10,30,60].includes(banMinutes) || s.kick.status === "pending") return false;
+      if (s.status !== "joined" || !s.studio || s.studio.kind !== StudioKind.ALLOCATED || s.studio.ownerUserId !== s.selfUserId || s.selfUserId === userId || !s.people[userId] || ![0,10,30,60].includes(banMinutes) || s.kick.status === "pending") return false;
       if (!sendBody({ case: "kickFromStudio", value: { userId, banMinutes } })) return false;
       setState({ kick: { status: "pending", userId } });
       cancelKick?.(); cancelKick = schedule(() => { setState({ kick: { status: "error", userId, code: "timeout" } }); cancelKick = null; }, 10000);

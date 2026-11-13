@@ -12,7 +12,7 @@ import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shar
 import { t } from "@/shared/lib/i18n";
 import palette from "../../../../public/assets/art/palette.json";
 vi.mock("@/shared/config/features", () => ({
-  features: { studios: true, studioManagement: true, playback: true, },
+  features: { },
 }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -429,7 +429,6 @@ it("phone keeps overall and category last-used items when the computer reopens",
   expect(screen.getByRole("tab", { name: t("management.tabs.door") }).getAttribute("aria-selected")).toBe("true");
   vi.unstubAllGlobals();
 });
-
 
 it("owner categories have decorative pixel icons and indented item guides including notices", () => {
   setup();

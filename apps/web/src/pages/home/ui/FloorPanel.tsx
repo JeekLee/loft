@@ -1,5 +1,4 @@
 import { HALL_CHANNEL, usePlaybackState } from "@/entities/playback";
-import { features } from "@/shared/config/features";
 import { HallMusicBar } from "@/widgets/hall-music-bar";
 import { NowPlaying } from "@/widgets/now-playing";
 import { HomePanelTabs } from "./HomePanelTabs";
@@ -8,7 +7,7 @@ import { HomePanelTabs } from "./HomePanelTabs";
 export function FloorPanel({ friendsSignal }: { friendsSignal?: number }) {
   const hallPlaying = usePlaybackState((state) => state.channelId === HALL_CHANNEL && state.presentedNowPlaying !== null);
   const people = <HomePanelTabs friendsSignal={friendsSignal} />;
-  if (!features.playback) return people;
+
   return <div data-floor-panel className="flex h-full min-h-0 flex-col">
     {hallPlaying ? <NowPlaying hall /> : null}
     <HallMusicBar withMetadata={false} />

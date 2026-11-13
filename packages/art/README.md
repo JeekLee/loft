@@ -383,9 +383,9 @@ The validator enforces these; rules live in `loft_art/maps/validate.py`, one
   is an engine/product choice (M4), M2 uses `empty` only. Public doors
   (`public-studio-door-1/2`) have no states. Filled doors publish `photoRect`
   (`"6,18,20,20"`: x,y,width,height) inside the OUTLINE frame at (5,17)–(26,38).
-  The pipeline validates the frame. M12's flag-off renderer uses the appended
-  `-legacy` variants of the original four colours, byte-identical to pre-M12
-  doors (no photo area); the normal eight-colour variants are untinted at runtime.
+  The pipeline validates the frame. The eight-colour variants are untinted at runtime.
+  M20b removed the management-OFF door sprites (tail IDs 31–38); surviving
+  IDs 0–30 and PNGs are unchanged. The next append uses ID 31.
 - `light` = point inside the map with `color` (`#AARRGGBB`), `radius` (px,
   0 < r ≤ 512) and `intensity` (0 < i ≤ 1).
 - Every spawn reaches every door approach, a neighbour of every seat and a

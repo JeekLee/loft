@@ -19,7 +19,7 @@ const inertStore = createStore<PlaybackStoreState>()(() => ({
   hallMuted: false,
 }));
 
-/** Provides the session the composition root created (`null` when `features.playback` is off). */
+/** Provides the session the composition root created (nullable for isolated compositions). */
 export function PlaybackProvider({ playback, children }: { playback: PlaybackSession | null; children: ReactNode }) {
   return <PlaybackContext.Provider value={playback}><SoundCloudHost />{children}</PlaybackContext.Provider>;
 }
