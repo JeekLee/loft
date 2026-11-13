@@ -1,6 +1,7 @@
 import type { AudioTrackPlayer, NowPlaying, PlaybackMedia, PlayerEvent } from "@/entities/playback";
 import { createSongAnchor, keepAudioClockAlive, type ManagedSongAnchor, type SharedAudio, type SongAnchor } from "@/shared/lib/audio";
 import { recordClientEvent } from "@/shared/lib/telemetry";
+import { createAudioDecoder } from "@/shared/lib/webcodecs";
 
 import { mp3DecoderDelay, MP3_DECODER_DELAY_SAMPLES } from "./mp3-delay";
 import { splitMp3, type Mp3Frame } from "./mp3-frames";
@@ -28,14 +29,20 @@ export type Mp3Codecs = {
   create(init: { output(data: DecodedAudio): void; error(error: unknown): void }): Mp3Decoder;
   chunk(data: Uint8Array, timestamp: number): unknown;
 };
+type Packet = { data: Uint8Array; timestamp: number };
+/**
+ * The browser decoder runs in a dedicated worker (M21 P3, ADR-0017; shared/lib/webcodecs), falling back to this
+ * thread only where a worker has no AudioDecoder: on a busy main thread a main-thread decoder falls below real time.
+ */
 function browserCodecs(): Mp3Codecs {
-  const api = globalThis as unknown as {
-    AudioDecoder?: new (init: { output(data: DecodedAudio): void; error(error: unknown): void }) => Mp3Decoder;
-    EncodedAudioChunk: new (init: { type: "key"; data: Uint8Array; timestamp: number }) => unknown;
+  return {
+    create: (init) => {
+      const decoder = createAudioDecoder(init);
+      return { configure: (config) => decoder.configure(config), decode: (chunk) => { const { data, timestamp } = chunk as Packet; decoder.decode(data, timestamp); },
+        flush: () => decoder.flush(), close: () => decoder.close() };
+    },
+    chunk: (data, timestamp): Packet => ({ data, timestamp }),
   };
-  if (!api.AudioDecoder) throw new Error("MP3 AudioDecoder unavailable");
-  return { create: (init) => new api.AudioDecoder!(init),
-    chunk: (data, timestamp) => new api.EncodedAudioChunk({ type: "key", data, timestamp }) };
 }
 
 export type PreciseMp3Player = AudioTrackPlayer & {

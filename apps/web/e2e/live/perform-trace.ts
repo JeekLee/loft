@@ -46,20 +46,22 @@ export function installPerformObservers(diagnostics: boolean) {
     }
   };
   if (!diagnostics) return;
-  // The listener ring decodes Opus in a dedicated worker (M21 P3): trace its traffic like the main-thread decoder.
+  // Continuous decoders run in a worker (M21 P3, shared/lib/webcodecs): trace its Opus traffic like the main-thread decoder.
   const NativeWorker = Worker;
   globalThis.Worker = class extends NativeWorker {
+    private traceCodec = "";
     constructor(url: string | URL, options?: WorkerOptions) {
       super(url, options);
-      if (!String(url).includes("opus-decoder.worker")) return;
-      this.addEventListener("message", ({ data }: MessageEvent<{ type: string; timestamp?: number; pcm?: Float32Array; message?: string }>) => {
-        if (data.type === "output") { decodedTimestamp = data.timestamp; trace("decoded", { timestamp: data.timestamp, frames: data.pcm?.length }); }
-        else if (data.type === "error") trace("decoder-error", { codec: "opus", error: data.message });
+      if (!String(url).includes("audio-decoder.worker")) return;
+      this.addEventListener("message", ({ data }: MessageEvent<{ type: string; timestamp?: number; numberOfFrames?: number; message?: string }>) => {
+        if (data.type === "output" && this.traceCodec === "opus") { decodedTimestamp = data.timestamp; trace("decoded", { timestamp: data.timestamp, frames: data.numberOfFrames }); }
+        else if (data.type === "error") trace("decoder-error", { codec: this.traceCodec, error: data.message });
       });
     }
     override postMessage(message: unknown, options?: Transferable[] | StructuredSerializeOptions) {
-      const data = message as { type?: string; timestamp?: number };
-      if (data.type === "decode") trace("decode-input", { timestamp: data.timestamp });
+      const data = message as { type?: string; timestamp?: number; config?: { codec: string } };
+      if (data.type === "configure") this.traceCodec = data.config?.codec ?? "";
+      if (data.type === "decode" && this.traceCodec === "opus") trace("decode-input", { timestamp: data.timestamp });
       super.postMessage(message, options as StructuredSerializeOptions);
     }
   };
