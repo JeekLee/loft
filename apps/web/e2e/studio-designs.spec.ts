@@ -1,13 +1,12 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { ClientMessageSchema, create, Facing, fromBinary, ServerMessageSchema, StudioKind, toBinary, type ServerMessage } from "@loft/protocol";
+import { Facing, StudioKind } from "@loft/protocol";
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
-import { expect, test, waitForFirstMap, type Page } from "./hermetic-fixtures";
-import { clickVisibleMap } from "./shell";
-import { answerPing } from "./pong";
+import { expect, test, type Page } from "./hermetic-fixtures";
+import { fakeWorld, gotoWorld, waitForMap, walkTo } from "./support";
 
 const evidence = process.env.LOFT_C1_EVIDENCE_DIR ?? resolve("test-results/C1-evidence");
 const designIds = ["default", "listening", "recording", "vinyl", "live"] as const;
@@ -33,20 +32,19 @@ async function setup(page: Page, initial = "default") {
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
   await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/studios/design-room", route => route.fulfill({ json: { studioId: studio.studioId, name: studio.name, owner: { userId: "me", name: "루나", tag: "1234" }, kind: "ALLOCATED", floorNumber: 2, slot: 1, locked: false, design: initial, online: 1, capacity: 8, viewerIsRegular: false, queuePolicy: "ANYONE" } }));
-  let push: (message: ServerMessage) => void = () => { throw new Error("socket not ready"); };
-  const sent: string[] = [];
-  await page.routeWebSocket(/\/ws$/, ws => {
-    push = message => ws.send(Buffer.from(toBinary(ServerMessageSchema, message)));
-    ws.onMessage(data => {
-      if (typeof data === "string" || answerPing(ws, data)) return;
-      const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
-      if (message.body.case) sent.push(message.body.case);
-      if (message.body.case === "joinWorld") push(create(ServerMessageSchema, { scope: { worldId: "loft", studioId: studio.studioId }, body: { case: "snapshot", value: snapshot(initial) } }));
-    });
+  // Current design and position: a rejoin or resync answers with the room as it is now, not the initial design.
+  let design = initial;
+  let at: { x: number; y: number } | null = null;
+  const world = await fakeWorld(page, {
+    snapshot: () => { const value = snapshot(design); if (at) value.presences[0] = { ...value.presences[0]!, ...at }; return value; },
+    scope: () => ({ worldId: "loft", studioId: studio.studioId }),
   });
-  await page.goto("/");
-  await waitForFirstMap(page, mapFor(initial));
-  return { sent, moveTo(x: number, y: number) { push(create(ServerMessageSchema, { body: { case: "stageMove", value: { x, y, facing: Facing.DOWN } } })); }, switchTo(design: string) { push(create(ServerMessageSchema, { scope: { worldId: "loft", studioId: studio.studioId }, body: { case: "studioRedesigned", value: { snapshot: snapshot(design) } } })); } };
+  await gotoWorld(page, { mapId: mapFor(initial) });
+  return {
+    sent: () => world.cases(),
+    moveTo(x: number, y: number) { at = { x, y }; world.send({ body: { case: "stageMove", value: { x, y, facing: Facing.DOWN } } }); },
+    switchTo(next: string) { design = next; at = null; world.send({ scope: { worldId: "loft", studioId: studio.studioId }, body: { case: "studioRedesigned", value: { snapshot: snapshot(next) } } }); },
+  };
 }
 
 for (const width of [1920, 412]) {
@@ -57,12 +55,13 @@ for (const width of [1920, 412]) {
     const mic = page.getByRole("button", { name: ko.voice.mic.label, exact: true });
     const micDisabled = await mic.isDisabled();
     mkdirSync(evidence, { recursive: true });
-    const before = socket.sent.filter(kind => ["requestPlayback", "joinWorld", "enterStudio", "leaveStudio"].includes(kind));
+    const before = socket.sent().filter(kind => ["requestPlayback", "joinWorld", "enterStudio", "leaveStudio"].includes(kind));
     const measurements: { design: string; bytes: number; swapMs: number }[] = [];
     for (const design of designIds) {
       const started = performance.now();
       if (design !== "default") socket.switchTo(design);
-      await expect.poll(async () => (await view(page))?.mapId).toBe(mapFor(design));
+      // M21 F11: the new map with the own avatar drawn and the camera re-fit (settled) before any geometry is read.
+      await waitForMap(page, mapFor(design));
       await expect.poll(async () => (await view(page))?.avatars.find(avatar => avatar.userId === "me")).toMatchObject(spawn(design));
       measurements.push({ design, bytes: Buffer.byteLength(readFileSync(resolve("public/assets/art/maps", `${mapFor(design)}.json`))), swapMs: performance.now() - started });
       if (design !== "default") await expect(page.getByText(ko.studio.design.changed[design], { exact: true })).toBeVisible();
@@ -100,7 +99,7 @@ for (const width of [1920, 412]) {
       }
     }
     writeFileSync(`${evidence}/measurements-${width}.json`, JSON.stringify(measurements, null, 2));
-    expect(socket.sent.filter(kind => ["requestPlayback", "joinWorld", "enterStudio", "leaveStudio"].includes(kind))).toEqual(before);
+    expect(socket.sent().filter(kind => ["requestPlayback", "joinWorld", "enterStudio", "leaveStudio"].includes(kind))).toEqual(before);
   });
 }
 
@@ -108,7 +107,8 @@ test("an open computer and its draft survive a redesign", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const socket = await setup(page);
   const computer = mapData("default").layers.flatMap(layer => layer.objects ?? []).find(object => (object.type ?? object.class) === "computer")!;
-  await clickVisibleMap(page, computer.x + computer.width / 2, computer.y + computer.height / 2);
+  // M21 F09: walk to the computer and wait for the arrival (path-length walk budget) before expecting its dialog.
+  await walkTo(page, { x: computer.x + computer.width / 2, y: computer.y + computer.height / 2 });
   const dialog = page.getByRole("dialog", { name: ko.computer.manageTitle });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel(ko.computer.renameLabel).fill("새 이름 초안");

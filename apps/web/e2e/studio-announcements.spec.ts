@@ -1,6 +1,6 @@
-import { create, toBinary, fromBinary, ServerMessageSchema, ClientMessageSchema, StudioKind } from '@loft/protocol';
-import { waitForFirstMap, expect, test } from './hermetic-fixtures';
-import { answerPing } from './pong';
+import { StudioKind } from '@loft/protocol';
+import { expect, test } from './hermetic-fixtures';
+import { fakeWorld, gotoWorld, waitForMap, waitForPrompt } from './support';
 import avatar from '../public/assets/art/avatar/avatar-manifest.json' with { type: 'json' };
 import ko from '../src/shared/lib/i18n/ko.json' with { type: 'json' };
 
@@ -18,25 +18,21 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
   await page.route('**/api/studios/*/playback', route => route.fulfill({ json: { channelId: 'studio:public-1', version: 1, nowPlaying: null, upcoming: [], listenerDelayMs: 800 } }));
   await page.route('**/api/studios/*/playlist', route => route.fulfill({ json: { studioId: 'public-1', items: [], max: 50, nowPlayingItemId: null } }));
   await page.route('**/api/hall/playback', route => route.fulfill({ json: { channelId: 'hall', version: 1, nowPlaying: null, upcoming: [], listenerDelayMs: 800 } }));
-  let enter!: () => void;
-  let exit!: () => void;
-  await page.routeWebSocket(/\/ws$/, ws => {
-    const presence = { userId: 'me', displayName: '루나', tag: '1234', appearance: avatar.default, x: 208, y: 112, facing: 1 };
-    const send = (input: Parameters<typeof create<typeof ServerMessageSchema>>[1]) => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, input))));
-    const hall = { selfUserId: 'me', seq: 1n, floor: { floorId: '1', number: 1, mapId: 'hall-1f' }, presences: [{ ...presence, x: 112, y: 112 }] };
-    enter = () => send({ scope: { worldId: 'loft', studioId: room.studioId }, body: { case: 'studioEntered', value: { studio: room, snapshot: { ...hall, studio: room, floor: { ...hall.floor, mapId: 'studio' }, presences: [presence] } } } });
-    exit = () => send({ scope: { worldId: 'loft', floorId: '1' }, body: { case: 'studioExited', value: { snapshot: hall } } });
-    ws.onMessage(data => {
-      if (typeof data === 'string' || answerPing(ws, data)) return;
-      const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
-      if (body.case === 'enterStudio') enter();
-      if (body.case === 'joinWorld') send({ scope: { worldId: 'loft', floorId: '1' }, body: { case: 'snapshot', value: hall } });
-    });
+  const presence = { userId: 'me', displayName: '루나', tag: '1234', appearance: avatar.default, x: 208, y: 112, facing: 1 };
+  const hall = { selfUserId: 'me', seq: 1n, floor: { floorId: '1', number: 1, mapId: 'hall-1f' }, presences: [{ ...presence, x: 112, y: 112 }] };
+  const inStudio = () => ({ ...hall, studio: room, floor: { ...hall.floor, mapId: 'studio' }, presences: [presence] });
+  // Join and resync answer with where the viewer is now (hall or the studio), not the initial hall snapshot.
+  let inside = false;
+  const world = await fakeWorld(page, {
+    snapshot: () => (inside ? inStudio() : hall),
+    scope: () => (inside ? { worldId: 'loft', studioId: room.studioId } : { worldId: 'loft', floorId: '1' }),
+    onClient: message => { if (message.body.case === 'enterStudio') enter(); },
   });
-  await page.goto('/');
-  await expect.poll(() => !!enter).toBe(true);
+  const enter = () => { inside = true; world.send({ scope: { worldId: 'loft', studioId: room.studioId }, body: { case: 'studioEntered', value: { studio: room, snapshot: inStudio() } } }); };
+  const exit = () => { inside = false; world.send({ scope: { worldId: 'loft', floorId: '1' }, body: { case: 'studioExited', value: { snapshot: hall } } }); };
+  await gotoWorld(page, { mapId: 'hall-1f' });
   await expect(page.locator('[data-shell-panel]')).toBeAttached();
-  await waitForFirstMap(page, 'hall-1f');
+  await waitForPrompt(page, ko.world.map.openPrompt);
   await page.keyboard.press('e');
   const dialog = page.getByRole('dialog', { name: '루나의 밤 작업실 공지' });
   await expect(dialog).toBeVisible();
@@ -76,6 +72,8 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
   exit();
   await expect(page.locator('[data-announcement-strip]')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?(): { mapId: string } } }).__LOFT_E2E__?.mapView?.().mapId)).toBe('hall-1f');
+  await waitForMap(page, 'hall-1f');
+  await waitForPrompt(page, ko.world.map.openPrompt);
   await page.keyboard.press('e');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('article')).toHaveCount(1);

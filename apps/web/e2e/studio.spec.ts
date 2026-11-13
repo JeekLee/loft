@@ -1,22 +1,11 @@
-import { clickVisibleMap, floorText } from "./shell";
-import {
-  ClientMessageSchema,
-  create,
-  Facing,
-  fromBinary,
-  type ServerMessage,
-  ServerMessageSchema,
-  StudioExitReason,
-  StudioKind,
-  StudioSlotState,
-  toBinary,
-} from "@loft/protocol";
-import { waitForFirstMap, expect, type Page, test } from "./hermetic-fixtures";
+import { floorText } from "./shell";
+import { Facing, StudioExitReason, StudioKind, StudioSlotState } from "@loft/protocol";
+import { expect, type Page, test } from "./hermetic-fixtures";
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-import { answerPing } from "./pong";
+import { fakeWorld, gotoWorld, waitForMap, walkTo } from "./support";
 
 // Hermetic (no server): /ws is answered here. M4 S6: floor 2 doors drawn by slot
 // state with name plates, a locked studio asks for its password, the studio map and its name, and leaving
@@ -69,52 +58,41 @@ test.beforeEach(async ({ page }) => {
     }),
   );
   await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: null, application: null } }));
-  await page.routeWebSocket(/\/ws$/, (ws) => {
-    const send = (message: ServerMessage) => ws.send(Buffer.from(toBinary(ServerMessageSchema, message)));
-    const enterAttempts: string[] = [];
-    ws.onMessage((data) => {
-      if (typeof data === "string" || answerPing(ws, data)) return;
-      const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
+  // The world as the fake server knows it right now: a resync (`requestSnapshot`) or rejoin answers from here.
+  let inside = false;
+  const studioSnapshot = () => ({
+    seq: 1n,
+    selfUserId: "me",
+    floor: { floorId: "2", number: 2, mapId: "studio" },
+    presences: [me(208, 112), { ...me(80, 144), userId: "garam", displayName: "가람" }],
+    studio: secret,
+  });
+  let floor = floor2(240, 144);
+  await fakeWorld(page, {
+    snapshot: () => (inside ? studioSnapshot() : floor),
+    scope: () => (inside ? { worldId: "loft", studioId: "s-secret" } : { worldId: "loft", floorId: "2" }),
+    onClient: (message, socket) => {
       const body = message.body;
-      if (body.case === "joinWorld") {
-        send(create(ServerMessageSchema, { scope: { worldId: "loft", floorId: "2" }, body: { case: "snapshot", value: floor2(240, 144) } }));
-      } else if (body.case === "enterStudio") {
-        enterAttempts.push(body.value.password);
+      if (body.case === "enterStudio") {
         if (body.value.studioId !== "s-secret" || body.value.password !== "1234") {
           const code = body.value.password === "" ? "STU-002" : "STU-003";
-          send(create(ServerMessageSchema, { body: { case: "error", value: { code, message: code } } }));
+          socket.send({ body: { case: "error", value: { code, message: code } } });
           return;
         }
-        send(
-          create(ServerMessageSchema, {
-            scope: { worldId: "loft", studioId: "s-secret" },
-            body: {
-              case: "studioEntered",
-              value: {
-                studio: secret,
-                snapshot: {
-                  seq: 1n,
-                  selfUserId: "me",
-                  floor: { floorId: "2", number: 2, mapId: "studio" },
-                  presences: [me(208, 112), { ...me(80, 144), userId: "garam", displayName: "가람" }],
-                  studio: secret,
-                },
-              },
-            },
-          }),
-        );
+        inside = true;
+        socket.send({
+          scope: { worldId: "loft", studioId: "s-secret" },
+          body: { case: "studioEntered", value: { studio: secret, snapshot: studioSnapshot() } },
+        });
       } else if (body.case === "leaveStudio") {
-        send(
-          create(ServerMessageSchema, {
-            scope: { worldId: "loft", floorId: "2" },
-            body: {
-              case: "studioExited",
-              value: { studioId: "s-secret", reason: StudioExitReason.LEFT, snapshot: { ...floor2(240, 112), seq: 2n } },
-            },
-          }),
-        );
+        inside = false;
+        floor = { ...floor2(240, 112), seq: 2n };
+        socket.send({
+          scope: { worldId: "loft", floorId: "2" },
+          body: { case: "studioExited", value: { studioId: "s-secret", reason: StudioExitReason.LEFT, snapshot: floor } },
+        });
       }
-    });
+    },
   });
 });
 
@@ -126,14 +104,9 @@ type View = {
 };
 const mapView = (page: Page) =>
   page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?: () => unknown } }).__LOFT_E2E__?.mapView?.() as View | null ?? null);
-/** Clicks a map pixel (the camera follows the viewer, so it is computed right before the click). */
-async function clickMap(page: Page, x: number, y: number) {
-  return clickVisibleMap(page, x, y);
-}
 
 test("floor doors by slot state, the locked studio's password dialog, the studio map and leaving", async ({ page }) => {
-  await page.goto("/");
-  await waitForFirstMap(page, "floor-template");
+  await gotoWorld(page, { mapId: "floor-template" });
   const map = page.getByRole("region", { name: ko.world.map.region });
   const location = page.locator("[data-shell-location]");
   await expect(location.getByText(floorText(2), { exact: true })).toBeVisible();
@@ -148,7 +121,7 @@ test("floor doors by slot state, the locked studio's password dialog, the studio
   expect(plates.slice(2)).toEqual(["", ""]);
 
   // The locked door: walk there, the server says locked, the dialog asks for the password.
-  await clickMap(page, 240, 70);
+  await walkTo(page, { x: 240, y: 70 });
   const dialog = page.getByRole("dialog", { name: "비밀 작업실 비밀번호" });
   await expect(dialog).toBeVisible();
   const input = dialog.getByLabel(ko.world.studio.password.label);
@@ -165,14 +138,15 @@ test("floor doors by slot state, the locked studio's password dialog, the studio
   await expect(dialog).toHaveCount(0);
 
   // Inside: the studio map, its name and lock mark instead of the floor number.
-  await expect.poll(async () => (await mapView(page))?.mapId).toBe("studio");
+  // M21 F08: the studio map with the own avatar drawn and the camera settled before the next tap is aimed.
+  await waitForMap(page, "studio");
   await expect(location.getByText("비밀 작업실", { exact: true })).toBeVisible();
   await expect(location.getByRole("img", { name: ko.world.studio.locked })).toBeVisible();
   await expect(location.getByText(floorText(2), { exact: true })).toHaveCount(1);
 
   // Leave through the glass door (a tap on it walks to the exit cell); the hint says 나가기 on the way.
-  await clickMap(page, 208, 40);
-  await expect.poll(async () => (await mapView(page))?.mapId).toBe("floor-template");
+  await walkTo(page, { x: 208, y: 40 });
+  await waitForMap(page, "floor-template");
   await expect(location.getByText(floorText(2), { exact: true })).toBeVisible();
   // M6 user decision: the interaction lives in the world, with no separate HUD chip.
   await expect(map.getByRole("button")).toHaveCount(0);
@@ -181,6 +155,6 @@ test("floor doors by slot state, the locked studio's password dialog, the studio
   await page.setViewportSize({ width: 1600, height: 900 });
   // Wait for the reframe: the floor fits, so the camera viewport is centred (x > 0).
   await expect.poll(async () => ((await mapView(page))?.camera?.viewport.x ?? 0) > 0).toBe(true);
-  await clickMap(page, 336, 70);
+  await walkTo(page, { x: 336, y: 70 });
   await expect.poll(async () => (await mapView(page))?.prompt?.text).toBe(ko.world.studio.error.empty);
 });
