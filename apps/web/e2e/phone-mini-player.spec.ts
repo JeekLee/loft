@@ -133,13 +133,13 @@ test("overflow-only marquee and quick bar share icon and label baselines", async
   await expect(lines).toHaveCount(process.env.LOFT_MF_REAL_WIDGET ? 1 : 2);
   await expect.poll(() => lines.first().locator("span").evaluate(el => getComputedStyle(el).transform)).not.toBe("none");
   if (process.env.LOFT_MF_EVIDENCE) {
-    // Evidence only: capture once the marquee is past half its scroll distance, not after a fixed 5 s. Local budget
-    // 12 s = one `mini-marquee` animation cycle (mini-player.css), the longest it can take to get there.
-    await expect.poll(() => lines.first().locator("span").evaluate(el => {
-      const style = getComputedStyle(el);
-      return Math.abs(new DOMMatrix(style.transform).m41) >= Math.abs(parseFloat(style.getPropertyValue("--marquee-distance"))) / 2;
-    }), { timeout: 12_000 }).toBe(true);
+    // Evidence only, deterministic: seek the marquee animation to the middle of its 12 s cycle (mini-player.css) and
+    // hold it there for the capture instead of waiting real time, then let it run again.
+    const marquee = lines.first().locator("span");
+    await marquee.evaluate(el => { const animation = el.getAnimations()[0]!; animation.pause(); animation.currentTime = 6_000; });
+    await expect.poll(() => marquee.evaluate(el => Math.abs(new DOMMatrix(getComputedStyle(el).transform).m41) > 0)).toBe(true);
     await capture(page, "marquee-mid-scroll");
+    await marquee.evaluate(el => el.getAnimations()[0]!.play());
   }
   const buttons = [ko.voice.mic.label, ko.shell.emoteOpen, ko.world.bubble.open, ko.inventory.title].map(name => page.getByRole("button", { name, exact: true }));
   const icons = await Promise.all(buttons.map(b => b.locator("svg").boundingBox()));
