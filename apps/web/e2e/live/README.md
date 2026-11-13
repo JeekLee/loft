@@ -71,8 +71,10 @@ Specs import `test`/`expect` from `support/diagnostics.ts`. Nothing is retried; 
 Each beat is judged against the song anchor in force when it played (ADR-0017: the product re-anchors when its mapping
 drifts more than 20 ms, and the backing and voice ring both follow). A beat may be incomplete only if a recorded
 forward re-anchor of more than 20 ms swept over its click (the backing restarts its decoder there and is audible again
-within one 100 ms pump); at most one such beat per browser. Every complete beat must have its click within 20 ms of the
-anchor in force, and the beep−click thresholds are unchanged (p95 ≤ 30 ms, dropout ≤ 2 %, no capture gaps).
+within one 100 ms pump); at most one such beat per browser. Every complete beat's click must keep the run's median
+offset from the anchor in force within ±10 ms (a backing that ignored a move sits a whole move off; the absolute offset
+is not judged, the recorder's labels can start whole 512-frame blocks off). The beep−click thresholds are unchanged
+(p95 ≤ 30 ms, dropout ≤ 2 %, no capture gaps).
 - N1: each page's `ERR_NETWORK_CHANGED` console lines and failed requests are counted; a test that saw any gets an
   `N1 ERR_NETWORK_CHANGED` annotation and an `N1 ERR_NETWORK_CHANGED …` line in the run output, passed or failed.
 
