@@ -1,10 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./hermetic-fixtures";
+import { gotoFixture } from "./support";
 
 const evidence = process.env.LOFT_F1_EVIDENCE;
 for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
   test(`friend requests, list and settings with MSW at ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/e2e/fixtures/friends.html");
+    await gotoFixture(page, "/e2e/fixtures/friends.html");
     const tab = page.getByRole("tab", { name: /친구/u });
     await expect(tab.getByLabel("받은 친구 신청 2개")).toBeVisible();
     expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -57,7 +58,8 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await toggle.click();
     await expect(toggle).not.toBeChecked();
     await expect(toggle).toBeEnabled();
-    await page.reload();
+    // Same URL again = a reload; gotoFixture waits for the remounted fixture.
+    await gotoFixture(page, page.url());
     // A fresh fixture session starts at the friend list; all data is hermetic MSW state.
     await expect(page.getByRole("tab", { name: /친구/u })).toBeVisible();
   });
@@ -67,7 +69,7 @@ for (const width of [1280, 390]) {
   for (const floor of [1, 2]) {
     test(`outside studio floor ${floor} people and friends tabs at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await page.goto(`/e2e/fixtures/friends.html?floor=${floor}`);
+      await gotoFixture(page, `/e2e/fixtures/friends.html?floor=${floor}`);
       if (width === 390) await page.getByRole("button", { name: "패널 펼치기" }).click();
       const tabs = page.getByRole("tablist", { name: "패널 탭" });
       await expect(tabs.getByRole("tab")).toHaveCount(2);
@@ -91,7 +93,7 @@ for (const width of [1280, 390]) {
 }
 
 test("desktop friend menu uses native Tab exit and composite arrow navigation", async ({ page }) => {
-  await page.goto("/e2e/fixtures/friends.html");
+  await gotoFixture(page, "/e2e/fixtures/friends.html");
   await page.getByRole("tab", { name: /친구/u }).click();
   const trigger = page.getByRole("button", { name: "민트 메뉴" });
   await trigger.focus(); await page.keyboard.press("ArrowUp");

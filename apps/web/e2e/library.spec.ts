@@ -1,16 +1,19 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./hermetic-fixtures";
+import { gotoFixture } from "./support";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 const evidence = process.env.LOFT_B2_EVIDENCE;
 for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915 }]) {
   test(`bag library flows at ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
+    // READY comes after bind() returns (the real SDK posts it from the iframe); a microtask keeps that order
+    // without a wall-clock timer.
     await page.addInitScript(() => {
-      const Widget = Object.assign(() => ({ bind(event: string, cb: () => void) { if (event === "READY") setTimeout(cb, 20); }, unbind() {}, pause() {}, getCurrentSound(cb: (s: object) => void) { cb({ title: "Flickermood", policy: "ALLOW" }); }, getDuration(cb: (n: number) => void) { cb(252000); } }), { Events: { READY: "READY", ERROR: "ERROR" } });
+      const Widget = Object.assign(() => ({ bind(event: string, cb: () => void) { if (event === "READY") queueMicrotask(cb); }, unbind() {}, pause() {}, getCurrentSound(cb: (s: object) => void) { cb({ title: "Flickermood", policy: "ALLOW" }); }, getDuration(cb: (n: number) => void) { cb(252000); } }), { Events: { READY: "READY", ERROR: "ERROR" } });
       Object.assign(window, { SC: { Widget } });
     });
     await page.route("https://w.soundcloud.com/player/**", route => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
-    await page.goto("/e2e/fixtures/library.html");
+    await gotoFixture(page, "/e2e/fixtures/library.html");
     await expect(page.getByText("Flickermood", { exact: true }).first()).toBeVisible();
     if (viewport.width > 767) await page.getByRole("treeitem", { name: /로파이/ }).click();
     else { await page.getByRole("button", { name: /작업용.*곡/ }).click(); await page.getByRole("button", { name: /로파이.*곡/ }).click(); }

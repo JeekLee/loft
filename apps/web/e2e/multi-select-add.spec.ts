@@ -1,9 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./hermetic-fixtures";
+import { gotoFixture } from "./support";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915 }]) {
   for (const playlist of [false, true]) test(`cross-folder ${playlist ? "playlist" : "queue"} batch at ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto(`/e2e/fixtures/multi-select-add.html${playlist ? "?playlist" : ""}`);
+    await gotoFixture(page, `/e2e/fixtures/multi-select-add.html${playlist ? "?playlist" : ""}`);
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     if (viewport.width < 767) { const bounds = await dialog.boundingBox(); expect(bounds!.y).toBe(0); expect(bounds!.height).toBe(viewport.height); }
@@ -29,7 +30,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
   });
   test(`partial cap retains skipped selection at ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/e2e/fixtures/multi-select-add.html?partial");
+    await gotoFixture(page, "/e2e/fixtures/multi-select-add.html?partial");
     await page.getByRole("checkbox", { name: "Flickermood" }).check();
     await page.getByRole("checkbox", { name: "느린 오후" }).check();
     await page.getByRole("button", { name: "2곡 넣기" }).click();
@@ -41,7 +42,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915
 }
 for (const width of [1920, 412]) test(`long bag scroll keeps the selection bar reachable at ${width}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 915 });
-  await page.goto("/e2e/fixtures/multi-select-add.html?long");
+  await gotoFixture(page, "/e2e/fixtures/multi-select-add.html?long");
   await page.getByRole("checkbox", { name: "Long 1", exact: true }).check();
   await page.getByRole("checkbox", { name: "Long 40", exact: true }).scrollIntoViewIfNeeded();
   const bar = page.locator("[data-bag-selection-bar]");
@@ -54,7 +55,7 @@ for (const width of [1920, 412]) test(`long bag scroll keeps the selection bar r
 test.describe("phone bag flow", () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true });
   for (const mode of ["queue", "playlist", "admin"]) test(`every ${mode} row remains clear of the upload link`, async ({ page }) => {
-    await page.goto(`/e2e/fixtures/multi-select-add.html?long${mode === "queue" ? "" : `&playlist&${mode}`}`);
+    await gotoFixture(page, `/e2e/fixtures/multi-select-add.html?long${mode === "queue" ? "" : `&playlist&${mode}`}`);
     const dialog = page.getByRole("dialog");
     const rows = dialog.locator("[data-bag-pick-row]");
     await expect(rows).toHaveCount(43);
