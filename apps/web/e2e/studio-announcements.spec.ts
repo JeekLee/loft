@@ -71,7 +71,6 @@ for (const width of [1920, 412]) test(`entry notices, dismiss one, re-entry and 
   await expect(dialog).toHaveCount(0);
   exit();
   await expect(page.locator('[data-announcement-strip]')).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?(): { mapId: string } } }).__LOFT_E2E__?.mapView?.().mapId)).toBe('hall-1f');
   await waitForMap(page, 'hall-1f');
   await waitForPrompt(page, ko.world.map.openPrompt);
   await page.keyboard.press('e');

@@ -121,6 +121,7 @@ test("floor doors by slot state, the locked studio's password dialog, the studio
   expect(plates.slice(2)).toEqual(["", ""]);
 
   // The locked door: walk there, the server says locked, the dialog asks for the password.
+  // No `arrive`: the tapped pixel is the door itself, not a walkable stop; the dialog below proves the outcome.
   await walkTo(page, { x: 240, y: 70 });
   const dialog = page.getByRole("dialog", { name: "비밀 작업실 비밀번호" });
   await expect(dialog).toBeVisible();
@@ -145,6 +146,7 @@ test("floor doors by slot state, the locked studio's password dialog, the studio
   await expect(location.getByText(floorText(2), { exact: true })).toHaveCount(1);
 
   // Leave through the glass door (a tap on it walks to the exit cell); the hint says 나가기 on the way.
+  // No `arrive`: the exit walk ends in a map change (the avatar is redrawn on the floor), proven by `waitForMap` below.
   await walkTo(page, { x: 208, y: 40 });
   await waitForMap(page, "floor-template");
   await expect(location.getByText(floorText(2), { exact: true })).toBeVisible();
