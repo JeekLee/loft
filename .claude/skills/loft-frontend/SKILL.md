@@ -61,7 +61,7 @@ description: Use when writing or reviewing code under apps/web
 - 실시간 상태(위치, 출입, 주인, 잠금, 재생 시계, 말하는 중)는 **Zustand** 가 소유. 같은 데이터를 두 곳에 두지 않는다. `[pfplay-web: 큐/DJ 중복 보관]`
 - 공간 단위 store 는 Provider 와 함께 생성·파괴. 셀렉터 훅 + `useShallow` 가 기본. `[pfplay-web ADR-001, TD-009/013]`
 - 이벤트 처리기는 `Record<EventCase, Handler>` 로 만들어 누락을 컴파일 에러로. 처리기 안에서는 `store.getState()` 로 그 시점 상태를 읽는다. 처리기마다 단위 테스트. `[pfplay-web ADR-002, TD-011]`
-- 소켓 클라이언트는 "원하는 구독 집합"을 단일 출처로 두고, 재연결 시 그것으로 맞춘 뒤 스냅샷을 받는다. 재연결은 지수 백오프 + jitter(상한 30초, 연결 뒤 첫 Pong 에서 시도 횟수 0). `[pfplay-web, TD-001]` Pong 감시(M3 F1, KI-024): 5초 Ping 틱에 답 없는 Ping 이 2개면 클라이언트가 소켓을 닫고(`closed` → 월드 offline → `voice.worldOffline`) 다시 연결한다. 틱으로 세므로 백그라운드 탭 타이머 지연은 끊김이 아니다. 가짜 `/ws`(hermetic e2e `page.routeWebSocket`)는 `e2e/pong.ts` 의 `answerPing` 으로 Ping 에 답해야 한다.
+- 소켓 클라이언트는 "원하는 구독 집합"을 단일 출처로 두고, 재연결 시 그것으로 맞춘 뒤 스냅샷을 받는다. 재연결은 지수 백오프 + jitter(상한 30초, 연결 뒤 첫 Pong 에서 시도 횟수 0). `[pfplay-web, TD-001]` Pong 감시(M3 F1, KI-024): 5초 Ping 틱에 답 없는 Ping 이 2개면 클라이언트가 소켓을 닫고(`closed` → 월드 offline → `voice.worldOffline`) 다시 연결한다. 틱으로 세므로 백그라운드 탭 타이머 지연은 끊김이 아니다. 가짜 `/ws`(hermetic e2e `page.routeWebSocket`)는 Ping 에 답해야 한다: 공용 `fakeWorld`(답함) 또는 직접 라우팅하면 `e2e/support` 의 `answerPing`.
 - 시간은 주입한 `now: () => number` 로 다룬다(직접 `Date.now()` 금지 — 테스트 가능성).
 
 ## Phaser
@@ -97,6 +97,23 @@ description: Use when writing or reviewing code under apps/web
 - Vitest, 테스트 파일은 소스 옆(`*.test.ts`). 통합은 MSW. Playwright e2e 는 시나리오 선정 정책을 문서로 둔다. e2e 용 연결 상태 훅을 노출한다(`window.__LOFT_E2E__`). `[pfplay-web]`
 - `recordClientEvent`(연결, 끊김, 재수화, 범위 밖 이벤트, 드리프트 보정, 디코딩 실패)를 처음부터 넣는다. 실시간 버그 진단에 결정적이었다. `[pfplay-web]`
 - husky(`.husky/`): pre-commit 에 lint-staged(`lint-staged.config.js`: 스테이지된 `apps/web` 파일 eslint, `.proto` 변경 시 buf lint), pre-push 에 `pnpm -r typecheck` + `pnpm -r test`, commit-msg 에 commitlint.
+
+## flaky 하지 않은 spec 쓰는 법 (M21, TD-039 상환)
+
+빨간 실행은 버그를 뜻해야 한다. 아래는 헬퍼·러너가 강제하거나 바로 쓸 수 있는 규칙만 적는다. 근거·flake 표는 M21 원장(`.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md`), 게이트 규칙은 `docs/KNOWN_ISSUES.md` KI-061.
+
+- **준비는 관찰 가능한 상태로**, `apps/web/e2e/support`(`index.ts` 로 import, 자체 검사 `e2e/support-helpers.spec.ts`)의 헬퍼로 기다린다. 내비게이션 직후 첫 지도만 `FIRST_BOOT_MS`(15초, H 가 4 느린 코어 n=160 부팅으로 잼, max 9.4초) 예산을 갖고 그 뒤는 기본 5초다.
+  - 월드: `gotoWorld`·`reloadWorld`(기대 `mapId`·내 아바타·선택적 카메라 정착), `waitForMap`, `waitForOwnAvatar`, `waitForPrompt`, `waitForHud`, `waitForCameraSettled`, `mapView`/`ownAvatar`(개발 훅 `mapStatus()`·`worldState()`).
+  - 이동: `walkTo`(`clickVisibleMap` 직접 호출 대신, 구간별 경로 예산 `walkBudget`).
+  - fixture·DOM 페이지: `gotoFixture`(준비 표식). 오디오: `waitForAudioReady`(`readyState`).
+  - 가짜 `/ws`: `fakeWorld`(스냅샷·Ping 응답·`onClient`), 직접 라우팅하면 `answerPing`.
+- **고정 대기 금지**: `waitForTimeout`, 고정 시간 poll, `isVisible()`/`count()` 처럼 기다리지 않는 조회로 분기하지 않는다. 분기는 `expect.poll` 이 관찰한 값으로 고른다.
+- **시간은 가짜 시계로**: `freezeClock`(내비게이션 전 설치 → `pause()` 는 정수 `pauseAt`, 과거면 리드를 늘려 목표만 다시 계산 T20, 다른 오류는 바로 던짐) 또는 `setFixedTime` 뒤 `pauseFixedClock`, 그 다음 `page.clock.runFor`. 실제 타이머(토스트 수명, 프레임 수)를 Node poll 로 재지 않는다. 페이지 안 측정이 필요하면 페이지 안에서 잰다.
+- **모든 un-stubbed `/api` 를 라우팅한다**: hermetic 의 백엔드는 닫힌 포트 9 라 빠진 스텁은 `ECONNREFUSED`/502 다(F29). 로그의 `ECONNREFUSED` 는 버그로 보고 스텁을 더한다(예: `/api/voice/token` 404).
+- **국소 예산**은 그 자리 주석에 측정값(조건·n·max)이 있을 때만 바꾼다. 전역 timeout 증가, retries, `skip`/`fixme`, sleep, assertion 삭제·완화는 수정이 아니다.
+- **스트레스 증거**: 느린 코어 4개(A725) `taskset -c 10-13`(게이트·종료 실행은 `0-3`) + `--repeat-each=N`, `flock /tmp/loft-m21-slow4.lock`. 빠른·느린 코어가 섞인 집합의 결과는 증거가 아니다. 잠금 순서는 heavy → slow4(T19).
+- **전체 실행은 컨테이너 러너로**: `corepack pnpm e2e:hermetic`(`--network none`, N1 `ERR_NETWORK_CHANGED` 없음), 기본 workers. 호스트 `playwright test` 는 국소 작업용이다.
+- **라이브**: 기본은 출시 설정과 같다. opt-in(실제 SoundCloud 등)과 이유는 `apps/web/e2e/live/README.md` 표에만 둔다.
 
 ## M6 perform 검증과 화면
 
