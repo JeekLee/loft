@@ -1,10 +1,15 @@
-import type { Page } from "@playwright/test";
+import { test, type Page } from "@playwright/test";
 
 /**
  * How far ahead of the page's fake "now" `pause()` stops time: it must outlast the time between reading that "now"
  * and Playwright applying `pauseAt` (the clock flows meanwhile). 250 ms, or 4× the measured round trip when slower.
+ * A heavy frame can still delay `pauseAt` past it: the target is then recomputed with the lead doubled (ruling T20,
+ * not a test retry; nothing else re-runs), at most PAUSE_ATTEMPTS times, and a retarget is annotated. (A failed
+ * `pauseAt` has already paused time, so the next target is ahead of a stopped clock.)
  */
 const PAUSE_LEAD_MS = 250;
+const PAUSE_ATTEMPTS = 4;
+const PAST = "Cannot fast-forward to the past";
 
 /**
  * Installs Playwright's fake clock BEFORE navigation (throws on a page that already loaded something: the clock
@@ -19,12 +24,24 @@ export async function freezeClock(page: Page, at: number | Date = Date.now()) {
   return {
     /** Stops time a lead ahead of the page's fake now (never in the past) and returns that instant (epoch ms). */
     async pause() {
-      const sent = performance.now();
-      const now = await page.evaluate(() => Date.now());
-      // Whole ms: `pauseAt` takes an integer, and 4× a measured round trip is fractional.
-      const pausedAt = now + Math.ceil(Math.max(PAUSE_LEAD_MS, 4 * (performance.now() - sent)));
-      await page.clock.pauseAt(pausedAt);
-      return pausedAt;
+      const tried: string[] = [];
+      for (let attempt = 1, lead = PAUSE_LEAD_MS; ; attempt++, lead *= 2) {
+        const sent = performance.now();
+        const now = await page.evaluate(() => Date.now());
+        const rtt = performance.now() - sent;
+        // Whole ms: `pauseAt` takes an integer, and 4× a measured round trip is fractional.
+        const pausedAt = now + Math.ceil(Math.max(lead, 4 * rtt));
+        try {
+          await page.clock.pauseAt(pausedAt);
+        } catch (error) {
+          if (!String(error).includes(PAST)) throw error;
+          tried.push(`lead ${Math.ceil(Math.max(lead, 4 * rtt))} ms (rtt ${Math.round(rtt)} ms)`);
+          if (attempt < PAUSE_ATTEMPTS) continue;
+          throw new Error(`freezeClock.pause: time passed every target: ${tried.join(", ")}`, { cause: error });
+        }
+        if (attempt > 1) test.info().annotations.push({ type: "clock-pause-retarget", description: tried.join(", ") });
+        return pausedAt;
+      }
     },
     /** Advances paused time by `ms`, firing due timers. */
     runFor: (ms: number) => page.clock.runFor(ms),
