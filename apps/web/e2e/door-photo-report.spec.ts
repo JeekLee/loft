@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
-import { ClientMessageSchema, create, Facing, fromBinary, StudioSlotState, ServerMessageSchema, toBinary } from "@loft/protocol";
-import { answerPing } from "./pong";
+import { Facing, StudioSlotState } from "@loft/protocol";
+import { fakeWorld, gotoFixture, gotoWorld } from "./support";
 
 test.use({ hasTouch: true });
 
@@ -28,12 +28,10 @@ for (const width of [1920, 412]) {
     await page.route("**/api/admin/studios", r => r.fulfill({ json: [{ id: "room", name: "새벽작업실", kind: "ALLOCATED", floor: 2, slot: 1, owner: { userId: "owner", name: "루나", tag: "1234" }, locked: false, allocatedAt: "2026-11-06T09:00:00Z", doorPhotoVersion: version }, { id: "other-room", name: "LOFT 7", kind: "ALLOCATED", floor: 2, slot: 2, owner: { userId: "other", name: "솔", tag: "1111" }, locked: false, allocatedAt: "2026-11-05T09:00:00Z", doorPhotoVersion: 0 }] }));
     await page.route("**/api/admin/studios/room/door-photo", r => { version = 0; return r.fulfill({ status: 204 }); });
     await page.route("**/api/admin/reports?*", r => r.fulfill({ json: { items: [{ id: "reported", reporterId: "me", reporterName: "하늘", targetId: "owner", targetName: "루나#1234", reason: "SPAM", detail: "문 사진에 광고가 있어요.", context: { targetNickname: "루나#1234", capturedAt: "2026-11-06T10:00:00Z", floorId: null, targetPosition: null, reporterPosition: null }, createdAt: "2026-11-06T10:00:00Z", subject: { kind: "DOOR_PHOTO", studioId: "room", studioName: "새벽작업실", floor: 2, slot: 1, photoVersion: 3, currentPhotoVersion: version } }, { id: "member-report", reporterId: "spring", reporterName: "봄", targetId: "garam", targetName: "가람", reason: "HARASSMENT", detail: null, context: { targetNickname: "가람", capturedAt: "2026-11-06T09:00:00Z", floorId: null, targetPosition: null, reporterPosition: null }, createdAt: "2026-11-06T09:00:00Z", subject: { kind: "MEMBER", studioId: null, studioName: null, floor: null, slot: null, photoVersion: null, currentPhotoVersion: 0 } }], nextCursor: null } }));
-    await page.routeWebSocket(/\/ws$/, ws => ws.onMessage(data => {
-      if (typeof data === "string" || answerPing(ws, data)) return;
-      if (fromBinary(ClientMessageSchema, new Uint8Array(data)).body.case !== "joinWorld") return;
-      ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, { seq: 0n, scope: { worldId: "loft", floorId: "2" }, body: { case: "snapshot", value: { seq: 1n, selfUserId: "me", floor: { floorId: "2", number: 2, mapId: "floor-template" }, presences: [{ userId: "me", displayName: "하늘", tag: "0001", x: 144, y: 112, facing: Facing.UP, appearance: avatar.default }], slots: [{ slot: 1, studioId: "room", name: "새벽작업실", state: StudioSlotState.OCCUPIED, plateColor: "SKY", intro: "새벽까지 천천히, 같이 곡을 만들어요.", photoVersion: 7n }] } } }))));
-    }));
-    await page.goto("/");
+    await fakeWorld(page, {
+      snapshot: () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "2", number: 2, mapId: "floor-template" }, presences: [{ userId: "me", displayName: "하늘", tag: "0001", x: 144, y: 112, facing: Facing.UP, appearance: avatar.default }], slots: [{ slot: 1, studioId: "room", name: "새벽작업실", state: StudioSlotState.OCCUPIED, plateColor: "SKY", intro: "새벽까지 천천히, 같이 곡을 만들어요.", photoVersion: 7n }] }),
+    });
+    await gotoWorld(page, { mapId: "floor-template" });
     await expect(page.locator("canvas")).toBeVisible();
     await page.evaluate(async () => {
       const doc = (globalThis as unknown as { document: { fonts: { ready: Promise<unknown> } } }).document;
@@ -63,7 +61,8 @@ for (const width of [1920, 412]) {
     await expect(page.getByText(ko.report.done, { exact: true })).toBeVisible();
     await capture("report-photo-sent");
     expect(payload).toEqual({ subject: { kind: "DOOR_PHOTO", studioId: "room" }, reason: "SPAM", detail: "문 사진에 광고가 있어요." });
-    await page.goto("/admin");
+    // /admin is a DOM page (no map): its reports tab is the page's readiness, on the first-boot budget.
+    await gotoFixture(page, "/admin", { ready: page.getByRole("tab", { name: ko.admin.tabs.reports }) });
     await page.getByRole("tab", { name: ko.admin.tabs.reports }).click();
     await expect(page.getByText(ko.admin.doorPhoto.changed)).toBeVisible();
     await capture("admin-reports-photo");

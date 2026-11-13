@@ -1,8 +1,8 @@
-import { ClientMessageSchema, create, fromBinary, ServerMessageSchema, toBinary } from "@loft/protocol";
+import { Facing } from "@loft/protocol";
 import { expect, test, type Page } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import type { components } from "../src/shared/api/http/schema";
-import { answerPing } from "./pong";
+import { fakeWorld, gotoWorld, reloadWorld } from "./support";
 type Item = components["schemas"]["NotificationItem"];
 const evidence = process.env.LOFT_E2E_EVIDENCE_DIR;
 const sample = (id: string, kind: Item["kind"]): Item => ({ id, kind, read: false, createdAt: new Date(Date.now() - 60_000).toISOString(), actor: kind.startsWith("FRIEND") ? { userId: "friend", displayName: "루나", tag: "1234" } : null, friendRequest: kind === "FRIEND_REQUEST_RECEIVED" ? { state: "PENDING" } : null, studio: kind.startsWith("STUDIO") ? { name: "밤 작업실", floor: 2, slot: 3, reason: "이름이 겹쳐요.\n다른 이름으로 신청해 주세요." } : null });
@@ -17,12 +17,12 @@ async function setup(page: Page, items: Item[]) {
     items = items.map(i => body.ids.includes(i.id) ? { ...i, read: true } : i);
     await route.fulfill({ json: { unreadCount: items.filter(i => !i.read).length } });
   });
-  await page.routeWebSocket(/\/ws$/, ws => ws.onMessage(data => {
-    if (typeof data === "string" || answerPing(ws, data)) return;
-    const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
-    if (message.body.case === "joinWorld") ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, { scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: { seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" } } } }))));
-  }));
-  await page.goto("/");
+  await fakeWorld(page, {
+    snapshot: () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" },
+      // The own presence (as the server always sends it) makes the first map observable for gotoWorld.
+      presences: [{ userId: "me", displayName: "지우", tag: "8400", x: 144, y: 144, facing: Facing.DOWN, appearance: avatar.default }] }),
+  });
+  await gotoWorld(page, { mapId: "hall-1f" });
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.getByRole("button", { name: `알림 ${items.filter(i => !i.read).length}개` })).toBeVisible();
 }
@@ -53,7 +53,7 @@ for (const phone of [false, true]) test(`${phone ? "phone sheet" : "desktop drop
   await expect(page.getByRole("tab", { name: "친구", exact: true })).toHaveAttribute("aria-selected", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.route("**/api/me/notifications?*", route => route.fulfill({ json: { items: [], unreadCount: 0, nextBefore: null } }));
-  await page.reload();
+  await reloadWorld(page, { mapId: "hall-1f" });
   await page.getByRole("button", { name: "알림 0개" }).click();
   await expect(page.getByText("새 알림이 없어요.")).toBeVisible();
   if (evidence && !phone) await page.screenshot({ path: `${evidence}/04-empty-1920.png` });
