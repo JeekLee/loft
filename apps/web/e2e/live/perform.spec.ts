@@ -1,5 +1,5 @@
 import { firefox, type Browser, type Page } from "@playwright/test";
-import { browserProcessLogger, expect, test, watchBrowser } from "./support/diagnostics";
+import { expect, firefoxLaunchOptions, test, watchBrowser } from "./support/diagnostics";
 
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
@@ -35,7 +35,7 @@ test.afterEach(async () => { for (const browser of scriptBrowsers.splice(0)) awa
 for (const scriptReceiver of [false, true]) for (const lateJoiner of [false, true]) test(`perform ${scriptReceiver ? "script-transform" : "encoded-streams"} ${lateJoiner ? "three browsers with late join" : "two browsers"}: actual MP3 and final voice mix, booth and return`, async ({ browser, baseURL }, info) => {
   test.setTimeout(120_000);
   const useFirefox = scriptReceiver && process.env.LOFT_PERFORM_STANDARD_ENGINE !== "chromium";
-  const standardBrowser = useFirefox ? await firefox.launch({ logger: browserProcessLogger("firefox"), firefoxUserPrefs: {
+  const standardBrowser = useFirefox ? await firefox.launch({ ...firefoxLaunchOptions(), firefoxUserPrefs: {
     "media.navigator.streams.fake": true, "media.navigator.permission.disabled": true, "media.autoplay.default": 0,
     "media.peerconnection.ice.loopback": true,
     "media.peerconnection.ice.obfuscate_host_addresses": false,

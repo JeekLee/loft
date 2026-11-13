@@ -27,6 +27,7 @@ A plain run tests what production ships, with no external service:
 | voice | on (`VITE_FEATURE_VOICE=true`, `e2e` profile turns the server flag on) | `playwright.live.config.ts` |
 | perform | on (`VITE_FEATURE_PERFORM=true`; production since M20b). `perform.spec.ts` and `perform-ending.spec.ts` always run | `playwright.live.config.ts` |
 | SoundCloud lookups | the in-process fake provider (`soundcloud-provider.ts`): oEmbed and one `on.soundcloud.com` short link, wired through the server's own `loft.playback.soundcloud.*` transport overrides, so the server code path is the production one. `library.spec.ts` runs; `queue-library`/`library-save` save the fake's fixture track | `support/live-env.ts` |
+| browser GPU | none: Chromium renders WebGL with SwiftShader; the Firefox perform.spec launches runs Mesa llvmpipe (`SOFTWARE_GL_ENV`). On this host a GPU-memory shortage (unified memory shared with other workloads) killed a GPU-using Firefox mid-test (L1, ruling T16) | `support/live-env.ts` |
 | SoundCloud widget | stubbed in the page (`mockSoundCloud`, `w.soundcloud.com` routed) | the specs |
 
 ## Opt-ins
@@ -55,7 +56,7 @@ Specs import `test`/`expect` from `support/diagnostics.ts`. Nothing is retried; 
   close/crash/disconnect times, host load (`loadavg`, `/proc/pressure/{cpu,io}`), the server log's last 256 KB, the
   server's playback state of the studio (`onFailureServerPlayback`), each
   perform/playback participant's Node-side wire buffer (decoded `ServerMessage`s, state bodies kept) and sent client
-  messages, every gap sample of the test (`worstGap`), then each page's own view (perform sender/receiver, voice,
+  messages, every gap sample of the test (`worstGap`), the kernel's GPU-OOM/OOM-killer/crash lines since the test started, a self-launched Firefox's stderr, then each page's own view (perform sender/receiver, voice,
   playback, media elements, recent client events). Node-side evidence is collected and written first; the page
   evaluations run last, in parallel and bounded to 10 s, because a stalled page can hang `evaluate` (M18 DBG-report).
 - `perform-measurement.json`: every perform measurement (beats, clock anomalies) before its assertions.
