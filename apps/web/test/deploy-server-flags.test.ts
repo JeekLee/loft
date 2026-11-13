@@ -14,15 +14,5 @@ describe("deploy server flags (infra/scripts/lib/server-flags.sh)", () => {
   it("passes the shell test", () => {
     const out = execFileSync("bash", [script], { encoding: "utf8" });
     expect(out).toContain("server-flags: all checks passed");
-    const friends = fileURLToPath(new URL("../../../infra/scripts/test/friends-flags.test.sh", import.meta.url));
-    expect(execFileSync("bash", [friends], { encoding: "utf8" })).toContain("friends-flags: all checks passed");
-    const notices = fileURLToPath(new URL("../../../infra/scripts/test/studio-notices-flags.test.sh", import.meta.url));
-    expect(execFileSync("bash", [notices], { encoding: "utf8" })).toContain("studio-notices-flags: all checks passed");
-    const designs = fileURLToPath(new URL("../../../infra/scripts/test/studio-designs-flags.test.sh", import.meta.url));
-    expect(execFileSync("bash", [designs], { encoding: "utf8" })).toContain("studio-designs-flags: all checks passed");
-    const playlist = fileURLToPath(new URL("../../../infra/scripts/test/studio-playlist-flags.test.sh", import.meta.url));
-    expect(execFileSync("bash", [playlist], { encoding: "utf8" })).toContain("studio-playlist-flags: all checks passed");
-    const bag = fileURLToPath(new URL("../../../infra/scripts/test/bag-library-flags.test.sh", import.meta.url));
-    expect(execFileSync("bash", [bag], { encoding: "utf8" })).toContain("bag-library-flags: all checks passed");
   }, 30_000);
 });

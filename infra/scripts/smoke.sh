@@ -102,7 +102,7 @@ voice="$(tail -n 1 <<<"$voice_body")"
 if [ "$voice" = 401 ] && grep -q '"code":"COM-401"' <<<"$voice_body"; then pass "POST /api/voice/token anonymous -> 401 COM-401"
 else fail "POST /api/voice/token anonymous -> $voice (want 401 COM-401; never a token)"; fi
 
-# M20: anonymous security boundary; paired bundle/runtime checks prove flag enablement.
+# Notifications: anonymous security boundary.
 notifications="$(status_of "$base/api/me/notifications")"
 [ "$notifications" = 401 ] && pass "GET /api/me/notifications anonymous -> 401" || fail "GET /api/me/notifications anonymous -> $notifications (want 401)"
 
@@ -141,18 +141,14 @@ for path in /assets/art/maps/hall-1f.json /assets/art/avatar/avatar-manifest.jso
   grep -qi '^etag:' <<<"$art_headers" && pass "$path has an ETag (revalidation)" || fail "$path has no ETag"
 done
 
-# --- Feature flags (M4 final review I2) ---
-# Studios have no anonymous behaviour to probe: the security chain answers before routing, so anonymous
-# GET /api/me/studio is 401 COM-401 with loft.features.studios on (mapped) or off (unmapped; signed-in users would get
-# 404). It still must never be a 5xx or a page. deploy.sh prints the server container's LOFT_FEATURES_STUDIOS.
+# --- Studio security boundary and retained voice/perform gates ---
+# Anonymous studio requests must return the JSON security response, never a page or 5xx.
 studio_body="$(curl -s --max-time 10 -w '\n%{http_code}' "$base/api/me/studio")"
 studio="$(tail -n 1 <<<"$studio_body")"
 if [ "$studio" = 401 ] && grep -q '"code":"COM-401"' <<<"$studio_body"; then pass "GET /api/me/studio anonymous -> 401 COM-401"
 else fail "GET /api/me/studio anonymous -> $studio (want 401 COM-401)"; fi
-# The web flags are build-time: Vite inlines import.meta.env (with every VITE_FEATURE_* the image build set) into the
-# entry chunk, and only a set flag appears there. Studios and voice (M3, R24) must be on (apps/web/Dockerfile ARG/ENV,
-# never .env.production, which .dockerignore drops); the admin route and the voice token call ship in the same chunk.
-# The token path alone does not prove voice is on: features.voice is a runtime check, so a flag-off build has it too.
+# Voice/perform are build-time gates (Dockerfile ARG/ENV; .dockerignore excludes .env.production).
+# The voice token path also occurs in off builds, so check the emitted flag value too.
 if [ -n "$asset" ]; then
   # Fetch entry and modulepreloaded shared chunks: Vite can move the inlined flags into a shared chunk.
   entry=""
@@ -160,28 +156,14 @@ if [ -n "$asset" ]; then
     entry+="$(curl -s --max-time 10 "$base$script")"
   done < <(curl -s --max-time 10 "$base/" | grep -o '/assets/[^"]*\.js' | sort -u)
   # End emitted bundle fetch
-  if grep -Eq 'VITE_FEATURE_STUDIOS:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_STUDIOS=true"
-  else fail "$asset is built with studios off (want VITE_FEATURE_STUDIOS=true)"; fi
   if grep -q '/api/admin/studio-applications' <<<"$entry"; then pass "$asset has the admin studio screens"
   else fail "$asset lacks the admin studio screens"; fi
   if grep -Eq 'VITE_FEATURE_VOICE:[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_VOICE=true"
   else fail "$asset is built with voice off (want VITE_FEATURE_VOICE=true)"; fi
-  for flag in PLAYBACK PERFORM BAG_LIBRARY FRIENDS STUDIO_PLAYLIST STUDIO_DESIGNS STUDIO_NOTICES NOTIFICATIONS; do
+  for flag in PERFORM; do
     if grep -Eq "VITE_FEATURE_$flag:"'[`"'"'"']true[`"'"'"']' <<<"$entry"; then pass "$asset is built with VITE_FEATURE_$flag=true"
     elif [ "$flag" = PERFORM ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_PERFORM:' <<<"$entry"; then
       pass "rollback: VITE_FEATURE_PERFORM absent in pre-M6 bundle; skipping only perform flag check"
-    elif [ "$flag" = BAG_LIBRARY ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_BAG_LIBRARY:' <<<"$entry"; then
-      pass "rollback: VITE_FEATURE_BAG_LIBRARY absent in pre-M14 bundle; skipping only bag library flag check"
-    elif [ "$flag" = FRIENDS ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_FRIENDS:' <<<"$entry"; then
-      pass "rollback: VITE_FEATURE_FRIENDS absent in pre-M16 bundle; skipping only friends flag check"
-    elif [ "$flag" = STUDIO_PLAYLIST ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_STUDIO_PLAYLIST:' <<<"$entry"; then
-      pass "rollback: VITE_FEATURE_STUDIO_PLAYLIST absent in pre-M17 bundle; skipping only studio playlist flag check"
-    elif [ "$flag" = STUDIO_DESIGNS ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_STUDIO_DESIGNS:' <<<"$entry"; then
-      pass "rollback: VITE_FEATURE_STUDIO_DESIGNS absent in pre-M18 bundle; skipping only studio designs flag check"
-    elif [ "$flag" = STUDIO_NOTICES ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_STUDIO_NOTICES:' <<<"$entry"; then
-      pass "rollback: VITE_FEATURE_STUDIO_NOTICES absent in pre-M19 bundle; skipping only studio notices flag check"
-    elif [ "$flag" = NOTIFICATIONS ] && [ "$mode" = rollback ] && ! grep -q 'VITE_FEATURE_NOTIFICATIONS:' <<<"$entry"; then
-      pass "rollback: VITE_FEATURE_NOTIFICATIONS absent in pre-M20 bundle; skipping only notifications flag check"
     else fail "$asset is built with $flag off (want VITE_FEATURE_$flag=true)"; fi
   done
   if grep -q '/api/voice/token' <<<"$entry"; then pass "$asset has the voice client (/api/voice/token)"
