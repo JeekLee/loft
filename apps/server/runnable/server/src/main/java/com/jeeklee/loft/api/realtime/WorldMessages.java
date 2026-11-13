@@ -22,7 +22,6 @@ import com.jeeklee.loft.protocol.v1.StudioEntered;
 import com.jeeklee.loft.protocol.v1.StudioExitReason;
 import com.jeeklee.loft.protocol.v1.StudioExited;
 import com.jeeklee.loft.protocol.v1.StudioKind;
-import com.jeeklee.loft.protocol.v1.StudioNoticeKind;
 import com.jeeklee.loft.protocol.v1.StudioSlotState;
 import com.jeeklee.loft.protocol.v1.StudioSlotUpdated;
 import com.jeeklee.loft.protocol.v1.StudioUpdated;
@@ -32,7 +31,6 @@ import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.AudibleSet;
 import com.jeeklee.loft.world.application.port.FloorBroadcast;
 import com.jeeklee.loft.world.application.port.RoomId;
-import com.jeeklee.loft.world.application.port.StudioNotice;
 import com.jeeklee.loft.world.domain.event.FloorEvent;
 import com.jeeklee.loft.world.domain.event.WorldReply;
 import com.jeeklee.loft.world.domain.exception.WorldErrorCode;
@@ -233,24 +231,6 @@ public final class WorldMessages {
     }
 
     /** A live studio notice for its user (M4 S5): direct, seq 0, world scope. */
-    public ServerMessage notice(StudioNotice notice) {
-        return ServerMessage.newBuilder()
-                .setSeq(0)
-                .setScope(worldScope())
-                .setStudioNotice(com.jeeklee.loft.protocol.v1.StudioNotice.newBuilder()
-                        .setNoticeId(notice.noticeId())
-                        .setKind(
-                                switch (notice.kind()) {
-                                    case APPROVED -> StudioNoticeKind.STUDIO_NOTICE_KIND_APPROVED;
-                                    case REJECTED -> StudioNoticeKind.STUDIO_NOTICE_KIND_REJECTED;
-                                    case REVOKED -> StudioNoticeKind.STUDIO_NOTICE_KIND_REVOKED;
-                                })
-                        .setStudioName(notice.studioName())
-                        .setReason(Objects.requireNonNullElse(notice.reason(), ""))
-                        .setFloorNumber(notice.floorNumber())
-                        .setSlot(notice.slot()))
-                .build();
-    }
 
     /** A WLD error found by the adapter itself (seq 0, world scope). */
     public ServerMessage error(WorldErrorCode code) {

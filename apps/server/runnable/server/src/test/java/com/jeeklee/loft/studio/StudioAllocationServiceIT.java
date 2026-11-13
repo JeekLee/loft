@@ -9,7 +9,6 @@ import com.jeeklee.loft.shared.exception.ErrorCode;
 import com.jeeklee.loft.studio.application.event.FloorAdded;
 import com.jeeklee.loft.studio.application.event.StudioAllocated;
 import com.jeeklee.loft.studio.application.event.StudioApplicationApproved;
-import com.jeeklee.loft.studio.application.event.StudioApplicationRejected;
 import com.jeeklee.loft.studio.application.event.StudioApplicationSubmitted;
 import com.jeeklee.loft.studio.application.event.StudioLockChanged;
 import com.jeeklee.loft.studio.application.event.StudioRenamed;
@@ -20,7 +19,6 @@ import com.jeeklee.loft.studio.application.service.PasswordCheck;
 import com.jeeklee.loft.studio.application.service.StudioAccessService;
 import com.jeeklee.loft.studio.application.service.StudioAllocationService;
 import com.jeeklee.loft.studio.application.service.StudioApplicationService;
-import com.jeeklee.loft.studio.application.service.StudioNoticeService;
 import com.jeeklee.loft.studio.application.service.StudioQueries;
 import com.jeeklee.loft.studio.application.service.StudioView;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
@@ -28,11 +26,9 @@ import com.jeeklee.loft.studio.domain.model.ApplicationId;
 import com.jeeklee.loft.studio.domain.model.FloorNumber;
 import com.jeeklee.loft.studio.domain.model.FloorSlot;
 import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.NoticeKind;
 import com.jeeklee.loft.studio.domain.model.StudioId;
 import com.jeeklee.loft.studio.domain.model.StudioKind;
 import com.jeeklee.loft.studio.domain.model.StudioName;
-import com.jeeklee.loft.studio.domain.model.StudioNotice;
 import com.jeeklee.loft.support.CommittedEventRecorder;
 import com.jeeklee.loft.support.IntegrationTest;
 import java.util.ArrayList;
@@ -58,7 +54,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The studio use cases against the real schema (Flyway V6): allocation order and floors,
- * concurrency (Review Focus 3), one studio and one application per user, revoke/return, notices, the lock and its
+ * concurrency (Review Focus 3), one studio and one application per user, revoke/return, the lock and its
  * password check, and that events reach listeners only after commit (ADR-0003).
  */
 @IntegrationTest
@@ -75,9 +71,6 @@ class StudioAllocationServiceIT {
 
     @Autowired
     StudioQueries queries;
-
-    @Autowired
-    StudioNoticeService notices;
 
     @Autowired
     StudioAccessService access;
@@ -326,37 +319,6 @@ class StudioAllocationServiceIT {
                 .isEqualTo(FloorSlot.of(2, 2));
         // Alice may apply again once her studio is gone.
         assertThat(applications.submit(alice, "다시", "")).isNotNull();
-    }
-
-    @Test
-    void decisionsLeaveNoticesUntilAcknowledged() {
-        MemberId approvedUser = member();
-        MemberId rejectedUser = member();
-        allocation.approve(applications.submit(approvedUser, "승인", ""), ADMIN);
-        ApplicationId rejectedId = applications.submit(rejectedUser, "반려", "");
-        recorder.clear();
-        allocation.reject(rejectedId, ADMIN, "이름이 부적절해요");
-
-        StudioNotice approvedNotice = notices.notices(approvedUser).getFirst();
-        assertThat(approvedNotice.kind()).isEqualTo(NoticeKind.APPROVED);
-        assertThat(approvedNotice.location()).isEqualTo(FloorSlot.of(2, 1));
-        StudioNotice rejectedNotice = notices.notices(rejectedUser).getFirst();
-        assertThat(rejectedNotice.kind()).isEqualTo(NoticeKind.REJECTED);
-        assertThat(rejectedNotice.reason().value()).isEqualTo("이름이 부적절해요");
-        assertThat(rejectedNotice.studioName().value()).isEqualTo("반려");
-        assertThat(recorder.events()).hasSize(1).first().isInstanceOf(StudioApplicationRejected.class);
-        assertThat(((StudioApplicationRejected) recorder.events().getFirst()).noticeId())
-                .isEqualTo(rejectedNotice.id());
-        assertFails(StudioErrorCode.INVALID_STATE, () -> allocation.approve(rejectedId, ADMIN));
-
-        // Someone else's notice is not found; acknowledging hides it and is idempotent.
-        assertFails(CommonErrorCode.NOT_FOUND, () -> notices.ackNotice(approvedUser, rejectedNotice.id()));
-        notices.ackNotice(rejectedUser, rejectedNotice.id());
-        notices.ackNotice(rejectedUser, rejectedNotice.id());
-        assertThat(notices.notices(rejectedUser)).isEmpty();
-        assertThat(notices.notices(approvedUser)).hasSize(1);
-        // A rejected user may apply again.
-        assertThat(applications.submit(rejectedUser, "다시", "")).isNotNull();
     }
 
     @Test

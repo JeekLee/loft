@@ -8,7 +8,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@NotificationFeature
 public class NotificationsController implements NotificationsApi {
     private final NotificationService notifications;
     private final HttpServletRequest request;

@@ -100,102 +100,7 @@ class NotificationIT {
     }
 
     @Autowired
-    StudioNoticeService studioNotices;
-
-    @Autowired
     CommittedEventRecorder committed;
-
-    @Test
-    void legacyAckReadsOnlyOwnedNotificationAfterCommitAndIsIdempotent() {
-        allocation.reject(apply(user), admin, "이유");
-        var member = new MemberId(user.toString());
-        var notice = studioNotices.notices(member).getFirst();
-        reset(pusher);
-        assertThatThrownBy(() ->
-                        studioNotices.ackNotice(new MemberId(UUID.randomUUID().toString()), notice.id()))
-                .isInstanceOf(RuntimeException.class);
-        assertThat(service.page(user, null, 20).unreadCount()).isEqualTo(1);
-        verifyNoInteractions(pusher);
-        tx().executeWithoutResult(s -> {
-            studioNotices.ackNotice(member, notice.id());
-            verifyNoInteractions(pusher);
-        });
-        assertThat(service.page(user, null, 20).items().getFirst().read()).isTrue();
-        verify(pusher)
-                .changed(
-                        eq(user),
-                        argThat(items -> items.size() == 1 && items.getFirst().read()),
-                        eq(0L));
-        reset(pusher);
-        studioNotices.ackNotice(member, notice.id());
-        verifyNoInteractions(pusher);
-        assertThat(committed.events().stream().filter(StudioNoticeAcknowledged.class::isInstance))
-                .hasSize(1);
-    }
-
-    @Test
-    void concurrentLegacyAcksPublishOnlyOneTransition() throws Exception {
-        allocation.reject(apply(user), admin, "이유");
-        var member = new MemberId(user.toString());
-        var notice = studioNotices.notices(member).getFirst();
-        reset(pusher);
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var start = new CountDownLatch(1);
-            Callable<Void> ack = () -> {
-                start.await();
-                studioNotices.ackNotice(member, notice.id());
-                return null;
-            };
-            var first = executor.submit(ack);
-            var second = executor.submit(ack);
-            start.countDown();
-            first.get(10, TimeUnit.SECONDS);
-            second.get(10, TimeUnit.SECONDS);
-        }
-        assertThat(committed.events().stream().filter(StudioNoticeAcknowledged.class::isInstance))
-                .hasSize(1);
-        verify(pusher, times(1))
-                .changed(
-                        eq(user),
-                        argThat(items -> items.size() == 1 && items.getFirst().read()),
-                        eq(0L));
-    }
-
-    @Test
-    void ackEventsIgnoreForeignRecipientsAndAlreadyReadItems() {
-        allocation.reject(apply(user), admin, "이유");
-        var member = new MemberId(user.toString());
-        var notice = studioNotices.notices(member).getFirst();
-        reset(pusher);
-        tx().executeWithoutResult(s -> events.publishEvent(
-                new StudioNoticeAcknowledged(new MemberId(UUID.randomUUID().toString()), notice.id())));
-        assertThat(service.page(user, null, 20).unreadCount()).isEqualTo(1);
-        verifyNoInteractions(pusher);
-        service.markRead(
-                user, List.of(service.page(user, null, 20).items().getFirst().id()));
-        reset(pusher);
-        studioNotices.ackNotice(member, notice.id());
-        verifyNoInteractions(pusher);
-    }
-
-    @Test
-    void legacyAckRollbackAndMissingNotificationAreHarmless() {
-        allocation.reject(apply(user), admin, "이유");
-        var member = new MemberId(user.toString());
-        var notice = studioNotices.notices(member).getFirst();
-        reset(pusher);
-        tx().executeWithoutResult(s -> {
-            studioNotices.ackNotice(member, notice.id());
-            s.setRollbackOnly();
-        });
-        assertThat(service.page(user, null, 20).unreadCount()).isEqualTo(1);
-        assertThat(studioNotices.notices(member)).hasSize(1);
-        verifyNoInteractions(pusher);
-        jdbc.update("delete from loft.notification where recipient_id=?", user);
-        studioNotices.ackNotice(member, notice.id());
-        assertThat(studioNotices.notices(member)).isEmpty();
-        verifyNoInteractions(pusher);
-    }
 
     @Test
     void approveRejectRevokeInsertOnceAndPushOnlyAfterCommit() {
@@ -227,6 +132,26 @@ class NotificationIT {
         verify(pusher).changed(eq(rejected), argThat(items -> items.size() == 1), eq(1L));
         assertThat(jdbc.queryForObject("select count(*) from loft.notification", Integer.class))
                 .isEqualTo(3);
+        var decisions = committed.events().stream()
+                .filter(event -> event instanceof StudioApplicationApproved
+                        || event instanceof StudioApplicationRejected
+                        || event instanceof StudioRevoked)
+                .toList();
+        reset(pusher);
+        tx().executeWithoutResult(status -> decisions.forEach(event -> {
+            events.publishEvent(event);
+            events.publishEvent(event);
+        }));
+        assertThat(service.page(user, null, 20).items())
+                .hasSize(2)
+                .extracting(NotificationItem::kind)
+                .containsExactlyInAnyOrder(NotificationKind.STUDIO_APPROVED, NotificationKind.STUDIO_REVOKED);
+        assertThat(jdbc.queryForList("select dedupe_key from loft.notification", String.class))
+                .contains(
+                        "studio-decision:application:" + application.value() + ":approved",
+                        "studio-decision:allocation:" + studio + ":revoked")
+                .allMatch(key -> key.startsWith("studio-decision:"));
+        verifyNoInteractions(pusher);
     }
 
     @Test
@@ -274,8 +199,7 @@ class NotificationIT {
             assertThat(jdbc.queryForObject(
                             "select status from loft.studio_application where id=?", String.class, application.value()))
                     .isEqualTo("PENDING");
-            assertThat(jdbc.queryForObject("select count(*) from loft.studio_notice", Integer.class))
-                    .isZero();
+
             assertThat(jdbc.queryForObject("select count(*) from loft.notification", Integer.class))
                     .isZero();
             verifyNoInteractions(pusher);
@@ -285,54 +209,25 @@ class NotificationIT {
     }
 
     @Test
-    void repeatedEventsAndMigrationOverlapShareDedupeKey() throws Exception {
-        String id = UUID.randomUUID().toString();
+    void migrationRemovesLegacyTableAndRepeatedDecisionsDedupe() {
+        assertThat(jdbc.queryForObject("select to_regclass('loft.studio_notice')", String.class))
+                .isNull();
         var event = new StudioApplicationRejected(
                 new ApplicationId(UUID.randomUUID().toString()),
                 new MemberId(user.toString()),
                 StudioName.of("음악방"),
-                Reason.of("이유"),
-                new NoticeId(id));
+                Reason.of("이유"));
         tx().executeWithoutResult(s -> {
             events.publishEvent(event);
             events.publishEvent(event);
         });
+        tx().executeWithoutResult(s -> events.publishEvent(event));
         assertThat(service.page(user, null, 20).items()).hasSize(1);
         verify(pusher, times(1)).changed(eq(user), argThat(items -> items.size() == 1), eq(1L));
-        reset(pusher);
-        // Execute the actual migration's INSERT path, including ack and age predicates, on seeded legacy rows.
-        String overlap = UUID.randomUUID().toString();
-        jdbc.update(
-                "insert into loft.studio_notice(id,recipient_id,kind,studio_name,reason,created_at) values (?,?,'REJECTED','old','migration',?)",
-                overlap,
-                user.toString(),
-                Timestamp.from(clock.instant()));
-        jdbc.update(
-                "insert into loft.studio_notice(id,recipient_id,kind,studio_name,created_at,acked_at) values (?,?,'APPROVED','acked',?,?)",
-                UUID.randomUUID().toString(),
-                user.toString(),
-                Timestamp.from(clock.instant()),
-                Timestamp.from(clock.instant()));
-        jdbc.update(
-                "insert into loft.studio_notice(id,recipient_id,kind,studio_name,created_at) values (?,?,'APPROVED','expired',?)",
-                UUID.randomUUID().toString(),
-                user.toString(),
-                Timestamp.from(clock.instant().minus(Duration.ofDays(31))));
-        String sql = new String(
-                new org.springframework.core.io.support.PathMatchingResourcePatternResolver()
-                        .getResources("classpath*:db/migration/*__notification.sql")[0]
-                        .getInputStream()
-                        .readAllBytes(),
-                java.nio.charset.StandardCharsets.UTF_8);
-        tx().executeWithoutResult(s -> {
-            jdbc.execute("set local search_path to loft");
-            jdbc.execute(sql.substring(sql.indexOf("insert into notification")));
-        });
-        var migrated = new StudioApplicationRejected(
-                event.applicationId(), event.applicantId(), event.name(), event.reason(), new NoticeId(overlap));
-        tx().executeWithoutResult(s -> events.publishEvent(migrated));
-        assertThat(service.page(user, null, 20).items()).hasSize(2);
-        verifyNoInteractions(pusher);
+        assertThat(jdbc.queryForList("select dedupe_key from loft.notification", String.class))
+                .containsExactly(
+                        "studio-decision:application:" + event.applicationId().value() + ":rejected")
+                .noneMatch(key -> key.startsWith("studio-notice:"));
     }
 
     @Test

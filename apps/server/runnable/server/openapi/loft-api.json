@@ -4168,16 +4168,6 @@
               }
             },
             "description" : "COM-401 authentication required"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "Notifications disabled"
           }
         },
         "security" : [ {
@@ -4230,16 +4220,6 @@
               }
             },
             "description" : "COM-401 authentication required"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "Notifications disabled"
           }
         },
         "security" : [ {
@@ -4278,7 +4258,7 @@
         "security" : [ {
           "session" : [ ]
         } ],
-        "summary" : "The viewer's active studio, pending application and unacknowledged notices",
+        "summary" : "The viewer's active studio, pending application",
         "tags" : [ "studio" ]
       }
     },
@@ -5031,80 +5011,6 @@
           "xsrf" : [ ]
         } ],
         "summary" : "Rename the viewer's studio",
-        "tags" : [ "studio" ]
-      }
-    },
-    "/api/me/studio/notices/{id}/ack" : {
-      "post" : {
-        "operationId" : "ackStudioNotice",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "204" : {
-            "description" : "Acknowledged"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-401: not logged in"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-403: missing or wrong X-XSRF-TOKEN"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-404: no such notice of the viewer"
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description" : "COM-429: more than 30 calls in 60 s (budget 'studio-notice-ack', per user); wait Retry-After seconds",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds until a call is allowed again",
-                "required" : true,
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            }
-          }
-        },
-        "security" : [ {
-          "session" : [ ],
-          "xsrf" : [ ]
-        } ],
-        "summary" : "Acknowledge a notice so it is not shown again (repeating it is fine)",
         "tags" : [ "studio" ]
       }
     },
@@ -8681,13 +8587,6 @@
               "type" : "null"
             } ]
           },
-          "notices" : {
-            "type" : "array",
-            "description" : "Unacknowledged notices, oldest first",
-            "items" : {
-              "$ref" : "#/components/schemas/StudioNotice"
-            }
-          },
           "studio" : {
             "description" : "The viewer's active studio, or null",
             "oneOf" : [ {
@@ -8697,7 +8596,7 @@
             } ]
           }
         },
-        "required" : [ "application", "notices", "studio" ]
+        "required" : [ "application", "studio" ]
       },
       "MyUploads" : {
         "type" : "object",
@@ -9428,42 +9327,6 @@
           }
         },
         "required" : [ "name" ]
-      },
-      "StudioNotice" : {
-        "type" : "object",
-        "properties" : {
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "floor" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int32",
-            "description" : "Set for APPROVED and REVOKED, null for REJECTED"
-          },
-          "id" : {
-            "type" : "string",
-            "description" : "Notice id (UUID v7)"
-          },
-          "kind" : {
-            "type" : "string",
-            "enum" : [ "APPROVED", "REJECTED", "REVOKED" ]
-          },
-          "reason" : {
-            "type" : [ "string", "null" ],
-            "description" : "Set for REJECTED and REVOKED, null for APPROVED"
-          },
-          "slot" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int32",
-            "description" : "Set for APPROVED and REVOKED, null for REJECTED"
-          },
-          "studioName" : {
-            "type" : "string",
-            "description" : "The studio's or application's name"
-          }
-        },
-        "required" : [ "createdAt", "floor", "id", "kind", "reason", "slot", "studioName" ]
       },
       "StudioOwner" : {
         "type" : "object",

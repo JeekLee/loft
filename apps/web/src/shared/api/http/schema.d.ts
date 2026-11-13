@@ -851,7 +851,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The viewer's active studio, pending application and unacknowledged notices */
+        /** The viewer's active studio, pending application */
         get: operations["getMyStudio"];
         put?: never;
         post?: never;
@@ -1032,23 +1032,6 @@ export interface paths {
         /** Rename the viewer's studio */
         put: operations["renameMyStudio"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/studio/notices/{id}/ack": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Acknowledge a notice so it is not shown again (repeating it is fine) */
-        post: operations["ackStudioNotice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2028,8 +2011,6 @@ export interface components {
         MyStudioState: {
             /** @description The viewer's pending application, or null */
             application: components["schemas"]["MyStudioApplication"] | null;
-            /** @description Unacknowledged notices, oldest first */
-            notices: components["schemas"]["StudioNotice"][];
             /** @description The viewer's active studio, or null */
             studio: components["schemas"]["MyStudio"] | null;
         };
@@ -2362,28 +2343,6 @@ export interface components {
              * @example 루나의 작업실
              */
             name: string;
-        };
-        StudioNotice: {
-            /** Format: date-time */
-            createdAt: string;
-            /**
-             * Format: int32
-             * @description Set for APPROVED and REVOKED, null for REJECTED
-             */
-            floor: number | null;
-            /** @description Notice id (UUID v7) */
-            id: string;
-            /** @enum {string} */
-            kind: "APPROVED" | "REJECTED" | "REVOKED";
-            /** @description Set for REJECTED and REVOKED, null for APPROVED */
-            reason: string | null;
-            /**
-             * Format: int32
-             * @description Set for APPROVED and REVOKED, null for REJECTED
-             */
-            slot: number | null;
-            /** @description The studio's or application's name */
-            studioName: string;
         };
         StudioOwner: {
             name: string | null;
@@ -5868,15 +5827,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Notifications disabled */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     readNotifications: {
@@ -5912,15 +5862,6 @@ export interface operations {
             };
             /** @description COM-401 authentication required */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Notifications disabled */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6523,64 +6464,6 @@ export interface operations {
                 };
             };
             /** @description COM-429: more than 10 calls in 60 s (budget 'studio-rename', per user); wait Retry-After seconds */
-            429: {
-                headers: {
-                    /** @description Seconds until a call is allowed again */
-                    "Retry-After": number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    ackStudioNotice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Acknowledged */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description COM-401: not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-403: missing or wrong X-XSRF-TOKEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-404: no such notice of the viewer */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description COM-429: more than 30 calls in 60 s (budget 'studio-notice-ack', per user); wait Retry-After seconds */
             429: {
                 headers: {
                     /** @description Seconds until a call is allowed again */

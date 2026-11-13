@@ -4,9 +4,7 @@ import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
-import com.jeeklee.loft.world.application.port.StudioNotice;
 import com.jeeklee.loft.world.domain.model.FloorId;
-import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.StudioEntry;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -19,8 +17,8 @@ import org.springframework.stereotype.Component;
  * {@code world-infra}'s relay calls this {@link StudioFeed} for each committed studio change, in order.
  *
  * <p><b>{@code loft.features.studios} (rule 11, Ruling R18).</b> Off: floors still come from the directory (floor 2
- * looks exactly as before), but no studio enters the world, so every door stays EMPTY, and no notice is pushed. On:
- * studios, their changes and live {@code StudioNotice}s to every open socket of the user.
+ * looks exactly as before), but no studio enters the world, so every door stays EMPTY. On:
+ * studios and their changes.
  */
 @Slf4j
 @Component
@@ -54,14 +52,6 @@ public class StudioWorldFeed implements StudioFeed, SmartLifecycle {
     @Override
     public void floorAdded(FloorId floor) {
         world.tell(new WorldCommand.FloorAdded(floor));
-    }
-
-    @Override
-    public void notice(ParticipantId participant, StudioNotice notice) {
-        if (studios) {
-            int sockets = world.outbound().toUser(participant, world.messages().notice(notice));
-            log.debug("Studio notice {} pushed to {} socket(s)", notice.noticeId(), sockets);
-        }
     }
 
     @Override

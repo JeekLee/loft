@@ -19,7 +19,7 @@ function mp3() {
 test("phone shell keeps composer and panel reachable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.goto("/e2e/fixtures/perform.html?shell=studio");
   await expect(page.locator(".game-shell")).toHaveAttribute("data-phone", "portrait");
   await page.getByRole("button", { name: ko.world.bubble.open }).click();
@@ -42,7 +42,7 @@ test.describe("touch-primary perform capability", () => {
     });
     await page.addInitScript(() => { if (globalThis.RTCRtpSender) Reflect.deleteProperty(globalThis.RTCRtpSender.prototype, "createEncodedStreams"); });
     await page.route("**/api/me", route => route.fulfill({ status: 401 }));
-    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
     await page.route("**/api/me/uploads", route => route.fulfill({ json: { items: [{ id: "plain", title: "Test song", durationMs: 30000, sizeBytes: 1000, hasCover: false }], usedBytes: 1000, limitBytes: 200000000 } }));
     await page.route("**/api/library", route => route.fulfill({ json: { folders: [], items: [{ id: "plain", source: "UPLOAD", uploadId: "plain", title: "Test song", artist: null, durationMs: 30000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }], limits: { maxItems: 1000 } } }));
     let posted: unknown;
@@ -99,7 +99,7 @@ for (const supported of [false, true]) test(supported
     else Reflect.deleteProperty(globalThis, "RTCRtpScriptTransform");
   }, supported);
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
   await page.route("**/api/playback/items/song/media", route => route.fulfill({ json: {
     audioUrl: "/capability.mp3", coverUrl: null, expiresAt: new Date(Date.now() + 3600000).toISOString(),
@@ -141,7 +141,7 @@ for (const supported of [false, true]) test(supported
 test("missing voice APIs show a notice in the mic controls", async ({ page }, info) => {
   await page.addInitScript(() => { Reflect.deleteProperty(globalThis, "RTCPeerConnection"); });
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.goto("/e2e/fixtures/perform.html?shell=studio");
   await expect(page.getByText(ko.browserSupport.voiceUnavailable)).toBeVisible();
   await expect(page.getByRole("button", { name: ko.voice.mic.label })).toHaveCount(0);

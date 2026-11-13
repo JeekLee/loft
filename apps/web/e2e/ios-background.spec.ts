@@ -9,7 +9,7 @@ for (const resume of ["visibilitychange", "pageshow"] as const) {
   test(`background return through ${resume} clears away and requests playback without rejoining`, async ({ page }) => {
     await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "ios@example.com", role: "USER",
       nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatar.default, onboarding: "COMPLETE" } }));
-    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
     await page.route("**/api/voice/token", route => route.fulfill({ status: 403, json: {} }));
     const wire: string[] = [];
     await page.routeWebSocket(/\/ws$/, ws => {

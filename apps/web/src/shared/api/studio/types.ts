@@ -10,9 +10,7 @@ type Schemas = components["schemas"];
 
 export type MyStudio = Schemas["MyStudio"];
 export type MyStudioApplication = Schemas["MyStudioApplication"];
-export type StudioNotice = Schemas["StudioNotice"];
-export type StudioNoticeKind = StudioNotice["kind"];
-/** `GET /api/me/studio`: the viewer's studio, pending application and unacknowledged notices. */
+/** `GET /api/me/studio`: the viewer's studio, pending application. */
 export type MyStudioState = Schemas["MyStudioState"];
 export type StudioUserRef = Schemas["StudioUserRef"];
 export type AdminStudioApplication = Schemas["AdminStudioApplication"];

@@ -10,7 +10,5 @@ export type {
   StudioInfo,
   MyStudioApplication,
   MyStudioState,
-  StudioNotice,
-  StudioNoticeKind,
   StudioUserRef,
 } from "./types";

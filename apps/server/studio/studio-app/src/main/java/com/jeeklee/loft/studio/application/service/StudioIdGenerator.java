@@ -2,13 +2,12 @@ package com.jeeklee.loft.studio.application.service;
 
 import com.jeeklee.loft.studio.application.port.StudioRandomPort;
 import com.jeeklee.loft.studio.domain.model.ApplicationId;
-import com.jeeklee.loft.studio.domain.model.NoticeId;
 import com.jeeklee.loft.studio.domain.model.StudioId;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
-/** New studio, application and notice ids as UUID v7 (RFC 9562): 48-bit Unix millis, then random bits. */
+/** New studio and application ids as UUID v7 (RFC 9562): 48-bit Unix millis, then random bits. */
 @Component
 public class StudioIdGenerator {
 
@@ -31,10 +30,6 @@ public class StudioIdGenerator {
 
     public ApplicationId nextApplicationId() {
         return new ApplicationId(next());
-    }
-
-    public NoticeId nextNoticeId() {
-        return new NoticeId(next());
     }
 
     private String next() {

@@ -17,7 +17,7 @@ for (const width of [1920, 412, 2560]) {
     await page.setViewportSize({ width, height: width === 412 ? 915 : width === 2560 ? 1440 : 1080 });
     await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", onboarding: "COMPLETE", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default } }));
     await page.route("**/api/voice/token", route => route.fulfill({ status: 404, json: { code: "VOC-001" } }));
-    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
     const photoRequests: string[] = [];
     await page.route("**/api/studios/*/door-photo?*", route => {
       photoRequests.push(route.request().url());

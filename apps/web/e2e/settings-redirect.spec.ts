@@ -11,7 +11,7 @@ for (const width of [1920, 412]) test(`legacy settings redirect and Perform at $
   await page.setViewportSize({ width, height: width === 412 ? 915 : 1080 });
   await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default, onboarding: "COMPLETE" } }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/voice/token", route => route.fulfill({ status: 404 }));
   await page.routeWebSocket(/\/ws$/, socket => {
     socket.onMessage(data => {

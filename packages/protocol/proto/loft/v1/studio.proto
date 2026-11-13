@@ -5,7 +5,7 @@ package loft.v1;
 option java_multiple_files = true;
 option java_package = "com.jeeklee.loft.protocol.v1";
 
-// Studio messages (M4): entering and leaving a studio, door state on floors, and allocation notices.
+// Studio messages (M4): entering and leaving a studio, and door state on floors.
 // StudioEntered, StudioExited and StudioSlotUpdated embed Snapshot / StudioSlot and so live in
 // server.proto (server.proto imports this file; protobuf forbids the import cycle).
 //
@@ -37,16 +37,6 @@ enum StudioExitReason {
   STUDIO_EXIT_REASON_KICKED = 3;
 }
 
-// Kind of allocation result notice.
-enum StudioNoticeKind {
-  STUDIO_NOTICE_KIND_UNSPECIFIED = 0;
-  // The application was approved and a studio allocated.
-  STUDIO_NOTICE_KIND_APPROVED = 1;
-  // The application was rejected (reason set).
-  STUDIO_NOTICE_KIND_REJECTED = 2;
-  // The receiver's studio was revoked (reason set).
-  STUDIO_NOTICE_KIND_REVOKED = 3;
-}
 
 // Static description of one studio.
 message StudioInfo {
@@ -94,19 +84,6 @@ message StudioUpdated {
 // client asks again with ListFloors only while its elevator list is open, and ignores it otherwise.
 message FloorsChanged {}
 
-// Server → client, direct (seq 0), scope = world only: an allocation result for the receiver, sent live
-// while connected (the same notice is also shown from storage on the next visit until acknowledged).
-message StudioNotice {
-  // Stored notice id, used to acknowledge it over HTTP.
-  string notice_id = 1;
-  StudioNoticeKind kind = 2;
-  string studio_name = 3;
-  // Rejection or revocation reason; empty for APPROVED.
-  string reason = 4;
-  // Location of the allocated studio (APPROVED), 0 otherwise.
-  int32 floor_number = 5;
-  uint32 slot = 6;
-}
 
 // Owner-only, target inside the same allocated studio. Ban persists before movement.
 message KickFromStudio { string user_id = 1; int32 ban_minutes = 2; }

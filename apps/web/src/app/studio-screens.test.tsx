@@ -26,11 +26,6 @@ import { Providers } from "./providers";
 import { routes } from "./router";
 
 
-const notificationFlag = vi.hoisted(() => ({ enabled: true }));
-vi.mock("@/shared/config/features", async importOriginal => {
-  const actual = await importOriginal<typeof import("@/shared/config/features")>();
-  return { features: { ...actual.features, get notifications() { return notificationFlag.enabled; } } };
-});
 const server = setupServer();
 const requests: string[] = [];
 
@@ -45,7 +40,6 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
 afterEach(() => {
-  notificationFlag.enabled = true;
   cleanup();
   server.resetHandlers();
   requests.length = 0;
@@ -140,7 +134,7 @@ describe("studio application form (now hosted by the board)", () => {
     const name = await screen.findByRole("textbox", { name: t("studio.apply.name") });
     server.use(
       mockErrorResponse("post", "/api/studio-applications", 409, "STU-008"),
-      http.get("*/api/me/studio", () => HttpResponse.json({ studio: { id: "s-1", name: "이미 받은 방", intro: "", floor: 2, slot: 3, locked: false }, application: null, notices: [] })),
+      http.get("*/api/me/studio", () => HttpResponse.json({ studio: { id: "s-1", name: "이미 받은 방", intro: "", floor: 2, slot: 3, locked: false }, application: null })),
     );
     type(name, "밤 작업실");
     fireEvent.click(screen.getByRole("button", { name: t("studio.apply.submit") }));
@@ -148,47 +142,6 @@ describe("studio application form (now hosted by the board)", () => {
     expect(screen.getByRole("alert").textContent).toBe(t("studio.error.alreadyHas"));
   });
 
-});
-
-describe("home: studio notice cards (notifications flag off)", () => {
-  beforeEach(() => { notificationFlag.enabled = false; });
-  const notices = [
-    { id: "n1", kind: "APPROVED", studioName: "밤 작업실", reason: null, floor: 2, slot: 3, createdAt: "2026-11-05T00:00:00Z" },
-    { id: "n2", kind: "REJECTED", studioName: "새벽", reason: "이름이 겹쳐요", floor: null, slot: null, createdAt: "2026-11-05T00:00:01Z" },
-  ] as const;
-
-  it("shows one unacknowledged result at a time; 확인 acks it and the card goes away", async () => {
-    const { studio } = renderApp("/", { notices: [...notices] });
-    const region = await screen.findByRole("region", { name: t("studio.notice.region") });
-
-    expect(await within(region).findByText(t("studio.notice.approved.title"))).toBeTruthy();
-    expect(within(region).getByText(t("studio.notice.approved.body", { name: "밤 작업실", location: location(2, 3) }))).toBeTruthy();
-    expect(within(region).queryByText(t("studio.notice.rejected.title"))).toBeNull();
-
-    const first = within(region).getAllByRole("button", { name: t("studio.notice.ack") })[0]!;
-    fireEvent.click(first);
-
-    await waitFor(() => expect(within(region).queryByText(t("studio.notice.approved.title"))).toBeNull());
-    expect(studio.calls).toEqual(["ack n1"]);
-    expect(screen.queryByRole("button", { name: /^알림 \d+개$/ })).toBeNull();
-    expect(within(region).getByText(t("studio.notice.rejected.title"))).toBeTruthy();
-  });
-
-  it("shows a REVOKED notice with its reason", async () => {
-    renderApp("/", {
-      notices: [{ id: "n3", kind: "REVOKED", studioName: "방", reason: "규칙 위반", floor: 2, slot: 1, createdAt: "2026-11-05T00:00:00Z" }],
-    });
-    expect(await screen.findByText(t("studio.notice.revoked.title"))).toBeTruthy();
-    expect(screen.getByText(t("studio.notice.revoked.body", { name: "방" }))).toBeTruthy();
-    expect(screen.getByText(t("studio.notice.reason", { reason: "규칙 위반" }))).toBeTruthy();
-  });
-
-  it("no notices, no region", async () => {
-    renderApp("/");
-    await home();
-    await waitFor(() => expect(requests).toContain("GET /api/me/studio"));
-    expect(screen.queryByRole("region", { name: t("studio.notice.region") })).toBeNull();
-  });
 });
 
 describe("/admin", () => {

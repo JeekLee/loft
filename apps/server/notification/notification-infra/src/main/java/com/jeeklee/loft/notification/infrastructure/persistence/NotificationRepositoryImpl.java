@@ -64,19 +64,6 @@ class NotificationRepositoryImpl implements NotificationRepository {
     }
 
     @Override
-    public Optional<String> markReadByDedupeKey(UUID recipient, String dedupeKey, Instant now) {
-        em.flush();
-        List<?> rows = em.createNativeQuery(
-                        "update loft.notification set read_at=:now where recipient_id=:recipient and dedupe_key=:dedupe and read_at is null returning id")
-                .setParameter("now", now)
-                .setParameter("recipient", recipient)
-                .setParameter("dedupe", dedupeKey)
-                .getResultList();
-        em.clear();
-        return rows.isEmpty() ? Optional.empty() : Optional.of((String) rows.getFirst());
-    }
-
-    @Override
     public void deleteInbox(UUID recipient) {
         jpa.deleteInbox(recipient);
     }

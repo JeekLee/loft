@@ -35,7 +35,6 @@ class StudioApiIT {
 
     private static final Pattern ID = Pattern.compile("\"id\":\"([^\"]+)\"");
     private static final Pattern STUDIO_ID = Pattern.compile("\"studioId\":\"([^\"]+)\"");
-    private static final Pattern NOTICE_ID = Pattern.compile("\"notices\":\\[\\{\"id\":\"([^\"]+)\"");
     private static final String TIME = "\"[0-9T:.\\-]+Z\"";
 
     @LocalServerPort
@@ -275,7 +274,7 @@ class StudioApiIT {
         HttpResponse<String> response = http.get("/api/me/studio", luna);
 
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).isEqualTo("{\"studio\":null,\"application\":null,\"notices\":[]}");
+        assertThat(response.body()).isEqualTo("{\"studio\":null,\"application\":null}");
     }
 
     @Test
@@ -292,7 +291,7 @@ class StudioApiIT {
         assertThat(http.get("/api/me/studio", luna).body())
                 .matches("\\{\"studio\":null,\"application\":\\{\"id\":\"" + applicationId
                         + "\",\"name\":\"루나의 방\",\"intro\":\"안녕\\\\n하세요\",\"status\":\"PENDING\",\"submittedAt\":"
-                        + TIME + "},\"notices\":\\[]}");
+                        + TIME + "}}");
         assertCode(post(luna, "/api/studio-applications", application("두번째", "")), 409, "STU-008");
 
         // the admin's queue
@@ -313,25 +312,12 @@ class StudioApiIT {
         assertCode(post(admin, "/api/admin/studio-applications/" + applicationId + "/approve", null), 409, "STU-013");
         assertThat(http.get("/api/admin/studio-applications", admin).body()).isEqualTo("[]");
 
-        // the applicant sees the studio and the APPROVED notice
+        // The viewer state no longer exposes legacy result notices; the ack endpoint is retired.
         String mine = http.get("/api/me/studio", luna).body();
-        String noticeId = group(NOTICE_ID, mine);
         assertThat(mine)
                 .matches("\\{\"studio\":\\{\"id\":\"" + studioId
                         + "\",\"name\":\"루나의 방\",\"intro\":\"안녕\\\\n하세요\",\"floor\":2,\"slot\":1,\"locked\":false,\"plateColor\":null,\"doorIntro\":\"\",\"doorPhotoVersion\":0,\"design\":\"default\"},"
-                        + "\"application\":null,\"notices\":\\[\\{\"id\":\"" + noticeId
-                        + "\",\"kind\":\"APPROVED\",\"studioName\":\"루나의 방\",\"reason\":null,\"floor\":2,\"slot\":1,"
-                        + "\"createdAt\":" + TIME + "}]}");
-
-        // ack hides the notice; acking again is fine; someone else's notice or an unknown id is 404
-        assertCode(post(admin, "/api/me/studio/notices/" + noticeId + "/ack", null), 404, "COM-404");
-        assertThat(post(luna, "/api/me/studio/notices/" + noticeId + "/ack", null)
-                        .statusCode())
-                .isEqualTo(204);
-        assertThat(post(luna, "/api/me/studio/notices/" + noticeId + "/ack", null)
-                        .statusCode())
-                .isEqualTo(204);
-        assertThat(http.get("/api/me/studio", luna).body()).endsWith("\"notices\":[]}");
+                        + "\"application\":null}");
         assertCode(post(luna, "/api/me/studio/notices/not-a-uuid/ack", null), 404, "COM-404");
 
         // the admin's studio list: the public ones and the allocated one
@@ -377,10 +363,7 @@ class StudioApiIT {
         assertCode(post(admin, "/api/admin/studios/" + studioId + "/revoke", "{\"reason\":\"다시\"}"), 409, "STU-013");
         assertCode(post(admin, "/api/admin/studios/public-1/revoke", "{\"reason\":\"공개\"}"), 409, "STU-013");
         assertCode(post(admin, "/api/admin/studios/no-such-studio/revoke", "{\"reason\":\"x\"}"), 404, "COM-404");
-        assertThat(http.get("/api/me/studio", luna).body())
-                .matches("\\{\"studio\":null,\"application\":null,\"notices\":\\[\\{\"id\":\"[^\"]+\","
-                        + "\"kind\":\"REVOKED\",\"studioName\":\"새 이름\",\"reason\":\"규칙 위반\",\"floor\":2,\"slot\":1,"
-                        + "\"createdAt\":" + TIME + "}]}");
+        assertThat(http.get("/api/me/studio", luna).body()).isEqualTo("{\"studio\":null,\"application\":null}");
     }
 
     @Test
@@ -403,10 +386,7 @@ class StudioApiIT {
                 post(admin, "/api/admin/studio-applications/" + applicationId + "/reject", "{\"reason\":\"다시\"}"),
                 409,
                 "STU-013");
-        assertThat(http.get("/api/me/studio", luna).body())
-                .matches("\\{\"studio\":null,\"application\":null,\"notices\":\\[\\{\"id\":\"[^\"]+\","
-                        + "\"kind\":\"REJECTED\",\"studioName\":\"방\",\"reason\":\"이름이 길어요\",\"floor\":null,"
-                        + "\"slot\":null,\"createdAt\":" + TIME + "}]}");
+        assertThat(http.get("/api/me/studio", luna).body()).isEqualTo("{\"studio\":null,\"application\":null}");
 
         String unknown = "0190a000-0000-7000-8000-000000000000";
         assertCode(post(admin, "/api/admin/studio-applications/" + unknown + "/approve", null), 404, "COM-404");
@@ -426,7 +406,7 @@ class StudioApiIT {
 
         assertThat(post(luna, "/api/me/studio/return", null).statusCode()).isEqualTo(204);
 
-        assertThat(http.get("/api/me/studio", luna).body()).startsWith("{\"studio\":null,\"application\":null,");
+        assertThat(http.get("/api/me/studio", luna).body()).isEqualTo("{\"studio\":null,\"application\":null}");
         assertCode(post(luna, "/api/me/studio/return", null), 403, "STU-012");
     }
 

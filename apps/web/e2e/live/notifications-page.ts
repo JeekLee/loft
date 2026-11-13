@@ -7,7 +7,6 @@ import { t } from "./playback-page";
 import { pageApi } from "./world-page";
 
 export { ko, t };
-export const notificationFlagOff = process.env.LOFT_E2E_NOTIFICATIONS === "false";
 export const notificationPrefix = "E2E M20 L ";
 export const bell = (page: Page, count: number) => page.getByRole("button", { name: t(ko.notification.badge, { count }), exact: true });
 export const inbox = (page: Page) => page.getByRole("dialog", { name: ko.notification.title, exact: true });

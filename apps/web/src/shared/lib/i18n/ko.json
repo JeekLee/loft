@@ -943,11 +943,6 @@
     "applicationTitle": "작업실 신청",
     "pending": "심사 중이에요",
     "pendingBody": "{{time}}에 신청했어요.\n결과가 나오면 알려 드릴게요.",
-    "approved": "{{floor}}층 {{slot}}번 작업실이 배정됐어요",
-    "approvedHint": "엘리베이터에서 {{floor}}층으로 올라가요.\n작업실 관리는 안에 있는 컴퓨터에서 해요.",
-    "ack": "확인했어요",
-    "rejected": "신청이 반려됐어요",
-    "reapply": "다시 신청하기",
     "owned": "이미 내 작업실이 있어요",
     "ownedHint": "내 작업실 컴퓨터에서 관리해요.\n{{floor}}층 {{slot}}번 · {{name}}"
   },

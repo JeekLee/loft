@@ -6,7 +6,6 @@ import {
   ServerMessageSchema,
   StudioExitReason,
   StudioKind,
-  StudioNoticeKind,
   StudioSlotState,
   create,
   fromBinary,
@@ -104,24 +103,6 @@ describe("studio server messages round-trip", () => {
     ],
     ["room-scoped studioUpdated", { seq: 5n, scope: room, body: { case: "studioUpdated", value: { studio } } }],
     ["direct floorsChanged", { seq: 0n, scope: world, body: { case: "floorsChanged", value: {} } }],
-    [
-      "direct studioNotice",
-      {
-        seq: 0n,
-        scope: world,
-        body: {
-          case: "studioNotice",
-          value: {
-            noticeId: "n-1",
-            kind: StudioNoticeKind.REVOKED,
-            studioName: "루나의 작업실",
-            reason: "운영 정책 위반",
-            floorNumber: 3,
-            slot: 2,
-          },
-        },
-      },
-    ],
     ["floor snapshot with slots", { seq: 0n, scope: floor2, body: { case: "snapshot", value: floorSnapshot } }],
     ["room snapshot with its studio", { seq: 0n, scope: room, body: { case: "snapshot", value: roomSnapshot } }],
   ];
@@ -154,12 +135,7 @@ describe("studio server messages round-trip", () => {
     ]).toEqual([0, 1, 2, 3]);
     expect([StudioKind.UNSPECIFIED, StudioKind.PUBLIC, StudioKind.ALLOCATED]).toEqual([0, 1, 2]);
     expect([StudioExitReason.UNSPECIFIED, StudioExitReason.LEFT, StudioExitReason.CLOSED]).toEqual([0, 1, 2]);
-    expect([
-      StudioNoticeKind.UNSPECIFIED,
-      StudioNoticeKind.APPROVED,
-      StudioNoticeKind.REJECTED,
-      StudioNoticeKind.REVOKED,
-    ]).toEqual([0, 1, 2, 3]);
+
   });
 });
 
@@ -202,4 +178,10 @@ it("adds public studios as FloorList field 2 while retaining floors at field 1",
   expect(wire[0]).toBe(0x12);
   expect(fromBinary(FloorListSchema, wire).publicStudios).toEqual(message.publicStudios);
   expect(fromBinary(FloorListSchema, new Uint8Array()).publicStudios).toEqual([]);
+});
+
+it("ignores the retired field 65 and keeps it out of the server contract", () => {
+  const decoded = fromBinary(ServerMessageSchema, Uint8Array.from([0x8a, 0x04, 0x00]));
+  expect(decoded.body.case).toBeUndefined();
+  expect(ServerMessageSchema.fields.some(field => field.number === 65 || field.name === "studio_notice")).toBe(false);
 });

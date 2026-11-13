@@ -68,7 +68,7 @@ test.beforeEach(async ({ page }) => {
       },
     }),
   );
-  await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: null, application: null } }));
   await page.routeWebSocket(/\/ws$/, (ws) => {
     const send = (message: ServerMessage) => ws.send(Buffer.from(toBinary(ServerMessageSchema, message)));
     const enterAttempts: string[] = [];

@@ -29,7 +29,7 @@ for (const [width, height] of [[1920,1080], [1366,768], [1024,768], [390,844]] a
     await page.setViewportSize({ width, height });
     await page.route("**/api/me", route => route.fulfill({ status: 401 }));
     await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
-    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+    await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
     await page.route("**/api/playback/items/*/media", route => route.fulfill({ json: { audioUrl: "/test.mp3", coverUrl: null, expiresAt: new Date(Date.now()+3600000).toISOString() } }));
     const mp3 = accompaniment();
     await page.route("**/test.mp3", route => route.fulfill({ contentType: "audio/mpeg", body: mp3 }));
@@ -76,7 +76,7 @@ for (const [width, height] of [[390,844],[900,768],[1024,768],[1366,768],[1920,1
   await page.setViewportSize({ width, height });
   await page.route("**/api/me", route => route.fulfill({ status: 401 }));
   await page.route("**/api/me/blocks", route => route.fulfill({ json: [] }));
-  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", route => route.fulfill({ json: { studio: null, application: null } }));
   await mockSoundCloud(page);
   await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
   await expect(page.locator("canvas")).toBeVisible();

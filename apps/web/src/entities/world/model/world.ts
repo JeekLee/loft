@@ -32,7 +32,6 @@ import {
   toStudio,
   type WorldSlot,
   type WorldStudio,
-  type WorldStudioNotice,
 } from "./studio";
 
 /**
@@ -218,8 +217,6 @@ export type World = {
   cancelStudioEntry(): void;
   /** M4: sends LeaveStudio (at the exit door); false offline. */
   leaveStudio(): boolean;
-  /** M4: live StudioNotice listener (e.g. to refetch the viewer's studio); returns an unsubscribe function. */
-  onStudioNotice(listener: (notice: WorldStudioNotice) => void): () => void;
   dismissNotice(id: number): void;
   /** Cancels pending timers and forgets everything. */
   dispose(): void;
@@ -320,7 +317,6 @@ export function createWorld(options: WorldOptions): World {
     cancelResyncRetry?.();
     cancelResyncRetry = null;
   }
-  const noticeListeners = new Set<(notice: WorldStudioNotice) => void>();
   const bubbleTimers = new Map<string, () => void>();
   const emoteTimers = new Map<string, () => void>();
 
@@ -655,17 +651,6 @@ export function createWorld(options: WorldOptions): World {
     floorsChanged: () => {
       if (getState().elevator.open || getState().directory.open) sendBody({ case: "listFloors", value: {} });
     },
-    studioNotice: (notice) => {
-      const value: WorldStudioNotice = {
-        noticeId: notice.noticeId,
-        kind: notice.kind,
-        studioName: notice.studioName,
-        reason: notice.reason,
-        floorNumber: notice.floorNumber,
-        slot: notice.slot,
-      };
-      for (const listener of [...noticeListeners]) listener(value);
-    },
   };
 
   const newEntry = (studioId: string): StudioEntry => ({ studioId, name: "", pending: true, askPassword: false, error: null });
@@ -908,17 +893,12 @@ export function createWorld(options: WorldOptions): World {
       setState({ entry: null });
     },
     leaveStudio: () => leaveStudio(),
-    onStudioNotice(listener) {
-      noticeListeners.add(listener);
-      return () => noticeListeners.delete(listener);
-    },
     dismissNotice(id) {
       if (getState().notice?.id === id) setState({ notice: null });
     },
     dispose() {
       cancelKick?.();
       cancelNotice?.();
-      noticeListeners.clear();
       studioEnteredListeners.clear();
       cancelEntryTimeout();
       clearTimers();

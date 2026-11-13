@@ -11,7 +11,7 @@ test("settings calibration records a real loopback graph and re-calibrates the d
     nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default, onboarding: "COMPLETE",
   } }));
   await page.route("**/api/me/blocks", (route) => route.fulfill({ json: [] }));
-  await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", (route) => route.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/uploads", (route) => route.fulfill({ json: { items: [], usedBytes: 0, limitBytes: 209715200 } }));
   await page.routeWebSocket(/\/ws$/, (ws) => ws.onMessage((data) => void answerPing(ws, data)));
   await page.goto("/settings?tab=perform");

@@ -16,8 +16,6 @@ import com.jeeklee.loft.protocol.v1.StudioExitReason;
 import com.jeeklee.loft.protocol.v1.StudioExited;
 import com.jeeklee.loft.protocol.v1.StudioInfo;
 import com.jeeklee.loft.protocol.v1.StudioKind;
-import com.jeeklee.loft.protocol.v1.StudioNotice;
-import com.jeeklee.loft.protocol.v1.StudioNoticeKind;
 import com.jeeklee.loft.protocol.v1.StudioSlot;
 import com.jeeklee.loft.protocol.v1.StudioSlotState;
 import com.jeeklee.loft.protocol.v1.StudioSlotUpdated;
@@ -145,18 +143,6 @@ class StudioProtocolRoundTripTest {
                         .setScope(WORLD)
                         .setFloorsChanged(FloorsChanged.getDefaultInstance())
                         .build(),
-                // Direct notice.
-                ServerMessage.newBuilder()
-                        .setSeq(0)
-                        .setScope(WORLD)
-                        .setStudioNotice(StudioNotice.newBuilder()
-                                .setNoticeId("n-1")
-                                .setKind(StudioNoticeKind.STUDIO_NOTICE_KIND_REVOKED)
-                                .setStudioName("루나의 작업실")
-                                .setReason("운영 정책 위반")
-                                .setFloorNumber(3)
-                                .setSlot(2))
-                        .build(),
                 // Floor snapshot with door states, and a room snapshot with its studio.
                 ServerMessage.newBuilder()
                         .setSeq(0)
@@ -200,9 +186,6 @@ class StudioProtocolRoundTripTest {
         assertThat(StudioKind.STUDIO_KIND_ALLOCATED.getNumber()).isEqualTo(2);
         assertThat(StudioExitReason.STUDIO_EXIT_REASON_LEFT.getNumber()).isEqualTo(1);
         assertThat(StudioExitReason.STUDIO_EXIT_REASON_CLOSED.getNumber()).isEqualTo(2);
-        assertThat(StudioNoticeKind.STUDIO_NOTICE_KIND_APPROVED.getNumber()).isEqualTo(1);
-        assertThat(StudioNoticeKind.STUDIO_NOTICE_KIND_REJECTED.getNumber()).isEqualTo(2);
-        assertThat(StudioNoticeKind.STUDIO_NOTICE_KIND_REVOKED.getNumber()).isEqualTo(3);
     }
 
     /** Same message and bytes as packages/protocol/test/studio.test.ts. */

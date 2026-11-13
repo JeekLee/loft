@@ -5,7 +5,6 @@ import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import com.jeeklee.loft.studio.domain.model.ApplicationId;
 import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.NoticeId;
 import com.jeeklee.loft.studio.domain.model.StudioId;
 import java.security.Principal;
 import java.util.function.Function;
@@ -26,10 +25,6 @@ final class StudioIds {
 
     static StudioId studio(String raw) {
         return parse(raw, StudioId::new);
-    }
-
-    static NoticeId notice(String raw) {
-        return parse(raw, NoticeId::new);
     }
 
     private static <T> T parse(String raw, Function<String, T> constructor) {

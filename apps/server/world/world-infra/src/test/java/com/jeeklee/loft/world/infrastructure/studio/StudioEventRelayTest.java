@@ -4,23 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jeeklee.loft.studio.application.event.FloorAdded;
 import com.jeeklee.loft.studio.application.event.StudioAllocated;
-import com.jeeklee.loft.studio.application.event.StudioApplicationApproved;
-import com.jeeklee.loft.studio.application.event.StudioApplicationRejected;
 import com.jeeklee.loft.studio.application.event.StudioLockChanged;
 import com.jeeklee.loft.studio.application.event.StudioRenamed;
 import com.jeeklee.loft.studio.application.event.StudioReturned;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
-import com.jeeklee.loft.studio.domain.model.ApplicationId;
 import com.jeeklee.loft.studio.domain.model.FloorNumber;
 import com.jeeklee.loft.studio.domain.model.FloorSlot;
 import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.NoticeId;
 import com.jeeklee.loft.studio.domain.model.Reason;
 import com.jeeklee.loft.studio.domain.model.StudioId;
 import com.jeeklee.loft.studio.domain.model.StudioName;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
-import com.jeeklee.loft.world.application.port.StudioNotice;
 import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.ParticipantId;
 import com.jeeklee.loft.world.domain.model.StudioEntry;
@@ -94,11 +89,6 @@ class StudioEventRelayTest {
         }
 
         @Override
-        public void notice(ParticipantId participant, StudioNotice notice) {
-            fed.add("notice " + participant.value() + " " + notice);
-        }
-
-        @Override
         public void reload(StudioDirectory.Loaded loaded) {
             fed.add("reload " + loaded.studios().size() + " studio(s), floors "
                     + loaded.floors().stream().map(FloorId::value).toList());
@@ -153,27 +143,16 @@ class StudioEventRelayTest {
     }
 
     @Test
-    void aRevokeClosesTheStudioAndNotifiesTheFormerOwner() {
+    void aRevokeClosesTheStudio() {
         relay.onRevoked(new StudioRevoked(
                 new StudioId(STUDIO),
                 new MemberId(OWNER),
                 FloorSlot.of(3, 4),
                 StudioName.of("루나의 방"),
-                Reason.of("규칙 위반"),
-                new NoticeId("0190a3b2-0000-7000-8000-0000000000c1")));
+                Reason.of("규칙 위반")));
         runQueued();
 
-        assertThat(fed)
-                .containsExactly(
-                        "closed " + STUDIO,
-                        "notice " + OWNER + " "
-                                + new StudioNotice(
-                                        "0190a3b2-0000-7000-8000-0000000000c1",
-                                        StudioNotice.Kind.REVOKED,
-                                        "루나의 방",
-                                        "규칙 위반",
-                                        3,
-                                        4));
+        assertThat(fed).containsExactly("closed " + STUDIO);
     }
 
     @Test
@@ -191,43 +170,6 @@ class StudioEventRelayTest {
         runQueued();
 
         assertThat(fed).containsExactly("floor 3");
-    }
-
-    @Test
-    void approvalsAndRejectionsNotifyTheApplicant() {
-        relay.onApproved(new StudioApplicationApproved(
-                new ApplicationId("0190a3b2-0000-7000-8000-0000000000b1"),
-                new MemberId(OWNER),
-                new StudioId(STUDIO),
-                FloorSlot.of(3, 1),
-                StudioName.of("루나의 방"),
-                new NoticeId("0190a3b2-0000-7000-8000-0000000000c2")));
-        relay.onRejected(new StudioApplicationRejected(
-                new ApplicationId("0190a3b2-0000-7000-8000-0000000000b2"),
-                new MemberId(OWNER),
-                StudioName.of("다른 방"),
-                Reason.of("이름이 부적절해요"),
-                new NoticeId("0190a3b2-0000-7000-8000-0000000000c3")));
-        runQueued();
-
-        assertThat(fed)
-                .containsExactly(
-                        "notice " + OWNER + " "
-                                + new StudioNotice(
-                                        "0190a3b2-0000-7000-8000-0000000000c2",
-                                        StudioNotice.Kind.APPROVED,
-                                        "루나의 방",
-                                        null,
-                                        3,
-                                        1),
-                        "notice " + OWNER + " "
-                                + new StudioNotice(
-                                        "0190a3b2-0000-7000-8000-0000000000c3",
-                                        StudioNotice.Kind.REJECTED,
-                                        "다른 방",
-                                        "이름이 부적절해요",
-                                        0,
-                                        0));
     }
 
     @Test
@@ -346,7 +288,7 @@ class StudioEventRelayTest {
                 assertThat(listener.fallbackExecution()).as(method.getName()).isTrue();
             }
         }
-        assertThat(listeners).hasSize(11);
+        assertThat(listeners).hasSize(9);
     }
 
     private List<Duration> retryDelays() {

@@ -14,7 +14,7 @@ async function evidence(page: Page, name: string) {
 async function shell(page: Page, scene = "hall") {
   await page.route("**/api/me", r => r.fulfill({ status: 401 }));
   await page.route("**/api/me/blocks", r => r.fulfill({ json: [] }));
-  await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null, notices: [] } }));
+  await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null } }));
   await page.route("**/api/me/uploads", r => r.fulfill({ json: { items: [], usedBytes: 0, limitBytes: 209715200 } }));
   await page.goto(`/e2e/fixtures/perform.html?shell=${scene}`);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?: () => { avatars: unknown[] } } }).__LOFT_E2E__?.mapView?.()?.avatars.length ?? 0), { timeout: 15000 }).toBeGreaterThan(0);
@@ -180,7 +180,7 @@ test.describe("real phone route and map input", () => {
   test("enters hall, settings fills screen, collapsed bar permits map taps, HUD does not move, enters studio", async ({ page }) => {
     await page.route("**/api/me", r => r.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default, onboarding: "COMPLETE" } }));
     await page.route("**/api/me/blocks", r => r.fulfill({ json: [] }));
-    await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null, notices: [] } }));
+    await page.route("**/api/me/studio", r => r.fulfill({ json: { studio: null, application: null } }));
     let moves = 0;
     await page.routeWebSocket(/\/ws$/, ws => {
       const person = { userId: "me", displayName: "루나", tag: "1234", x: 144, y: 144, facing: Facing.DOWN, appearance: avatarManifest.default };

@@ -4,7 +4,6 @@ import {
   ServerMessageSchema,
   StudioExitReason,
   StudioKind,
-  StudioNoticeKind,
   StudioSlotState,
 } from "@loft/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -266,23 +265,6 @@ describe("elevator list and notices (M4)", () => {
     expect(sent.map((s) => s.body.case)).toEqual(["listFloors", "listFloors"]);
   });
 
-  it("StudioNotice goes to the notice listeners (the studio query hook point)", () => {
-    const { world } = onFloor2();
-    const listener = vi.fn();
-    const off = world.onStudioNotice(listener);
-    world.receive(m.studioNotice({ noticeId: "n1", kind: StudioNoticeKind.APPROVED, studioName: "내 방", floorNumber: 3, slot: 2 }));
-    expect(listener).toHaveBeenCalledWith({
-      noticeId: "n1",
-      kind: StudioNoticeKind.APPROVED,
-      studioName: "내 방",
-      reason: "",
-      floorNumber: 3,
-      slot: 2,
-    });
-    off();
-    world.receive(m.studioNotice({ noticeId: "n2", kind: StudioNoticeKind.REJECTED }));
-    expect(listener).toHaveBeenCalledTimes(1);
-  });
 
   it("going offline drops a pending entry", () => {
     const { world, state } = onFloor2();

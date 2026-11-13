@@ -45,10 +45,7 @@ afterEach(() => {
 afterAll(() => server.close());
 
 function renderApp(path: string, viewer: MockViewer) {
-  const notices = [
-    { id: "n1", kind: "APPROVED" as const, studioName: "방", reason: null, floor: 2, slot: 1, createdAt: "2026-11-05T00:00:00Z" },
-  ];
-  server.use(...createIdentityMock({ viewer }).handlers, ...createStudioMock({ notices }).handlers);
+  server.use(...createIdentityMock({ viewer }).handlers, ...createStudioMock().handlers);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(

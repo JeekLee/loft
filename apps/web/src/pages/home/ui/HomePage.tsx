@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useUnreadStudioNotifications } from "@/entities/notification";
-import { useMyStudio } from "@/entities/studio";
 import { usePerformState } from "@/entities/perform";
 import { usePlaybackState } from "@/entities/playback";
 import { useWorld, useWorldState } from "@/entities/world";
@@ -40,9 +39,8 @@ export function HomePage() {
   const [personClick, setPersonClick] = useState<PersonClick | null>(null);
   const [entrySuccess, setEntrySuccess] = useState(0);
   useEffect(() => world.onStudioEntered(visit => { setPersonClick(null); if (features.friends && visit) setEntrySuccess(value => value + 1); }), [world]);
-  const notifications = useUnreadStudioNotifications(features.notifications);
+  const notifications = useUnreadStudioNotifications();
   const hasStudioNotifications = (notifications.data?.items.length ?? 0) > 0;
-  const studioNotices = useMyStudio(features.studios).data?.notices ?? [];
   const stage = usePerformState((s) => s.active);
   const self = useWorldState((s) => s.selfUserId);
   const performing = features.perform && stage !== null && stage.performerUserId === self;
@@ -57,7 +55,7 @@ export function HomePage() {
   return (
     <>
       <WorldLayout openPanelSignal={friendsSignal} closePanelSignal={entrySuccess}
-        hud={<GameHud connection={<ConnectionIndicator />} notification={features.notifications ? <NotificationInbox onOpenFriends={() => setFriendsSignal(n => n + 1)} /> : undefined} />}
+        hud={<GameHud connection={<ConnectionIndicator />} notification={<NotificationInbox onOpenFriends={() => setFriendsSignal(n => n + 1)} />} />}
         summary={title ?? (inStudio ? studioName : floorNumber === 1 ? t("shell.hall") : t("shell.people", { count: people }))}
         miniPlayer={onOpen => <MiniPlayer onOpen={onOpen} />}
         panelTitle={t(inStudio ? "shell.studioPanel" : floorNumber === 1 ? "shell.hallPanel" : "world.people.tab")}
@@ -69,7 +67,7 @@ export function HomePage() {
             {features.perform ? <PerformTurnNotice /> : null}
           </div>
         }
-        notices={<WorldNotice hasPersistent={features.studios && (features.notifications ? hasStudioNotifications : studioNotices.length > 0)} persistent={<StudioNoticeCards />} />}
+        notices={<WorldNotice hasPersistent={features.studios && hasStudioNotifications} persistent={<StudioNoticeCards />} />}
         controls={<QuickBar />}
         panel={features.studioNotices ? <div className="flex h-full min-h-0 flex-col">
           <StudioAnnouncements />

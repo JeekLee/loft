@@ -11,7 +11,6 @@ import {
   ServerMessageSchema,
   StudioExitReason,
   StudioKind,
-  type StudioNoticeKind,
   StudioSlotState,
 } from "@loft/protocol";
 
@@ -162,7 +161,7 @@ const direct = (body: BodyInit, at: string | EnvelopeScope = ""): ServerMessage 
     body,
   });
 
-/** World-only scope (no floor, no room): FloorsChanged, StudioNotice. */
+/** World-only scope (no floor, no room): FloorsChanged. */
 const worldScope = () => ({ worldId: MOCK_WORLD_ID, floorId: "", studioId: "" });
 
 export const worldMessages = {
@@ -202,28 +201,6 @@ export const worldMessages = {
   floorsChanged: (): ServerMessage => direct({ case: "floorsChanged", value: {} }, worldScope()),
 
   /** M4: direct (seq 0) allocation result for the receiver. */
-  studioNotice: (notice: {
-    noticeId: string;
-    kind: StudioNoticeKind;
-    studioName?: string;
-    reason?: string;
-    floorNumber?: number;
-    slot?: number;
-  }): ServerMessage =>
-    direct(
-      {
-        case: "studioNotice",
-        value: {
-          noticeId: notice.noticeId,
-          kind: notice.kind,
-          studioName: notice.studioName ?? "",
-          reason: notice.reason ?? "",
-          floorNumber: notice.floorNumber ?? 0,
-          slot: notice.slot ?? 0,
-        },
-      },
-      worldScope(),
-    ),
 
   positions: (b: Broadcast, positions: Omit<PositionUpdate, "$typeName">[]): ServerMessage =>
     broadcast(b, { case: "positionsBatch", value: { positions } }),

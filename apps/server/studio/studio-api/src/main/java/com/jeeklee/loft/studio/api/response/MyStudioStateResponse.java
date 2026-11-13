@@ -1,7 +1,6 @@
 package com.jeeklee.loft.studio.api.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,7 +22,4 @@ public record MyStudioStateResponse(
                 nullable = true,
                 description = "The viewer's pending application, or null")
         @Nullable
-        MyStudioApplicationResponse application,
-
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Unacknowledged notices, oldest first")
-        List<StudioNoticeResponse> notices) {}
+        MyStudioApplicationResponse application) {}

@@ -17,7 +17,7 @@ export function bindFriendsSession(queryClient: QueryClient, client: Pick<Socket
   };
   const offMessage = client.onMessage(message => {
     if (message.body.case === "friendsChanged") scheduleRefresh();
-    if (features.notifications && message.body.case === "notificationsChanged"
+    if (message.body.case === "notificationsChanged"
       && message.body.value.upserted.some(item => item.kind === NotificationKind.FRIEND_REQUEST_RECEIVED
         || item.kind === NotificationKind.FRIEND_REQUEST_ACCEPTED)) scheduleRefresh();
   });

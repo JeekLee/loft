@@ -1,6 +1,5 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.notification.application.port.NotificationPusher;
 import com.jeeklee.loft.notification.application.service.NotificationItem;
 import com.jeeklee.loft.protocol.v1.*;
@@ -11,16 +10,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class WorldNotificationPusher implements NotificationPusher {
     private final WorldRuntime world;
-    private final boolean enabled;
 
-    public WorldNotificationPusher(WorldRuntime world, FeatureProperties features) {
+    public WorldNotificationPusher(WorldRuntime world) {
         this.world = world;
-        enabled = features.notifications();
     }
 
     @Override
     public void changed(UUID recipient, List<NotificationItem> items, long unreadCount) {
-        if (!enabled) return;
         var changed = NotificationsChanged.newBuilder().setUnreadCount((int) Math.min(0xffff_ffffL, unreadCount));
         items.forEach(item -> changed.addUpserted(proto(item)));
         world.outbound()

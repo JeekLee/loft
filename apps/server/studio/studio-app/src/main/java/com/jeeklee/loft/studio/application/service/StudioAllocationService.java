@@ -13,20 +13,17 @@ import com.jeeklee.loft.studio.application.event.StudioRevoked;
 import com.jeeklee.loft.studio.application.port.PasswordHasher;
 import com.jeeklee.loft.studio.application.repository.StudioApplicationRepository;
 import com.jeeklee.loft.studio.application.repository.StudioFloorRepository;
-import com.jeeklee.loft.studio.application.repository.StudioNoticeRepository;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
 import com.jeeklee.loft.studio.domain.exception.StudioErrorCode;
 import com.jeeklee.loft.studio.domain.model.ApplicationId;
 import com.jeeklee.loft.studio.domain.model.FloorNumber;
 import com.jeeklee.loft.studio.domain.model.FloorSlot;
 import com.jeeklee.loft.studio.domain.model.MemberId;
-import com.jeeklee.loft.studio.domain.model.NoticeKind;
 import com.jeeklee.loft.studio.domain.model.Reason;
 import com.jeeklee.loft.studio.domain.model.Studio;
 import com.jeeklee.loft.studio.domain.model.StudioApplication;
 import com.jeeklee.loft.studio.domain.model.StudioId;
 import com.jeeklee.loft.studio.domain.model.StudioName;
-import com.jeeklee.loft.studio.domain.model.StudioNotice;
 import com.jeeklee.loft.studio.domain.model.StudioPassword;
 import com.jeeklee.loft.studio.domain.service.SlotAllocator;
 import java.time.Clock;
@@ -57,7 +54,6 @@ public class StudioAllocationService {
     private final StudioDoorService doors;
     private final StudioApplicationRepository applications;
     private final StudioFloorRepository floors;
-    private final StudioNoticeRepository notices;
     private final PasswordHasher hasher;
     private final StudioIdGenerator ids;
     private final ApplicationEventPublisher events;
@@ -70,7 +66,6 @@ public class StudioAllocationService {
             StudioDoorService doors,
             StudioApplicationRepository applications,
             StudioFloorRepository floors,
-            StudioNoticeRepository notices,
             PasswordHasher hasher,
             StudioIdGenerator ids,
             ApplicationEventPublisher events,
@@ -81,7 +76,6 @@ public class StudioAllocationService {
         this.doors = doors;
         this.applications = applications;
         this.floors = floors;
-        this.notices = notices;
         this.hasher = hasher;
         this.ids = ids;
         this.events = events;
@@ -91,7 +85,7 @@ public class StudioAllocationService {
 
     /**
      * Approves a pending application: allocates the lowest free slot of the lowest floor (a new floor when every
-     * slot is taken), stores the studio and an APPROVED notice, and publishes {@link StudioApplicationApproved},
+     * slot is taken), stores the studio, and publishes {@link StudioApplicationApproved},
      * then {@link FloorAdded} if a floor was added, then {@link StudioAllocated}. Concurrent approvals are
      * serialized by the allocation lock ({@link StudioFloorRepository#lockForAllocation()}).
      *
@@ -130,18 +124,16 @@ public class StudioAllocationService {
         Studio studio = studios.save(Studio.allocate(
                 studioId, location, application.name(), application.intro(), application.applicant(), now));
         applications.save(approved);
-        StudioNotice notice = notices.save(StudioNotice.create(
-                ids.nextNoticeId(), application.applicant(), NoticeKind.APPROVED, studio.name(), null, location, now));
 
         events.publishEvent(new StudioApplicationApproved(
-                applicationId, application.applicant(), studioId, location, studio.name(), notice.id()));
+                applicationId, application.applicant(), studioId, location, studio.name()));
         added.ifPresent(floor -> events.publishEvent(new FloorAdded(floor)));
         events.publishEvent(new StudioAllocated(studioId, application.applicant(), location, studio.name()));
         return new AllocatedStudio(studioId, location);
     }
 
     /**
-     * Rejects a pending application with a reason; stores a REJECTED notice and publishes
+     * Rejects a pending application with a reason; publishes
      * {@link StudioApplicationRejected}.
      *
      * @throws com.jeeklee.loft.shared.exception.AbstractException {@code STU-014} for a bad reason, {@code COM-404}
@@ -155,21 +147,13 @@ public class StudioAllocationService {
                 .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
         Instant now = clock.instant();
         applications.save(application.reject(admin, reason, now));
-        StudioNotice notice = notices.save(StudioNotice.create(
-                ids.nextNoticeId(),
-                application.applicant(),
-                NoticeKind.REJECTED,
-                application.name(),
-                reason,
-                null,
-                now));
-        events.publishEvent(new StudioApplicationRejected(
-                applicationId, application.applicant(), application.name(), reason, notice.id()));
+        events.publishEvent(
+                new StudioApplicationRejected(applicationId, application.applicant(), application.name(), reason));
     }
 
     /**
      * An admin takes an active allocated studio back: it ends, its lock is cleared and its slot is free for the
-     * next approval. Stores a REVOKED notice for the owner and publishes {@link StudioRevoked}.
+     * next approval. Publishes {@link StudioRevoked}.
      *
      * @throws com.jeeklee.loft.shared.exception.AbstractException {@code STU-014} for a bad reason, {@code COM-404}
      *     for an unknown studio, {@code STU-013} for a public or already ended studio
@@ -185,10 +169,7 @@ public class StudioAllocationService {
         announcements.clearForLifecycle(studioId);
         Studio revoked = studios.save(ended);
         MemberId owner = Objects.requireNonNull(revoked.owner(), "allocated studio without owner");
-        StudioNotice notice = notices.save(StudioNotice.create(
-                ids.nextNoticeId(), owner, NoticeKind.REVOKED, revoked.name(), reason, revoked.location(), now));
-        events.publishEvent(
-                new StudioRevoked(studioId, owner, revoked.location(), revoked.name(), reason, notice.id()));
+        events.publishEvent(new StudioRevoked(studioId, owner, revoked.location(), revoked.name(), reason));
     }
 
     /**
