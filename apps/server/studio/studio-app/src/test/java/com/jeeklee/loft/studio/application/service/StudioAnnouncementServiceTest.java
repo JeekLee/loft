@@ -24,13 +24,7 @@ class StudioAnnouncementServiceTest {
     private final MemberId admin = new MemberId("00000000-0000-0000-0000-000000000003");
     private final StudioId id = new StudioId("00000000-0000-0000-0000-000000000004");
     private final StudioAnnouncementService service = new StudioAnnouncementService(
-            studios,
-            announcements,
-            members,
-            audience,
-            events,
-            Clock.fixed(now, ZoneOffset.UTC),
-            new StudioAnnouncements(true));
+            studios, announcements, members, audience, events, Clock.fixed(now, ZoneOffset.UTC));
     private final StudioAnnouncementService.Input input = new StudioAnnouncementService.Input(
             "공지", "내용", LocalDate.of(2026, 11, 11), LocalDate.of(2026, 11, 12), false);
 
@@ -134,21 +128,6 @@ class StudioAnnouncementServiceTest {
         var edited = service.editAsAdmin(admin, id, created.id(), input, 0);
         assertThat(edited.version()).isEqualTo(1);
         verify(studios, times(2)).bumpAnnouncementsRevision(id);
-    }
-
-    @Test
-    void flagOffBlocksServiceCallsBeforeReadingOrLocking() {
-        var disabled = new StudioAnnouncementService(
-                studios,
-                announcements,
-                members,
-                audience,
-                events,
-                Clock.fixed(now, ZoneOffset.UTC),
-                new StudioAnnouncements(false));
-        assertThatThrownBy(() -> disabled.create(owner, input)).isInstanceOf(RuntimeException.class);
-        assertThatThrownBy(() -> disabled.visitor(owner, false, id)).isInstanceOf(RuntimeException.class);
-        verifyNoInteractions(studios, announcements, members, audience, events);
     }
 
     @Test

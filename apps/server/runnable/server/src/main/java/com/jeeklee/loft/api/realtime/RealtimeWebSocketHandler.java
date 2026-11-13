@@ -39,33 +39,16 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
     private final RealtimeConnections connections;
     private final RealtimeLoginCheck loginCheck;
     private final WorldGateway world;
-    /** {@code loft.features.studios} (rule 11): off, studio entry is refused as unknown input (COM-400). */
-    private final boolean studios;
-
-    private final boolean friends;
-    /** M5 P6: answers RequestPlayback (the EMPTY state when playback is not served, Ruling R19). */
     private final Consumer<WebSocketSession> playback;
-
     private final BiConsumer<WebSocketSession, PerformMarginReport> margins;
 
-    /** With {@code loft.features.studios} off (tests). */
     RealtimeWebSocketHandler(
             Clock clock, RealtimeConnections connections, RealtimeLoginCheck loginCheck, WorldGateway world) {
-        this(clock, connections, loginCheck, world, false);
-    }
-
-    RealtimeWebSocketHandler(
-            Clock clock,
-            RealtimeConnections connections,
-            RealtimeLoginCheck loginCheck,
-            WorldGateway world,
-            boolean studios) {
         this(
                 clock,
                 connections,
                 loginCheck,
                 world,
-                studios,
                 session -> connections.send(session, ServerMessages.emptyPlayback()));
     }
 
@@ -74,9 +57,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
             RealtimeConnections connections,
             RealtimeLoginCheck loginCheck,
             WorldGateway world,
-            boolean studios,
             Consumer<WebSocketSession> playback) {
-        this(clock, connections, loginCheck, world, studios, playback, (socket, report) -> {});
+        this(clock, connections, loginCheck, world, playback, (socket, report) -> {});
     }
 
     RealtimeWebSocketHandler(
@@ -84,29 +66,14 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
             RealtimeConnections connections,
             RealtimeLoginCheck loginCheck,
             WorldGateway world,
-            boolean studios,
             Consumer<WebSocketSession> playback,
             BiConsumer<WebSocketSession, PerformMarginReport> margins) {
-        this(clock, connections, loginCheck, world, studios, playback, margins, false);
-    }
-
-    RealtimeWebSocketHandler(
-            Clock clock,
-            RealtimeConnections connections,
-            RealtimeLoginCheck loginCheck,
-            WorldGateway world,
-            boolean studios,
-            Consumer<WebSocketSession> playback,
-            BiConsumer<WebSocketSession, PerformMarginReport> margins,
-            boolean friends) {
-        this.friends = friends;
         this.margins = margins;
         this.playback = playback;
         this.clock = clock;
         this.connections = connections;
         this.loginCheck = loginCheck;
         this.world = world;
-        this.studios = studios;
     }
 
     /**
@@ -173,10 +140,7 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
         }
         switch (clientMessage.getBodyCase()) {
             case PING -> send(session, ServerMessages.pong(clientMessage.getPing(), clock));
-            case VISIT_FRIEND_STUDIO -> {
-                if (friends) world.handle(session, clientMessage);
-                else rejectInvalid(session, "friend visits are not served yet");
-            }
+            case VISIT_FRIEND_STUDIO -> world.handle(session, clientMessage);
             case BODY_NOT_SET -> rejectInvalid(session, "client message without a known body");
             case JOIN_WORLD,
                     MOVE,
@@ -190,14 +154,8 @@ public class RealtimeWebSocketHandler extends BinaryWebSocketHandler {
                     TALKBACK_HOLD,
                     SET_AWAY,
                     SET_TALKBACK_ENABLED -> world.handle(session, clientMessage);
-            case ENTER_STUDIO, LEAVE_STUDIO, KICK_FROM_STUDIO, VISIT_OWN_STUDIO -> {
-                if (studios) {
-                    world.handle(session, clientMessage);
-                } else {
-                    rejectInvalid(session, "studio messages are not served (loft.features.studios is off)");
-                }
-            }
-            // M5 P6: the sender's channel state, or the EMPTY state (flag off, nowhere with music; Ruling R19).
+            case ENTER_STUDIO, LEAVE_STUDIO, KICK_FROM_STUDIO, VISIT_OWN_STUDIO -> world.handle(session, clientMessage);
+            // M5 P6: the sender's channel state, or the EMPTY state (nowhere with music; Ruling R19).
             case REQUEST_PLAYBACK -> playback.accept(session);
             case PERFORM_MARGIN_REPORT -> margins.accept(session, clientMessage.getPerformMarginReport());
         }

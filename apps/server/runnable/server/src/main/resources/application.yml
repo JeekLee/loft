@@ -99,29 +99,13 @@ springdoc:
 
 loft:
   features:
-    # M20 launched in code 2026-11-12; paired with the production web image. Explicit false is the escape hatch.
-    # M17 launched: default on with an explicit false escape hatch; production matches the web image.
-    studio-playlist: ${LOFT_FEATURES_STUDIO_PLAYLIST:true}
-    # M18 launched: paired with the production web image; explicit false remains supported.
-    studio-designs: ${LOFT_FEATURES_STUDIO_DESIGNS:true}
-    # M19 launched in code 2026-11-11; paired with the production web image. Explicit false is the escape hatch.
-    studio-notices: ${LOFT_FEATURES_STUDIO_NOTICES:true}
-    friends: ${LOFT_FEATURES_FRIENDS:true}
-    bag-library: ${LOFT_FEATURES_BAG_LIBRARY:true}
+    # LiveKit-dependent switches: a bare jar starts without LiveKit configuration.
     perform: ${LOFT_FEATURES_PERFORM:false}
     # M3 voice and safety (ruling R17). Gates /api/me/blocks/**, /api/reports, /api/admin/reports and /api/voice/token
     # (404 while off) and every LiveKit call. HTTP rate limits are not gated. The default stays false so a bare jar
     # without LiveKit settings starts (ruling R24); production turns it on through compose.prod.yml
     # (${LOFT_FEATURES_VOICE:-true}, matching the web image's VITE_FEATURE_VOICE=true), dev and e2e through their profiles.
     voice: ${LOFT_FEATURES_VOICE:false}
-    # M4 studios and allocation (ruling R18): on since M4 shipped (final fix wave). LOFT_FEATURES_STUDIOS overrides it
-    # outside production; deploy.sh refuses false (the web image has studios on at build time, VITE_FEATURE_STUDIOS in
-    # apps/web/Dockerfile). Gates the studio-api endpoints (not mapped while off: 404; /api/admin/** still checks the
-    # admin role first), studio entry, live studio notices and the FloorsChanged hint on the socket (M4 S5).
-    studios: ${LOFT_FEATURES_STUDIOS:true}
-    # M5 shipped: on by default (R16 final fix wave). Explicit false still gates HTTP with 404,
-    # suppresses pushes and answers RequestPlayback with an empty state (R19).
-    playback: ${LOFT_FEATURES_PLAYBACK:true}
   playback:
     soundcloud:
       oembed-url: https://soundcloud.com/oembed

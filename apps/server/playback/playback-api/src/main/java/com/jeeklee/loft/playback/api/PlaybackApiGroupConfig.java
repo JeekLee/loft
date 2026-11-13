@@ -15,7 +15,6 @@ import org.springframework.context.annotation.Configuration;
  * {@code Playback.nowPlaying} to {@code oneOf: [NowPlaying, null]}, as {@code StudioApiGroupConfig} does.
  */
 @Configuration(proxyBeanMethods = false)
-@PlaybackFeature
 public class PlaybackApiGroupConfig {
 
     @Bean

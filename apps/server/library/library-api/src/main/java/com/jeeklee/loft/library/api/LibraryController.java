@@ -13,7 +13,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@LibraryFeature
 public class LibraryController implements LibraryApi {
     private final LibraryService library;
     private final LibraryPlayback playback;

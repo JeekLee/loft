@@ -35,13 +35,6 @@ import org.springframework.context.annotation.Import;
             // on account delete fails fast against the closed port (counted, logged). VoiceLiveKitIT overrides the
             // URL with a real LiveKit container.
             "loft.features.voice=true",
-            // M5 playback on (ruling R16: on in tests).
-            "loft.features.playback=true",
-            "loft.features.bag-library=true",
-            "loft.features.friends=true",
-            "loft.features.studio-playlist=true",
-            "loft.features.studio-designs=true",
-            "loft.features.studio-notices=true",
             "loft.features.perform=true",
             "loft.voice.livekit.url=ws://127.0.0.1:9",
             "loft.voice.livekit.api-key=test-livekit-key",

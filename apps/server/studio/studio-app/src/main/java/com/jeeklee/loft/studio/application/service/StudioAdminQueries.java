@@ -20,17 +20,14 @@ public class StudioAdminQueries {
     private final StudioQueries queries;
     private final StudioMembers members;
     private final com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository announcements;
-    private final StudioAnnouncements feature;
     private final java.time.Clock clock;
 
     public StudioAdminQueries(
             StudioQueries queries,
             StudioMembers members,
             com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository announcements,
-            StudioAnnouncements feature,
             java.time.Clock clock) {
         this.announcements = announcements;
-        this.feature = feature;
         this.clock = clock;
         this.queries = queries;
         this.members = members;
@@ -58,12 +55,10 @@ public class StudioAdminQueries {
         return studios.stream()
                 .map(studio -> {
                     MemberId owner = studio.ownerId();
-                    long count = feature.enabled()
-                            ? announcements.findByStudio(studio.studioId()).stream()
-                                    .filter(a -> a.state(now)
-                                            != com.jeeklee.loft.studio.domain.model.StudioAnnouncement.State.ENDED)
-                                    .count()
-                            : 0;
+                    long count = announcements.findByStudio(studio.studioId()).stream()
+                            .filter(a ->
+                                    a.state(now) != com.jeeklee.loft.studio.domain.model.StudioAnnouncement.State.ENDED)
+                            .count();
                     return new ActiveStudio(studio, owner == null ? null : names.get(owner), count);
                 })
                 .toList();

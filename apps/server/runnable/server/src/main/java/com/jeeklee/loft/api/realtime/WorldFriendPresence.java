@@ -1,6 +1,5 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.social.application.port.FriendPresence;
 import com.jeeklee.loft.social.domain.model.UserId;
 import com.jeeklee.loft.world.application.command.WorldCommand;
@@ -24,23 +23,21 @@ import org.springframework.stereotype.Component;
 @Component
 public class WorldFriendPresence implements FriendPresence {
     private final WorldRuntime world;
-    private final boolean enabled;
     private final Duration wait;
 
     @Autowired
-    public WorldFriendPresence(WorldRuntime world, FeatureProperties features) {
-        this(world, features, Duration.ofMillis(500));
+    public WorldFriendPresence(WorldRuntime world) {
+        this(world, Duration.ofMillis(500));
     }
 
-    WorldFriendPresence(WorldRuntime world, FeatureProperties features, Duration wait) {
+    WorldFriendPresence(WorldRuntime world, Duration wait) {
         this.world = world;
-        this.enabled = features.friends();
         this.wait = wait;
     }
 
     @Override
     public Map<UserId, Presence> locate(Set<UserId> friends) {
-        if (!enabled || friends.isEmpty()) return Map.of();
+        if (friends.isEmpty()) return Map.of();
         var answer = new CompletableFuture<Map<ParticipantId, Whereabouts>>();
         try {
             world.tell(new WorldCommand.Locate(

@@ -118,8 +118,9 @@ class WorldGatewayTest {
                             .build());
         }
 
-        // join: PresenceJoined (own, sender included) + Snapshot; then 2 lists, 2 snapshots, 2 refusals
-        await().atMost(Duration.ofSeconds(2)).until(() -> to("tab").size() == 2 + 6);
+        // join: PresenceJoined (own, sender included) + Snapshot + FloorsChanged; then 2 lists, 2 snapshots, 2 refusals
+        await().atMost(Duration.ofSeconds(2)).until(() -> to("tab").size() == 3 + 6);
+        assertThat(to("tab")).filteredOn(ServerMessage::hasFloorsChanged).hasSize(1);
         assertThat(to("tab")).filteredOn(ServerMessage::hasFloorList).hasSize(2);
         assertThat(to("tab")).filteredOn(ServerMessage::hasSnapshot).hasSize(1 + 2);
         assertThat(to("tab"))

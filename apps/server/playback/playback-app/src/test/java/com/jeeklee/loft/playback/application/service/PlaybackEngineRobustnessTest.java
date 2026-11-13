@@ -5,7 +5,6 @@ import static com.jeeklee.loft.playback.application.service.PlaybackFixture.ADMI
 import static com.jeeklee.loft.playback.application.service.PlaybackFixture.ALICE;
 import static com.jeeklee.loft.playback.application.service.PlaybackFixture.ALLOCATED;
 import static com.jeeklee.loft.playback.application.service.PlaybackFixture.PUBLIC_1;
-import static com.jeeklee.loft.playback.application.service.PlaybackFixture.PUBLIC_2;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
@@ -147,13 +146,13 @@ class PlaybackEngineRobustnessTest {
     }
 
     @Test
-    void readingAnUntouchedChannelWritesNothing() {
+    void readingAnUntouchedHallWritesNothing() {
         int locks = f.channels.locks();
 
-        PlaybackStateView state = f.state(PUBLIC_2);
+        PlaybackStateView state = f.state(ChannelId.HALL);
 
         assertThat(state.upcoming()).isEmpty();
-        assertThat(f.channels.has(PUBLIC_2)).isFalse();
+        assertThat(f.channels.has(ChannelId.HALL)).isFalse();
         assertThat(f.channels.locks()).isEqualTo(locks);
     }
 

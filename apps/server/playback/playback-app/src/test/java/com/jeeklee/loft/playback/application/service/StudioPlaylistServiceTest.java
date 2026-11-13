@@ -14,7 +14,6 @@ class StudioPlaylistServiceTest {
 
     @Test
     void playlistPersistsWhileQueueFinishesAndRestartResumesAfterStoredCursor() {
-        f.engine.configureStudioPlaylist(true);
         var a = f.playlist.addUpload(OWNER, ALLOCATED, f.upload(OWNER, 1000), false);
         var b = f.playlist.addUpload(OWNER, ALLOCATED, f.upload(OWNER, 1000), false);
         f.audience.enter(ALICE.id(), ALLOCATED);
@@ -36,7 +35,6 @@ class StudioPlaylistServiceTest {
                 .extracting(QueueItem::id)
                 .containsExactly(a.id(), b.id());
         var restarted = new PlaybackFixture(f.clock, f.channels);
-        restarted.engine.configureStudioPlaylist(true);
         restarted.audience.enter(ALICE.id(), ALLOCATED);
         assertThat(restarted.state(ALLOCATED).nowPlaying().item().id()).isEqualTo(a.id());
         assertThat(restarted.channels.stored(ALLOCATED).playlistCursor().itemId())
@@ -45,7 +43,6 @@ class StudioPlaylistServiceTest {
 
     @Test
     void managersOnlyIncludingSkipRegardlessOfQueueRights() {
-        f.engine.configureStudioPlaylist(true);
         var upload = f.upload(OWNER, 1000);
         var item = f.playlist.addUpload(OWNER, ALLOCATED, upload, false);
         assertFails(PlaybackErrorCode.NOT_INSIDE, () -> f.playlist.get(ALICE, ALLOCATED));
@@ -67,7 +64,6 @@ class StudioPlaylistServiceTest {
 
     @Test
     void uploadDeletionAdvancesAndCloseClearsBothLanesAndCursor() {
-        f.engine.configureStudioPlaylist(true);
         var upload = f.upload(OWNER, 1000);
         f.playlist.addUpload(OWNER, ALLOCATED, upload, false);
         var b = f.playlist.addUpload(OWNER, ALLOCATED, f.upload(OWNER, 1000), false);
@@ -80,18 +76,5 @@ class StudioPlaylistServiceTest {
         f.engine.close(ALLOCATED);
         assertThat(f.channels.stored(ALLOCATED).items()).isEmpty();
         assertThat(f.channels.stored(ALLOCATED).playlistCursor()).isNull();
-    }
-
-    @Test
-    void disabledEngineIgnoresStoredPlaylistAndEmitsEmptyAdditiveFields() {
-        f.playlist.addUpload(OWNER, ALLOCATED, f.upload(OWNER, 1000), false);
-        f.audience.enter(ALICE.id(), ALLOCATED);
-        f.engine.occupancyChanged(ALLOCATED, true);
-        var state = f.state(ALLOCATED);
-        assertThat(state.nowPlaying()).isNull();
-        assertThat(state.upcoming()).isEmpty();
-        assertThat(state.playlistNext()).isEmpty();
-        assertThat(state.playlistIndex()).isZero();
-        assertThat(state.playlistSize()).isZero();
     }
 }

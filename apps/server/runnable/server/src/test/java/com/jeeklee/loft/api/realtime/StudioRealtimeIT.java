@@ -35,7 +35,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * M4 S5 with {@code loft.features.studios} on ({@code e2e} profile): the studio BC drives the real world actor over
+ * M4 S5 ({@code e2e} profile): the studio BC drives the real world actor over
  * real sockets. Allocations go through studio's use cases (as the admin endpoints do); their committed events reach
  * the world through {@code world-infra}'s relay. Same context configuration as the studio API ITs (KI-008).
  *
@@ -371,13 +371,12 @@ class StudioRealtimeIT {
     }
 
     @Test
-    void floorTwoIsStillTheSeededFloorWithTheFlagOn() throws Exception {
+    void floorTwoIsStillTheSeededFloor() throws Exception {
         StudioTestClient luna = StudioTestClient.connect(port, http().devLogin("luna@example.com", "루나"));
         clients.add(luna);
         luna.join();
 
-        StudioRealtimeDisabledIT.assertFloorTwoAsBefore(
-                luna.rideTo("2").getFloorChanged().getSnapshot());
+        assertFloorTwoAsBefore(luna.rideTo("2").getFloorChanged().getSnapshot());
     }
 
     @Test
@@ -449,5 +448,18 @@ class StudioRealtimeIT {
 
     private LoftHttp http() {
         return new LoftHttp(port);
+    }
+
+    static void assertFloorTwoAsBefore(com.jeeklee.loft.protocol.v1.Snapshot floor) {
+        assertThat(floor.getFloor().getFloorId()).isEqualTo("2");
+        assertThat(floor.getFloor().getNumber()).isEqualTo(2);
+        assertThat(floor.getFloor().getMapId()).isEqualTo("floor-template");
+        assertThat(floor.getSlotsList())
+                .extracting(StudioSlot::getSlot, StudioSlot::getState, StudioSlot::getStudioId)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(1, StudioSlotState.STUDIO_SLOT_STATE_EMPTY, ""),
+                        org.assertj.core.groups.Tuple.tuple(2, StudioSlotState.STUDIO_SLOT_STATE_EMPTY, ""),
+                        org.assertj.core.groups.Tuple.tuple(3, StudioSlotState.STUDIO_SLOT_STATE_EMPTY, ""),
+                        org.assertj.core.groups.Tuple.tuple(4, StudioSlotState.STUDIO_SLOT_STATE_EMPTY, ""));
     }
 }

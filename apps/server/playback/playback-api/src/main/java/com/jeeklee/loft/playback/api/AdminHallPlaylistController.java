@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
  * the use case checks it again on the same terms ({@link CurrentActor}).
  */
 @RestController
-@PlaybackFeature
 public class AdminHallPlaylistController implements AdminHallPlaylistApi {
 
     private final CurrentActor actor;

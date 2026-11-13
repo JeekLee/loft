@@ -1,6 +1,5 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.playback.application.port.PlaybackPublisher;
 import com.jeeklee.loft.playback.application.service.PlaybackStateView;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
@@ -17,7 +16,7 @@ import org.springframework.stereotype.Component;
  * socket's world queue ({@link WorldOutbound#direct}), so it keeps its place behind that socket's baselines.
  *
  * <p>Called under the channel's lock, in version order (Ruling R24): it only reads memory and enqueues, never blocks,
- * never throws. With {@code loft.features.playback} off nothing reaches the wire (rule 11).
+ * never throws.
  */
 @Slf4j
 @Component
@@ -25,20 +24,15 @@ public class PlaybackPushes implements PlaybackPublisher {
 
     private final WorldRuntime world;
     private final PlaybackMessages messages;
-    private final boolean enabled;
 
-    public PlaybackPushes(WorldRuntime world, FeatureProperties features) {
+    public PlaybackPushes(WorldRuntime world) {
         this.world = world;
         this.messages = new PlaybackMessages(
                 world.worldId(), world.audience().hallFloor().value());
-        this.enabled = features.playback();
     }
 
     @Override
     public void publish(ChannelId channel, PlaybackStateView state) {
-        if (!enabled) {
-            return;
-        }
         try {
             ServerMessage message = messages.state(state);
             for (ConnectionId connection : world.audience().connections(spaceOf(channel))) {
@@ -51,10 +45,6 @@ public class PlaybackPushes implements PlaybackPublisher {
 
     PlaybackMessages messages() {
         return messages;
-    }
-
-    boolean enabled() {
-        return enabled;
     }
 
     static AudienceSpace spaceOf(ChannelId channel) {

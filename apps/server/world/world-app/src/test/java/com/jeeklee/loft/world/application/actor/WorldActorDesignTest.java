@@ -55,7 +55,7 @@ class WorldActorDesignTest extends WorldActorTestBase {
                         next.withInfo(new FloorInfo(new FloorId("design"), 0, "studio-live"))));
     }
 
-    void setup(boolean enabled, FloorMap next, Executor mailbox) {
+    void setup(FloorMap next, Executor mailbox) {
         actor.stop();
         actor = new WorldActor(
                 settings,
@@ -68,8 +68,7 @@ class WorldActorDesignTest extends WorldActorTestBase {
                 WorldMetrics.NONE,
                 Runnable::run,
                 true,
-                StudioBans.UNAVAILABLE,
-                enabled);
+                StudioBans.UNAVAILABLE);
         actor.tell(new WorldCommand.LoadDirectory(List.of(publicStudio(2)), List.of(FLOOR_2)));
     }
 
@@ -108,20 +107,18 @@ class WorldActorDesignTest extends WorldActorTestBase {
 
     @ParameterizedTest
     @ValueSource(strings = {"default", "listening", "recording", "vinyl", "live"})
-    void opens_each_design_and_flag_off_always_opens_default(String design) {
-        for (boolean enabled : List.of(true, false)) {
-            setup(enabled, redesigned, Runnable::run);
-            actor.tell(new WorldCommand.StudioChanged(design(design)));
-            enter(1, "a");
-            assertThat(snapshotOf("a").floor().mapId())
-                    .isEqualTo(enabled && !design.equals("default") ? "studio-" + design : "studio");
-            actor.tell(new WorldCommand.Leave(user(1)));
-        }
+    void opens_each_design(String design) {
+        setup(redesigned, Runnable::run);
+        actor.tell(new WorldCommand.StudioChanged(design(design)));
+        enter(1, "a");
+        assertThat(snapshotOf("a").floor().mapId())
+                .isEqualTo(!design.equals("default") ? "studio-" + design : "studio");
+        actor.tell(new WorldCommand.Leave(user(1)));
     }
 
     @Test
     void relayout_clears_seats_and_moves_connected_away_and_disconnected_members_without_changing_scope() {
-        setup(true, redesigned, Runnable::run);
+        setup(redesigned, Runnable::run);
         enter(1, "a");
         enter(2, "b");
         enter(3, "c");
@@ -165,7 +162,7 @@ class WorldActorDesignTest extends WorldActorTestBase {
 
     @Test
     void performer_uses_new_booth_and_keeps_talkback_then_returns_to_new_spawn() {
-        setup(true, redesigned, Runnable::run);
+        setup(redesigned, Runnable::run);
         enter(1, "a");
         enter(2, "b");
         Facing savedFacing = presenceOf(freshSnapshot(1, "a"), 1).facing();
@@ -201,7 +198,7 @@ class WorldActorDesignTest extends WorldActorTestBase {
                 List.of(),
                 List.of(),
                 0);
-        setup(true, noBooth, Runnable::run);
+        setup(noBooth, Runnable::run);
         enter(1, "a");
         actor.tell(new WorldCommand.BeginStage("public-2", "song", user(1)));
         outbox.clear();
@@ -214,24 +211,22 @@ class WorldActorDesignTest extends WorldActorTestBase {
     }
 
     @Test
-    void disabled_changes_and_same_design_never_relayout() {
-        for (boolean enabled : List.of(true, false)) {
-            setup(enabled, redesigned, Runnable::run);
-            enter(1, "a");
-            var before = freshSnapshot(1, "a");
-            outbox.clear();
-            actor.tell(new WorldCommand.StudioChanged(design(enabled ? "default" : "live")));
-            assertThat(repliesTo("a")).isEmpty();
-            assertThat(freshSnapshot(1, "a").floor()).isEqualTo(before.floor());
-            assertThat(presenceOf(snapshotOf("a"), 1).position())
-                    .isEqualTo(presenceOf(before, 1).position());
-            actor.tell(new WorldCommand.Leave(user(1)));
-        }
+    void same_design_never_relayouts() {
+        setup(redesigned, Runnable::run);
+        enter(1, "a");
+        var before = freshSnapshot(1, "a");
+        outbox.clear();
+        actor.tell(new WorldCommand.StudioChanged(design("default")));
+        assertThat(repliesTo("a")).isEmpty();
+        assertThat(freshSnapshot(1, "a").floor()).isEqualTo(before.floor());
+        assertThat(presenceOf(snapshotOf("a"), 1).position())
+                .isEqualTo(presenceOf(before, 1).position());
+        actor.tell(new WorldCommand.Leave(user(1)));
     }
 
     @Test
     void empty_room_changes_only_doors_and_opens_with_latest_map_later() {
-        setup(true, redesigned, Runnable::run);
+        setup(redesigned, Runnable::run);
         enter(1, "a");
         actor.tell(new WorldCommand.Leave(user(1)));
         outbox.clear();
@@ -245,7 +240,7 @@ class WorldActorDesignTest extends WorldActorTestBase {
     @Test
     void queued_moves_before_change_use_old_map_and_stale_moves_after_are_corrected_by_new_wall() {
         ArrayDeque<Runnable> queue = new ArrayDeque<>();
-        setup(true, redesigned, queue::add);
+        setup(redesigned, queue::add);
         while (!queue.isEmpty()) queue.remove().run();
         join(1, "a");
         while (!queue.isEmpty()) queue.remove().run();

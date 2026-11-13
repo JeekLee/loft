@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Hidden
 @RestController
-@ConditionalOnExpression("${" + UploadFeature.PROPERTY + ":false} and '${loft.storage.kind:local}' == 'local'")
+@ConditionalOnExpression("'${loft.storage.kind:local}' == 'local'")
 public class LocalStorageController {
 
     static final String PREFIX = "/api/storage/local/";

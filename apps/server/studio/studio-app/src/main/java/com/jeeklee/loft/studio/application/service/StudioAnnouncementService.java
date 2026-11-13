@@ -21,7 +21,6 @@ public class StudioAnnouncementService {
     private final StudioAnnouncementAudience audience;
     private final ApplicationEventPublisher events;
     private final Clock clock;
-    private final StudioAnnouncements feature;
 
     public StudioAnnouncementService(
             StudioRepository studios,
@@ -29,15 +28,13 @@ public class StudioAnnouncementService {
             StudioMembers members,
             StudioAnnouncementAudience audience,
             ApplicationEventPublisher events,
-            Clock clock,
-            StudioAnnouncements feature) {
+            Clock clock) {
         this.studios = studios;
         this.announcements = announcements;
         this.members = members;
         this.audience = audience;
         this.events = events;
         this.clock = clock;
-        this.feature = feature;
     }
 
     public record Input(
@@ -64,7 +61,6 @@ public class StudioAnnouncementService {
 
     @Transactional(readOnly = true)
     public Management list(MemberId owner) {
-        enabled();
         return management(owned(owner).id());
     }
 
@@ -77,7 +73,6 @@ public class StudioAnnouncementService {
 
     @Transactional
     public StudioAnnouncement create(MemberId owner, Input input) {
-        enabled();
         return createIn(lockOwned(owner), input);
     }
 
@@ -89,7 +84,6 @@ public class StudioAnnouncementService {
 
     @Transactional
     public StudioAnnouncement edit(MemberId owner, UUID id, Input input, long version) {
-        enabled();
         return editIn(lockOwned(owner), id, input, version);
     }
 
@@ -101,7 +95,6 @@ public class StudioAnnouncementService {
 
     @Transactional
     public StudioAnnouncement takeDown(MemberId owner, UUID id, long version) {
-        enabled();
         return downIn(lockOwned(owner), id, version);
     }
 
@@ -113,7 +106,6 @@ public class StudioAnnouncementService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Visitor visitor(MemberId member, boolean sessionAdmin, StudioId id) {
-        enabled();
         Studio studio = found(id);
         boolean manager = studio.active()
                 && (studio.kind() == StudioKind.ALLOCATED
@@ -156,7 +148,7 @@ public class StudioAnnouncementService {
     @Transactional
     public void clearForLifecycle(StudioId id) {
         locked(id);
-        if (announcements.deleteByStudio(id) > 0 && feature.enabled()) {
+        if (announcements.deleteByStudio(id) > 0) {
             studios.bumpAnnouncementsRevision(id);
             events.publishEvent(new StudioAnnouncementsChanged(id));
         }
@@ -248,11 +240,6 @@ public class StudioAnnouncementService {
     }
 
     private void requireAdmin(MemberId member) {
-        enabled();
         if (!members.isAdmin(member)) throw ExceptionCreator.create(CommonErrorCode.FORBIDDEN);
-    }
-
-    private void enabled() {
-        if (!feature.enabled()) throw ExceptionCreator.create(CommonErrorCode.NOT_FOUND);
     }
 }

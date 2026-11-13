@@ -12,6 +12,8 @@ description: Use when writing or reviewing Java/Spring code under apps/server
 
 ## 스택 (§10.3)
 
+- 출시된 작업실·재생·가방 라이브러리·친구·작업실 재생목록·디자인·공지는 항상 제공한다(M20b). 서버 기능 스위치는 LiveKit 설정에 의존하는 `voice`와 `perform`만 남긴다.
+
 - Java 21 + Spring Boot 3, Spring MVC + 가상 스레드(`spring.threads.virtual.enabled=true`).
 - 실시간: Spring 일반 WebSocket(STOMP 없음), 메시지는 Protobuf. 세부는 `loft-realtime`.
 - 서버 인스턴스는 하나. 실시간 상태는 메모리, 큐·계정처럼 남아야 하는 것만 DB. (`docs/adr/0002-single-instance-in-memory-authority.md`)

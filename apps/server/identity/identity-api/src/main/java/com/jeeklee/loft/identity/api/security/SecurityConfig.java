@@ -108,8 +108,7 @@ public class SecurityConfig {
                                 .permitAll();
                     }
                     // The local object store's signed read URLs (M5 upload, loft.storage.kind=local): authorised by the
-                    // URL's HMAC signature alone, since an <audio> element fetches them. The controller exists only
-                    // while loft.features.playback is on; otherwise this path is a 404 for anyone.
+                    // URL's HMAC signature alone, since an <audio> element fetches them.
                     authorize
                             .requestMatchers(HttpMethod.GET, "/api/storage/local/**")
                             .permitAll();

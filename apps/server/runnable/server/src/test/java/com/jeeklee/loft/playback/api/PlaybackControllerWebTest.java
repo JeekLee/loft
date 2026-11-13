@@ -48,7 +48,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  * The playback HTTP contract (M5 plan P5, the shape P8/P9's MSW mocks mirror) through the real security chain
  * (session, CSRF, onboarding gate, {@code /api/admin/**}), the rate limiter and the error mapping, over playback's
  * real use cases on in-memory ports ({@link PlaybackFakes}). The wiring on the real database and adapters:
- * {@code PlaybackApiIT}; switched off: {@link PlaybackControllerDisabledWebTest}.
+ * {@code PlaybackApiIT}.
  */
 @WebMvcTest(controllers = {PlaybackController.class, AdminHallPlaylistController.class, DevLoginController.class})
 @ContextConfiguration(classes = LoftApplication.class)
@@ -62,11 +62,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     PlaybackFakes.class,
 })
 @ActiveProfiles("dev")
-@TestPropertySource(
-        properties = {
-            "loft.features.playback=true",
-            "loft.identity.admin-bootstrap.email=" + PlaybackControllerWebTest.BOSS
-        })
+@TestPropertySource(properties = {"loft.identity.admin-bootstrap.email=" + PlaybackControllerWebTest.BOSS})
 class PlaybackControllerWebTest {
 
     static final String BOSS = "boss@example.com";

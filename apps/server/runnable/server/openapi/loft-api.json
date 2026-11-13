@@ -970,7 +970,7 @@
                 }
               }
             },
-            "description" : "Feature off, studio missing or STU-038 announcement missing"
+            "description" : "Studio missing or STU-038 announcement missing"
           },
           "409" : {
             "content" : {
@@ -1502,7 +1502,7 @@
     },
     "/api/admin/studios/{studioId}/announcements" : {
       "get" : {
-        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.",
         "operationId" : "adminAnnouncementList",
         "parameters" : [ {
           "in" : "path",
@@ -1551,7 +1551,7 @@
                 }
               }
             },
-            "description" : "Feature off, studio missing or STU-038 announcement missing"
+            "description" : "Studio missing or STU-038 announcement missing"
           },
           "409" : {
             "content" : {
@@ -1571,7 +1571,7 @@
         "tags" : [ "studio" ]
       },
       "post" : {
-        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.",
         "operationId" : "adminAnnouncementCreate",
         "parameters" : [ {
           "in" : "path",
@@ -1630,7 +1630,7 @@
                 }
               }
             },
-            "description" : "Feature off, studio missing or STU-038 announcement missing"
+            "description" : "Studio missing or STU-038 announcement missing"
           },
           "409" : {
             "content" : {
@@ -1653,7 +1653,7 @@
     },
     "/api/admin/studios/{studioId}/announcements/{id}" : {
       "put" : {
-        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.",
         "operationId" : "adminAnnouncementEdit",
         "parameters" : [ {
           "in" : "path",
@@ -1719,7 +1719,7 @@
                 }
               }
             },
-            "description" : "Feature off, studio missing or STU-038 announcement missing"
+            "description" : "Studio missing or STU-038 announcement missing"
           },
           "409" : {
             "content" : {
@@ -1742,7 +1742,7 @@
     },
     "/api/admin/studios/{studioId}/announcements/{id}/take-down" : {
       "post" : {
-        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.",
         "operationId" : "adminAnnouncementTakeDown",
         "parameters" : [ {
           "in" : "path",
@@ -1808,7 +1808,7 @@
                 }
               }
             },
-            "description" : "Feature off, studio missing or STU-038 announcement missing"
+            "description" : "Studio missing or STU-038 announcement missing"
           },
           "409" : {
             "content" : {
@@ -2758,7 +2758,7 @@
                 }
               }
             },
-            "description" : "PLY-010: unknown studio, or feature disabled"
+            "description" : "PLY-010: unknown studio"
           }
         },
         "security" : [ {
@@ -4264,7 +4264,7 @@
     },
     "/api/me/studio/announcements" : {
       "get" : {
-        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.",
         "operationId" : "myAnnouncementList",
         "responses" : {
           "200" : {
@@ -4305,7 +4305,7 @@
                 }
               }
             },
-            "description" : "Feature off, studio missing or STU-038 announcement missing"
+            "description" : "Studio missing or STU-038 announcement missing"
           },
           "409" : {
             "content" : {
@@ -4325,7 +4325,7 @@
         "tags" : [ "studio" ]
       },
       "post" : {
-        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.",
         "operationId" : "myAnnouncementCreate",
         "requestBody" : {
           "content" : {
@@ -4376,7 +4376,7 @@
                 }
               }
             },
-            "description" : "Feature off, studio missing or STU-038 announcement missing"
+            "description" : "Studio missing or STU-038 announcement missing"
           },
           "409" : {
             "content" : {
@@ -4399,7 +4399,7 @@
     },
     "/api/me/studio/announcements/{id}" : {
       "put" : {
-        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.",
         "operationId" : "myAnnouncementEdit",
         "parameters" : [ {
           "in" : "path",
@@ -4458,7 +4458,7 @@
                 }
               }
             },
-            "description" : "Feature off, studio missing or STU-038 announcement missing"
+            "description" : "Studio missing or STU-038 announcement missing"
           },
           "409" : {
             "content" : {
@@ -4481,7 +4481,7 @@
     },
     "/api/me/studio/announcements/{id}/take-down" : {
       "post" : {
-        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version. Feature off: 404.",
+        "description" : "STU-032 public-only admin write; STU-033/034/035 limits; STU-036 period; STU-037 text; STU-038 missing; STU-039 version.",
         "operationId" : "myAnnouncementTakeDown",
         "parameters" : [ {
           "in" : "path",
@@ -4540,7 +4540,7 @@
                 }
               }
             },
-            "description" : "Feature off, studio missing or STU-038 announcement missing"
+            "description" : "Studio missing or STU-038 announcement missing"
           },
           "409" : {
             "content" : {
@@ -5066,7 +5066,7 @@
                 }
               }
             },
-            "description" : "STU-022: no member matches; COM-404: studios disabled"
+            "description" : "STU-022: no member matches"
           },
           "409" : {
             "content" : {
@@ -5146,7 +5146,7 @@
                 }
               }
             },
-            "description" : "STU-022: no member matches; COM-404: studios disabled"
+            "description" : "STU-022: no member matches"
           },
           "409" : {
             "content" : {
@@ -5240,7 +5240,7 @@
                 }
               }
             },
-            "description" : "STU-022: no member matches; COM-404: studios disabled"
+            "description" : "STU-022: no member matches"
           },
           "409" : {
             "content" : {
@@ -5823,7 +5823,7 @@
                 }
               }
             },
-            "description" : "COM-404: unknown, revoked or returned studio, or studios disabled"
+            "description" : "COM-404: unknown, revoked or returned studio"
           },
           "429" : {
             "content" : {
@@ -5944,7 +5944,7 @@
                 }
               }
             },
-            "description" : "Feature off, studio missing or STU-038 announcement missing"
+            "description" : "Studio missing or STU-038 announcement missing"
           },
           "409" : {
             "content" : {
@@ -7615,7 +7615,7 @@
           "announcementCount" : {
             "type" : "integer",
             "format" : "int64",
-            "description" : "Non-ended announcements (active and scheduled); zero while the feature is off"
+            "description" : "Non-ended announcements (active and scheduled)"
           },
           "design" : {
             "type" : "string"

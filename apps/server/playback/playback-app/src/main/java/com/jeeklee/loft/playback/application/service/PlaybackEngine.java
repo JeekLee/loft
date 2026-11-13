@@ -37,7 +37,6 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -85,13 +84,6 @@ public class PlaybackEngine {
     public static final Duration MAX_RETRY_BACKOFF = Duration.ofSeconds(30);
 
     private static final System.Logger LOG = System.getLogger(PlaybackEngine.class.getName());
-
-    private boolean studioPlaylist;
-
-    @Autowired
-    void configureStudioPlaylist(@Value("${loft.features.studio-playlist:false}") boolean enabled) {
-        studioPlaylist = enabled;
-    }
 
     private final PlaybackChannelRepository channels;
     private final ChannelAudience audience;
@@ -352,10 +344,7 @@ public class PlaybackEngine {
                 }
                 if (slot.view == null) {
                     applyLocked(
-                            channel,
-                            slot,
-                            (c, timeline, now) -> Change.of(c, timeline.unchanged()),
-                            !studioPlaylist || channel.isHall());
+                            channel, slot, (c, timeline, now) -> Change.of(c, timeline.unchanged()), channel.isHall());
                 }
                 return Objects.requireNonNull(slot.view);
             } finally {
@@ -499,8 +488,7 @@ public class PlaybackEngine {
             PlaybackChannel stored = readOnly ? channels.peek(channel) : channels.lock(channel);
             Timeline timeline = slot.timeline;
             if (timeline == null) {
-                timeline = Timeline.idle(
-                                channel.kind(), false, stored.playlistCursor(), studioPlaylist && !channel.isHall())
+                timeline = Timeline.idle(channel.kind(), false, stored.playlistCursor())
                         .onOccupancy(audience.isOccupied(channel), now, stored.items(), stored.delay())
                         .timeline();
             }
@@ -516,7 +504,7 @@ public class PlaybackEngine {
                 next = next.removeIfPresent(outcome.transition().finished().get());
             }
             Timeline nextTimeline = outcome.transition().timeline().followCursor(next.items());
-            if (studioPlaylist && !channel.isHall()) {
+            if (!channel.isHall()) {
                 next = next.withPlaylistCursor(nextTimeline.playlistCursor());
             }
             if (!next.equals(stored)) {
@@ -700,7 +688,7 @@ public class PlaybackEngine {
                 .map(item -> itemView(item, details))
                 .toList();
         List<QueueItem> playlist = stored.playlistItems();
-        int playlistSize = studioPlaylist && !channel.isHall() ? playlist.size() : 0;
+        int playlistSize = !channel.isHall() ? playlist.size() : 0;
         int playlistIndex = 0;
         if (playlistSize > 0 && now != null && now.fromPlaylist()) {
             for (int i = 0; i < playlistSize; i++) {

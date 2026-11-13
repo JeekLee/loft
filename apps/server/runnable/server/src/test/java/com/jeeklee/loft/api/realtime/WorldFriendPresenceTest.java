@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.social.application.port.FriendPresence;
 import com.jeeklee.loft.social.domain.model.UserId;
 import com.jeeklee.loft.world.application.command.WorldCommand;
@@ -20,7 +19,6 @@ class WorldFriendPresenceTest {
     private static final UserId A = UserId.of("0190f0f0-0000-7000-8000-000000000001");
     private static final UserId B = UserId.of("0190f0f0-0000-7000-8000-000000000002");
     private final WorldRuntime world = mock(WorldRuntime.class);
-    private final FeatureProperties on = new FeatureProperties(true, true, true, true, true);
 
     @Test
     void oneLocateForTheWholeSetMapsOnlineAwayGraceAndRoom() {
@@ -40,7 +38,7 @@ class WorldFriendPresenceTest {
                 })
                 .when(world)
                 .tell(any());
-        var result = new WorldFriendPresence(world, on).locate(Set.of(A, B));
+        var result = new WorldFriendPresence(world).locate(Set.of(A, B));
         assertThat(result.get(A))
                 .isEqualTo(new FriendPresence.Presence(
                         FriendPresence.Status.ONLINE, new FriendPresence.Floor("3", 3), "room"));
@@ -58,13 +56,13 @@ class WorldFriendPresenceTest {
                 })
                 .when(world)
                 .tell(any());
-        assertThat(new WorldFriendPresence(world, on).locate(Set.of(A)))
+        assertThat(new WorldFriendPresence(world).locate(Set.of(A)))
                 .containsEntry(A, FriendPresence.Presence.offline());
     }
 
     @Test
-    void timeoutFailureAndFlagOffHaveNoLocation() {
-        assertThat(new WorldFriendPresence(world, on, Duration.ofMillis(5)).locate(Set.of(A)))
+    void timeoutAndFailureHaveNoLocation() {
+        assertThat(new WorldFriendPresence(world, Duration.ofMillis(5)).locate(Set.of(A)))
                 .isEmpty();
         doAnswer(call -> {
                     ((WorldCommand.Locate) call.getArgument(0))
@@ -74,12 +72,7 @@ class WorldFriendPresenceTest {
                 })
                 .when(world)
                 .tell(any());
-        assertThat(new WorldFriendPresence(world, on).locate(Set.of(A))).isEmpty();
-        reset(world);
-        assertThat(new WorldFriendPresence(world, new FeatureProperties(true, true, true, true, false))
-                        .locate(Set.of(A)))
-                .isEmpty();
-        verifyNoInteractions(world);
+        assertThat(new WorldFriendPresence(world).locate(Set.of(A))).isEmpty();
     }
 
     private static Whereabouts at(boolean connected, boolean away) {

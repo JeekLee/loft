@@ -90,7 +90,7 @@ LOFT_LOAD_SECONDS=300 corepack pnpm load:smoke:playback                # 듣는 
 LOFT_LOAD_REPORT=/tmp/playback-load.json corepack pnpm load:smoke:playback
 ```
 
-같은 `playwright.load.config.ts`(`dev` 프로필이 `loft.features.playback` 을 켠다, 저장소는 로컬). 한 번에 하나씩, 매번 새 서버.
+같은 `playwright.load.config.ts`(재생은 항상 제공하며 저장소는 로컬). 한 번에 하나씩, 매번 새 서버.
 
 시나리오(`apps/web/e2e/load/playback-load.smoke.ts`, 공통 부분 `harness.ts`, 테스트 mp3 는 `e2e/live/mp3.ts` 가 코드로 만든다):
 

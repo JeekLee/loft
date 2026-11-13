@@ -1,12 +1,10 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.world.application.command.WorldCommand;
 import com.jeeklee.loft.world.application.port.StudioDirectory;
 import com.jeeklee.loft.world.application.port.StudioFeed;
 import com.jeeklee.loft.world.domain.model.FloorId;
 import com.jeeklee.loft.world.domain.model.StudioEntry;
-import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
@@ -16,9 +14,6 @@ import org.springframework.stereotype.Component;
  * read and told as {@code LoadDirectory}: the allocation floors (floor 2 always exists, R2) and the studios. Then
  * {@code world-infra}'s relay calls this {@link StudioFeed} for each committed studio change, in order.
  *
- * <p><b>{@code loft.features.studios} (rule 11, Ruling R18).</b> Off: floors still come from the directory (floor 2
- * looks exactly as before), but no studio enters the world, so every door stays EMPTY. On:
- * studios and their changes.
  */
 @Slf4j
 @Component
@@ -26,27 +21,21 @@ public class StudioWorldFeed implements StudioFeed, SmartLifecycle {
 
     private final WorldRuntime world;
     private final StudioDirectory directory;
-    private final boolean studios;
     private volatile boolean running;
 
-    public StudioWorldFeed(WorldRuntime world, StudioDirectory directory, FeatureProperties features) {
+    public StudioWorldFeed(WorldRuntime world, StudioDirectory directory) {
         this.world = world;
         this.directory = directory;
-        this.studios = features.studios();
     }
 
     @Override
     public void changed(StudioEntry studio) {
-        if (studios) {
-            world.tell(new WorldCommand.StudioChanged(studio));
-        }
+        world.tell(new WorldCommand.StudioChanged(studio));
     }
 
     @Override
     public void closed(String studioId) {
-        if (studios) {
-            world.tell(new WorldCommand.StudioClosed(studioId));
-        }
+        world.tell(new WorldCommand.StudioClosed(studioId));
     }
 
     @Override
@@ -56,7 +45,7 @@ public class StudioWorldFeed implements StudioFeed, SmartLifecycle {
 
     @Override
     public void reload(StudioDirectory.Loaded loaded) {
-        world.tell(new WorldCommand.LoadDirectory(studios ? loaded.studios() : List.of(), loaded.floors()));
+        world.tell(new WorldCommand.LoadDirectory(loaded.studios(), loaded.floors()));
     }
 
     /**
@@ -76,10 +65,9 @@ public class StudioWorldFeed implements StudioFeed, SmartLifecycle {
         StudioDirectory.Loaded loaded = directory.load();
         reload(loaded);
         log.info(
-                "Studio directory loaded: floors {}, {} studio(s){}",
+                "Studio directory loaded: floors {}, {} studio(s)",
                 loaded.floors().stream().map(FloorId::value).toList(),
-                loaded.studios().size(),
-                studios ? "" : " (loft.features.studios off: none shown)");
+                loaded.studios().size());
         running = true;
     }
 

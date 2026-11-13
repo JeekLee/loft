@@ -18,7 +18,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * ({@link PlaybackActors}).
  */
 @Component
-@PlaybackFeature
 public class CurrentActor {
 
     private static final String ADMIN_ROLE = "ADMIN";

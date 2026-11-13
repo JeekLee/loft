@@ -46,7 +46,6 @@ class StudioAdminQueriesTest {
             new StudioQueries(studioRepository(), applicationRepository(), floors()),
             members,
             org.mockito.Mockito.mock(com.jeeklee.loft.studio.application.repository.StudioAnnouncementRepository.class),
-            new StudioAnnouncements(false),
             java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC));
 
     @Test

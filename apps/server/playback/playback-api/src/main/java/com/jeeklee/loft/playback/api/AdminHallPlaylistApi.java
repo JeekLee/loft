@@ -27,8 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 /**
  * The ground-floor hall's playlist (channel {@code hall}, ruling R11): SoundCloud links and the admin's own uploaded mp3s, looping.
  * {@link AdminHallPlaylistController} implements it. Every call needs an admin: the session's {@code ROLE_ADMIN} and
- * the stored role (the security chain, KI-005); anyone else gets 403 {@code COM-403}, also while
- * {@code loft.features.playback} is off (then an admin gets 404). Rate limits as for studio queues.
+ * the stored role (the security chain, KI-005); anyone else gets 403 {@code COM-403}. Rate limits as for studio queues.
  */
 @Tag(name = "admin-playback", description = "Admin: the ground-floor hall playlist")
 @SecurityRequirement(name = "session")

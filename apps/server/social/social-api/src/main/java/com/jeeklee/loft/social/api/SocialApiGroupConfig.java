@@ -11,7 +11,6 @@ import org.springframework.context.annotation.Configuration;
 
 /** Correct required nullable object references in the OpenAPI 3.1 document (see StudioApiGroupConfig). */
 @Configuration(proxyBeanMethods = false)
-@SocialFeature
 public class SocialApiGroupConfig {
 
     @Bean

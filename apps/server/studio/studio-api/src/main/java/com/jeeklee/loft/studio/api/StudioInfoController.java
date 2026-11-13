@@ -5,7 +5,6 @@ import com.jeeklee.loft.studio.application.service.StudioInfoQueries;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@StudioFeature
 public class StudioInfoController implements StudioInfoApi {
     private final StudioInfoQueries queries;
     private final com.jeeklee.loft.studio.application.service.StudioRegularsService regulars;

@@ -222,15 +222,15 @@ class QueueServiceIT {
     }
 
     @Test
-    void aFirstLookAtAnUntouchedChannelWritesNothing() {
+    void aFirstStudioLookInitializesStorageWhileAHallLookWritesNothing() {
         Server server = new Server(false);
 
         assertThat(server.engine.stateOf(ChannelId.studio("public-2")).upcoming())
                 .isEmpty();
         assertThat(server.engine.stateOf(ChannelId.HALL).nowPlaying()).isNull();
 
-        assertThat(jdbc.queryForObject("select count(*) from loft.playback_channel", Integer.class))
-                .isZero();
+        assertThat(jdbc.queryForList("select channel_id from loft.playback_channel", String.class))
+                .containsExactly("studio:public-2");
     }
 
     @Test

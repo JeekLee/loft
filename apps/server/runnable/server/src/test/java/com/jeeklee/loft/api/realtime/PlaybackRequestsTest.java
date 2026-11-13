@@ -86,12 +86,7 @@ class PlaybackRequestsTest {
         @SuppressWarnings("unchecked")
         Consumer<WebSocketSession> playback = mock(Consumer.class);
         RealtimeWebSocketHandler handler = new RealtimeWebSocketHandler(
-                Clock.systemUTC(),
-                RealtimeTestConnections.inline(),
-                mock(RealtimeLoginCheck.class),
-                gateway,
-                false,
-                playback);
+                Clock.systemUTC(), RealtimeTestConnections.inline(), mock(RealtimeLoginCheck.class), gateway, playback);
         WebSocketSession socket = socket();
         BinaryMessage frame = new BinaryMessage(ClientMessage.newBuilder()
                 .setRequestPlayback(RequestPlayback.getDefaultInstance())
@@ -131,7 +126,6 @@ class PlaybackRequestsTest {
                 RealtimeTestConnections.inline(),
                 mock(RealtimeLoginCheck.class),
                 gateway,
-                true,
                 session -> {},
                 requests::margin);
         var report = com.jeeklee.loft.protocol.v1.PerformMarginReport.newBuilder()
@@ -187,7 +181,6 @@ class PlaybackRequestsTest {
         });
         PlaybackPushes pushes = mock(PlaybackPushes.class);
         when(pushes.messages()).thenReturn(new PlaybackMessages("loft", "1"));
-        when(pushes.enabled()).thenReturn(true);
         return new PlaybackRequests(world, engine, pushes);
     }
 

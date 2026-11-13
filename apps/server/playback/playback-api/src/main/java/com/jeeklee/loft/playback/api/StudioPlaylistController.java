@@ -16,8 +16,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@PlaybackFeature
-@StudioPlaylistFeature
 public class StudioPlaylistController implements StudioPlaylistApi {
     private final CurrentActor actor;
     private final StudioPlaylistService playlists;

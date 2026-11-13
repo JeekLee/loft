@@ -26,7 +26,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** {@link PlaybackApi}: the caller ({@link CurrentActor}) on a studio's queue and an item's media. */
 @RestController
-@PlaybackFeature
 public class PlaybackController implements PlaybackApi {
 
     private final CurrentActor actor;

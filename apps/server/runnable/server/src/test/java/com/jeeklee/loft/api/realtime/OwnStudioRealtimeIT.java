@@ -19,12 +19,9 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.TestPropertySource;
 
 @IntegrationTest
 @ActiveProfiles("e2e")
-// Own navigation remains available with friends disabled.
-@TestPropertySource(properties = {"loft.features.friends=false"})
 class OwnStudioRealtimeIT {
     private static final MemberId ADMIN = new MemberId(UUID.randomUUID().toString());
 

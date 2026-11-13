@@ -1,6 +1,5 @@
 package com.jeeklee.loft.api.realtime;
 
-import com.jeeklee.loft.api.config.FeatureProperties;
 import com.jeeklee.loft.protocol.v1.FriendsChanged;
 import com.jeeklee.loft.protocol.v1.ServerMessage;
 import com.jeeklee.loft.social.application.port.FriendNotifier;
@@ -20,16 +19,13 @@ public class WorldFriendNotifier implements FriendNotifier {
             .setFriendsChanged(FriendsChanged.getDefaultInstance())
             .build();
     private final WorldRuntime world;
-    private final boolean enabled;
 
-    public WorldFriendNotifier(WorldRuntime world, FeatureProperties features) {
+    public WorldFriendNotifier(WorldRuntime world) {
         this.world = world;
-        this.enabled = features.friends();
     }
 
     @Override
     public void changed(Set<UserId> users, Kind kind) {
-        if (!enabled) return;
         for (UserId user : users) {
             try {
                 world.outbound().toUser(new ParticipantId(user.value().toString()), CHANGED);

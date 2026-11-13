@@ -49,7 +49,7 @@ public record AdminStudioResponse(
 
         @Schema(
                 requiredMode = Schema.RequiredMode.REQUIRED,
-                description = "Non-ended announcements (active and scheduled); zero while the feature is off")
+                description = "Non-ended announcements (active and scheduled)")
         long announcementCount) {
 
     public static AdminStudioResponse of(ActiveStudio active) {

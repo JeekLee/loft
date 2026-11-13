@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 /**
  * The admin screens' studio calls (M4 plan unit S3, ruling R5: no admin BC). {@link AdminStudioController}
  * implements it. Every call needs an admin: the session's {@code ROLE_ADMIN} and the stored role (the security
- * chain, KI-005); anyone else gets 403 {@code COM-403}. Behind {@code loft.features.studios} (off: 404).
+ * chain, KI-005); anyone else gets 403 {@code COM-403}.
  */
 @Tag(name = "admin-studio", description = "Admin: studio applications and allocated studios")
 @SecurityRequirement(name = "session")

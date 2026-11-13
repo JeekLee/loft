@@ -82,9 +82,7 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
             Clock clock,
             MeterRegistry meters,
             FeatureProperties features,
-            com.jeeklee.loft.world.application.port.StudioBans bans,
-            @org.springframework.beans.factory.annotation.Value("${loft.features.studio-designs:false}")
-                    boolean studioDesigns) {
+            com.jeeklee.loft.world.application.port.StudioBans bans) {
         this(
                 floorMaps.load(),
                 properties,
@@ -92,14 +90,16 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
                 socket -> connections.close(socket, CloseStatus.SESSION_NOT_RELIABLE),
                 clock,
                 new MicrometerWorldMetrics(meters),
-                features.studios(),
                 features.voice(),
                 features.perform(),
-                bans,
-                studioDesigns);
+                bans);
     }
 
     /** The same wiring without metrics (tests). */
+    /**
+     * The same wiring without Spring or sockets (tests): {@code sender} writes to a socket (production: {@link
+     * RealtimeConnections#send}), {@code closeSlow} closes a socket that stays stalled (production: 4500).
+     */
     WorldRuntime(
             WorldMaps maps,
             WorldProperties properties,
@@ -109,10 +109,6 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
         this(maps, properties, sender, closeSlow, clock, WorldMetrics.NONE);
     }
 
-    /**
-     * The same wiring without Spring or sockets (tests): {@code sender} writes to a socket (production: {@link
-     * RealtimeConnections#send}), {@code closeSlow} closes a socket that stays stalled (production: 4500).
-     */
     WorldRuntime(
             WorldMaps maps,
             WorldProperties properties,
@@ -123,7 +119,6 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
         this(maps, properties, sender, closeSlow, clock, metrics, false);
     }
 
-    /** {@code voice}: {@code loft.features.voice}, whether audible sets reach clients (Ruling R17; tests). */
     WorldRuntime(
             WorldMaps maps,
             WorldProperties properties,
@@ -131,10 +126,9 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
             Consumer<WebSocketSession> closeSlow,
             Clock clock,
             boolean voice) {
-        this(maps, properties, sender, closeSlow, clock, WorldMetrics.NONE, false, voice);
+        this(maps, properties, sender, closeSlow, clock, WorldMetrics.NONE, voice);
     }
 
-    /** {@code studios}: {@code loft.features.studios}, whether the FloorsChanged hint reaches clients (rule 11). */
     WorldRuntime(
             WorldMaps maps,
             WorldProperties properties,
@@ -142,21 +136,8 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
             Consumer<WebSocketSession> closeSlow,
             Clock clock,
             WorldMetrics metrics,
-            boolean studios) {
-        this(maps, properties, sender, closeSlow, clock, metrics, studios, false);
-    }
-
-    /** {@code studios}, {@code voice}: {@code loft.features.studios}, {@code loft.features.voice}. */
-    WorldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            WorldMetrics metrics,
-            boolean studios,
             boolean voice) {
-        this(maps, properties, sender, closeSlow, clock, metrics, studios, voice, false);
+        this(maps, properties, sender, closeSlow, clock, metrics, voice, false);
     }
 
     WorldRuntime(
@@ -166,7 +147,6 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
             Consumer<WebSocketSession> closeSlow,
             Clock clock,
             WorldMetrics metrics,
-            boolean studios,
             boolean voice,
             boolean perform) {
         this(
@@ -176,7 +156,6 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
                 closeSlow,
                 clock,
                 metrics,
-                studios,
                 voice,
                 perform,
                 com.jeeklee.loft.world.application.port.StudioBans.UNAVAILABLE);
@@ -189,25 +168,9 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
             Consumer<WebSocketSession> closeSlow,
             Clock clock,
             WorldMetrics metrics,
-            boolean studios,
             boolean voice,
             boolean perform,
             com.jeeklee.loft.world.application.port.StudioBans bans) {
-        this(maps, properties, sender, closeSlow, clock, metrics, studios, voice, perform, bans, false);
-    }
-
-    WorldRuntime(
-            WorldMaps maps,
-            WorldProperties properties,
-            WorldOutbound.Sender sender,
-            Consumer<WebSocketSession> closeSlow,
-            Clock clock,
-            WorldMetrics metrics,
-            boolean studios,
-            boolean voice,
-            boolean perform,
-            com.jeeklee.loft.world.application.port.StudioBans bans,
-            boolean studioDesigns) {
         this.mailboxCapacity = properties.mailboxCapacity();
         WorldSettings defaults = WorldSettings.defaults();
         WorldSettings settings = new WorldSettings(
@@ -255,23 +218,11 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
                         baselines.accept(user, connection);
                     }
                 },
-                studios,
                 voice);
         // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
         // migration seeds floor 2, so it always exists).
         this.actor = new WorldActor(
-                settings,
-                maps,
-                outbound,
-                outbound,
-                this::schedule,
-                clock,
-                mailbox,
-                metrics,
-                occupancy,
-                perform,
-                bans,
-                studioDesigns);
+                settings, maps, outbound, outbound, this::schedule, clock, mailbox, metrics, occupancy, perform, bans);
     }
 
     @Override

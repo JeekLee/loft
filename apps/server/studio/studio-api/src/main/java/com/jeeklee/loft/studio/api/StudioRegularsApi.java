@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.*;
         content = @Content(schema = @Schema(ref = MyStudioApi.ERROR)))
 @ApiResponse(
         responseCode = "404",
-        description = "STU-022: no member matches; COM-404: studios disabled",
+        description = "STU-022: no member matches",
         content = @Content(schema = @Schema(ref = MyStudioApi.ERROR)))
 public interface StudioRegularsApi {
     @ApiResponse(responseCode = "200", description = "Current regulars; deleted accounts omitted")

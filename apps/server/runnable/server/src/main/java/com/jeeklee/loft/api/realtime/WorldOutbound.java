@@ -83,8 +83,6 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
     private final int resyncDepth;
     private final int closeDepth;
     private final Listener listener;
-    /** {@code loft.features.studios}: the FloorsChanged hint reaches clients only while it is on (rule 11). */
-    private final boolean studios;
     /** {@code loft.features.voice}: audible sets reach clients only while it is on (Ruling R17). */
     private final boolean voice;
 
@@ -104,19 +102,6 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
             int resyncDepth,
             int closeDepth,
             Listener listener,
-            boolean studios) {
-        this(messages, sender, io, resyncDepth, closeDepth, listener, studios, false);
-    }
-
-    /** {@code studios} and {@code voice}: {@code loft.features.studios} and {@code loft.features.voice}. */
-    public WorldOutbound(
-            WorldMessages messages,
-            Sender sender,
-            Executor io,
-            int resyncDepth,
-            int closeDepth,
-            Listener listener,
-            boolean studios,
             boolean voice) {
         if (resyncDepth < 1 || closeDepth <= resyncDepth) {
             throw new IllegalArgumentException("Need 1 <= resyncDepth < closeDepth");
@@ -127,7 +112,6 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         this.resyncDepth = resyncDepth;
         this.closeDepth = closeDepth;
         this.listener = listener;
-        this.studios = studios;
         this.voice = voice;
     }
 
@@ -191,10 +175,6 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
         Outlet outlet = outlets.get(to);
         if (outlet == null) {
             return; // closed meanwhile; the client recovers through a snapshot
-        }
-        if (reply instanceof WorldReply.FloorsChanged && !studios) {
-            // Rule 11: with loft.features.studios off nothing new reaches clients; the actor produces the hint anyway.
-            return;
         }
         Kind kind;
         if (reply instanceof WorldReply.Snapshot

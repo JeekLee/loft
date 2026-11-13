@@ -37,11 +37,10 @@ class StudioDesignServiceTest {
     }
 
     @Test
-    void disabledProjectionLeavesStoredValueUntouched() {
+    void projectionShowsStoredDesign() {
         service.change(owner, StudioDesign.RECORDING);
-        assertThat(new StudioDesigns(false).view(studios.current).design()).isEqualTo(StudioDesign.DEFAULT);
         assertThat(studios.current.design()).isEqualTo(StudioDesign.RECORDING);
-        assertThat(new StudioDesigns(true).view(studios.current).design()).isEqualTo(StudioDesign.RECORDING);
+        assertThat(StudioView.of(studios.current).design()).isEqualTo(StudioDesign.RECORDING);
     }
 
     @Test
