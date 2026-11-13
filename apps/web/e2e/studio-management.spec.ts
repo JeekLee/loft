@@ -261,7 +261,7 @@ async function originalPhoto(page: Page, size = 120) {
 }
 for (const size of [1920, 412]) {
   test(`owner photo upload crop plate intro and removal ${size}`, async ({ page }, info) => {
-    // Long multi-step management flow (pre-M21 local budget, kept): 20–36 s per test at 4 cores (M21 A2), > the 30 s default.
+    // Long multi-step management flow (pre-M21 local budget, kept): 29–31 s here at 4 A725 cores (M21 A2, --cpus 10-13), near or over the 30 s default.
     test.setTimeout(120000);
     await page.setViewportSize({ width: size, height: size === 412 ? 915 : 1080 });
     const f = fixture();
@@ -342,7 +342,7 @@ for (const size of [1920, 412]) {
     await expect(page.getByText(k.photo.empty, { exact: true })).toBeVisible();
   });
   test(`owner regulars add remove picker errors cap ${size}`, async ({ page }, info) => {
-    // Long multi-step management flow (pre-M21 local budget, kept): 20–36 s per test at 4 cores (M21 A2), > the 30 s default.
+    // Long multi-step management flow (pre-M21 local budget, kept): 19–23 s here at 4 A725 cores (M21 A2, --cpus 10-13); kept with its siblings, which run 29–34 s.
     test.setTimeout(120000);
     await page.setViewportSize({ width: size, height: size === 412 ? 915 : 1080 });
     const f = fixture();
@@ -403,7 +403,7 @@ for (const size of [1920, 412]) {
     }
   });
   test(`owner kicks a second page and toggles queue policy ${size}`, async ({ page, context }, info) => {
-    // Long multi-step management flow (pre-M21 local budget, kept): 20–36 s per test at 4 cores (M21 A2), > the 30 s default.
+    // Long multi-step management flow (pre-M21 local budget, kept): 30–34 s here at 4 A725 cores (M21 A2, --cpus 10-13), near or over the 30 s default.
     test.setTimeout(120000);
     await page.setViewportSize({ width: size, height: size === 412 ? 915 : 1080 });
     const f = fixture();
