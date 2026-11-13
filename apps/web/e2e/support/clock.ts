@@ -47,3 +47,15 @@ export async function freezeClock(page: Page, at: number | Date = Date.now()) {
     runFor: (ms: number) => page.clock.runFor(ms),
   };
 }
+
+/**
+ * Hands a boot-time `page.clock.setFixedTime(at)` clock over to paused, explicitly advanced time at the same instant
+ * (then drive it with `page.clock.runFor`). Pause first: the fixed "now" is `at`, so `pauseAt(at)` is never in the
+ * past; then unfix `Date.now` at `at`. An `install(at - 1000)` + `pauseAt(at)` lets the clock flow between the two
+ * calls and throws "Cannot fast-forward to the past" once they are > 1 s apart (M21 A4, playback-panel:468 under
+ * 4 cores). `at` must be the value given to `setFixedTime` (an integer epoch ms).
+ */
+export async function pauseFixedClock(page: Page, at: number) {
+  await page.clock.pauseAt(at);
+  await page.clock.setSystemTime(at);
+}
