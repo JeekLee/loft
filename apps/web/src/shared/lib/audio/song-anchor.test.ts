@@ -10,10 +10,11 @@ describe("SongAnchor", () => {
     expect(anchor.ctxTimeAt(0)).toBe(11 + delayMs / 1000);
     expect(anchor.songPosAt(anchor.ctxTimeAt(1234))).toBeCloseTo(1234);
   });
-  it("ignores 10ms, publishes 30ms and drift over 20ms, recalculates when visible", () => {
+  it("ignores 10ms, publishes 30ms and output drift over 20ms (on a second fresh stamp), recalculates when visible", () => {
     let offset = 0;
     let ctx = 10;
-    const anchor = createSongAnchor({ context: { getOutputTimestamp: () => ({ contextTime: ctx, performanceTime: 2000 }) },
+    let perf = 2000;
+    const anchor = createSongAnchor({ context: { getOutputTimestamp: () => ({ contextTime: ctx, performanceTime: perf }) },
       now: () => 100_000, performanceNow: () => 2000, clockOffset: () => offset,
       startedAtServerMs: 101_000, delayMs: 0 });
     const moved = vi.fn();
@@ -26,6 +27,10 @@ describe("SongAnchor", () => {
     expect(moved).toHaveBeenLastCalledWith(expect.closeTo(30));
     ctx += 0.04;
     anchor.visibilityChanged(true);
+    expect(moved).toHaveBeenCalledTimes(1);
+    ctx += 0.1; perf += 100; // the next rendered position confirms the output clock really moved
+    anchor.visibilityChanged(true);
+    expect(moved).toHaveBeenCalledTimes(2);
     expect(moved).toHaveBeenLastCalledWith(expect.closeTo(40));
   });
 });
@@ -42,4 +47,75 @@ it("keeps a scheduled click's captured mapping distinct from a later legitimate 
   expect(moved).toHaveBeenCalledExactlyOnceWith(expect.closeTo(-20.02043));
   expect((renderedAt - anchor.ctxTimeAt(1500)) * 1000).toBeCloseTo(20.02043);
   expect(renderedAt).toBe(scheduled.zero + scheduled.songMs / 1000);
+});
+
+// Firefox listener stamps recorded in the live perform run (M21 P2, runs/p2-trace-3.log, taskset 10-13): Firefox returns
+// { contextTime: currentTime − outputLatency, performanceTime: performance.now() }, so when one graph iteration runs late
+// contextTime lags the wall clock by that stall and catches up on the next iteration. [contextTime s, performanceTime ms]
+const FIREFOX_STALL_42MS: [number, number][] = [[10.963604166666666, 13844.9375], [11.070270833333334, 13944.9375],
+  [11.166270833333334, 14045.9375], [11.2729375, 14145.9375], [11.3689375, 14245.9375], [11.454270833333334, 14373.9375],
+  [11.454270833333334, 14375.9375], [11.454270833333334, 14376.9375], [11.5929375, 14474.9375], [11.5929375, 14477.9375],
+  [11.699604166666667, 14574.9375], [11.795604166666667, 14674.9375], [11.902270833333333, 14775.9375], [11.998270833333333, 14875.9375]];
+const FIREFOX_STALL_26MS: [number, number][] = [[16.770541666666666, 19576.875], [16.877208333333332, 19676.875],
+  [16.973208333333332, 19777.875], [17.079875, 19881.875], [17.175875, 19982.875], [17.250541666666667, 20083.875],
+  [17.250541666666667, 20086.875], [17.378541666666667, 20185.875], [17.378541666666667, 20187.875], [17.485208333333333, 20291.875],
+  [17.559875, 20364.875], [17.591875, 20395.875], [17.698541666666667, 20495.875], [17.794541666666667, 20595.875]];
+
+/** Replays output stamps; the server clock maps performance time exactly (offset 0), so only the output clock varies. */
+function replay(stamps: [number, number][]) {
+  let i = 0;
+  const anchor = createSongAnchor({
+    context: { getOutputTimestamp: () => ({ contextTime: stamps[i]![0], performanceTime: stamps[i]![1] }) },
+    now: () => 1_794_602_876_576.5 + stamps[i]![1], performanceNow: () => stamps[i]![1], clockOffset: () => 0,
+    startedAtServerMs: 1_794_602_876_576.5 + 10_000, delayMs: 500 });
+  const moved = vi.fn(); anchor.onMove(moved);
+  const step = () => { i++; anchor.refresh(); };
+  return { anchor, moved, step, remaining: () => stamps.length - 1 - i };
+}
+
+describe("SongAnchor output clock (ADR-0017 amendment M21 P2)", () => {
+  it.each([["42 ms", FIREFOX_STALL_42MS], ["26 ms", FIREFOX_STALL_26MS]])(
+    "does not follow a one-iteration %s output-clock stall and back (recorded Firefox stamps)", (_, stamps) => {
+      const r = replay(stamps);
+      while (r.remaining() > 0) r.step();
+      expect(r.moved).not.toHaveBeenCalled();
+    });
+
+  it("re-anchors on a sustained output-clock shift at the next fresh stamp, once", () => {
+    // 100 ms pump; from stamp 5 on the output clock is 30 ms later for good (device latency change, real drift).
+    const stamps: [number, number][] = Array.from({ length: 12 }, (_, k) => [10 + k * 0.1 + (k >= 5 ? 0.03 : 0), 2000 + k * 100]);
+    const r = replay(stamps);
+    for (let k = 1; k <= 5; k++) r.step();
+    expect(r.moved).not.toHaveBeenCalled();
+    r.step();
+    expect(r.moved).toHaveBeenCalledExactlyOnceWith(expect.closeTo(30, 6));
+    while (r.remaining() > 0) r.step();
+    expect(r.moved).toHaveBeenCalledOnce();
+  });
+
+  it("re-anchors on sustained gradual drift within one stamp of crossing 20 ms", () => {
+    // Output clock drifts 3 ms per 100 ms stamp; the raw mapping crosses 20 ms at stamp 7.
+    const stamps: [number, number][] = Array.from({ length: 10 }, (_, k) => [10 + k * 0.1 + k * 0.003, 2000 + k * 100]);
+    const r = replay(stamps);
+    for (let k = 1; k <= 7; k++) r.step();
+    expect(r.moved).not.toHaveBeenCalled();
+    r.step();
+    expect(r.moved).toHaveBeenCalledExactlyOnceWith(expect.closeTo(21, 0));
+  });
+
+  it("does not count repeated reads of the same stale output stamp as confirmation", () => {
+    const stamps: [number, number][] = [[10, 2000], [10.1, 2100], [10.16, 2240], [10.16, 2250], [10.16, 2260], [10.3, 2300], [10.4, 2400]];
+    const r = replay(stamps);
+    while (r.remaining() > 0) r.step();
+    expect(r.moved).not.toHaveBeenCalled();
+  });
+
+  it("still applies a clock-offset step at once: it is an estimate, not an output-clock reading", () => {
+    let offset = 0;
+    const anchor = createSongAnchor({ context: { getOutputTimestamp: () => ({ contextTime: 10, performanceTime: 2000 }) },
+      now: () => 100_000, performanceNow: () => 2000, clockOffset: () => offset, startedAtServerMs: 101_000, delayMs: 0 });
+    const moved = vi.fn(); anchor.onMove(moved);
+    offset = -60; anchor.refresh();
+    expect(moved).toHaveBeenCalledExactlyOnceWith(expect.closeTo(60));
+  });
 });
