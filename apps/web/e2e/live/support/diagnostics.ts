@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { open, writeFile } from "node:fs/promises";
 import { loadavg } from "node:os";
 import { join } from "node:path";
@@ -99,15 +99,19 @@ export function watchBrowser(browser: Browser) {
 /**
  * Launch options for a Firefox a spec starts itself: software GL (support/live-env.ts SOFTWARE_GL_ENV) and the
  * process's real stderr. Playwright's `logger` never sees browser output (only `api` lines), so the executable is a
- * small wrapper that `exec`s Firefox (same pid, same Juggler pipes) with stderr teed into the test's output dir; its
+ * small wrapper that `exec`s Firefox (same pid, same Juggler pipes on fds 3/4) with stderr teed into the test's output
+ * dir (the tee closes fds 3/4, so it never holds the Juggler pipes open after Firefox exits); its
  * tail goes into the failure diagnostics, e.g. why a Firefox process went away.
  */
-export function firefoxLaunchOptions(): Pick<LaunchOptions, "executablePath" | "env"> {
-  const dir = base.info().outputPath("firefox");
+export function firefoxLaunchOptions(): Pick<LaunchOptions, "executablePath" | "env" | "firefoxUserPrefs"> {
+  const dir = base.info().outputPath(`firefox-${firefoxPidFiles.length + 1}`);
   mkdirSync(dir, { recursive: true });
   const log = join(dir, "stderr.log");
+  const pidFile = join(dir, "pid");
+  firefoxPidFiles.push(pidFile);
   const wrapper = join(dir, "firefox.sh");
-  writeFileSync(wrapper, `#!/usr/bin/env bash\nexec ${JSON.stringify(firefox.executablePath())} "$@" 2> >(tee -a ${JSON.stringify(log)} >&2)\n`, { mode: 0o755 });
+  // `$$` is Firefox's pid after `exec`: the stall sampler reads its process tree from /proc.
+  writeFileSync(wrapper, `#!/usr/bin/env bash\necho $$ > ${JSON.stringify(pidFile)}\nexec ${JSON.stringify(firefox.executablePath())} "$@" 2> >(exec 3>&- 4>&- tee -a ${JSON.stringify(log)} >&2)\n`, { mode: 0o755 });
   onFailure("firefox stderr", "node", async () => {
     try {
       return readFileSync(log, "utf8").split("\n").slice(-200);
@@ -115,7 +119,94 @@ export function firefoxLaunchOptions(): Pick<LaunchOptions, "executablePath" | "
       return { error: String(error) };
     }
   });
-  return { executablePath: wrapper, env: { ...process.env, ...SOFTWARE_GL_ENV } as Record<string, string> };
+  return {
+    executablePath: wrapper,
+    // Test-env CPU budget for llvmpipe (ruling T18): two GL threads instead of one per host core, and a 30 fps
+    // refresh driver. Measured on the perform script-transform cases: Firefox CPU mean/p95 253/401 % → 144/220 %
+    // (hardware GPU 96/183 %). The perform audio path (AudioWorklet, script transform, WebCodecs) does not run on
+    // rAF, so what perform.spec asserts is unchanged.
+    env: { ...process.env, ...SOFTWARE_GL_ENV, LP_NUM_THREADS: "2" } as Record<string, string>,
+    firefoxUserPrefs: { "layout.frame_rate": 30 },
+  };
+}
+
+// Firefox processes this test launched (pid files written by the wrapper), for stall samples.
+let firefoxPidFiles: string[] = [];
+
+/** Every thread of the process trees rooted at `roots`: name, state and CPU ms over `windowMs` (ptrace-free /proc). */
+async function threadSample(roots: number[], windowMs = 500) {
+  const children = new Map<number, number[]>();
+  for (const name of readdirSync("/proc")) {
+    if (!/^\d+$/u.test(name)) continue;
+    try {
+      const stat = readFileSync(`/proc/${name}/stat`, "utf8");
+      const ppid = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
+      children.set(ppid, [...(children.get(ppid) ?? []), Number(name)]);
+    } catch { /* gone */ }
+  }
+  const pids: number[] = [];
+  const walk = (pid: number) => { pids.push(pid); (children.get(pid) ?? []).forEach(walk); };
+  roots.forEach(walk);
+  const read = () => {
+    const out = new Map<string, { comm: string; state: string; ticks: number }>();
+    for (const pid of pids) {
+      let tasks: string[] = [];
+      try { tasks = readdirSync(`/proc/${pid}/task`); } catch { continue; }
+      for (const tid of tasks) {
+        try {
+          const stat = readFileSync(`/proc/${pid}/task/${tid}/stat`, "utf8");
+          const comm = stat.slice(stat.indexOf("(") + 1, stat.lastIndexOf(")"));
+          const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+          out.set(`${pid}/${tid}`, { comm, state: fields[0]!, ticks: Number(fields[11]) + Number(fields[12]) });
+        } catch { /* gone */ }
+      }
+    }
+    return out;
+  };
+  const before = read();
+  await new Promise((resolve) => setTimeout(resolve, windowMs));
+  const after = read();
+  const tick = 1000 / 100; // USER_HZ
+  const threads = [...after.entries()].map(([id, t]) => ({ id, comm: t.comm, state: t.state, cpuMs: (t.ticks - (before.get(id)?.ticks ?? t.ticks)) * tick }));
+  return {
+    windowMs, processes: pids.length,
+    busiest: threads.sort((a, b) => b.cpuMs - a.cpuMs).slice(0, 20),
+    notSleeping: threads.filter((t) => t.state !== "S" && t.state !== "I").map((t) => `${t.id} ${t.comm} ${t.state}`).slice(0, 40),
+  };
+}
+
+/**
+ * F2 attribution (Firefox listener main-thread stall, M18 LAUNCH-2): a Node-side probe asks the page for
+ * `performance.now()` once a second (one probe at a time). When a probe has been unanswered for 3 s, the stall is
+ * recorded with a per-thread sample of this test's Firefox processes; its end is recorded when the page answers again.
+ * Observes only; nothing waits on it.
+ */
+export function watchResponsiveness(page: Page, label: string) {
+  const stalls: { startedAt: string; endedAt?: string; unansweredMs: number; sample?: unknown }[] = [];
+  let pending: number | null = null, current: (typeof stalls)[number] | null = null, stopped = false;
+  const timer = setInterval(() => {
+    if (stopped || page.isClosed()) { clearInterval(timer); return; }
+    const now = Date.now();
+    if (pending !== null) {
+      if (!current && now - pending >= 3_000) {
+        current = { startedAt: new Date(pending).toISOString(), unansweredMs: now - pending };
+        stalls.push(current);
+        const roots = firefoxPidFiles.flatMap((file) => { try { return [Number(readFileSync(file, "utf8").trim())]; } catch { return []; } });
+        const stall = current;
+        void threadSample(roots).then((sample) => { stall.sample = sample; }, (error: unknown) => { stall.sample = { error: String(error) }; });
+      }
+      if (current) current.unansweredMs = now - pending;
+      return;
+    }
+    pending = now;
+    page.evaluate(() => performance.now()).then(() => {
+      if (current) current.endedAt = new Date().toISOString();
+      current = null; pending = null;
+    }, () => { pending = null; });
+  }, 1_000);
+  timer.unref();
+  onFailure(`${label} responsiveness`, "node", async () => ({ stalls }));
+  return () => { stopped = true; clearInterval(timer); };
 }
 
 /** Kernel lines since the test started that can kill a browser: GPU driver OOM (NVRM), the OOM killer, crashes. */
@@ -234,6 +325,7 @@ export const test = base.extend<{ liveDiagnostics: void; context: BrowserContext
       pages = [];
       collectors = [];
       collected = false;
+      firefoxPidFiles = [];
       lifecycle = [];
       testStart = Date.now();
       watchBrowser(browser);

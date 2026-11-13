@@ -8,7 +8,7 @@ import { analyseBeat, beatMs, beepHz, clickHz, summariseErrors } from "./perform
 import { installPerformObservers } from "./perform-trace";
 import { performMp3 } from "./perform-mp3";
 import { type ItemDto, PUBLIC, track } from "./playback-page";
-import { onFailure, pageLabel, watchContext, wireSummary } from "./support/diagnostics";
+import { onFailure, pageLabel, watchContext, watchResponsiveness, wireSummary } from "./support/diagnostics";
 import { onboardThroughScreens, pageApi, recordWire } from "./world-page";
 
 type Chunk = { frame: number; renderFrame: number; sequence: number; pcm: Float32Array };
@@ -72,11 +72,31 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
       return chunk.renderFrame === expected ? [] : [{ frame: chunk.frame, sequence: chunk.sequence, expected, actual: chunk.renderFrame,
         deltaFrames: chunk.renderFrame - expected, songMs: (chunk.frame / rate - hook.anchorTime(0)!) * 1000 }];
     });
+    // The anchor in force (ruling T18, ADR-0017): the product re-anchors when its mapping drifts > 20 ms and both the
+    // backing and the voice ring follow. Each beat is judged against the mapping that was in force when it played,
+    // from the dev-only move log (src/app/perform-test-trace.ts): zero(t) = final zero − Σ moves after t.
+    type Move = { ctxTime: number; deltaMs: number; songBeforeMs: number; songAfterMs: number };
+    const moves = ((globalThis as { __loftAnchorMoves?: Move[] }).__loftAnchorMoves ?? []).map((move) => ({ ...move }));
+    const finalZero = hook.anchorTime(0)!;
+    const zeroAt = (ctx: number) => finalZero - moves.filter((move) => move.ctxTime > ctx).reduce((sum, move) => sum + move.deltaMs / 1000, 0);
+    const inForce = (songMs: number) => {
+      let at = finalZero + songMs / 1000;
+      for (let i = 0; i < 3; i++) at = zeroAt(at) + songMs / 1000;
+      return at;
+    };
+    // A forward re-anchor (the song jumps ahead, songAfterMs > songBeforeMs) legitimately skips the song window it
+    // sweeps; the backing also restarts its decoder there (precise-mp3 realignDecoder), audible again within one
+    // 100 ms pump. So a beat whose 30 ms click overlaps [songBeforeMs, songAfterMs + 100 ms] of a forward move > 20 ms
+    // may be skipped; nothing else may.
+    const CLICK_MS = 30, REALIGN_MS = 100;
+    const sweptBy = (songMs: number) => moves.find((move) => move.songAfterMs - move.songBeforeMs > 20 &&
+      songMs + CLICK_MS >= move.songBeforeMs && songMs <= move.songAfterMs + REALIGN_MS) ?? null;
     const beats = [];
     for (let beat = firstBeat; beat <= lastBeat; beat++) {
-      const expected = Math.round(hook.anchorTime(dsp.beatMs(beat))! * rate) - origin;
+      const expected = Math.round(inForce(dsp.beatMs(beat)) * rate) - origin;
       const outcome = dsp.analyseBeat(pcm, rate, expected, dsp.clickHz(beat), dsp.beepHz(beat), 0.24, 0.3);
-      beats.push({ beat, ...outcome });
+      const skippedBy = outcome.kind === "ok" ? null : sweptBy(dsp.beatMs(beat));
+      beats.push({ beat, ...outcome, clickOffsetMs: (outcome.clickSample - expected) * 1000 / rate, skippedBy });
     }
     const beatsNearClockAnomaly = beats.filter((beat) => clockAnomalies.some((anomaly) => Math.abs(origin + beat.clickSample - anomaly.frame) * 1000 / rate <= 50)).map((beat) => beat.beat);
     type Trace = { type: string; at: number; ctxTime?: number; rtp?: number; sample?: number | null; timestamp?: number; marginMs?: number; [key: string]: unknown };
@@ -102,8 +122,10 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
       decodedChunks: diagnostics.filter((event) => event.type === "decoded").length,
       ringPlacements: diagnostics.filter((event) => event.type === "ring-placement").length };
     const complete = beats.filter((beat) => beat.kind === "ok");
+    const skippedBeats = beats.filter((beat) => beat.skippedBy).map((beat) => ({ beat: beat.beat, kind: beat.kind, move: beat.skippedBy }));
+    const measuredN = beats.length - skippedBeats.length;
     const stats = complete.length ? dsp.summariseErrors(complete.map((beat) => beat.errorMs)) : { n: 0, p50: null, p95: null, max: null };
-    return { traceSummary, requestedN: beats.length, dropoutPct: 100 * (beats.length - complete.length) / beats.length, diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...stats };
+    return { traceSummary, requestedN: beats.length, measuredN, skippedBeats, anchorMoves: moves, dropoutPct: 100 * (measuredN - complete.length) / Math.max(1, measuredN), diagnostics, missingTimelines, receiver: (globalThis as Globals).__loftPerform?.receiver() ?? null, gaps, clockAnomalies, beatsNearClockAnomaly, beats, ...stats };
   }, { firstBeat, lastBeat });
   if (result.diagnostics.length) {
     const tracePath = test.info().outputPath(`perform-trace-${test.info().attachments.length}.json`);
@@ -112,7 +134,10 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
   }
   console.log("M6 alignment", JSON.stringify({ ...result, diagnostics: undefined }));
   // Kept with the test before any assertion, so a failed measurement has its beats and clock anomalies (L1).
-  await test.info().attach("perform-measurement.json", { body: JSON.stringify({ ...result, diagnostics: undefined }, null, 2), contentType: "application/json" });
+  // On disk (outputPath), not only in the reporter's memory: the gate keeps the output directory.
+  const measurementPath = test.info().outputPath(`perform-measurement-${test.info().attachments.length}.json`);
+  await writeFile(measurementPath, JSON.stringify({ ...result, diagnostics: undefined }, null, 2));
+  await test.info().attach("perform-measurement.json", { path: measurementPath, contentType: "application/json" });
   if (validate) assertMeasurement(result);
   return result;
 }
@@ -196,28 +221,41 @@ export async function participant(browser: Browser, baseURL: string | undefined,
   onFailure(`perform ${label} wire`, "node", async () => ({ page: pageLabel(page), userId: id, browser: browser.browserType().name(),
     ...wireSummary(wire), sent: sent.slice(-100).map((m) => m.body.case) }));
   onFailure(`perform ${label} page`, "page", () => performPageState(page));
+  // F2: a stalled Firefox listener main thread leaves a dated per-thread sample (support/diagnostics.ts).
+  if (browser.browserType().name() === "firefox") watchResponsiveness(page, `perform ${label}`);
   return { page, id, wire, sent };
 }
 
-/** One participant's perform/voice/playback state as its page sees it. */
+/** One participant's perform/voice/playback state as its page sees it. Each hook is optional (a performer's
+ * `__loftPerform` has no receiver, a listener's no sender), and one failing read never loses the others. */
 const performPageState = (page: Page) => page.evaluate(() => {
-  const g = globalThis as Globals & { __loftVoice?: { status(): string; version(): string };
-    __loftPlayback?: { positionMs(): number | null; channelId(): string | null; itemId(): string | null };
-    __loftScriptProbe?: object; __LOFT_E2E__?: { events?: { name: string }[] } };
+  const g = globalThis as unknown as Record<string, Record<string, unknown> | undefined>;
+  const read = (hook: string, method: string): unknown => {
+    const fn = g[hook]?.[method];
+    if (typeof fn !== "function") return null;
+    try { return (fn as () => unknown).call(g[hook]); } catch (error) { return { error: String(error) }; }
+  };
   return {
     url: location.href, visibility: document.visibilityState, at: performance.timeOrigin + performance.now(),
-    sender: g.__loftPerform?.sender() ?? null, receiver: g.__loftPerform?.receiver() ?? null,
-    voice: g.__loftVoice ? { status: g.__loftVoice.status(), version: g.__loftVoice.version(),
-      subscribed: g.__loftVoice.subscribedIds(), allowed: g.__loftVoice.allowedIds() } : null,
-    playback: g.__loftPlayback ? { pos: g.__loftPlayback.positionMs(), channel: g.__loftPlayback.channelId(), item: g.__loftPlayback.itemId() } : null,
+    sender: read("__loftPerform", "sender"), receiver: read("__loftPerform", "receiver"),
+    voice: { status: read("__loftVoice", "status"), version: read("__loftVoice", "version"),
+      subscribed: read("__loftVoice", "subscribedIds"), allowed: read("__loftVoice", "allowedIds") },
+    playback: { pos: read("__loftPlayback", "positionMs"), channel: read("__loftPlayback", "channelId"), item: read("__loftPlayback", "itemId") },
     scriptProbe: g.__loftScriptProbe ?? null,
-    events: (g.__LOFT_E2E__?.events ?? []).slice(-120),
+    events: ((g.__LOFT_E2E__?.events ?? []) as unknown[]).slice(-120),
   };
 });
 
 export function assertMeasurement(result: Awaited<ReturnType<typeof measure>>) {
   expect(result.gaps, "no lost or duplicated final-mix capture blocks").toBe(0);
-  expect(result.beats.filter((beat) => beat.kind !== "ok"), "every requested beat is complete and detected").toEqual([]);
+  // Only a beat swept by a recorded forward re-anchor may be missing, and at most one per browser (a run cannot pass
+  // by skipping).
+  expect(result.measuredN, "all requested beats but at most one are measured").toBeGreaterThanOrEqual(result.requestedN - 1);
+  expect(result.beats.filter((beat) => beat.kind !== "ok" && !beat.skippedBy), "every requested beat is complete and detected (or swept by a recorded forward re-anchor)").toEqual([]);
+  // The backing plays where the anchor in force puts it: within the product's own 20 ms re-anchor tolerance
+  // (song-anchor.ts). A backing that ignored a move would sit a whole move away.
+  expect(result.beats.filter((beat) => beat.kind === "ok" && Math.abs(beat.clickOffsetMs) > 20).map((beat) => ({ beat: beat.beat, clickOffsetMs: beat.clickOffsetMs })),
+    "every complete beat's click is within 20 ms of the anchor in force").toEqual([]);
   expect(result.dropoutPct, "normal-network dropout %").toBeLessThanOrEqual(2);
   expect(result.p95, "absolute final beep−MP3-click error p95 ms").toBeLessThanOrEqual(30);
 }

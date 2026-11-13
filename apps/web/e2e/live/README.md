@@ -16,7 +16,9 @@ CHOKIDAR_USEPOLLING=true corepack pnpm e2e:live  # hosts with few inotify watche
 `infra/scripts/e2e-live.sh` starts the containers, builds the server jar and runs `playwright.live.config.ts`
 (one worker: one server, one database). The run starts and stops Docker containers, which makes Chromium abort
 requests with `net::ERR_NETWORK_CHANGED` in other browser runs on this host (N1, M21 INV-report). Run it under the
-same heavy lock as the full hermetic suite.
+same heavy lock as the full hermetic suite. A full live run holds both `/tmp/loft-m21-heavy.lock` and
+`/tmp/loft-m21-slow4.lock` (ruling T18): the perform measurements need audio-thread headroom, and the run alone uses
+about half of this 20-core host (Chromium pages 7–8 cores, the Firefox listener 1–2).
 
 ## Defaults: the shipped configuration
 
@@ -27,7 +29,7 @@ A plain run tests what production ships, with no external service:
 | voice | on (`VITE_FEATURE_VOICE=true`, `e2e` profile turns the server flag on) | `playwright.live.config.ts` |
 | perform | on (`VITE_FEATURE_PERFORM=true`; production since M20b). `perform.spec.ts` and `perform-ending.spec.ts` always run | `playwright.live.config.ts` |
 | SoundCloud lookups | the in-process fake provider (`soundcloud-provider.ts`): oEmbed and one `on.soundcloud.com` short link, wired through the server's own `loft.playback.soundcloud.*` transport overrides, so the server code path is the production one. `library.spec.ts` runs; `queue-library`/`library-save` save the fake's fixture track | `support/live-env.ts` |
-| browser GPU | none: Chromium renders WebGL with SwiftShader; the Firefox perform.spec launches runs Mesa llvmpipe (`SOFTWARE_GL_ENV`). On this host a GPU-memory shortage (unified memory shared with other workloads) killed a GPU-using Firefox mid-test (L1, ruling T16) | `support/live-env.ts` |
+| browser GPU | none: Chromium renders WebGL with SwiftShader; the Firefox perform.spec launches runs Mesa llvmpipe (`SOFTWARE_GL_ENV`) with a test-env CPU budget: `LP_NUM_THREADS=2` and `layout.frame_rate=30` (perform audio does not run on rAF, so what is asserted is unchanged; `firefoxLaunchOptions`). On this host a GPU-memory shortage (unified memory shared with other workloads) killed a GPU-using Firefox mid-test (L1, ruling T16) | `support/live-env.ts` |
 | SoundCloud widget | stubbed in the page (`mockSoundCloud`, `w.soundcloud.com` routed) | the specs |
 
 ## Opt-ins
@@ -59,7 +61,18 @@ Specs import `test`/`expect` from `support/diagnostics.ts`. Nothing is retried; 
   messages, every gap sample of the test (`worstGap`), the kernel's GPU-OOM/OOM-killer/crash lines since the test started, a self-launched Firefox's stderr, then each page's own view (perform sender/receiver, voice,
   playback, media elements, recent client events). Node-side evidence is collected and written first; the page
   evaluations run last, in parallel and bounded to 10 s, because a stalled page can hang `evaluate` (M18 DBG-report).
-- `perform-measurement.json`: every perform measurement (beats, clock anomalies) before its assertions.
+- `perform-measurement.json` (on disk): every perform measurement before its assertions: beats, clock anomalies,
+  the anchor moves (`window.__loftAnchorMoves`, dev builds) and the skipped beats.
+- A Firefox listener page that stops answering for 3 s gets a dated per-thread CPU/state sample of its Firefox
+  processes (`watchResponsiveness`; ptrace-free `/proc`).
+
+## Perform measurement model
+
+Each beat is judged against the song anchor in force when it played (ADR-0017: the product re-anchors when its mapping
+drifts more than 20 ms, and the backing and voice ring both follow). A beat may be incomplete only if a recorded
+forward re-anchor of more than 20 ms swept over its click (the backing restarts its decoder there and is audible again
+within one 100 ms pump); at most one such beat per browser. Every complete beat must have its click within 20 ms of the
+anchor in force, and the beep−click thresholds are unchanged (p95 ≤ 30 ms, dropout ≤ 2 %, no capture gaps).
 - N1: each page's `ERR_NETWORK_CHANGED` console lines and failed requests are counted; a test that saw any gets an
   `N1 ERR_NETWORK_CHANGED` annotation and an `N1 ERR_NETWORK_CHANGED …` line in the run output, passed or failed.
 
