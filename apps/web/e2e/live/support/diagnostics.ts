@@ -1,11 +1,16 @@
-import { readFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { open, writeFile } from "node:fs/promises";
 import { loadavg } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 
-import { test as base, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, firefox, type Browser, type BrowserContext, type LaunchOptions, type Page } from "@playwright/test";
 import type { ServerMessage } from "@loft/protocol";
 
-import { SERVER_LOG } from "./live-env";
+import { SERVER_LOG, SOFTWARE_GL_ENV } from "./live-env";
+
+const execFileAsync = promisify(execFile);
 
 // Failure attribution for the live suite (M21 L). No retries and no extra waits: this only records.
 //  - N1 (INV-report: Chromium aborts requests with net::ERR_NETWORK_CHANGED when any Docker container on the host
@@ -92,19 +97,32 @@ export function watchBrowser(browser: Browser) {
 }
 
 /**
- * A `logger` for `browserType.launch` that keeps the browser process's own output (stderr, exit) and puts its tail
- * into the failure diagnostics, e.g. why a Firefox content process went away.
+ * Launch options for a Firefox a spec starts itself: software GL (support/live-env.ts SOFTWARE_GL_ENV) and the
+ * process's real stderr. Playwright's `logger` never sees browser output (only `api` lines), so the executable is a
+ * small wrapper that `exec`s Firefox (same pid, same Juggler pipes) with stderr teed into the test's output dir; its
+ * tail goes into the failure diagnostics, e.g. why a Firefox process went away.
  */
-export function browserProcessLogger(name: string) {
-  const lines: string[] = [];
-  onFailure(`${name} process log`, "node", async () => lines.slice(-200));
-  return {
-    isEnabled: (kind: string) => kind === "browser",
-    log: (_kind: string, _severity: string, message: string | Error) => {
-      lines.push(`${new Date().toISOString()} ${String(message)}`);
-      if (lines.length > 2000) lines.splice(0, lines.length - 2000);
-    },
-  };
+export function firefoxLaunchOptions(): Pick<LaunchOptions, "executablePath" | "env"> {
+  const dir = base.info().outputPath("firefox");
+  mkdirSync(dir, { recursive: true });
+  const log = join(dir, "stderr.log");
+  const wrapper = join(dir, "firefox.sh");
+  writeFileSync(wrapper, `#!/usr/bin/env bash\nexec ${JSON.stringify(firefox.executablePath())} "$@" 2> >(tee -a ${JSON.stringify(log)} >&2)\n`, { mode: 0o755 });
+  onFailure("firefox stderr", "node", async () => {
+    try {
+      return readFileSync(log, "utf8").split("\n").slice(-200);
+    } catch (error) {
+      return { error: String(error) };
+    }
+  });
+  return { executablePath: wrapper, env: { ...process.env, ...SOFTWARE_GL_ENV } as Record<string, string> };
+}
+
+/** Kernel lines since the test started that can kill a browser: GPU driver OOM (NVRM), the OOM killer, crashes. */
+async function hostKernelEvents() {
+  const { stdout } = await execFileAsync("journalctl", ["-k", "--no-pager", "-o", "short-iso-precise", "--since", `@${Math.floor(testStart / 1000)}`], { timeout: 5_000, maxBuffer: 16 * 1024 * 1024 });
+  const lines = stdout.split("\n").filter((line) => /NVRM|oom|Out of memory|Killed process|segfault|traps:|firefox|chrom/iu.test(line));
+  return { matched: lines.length, last: lines.slice(-100) };
 }
 
 /** Runs `collect` if the current test fails (Node-side collectors first). Registered collectors last one test. */
@@ -174,6 +192,7 @@ export async function collectFailureDiagnostics() {
   const path = info.outputPath("live-failure-diagnostics.json");
   const write = () => writeFile(path, JSON.stringify(report, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value), 2));
   report["node: server log tail"] = await bounded(serverLogTail());
+  report["node: host kernel events since test start"] = await bounded(hostKernelEvents());
   for (const collector of todo.filter((c) => c.side === "node")) {
     report[`node: ${collector.label}`] = await bounded(collector.collect());
   }

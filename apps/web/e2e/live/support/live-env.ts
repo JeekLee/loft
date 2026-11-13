@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // What a plain `corepack pnpm e2e:live` runs (M21 L). Read by playwright.live.config.ts (server/Vite env) and by the
@@ -25,3 +26,16 @@ export const SOUNDCLOUD_TRACK_URL = SOUNDCLOUD_REAL
  * silent unless LOFT_E2E_SERVER_LOGS=1.
  */
 export const SERVER_LOG = fileURLToPath(new URL("../../../test-results/live/server/server.log", import.meta.url));
+
+/**
+ * Software GL for browsers we launch ourselves (Firefox in perform.spec; ruling T16). Headless Firefox otherwise opens
+ * an NVIDIA GPU context, and on this host (GB10, unified memory shared with vLLM) a GPU-memory shortage kills it
+ * mid-test (NVRM NV_ERR_NO_MEMORY at both L1 failures, none at ~30 passing launches). Mesa llvmpipe keeps WebGL
+ * available with no GPU context: the same software-GPU parity Playwright's Chromium already has (SwiftShader).
+ */
+const MESA_EGL = "/usr/share/glvnd/egl_vendor.d/50_mesa.json";
+export const SOFTWARE_GL_ENV: Record<string, string> = {
+  LIBGL_ALWAYS_SOFTWARE: "1",
+  __GLX_VENDOR_LIBRARY_NAME: "mesa",
+  ...(existsSync(MESA_EGL) ? { __EGL_VENDOR_LIBRARY_FILENAMES: MESA_EGL } : {}),
+};
