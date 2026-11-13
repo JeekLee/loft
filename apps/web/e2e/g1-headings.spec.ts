@@ -1,9 +1,9 @@
 import { selectComputerTab } from "./computer-navigation";
-import { create, toBinary, fromBinary, ServerMessageSchema, ClientMessageSchema, StudioKind, StudioSlotState } from "@loft/protocol";
+import { StudioKind, StudioSlotState } from "@loft/protocol";
 import { expect, test, type Page } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
-import { answerPing } from "./pong";
+import { fakeWorld, gotoFixture, gotoWorld, waitForPrompt } from "./support";
 const avatarManifest = avatar;
 async function startStudio(page: Page, owner: boolean, publicStudio = false, deleted = false) {
   const studio = { id: publicStudio ? "public-1" : "studio-1", name: publicStudio ? "공개 작업실 1" : "달빛 믹스룸", floor: publicStudio ? 1 : 2, slot: publicStudio ? 1 : 3, locked: !publicStudio, intro: "", doorIntro: "", plateColor: null, doorPhotoVersion: 0 };
@@ -15,19 +15,17 @@ async function startStudio(page: Page, owner: boolean, publicStudio = false, del
   await page.route("**/api/studios/*", (route) => route.fulfill({ json: { ...studio, kind: publicStudio ? "PUBLIC" : "ALLOCATED", floorNumber: studio.floor, owner: publicStudio ? null : { name: deleted ? null : "루나", tag: deleted ? null : "1234" } } }));
   await page.route("**/api/me/studio/name", async (route) => { studio.name = (route.request().postDataJSON() as { name: string }).name; await route.fulfill({ json: studio }); push(); });
   await page.route("**/api/me/studio/lock", async (route) => { studio.locked = route.request().method() !== "DELETE"; await route.fulfill({ status: 204 }); push(); });
-  await page.routeWebSocket(/\/ws$/, (ws) => {
-    let seq = 1n;
-    const room = () => ({ studioId: studio.id, name: studio.name, ownerUserId: owner ? "me" : "other", kind: publicStudio ? StudioKind.PUBLIC : StudioKind.ALLOCATED, locked: studio.locked, floorId: String(studio.floor), slot: studio.slot });
-    const scope = { worldId: "loft", studioId: studio.id };
-    const send = (message: Parameters<typeof create<typeof ServerMessageSchema>>[1]) => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, message))));
-    push = () => send({ seq: ++seq, scope, body: { case: "studioUpdated", value: { studio: room() } } });
-    ws.onMessage((data) => {
-      if (typeof data === "string" || answerPing(ws, data)) return;
-      if (fromBinary(ClientMessageSchema, new Uint8Array(data)).body.case === "joinWorld") send({ scope, body: { case: "snapshot", value: { seq, selfUserId: "me", floor: { floorId: String(studio.floor), number: studio.floor, mapId: "studio" }, studio: room(), presences: ["루나", "솔", "가람"].map((name, i) => ({ userId: i === 0 ? "me" : `guest${i}`, displayName: name, tag: "1234", appearance: avatar.default, x: 126 + i * 32, y: 80, facing: 1 })) } } });
-    });
+  let seq = 1n;
+  const room = () => ({ studioId: studio.id, name: studio.name, ownerUserId: owner ? "me" : "other", kind: publicStudio ? StudioKind.PUBLIC : StudioKind.ALLOCATED, locked: studio.locked, floorId: String(studio.floor), slot: studio.slot });
+  const scope = { worldId: "loft", studioId: studio.id };
+  // Join and resync answer with the current seq and room.
+  const world = await fakeWorld(page, {
+    scope: () => scope,
+    snapshot: () => ({ seq, selfUserId: "me", floor: { floorId: String(studio.floor), number: studio.floor, mapId: "studio" }, studio: room(), presences: ["루나", "솔", "가람"].map((name, i) => ({ userId: i === 0 ? "me" : `guest${i}`, displayName: name, tag: "1234", appearance: avatar.default, x: 126 + i * 32, y: 80, facing: 1 })) }),
   });
-  await page.goto("/");
-  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView?(): { prompt?: { text: string } } } }).__LOFT_E2E__?.mapView?.().prompt?.text)).toBe(ko.world.map.computerPrompt);
+  push = () => world.send({ seq: ++seq, scope, body: { case: "studioUpdated", value: { studio: room() } } });
+  await gotoWorld(page, { mapId: "studio" });
+  await waitForPrompt(page, ko.world.map.computerPrompt);
   await page.keyboard.press("e");
 }
 async function startBoard(page: Page, state = "form") {
@@ -43,20 +41,17 @@ async function startBoard(page: Page, state = "form") {
     { id: "apply", title: "11월 작업실 신청을 받고 있어요", body: "하고 싶은 작업을 알려 주세요.", pinned: false, createdAt: "2026-11-05T00:00:00Z", updatedAt: "2026-11-05T00:00:00Z" },
   ] } }));
   await page.route("**/api/notices/seen", route => { unread = false; return route.fulfill({ status: 204 }); });
-  await page.routeWebSocket(/\/ws$/, ws => {
-    const send = (body: Parameters<typeof create<typeof ServerMessageSchema>>[1]) => ws.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, body))));
-    ws.onMessage(data => {
-      if (typeof data === "string" || answerPing(ws, data)) return;
-      const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
-      if (body.case === "joinWorld") send({ scope: { worldId: "loft", floorId: "1" }, body: { case: "snapshot", value: { seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatarManifest.default, x: 176, y: 112 }] } } });
-      if (body.case === "listFloors") send({ body: { case: "floorList", value: { floors: [
+  await fakeWorld(page, {
+    snapshot: () => ({ seq: 1n, selfUserId: "me", floor: { floorId: "1", number: 1, mapId: "hall-1f" }, presences: [{ userId: "me", displayName: "루나", tag: "1234", appearance: avatarManifest.default, x: 176, y: 112 }] }),
+    onClient: (message, socket) => {
+      if (message.body.case === "listFloors") socket.send({ body: { case: "floorList", value: { floors: [
         { floorId: "1", number: 1, online: 5 },
         { floorId: "2", number: 2, online: 3, slots: [{ slot: 1, state: StudioSlotState.OCCUPIED, name: "달빛 믹스룸", online: 2, plateColor: "SKY", intro: "새벽까지 천천히, 같이 곡을 만들어요." }, { slot: 2, state: StudioSlotState.LOCKED, name: "밤의 피아노", online: 1 }, { slot: 3, state: StudioSlotState.EMPTY }, { slot: 4, state: StudioSlotState.EMPTY }] },
       ], publicStudios: [{ slot: 1, state: StudioSlotState.OCCUPIED, name: "공개 작업실 1", online: 3 }, { slot: 2, state: StudioSlotState.OCCUPIED, name: "공개 작업실 2", online: 2 }] } } });
-    });
+    },
   });
-  await page.goto("/");
-  await expect.poll(() => page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView?: () => { prompt?: { text: string } } } }).__LOFT_E2E__?.mapView?.()?.prompt?.text)).toBe(ko.world.map.boardPrompt);
+  await gotoWorld(page, { mapId: "hall-1f" });
+  await waitForPrompt(page, ko.world.map.boardPrompt);
 }
 
 const phase = process.env.G1_PHASE ?? "after";
@@ -101,7 +96,7 @@ for (const width of [1920, 412]) {
    if(phase === "after") await expect(dialog.getByRole("heading", {name: id === "apply" ? ko.board.applicationTitle : ko.board[id], exact: true})).toHaveCount(0);
   }
   await page.route("**/api/me/blocks", r => r.fulfill({json: []}));
-  await page.goto("/settings");
+  await gotoWorld(page, { url: "/settings", mapId: "hall-1f" });
   const settings = page.getByRole("dialog", {name: ko.settingsWindow.title});
   for(const [index, id] of (["profile", "friends", "blocks", "perform", "account"] as const).entries()) {
    await settings.getByRole("tab", {name: width === 412 ? ko.settingsWindow.phone[id] : ko.settingsWindow[id], exact: true}).click();
@@ -119,7 +114,7 @@ for (const width of [1920, 412]) {
  });
  test(`G1 bag ${width}`, async ({page}) => {
   await page.setViewportSize({width, height: width === 412 ? 915 : 1080});
-  await page.goto("/e2e/fixtures/library.html");
+  await gotoFixture(page, "/e2e/fixtures/library.html");
   await expect(page.getByText("Flickermood", {exact: true}).first()).toBeVisible();
   await expect(page.locator(".bag-header")).toContainText("MB");
   if(width > 767) await expect(page.getByText(ko.library.subtitle)).toBeVisible();

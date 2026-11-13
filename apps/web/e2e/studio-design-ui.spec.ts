@@ -1,7 +1,7 @@
-import { create, toBinary, fromBinary, ClientMessageSchema, ServerMessageSchema, StudioKind } from "@loft/protocol";
-import { expect, test, type Page, type WebSocketRoute, type TestInfo } from "./hermetic-fixtures";
+import { StudioKind } from "@loft/protocol";
+import { expect, test, type Page, type TestInfo } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
-import { answerPing } from "./pong";
+import { fakeWorld, gotoWorld, waitForPrompt, type FakeWorld, type ServerBody } from "./support";
 import path from "node:path";
 const evidenceDir = process.env.LOFT_U1_EVIDENCE_DIR;
 async function capture(page: Page, info: TestInfo, name: string) {
@@ -10,14 +10,14 @@ async function capture(page: Page, info: TestInfo, name: string) {
 }
 function fixture() {
   const studio = { id: "studio-1", name: "달빛", design: "default", floor: 2, slot: 1, locked: false, intro: "", plateColor: null, doorIntro: "", doorPhotoVersion: 0 };
-  let socket: WebSocketRoute | undefined;
+  let world: FakeWorld | undefined;
   const puts: unknown[] = [];
   const snapshot = () => ({
     seq: 1n, selfUserId: "me", floor: { floorId: "2", number: 2, mapId: studio.design === "default" ? "studio" : `studio-${studio.design}` },
     studio: { studioId: studio.id, name: studio.name, ownerUserId: "me", kind: StudioKind.ALLOCATED, floorId: "2", slot: 1, design: studio.design },
     presences: ["me", "guest"].map((userId) => ({ userId, displayName: userId === "me" ? "루나" : "솔", tag: "1234", appearance: avatar.default, x: studio.design === "default" ? 126 : 192, y: studio.design === "default" ? 80 : 96, facing: 1 })),
   });
-  const send = (body: Parameters<typeof create<typeof ServerMessageSchema>>[1]) => socket?.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, body))));
+  const send = (body: ServerBody) => world?.send(body);
   async function start(page: Page, admin = false) {
     await page.route("**/api/**", async (route) => {
       const url = new URL(route.request().url());
@@ -42,16 +42,12 @@ function fixture() {
       if (pathname === "/api/notices") return route.fulfill({ json: { notices: [], unread: false } });
       return route.fulfill({ status: 204 });
     });
-    await page.routeWebSocket(/\/ws$/, (ws) => {
-      socket = ws;
-      ws.onMessage((data) => {
-        if (typeof data === "string" || answerPing(ws, data)) return;
-        if (fromBinary(ClientMessageSchema, new Uint8Array(data)).body.case === "joinWorld") send({ scope: { worldId: "loft", studioId: studio.id }, body: { case: "snapshot", value: snapshot() } });
-      });
-    });
-    await page.goto(admin ? "/admin" : "/");
-    if (!admin) {
-      await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __LOFT_E2E__?: { mapView?(): { prompt?: { text: string } } } }).__LOFT_E2E__?.mapView?.().prompt?.text)).toBe("E 또는 탭으로 컴퓨터 보기");
+    // Join and resync both answer with the current design (a reconnect after a redesign must not roll it back).
+    world = await fakeWorld(page, { snapshot, scope: () => ({ worldId: "loft", studioId: studio.id }) });
+    if (admin) await page.goto("/admin");
+    else {
+      await gotoWorld(page, { mapId: "studio" });
+      await waitForPrompt(page, "E 또는 탭으로 컴퓨터 보기");
       await page.keyboard.press("e");
       await page.getByRole("tab", { name: "디자인", exact: true }).click();
     }

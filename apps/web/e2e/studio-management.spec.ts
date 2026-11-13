@@ -1,17 +1,9 @@
 import { selectComputerTab } from "./computer-navigation";
-import {
-  create,
-  toBinary,
-  fromBinary,
-  ServerMessageSchema,
-  ClientMessageSchema,
-  StudioKind,
-  StudioExitReason,
-} from "@loft/protocol";
-import { expect, test, waitForFirstMap, type Page, type TestInfo, type WebSocketRoute } from "./hermetic-fixtures";
+import { StudioKind, StudioExitReason } from "@loft/protocol";
+import { expect, test, type Page, type TestInfo } from "./hermetic-fixtures";
 import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
-import { answerPing } from "./pong";
+import { fakeWorld, gotoWorld, reloadWorld, waitForPrompt, type FakeWorld, type ServerBody } from "./support";
 const k = ko.management;
 const evidence = (info: TestInfo, name: string) =>
   process.env.LOFT_K4_EVIDENCE_DIR
@@ -47,7 +39,10 @@ function fixture() {
     policy = "ANYONE";
   let uploadDelay = 0;
   let roomSeq = 1n;
-  const sockets = new Map<string, WebSocketRoute>();
+  const worlds = new Map<string, FakeWorld>();
+  // Current room state for join/resync snapshots: who is still inside, and whether the guest is still listed.
+  const outside = new Set<string>();
+  let guestListed = true;
   const uploads: Buffer[] = [];
   const person = (userId: string, name: string) => ({
     userId,
@@ -68,16 +63,15 @@ function fixture() {
     slot: 1,
   });
   const snapshot = (self: string, inside = true) => ({
-    seq: 1n,
+    seq: roomSeq,
     selfUserId: self,
     floor: { floorId: "2", number: 2, mapId: inside ? "studio" : "floor-template" },
     studio: inside ? room() : undefined,
     presences: inside
-      ? [person("me", "루나"), person("guest", "솔")]
+      ? [person("me", "루나"), ...(guestListed ? [person("guest", "솔")] : [])]
       : [{ ...person(self, "솔"), x: 144, y: 160 }],
   });
-  const send = (id: string, message: Parameters<typeof create<typeof ServerMessageSchema>>[1]) =>
-    sockets.get(id)?.send(Buffer.from(toBinary(ServerMessageSchema, create(ServerMessageSchema, message))));
+  const send = (id: string, message: ServerBody) => worlds.get(id)?.send(message);
   const playback = () => ({
     channelId: "studio:studio-1",
     version: 1,
@@ -184,17 +178,13 @@ function fixture() {
       if (path === "/api/notices") return route.fulfill({ json: { notices: [], unread: false } });
       return route.fulfill({ status: 204 });
     });
-    await page.routeWebSocket(/\/ws$/, (ws) => {
-      sockets.set(self, ws);
-      ws.onMessage((data) => {
-        if (typeof data === "string" || answerPing(ws, data)) return;
-        const body = fromBinary(ClientMessageSchema, new Uint8Array(data)).body;
-        if (body.case === "joinWorld")
-          send(self, {
-            scope: { worldId: "loft", studioId: studio.id },
-            body: { case: "snapshot", value: snapshot(self) },
-          });
+    worlds.set(self, await fakeWorld(page, {
+      snapshot: () => snapshot(self, !outside.has(self)),
+      scope: () => (outside.has(self) ? { worldId: "loft", floorId: "2" } : { worldId: "loft", studioId: studio.id }),
+      onClient: (message) => {
+        const body = message.body;
         if (body.case === "kickFromStudio") {
+          outside.add(body.value.userId);
           send(body.value.userId, {
             scope: { worldId: "loft" },
             body: {
@@ -209,20 +199,10 @@ function fixture() {
           });
           send(self, { body: { case: "kickResult", value: { userId: body.value.userId } } });
         }
-      });
-    });
-    await page.goto("/");
-    await waitForFirstMap(page, "studio");
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            (
-              globalThis as unknown as { __LOFT_E2E__?: { mapView?(): { prompt?: { text: string } } } }
-            ).__LOFT_E2E__?.mapView?.().prompt?.text,
-        ),
-      )
-      .toBe(ko.world.map.computerPrompt);
+      },
+    }));
+    await gotoWorld(page, { mapId: "studio" });
+    await waitForPrompt(page, ko.world.map.computerPrompt);
     if (self === "me" || info) {
       await page.keyboard.press("e");
       await expect(page.getByRole("dialog")).toBeVisible();
@@ -254,11 +234,13 @@ function fixture() {
     setRegulars: (next: Regular[]) => {
       regulars = next;
     },
-    emptyPeople: () =>
+    emptyPeople: () => {
+      guestListed = false;
       send("me", {
         scope: { worldId: "loft", studioId: studio.id },
-        body: { case: "snapshot", value: { ...snapshot("me"), presences: [person("me", "루나")] } },
-      }),
+        body: { case: "snapshot", value: snapshot("me") },
+      });
+    },
   };
 }
 async function originalPhoto(page: Page, size = 120) {
@@ -279,6 +261,7 @@ async function originalPhoto(page: Page, size = 120) {
 }
 for (const size of [1920, 412]) {
   test(`owner photo upload crop plate intro and removal ${size}`, async ({ page }, info) => {
+    // Long multi-step management flow (pre-M21 local budget, kept): 20–36 s per test at 4 cores (M21 A2), > the 30 s default.
     test.setTimeout(120000);
     await page.setViewportSize({ width: size, height: size === 412 ? 915 : 1080 });
     const f = fixture();
@@ -359,6 +342,7 @@ for (const size of [1920, 412]) {
     await expect(page.getByText(k.photo.empty, { exact: true })).toBeVisible();
   });
   test(`owner regulars add remove picker errors cap ${size}`, async ({ page }, info) => {
+    // Long multi-step management flow (pre-M21 local budget, kept): 20–36 s per test at 4 cores (M21 A2), > the 30 s default.
     test.setTimeout(120000);
     await page.setViewportSize({ width: size, height: size === 412 ? 915 : 1080 });
     const f = fixture();
@@ -403,17 +387,9 @@ for (const size of [1920, 412]) {
         addedAt: "2026-11-06T00:00:00Z",
       })),
     );
-    await page.reload();
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            (
-              globalThis as unknown as { __LOFT_E2E__?: { mapView?(): { prompt?: { text: string } } } }
-            ).__LOFT_E2E__?.mapView?.().prompt?.text,
-        ),
-      )
-      .toBe(ko.world.map.computerPrompt);
+    // M21 F13: the reload cold-boots the engine again — wait for the map (first-boot budget), then the prompt.
+    await reloadWorld(page, { mapId: "studio" });
+    await waitForPrompt(page, ko.world.map.computerPrompt);
     await page.keyboard.press("e");
     await selectComputerTab(page, "regulars");
     await expect(page.getByText(k.error.cap)).toBeVisible();
@@ -427,6 +403,7 @@ for (const size of [1920, 412]) {
     }
   });
   test(`owner kicks a second page and toggles queue policy ${size}`, async ({ page, context }, info) => {
+    // Long multi-step management flow (pre-M21 local budget, kept): 20–36 s per test at 4 cores (M21 A2), > the 30 s default.
     test.setTimeout(120000);
     await page.setViewportSize({ width: size, height: size === 412 ? 915 : 1080 });
     const f = fixture();
@@ -457,11 +434,12 @@ for (const size of [1920, 412]) {
       .click();
     await expect(guest.getByText(k.notice.kicked, { exact: true })).toBeVisible();
     await capture(guest, info, "kicked-notice-30", size);
-    await guest.waitForTimeout(2900);
+    // The next server notice is sent once the transient kicked notice (2.8 s) has expired, as observed on screen.
+    await expect(guest.getByText(k.notice.kicked, { exact: true })).toBeHidden();
     f.send("guest", { body: { case: "error", value: { code: "STU-024", retryAfterMinutes: 23 } } });
     await expect(guest.getByText(k.notice.banned.replace("{{minutes}}", "23"))).toBeVisible();
     await capture(guest, info, "banned-entry", size);
-    await guest.waitForTimeout(2900);
+    await expect(guest.getByText(k.notice.banned.replace("{{minutes}}", "23"))).toBeHidden();
     f.send("guest", {
       body: {
         case: "studioExited",
