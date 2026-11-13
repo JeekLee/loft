@@ -15,9 +15,11 @@ export default defineConfig({
   // e2e/load with playwright.load.config.ts.
   testIgnore: ["live/**", "load/**", "measurements/**"],
   fullyParallel: true,
-  // Concurrent WebGL scenes compete with other Orca worktrees on this host.
+  // Concurrent WebGL scenes compete with other Orca worktrees on this host. Gates run the full suite at this value via
+  // `corepack pnpm e2e:hermetic` (no `--workers` override); a red run is diagnosed, never rerun (KI-061, M21).
   workers: 2,
   forbidOnly: !!process.env.CI,
+  // No local retries (KI-061): a flake is a bug with a root cause. The CI value predates M21; CI is off (TD-002).
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
