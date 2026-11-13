@@ -1,6 +1,7 @@
 import { selectComputerTab } from "../computer-navigation";
 import { fromBinary, ServerMessageSchema, type PlaybackState } from "@loft/protocol";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { type Browser, type Page } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { devLogin } from "./dev-login";
 import { E2E_ADMIN_EMAIL } from "./admin-email";

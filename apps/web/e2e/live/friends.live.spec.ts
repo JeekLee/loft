@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import { fetchViewer } from "./dev-login";
 import { newPage, onboardThroughScreens, recordWire } from "./world-page";
 
@@ -28,14 +29,14 @@ test("two people request by exact handle, receive a pushed badge, accept and unf
     const bPanel = await openFriends(b);
     await bPanel.getByRole("button", { name: /받은 신청 1/u }).click();
     await bPanel.getByRole("button", { name: "수락", exact: true }).click();
-    // Acceptance pushes can still read the server's pre-acceptance 5s presence cache.
-    // Exercise the retained focus refresh after expiry, independently of interval timing.
-    await a.waitForTimeout(5_100);
-    for (const page of [a, b]) {
-      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    }
+    // Acceptance pushes can still read the server's pre-acceptance 5s presence cache. Exercise the retained focus
+    // refresh: focus until the friend shows as online (no fixed wait for the cache to expire).
     for (const [page, panel, name] of [[a, aPanel, bName], [b, bPanel, aName]] as const) {
-      await expect(panel.getByRole("region", { name: "접속 중 1" }).getByRole("button", { name: `${name} 메뉴` })).toBeVisible({ timeout: 30_000 });
+      const online = panel.getByRole("region", { name: "접속 중 1" }).getByRole("button", { name: `${name} 메뉴` });
+      await expect(async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await expect(online).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 30_000 });
       await expect(panel.getByText("접속 중 · 1F", { exact: true })).toBeVisible();
       await expect(page.getByRole("tab", { name: /친구/u }).locator("[aria-label^='받은 친구 신청']")).toHaveCount(0);
     }

@@ -1,5 +1,5 @@
 import { NotificationKind } from "@loft/protocol";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import { fetchViewer } from "./dev-login";
 import { ApiSession, revokeAllNamed } from "./live-client";
 import { allocate, bell, captureSocket, dropSocket, inbox, ko, notificationPrefix, notifications, openFriends, receivedText, resultCard, sendRequest, t } from "./notifications-page";

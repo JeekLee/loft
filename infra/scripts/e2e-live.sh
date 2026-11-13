@@ -9,6 +9,8 @@
 # (POST /api/dev/login instead of Google) and Vite, each on a free 127.0.0.1 port (override with
 # LOFT_E2E_SERVER_PORT / LOFT_E2E_WEB_PORT). LOFT_E2E_SERVER_LOGS=1 shows the server log. Needs Docker, Java 21,
 # Node 24.
+# Defaults are the shipped configuration (voice and perform on) with the fake SoundCloud provider; opt-ins
+# (LOFT_E2E_SOUNDCLOUD_REAL=1, LOFT_PERFORM_LOAD=true, LOFT_PERFORM_DIAGNOSTICS=true, ...) are in apps/web/e2e/live/README.md.
 # Touches neither `pnpm dev` (8080/5173, infra/.env) nor production.
 set -euo pipefail
 

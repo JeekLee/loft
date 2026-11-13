@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import { ApiSession, revokeAllNamed } from "./live-client";
 import { clearPublic, closeOpened, DRIFT_MS, enterPublic, gap, listener, playing, PREFIX, PUBLIC, queueUpload, runId, sample, uploadFrom } from "./playback-page";
 import { recordWire } from "./world-page";

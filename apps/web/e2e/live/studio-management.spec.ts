@@ -1,5 +1,5 @@
 import { selectComputerTab } from "../computer-navigation";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { ApiSession, approveByName, revokeAllNamed } from "./live-client";
 import { listener, closeOpened, runId } from "./playback-page";

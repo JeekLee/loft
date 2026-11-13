@@ -1,4 +1,5 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, type Page } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import { panelText } from "../shell";
 
 import avatarManifest from "../../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };

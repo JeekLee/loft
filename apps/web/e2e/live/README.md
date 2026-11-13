@@ -1,0 +1,68 @@
+# Live e2e (`e2e/live`)
+
+Playwright against the real server (Spring profile `e2e`), a throwaway PostgreSQL, a throwaway LiveKit and Vite.
+Hermetic scenarios (`e2e/*.spec.ts`, stubbed `/api` and `/ws`) are a separate suite.
+
+## Run
+
+From the repo root (Docker, Java 21, Node 24):
+
+```sh
+corepack pnpm e2e:live                         # the whole suite
+corepack pnpm e2e:live perform.spec.ts         # spec names or Playwright args, no `--`
+CHOKIDAR_USEPOLLING=true corepack pnpm e2e:live  # hosts with few inotify watches
+```
+
+`infra/scripts/e2e-live.sh` starts the containers, builds the server jar and runs `playwright.live.config.ts`
+(one worker: one server, one database). The run starts and stops Docker containers, which makes Chromium abort
+requests with `net::ERR_NETWORK_CHANGED` in other browser runs on this host (N1, M21 INV-report). Run it under the
+same heavy lock as the full hermetic suite.
+
+## Defaults: the shipped configuration
+
+A plain run tests what production ships, with no external service:
+
+| what | default | where |
+|---|---|---|
+| voice | on (`VITE_FEATURE_VOICE=true`, `e2e` profile turns the server flag on) | `playwright.live.config.ts` |
+| perform | on (`VITE_FEATURE_PERFORM=true`; production since M20b). `perform.spec.ts` and `perform-ending.spec.ts` always run | `playwright.live.config.ts` |
+| SoundCloud lookups | the in-process fake provider (`soundcloud-provider.ts`): oEmbed and one `on.soundcloud.com` short link, wired through the server's own `loft.playback.soundcloud.*` transport overrides, so the server code path is the production one. `library.spec.ts` runs; `queue-library`/`library-save` save the fake's fixture track | `support/live-env.ts` |
+| SoundCloud widget | stubbed in the page (`mockSoundCloud`, `w.soundcloud.com` routed) | the specs |
+
+## Opt-ins
+
+Nothing below runs by default. Each has a reason and what covers it in a default run.
+
+| opt-in | runs | why not by default | covered by default by |
+|---|---|---|---|
+| `LOFT_E2E_SOUNDCLOUD_REAL=1` (older spelling `LOFT_E2E_SOUNDCLOUD_FAKE=false`) | `queue-library.spec.ts` and `library-save.spec.ts` against the real soundcloud.com oEmbed with a public track; `library.spec.ts` is skipped (it needs the fake's fixture short link) | external service: rate limits and 4xx outside our control (M18 LAUNCH-1 failed on a real-provider 400, INV L2). Use it as a release check of the provider contract | the same specs with the fake provider (same server path); the server's SoundCloud unit tests |
+| `LOFT_PERFORM_LOAD=true` | `perform-load.spec.ts` (2 tests): 42 bots + two browsers for three minutes, server on `dev,e2e` for local metrics | a capacity measurement, not a correctness gate; adds 3+ minutes | `perform.spec.ts` (correctness and the alignment thresholds); `corepack pnpm load:smoke:playback` (`docs/load-smoke.md`) |
+| `LOFT_PERFORM_DIAGNOSTICS=true` | perform specs with sender/decoder/ring-placement events and a render-hole counter in the ring worklet (`perform-trace.json` attachment) | instrumentation: it changes what runs in the page, so its measurements are a separate experiment (M18 DBG-report) | failure-time diagnostics below (no instrumentation) |
+| `LOFT_PERFORM_STANDARD_ENGINE=chromium` | the script-transform perform cases in Chromium instead of Firefox | investigation only | the Firefox script-transform cases |
+| `LOFT_PERFORM_RECEIVER_TIMING=late` | the standard receiver installs its transform late | investigation only | – |
+| `LOFT_E2E_SERVER_LOGS=1` | prints the Spring log | noise | – |
+
+Hermetic, for reference: `LOFT_SC_REAL_WIDGET=1` runs `e2e/soundcloud-hidden.spec.ts` against the real widget.
+
+## When a test fails
+
+Specs import `test`/`expect` from `support/diagnostics.ts`. Nothing is retried; it only records:
+
+- `live-failure-diagnostics.json` in the test's output directory (`test-results/live/<test>/`): host load
+  (`loadavg`, `/proc/pressure/{cpu,io}`), the server's playback state of the studio (`onFailureServerPlayback`), each
+  perform/playback participant's Node-side wire buffer (decoded `ServerMessage`s, state bodies kept) and sent client
+  messages, every gap sample of the test (`worstGap`), then each page's own view (perform sender/receiver, voice,
+  playback, media elements, recent client events). Node-side evidence is collected first, page evaluations last and
+  bounded to 10 s each, because a stalled page can hang `evaluate` (M18 DBG-report).
+- `perform-measurement.json`: every perform measurement (beats, clock anomalies) before its assertions.
+- N1: each page's `ERR_NETWORK_CHANGED` console lines and failed requests are counted; a test that saw any gets an
+  `N1 ERR_NETWORK_CHANGED` annotation and an `N1 ERR_NETWORK_CHANGED …` line in the run output, passed or failed.
+
+## Writing a live spec
+
+- Wait on observable state: the map hook (`world-page.ts` `mapView`), the decoded wire (`recordWire`), the
+  playback/perform hooks (`playback-page.ts`, `perform-page.ts`), the DOM, or a console event read from the Node
+  side. No fixed sleeps for readiness. The remaining timers are pacing, not readiness: `live-client.ts` walks at
+  100 px/s and spaces actor barriers 500 ms apart (the server's rate limit), and `worstGap` samples 400 ms apart.
+- Contexts you open: `track(page)` and `test.afterEach(closeOpened)` (it also collects the failure diagnostics
+  before the pages close).

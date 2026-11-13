@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 
 import { percentile, tickMetric } from "../load/harness";
 
@@ -9,7 +9,7 @@ import { assertMeasurement, decoded, enableSinger, locked, measure, participant,
 import { clickDoor, mapView, rideTo } from "./world-page";
 
 // R26: a fifth studio holds the two real browsers; M5's 4×8 bots + hall10 stay intact.
-// Opt-in because this adds three minutes to a run: LOFT_PERFORM_LOAD=true VITE_FEATURE_PERFORM=true
+// Opt-in because this adds three minutes to a run (README.md): LOFT_PERFORM_LOAD=true
 // corepack pnpm e2e:live perform-load.spec.ts
 // Large three-minute media traces corrupt on context close in Chromium/Playwright; JSON evidence is retained.
 test.use({ trace: "off" });

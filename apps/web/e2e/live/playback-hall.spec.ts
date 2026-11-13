@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 
 import avatarManifest from "../../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
@@ -82,8 +82,11 @@ test("1F hall playlist: heard on floor 1 outside rooms only; 소리 켜기 under
       // Playwright's own page calls (evaluate, locator checks) run as user gestures (CDP userGesture), so nothing
       // touches the page until the hall song had its chance to start; tracing is off for this file's scenario for the
       // same reason (its snapshotter evaluates in the page).
+      // The engine reports the blocked start itself (dev console `[loft] playback_autoplay_blocked`, read from the
+      // Node side: it is no user gesture), so the pill is checked only after the song had its chance to start.
+      const blocked = q.waitForEvent("console", { predicate: (m) => m.text().includes("playback_autoplay_blocked"), timeout: 30_000 });
       await q.goto("/");
-      await q.waitForTimeout(6000);
+      await blocked;
       const pill = q.getByRole("button", { name: ko.voice.startAudio });
       await expect(pill).toBeVisible({ timeout: 15_000 });
       expect((await sample(q)).pos, "nothing plays before the click").toBeNull();

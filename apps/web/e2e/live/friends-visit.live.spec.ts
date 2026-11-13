@@ -1,5 +1,6 @@
 import { ClientMessageSchema, fromBinary, ServerMessageSchema } from "@loft/protocol";
-import { expect, type Page, test } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { ApiSession, approveByName, revokeAllNamed } from "./live-client";
 import { clickDoor, clickMap, mapView, newPage, onboardThroughScreens, pageApi, recordWire, rideTo, troubleOf } from "./world-page";

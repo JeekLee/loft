@@ -1,10 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { ApiSession } from "./live-client";
 import { clearPublic, closeOpened, enterPublic, listener, playbackOf, PUBLIC, queueUpload, runId, uploadFrom } from "./playback-page";
+import { SOUNDCLOUD_TRACK_URL } from "./support/live-env";
 import { pageApi } from "./world-page";
 
-const TRACK_URL = process.env.LOFT_E2E_SOUNDCLOUD_FAKE === "true" ? "https://soundcloud.com/loft-e2e/library-track" : "https://soundcloud.com/forss/flickermood";
+const TRACK_URL = SOUNDCLOUD_TRACK_URL;
 
 test.afterEach(closeOpened);
 test("bag SoundCloud and mp3 enqueue persist in the real queue; queue-full stays inline", async ({ browser, baseURL }) => {

@@ -1,9 +1,10 @@
-import { expect, firefox, test, type Browser, type Page } from "@playwright/test";
+import { firefox, type Browser, type Page } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
 
 import { ApiSession } from "./live-client";
-import { clearPublic, closeOpened, enterPublic, leaveStudio, playbackOf, playing, PUBLIC, sample } from "./playback-page";
+import { clearPublic, closeOpened, onFailureServerPlayback, enterPublic, leaveStudio, playbackOf, playing, PUBLIC, sample } from "./playback-page";
 import { participant as listener, decoded, enableSinger, locked, measure, queuePerform, stage, startCapture, uploadPerform, voiceIds, sendWorldCommand, snapshotBarrier } from "./perform-page";
 import { avatarOf, blurPage } from "./world-page";
 
@@ -27,7 +28,6 @@ async function logReceiverFailure(page: Page) {
   console.log("M13 receiver failure", JSON.stringify(diagnostic));
 }
 
-test.skip(process.env.VITE_FEATURE_PERFORM !== "true", "perform live acceptance explicitly opts into the dark feature");
 test.afterEach(closeOpened);
 const scriptBrowsers: Browser[] = [];
 test.afterEach(async () => { for (const browser of scriptBrowsers.splice(0)) await browser.close(); });
@@ -42,7 +42,7 @@ for (const scriptReceiver of [false, true]) for (const lateJoiner of [false, tru
     "media.peerconnection.ice.default_address_only": false, "media.peerconnection.ice.no_host": false,
   } }) : browser;
   if (useFirefox) scriptBrowsers.push(standardBrowser);
-  const admin = await ApiSession.admin(); await clearPublic(admin, PUBLIC);
+  const admin = await ApiSession.admin(); await clearPublic(admin, PUBLIC); onFailureServerPlayback(admin, PUBLIC);
   const a = await listener(browser, baseURL, "공연자", "perform-a");
   const b = await listener(standardBrowser, baseURL, "청중비", "perform-b", scriptReceiver);
   const aWire = a.wire, bWire = b.wire;

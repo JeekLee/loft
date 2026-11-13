@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./support/diagnostics";
 
 import liveMap from "../../public/assets/art/maps/studio-live.json" with { type: "json" };
 import ko from "../../src/shared/lib/i18n/ko.json" with { type: "json" };
@@ -131,7 +132,7 @@ test("admin public redesign preserves active performer and returns them to the n
   try {
     await clickDoor(singer.page, { target: "public-studio:1" });
     await expect.poll(async () => (await mapView(singer.page))?.mapId).toBe("studio");
-    if (process.env.VITE_FEATURE_PERFORM === "true") await enableSinger(singer.page);
+    await enableSinger(singer.page);
     const upload = await uploadPerform(singer.page, 24);
     const item = await queuePerform(singer.page, upload.id);
     await playing(singer.page, item.id);
