@@ -25,7 +25,6 @@ export const tokens = {
   presenceOpacity,
 } as const;
 
-export type Tokens = typeof tokens;
 export { color, font, layout, radius, spacing, wideLayoutQuery, phoneLayoutQuery };
 
 export { line, chamfer, focus, target, space, shadow, scrim, layer, presenceOpacity };

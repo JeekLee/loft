@@ -1,17 +1,16 @@
-import { features } from "@/shared/config/features";
 import { playlistPanelState, presentedPlaylistState } from "@/entities/playback";
+import {
+PerformBadge,
+playbackErrorKey,
+type PlaybackErrorKey,
+type PlaybackItem,
+usePlaybackState,
+} from "@/entities/playback";
 import { SaveToBagButton } from "@/features/library-save";
 import { useViewer } from "@/entities/viewer";
 import { useMutation } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useState } from "react";
 
-import {
-  PerformBadge,
-  type PlaybackItem,
-  playbackErrorKey,
-  type PlaybackErrorKey,
-  usePlaybackState,
-} from "@/entities/playback";
+import { type ReactNode, useEffect, useState } from "react";
 import { useWorldState } from "@/entities/world";
 import { UploadForm } from "@/features/my-uploads";
 import { loadSoundCloudApi } from "@/features/playback-player";
@@ -38,7 +37,7 @@ export function PlayQueue() {
   // Explanations follow the audible occurrence through P→Q, Q→P and P→P.
   // The queue below remains authoritative even while that occurrence is in its delay tail.
   const playbackState = usePlaybackState(presentedPlaylistState);
-  const playlistMode = features.studioPlaylist ? playlistPanelState(playbackState) : null;
+  const playlistMode = playlistPanelState(playbackState);
   const upcoming = usePlaybackState((s) => s.state?.upcoming ?? EMPTY);
   const version = usePlaybackState((s) => s.state?.version ?? null);
   const studio = useWorldState((s) => s.studio);

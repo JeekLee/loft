@@ -116,7 +116,7 @@ function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
       onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      className={`flex ${features.friends ? "min-h-12" : "min-h-10"} w-full min-w-0 items-center gap-2 rounded-lg px-3 text-left transition-colors hover:bg-surface-raised aria-pressed:bg-surface-raised`}
+      className={`flex min-h-12 w-full min-w-0 items-center gap-2 rounded-lg px-3 text-left transition-colors hover:bg-surface-raised aria-pressed:bg-surface-raised`}
     >
       <span className="flex min-w-0 items-baseline font-sans font-medium text-tag">
         <span data-person-name className={away ? "truncate font-sans text-tag text-text" : "truncate text-text"}>
@@ -124,14 +124,12 @@ function PersonRow({ person, self }: { person: WorldPerson; self: boolean }) {
         </span>
         {showTag ? <span className="text-primary">{`#${person.tag}`}</span> : null}
       </span>
-      {!self && features.friends ? <RelationChip userId={person.userId} /> : null}
+      {!self ? <RelationChip userId={person.userId} /> : null}
       {away ? <span className="shrink-0 text-xs text-text-muted">{t("world.people.away")}</span> : null}
       {self ? <span className="ml-auto shrink-0 text-xs text-text-muted">{t("world.people.self")}</span> : null}
     </button>
   );
 
-  // Read at render (a build-time value; tests mock the module per case).
-  if (!features.voice && !features.friends) return nameButton;
   return (
     <div className="flex items-center gap-1">
       {features.voice ? <PersonMic userId={person.userId} /> : null}

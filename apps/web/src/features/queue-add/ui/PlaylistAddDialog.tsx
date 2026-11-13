@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useId, useRef, useState, type KeyboardEvent } from "react";
 import { playbackErrorKey, type PlaybackErrorKey } from "@/entities/playback";
 import { playlistApi, playlistQueryKey, type AddToPlaylistRequest } from "@/shared/api/playback";
-import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { Modal } from "@/shared/ui/modal";
 import { tokens } from "@/shared/ui/tokens";
@@ -13,10 +12,7 @@ import "./queue-add.css";
 
 const TABS = ["bag", "link"] as const;
 
-export function PlaylistAddDialog(props: { studioId: string; mode: "owner" | "admin"; onClose: () => void; loadSoundCloudApi?: LoadSoundCloudPreviewApi }) {
-  return features.studioPlaylist ? <PlaylistAddContent {...props} /> : null;
-}
-function PlaylistAddContent({ studioId, onClose, loadSoundCloudApi }: { studioId: string; mode: "owner" | "admin"; onClose: () => void; loadSoundCloudApi?: LoadSoundCloudPreviewApi }) {
+export function PlaylistAddDialog({ studioId, onClose, loadSoundCloudApi }: { studioId: string; mode: "owner" | "admin"; onClose: () => void; loadSoundCloudApi?: LoadSoundCloudPreviewApi }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [tab, setTab] = useState<"bag" | "link">("bag");

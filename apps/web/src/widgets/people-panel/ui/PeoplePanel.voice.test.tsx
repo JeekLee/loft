@@ -14,10 +14,10 @@ import { clearToasts, toastStore } from "@/shared/ui/toast";
 
 import { PeoplePanel } from "./PeoplePanel";
 
-// Preserve the pre-friends voice/menu regression suite under the production-off social flag.
+// Voice and moderation actions coexist with the friend menu.
 vi.mock("@/shared/config/features", async importOriginal => {
   const original = await importOriginal<typeof import("@/shared/config/features")>();
-  return { features: { ...original.features, friends: false } };
+  return { features: { ...original.features, } };
 });
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 
@@ -123,17 +123,20 @@ describe("PeoplePanel with voice (M3 V7)", () => {
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(within(menu()).getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      t("friends.person.request"),
       t("world.people.menu.mute"),
       t("world.people.menu.block"),
       t("world.people.menu.report"),
     ]);
+    expect(document.activeElement).toBe(within(menu()).getByRole("menuitem", { name: t("friends.person.request") }));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
     expect(document.activeElement).toBe(item("mute"));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
     expect(document.activeElement).toBe(item("block"));
     fireEvent.keyDown(document.activeElement!, { key: "End" });
     expect(document.activeElement).toBe(item("report"));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(item("mute"));
+    expect(document.activeElement).toBe(within(menu()).getByRole("menuitem", { name: t("friends.person.request") }));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
     expect(document.activeElement).toBe(item("report"));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
@@ -253,4 +256,3 @@ describe("PeoplePanel with voice (M3 V7)", () => {
     expect(moderation.reports).toEqual([{ targetUserId: "u2", reason: "OTHER", detail: "계속 따라와요" }]);
   });
 });
-

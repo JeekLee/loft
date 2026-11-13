@@ -28,7 +28,7 @@ import { t } from "@/shared/lib/i18n";
 import { NowPlaying } from "./NowPlaying";
 import { MiniPlayer } from "./MiniPlayer";
 
-const flags = vi.hoisted(() => ({ studioManagement: true, bagLibrary: false, studioPlaylist: false }));
+const flags = vi.hoisted(() => ({ studioManagement: true, }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
@@ -43,7 +43,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   flags.studioManagement = true;
-  flags.studioPlaylist = false;
+
   cleanup();
   server.resetHandlers();
   requests.length = 0;
@@ -360,16 +360,6 @@ it("supplements missing artwork and artist from widget metadata while retaining 
   expect(screen.getByRole("link", { name: t("playback.soundcloud.listen") }).getAttribute("href")).toBe("https://soundcloud.com/artist/track");
 });
 
-it("flag off preserves legacy skip for restricted studios without a regular lookup", async () => {
-  flags.studioManagement = false;
-  const session = fakeSession(item({ addedBy: { userId: "other", name: "솔" } }));
-  session.store.setState((s) => ({ state: { ...s.state!, queuePolicy: "OWNER_AND_REGULARS" } }));
-  setup({ playback: session, ownerUserId: "owner" });
-  expect(screen.queryByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: "밤의 노래" }) })).toBeTruthy();
-  await act(async () => {});
-  expect(requests.filter(r => r === "GET /api/studios/public-1")).toHaveLength(0);
-});
-
 it.each(["delayed", "failed", "replacement", "channel exit", "disposal"] as const)(
   "final review: retains real hidden SC through pending upload media (%s)", async (transition) => {
     vi.useFakeTimers();
@@ -464,13 +454,6 @@ it.each(["delayed", "failed", "replacement", "channel exit", "disposal"] as cons
   },
 );
 
-it("bag library flag off preserves the original now-playing layout without a save header", () => {
-  setup({ nowPlaying: item() });
-  expect(screen.queryByRole("button", { name: t("librarySave.label") })).toBeNull();
-  expect(region().querySelector(".justify-end")).toBeNull();
-});
-
-
 it.each([
   ["owner", ME.id, "USER", true],
   ["guest", "someone", "USER", false],
@@ -478,29 +461,17 @@ it.each([
   ["public admin", "", "ADMIN", true],
   ["public adder", "", "USER", false],
 ] as const)("playlist skip: %s", (_, ownerUserId, role, expected) => {
-  flags.studioPlaylist = true;
   const playback = fakeSession(item());
   const state = playback.store.getState();
   playback.store.setState({ state: { ...state.state!, nowPlaying: { ...state.state!.nowPlaying!, fromPlaylist: true }, playlistSize: 2, playlistIndex: 1 }, presentedNowPlaying: { ...state.presentedNowPlaying!, fromPlaylist: true } });
   setup({ playback, ownerUserId, viewer: { ...ME, role } });
   expect(!!screen.queryByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: item().title }) })).toBe(expected);
   cleanup();
-  flags.studioPlaylist = false;
-});
 
-it("playlist flag off keeps the original skip rule and hides the lane", () => {
-  flags.studioPlaylist = false;
-  const playback = fakeSession(item());
-  const state = playback.store.getState();
-  playback.store.setState({ state: { ...state.state!, nowPlaying: { ...state.state!.nowPlaying!, fromPlaylist: true }, playlistSize: 2, playlistIndex: 1 }, presentedNowPlaying: { ...state.presentedNowPlaying!, fromPlaylist: true } });
-  setup({ playback });
-  expect(screen.queryByText("기본 재생목록")).toBeNull();
-  expect(screen.getByRole("button", { name: t("playback.nowPlaying.skipLabel", { title: item().title }) })).toBeTruthy();
 });
-
 
 it.each(["P→Q", "Q→P", "P→P"] as const)("desktop and mini lane follow the presented occurrence during %s", async transition => {
-  flags.studioPlaylist = true;
+
   vi.useFakeTimers();
   let now = START;
   const clock = { now };

@@ -59,7 +59,6 @@ export type MapEngineOptions = {
   standPrompt?: string;
   /** Rule 11 (M4 studios flag): door sprites and name plates follow the floor's slots. Off = M2 (all doors as placed). */
   studios?: boolean;
-  friends?: boolean;
   onPersonClicked?: (userId: string, anchor: { x: number; y: number }) => void;
   studioManagement?: boolean;
   /** M3 V7: the voice store, for the `live` speaking ring (me and people I hear); null/absent = voice off. */
@@ -268,7 +267,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       if (!this.map || p.x < 0 || p.y < 0 || p.x >= this.map.widthPx || p.y >= this.map.heightPx) return;
       // Phaser retains prior depth-sort order for ties; Map insertion order cannot represent it.
       const renderedAvatars = [];
-      if (this.options.friends) {
+      {
         this.children.depthSort();
         const identities = new Map<Phaser.GameObjects.GameObject, string>([...this.avatars].map(([id, avatar]) => [avatar.sprite, id]));
         for (const object of this.children.list) {
@@ -278,7 +277,6 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
         }
       }
       routePersonClick({
-        enabled: this.options.friends === true,
         controller: this.session?.controller() ?? null,
         selfUserId: this.options.world.store.getState().selfUserId,
         avatars: renderedAvatars,

@@ -72,7 +72,6 @@ export function WorldMap({ onPersonClicked, loadEngine, safeInsets = zeroInsets,
           world,
           onDoor: studios ? (target) => world.useDoor(target) : () => world.showInteractionFeedback("door-not-ready"),
           studios,
-          friends: features.friends,
           onPersonClicked: (userId, anchor) => personRef.current?.(userId, anchor),
           studioManagement: features.studioManagement,
           onReportDoorPhoto: (studioId, version) => {

@@ -12,7 +12,7 @@ import { createStudioMock, createPlaybackMock, worldMessages as m } from "@/shar
 import { t } from "@/shared/lib/i18n";
 import palette from "../../../../public/assets/art/palette.json";
 vi.mock("@/shared/config/features", () => ({
-  features: { studios: true, studioManagement: true, playback: true, studioDesigns: false },
+  features: { studios: true, studioManagement: true, playback: true, },
 }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -76,10 +76,10 @@ function setup({ regulars = 0, guests = true } = {}) {
 async function tab(name: string) {
   fireEvent.click(screen.getByRole("tab", { name }));
 }
-it("has all five tabs and saves plate and code-point-counted intro", async () => {
+it("has all eight tabs and saves plate and code-point-counted intro", async () => {
   const { mock } = setup();
-  expect(screen.getAllByRole("tab")).toHaveLength(5);
-  expect(screen.queryByRole("tab", { name: t("management.tabs.announcements") })).toBeNull();
+  expect(screen.getAllByRole("tab")).toHaveLength(8);
+  expect(screen.queryByRole("tab", { name: t("management.tabs.announcements") })).not.toBeNull();
   await tab(t("management.tabs.door"));
   fireEvent.click(await screen.findByRole("radio", { name: /하늘/u }));
   fireEvent.click(screen.getByRole("button", { name: t("management.plate.save") }));
@@ -416,16 +416,6 @@ it.each(["intro", "plate"] as const)("retains the %s pending guard after leaving
   });
 });
 
-it("playlist flag off has no playlist management tab", () => {
-  setup();
-  expect(screen.queryByRole("tab", { name: "기본 재생목록" })).toBeNull();
-});
-
-it("design flag off has no design management tab", () => {
-  setup();
-  expect(screen.queryByRole("tab", { name: "디자인" })).toBeNull();
-});
-
 it("phone keeps overall and category last-used items when the computer reopens", async () => {
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   setup();
@@ -440,24 +430,14 @@ it("phone keeps overall and category last-used items when the computer reopens",
   vi.unstubAllGlobals();
 });
 
-it("phone hides flag-disabled items and uses only the category for a single queue item", () => {
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  setup();
-  expect(screen.queryByRole("tab", { name: t("management.tabs.design") })).toBeNull();
-  expect(screen.queryByRole("button", { name: t("management.groups.announcements") })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: t("management.groups.music") }));
-  expect(screen.queryByRole("tablist")).toBeNull();
-  expect(screen.getByRole("tabpanel", { name: t("management.groups.music") })).toBeTruthy();
-});
 
-
-it("owner categories have decorative pixel icons and indented item guides while notices are off", () => {
+it("owner categories have decorative pixel icons and indented item guides including notices", () => {
   setup();
   const headings = document.querySelectorAll(".game-window-category-label");
-  expect(headings).toHaveLength(3);
+  expect(headings).toHaveLength(4);
   for (const heading of headings) {
     expect(heading.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-    expect(heading.nextElementSibling?.className).toBe("game-window-category-items");
+    if (heading.nextElementSibling) expect(heading.nextElementSibling.className).toBe("game-window-category-items");
   }
-  expect(screen.queryByRole("tab", {name: t("management.tabs.announcements")})).toBeNull();
+  expect(screen.queryByRole("tab", {name: t("management.tabs.announcements")})).not.toBeNull();
 });

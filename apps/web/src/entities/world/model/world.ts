@@ -449,7 +449,7 @@ export function createWorld(options: WorldOptions): World {
     studioRedesigned: (redesigned, message) => {
       const previous = getState();
       const snapshot = redesigned.snapshot;
-      if (!features.studioDesigns || !previous.studio || !inCurrentScope(message.scope, previous) ||
+      if (!previous.studio || !inCurrentScope(message.scope, previous) ||
         snapshot?.studio?.studioId !== previous.studio.studioId || !snapshot.floor) return;
       const suppress = ownRedesign?.studioId === previous.studio.studioId && now() < ownRedesign.until;
       ownRedesign = null;
@@ -856,7 +856,7 @@ export function createWorld(options: WorldOptions): World {
     },
     enterStudio: (studioId, password = "") => enterStudio(studioId, password),
     visitFriendStudio(friend, password = "") {
-      if (!features.friends || getState().entry?.pending) return false;
+      if (getState().entry?.pending) return false;
       if (!sendBody({ case: "visitFriendStudio", value: { friendUserId: friend.userId, password } })) return false;
       interaction = null; // visits have no door anchor; failures belong in the global toast.
       const previous = getState().entry;

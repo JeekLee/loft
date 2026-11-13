@@ -1,7 +1,6 @@
 import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { friendsApi, type FriendsSnapshot, type FriendSettings } from "@/shared/api/friends";
-import { features } from "@/shared/config/features";
 import { setReceivedRequestCount } from "../model/badge";
 
 export const friendsQueryKey = ["friends"] as const;
@@ -10,7 +9,6 @@ export const friendsQueryOptions = () => queryOptions({ queryKey: friendsQueryKe
 export const friendSettingsQueryOptions = () => queryOptions({ queryKey: friendSettingsQueryKey, queryFn: ({ signal }) => friendsApi.settings(signal) });
 /** F2 calls this on FriendsChanged; refetch even when the list is not mounted, for its badge. */
 export async function refreshFriends(client: QueryClient) {
-  if (!features.friends) return;
   await client.invalidateQueries({ queryKey: friendsQueryKey, refetchType: "all" });
   const snapshot = client.getQueryData<FriendsSnapshot>(friendsQueryKey);
   if (snapshot) setReceivedRequestCount(snapshot.received.length);
@@ -22,9 +20,9 @@ function subscribeVisibility(notify: () => void) {
 const visible = () => document.visibilityState === "visible";
 /** The badge observes the snapshot, but never polls. */
 export function useFriendBadge() {
-  const query = useQuery({ ...friendsQueryOptions(), enabled: features.friends, refetchOnWindowFocus: false, refetchOnMount: false });
+  const query = useQuery({ ...friendsQueryOptions(), refetchOnWindowFocus: false, refetchOnMount: false });
   useEffect(() => {
-    setReceivedRequestCount(features.friends ? query.data?.received.length ?? 0 : 0);
+    setReceivedRequestCount(query.data?.received.length ?? 0);
   }, [query.data]);
   const client = useQueryClient();
   useEffect(() => client.getQueryCache().subscribe((event) => {
@@ -34,7 +32,7 @@ export function useFriendBadge() {
 /** Visible mounted lists refresh presence every 30 seconds. */
 export function useFriends(active = true) {
   const pageVisible = useSyncExternalStore(subscribeVisibility, visible);
-  const enabled = features.friends && active && pageVisible;
+  const enabled = active && pageVisible;
   const client = useQueryClient();
   const query = useQuery({ ...friendsQueryOptions(), enabled, refetchOnMount: "always", refetchOnWindowFocus: "always", refetchInterval: enabled ? 30_000 : false });
   useEffect(() => {
@@ -56,7 +54,7 @@ export function useFriendMutations() {
     remove: useMutation({ mutationFn: friendsApi.remove, onSuccess: refresh }),
   };
 }
-export const useFriendSettings = () => useQuery({ ...friendSettingsQueryOptions(), enabled: features.friends });
+export const useFriendSettings = () => useQuery({ ...friendSettingsQueryOptions() });
 export function useUpdateFriendSettings() {
   const client = useQueryClient();
   return useMutation({

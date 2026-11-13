@@ -1,4 +1,3 @@
-import { features } from "@/shared/config/features";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMyStudio, updateMyStudio, studioInfoQueryKey } from "@/entities/studio";
@@ -21,10 +20,10 @@ export const plateVariables = Object.fromEntries([
 ]) as CSSProperties;
 export type ManagementTab = "basic" | "design" | "door" | "playlist" | "queue" | "regulars" | "kick" | "announcements";
 export const managementTabGroups: { id: "studio" | "music" | "people" | "announcements"; tabs: ManagementTab[] }[] = [
-  { id: "studio", tabs: ["basic", ...(features.studioDesigns ? ["design" as const] : []), "door"] },
-  { id: "music", tabs: [...(features.studioPlaylist ? ["playlist" as const] : []), "queue"] },
+  { id: "studio", tabs: ["basic", "design", "door"] },
+  { id: "music", tabs: ["playlist", "queue"] },
   { id: "people", tabs: ["regulars", "kick"] },
-  ...(features.studioNotices ? [{ id: "announcements" as const, tabs: ["announcements" as const] }] : []),
+  { id: "announcements", tabs: ["announcements"] },
 ];
 export const managementTabs = managementTabGroups.flatMap((group) => group.tabs);
 const regularKey = ["studio", "me", "regulars"] as const;

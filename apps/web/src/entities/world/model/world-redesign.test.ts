@@ -2,7 +2,6 @@ import { create, ServerMessageSchema } from "@loft/protocol";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { worldMessages as m } from "@/shared/api/mocks";
-import { features } from "@/shared/config/features";
 import { clearToasts, toastStore } from "@/shared/ui/toast";
 
 import { createWorld } from "./world";
@@ -15,7 +14,7 @@ const redesign = (design = "live") => {
   snapshot.body.value.studio!.design = design;
   return create(ServerMessageSchema, { scope: snapshot.scope, body: { case: "studioRedesigned", value: { snapshot: snapshot.body.value } } });
 };
-afterEach(() => { clearToasts(); Object.assign(features, { studioDesigns: true }); vi.restoreAllMocks(); });
+afterEach(() => { clearToasts(); vi.restoreAllMocks(); });
 const setup = () => {
   const world = createWorld({ now: () => 1000 });
   const send = vi.fn();
@@ -50,15 +49,12 @@ it("replaces the room baseline and input without entering or sending subscriptio
   expect(send).not.toHaveBeenCalled();
   world.dispose();
 });
-it("ignores redesigns when disabled or outside the current studio", () => {
+it("ignores redesigns outside the current studio", () => {
   const { world } = setup();
   const before = world.store.getState();
   const message = redesign();
   message.scope!.studioId = "elsewhere";
   world.receive(message);
-  expect(world.store.getState()).toBe(before);
-  Object.assign(features, { studioDesigns: false });
-  world.receive(redesign());
   expect(world.store.getState()).toBe(before);
   world.dispose();
 });

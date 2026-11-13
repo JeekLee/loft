@@ -75,7 +75,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
     setViewer(queryClient, next);
     setRenamedTo(next.nickname?.display ?? null);
   };
-  const tabs = (["profile", ...(features.friends ? ["friends" as const] : []), "blocks", ...(features.perform ? ["perform" as const] : []), "account"] as const).map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
+  const tabs = (["profile", "friends", "blocks", ...(features.perform ? ["perform" as const] : []), "account"] as const).map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
   return <GameWindow
     historyOwner={historyOwner}
     title={t("settingsWindow.title")}
@@ -94,7 +94,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
     }} onClose={onClose ?? shell.closeSettings}>
     <div className="settings-window-content flex min-w-0 flex-col gap-6">
       <style>{compactStyles}</style>
-      {features.friends ? <style>{friendTabStyles}</style> : null}
+      {<style>{friendTabStyles}</style>}
       {showStudioMovedHint ? <p role="status" className="border-l border-primary bg-bg p-3 text-sm text-text-muted">{t("settingsWindow.studioMoved")}</p> : null}
       {shell.tab === "profile" ? <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
         <Section title={t("settings.nickname.heading")}>
@@ -108,7 +108,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
         </Section>
         {features.voice ? <Section title={t("settings.mic.heading")}><MicSection calibration={false} /></Section> : null}
       </div> : null}
-      {shell.tab === "friends" && features.friends ? <FriendSettingsSection /> : null}
+      {shell.tab === "friends" ? <FriendSettingsSection /> : null}
       {shell.tab === "blocks" && features.voice ? <Section title={t("settings.blocks.heading")} hideHeading><BlockListSection /></Section> : null}
       {shell.tab === "perform" && features.perform ? <Section title={t("settingsWindow.calibration")}><CalibrationSettingsRow /></Section> : null}
       {shell.tab === "account" ? <>

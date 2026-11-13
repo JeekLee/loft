@@ -3,13 +3,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { PublicStudiosTab } from "./PublicStudiosTab";
-const flags = vi.hoisted(() => ({ studioDesigns: true }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { cleanup(); server.resetHandlers(); flags.studioDesigns = true; });
+afterEach(() => { cleanup(); server.resetHandlers();  });
 afterAll(() => server.close());
 function setup() {
   let design = "default";
@@ -44,11 +42,4 @@ it.each([["STU-031", 429, "잠시 후에 다시 바꿀 수 있어요"], ["STU-03
   fireEvent.change(await screen.findByRole("combobox", { name: "디자인" }), { target: { value: "live" } });
   fireEvent.click(screen.getByRole("button", { name: "바꾸기" }));
   expect((await screen.findByRole("alert")).textContent).toContain(copy);
-});
-it("flag off preserves the existing public-studio tools", async () => {
-  flags.studioDesigns = false;
-  setup();
-  await screen.findByText("공개 작업실");
-  expect(screen.queryByRole("combobox", { name: "디자인" })).toBeNull();
-  expect(screen.queryByRole("img")).toBeNull();
 });

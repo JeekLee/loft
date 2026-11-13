@@ -83,7 +83,7 @@ export function StudiosTab() {
                 </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
-                  {features.studioNotices && studio.announcementCount > 0 ? <button type="button" className="min-h-11 px-3 text-sm text-primary underline" onClick={() => setAnnouncements(studio)}>{t("studioAnnouncement.link", { count: studio.announcementCount })}</button> : null}
+                  {studio.announcementCount > 0 ? <button type="button" className="min-h-11 px-3 text-sm text-primary underline" onClick={() => setAnnouncements(studio)}>{t("studioAnnouncement.link", { count: studio.announcementCount })}</button> : null}
                   {features.studioManagement ? <DoorPhotoRemoval studioId={studio.id} name={studio.name} version={studio.doorPhotoVersion} short /> : null}
                   <button
                     type="button"

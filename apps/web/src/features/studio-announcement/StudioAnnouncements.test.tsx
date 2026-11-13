@@ -7,8 +7,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
 import { createWorld, WorldProvider } from '@/entities/world';
-import { announcementKeys, type AnnouncementVisitor } from '@/entities/studio-announcement';
-import { features } from '@/shared/config/features';
+import { type AnnouncementVisitor } from '@/entities/studio-announcement';
 import { worldMessages as m } from '@/shared/api/mocks';
 import { StudioAnnouncements } from './StudioAnnouncements';
 import { DISMISSED_STORAGE_KEY } from './dismissed';
@@ -23,8 +22,7 @@ let time: number;
 const now = () => time;
 beforeEach(() => {
   time = Date.parse('2026-11-11T12:00:00Z');
-  localStorage.clear(); requests = 0; Object.assign(features, { studioNotices: true });
-  response = { items: [notice('a', '첫 공지'), notice('b', '둘째 공지')], revision: 1, nextChangeAt: null };
+  localStorage.clear(); requests = 0; response = { items: [notice('a', '첫 공지'), notice('b', '둘째 공지')], revision: 1, nextChangeAt: null };
   server.use(http.get('/api/studios/:id/announcements', () => { requests++; return HttpResponse.json(response); }));
   server.listen({ onUnhandledRequest: 'error' });
 });
@@ -115,16 +113,7 @@ it('ignores entry responses after exit', async () => {
   expect(dialog()).toBeNull();
   world.dispose();
 });
-it('flag off has no fetch, strip or popup even on entry', async () => {
-  Object.assign(features, { studioNotices: false });
-  const { world, enter, client } = setup(true); enter();
-  await act(async () => { await Promise.resolve(); });
-  expect(requests).toBe(0);
-  expect(dialog()).toBeNull();
-  expect(screen.queryByRole('button')).toBeNull();
-  expect(client.getQueryData(announcementKeys.visitor('s'))).toBeUndefined();
-  world.dispose();
-});
+
 it('scheduled refetch updates the strip without opening and clears its timer on exit', async () => {
   response.nextChangeAt = new Date(now() + 20000).toISOString();
   const { world, exit } = setup(true);

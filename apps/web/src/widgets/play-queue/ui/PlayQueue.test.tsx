@@ -13,12 +13,12 @@ import { createStore } from "zustand/vanilla";
 import { type PlaybackItem, PlaybackProvider, type PlaybackSession, type PlaybackStoreState } from "@/entities/playback";
 import { type Viewer, viewerQueryKey } from "@/entities/viewer";
 import { createWorld, WorldProvider } from "@/entities/world";
-import { createUploadMock, errorBody, mockViewers, worldMessages as m } from "@/shared/api/mocks";
+import { createLibraryMock,createUploadMock,errorBody,worldMessages as m,mockViewers } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 
 import { PlayQueue } from "./PlayQueue";
 
-const flags = vi.hoisted(() => ({ studioManagement: true, studioPlaylist: false }));
+const flags = vi.hoisted(() => ({ studioManagement: true, }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
@@ -29,7 +29,7 @@ const server = setupServer(http.get("*/api/studios/:id", () => HttpResponse.json
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   flags.studioManagement = true;
-  flags.studioPlaylist = false;
+
   cleanup();
   server.resetHandlers();
 });
@@ -176,11 +176,11 @@ describe("PlayQueue", () => {
 
   it("the dialog's 새 mp3 올리기 uploads right there with the my-uploads form (P9)", async () => {
     const uploads = createUploadMock();
-    server.use(...uploads.handlers);
+    server.use(...uploads.handlers, ...createLibraryMock({ uploads: uploads.items }).handlers);
     setup({ upcoming: [] });
     fireEvent.click(screen.getByRole("button", { name: t("playback.queue.add") }));
     const dialog = await screen.findByRole("dialog", { name: t("playback.add.title") });
-    fireEvent.click(within(dialog).getByRole("tab", { name: t("playback.add.uploadsTab") }));
+    fireEvent.click(within(dialog).getByRole("tab", { name: t("playback.add.bagTab") }));
     fireEvent.click(await within(dialog).findByRole("button", { name: t("playback.add.newUpload") }));
     const form = within(dialog).getByRole("form", { name: t("upload.form.title") });
     fireEvent.change(within(form).getByLabelText(t("upload.form.file")), {
@@ -188,8 +188,7 @@ describe("PlayQueue", () => {
     });
     fireEvent.change(within(form).getByLabelText(t("upload.form.songTitle")), { target: { value: "방금 올린 곡" } });
     fireEvent.click(within(form).getByRole("button", { name: t("upload.form.submit") }));
-    expect(await within(dialog).findByText(t("playback.add.newUploadDone"))).toBeTruthy();
-    const list = await within(dialog).findByRole("list", { name: t("playback.add.uploadsLabel") });
+    const list = await within(dialog).findByRole("list", { name: t("library.songs") });
     expect(await within(list).findByText("방금 올린 곡")).toBeTruthy();
   });
 
@@ -245,19 +244,7 @@ it("refetches regular status when a still-mounted drawer is reopened", async () 
   await waitFor(() => expect(button("playback.queue.remove", "남의 곡")).toBeNull());
 });
 
- it("flag off preserves legacy controls for a restricted studio without a regular lookup", async () => {
-  flags.studioManagement = false;
-  let reads = 0;
-  server.use(http.get("*/api/studios/:id", () => { reads++; return HttpResponse.json({ viewerIsRegular: false }); }));
-  setup({ upcoming: [item("a", "내 곡"), item("b", "남의 곡", OTHER)], ownerUserId: "owner", queuePolicy: "OWNER_AND_REGULARS" });
-  expect(button("playback.queue.moveDown", "내 곡")).toBeTruthy();
-  expect(button("playback.queue.moveUp", "남의 곡")).toBeTruthy();
-  expect(button("playback.queue.remove", "남의 곡")).toBeTruthy();
-  await act(async () => {});
-  expect(reads).toBe(0);
-});
-
-it("credits upcoming SoundCloud rows even with bag library off", () => {
+it("credits upcoming SoundCloud rows", () => {
   setup({ upcoming: [item("sc", "SC track", OTHER, { source: "SOUNDCLOUD", sourceUrl: "https://soundcloud.com/forss/flickermood" }), item("mp3", "Upload")] });
   const row = within(list()).getByText("SC track").closest("li")!;
   const link = within(row).getByRole("link", { name: t("playback.soundcloud.listen") });
@@ -268,20 +255,16 @@ it("credits upcoming SoundCloud rows even with bag library off", () => {
 });
 
 it.each(["A", "B", "C"] as const)("playlist panel %s", mode => {
-  flags.studioPlaylist = true;
   const { store } = setup({ upcoming: mode === "B" ? [item("queue", "큐 곡 제목")] : [] });
   const song = { item: item("current", "지금 곡"), startedAtServerMs: 0, delayMs: 0, fromPlaylist: mode !== "C" };
   act(() => store.setState({ state: { ...store.getState().state!, nowPlaying: song, playlistSize: 6, playlistIndex: 2, playlistNext: [item("next", "다음 목록 곡")] }, presentedNowPlaying: song }));
   expect(screen.getByText(t(`studioPlaylist.${mode}`))).toBeTruthy();
   if (mode === "A") expect(screen.getByText("다음 목록 곡")).toBeTruthy();
-  flags.studioPlaylist = false;
-  act(() => store.setState({ state: { ...store.getState().state!, version: 2n } }));
-  expect(screen.queryByText(t(`studioPlaylist.${mode}`))).toBeNull();
-  if (mode !== "B") expect(screen.getByText(t("playback.queue.empty"))).toBeTruthy();
+
+
 });
 
 it("panel A splits server SoundCloud author/title and keeps the upload adder", () => {
-  flags.studioPlaylist = true;
   const { store } = setup({ upcoming: [] });
   const song = { item: item("p", "현재"), startedAtServerMs: 0, delayMs: 500, fromPlaylist: true };
   const next = [item("sc", "Forss - Flickermood", { userId: ME.id, name: "루나" }, { source: "SOUNDCLOUD" }), item("up", "느린 오후", { userId: ME.id, name: "새벽" }), item("fallback", "이름 없는 업로드", { userId: ME.id, name: "" })];

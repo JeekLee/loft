@@ -19,12 +19,7 @@ import { StudioPanel } from "./StudioPanel";
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
 
-const flags = vi.hoisted(() => ({ friends: false }));
-vi.mock("@/shared/config/features", async (original) => {
-  const module = await original<typeof import("@/shared/config/features")>();
-  return { features: { ...module.features, get friends() { return flags.friends; } } };
-});
-afterEach(() => { cleanup(); flags.friends = false; });
+afterEach(() => { cleanup();  });
 
 function setup() {
   const me = mockViewers.onboarded();
@@ -73,7 +68,7 @@ describe("StudioPanel (inside a studio, playback on)", () => {
     expect(screen.queryByRole("region", { name: t("playback.nowPlaying.region") })).toBeNull();
     expect(screen.getAllByText(t("playback.queue.empty"))).toHaveLength(1);
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
     expect(tabs[0]?.textContent).toContain(t("playback.queue.tab"));
     expect(tabs[1]?.textContent).toContain(t("world.people.tab"));
     expect(tabs[1]?.textContent).toContain(t("world.people.count", { count: 2 }));
@@ -92,13 +87,8 @@ describe("StudioPanel (inside a studio, playback on)", () => {
 });
 
 it("flag on adds the third friend tab and its accessible received-count badge", async () => {
-  flags.friends = true;
+
   setup();
   expect(screen.getAllByRole("tab")).toHaveLength(3);
   expect(screen.getByLabelText("받은 친구 신청 2개").textContent).toBe("2");
-});
-it("flag off preserves the original two tabs and no friend badge", () => {
-  setup();
-  expect(screen.getAllByRole("tab")).toHaveLength(2);
-  expect(screen.queryByRole("tab", { name: /친구/u })).toBeNull();
 });

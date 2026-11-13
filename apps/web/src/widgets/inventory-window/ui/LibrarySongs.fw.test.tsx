@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createLibraryMock, createUploadMock } from "@/shared/api/mocks";
-import { libraryQueryKey, libraryQueryOptions } from "@/entities/library";
+import { libraryQueryKey } from "@/entities/library";
 import { myUploadsQueryKey } from "@/entities/upload";
 import { QueueAddDialog } from "@/features/queue-add";
 import { UploadForm } from "@/features/my-uploads";
@@ -14,13 +14,13 @@ import { libraryApi } from "@/shared/api/library";
 import { uploadsApi } from "@/shared/api/uploads";
 import { t } from "@/shared/lib/i18n";
 import { LibrarySongs } from "./LibrarySongs";
-const flags = vi.hoisted(() => ({ bagLibrary: true, perform: false }));
+const flags = vi.hoisted(() => ({ perform: false }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 vi.mock("@/shared/lib/media", () => ({ usePhoneLayout: () => "desktop", useTouchPrimary: () => false }));
 const STUDIO = "public-1";
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { cleanup(); server.resetHandlers(); vi.restoreAllMocks(); flags.bagLibrary = true; });
+afterEach(() => { cleanup(); server.resetHandlers(); vi.restoreAllMocks();  });
 afterAll(() => server.close());
 function setup(folder = false) {
   const uploads = createUploadMock({ uploads: [{ id: "up", title: "Original", hasCover: true, coverUrl: "https://store.test/signed-old.png" }] });
@@ -72,22 +72,6 @@ it("refreshes both mounted observers after upload commit with a lost response", 
   await within(form).findByRole("alert");
   await waitFor(() => expect(within(bag()).getAllByText("Committed upload")).toHaveLength(2));
   await within(queue()).findByText("Committed upload");
-});
-it("does not refresh even an active library observer when upload settles with the flag off", async () => {
-  flags.bagLibrary = false;
-  let reads = 0;
-  const library = createLibraryMock();
-  server.use(http.get("/api/library", () => { reads++; return HttpResponse.json(library.state); }));
-  const client = new QueryClient();
-  client.setQueryData(libraryQueryKey, library.state);
-  const observer = new QueryObserver(client, { ...libraryQueryOptions(), staleTime: Infinity });
-  const unsubscribe = observer.subscribe(() => {});
-  vi.spyOn(uploadsApi, "create").mockRejectedValue(new TypeError("lost"));
-  render(<QueryClientProvider client={client}><UploadForm onUploaded={() => {}} onCancel={() => {}} /></QueryClientProvider>);
-  const form = screen.getByRole("form", { name: t("upload.form.title") });
-  fireEvent.change(form.querySelector('input[type="file"]')!, { target: { files: [new File(["mp3"], "test.mp3", { type: "audio/mpeg" })] } });
-  fireEvent.submit(form); await within(form).findByRole("alert");
-  expect(reads).toBe(0); expect(client.getQueryState(libraryQueryKey)?.isInvalidated).toBe(false); unsubscribe();
 });
 
 it("keeps upload artwork null in the library mock even with a signed upload cover", async () => {

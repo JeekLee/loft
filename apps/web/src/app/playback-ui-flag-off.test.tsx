@@ -69,13 +69,7 @@ describe("playback and perform off: settings redirect and admin", () => {
     fireEvent.click(await screen.findByRole("tab", { name: t("admin.tabs.public") }));
     expect(within(await screen.findByRole("tabpanel")).getByText(t("admin.public.placeholder"))).toBeTruthy();
     expect(screen.queryByRole("tab", { name: t("admin.tabs.hall") })).toBeNull();
-    expect(screen.getAllByRole("tab")).toHaveLength(5);
+    expect(screen.getAllByRole("tab")).toHaveLength(6);
     noPlaybackRequests();
   });
-});
-
-it("playlist flag off has no public studio music tab", async () => {
-  renderApp("/admin", { ...mockViewers.onboarded(), role: "ADMIN" });
-  await screen.findByRole("tab", { name: t("admin.tabs.public") });
-  expect(screen.queryByRole("tab", { name: "공개 작업실 음악" })).toBeNull();
 });

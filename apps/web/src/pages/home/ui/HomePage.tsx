@@ -38,7 +38,7 @@ export function HomePage() {
   const [friendsSignal, setFriendsSignal] = useState(0);
   const [personClick, setPersonClick] = useState<PersonClick | null>(null);
   const [entrySuccess, setEntrySuccess] = useState(0);
-  useEffect(() => world.onStudioEntered(visit => { setPersonClick(null); if (features.friends && visit) setEntrySuccess(value => value + 1); }), [world]);
+  useEffect(() => world.onStudioEntered(visit => { setPersonClick(null); if (visit) setEntrySuccess(value => value + 1); }), [world]);
   const notifications = useUnreadStudioNotifications();
   const hasStudioNotifications = (notifications.data?.items.length ?? 0) > 0;
   const stage = usePerformState((s) => s.active);
@@ -60,7 +60,7 @@ export function HomePage() {
         miniPlayer={onOpen => <MiniPlayer onOpen={onOpen} />}
         panelTitle={t(inStudio ? "shell.studioPanel" : floorNumber === 1 ? "shell.hallPanel" : "world.people.tab")}
         panelRequired={performing}
-        map={insets => <WorldMap onPersonClicked={features.friends ? (userId, anchor) => setPersonClick({ userId, anchor }) : undefined} safeInsets={insets} onReportDoorPhoto={features.studioManagement ? openReportDoorPhoto : undefined} />}
+        map={insets => <WorldMap onPersonClicked={(userId, anchor) => setPersonClick({ userId, anchor })} safeInsets={insets} onReportDoorPhoto={features.studioManagement ? openReportDoorPhoto : undefined} />}
         overlay={
           <div className="flex flex-col items-center gap-2">
             {features.voice || features.playback ? <StartAudioPill /> : null}
@@ -69,18 +69,18 @@ export function HomePage() {
         }
         notices={<WorldNotice hasPersistent={features.studios && hasStudioNotifications} persistent={<StudioNoticeCards />} />}
         controls={<QuickBar />}
-        panel={features.studioNotices ? <div className="flex h-full min-h-0 flex-col">
+        panel={<div className="flex h-full min-h-0 flex-col">
           <StudioAnnouncements />
           <div className="min-h-0 flex-1">{panelContent}</div>
-        </div> : panelContent}
+        </div>}
       />
-      {features.friends && personClick ? <PersonPopover {...personClick} onClose={() => setPersonClick(null)} /> : null}
+      {personClick ? <PersonPopover {...personClick} onClose={() => setPersonClick(null)} /> : null}
       <InventoryWindowHost />
       <BoardWindow />
       {features.studios ? <StudioComputer /> : null}
       <ElevatorDialog />
       {features.studios ? <StudioPasswordDialog /> : null}
-      {features.voice || features.friends ? <ReportDialogHost /> : null}
+      <ReportDialogHost />
     </>
   );
 }

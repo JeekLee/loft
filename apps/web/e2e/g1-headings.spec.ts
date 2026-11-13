@@ -126,16 +126,6 @@ for (const width of [1920, 412]) {
   await shot(page, "11-bag");
   if(phase === "after") await expect(page.getByRole("heading", {name: ko.inventory.songs, exact:true})).toHaveCount(0);
  });
- test(`G1 legacy inventory ${width}`, async ({page}) => {
-  test.skip(process.env.G1_LEGACY !== "1");
-  await page.setViewportSize({width, height: width === 412 ? 915 : 1080});
-  await page.route("**/api/me/uploads", r=>r.fulfill({json:{items:[],usedBytes:0,limitBytes:209715200}}));
-  await startBoard(page);
-  await page.getByRole("button", {name:ko.inventory.title,exact:true}).click();
-  await expect(page.getByText(ko.inventory.hint)).toBeVisible();
-  await shot(page, "13-legacy-inventory");
-  if(phase === "after") await expect(page.getByRole("heading", {name:ko.inventory.songs,exact:true})).toHaveCount(0);
- });
  test(`G1 admin ${width}`, async ({page}) => {
   await page.setViewportSize({width, height: width === 412 ? 915 : 1080});
   await page.route("**/api/me", r=>r.fulfill({json:{id:"admin",role:"ADMIN",email:"admin@example.com",nickname:{name:"지크",tag:"0001",display:"지크#0001"},avatar:avatar.default,onboarding:"COMPLETE"}}));

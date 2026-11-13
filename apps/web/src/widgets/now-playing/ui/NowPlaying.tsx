@@ -1,23 +1,22 @@
 import { StudioKind } from "@loft/protocol";
 import { PlaylistLane } from "@/entities/playback";
-import { features } from "@/shared/config/features";
+import {
+type NowPlaying as NowPlayingState,
+PerformBadge,
+type PlaybackErrorKey,
+type PlaybackItem,
+playbackErrorKey,
+playbackMediaQueryOptions,
+usePlayback,
+usePlaybackState,
+} from "@/entities/playback";
 import { SaveToBagButton } from "@/features/library-save";
 import { useViewer } from "@/entities/viewer";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ChangeEvent, useCallback, useState } from "react";
 
+import { type ChangeEvent, useCallback, useState } from "react";
 import { useClockOffset } from "@/entities/connection";
 import { PerformStatus } from "@/entities/perform";
-import {
-  type NowPlaying as NowPlayingState,
-  PerformBadge,
-  type PlaybackItem,
-  playbackErrorKey,
-  playbackMediaQueryOptions,
-  type PlaybackErrorKey,
-  usePlayback,
-  usePlaybackState,
-} from "@/entities/playback";
 import { useQueueRights } from "@/features/queue-rights";
 import { useWorldState } from "@/entities/world";
 import { queueApi } from "@/shared/api/playback";
@@ -72,7 +71,7 @@ function Playing({ nowPlaying, player, now, hall }: { nowPlaying: NowPlayingStat
     <>
       {!hall ? <PlaylistLane /> : null}
       <div className="relative">
-        {features.bagLibrary && !hall ? <div className="flex justify-end"><SaveToBagButton item={item} currentUserId={viewer.data?.id} title={labels.title} artist={labels.artist} /></div> : null}
+        {!hall ? <div className="flex justify-end"><SaveToBagButton item={item} currentUserId={viewer.data?.id} title={labels.title} artist={labels.artist} /></div> : null}
         {(item.source === "SOUNDCLOUD" ? <SoundCloudStage item={item} /> : <UploadStage item={item} playing={player === "playing"} now={now} />)}
         {status !== null ? (
           <p
@@ -167,7 +166,7 @@ function Controls({ nowPlaying }: { nowPlaying: NowPlayingState }) {
   const [problem, setProblem] = useState<PlaybackErrorKey | null>(null);
   const { item } = nowPlaying;
   const viewer = useViewer();
-  const canSkip = features.studioPlaylist && nowPlaying.fromPlaylist
+  const canSkip = nowPlaying.fromPlaylist
     ? studio !== null && (studio.kind === StudioKind.ALLOCATED && studio.ownerUserId === viewer.data?.id || studio.kind === StudioKind.PUBLIC && viewer.data?.role === "ADMIN")
     : canModify.skip(item);
   const skip = useMutation({

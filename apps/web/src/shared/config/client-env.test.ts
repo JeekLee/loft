@@ -131,34 +131,3 @@ it("studio management stays off unless its own flag is exactly true", () => {
   expect(resolveFeatures({ VITE_FEATURE_STUDIO_MGMT: "1" }).studioManagement).toBe(false);
   expect(resolveFeatures({ VITE_FEATURE_STUDIO_MGMT: "true" }).studioManagement).toBe(true);
 });
-
-it("bag library stays off unless explicitly enabled, including the production default", () => {
-  expect(resolveFeatures({}).bagLibrary).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_BAG_LIBRARY: "false" }).bagLibrary).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_BAG_LIBRARY: "true" }).bagLibrary).toBe(true);
-});
-
-it("friends defaults off and needs its explicit flag", () => {
-  expect(resolveFeatures({}).friends).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_FRIENDS: "1" }).friends).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_FRIENDS: "true" }).friends).toBe(true);
-});
-
-it("studio playlist remains off unless explicitly enabled", () => {
-  expect(resolveFeatures({}).studioPlaylist).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_PLAYLIST: "false" }).studioPlaylist).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_PLAYLIST: "true" }).studioPlaylist).toBe(true);
-});
-
-it("studio designs default off and require their own explicit flag", () => {
-  expect(resolveFeatures({}).studioDesigns).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_DESIGNS: "1" }).studioDesigns).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_DESIGNS: "true" }).studioDesigns).toBe(true);
-});
-
-it("studio notices default off and require their own explicit flag", () => {
-  expect(resolveFeatures({}).studioNotices).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_NOTICES: "1" }).studioNotices).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_NOTICES: "false" }).studioNotices).toBe(false);
-  expect(resolveFeatures({ VITE_FEATURE_STUDIO_NOTICES: "true" }).studioNotices).toBe(true);
-});

@@ -13,15 +13,16 @@ import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { activeWindowStore, openInventory } from "@/features/game-shell";
 import {
-  createIdentityMock,
-  createUploadMock,
-  mockViewers,
+createIdentityMock,
+createLibraryMock,
+createUploadMock,
+mockViewers,
 } from "@/shared/api/mocks";
 import { t } from "@/shared/lib/i18n";
 import { tokens } from "@/shared/ui/tokens";
 import { InventoryWindow, InventoryWindowHost } from "./InventoryWindow";
 vi.mock("@/shared/config/features", () => ({
-  features: { playback: true, bagLibrary: false },
+  features: { playback: true, },
 }));
 const legacyLocation = ["/settings#my-uploads"];
 const server = setupServer();
@@ -36,7 +37,8 @@ afterAll(() => server.close());
 function setup(anchor = false) {
   server.use(
     ...createIdentityMock({ viewer: mockViewers.onboarded() }).handlers,
-    ...createUploadMock({ uploads: [{ title: "first" }] }).handlers,
+    ...createUploadMock({ uploads: [{ id: "upload", title: "first" }] }).handlers,
+    ...createLibraryMock({ items: [{ id: "song", source: "UPLOAD", uploadId: "upload", url: null, trackId: null, title: "first", artist: null, durationMs: 30000, artworkUrl: null, hasCover: false, playable: true, folderIds: [], folderAddedAt: {}, addedAt: "2026-11-07" }] }).handlers,
   );
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -64,8 +66,7 @@ it("legacy settings upload anchor opens songs", async () => {
 it("nested editor Escape keeps inventory open and restores detail focus", async () => {
   openInventory();
   setup();
-  await screen.findByRole("option");
-  const edit = screen.getByRole("button", { name: t("inventory.edit") });
+  const edit = await screen.findByRole("button", { name: t("inventory.edit") });
   edit.focus();
   fireEvent.click(edit);
   await screen.findByLabelText(t("upload.form.songTitle"));
@@ -98,11 +99,4 @@ it("scopes token-sized avatar option targets to the inventory avatar surface", a
   expect(surface).not.toBeNull();
   expect(surface?.style.getPropertyValue("--inventory-avatar-target")).toBe(tokens.target.windowControl);
   expect(options.every((option) => option.closest(".inventory-avatar") === surface)).toBe(true);
-});
-
-it("flag off preserves the original upload grid and queue action", async () => {
-  openInventory(); setup();
-  await screen.findByRole("option");
-  expect(screen.getByRole("button", { name: t("inventory.enqueue") })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: t("library.add") })).toBeNull();
 });
