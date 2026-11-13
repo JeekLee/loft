@@ -40,7 +40,7 @@ Nothing below runs by default. Each has a reason and what covers it in a default
 | `LOFT_PERFORM_DIAGNOSTICS=true` | perform specs with sender/decoder/ring-placement events and a render-hole counter in the ring worklet (`perform-trace.json` attachment) | instrumentation: it changes what runs in the page, so its measurements are a separate experiment (M18 DBG-report) | failure-time diagnostics below (no instrumentation) |
 | `LOFT_PERFORM_STANDARD_ENGINE=chromium` | the script-transform perform cases in Chromium instead of Firefox | investigation only | the Firefox script-transform cases |
 | `LOFT_PERFORM_RECEIVER_TIMING=late` | the standard receiver installs its transform late | investigation only | – |
-| `LOFT_E2E_SERVER_LOGS=1` | prints the Spring log | noise | – |
+| `LOFT_E2E_SERVER_LOGS=1` | also prints the Spring log | noise | `test-results/live/server/server.log` (always written) |
 
 Hermetic, for reference: `LOFT_SC_REAL_WIDGET=1` runs `e2e/soundcloud-hidden.spec.ts` against the real widget.
 
@@ -48,12 +48,16 @@ Hermetic, for reference: `LOFT_SC_REAL_WIDGET=1` runs `e2e/soundcloud-hidden.spe
 
 Specs import `test`/`expect` from `support/diagnostics.ts`. Nothing is retried; it only records:
 
-- `live-failure-diagnostics.json` in the test's output directory (`test-results/live/<test>/`): host load
-  (`loadavg`, `/proc/pressure/{cpu,io}`), the server's playback state of the studio (`onFailureServerPlayback`), each
+- The server log is always written to `test-results/live/server/server.log` (Spring Boot file logging, rolling,
+  capped at 10 MB per file and 40 MB in all); `LOFT_E2E_SERVER_LOGS=1` additionally prints it.
+- `live-failure-diagnostics.json` in the test's output directory (`test-results/live/<test>/`): the test's start and
+  collection times (ISO, to line up with the server log, journalctl or docker events), page/context/browser
+  close/crash/disconnect times, host load (`loadavg`, `/proc/pressure/{cpu,io}`), the server log's last 256 KB, the
+  server's playback state of the studio (`onFailureServerPlayback`), each
   perform/playback participant's Node-side wire buffer (decoded `ServerMessage`s, state bodies kept) and sent client
   messages, every gap sample of the test (`worstGap`), then each page's own view (perform sender/receiver, voice,
-  playback, media elements, recent client events). Node-side evidence is collected first, page evaluations last and
-  bounded to 10 s each, because a stalled page can hang `evaluate` (M18 DBG-report).
+  playback, media elements, recent client events). Node-side evidence is collected and written first; the page
+  evaluations run last, in parallel and bounded to 10 s, because a stalled page can hang `evaluate` (M18 DBG-report).
 - `perform-measurement.json`: every perform measurement (beats, clock anomalies) before its assertions.
 - N1: each page's `ERR_NETWORK_CHANGED` console lines and failed requests are counted; a test that saw any gets an
   `N1 ERR_NETWORK_CHANGED` annotation and an `N1 ERR_NETWORK_CHANGED …` line in the run output, passed or failed.

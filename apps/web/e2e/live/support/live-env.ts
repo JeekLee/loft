@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 // What a plain `corepack pnpm e2e:live` runs (M21 L). Read by playwright.live.config.ts (server/Vite env) and by the
 // specs (which URLs to use), so both sides agree. Opt-ins and their reasons: e2e/live/README.md.
 
@@ -16,3 +18,10 @@ export const SOUNDCLOUD_REAL =
 export const SOUNDCLOUD_TRACK_URL = SOUNDCLOUD_REAL
   ? "https://soundcloud.com/forss/flickermood"
   : "https://soundcloud.com/loft-e2e/library-track";
+
+/**
+ * The live server's log, always written (Spring Boot file logging, size-capped rolling: at most ~40 MB) under the
+ * run's output directory; its tail goes into a failed test's diagnostics (support/diagnostics.ts). stdout stays
+ * silent unless LOFT_E2E_SERVER_LOGS=1.
+ */
+export const SERVER_LOG = fileURLToPath(new URL("../../../test-results/live/server/server.log", import.meta.url));
