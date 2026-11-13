@@ -15,7 +15,7 @@ import {
 } from "@loft/protocol";
 import { expect, type Page, test } from "./hermetic-fixtures";
 
-import { answerPing, gotoWorld, waitForMap } from "./support";
+import { answerPing, gotoWorld, pauseFixedClock, waitForMap } from "./support";
 
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
@@ -89,17 +89,6 @@ async function widgetPlaying(page: Page, track: string) {
     playing: boolean; frame: HTMLIFrameElement; url: string;
   }[] }).__scWidgets?.some(output => output.playing && output.frame.isConnected && /tracks\/(\d+)/u.exec(output.url)?.[1] === track) ?? false, track),
   { message: `SoundCloud widget for track ${track} playing` }).toBe(true);
-}
-
-/**
- * Hands the boot-time `setFixedTime(at)` clock over to paused, explicitly advanced time starting at the same instant.
- * Pause first (the fixed "now" is `at`, so `pauseAt(at)` is never in the past), then unfix `Date.now` at `at`. The old
- * `install(at - 1000)` + `pauseAt(at)` let the clock flow from `at - 1000` between the two calls and threw "Cannot
- * fast-forward to the past" when they were more than 1 s apart (x-t4 playback-panel:468 under 4 cores).
- */
-async function pauseFixedClock(page: Page, at: number) {
-  await page.clock.pauseAt(at);
-  await page.clock.setSystemTime(at);
 }
 
 type PlaylistMetadata = Partial<Pick<PlaybackState, "nowPlaying" | "upcoming" | "playlistNext" | "playlistSize" | "playlistIndex">>;

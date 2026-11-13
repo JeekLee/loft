@@ -4,7 +4,7 @@ import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { typ
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 import {
   fakeWorld, freezeClock, gotoFixture, gotoWorld, mapView, ownAvatar, reloadWorld, waitForAudioReady,
-  waitForCameraSettled, waitForHud, waitForMap, waitForOwnAvatar, waitForPrompt, walkTo,
+  pauseFixedClock, waitForCameraSettled, waitForHud, waitForMap, waitForOwnAvatar, waitForPrompt, walkTo,
 } from "./support";
 
 // Self-test of the shared e2e helpers (M21 H): every exported helper runs here once, on the real app.
@@ -123,6 +123,43 @@ test("freezeClock gives up after four targets in the past", async ({ page }) => 
   const clock = await freezeClock(latePauseAt(page, 4));
   await gotoFixture(page, "/e2e/fixtures/library.html");
   await expect(clock.pause()).rejects.toThrow(/time passed every target: lead \d+ ms \(rtt \d+ ms\)(, lead \d+ ms \(rtt \d+ ms\)){3}$/);
+});
+
+/** `page` whose `clock.pauseAt` fails with an error other than "past" (e.g. the old fractional-target RangeError). */
+function failingPauseAt(page: Page, calls: { count: number }) {
+  const clock = new Proxy(page.clock, {
+    get(target, key) {
+      if (key === "pauseAt") return async () => { calls.count++; throw new RangeError("boom: not a past target"); };
+      const value = Reflect.get(target, key) as unknown;
+      return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+    },
+  });
+  return new Proxy(page, {
+    get(target, key) {
+      if (key === "clock") return clock;
+      const value = Reflect.get(target, key) as unknown;
+      return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+    },
+  });
+}
+
+test("freezeClock rethrows any other pauseAt error at once, without retargeting", async ({ page }) => {
+  const calls = { count: 0 };
+  const clock = await freezeClock(failingPauseAt(page, calls));
+  await gotoFixture(page, "/e2e/fixtures/library.html");
+  await expect(clock.pause()).rejects.toThrow("boom: not a past target");
+  expect(calls.count).toBe(1);
+  expect(test.info().annotations.filter(a => a.type === "clock-pause-retarget")).toHaveLength(0);
+});
+
+test("pauseFixedClock hands a fixed clock over to paused time at the same instant", async ({ page }) => {
+  const at = Date.UTC(2026, 10, 14, 12);
+  await page.clock.setFixedTime(new Date(at));
+  await gotoFixture(page, "/e2e/fixtures/library.html");
+  await pauseFixedClock(page, at);
+  expect(await page.evaluate(() => Date.now())).toBe(at);
+  await page.clock.runFor(1_500);
+  expect(await page.evaluate(() => Date.now())).toBe(at + 1_500);
 });
 
 test("waitForAudioReady waits for playable media", async ({ page }) => {
