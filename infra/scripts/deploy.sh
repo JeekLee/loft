@@ -20,7 +20,7 @@
 #
 # Rollback (Ruling R9): SHA must be listed in /opt/loft/state/deployed-tags (the last 3 deployed SHAs). It only
 # changes LOFT_IMAGE_TAG in the VM env and runs up/health/smoke. Flyway migrations are forward-only: if a newer
-# release changed the schema, the old server may not start; then restore a dump (docs/runbooks/db-backup-restore.md).
+# release changed the schema, the old server may not start; restore the pre-deploy dump BEFORE rollback across V25 (ADR-0029; docs/runbooks/db-backup-restore.md); never start the new server on restored V24 first.
 # The next normal deploy goes back to main's SHA.
 #
 # Environment:
@@ -167,17 +167,13 @@ wait_stack_healthy() {
   fi
 }
 
-# Prints the running server's feature flags (compose always passes them; application.yml binds the same names). The
-# smoke cannot see them without a session (the security chain answers before routing). Reading them is cosmetic: a
-# failure is only a warning (re-review N1). Studios, voice, playback, perform, bag library, friends, studio playlist, studio designs, studio notices or notifications resolving off fails the deploy
-# R35: rollback permits only absent perform/bag/friends/playlist/designs/notices/notifications entries on pre-M6/pre-M14/pre-M16/pre-M17/pre-M18/pre-M19/pre-M20 targets; all other flag checks still apply.
-# (the shipped web image has all ten on; the env file was already checked before shipping, so this only catches a VM
-# that differs). Tested: infra/scripts/test/server-flags.test.sh.
+# Report voice/perform and storage kind; unreadable env warns, off/invalid flags fail.
+# Rollback tolerates an absent perform entry only for pre-M6 targets.
 server_flags() {
   local id status=0
   id="$(remote "$compose ${profiles[*]} ps -q server" 2>/dev/null)" || id=""
   server_flags_report "$host" "$id" "$mode" || status=$?
-  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_STUDIOS, LOFT_FEATURES_VOICE, LOFT_FEATURES_PLAYBACK, LOFT_FEATURES_PERFORM, LOFT_FEATURES_BAG_LIBRARY, LOFT_FEATURES_FRIENDS, LOFT_FEATURES_STUDIO_PLAYLIST, LOFT_FEATURES_STUDIO_DESIGNS, LOFT_FEATURES_STUDIO_NOTICES and LOFT_FEATURES_NOTIFICATIONS must be true in the container (check $remote_dir/.env.prod)"
+  [ "$status" != 2 ] || die "a feature is off on the server; LOFT_FEATURES_VOICE and LOFT_FEATURES_PERFORM must be true in the container (check $remote_dir/.env.prod)"
 }
 
 # smoke.sh through an ssh port-forward to the VM's 127.0.0.1:8088, the web image check, and the public smoke
@@ -285,7 +281,7 @@ if [ "$mode" = rollback ]; then
   read_markers
   current="$(remote "sed -n 's/^LOFT_IMAGE_TAG=//p' $remote_dir/.env.prod" | tail -n 1)"
   note "ROLLBACK on $host: $current -> $rollback_tag (no build, no ship). Flyway is forward-only: if $current" \
-    "migrated the schema, $rollback_tag may not start; then restore a dump (docs/runbooks/db-backup-restore.md)."
+    "migrated the schema, $rollback_tag may not start; restore the pre-deploy dump BEFORE rollback across V25 (ADR-0029; docs/runbooks/db-backup-restore.md); never start the new server on restored V24 first."
   # Only LOFT_IMAGE_TAG changes; values are never printed.
   remote "set -e; umask 077; f=$remote_dir/.env.prod; { grep -v '^LOFT_IMAGE_TAG=' \$f; echo LOFT_IMAGE_TAG=$rollback_tag; } >\$f.tmp && chmod 0600 \$f.tmp && mv -f \$f.tmp \$f"
   up_stack
@@ -341,19 +337,12 @@ done
 for key in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
   [ -n "$(env_value "$key")" ] || die "$key is not set in $env_file (LiveKit key pair; the server needs it once voice is on)"
 done
-# M4 studios, M3 voice, M5 playback, M6 perform, M14 bag library, M16 friends, M17 studio playlist, M18 studio designs, M19 studio notices and M20 notifications: on by default (compose.prod.yml) and in the web image (apps/web/Dockerfile ARG/ENV,
-# build-time). A false here would ship a server with the feature off behind a web build that shows it (voice: a mic
-# button whose token request 404s), so it is refused before anything is built or shipped. Anything but true/false
-# (any case, optionally quoted, as compose strips quotes) is refused too: Spring turns a flag on only for `true`.
-for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY LOFT_FEATURES_FRIENDS LOFT_FEATURES_STUDIO_PLAYLIST LOFT_FEATURES_STUDIO_DESIGNS LOFT_FEATURES_STUDIO_NOTICES LOFT_FEATURES_NOTIFICATIONS; do
-  # M18/M19/M20: distinguish an absent override from a present empty value, including quoted empties.
-  if { [ "$key" = LOFT_FEATURES_STUDIO_DESIGNS ] || [ "$key" = LOFT_FEATURES_STUDIO_NOTICES ] || [ "$key" = LOFT_FEATURES_NOTIFICATIONS ]; } && grep -q "^$key=" "$env_file"; then
-    [ "$(flag_state "$(env_value "$key")")" = on ] || die "$key in $env_file must be true (explicit empty/off/invalid overrides are refused)"
-  fi
+# Voice/perform must match the web image's build-time gates; unset uses compose's true default.
+for key in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM; do
   [ "$(env_flag_state "$(env_value "$key")")" = on ] \
     || die "$key in $env_file must be true or unset (the web image has it on at build time; turning it off needs a code change: apps/web/Dockerfile and compose.prod.yml)"
 done
-# M5 playback and uploads (Ruling R16): same rule as voice. Uploads must go to the OCI bucket in production: `local`
+# Uploads must go to the OCI bucket in production: `local`
 # would keep them in the server container's tmp dir (lost on every deploy), so only `oci` or unset (compose default oci).
 storage_kind="$(env_value LOFT_STORAGE_KIND | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/")"
 case "$storage_kind" in

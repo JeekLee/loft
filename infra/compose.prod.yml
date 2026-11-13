@@ -50,9 +50,6 @@ services:
       # On = the server refuses to start without the three LiveKit values below (LiveKitProperties names the missing
       # property, never its value); deploy.sh requires them before shipping.
       LOFT_FEATURES_VOICE: ${LOFT_FEATURES_VOICE:-true}
-      # M4 studios: on (application.yml default too). deploy.sh refuses LOFT_FEATURES_STUDIOS=false in .env.prod: the
-      # web image has studios on at build time (VITE_FEATURE_STUDIOS, apps/web/Dockerfile).
-      LOFT_FEATURES_STUDIOS: ${LOFT_FEATURES_STUDIOS:-true}
       # What browsers connect to (returned with every join token; not built into the web bundle). Caddy on the VM
       # terminates TLS for this name (infra/livekit/README.md).
       LOFT_VOICE_LIVEKIT_URL: ${LOFT_VOICE_LIVEKIT_URL:-wss://lk.loft.jeeklee.com}
@@ -63,20 +60,8 @@ services:
       # (compose interpolates everything); the server checks them only when the flag is on.
       LOFT_VOICE_LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LOFT_VOICE_LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
-      # M5 playback and uploads (Ruling R16): shipped on (the web build
-      # has its own VITE_FEATURE_PLAYBACK). Off = no playback/upload endpoints (404), no playback pushes.
-      LOFT_FEATURES_PLAYBACK: ${LOFT_FEATURES_PLAYBACK:-true}
       # M6 final rollout: paired with the web image; bare application.yml stays false.
       LOFT_FEATURES_PERFORM: ${LOFT_FEATURES_PERFORM:-true}
-      # M16 friends: keep matched with the web image build flag.
-      LOFT_FEATURES_FRIENDS: ${LOFT_FEATURES_FRIENDS:-true}
-      # M17 studio playlist: keep matched with the web image build flag.
-      LOFT_FEATURES_STUDIO_PLAYLIST: ${LOFT_FEATURES_STUDIO_PLAYLIST:-true}
-      LOFT_FEATURES_STUDIO_DESIGNS: ${LOFT_FEATURES_STUDIO_DESIGNS:-true}
-      LOFT_FEATURES_NOTIFICATIONS: ${LOFT_FEATURES_NOTIFICATIONS:-true}
-      LOFT_FEATURES_STUDIO_NOTICES: ${LOFT_FEATURES_STUDIO_NOTICES:-true}
-      # M14 bag library: keep matched with the web image build flag.
-      LOFT_FEATURES_BAG_LIBRARY: ${LOFT_FEATURES_BAG_LIBRARY:-true}
       # Uploads live in the private OCI bucket (M5 P3). The server authenticates as the VM's instance principal (policy
       # loft-prod-app-uploads, infra/oci/identity.sh), so there are no keys; none of these values are secret. The OCI
       # client is built on first use, so this file still starts on a host without an instance principal (pre-merge
