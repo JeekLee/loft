@@ -4,7 +4,7 @@ import avatar from "../public/assets/art/avatar/avatar-manifest.json" with { typ
 import type { components } from "../src/shared/api/http/schema";
 import { answerPing } from "./pong";
 type Item = components["schemas"]["NotificationItem"];
-const evidence = "/home/jeek_lee/work/personal/loft/.superpowers/sdd/2026-11-12-m20-notifications/W1-evidence";
+const evidence = process.env.LOFT_E2E_EVIDENCE_DIR;
 const sample = (id: string, kind: Item["kind"]): Item => ({ id, kind, read: false, createdAt: new Date(Date.now() - 60_000).toISOString(), actor: kind.startsWith("FRIEND") ? { userId: "friend", displayName: "루나", tag: "1234" } : null, friendRequest: kind === "FRIEND_REQUEST_RECEIVED" ? { state: "PENDING" } : null, studio: kind.startsWith("STUDIO") ? { name: "밤 작업실", floor: 2, slot: 3, reason: "이름이 겹쳐요.\n다른 이름으로 신청해 주세요." } : null });
 async function setup(page: Page, items: Item[]) {
   await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "me@example.com", role: "USER", nickname: { name: "지우", tag: "8400", display: "지우#8400" }, avatar: avatar.default, onboarding: "COMPLETE" } }));
@@ -32,16 +32,16 @@ for (const phone of [false, true]) test(`${phone ? "phone sheet" : "desktop drop
   await setup(page, items);
   const bell = page.getByRole("button", { name: "알림 10개" });
   await expect(bell).toContainText("9+");
-  await page.screenshot({ path: `${evidence}/${phone ? "05-phone-closed-412" : "01-closed-1920"}.png` });
+  if (evidence) await page.screenshot({ path: `${evidence}/${phone ? "05-phone-closed-412" : "01-closed-1920"}.png` });
   await bell.click();
   const dialog = page.getByRole("dialog", { name: "알림" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText("30일 지나면 저절로 지워져요")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "수락", exact: true })).toBeVisible();
-  await page.screenshot({ path: `${evidence}/${phone ? "06-phone-open-412" : "02-open-1920"}.png` });
+  if (evidence) await page.screenshot({ path: `${evidence}/${phone ? "06-phone-open-412" : "02-open-1920"}.png` });
   await dialog.getByRole("button", { name: "이유 보기" }).first().click();
   await expect(dialog.getByText(/다른 이름으로 신청/)).toBeVisible();
-  if (!phone) await page.screenshot({ path: `${evidence}/03-expanded-1920.png` });
+  if (evidence && !phone) await page.screenshot({ path: `${evidence}/03-expanded-1920.png` });
   if (phone) {
     const box = await dialog.boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.width).toBeLessThanOrEqual(412);
@@ -56,7 +56,7 @@ for (const phone of [false, true]) test(`${phone ? "phone sheet" : "desktop drop
   await page.reload();
   await page.getByRole("button", { name: "알림 0개" }).click();
   await expect(page.getByText("새 알림이 없어요.")).toBeVisible();
-  if (!phone) await page.screenshot({ path: `${evidence}/04-empty-1920.png` });
+  if (evidence && !phone) await page.screenshot({ path: `${evidence}/04-empty-1920.png` });
 });
 
 for (const width of [412, 375]) for (const reason of ["x".repeat(200), `https://example.com/${"long-path".repeat(20)}`]) {
@@ -94,7 +94,7 @@ for (const layout of ["1920-panel-open", "1920-panel-collapsed", "800-panel-open
     await page.getByRole("button", { name: "알림 0개" }).click();
     const dialog = page.getByRole("dialog", { name: "알림", exact: true });
     await dialog.locator('[data-notification-id="rejected"]').getByRole("button", { name: "이유 보기" }).click();
-    if (!layout.startsWith("800")) await page.screenshot({ path: `/home/jeek_lee/work/personal/loft/.superpowers/sdd/2026-11-13-m20b-cleanup/shots/P-${process.env.LOFT_P_SHOT_PHASE ?? "after"}-${layout}.png` });
+    if (evidence && !layout.startsWith("800")) await page.screenshot({ path: `${evidence}/P-${process.env.LOFT_P_SHOT_PHASE ?? "after"}-${layout}.png` });
     if (!phone) {
       const inbox = await dialog.boundingBox();
       const gear = await page.getByRole("link", { name: "설정" }).boundingBox();
