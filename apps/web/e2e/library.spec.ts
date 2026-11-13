@@ -6,10 +6,10 @@ const evidence = process.env.LOFT_B2_EVIDENCE;
 for (const viewport of [{ width: 1920, height: 1080 }, { width: 412, height: 915 }]) {
   test(`bag library flows at ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    // READY comes after bind() returns (the real SDK posts it from the iframe); a microtask keeps that order
-    // without a wall-clock timer.
+    // READY comes in a later task after bind() returns (the real SDK posts it from the iframe); setTimeout 0 keeps
+    // that macrotask ordering without a wall-clock latency.
     await page.addInitScript(() => {
-      const Widget = Object.assign(() => ({ bind(event: string, cb: () => void) { if (event === "READY") queueMicrotask(cb); }, unbind() {}, pause() {}, getCurrentSound(cb: (s: object) => void) { cb({ title: "Flickermood", policy: "ALLOW" }); }, getDuration(cb: (n: number) => void) { cb(252000); } }), { Events: { READY: "READY", ERROR: "ERROR" } });
+      const Widget = Object.assign(() => ({ bind(event: string, cb: () => void) { if (event === "READY") setTimeout(cb, 0); }, unbind() {}, pause() {}, getCurrentSound(cb: (s: object) => void) { cb({ title: "Flickermood", policy: "ALLOW" }); }, getDuration(cb: (n: number) => void) { cb(252000); } }), { Events: { READY: "READY", ERROR: "ERROR" } });
       Object.assign(window, { SC: { Widget } });
     });
     await page.route("https://w.soundcloud.com/player/**", route => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
