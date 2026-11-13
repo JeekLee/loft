@@ -1,4 +1,3 @@
-import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { playlistPanelState, presentedPlaylistState } from "../model/playlist-panel";
 import { usePlaybackState } from "./playback-context";
@@ -6,7 +5,7 @@ import { usePlaybackState } from "./playback-context";
 export function PlaylistLane({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const state = usePlaybackState(presentedPlaylistState);
-  const mode = features.studioPlaylist ? playlistPanelState(state) : null;
+  const mode = playlistPanelState(state);
   if (!mode || !state) return null;
   const title = mode === "B" ? state.upcoming[0]?.title : mode === "C" ? state.playlistNext?.[0]?.title : undefined;
   return <span className={`flex items-center gap-2 text-xs ${compact ? "min-w-0" : "flex-wrap"}`} data-playlist-lane>

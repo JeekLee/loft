@@ -13,7 +13,7 @@ import { t } from "@/shared/lib/i18n";
 import { NowPlaying } from "@/widgets/now-playing";
 import { PlayQueue } from "@/widgets/play-queue";
 
-const flags = vi.hoisted(() => ({ studioManagement: false, studioPlaylist: true }));
+const flags = vi.hoisted(() => ({ studioManagement: false, }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
@@ -33,7 +33,6 @@ function setup() {
 
 // Server transitions arrive before the delayed audible/visible occurrence switches.
 it.each(["P→Q", "Q→P", "P→P"] as const)("keeps the mounted song and queue panel together through %s", handoff => {
-  flags.studioPlaylist = true;
   const { store } = setup();
   const queue = item("q", "큐 다음 곡");
   const beforeSong = { item: item("p", "보이는 곡"), startedAtServerMs: 0, delayMs: 500, fromPlaylist: handoff !== "Q→P" };
@@ -67,4 +66,3 @@ it.each(["P→Q", "Q→P", "P→P"] as const)("keeps the mounted song and queue 
     expect(within(panel).queryByText("이전 다음 목록")).toBeNull();
   }
 });
-

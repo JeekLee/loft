@@ -5,7 +5,6 @@ import { useStore } from 'zustand';
 
 import { AnnouncementBody, announcementKeys, formatAnnouncementPeriod, visitorAnnouncementApi } from '@/entities/studio-announcement';
 import { useWorld, useWorldState } from '@/entities/world';
-import { features } from '@/shared/config/features';
 import { useTranslation } from '@/shared/lib/i18n';
 import { Modal } from '@/shared/ui/modal';
 import { tokens } from '@/shared/ui/tokens';
@@ -16,9 +15,6 @@ import './announcements.css';
 
 /** Mounted once alongside the panel content, including while its phone drawer is collapsed. */
 export function StudioAnnouncements({ now = Date.now }: { now?: () => number } = {}) {
-  return features.studioNotices ? <EnabledAnnouncements now={now} /> : null;
-}
-function EnabledAnnouncements({ now }: { now: () => number }) {
   const { t } = useTranslation();
   const world = useWorld();
   const studio = useWorldState(state => state.studio);

@@ -10,7 +10,6 @@ import { clickDoor, clickMap, mapView, newPage, pageApi, recordWire, rideTo } fr
 
 const prefix = 'E2E M19 L ';
 const copy = ko.studioAnnouncement;
-const flagOff = process.env.LOFT_FEATURES_STUDIO_NOTICES === 'false';
 type Notice = { id: string; title: string; body: string; startDate: string; endDate: string | null; pinned: boolean; version: number; state: string };
 const date = (days = 0) => new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10);
 const input = (title: string, extra = {}) => ({ title, body: '', startDate: date(), endDate: date(2), pinned: false, ...extra });
@@ -70,7 +69,6 @@ test.use({ actionTimeout: 15000 });
 test.afterEach(async () => { await closeOpened(); await revokeAllNamed(await ApiSession.admin(), prefix); });
 
 test('owner UI, dismissal version, live strip, redesign and lifecycle', async ({ browser, baseURL }) => {
-  test.skip(flagOff, 'flag-off server has its own acceptance case');
   test.setTimeout(180000);
   const admin = await ApiSession.admin(), run = Math.random().toString(36).slice(2, 7), name = `${prefix}${run}`;
   const { page: owner } = await listener(browser, baseURL, `주인${run}`, 'notice-owner');
@@ -129,7 +127,6 @@ test('owner UI, dismissal version, live strip, redesign and lifecycle', async ({
 });
 
 test('socket reconnect resumes inside without reopening the entry popup', async ({ browser, baseURL }) => {
-  test.skip(flagOff, 'flag-off server has its own acceptance case');
   test.setTimeout(90000);
   const admin = await ApiSession.admin(), run = Math.random().toString(36).slice(2, 7), name = `${prefix}${run}`;
   const { page: owner } = await listener(browser, baseURL, `접속${run}`, 'notice-reconnect-owner');
@@ -203,7 +200,6 @@ test('socket reconnect resumes inside without reopening the entry popup', async 
 });
 
 test('scheduled KST boundary, concurrent eleventh form error and foreign PUT refusal', async ({ browser, baseURL }) => {
-  test.skip(flagOff, 'flag-off server has its own acceptance case');
   test.setTimeout(120000);
   const admin = await ApiSession.admin(), run = Math.random().toString(36).slice(2, 7);
   const { page: owner } = await listener(browser, baseURL, `예약${run}`, 'notice-schedule');
@@ -239,7 +235,6 @@ test('scheduled KST boundary, concurrent eleventh form error and foreign PUT ref
 });
 
 test('admin public UI publication and allocated notice moderation link', async ({ browser, baseURL }) => {
-  test.skip(flagOff, 'flag-off server has its own acceptance case');
   test.setTimeout(120000);
   const admin = await ApiSession.admin(), run = Math.random().toString(36).slice(2, 7);
   const page = track(await newPage(browser, baseURL));
@@ -265,19 +260,4 @@ test('admin public UI publication and allocated notice moderation link', async (
     await expect.poll(async () => (await admin.ok<{ items: Notice[] }>('GET', `/api/admin/studios/${room.studioId}/announcements`)).items.length).toBe(0);
     expect((await read<{ ended: Notice[] }>(owner, '/api/me/studio/announcements')).ended).toEqual(expect.arrayContaining([expect.objectContaining({ id: allocated.id, state: 'ENDED' })]));
   } finally { await admin.ok('POST', `/api/admin/studios/public-2/announcements/${notice.id}/take-down`, { version: notice.version }); }
-});
-
-test('flag off: announcement routes and visitor popup are absent', async ({ browser, baseURL }) => {
-  test.skip(!flagOff, 'run with LOFT_FEATURES_STUDIO_NOTICES=false VITE_FEATURE_STUDIO_NOTICES=false');
-  const admin = await ApiSession.admin();
-  const { page } = await listener(browser, baseURL, '공지꺼짐', 'notice-off');
-  expect((await admin.call('GET', '/api/admin/studio-announcements')).status).toBe(404);
-  expect((await admin.call('GET', '/api/admin/studios/public-2/announcements')).status).toBe(404);
-  expect((await admin.call('POST', '/api/admin/studios/public-2/announcements', input('꺼진 공지'))).status).toBe(404);
-  expect((await page.request.get('/api/me/studio/announcements')).status()).toBe(404);
-  await clickDoor(page, { target: 'public-studio:2' });
-  await expect.poll(async () => (await mapView(page))?.mapId, { timeout: 15000 }).toBe('studio');
-  expect((await page.request.get('/api/studios/public-2/announcements')).status()).toBe(404);
-  await expect(page.locator('[data-announcement-popup]')).toHaveCount(0);
-  await expect(strip(page)).toHaveCount(0);
 });

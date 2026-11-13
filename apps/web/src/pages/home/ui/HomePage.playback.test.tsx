@@ -25,12 +25,12 @@ import { HomePage } from "./HomePage";
 vi.mock("@/shared/lib/telemetry", () => ({ recordClientEvent: vi.fn() }));
 vi.mock("@/features/playback-player", () => ({ loadSoundCloudApi: () => new Promise(() => {}) }));
 // One flags object the tests flip: HomePage reads `features.playback` when it renders.
-const flags = vi.hoisted(() => ({ studios: true, voice: true, playback: true, friends: false, perform: false }));
+const flags = vi.hoisted(() => ({ studios: true, voice: true, playback: true, perform: false }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 
 beforeEach(() => {
   flags.playback = true;
-  flags.friends = false;
+
 });
 afterEach(() => {
   cleanup();
@@ -134,10 +134,11 @@ function renderHome({ playback = null, floorId = "1" }: { playback?: PlaybackSes
 const panel = () => screen.getByRole("complementary", { name: t("shell.panelRegion") });
 
 describe("HomePage right panel with playback on (M5 P8)", () => {
-  it("outside a studio: only the 사람 tab, no now playing", () => {
+  it("outside a studio: 사람 and 친구 tabs, no now playing", () => {
     renderHome();
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       `${t("world.people.tab")}${t("world.people.count", { count: 1 })}`,
+      `${t("friends.tab")}2`,
     ]);
     expect(screen.queryByRole("region", { name: t("playback.nowPlaying.region") })).toBeNull();
   });
@@ -148,7 +149,7 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     expect(panel().contains(strip)).toBe(true);
     expect(screen.getByRole("progressbar")).toBeTruthy();
     expect(strip.textContent).toContain(t("playback.hall.label", { title: "홀 곡" }));
-    const tab = screen.getByRole("tab");
+    const tab = screen.getByRole("tab", { name: /사람/u });
     expect(strip.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -182,7 +183,7 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
     const { enterStudio } = renderHome({ playback: session });
     enterStudio();
     expect(panel().querySelector("section")?.getAttribute("aria-label")).toBe(t("playback.nowPlaying.region"));
-    expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
     expect(screen.getByRole("button", { name: t("playback.queue.add") })).toBeTruthy();
   });
 
@@ -207,12 +208,12 @@ describe("HomePage right panel with playback on (M5 P8)", () => {
 });
 
 describe("HomePage right panel with playback off (the production build, ruling R16)", () => {
-  it("inside a studio: the M4 panel (one 사람 tab with the room's people), no now playing, no queue", () => {
+  it("inside a studio: the people and friends panel, no now playing, no queue", () => {
     flags.playback = false;
     const { enterStudio } = renderHome();
     enterStudio();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(1);
+    expect(tabs).toHaveLength(2);
     expect(tabs[0]?.textContent).toContain(t("world.people.tab"));
     expect(screen.getByRole("list", { name: t("world.people.listLabelStudio") })).toBeTruthy();
     expect(screen.queryByRole("region", { name: t("playback.nowPlaying.region") })).toBeNull();
@@ -228,14 +229,14 @@ describe("HomePage right panel with playback off (the production build, ruling R
 });
 
 it.each(["1", "2"])("friends enabled outside studios on floor %s adds people and friends tabs with badge", (floorId) => {
-  flags.friends = true;
+
   renderHome({ floorId });
   expect(screen.getAllByRole("tab")).toHaveLength(2);
   expect(screen.getByRole("tab", { name: /친구/u })).toBeTruthy();
   expect(screen.getByLabelText("받은 친구 신청 2개")).toBeTruthy();
 });
 it("friends remain available when playback is disabled, including inside a studio", () => {
-  flags.friends = true; flags.playback = false;
+   flags.playback = false;
   const { enterStudio } = renderHome(); enterStudio();
   expect(screen.getAllByRole("tab")).toHaveLength(2);
   expect(screen.getByRole("tab", { name: /친구/u })).toBeTruthy();

@@ -166,11 +166,6 @@
 [data-phone-window] .game-window-content { padding: var(--gw-pad) var(--gw-small); overscroll-behavior: contain; scroll-padding: var(--gw-small); }
 [data-phone-window] :is(button, a[href], input:not([type="checkbox"]):not([type="radio"]), select) { min-height: var(--gw-target); }
 [data-phone-window] input, [data-phone-window] textarea, [data-phone-window] select { font-size: var(--gw-small); }
-[data-phone-window] .inventory-library { grid-template-columns: minmax(0, 1fr); }
-[data-phone-window] .inventory-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-[data-phone-window] .inventory-slot { width: 100%; height: auto; aspect-ratio: 1; }
-[data-phone-window] .inventory-detail { border-left: 0; padding-left: 0; border-top: var(--gw-line) solid var(--gw-border); padding-top: var(--gw-small); }
-@media (max-width: 399px) { [data-phone-window] .inventory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 .game-window-grouped-nav {
   width: min(35%, var(--gw-nav-width));

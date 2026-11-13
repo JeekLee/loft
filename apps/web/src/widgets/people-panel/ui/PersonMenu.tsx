@@ -1,7 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { type WorldPerson } from "@/entities/world";
-import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { useMenuKeyboard } from "@/shared/ui/menu";
 import { PersonActions } from "./PersonActions";
@@ -58,7 +57,7 @@ export function PersonMenu({ person }: { person: WorldPerson }) {
         aria-label={t("world.people.menu.open", { name: person.name })}
         onClick={keyboard.onTriggerClick}
         onKeyDown={keyboard.onTriggerKeyDown}
-        className={`flex ${features.friends ? "size-12" : "size-10"} items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-raised hover:text-text aria-expanded:bg-surface-raised aria-expanded:text-text`}
+        className={`flex size-12 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-raised hover:text-text aria-expanded:bg-surface-raised aria-expanded:text-text`}
       >
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5">
           <rect x="4" y="11" width="3" height="3" />

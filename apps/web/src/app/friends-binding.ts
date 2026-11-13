@@ -2,11 +2,10 @@ import { NotificationKind } from "@loft/protocol";
 import { type QueryClient } from "@tanstack/react-query";
 import { refreshFriends } from "@/entities/friend";
 import { type SocketClient } from "@/shared/api/realtime";
-import { features } from "@/shared/config/features";
 
 /** Unscoped personal hints never participate in floor seq admission. Batch bursts without starving updates. */
 export function bindFriendsSession(queryClient: QueryClient, client: Pick<SocketClient, "onMessage" | "onStatus">): () => void {
-  if (!features.friends) return () => {};
+
   let timer: ReturnType<typeof setTimeout> | null = null;
   const scheduleRefresh = () => {
     if (timer !== null) return;

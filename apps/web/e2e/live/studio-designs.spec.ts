@@ -10,7 +10,6 @@ import { worldLocation } from "./support/settings";
 import { avatarOf, clickDoor, clickMap, mapView, pageApi, rideTo } from "./world-page";
 
 const prefix = "E2E design ";
-const flagOff = process.env.LOFT_FEATURES_STUDIO_DESIGNS === "false";
 const spawnObject = liveMap.layers.flatMap(layer => "objects" in layer ? layer.objects : []).find(object => object?.type === "spawn")!;
 const spawn = { x: spawnObject.x + spawnObject.width / 2, y: spawnObject.y + spawnObject.height / 2 };
 const json = async (page: Page, path: string) => {
@@ -40,7 +39,6 @@ test.afterEach(async () => {
 });
 
 test("occupied allocated studio: live map, standing avatars, uninterrupted playback and carry-over", async ({ browser, baseURL }) => {
-  test.skip(flagOff, "flag-off server has its own acceptance case");
   test.setTimeout(180_000);
   const admin = await ApiSession.admin();
   const run = Math.random().toString(36).slice(2, 7);
@@ -126,7 +124,6 @@ test("occupied allocated studio: live map, standing avatars, uninterrupted playb
 });
 
 test("admin public redesign preserves active performer and returns them to the new spawn", async ({ browser, baseURL }) => {
-  test.skip(flagOff, "flag-off server has its own acceptance case");
   test.setTimeout(120_000);
   const admin = await ApiSession.admin();
   const singer = await participant(browser, baseURL, "공연디자인", "design-perform");
@@ -193,14 +190,4 @@ test("admin public redesign preserves active performer and returns them to the n
       expect(rooms.find(room => room.id === "public-1")?.design).toBe(original.design);
     });
   }
-});
-
-test("flag off: design API is absent and studio keeps the default map", async ({ browser, baseURL }) => {
-  test.skip(!flagOff, "run with LOFT_FEATURES_STUDIO_DESIGNS=false");
-  const admin = await ApiSession.admin();
-  const owner = await listener(browser, baseURL, "기본디자인", "design-off");
-  const room = await allocate(owner.page, admin, `${prefix}off`);
-  await enter(owner.page, room);
-  expect((await refused(owner.page, "/api/me/studio/design", "live")).status()).toBe(404);
-  expect((await mapView(owner.page))?.mapId).toBe("studio");
 });

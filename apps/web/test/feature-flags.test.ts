@@ -22,12 +22,7 @@ const buildStageBeforeBuild = () => {
  * defaults the server to the same (deploy.sh refuses `false` in `.env.prod`). Playback ships with M5.
  */
 describe("feature flags per mode", () => {
-  it("ships the matched M14 bag library flags in the production image and server", () => {
-    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_BAG_LIBRARY=true$/mu);
-    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_BAG_LIBRARY=\$\{VITE_FEATURE_BAG_LIBRARY\}$/mu);
-    expect(repo("infra/compose.prod.yml")).toContain("LOFT_FEATURES_BAG_LIBRARY: ${LOFT_FEATURES_BAG_LIBRARY:-true}");
-    expect(repo("apps/server/runnable/server/src/main/resources/application.yml")).toContain("bag-library: ${LOFT_FEATURES_BAG_LIBRARY:true}");
-  });
+
   it("M12 studio management is enabled for dev/tests/e2e and shipped in production (launched 2026-11-07)", () => {
     expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_MGMT=true$/mu);
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_MGMT=true$/mu);
@@ -84,8 +79,8 @@ describe("feature flags per mode", () => {
     expect(compose).toMatch(/^\s+LOFT_FEATURES_VOICE: \$\{LOFT_FEATURES_VOICE:-true\}$/mu);
   });
 
-  it("deploy.sh refuses an .env.prod that turns studios, voice, playback or perform off (the web image has them on)", () => {
-    expect(repo("infra/scripts/deploy.sh")).toMatch(/^for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM LOFT_FEATURES_BAG_LIBRARY LOFT_FEATURES_FRIENDS LOFT_FEATURES_STUDIO_PLAYLIST LOFT_FEATURES_STUDIO_DESIGNS LOFT_FEATURES_STUDIO_NOTICES(?: [A-Z_]+)*; do$/mu);
+  it("deploy.sh still checks studios, voice, playback and perform", () => {
+    expect(repo("infra/scripts/deploy.sh")).toContain("for key in LOFT_FEATURES_STUDIOS LOFT_FEATURES_VOICE LOFT_FEATURES_PLAYBACK LOFT_FEATURES_PERFORM");
   });
 
   it("no .env file sets a production flag (the image build never sees them)", () => {
@@ -94,44 +89,4 @@ describe("feature flags per mode", () => {
       expect(read(name), name).not.toMatch(/VITE_FEATURE_/u);
     }
   });
-});
-
-it("M16 friends ship matched production flags and remain enabled in dev/test", () => {
-  expect(read(".env.development")).toMatch(/^VITE_FEATURE_FRIENDS=true$/mu);
-  expect(read(".env.test")).toMatch(/^VITE_FEATURE_FRIENDS=true$/mu);
-  expect(read("playwright.config.ts")).toContain('VITE_FEATURE_FRIENDS: "true"');
-  expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_FRIENDS=true$/mu);
-  expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_FRIENDS=\$\{VITE_FEATURE_FRIENDS\}$/mu);
-  expect(repo("infra/compose.prod.yml")).toContain("LOFT_FEATURES_FRIENDS: ${LOFT_FEATURES_FRIENDS:-true}");
-  expect(repo("apps/server/runnable/server/src/main/resources/application.yml")).toContain("friends: ${LOFT_FEATURES_FRIENDS:true}");
-});
-
-it("M17 studio playlist ship matched production flags and remain enabled in dev/test", () => {
-  expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_PLAYLIST=true$/mu);
-  expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_PLAYLIST=true$/mu);
-  expect(read("playwright.config.ts")).toContain('VITE_FEATURE_STUDIO_PLAYLIST: "true"');
-  expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIO_PLAYLIST=true$/mu);
-  expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIO_PLAYLIST=\$\{VITE_FEATURE_STUDIO_PLAYLIST\}$/mu);
-  expect(repo("infra/compose.prod.yml")).toContain("LOFT_FEATURES_STUDIO_PLAYLIST: ${LOFT_FEATURES_STUDIO_PLAYLIST:-true}");
-  expect(repo("apps/server/runnable/server/src/main/resources/application.yml")).toContain("studio-playlist: ${LOFT_FEATURES_STUDIO_PLAYLIST:true}");
-});
-
-it("M18 studio designs ship matched production flags and remain enabled in dev/test", () => {
-  expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_DESIGNS=true$/mu);
-  expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_DESIGNS=true$/mu);
-  expect(read("src/shared/config/client-env.ts")).toContain('studioDesigns: raw.VITE_FEATURE_STUDIO_DESIGNS === "true"');
-  expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIO_DESIGNS=true$/mu);
-  expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIO_DESIGNS=\$\{VITE_FEATURE_STUDIO_DESIGNS\}$/mu);
-  expect(repo("infra/compose.prod.yml")).toContain("LOFT_FEATURES_STUDIO_DESIGNS: ${LOFT_FEATURES_STUDIO_DESIGNS:-true}");
-  expect(repo("apps/server/runnable/server/src/main/resources/application.yml")).toContain("studio-designs: ${LOFT_FEATURES_STUDIO_DESIGNS:true}");
-});
-
-it("M19 studio notices ship matched production flags and remain enabled in dev/test", () => {
-  expect(read(".env.development")).toMatch(/^VITE_FEATURE_STUDIO_NOTICES=true$/mu);
-  expect(read(".env.test")).toMatch(/^VITE_FEATURE_STUDIO_NOTICES=true$/mu);
-  expect(read("src/shared/config/client-env.ts")).toContain('studioNotices: raw.VITE_FEATURE_STUDIO_NOTICES === "true"');
-  expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_STUDIO_NOTICES=true$/mu);
-  expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_STUDIO_NOTICES=\$\{VITE_FEATURE_STUDIO_NOTICES\}$/mu);
-  expect(repo("infra/compose.prod.yml")).toContain("LOFT_FEATURES_STUDIO_NOTICES: ${LOFT_FEATURES_STUDIO_NOTICES:-true}");
-  expect(repo("apps/server/runnable/server/src/main/resources/application.yml")).toContain("studio-notices: ${LOFT_FEATURES_STUDIO_NOTICES:true}");
 });

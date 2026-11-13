@@ -4,7 +4,7 @@ import { activeWindowStore, useActiveWindow } from "./active-window";
 
 export type SettingsTab = "profile" | "friends" | "blocks" | "perform" | "account";
 export function settingsTab(value: string | null): SettingsTab {
-  if (value === "friends") return features.friends ? "friends" : "profile";
+  if (value === "friends") return "friends";
   if (value === "studio" || value === "perform") return features.perform ? "perform" : "profile";
   return value === "blocks" || value === "account" ? value : "profile";
 }

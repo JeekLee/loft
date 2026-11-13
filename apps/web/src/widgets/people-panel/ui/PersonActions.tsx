@@ -5,7 +5,6 @@ import { useIsMuted, useVoice } from "@/entities/voice";
 import { useWorld, type WorldPerson } from "@/entities/world";
 import { useVisitFriend } from "@/features/friend-visit";
 import { openReport } from "@/features/report-user";
-import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { afterPhoneSheetClose } from "@/shared/ui/overlay";
 import { showToast } from "@/shared/ui/toast";
@@ -24,7 +23,7 @@ export function PersonActions({ person, onDone, menu = false, sheet = false }: {
   const fail = (error: unknown) => showToast(t(friendErrorKey(error)), "error");
   const moderationFail = (error: unknown) => showToast(t(moderationErrorKey(error)), "error");
   const actions: { key: string; label: string; danger?: boolean; primary?: boolean; run: () => void }[] = [];
-  if (features.friends) {
+  {
     actions.push(relation === "friend" ? { key: "remove", label: t("friends.remove"), run: () => void mutations.remove.mutateAsync(person.userId).catch(fail) }
       : relation === "sent" ? { key: "cancel", label: t("friends.person.cancel"), run: () => void mutations.cancel.mutateAsync(person.userId).catch(fail) }
       : relation === "received" ? { key: "accept", label: t("friends.requests.accept"), primary: true, run: () => void mutations.accept.mutateAsync(person.userId).catch(fail) }
@@ -39,12 +38,12 @@ export function PersonActions({ person, onDone, menu = false, sheet = false }: {
   actions.push({ key: "report", label: t("world.people.menu.report"), danger: true, run: () => openReport({ userId: person.userId, name: person.name }) });
   return <>{actions.map(action => <button key={action.key} type="button" role={menu ? "menuitem" : undefined} tabIndex={menu ? -1 : undefined}
     onClick={() => { if (sheet && (action.key === "visit" || action.key === "report")) afterPhoneSheetClose(onDone, action.run); else { onDone(); action.run(); } }}
-    className={`flex ${features.friends ? "min-h-12" : "min-h-10"} w-full items-center whitespace-nowrap rounded-md px-3 text-left text-sm transition-colors focus:outline-none ${features.friends ? "focus:ring-2 focus:ring-primary" : ""} ${!menu && action.primary ? "bg-primary font-semibold text-primary-on hover:bg-primary/90 focus:bg-primary" : `hover:bg-surface focus:bg-surface ${action.danger ? "text-danger" : "text-text"}`}`}>
+    className={`flex min-h-12 w-full items-center whitespace-nowrap rounded-md px-3 text-left text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary ${!menu && action.primary ? "bg-primary font-semibold text-primary-on hover:bg-primary/90 focus:bg-primary" : `hover:bg-surface focus:bg-surface ${action.danger ? "text-danger" : "text-text"}`}`}>
     {action.label}
   </button>)}</>;
 }
 export function RelationChip({ userId }: { userId: string }) {
   const { t } = useTranslation();
   const { relation } = useFriendRelationship(userId);
-  return features.friends && (relation === "friend" || relation === "sent") ? <span className={`shrink-0 rounded border px-1 text-xs ${relation === "friend" ? "border-live text-live" : "border-warm text-warm"}`}>{t(relation === "friend" ? "friends.person.friend" : "friends.person.sent")}</span> : null;
+  return (relation === "friend" || relation === "sent") ? <span className={`shrink-0 rounded border px-1 text-xs ${relation === "friend" ? "border-live text-live" : "border-warm text-warm"}`}>{t(relation === "friend" ? "friends.person.friend" : "friends.person.sent")}</span> : null;
 }

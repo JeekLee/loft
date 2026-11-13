@@ -10,11 +10,9 @@ import { toastStore, clearToasts } from "@/shared/ui/toast";
 import { SaveToBagButton } from "./SaveToBagButton";
 const layout = vi.hoisted(() => ({ value: "desktop" }));
 vi.mock("@/shared/lib/media", () => ({ usePhoneLayout: () => layout.value }));
-const flags = vi.hoisted(() => ({ bagLibrary: true }));
-vi.mock("@/shared/config/features", () => ({ features: flags }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { cleanup(); server.resetHandlers(); clearToasts(); flags.bagLibrary = true; layout.value = "desktop"; });
+afterEach(() => { cleanup(); server.resetHandlers(); clearToasts();  layout.value = "desktop"; });
 afterAll(() => server.close());
 const ME = "me";
 const item: PlaybackItem = { itemId: "playing", source: "SOUNDCLOUD", sourceRef: "1", sourceUrl: "https://soundcloud.com/forss/flickermood", title: "Forss - Flickermood", durationMs: 252000, thumbnailUrl: null, addedBy: { userId: "other", name: "가람" }, perform: false, hasCover: false };
@@ -26,7 +24,7 @@ function setup(overrides: Partial<PlaybackItem> = {}) {
 }
 it.each([false, true])("my upload including perform=%s is already in bag", perform => { setup({ source: "UPLOAD", addedBy: { userId: "me", name: "나" }, perform }); expect(screen.getByText("가방에 있음")).toBeTruthy(); expect(screen.queryByRole("button")).toBeNull(); });
 it.each([false, true])("other upload including perform=%s cannot be saved", perform => { setup({ source: "UPLOAD", perform }); expect(screen.getByText("담을 수 없음")).toBeTruthy(); });
-it("flag off renders nothing", () => { flags.bagLibrary = false; setup(); expect(screen.queryByRole("button")).toBeNull(); });
+
 it("opens every time without preselection, closes with Escape/outside, and returns focus", async () => {
   setup(); const button = screen.getByRole("button", { name: "가방에 담기" }); button.focus(); fireEvent.click(button);
   await screen.findByRole("checkbox", { name: "로파이" }); expect((screen.getByRole("checkbox", { name: "전체 곡" }) as HTMLInputElement).checked).toBe(true);

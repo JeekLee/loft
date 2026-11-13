@@ -51,7 +51,7 @@ function Owner({ studio, active, onReturned }: { studio: WorldStudio; active: Ma
   return <>
     {adding ? <PlaylistAddDialog studioId={studio.studioId} mode={PLAYLIST_MODE} onClose={() => setAdding(false)} loadSoundCloudApi={loadSoundCloudApi} /> : null}
     {active === "door" ? <p className="text-sm text-text-muted">{t("management.photo.doorHint")}</p> : null}
-    {active === "announcements" && features.studioNotices ? <AnnouncementManagement studioId={studio.studioId} /> : active === "design" && features.studioDesigns ? <DesignManagement studioId={studio.studioId} /> : active === "playlist" && features.studioPlaylist ? <StudioPlaylistEditor studioId={studio.studioId} onAdd={() => setAdding(true)} /> : active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
+    {active === "announcements" ? <AnnouncementManagement studioId={studio.studioId} /> : active === "design" ? <DesignManagement studioId={studio.studioId} /> : active === "playlist" ? <StudioPlaylistEditor studioId={studio.studioId} onAdd={() => setAdding(true)} /> : active === "door" ? <DoorManagement studio={studio} /> : active === "regulars" ? <RegularsManagement /> : active === "kick" ? <KickManagement /> : active === "queue" ? <QueueManagement studioId={studio.studioId} /> : <>
     {stale ? <p role="alert" className="text-sm text-danger">{stale}</p> : null}
     {stale && mine.data?.studio === null ? null : <StudioOwnerPanel studio={{ design, id: studio.studioId, name: studio.name, locked: studio.locked, floor: Number(studio.floorId), slot: studio.slot, intro: "", plateColor: null, doorIntro: "", doorPhotoVersion: 0 }} onReturned={onReturned} onStale={setStale}
       beforeReturn={<section className="computer-delay"><StudioDelaySetting studioId={studio.studioId} /></section>} />}
@@ -74,7 +74,7 @@ function Info({ studio }: { studio: WorldStudio }) {
       {publicStudio ? <p>{t("computer.publicOwner")}</p> : info.data ? <p>{info.data.owner?.name && info.data.owner.tag ? `${info.data.owner.name}#${info.data.owner.tag}` : t("computer.deletedOwner")}</p> : <p role={info.isError ? "alert" : "status"}>{t(info.isError ? "studio.loadFailed" : "studio.loading")}</p>}
       <p className="text-sm text-text-muted">{publicStudio ? t("computer.publicLocation") : t("computer.location", { location: t("computer.locationLabel", { floor: Number(studio.floorId), slot: studio.slot }), state: t(studio.locked ? "studio.owner.locked" : "studio.owner.open") })}</p>
     </section>
-    {features.studioPlaylist ? <StudioPlaylistPreview studioId={studio.studioId} /> : null}
+    {<StudioPlaylistPreview studioId={studio.studioId} />}
     <section className="computer-section">
       <h4 className="font-semibold">{t("computer.people", { count: Object.keys(people).length })}</h4>
       <ul>{Object.values(people).map((person) => <li key={person.userId} className="border-b border-border py-3">{person.name}</li>)}</ul>

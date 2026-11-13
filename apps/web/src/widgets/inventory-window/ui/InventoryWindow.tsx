@@ -2,26 +2,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { isOnboarded, setViewer, useViewer } from "@/entities/viewer";
-import { useWorldState } from "@/entities/world";
 import { AvatarEditor } from "@/features/avatar-editor";
 import {
   openInventory,
   useInventoryShortcut,
   useInventoryWindow,
 } from "@/features/game-shell";
-import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { GameWindow } from "@/shared/ui/window";
 import { tokens } from "@/shared/ui/tokens";
 import { LibrarySongs } from "./LibrarySongs";
-import { InventorySongs } from "./InventorySongs";
+import "./inventory.css";
 
-/** Pure window surface; the world host supplies the current queue's studio. */
-export function InventoryWindow({
-  studioId = null,
-}: {
-  studioId?: string | null;
-}) {
+/** Inventory window surface. */
+export function InventoryWindow() {
   const { t } = useTranslation();
   const inventory = useInventoryWindow();
   const { data: viewer } = useViewer();
@@ -46,7 +40,7 @@ export function InventoryWindow({
     >
       <div className="inventory-window-marker">
         {inventory.tab === "songs" ? (
-          features.bagLibrary ? <LibrarySongs /> : <InventorySongs studioId={features.playback ? studioId : null} />
+          <LibrarySongs />
         ) : isOnboarded(viewer) ? (
           <div
             className="inventory-avatar"
@@ -76,10 +70,9 @@ export function InventoryWindow({
 export function InventoryWindowHost() {
   useInventoryShortcut();
   const location = useLocation();
-  const studioId = useWorldState((state) => state.studio?.studioId ?? null);
   useEffect(() => {
     if (location.hash === "#my-uploads")
       openInventory("songs");
   }, [location.hash, location.key]);
-  return <InventoryWindow studioId={studioId} />;
+  return <InventoryWindow />;
 }

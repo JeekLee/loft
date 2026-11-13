@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { StudioKind } from "@loft/protocol";
+import { create,PerformStateSchema,StudioKind } from "@loft/protocol";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -10,11 +10,10 @@ import { activeWindowStore, openComputer } from "@/features/game-shell";
 import { StudioComputer } from "@/widgets/studio-computer";
 import { createStudioMock, createStudioAnnouncementMock, createPlaybackMock, worldMessages as m } from "@/shared/api/mocks";
 import { createPerform, PerformProvider } from "@/entities/perform";
-import { create, PerformStateSchema } from "@loft/protocol";
 import { t } from "@/shared/lib/i18n";
 import palette from "../../../../public/assets/art/palette.json";
 vi.mock("@/shared/config/features", () => ({
-  features: { studios: true, studioManagement: true, playback: true, studioDesigns: true, studioPlaylist: true, studioNotices: true },
+  features: { studios: true, studioManagement: true, playback: true, },
 }));
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));

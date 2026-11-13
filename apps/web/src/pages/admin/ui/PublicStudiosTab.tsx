@@ -1,12 +1,11 @@
 import { useRef, useState } from "react";
-import { features } from "@/shared/config/features";
 import { DesignConfirm, studioDesigns, designThumbnail, designErrorMessage, type StudioDesignId } from "@/entities/studio";
 import { adminStudioApi } from "@/shared/api/studio";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AdminStudio } from "@/shared/api/studio";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { playbackErrorKey } from "@/entities/playback";
 import { DelayField, formatDelaySeconds } from "@/features/playback-delay";
-import type { AdminStudio } from "@/shared/api/studio";
 import { queueApi, type QueueItemDto, studioPlaybackApi } from "@/shared/api/playback";
 import { useTranslation } from "@/shared/lib/i18n";
 
@@ -67,7 +66,7 @@ function PublicStudioCard({ studio }: { studio: AdminStudio }) {
       <section aria-label={studio.name} className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
         <h3 className="font-semibold text-text">{studio.name}</h3>
         <Flash message={flash} />
-        {features.studioDesigns ? <PublicStudioDesign studio={studio} /> : null}
+        {<PublicStudioDesign studio={studio} />}
         {state.data === undefined ? (
           state.isError ? (
             <p role="alert" className="text-sm text-danger">

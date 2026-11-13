@@ -1,19 +1,10 @@
-/* A phone row gives the song the first line and the PC-only explanation its own line. */
-[data-phone-modal] [data-upload-row] { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-[data-phone-modal] [data-upload-title] { grid-column: 1; grid-row: 1; }
-[data-phone-modal] [data-upload-add] { grid-column: 2; grid-row: 1; }
-[data-phone-modal] [data-upload-perform] { grid-column: 1 / -1; flex-wrap: wrap; min-height: var(--modal-target); }
-[data-phone-modal] [data-upload-notice] { flex-basis: 100%; }
-
 .queue-bag-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: theme("spacing.4"); }
 .queue-bag-folders { min-width: 0; border-right: 1px solid theme("colors.border.DEFAULT"); padding-right: theme("spacing.3"); }
 .queue-bag-songs { display: flex; flex-direction: column; max-height: calc(var(--queue-bag-height) / 2); overflow-y: auto; }
 .queue-bag-row { display: flex; flex-wrap: wrap; align-items: center; gap: theme("spacing.3"); padding: theme("spacing.3") theme("spacing.1"); border-bottom: 1px solid theme("colors.border.DEFAULT"); }
-.queue-bag-error { flex-basis: 100%; }
 [data-phone-modal] .queue-bag-layout { display: flex; flex-direction: column; }
 [data-phone-modal] .queue-bag-folders { border-right: 0; padding-right: 0; }
 [data-phone-modal] .queue-bag-songs { max-height: none; }
-[data-phone-modal] .queue-bag-row > .queue-bag-error { grid-column: 1 / -1; }
 
 [data-phone-modal]:has([data-queue-bag-dialog]) { padding: 0; }
 [data-phone-modal] > [role=dialog]:has([data-queue-bag-dialog]) { height: 100%; max-width: none; border-radius: 0; }

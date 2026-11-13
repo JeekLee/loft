@@ -10,7 +10,7 @@ import type { LibraryItem } from "@/entities/library";
 import { createPerform, PerformProvider } from "@/entities/perform";
 import { stubChromiumCapabilities } from "@/shared/lib/browser-support.fixture";
 import { QueueAddDialog } from "./QueueAddDialog";
-const flags = vi.hoisted(() => ({ studioPlaylist: true, bagLibrary: true, perform: false }));
+const flags = vi.hoisted(() => ({ perform: false }));
 const snapshot = vi.hoisted(() => ({ current: null as import("@/entities/playback").PlaybackState | null }));
 vi.mock("@/shared/config/features", () => ({ features: flags }));
 vi.mock("@/entities/playback", async importOriginal => ({ ...await importOriginal<typeof import("@/entities/playback")>(), usePlaybackState: () => snapshot.current }));

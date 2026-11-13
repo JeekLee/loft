@@ -6,14 +6,12 @@ import { blocksQueryKey } from "@/entities/block";
 import { friendsQueryKey, type FriendsSnapshot } from "@/entities/friend";
 import { createWorld, WorldProvider } from "@/entities/world";
 import { worldMessages as m, createFriendsMock } from "@/shared/api/mocks";
-import { features } from "@/shared/config/features";
 import { PersonPopover } from "./PersonPopover";
 import { PeoplePanel } from "./PeoplePanel";
 vi.mock("@/entities/avatar", () => ({ AvatarPreview: () => null, useAvatarManifest: () => ({ data: undefined }) }));
 const layout = vi.hoisted(() => ({ phone: false }));
 vi.mock("@/shared/lib/media", () => ({ usePhoneLayout: () => layout.phone ? "portrait" : "desktop" }));
-const enabled = features.friends;
-afterEach(() => { cleanup(); Reflect.set(features, "friends", enabled); layout.phone = false; });
+afterEach(() => { cleanup(); layout.phone = false; });
 const user = createFriendsMock().snapshot().friends[0]!.user;
 function setup(relation: string, popover = false) {
   const world = createWorld({ now: () => 0 });
@@ -49,12 +47,7 @@ describe("person relationship actions", () => {
     layout.phone = phone; setup(relation, true);
     expect(within(screen.getByRole("dialog")).getAllByRole("button")[0]?.textContent).toBe(action);
   });
-  it("off flag retains the moderation-only menu and no relation chip", () => {
-    Reflect.set(features, "friends", false); setup("friend");
-    expect(screen.queryByText("친구")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: `${user.nickname} 메뉴` }));
-    expect(screen.queryByRole("menuitem", { name: "친구 끊기" })).toBeNull();
-  });
+
   it("closes when the person leaves", () => {
     const { world, close } = setup("none", true);
     act(() => world.receive(m.left({ seq: 2 }, user.userId)));

@@ -18,7 +18,7 @@ import { StudiosTab } from "./StudiosTab";
 const ALL_TABS = ["applications", "studios", "public", "hall", "studioPlaylists", "studioAnnouncements", "reports", "notices"] as const;
 type Tab = (typeof ALL_TABS)[number];
 /** Only the 1층 플레이리스트 tab depends on playback (M5 P9); notices are always available. */
-const TABS: readonly Tab[] = ALL_TABS.filter(tab => (tab !== "studioAnnouncements" || features.studioNotices) && (tab !== "hall" || features.playback) && (tab !== "studioPlaylists" || features.playback && features.studioPlaylist));
+const TABS: readonly Tab[] = ALL_TABS.filter(tab => (tab !== "hall" || features.playback) && (tab !== "studioPlaylists" || features.playback));
 
 /**
  * `/admin` (ADMIN only, behind the admin guard): 신청 (approve / reject with a reason), 분양 작업실 (revoke
@@ -64,7 +64,7 @@ export function AdminPage() {
           {t("admin.backHome")}
         </Link>
       </header>
-      <main className={`mx-auto flex w-full ${features.studioNotices || tab === "studioPlaylists" ? "max-w-6xl" : "max-w-3xl"} flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10`}>
+      <main className={`mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10`}>
         <h1 className="font-sans font-semibold text-xl text-text">{t("admin.title")}</h1>
         <div
           role="tablist"

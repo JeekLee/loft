@@ -2,7 +2,6 @@ import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useR
 import { createPortal } from "react-dom";
 import { FolderPickerTree, libraryErrorKey, useLibrary, useLibraryMutations } from "@/entities/library";
 import type { PlaybackItem } from "@/entities/playback";
-import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { soundCloudLabels } from "@/shared/lib/soundcloud";
@@ -18,7 +17,7 @@ export function SaveToBagButton({ item, currentUserId, compact = false, title, a
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
-  if (!features.bagLibrary) return null;
+
   if (item.source === "UPLOAD") return <span className="shrink-0 text-xs text-text-muted">{t(item.addedBy.userId === currentUserId ? "librarySave.already" : "librarySave.unavailable")}</span>;
   const labels = soundCloudLabels(item.title, item.addedBy.name);
   return <>

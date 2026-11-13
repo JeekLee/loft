@@ -4,7 +4,6 @@ import { useFriendBadge, useReceivedRequestCount } from "@/entities/friend";
 import { useVisitFriend } from "@/features/friend-visit";
 import { FriendsPanel } from "@/widgets/friends-panel";
 import { useWorld } from "@/entities/world";
-import { features } from "@/shared/config/features";
 import { usePlaybackState } from "@/entities/playback";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { useTranslation } from "@/shared/lib/i18n";
@@ -19,10 +18,10 @@ export function HomePanelTabs({ withQueue = false, friendsSignal }: { withQueue?
   const { t } = useTranslation();
   const world = useWorld();
   const visit = useVisitFriend();
-  const equalTabs = usePhoneLayout() !== "desktop" && features.friends;
+  const equalTabs = usePhoneLayout() !== "desktop";
   useFriendBadge();
   const receivedCount = useReceivedRequestCount();
-  const TABS: readonly Tab[] = withQueue ? (features.friends ? ALL_TABS : ["queue", "people"]) : ["people", "friends"];
+  const TABS: readonly Tab[] = withQueue ? ALL_TABS : ["people", "friends"];
   const [tab, setTab] = useState<Tab>(withQueue ? "queue" : "people");
   useEffect(() => { if (friendsSignal) setTab("friends"); }, [friendsSignal]);
   const queueCount = usePlaybackState((s) => s.state?.upcoming.length ?? 0);
@@ -57,7 +56,7 @@ export function HomePanelTabs({ withQueue = false, friendsSignal }: { withQueue?
             tabIndex={tab === key ? 0 : -1}
             onClick={() => setTab(key)}
             onKeyDown={onKeyDown}
-            className={`flex ${equalTabs ? "flex-1 justify-center" : ""} ${features.friends ? "min-h-12" : "min-h-10"} items-center gap-2 border-b-2 px-3 text-sm ${
+            className={`flex ${equalTabs ? "flex-1 justify-center" : ""} min-h-12 items-center gap-2 border-b-2 px-3 text-sm ${
               tab === key ? "border-primary font-semibold text-text" : "border-transparent text-text-muted hover:text-text"
             }`}
           >

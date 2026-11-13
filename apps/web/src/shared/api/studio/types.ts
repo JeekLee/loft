@@ -23,7 +23,6 @@ export type ApproveResult = Schemas["StudioApproveResult"];
  * `targetName` are null once that account is deleted; `context` is what the server captured at report time.
  */
 export type AdminReport = Schemas["AdminReport"];
-export type AdminReportReason = AdminReport["reason"];
 export type AdminReportPage = Schemas["AdminReportPage"];
 
 export type StudioInfo = Schemas["StudioInfo"];
