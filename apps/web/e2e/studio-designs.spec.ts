@@ -6,7 +6,7 @@ import { Facing, StudioKind } from "@loft/protocol";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 import { expect, test, type Page } from "./hermetic-fixtures";
-import { fakeWorld, gotoWorld, waitForMap, walkTo } from "./support";
+import { fakeWorld, gotoWorld, waitForMap, waitForPrompt } from "./support";
 
 const evidence = process.env.LOFT_C1_EVIDENCE_DIR ?? resolve("test-results/C1-evidence");
 const designIds = ["default", "listening", "recording", "vinyl", "live"] as const;
@@ -25,7 +25,7 @@ const snapshot = (design: string) => ({
 type View = { mapId: string; camera: { zoom: number; scrollX: number; scrollY: number; viewport: { x: number; y: number; width: number; height: number } }; avatars: { userId: string; x: number; y: number }[] };
 const view = (page: Page) => page.evaluate(() => (globalThis as { __LOFT_E2E__?: { mapView(): unknown } }).__LOFT_E2E__?.mapView?.() as View | undefined);
 
-async function setup(page: Page, initial = "default") {
+async function setup(page: Page, initial = "default", standAt: { x: number; y: number } | null = null) {
   await page.route("**/api/me", route => route.fulfill({ json: { id: "me", email: "luna@example.com", role: "USER", nickname: { name: "루나", tag: "1234", display: "루나#1234" }, avatar: avatarManifest.default, onboarding: "COMPLETE" } }));
   await page.route("**/api/studios/design-room/playback", route => route.fulfill({ json: { channelId: `studio:${studio.studioId}`, version: 1, nowPlaying: null, upcoming: [], listenerDelayMs: 500 } }));
   await page.route("**/api/studios/design-room/playlist", route => route.fulfill({ json: { studioId: studio.studioId, items: [], max: 50, nowPlayingItemId: null } }));
@@ -34,7 +34,7 @@ async function setup(page: Page, initial = "default") {
   await page.route("**/api/studios/design-room", route => route.fulfill({ json: { studioId: studio.studioId, name: studio.name, owner: { userId: "me", name: "루나", tag: "1234" }, kind: "ALLOCATED", floorNumber: 2, slot: 1, locked: false, design: initial, online: 1, capacity: 8, viewerIsRegular: false, queuePolicy: "ANYONE" } }));
   // Current design and position: a rejoin or resync answers with the room as it is now, not the initial design.
   let design = initial;
-  let at: { x: number; y: number } | null = null;
+  let at = standAt;
   const world = await fakeWorld(page, {
     snapshot: () => { const value = snapshot(design); if (at) value.presences[0] = { ...value.presences[0]!, ...at }; return value; },
     scope: () => ({ worldId: "loft", studioId: studio.studioId }),
@@ -105,10 +105,12 @@ for (const width of [1920, 412]) {
 
 test("an open computer and its draft survive a redesign", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  const socket = await setup(page);
-  const computer = mapData("default").layers.flatMap(layer => layer.objects ?? []).find(object => (object.type ?? object.class) === "computer")!;
-  // M21 F09: walk to the computer and wait for the arrival (path-length walk budget) before expecting its dialog.
-  await walkTo(page, { x: computer.x + computer.width / 2, y: computer.y + computer.height / 2 });
+  // M21 F09: the walk to the computer is setup, not what this test checks, and at 4 slow cores the starved page walked
+  // ~10x slower than 128 px/s (trace: ~80 px in 6 s), past any walk budget. Join standing at the computer (as the
+  // other studio specs do) and open it with E once its prompt shows.
+  const socket = await setup(page, "default", { x: 126, y: 80 });
+  await waitForPrompt(page, ko.world.map.computerPrompt);
+  await page.keyboard.press("e");
   const dialog = page.getByRole("dialog", { name: ko.computer.manageTitle });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel(ko.computer.renameLabel).fill("새 이름 초안");
