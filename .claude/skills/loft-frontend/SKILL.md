@@ -111,7 +111,7 @@ description: Use when writing or reviewing code under apps/web
 - **시간은 가짜 시계로**: `freezeClock`(내비게이션 전 설치 → `pause()` 는 정수 `pauseAt`, 과거면 리드를 늘려 목표만 다시 계산 T20, 다른 오류는 바로 던짐) 또는 `setFixedTime` 뒤 `pauseFixedClock`, 그 다음 `page.clock.runFor`. 실제 타이머(토스트 수명, 프레임 수)를 Node poll 로 재지 않는다. 페이지 안 측정이 필요하면 페이지 안에서 잰다.
 - **모든 un-stubbed `/api` 를 라우팅한다**: hermetic 의 백엔드는 닫힌 포트 9 라 빠진 스텁은 `ECONNREFUSED`/502 다(F29). 로그의 `ECONNREFUSED` 는 버그로 보고 스텁을 더한다(예: `/api/voice/token` 404).
 - **국소 예산**은 그 자리 주석에 측정값(조건·n·max)이 있을 때만 바꾼다. 전역 timeout 증가, retries, `skip`/`fixme`, sleep, assertion 삭제·완화는 수정이 아니다.
-- **스트레스 증거**: 느린 코어 4개(A725, 10-13)에 묶고 `--repeat-each=N` 으로 돌린다. e2e 는 컨테이너 러너의 `corepack pnpm e2e:hermetic --cpus 10-13 <spec…> --repeat-each=N`(`--cpuset-cpus`; 바깥의 `taskset` 은 컨테이너를 묶지 못한다). 호스트에서만 도는 것(vitest, 로컬 `playwright test`, `e2e:live`)은 `taskset -c 10-13`. 마일스톤의 slow4 잠금(M21: `/tmp/loft-m21-slow4.lock`)을 잡고, 무거운 잠금도 필요하면 heavy → slow4 순서다(M21 T19). 빠른·느린 코어가 섞인 집합의 결과는 증거가 아니다. 종료 기준의 제한 실행은 `0-3` 이다.
+- **스트레스 증거**: 느린 코어 4개(A725, 10-13)에 묶고 `--repeat-each=N` 으로 돌린다. e2e 는 컨테이너 러너의 `corepack pnpm e2e:hermetic --cpus 10-13 <spec…> --repeat-each=N`(`--cpuset-cpus`; 바깥의 `taskset` 은 컨테이너를 묶지 못한다). 호스트에서만 도는 것(vitest, 로컬 `playwright test`, `e2e:live`)은 `taskset -c 10-13`. 그 마일스톤 원장이 정한 slow4 잠금(이름은 마일스톤마다 다르다, 원장의 `gate.sh` 참고)을 잡고, 무거운 잠금도 필요하면 heavy → slow4 순서다(M21 T19: 순서가 거꾸로면 교착). 빠른·느린 코어가 섞인 집합의 결과는 증거가 아니다. 종료 기준의 제한 실행은 `0-3` 이다.
 - **전체 실행은 컨테이너 러너로**: `corepack pnpm e2e:hermetic`(`--network none`, N1 `ERR_NETWORK_CHANGED` 없음), 기본 workers. 호스트 `playwright test` 는 국소 작업용이다.
 - **라이브**: 기본은 출시 설정과 같다. opt-in(실제 SoundCloud 등)과 이유는 `apps/web/e2e/live/README.md` 표에만 둔다.
 
