@@ -26,6 +26,10 @@ try {
   if (!scriptFiles.some((asset) => asset !== decoderWorker && readFileSync(path.join(dist, "assets", asset), "utf8").includes(workerName))) {
     throw new Error(`decoder worker ${workerName} must be loaded by an emitted chunk`);
   }
+  // Only hooks gated by the build-time IS_PRODUCTION_BUILD constant are tree-shaken and can be checked here. Hooks
+  // gated at run time by `clientEnv.isDev`/`isProduction` (`window.__LOFT_E2E__` with mapView/mapStatus/worldState,
+  // `window.__loftPlayback` with decoderThread, `window.__loftVoice`) ship as dead code that never installs in
+  // production; this check does not cover them (M21 ruling T6), so "dev hooks absent" below means the listed ones only.
   for (const hook of ["__loftPerformTest", "__loftPerform", "__loftTraceEvent", "__loftAnchorMoves", "__loftCalibration",
     "__loftTestScriptReceiver", "__loftTestLateScriptReceiver"]) {
     if (allScripts.includes(hook)) throw new Error(`dev hook ${hook} must be absent`);
@@ -33,7 +37,7 @@ try {
   for (const surface of ["data-shell-hud", "data-shell-controls", "inventory-window-marker", "settings-window-content"]) {
     if (!allScripts.includes(surface)) throw new Error(`shipped UI surface ${surface} must be present`);
   }
-  console.log("production bundle: voice/perform on; HUD/settings/inventory and the decoder worker shipped; dev hooks absent");
+  console.log("production bundle: voice/perform on; HUD/settings/inventory and the decoder worker shipped; build-time-gated dev hooks absent");
 } catch (error) {
   console.error(`production bundle: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
