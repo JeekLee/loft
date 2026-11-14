@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # M21 X: e2e-hermetic.sh builds a no-network, caller-uid container run, passes Playwright args and the specs' env
-# opt-ins through (mounting their absolute paths), drops secret-like env loudly, refuses too-broad mounts, and always
-# removes its container (normal exit, failure, INT, TERM). Uses a fake `docker` on PATH; Docker is not needed.
+# opt-ins through by name (mounting the absolute paths of path-like names), drops secret-like env loudly, refuses
+# real-network opt-ins and too-broad mounts, and always removes its container (normal exit, failure, INT, TERM).
+# Uses a fake `docker` on PATH; Docker is not needed.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 script="$here/../e2e-hermetic.sh"
@@ -32,8 +33,9 @@ grep -Eq '^mcr\.microsoft\.com/playwright:v1\.64\.1-noble@sha256:[0-9a-f]{64}$' 
 tail_args="$(sed -n '/^playwright$/,$p' <<<"$out")"
 [ "$tail_args" = "$(printf '%s\n' playwright test e2e/notices.spec.ts --repeat-each=3 --trace=retain-on-failure \
   --workers 1 -g "a b")" ] || fail "playwright args passed through in order: $tail_args"
-has_pair "$out" --env LOFT_E2E_PORT=5312 "LOFT_E2E_* env"
-has_pair "$out" --env VITE_FEATURE_PERFORM=true "VITE_FEATURE_* env"
+has_pair "$out" --env LOFT_E2E_PORT "LOFT_E2E_* env by name"
+has_pair "$out" --env VITE_FEATURE_PERFORM "VITE_FEATURE_* env by name"
+! grep -Eq 'LOFT_E2E_PORT=|VITE_FEATURE_PERFORM=|5312' <<<"$out" || fail "caller values never on the docker argv"
 has_pair "$out" --env CHOKIDAR_USEPOLLING=true "CHOKIDAR default"
 has_pair "$out" --env TZ=Asia/Seoul "host TZ"
 has_pair "$out" --env LANG=ko_KR.utf8 "host LANG"
@@ -78,10 +80,11 @@ out="$(env -i PATH="$PATH" HOME="$HOME" LOFT_E2E_HERMETIC_PRINT=1 LOFT_W1_EVIDEN
   A2_EVIDENCE_PATH="$tmp/a2/out.json" G1_PHASE=before LOFT_PERFORM_DIAGNOSTICS=true LOFT_T1_MOCK_DIR="$tmp/mock" \
   LOFT_DB_PASSWORD=pw-value LOFT_GOOGLE_CLIENT_SECRET=gs-value LOFT_VOICE_LIVEKIT_API_KEY=k-value VITE_OTHER=1 \
   bash "$script" 2>"$err")"
-for kv in "LOFT_W1_EVIDENCE=$tmp/ev/w1" LOFT_F2_EVIDENCE=rel/f2 "A2_EVIDENCE_PATH=$tmp/a2/out.json" G1_PHASE=before \
-  LOFT_PERFORM_DIAGNOSTICS=true "LOFT_T1_MOCK_DIR=$tmp/mock"; do
-  has_pair "$out" --env "$kv" "forward $kv"
+for name in LOFT_W1_EVIDENCE LOFT_F2_EVIDENCE A2_EVIDENCE_PATH G1_PHASE LOFT_PERFORM_DIAGNOSTICS LOFT_T1_MOCK_DIR; do
+  has_pair "$out" --env "$name" "forward $name by name"
 done
+! grep -Eq 'rel/f2|=before|LOFT_PERFORM_DIAGNOSTICS=|LOFT_W1_EVIDENCE=' <<<"$(grep -A1 -- '^--env$' <<<"$out")" || fail "forwarded values not on the argv"
+grep -q "warning: LOFT_W1_EVIDENCE: creating $tmp/ev/w1 on the host" "$err" || fail "warns before creating a mount dir"
 real_tmp="$(cd "$tmp" && pwd -P)"
 has_pair "$out" --volume "$real_tmp/ev/w1:$tmp/ev/w1" "evidence dir mounted"
 [ -d "$tmp/ev/w1" ] || fail "evidence dir created"
@@ -96,6 +99,30 @@ for var in LOFT_DB_PASSWORD LOFT_GOOGLE_CLIENT_SECRET LOFT_VOICE_LIVEKIT_API_KEY
 done
 ! grep -Eq 'pw-value|gs-value|k-value' "$err" || fail "warnings never print values"
 ok "spec opt-ins forwarded and mounted; secret-like dropped with a warning (name only)"
+
+# Wider secret-like names are dropped; an absolute value of a non-path-like name is forwarded, never mounted or created.
+out="$(env -i PATH="$PATH" HOME="$HOME" LOFT_E2E_HERMETIC_PRINT=1 LOFT_SMTP_PASS=p1 LOFT_AUTH_HEADER=p2 \
+  LOFT_COOKIE_JAR=p3 LOFT_SESSION_ID=p4 LOFT_PROFILE_X="$tmp/not-a-mount" bash "$script" 2>"$err")"
+for var in LOFT_SMTP_PASS LOFT_AUTH_HEADER LOFT_COOKIE_JAR LOFT_SESSION_ID; do
+  ! grep -Fxq "$var" <<<"$out" || fail "secret-like $var not forwarded"
+  grep -q "warning: $var is set but not forwarded (secret-like name)" "$err" || fail "warns about dropped $var"
+done
+! grep -Eq 'p1|p2|p3|p4' "$err" || fail "warnings never print values"
+has_pair "$out" --env LOFT_PROFILE_X "non-path-like name still forwarded"
+! grep -q "not-a-mount" <<<"$out" || fail "non-path-like value not mounted"
+[ ! -e "$tmp/not-a-mount" ] || fail "non-path-like value creates nothing on the host"
+grep -q "warning: LOFT_PROFILE_X has an absolute path value but is not mounted" "$err" || fail "warns about the unmounted path"
+ok "wider secret filter (PASS, AUTH, COOKIE, SESSION); only path-like names are mounted"
+
+# Real-network opt-ins are refused with a pointer to the host runner (exit 2, docker never runs); empty values pass.
+for var in LOFT_SC_REAL_WIDGET LOFT_MF_REAL_WIDGET LOFT_E2E_SOUNDCLOUD_REAL; do
+  status=0; msg="$(env -i PATH="$PATH" HOME="$HOME" LOFT_E2E_HERMETIC_PRINT=1 "$var=1" bash "$script" 2>&1 >/dev/null)" || status=$?
+  [ "$status" = 2 ] && grep -q "$var needs the real network" <<<"$msg" && grep -q "pnpm --filter @loft/web e2e" <<<"$msg" \
+    || fail "$var refused with the host command (status $status): $msg"
+done
+env -i PATH="$PATH" HOME="$HOME" LOFT_E2E_HERMETIC_PRINT=1 LOFT_SC_REAL_WIDGET= bash "$script" >/dev/null 2>&1 \
+  || fail "an empty real-network opt-in (off) is not refused"
+ok "real-network opt-ins refused (SC/MF real widget, real SoundCloud), empty = off accepted"
 
 # Too-broad mounts are refused with a clear message (exit 2, docker never runs).
 refuse() { # <name> <pattern> <cmd...>
@@ -120,6 +147,7 @@ mkdir -p "$tmp/bin"
 cat >"$tmp/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"$FAKE_DOCKER_LOG"
+echo "env LOFT_E2E_PORT=${LOFT_E2E_PORT-unset}" >>"$FAKE_DOCKER_LOG"
 case "$1" in
   run) if [ "${FAKE_DOCKER_SLEEP:-}" ]; then
       sleep "$FAKE_DOCKER_SLEEP" & echo $! >"$FAKE_DOCKER_LOG.pid"; echo started >>"$FAKE_DOCKER_LOG"; wait; exit 137
@@ -132,8 +160,10 @@ chmod +x "$tmp/bin/docker"
 export FAKE_DOCKER_LOG="$tmp/docker.log"
 
 : >"$FAKE_DOCKER_LOG"; status=0
-PATH="$tmp/bin:$PATH" FAKE_DOCKER_RC=7 bash "$script" e2e/x.spec.ts >/dev/null 2>&1 || status=$?
+PATH="$tmp/bin:$PATH" FAKE_DOCKER_RC=7 LOFT_E2E_PORT=5399 bash "$script" e2e/x.spec.ts >/dev/null 2>&1 || status=$?
 [ "$status" = 7 ] || fail "exit status propagated (got $status)"
+grep -Fxq "env LOFT_E2E_PORT=5399" "$FAKE_DOCKER_LOG" || fail "a variable forwarded by name reaches docker's environment"
+! grep -q 'LOFT_E2E_PORT=5399' <<<"$(grep '^run ' "$FAKE_DOCKER_LOG")" || fail "value not on docker run argv"
 name="$(grep -oE -- '--name loft-e2e-hermetic-[0-9]+' "$FAKE_DOCKER_LOG" | cut -d' ' -f2)"
 [ -n "$name" ] || fail "container is named"
 grep -Fxq "rm -f $name" "$FAKE_DOCKER_LOG" || fail "container removed after a failed run"
