@@ -9,6 +9,7 @@ import { test as base, firefox, type Browser, type BrowserContext, type LaunchOp
 import type { ServerMessage } from "@loft/protocol";
 
 import { SERVER_LOG, SOFTWARE_GL_ENV } from "./live-env";
+import { redactSecrets } from "./redact";
 
 const execFileAsync = promisify(execFile);
 
@@ -224,11 +225,20 @@ async function hostKernelEvents() {
  * about:webrtc-equivalent ICE trace (M21 L2, row L11: a Firefox listener logged "ICE failed" and LiveKit did a full
  * reconnect). Runs in the page before load and only records: for every RTCPeerConnection its configuration, the local
  * candidates it gathered, the remote candidates it was given (trickled or in the SDP), each ICE/connection/gathering
- * state change with a `getStats` snapshot of the candidate pairs and candidates, and a 1 Hz sample of the pairs (the
- * last 120 kept) so a failure shows whether checks or consent stopped being answered first.
+ * state change with a `getStats` snapshot of the candidate pairs and candidates, and a 1 Hz sample of the pairs, so a
+ * failure shows whether checks or consent stopped being answered first. Each list keeps its newest entries per
+ * connection (events 200, local 200, remote 100, samples 120); `dropped` counts the rest.
  */
 function installIceTrace() {
-  type Trace = { id: number; createdAt: string; config: unknown; events: object[]; local: object[]; remote: object[]; samples: object[] };
+  type Kept = "events" | "local" | "remote" | "samples";
+  type Trace = { id: number; createdAt: string; config: unknown; events: object[]; local: object[]; remote: object[]; samples: object[];
+    dropped: Record<Kept, number> };
+  // Per connection, the newest kept; `dropped` counts what fell off (a reconnect storm must not grow the JSON unbounded).
+  const CAP: Record<Kept, number> = { events: 200, local: 200, remote: 100, samples: 120 };
+  const keep = (trace: Trace, list: Kept, item: object) => {
+    trace[list].push(item);
+    if (trace[list].length > CAP[list]) { trace[list].shift(); trace.dropped[list]++; }
+  };
   const g = globalThis as unknown as { RTCPeerConnection: new (config?: RTCConfiguration) => RTCPeerConnection; __loftIceTrace?: Trace[] };
   if (g.__loftIceTrace) return;
   const traces: Trace[] = [];
@@ -246,6 +256,7 @@ function installIceTrace() {
       super(config);
       const pc = this as RTCPeerConnection;
       const trace: Trace = { id: traces.length + 1, createdAt: iso(), events: [], local: [], remote: [], samples: [],
+        dropped: { events: 0, local: 0, remote: 0, samples: 0 },
         config: config ? { iceTransportPolicy: config.iceTransportPolicy, bundlePolicy: config.bundlePolicy, iceServers: (config.iceServers ?? []).map((s) => s.urls) } : null };
       traces.push(trace);
       const stats = async () => {
@@ -259,7 +270,7 @@ function installIceTrace() {
       };
       const event = (what: string) => {
         const entry: Record<string, unknown> = { at: iso(), what, ice: pc.iceConnectionState, connection: pc.connectionState, gathering: pc.iceGatheringState, signaling: pc.signalingState };
-        trace.events.push(entry);
+        keep(trace, "events", entry);
         if (pc.signalingState !== "closed") stats().then((s) => { entry.stats = s; }, (error: unknown) => { entry.stats = String(error); });
       };
       pc.addEventListener("iceconnectionstatechange", () => event("ice"));
@@ -267,24 +278,26 @@ function installIceTrace() {
       pc.addEventListener("icegatheringstatechange", () => event("gathering"));
       pc.addEventListener("icecandidateerror", (e) => {
         const error = e as RTCPeerConnectionIceErrorEvent;
-        trace.events.push({ at: iso(), what: "icecandidateerror", url: error.url, code: error.errorCode, text: error.errorText, address: error.address, port: error.port });
+        keep(trace, "events", { at: iso(), what: "icecandidateerror", url: error.url, code: error.errorCode, text: error.errorText, address: error.address, port: error.port });
       });
-      pc.addEventListener("icecandidate", (e) => trace.local.push({ at: iso(), candidate: e.candidate?.candidate ?? null }));
-      const addIceCandidate = pc.addIceCandidate.bind(pc);
-      pc.addIceCandidate = ((candidate?: RTCIceCandidateInit) => {
-        trace.remote.push({ at: iso(), candidate: candidate?.candidate ?? null });
-        return addIceCandidate(candidate);
+      pc.addEventListener("icecandidate", (e) => keep(trace, "local", { at: iso(), candidate: e.candidate?.candidate ?? null }));
+      // Observation only: every argument is forwarded, so the legacy callback forms keep working.
+      const addIceCandidate = pc.addIceCandidate.bind(pc) as (...args: unknown[]) => Promise<void>;
+      pc.addIceCandidate = ((...args: unknown[]) => {
+        const candidate = args[0] as RTCIceCandidateInit | null | undefined;
+        keep(trace, "remote", { at: iso(), candidate: candidate?.candidate ?? null });
+        return addIceCandidate(...args);
       }) as RTCPeerConnection["addIceCandidate"];
-      const setRemoteDescription = pc.setRemoteDescription.bind(pc);
-      pc.setRemoteDescription = ((description: RTCSessionDescriptionInit) => {
-        trace.remote.push({ at: iso(), sdp: description?.type, candidates: candidatesOf(description?.sdp) });
-        return setRemoteDescription(description);
+      const setRemoteDescription = pc.setRemoteDescription.bind(pc) as (...args: unknown[]) => Promise<void>;
+      pc.setRemoteDescription = ((...args: unknown[]) => {
+        const description = args[0] as RTCSessionDescriptionInit | undefined;
+        keep(trace, "remote", { at: iso(), sdp: description?.type, candidates: candidatesOf(description?.sdp) });
+        return setRemoteDescription(...args);
       }) as RTCPeerConnection["setRemoteDescription"];
       const sampler = setInterval(() => {
         if (pc.signalingState === "closed") { clearInterval(sampler); return; }
         stats().then(({ pairs }) => {
-          trace.samples.push({ at: iso(), ice: pc.iceConnectionState, pairs });
-          if (trace.samples.length > 120) trace.samples.shift();
+          keep(trace, "samples", { at: iso(), ice: pc.iceConnectionState, pairs });
         }, () => {});
       }, 1_000);
     }
@@ -304,11 +317,9 @@ async function livekitLogTail() {
   const container = process.env.LOFT_E2E_LIVEKIT_CONTAINER;
   if (!container) return { error: "LOFT_E2E_LIVEKIT_CONTAINER not set (not run by e2e-live.sh)" };
   const { stdout, stderr } = await execFileAsync("docker", ["logs", "--timestamps", "--since", new Date(testStart - 5_000).toISOString(), container], { timeout: 5_000, maxBuffer: 64 * 1024 * 1024 });
-  // The per-run key and secret are never written out (e2e-live.sh); LiveKit's debug log names the key.
-  const secrets = [process.env.LOFT_VOICE_LIVEKIT_API_KEY, process.env.LOFT_VOICE_LIVEKIT_API_SECRET].filter((v): v is string => !!v);
-  const redact = (line: string) => secrets.reduce((out, secret) => out.split(secret).join("<redacted>"), line)
-    .replace(/("api_?[Kk]ey": ?")[^"]*"/gu, '$1<redacted>"');
-  const lines = `${stdout}${stderr}`.split("\n").filter(Boolean).sort().map(redact);
+  // The per-run key and secret are never written out (e2e-live.sh); LiveKit's debug log names the key. The whole
+  // diagnostics file is redacted again on write.
+  const lines = `${stdout}${stderr}`.split("\n").filter(Boolean).sort().map((line) => redactSecrets(line));
   return { container, lines: lines.length, last: lines.slice(-3000) };
 }
 
@@ -379,7 +390,8 @@ export async function collectFailureDiagnostics() {
   };
   // On disk in the test's output directory (kept with its trace), not only in the reporter's memory.
   const path = info.outputPath("live-failure-diagnostics.json");
-  const write = () => writeFile(path, JSON.stringify(report, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value), 2));
+  // Redacted as a whole (support/redact.ts): log tails and page traces can carry tokens.
+  const write = () => writeFile(path, redactSecrets(JSON.stringify(report, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value), 2)));
   report["node: server log tail"] = await bounded(serverLogTail());
   report["node: host kernel events since test start"] = await bounded(hostKernelEvents());
   report["node: LiveKit log since test start"] = await bounded(livekitLogTail());
