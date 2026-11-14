@@ -8,7 +8,7 @@ import { analyseBeat, beatMs, beepHz, clickHz, summariseErrors } from "./perform
 import { installPerformObservers } from "./perform-trace";
 import { performMp3 } from "./perform-mp3";
 import { type ItemDto, PUBLIC, track } from "./playback-page";
-import { onFailure, pageLabel, watchContext, watchResponsiveness, wireSummary } from "./support/diagnostics";
+import { onFailure, pageLabel, watchContext, watchIce, watchResponsiveness, wireSummary } from "./support/diagnostics";
 import { onboardThroughScreens, pageApi, recordWire } from "./world-page";
 
 type Chunk = { frame: number; renderFrame: number; sequence: number; pcm: Float32Array };
@@ -175,6 +175,7 @@ export async function participant(browser: Browser, baseURL: string | undefined,
   });
   // perform.spec launches its own Firefox: watch its contexts too.
   watchContext(context);
+  await watchIce(context, label);
   if (scriptReceiver) await context.addInitScript((late: boolean) => {
     (globalThis as { __loftTestLateScriptReceiver?: boolean }).__loftTestLateScriptReceiver = late;
     const globals = globalThis as { __loftTestScriptReceiver?: boolean; __loftScriptConnections?: RTCPeerConnection[]; __loftScriptProbe?: { frames: number; errors: number; first?: object; last?: object } };

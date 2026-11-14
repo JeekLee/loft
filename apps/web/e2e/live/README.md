@@ -63,6 +63,12 @@ Specs import `test`/`expect` from `support/diagnostics.ts`. Nothing is retried; 
   evaluations run last, in parallel and bounded to 10 s, because a stalled page can hang `evaluate` (M18 DBG-report).
 - `perform-measurement.json` (on disk): every perform measurement before its assertions: beats, clock anomalies,
   the anchor moves (`window.__loftAnchorMoves`, dev builds) and the skipped beats.
+- WebRTC (M21 L2, row L11): every perform participant's pages record an ICE trace (`watchIce`, the about:webrtc
+  equivalent): per RTCPeerConnection its configuration, local and remote candidates, each ICE/connection/gathering
+  state change with a `getStats` snapshot of the candidate pairs, candidate errors and a 1 Hz pair sample (last 120).
+  The diagnostics also carry the LiveKit container's log since the test started (debug level under `--dev`, last
+  3000 lines, the run's API key and secret redacted). A page that logs Firefox's `WebRTC: ICE failed` gets an
+  `ICE failed` annotation and run-output line, and the diagnostics are written even if the test passed.
 - A Firefox listener page that stops answering for 3 s gets a dated per-thread CPU/state sample of its Firefox
   processes (`watchResponsiveness`; ptrace-free `/proc`).
 

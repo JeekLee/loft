@@ -64,6 +64,7 @@ chmod 0644 "$livekit_dir/livekit.yaml"
 LOFT_VOICE_LIVEKIT_API_KEY="e2e$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 LOFT_VOICE_LIVEKIT_API_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
 export LOFT_VOICE_LIVEKIT_API_KEY LOFT_VOICE_LIVEKIT_API_SECRET
+export LOFT_E2E_LIVEKIT_CONTAINER="$livekit"
 export LOFT_VOICE_LIVEKIT_URL="ws://127.0.0.1:$lk_port"
 export LIVEKIT_KEYS="$LOFT_VOICE_LIVEKIT_API_KEY: $LOFT_VOICE_LIVEKIT_API_SECRET"
 echo "e2e-live: starting LiveKit ($livekit)..."
