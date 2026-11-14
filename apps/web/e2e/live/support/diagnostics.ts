@@ -26,9 +26,12 @@ const execFileAsync = promisify(execFile);
 // Specs import `test`/`expect` from here; `closeOpened` (playback-page.ts) collects before it closes the contexts.
 
 const N1 = "ERR_NETWORK_CHANGED";
+// Firefox's console line when a peer connection's ICE fails (row L11). A test that saw one keeps its diagnostics even
+// when it passed: the failure is evidence whether or not it cost a measured beat.
+const ICE_FAILED = "WebRTC: ICE failed";
 const COLLECT_MS = 10_000;
 
-type Watched = { label: string; page: Page; n1Console: number; n1Requests: number };
+type Watched = { label: string; page: Page; n1Console: number; n1Requests: number; iceFailed: number };
 type Collector = { label: string; side: "node" | "page"; collect: () => Promise<unknown> };
 
 let pages: Watched[] = [];
@@ -47,7 +50,7 @@ const patchedBrowsers = new WeakSet<Browser>();
 
 function entry(page: Page): Watched {
   let found = pages.find((p) => p.page === page);
-  if (!found) pages.push((found = { label: `page${pages.length + 1}`, page, n1Console: 0, n1Requests: 0 }));
+  if (!found) pages.push((found = { label: `page${pages.length + 1}`, page, n1Console: 0, n1Requests: 0, iceFailed: 0 }));
   return found;
 }
 
@@ -72,6 +75,7 @@ export function watchContext(context: BrowserContext) {
   context.on("console", (message) => {
     const page = message.page();
     if (page && message.text().includes(N1)) entry(page).n1Console++;
+    if (page && message.text().includes(ICE_FAILED)) entry(page).iceFailed++;
   });
   context.on("requestfailed", (request) => {
     if (!request.failure()?.errorText.includes(N1)) return;
@@ -216,6 +220,98 @@ async function hostKernelEvents() {
   return { matched: lines.length, last: lines.slice(-100) };
 }
 
+/**
+ * about:webrtc-equivalent ICE trace (M21 L2, row L11: a Firefox listener logged "ICE failed" and LiveKit did a full
+ * reconnect). Runs in the page before load and only records: for every RTCPeerConnection its configuration, the local
+ * candidates it gathered, the remote candidates it was given (trickled or in the SDP), each ICE/connection/gathering
+ * state change with a `getStats` snapshot of the candidate pairs and candidates, and a 1 Hz sample of the pairs (the
+ * last 120 kept) so a failure shows whether checks or consent stopped being answered first.
+ */
+function installIceTrace() {
+  type Trace = { id: number; createdAt: string; config: unknown; events: object[]; local: object[]; remote: object[]; samples: object[] };
+  const g = globalThis as unknown as { RTCPeerConnection: new (config?: RTCConfiguration) => RTCPeerConnection; __loftIceTrace?: Trace[] };
+  if (g.__loftIceTrace) return;
+  const traces: Trace[] = [];
+  g.__loftIceTrace = traces;
+  const iso = () => new Date().toISOString();
+  const PAIR = ["state", "nominated", "selected", "writable", "priority", "bytesSent", "bytesReceived", "packetsSent", "packetsReceived",
+    "requestsSent", "requestsReceived", "responsesSent", "responsesReceived", "consentRequestsSent", "currentRoundTripTime",
+    "lastPacketSentTimestamp", "lastPacketReceivedTimestamp", "localCandidateId", "remoteCandidateId"];
+  const CANDIDATE = ["candidateType", "address", "port", "protocol", "relayProtocol", "networkType"];
+  const pick = (stat: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter((k) => stat[k] !== undefined).map((k) => [k, stat[k]]));
+  const candidatesOf = (sdp: string | undefined) => (sdp ?? "").split(/\r?\n/u).filter((line) => line.startsWith("a=candidate:") || line.startsWith("a=end-of-candidates"));
+  const Native = g.RTCPeerConnection;
+  g.RTCPeerConnection = class extends Native {
+    constructor(config?: RTCConfiguration) {
+      super(config);
+      const pc = this as RTCPeerConnection;
+      const trace: Trace = { id: traces.length + 1, createdAt: iso(), events: [], local: [], remote: [], samples: [],
+        config: config ? { iceTransportPolicy: config.iceTransportPolicy, bundlePolicy: config.bundlePolicy, iceServers: (config.iceServers ?? []).map((s) => s.urls) } : null };
+      traces.push(trace);
+      const stats = async () => {
+        const report = await pc.getStats();
+        const pairs: object[] = [], candidates: Record<string, object> = {};
+        report.forEach((stat: Record<string, unknown> & { type: string; id: string }) => {
+          if (stat.type === "candidate-pair") pairs.push({ id: stat.id, ...pick(stat, PAIR) });
+          if (stat.type === "local-candidate" || stat.type === "remote-candidate") candidates[stat.id] = { kind: stat.type, ...pick(stat, CANDIDATE) };
+        });
+        return { pairs, candidates };
+      };
+      const event = (what: string) => {
+        const entry: Record<string, unknown> = { at: iso(), what, ice: pc.iceConnectionState, connection: pc.connectionState, gathering: pc.iceGatheringState, signaling: pc.signalingState };
+        trace.events.push(entry);
+        if (pc.signalingState !== "closed") stats().then((s) => { entry.stats = s; }, (error: unknown) => { entry.stats = String(error); });
+      };
+      pc.addEventListener("iceconnectionstatechange", () => event("ice"));
+      pc.addEventListener("connectionstatechange", () => event("connection"));
+      pc.addEventListener("icegatheringstatechange", () => event("gathering"));
+      pc.addEventListener("icecandidateerror", (e) => {
+        const error = e as RTCPeerConnectionIceErrorEvent;
+        trace.events.push({ at: iso(), what: "icecandidateerror", url: error.url, code: error.errorCode, text: error.errorText, address: error.address, port: error.port });
+      });
+      pc.addEventListener("icecandidate", (e) => trace.local.push({ at: iso(), candidate: e.candidate?.candidate ?? null }));
+      const addIceCandidate = pc.addIceCandidate.bind(pc);
+      pc.addIceCandidate = ((candidate?: RTCIceCandidateInit) => {
+        trace.remote.push({ at: iso(), candidate: candidate?.candidate ?? null });
+        return addIceCandidate(candidate);
+      }) as RTCPeerConnection["addIceCandidate"];
+      const setRemoteDescription = pc.setRemoteDescription.bind(pc);
+      pc.setRemoteDescription = ((description: RTCSessionDescriptionInit) => {
+        trace.remote.push({ at: iso(), sdp: description?.type, candidates: candidatesOf(description?.sdp) });
+        return setRemoteDescription(description);
+      }) as RTCPeerConnection["setRemoteDescription"];
+      const sampler = setInterval(() => {
+        if (pc.signalingState === "closed") { clearInterval(sampler); return; }
+        stats().then(({ pairs }) => {
+          trace.samples.push({ at: iso(), ice: pc.iceConnectionState, pairs });
+          if (trace.samples.length > 120) trace.samples.shift();
+        }, () => {});
+      }, 1_000);
+    }
+  };
+}
+
+/** Installs the ICE trace in every page of `context` and collects it (page side) if the test fails. */
+export async function watchIce(context: BrowserContext, label: string) {
+  await context.addInitScript(installIceTrace);
+  onFailure(`${label} ICE trace`, "page", async () =>
+    Promise.all(context.pages().map(async (page) => ({ page: pageLabel(page), url: page.url(),
+      connections: await page.evaluate(() => (globalThis as { __loftIceTrace?: unknown }).__loftIceTrace ?? null) }))));
+}
+
+/** The LiveKit server's log since the test started (`e2e-live.sh` exports its container name), last 3000 lines. */
+async function livekitLogTail() {
+  const container = process.env.LOFT_E2E_LIVEKIT_CONTAINER;
+  if (!container) return { error: "LOFT_E2E_LIVEKIT_CONTAINER not set (not run by e2e-live.sh)" };
+  const { stdout, stderr } = await execFileAsync("docker", ["logs", "--timestamps", "--since", new Date(testStart - 5_000).toISOString(), container], { timeout: 5_000, maxBuffer: 64 * 1024 * 1024 });
+  // The per-run key and secret are never written out (e2e-live.sh); LiveKit's debug log names the key.
+  const secrets = [process.env.LOFT_VOICE_LIVEKIT_API_KEY, process.env.LOFT_VOICE_LIVEKIT_API_SECRET].filter((v): v is string => !!v);
+  const redact = (line: string) => secrets.reduce((out, secret) => out.split(secret).join("<redacted>"), line)
+    .replace(/("api_?[Kk]ey": ?")[^"]*"/gu, '$1<redacted>"');
+  const lines = `${stdout}${stderr}`.split("\n").filter(Boolean).sort().map(redact);
+  return { container, lines: lines.length, last: lines.slice(-3000) };
+}
+
 /** Runs `collect` if the current test fails (Node-side collectors first). Registered collectors last one test. */
 export function onFailure(label: string, side: Collector["side"], collect: () => Promise<unknown>) {
   collectors.push({ label, side, collect });
@@ -262,12 +358,14 @@ async function serverLogTail() {
 }
 
 /**
- * Collects once per test, only when it failed. Safe to call from several hooks: a call that still sees the test
- * passing (e.g. cleanup in the test's own `finally`) keeps the collectors for the fixture's call after the test.
+ * Collects once per test, only when it failed or a page logged "ICE failed". Safe to call from several hooks: a call
+ * that still sees the test passing (e.g. cleanup in the test's own `finally`) keeps the collectors for the fixture's
+ * call after the test.
  */
 export async function collectFailureDiagnostics() {
   const info = base.info();
-  if (collected || info.status === info.expectedStatus) return;
+  const iceFailed = pages.some((p) => p.iceFailed > 0);
+  if (collected || (!iceFailed && info.status === info.expectedStatus)) return;
   collected = true;
   const todo = collectors;
   collectors = [];
@@ -284,6 +382,7 @@ export async function collectFailureDiagnostics() {
   const write = () => writeFile(path, JSON.stringify(report, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value), 2));
   report["node: server log tail"] = await bounded(serverLogTail());
   report["node: host kernel events since test start"] = await bounded(hostKernelEvents());
+  report["node: LiveKit log since test start"] = await bounded(livekitLogTail());
   for (const collector of todo.filter((c) => c.side === "node")) {
     report[`node: ${collector.label}`] = await bounded(collector.collect());
   }
@@ -330,6 +429,12 @@ export const test = base.extend<{ liveDiagnostics: void; context: BrowserContext
       testStart = Date.now();
       watchBrowser(browser);
       await use();
+      const iceFailed = pages.filter((p) => p.iceFailed > 0);
+      for (const p of iceFailed) {
+        const description = `${p.label} ${p.page.isClosed() ? "(closed)" : p.page.url()}: ${p.iceFailed} "ICE failed" console lines`;
+        base.info().annotations.push({ type: "ICE failed", description });
+        console.log(`ICE failed ${base.info().titlePath.join(" › ")}: ${description}`);
+      }
       await collectFailureDiagnostics();
       for (const n1 of n1Summary()) {
         const description = `${n1.page} ${n1.url}: ${n1.consoleLines} console lines, ${n1.failedRequests} failed requests`;
