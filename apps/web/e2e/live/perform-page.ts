@@ -40,19 +40,23 @@ export async function startCapture(page: Page) {
     // rebuilt by an allowed anchor move is briefly "pending" until its worker reports; a fallback to "main" (or a
     // replaced decoder that fell back) must still be seen. Every 50 ms: count each thread value and latch any
     // audio_decoder_main_thread client event (the event ring holds 200, far more than 50 ms of events).
-    type Sampler = DecoderThreads & { timer: ReturnType<typeof setInterval> };
+    type Sampler = DecoderThreads & { timer: ReturnType<typeof setInterval>; sweep(): void };
     const g = globalThis as { __loftDecoderThreads?: Sampler; __loftPlayback?: { decoderThread?(): string | null };
       __loftPerform?: { receiver(): { decoderThread?: string | null } | null }; __LOFT_E2E__?: { events?: readonly { name: string; at: number; data?: object }[] } };
     if (g.__loftDecoderThreads) clearInterval(g.__loftDecoderThreads.timer);
     const seen = new Set<unknown>();
-    const sampler: Sampler = { ring: {}, backing: {}, fallbacks: [], samples: 0, timer: setInterval(() => {
+    // The event ring is the page's whole history, so `fallbacks` covers this page so far, not only the capture window.
+    const sweep = () => {
+      for (const event of g.__LOFT_E2E__?.events ?? []) {
+        if (event.name === "audio_decoder_main_thread" && !seen.has(event)) { seen.add(event); sampler.fallbacks.push(event); }
+      }
+    };
+    const sampler: Sampler = { ring: {}, backing: {}, fallbacks: [], samples: 0, sweep, timer: setInterval(() => {
       sampler.samples++;
       const ring = String(g.__loftPerform?.receiver()?.decoderThread ?? "none"), backing = String(g.__loftPlayback?.decoderThread?.() ?? "none");
       sampler.ring[ring] = (sampler.ring[ring] ?? 0) + 1;
       sampler.backing[backing] = (sampler.backing[backing] ?? 0) + 1;
-      for (const event of g.__LOFT_E2E__?.events ?? []) {
-        if (event.name === "audio_decoder_main_thread" && !seen.has(event)) { seen.add(event); sampler.fallbacks.push(event); }
-      }
+      sweep();
     }, 50) };
     g.__loftDecoderThreads = sampler;
     await hook.startRecording();
@@ -84,8 +88,9 @@ export async function measure(page: Page, firstBeat: number, lastBeat: number, v
     const hook = (globalThis as Globals).__loftPerformTest!;
     hook.stopRecording();
     const { chunks, rate, gaps } = hook.recording();
-    const sampler = (globalThis as { __loftDecoderThreads?: DecoderThreads & { timer: ReturnType<typeof setInterval> } }).__loftDecoderThreads;
-    if (sampler) clearInterval(sampler.timer);
+    const sampler = (globalThis as { __loftDecoderThreads?: DecoderThreads & { timer: ReturnType<typeof setInterval>; sweep(): void } }).__loftDecoderThreads;
+    // A final sweep: a fallback event recorded after the last 50 ms tick is still latched.
+    if (sampler) { clearInterval(sampler.timer); sampler.sweep(); }
     const decoderThreads: DecoderThreads | null = sampler ? { ring: sampler.ring, backing: sampler.backing, fallbacks: sampler.fallbacks, samples: sampler.samples } : null;
     if (!chunks.length) throw new Error("No captured final mix");
     const origin = chunks[0]!.frame, end = chunks.at(-1)!.frame + chunks.at(-1)!.pcm.length;
@@ -282,7 +287,7 @@ export function assertMeasurement(result: Awaited<ReturnType<typeof measure>>) {
   // rebuilt by an allowed anchor move, until its worker reports) and "none" (before the song) are not failures.
   const threads = result.decoderThreads;
   expect(threads, "decoder-thread sampler installed by startCapture").not.toBeNull();
-  expect(threads!.fallbacks, "no audio_decoder_main_thread client event during the measurement").toEqual([]);
+  expect(threads!.fallbacks, "no audio_decoder_main_thread client event on this page up to the end of the measurement").toEqual([]);
   expect({ ring: threads!.ring.main ?? 0, backing: threads!.backing.main ?? 0 }, "neither decoder ever ran on the main thread").toEqual({ ring: 0, backing: 0 });
   expect({ ring: (threads!.ring.worker ?? 0) > 0, backing: (threads!.backing.worker ?? 0) > 0 }, "both decoders were seen running in their worker").toEqual({ ring: true, backing: true });
   expect(result.gaps, "no lost or duplicated final-mix capture blocks").toBe(0);
