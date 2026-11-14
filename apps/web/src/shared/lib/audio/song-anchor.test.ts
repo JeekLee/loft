@@ -10,7 +10,7 @@ describe("SongAnchor", () => {
     expect(anchor.ctxTimeAt(0)).toBe(11 + delayMs / 1000);
     expect(anchor.songPosAt(anchor.ctxTimeAt(1234))).toBeCloseTo(1234);
   });
-  it("ignores 10ms, publishes 30ms and drift over 20ms, recalculates when visible", () => {
+  it("ignores 10ms, publishes 30ms and drift over 20ms, recalculates after becoming visible", () => {
     let offset = 0;
     let ctx = 10;
     let perf = 2000;
@@ -25,8 +25,11 @@ describe("SongAnchor", () => {
     offset = -30;
     anchor.refresh();
     expect(moved).toHaveBeenLastCalledWith(expect.closeTo(30));
-    ctx += 0.04; perf += 0; // output clock moved while hidden: the first visible stamp corrects it on its own
+    ctx += 0.04; // output clock moved 40 ms while hidden: one visible stamp is outvoted by the mapping in force
     anchor.visibilityChanged(true);
+    expect(moved).toHaveBeenCalledTimes(1);
+    ctx += 0.1; perf += 100; // the second fresh stamp confirms the shift
+    anchor.refresh();
     expect(moved).toHaveBeenCalledTimes(2);
     expect(moved).toHaveBeenLastCalledWith(expect.closeTo(40));
   });
@@ -107,17 +110,31 @@ describe("SongAnchor output clock (ADR-0017 amendment M21 P2)", () => {
     expect(r.moved).not.toHaveBeenCalled();
   });
 
-  it("lets the first stamp after the tab becomes visible correct alone; stamps from before hiding do not outvote it", () => {
+  it("after the tab becomes visible, moves once on a sustained shift (second fresh stamp); stamps from before hiding do not vote", () => {
     const stamps: [number, number][] = [[10, 2000], [10.1, 2100], [10.2, 2200], [10.3, 2300],
       // hidden for a minute (no pump reads); the output clock is now 35 ms later for good
-      [70.335, 62300], [70.435, 62400], [70.535, 62500]];
+      [70.335, 62300], [70.435, 62400], [70.535, 62500], [70.635, 62600]];
     const r = replay(stamps);
     for (let k = 1; k <= 3; k++) r.step();
     r.seek(4);
     r.anchor.visibilityChanged(true);
+    expect(r.moved).not.toHaveBeenCalled();
+    r.step();
     expect(r.moved).toHaveBeenCalledExactlyOnceWith(expect.closeTo(35, 6));
     while (r.remaining() > 0) r.step();
     expect(r.moved).toHaveBeenCalledOnce();
+  });
+
+  it("does not re-anchor on tab return when the first visible stamp is stale (M21 final review I2)", () => {
+    const stamps: [number, number][] = [[10, 2000], [10.1, 2100], [10.2, 2200], [10.3, 2300],
+      // hidden for a minute; the first visible stamp comes from a late graph iteration (reads 42 ms early), then normal
+      [70.258, 62300], [70.4, 62400], [70.5, 62500], [70.6, 62600]];
+    const r = replay(stamps);
+    for (let k = 1; k <= 3; k++) r.step();
+    r.seek(4);
+    r.anchor.visibilityChanged(true);
+    while (r.remaining() > 0) r.step();
+    expect(r.moved).not.toHaveBeenCalled();
   });
 
   it("still applies a clock-offset step at once: it is an estimate, not an output-clock reading", () => {

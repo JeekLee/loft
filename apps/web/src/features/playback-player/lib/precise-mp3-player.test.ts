@@ -322,17 +322,20 @@ it.each([40, -40])("realigns to the authoritative anchor after a signed %i ms mo
   h.player.dispose();
 });
 
-it.each([[undefined, 0], ["visible" as const, 1]])("refreshAnchor(%s) on one shifted output stamp moves the anchor %i time(s)", async (reason, moves) => {
+it.each([undefined, "visible" as const])("refreshAnchor(%s) on one shifted output stamp does not move the anchor; a second one does", async (reason) => {
   const h = harness({ late: true });
   h.player.load("mp3", 1000); h.player.play();
   await vi.advanceTimersByTimeAsync(0);
   const moved = vi.fn(); h.player.anchor()!.onMove(moved);
-  // A fresh output stamp 40 ms later than the earlier ones: a single pump reading is outvoted, the first stamp after the
-  // tab becomes visible is not (stamps from before hiding are dropped).
+  // A fresh output stamp 40 ms later than the earlier ones: a single reading is outvoted, by the earlier stamps on a
+  // pump and by the mapping in force when the tab becomes visible (stamps from before hiding are dropped).
   h.ctx.getOutputTimestamp = () => ({ contextTime: 10.54, performanceTime: 2500 });
   h.player.refreshAnchor(reason);
-  expect(moved).toHaveBeenCalledTimes(moves);
-  if (moves) expect(moved).toHaveBeenCalledWith(expect.closeTo(40));
+  expect(moved).not.toHaveBeenCalled();
+  // The next pump's fresh stamp confirms the shift: one move.
+  h.ctx.getOutputTimestamp = () => ({ contextTime: 10.64, performanceTime: 2600 });
+  h.player.refreshAnchor();
+  expect(moved).toHaveBeenCalledExactlyOnceWith(expect.closeTo(40));
   h.player.dispose();
 });
 
