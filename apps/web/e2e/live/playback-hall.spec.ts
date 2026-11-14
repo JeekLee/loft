@@ -84,6 +84,9 @@ test("1F hall playlist: heard on floor 1 outside rooms only; 소리 켜기 under
       // same reason (its snapshotter evaluates in the page).
       // The engine reports the blocked start itself (dev console `[loft] playback_autoplay_blocked`, read from the
       // Node side: it is no user gesture), so the pill is checked only after the song had its chance to start.
+      // Local budget: the report comes once the page booted, joined the hall and tried to start the song; measured
+      // 0.53–0.58 s after goto (n=3 live runs on the host, M21 FINAL). 30 s = 2× the hermetic first-boot budget
+      // (FIRST_BOOT_MS 15 s), since a live boot also waits on the real server's join and playback state.
       const blocked = q.waitForEvent("console", { predicate: (m) => m.text().includes("playback_autoplay_blocked"), timeout: 30_000 });
       await q.goto("/");
       await blocked;
