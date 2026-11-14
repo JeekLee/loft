@@ -15,13 +15,20 @@
 # same as `taskset -c 0-3` on the host).
 # Env passed through: CHOKIDAR_USEPOLLING (default true), CI, DEBUG, PW_TEST_*, VITE_FEATURE_*, VITE_LOFT_*, and the
 # specs' opt-ins: every LOFT_* (evidence dirs, phases, diagnostics) and *_EVIDENCE* / A2_* / G1_* — except secret-like
-# names (LOFT_DB_*, LOFT_GOOGLE_*, LOFT_ADMIN_*, *PASSWORD*, *SECRET*, *TOKEN*, *KEY*, *CREDENTIAL*), which are
-# dropped with a warning that names the variable (never its value). Any other set LOFT_*/VITE_*/*EVIDENCE* variable
-# that is not forwarded is also reported on stderr.
+# names (LOFT_DB_*, LOFT_GOOGLE_*, LOFT_ADMIN_*, *PASS*, *SECRET*, *TOKEN*, *KEY*, *CREDENTIAL*, *AUTH*, *COOKIE*,
+# *SESSION*), which are dropped with a warning that names the variable (never its value). Any other set
+# LOFT_*/VITE_*/*EVIDENCE* variable that is not forwarded is also reported on stderr. Caller variables are forwarded by
+# name only (`--env NAME`, docker reads the value from its own environment), so no value appears on the docker argv
+# (`ps`, LOFT_E2E_HERMETIC_PRINT).
+# Real-network opt-ins (LOFT_SC_REAL_WIDGET, LOFT_MF_REAL_WIDGET, LOFT_E2E_SOUNDCLOUD_REAL, any LOFT_*REAL* name) are
+# refused: the container has no network, so those checks can only fail. Run them on the host
+# (`corepack pnpm --filter @loft/web e2e <spec>`, live: `corepack pnpm e2e:live`).
 # Paths: an absolute --output/-o outside the repo is mounted through its parent (Playwright recreates the dir). An
-# absolute path value of a forwarded variable outside the repo is mounted read-write at the same path: an existing
-# dir or file as is; a missing path with a file extension through its (created) parent, otherwise created as a dir.
-# Mounting /, /tmp, /home, $HOME or a system dir is refused: nest the path one level deeper.
+# absolute path value of a forwarded variable with a path-like name (*_DIR, *_PATH, *_EVIDENCE*, *_REPORT*) outside
+# the repo is mounted read-write at the same path: an existing dir or file as is; a missing path with a file extension
+# through its (created) parent, otherwise created as a dir (a warning names what is created). Absolute values of other
+# names are forwarded but not mounted (warning). Mounting /, /tmp, /home, $HOME or a system dir is refused: nest the
+# path one level deeper.
 # LOFT_E2E_HERMETIC_IMAGE overrides the pinned image; LOFT_E2E_HERMETIC_PRINT=1 prints the docker argv and exits.
 # The host command `corepack pnpm --filter @loft/web e2e` still works for local work but is exposed to N1.
 set -euo pipefail
@@ -103,10 +110,19 @@ for ((i = 0; i < ${#args[@]}; i++)); do
   esac
 done
 
-# An absolute path value of a forwarded variable (evidence dir, mock dir, report file) is mounted at the same path.
+# An absolute path value of a forwarded variable with a path-like name (evidence dir, mock dir, report file) is
+# mounted at the same path. Other names are never mounted: a value that only looks like a path must not create or
+# expose a host directory.
+path_like() {
+  case "$1" in
+    *_DIR|*_PATH|*_EVIDENCE*|*_REPORT*) return 0 ;;
+  esac
+  return 1
+}
 mount_env_path() { # <var> <value>
   local path="$2" target real
   case "$path" in /*) ;; *) return 0 ;; esac
+  if ! path_like "$1"; then warn "$1 has an absolute path value but is not mounted (only *_DIR, *_PATH, *_EVIDENCE*, *_REPORT* names are)"; return 0; fi
   if [ -d "$path" ] || [ -f "$path" ]; then target="$path"
   else
     case "$(basename "$path")" in
@@ -115,14 +131,22 @@ mount_env_path() { # <var> <value>
     esac
   fi
   broad "$target" && die "$1=$path: $target is too broad to mount; nest it one level deeper"
-  [ -e "$target" ] || mkdir -p "$target"
+  if [ ! -e "$target" ]; then warn "$1: creating $target on the host to mount it"; mkdir -p "$target"; fi
   if [ -d "$target" ]; then real="$(cd "$target" && pwd -P)"; else real="$(readlink -f "$target")"; fi
   under_root "$real" || add_mount "$real" "$target"
 }
 
 secret_like() {
   case "$1" in
-    LOFT_DB_*|LOFT_GOOGLE_*|LOFT_ADMIN_*|*PASSWORD*|*SECRET*|*TOKEN*|*KEY*|*CREDENTIAL*) return 0 ;;
+    LOFT_DB_*|LOFT_GOOGLE_*|LOFT_ADMIN_*|*PASS*|*SECRET*|*TOKEN*|*KEY*|*CREDENTIAL*|*AUTH*|*COOKIE*|*SESSION*) return 0 ;;
+  esac
+  return 1
+}
+
+# Opt-ins that reach the real internet (SoundCloud widget/API) cannot pass in a --network none container.
+needs_network() {
+  case "$1" in
+    LOFT_*REAL*) return 0 ;;
   esac
   return 1
 }
@@ -133,19 +157,25 @@ tz="${TZ:-}"
 envs=("HOME=/tmp/$name-home" "TZ=${tz:-UTC}" "LANG=${LANG:-C.UTF-8}"
   "PATH=$web/node_modules/.bin:$root/node_modules/.bin:$node_prefix/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   "CHOKIDAR_USEPOLLING=${CHOKIDAR_USEPOLLING:-true}")
+# `envs` are computed NAME=VALUE pairs (not secrets); `names` are caller variables, forwarded by name only.
+names=()
 for key in $(compgen -e); do
   case "$key" in
     LOFT_E2E_HERMETIC_*|CHOKIDAR_USEPOLLING) continue ;;
-    CI|DEBUG|PW_TEST_*|VITE_FEATURE_*|VITE_LOFT_*) envs+=("$key=${!key}"); continue ;;
+    CI|DEBUG|PW_TEST_*|VITE_FEATURE_*|VITE_LOFT_*) names+=("$key"); continue ;;
   esac
   case "$key" in
     LOFT_*|*_EVIDENCE*|A2_*|G1_*)
       if secret_like "$key"; then warn "$key is set but not forwarded (secret-like name)"; continue; fi
-      envs+=("$key=${!key}"); mount_env_path "$key" "${!key}" ;;
+      if needs_network "$key" && [ -n "${!key}" ]; then
+        die "$key needs the real network, which the hermetic container does not have. Run that spec on the host: unset $key here and use \`corepack pnpm --filter @loft/web e2e <spec>\` (or \`corepack pnpm e2e:live\` for live specs)."
+      fi
+      names+=("$key"); mount_env_path "$key" "${!key}" ;;
     VITE_*) warn "$key is set but not forwarded (only VITE_FEATURE_*/VITE_LOFT_* are)" ;;
   esac
 done
 for kv in "${envs[@]}"; do run+=(--env "$kv"); done
+for key in ${names[@]+"${names[@]}"}; do run+=(--env "$key"); done
 
 run+=("$image" playwright test)
 run+=(${args[@]+"${args[@]}"})
