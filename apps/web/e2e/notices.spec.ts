@@ -1,13 +1,10 @@
 import { Facing } from "@loft/protocol";
 import { mkdir } from "node:fs/promises";
 import { expect, type Page, test } from "./hermetic-fixtures";
-import { fakeWorld, freezeClock, gotoWorld, waitForPrompt } from "./support";
+import { fakeWorld, freezeClock, gotoWorld, mapView, waitForPrompt, type MapView } from "./support";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-type Bounds = { x: number; y: number; width: number; height: number };
-type View = { camera: { zoom: number; scrollX: number; scrollY: number }; prompt: { x: number; y: number; text: string; bounds: Bounds } | null; avatars: { userId: string; x: number; y: number; labelBounds: Bounds }[] };
-const view = (page: Page) => page.evaluate(() => (window as unknown as { __LOFT_E2E__: { mapView(): View } }).__LOFT_E2E__?.mapView?.());
 // Evidence screenshots stay in the test output dir unless LOFT_E2E_SCREENS_DIR asks for a ledger (M21 T12).
 const screens = () => process.env.LOFT_E2E_SCREENS_DIR ?? test.info().outputPath("screens");
 /** `Toaster` TOAST_MS (shared/ui/toast): how long a global transient notice stays. */
@@ -47,14 +44,14 @@ for (const [name, width, height] of [["desktop", 1920, 1080], ["phone", 412, 915
     const { error } = await start(page);
     await mkdir(screens(), { recursive: true });
     const canvas = page.locator("canvas");
-    const before = { canvas: await canvas.boundingBox(), camera: (await view(page)).camera };
+    const before = { canvas: await canvas.boundingBox(), camera: (await mapView(page))!.camera! };
     expect(Number.isFinite(before.camera.scrollX)).toBe(true);
     expect(Number.isFinite(before.camera.scrollY)).toBe(true);
     await page.screenshot({ path: `${screens()}/${name}-before-notice.png` });
     await page.keyboard.press("e");
     await waitForPrompt(page, ko.world.studio.error.empty);
-    expect({ canvas: await canvas.boundingBox(), camera: (await view(page)).camera }).toEqual(before);
-    const drawn = await view(page);
+    expect({ canvas: await canvas.boundingBox(), camera: (await mapView(page))!.camera! }).toEqual(before);
+    const drawn = (await mapView(page))!;
     const label = drawn.avatars.find(a => a.userId === "me")!.labelBounds;
     expect(drawn.prompt!.bounds.y).toBeGreaterThanOrEqual(label.y + label.height);
     expect(drawn.prompt!.bounds.y - (label.y + label.height)).toBeLessThan(160);
@@ -63,7 +60,7 @@ for (const [name, width, height] of [["desktop", 1920, 1080], ["phone", 412, 915
     error("WLD-004");
     const global = page.locator("[data-centre-notices] [data-global-notice]");
     await expect(global).toContainText(ko.world.error.tooFast);
-    expect({ canvas: await canvas.boundingBox(), camera: (await view(page)).camera }).toEqual(before);
+    expect({ canvas: await canvas.boundingBox(), camera: (await mapView(page))!.camera! }).toEqual(before);
     const bounds = await global.boundingBox();
     expect(Math.abs(bounds!.x + bounds!.width / 2 - width / 2)).toBeLessThan(2);
     expect(Math.abs(bounds!.y + bounds!.height / 2 - height / 2)).toBeLessThan(2);
@@ -91,7 +88,7 @@ for (const [zoom, width, height] of [[2, 412, 915], [3, 1920, 1080], [4, 3000, 1
     await page.setViewportSize({ width, height });
     const clock = await freezeClock(page);
     const { moveOther } = await start(page, actor === "other");
-    await expect.poll(async () => (await view(page))?.camera?.zoom).toBe(zoom);
+    await expect.poll(async () => (await mapView(page))?.camera?.zoom).toBe(zoom);
     // F01: the pill lives 2.4 s and the old test sampled a fixed 650 ms of real time after several round trips; at
     // low fps that held 3–5 frames and < 20 px of travel (or the pill was gone). Time now stops before E, so the
     // pill's lifetime, the walk and the remote interpolation all run on the same explicitly advanced clock, and
@@ -101,9 +98,9 @@ for (const [zoom, width, height] of [[2, 412, 915], [3, 1920, 1080], [4, 3000, 1
     await clock.runFor(50);
     await waitForPrompt(page, ko.world.studio.error.empty);
     await page.evaluate(({ text, actor }) => {
-      const w = window as unknown as { __LOFT_E2E__: { mapView(): View }; __a1Samples: Samples };
+      const w = window as unknown as { __LOFT_E2E__: { mapView(): MapView }; __noticeFeedbackSamples: Samples };
       const t0 = performance.now();
-      const s: Samples = w.__a1Samples = { frames: 0, overlaps: 0, maxDistance: 0, travel: 0, elapsed: 0 };
+      const s: Samples = w.__noticeFeedbackSamples = { frames: 0, overlaps: 0, maxDistance: 0, travel: 0, elapsed: 0 };
       let minY = Infinity;
       let maxY = -Infinity;
       const tick = () => {
@@ -120,7 +117,7 @@ for (const [zoom, width, height] of [[2, 412, 915], [3, 1920, 1080], [4, 3000, 1
             const b = a.labelBounds;
             if (p.x < b.x + b.width && p.x + p.width > b.x && p.y < b.y + b.height && p.y + p.height > b.y) s.overlaps++;
           }
-          s.maxDistance = Math.max(s.maxDistance, Math.hypot(v.prompt.x + p.width / v.camera.zoom / 2 - 336, v.prompt.y - 112));
+          s.maxDistance = Math.max(s.maxDistance, Math.hypot(v.prompt.x + p.width / v.camera!.zoom / 2 - 336, v.prompt.y - 112));
         }
         requestAnimationFrame(tick);
       };
@@ -128,7 +125,7 @@ for (const [zoom, width, height] of [[2, 412, 915], [3, 1920, 1080], [4, 3000, 1
     }, { text: ko.world.studio.error.empty, actor });
     if (actor === "self") await page.keyboard.down("ArrowDown");
     else moveOther();
-    const read = () => page.evaluate(() => (window as unknown as { __a1Samples: Samples }).__a1Samples);
+    const read = () => page.evaluate(() => (window as unknown as { __noticeFeedbackSamples: Samples }).__noticeFeedbackSamples);
     let samples = await read();
     // Fake time, not a wait budget: the loop stops before the pill (shown ≤ 50 ms before sampling began) expires.
     while (!(samples.elapsed >= 650 && samples.frames > 5 && samples.travel > 20) && samples.elapsed < PILL_MS - 400) {

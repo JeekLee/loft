@@ -1,7 +1,7 @@
 import { expect, test } from "./hermetic-fixtures";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
-import { answerPing } from "./pong";
+import { answerPing } from "./support";
 
 // Dedicated feature-on config keeps the unfinished feature dark in the ordinary M5 e2e suite.
 test("settings calibration records a real loopback graph and re-calibrates the device pair", async ({ page }, testInfo) => {

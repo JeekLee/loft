@@ -4,16 +4,8 @@ import { expect, type Page, test } from "./hermetic-fixtures";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 
-import { fakeWorld, gotoWorld, waitForCameraSettled, waitForPrompt, walkTo } from "./support";
+import { fakeWorld, gotoWorld, mapView, waitForCameraSettled, waitForPrompt, walkTo } from "./support";
 
-type Bounds = { x: number; y: number; width: number; height: number };
-type View = {
-  avatars: { userId: string; frame: string; labelBounds: Bounds; bubbleBounds: Bounds | null; emoteBounds: Bounds | null }[];
-  camera: { zoom: number; viewport: { x: number; y: number; width: number; height: number } } | null;
-  prompt: { text: string; bounds: { x: number; y: number; width: number; height: number } } | null;
-};
-const view = (page: Page) => page.evaluate(() =>
-  (globalThis as { __LOFT_E2E__?: { mapView?: () => View } }).__LOFT_E2E__?.mapView?.() ?? null);
 
 async function start(page: Page, x: number, y: number, mapId = "hall-1f", initialSeat = "") {
   await page.route("**/api/notices", route => route.fulfill({ json: { notices: [], unread: false } }));
@@ -54,14 +46,14 @@ for (const [zoom, width, height] of [[2, 390, 844], [3, 1900, 950], [4, 3000, 15
   test(`complete prompt stays inside canvas and camera at zoom ${zoom}, at the map edge`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: zoom === 3 ? 1100 : height });
     const decorate = await start(page, 1, 112); // Within elevator reach, against the left edge of the map.
-    await expect.poll(async () => (await view(page))?.camera?.zoom).toBe(zoom);
+    await expect.poll(async () => (await mapView(page))?.camera?.zoom).toBe(zoom);
     await waitForPrompt(page, ko.world.map.openPrompt);
     decorate();
     await expect.poll(async () => {
-      const avatar = (await view(page))?.avatars.find((a) => a.userId === "me");
+      const avatar = (await mapView(page))?.avatars.find((a) => a.userId === "me");
       return !!avatar?.bubbleBounds && !!avatar.emoteBounds;
     }).toBe(true);
-    const drawn = (await view(page))!;
+    const drawn = (await mapView(page))!;
     const bounds = drawn.prompt!.bounds;
     const viewport = drawn.camera!.viewport;
     const avatar = drawn.avatars.find((a) => a.userId === "me")!;
@@ -180,20 +172,20 @@ for (const dpr of [2.625, 3]) for (const zoom of [2, 3, 4]) {
           await route.fulfill({ response, body });
         });
         await start(page, x, 208, "studio", String(seat));
-        await expect.poll(async () => (await view(page))?.camera?.zoom).toBe(zoom);
+        await expect.poll(async () => (await mapView(page))?.camera?.zoom).toBe(zoom);
         await waitForPrompt(page, ko.world.map.standPrompt);
         expect(avatarManifest.frames.up.sit).toEqual({ x: 96, y: 96, w: 32, h: 32 });
-        await expect.poll(async () => (await view(page))?.avatars.find(a => a.userId === "me")?.frame).toBe("up-sit");
+        await expect.poll(async () => (await mapView(page))?.avatars.find(a => a.userId === "me")?.frame).toBe("up-sit");
         // Camera follow and the first WebGL frame settle after mapView exposes
         // its initial prompt; never crop using those transient coordinates.
         let previous = "", stable = 0;
         await expect.poll(async () => {
-          const current = JSON.stringify((await view(page))?.prompt?.bounds);
+          const current = JSON.stringify((await mapView(page))?.prompt?.bounds);
           stable = current === previous ? stable + 1 : 0;
           previous = current;
           return stable;
         }, { intervals: [100] }).toBeGreaterThanOrEqual(3);
-        const drawn = (await view(page))!;
+        const drawn = (await mapView(page))!;
         const bounds = drawn.prompt!.bounds;
         const canvas = (await page.locator("canvas").boundingBox())!;
         expect(bounds.x).toBeGreaterThanOrEqual(drawn.camera!.viewport.x);
