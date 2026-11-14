@@ -3,9 +3,11 @@ import { test, type Page } from "@playwright/test";
 /**
  * How far ahead of the page's fake "now" `pause()` stops time: it must outlast the time between reading that "now"
  * and Playwright applying `pauseAt` (the clock flows meanwhile). 250 ms, or 4× the measured round trip when slower.
- * A heavy frame can still delay `pauseAt` past it: the target is then recomputed with the lead doubled (ruling T20,
- * not a test retry; nothing else re-runs), at most PAUSE_ATTEMPTS times, and a retarget is annotated. (A failed
- * `pauseAt` has already paused time, so the next target is ahead of a stopped clock.)
+ * A heavy frame can still delay `pauseAt` past it: the target is then recomputed (ruling T20, not a test retry;
+ * nothing else re-runs), at most PAUSE_ATTEMPTS times, and a retarget is annotated. Each attempt doubles the BASE
+ * lead (250, 500, 1000, 2000 ms) and the effective lead stays max(base, 4× the round trip measured on that attempt),
+ * so while 4× rtt dominates the effective lead is not doubled. That is enough: a failed `pauseAt` has already paused
+ * time, so the next target is ahead of a stopped clock.
  */
 const PAUSE_LEAD_MS = 250;
 const PAUSE_ATTEMPTS = 4;
