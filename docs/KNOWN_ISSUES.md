@@ -527,12 +527,13 @@
 
 ### KI-057: hermetic 전체 실행에서 지도 시작·프롬프트 실패가 간헐 관측됐다 (M19 T1)
 
-- 상태: Open (M21 X #491·H #490·A1–A5 #498–#502 에서 원인 해결 — 종료 기준 실행(FINAL) 기록 후 닫는다)
+- 상태: Resolved (2026-11-14, M21 X #491·H #490·A1–A5 #498–#502, 종료 기준 #517)
 - 영역: frontend / hermetic e2e
 - 근거: [T1 보고서](../.superpowers/sdd/2026-11-11-m19-studio-notices/T1-report.md), [M21 flake 표](../.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md) N1·F13·F14, [X 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/X-report.md), [H 보고서](../.superpowers/sdd/2026-11-13-m21-test-stability/H-report.md).
 - 관측(M19): 전체 실행 두 번에서 서로 다른 한 건씩 실패했다. 휴대폰 regulars는 reload 뒤 컴퓨터를 열기 전 지도 프롬프트 대기 시간이 끝났고, desktop board approved는 창을 열기 전 지도 로드 오류를 보였다. 각 격리 재실행은 1/1 통과했다. 이후 T1의 필수 merge gate는 전체 hermetic을 포함해 통과했다. untouched base의 아래 KI-059 실패는 다른 시나리오이며 이 지도 실패의 base 재현 증거가 아니다.
 - 원인: 둘이다. (1) N1: 호스트 veth 가 IPv6 link-local 주소를 얻고 거두면(다른 컨테이너·`e2e:live` 의 Postgres/LiveKit) Chromium 이 `ERR_NETWORK_CHANGED` 로 진행 중 요청을 끊어 지도 로드 오류(desktop board approved)가 난다. (2) 준비 대기: reload 뒤 첫 지도 대기 없이 기본 5초로 프롬프트를 기다렸다(휴대폰 regulars). M19 실행의 trace 는 남지 않아 두 건의 판정은 PLAUSIBLE(F14·F13)이고, 같은 증상을 M21 기준선에서 N1·준비 대기로 trace 했다(F15·F16·F19).
 - 수정: 전체 hermetic 은 `--network none` 컨테이너 러너 `corepack pnpm e2e:hermetic` 로 돈다(X). 준비는 `e2e/support` 헬퍼(`gotoWorld`·`reloadWorld`·`waitForPrompt` 등)의 관찰 가능한 상태로 기다리고(H), 모든 spec 에 적용했다(A1–A5).
+- 종료 기준(M21 #517, main `650dda30`): 기본 workers `e2e:hermetic` 3회 연속 325 passed / 0 failed / 5 skipped, 4 느린 코어(`--cpus 0-3`) 1회 325/0/5 로 지도 시작·프롬프트 실패가 없었다([runs.tsv](../.superpowers/sdd/2026-11-13-m21-test-stability/runs.tsv) `exit-h1`–`exit-h4`).
 
 ### KI-058: precise-mp3 정밀 측정이 병렬 hermetic 실행에서 한 번 한도를 넘었다 (M19 W2)
 
@@ -562,10 +563,11 @@
 
 ### KI-061: hermetic 직렬 장시간 실행에서 첫 지도 준비가 5초를 넘는다 (M20 R25)
 
-- 상태: Open (M21 에서 원인 해결 — 종료 기준 실행(FINAL) 기록 후 닫는다, #509, TD-039)
+- 상태: Resolved (2026-11-14, M21 #509·#517, TD-039)
 - 영역: frontend / hermetic e2e
 - 증상(M20): 약 8분 직렬 전체 실행 후반부에 첫 지도·초기 프롬프트의 기본 5초 대기가 실패했다. M20 은 R25 flake 경로(≤2 실패 → 격리 `--repeat-each=3`)와 `--workers=1` 로 게이트를 막았다.
 - 원인(M21): (1) N1 호스트 네트워크 변경(`ERR_NETWORK_CHANGED`, 위 KI-057) → 컨테이너 러너(X). (2) 준비 전에 동작하는 spec → `e2e/support` 공용 헬퍼(H, A1–A5). (3) 첫 부팅 예산: 4 느린 코어에서 n=160 부팅을 재서(max 9.4초) `FIRST_BOOT_MS` = 15초 하나로 정했다(H). 나머지 원인은 [M21 flake 표](../.superpowers/sdd/2026-11-13-m21-test-stability/INV-report.md)의 행마다 적었다.
+- 종료 기준(M21 #517, main `650dda30`): 아래 게이트대로 기본 workers `e2e:hermetic` 3회 연속 325/0/5(7.7–9.7분)와 4 느린 코어 1회 325/0/5(24.1분), 전체 `e2e:live` 2회 연속 62/0/2(skip 둘은 opt-in `perform-load.spec.ts`)가 green 이었다([runs.tsv](../.superpowers/sdd/2026-11-13-m21-test-stability/runs.tsv) `exit-*`, TD-039).
 - 게이트(M21, R25 경로 폐지):
   - 단위마다 root(`lint`·`typecheck`·`test`·`build`)와 전체 hermetic 을 **기본 workers**(`playwright.config.ts` 의 2)로 `corepack pnpm e2e:hermetic`(컨테이너 러너, `--network none`)에서 돌린다. 라이브에 영향이 있는 단위는 전체 `corepack pnpm e2e:live` 도, 서버를 바꾸면 `./gradlew build integrationTest` 도 돈다.
   - 빨간 실행은 진단한다. 실패한 spec 만 격리해 다시 돌려 통과시키는 것은 근거가 아니다.
