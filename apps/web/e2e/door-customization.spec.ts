@@ -1,14 +1,11 @@
 import { StudioSlotState } from "@loft/protocol";
 import { expect, test, type Page } from "./hermetic-fixtures";
-import { fakeWorld, gotoWorld } from "./support";
+import { fakeWorld, gotoWorld, mapView, type Bounds, type MapView } from "./support";
 import avatarManifest from "../public/assets/art/avatar/avatar-manifest.json" with { type: "json" };
 import { color } from "../src/shared/ui/tokens/color";
 import { contrastRatio } from "../src/shared/ui/tokens/contrast";
 import ko from "../src/shared/lib/i18n/ko.json" with { type: "json" };
 const mockDoorPhotoPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAUklEQVR4nGPMm/aMAQlM/BaGzH0btQCZ23RlDjKXiYECMEQ1M/7vsUHm4w8hhjt5VLN5iGpmfPPsDjIffwihpb8h6meKNLOQFEJo6W+I+pkizQChJx15jYZ0NAAAAABJRU5ErkJggg==", "base64");
-type Bounds = { x: number; y: number; width: number; height: number };
-type MapView = { camera: { zoom: number } | null; mapId: string | null; slots: { sprite: string; photoKey: string | null; photoRect: Bounds | null; depths: { image: number; plate: number | null; photo: number | null; fill: number | null } }[];
-  prompt: { bounds: Bounds } | null; doorIntro: { text: string; fullText: string; bounds: Bounds } | null };
 
 test.use({ hasTouch: true });
 
@@ -43,14 +40,13 @@ async function corridor(page: Page, width: number) {
   await gotoWorld(page, { mapId: "floor-template" });
   return { update, photoRequests };
 }
-const view = (page: Page) => page.evaluate(() => (window as unknown as { __LOFT_E2E__?: { mapView?(): MapView } }).__LOFT_E2E__?.mapView?.());
 
 for (const width of [1920, 412, 2560]) {
   test(`customized corridor photo, plate and intro at ${width}`, async ({ page }, info) => {
     await corridor(page, width);
-    await expect.poll(async () => (await view(page))?.slots[0]?.photoKey).toBe("door-photo:sky:1");
+    await expect.poll(async () => (await mapView(page))?.slots[0]?.photoKey).toBe("door-photo:sky:1");
     // One read for the static checks (each read is a round trip into a busy page, M21 F04).
-    const drawn = (await view(page))!;
+    const drawn = (await mapView(page))!;
     expect(drawn.camera?.zoom).toBe(width === 412 ? 2 : width === 2560 ? 4 : 3);
     // Assert actual Phaser depths, including the engine-created photo and plate fill.
     for (const door of drawn.slots) {
@@ -60,14 +56,14 @@ for (const width of [1920, 412, 2560]) {
     }
     expect(drawn.slots.map(s => s.sprite)).toEqual(["studio-door-occupied-sky", "studio-door-occupied-mint", "studio-door-locked-pink", "studio-door-empty"]);
     expect(drawn.slots[0]?.photoRect).toEqual({ x: 134, y: 50, width: 20, height: 20 });
-    await expect.poll(async () => (await view(page))?.doorIntro?.fullText).toBe(slot.intro);
+    await expect.poll(async () => (await mapView(page))?.doorIntro?.fullText).toBe(slot.intro);
     const report = page.getByRole("button", { name: ko.world.map.reportDoorPhoto, exact: true });
     // The report submission spec covers keyboard/touch activation; this scenario checks door rendering.
     await report.focus();
     await expect(report).toBeFocused();
-    expect((await view(page))?.mapId).toBe("floor-template");
+    expect((await mapView(page))?.mapId).toBe("floor-template");
     await report.blur();
-    const rendered = (await view(page))!;
+    const rendered = (await mapView(page))!;
     const pill = rendered.doorIntro!.bounds;
     const prompt = rendered.prompt!.bounds;
     expect(pill.x).toBeGreaterThanOrEqual(0);
@@ -84,7 +80,7 @@ for (const width of [1920, 412, 2560]) {
   test(`live replacement draws photo v2 and truncates a long intro at ${width}`, async ({ page }, info) => {
     const { update, photoRequests } = await corridor(page, width);
     await longIntroWithPhotoV2(page, update);
-    await expect.poll(async () => (await view(page))?.doorIntro?.text.endsWith("…")).toBe(true);
+    await expect.poll(async () => (await mapView(page))?.doorIntro?.text.endsWith("…")).toBe(true);
     await page.screenshot({ path: info.outputPath(`door-intro-long-${width}.png`) });
     expect(photoRequests.filter(url => url.includes("/sky/")).length).toBe(2);
   });
@@ -110,11 +106,11 @@ for (const width of [1920, 412, 2560]) {
     await longIntroWithPhotoV2(page, update);
     const report = page.getByRole("button", { name: ko.world.map.reportDoorPhoto, exact: true });
     update(0n, "소개만 남아요");
-    await expect.poll(async () => (await view(page))?.slots[0]?.photoKey).toBeNull();
+    await expect.poll(async () => (await mapView(page))?.slots[0]?.photoKey).toBeNull();
     await expect(report).toBeHidden();
-    await expect.poll(async () => (await view(page))?.doorIntro?.fullText).toBe("소개만 남아요");
+    await expect.poll(async () => (await mapView(page))?.doorIntro?.fullText).toBe("소개만 남아요");
     update(0n, "");
-    await expect.poll(async () => (await view(page))?.doorIntro).toBeNull();
+    await expect.poll(async () => (await mapView(page))?.doorIntro).toBeNull();
     expect(photoRequests.filter(url => url.includes("/sky/")).length).toBe(2);
   });
 }
@@ -124,15 +120,14 @@ const fullIntro = "아침부터 밤까지 함께 음악을 만들고 듣는 작�
 
 /** From the drawn v1 photo, photo v2 and a long intro arrive live and photo v2 is drawn. */
 async function longIntroWithPhotoV2(page: Page, update: Update) {
-  await expect.poll(async () => (await view(page))?.slots[0]?.photoKey).toBe("door-photo:sky:1");
+  await expect.poll(async () => (await mapView(page))?.slots[0]?.photoKey).toBe("door-photo:sky:1");
   update(2n, "아주 긴 소개입니다. ".repeat(8));
-  await expect.poll(async () => (await view(page))?.slots[0]?.photoKey).toBe("door-photo:sky:2");
+  await expect.poll(async () => (await mapView(page))?.slots[0]?.photoKey).toBe("door-photo:sky:2");
 }
 
-type Box = { x: number; y: number; width: number; height: number };
 type Overlay = {
-  fullText?: string; photoKey?: string | null; truncated?: boolean; prompt?: Box;
-  read: { visible: boolean; x: number; y: number; hit: boolean }; tooltip: { visible: boolean; laidOut: boolean; text: string; opacity: string; bounds: Box }; report: boolean;
+  fullText?: string; photoKey?: string | null; truncated?: boolean; prompt?: Bounds;
+  read: { visible: boolean; x: number; y: number; hit: boolean }; tooltip: { visible: boolean; laidOut: boolean; text: string; opacity: string; bounds: Bounds }; report: boolean;
 };
 /**
  * The door intro overlay in one round trip (M21 F04: each read into the busy 2560 page costs ~0.6 s at 4 slow cores).
@@ -218,7 +213,7 @@ for (const width of [1920, 412, 2560]) {
     test(`door plate ${plateColor} keeps its approved colour on the composited corridor at ${width}`, async ({ page }, info) => {
       const { update } = await corridor(page, width);
       update(1n, slot.intro, plateColor);
-      await expect.poll(async () => (await view(page))?.slots[0]?.sprite).toBe(`studio-door-occupied${plateColor === "VIOLET" ? "" : `-${plateColor.toLowerCase()}`}`);
+      await expect.poll(async () => (await mapView(page))?.slots[0]?.sprite).toBe(`studio-door-occupied${plateColor === "VIOLET" ? "" : `-${plateColor.toLowerCase()}`}`);
       const clip = await page.evaluate(() => {
         const map = (window as unknown as { __LOFT_E2E__: { mapToClient(x: number, y: number): { x: number; y: number } } }).__LOFT_E2E__;
         const a = map.mapToClient(133, 38), b = map.mapToClient(155, 46);

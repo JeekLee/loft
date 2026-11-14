@@ -1,17 +1,8 @@
-import { test as base, type BrowserContext, type BrowserContextOptions, type Page } from "@playwright/test";
+import { test as base, type BrowserContext, type BrowserContextOptions } from "@playwright/test";
 
 import { createDiagnostics } from "./support/diagnostics";
-import { FIRST_BOOT_MS, waitForMap } from "./support/world";
 
 export * from "@playwright/test";
-
-/**
- * Deprecated alias kept until the A-units migrate their specs: the first map `mapId` with the own avatar drawn, on
- * the shared first-boot budget (`support/world.ts` FIRST_BOOT_MS). New code uses `gotoWorld`/`waitForMap`.
- */
-export async function waitForFirstMap(page: Page, mapId: string) {
-  await waitForMap(page, mapId, { timeout: FIRST_BOOT_MS, settle: false });
-}
 
 /** Default for authenticated fixture viewers; page routes retain priority for stateful board cases. */
 export async function stubBulletinFeed(context: BrowserContext) {

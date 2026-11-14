@@ -8,14 +8,14 @@ type SnapshotInit = Extract<NonNullable<NonNullable<ServerBody>["body"]>, { case
 /**
  * Answers the client's Ping like the server does. Without it the client's Pong watchdog (M3 final review M1) treats
  * a routed socket as dead after two ping intervals (~10 s) and reconnects. Returns true when `data` was a Ping.
- * `now` is the server clock in the Pong (default wall clock; playback specs pass their fake clock).
+ * The Pong carries the real wall clock; specs on a fake clock route `/ws` themselves (TD-041).
  */
-export function answerPing(ws: WebSocketRoute, data: string | Buffer, now: () => number = Date.now): boolean {
+export function answerPing(ws: WebSocketRoute, data: string | Buffer): boolean {
   if (typeof data === "string") return false;
   const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
   if (message.body.case !== "ping") return false;
   const pong = create(ServerMessageSchema, {
-    body: { case: "pong", value: { clientSentAtMs: message.body.value.clientSentAtMs, serverNowMs: BigInt(now()) } },
+    body: { case: "pong", value: { clientSentAtMs: message.body.value.clientSentAtMs, serverNowMs: BigInt(Date.now()) } },
   });
   ws.send(Buffer.from(toBinary(ServerMessageSchema, pong)));
   return true;
@@ -35,16 +35,12 @@ export type FakeWorldOptions = {
    * Scenario-specific replies stay in the spec.
    */
   onClient?: (message: ClientMessage, socket: FakeSocket) => void;
-  /** Server clock for Pong. */
-  now?: () => number;
 };
 export type FakeWorld = {
   /** Every decoded client message except Ping, oldest first (all connections). */
   readonly sent: ClientMessage[];
   /** `body.case` of `sent`, for compact assertions. */
   cases(): string[];
-  /** Number of connections the page opened so far. */
-  connections(): number;
   /** Sends to the newest open connection. */
   send(body: ServerBody): void;
   /** Closes the newest connection from the server side (the client reconnects with backoff). */
@@ -53,7 +49,6 @@ export type FakeWorld = {
   wire(): string[];
 };
 
-// Weak: pages from raw `browser.newContext()` (not watched by diagnostics) must not be kept alive per worker.
 /** Wire detail for client messages whose value matters when diagnosing (M21 H review M4). */
 function detail(message: ClientMessage) {
   switch (message.body.case) {
@@ -63,6 +58,7 @@ function detail(message: ClientMessage) {
   }
 }
 
+// Weak: pages from raw `browser.newContext()` (not watched by diagnostics) must not be kept alive per worker.
 const live = new WeakMap<Page, FakeWorld[]>();
 /** Fake worlds routed on `page` (diagnostics attaches their wire on failure, then forgets them). */
 export const fakeWorldsOf = (page: Page) => live.get(page) ?? [];
@@ -95,7 +91,7 @@ export async function fakeWorld(page: Page, options: FakeWorldOptions): Promise<
     log(`#${n} open`);
     ws.onClose(() => { open = false; });
     ws.onMessage(data => {
-      if (typeof data === "string" || answerPing(ws, data, options.now)) return;
+      if (typeof data === "string" || answerPing(ws, data)) return;
       const message = fromBinary(ClientMessageSchema, new Uint8Array(data));
       sent.push(message);
       log(`#${n} → ${message.body.case}${detail(message)}`);
@@ -109,7 +105,6 @@ export async function fakeWorld(page: Page, options: FakeWorldOptions): Promise<
   const world: FakeWorld = {
     sent,
     cases: () => sent.map(m => m.body.case ?? "unknown"),
-    connections: () => sockets.length,
     send: body => sockets.at(-1)?.send(body),
     drop: (code, reason) => sockets.at(-1)?.close(code, reason),
     wire: () => wire.slice(),
