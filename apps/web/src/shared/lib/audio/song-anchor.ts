@@ -23,11 +23,15 @@ const OUTPUT_WINDOW = 3;
  * - output part `contextTime − performanceTime` from `getOutputTimestamp()`. One stamp can be stale: Firefox returns
  *   `{ currentTime − outputLatency, performance.now() }`, so a late graph iteration reads early by the stall (tens of
  *   ms, about 20–65 ms in the M21 P2 live trace) and the next iteration reads normal again. Following that stamp
- *   re-anchors forward and then back, and the forward leg makes the precise-mp3 player skip content. So the output part is the median of the last three distinct
- *   stamps: a one-stamp transient never moves the mapping, a sustained shift moves it at the next fresh stamp. Two
- *   stale stamps in a row (a stall over about one pump) are not filtered. The window starts from one stamp, so a stale
- *   first stamp costs one extra pump to correct (a single move). Becoming visible starts a new window: stamps from
- *   before the tab was hidden say nothing about the output clock now, so the first visible stamp corrects on its own.
+ *   re-anchors forward and then back, and the forward leg makes the precise-mp3 player skip content. So the output
+ *   part is the median of the last three distinct stamps: a one-stamp transient never moves the mapping, a sustained
+ *   shift moves it at the next fresh stamp. Two stale stamps in a row (a stall over about one pump) are not filtered.
+ *   At creation the window starts from one stamp (there is no mapping yet), so a stale first stamp costs one extra
+ *   pump to correct (a single move).
+ *   Becoming visible drops the stamps from before the tab was hidden (they say nothing about the output clock now)
+ *   and seeds the window with two copies of the output part of the mapping in force. One post-visible stamp, stale or
+ *   not, is then outvoted, so a stale first stamp cannot re-anchor forward and back on tab return; a real shift while
+ *   hidden moves the mapping once, at the second fresh post-visible stamp (one pump later, about 100 ms).
  * - server part from the injected clocks and the clock-offset estimate. These are not noisy readings, so an offset
  *   re-estimate (`PlaybackSession.clockOffsetChanged`) applies at once.
  */
@@ -41,7 +45,8 @@ export function createSongAnchor(options: {
 }): ManagedSongAnchor {
   const listeners = new Set<(deltaMs: number) => void>();
   let delayMs = options.delayMs;
-  // Distinct output stamps, oldest first: [contextTime, contextTime − performanceTime / 1000].
+  // Distinct output stamps, oldest first: [contextTime, contextTime − performanceTime / 1000]. Seeds from the mapping
+  // in force have contextTime NaN, so no fresh stamp is taken for a repeated read of them.
   const outputs: [number, number][] = [];
   const outputPart = () => {
     const stamp = options.context.getOutputTimestamp();
@@ -58,14 +63,19 @@ export function createSongAnchor(options: {
   };
   const measure = () => {
     const serverAtPerformanceZero = options.now() + (options.clockOffset() ?? 0) - options.performanceNow();
-    return outputPart() + (options.startedAtServerMs + delayMs - serverAtPerformanceZero) / 1000;
+    const output = outputPart();
+    return { output, zero: output + (options.startedAtServerMs + delayMs - serverAtPerformanceZero) / 1000 };
   };
-  let zero = measure();
+  const initial = measure();
+  let zero = initial.zero;
+  // The output part `zero` was built from (changes only when the mapping moves).
+  let outputInForce = initial.output;
   const refresh = () => {
     const next = measure();
-    const deltaMs = (next - zero) * 1000;
+    const deltaMs = (next.zero - zero) * 1000;
     if (Math.abs(deltaMs) <= MOVE_THRESHOLD_MS) return;
-    zero = next;
+    zero = next.zero;
+    outputInForce = next.output;
     listeners.forEach((cb) => cb(deltaMs));
   };
   return {
@@ -83,6 +93,7 @@ export function createSongAnchor(options: {
     visibilityChanged(visible) {
       if (!visible) return;
       outputs.length = 0;
+      for (let k = 1; k < OUTPUT_WINDOW; k++) outputs.push([Number.NaN, outputInForce]);
       refresh();
     },
   };
