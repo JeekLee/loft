@@ -4,7 +4,7 @@
 # Use CHOKIDAR_USEPOLLING=true on hosts with limited inotify. The UI has one mode.
 # Starts a throwaway PostgreSQL container (random 127.0.0.1 port, removed on exit) and a throwaway LiveKit
 # (livekit-server v1.13.11 --dev on host networking, bound to 127.0.0.1 on free ports, an API key/secret generated
-# for this run and never printed, removed on exit), builds the server
+# for this run and never printed, removed on exit; its clients get a loopback STUN responder, never public STUN), builds the server
 # jar, then runs apps/web/playwright.live.config.ts, which starts the server under the `e2e` Spring profile
 # (POST /api/dev/login instead of Google) and Vite, each on a free 127.0.0.1 port (override with
 # LOFT_E2E_SERVER_PORT / LOFT_E2E_WEB_PORT). LOFT_E2E_SERVER_LOGS=1 shows the server log. Needs Docker, Java 21,
@@ -18,8 +18,10 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 container="loft-e2e-db-$$"
 livekit="loft-e2e-livekit-$$"
 livekit_dir="$(mktemp -d)"
+stun_pid=""
 
 cleanup() {
+  [ -z "$stun_pid" ] || kill "$stun_pid" 2>/dev/null || true
   docker rm -f "$container" "$livekit" >/dev/null 2>&1 || true
   rm -rf "$livekit_dir"
 }
@@ -44,6 +46,13 @@ free_udp_port() { node -e 'const s=require("node:dgram").createSocket("udp4");s.
 # reaches: a -p mapping would advertise the container port instead. Signal and UDP are bound to 127.0.0.1 only and
 # ICE/TCP is off (see the config comments).
 lk_port="$(free_port)"; lk_udp_port="$(free_udp_port)"
+# Loopback STUN (ruling T25): with no rtc.stun_servers LiveKit hands its clients public STUN (Twilio, Google), so every
+# run reached the internet. The run's own responder answers Binding requests instead; nothing opts back into public STUN.
+node "$root/infra/scripts/lib/stun-responder.mjs" >"$livekit_dir/stun-port" &
+stun_pid=$!
+for _ in $(seq 1 50); do [ -s "$livekit_dir/stun-port" ] && break; sleep 0.1; done
+stun_port="$(head -n 1 "$livekit_dir/stun-port")"
+[ -n "$stun_port" ] || { echo "e2e-live: the loopback STUN responder did not start" >&2; exit 1; }
 cat >"$livekit_dir/livekit.yaml" <<YAML
 port: $lk_port
 bind_addresses: ["127.0.0.1"]
@@ -58,6 +67,8 @@ rtc:
   enable_loopback_candidate: true
   interfaces:
     includes: [lo]
+  # Handed to clients as their only ICE server (and unused by LiveKit itself: use_external_ip is false).
+  stun_servers: ["127.0.0.1:$stun_port"]
 YAML
 chmod 0644 "$livekit_dir/livekit.yaml"
 # Per-run credentials: exported (never echoed) and handed to docker by name only, so they are not on any command line.
@@ -86,7 +97,7 @@ jar="$(ls -t "$root"/apps/server/runnable/server/build/libs/loft-server*.jar 2>/
 
 export LOFT_E2E_SERVER_PORT="${LOFT_E2E_SERVER_PORT:-$(free_port)}"
 export LOFT_E2E_WEB_PORT="${LOFT_E2E_WEB_PORT:-$(free_port)}"
-echo "e2e-live: server :$LOFT_E2E_SERVER_PORT, web :$LOFT_E2E_WEB_PORT, database :$db_port, livekit :$lk_port (udp $lk_udp_port)"
+echo "e2e-live: server :$LOFT_E2E_SERVER_PORT, web :$LOFT_E2E_WEB_PORT, database :$db_port, livekit :$lk_port (udp $lk_udp_port, stun $stun_port)"
 
 export LOFT_E2E_DB_URL="jdbc:postgresql://127.0.0.1:$db_port/loft"
 export LOFT_E2E_SERVER_JAR="$jar"
