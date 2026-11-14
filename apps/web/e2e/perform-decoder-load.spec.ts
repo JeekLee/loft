@@ -90,7 +90,7 @@ function judge(results: Result[], label: string, minControlBacklog: number, maxP
 }
 
 test("listener ring Opus decoding keeps real time while the main thread's task queue is saturated", async ({ page }, info) => {
-  test.setTimeout(60_000);
+  // Default 30 s timeout: measured 12.2–13.1 s (n=5, e2e:hermetic --cpus 10-13, default workers, M21 FINAL).
   const results = await underLoad(page, { packets: "opus", periodMs: 20, config: { codec: "opus", sampleRate: 48000, numberOfChannels: 1 } });
   await info.attach("decoder-load-opus.json", { body: JSON.stringify(results, null, 2), contentType: "application/json" });
   // Control: one decode per 48 ms cycle delivers ≈ 125 of 301 (measured 125, backlog 176 at default and 10-13).
@@ -114,6 +114,9 @@ function toneMp3(seconds: number) {
 }
 
 test("precise mp3 backing decoding keeps real time while the main thread's task queue is saturated", async ({ page }, info) => {
+  // Local budget: measured 19.6–20.2 s (n=5, e2e:hermetic --cpus 10-13, default workers, M21 FINAL), mostly the two
+  // real-time loaded decodes of the 8 s backing plus the lamejs encode. The default 30 s would leave 1.5× of the
+  // max; 60 s keeps 3×.
   test.setTimeout(60_000);
   const mp3 = toneMp3(8);
   await page.route("**/perform-decoder-probe", (route) => route.fulfill({ contentType: "text/html", body: "<html></html>" }));

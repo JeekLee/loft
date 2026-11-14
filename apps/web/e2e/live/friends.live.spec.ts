@@ -30,7 +30,9 @@ test("two people request by exact handle, receive a pushed badge, accept and unf
     await bPanel.getByRole("button", { name: /받은 신청 1/u }).click();
     await bPanel.getByRole("button", { name: "수락", exact: true }).click();
     // Acceptance pushes can still read the server's pre-acceptance 5s presence cache. Exercise the retained focus
-    // refresh: focus until the friend shows as online (no fixed wait for the cache to expire).
+    // refresh: focus until the friend shows as online (no fixed wait for the cache to expire). Bound: the stale entry
+    // lives at most 5 s, so the focus re-dispatch (each try ≤ 1 s) passes by ~6 s at worst; measured 1.2–2.5 s, 2–3
+    // tries (n=6, 3 live runs on the host, M21 FINAL). 30 s = 5× that worst case.
     for (const [page, panel, name] of [[a, aPanel, bName], [b, bPanel, aName]] as const) {
       const online = panel.getByRole("region", { name: "접속 중 1" }).getByRole("button", { name: `${name} 메뉴` });
       await expect(async () => {
