@@ -10,12 +10,14 @@ import { createNotificationMock, createFriendsMock, createStudioMock, worldMessa
 import { t } from "@/shared/lib/i18n";
 import { StudioNoticeCards } from "@/widgets/studio-notice";
 import { NotificationInbox } from "@/widgets/notification-inbox";
+import { closeMessages, useMessagesWindow } from "@/features/game-shell";
+import type { ReactNode } from "react";
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 afterEach(() => { cleanup(); server.resetHandlers(); vi.restoreAllMocks(); });
 const item = (id = "n1", kind: NotificationItem["kind"] = "FRIEND_REQUEST_RECEIVED"): NotificationItem => ({ id, kind, createdAt: "2026-11-12T00:00:00Z", read: false, actor: kind.startsWith("FRIEND_") ? { userId: "u1", displayName: "루나", tag: "1234" } : null, friendRequest: kind === "FRIEND_REQUEST_RECEIVED" ? { state: "PENDING" } : null, studio: kind.startsWith("STUDIO_") ? { name: "밤", floor: 2, slot: 3, reason: "첫 줄\n<script>둘째</script>" } : null, perform: null, message: null });
-function mount(items: NotificationItem[], { cards = false, mine = false, pending = false, studioItems = [] }: { cards?: boolean; mine?: boolean; pending?: boolean; studioItems?: NotificationItem[] } = {}) {
+function mount(items: NotificationItem[], { cards = false, mine = false, pending = false, studioItems = [], extra = null }: { cards?: boolean; mine?: boolean; pending?: boolean; studioItems?: NotificationItem[]; extra?: ReactNode } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
   const mock = createNotificationMock({ items: [...items, ...studioItems] });
   server.use(...mock.handlers, ...createFriendsMock().handlers, ...createStudioMock().handlers);
@@ -26,7 +28,7 @@ function mount(items: NotificationItem[], { cards = false, mine = false, pending
   const visitFriend = vi.fn(() => true);
   Object.assign(world, { visitOwnStudio: visit, visitFriendStudio: visitFriend });
   const friends = vi.fn();
-  render(<QueryClientProvider client={client}><WorldProvider world={world}><NotificationInbox onOpenFriends={friends} />{cards ? <StudioNoticeCards /> : null}</WorldProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><WorldProvider world={world}><NotificationInbox onOpenFriends={friends} />{cards ? <StudioNoticeCards /> : null}{extra}</WorldProvider></QueryClientProvider>);
   return { client, mock, world, visit, visitFriend, friends };
 }
 const open = () => fireEvent.click(screen.getByRole("button", { name: /^알림 \d+개$/ }));
@@ -53,14 +55,62 @@ describe("friend perform rows", () => {
     expect(within(gone).queryByRole("button")).toBeNull();
   });
 });
-describe("message rows before W2 (M22 R29)", () => {
-  it("hides MESSAGE_RECEIVED rows and opening the inbox does not mark them read", async () => {
-    const message: NotificationItem = { id: "m1", kind: "MESSAGE_RECEIVED", createdAt: "2026-11-12T00:30:00Z", read: false, actor: { userId: "u-luna", displayName: "루나", tag: "1234" }, friendRequest: null, studio: null, perform: null, message: { conversationId: "c1", count: 2, preview: "안녕" } };
-    const { client } = mount([item("f1"), message]);
+describe("message rows (M22 W2, R15)", () => {
+  const message = (id: string, count: number, preview: string, extra: Partial<NotificationItem> = {}): NotificationItem => ({ id, kind: "MESSAGE_RECEIVED", createdAt: "2026-11-12T00:57:00Z", read: false, actor: { userId: "u-luna", displayName: "루나", tag: "1234" }, friendRequest: null, studio: null, perform: null, message: { conversationId: `conv-${id}`, count, preview }, ...extra });
+  const row = (id: string) => document.querySelector(`[data-notification-id="${id}"]`) as HTMLElement;
+  function MessagesProbe() {
+    const window = useMessagesWindow();
+    return <output data-testid="messages-window" data-conversation={window.open ? window.conversationId ?? "" : undefined} />;
+  }
+  afterEach(() => closeMessages());
+  it("one message: the sender in bold, no count, the quoted preview on one line, and 쪽지 읽기 opens that conversation", async () => {
+    mount([message("m1", 1, "오늘 9시에 같이 들을래?")], { extra: <MessagesProbe /> });
     open();
-    await waitFor(() => expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).find(i => i.id === "f1")?.read).toBe(true));
-    expect(document.querySelector('[data-notification-id="m1"]')).toBeNull();
-    expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey)).find(i => i.id === "m1")?.read).toBe(false);
+    const one = row("m1");
+    expect(one.querySelector("p")?.textContent).toBe("루나님이 쪽지를 보냈어요");
+    expect(one.querySelector("strong")?.textContent).toBe("루나");
+    expect(one.textContent).not.toContain("개");
+    const preview = one.querySelector("[data-message-preview]") as HTMLElement;
+    expect(preview.textContent).toBe("“오늘 9시에 같이 들을래?”");
+    // One line, cut with an ellipsis (the server already caps it at 80 code points).
+    expect(preview.className).toContain("truncate");
+    expect(one.querySelector('[aria-hidden="true"] svg')?.parentElement?.className).toContain("text-message");
+    fireEvent.click(within(one).getByRole("button", { name: "쪽지 읽기 ›" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("messages-window").getAttribute("data-conversation")).toBe("conv-m1");
+  });
+  it("two or more add · N개", () => {
+    mount([message("m2", 3, "셋째")]);
+    open();
+    expect(row("m2").textContent).toContain("루나님이 쪽지를 보냈어요 · 3개");
+  });
+  it("an empty preview has no preview line; a deleted sender is named neutrally and has no button", () => {
+    mount([message("blank", 2, ""), message("gone", 2, "", { actor: { userId: "u-gone", displayName: null, tag: null } })]);
+    open();
+    expect(row("blank").querySelector("[data-message-preview]")).toBeNull();
+    expect(row("gone").textContent).toContain("탈퇴한 사용자님이 쪽지를 보냈어요 · 2개");
+    expect(within(row("gone")).queryByRole("button")).toBeNull();
+  });
+  it("opening the inbox marks message rows read like other rows (M20 R14)", async () => {
+    const { client } = mount([message("m1", 1, "안녕")]);
+    open();
+    await waitFor(() => expect(notificationItems(client.getQueryData<NotificationsData>(notificationsQueryKey))[0]?.read).toBe(true));
+  });
+  it("a pushed upsert updates the open row in place, and the read push clears the badge without a refetch", async () => {
+    const { client } = mount([], { extra: <MessagesProbe /> });
+    const list = vi.spyOn(notificationApi, "list");
+    act(() => applyNotificationsChanged(client, { upserted: [message("m1", 1, "첫째")], unreadCount: 1 }));
+    await screen.findByRole("button", { name: "알림 1개" });
+    act(() => applyNotificationsChanged(client, { upserted: [{ ...message("m1", 2, "둘째"), createdAt: "2026-11-12T00:59:00Z" }], unreadCount: 1 }));
+    act(() => applyNotificationsChanged(client, { upserted: [{ ...message("m1", 2, "둘째"), createdAt: "2026-11-12T00:59:00Z", read: true }], unreadCount: 0 }));
+    await screen.findByRole("button", { name: "알림 0개" });
+    open();
+    expect(document.querySelectorAll('[data-notification-id="m1"]')).toHaveLength(1);
+    expect(row("m1").textContent).toContain("· 2개");
+    expect(row("m1").textContent).toContain("“둘째”");
+    expect(row("m1").textContent).toContain("1분 전");
+    expect(row("m1").getAttribute("data-unread")).toBeNull();
+    expect(list).not.toHaveBeenCalled();
   });
 });
 describe("notification inbox", () => {

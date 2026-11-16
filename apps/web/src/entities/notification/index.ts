@@ -150,8 +150,7 @@ export function applyNotificationsChanged(client: QueryClient, change: Change, s
   if (newest) performListeners.get(client)?.forEach(listener => listener(newest));
 }
 export function applyNotificationPush(client: QueryClient, change: NotificationsChanged, serverNow: () => number = Date.now): void {
-  // M22 R29: kind 7 (MESSAGE_RECEIVED) stays dropped from pushes until W2 (#526) renders message rows.
-  const kinds: readonly (Exclude<NotificationKind, "MESSAGE_RECEIVED"> | null)[] = [null, "STUDIO_APPROVED", "STUDIO_REJECTED", "STUDIO_REVOKED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED", "FRIEND_PERFORM_STARTED"];
+  const kinds: readonly (NotificationKind | null)[] = [null, "STUDIO_APPROVED", "STUDIO_REJECTED", "STUDIO_REVOKED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED", "FRIEND_PERFORM_STARTED", "MESSAGE_RECEIVED"];
   const states = [null, "PENDING", "ACCEPTED", "DECLINED", "CANCELLED"] as const;
   applyNotificationsChanged(client, {
     unreadCount: change.unreadCount,
@@ -163,7 +162,8 @@ export function applyNotificationPush(client: QueryClient, change: Notifications
         actor: item.actor ? { userId: item.actor.userId, displayName: item.actor.displayName ?? null, tag: item.actor.tag ?? null } : null,
         studio: item.studio ? { name: item.studio.name, floor: item.studio.floorNumber ?? null, slot: item.studio.slot ?? null, reason: item.studio.reason ?? null } : null,
         friendRequest: state ? { state } : null,
-        perform: item.perform ? { studioId: item.perform.studioId, floor: item.perform.floorNumber, slot: item.perform.slot, live: item.perform.live } : null, message: null }];
+        perform: item.perform ? { studioId: item.perform.studioId, floor: item.perform.floorNumber, slot: item.perform.slot, live: item.perform.live } : null,
+        message: item.message ? { conversationId: item.message.conversationId, count: item.message.count, preview: item.message.preview } : null }];
     }),
   }, serverNow);
 }
@@ -235,7 +235,5 @@ export function notificationSentence(item: NotificationItem): string {
   const name = item.actor?.displayName ?? t("notification.deletedActor");
   const place = item.perform ?? item.studio;
   const location = place?.floor != null && place.slot != null ? t("notification.location", { floor: place.floor, slot: place.slot }) : "";
-  // M22 R29: message rows are not shown before W2 (#526), which adds their copy.
-  if (item.kind === "MESSAGE_RECEIVED") return "";
   return t(`notification.kind.${item.kind}`, { name, location }).replace(/ · $/, "");
 }

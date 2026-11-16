@@ -1342,7 +1342,8 @@
       "STUDIO_REVOKED": "작업실이 회수됐어요 · {{location}}",
       "FRIEND_REQUEST_RECEIVED": "{{name}}님이 친구 요청을 보냈어요",
       "FRIEND_REQUEST_ACCEPTED": "{{name}}님이 친구 요청을 수락했어요",
-      "FRIEND_PERFORM_STARTED": "친구 {{name}}님이 작업실({{location}})에서 공연을 시작했어요"
+      "FRIEND_PERFORM_STARTED": "친구 {{name}}님이 작업실({{location}})에서 공연을 시작했어요",
+      "MESSAGE_RECEIVED": "{{name}}님이 쪽지를 보냈어요"
     },
     "time": {
       "now": "방금",
@@ -1357,6 +1358,9 @@
     "performVisit": "작업실로 가기 ›",
     "performToast": "친구 {{name}}님이 작업실에서 공연을 시작했어요",
     "performToastClose": "닫기",
+    "messageCount": "· {{count}}개",
+    "messagePreview": "“{{preview}}”",
+    "messageRead": "쪽지 읽기 ›",
     "settings": {
       "friendPerform": "친구 작업실 공연 알림",
       "friendPerformHelp": "친구가 자기 작업실에서 공연을 시작하면 알려요. 같은 친구는 30분에 한 번만 알려요.",
@@ -1366,6 +1370,15 @@
   },
   "message": {
     "title": "쪽지함",
+    "settings": {
+      "receive": "쪽지 받기",
+      "receiveHelp": "누가 나에게 새 쪽지를 보낼 수 있는지 골라요. 차단한 사람은 언제나 못 보내요.",
+      "EVERYONE": "모두",
+      "FRIENDS": "친구만",
+      "NOBODY": "받지 않기",
+      "failed": "쪽지 받기 설정을 바꾸지 못했어요. 다시 시도해 주세요.",
+      "loadFailed": "쪽지 받기 설정을 불러오지 못했어요."
+    },
     "retention": "90일 지나면 지워져요",
     "hudButton": "쪽지함 · 안 읽은 대화 {{count}}개",
     "new": "+ 새 쪽지",
