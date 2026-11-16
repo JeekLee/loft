@@ -18,13 +18,15 @@ RUN --mount=type=cache,target=/pnpm/store \
 COPY packages/protocol packages/protocol
 COPY apps/web apps/web
 # M8 ships one UI shell without a rollout flag.
-# Voice and perform remain configuration/capability gates. Set them here: .dockerignore excludes .env.*,
+# Voice, perform and messages (M22 LAUNCH) remain configuration/capability gates. Set them here: .dockerignore excludes .env.*,
 # so apps/web/.env.production cannot configure this image. compose.prod.yml matches these defaults;
 # deploy.sh rejects off/invalid server overrides before shipping.
 ARG VITE_FEATURE_VOICE=true
 ENV VITE_FEATURE_VOICE=${VITE_FEATURE_VOICE}
 ARG VITE_FEATURE_PERFORM=true
 ENV VITE_FEATURE_PERFORM=${VITE_FEATURE_PERFORM}
+ARG VITE_FEATURE_MESSAGES=true
+ENV VITE_FEATURE_MESSAGES=${VITE_FEATURE_MESSAGES}
 # @loft/protocol's TS code is generated (buf) and must exist before the web build.
 RUN corepack pnpm --filter @loft/protocol run generate \
  && corepack pnpm --filter @loft/web run build \

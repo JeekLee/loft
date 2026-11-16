@@ -62,6 +62,9 @@ services:
       LOFT_VOICE_LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       # M6 final rollout: paired with the web image; bare application.yml stays false.
       LOFT_FEATURES_PERFORM: ${LOFT_FEATURES_PERFORM:-true}
+      # M22 LAUNCH (쪽지, ADR-0030): paired with the web image's VITE_FEATURE_MESSAGES; bare application.yml stays false.
+      # Off = every message route 404s and the inbox hides MESSAGE_RECEIVED items (kill switch); deploy.sh refuses false.
+      LOFT_FEATURES_MESSAGES: ${LOFT_FEATURES_MESSAGES:-true}
       # Uploads live in the private OCI bucket (M5 P3). The server authenticates as the VM's instance principal (policy
       # loft-prod-app-uploads, infra/oci/identity.sh), so there are no keys; none of these values are secret. The OCI
       # client is built on first use, so this file still starts on a host without an instance principal (pre-merge

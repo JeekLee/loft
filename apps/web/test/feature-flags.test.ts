@@ -14,7 +14,7 @@ const buildStageBeforeBuild = () => {
   return stage.slice(0, stage.indexOf("--filter @loft/web run build"));
 };
 
-/** Voice/perform remain LiveKit and capability gates, with shipped production defaults. */
+/** Voice/perform/messages remain LiveKit and capability gates, with shipped production defaults. */
 describe("feature flags per mode", () => {
 
   it("dev and vitest turn voice on (M3, ruling R17)", () => {
@@ -22,10 +22,15 @@ describe("feature flags per mode", () => {
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_VOICE=true$/mu);
   });
 
-  it("dev, e2e and vitest turn messages on; production leaves it off until LAUNCH (M22 R4)", () => {
+  it("dev, e2e and vitest turn messages on (M22 R4)", () => {
     expect(read(".env.development")).toMatch(/^VITE_FEATURE_MESSAGES=true$/mu);
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_MESSAGES=true$/mu);
-    expect(read("Dockerfile")).not.toMatch(/VITE_FEATURE_MESSAGES/u);
+  });
+
+  it("the production image turns messages on before building, paired with the server default (M22 LAUNCH)", () => {
+    expect(buildStageBeforeBuild()).toMatch(/^ARG VITE_FEATURE_MESSAGES=true$/mu);
+    expect(buildStageBeforeBuild()).toMatch(/^ENV VITE_FEATURE_MESSAGES=\$\{VITE_FEATURE_MESSAGES\}$/mu);
+    expect(repo("infra/compose.prod.yml")).toMatch(/^\s+LOFT_FEATURES_MESSAGES: \$\{LOFT_FEATURES_MESSAGES:-true\}$/mu);
   });
 
   it("the production image checks the built bundle", () => {
@@ -49,8 +54,8 @@ describe("feature flags per mode", () => {
     expect(compose).toMatch(/^\s+LOFT_FEATURES_VOICE: \$\{LOFT_FEATURES_VOICE:-true\}$/mu);
   });
 
-  it("deploy.sh still checks voice and perform", () => {
-    expect(repo("infra/scripts/deploy.sh")).toContain("for key in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM");
+  it("deploy.sh still checks voice, perform and messages", () => {
+    expect(repo("infra/scripts/deploy.sh")).toContain("for key in LOFT_FEATURES_VOICE LOFT_FEATURES_PERFORM LOFT_FEATURES_MESSAGES;");
   });
 
   it("no .env file sets a production flag (the image build never sees them)", () => {
