@@ -1,9 +1,10 @@
-package com.jeeklee.loft.playback.infrastructure.world;
+package com.jeeklee.loft.api.realtime;
 
 import com.jeeklee.loft.playback.application.event.PerformEnded;
 import com.jeeklee.loft.playback.application.event.PerformStarted;
 import com.jeeklee.loft.playback.domain.model.ItemId;
 import com.jeeklee.loft.playback.domain.model.MemberId;
+import com.jeeklee.loft.world.application.port.StageChange;
 import java.time.Clock;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -11,27 +12,31 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
 /**
- * Publishes {@link PerformStarted}/{@link PerformEnded} off the channel lock (M22 R16). {@code PlaybackEngine} calls
- * {@link WorldPerformStages} under its channel lock, so this only reads the clock and enqueues; one dedicated platform
- * thread publishes in call order (a start always precedes the end of the same item). Listeners run on that thread: a
- * slow one delays later alerts, never playback, and an exception is logged and dropped.
+ * Turns the world's stage changes into {@link PerformStarted}/{@link PerformEnded} (M22 R16, FWS; ADR-0031 "Which stage
+ * the alerts follow"). The world reports a begin only when it accepted it and an end for every way it drops a stage
+ * (playback's end, the performer leaving the room or being removed, a new item, a relayout without a booth), so the
+ * alert follows the same stage the friends row reads. {@link #changed} runs on the world actor thread: it only
+ * enqueues; one dedicated platform thread converts, reads the clock and publishes in actor order (a start always
+ * precedes the end of the same item). Listeners run on that thread: a slow one delays later alerts, never the world
+ * or playback, and an exception is logged and dropped.
  *
  * <p>Shutdown: {@link #stop()} runs in lifecycle phase {@link #PHASE}, after the web server stops and before the world
  * runtime and the context's beans (DataSource, listeners) are torn down, and publishes what is already queued (at most
  * 5 s); calls after that are dropped. Whatever is lost there is ended by the notification boot sweep.
  */
 @Component
-class PerformEventPublisher implements SmartLifecycle, DisposableBean {
+class PerformStageEvents implements SmartLifecycle, DisposableBean {
     /** Stops after the web server ({@code DEFAULT_PHASE - 2048}), before the world feed/runtime (-4000/-4096). */
     static final int PHASE = SmartLifecycle.DEFAULT_PHASE - 3000;
 
-    static final String THREAD_NAME = "playback-perform-events";
-    private static final System.Logger LOG = System.getLogger(PerformEventPublisher.class.getName());
+    static final String THREAD_NAME = "perform-stage-events";
+    private static final System.Logger LOG = System.getLogger(PerformStageEvents.class.getName());
 
     private final ApplicationEventPublisher events;
     private final Clock clock;
@@ -42,24 +47,23 @@ class PerformEventPublisher implements SmartLifecycle, DisposableBean {
         return thread;
     });
 
-    PerformEventPublisher(ApplicationEventPublisher events, Clock clock) {
+    @Autowired
+    PerformStageEvents(WorldRuntime world, ApplicationEventPublisher events, Clock clock) {
+        this(events, clock);
+        world.onStageChange(this::changed);
+    }
+
+    PerformStageEvents(ApplicationEventPublisher events, Clock clock) {
         this.events = events;
         this.clock = clock;
     }
 
-    void started(String studioId, ItemId item, MemberId performer) {
-        submit(new PerformStarted(studioId, item, performer, clock.instant()));
-    }
-
-    void ended(String studioId, ItemId item) {
-        submit(new PerformEnded(studioId, item, clock.instant()));
-    }
-
-    private void submit(Object event) {
+    /** A stage began or ended in the world. Actor thread: enqueue only. */
+    void changed(StageChange change) {
         try {
             executor.execute(() -> {
                 try {
-                    events.publishEvent(event);
+                    events.publishEvent(event(change));
                 } catch (RuntimeException e) {
                     LOG.log(System.Logger.Level.WARNING, "A perform event listener failed", e);
                 }
@@ -67,6 +71,16 @@ class PerformEventPublisher implements SmartLifecycle, DisposableBean {
         } catch (RejectedExecutionException e) {
             LOG.log(System.Logger.Level.DEBUG, "Perform event dropped during shutdown");
         }
+    }
+
+    private Object event(StageChange change) {
+        ItemId item = new ItemId(change.itemId());
+        return switch (change.kind()) {
+            case BEGAN ->
+                new PerformStarted(
+                        change.studioId(), item, new MemberId(change.performer().value()), clock.instant());
+            case ENDED -> new PerformEnded(change.studioId(), item, clock.instant());
+        };
     }
 
     /** Waits until everything enqueued so far has been published (tests). */

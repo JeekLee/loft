@@ -45,8 +45,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * M22 P: a real perform (queue → PlaybackEngine → WorldPerformStages) reaches friends as FRIEND_PERFORM_STARTED items
- * through playback's perform-event thread, the notification consumer and the after-commit push.
+ * M22 P: a real perform (queue → PlaybackEngine → world stage → PerformStageEvents) reaches friends as
+ * FRIEND_PERFORM_STARTED items through the perform-stage-events thread, the notification consumer and the
+ * after-commit push.
  */
 @IntegrationTest
 @ActiveProfiles("e2e")
@@ -278,6 +279,45 @@ class FriendPerformAlertIT {
         assertThat(performingOf(friend).isNull()).isTrue();
     }
 
+    /**
+     * serverB I2 (FWS): the performer walks into a friend's studio mid-song while a listener stays, so playback keeps
+     * the song (no now-playing change) but the world drops the stage. The alert follows the world: the friend's item
+     * turns live:false and the friends row stops showing the perform.
+     */
+    @Test
+    void thePerformerLeavingMidSongEndsTheAlertWhileTheSongPlaysOn() throws Exception {
+        var friend = user("friend");
+        var listener = user("listener");
+        befriend(singer, friend);
+        befriend(singer, listener);
+        allocation.approve(applications.submit(new MemberId(friend.selfId), "친구 작업실", ""), ADMIN);
+        var loaded = directory.load();
+        world.tell(new WorldCommand.LoadDirectory(loaded.studios(), loaded.floors()));
+        listener.send(ClientMessage.newBuilder()
+                .setVisitFriendStudio(VisitFriendStudio.newBuilder().setFriendUserId(singer.selfId))
+                .build());
+        listener.next(ServerMessage::hasStudioEntered);
+
+        perform();
+        var live = pushedPerform(friend);
+        assertThat(live.getPerform().getLive()).isTrue();
+        assertThat(performingOf(friend).path("slot").asInt()).isEqualTo(slot());
+
+        singer.send(ClientMessage.newBuilder()
+                .setVisitFriendStudio(VisitFriendStudio.newBuilder().setFriendUserId(friend.selfId))
+                .build());
+        singer.next(ServerMessage::hasStudioEntered);
+
+        var ended = pushedPerform(friend);
+        assertThat(ended.getId()).isEqualTo(live.getId());
+        assertThat(ended.getPerform().getLive()).isFalse();
+        assertThat(inbox(friend).get(0).path("perform").path("live").asBoolean())
+                .isFalse();
+        assertThat(performingOf(friend).isNull()).isTrue();
+        // The listener keeps the song: playback never saw a now-playing change, only the world dropped the stage.
+        assertThat(engine.stateOf(channel).nowPlaying()).isNotNull();
+    }
+
     @Test
     void withinThirtyMinutesANewPerformRepointsTheItemAndAfterwardsANewOneIsCreated() throws Exception {
         var friend = user("friend");
@@ -330,7 +370,7 @@ class FriendPerformAlertIT {
                 .approve(applications.submit(new MemberId(other.selfId), "남의 작업실", ""), ADMIN)
                 .studioId()
                 .value();
-        // Published directly, as WorldPerformStages would for a stage in somebody else's studio.
+        // Published directly, as PerformStageEvents would for a stage in somebody else's studio.
         context.publishEvent(new PerformStarted(
                 otherStudio,
                 new com.jeeklee.loft.playback.domain.model.ItemId(

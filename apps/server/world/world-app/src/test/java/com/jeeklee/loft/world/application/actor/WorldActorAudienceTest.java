@@ -137,6 +137,9 @@ class WorldActorAudienceTest extends WorldActorTestBase {
             public void performState(com.jeeklee.loft.world.application.port.PerformState state) {}
 
             @Override
+            public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {}
+
+            @Override
             public void audibleSet(AudibleSet update) {}
         };
         probed[0] = new WorldActor(settings, WorldFixtures.maps(), probe, connections, scheduler, clock, Runnable::run);

@@ -890,6 +890,9 @@ class WorldActorStudioTest extends WorldActorTestBase {
 
                     @Override
                     public void performState(com.jeeklee.loft.world.application.port.PerformState state) {}
+
+                    @Override
+                    public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {}
                 },
                 connections,
                 scheduler,

@@ -61,6 +61,9 @@ class WorldActorMetricsTest extends WorldActorTestBase {
             public void performState(com.jeeklee.loft.world.application.port.PerformState state) {}
 
             @Override
+            public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {}
+
+            @Override
             public void audibleSet(com.jeeklee.loft.world.application.port.AudibleSet update) {
                 throw new IllegalStateException("broken outbox");
             }

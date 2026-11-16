@@ -75,6 +75,9 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
          * P6, Ruling R3: playback queues the channel state right behind it). Called on the actor thread.
          */
         default void baseline(ParticipantId user, ConnectionId connection) {}
+
+        /** A stage began or ended in the world (M22 FWS). Called on the actor thread: must only hand off. */
+        default void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {}
     }
 
     private final WorldMessages messages;
@@ -224,6 +227,11 @@ public final class WorldOutbound implements WorldOutbox, WorldConnections {
     @Override
     public void performState(com.jeeklee.loft.world.application.port.PerformState state) {
         for (ConnectionId to : state.recipients()) direct(to, messages.performState(state));
+    }
+
+    @Override
+    public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {
+        listener.stageChanged(change);
     }
 
     @Override

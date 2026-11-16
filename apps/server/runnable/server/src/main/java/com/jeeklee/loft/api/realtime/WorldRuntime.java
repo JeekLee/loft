@@ -73,6 +73,7 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
     private volatile boolean running;
     private volatile BiConsumer<ParticipantId, ConnectionId> joinRefusals = (user, connection) -> {};
     private volatile BiConsumer<ParticipantId, ConnectionId> baselines = (user, connection) -> {};
+    private volatile Consumer<com.jeeklee.loft.world.application.port.StageChange> stageChanges = change -> {};
 
     @Autowired
     public WorldRuntime(
@@ -217,6 +218,11 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
                     public void baseline(ParticipantId user, ConnectionId connection) {
                         baselines.accept(user, connection);
                     }
+
+                    @Override
+                    public void stageChanged(com.jeeklee.loft.world.application.port.StageChange change) {
+                        stageChanges.accept(change);
+                    }
                 },
                 voice);
         // Floors 2 and up and the studios come from the studio directory (StudioWorldFeed, at start; R2: the
@@ -279,6 +285,14 @@ public class WorldRuntime implements SmartLifecycle, com.jeeklee.loft.world.appl
      */
     public void onBaseline(BiConsumer<ParticipantId, ConnectionId> handler) {
         this.baselines = handler;
+    }
+
+    /**
+     * Who to tell when a stage begins or ends in the world (M22 FWS, {@link PerformStageEvents}). Called on the actor
+     * thread: must only hand off.
+     */
+    public void onStageChange(Consumer<com.jeeklee.loft.world.application.port.StageChange> handler) {
+        this.stageChanges = handler;
     }
 
     /** Who is in each studio room and in the hall (M5 P6), from the actor's published copy; safe from any thread. */
