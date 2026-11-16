@@ -1,0 +1,47 @@
+{
+  "generator": "scripts/subset-pixel-fonts.py (fonttools 4.60.1)",
+  "families": [
+    {
+      "family": "Loft Pixel 11",
+      "source": "galmuri/dist/Galmuri11.woff2",
+      "version": "2.403",
+      "sourceSha256": "f467d1b10e6b88dfa8399c9f93b38c7643e050abfe4fc15800ac0b000f5a57d6",
+      "codepoints": 20965,
+      "files": [
+        {
+          "file": "LoftPixel11.primary.woff2",
+          "codepoints": 2778,
+          "bytes": 56548,
+          "sha256": "2e1f28631d7567a02acf34429953005e846764b96d7eb4f90ce0592aed993cbc"
+        },
+        {
+          "file": "LoftPixel11.secondary.woff2",
+          "codepoints": 18187,
+          "bytes": 480188,
+          "sha256": "3e933d4e85da42f251124a6103cbb0b38a83d03697850ca9e650f91ba1ff8a8e"
+        }
+      ]
+    },
+    {
+      "family": "Loft Pixel 9",
+      "source": "galmuri/dist/Galmuri9.woff2",
+      "version": "2.403",
+      "sourceSha256": "275d995906625eaaa5d2d9baa0a80f90a5c033c381c0dc2108a8729d371041a6",
+      "codepoints": 20711,
+      "files": [
+        {
+          "file": "LoftPixel9.primary.woff2",
+          "codepoints": 2576,
+          "bytes": 50072,
+          "sha256": "0dc0a0af75b8571a8b39e8051a55c9218e32527794f282b2df0afbfc00b0cc72"
+        },
+        {
+          "file": "LoftPixel9.secondary.woff2",
+          "codepoints": 18135,
+          "bytes": 407052,
+          "sha256": "be4473b755c68f6fd3c024d41ec7e3419e97d289a6730e6403cd6552f7227c1b"
+        }
+      ]
+    }
+  ]
+}

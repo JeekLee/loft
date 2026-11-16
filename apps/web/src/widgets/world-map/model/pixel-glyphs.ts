@@ -1,0 +1,36 @@
+/** The canvas pixel family, quoted: a family name ending in a number is not a CSS identifier. */
+export const PIXEL_TAG_FAMILY = '"Loft Pixel 9"';
+/** `FontFaceSet.check`/`load` font for canvas text (unicode-range picks the face, the size does not). */
+export const PIXEL_TAG_FONT = `10px ${PIXEL_TAG_FAMILY}`;
+
+/**
+ * Phaser measures a text's metrics with this string when the text is made (TextStyle `testString`), so its faces
+ * must be in before any canvas text exists: the pixel font's primary file holds it (`subset.config.json`).
+ */
+export const PHASER_METRICS_TEXT = "|MÃ‰qgy";
+/** Fonts the scene's texts are made with (pixel tags; Pretendard speech bubbles). */
+export const CANVAS_FONTS = [PIXEL_TAG_FONT, '12px "Pretendard Variable"'] as const;
+
+export type GlyphFonts = Pick<FontFaceSet, "check" | "load">;
+
+/** Distinct texts remembered before the memo starts over (names, plates and intros on a floor stay far below). */
+const MEMO_LIMIT = 512;
+
+/**
+ * Canvas text is drawn once and never redraws when a web font arrives later (TD-003). The pixel font is split by
+ * unicode-range into a primary file (loaded before the scene draws) and a secondary file for everything else, so a
+ * name with a syllable outside KS X 1001 would stay in the fallback font. `request(text)` loads the faces `text`
+ * needs when they are not in yet and calls `onLoaded` after they arrive, so the scene can redraw and re-fit texts.
+ */
+export function createPixelGlyphs(fonts: GlyphFonts | undefined, font: string, onLoaded: () => void) {
+  const known = new Set<string>();
+  return {
+    request(text: string) {
+      if (!fonts || text === "" || known.has(text)) return;
+      if (known.size >= MEMO_LIMIT) known.clear();
+      known.add(text);
+      if (fonts.check(font, text)) return;
+      fonts.load(font, text).then(() => onLoaded(), () => undefined);
+    },
+  };
+}

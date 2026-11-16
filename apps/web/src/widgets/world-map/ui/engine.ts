@@ -32,6 +32,7 @@ import type { Interaction } from "../model/interaction";
 import type { MapModel, Rect, TileImage } from "../model/map-format";
 import { createMapSession, type MapRenderer, type MapSession, type MapStatus } from "../model/map-session";
 import { createSpeakingRings, type SpeakingRings, type SpeakingSource } from "../model/speaking-rings";
+import { CANVAS_FONTS, createPixelGlyphs, PHASER_METRICS_TEXT, PIXEL_TAG_FAMILY, PIXEL_TAG_FONT } from "../model/pixel-glyphs";
 import { startLoading } from "../model/texture-load";
 
 /**
@@ -232,6 +233,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
   private boardDot: Phaser.GameObjects.Container | null = null;
   private boardBadge: ReturnType<typeof attachNotificationBadge> | null = null;
   private readonly motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  /** Loads the pixel font's secondary file for texts that need it, then redraws (TD-003). */
+  private readonly glyphs = createPixelGlyphs(document.fonts, PIXEL_TAG_FONT, () => this.redrawPixelText());
+  /** Live texts in the pixel font (other fonts, e.g. the Pretendard bubble, are never redrawn by `glyphs`). */
+  private readonly pixelTexts = new Set<Phaser.GameObjects.Text>();
 
   /** Camera zoom: texts are sized in screen pixels (scale 1 / zoom), so tags stay 10 px at any zoom. */
   private zoom = 1;
@@ -323,8 +328,10 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   // MapRenderer
   async prepare(map: MapModel, manifest: AvatarManifest): Promise<void> {
-    // Canvas text does not redraw when a web font arrives later: load the tag font first (M3).
-    await document.fonts?.load('10px "Galmuri9"').catch(() => undefined);
+    // Canvas text does not redraw when a web font arrives later, and Phaser caches a text's metrics when it is made:
+    // load the faces of the metrics string first (M3; the pixel font's primary file, TD-003). Texts with glyphs in
+    // the secondary file load it through `glyphs` and redraw.
+    await Promise.all(CANVAS_FONTS.map(font => document.fonts?.load(font, PHASER_METRICS_TEXT).catch(() => undefined)));
     await this.loadTileTextures(map, this.doorStateImages(map));
     await this.ensureLook(manifest, manifest.default);
   }
@@ -333,7 +340,7 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
     this.clear();
     this.map = map;
     this.buildMap(map, floor);
-    // Construct after prepare() loads Galmuri: Phaser caches font metrics at construction.
+    // Construct after prepare() loads the pixel font: Phaser caches font metrics at construction.
     this.prompt ??= this.makeText(10, { backgroundColor: color.surface.raised })
       .setOrigin(0, 0).setDepth(DEPTH.prompt).setVisible(false);
     this.fitCamera();
@@ -604,9 +611,9 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
 
   /** A text sized in screen pixels (`fontSize` px whatever the zoom). */
   private makeText(fontSize: number, style: Phaser.Types.GameObjects.Text.TextStyle = {}) {
-    return this.add
+    const text = this.add
       .text(0, 0, "", {
-        fontFamily: "Galmuri9, Pretendard Variable, sans-serif",
+        fontFamily: `${PIXEL_TAG_FAMILY}, Pretendard Variable, sans-serif`,
         fontSize: `${fontSize}px`,
         color: color.text.DEFAULT,
         resolution: window.devicePixelRatio || 1,
@@ -614,6 +621,25 @@ class WorldScene extends Phaser.Scene implements MapRenderer {
       })
       .setOrigin(0.5, 1)
       .setScale(1 / this.zoom);
+    if (style.fontFamily === undefined) {
+      // Every pixel text asks for its glyphs (names, plates, intros can hold any Hangul, TD-003).
+      this.pixelTexts.add(text);
+      text.once(Phaser.GameObjects.Events.DESTROY, () => this.pixelTexts.delete(text));
+      const setText = text.setText.bind(text);
+      text.setText = (value: string | string[]) => {
+        this.glyphs.request(Array.isArray(value) ? value.join("\n") : value);
+        return setText(value);
+      };
+    }
+    return text;
+  }
+
+  /** A secondary pixel-font file arrived: redraw the pixel texts and re-fit the measured ones (plates, door intro). */
+  private redrawPixelText() {
+    if (!this.sys.isActive()) return;
+    for (const text of this.pixelTexts) text.updateText();
+    this.appliedSlots = null;
+    if (this.intro) this.intro.layoutKey = "";
   }
 
   private createAvatar(userId: string): AvatarObjects {

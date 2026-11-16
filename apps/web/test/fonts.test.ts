@@ -7,26 +7,31 @@ import { parse } from "postcss";
 import { font } from "../src/shared/ui/tokens";
 
 const css = readFileSync(fileURLToPath(new URL("../src/app/fonts.css", import.meta.url)), "utf8");
+const pixelCss = readFileSync(fileURLToPath(new URL("../src/app/fonts/loft-pixel.css", import.meta.url)), "utf8");
 
 describe("self-hosted fonts", () => {
   it("bundles fonts from npm packages only (prod CSP font-src is self-only)", () => {
     expect(css).not.toMatch(/https?:\/\//u);
+    expect(pixelCss).not.toMatch(/https?:\/\//u);
     expect(css).toContain('@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";');
+    expect(css).toContain('@import "./fonts/loft-pixel.css";');
   });
 
-  it("declares only the two Galmuri faces we use, woff2 only", () => {
-    const families = [...css.matchAll(/font-family:\s*"?([\w ]+)"?;/gu)].map((m) => m[1]);
-    expect(families).toEqual(["Galmuri11", "Galmuri9"]);
-    expect(css).toContain('url("galmuri/dist/Galmuri11.woff2") format("woff2")');
-    expect(css).toContain('url("galmuri/dist/Galmuri9.woff2") format("woff2")');
-    expect(css).not.toMatch(/\.ttf|\.bdf/u);
-    expect(css.match(/font-display: swap;/gu)).toHaveLength(2);
+  it("declares only the two pixel faces we use (each split in two, test/pixel-fonts.test.ts), woff2 only", () => {
+    const families = [...pixelCss.matchAll(/font-family:\s*"?([\w ]+)"?;/gu)].map((m) => m[1]);
+    expect(families).toEqual(["Loft Pixel 11", "Loft Pixel 11", "Loft Pixel 9", "Loft Pixel 9"]);
+    expect([...pixelCss.matchAll(/src: url\("([^"]+)"\) format\("woff2"\);/gu)].map((m) => m[1])).toEqual([
+      "./LoftPixel11.primary.woff2", "./LoftPixel11.secondary.woff2", "./LoftPixel9.primary.woff2", "./LoftPixel9.secondary.woff2",
+    ]);
+    expect(css + pixelCss).not.toMatch(/\.ttf|\.bdf|galmuri\/dist/u);
+    expect(css).not.toMatch(/@font-face/u);
+    expect(pixelCss.match(/font-display: swap;/gu)).toHaveLength(4);
   });
 
   it("maps Pretendard to DOM UI and reserves pixel tokens for logo/canvas", () => {
     expect(font.family.sans[0]).toBe("Pretendard Variable");
-    expect(font.family.pixel[0]).toBe("Galmuri11");
-    expect(font.family.tag[0]).toBe("Galmuri9");
+    expect(font.family.pixel[0]).toBe('"Loft Pixel 11"');
+    expect(font.family.tag[0]).toBe('"Loft Pixel 9"');
   });
 });
 
@@ -55,14 +60,16 @@ describe("DOM typography policy", () => {
   // Exact modules only: canvas renderer, logo and font token definitions.
   const allowed = new Set([
     "widgets/world-map/ui/engine.ts",
+    "widgets/world-map/model/pixel-glyphs.ts",
+    "widgets/world-map/model/pixel-glyphs.test.ts",
     "shared/ui/wordmark/Wordmark.tsx",
     "shared/ui/tokens/font.ts",
   ]);
-  const pixelReference = /\bfont-(?:pixel|tag)\b|\b(?:family|fontFamily)\s*(?:\.\s*(?:pixel|tag)\b|\[\s*["']?(?:pixel|tag)["']?\s*\])|Galmuri/iu;
+  const pixelReference = /\bfont-(?:pixel|tag)\b|\b(?:family|fontFamily)\s*(?:\.\s*(?:pixel|tag)\b|\[\s*["']?(?:pixel|tag)["']?\s*\])|Galmuri|Loft ?Pixel/iu;
 
   const violatesPolicy = (path: string, source: string) => {
     if (allowed.has(path)) return false;
-    if (path === "app/fonts.css") {
+    if (path === "app/fonts.css" || path === "app/fonts/loft-pixel.css") {
       const stylesheet = parse(source);
       stylesheet.walkComments(comment => { comment.remove(); });
       // Exempt declarations directly inside @font-face, never sibling DOM rules.
@@ -86,7 +93,7 @@ describe("DOM typography policy", () => {
   it.each([
     '<h1 className="font-pixel">', '<span className="font-tag">',
     'font.family.pixel.join(",")', 'tokens.font.family.tag',
-    'font.family["pixel"]', 'font-family: "Galmuri11"',
+    'font.family["pixel"]', 'font-family: "Galmuri11"', 'font-family: "Loft Pixel 9"', 'LoftPixel11',
   ])("recognizes forbidden DOM reference %s", source => {
     expect(pixelReference.test(source)).toBe(true);
   });
@@ -97,12 +104,14 @@ describe("DOM typography policy", () => {
     { context: "custom property", path: "widgets/world-layout/ui/phone-shell.css", source: ':root { --phone-heading-font: theme("fontFamily.pixel"); }' },
     { context: "bracketed theme token", path: "widgets/example/ui/heading.css", source: ".heading { font-family: theme('fontFamily[tag]'); }" },
     { context: "DOM selector in font declaration stylesheet", path: "app/fonts.css", source: `${css}\n.heading { font-family: "Galmuri11"; }` },
+    { context: "DOM selector in generated pixel stylesheet", path: "app/fonts/loft-pixel.css", source: `${pixelCss}\n.heading { font-family: "Loft Pixel 11"; }` },
     { context: "custom property in font declaration stylesheet", path: "app/fonts.css", source: `${css}\n:root { --heading: theme("fontFamily.tag"); }` },
   ])("rejects forbidden $context fixture", ({ path, source }) => {
     expect(violatesPolicy(path, source)).toBe(true);
   });
 
-  it("allows only the font-face declarations in fonts.css", () => {
+  it("allows only the font-face declarations in fonts.css and the generated pixel stylesheet", () => {
     expect(violatesPolicy("app/fonts.css", css)).toBe(false);
+    expect(violatesPolicy("app/fonts/loft-pixel.css", pixelCss)).toBe(false);
   });
 });

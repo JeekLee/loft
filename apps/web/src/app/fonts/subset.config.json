@@ -1,0 +1,23 @@
+{
+  "$comment": "Input of scripts/subset-pixel-fonts.py and test/pixel-fonts.test.ts. Every character of these sources goes into the primary file (TD-003, ruling D1).",
+  "families": [
+    { "source": "galmuri/dist/Galmuri11.woff2", "family": "Loft Pixel 11", "name": "LoftPixel11" },
+    { "source": "galmuri/dist/Galmuri9.woff2", "family": "Loft Pixel 9", "name": "LoftPixel9" }
+  ],
+  "sources": [
+    "src/shared/lib/i18n/*.json",
+    "src/widgets/world-map/**/*.ts",
+    "src/widgets/world-map/**/*.tsx",
+    "src/entities/world/model/catalog.ts",
+    "src/shared/ui/wordmark/**/*.tsx"
+  ],
+  "excludeSources": ["**/*.test.ts", "**/*.test.tsx"],
+  "primaryRanges": [
+    { "from": "0020", "to": "007E", "why": "ASCII" },
+    { "from": "3131", "to": "318E", "why": "Hangul compatibility jamo" }
+  ],
+  "primaryText": [
+    { "text": "|MÃ‰qgy", "why": "Phaser TextStyle testString: canvas text metrics are measured with it when a text is made" }
+  ],
+  "primaryKsx1001Hangul": true
+}
