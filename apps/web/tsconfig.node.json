@@ -17,6 +17,7 @@
     "tailwind.config.ts",
     "postcss.config.js",
     "src/shared/ui/tokens",
+    "src/shared/lib/studio/format.ts",
     "test",
     "scripts",
     "e2e"

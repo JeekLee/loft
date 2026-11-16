@@ -2,8 +2,9 @@ import { expect, test } from "./support/diagnostics";
 import { E2E_ADMIN_EMAIL } from "./admin-email";
 import { devLogin } from "./dev-login";
 import { ApiSession } from "./live-client";
-import { bell, befriend, composeTo, conversations, DESKTOP, envelope, holdSocket, inbox, inboxRow, ko, lookup, messagesWindow, notifications, openConversation, openMessages, person, PHONE, refusalCopy, releaseSocket, sendMessage, sent, setReceive, shot, sizes, t, thread } from "./messages-page";
+import { bell, befriend, composeTo, conversations, DESKTOP, envelope, holdSocket, inbox, inboxRow, ko, lookup, messagesWindow, notifications, openConversation, openMessages, person, PHONE, refusalCopy, releaseSocket, reopen, sendMessage, sent, setReceive, shot, sizes, t, thread } from "./messages-page";
 import { closeOpened, runId, track } from "./playback-page";
+import { formatStudioTime } from "../../src/shared/lib/studio/format";
 import { pageApi } from "./world-page";
 
 // M22 L (#528): 쪽지 against the real server, scenarios 3, 4, 5 and 7 of the L spec. Every test makes its own people
@@ -179,10 +180,11 @@ test("daily limit: the 21st new non-friend conversation is refused", async ({ br
   const refused = await sendMessage(d.page, ids[20]!.id, "스물한 번째");
   expect(refused.body.code).toBe("MSG-007");
   expect((await conversations(d.page)).items).toHaveLength(20);
-  await d.page.setViewportSize(PHONE);
-  await expect(dialog.getByRole("alert")).toHaveText(refusalCopy("MSG-007"));
-  await shot(d.page, "refusal-daily-limit-412");
-  await d.page.setViewportSize(DESKTOP);
+  // FWW m8: the 412 shot from a phone (touch) context of the same account, like the other 412 shots.
+  const dPhone = await reopen(browser, baseURL, d, PHONE);
+  const phoneDialog = await composeTo(dPhone.page, 0, `수신${run}20#${ids[20]!.nickname.tag}`);
+  await expect(phoneDialog.getByRole("alert")).toHaveText(refusalCopy("MSG-007"));
+  await shot(dPhone.page, "refusal-daily-limit-412");
 });
 
 test("resume after a dropped socket shows one row and server-matching badges", async ({ browser, baseURL }) => {
@@ -258,11 +260,8 @@ test("a reported message reaches the admin reports page with its snapshot", asyn
   await expect(row).toHaveCount(1);
   await expect(row.getByText(ko.admin.reports.messageKind, { exact: true })).toBeVisible();
   await expect(row.getByTestId("admin-report-message")).toHaveText(body);
-  const time = await admin.evaluate(async (sentAt) => {
-    const entry = "/src/shared/lib/studio/format.ts";
-    const format = await import(entry) as { formatStudioTime(iso: string): string };
-    return format.formatStudioTime(sentAt);
-  }, message.message.createdAt);
+  // FWW m8: the page's formatter run in Node (the admin page's locale and time zone are this process's).
+  const time = formatStudioTime(message.message.createdAt);
   await expect(row.getByText(t(ko.admin.reports.messageSender, { sender: c.handle, time }), { exact: true })).toBeVisible();
   await expect(row.getByText(t(ko.admin.reports.messageConversation, { id: message.conversation.id }), { exact: true })).toBeVisible();
   await row.scrollIntoViewIfNeeded();
