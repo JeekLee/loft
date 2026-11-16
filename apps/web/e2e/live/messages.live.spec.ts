@@ -1,8 +1,10 @@
 import { expect, test } from "./support/diagnostics";
+import { E2E_ADMIN_EMAIL } from "./admin-email";
+import { devLogin } from "./dev-login";
 import { ApiSession } from "./live-client";
 import { bell, befriend, composeTo, conversations, DESKTOP, envelope, inbox, inboxRow, ko, lookup, messagesWindow, notifications, openConversation, openMessages, person, PHONE, refusalCopy, sendMessage, sent, setReceive, shot, sizes, t, thread } from "./messages-page";
 import { dropSocket } from "./notifications-page";
-import { closeOpened, runId } from "./playback-page";
+import { closeOpened, runId, track } from "./playback-page";
 import { pageApi } from "./world-page";
 
 // M22 L (#528): 쪽지 against the real server, scenarios 3, 4, 5 and 7 of the L spec. Every test makes its own people
@@ -61,6 +63,7 @@ for (const { phone, size, tag } of sizes) {
     await expect(theirs.getByText(ko.message.nonFriendBar, { exact: true })).toBeVisible();
     await expect(theirs.getByRole("button", { name: ko.message.friendRequest, exact: true })).toBeVisible();
     await expect(theirs.getByRole("button", { name: ko.message.block, exact: true })).toBeVisible();
+    await expect(theirs.getByRole("button", { name: ko.message.report, exact: true })).toBeVisible();
     await shot(b.page, `thread-non-friend-${phone ? 412 : 1920}`);
 
     // Scenario 4 (R34): the read receipt push puts 읽음 under C's newest message only.
@@ -222,4 +225,50 @@ test("resume after a dropped socket shows one row and server-matching badges", a
   await expect(list.getByText(first, { exact: true })).toHaveCount(1);
   await expect(list.getByText(meanwhile, { exact: true })).toHaveCount(1);
   expect(b.navigations()).toBe(0);
+});
+
+test("a reported message reaches the admin reports page with its snapshot", async ({ browser, baseURL }) => {
+  const run = runId();
+  const b = await person(browser, baseURL, `신고${run}`, "msg-report-b");
+  const c = await person(browser, baseURL, `광고${run}`, "msg-report-c");
+  // Plain text with a line break, kept exactly (R14, R26).
+  const body = `싸게 팔아요 ${run}\n<b>지금</b> 연락 주세요`;
+  const message = await sent(c.page, b.id, body);
+  await openMessages(b.page, 1);
+  const theirs = await openConversation(b.page, c.name);
+  // Desktop shows the ⋯ on hover/focus: hover the received bubble as a person would.
+  await theirs.getByText(`싸게 팔아요 ${run}`).hover();
+  // R36: the bubble ⋯ menu → 신고 opens the report dialog in message mode.
+  await theirs.getByRole("button", { name: ko.message.bubbleMenu, exact: true }).click();
+  await b.page.getByRole("menuitem", { name: ko.message.report, exact: true }).click();
+  const dialog = b.page.getByRole("dialog", { name: t(ko.report.title, { name: c.name }), exact: true });
+  await dialog.getByRole("radio", { name: ko.report.reasons.SPAM, exact: true }).check();
+  const filed = b.page.waitForResponse(r => new URL(r.url()).pathname === `/api/me/messages/${message.message.id}/report` && r.request().method() === "POST");
+  await dialog.getByRole("button", { name: ko.report.submit, exact: true }).click();
+  expect((await filed).status()).toBe(201);
+  await expect(b.page.getByText(ko.report.done, { exact: true })).toBeVisible();
+
+  // The admin (bootstrap email, as admin-door-photo.spec.ts) sees "쪽지 신고" with the snapshot.
+  await ApiSession.admin(); // onboards the bootstrap admin on a fresh database
+  const admin = track(await (await browser.newContext({ baseURL, viewport: DESKTOP })).newPage());
+  await devLogin(admin, E2E_ADMIN_EMAIL);
+  await admin.goto("/admin");
+  await admin.getByRole("tab", { name: ko.admin.tabs.reports }).click();
+  const row = admin.getByRole("listitem").filter({ has: admin.getByTestId("admin-report-message").filter({ hasText: `싸게 팔아요 ${run}` }) });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText(ko.admin.reports.messageKind, { exact: true })).toBeVisible();
+  await expect(row.getByTestId("admin-report-message")).toHaveText(body);
+  const time = await admin.evaluate(async (sentAt) => {
+    const entry = "/src/shared/lib/studio/format.ts";
+    const format = await import(entry) as { formatStudioTime(iso: string): string };
+    return format.formatStudioTime(sentAt);
+  }, message.message.createdAt);
+  await expect(row.getByText(t(ko.admin.reports.messageSender, { sender: c.handle, time }), { exact: true })).toBeVisible();
+  await expect(row.getByText(t(ko.admin.reports.messageConversation, { id: message.conversation.id }), { exact: true })).toBeVisible();
+  await row.scrollIntoViewIfNeeded();
+  await shot(admin, "admin-message-report-1920");
+  await admin.setViewportSize(PHONE);
+  await expect(row.getByTestId("admin-report-message")).toHaveText(body);
+  await row.scrollIntoViewIfNeeded();
+  await shot(admin, "admin-message-report-412");
 });
