@@ -389,3 +389,21 @@
 - 내용: `fakeWorld` 는 층 스냅샷과 실제 `Date.now()` Pong 만 준다. 작업실 입장 응답(`studioEntered`)과 가짜 시계에 맞춘 Pong(`clientSentAtMs` 메아리 또는 `now(clientSentAtMs)`)이 없어 위 spec 은 `/ws` 를 직접 라우팅한다.
 - 이유: 옵션 두 개(`join?: (snapshot) => ServerBody`, Pong 시계)를 더하고 세 spec 을 옮기면 공용 hot file 과 재생 spec 을 크게 바꾼다. 지금 spec 은 결정적으로 통과한다(A4).
 - 갚는 시점: 다음에 이 spec 들의 `/ws` 시나리오를 바꿀 때. 옵션을 더하고 `support-helpers.spec.ts` 에 자체 검사를 넣은 뒤 옮긴다. 홀 전용 가짜(`playback-panel` 의 둘)는 지금 `onClient` 로도 옮길 수 있다.
+
+### TD-042: IT 컨텍스트마다 살아 있는 PlaybackEngine 이 한 DB 를 나눠 쓴다 (TD1)
+
+- 상태: Open — [#563](https://github.com/JeekLee/loft/issues/563)
+- 영역: backend / test
+- 위치: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/support/`(캐시된 Spring 테스트 컨텍스트), `PlaybackEngine`(1초 정리, 모든 업로드 재조정), `PlaybackChannelRepositoryImpl.lock`, U548 보고서 fix round 1.
+- 내용: 캐시된 IT 컨텍스트마다 엔진이 살아 있어 정리·재조정이 테스트 자신의 엔진과 같은 DB 를 동시에 쓴다. 엔진 하나의 채널 잠금이 막아 주는 경합(KI-055 교착, `lock()` 의 `PLY-010`)이 IT 에서만 생긴다. 한 엔진이 닫은 채널을 다른 엔진의 나중 `createIfAbsent` 가 다시 만들 수도 있다.
+- 이유: 운영은 서버 하나·엔진 하나라 생기지 않는다(ADR-0002). 지금 IT 는 잠금 순서로 결정적으로 통과한다.
+- 갚는 시점: 재생 IT 가 다시 간헐 실패하거나 컨텍스트를 정리할 때. IT 컨텍스트에서는 정리·재조정 스케줄을 끄고 테스트가 직접 부른다.
+
+### TD-044: `loft.image_write_intents` 이름이 내용(모든 upload 객체 의도)과 맞지 않는다 (TD1)
+
+- 상태: Open — [#566](https://github.com/JeekLee/loft/issues/566)
+- 영역: backend
+- 위치: `apps/server/setting/database/src/main/resources/db/migration/V15__studio_door.sql`, `apps/server/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/port/ObjectWriteJournal.java`, `ObjectWriteJournalImpl`.
+- 내용: TD-024(#562)로 이 표가 문 사진뿐 아니라 mp3·커버 쓰기 의도도 담는데 이름은 `image_write_intents` 그대로다.
+- 이유: TD1 이전 이미지로 코드 롤백해도 같은 표를 쓰게 일부러 이름을 지켰다(판정 R7a).
+- 갚는 시점: TD1 이전으로의 롤백 창이 지난 뒤. Flyway 마이그레이션으로 표 이름을 바꾸고 `ObjectWriteJournalImpl` 을 맞춘다.
