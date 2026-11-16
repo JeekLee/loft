@@ -271,6 +271,7 @@ test("desktop 1920: people ⋯ menu → ✉ 쪽지 보내기 opens an empty thre
   await page.getByRole("tabpanel").getByRole("button", { name: "루나 메뉴" }).click();
   const first = page.getByRole("menuitem").first();
   await expect(first).toHaveText("✉ 쪽지 보내기");
+  await shot(page, "03-people-menu-1920");
   await first.click();
   const thread = messagesDialog(page).getByRole("region", { name: "루나" });
   await expect(thread.locator("[data-own]")).toHaveCount(0);
@@ -387,9 +388,12 @@ for (const phone of [false, true]) {
       await expect(menuButton).toHaveCSS("opacity", "1");
     }
     await menuButton.click();
-    await thread.getByRole("menu", { name: "쪽지 메뉴" }).getByRole("menuitem", { name: "신고" }).click();
+    const bubbleMenu = thread.getByRole("menu", { name: "쪽지 메뉴" });
+    await expect(bubbleMenu.getByRole("menuitem", { name: "신고" })).toBeVisible();
+    await shot(page, phone ? "R-bubble-menu-412" : "R-bubble-menu-1920");
+    await bubbleMenu.getByRole("menuitem", { name: "신고" }).click();
     await expect(report.getByTestId("report-message-quote")).toHaveText("아까 홀에서 튼 곡 제목 알 수 있을까요?");
-    if (phone) await shot(page, "R-bubble-dialog-412");
+    await shot(page, phone ? "R-bubble-dialog-412" : "R-bubble-dialog-1920");
     await report.getByRole("radio", { name: "기타" }).check();
     await report.getByRole("textbox").fill("계속 링크를 보내요");
     await report.getByRole("button", { name: "신고하기" }).click();
