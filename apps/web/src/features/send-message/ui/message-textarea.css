@@ -1,0 +1,2 @@
+/* R14: what is typed is what is sent; keep Korean words whole and break long URLs. */
+.message-input { white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
