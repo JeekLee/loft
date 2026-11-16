@@ -230,6 +230,59 @@ class MessageRaceIT {
         assertThat(item.path("unreadCount").asInt()).isZero();
     }
 
+    /**
+     * serverA I1: a read whose cursor does not move (a second tab, a read-on-visible re-post) while a send is in flight.
+     * The recount must start after the send's participant lock, or it recounts from its pre-wait snapshot, writes 0
+     * over the send's +1 and reads the conversation to the latest, which marks the new message's inbox item read.
+     */
+    @Test
+    void aReadThatDoesNotMoveTheCursorKeepsAConcurrentSendUnread() throws Exception {
+        Login luna = user("동시루나");
+        Login sol = user("동시솔라");
+        var first = api.sent(luna, sol.id(), "첫 쪽지");
+        String conversation = first.path("conversation").path("id").asText();
+        String firstId = first.path("message").path("id").asText();
+        messages.read(new UserId(sol.id()), conversation, firstId);
+
+        var ready = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        Future<?> send = holdOpen(
+                () -> messages.send(
+                        new UserId(luna.id()),
+                        sol.id().toString(),
+                        "두 번째 쪽지",
+                        UUID.randomUUID().toString()),
+                ready,
+                release);
+        assertThat(ready.await(20, TimeUnit.SECONDS)).isTrue();
+        Future<MessageService.ReadResult> read =
+                pool.submit(() -> messages.read(new UserId(sol.id()), conversation, firstId));
+        // The read waits for the send's participant row lock (in the recount, or in the lock taken before it).
+        awaitBlockedOnLock("transactionid", "loft.conversation_participant");
+        assertThat(read.isDone()).isFalse();
+        release.countDown();
+        send.get(20, TimeUnit.SECONDS);
+        read.get(20, TimeUnit.SECONDS);
+
+        assertThat(jdbc.queryForObject(
+                        "select unread_count from loft.conversation_participant where conversation_id=? and user_id=?",
+                        Integer.class,
+                        conversation,
+                        sol.id()))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from loft.notification where recipient_id=? and kind='MESSAGE_RECEIVED' and read_at is null",
+                        Integer.class,
+                        sol.id()))
+                .isOne();
+        assertThat(json(api.conversations(sol))
+                        .path("items")
+                        .get(0)
+                        .path("unreadCount")
+                        .asInt())
+                .isEqualTo(1);
+    }
+
     @Test
     void anAppendAtOrBehindTheReadersCursorDoesNotCountAsUnread() {
         Login luna = user("커서루나");
