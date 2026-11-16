@@ -164,6 +164,11 @@ class StudioAdminQueriesTest {
             }
 
             @Override
+            public int deletePendingByApplicant(MemberId applicant) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public StudioApplication save(StudioApplication application) {
                 throw new UnsupportedOperationException();
             }

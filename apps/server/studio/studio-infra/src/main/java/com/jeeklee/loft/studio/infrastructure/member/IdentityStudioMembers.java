@@ -42,6 +42,11 @@ public class IdentityStudioMembers implements StudioMembers {
     }
 
     @Override
+    public boolean exists(MemberId member) {
+        return users.findById(new UserId(member.value())).isPresent();
+    }
+
+    @Override
     public Map<MemberId, MemberName> namesOf(Collection<MemberId> members) {
         if (members.isEmpty()) {
             return Map.of();

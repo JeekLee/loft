@@ -11,6 +11,7 @@ import com.jeeklee.loft.studio.application.event.StudioRenamed;
 import com.jeeklee.loft.studio.application.event.StudioReturned;
 import com.jeeklee.loft.studio.application.event.StudioRevoked;
 import com.jeeklee.loft.studio.application.port.PasswordHasher;
+import com.jeeklee.loft.studio.application.port.StudioMembers;
 import com.jeeklee.loft.studio.application.repository.StudioApplicationRepository;
 import com.jeeklee.loft.studio.application.repository.StudioFloorRepository;
 import com.jeeklee.loft.studio.application.repository.StudioRepository;
@@ -55,6 +56,7 @@ public class StudioAllocationService {
     private final StudioApplicationRepository applications;
     private final StudioFloorRepository floors;
     private final PasswordHasher hasher;
+    private final StudioMembers members;
     private final StudioIdGenerator ids;
     private final ApplicationEventPublisher events;
     private final Clock clock;
@@ -67,6 +69,7 @@ public class StudioAllocationService {
             StudioApplicationRepository applications,
             StudioFloorRepository floors,
             PasswordHasher hasher,
+            StudioMembers members,
             StudioIdGenerator ids,
             ApplicationEventPublisher events,
             Clock clock,
@@ -77,6 +80,7 @@ public class StudioAllocationService {
         this.applications = applications;
         this.floors = floors;
         this.hasher = hasher;
+        this.members = members;
         this.ids = ids;
         this.events = events;
         this.clock = clock;
@@ -90,7 +94,8 @@ public class StudioAllocationService {
      * serialized by the allocation lock ({@link StudioFloorRepository#lockForAllocation()}).
      *
      * @throws com.jeeklee.loft.shared.exception.AbstractException {@code COM-404} for an unknown application,
-     *     {@code STU-013} when it is not pending. (An applicant who already owns an active studio cannot reach
+     *     {@code STU-013} when it is not pending, {@code STU-040} when the applicant's account no longer exists
+     *     (the account-deletion cleanup deletes such applications; this guards a missed or late cleanup). (An applicant who already owns an active studio cannot reach
      *     here, since submitting is refused then; if it happened anyway, the owner index would refuse the save
      *     with {@code STU-008}.)
      */
@@ -101,6 +106,9 @@ public class StudioAllocationService {
         StudioApplication application = applications
                 .findById(applicationId)
                 .orElseThrow(() -> ExceptionCreator.create(CommonErrorCode.NOT_FOUND));
+        if (!members.exists(application.applicant())) {
+            throw ExceptionCreator.create(StudioErrorCode.APPLICANT_DELETED);
+        }
         Instant now = clock.instant();
         StudioId studioId = ids.nextStudioId();
         StudioApplication approved = application.approve(admin, studioId, now);

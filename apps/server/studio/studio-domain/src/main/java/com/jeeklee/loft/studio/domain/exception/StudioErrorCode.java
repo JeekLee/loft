@@ -43,7 +43,8 @@ public enum StudioErrorCode implements ErrorCode {
             "Announcement title must be 1-40 characters on one line and body at most 300 plain text characters",
             ErrorType.BAD_REQUEST),
     ANNOUNCEMENT_NOT_FOUND("STU-038", "Announcement not found", ErrorType.NOT_FOUND),
-    ANNOUNCEMENT_VERSION("STU-039", "Announcement version does not match", ErrorType.CONFLICT);
+    ANNOUNCEMENT_VERSION("STU-039", "Announcement version does not match", ErrorType.CONFLICT),
+    APPLICANT_DELETED("STU-040", "The applicant's account no longer exists", ErrorType.CONFLICT);
 
     private final String code;
     private final String message;

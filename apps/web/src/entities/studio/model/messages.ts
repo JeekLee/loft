@@ -27,7 +27,7 @@ export const studioIssueMessages = {
       : t("studio.issue.reason.empty"),
 };
 
-/** Message for a failed studio request (M4 plan error table, STU-008..014; COM-403 for non-admins). */
+/** Message for a failed studio request (M4 plan error table, STU-008..014; STU-040; COM-403 for non-admins). */
 export function studioErrorMessage(error: unknown): string {
   switch (isApiError(error) ? error.code : null) {
     case "STU-008":
@@ -44,6 +44,8 @@ export function studioErrorMessage(error: unknown): string {
       return t("studio.error.stale");
     case "STU-014":
       return t("studio.error.reason");
+    case "STU-040":
+      return t("studio.error.applicantDeleted");
     case "COM-403":
       return t("studio.error.forbidden");
     default:
@@ -53,7 +55,7 @@ export function studioErrorMessage(error: unknown): string {
 
 /** The server's state no longer matches what the screen showed: refetch after this error. */
 export function isStaleStudioError(error: unknown): boolean {
-  return isApiError(error) && (error.code === "STU-012" || error.code === "STU-013" || error.code === "STU-008");
+  return isApiError(error) && (error.code === "STU-012" || error.code === "STU-013" || error.code === "STU-008" || error.code === "STU-040");
 }
 
 /** "3층 2호". */
