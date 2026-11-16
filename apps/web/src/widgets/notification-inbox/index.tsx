@@ -3,11 +3,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { acknowledgeNotificationVisit, subscribeNotificationPushes, notificationItems, notificationRelativeTime, notificationSentence, notificationsQueryKey, useNotifications, useReadNotifications, type NotificationItem } from "@/entities/notification";
 import { refreshFriends, useFriendMutations } from "@/entities/friend";
 import { useVisitPerformingFriend } from "@/features/friend-visit";
+import { openMessages } from "@/features/game-shell";
+import { features } from "@/shared/config/features";
 import { useMyStudio } from "@/entities/studio";
 import { useWorld, useWorldState } from "@/entities/world";
 import { useTranslation } from "@/shared/lib/i18n";
 import { usePhoneLayout } from "@/shared/lib/media";
 import { Modal } from "@/shared/ui/modal";
+import { afterPhoneSheetClose } from "@/shared/ui/overlay";
 import { buttonClass } from "@/shared/ui/button";
 import { CountBadge } from "@/shared/ui/count-badge";
 import { tokens } from "@/shared/ui/tokens";
@@ -27,7 +30,7 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   const bell = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLElement>(null);
   const id = useId();
-  const items = notificationItems(query.data).filter(shownUntilMessageRows);
+  const items = notificationItems(query.data).filter(shown);
   // The set is a snapshot of loaded ids at open. Push arrivals never enter it.
   const eligible = useRef(new Set<string>());
   const attempted = useRef(new Set<string>());
@@ -63,7 +66,7 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
     const offFetch = client.getQueryCache().subscribe(event => {
       if (!openRef.current || event.type !== "updated" || event.query.queryKey.length !== notificationsQueryKey.length || event.query.queryKey.some((key: unknown, index: number) => key !== notificationsQueryKey[index]) || event.action.type !== "success" || event.action.manual) return;
       const data = event.query.state.data as typeof query.data;
-      markRef.current(notificationItems(data).filter(shownUntilMessageRows).filter(item => !item.read && !arrivals.current.has(item.id)).map(item => item.id));
+      markRef.current(notificationItems(data).filter(shown).filter(item => !item.read && !arrivals.current.has(item.id)).map(item => item.id));
     });
     return () => { offPush(); offFetch(); };
   }, [client]);
@@ -97,11 +100,10 @@ export function NotificationInbox({ onOpenFriends }: { onOpenFriends: () => void
   </div>;
 }
 
-// M22 R29: MESSAGE_RECEIVED rows arrive from the server before W2 (#526) renders them. Until then the inbox neither
-// shows them nor marks them read by opening; their icon/color entries below are placeholders that never render.
-const shownUntilMessageRows = (item: NotificationItem): boolean => item.kind !== "MESSAGE_RECEIVED";
-const icons = { STUDIO_APPROVED: "M1 5h2v2h2V5h2V3h2V1H7v2H5v2H3V3H1z", STUDIO_REJECTED: "M1 1h2v2h2V1h2v2H5v2h2v2H5V5H3v2H1V5h2V3H1z", STUDIO_REVOKED: "M3 0h2v5H3zM3 7h2v2H3z", FRIEND_REQUEST_RECEIVED: "M3 0h2v3h3v2H5v3H3V5H0V3h3z", FRIEND_REQUEST_ACCEPTED: "M0 1h3v1h2V1h3v4H6v2H5v1H3V7H2V5H0z", FRIEND_PERFORM_STARTED: "M5 0h4v2H7v6H6V9H2V6h3z", MESSAGE_RECEIVED: "" };
-const colors = { STUDIO_APPROVED: "text-live", STUDIO_REJECTED: "text-danger", STUDIO_REVOKED: "text-warm", FRIEND_REQUEST_RECEIVED: "text-primary", FRIEND_REQUEST_ACCEPTED: "text-accent", FRIEND_PERFORM_STARTED: "text-live", MESSAGE_RECEIVED: "" };
+// M22 R4: with the messages flag off the server creates no message items; never show (or mark read) one anyway.
+const shown = (item: NotificationItem): boolean => features.messages || item.kind !== "MESSAGE_RECEIVED";
+const icons = { STUDIO_APPROVED: "M1 5h2v2h2V5h2V3h2V1H7v2H5v2H3V3H1z", STUDIO_REJECTED: "M1 1h2v2h2V1h2v2H5v2h2v2H5V5H3v2H1V5h2V3H1z", STUDIO_REVOKED: "M3 0h2v5H3zM3 7h2v2H3z", FRIEND_REQUEST_RECEIVED: "M3 0h2v3h3v2H5v3H3V5H0V3h3z", FRIEND_REQUEST_ACCEPTED: "M0 1h3v1h2V1h3v4H6v2H5v1H3V7H2V5H0z", FRIEND_PERFORM_STARTED: "M5 0h4v2H7v6H6V9H2V6h3z", MESSAGE_RECEIVED: "M0 2h10v1H0zM0 3h1v5H0zM9 3h1v5H9zM0 8h10v1H0zM1 3h1v1H1zM2 4h2v1H2zM4 5h2v1H4zM6 4h2v1H6zM8 3h1v1H8z" };
+const colors = { STUDIO_APPROVED: "text-live", STUDIO_REJECTED: "text-danger", STUDIO_REVOKED: "text-warm", FRIEND_REQUEST_RECEIVED: "text-primary", FRIEND_REQUEST_ACCEPTED: "text-accent", FRIEND_PERFORM_STARTED: "text-live", MESSAGE_RECEIVED: "text-message" };
 function NotificationRow({ item, emphasized, onClose, onOpenFriends }: { item: NotificationItem; emphasized: boolean; onClose: () => void; onOpenFriends: () => void }) {
   const { t } = useTranslation();
   const read = useReadNotifications();
@@ -131,13 +133,19 @@ function NotificationRow({ item, emphasized, onClose, onOpenFriends }: { item: N
   const strongText = item.actor ? name : item.studio?.floor != null && item.studio.slot != null ? t("notification.location", { floor: item.studio.floor, slot: item.studio.slot }) : "";
   const index = strongText ? sentence.indexOf(strongText) : -1;
   const performEnded = item.kind === "FRIEND_PERFORM_STARTED" && item.perform?.live === false;
-  const text = <>{index < 0 ? sentence : <>{sentence.slice(0, index)}<strong className="font-semibold">{strongText}</strong>{sentence.slice(index + strongText.length)}</>}{performEnded ? <span className="text-text-muted">{` ${t("notification.performEnded")}`}</span> : null}</>;
+  const messageCount = item.kind === "MESSAGE_RECEIVED" && item.message && item.message.count >= 2 ? item.message.count : null;
+  const text = <>{index < 0 ? sentence : <>{sentence.slice(0, index)}<strong className="font-semibold">{strongText}</strong>{sentence.slice(index + strongText.length)}</>}{performEnded ? <span className="text-text-muted">{` ${t("notification.performEnded")}`}</span> : null}{messageCount ? <span className="text-text-muted">{` ${t("notification.messageCount", { count: messageCount })}`}</span> : null}</>;
+  // R15/R30: one plain-text line; a deleted sender's preview is blank (no line) and the conversation is gone (no button).
+  const messagePreview = item.kind === "MESSAGE_RECEIVED" && item.message?.preview ? item.message.preview : null;
+  const messageConversation = item.kind === "MESSAGE_RECEIVED" && actorActive ? item.message?.conversationId ?? null : null;
   const perform = item.kind === "FRIEND_PERFORM_STARTED" && item.perform?.live && item.actor?.displayName != null ? { actor: { userId: item.actor.userId, displayName: item.actor.displayName }, floor: item.perform.floor } : null;
   return <li data-notification-id={item.id} data-unread={unreadLook || undefined} className={`notification-row wrap-anywhere flex gap-2.5 border-b border-border px-3 py-3 text-sm ${!unreadLook ? "text-text-muted" : "bg-primary/10 text-text"}`} style={{ wordBreak: "keep-all" }}>
     <span aria-hidden="true" className={`mt-3 size-2 shrink-0 ${!unreadLook ? "" : "bg-primary"}`} />
     <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center border border-current bg-bg ${colors[item.kind]}`}><svg className="size-4" viewBox="0 0 10 10" fill="currentColor" shapeRendering="crispEdges"><path d={icons[item.kind]} /></svg></span>
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       {item.kind === "FRIEND_REQUEST_ACCEPTED" && actorActive ? <button type="button" className="min-h-8 text-left hover:text-primary" onClick={() => { onClose(); onOpenFriends(); }}>{text}</button> : <p>{text}</p>}
+      {messagePreview ? <p data-message-preview className="truncate text-text-muted" style={{ wordBreak: "normal" }}>{t("notification.messagePreview", { preview: messagePreview })}</p> : null}
+      {messageConversation ? <button type="button" className="inline-flex min-h-8 items-center self-start border border-primary px-3 text-sm text-primary hover:bg-primary/10" onClick={() => afterPhoneSheetClose(onClose, () => openMessages({ conversationId: messageConversation }))}>{t("notification.messageRead")}</button> : null}
       {perform ? <button type="button" className="inline-flex min-h-8 items-center self-start border border-live px-3 text-sm text-live hover:bg-live/10" onClick={() => { visitFriend(perform.actor, perform.floor); onClose(); }}>{t("notification.performVisit")}</button> : null}
       {canVisit ? <button type="button" className={`${buttonClass("secondary")} min-h-8 self-start`} onClick={() => { acknowledgeNotificationVisit(() => world.visitOwnStudio(), () => read.mutate([item.id])); onClose(); }}>{t("notification.visit")}</button> : null}
       {item.kind === "STUDIO_REJECTED" || item.kind === "STUDIO_REVOKED" ? <>

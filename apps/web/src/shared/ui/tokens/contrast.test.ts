@@ -17,6 +17,7 @@ describe("color tokens (direction A, Midnight Studio)", () => {
     expect(color.warm).toBe("#ffb454");
     expect(color.live).toBe("#5ee3a1");
     expect(color.danger).toBe("#ff6b6b");
+    expect(color.message).toBe("#9fb7ff");
   });
 });
 
@@ -40,6 +41,7 @@ describe("WCAG AA contrast of the required pairs", () => {
     ["text on surface", color.text.DEFAULT, color.surface.DEFAULT],
     ["text on primary", color.primary.on, color.primary.DEFAULT],
     ["primary on bg", color.primary.DEFAULT, color.bg],
+    ["message icon on bg", color.message, color.bg],
   ];
 
   it.each(pairs)("%s passes AA (4.5:1)", (_name, foreground, background) => {

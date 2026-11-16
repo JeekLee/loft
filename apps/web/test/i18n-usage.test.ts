@@ -21,7 +21,7 @@ const dynamic = [
   "nickname.issue.", "settingsWindow.phone.", "settingsWindow.", "connection.status.",
   "studio.design.name.", "studio.design.confirm.", "voice.mic.state.", "report.reasons.",
   "management.groups.", "management.tabs.", "management.error.", "management.photo.", "studioPlaylist.",
-  "notification.state.", "notification.kind.", "admin.tabs.", "library.", "message.error.",
+  "notification.state.", "notification.kind.", "admin.tabs.", "library.", "message.error.", "message.settings.",
 ];
 const plateKeys = new Set(Object.keys(doorPlate).map(color => `management.plate.${color.toUpperCase()}`));
 function inventory(source: string) {

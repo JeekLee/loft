@@ -32,6 +32,8 @@ export const color = {
   /** Connected, speaking. */
   live: "#5ee3a1",
   danger: "#ff6b6b",
+  /** M22 쪽지 (✉) icon in the inbox (mockup ②). */
+  message: "#9fb7ff",
   /**
    * "Sign in with Google" light theme, fixed by Google's branding guidelines
    * (https://developers.google.com/identity/branding-guidelines). Use only for that button.
