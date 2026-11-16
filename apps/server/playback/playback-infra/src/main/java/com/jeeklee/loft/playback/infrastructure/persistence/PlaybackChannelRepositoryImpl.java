@@ -1,6 +1,7 @@
 package com.jeeklee.loft.playback.infrastructure.persistence;
 
 import com.jeeklee.loft.playback.application.repository.PlaybackChannelRepository;
+import com.jeeklee.loft.playback.domain.exception.PlaybackErrorCode;
 import com.jeeklee.loft.playback.domain.model.ChannelId;
 import com.jeeklee.loft.playback.domain.model.ItemId;
 import com.jeeklee.loft.playback.domain.model.ItemSource;
@@ -8,6 +9,7 @@ import com.jeeklee.loft.playback.domain.model.ListenerDelay;
 import com.jeeklee.loft.playback.domain.model.PlaybackChannel;
 import com.jeeklee.loft.playback.domain.model.QueueItem;
 import com.jeeklee.loft.playback.domain.model.UploadId;
+import com.jeeklee.loft.shared.exception.ExceptionCreator;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.util.HashMap;
@@ -39,8 +41,14 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
     @Override
     public PlaybackChannel lock(ChannelId channel) {
         channels.createIfAbsent(channel.value());
-        PlaybackChannelJpaEntity row = Objects.requireNonNull(
-                entityManager.find(PlaybackChannelJpaEntity.class, channel.value(), LockModeType.PESSIMISTIC_WRITE));
+        PlaybackChannelJpaEntity row =
+                entityManager.find(PlaybackChannelJpaEntity.class, channel.value(), LockModeType.PESSIMISTIC_WRITE);
+        if (row == null) {
+            // A delete of this channel committed while this lock waited for it (two engines on one database; one
+            // engine's channel lock rules it out). The channel is gone: never recreate it here, that would bring back
+            // a closed studio's channel.
+            throw ExceptionCreator.create(PlaybackErrorCode.CHANNEL_NOT_FOUND);
+        }
         List<QueueItem> stored = items.findChannel(channel.value()).stream()
                 .map(PlaybackItemEntityMapper::toDomain)
                 .toList();
