@@ -107,8 +107,9 @@ for (const { phone, size, tag } of sizes) {
     await expect(row).toContainText(ko.notification.performEnded);
     await expect(row.getByRole("button")).toHaveCount(0);
     const started = performPushes(b.wire)[0]!;
-    // The end came as a push (the read push of the inbox opening may land on either side of `beforeEnd`).
-    expect(performPushes(b.wire.slice(beforeEnd)).filter(p => !p.live).map(p => p.id)).toEqual([started.id]);
+    // The end came as a push. The read push of the inbox opening may land on either side of `beforeEnd`, and when it is
+    // built after the end commits it carries live:false too: compare the ended ids, each once (FWW m8).
+    expect([...new Set(performPushes(b.wire.slice(beforeEnd)).filter(p => !p.live).map(p => p.id))]).toEqual([started.id]);
     await shot(b.page, `inbox-perform-ended-${phone ? 412 : 1920}`);
     await b.page.keyboard.press("Escape");
     await expect(inbox(b.page)).toHaveCount(0);

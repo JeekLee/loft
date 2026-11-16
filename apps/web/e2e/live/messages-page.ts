@@ -31,13 +31,35 @@ export type Person = { page: Page; id: string; name: string; tag: string; handle
  * at `/` with its map and own avatar drawn. Phone contexts are touch devices like the friends-visit phone scenario.
  */
 export async function person(browser: Browser, baseURL: string | undefined, name: string, label: string, size: Size = DESKTOP, { socket = false } = {}): Promise<Person> {
+  const email = uniqueEmail(label);
+  const page = await signedIn(browser, baseURL, email, size);
+  await pageApi(page, "PUT", "/api/me/nickname", { name });
+  await pageApi(page, "PUT", "/api/me/avatar", avatarManifest.default);
+  return enterWorld(page, email, name, socket);
+}
+
+/**
+ * FWW m8: the same account in a new context of `size` (a phone is a touch device, as in `person`). The old context
+ * closes first; a new socket would take the account's presence over anyway (the old one gets 4409, M2 W5).
+ */
+export async function reopen(browser: Browser, baseURL: string | undefined, who: Person, size: Size): Promise<Person> {
+  const email = emails.get(who.id);
+  if (!email) throw new Error(`reopen: ${who.name} was not made by person()`);
+  await who.page.context().close();
+  return enterWorld(await signedIn(browser, baseURL, email, size), email, who.name, false);
+}
+
+const emails = new Map<string, string>();
+async function signedIn(browser: Browser, baseURL: string | undefined, email: string, size: Size): Promise<Page> {
   const phone = size.width === PHONE.width;
   const context = await browser.newContext({ baseURL, viewport: size, ...(phone ? { isMobile: true, hasTouch: true } : {}) });
   const page = track(await context.newPage());
-  await devLogin(page, uniqueEmail(label));
-  await pageApi(page, "PUT", "/api/me/nickname", { name });
-  await pageApi(page, "PUT", "/api/me/avatar", avatarManifest.default);
+  await devLogin(page, email);
+  return page;
+}
+async function enterWorld(page: Page, email: string, name: string, socket: boolean): Promise<Person> {
   const viewer = await fetchViewer(page);
+  emails.set(viewer.id, email);
   const tag = viewer.nickname?.tag ?? "";
   // Before the first navigation: every /ws frame decoded, and (on request) the app socket kept for dropSocket.
   const wire = recordWire(page);
