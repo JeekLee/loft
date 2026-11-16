@@ -60,8 +60,8 @@ public class MessagesController implements MessagesApi {
     }
 
     @Override
-    public MessageResponses.Recipient recipient(@Nullable String handle) {
-        return new MessageResponses.Recipient(MessageResponses.CounterpartView.of(queries.recipient(me(), handle)));
+    public MessageResponses.RecipientResponse recipient(@Nullable String handle) {
+        return MessageResponses.RecipientResponse.of(queries.recipient(me(), handle));
     }
 
     @Override

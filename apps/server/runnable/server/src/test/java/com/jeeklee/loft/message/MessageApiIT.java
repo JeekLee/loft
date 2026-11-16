@@ -122,6 +122,17 @@ class MessageApiIT {
         JsonNode none = json(api.withUser(luna, stranger.id()));
         assertThat(none.get("conversation").isNull()).isTrue();
         assertThat(none.path("counterpart").path("displayName").asText()).isEqualTo(stranger.name());
+        // Ruling R33: the refusal is known before the first message, on both lookups.
+        assertThat(none.path("counterpart").path("canSend").asBoolean()).isTrue();
+        assertThat(none.path("counterpart").get("refusal").isNull()).isTrue();
+        api.receive(stranger, "FRIENDS");
+        JsonNode refused = json(api.withUser(luna, stranger.id())).path("counterpart");
+        assertThat(refused.path("canSend").asBoolean()).isFalse();
+        assertThat(refused.path("refusal").asText()).isEqualTo("MSG-005");
+        JsonNode looked = json(api.recipient(luna, stranger.handle())).path("counterpart");
+        assertThat(looked.path("canSend").asBoolean()).isFalse();
+        assertThat(looked.path("refusal").asText()).isEqualTo("MSG-005");
+        assertThat(with.path("counterpart").path("canSend").asBoolean()).isTrue();
 
         assertThat(json(http.get("/api/me/message-settings", luna.cookie()))
                         .path("receive")

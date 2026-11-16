@@ -40,7 +40,7 @@ public class MessageQueries {
             @Nullable String counterpartReadUpTo,
             @Nullable String nextBefore) {}
 
-    public record WithUser(@Nullable ConversationSummary conversation, Counterpart counterpart) {}
+    public record WithUser(@Nullable ConversationSummary conversation, Recipient counterpart) {}
 
     @Transactional(readOnly = true)
     public ConversationPage conversations(UserId user, @Nullable String before, @Nullable String limit) {
@@ -101,22 +101,27 @@ public class MessageQueries {
                 .filter(c -> dao.participant(c.id(), user).isPresent());
         if (conversation.isPresent()) {
             var summary = views.summary(user, conversation.get());
-            return new WithUser(summary, summary.counterpart());
+            return new WithUser(summary, new Recipient(summary.counterpart(), summary.canSend(), summary.refusal()));
         }
         Counterpart counterpart = views.counterpart(user, other, false);
         if (counterpart.deleted()) throw ExceptionCreator.create(RECIPIENT_NOT_FOUND);
-        return new WithUser(null, counterpart);
+        return new WithUser(null, views.recipient(user, counterpart, null));
     }
 
     /** Exact {@code 이름#1234} only, never a list (no enumeration); 30 lookups per minute (ruling R9). */
     @Transactional(readOnly = true)
-    public Counterpart recipient(UserId user, @Nullable String handle) {
+    public Recipient recipient(UserId user, @Nullable String handle) {
         var wait = limits.tryLookup(user);
         if (wait.isPresent()) throw ExceptionCreator.tooManyRequests(TOO_FAST, wait.get());
         if (handle == null || handle.isBlank()) throw ExceptionCreator.create(INVALID_REQUEST);
         UserId found = members.findByHandle(handle).orElseThrow(() -> ExceptionCreator.create(RECIPIENT_NOT_FOUND));
         if (found.equals(user)) throw ExceptionCreator.create(SELF);
-        return views.counterpart(user, found, false);
+        Counterpart counterpart = views.counterpart(user, found, false);
+        // Ruling R33: a found person may already share a conversation with me (its quota state counts).
+        var conversation = dao.conversationBetween(ConversationPair.of(user, found))
+                .filter(c -> dao.participant(c.id(), user).isPresent())
+                .orElse(null);
+        return views.recipient(user, counterpart, conversation);
     }
 
     private Conversation participating(UserId user, @Nullable String conversationId) {

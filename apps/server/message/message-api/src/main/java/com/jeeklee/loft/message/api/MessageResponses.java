@@ -31,6 +31,41 @@ public final class MessageResponses {
         }
     }
 
+    @Schema(
+            name = "RecipientCounterpart",
+            description = "A person before (or besides) a conversation, with whether I can send to them right now (R33)")
+    public record RecipientView(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            UUID userId,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            String displayName,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            String tag,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean friend,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean deleted,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Whether I can send to them right now")
+            boolean canSend,
+
+            @Schema(
+                    requiredMode = Schema.RequiredMode.REQUIRED,
+                    nullable = true,
+                    description = "The MSG- code that would refuse my next send; null when canSend")
+            @Nullable
+            String refusal) {
+        static RecipientView of(Recipient r) {
+            var c = r.counterpart();
+            return new RecipientView(
+                    c.userId(), c.displayName(), c.tag(), c.friend(), c.deleted(), r.canSend(), r.refusal());
+        }
+    }
+
     @Schema(name = "ConversationLastMessage")
     public record LastMessageView(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
@@ -155,10 +190,10 @@ public final class MessageResponses {
             Summary conversation,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            CounterpartView counterpart) {
+            RecipientView counterpart) {
         static WithUser of(MessageQueries.WithUser w) {
             var c = w.conversation();
-            return new WithUser(c == null ? null : Summary.of(c), CounterpartView.of(w.counterpart()));
+            return new WithUser(c == null ? null : Summary.of(c), RecipientView.of(w.counterpart()));
         }
     }
 
@@ -187,7 +222,11 @@ public final class MessageResponses {
     }
 
     @Schema(name = "MessageRecipient")
-    public record Recipient(
+    public record RecipientResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            CounterpartView counterpart) {}
+            RecipientView counterpart) {
+        static RecipientResponse of(Recipient r) {
+            return new RecipientResponse(RecipientView.of(r));
+        }
+    }
 }
