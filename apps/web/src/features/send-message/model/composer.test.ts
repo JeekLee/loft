@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSendAttempts, isSendKey, messageLength, MAX_MESSAGE_LENGTH, parseHandle } from "./composer";
+import { afterSent, createSendAttempts, isSendKey, messageLength, MAX_MESSAGE_LENGTH, parseHandle } from "./composer";
 
 const key = (over: Partial<{ key: string; shiftKey: boolean; isComposing: boolean; keyCode: number; altKey: boolean; ctrlKey: boolean; metaKey: boolean }>) => ({ key: "Enter", shiftKey: false, isComposing: false, keyCode: 13, altKey: false, ctrlKey: false, metaKey: false, ...over });
 
@@ -44,4 +44,11 @@ describe("handle", () => {
   it.each([["루나#2620", { name: "루나", tag: "2620" }], [" 새벽 노래#0001 ", { name: "새벽 노래", tag: "0001" }], ["루나", null], ["#1234", null], ["루나#12", null], ["루나#12345", null]] as const)("%s", (input, parsed) => {
     expect(parseHandle(input)).toEqual(parsed);
   });
+});
+
+describe("afterSent (FWW m3: clear only what was sent)", () => {
+  it("empties the field when nothing was typed meanwhile", () => expect(afterSent("안녕", "안녕")).toBe(""));
+  it("keeps what was typed after the sent text", () => expect(afterSent("안녕다음", "안녕")).toBe("다음"));
+  it("drops the line break that separated the next line", () => expect(afterSent("안녕\n다음", "안녕")).toBe("다음"));
+  it("keeps everything when the sent text itself was edited", () => expect(afterSent("안x녕", "안녕")).toBe("안x녕"));
 });

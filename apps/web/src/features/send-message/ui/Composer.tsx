@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { messageErrorKey, messageRefusalKey, standingRefusal, type SentMessage } from "@/entities/message";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
+import { afterSent } from "../model/composer";
 import { useSendMessage } from "../model/use-send-message";
 import { MessageTextarea } from "./MessageTextarea";
 
@@ -18,7 +19,8 @@ export function Composer({ recipientId, reach, onSent }: { recipientId: string; 
   const standing = standingRefusal(reach);
   const submit = () => {
     if (standing || send.isPending || !text.trim()) return;
-    send.mutate({ recipientId, body: text }, { onSuccess: sent => { setText(""); onSent?.(sent); field.current?.focus(); } });
+    const body = text;
+    send.mutate({ recipientId, body }, { onSuccess: sent => { setText(current => afterSent(current, body)); onSent?.(sent); field.current?.focus(); } });
   };
   const refusal = standing ? t(messageRefusalKey(standing)) : send.isError ? t(messageErrorKey(send.error)) : null;
   return <div className="flex flex-col gap-2 border-t border-border px-3 py-3">
