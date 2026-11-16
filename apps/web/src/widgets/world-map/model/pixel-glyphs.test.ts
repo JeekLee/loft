@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { BUBBLE_FONT, CANVAS_FONTS, createCanvasGlyphs, PHASER_METRICS_TEXT, PIXEL_TAG_FONT, type GlyphFonts } from "./pixel-glyphs";
+import { BUBBLE_FONT, CANVAS_FONTS, createCanvasGlyphs, GLYPH_RETRY_MS, PHASER_METRICS_TEXT, PIXEL_TAG_FONT, type GlyphFonts } from "./pixel-glyphs";
 
 /** A FontFaceSet whose faces load when `settle()` runs; `loaded` holds the characters whose face is in. */
 function fakeFonts(primary: string) {
@@ -63,12 +63,24 @@ describe("canvas glyphs (TD-003: canvas fonts are split by unicode-range)", () =
     expect(onLoaded).not.toHaveBeenCalled();
   });
 
-  it("asks again after a failed load, so a transient network error does not keep the fallback font", async () => {
+  it("does not reload a failed text every frame, and asks once more after the retry delay", async () => {
     const { fonts, fail, settle } = fakeFonts("");
     const onLoaded = vi.fn(() => true);
-    const glyphs = createCanvasGlyphs(fonts, PIXEL_TAG_FONT, onLoaded);
+    let now = 1_000;
+    const glyphs = createCanvasGlyphs(fonts, PIXEL_TAG_FONT, onLoaded, { now: () => now });
     glyphs.request("뷁");
     await fail();
+    for (let frame = 0; frame < 60; frame++) {
+      now += 16;
+      glyphs.request("뷁");
+    }
+    expect(fonts.check).toHaveBeenCalledTimes(1);
+    expect(fonts.load).toHaveBeenCalledTimes(1);
+    now = 1_000 + GLYPH_RETRY_MS - 1;
+    glyphs.request("뷁");
+    expect(fonts.load).toHaveBeenCalledTimes(1);
+    now = 1_000 + GLYPH_RETRY_MS;
+    glyphs.request("뷁");
     glyphs.request("뷁");
     expect(fonts.load).toHaveBeenCalledTimes(2);
     await settle();
