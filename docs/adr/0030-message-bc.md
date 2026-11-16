@@ -1,6 +1,6 @@
 # ADR-0030: Message bounded context (쪽지)
 
-- Status: Accepted (M22 S1; dark behind `loft.features.messages` until the M22 LAUNCH commit)
+- Status: Accepted (M22 S1; dark behind `loft.features.messages` until the M22 LAUNCH commit, on in production since LAUNCH 2026-11-17)
 - References: ADR-0002, ADR-0003, ADR-0011, ADR-0024 (social), ADR-0028 (notification), M22 rulings R1–R14 (`.superpowers/sdd/2026-11-16-m22-messages/progress.md`)
 
 ## Context
@@ -203,6 +203,17 @@ The unread badge already counts them in dev/e2e (the flag is off in production).
 `MESSAGE_RECEIVED` out of the inbox page, the pushed items and the unread count (REST and push alike), so items left
 from a time the flag was on never show a bell count a client without 쪽지 cannot clear. The rows stay and reappear
 when the flag is on again; the 30-day retention removes them as usual.
+
+**출시 (M22 LAUNCH, 2026-11-17, #529).** 쪽지는 운영에서 켜진다. 플래그는 두 곳에 있고 함께 바뀐다: 웹은
+`apps/web/Dockerfile` 빌드 단계의 `ARG VITE_FEATURE_MESSAGES=true`/`ENV`(빌드 시점에 번들에 들어간다,
+`check-production-bundle.mjs` 가 확인), 서버는 `infra/compose.prod.yml` 의 `LOFT_FEATURES_MESSAGES:
+${LOFT_FEATURES_MESSAGES:-true}`. `application.yml` 기본은 `false` 로 남는다(맨 jar 는 어둡다, voice·perform 과 같다).
+`deploy.sh` 는 `.env.prod` 의 `false`·잘못된 값을 배포 전에 거절하고, 배포 뒤 서버 컨테이너에서 꺼져 있으면 실패하고,
+`smoke.sh` 는 공개 번들의 `VITE_FEATURE_MESSAGES:"true"` 를 확인한다(롤백은 그 항목이 아예 없는 pre-M22 대상만 넘어간다,
+`infra/scripts/test/messages-rollback.test.sh`). `--status` 는 서버의 `LOFT_FEATURES_*` 를 보여 준다. 다시 끄는 것은
+Dockerfile·compose 를 함께 바꾸는 코드 변경이다. 끄면 위 kill switch 대로 서버가 kind 7(`MESSAGE_RECEIVED`) 항목을
+목록·push·안 읽은 수에서 숨기고 쪽지 API 는 404 다. 한쪽만 바뀌면(웹 켬·서버 끔이면 ✉ 가 "쪽지를 불러오지 못했어요",
+서버 켬·웹 끔이면 지울 수 없는 종 배지) 안 되므로 배포 가드가 둘을 짝으로 검사한다(final review web m4, serverB m4).
 
 ## 신고 (M22 R, rulings R2, R26, R36)
 
