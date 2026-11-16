@@ -39,7 +39,7 @@
 
 ### TD-003: Galmuri 를 통째로 번들(부분 집합 없음)
 
-- 상태: 상환됨 (2026-11-16, PR #TBD, 이슈 [#533](https://github.com/JeekLee/loft/issues/533))
+- 상태: 상환됨 (2026-11-16, PR #TBD) — [#533](https://github.com/JeekLee/loft/issues/533)
 - 영역: frontend
 - 위치: `apps/web/src/app/fonts.css`, `apps/web/package.json`(`galmuri`)
 - 내용: 픽셀 폰트 Galmuri11(약 505 kB)·Galmuri9(약 430 kB) woff2 를 npm 패키지에서 그대로 번들한다. 로그인 화면은 Galmuri11 을, 홈은 Galmuri9 를 처음 쓸 때 통째로 받는다(첫 로드에서 가장 큰 자산). Pretendard 는 패키지의 unicode-range 부분 집합을 쓰므로 해당 없음.
@@ -398,6 +398,15 @@
 - 내용: 캐시된 IT 컨텍스트마다 엔진이 살아 있어 정리·재조정이 테스트 자신의 엔진과 같은 DB 를 동시에 쓴다. 엔진 하나의 채널 잠금이 막아 주는 경합(KI-055 교착, `lock()` 의 `PLY-010`)이 IT 에서만 생긴다. 한 엔진이 닫은 채널을 다른 엔진의 나중 `createIfAbsent` 가 다시 만들 수도 있다.
 - 이유: 운영은 서버 하나·엔진 하나라 생기지 않는다(ADR-0002). 지금 IT 는 잠금 순서로 결정적으로 통과한다.
 - 갚는 시점: 재생 IT 가 다시 간헐 실패하거나 컨텍스트를 정리할 때. IT 컨텍스트에서는 정리·재조정 스케줄을 끄고 테스트가 직접 부른다.
+
+### TD-043: 픽셀 글꼴 unicode-range CSS 가 렌더 차단 CSS 에 들어 있다 (TD-003 상환)
+
+- 상태: Open — [#565](https://github.com/JeekLee/loft/issues/565)
+- 영역: frontend
+- 위치: `apps/web/src/app/fonts/loft-pixel.css`(생성물, `scripts/subset-pixel-fonts.py`), `apps/web/src/app/fonts.css`(`@import`)
+- 내용: Loft Pixel 의 첫 파일에 KS X 1001 한글 2,350자가 흩어져 있어 가족마다 `unicode-range` 조각이 약 1,700개다. 이 CSS(약 76 KB, gzip 약 28 KB)가 첫 화면을 막는 `index-*.css` 에 들어간다.
+- 이유: R4 가 받아들였다. 한 번 받으면 캐시되고, 로그인에서 글꼴 약 448 KB 를 줄인 것에 비해 작다.
+- 갚는 시점: 첫 화면 CSS 크기가 문제가 될 때. `loft-pixel.css` 를 늦게 링크하거나, 화면에 보이는 차이 없이 범위를 합쳐 줄인다(`test/pixel-fonts.test.ts` 의 분할·범위 검사 유지).
 
 ### TD-044: `loft.image_write_intents` 이름이 내용(모든 upload 객체 의도)과 맞지 않는다 (TD1)
 
