@@ -33,7 +33,8 @@ public final class MessageResponses {
 
     @Schema(
             name = "RecipientCounterpart",
-            description = "A person before (or besides) a conversation, with whether I can send to them right now (R33)")
+            description =
+                    "A person before (or besides) a conversation, with whether I can send to them right now (R33)")
     public record RecipientView(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             UUID userId,
