@@ -81,6 +81,8 @@ level in a fixed order:
 2. conversation rows — by id (`for update`);
 3. message rows (inserted or deleted);
 4. participant rows — by (conversation, user) (`select … for update`).
+5. notification rows (the notification BC's inbox items, written BEFORE_COMMIT by a send, a read-to-latest or the
+   account-deletion forget; see "알림" below).
 
 Send: 1 (both people) → 2 (`getOrCreate`) → 3 (insert) → 4 (append's unread/has_sent, quiet recount). Account deletion
 (`forget`): 1 (the user) → 2 (all the user's conversations, ascending) → 3 (delete their messages) → 4 → updates and
@@ -171,7 +173,9 @@ The blanking happens in the message BC's account-deletion transaction: `MessageA
 `MessagesForgotten(userId)` after deleting the messages, still holding the deleted user's message locks, and
 `MessageNotificationSource` blanks BEFORE_COMMIT (index `notification_message_actor_idx`). A send by that user which
 was in flight has committed its item before forget got the lock, and every later send is refused, so no preview
-survives (R32; `MessageNotificationIT` holds such a send open and asserts the blank). The earlier
+survives (R32; `MessageNotificationIT` holds such a send open and asserts the blank). The same handler also deletes the
+deleted user's own inbox (M20 R10): a send *to* them that was in flight commits its item before forget gets the lock,
+and the identity-event inbox delete may already have run (`MessageNotificationIT` holds that send open too). The earlier
 `UserDeletedEvent` pass in `NotificationAccountDeletion` stays as an idempotent fallback (messages flag off, so no
 consumer bean; or a message cleanup that gave up after its retries).
 
@@ -180,7 +184,9 @@ rows; a send also holds its message locks when its BEFORE_COMMIT write takes the
 read holds the counterpart's participant row (which forget also updates, under its locks) before its notification row.
 Every path is message locks / participant row → notification row, never the reverse, so no new cycle. The fallback
 takes only notification rows and waits for nothing else; it runs on the same thread as forget (both are AFTER_COMMIT
-listeners of one `UserDeletedEvent`), never concurrently with it.
+listeners of one `UserDeletedEvent`), never concurrently with it. Within the notification rows alone, two account deletions at the same moment can still
+deadlock (one forget blanks rows `actor = L` while the other deletes the inbox `recipient = L2`, reaching shared rows
+through different indexes); PostgreSQL then aborts one, and the message cleanup retries a lost lock race (×3).
 
 **Failure is atomic with the send.** The inbox write joins the send transaction (BEFORE_COMMIT, M20 R3), so an inbox
 failure (lock wait, the bounded insert loop giving up, a vanished locked row) rolls back the user's message with a 500.

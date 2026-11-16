@@ -38,11 +38,12 @@ class MessageNotificationSource {
 
     /**
      * Ruling R32: inside the message BC's account-deletion transaction, under the deleted user's message locks, so an
-     * item written by a send that was in flight is blanked too. Lock order stays message locks → notification rows,
+     * item written by a send that was in flight is handled too: one from the deleted user is blanked, one to them is
+     * deleted with the rest of their inbox. Lock order stays message locks → notification rows,
      * the same as a send's own BEFORE_COMMIT write (ADR-0030 "알림").
      */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void forgotten(MessagesForgotten e) {
-        notifications.forgetPreviews(e.userId());
+        notifications.messagesForgotten(e.userId());
     }
 }
