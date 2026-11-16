@@ -6,6 +6,8 @@ export type ActiveWindow =
   | { kind: "inventory"; tab: string }
   | { kind: "board"; tab: "notices" | "studios" | "apply" }
   | { kind: "computer" }
+  /** M22 쪽지함: the selected conversation, or a person without one yet (the first send creates it). */
+  | { kind: "messages"; conversationId: string | null; userId: string | null }
   | null;
 
 type ActiveWindowState = {

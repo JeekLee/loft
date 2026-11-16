@@ -13,3 +13,4 @@ export {
 export { useSettingsWindow, openSettings, closeSettings, settingsTab, type SettingsTab } from "./model/settings-window";
 
 export { openBoard, closeBoard, openComputer, closeComputer, useBoardWindow, useComputerWindow, useWorldWindowShortcut, type BoardTab } from "./model/world-windows";
+export { openMessages, closeMessages, showMessageList, useMessagesWindow } from "./model/messages-window";
