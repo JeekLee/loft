@@ -125,8 +125,9 @@ of the deleted user's conversations goes (sent and received; the counterpart kee
 participant rows and setting. The counterpart keeps a tombstone conversation (`counterpart_deleted`, no messages,
 unread 0, refusal MSG-002) and gets it pushed; the 90-day purge removes it, keyed on `last_message_at`.
 
-**Text safety (R14).** Plain text, stored as typed except that C0 control characters other than `\n` are stripped
-(CRLF becomes LF), then 1–500 code points and not blank-only — where blank also means Unicode space separators and the
+**Text safety (R14).** Plain text, stored as typed except that C0 control characters other than `\n` and the bidi
+embedding/override/isolate controls U+202A–U+202E and U+2066–U+2069 are stripped (CRLF becomes LF; the bidi controls
+could visually reorder a preview or the admin evidence line, final review serverA m5), then 1–500 code points and not blank-only — where blank also means Unicode space separators and the
 invisible fillers U+200B–U+200D, U+2060, U+FEFF, U+115F, U+1160 and U+3164 (only the check ignores them; the body is
 stored as typed) (the column checks `char_length` too). Nothing interprets
 HTML or markdown; previews are one line of at most 80 code points.

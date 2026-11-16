@@ -18,6 +18,18 @@ class MessageBodyTest {
                 .contains("abc\nde\u007f");
     }
 
+    /** Final review serverA m5: bidi embedding, override and isolate controls could reorder a preview or evidence. */
+    @Test
+    void stripsBidiEmbeddingOverrideAndIsolateControls() {
+        String controls = "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069";
+        assertThat(MessageBody.parse("a" + controls + "b\u202egnp.exe").map(MessageBody::value))
+                .contains("abgnp.exe");
+        assertThat(MessageBody.parse(controls)).isEmpty();
+        // Neighbours stay: LRM/RLM and the zero-width characters are not reordering controls.
+        assertThat(MessageBody.parse("a\u200eb\u200fc\u2029d").map(MessageBody::value))
+                .contains("a\u200eb\u200fc\u2029d");
+    }
+
     @Test
     void rejectsEmptyBlankAndControlOnly() {
         assertThat(MessageBody.parse("")).isEmpty();

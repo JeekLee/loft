@@ -6,7 +6,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A message's text (rulings R7, R14): plain text kept as typed, except that C0 control characters other than {@code
- * \n} are removed (so CRLF becomes LF); then 1–500 code points and not blank-only. Never interpreted as HTML or
+ * \n} are removed (so CRLF becomes LF), and so are the bidi embedding, override and isolate controls U+202A–U+202E and
+ * U+2066–U+2069 (they could visually reorder a preview or the admin evidence line); then 1–500 code points and not
+ * blank-only. Never interpreted as HTML or
  * markup anywhere. "Blank-only" includes invisible fillers ({@link #looksBlank}).
  */
 public record MessageBody(String value) {
@@ -21,11 +23,18 @@ public record MessageBody(String value) {
     public static Optional<MessageBody> parse(@Nullable String raw) {
         if (raw == null) return Optional.empty();
         StringBuilder clean = new StringBuilder(raw.length());
-        raw.codePoints().filter(c -> c == '\n' || c >= 0x20).forEach(clean::appendCodePoint);
+        raw.codePoints()
+                .filter(c -> c == '\n' || (c >= 0x20 && !isBidiControl(c)))
+                .forEach(clean::appendCodePoint);
         String text = clean.toString();
         int length = text.codePointCount(0, text.length());
         if (length < 1 || length > MAX_CODE_POINTS || looksBlank(text)) return Optional.empty();
         return Optional.of(new MessageBody(text));
+    }
+
+    /** U+202A–U+202E (LRE, RLE, PDF, LRO, RLO) and U+2066–U+2069 (LRI, RLI, FSI, PDI). */
+    static boolean isBidiControl(int c) {
+        return (c >= 0x202A && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069);
     }
 
     /**
