@@ -3,6 +3,7 @@ package com.jeeklee.loft.notification.infrastructure.persistence;
 import com.jeeklee.loft.notification.application.repository.NotificationRepository;
 import com.jeeklee.loft.notification.domain.model.FriendRequestState;
 import com.jeeklee.loft.notification.domain.model.Notification;
+import com.jeeklee.loft.notification.domain.model.NotificationPayload;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.*;
@@ -75,5 +76,63 @@ class NotificationRepositoryImpl implements NotificationRepository {
                 .setParameter("cutoff", cutoff)
                 .setParameter("limit", limit)
                 .executeUpdate();
+    }
+
+    // M22 perform alerts. Live items are found through the partial expression index on payload->>'itemId'
+    // (notification_perform_live_item_idx), so every "end" query below keeps the predicate it was built for.
+    private static final String LIVE_PERFORM = "kind='FRIEND_PERFORM_STARTED' and payload->>'live'='true'";
+
+    @Override
+    public Optional<Notification> latestPerform(UUID recipient, UUID actor) {
+        @SuppressWarnings("unchecked")
+        List<NotificationJpaEntity> rows = em.createNativeQuery(
+                        "select * from loft.notification where recipient_id=:recipient and actor_id=:actor and kind='FRIEND_PERFORM_STARTED' order by created_at desc,id desc limit 1",
+                        NotificationJpaEntity.class)
+                .setParameter("recipient", recipient)
+                .setParameter("actor", actor)
+                .getResultList();
+        return rows.stream().findFirst().map(mapper::domain);
+    }
+
+    @Override
+    public boolean repointPerform(String id, NotificationPayload.Perform payload) {
+        em.flush();
+        int changed = em.createNativeQuery(
+                        "update loft.notification set payload=cast(:payload as jsonb) where id=:id and kind='FRIEND_PERFORM_STARTED'")
+                .setParameter("payload", mapper.payload(payload))
+                .setParameter("id", id)
+                .executeUpdate();
+        em.clear();
+        return changed == 1;
+    }
+
+    @Override
+    public List<PerformChange> endPerforms(String itemId) {
+        return end(" and payload->>'itemId'=:item", q -> q.setParameter("item", itemId));
+    }
+
+    @Override
+    public List<PerformChange> endLivePerforms() {
+        return end("", q -> {});
+    }
+
+    @Override
+    public List<PerformChange> endPerformsBetween(UUID a, UUID b) {
+        return end(
+                " and ((recipient_id=:a and actor_id=:b) or (recipient_id=:b and actor_id=:a))",
+                q -> q.setParameter("a", a).setParameter("b", b));
+    }
+
+    private List<PerformChange> end(String filter, java.util.function.Consumer<jakarta.persistence.Query> params) {
+        em.flush();
+        var query = em.createNativeQuery("update loft.notification set payload=jsonb_set(payload,'{live}','false')"
+                + " where " + LIVE_PERFORM + filter + " returning recipient_id,id");
+        params.accept(query);
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = query.getResultList();
+        em.clear();
+        return rows.stream()
+                .map(r -> new PerformChange((UUID) r[0], (String) r[1]))
+                .toList();
     }
 }

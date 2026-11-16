@@ -14,6 +14,8 @@ message NotificationItem {
   NotificationActor actor = 5;
   NotificationStudio studio = 6;
   FriendRequestState friend_request_state = 7;
+  // M22: FRIEND_PERFORM_STARTED only.
+  NotificationPerform perform = 8;
 }
 
 enum NotificationKind {
@@ -23,6 +25,7 @@ enum NotificationKind {
   NOTIFICATION_KIND_STUDIO_REVOKED = 3;
   NOTIFICATION_KIND_FRIEND_REQUEST_RECEIVED = 4;
   NOTIFICATION_KIND_FRIEND_REQUEST_ACCEPTED = 5;
+  NOTIFICATION_KIND_FRIEND_PERFORM_STARTED = 6;
 }
 
 message NotificationActor {
@@ -36,6 +39,14 @@ message NotificationStudio {
   optional uint32 floor_number = 2;
   optional uint32 slot = 3;
   optional string reason = 4;
+}
+
+// A friend's perform in their own allocated studio. live=false once it ended: no visit action any more.
+message NotificationPerform {
+  string studio_id = 1;
+  uint32 floor_number = 2;
+  uint32 slot = 3;
+  bool live = 4;
 }
 
 enum FriendRequestState {

@@ -10,7 +10,7 @@ class NotificationErrorCodeTest {
     void stableCodesAreBadRequests() {
         assertThat(NotificationErrorCode.values())
                 .extracting(NotificationErrorCode::code)
-                .containsExactly("NTF-001", "NTF-002");
+                .containsExactly("NTF-001", "NTF-002", "NTF-003");
         for (var code : NotificationErrorCode.values())
             assertThat(ExceptionCreator.create(code)).isInstanceOf(BadRequestException.class);
     }

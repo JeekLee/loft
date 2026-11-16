@@ -42,7 +42,7 @@ BC 는 정확히 12개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `bulletin` | `identity` |
 | `library` | `playback`, `upload` |
 | `social` | `identity`, `studio`, `moderation` |
-| `notification` | `identity`, `studio`, `social` |
+| `notification` | `identity`, `studio`, `social`, `playback` |
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
@@ -219,6 +219,7 @@ graph LR
   notification --> identity
   notification --> studio
   notification --> social
+  notification --> playback
 ```
 
 ## M6 웹 오디오와 무대 연결
@@ -252,6 +253,8 @@ social의 호출 간선은 `social → identity, studio, moderation`이며 notif
 ## notification (M20)
 
 [ADR-0028](adr/0028-notification-bc.md): four `notification-{domain,app,api,infra}` modules own inbox items, read state, dedupe, push and 30-day retention. Event flow is studio → notification and social → notification; compile dependencies point from notification-infra to producer app modules. Producers only publish and never call notification. Notification → identity resolves current actor names in one batch and consumes account deletion. Social emits FriendRequestSent/Accepted/Closed (social → notification); its consumer stores received/accepted items and closes only the addressee’s matching pending item. Studio and social events are consumed BEFORE_COMMIT in the producer transaction; push is after commit through the realtime composition root. Studio result delivery uses notification exclusively (ADR-0029).
+
+M22 (ADR-0031): `notification → playback` consumes `PerformStarted`/`PerformEnded` (published by playback-infra off the channel lock, from one dedicated thread) for friend perform alerts; playback never calls notification. Friends come from social's public query `FriendQueries` (`friendsOf`, `blockedEitherWay`, existing `notification → social` edge, no social tables); social also publishes `FriendshipEnded(a, b)` on unfriend and on a block between friends. The performer's own allocated studio is read through studio's `StudioQueries` (existing `notification → studio`). "Is the friend inside that studio" is notification's `StudioOccupancy` port, implemented in the composition root `api.realtime` from the world's room-membership copy (no new BC edge).
 
 M20b removes the notification feature flag and legacy acknowledgement bridge; inbox REST and push are always enabled (ADR-0029).
 

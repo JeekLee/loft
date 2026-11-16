@@ -27,6 +27,7 @@ public record Notification(
                 payload instanceof NotificationPayload.Studio && actor == null;
             case FRIEND_REQUEST_RECEIVED -> payload instanceof NotificationPayload.FriendRequest && actor != null;
             case FRIEND_REQUEST_ACCEPTED -> payload instanceof NotificationPayload.FriendAccepted && actor != null;
+            case FRIEND_PERFORM_STARTED -> payload instanceof NotificationPayload.Perform && actor != null;
         };
         if (!valid) throw new IllegalArgumentException("kind and payload do not match");
     }

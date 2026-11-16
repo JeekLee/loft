@@ -27,6 +27,7 @@ class NotificationEntityMapper {
                 case STUDIO_APPROVED, STUDIO_REJECTED, STUDIO_REVOKED -> NotificationPayload.Studio.class;
                 case FRIEND_REQUEST_RECEIVED -> NotificationPayload.FriendRequest.class;
                 case FRIEND_REQUEST_ACCEPTED -> NotificationPayload.FriendAccepted.class;
+                case FRIEND_PERFORM_STARTED -> NotificationPayload.Perform.class;
             };
             return new Notification(
                     new NotificationId(row.id()),

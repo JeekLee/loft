@@ -236,4 +236,27 @@ class WorldActorStageTest extends WorldActorTestBase {
         actor.tell(new WorldCommand.SetTalkbackEnabled(user(2), conn("b"), false));
         assertThat(outbox.performStates()).isEmpty();
     }
+
+    private com.jeeklee.loft.world.application.port.Whereabouts locate(int n) {
+        var answer = new java.util.concurrent.CompletableFuture<
+                java.util.Map<ParticipantId, com.jeeklee.loft.world.application.port.Whereabouts>>();
+        actor.tell(new WorldCommand.Locate(java.util.Set.of(user(n)), answer));
+        return answer.join().get(user(n));
+    }
+
+    @Test
+    void locate_reports_the_floor_and_slot_of_a_live_stage_only_in_an_allocated_studio() {
+        setupStage();
+        assertThat(locate(1).performing())
+                .as("public studios have no floor/slot to show")
+                .isNull();
+        actor.tell(new WorldCommand.StudioChanged(studio("own", 2, 3, user(1))));
+        actor.tell(new WorldCommand.VisitStudio(user(1), conn("a"), "own", EntryGrant.NONE));
+        actor.tell(new WorldCommand.BeginStage("own", "item-own", user(1)));
+        assertThat(locate(1).performing())
+                .isEqualTo(new com.jeeklee.loft.world.application.port.Whereabouts.Performing(2, 3));
+        assertThat(locate(2).performing()).as("a listener is not the performer").isNull();
+        actor.tell(new WorldCommand.EndStage("own", "item-own"));
+        assertThat(locate(1).performing()).isNull();
+    }
 }

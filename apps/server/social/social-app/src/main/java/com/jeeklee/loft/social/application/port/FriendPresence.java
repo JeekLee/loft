@@ -16,10 +16,20 @@ public interface FriendPresence {
 
     record Floor(String id, int number) {}
 
+    /** The friend performs on the live stage of the allocated studio at floor {@code floor}, slot {@code slot}. */
+    record Performing(int floor, int slot) {}
+
     record Presence(
-            Status status, @Nullable Floor floor, @Nullable String roomStudioId) {
+            Status status,
+            @Nullable Floor floor,
+            @Nullable String roomStudioId,
+            @Nullable Performing performing) {
+        public Presence(Status status, @Nullable Floor floor, @Nullable String roomStudioId) {
+            this(status, floor, roomStudioId, null);
+        }
+
         public static Presence offline() {
-            return new Presence(Status.OFFLINE, null, null);
+            return new Presence(Status.OFFLINE, null, null, null);
         }
     }
 }

@@ -52,11 +52,15 @@ public final class NotificationResponses {
             Studio studio,
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
-            FriendRequest friendRequest) {
+            FriendRequest friendRequest,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
+            Perform perform) {
         static Item of(NotificationItem item) {
             var a = item.actor();
             var s = item.studio();
             var f = item.friendRequest();
+            var p = item.perform();
             return new Item(
                     item.id(),
                     item.kind(),
@@ -64,7 +68,8 @@ public final class NotificationResponses {
                     item.read(),
                     a == null ? null : new Actor(a.userId(), a.displayName(), a.tag()),
                     s == null ? null : new Studio(s.name(), s.floor(), s.slot(), s.reason()),
-                    f == null ? null : new FriendRequest(f.state()));
+                    f == null ? null : new FriendRequest(f.state()),
+                    p == null ? null : new Perform(p.studioId(), p.floor(), p.slot(), p.live()));
         }
     }
 
@@ -92,6 +97,27 @@ public final class NotificationResponses {
 
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable
             String reason) {}
+
+    @Schema(
+            name = "NotificationPerform",
+            description = "A friend's perform in their own studio; live=false once it ended (no visit action)")
+    public record Perform(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            String studioId,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            int floor,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            int slot,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean live) {}
+
+    @Schema(name = "NotificationPreferences")
+    public record Preferences(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean friendPerform) {}
 
     @Schema(name = "NotificationFriendRequest")
     public record FriendRequest(

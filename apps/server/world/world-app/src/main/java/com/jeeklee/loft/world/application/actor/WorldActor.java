@@ -773,10 +773,21 @@ public final class WorldActor {
                                 member.floor.room,
                                 member.presence.position(),
                                 member.connection != null,
-                                member.presence.away()));
+                                member.presence.away(),
+                                performing(member)));
             }
         }
         c.answer().complete(Map.copyOf(found));
+    }
+
+    /** M22 R20a: the floor/slot of the allocated studio whose live stage {@code member} holds. */
+    private Whereabouts.@Nullable Performing performing(Member member) {
+        RoomId room = member.floor.room;
+        if (room == null || !stages.isPerformer(member)) return null;
+        StudioEntry entry = directory.get(room.studioId());
+        if (entry == null || entry.info().kind() != StudioKind.ALLOCATED) return null;
+        return new Whereabouts.Performing(
+                Integer.parseInt(entry.info().floor().value()), entry.info().slot());
     }
 
     // --- blocks (Ruling R4)
