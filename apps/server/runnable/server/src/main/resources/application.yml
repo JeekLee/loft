@@ -112,6 +112,9 @@ loft:
     # without LiveKit settings starts (ruling R24); production turns it on through compose.prod.yml
     # (${LOFT_FEATURES_VOICE:-true}, matching the web image's VITE_FEATURE_VOICE=true), dev and e2e through their profiles.
     voice: ${LOFT_FEATURES_VOICE:false}
+    # M22 messages (ruling R4): every message endpoint (404 while off) and every MessagesChanged push. Dark until the
+    # LAUNCH commit; dev and e2e turn it on through their profiles.
+    messages: ${LOFT_FEATURES_MESSAGES:false}
   playback:
     soundcloud:
       oembed-url: https://soundcloud.com/oembed
