@@ -8,7 +8,7 @@
 
 ## BC 목록
 
-BC 는 정확히 12개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
+BC 는 정확히 13개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 아닌 최상위 패키지" 참고). 패키지 규약: `com.jeeklee.loft.<bc>.(domain|application|api|infrastructure)..`
 
 | BC | 담당 |
 |---|---|
@@ -24,6 +24,7 @@ BC 는 정확히 12개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `social` | 친구 신청·관계·설정 |
 | `notification` | 사용자 알림함·읽음·30일 보관 |
 | `bulletin` | 1층 게시판 공지, 사용자별 공지 확인 시각 |
+| `message` | 쪽지: 두 사람 사이 대화·쪽지·읽음 위치·쪽지 받기 설정·보내기 규칙·90일 보관 |
 
 ## 허용 의존 방향
 
@@ -43,6 +44,7 @@ BC 는 정확히 12개다(BC 가 아닌 최상위 패키지는 아래 "BC 가 �
 | `library` | `playback`, `upload` |
 | `social` | `identity`, `studio`, `moderation` |
 | `notification` | `identity`, `studio`, `social`, `playback` |
+| `message` | `identity`, `social`, `moderation` |
 
 규칙:
 - 표에 없는 방향은 모두 금지다. 의존은 전이되지 않는다(`admin → studio → identity` 라도 표에 적힌 것만 허용).
@@ -66,6 +68,7 @@ BC 마다 모듈 4개(`:<bc>:<bc>-domain`, `-app`, `-infra`, `-api`). BC 간 의
 | `library-infra` | `shared-kernel`, `library-app`, `library-domain`, `setting:database`, `playback-app`, `upload-app` |
 | `social-infra` | `shared-kernel`, `social-app`, `social-domain`, `setting:database`, `identity-app`, `studio-app`, `moderation-app` |
 | `bulletin-infra` | `shared-kernel`, `bulletin-app`, `bulletin-domain`, `setting:database`, `identity-app` |
+| `message-infra` | `shared-kernel`, `message-app`, `message-domain`, `setting:database`, `identity-app`, `social-app`, `moderation-app` |
 
 ## identity (M1 에서 구현)
 
@@ -178,7 +181,7 @@ M12 K1의 작은 이미지 객체 유스케이스 `upload-app.ImageObjects`는 `
 
 ## BC 가 아닌 최상위 패키지
 
-BC 슬라이스는 위 **12개 BC 패키지 + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
+BC 슬라이스는 위 **13개 BC 패키지 + `shared`** 만 대상으로 한다. `com.jeeklee.loft.(*)..` 처럼 모든 최상위 패키지를 슬라이스로 잡지 않는다.
 아래 두 패키지는 BC 가 아니며 BC 슬라이스 규칙(`BC_SLICES_RESPECT_CONTEXT_MAP`) 밖에 있다. 여기에 BC 코드를 두지 않는다.
 
 | 패키지 | 무엇 | 이 패키지가 의존할 수 있는 것 | 이 패키지를 의존할 수 있는 것 |
@@ -220,6 +223,9 @@ graph LR
   notification --> studio
   notification --> social
   notification --> playback
+  message --> identity
+  message --> social
+  message --> moderation
 ```
 
 ## M6 웹 오디오와 무대 연결
@@ -261,3 +267,15 @@ M20b removes the notification feature flag and legacy acknowledgement bridge; in
 M20b WA removes the launched web gates for friends, bag library, studio playlists, studio designs, and studio announcements; these surfaces always use their shipped paths. Bag inventory uses `LibrarySongs`; queue selection uses `BagMultiSelect`. Voice/perform flags, capability gates, SoundCloud fallbacks, and the legacy settings redirect remain.
 
 M20b WB: 웹 작업실·재생·작업실 관리 화면과 문 꾸밈은 항상 제공한다. 해당 웹 플래그와 OFF 전용 문 스프라이트는 제거했다(TD-037). `ClientFeatures`는 LiveKit 설정 게이트 `voice`와 음성·브라우저 능력 게이트 `perform`만 가진다. SoundCloud 대체 경로와 `/settings?tab=studio` 재지정·`#my-uploads` 앵커는 유지한다.
+
+## message (M22)
+
+[ADR-0030](adr/0030-message-bc.md): 쪽지. 순서 없는 사용자 쌍마다 대화 하나(`Conversation`), 쪽지(`Message`), 참가자별 읽음 위치·안 읽은 수, 쪽지 받기 설정(`ReceiveSetting` 모두/친구만/받지 않기), 보내기 규칙(`MessagePolicy`), 하루 할당량·분당 속도 제한, 90일 보관, 탈퇴 정리를 소유한다.
+호출 간선은 `message → identity, social, moderation` 이다(순환 없음: moderation 은 message 를 모른다).
+
+- **모듈** `:message:message-{domain,app,infra,api}`. 조립 루트는 `message-api`(REST)와 `message-app`(실시간 어댑터 `api.realtime.WorldMessagePusher` 가 구현하는 `MessagePusher` 포트)에 의존한다.
+- **간선** `message-infra → identity-app`(존재·이름·태그, 정확한 `닉네임#태그` 조회 `UserLookupDao.exactOnboardedId`, `UserDeletedEvent`), `→ social-app`(친구 여부: social 의 공개 조회 `FriendshipQueries.areFriends`, social 표를 읽지 않는다), `→ moderation-app`(차단: `BlockDao.exists` 한 방향 두 번 — MSG-006 과 MSG-004 를 가른다). 포트는 message-app 의 `MessageMembers`·`MessageFriendships`·`MessageBlocks`.
+- **영속성** `conversation`, `conversation_participant`, `message`, `message_setting`(Flyway, BC 간 FK 없음). 보내기는 한 트랜잭션(보낸 사람 advisory lock → 대화 get-or-create `on conflict do nothing` → 쪽지 → 마지막 쪽지·안 읽은 수·`has_sent`). `(sender_id, client_id)` 로 멱등.
+- **이벤트** message-app `application.event` 의 `MessageSent`(보내기 트랜잭션 안), `ConversationRead`(읽음 트랜잭션 안). 소비자는 notification(BEFORE_COMMIT, M22 N).
+- **실시간** 커밋 뒤 `MessagesChanged`(230, seq 0)를 두 참가자의 모든 연결에 각자 관점의 요약으로 보낸다. `loft.features.messages` 가 꺼져 있으면 REST 는 404, push 는 버린다.
+

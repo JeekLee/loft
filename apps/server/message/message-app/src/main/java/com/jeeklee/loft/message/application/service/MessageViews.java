@@ -1,0 +1,114 @@
+package com.jeeklee.loft.message.application.service;
+
+import com.jeeklee.loft.message.application.dao.MessageDao;
+import com.jeeklee.loft.message.application.port.*;
+import com.jeeklee.loft.message.domain.exception.MessageErrorCode;
+import com.jeeklee.loft.message.domain.model.*;
+import com.jeeklee.loft.message.domain.policy.MessagePolicy;
+import java.time.*;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
+
+/** Builds a participant's view of a conversation and gathers ruling R7's facts for viewer → counterpart. */
+@Component
+public class MessageViews {
+    static final Duration RETENTION = Duration.ofDays(90);
+    static final Duration QUOTA_WINDOW = Duration.ofHours(24);
+
+    private final MessageDao dao;
+    private final MessageMembers members;
+    private final MessageFriendships friendships;
+    private final MessageBlocks blocks;
+    private final Clock clock;
+
+    public MessageViews(
+            MessageDao dao, MessageMembers members, MessageFriendships friendships, MessageBlocks blocks, Clock clock) {
+        this.dao = dao;
+        this.members = members;
+        this.friendships = friendships;
+        this.blocks = blocks;
+        this.clock = clock;
+    }
+
+    Instant cutoff() {
+        return clock.instant().minus(RETENTION);
+    }
+
+    /**
+     * Ruling R7's facts for {@code sender} → {@code recipient}, the body and rate aside. {@code conversation}: the
+     * pair's existing conversation, if any (the quota needs whether the recipient ever sent in it).
+     */
+    MessagePolicy.Facts facts(UserId sender, UserId recipient, @Nullable Conversation conversation) {
+        boolean exists = members.find(recipient).isPresent();
+        boolean self = sender.equals(recipient);
+        var none = new MessagePolicy.Quota(false, false, 0);
+        if (!exists || self)
+            return new MessagePolicy.Facts(
+                    true, exists, self, false, false, ReceiveSetting.EVERYONE, false, none, false);
+        boolean friends = friendships.areFriends(sender, recipient);
+        boolean recipientSent = conversation != null
+                && dao.participant(conversation.id(), recipient)
+                        .map(Participant::hasSent)
+                        .orElse(false);
+        boolean wouldCount = !friends && !recipientSent;
+        MessagePolicy.Quota quota = none;
+        if (wouldCount) {
+            Instant since = clock.instant().minus(QUOTA_WINDOW);
+            boolean already = conversation != null && dao.counted(sender, conversation.id(), since);
+            quota = new MessagePolicy.Quota(true, already, already ? 0 : dao.countedConversations(sender, since));
+        }
+        return new MessagePolicy.Facts(
+                true,
+                true,
+                false,
+                blocks.blocked(sender, recipient),
+                blocks.blocked(recipient, sender),
+                dao.setting(recipient),
+                friends,
+                quota,
+                false);
+    }
+
+    public Counterpart counterpart(UserId viewer, UserId other, boolean knownDeleted) {
+        Optional<MessageMembers.Member> member = knownDeleted ? Optional.empty() : members.find(other);
+        if (member.isEmpty()) return new Counterpart(other.value(), null, null, false, true);
+        return new Counterpart(
+                other.value(),
+                member.get().displayName(),
+                member.get().tag(),
+                friendships.areFriends(viewer, other),
+                false);
+    }
+
+    /** {@code viewer}'s summary of {@code conversation}; {@code viewer} must be a participant. */
+    public ConversationSummary summary(UserId viewer, Conversation conversation) {
+        Participant me = dao.participant(conversation.id(), viewer)
+                .orElseThrow(() -> new IllegalStateException("not a participant"));
+        UserId other = conversation.pair().counterpartOf(viewer);
+        Counterpart counterpart = counterpart(viewer, other, me.counterpartDeleted());
+        ConversationSummary.LastMessage last = null;
+        MessageId lastId = conversation.lastMessageId();
+        if (lastId != null) {
+            Instant cutoff = cutoff();
+            last = dao.message(lastId)
+                    .filter(m -> m.createdAt().isAfter(cutoff))
+                    .map(m -> new ConversationSummary.LastMessage(
+                            m.id().value(),
+                            m.senderId().equals(viewer),
+                            m.body().preview(),
+                            m.createdAt()))
+                    .orElse(null);
+        }
+        Optional<MessageErrorCode> refusal = counterpart.deleted()
+                ? Optional.of(MessageErrorCode.RECIPIENT_NOT_FOUND)
+                : MessagePolicy.refusal(facts(viewer, other, conversation));
+        return new ConversationSummary(
+                conversation.id().value(),
+                counterpart,
+                last,
+                me.unreadCount(),
+                refusal.isEmpty(),
+                refusal.map(MessageErrorCode::code).orElse(null));
+    }
+}
