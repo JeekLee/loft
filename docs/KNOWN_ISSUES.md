@@ -237,7 +237,7 @@
 
 ### KI-024: 발화자의 LiveKit 허용 목록은 그것을 고쳐 주는 월드 연결보다 오래 남을 수 있다 (M3)
 
-- 상태: 상환됨 (2026-11-16, PR #559, [#543](https://github.com/JeekLee/loft/issues/543): 라이브 e2e `apps/web/e2e/live/voice-world-drop.spec.ts` 가 진짜 서버·LiveKit 으로 월드 소켓만 끊긴 발화자(닫힘 ①, 반쯤 열림 → Pong 감시 15초 안)와 듣는 사람(V2b)에게 강제 구독한 듣는 사람이 0 바이트·`not_allowed`, LiveKit 유지, 새 집합 뒤 다시 들림을 지킨다. 아래 설계 한계는 그대로 남는다)
+- 상태: Resolved (2026-11-16, PR #559) — [#543](https://github.com/JeekLee/loft/issues/543): 월드 소켓만 끊긴 경우를 라이브 e2e 가 지킨다(아래 확인 범위), 설계 한계는 남는다.
 - 영역: realtime
 - 근거 파일: `docs/spikes/V1-livekit-subscription.md` §2·§5.4b, `packages/protocol/proto/loft/v1/voice.proto`(`VoiceAudibleSet`)
 - 증상: 음성의 SFU 강제는 발화자 브라우저가 거는 `setTrackSubscriptionPermissions` 다(Ruling R18). 그 허용 목록은 발화자의 **월드 WebSocket** 으로 오는 `VoiceAudibleSet` 를 받을 때만 바뀐다. 월드 소켓과 LiveKit 연결은 따로 끊긴다. 그래서 발화자의 월드 소켓이 끊겨 유예(10초) 중이거나 다시 붙는 중인데 LiveKit 은 살아 있으면, SFU 는 그 소켓이 끊긴 것을 클라이언트가 알 때까지 마지막 목록을 지킨다(반쯤 열린 TCP 는 아래 Pong 감시가 15초 안에 끊는다). 그 사이 멀어진 사람도 계속 듣는다. 듣는 사람 쪽도 같다: 듣는 사람의 월드 소켓이 끊기면 다른 사람들의 집합에서 빠지는 것은 서버가 그를 지울 때다. 정상일 때의 지연(이동 → 가청 집합 재계산 ≤5Hz → 신호 왕복, 수백 ms)과 다른, 길이가 정해지지 않은 창이다.
@@ -247,7 +247,7 @@
   - 서버(V2b): 소켓이 닫힌 참가자(유예 중 포함)는 그 즉시 모든 듣기 쌍에서 빠진다(다른 사람들의 집합에서 바로 사라지고, 그들의 허용 목록에서도 빠진다). 다시 들어오면 처음부터 계산한다.
   - 반쯤 열린 소켓(M3 F1, 최종 리뷰 M1): 노트북이 Wi-Fi → 셀룰러로 옮기거나 잠에서 깨면 LiveKit 은 몇 초 안에 되살아나는데 월드 소켓의 옛 TCP 연결은 반쯤 열린 채로 남아 브라우저가 OS 시간 초과(수 분)까지 `open` 으로 본다. 그동안 ① 이 일어나지 않아 발화자의 허용 목록이 마지막 S 로 남는다. 그래서 `shared/api/realtime/socket-client.ts` 가 Pong 감시를 한다: 5초 Ping 틱마다 보낸 Ping 중 답이 없는 것이 2개면(`MAX_UNANSWERED_PINGS`) 소켓을 스스로 닫고 `closed`(→ 월드 `offline` → `voice.worldOffline()`, ①) 후 보통처럼 다시 연결한다. 마지막 Pong 뒤 10–15초. M10 R9: 이 규칙은 보이는 페이지에 유지한다. 숨긴 페이지는 마지막 Pong(아직 없으면 open) 뒤 벽시계 45초(`HIDDEN_PONG_TIMEOUT_MS`)가 지나야 닫는다. Android 정지 후 잠깐 깨어난 틱이 대기 중 Pong보다 먼저 실행될 수 있다. R17: macrotask 한 번으로 네트워크 이벤트 순서를 보장할 수 없으므로, 숨김 종료에는 응답 없는 probe Ping을 보낸 뒤 틱이 계속 실행된 5초(`HIDDEN_PROBE_GRACE_MS`)도 필요하다. 이전 틱과의 간격이 Ping 주기의 두 배보다 크면 오래된 근거를 버리고 probe를 다시 보낸다. Pong은 나이와 probe를 모두 초기화한다. 보이면 미응답 수를 초기화하고 즉시 Ping을 보낸다. 숨김 시간 초과는 `socket_pong_timeout`의 `hidden: true`로 기록한다. 타이머가 실행되는 한 숨김 감지 창은 약 45초 + probe 5초 + 다음 틱 지연이며, 완전히 정지된 페이지는 실행 재개 후 판정한다(단위 테스트 `socket-client.test.ts` "Pong watchdog"). hermetic e2e 의 가짜 `/ws` 는 `e2e/pong.ts` 로 Ping 에 답한다.
   - 대가: 네트워크가 잠깐 흔들리면 그동안 소리가 끊긴다.
-  - 남는 것: 발화자 브라우저가 이 규칙을 어기는 버그(그 발화자 한 명의 소리만 드러남). V6 라이브 e2e 가 "월드 소켓을 끊은 발화자의 소리가 멀어진 사람에게 0 바이트" 를 지켜야 한다. 변조된 발화자는 자기 소리만 드러낼 수 있다.
+  - 남는 것: 발화자 브라우저가 이 규칙을 어기는 버그(그 발화자 한 명의 소리만 드러남). 라이브 e2e `voice-world-drop.spec.ts` 가 "월드 소켓을 끊은 발화자의 소리가 멀어진 사람에게 0 바이트" 를 지킨다(#543). 변조된 발화자는 자기 소리만 드러낼 수 있다.
   - 확인 범위(M3 V9, TD1 #543): 라이브 e2e `apps/web/e2e/live/voice.spec.ts` 는 정상 연결에서 먼 사람·차단·다른 층에 바이트가 가지 않음과 먼 제3자 0 바이트를 진짜 LiveKit 으로 지킨다. 듣는 쪽이 강제로 구독해도(`forceSubscribe`) 그렇다 — 발화자 허용 목록만의 성질이다. **월드 소켓만 끊긴 경우**는 `apps/web/e2e/live/voice-world-drop.spec.ts` 가 진짜 서버·LiveKit 으로 잰다(Playwright `routeWebSocket` 이 페이지의 월드 `/ws` 만 끊고 LiveKit 은 그대로 둔다, 제품 테스트 훅 없음, 듣는 쪽은 강제 구독): ① 발화자 소켓이 닫히면 허용 목록이 바로 `[]` 이고 듣는 사람 마지막 바이트는 끊은 뒤 ≤ 3초(잰 값 0.24–0.31초), 그동안 발화자 LiveKit 은 연결된 채 계속 송신한다; 반쯤 열린 소켓(양방향 프레임 버림)은 보이는 페이지의 Pong 감시가 ≤ 15초(+1.5초 여유) 안에 닫고(잰 값 10.5–14.7초) 이어서 ①; V2b 듣는 사람 소켓이 닫히면 발화자 허용 목록에서 빠지고 ≤ 4초(잰 값 0.27–0.44초) 안에 0 바이트; 다시 붙으면 새 집합으로만 열린다(끊긴 동안 멀어진 사람은 다시 붙은 뒤 첫 집합에도 없다). 단위 테스트로만 지키는 것: 숨긴 페이지의 Pong 감시(45초 + probe 5초, `socket-client.test.ts` "Pong watchdog")와 ③ LiveKit 전체 재연결(`voice-session.test.ts`). 숨긴 페이지 타이머·LiveKit 재연결은 라이브로 결정적으로 일으킬 수 없고, 둘 다 위 라이브 경로와 같은 닫기(`close` → `(false, [])`)로 끝나므로 받아들인다.
 
 ### KI-025: HTTP 속도 제한 예산은 서버가 살아 있는 동안 남는다 (테스트가 한도에 걸릴 수 있다) (M3)
@@ -507,7 +507,7 @@
 
 ### KI-055: StudioPlaylistPersistenceIT에서 PostgreSQL deadlock이 간헐적으로 발생한다 (M17 IT, M18 관측)
 
-- 상태: 상환됨 (2026-11-16, PR #560, [#548](https://github.com/JeekLee/loft/issues/548))
+- 상태: Resolved (2026-11-16, PR #560) — [#548](https://github.com/JeekLee/loft/issues/548)
 - 영역: backend / test
 - 근거: `apps/server/runnable/server/src/test/java/com/jeeklee/loft/playback/application/service/StudioPlaylistPersistenceIT.java`, M18 진행 레저 `.superpowers/sdd/2026-11-11-m18-studio-designs/progress.md`의 R1 merge gate·Deadlock classification 기록.
 - 증상: R1 merge gate에서 IT 340개 중 1개가 `playback_channel` 삭제 중 PostgreSQL deadlock으로 실패했다. R1은 playback 코드를 변경하지 않았다. `97c74ef8`의 깨끗한 detached 체크아웃에서 해당 IT만 순차·격리 실행한 유효 재검증은 3/3 통과했다(`main-playlistIT-{1,2,3}.log`). 그 전 두 실행 루프가 겹친 재시도는 유효한 격리 근거에서 제외한다.
