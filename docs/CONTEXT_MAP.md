@@ -131,6 +131,8 @@ M12 K1/K2 추가:
 
 M12 K5의 `V17__moderation_report_subject.sql`은 `reports.subject_kind`·`subject_studio_id`·`subject_photo_version`와 대상 조합 체크를 추가한다. 기존 nullable kind는 `MEMBER`로 읽는다. 사진 신고 요청은 `subject: {kind: "DOOR_PHOTO", studioId}`이며 주인·버전은 서버가 조회한다. `ReportSubjectView`는 신고 당시 버전과 현재 버전을 함께 반환한다. 현재 사진만 제공하며 교체된 사진의 증거 보관은 하지 않는다(TD-035). 사진 삭제는 moderation이 수행하지 않고 studio의 관리자 API가 맡는다.
 
+M22 R26 의 `V963__message_reports.sql`(오케스트레이터가 다음 빈 번호로 바꾼다)은 `reports.subject_message_id`·`subject_conversation_id`·`subject_message_body`·`subject_message_sent_at` 와 `MESSAGE` 대상 체크(스냅샷 네 열은 `MESSAGE` 일 때만, 모두)를 추가한다. `ReportSubject.Kind.MESSAGE` 는 `ReportedMessage` 스냅샷(쪽지 id·대화 id·보낸 그대로의 본문·보낸 시각, 보낸 사람 = `target_id`)을 갖는다. 접수는 `ReportService.fileMessage` 하나로, message BC 가 부른다(`message → moderation`; moderation 은 쪽지를 읽지 않고 message 를 모른다, R2). 스냅샷은 쪽지 90일 정리와 보낸 사람 탈퇴 뒤에도 남는다. `POST /api/reports` 는 `MESSAGE` 대상을 받지 않는다(`MOD-009`). 관리자 목록의 `AdminReportSubject.message` 가 스냅샷이다(다른 대상은 null).
+
 ## voice (M3 V4 에서 구현)
 
 허용 방향 `voice → world`(와 아직 쓰지 않는 `voice → studio`). LiveKit 입장 토큰 발급과 탈퇴한 사용자 내보내기만 한다. 듣기 집합 계산은 `world` 의 `HearingRule` 이 유일한 구현이고, 강제는 클라이언트의 발행자 쪽 구독 권한이다(Ruling R18, ADR-0014): 서버는 LiveKit 에 구독 호출을 하지 않는다. 집합은 voice 가 아니라 조립 루트(`WorldOutbound.audibleSet`, 아래 "moderation·voice 배선")가 듣는 사람에게 보내고, 웹의 `entities/voice` 가 받은 집합을 허용 목록과 구독에 건다. 기능 플래그 `loft.features.voice`(판정 R17)가 꺼져 있으면 voice 빈이 하나도 없다. 끝에서 끝까지의 확인은 라이브 e2e `apps/web/e2e/live/voice.spec.ts`(진짜 LiveKit, 먼 사람 0 바이트), SFU 부하는 `corepack pnpm voice:smoke`(`docs/load-smoke.md`).
@@ -277,8 +279,9 @@ M20b WB: 웹 작업실·재생·작업실 관리 화면과 문 꾸밈은 항상 
 호출 간선은 `message → identity, social, moderation` 이다(순환 없음: moderation 은 message 를 모른다).
 
 - **모듈** `:message:message-{domain,app,infra,api}`. 조립 루트는 `message-api`(REST)와 `message-app`(실시간 어댑터 `api.realtime.WorldMessagePusher` 가 구현하는 `MessagePusher` 포트)에 의존한다.
-- **간선** `message-infra → identity-app`(존재·이름·태그, 정확한 `닉네임#태그` 조회 `UserLookupDao.exactOnboardedId`, `UserDeletedEvent`), `→ social-app`(친구 여부: social 의 공개 조회 `FriendshipQueries.areFriends`, social 표를 읽지 않는다), `→ moderation-app`(차단: `BlockDao.exists` 한 방향 두 번 — MSG-006 과 MSG-004 를 가른다). 포트는 message-app 의 `MessageMembers`·`MessageFriendships`·`MessageBlocks`.
+- **간선** `message-infra → identity-app`(존재·이름·태그, 정확한 `닉네임#태그` 조회 `UserLookupDao.exactOnboardedId`, `UserDeletedEvent`), `→ social-app`(친구 여부: social 의 공개 조회 `FriendshipQueries.areFriends`, social 표를 읽지 않는다), `→ moderation-app`(차단: `BlockDao.exists` 한 방향 두 번 — MSG-006 과 MSG-004 를 가른다. 신고: `ReportService.fileMessage` 에 스냅샷을 넘긴다, R26). 포트는 message-app 의 `MessageMembers`·`MessageFriendships`·`MessageBlocks`·`MessageReports`.
 - **영속성** `conversation`, `conversation_participant`, `message`, `message_setting`(Flyway, BC 간 FK 없음). 보내기는 한 트랜잭션(보낸 사람 advisory lock → 대화 get-or-create `on conflict do nothing` → 쪽지 → 마지막 쪽지·안 읽은 수·`has_sent`). `(sender_id, client_id)` 로 멱등.
 - **이벤트** message-app `application.event` 의 `MessageSent`(보내기 트랜잭션 안), `ConversationRead`(읽음 트랜잭션 안). 소비자는 notification(BEFORE_COMMIT, M22 N).
+- **신고(R26)** `POST /api/me/messages/{id}/report` → `MessageReportService` 가 받은 사람(보내지 않은 참가자)인지, 90일 안인지 보고(아니면 모두 404 `MSG-011`) 스냅샷을 만들어 `MessageReports` 포트(message-infra `ModerationMessageReports`)로 moderation 에 접수한다. 쪽지 행은 읽기만 한다(잠금 없음). 신고는 차단·삭제·읽음을 하지 않는다. 속도 제한은 `POST /api/reports` 와 같은 `report` 예산(5/10분), 중복 제거 없음.
 - **실시간** 커밋 뒤 `MessagesChanged`(230, seq 0)를 두 참가자의 모든 연결에 각자 관점의 요약으로 보낸다. `loft.features.messages` 가 꺼져 있으면 REST 는 404, push 는 버린다.
 
