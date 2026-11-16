@@ -65,13 +65,18 @@ public final class InMemoryChannels implements PlaybackChannelRepository {
     }
 
     @Override
-    public List<ChannelId> studioChannelsAfter(String after, int limit) {
-        return channels.keySet().stream()
-                .filter(c -> !c.isHall() && c.value().compareTo(after) > 0)
-                .sorted(java.util.Comparator.comparing(ChannelId::value))
+    public List<String> studioChannelsAfter(String after, int limit) {
+        return java.util.stream.Stream.concat(
+                        channels.keySet().stream().filter(c -> !c.isHall()).map(ChannelId::value),
+                        malformedStudioRows.stream())
+                .filter(c -> c.compareTo(after) > 0)
+                .sorted()
                 .limit(limit)
                 .toList();
     }
+
+    /** Stored {@code studio:*} rows whose value is not a channel id (a manual edit): listed, never parsed. */
+    public final java.util.Set<String> malformedStudioRows = ConcurrentHashMap.newKeySet();
 
     @Override
     public List<ChannelId> channelsWithUpload(UploadId uploadId) {

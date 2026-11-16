@@ -194,10 +194,11 @@ class PlaybackFakes {
         }
 
         @Override
-        public List<ChannelId> studioChannelsAfter(String after, int limit) {
+        public List<String> studioChannelsAfter(String after, int limit) {
             return channels.keySet().stream()
                     .filter(c -> !c.isHall() && c.value().compareTo(after) > 0)
-                    .sorted(Comparator.comparing(ChannelId::value))
+                    .map(ChannelId::value)
+                    .sorted()
                     .limit(limit)
                     .toList();
         }
