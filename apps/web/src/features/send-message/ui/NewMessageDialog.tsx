@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { messageApi, messageErrorKey, messageRefusalKey, type RecipientCounterpart } from "@/entities/message";
+import { messageApi, messageErrorKey, messageRefusalKey, standingRefusal, type RecipientCounterpart } from "@/entities/message";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 import { OverlayPanel } from "@/shared/ui/overlay-panel";
@@ -37,7 +37,7 @@ export function NewMessageDialog({ onClose, onSent }: { onClose: () => void; onS
     setLooking(true);
     const promise = messageApi.recipient(`${parsed.name}#${parsed.tag}`)
       // R33: the lookup says whether I can send to them right now, even before any conversation.
-      .then(({ counterpart }): Lookup => ({ handle: value, counterpart, refusal: counterpart.canSend ? null : counterpart.refusal }))
+      .then(({ counterpart }): Lookup => ({ handle: value, counterpart, refusal: standingRefusal(counterpart) }))
       .catch((error: unknown): Lookup => ({ handle: value, error: t(messageErrorKey(error)) }))
       .then(result => {
         if (inFlight.current?.promise === promise) { inFlight.current = null; setLooking(false); }

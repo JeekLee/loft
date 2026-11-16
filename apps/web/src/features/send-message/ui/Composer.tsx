@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { messageErrorKey, messageRefusalKey, type SentMessage } from "@/entities/message";
+import { messageErrorKey, messageRefusalKey, standingRefusal, type SentMessage } from "@/entities/message";
 import { useTranslation } from "@/shared/lib/i18n";
 import { buttonClass } from "@/shared/ui/button";
 import { useSendMessage } from "../model/use-send-message";
@@ -15,7 +15,7 @@ export function Composer({ recipientId, reach, onSent }: { recipientId: string; 
   const [text, setText] = useState("");
   const send = useSendMessage();
   const field = useRef<HTMLTextAreaElement>(null);
-  const standing = reach && !reach.canSend ? reach.refusal ?? "MSG-004" : null;
+  const standing = standingRefusal(reach);
   const submit = () => {
     if (standing || send.isPending || !text.trim()) return;
     send.mutate({ recipientId, body: text }, { onSuccess: sent => { setText(""); onSent?.(sent); field.current?.focus(); } });

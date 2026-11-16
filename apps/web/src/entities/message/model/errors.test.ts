@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/shared/api/http";
 import { t } from "@/shared/lib/i18n";
-import { messageErrorCode, messageErrorKey, messageRefusalKey } from "./errors";
+import { messageErrorCode, messageErrorKey, messageRefusalKey, standingRefusal } from "./errors";
 
 /** Copy per code, exactly as docs/NAMING.md (S1) lists it. */
 const NAMING = {
@@ -28,5 +28,11 @@ describe("refusal copy per MSG code (R25)", () => {
     expect(t(messageErrorKey(new ApiError(500, "COM-500")))).toBe("쪽지를 보내지 못했어요. 다시 시도해 주세요");
     expect(t(messageErrorKey(new TypeError("network")))).toBe("쪽지를 보내지 못했어요. 다시 시도해 주세요");
     expect(messageErrorCode(new ApiError(500, "COM-500"))).toBeNull();
+  });
+});
+
+describe("standingRefusal (one rule for the composer and 새 쪽지)", () => {
+  it.each([[null, null], [{ canSend: true, refusal: null }, null], [{ canSend: false, refusal: "MSG-005" }, "MSG-005"], [{ canSend: false, refusal: null }, "MSG-004"]] as const)("%j → %s", (reach, code) => {
+    expect(standingRefusal(reach)).toBe(code);
   });
 });
