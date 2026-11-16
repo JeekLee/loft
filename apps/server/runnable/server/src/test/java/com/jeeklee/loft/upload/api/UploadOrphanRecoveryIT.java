@@ -2,7 +2,6 @@ package com.jeeklee.loft.upload.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeklee.loft.support.IntegrationTest;
 import com.jeeklee.loft.support.LoftHttp;
@@ -31,9 +30,10 @@ import org.springframework.test.context.ActiveProfiles;
 /**
  * TD-024 (#539): an mp3 or cover written before its row commits is never left behind. A write that never commits
  * (the process died, or the commit and its cleanup failed) keeps its durable write intent, and the removal sweep
- * removes the object once the intent is older than {@link ImageObjects#ORPHAN_GRACE}; a committed upload is never
- * swept, also when the sweep runs while its row is still being committed. Faults come from database triggers on the
- * real schema (no new Spring context, KI-008); the store is the context's local store.
+ * removes the object once the intent is older than {@link ImageObjects#ORPHAN_GRACE}. Both orders of the race between
+ * the row's claim and the sweep are pinned: sweep first refuses the late row (UPL-008); claim first makes the sweep
+ * skip the claimed intents, and the committed upload's objects stay. Faults and stalls come from database triggers
+ * and advisory locks on the real schema (no new Spring context, KI-008); the store is the context's local store.
  */
 @IntegrationTest
 @ActiveProfiles("e2e")
@@ -41,6 +41,7 @@ class UploadOrphanRecoveryIT {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final long BLOCK_KEY = 539_539L;
+    private static final long CLAIM_KEY = 539_540L;
 
     @LocalServerPort
     int port;
@@ -64,6 +65,8 @@ class UploadOrphanRecoveryIT {
     void dropTriggers() {
         jdbc.execute("drop trigger if exists td024_upload_insert on loft.uploads");
         jdbc.execute("drop function if exists loft.td024_upload_insert()");
+        jdbc.execute("drop trigger if exists td024_intent_delete on loft.image_write_intents");
+        jdbc.execute("drop function if exists loft.td024_intent_delete()");
     }
 
     @Test
@@ -146,32 +149,53 @@ class UploadOrphanRecoveryIT {
     }
 
     @Test
-    void committedUploadsAreNeverSwept() throws Exception {
-        LoftHttp http = new LoftHttp(port);
-        String session = http.devLogin("kept@example.com", "보존");
-        HttpResponse<String> created = new Multipart()
-                .file("file", "song.mp3", "audio/mpeg", Mp3Fixtures.cbr(50))
-                .file("cover", "cover.png", "image/png", Mp3Fixtures.png(500))
-                .send(port, "POST", "/api/uploads", session, true);
-        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
-        String id = JSON.readTree(created.body()).get("id").asText();
-        HttpResponse<String> recovered = new Multipart()
-                .file("cover", "cover.png", "image/png", Mp3Fixtures.png(700))
-                .send(port, "PUT", "/api/uploads/" + id + "/cover", session, true);
-        assertThat(recovered.statusCode()).as(recovered.body()).isEqualTo(200);
+    void aSweepWhileTheRowCommitsSkipsTheClaimedIntentsAndTheUploadIsKept() throws Exception {
+        String session = new LoftHttp(port).devLogin("kept@example.com", "보존");
+        // The row's insert waits on lock A (to age the intents first); the claim's DELETE then holds the intent rows
+        // and its AFTER DELETE trigger (fired at the end of the statement) waits on lock B: claimed, not committed.
+        insertTrigger("perform pg_advisory_lock(" + BLOCK_KEY + "); perform pg_advisory_unlock(" + BLOCK_KEY + ");");
+        jdbc.execute("create function loft.td024_intent_delete() returns trigger language plpgsql as $$ begin perform"
+                + " pg_advisory_lock(" + CLAIM_KEY + "); perform pg_advisory_unlock(" + CLAIM_KEY + "); return old;"
+                + " end $$");
+        jdbc.execute("create trigger td024_intent_delete after delete on loft.image_write_intents for each row"
+                + " execute function loft.td024_intent_delete()");
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try (Connection holder = dataSource.getConnection();
+                Statement lock = holder.createStatement()) {
+            lock.execute("select pg_advisory_lock(" + BLOCK_KEY + "), pg_advisory_lock(" + CLAIM_KEY + ")");
+            try {
+                Future<HttpResponse<String>> upload = executor.submit(() -> new Multipart()
+                        .file("file", "song.mp3", "audio/mpeg", Mp3Fixtures.cbr(50))
+                        .file("cover", "cover.png", "image/png", Mp3Fixtures.png(500))
+                        .send(port, "POST", "/api/uploads", session, true));
+                await("the row's insert waits", () -> waitingOn(BLOCK_KEY) > 0);
+                List<String> keys = intents();
+                assertThat(keys).hasSize(2);
+                jdbc.update("update loft.image_write_intents set started_at = started_at - interval '2 hours'");
+                lock.execute("select pg_advisory_unlock(" + BLOCK_KEY + ")");
+                await("the claim holds the intents", () -> waitingOn(CLAIM_KEY) > 0);
 
-        assertThat(intents()).as("claimed by the committed rows").isEmpty();
-        List<String> keys = storedObjects();
-        assertThat(keys).hasSize(2);
-        // Much later: nothing is abandoned, and a sweep never removes what a row names.
-        assertThat(images.reconcile()).isZero();
-        uploads.removeQueuedObjects();
-        for (String key : keys) {
-            assertThat(status(key)).as(key).isEqualTo(200);
+                // Aged intents, but claimed by an uncommitted row: the sweep skips them (SKIP LOCKED), never waits.
+                Future<Integer> sweep = executor.submit(images::reconcile);
+                assertThat(sweep.get(5, TimeUnit.SECONDS)).isZero();
+                assertThat(count("upload_object_removals")).isZero();
+
+                lock.execute("select pg_advisory_unlock(" + CLAIM_KEY + ")");
+                HttpResponse<String> created = upload.get(20, TimeUnit.SECONDS);
+                assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+                assertThat(intents()).isEmpty();
+                assertThat(storedObjects()).containsExactlyInAnyOrderElementsOf(keys);
+                assertThat(images.reconcile()).isZero();
+                uploads.removeQueuedObjects();
+                for (String key : keys) {
+                    assertThat(status(key)).as(key).isEqualTo(200);
+                }
+            } finally {
+                lock.execute("select pg_advisory_unlock_all()");
+            }
+        } finally {
+            executor.shutdownNow();
         }
-        JsonNode listed = JSON.readTree(
-                http.send("GET", "/api/me/uploads", session, null, false).body());
-        assertThat(listed.toString()).contains(id);
     }
 
     private void insertTrigger(String body) {
@@ -200,8 +224,15 @@ class UploadOrphanRecoveryIT {
     }
 
     private int waitingOnAdvisoryLock() {
+        return waitingOn(BLOCK_KEY);
+    }
+
+    /** Sessions waiting for advisory lock {@code key} (a small bigint key: classid 0, objid = key). */
+    private int waitingOn(long key) {
         Integer n = jdbc.queryForObject(
-                "select count(*) from pg_locks where locktype = 'advisory' and not granted", Integer.class);
+                "select count(*) from pg_locks where locktype = 'advisory' and not granted and classid = 0 and objid = ?",
+                Integer.class,
+                key);
         return n == null ? 0 : n;
     }
 
@@ -211,6 +242,7 @@ class UploadOrphanRecoveryIT {
                 .statusCode();
     }
 
+    /** Polls a database condition (no Awaitility on this classpath); not a fixed sleep. */
     private static void await(String what, BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (!condition.getAsBoolean()) {
