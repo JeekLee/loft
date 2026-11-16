@@ -28,6 +28,7 @@ class NotificationEntityMapper {
                 case FRIEND_REQUEST_RECEIVED -> NotificationPayload.FriendRequest.class;
                 case FRIEND_REQUEST_ACCEPTED -> NotificationPayload.FriendAccepted.class;
                 case FRIEND_PERFORM_STARTED -> NotificationPayload.Perform.class;
+                case MESSAGE_RECEIVED -> NotificationPayload.Message.class;
             };
             return new Notification(
                     new NotificationId(row.id()),

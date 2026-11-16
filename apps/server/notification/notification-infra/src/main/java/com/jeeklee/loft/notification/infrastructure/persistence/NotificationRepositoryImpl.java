@@ -135,4 +135,80 @@ class NotificationRepositoryImpl implements NotificationRepository {
                 .map(r -> new PerformChange((UUID) r[0], (String) r[1]))
                 .toList();
     }
+
+    // M22 R15 message items. "Unread MESSAGE_RECEIVED item of (recipient, actor)" is exactly the predicate of the
+    // partial unique index notification_message_unread_uniq, which both finds the row and arbitrates the insert race.
+    private static final String UNREAD_MESSAGE =
+            "recipient_id=:recipient and actor_id=:actor and kind='MESSAGE_RECEIVED' and read_at is null";
+
+    @Override
+    public Optional<Notification> lockUnreadMessage(UUID recipient, UUID actor) {
+        em.flush();
+        @SuppressWarnings("unchecked")
+        List<NotificationJpaEntity> rows = em.createNativeQuery(
+                        "select * from loft.notification where " + UNREAD_MESSAGE + " for update",
+                        NotificationJpaEntity.class)
+                .setParameter("recipient", recipient)
+                .setParameter("actor", actor)
+                .getResultList();
+        var found = rows.stream().findFirst().map(mapper::domain);
+        em.clear();
+        return found;
+    }
+
+    @Override
+    public boolean insertUnreadMessage(Notification n) {
+        // A concurrent insert of the same (recipient, actor) makes this wait for that transaction; if it commits, this
+        // inserts nothing and the caller locks and collapses into that row instead.
+        return em.createNativeQuery(
+                                "insert into loft.notification(id,recipient_id,kind,actor_id,payload,dedupe_key,created_at,read_at) values (:id,:recipient,'MESSAGE_RECEIVED',:actor,cast(:payload as jsonb),:dedupe,:created,null) on conflict (recipient_id,actor_id) where kind='MESSAGE_RECEIVED' and read_at is null do nothing")
+                        .setParameter("id", n.id().value())
+                        .setParameter("recipient", n.recipient().value())
+                        .setParameter("actor", Objects.requireNonNull(n.actor()).value())
+                        .setParameter("payload", mapper.payload(n.payload()))
+                        .setParameter("dedupe", n.dedupeKey())
+                        .setParameter("created", n.createdAt())
+                        .executeUpdate()
+                == 1;
+    }
+
+    @Override
+    public void updateMessage(Notification n) {
+        int changed = em.createNativeQuery(
+                        "update loft.notification set payload=cast(:payload as jsonb),created_at=:created where id=:id and kind='MESSAGE_RECEIVED' and read_at is null")
+                .setParameter("payload", mapper.payload(n.payload()))
+                .setParameter("created", n.createdAt())
+                .setParameter("id", n.id().value())
+                .executeUpdate();
+        if (changed != 1) throw new IllegalStateException("locked message item disappeared");
+    }
+
+    @Override
+    public List<String> markUnreadMessagesRead(UUID recipient, UUID actor, Instant now) {
+        em.flush();
+        @SuppressWarnings("unchecked")
+        List<String> changed = em.createNativeQuery(
+                        "update loft.notification set read_at=:now where " + UNREAD_MESSAGE + " returning id",
+                        String.class)
+                .setParameter("now", now)
+                .setParameter("recipient", recipient)
+                .setParameter("actor", actor)
+                .getResultList();
+        em.clear();
+        return List.copyOf(changed);
+    }
+
+    @Override
+    public List<MessageChange> forgetMessagePreviews(UUID actor) {
+        em.flush();
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery(
+                        "update loft.notification set payload=jsonb_set(payload,'{preview}','\"\"') where actor_id=:actor and kind='MESSAGE_RECEIVED' and payload->>'preview'<>'' returning recipient_id,id")
+                .setParameter("actor", actor)
+                .getResultList();
+        em.clear();
+        return rows.stream()
+                .map(r -> new MessageChange((UUID) r[0], (String) r[1]))
+                .toList();
+    }
 }

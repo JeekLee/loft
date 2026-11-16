@@ -259,7 +259,7 @@
 ## Notification (M20)
 
 - `notification` BC owns `Notification`, `NotificationKind`, `NotificationPayload` and the conceptual inbox (no Inbox table). `StudioAnnouncement` and bulletin `Notice` remain separate content.
-- Kinds: `STUDIO_APPROVED`, `STUDIO_REJECTED`, `STUDIO_REVOKED`, `FRIEND_REQUEST_RECEIVED`, `FRIEND_REQUEST_ACCEPTED`, `FRIEND_PERFORM_STARTED` (M22). Request state: `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`.
+- Kinds: `STUDIO_APPROVED`, `STUDIO_REJECTED`, `STUDIO_REVOKED`, `FRIEND_REQUEST_RECEIVED`, `FRIEND_REQUEST_ACCEPTED`, `FRIEND_PERFORM_STARTED` (M22), `MESSAGE_RECEIVED` (M22). Request state: `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`.
 - REST `NotificationItem` and proto `NotificationItem` are read-time views, with current actor names. `NotificationsChanged` is direct seq 0, field 220.
 
 | Code | HTTP | Meaning |
@@ -308,6 +308,15 @@ user-facing Korean text (`MessageErrorCode`, the web shows it as is).
 | `ConversationRead` | A participant read up to a message (in the read transaction): conversationId, readerId, counterpartId, upToMessageId (cursor after the request), readToLatest |
 | `MessagesChanged` | ServerMessage 230, direct seq 0, after commit, to both participants' connections, each with their own `ConversationSummary` |
 | counting message (`counts_toward_quota`) | Sent to a non-friend who had never sent in that conversation (fixed at send time) |
+
+### Message inbox items (M22, ADR-0030 "알림")
+
+| Term | Meaning |
+|---|---|
+| `MESSAGE_RECEIVED` | Kind 7: unread messages from one sender, collapsed into one item per (recipient, sender). Payload `{conversationId, count, preview, lastMessageId}`, REST `message: {conversationId, count, preview}`, proto `NotificationMessage message = 9`. Actor = sender, dedupe `message:<first messageId>`. 화면(W2): "○○님이 쪽지를 보냈어요 · N개" + 미리보기 + "쪽지 읽기 ›" |
+| collapse | A new message from the same sender into the unread item: count + 1; a newer message also takes the preview, conversation and `created_at` (its send time) |
+| `MessageNotifications` | notification-app service: `received` (collapse or insert) and `conversationRead` (read to the latest → item read) |
+| `MessageNotificationSource` | notification-infra consumer of `MessageSent` / `ConversationRead` (BEFORE_COMMIT), only while `loft.features.messages` is on |
 
 ### Social notification events (M20)
 

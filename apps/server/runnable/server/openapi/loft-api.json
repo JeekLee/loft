@@ -9738,7 +9738,14 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "STUDIO_APPROVED", "STUDIO_REJECTED", "STUDIO_REVOKED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED", "FRIEND_PERFORM_STARTED" ]
+            "enum" : [ "STUDIO_APPROVED", "STUDIO_REJECTED", "STUDIO_REVOKED", "FRIEND_REQUEST_RECEIVED", "FRIEND_REQUEST_ACCEPTED", "FRIEND_PERFORM_STARTED", "MESSAGE_RECEIVED" ]
+          },
+          "message" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/NotificationMessage"
+            }, {
+              "type" : "null"
+            } ]
           },
           "perform" : {
             "oneOf" : [ {
@@ -9758,7 +9765,24 @@
             } ]
           }
         },
-        "required" : [ "actor", "createdAt", "friendRequest", "id", "kind", "perform", "read", "studio" ]
+        "required" : [ "actor", "createdAt", "friendRequest", "id", "kind", "message", "perform", "read", "studio" ]
+      },
+      "NotificationMessage" : {
+        "type" : "object",
+        "description" : "Unread messages from the actor collapsed into one item: how many, the newest one's conversation and one-line preview (at most 80 code points)",
+        "properties" : {
+          "conversationId" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "preview" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "conversationId", "count", "preview" ]
       },
       "NotificationPage" : {
         "type" : "object",

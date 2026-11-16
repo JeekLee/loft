@@ -60,6 +60,12 @@ public class WorldNotificationPusher implements NotificationPusher {
                     .setFloorNumber(p.floor())
                     .setSlot(p.slot())
                     .setLive(p.live()));
+        var m = item.message();
+        if (m != null)
+            result.setMessage(NotificationMessage.newBuilder()
+                    .setConversationId(m.conversationId())
+                    .setCount(m.count())
+                    .setPreview(m.preview()));
         return result.build();
     }
 }
