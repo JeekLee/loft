@@ -604,3 +604,12 @@
 - F2 (열림, T18): Firefox 청중 페이지의 메인 스레드가 10초 넘게 응답하지 않아 "plays <id>" 대기가 끝난 적이 있다(M18 LAUNCH-2, M21 L 게이트 한 번). 원인은 증명되지 않았다. `watchResponsiveness` 가 1초마다 페이지를 찔러 3초 무응답이면 Firefox 프로세스들의 스레드별 CPU·상태 표본을 진단에 남긴다(`… responsiveness`).
 - L11 (열림, T24·T25): Firefox 청중이 `WebRTC: ICE failed, add a TURN server` 를 두 번 남기고 LiveKit 이 전체 재연결(`leave-reconnect`, ICE restart, "Received leave request while trying to (re)connect")을 해서 목소리 박자 몇 개(약 1.5초)를 잃었다. 빈도는 Firefox 청중 실행 약 59번에 1번이다(P3 8번 중 1번, L2 51번 중 0번: 부하 없음·20개 바쁜 루프·STUN 차단 모두 재현 안 됨). CPU 부족, STUN 도달성, mDNS, docker 포트 매핑, N1, 정지 표본기는 실험이나 기록으로 배제했다. Firefox 는 LAN 주소(`192.168.21.62`)에서 LiveKit 의 유일한 후보 `127.0.0.1:<udp>` 로 가는 쌍 하나만 쓴다.
 - 볼 것: 재발하면 실행 출력의 `ICE failed …` 줄과 그 테스트의 `live-failure-diagnostics.json`(통과해도 남는다)을 본다. `page: <label> ICE trace`(연결마다 후보·상태 변화별 candidate-pair `getStats`·1초 표본)와 `node: LiveKit log since test start`(debug, 키·시크릿 가림)로 어느 쪽이 어느 쌍을 먼저 잃었는지 가린다. 증거 없이 `force_interface` 같은 추측성 수정은 하지 않는다(T25). 라이브 e2e 의 LiveKit 은 공개 STUN 대신 실행마다 띄우는 루프백 STUN 만 클라이언트에 준다(T25, 외부 의존 제거이며 L11 의 수정은 아니다).
+
+### KI-065: 커밋 결과가 모호한 실패 뒤 `discard` 가 커밋된 업로드 행이 가리키는 객체를 지울 수 있다 (TD1 이전부터)
+
+- 상태: Open — [#564](https://github.com/JeekLee/loft/issues/564)
+- 영역: backend
+- 근거 파일: `apps/server/upload/upload-app/src/main/java/com/jeeklee/loft/upload/application/service/UploadService.java`(`discard`), U539 리뷰 M5.
+- 증상: 행 트랜잭션의 커밋이 DB 에서는 성공했는데 응답이 끊겨 예외로 보이면, 업로드는 실패로 처리돼 방금 저장한 객체를 지운다. 행은 남고 그 객체는 없다(재생·커버 읽기 실패).
+- 원인: 커밋 예외가 "커밋 안 됨"인지 "결과 모름"인지 구분하지 않고 실패한 업로드로 정리한다. 의도 저널(TD-024)도 이 경우를 막지 않는다.
+- 피하는 법: 업로드 실패 정리를 바꿀 때 바로 지우지 말고 대기열에 넣는다. 대기열 스위퍼의 `inUse()` 검사가 살아 있는 행이 가리키는 키를 지키므로, 모호한 실패에서는 대기열 경로가 안전하다.
