@@ -200,13 +200,23 @@ describe("쪽지함 window (⑤)", () => {
     expect((within(thread).getByRole("button", { name: "신고" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("FWW m5: received bubbles' ⋯ buttons have distinct accessible names", async () => {
+    setup({ list: [summary({ unreadCount: 0 })], thread: { conversation: summary({ unreadCount: 0 }), items: [item("m3", "luna", "둘째", "2026-11-16T09:50:00Z"), item("m2", "luna", "첫째", "2026-11-16T09:40:00Z")] } });
+    act(() => openMessages({ conversationId: "c1" }));
+    const thread = await screen.findByRole("region", { name: "루나" });
+    await within(thread).findByText("둘째");
+    expect(within(thread).getAllByRole("button", { name: /^쪽지 메뉴/ }).map(button => button.getAttribute("aria-label"))).toEqual(["쪽지 메뉴 · 오후 6:40", "쪽지 메뉴 · 오후 6:50"]);
+  });
+
   it("R26/R36: a received bubble has a ⋯ 쪽지 메뉴 with 신고 (keyboard reachable); my bubbles have none", async () => {
     setup({ list: [summary({ unreadCount: 0 })], thread: { conversation: summary({ unreadCount: 0 }), items: [item("m2", "luna", "받은 쪽지", "2026-11-16T09:50:00Z"), item("m1", "me", "보낸 쪽지")] } });
     act(() => openMessages({ conversationId: "c1" }));
     const thread = await screen.findByRole("region", { name: "루나" });
     await within(thread).findByText("받은 쪽지");
-    const menus = within(thread).getAllByRole("button", { name: "쪽지 메뉴" });
+    const menus = within(thread).getAllByRole("button", { name: /^쪽지 메뉴/ });
     expect(menus).toHaveLength(1);
+    // FWW m5: each received bubble's ⋯ names its message by time, so a screen reader can tell them apart.
+    expect(menus[0]!.getAttribute("aria-label")).toBe("쪽지 메뉴 · 오후 6:50");
     expect(menus[0]!.closest("[data-message-id]")?.getAttribute("data-message-id")).toBe("m2");
     fireEvent.keyDown(menus[0]!, { key: "ArrowDown" });
     const menu = await within(thread).findByRole("menu", { name: "쪽지 메뉴" });
