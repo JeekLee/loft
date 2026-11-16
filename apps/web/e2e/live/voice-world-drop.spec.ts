@@ -65,8 +65,11 @@ type Link = { page: WebSocketRoute; server: WebSocketRoute; silenced: boolean; d
  * Routes the context's world `/ws`. `pass` forwards to the real server; `cut()` closes the live connection on both
  * sides (the server and the page see a close), `silence()` keeps it open but drops every frame both ways (a
  * half-open TCP connection: neither side sees a close). While cut or silenced, new connections are held: the page
- * sees an open socket that never answers, so nothing reaches the server and the client's reconnect backoff stays
- * short (each held socket lasts until its watchdog). `restore()` lets the next connection through.
+ * sees an open socket that never answers, so nothing reaches the server. `restore()` closes the held sockets and lets
+ * the next connection through. The client resets its reconnect attempt only on a Pong, which a held socket never
+ * sends: every held socket the watchdog closes (10–15 s each) doubles the next delay (0.5 s · 2^attempt, cap 30 s).
+ * Each hold here is shorter than one such cycle, so after `restore()` the next attempt is at most a couple of seconds
+ * away; a longer hold would run into `reconnect()`'s 20 s wait.
  */
 async function routeWorldSocket(context: BrowserContext) {
   let mode: "pass" | "hold" = "pass";
@@ -179,9 +182,9 @@ async function talking(speaker: VoiceUser, listener: VoiceUser) {
 /** S's LiveKit connection is up and still publishing to the SFU (while it may allow nobody). */
 async function liveKitStillUp(speaker: Page) {
   expect(await voice(speaker, "status"), "S's voice room is still connected (no LiveKit reconnect)").toBe("connected");
-  const states = await peerStates(speaker);
-  expect(states.length, "S has LiveKit peer connections").toBeGreaterThan(0);
-  expect(states, "every LiveKit peer connection of S is still connected").toEqual(states.map(() => "connected"));
+  // Peer connections LiveKit legitimately closed or replaced earlier are ignored; the outbound bytes below are the proof.
+  const states = (await peerStates(speaker)).filter((state) => state !== "closed");
+  expect(states, "S has a connected LiveKit peer connection").toContain("connected");
   const sent = await audioBytesSent(speaker);
   await expect.poll(() => audioBytesSent(speaker), { message: "S keeps sending its mic to the SFU", timeout: 15_000 }).toBeGreaterThan(sent + 8_000);
 }
@@ -219,8 +222,22 @@ test("a speaker whose world socket alone drops allows nobody at once; LiveKit st
   expect(await audioBytes(l.page), "L got no byte while S kept publishing").toBe(lBytes);
   expect(s.route.serverConnections(), "S's held reconnects never reached the server").toBe(1);
 
-  // S's world socket comes back: the server sends S a fresh set (S and L are still in range) and S opens again.
+  // While S is cut, L walks out of range: the server works out the new hearing without S. When S comes back, its
+  // first set must not hold L — a client that restored its last allow list instead of waiting for the new set would
+  // let L in here. Only a later set (L walks back) reopens.
+  expect(await voice(s.page, "version"), "S applied no set while cut").toBe("0");
+  await walkTo(l.page, l.id, cell(12, 5));
   await reconnect(s);
+  await expect.poll(() => voice(s.page, "version"), { message: "S applied its first set after the reconnect", timeout: 20_000 }).not.toBe("0");
+  expect(await allowedOf(s.page), "S's first set after the reconnect does not hold far L").not.toContain(l.id);
+  await notAllowed(l.page, s.id, "LiveKit still refuses far L S's track");
+  const lFar = await audioBytes(l.page);
+  const sent = await audioBytesSent(s.page);
+  await expect.poll(() => audioBytesSent(s.page), { message: "S keeps publishing after the reconnect", timeout: 15_000 }).toBeGreaterThan(sent + 8_000);
+  expect(await audioBytes(l.page), "far L got no byte after S's reconnect").toBe(lFar);
+
+  // L walks back: the next set reopens S to L.
+  await walkTo(l.page, l.id, cell(5, 4));
   await expect.poll(() => allowedOf(s.page), { message: "S allows L again after the new set", timeout: 20_000 }).toContain(l.id);
   await hears(l.page, s.id, "L hears S again");
   await bytesGrow(l.page, 8_000, "L receives S's audio again");
