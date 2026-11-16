@@ -10,15 +10,15 @@
       "files": [
         {
           "file": "LoftPixel11.primary.woff2",
-          "codepoints": 2778,
-          "bytes": 56548,
-          "sha256": "2e1f28631d7567a02acf34429953005e846764b96d7eb4f90ce0592aed993cbc"
+          "codepoints": 2779,
+          "bytes": 56540,
+          "sha256": "5ef3419bb2475582fe93299227ec5b990d4096ef1cbb0e8837fd129e4bef7abe"
         },
         {
           "file": "LoftPixel11.secondary.woff2",
-          "codepoints": 18187,
-          "bytes": 480188,
-          "sha256": "3e933d4e85da42f251124a6103cbb0b38a83d03697850ca9e650f91ba1ff8a8e"
+          "codepoints": 18186,
+          "bytes": 479380,
+          "sha256": "41a4bf0cc460e9f548a430c9c44f88f701e20690210b875dfdbcd81ab08aadd7"
         }
       ]
     },
@@ -31,15 +31,15 @@
       "files": [
         {
           "file": "LoftPixel9.primary.woff2",
-          "codepoints": 2576,
-          "bytes": 50072,
-          "sha256": "0dc0a0af75b8571a8b39e8051a55c9218e32527794f282b2df0afbfc00b0cc72"
+          "codepoints": 2577,
+          "bytes": 50008,
+          "sha256": "43d76bb882704f8c362fbb43361ffc8a233e0f29278653e29a339886018fd3e4"
         },
         {
           "file": "LoftPixel9.secondary.woff2",
-          "codepoints": 18135,
-          "bytes": 407052,
-          "sha256": "be4473b755c68f6fd3c024d41ec7e3419e97d289a6730e6403cd6552f7227c1b"
+          "codepoints": 18134,
+          "bytes": 406936,
+          "sha256": "e3518b917a85877688fab8ede408446c4040394fa05ea6784043e4a7735db549"
         }
       ]
     }
