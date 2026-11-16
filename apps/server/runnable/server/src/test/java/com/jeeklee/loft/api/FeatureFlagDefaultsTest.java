@@ -10,7 +10,7 @@ import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
 
-/** Defaults for the retained LiveKit-dependent switches. */
+/** Defaults for the retained LiveKit-dependent switches and the M22 messages flag. */
 class FeatureFlagDefaultsTest {
 
     @ParameterizedTest
@@ -27,6 +27,17 @@ class FeatureFlagDefaultsTest {
     })
     void performIsDarkInProductionAndOnInDevelopment(String file, String expected) throws IOException {
         assertThat(property(file, "loft.features.perform")).isEqualTo(expected);
+    }
+
+    /** M22 ruling R4: dark in production until LAUNCH, on in development and e2e. */
+    @ParameterizedTest
+    @CsvSource({
+        "application.yml, ${LOFT_FEATURES_MESSAGES:false}",
+        "application-dev.yml, true",
+        "application-e2e.yml, true"
+    })
+    void messagesAreDarkInProductionAndOnInDevelopment(String file, String expected) throws IOException {
+        assertThat(property(file, "loft.features.messages")).isEqualTo(expected);
     }
 
     private static String property(String file, String name) throws IOException {

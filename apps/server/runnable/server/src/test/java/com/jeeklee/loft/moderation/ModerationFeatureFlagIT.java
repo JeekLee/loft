@@ -25,11 +25,17 @@ import org.springframework.test.context.TestPropertySource;
  * stay on (not tested here).
  *
  * <p>Flag off means its own cached Spring context and Hikari pool (KI-008): put later flag-off checks (V4's
- * {@code /api/voice/token}) in this class, with exactly these properties, instead of adding contexts.
+ * {@code /api/voice/token}) in this class, with exactly these properties, instead of adding contexts. {@code
+ * MessageFeatureFlagIT} (M22) declares the same properties to share this context.
  */
 @IntegrationTest
 @ActiveProfiles("e2e")
-@TestPropertySource(properties = {"loft.identity.admin-bootstrap.email=owner@example.com", "loft.features.voice=false"})
+@TestPropertySource(
+        properties = {
+            "loft.identity.admin-bootstrap.email=owner@example.com",
+            "loft.features.voice=false",
+            "loft.features.messages=false"
+        })
 class ModerationFeatureFlagIT {
 
     @LocalServerPort

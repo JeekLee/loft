@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package loft.v1;
+
+option java_multiple_files = true;
+option java_package = "com.jeeklee.loft.protocol.v1";
+
+// M22 messages (쪽지, ADR-0030). Mirrors of the REST shapes (ruling R10); ids are strings.
+
+// The other person as the receiver of this frame sees them now. A deleted account has no name.
+message Counterpart {
+  string user_id = 1;
+  optional string display_name = 2;
+  optional string tag = 3;
+  bool friend = 4;
+  bool deleted = 5;
+}
+
+message ConversationLastMessage {
+  string id = 1;
+  bool sender_is_me = 2;
+  // One line, at most 80 code points.
+  string preview = 3;
+  int64 created_at_ms = 4;
+}
+
+// One conversation from the receiver's point of view.
+message ConversationSummary {
+  string id = 1;
+  Counterpart counterpart = 2;
+  // Absent for a tombstone (the counterpart deleted their account).
+  ConversationLastMessage last_message = 3;
+  uint32 unread_count = 4;
+  // Whether the receiver can send to the counterpart right now; refusal is the MSG- code otherwise.
+  bool can_send = 5;
+  optional string refusal = 6;
+}
+
+// Plain text: render as text only.
+message MessageItem {
+  string id = 1;
+  string conversation_id = 2;
+  string sender_id = 3;
+  string body = 4;
+  int64 created_at_ms = 5;
+}
+
+// Direct (seq 0), after commit, to all of a participant's connections including unjoined tabs (ruling R11). Sent on a
+// new message (both sides, with it in added), a read (both sides) and the counterpart's account deletion (tombstone).
+message MessagesChanged {
+  ConversationSummary conversation = 1;
+  repeated MessageItem added = 2;
+  // The counterpart's read cursor ("읽음" up to this message).
+  optional string counterpart_read_up_to = 3;
+  // The receiver's conversations with unread messages (the envelope badge).
+  uint32 unread_conversations = 4;
+}

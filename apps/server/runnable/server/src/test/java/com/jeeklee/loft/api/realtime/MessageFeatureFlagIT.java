@@ -1,0 +1,72 @@
+package com.jeeklee.loft.api.realtime;
+
+import static com.jeeklee.loft.message.MessageItSupport.assertError;
+import static org.assertj.core.api.Assertions.*;
+
+import com.jeeklee.loft.message.MessageItSupport;
+import com.jeeklee.loft.message.MessageItSupport.Login;
+import com.jeeklee.loft.message.application.service.MessageService;
+import com.jeeklee.loft.message.domain.model.UserId;
+import com.jeeklee.loft.protocol.v1.ServerMessage;
+import com.jeeklee.loft.support.*;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+
+/**
+ * Ruling R4 with {@code loft.features.messages=false} (the production default until LAUNCH): every message endpoint is
+ * an unknown path and no {@code MessagesChanged} reaches a socket. Same properties as {@code ModerationFeatureFlagIT}
+ * so both share one cached context (KI-008).
+ */
+@IntegrationTest
+@ActiveProfiles("e2e")
+@TestPropertySource(
+        properties = {
+            "loft.identity.admin-bootstrap.email=owner@example.com",
+            "loft.features.voice=false",
+            "loft.features.messages=false"
+        })
+class MessageFeatureFlagIT {
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    MessageService messages;
+
+    @Test
+    void everyEndpointIs404AndNothingIsPushed() throws Exception {
+        var http = new LoftHttp(port);
+        var api = new MessageItSupport(http);
+        Login luna = api.login("msg-off-luna@example.com", "꺼진루나");
+        Login sol = api.login("msg-off-sol@example.com", "꺼진솔라");
+        String some = UUID.randomUUID().toString();
+        assertError(api.conversations(luna), 404, "COM-404");
+        assertError(api.thread(luna, some), 404, "COM-404");
+        assertError(api.withUser(luna, sol.id()), 404, "COM-404");
+        assertError(api.send(luna, sol.id(), "hi"), 404, "COM-404");
+        assertError(api.read(luna, some, some), 404, "COM-404");
+        assertError(api.recipient(luna, sol.handle()), 404, "COM-404");
+        assertError(http.get("/api/me/message-settings", luna.cookie()), 404, "COM-404");
+        assertError(api.receive(luna, "NOBODY"), 404, "COM-404");
+        assertThat(http.get("/api/me", luna.cookie()).statusCode()).isEqualTo(200);
+
+        // Even a committed change (only reachable in-process while off) pushes nothing.
+        var lunaTab = StudioTestClient.connect(port, luna.cookie());
+        var solTab = StudioTestClient.connect(port, sol.cookie());
+        try {
+            messages.send(
+                    new UserId(luna.id()),
+                    sol.id().toString(),
+                    "hi",
+                    UUID.randomUUID().toString());
+            lunaTab.assertNothing(ServerMessage::hasMessagesChanged, 200);
+            solTab.assertNothing(ServerMessage::hasMessagesChanged, 200);
+        } finally {
+            lunaTab.close();
+            solTab.close();
+        }
+    }
+}

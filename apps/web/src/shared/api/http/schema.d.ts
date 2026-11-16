@@ -769,6 +769,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My conversations, newest message first */
+        get: operations["getConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/conversations/with/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My conversation with a person, if any (the first message creates it) */
+        get: operations["getConversationWithUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/conversations/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A conversation's messages, newest first */
+        get: operations["getConversationMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/conversations/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark read up to a message (never moves back) */
+        post: operations["readConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/friend-settings": {
         parameters: {
             query?: never;
@@ -781,6 +849,41 @@ export interface paths {
         /** Choose whether to accept new requests */
         put: operations["putFriendSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/message-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who may send me new messages */
+        get: operations["getMessageSettings"];
+        /** Choose who may send me new messages */
+        put: operations["putMessageSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a message; the same clientId again returns the stored message */
+        post: operations["sendMessage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1117,6 +1220,23 @@ export interface paths {
         };
         /** My uploads, newest first, with my storage use */
         get: operations["listMyUploads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/messages/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find one person by exact 닉네임#태그 (never a list); 30 per minute */
+        get: operations["findMessageRecipient"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1767,6 +1887,59 @@ export interface components {
             /** @description The blocked user's id (UUID string) */
             userId: string;
         };
+        ConversationLastMessage: {
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            /** @description One line, at most 80 code points */
+            preview: string;
+            senderIsMe: boolean;
+        };
+        ConversationPage: {
+            items: components["schemas"]["ConversationSummary"][];
+            /** @description Opaque cursor */
+            nextBefore: string | null;
+            /** Format: int64 */
+            unreadConversations: number;
+        };
+        ConversationReadResult: {
+            conversation: components["schemas"]["ConversationSummary"];
+            /** Format: int64 */
+            unreadConversations: number;
+        };
+        ConversationSummary: {
+            /** @description Whether I can send to them right now */
+            canSend: boolean;
+            counterpart: components["schemas"]["Counterpart"];
+            id: string;
+            lastMessage: components["schemas"]["ConversationLastMessage"] | null;
+            /** @description The MSG- code that would refuse my next send; null when canSend */
+            refusal: string | null;
+            /** Format: int32 */
+            unreadCount: number;
+        };
+        ConversationThread: {
+            conversation: components["schemas"]["ConversationSummary"];
+            /** @description The counterpart read up to this message (읽음) */
+            counterpartReadUpTo: string | null;
+            /** @description Newest first */
+            items: components["schemas"]["MessageItem"][];
+            nextBefore: string | null;
+        };
+        ConversationWithUser: {
+            /** @description Null until the first message creates it */
+            conversation: components["schemas"]["ConversationSummary"] | null;
+            counterpart: components["schemas"]["Counterpart"];
+        };
+        /** @description The other person; deleted accounts have no name */
+        Counterpart: {
+            deleted: boolean;
+            displayName: string | null;
+            friend: boolean;
+            tag: string | null;
+            /** Format: uuid */
+            userId: string;
+        };
         DelayRequest: {
             /**
              * Format: int32
@@ -1997,6 +2170,23 @@ export interface components {
             title: string;
             trackId: string;
             url: string;
+        };
+        MessageItem: {
+            /** @description Plain text; render as text only */
+            body: string;
+            conversationId: string;
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            /** Format: uuid */
+            senderId: string;
+        };
+        MessageRecipient: {
+            counterpart: components["schemas"]["Counterpart"];
+        };
+        MessageSettings: {
+            /** @enum {string} */
+            receive: "EVERYONE" | "FRIENDS" | "NOBODY";
         };
         MyStudio: {
             design: string;
@@ -2262,6 +2452,9 @@ export interface components {
             /** @enum {string} */
             policy: "ANYONE" | "OWNER_AND_REGULARS";
         };
+        ReadConversationRequest: {
+            upTo: string;
+        };
         ReportContext: {
             /** Format: date-time */
             capturedAt: string;
@@ -2306,6 +2499,17 @@ export interface components {
         };
         Resolve: {
             input: string;
+        };
+        SendMessageRequest: {
+            /** @description 1–500 characters of plain text */
+            body: string;
+            /** @description UUID; the same one again is idempotent */
+            clientId: string;
+            recipientId: string;
+        };
+        SentMessage: {
+            conversation: components["schemas"]["ConversationSummary"];
+            message: components["schemas"]["MessageItem"];
         };
         SkipRequest: {
             itemId: string;
@@ -5623,6 +5827,284 @@ export interface operations {
             };
         };
     };
+    getConversations: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from nextBefore */
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page and my unread conversation count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationPage"];
+                };
+            };
+            /** @description MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-002 no such person; MSG-009 no such conversation (or not mine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getConversationWithUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationWithUser"];
+                };
+            };
+            /** @description MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-002 no such person; MSG-009 no such conversation (or not mine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getConversationMessages: {
+        parameters: {
+            query?: {
+                /** @description Message id: older than this */
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationThread"];
+                };
+            };
+            /** @description MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-002 no such person; MSG-009 no such conversation (or not mine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadConversationRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationReadResult"];
+                };
+            };
+            /** @description MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-002 no such person; MSG-009 no such conversation (or not mine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getFriendSettings: {
         parameters: {
             query?: never;
@@ -5747,6 +6229,209 @@ export interface operations {
                 };
             };
             /** @description SOC-008 request creation limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getMessageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSettings"];
+                };
+            };
+            /** @description MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-002 no such person; MSG-009 no such conversation (or not mine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putMessageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageSettings"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSettings"];
+                };
+            };
+            /** @description MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-002 no such person; MSG-009 no such conversation (or not mine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sendMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentMessage"];
+                };
+            };
+            /** @description MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-002 no such person; MSG-009 no such conversation (or not mine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds) */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -6895,6 +7580,73 @@ export interface operations {
             };
             /** @description UPL-008: storage unavailable (cover URLs), try again */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    findMessageRecipient: {
+        parameters: {
+            query?: {
+                handle?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageRecipient"];
+                };
+            };
+            /** @description MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description COM-401 authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-002 no such person; MSG-009 no such conversation (or not mine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

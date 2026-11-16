@@ -3,6 +3,7 @@ syntax = "proto3";
 package loft.v1;
 
 import "loft/v1/common.proto";
+import "loft/v1/message.proto";
 import "loft/v1/notification.proto";
 import "loft/v1/perform.proto";
 import "loft/v1/playback.proto";
@@ -73,6 +74,8 @@ message ServerMessage {
     FriendsChanged friends_changed = 180;
     // M20 notifications (220–229).
     NotificationsChanged notifications_changed = 220;
+    // M22 messages (230–239, message.proto). Direct, seq 0, after commit, per participant.
+    MessagesChanged messages_changed = 230;
     // M18 studio designs (200–209). Direct, seq 0, room snapshot after relayout.
     StudioRedesigned studio_redesigned = 200;
   }

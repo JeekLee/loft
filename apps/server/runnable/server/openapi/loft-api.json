@@ -3860,6 +3860,366 @@
         "tags" : [ "blocks" ]
       }
     },
+    "/api/me/conversations" : {
+      "get" : {
+        "operationId" : "getConversations",
+        "parameters" : [ {
+          "description" : "Opaque cursor from nextBefore",
+          "in" : "query",
+          "name" : "before",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationPage"
+                }
+              }
+            },
+            "description" : "A page and my unread conversation count"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401 authentication required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-002 no such person; MSG-009 no such conversation (or not mine)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "My conversations, newest message first",
+        "tags" : [ "Messages" ]
+      }
+    },
+    "/api/me/conversations/with/{userId}" : {
+      "get" : {
+        "operationId" : "getConversationWithUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationWithUser"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401 authentication required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-002 no such person; MSG-009 no such conversation (or not mine)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "My conversation with a person, if any (the first message creates it)",
+        "tags" : [ "Messages" ]
+      }
+    },
+    "/api/me/conversations/{id}/messages" : {
+      "get" : {
+        "operationId" : "getConversationMessages",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Message id: older than this",
+          "in" : "query",
+          "name" : "before",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 30,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationThread"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401 authentication required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-002 no such person; MSG-009 no such conversation (or not mine)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "A conversation's messages, newest first",
+        "tags" : [ "Messages" ]
+      }
+    },
+    "/api/me/conversations/{id}/read" : {
+      "post" : {
+        "operationId" : "readConversation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReadConversationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationReadResult"
+                }
+              }
+            },
+            "description" : "Updated"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401 authentication required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-002 no such person; MSG-009 no such conversation (or not mine)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Mark read up to a message (never moves back)",
+        "tags" : [ "Messages" ]
+      }
+    },
     "/api/me/friend-settings" : {
       "get" : {
         "operationId" : "getFriendSettings",
@@ -4011,6 +4371,242 @@
         } ],
         "summary" : "Choose whether to accept new requests",
         "tags" : [ "Friends" ]
+      }
+    },
+    "/api/me/message-settings" : {
+      "get" : {
+        "operationId" : "getMessageSettings",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageSettings"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401 authentication required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-002 no such person; MSG-009 no such conversation (or not mine)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Who may send me new messages",
+        "tags" : [ "Messages" ]
+      },
+      "put" : {
+        "operationId" : "putMessageSettings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MessageSettings"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageSettings"
+                }
+              }
+            },
+            "description" : "Updated"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401 authentication required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-002 no such person; MSG-009 no such conversation (or not mine)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Choose who may send me new messages",
+        "tags" : [ "Messages" ]
+      }
+    },
+    "/api/me/messages" : {
+      "post" : {
+        "operationId" : "sendMessage",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SentMessage"
+                }
+              }
+            },
+            "description" : "Stored"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401 authentication required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-002 no such person; MSG-009 no such conversation (or not mine)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+          }
+        },
+        "security" : [ {
+          "session" : [ ],
+          "xsrf" : [ ]
+        } ],
+        "summary" : "Send a message; the same clientId again returns the stored message",
+        "tags" : [ "Messages" ]
       }
     },
     "/api/me/nickname" : {
@@ -5470,6 +6066,86 @@
         } ],
         "summary" : "My uploads, newest first, with my storage use",
         "tags" : [ "uploads" ]
+      }
+    },
+    "/api/messages/recipients" : {
+      "get" : {
+        "operationId" : "findMessageRecipient",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "handle",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageRecipient"
+                }
+              }
+            },
+            "description" : "Found"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-001 body must be 1–500 characters; MSG-003 self; MSG-010 malformed id, cursor, limit, handle or setting"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "COM-401 authentication required"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-004 not receiving (setting or a hidden block); MSG-005 friends only; MSG-006 you blocked them; COM-403 CSRF"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-002 no such person; MSG-009 no such conversation (or not mine)"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Find one person by exact 닉네임#태그 (never a list); 30 per minute",
+        "tags" : [ "Messages" ]
       }
     },
     "/api/notices" : {
@@ -7981,6 +8657,153 @@
         },
         "required" : [ "blockedAt", "name", "tag", "userId" ]
       },
+      "ConversationLastMessage" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "preview" : {
+            "type" : "string",
+            "description" : "One line, at most 80 code points"
+          },
+          "senderIsMe" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "createdAt", "id", "preview", "senderIsMe" ]
+      },
+      "ConversationPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConversationSummary"
+            }
+          },
+          "nextBefore" : {
+            "type" : [ "string", "null" ],
+            "description" : "Opaque cursor"
+          },
+          "unreadConversations" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "nextBefore", "unreadConversations" ]
+      },
+      "ConversationReadResult" : {
+        "type" : "object",
+        "properties" : {
+          "conversation" : {
+            "$ref" : "#/components/schemas/ConversationSummary"
+          },
+          "unreadConversations" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "conversation", "unreadConversations" ]
+      },
+      "ConversationSummary" : {
+        "type" : "object",
+        "properties" : {
+          "canSend" : {
+            "type" : "boolean",
+            "description" : "Whether I can send to them right now"
+          },
+          "counterpart" : {
+            "$ref" : "#/components/schemas/Counterpart"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "lastMessage" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ConversationLastMessage"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "refusal" : {
+            "type" : [ "string", "null" ],
+            "description" : "The MSG- code that would refuse my next send; null when canSend"
+          },
+          "unreadCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "canSend", "counterpart", "id", "lastMessage", "refusal", "unreadCount" ]
+      },
+      "ConversationThread" : {
+        "type" : "object",
+        "properties" : {
+          "conversation" : {
+            "$ref" : "#/components/schemas/ConversationSummary"
+          },
+          "counterpartReadUpTo" : {
+            "type" : [ "string", "null" ],
+            "description" : "The counterpart read up to this message (읽음)"
+          },
+          "items" : {
+            "type" : "array",
+            "description" : "Newest first",
+            "items" : {
+              "$ref" : "#/components/schemas/MessageItem"
+            }
+          },
+          "nextBefore" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "conversation", "counterpartReadUpTo", "items", "nextBefore" ]
+      },
+      "ConversationWithUser" : {
+        "type" : "object",
+        "properties" : {
+          "conversation" : {
+            "description" : "Null until the first message creates it",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ConversationSummary"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "counterpart" : {
+            "$ref" : "#/components/schemas/Counterpart"
+          }
+        },
+        "required" : [ "conversation", "counterpart" ]
+      },
+      "Counterpart" : {
+        "type" : "object",
+        "description" : "The other person; deleted accounts have no name",
+        "properties" : {
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "displayName" : {
+            "type" : [ "string", "null" ]
+          },
+          "friend" : {
+            "type" : "boolean"
+          },
+          "tag" : {
+            "type" : [ "string", "null" ]
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "deleted", "displayName", "friend", "tag", "userId" ]
+      },
       "DelayRequest" : {
         "type" : "object",
         "properties" : {
@@ -8611,6 +9434,49 @@
         },
         "required" : [ "artist", "artworkUrl", "title", "trackId", "url" ]
       },
+      "MessageItem" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "description" : "Plain text; render as text only"
+          },
+          "conversationId" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "senderId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "body", "conversationId", "createdAt", "id", "senderId" ]
+      },
+      "MessageRecipient" : {
+        "type" : "object",
+        "properties" : {
+          "counterpart" : {
+            "$ref" : "#/components/schemas/Counterpart"
+          }
+        },
+        "required" : [ "counterpart" ]
+      },
+      "MessageSettings" : {
+        "type" : "object",
+        "properties" : {
+          "receive" : {
+            "type" : "string",
+            "enum" : [ "EVERYONE", "FRIENDS", "NOBODY" ]
+          }
+        },
+        "required" : [ "receive" ]
+      },
       "MyStudio" : {
         "type" : "object",
         "properties" : {
@@ -9209,6 +10075,15 @@
         },
         "required" : [ "policy" ]
       },
+      "ReadConversationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "upTo" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "upTo" ]
+      },
       "ReportContext" : {
         "type" : "object",
         "properties" : {
@@ -9311,6 +10186,35 @@
           }
         },
         "required" : [ "input" ]
+      },
+      "SendMessageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "description" : "1–500 characters of plain text"
+          },
+          "clientId" : {
+            "type" : "string",
+            "description" : "UUID; the same one again is idempotent"
+          },
+          "recipientId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "body", "clientId", "recipientId" ]
+      },
+      "SentMessage" : {
+        "type" : "object",
+        "properties" : {
+          "conversation" : {
+            "$ref" : "#/components/schemas/ConversationSummary"
+          },
+          "message" : {
+            "$ref" : "#/components/schemas/MessageItem"
+          }
+        },
+        "required" : [ "conversation", "message" ]
       },
       "SkipRequest" : {
         "type" : "object",

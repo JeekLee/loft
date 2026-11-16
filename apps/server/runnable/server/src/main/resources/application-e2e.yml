@@ -19,6 +19,8 @@ server:
 loft:
   features:
     perform: true
+    # M22 messages (ruling R4).
+    messages: true
     # M3 voice and safety endpoints (ruling R17).
     voice: true
   voice:

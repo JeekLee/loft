@@ -16,6 +16,8 @@ springdoc:
 loft:
   features:
     perform: true
+    # M22 messages (ruling R4).
+    messages: true
     voice: true
   voice:
     livekit:
