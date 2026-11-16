@@ -208,6 +208,14 @@ describe("쪽지함 window (⑤)", () => {
     expect(within(thread).getAllByRole("button", { name: /^쪽지 메뉴/ }).map(button => button.getAttribute("aria-label"))).toEqual(["쪽지 메뉴 · 오후 6:40", "쪽지 메뉴 · 오후 6:50"]);
   });
 
+  it("FWW review M2: received bubbles in the same minute still get distinct ⋯ names", async () => {
+    setup({ list: [summary({ unreadCount: 0 })], thread: { conversation: summary({ unreadCount: 0 }), items: [item("m4", "luna", "넷째", "2026-11-16T09:50:40Z"), item("m3", "luna", "셋째", "2026-11-16T09:50:10Z"), item("m2", "me", "내 쪽지", "2026-11-16T09:50:05Z"), item("m1", "luna", "첫째", "2026-11-16T09:40:00Z")] } });
+    act(() => openMessages({ conversationId: "c1" }));
+    const thread = await screen.findByRole("region", { name: "루나" });
+    await within(thread).findByText("넷째");
+    expect(within(thread).getAllByRole("button", { name: /^쪽지 메뉴/ }).map(button => button.getAttribute("aria-label"))).toEqual(["쪽지 메뉴 · 오후 6:40", "쪽지 메뉴 · 오후 6:50", "쪽지 메뉴 · 오후 6:50 (2)"]);
+  });
+
   it("R26/R36: a received bubble has a ⋯ 쪽지 메뉴 with 신고 (keyboard reachable); my bubbles have none", async () => {
     setup({ list: [summary({ unreadCount: 0 })], thread: { conversation: summary({ unreadCount: 0 }), items: [item("m2", "luna", "받은 쪽지", "2026-11-16T09:50:00Z"), item("m1", "me", "보낸 쪽지")] } });
     act(() => openMessages({ conversationId: "c1" }));
