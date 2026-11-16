@@ -92,6 +92,9 @@ class PlaybackChannelRepositoryImpl implements PlaybackChannelRepository {
 
     @Override
     public void delete(ChannelId channel) {
+        // One lock order for every writer (KI-055): the channel row before its items, as lock() and save() take them.
+        // Deleting the items first deadlocked against a change of the same channel that already held the row.
+        entityManager.find(PlaybackChannelJpaEntity.class, channel.value(), LockModeType.PESSIMISTIC_WRITE);
         items.deleteChannel(channel.value());
         channels.deleteChannel(channel.value());
     }
