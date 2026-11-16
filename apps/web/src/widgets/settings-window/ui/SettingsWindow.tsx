@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { DisplayName, isOnboarded, setViewer, useViewer, type Viewer } from "@/entities/viewer";
 import { DeleteAccountButton } from "@/features/delete-account";
-import { useSettingsWindow, type SettingsTab } from "@/features/game-shell";
+import { settingsTabs, useSettingsWindow, type SettingsTab } from "@/features/game-shell";
 import { LogoutButton } from "@/features/logout";
 import { NicknameForm } from "@/features/nickname-form";
 import { CalibrationSettingsRow } from "@/features/perform-calibration";
@@ -76,7 +76,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
     setViewer(queryClient, next);
     setRenamedTo(next.nickname?.display ?? null);
   };
-  const tabs = (["profile", "friends", ...(features.perform ? ["notifications" as const] : []), "blocks", ...(features.perform ? ["perform" as const] : []), "account"] as const).map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
+  const tabs = settingsTabs().map((id) => ({ id, label: t(phone ? `settingsWindow.phone.${id}` : `settingsWindow.${id}`) }));
   return <GameWindow
     historyOwner={historyOwner}
     title={t("settingsWindow.title")}
@@ -110,7 +110,7 @@ export function SettingsWindow({ onClose, onTabChange, historyOwner, showStudioM
         {features.voice ? <Section title={t("settings.mic.heading")}><MicSection calibration={false} /></Section> : null}
       </div> : null}
       {shell.tab === "friends" ? <FriendSettingsSection /> : null}
-      {shell.tab === "notifications" && features.perform ? <NotificationSettingsSection /> : null}
+      {shell.tab === "notifications" ? <NotificationSettingsSection /> : null}
       {shell.tab === "blocks" && features.voice ? <Section title={t("settings.blocks.heading")} hideHeading><BlockListSection /></Section> : null}
       {shell.tab === "perform" && features.perform ? <Section title={t("settingsWindow.calibration")}><CalibrationSettingsRow /></Section> : null}
       {shell.tab === "account" ? <>

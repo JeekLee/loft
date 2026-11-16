@@ -24,6 +24,8 @@ async function stubHermeticDefaults(context: BrowserContext) {
   await context.route("**/api/me/notification-preferences", route => route.fulfill({ json: { friendPerform: true } }));
   // M22: the ✉ badge loads the first conversation page on every world page (flag on in e2e).
   await context.route("**/api/me/conversations?*", route => route.fulfill({ json: { items: [], unreadConversations: 0, nextBefore: null } }));
+  // M22 W2: Settings › 알림 loads 쪽지 받기 (flag on in e2e).
+  await context.route("**/api/me/message-settings", route => route.fulfill({ json: { receive: "EVERYONE" } }));
   await stubFriendData(context);
   await context.route("**/api/studios/*/announcements", route => route.fulfill({ json: { revision: 0, items: [], nextChangeAt: null } }));
   await context.route("**/api/library", route => route.fulfill({ json: { folders: [], items: [], limits: { maxItems: 1000, maxFolders: 200, maxDepth: 10, folderNameMax: 40 } } }));
