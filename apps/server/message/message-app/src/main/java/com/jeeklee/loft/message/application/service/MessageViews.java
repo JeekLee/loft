@@ -86,7 +86,10 @@ public class MessageViews {
                 false);
     }
 
-    /** Ruling R33: {@code viewer} → {@code other} reachability with no conversation between them (yet). */
+    /**
+     * Ruling R7/R33: {@code viewer} → {@code counterpart} reachability right now (rate aside), with or without a
+     * conversation between them; a deleted counterpart is MSG-002.
+     */
     public Recipient recipient(UserId viewer, Counterpart counterpart, @Nullable Conversation conversation) {
         Optional<MessageErrorCode> refusal = counterpart.deleted()
                 ? Optional.of(MessageErrorCode.RECIPIENT_NOT_FOUND)
@@ -116,15 +119,9 @@ public class MessageViews {
                             m.createdAt()))
                     .orElse(null);
         }
-        Optional<MessageErrorCode> refusal = counterpart.deleted()
-                ? Optional.of(MessageErrorCode.RECIPIENT_NOT_FOUND)
-                : MessagePolicy.refusal(facts(viewer, other, conversation));
+        // One refusal mapping for summaries and lookups, so the two can never drift apart (W1 re-review m1).
+        Recipient reach = recipient(viewer, counterpart, conversation);
         return new ConversationSummary(
-                conversation.id().value(),
-                counterpart,
-                last,
-                me.unreadCount(),
-                refusal.isEmpty(),
-                refusal.map(MessageErrorCode::code).orElse(null));
+                conversation.id().value(), counterpart, last, me.unreadCount(), reach.canSend(), reach.refusal());
     }
 }

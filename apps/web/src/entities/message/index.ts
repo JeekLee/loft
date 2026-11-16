@@ -9,4 +9,4 @@ export {
 export { conversationsQueryOptions, conversationWithQueryOptions, threadQueryOptions, useConversations, useConversationWith, useMessageBadge, useThread } from "./model/queries";
 export { messageTime } from "./model/time";
 export { readTarget, useMarkThreadRead } from "./model/read";
-export { messageErrorCode, messageErrorKey, messageRefusalKey } from "./model/errors";
+export { messageErrorCode, messageErrorKey, messageRefusalKey, standingRefusal } from "./model/errors";

@@ -9,3 +9,9 @@ export const messageRefusalKey = (code: string | null | undefined): MessageError
 export const messageErrorKey = (error: unknown): MessageErrorKey => messageRefusalKey(isApiError(error) ? error.code : null);
 /** The refusal code a failed request carries, if it is one of the message codes. */
 export const messageErrorCode = (error: unknown): MessageCode | null => isApiError(error) && isCode(error.code) ? error.code : null;
+/**
+ * The standing refusal of a summary or a person (R10/R33), or null when I can send. `canSend:false` without a code
+ * (never sent today) reads as MSG-004, the copy that reveals nothing (W1 re-review m3).
+ */
+export const standingRefusal = (reach: { canSend: boolean; refusal: string | null } | null | undefined): string | null =>
+  !reach || reach.canSend ? null : reach.refusal ?? "MSG-004";
