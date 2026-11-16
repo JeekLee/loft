@@ -14,6 +14,7 @@ import { features } from "@/shared/config/features";
 import { useTranslation } from "@/shared/lib/i18n";
 
 import { NotificationInbox } from "@/widgets/notification-inbox";
+import { MessagesHudButton, MessagesWindow } from "@/widgets/messages-window";
 import { GameHud } from "@/widgets/game-hud";
 import { QuickBar } from "@/widgets/quick-bar";
 import { BoardWindow } from "@/widgets/board-window";
@@ -56,7 +57,7 @@ export function HomePage() {
   return (
     <>
       <WorldLayout openPanelSignal={friendsSignal} closePanelSignal={entrySuccess}
-        hud={<GameHud connection={<ConnectionIndicator />} notification={<NotificationInbox onOpenFriends={() => setFriendsSignal(n => n + 1)} />} />}
+        hud={<GameHud connection={<ConnectionIndicator />} messages={features.messages ? <MessagesHudButton /> : null} notification={<NotificationInbox onOpenFriends={() => setFriendsSignal(n => n + 1)} />} />}
         summary={title ?? (inStudio ? studioName : floorNumber === 1 ? t("shell.hall") : t("shell.people", { count: people }))}
         miniPlayer={onOpen => <MiniPlayer onOpen={onOpen} />}
         panelTitle={t(inStudio ? "shell.studioPanel" : floorNumber === 1 ? "shell.hallPanel" : "world.people.tab")}
@@ -83,6 +84,7 @@ export function HomePage() {
       <ElevatorDialog />
       <StudioPasswordDialog />
       <ReportDialogHost />
+      {features.messages ? <MessagesWindow /> : null}
     </>
   );
 }

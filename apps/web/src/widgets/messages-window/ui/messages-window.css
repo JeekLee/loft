@@ -1,0 +1,2 @@
+/* R14: plain text as typed — keep line breaks, wrap Korean by words, break long URLs anywhere. */
+.message-bubble-text { white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }

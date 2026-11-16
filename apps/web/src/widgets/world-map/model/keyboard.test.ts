@@ -82,3 +82,28 @@ it("does not reopen a window when E was consumed by its close shortcut", () => {
   keyboard.dispose();
   window.removeEventListener("keydown", close);
 });
+
+describe("M22 R23: writing a message never reaches the map", () => {
+  it("WASD, arrows, E and Enter typed into a textarea never move or interact, even without a modal", () => {
+    const onInteract = vi.fn();
+    const keyboard = createKeyboard(window, { onInteract });
+    const textarea = document.createElement("textarea");
+    document.body.append(textarea);
+    for (const code of ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "KeyE", "Enter"]) {
+      expect(key("keydown", code, textarea).defaultPrevented).toBe(false);
+    }
+    expect(keyboard.direction()).toEqual({ dx: 0, dy: 0 });
+    expect(onInteract).not.toHaveBeenCalled();
+    keyboard.dispose();
+  });
+
+  it("a held key stops counting once the 쪽지함 (an aria-modal dialog) is open", () => {
+    const keyboard = createKeyboard(window, { onInteract: () => {} });
+    key("keydown", "KeyD");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    expect(keyboard.direction()).toEqual({ dx: 0, dy: 0 });
+    keyboard.dispose();
+  });
+});
