@@ -11,6 +11,7 @@ const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   server.resetHandlers();
+  server.events.removeAllListeners();
   document.cookie = "XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
 });
 afterAll(() => server.close());
@@ -80,9 +81,16 @@ describe("sendForm", () => {
   });
 
   it("rejects with an AbortError when the signal aborts", async () => {
+    // MSW's XHR interceptor ignores `xhr.abort()`: once the handler returns, it still plays the mocked response
+    // (upload and response progress events) on the aborted request. So the handler holds its reply until the
+    // abort has been asserted, and the test waits for MSW to finish that reply. Nothing outlives the test: with
+    // a timer here instead, the reply could land after jsdom's teardown removed `ProgressEvent` (issue #552).
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const replied = new Promise<void>((resolve) => server.events.on("response:mocked", () => resolve()));
     server.use(
       mswHttp.post("*/api/uploads", async () => {
-        await new Promise((resolve) => setTimeout(resolve, 200));
+        await released;
         return HttpResponse.json({ id: "u1" }, { status: 201 });
       }),
     );
@@ -90,6 +98,8 @@ describe("sendForm", () => {
     const pending = sendForm("/api/uploads", new FormData(), { signal: controller.signal });
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    release();
+    await replied;
   });
 
   it("turns a network failure into a status-0 ApiError", async () => {
