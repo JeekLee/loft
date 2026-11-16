@@ -245,6 +245,32 @@ class ReportApiIT {
         assertThat(reportRows()).isZero();
     }
 
+    /**
+     * Final review serverA m1: a MESSAGE subject is only ever filed by the message BC from the stored message (its
+     * snapshot never comes from a client). The public endpoint refuses it, so nobody can forge 쪽지 evidence.
+     */
+    @Test
+    void aMessageSubjectIsRefusedAndStoresNothing() {
+        Login reporter = support.login("forged-message@example.com", "Reporter");
+        Login target = support.login("forged-target@example.com", "Target");
+        String messageId = UUID.randomUUID().toString();
+        String conversationId = UUID.randomUUID().toString();
+        assertCode(
+                report(
+                        reporter,
+                        "{\"targetUserId\":\"" + target.id()
+                                + "\",\"subject\":{\"kind\":\"MESSAGE\",\"studioId\":\"x\","
+                                + "\"messageId\":\"" + messageId + "\",\"conversationId\":\"" + conversationId
+                                + "\",\"body\":\"꾸며낸 쪽지\"},\"reason\":\"SPAM\"}"),
+                400,
+                "MOD-009");
+        assertCode(
+                report(reporter, "{\"subject\":{\"kind\":\"MESSAGE\",\"studioId\":\"x\"},\"reason\":\"SPAM\"}"),
+                400,
+                "MOD-009");
+        assertThat(reportRows()).isZero();
+    }
+
     @Test
     void malformedPhotoSubjectsDoNotStoreReports() {
         Login reporter = support.login("malformed-photo@example.com", "Reporter");
