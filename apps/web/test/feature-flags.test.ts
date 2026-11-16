@@ -22,6 +22,12 @@ describe("feature flags per mode", () => {
     expect(read(".env.test")).toMatch(/^VITE_FEATURE_VOICE=true$/mu);
   });
 
+  it("dev, e2e and vitest turn messages on; production leaves it off until LAUNCH (M22 R4)", () => {
+    expect(read(".env.development")).toMatch(/^VITE_FEATURE_MESSAGES=true$/mu);
+    expect(read(".env.test")).toMatch(/^VITE_FEATURE_MESSAGES=true$/mu);
+    expect(read("Dockerfile")).not.toMatch(/VITE_FEATURE_MESSAGES/u);
+  });
+
   it("the production image checks the built bundle", () => {
     expect(read("Dockerfile")).toContain("--filter @loft/web run check:production-bundle");
   });

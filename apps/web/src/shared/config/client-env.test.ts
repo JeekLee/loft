@@ -93,6 +93,16 @@ describe("clientEnv.isProduction", () => {
     expect(clientEnv.isProduction).toBe(false);
   });
 
+  it("messages (M22 R4) is its own flag, off unless exactly \"true\"", () => {
+    expect(resolveFeatures({}).messages).toBe(false);
+    expect(resolveFeatures({ VITE_FEATURE_MESSAGES: "1" }).messages).toBe(false);
+    expect(resolveFeatures({ VITE_FEATURE_MESSAGES: "true" }).messages).toBe(true);
+    vi.stubEnv("VITE_FEATURE_MESSAGES", "true");
+    expect(clientEnv.features.messages).toBe(true);
+    vi.stubEnv("VITE_FEATURE_MESSAGES", "");
+    expect(clientEnv.features.messages).toBe(false);
+  });
+
   it("perform (M5 ruling R12) is its own flag, off unless exactly \"true\"", () => {
     expect(resolveFeatures({}).perform).toBe(false);
     expect(resolveFeatures({ VITE_FEATURE_PERFORM: "1" }).perform).toBe(false);
