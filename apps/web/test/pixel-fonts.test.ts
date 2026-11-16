@@ -152,6 +152,12 @@ describe("pixel font split (TD-003)", () => {
         expect(fetched.map(cp => String.fromCodePoint(cp))).toEqual([]);
       });
 
+      it("fetches the secondary file for no missing symbol or emoji, only for Han ideographs the font lacks", () => {
+        const han = (cp: number) => (cp >= 0x3400 && cp <= 0x4dbf) || (cp >= 0x4e00 && cp <= 0x9fff) || (cp >= 0xf900 && cp <= 0xfaff);
+        const lacking = [...secondaryFace.range].filter(cp => !originalSet.has(cp) && !han(cp));
+        expect(lacking.map(cp => `U+${cp.toString(16).toUpperCase()}`)).toEqual([]);
+      });
+
       it("drops the reserved font name Galmuri from the subsets' names (OFL RFN, NOTICE.md)", () => {
         for (const font of [primary, secondary]) {
           expect([font.familyName, font.postscriptName, font.fullName]).toEqual([family.name, `${family.name}-Regular`, `${family.name} Regular`]);

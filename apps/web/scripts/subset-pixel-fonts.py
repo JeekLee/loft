@@ -140,15 +140,21 @@ def verify(original: TTFont, parts: dict[str, set[int]], fonts: dict[str, TTFont
     assert union == set(source_cmap), "union of the parts differs from the original cmap"
 
 
-def ranges(codepoints: set[int], blocked: set[int]) -> str:
-    """CSS unicode-range of `codepoints`. A gap is bridged only when none of its code points is `blocked` (in the
-    original font or wanted by the app): the range then covers no other file's glyph, and no character the app
-    draws (e.g. emote emoji, which Galmuri lacks) makes the browser fetch this file for nothing."""
+# Han ideograph blocks (CJK Unified, Extension A, Compatibility): Galmuri covers them sparsely.
+HAN_BLOCKS = ((0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF))
+
+
+def is_han(cp: int) -> bool:
+    return any(lo <= cp <= hi for lo, hi in HAN_BLOCKS)
+
+
+def ranges(codepoints: set[int], bridgeable) -> str:
+    """CSS unicode-range of `codepoints`, bridging a gap only when every code point in it is `bridgeable`."""
     out: list[str] = []
     ordered = sorted(codepoints)
     start = prev = ordered[0]
     for cp in [*ordered[1:], None]:
-        if cp is not None and not any(gap in blocked for gap in range(prev + 1, cp)):
+        if cp is not None and all(bridgeable(gap) for gap in range(prev + 1, cp)):
             prev = cp
             continue
         out.append(f"U+{start:X}" if start == prev else f"U+{start:X}-{prev:X}")
@@ -172,6 +178,12 @@ def build(config: dict) -> dict[Path, bytes]:
         cmap = set(original.getBestCmap())
         primary = (wanted | kerned_codepoints(original)) & cmap
         parts = {"primary": primary, "secondary": cmap - primary}
+        # Ranges never cover the other file's glyphs or a character the app draws. The primary (always fetched
+        # first) may also cover code points the font lacks; the secondary only Han ideographs it lacks, so a
+        # missing symbol or emoji in user text never fetches the large secondary file for nothing.
+        blocked = cmap | wanted
+        bridges = {"primary": lambda cp: cp not in blocked,
+                   "secondary": lambda cp: cp not in blocked and is_han(cp)}
         version = original["name"].getDebugName(3).split(";")[0]
         fonts: dict[str, TTFont] = {}
         entry = {"family": family["family"], "source": family["source"], "version": version,
@@ -189,7 +201,7 @@ def build(config: dict) -> dict[Path, bytes]:
                                    "sha256": hashlib.sha256(data).hexdigest()})
             css += ["", "@font-face {", f'  font-family: "{family["family"]}";', "  font-style: normal;",
                     "  font-weight: 400;", "  font-display: swap;", f'  src: url("./{file}") format("woff2");',
-                    f"  unicode-range: {ranges(unicodes, cmap | wanted)};", "}"]
+                    f"  unicode-range: {ranges(unicodes, bridges[part])};", "}"]
         verify(original, parts, fonts)
         manifest["families"].append(entry)
     files[OUT / "loft-pixel.css"] = ("\n".join(css) + "\n").encode()

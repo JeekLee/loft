@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { CANVAS_FONTS, createPixelGlyphs, PHASER_METRICS_TEXT, PIXEL_TAG_FONT, type GlyphFonts } from "./pixel-glyphs";
+import { BUBBLE_FONT, CANVAS_FONTS, createCanvasGlyphs, PHASER_METRICS_TEXT, PIXEL_TAG_FONT, type GlyphFonts } from "./pixel-glyphs";
 
 /** A FontFaceSet whose faces load when `settle()` runs; `loaded` holds the characters whose face is in. */
 function fakeFonts(primary: string) {
@@ -20,11 +20,11 @@ function fakeFonts(primary: string) {
   return { fonts, settle, fail };
 }
 
-describe("pixel glyphs for canvas text (TD-003: the pixel font is split by unicode-range)", () => {
+describe("canvas glyphs (TD-003: canvas fonts are split by unicode-range)", () => {
   it("draws text whose glyphs are already loaded without loading or redrawing", async () => {
     const { fonts, settle } = fakeFonts("루나 ");
-    const onLoaded = vi.fn();
-    createPixelGlyphs(fonts, PIXEL_TAG_FONT, onLoaded).request("루나");
+    const onLoaded = vi.fn(() => true);
+    createCanvasGlyphs(fonts, PIXEL_TAG_FONT, onLoaded).request("루나");
     await settle();
     expect(fonts.check).toHaveBeenCalledWith(PIXEL_TAG_FONT, "루나");
     expect(fonts.load).not.toHaveBeenCalled();
@@ -33,8 +33,8 @@ describe("pixel glyphs for canvas text (TD-003: the pixel font is split by unico
 
   it("loads the faces of a name with a glyph outside the primary file, then redraws once", async () => {
     const { fonts, settle } = fakeFonts("방각하 ");
-    const onLoaded = vi.fn();
-    const glyphs = createPixelGlyphs(fonts, PIXEL_TAG_FONT, onLoaded);
+    const onLoaded = vi.fn(() => true);
+    const glyphs = createCanvasGlyphs(fonts, PIXEL_TAG_FONT, onLoaded);
     glyphs.request("똠방각하");
     expect(fonts.load).toHaveBeenCalledWith(PIXEL_TAG_FONT, "똠방각하");
     expect(onLoaded).not.toHaveBeenCalled();
@@ -44,7 +44,7 @@ describe("pixel glyphs for canvas text (TD-003: the pixel font is split by unico
 
   it("asks once per distinct text, so a per-frame setText costs a set lookup", async () => {
     const { fonts, settle } = fakeFonts("");
-    const glyphs = createPixelGlyphs(fonts, PIXEL_TAG_FONT, vi.fn());
+    const glyphs = createCanvasGlyphs(fonts, PIXEL_TAG_FONT, vi.fn(() => true));
     for (let frame = 0; frame < 60; frame++) glyphs.request("햏");
     await settle();
     expect(fonts.check).toHaveBeenCalledTimes(1);
@@ -52,14 +52,48 @@ describe("pixel glyphs for canvas text (TD-003: the pixel font is split by unico
   });
 
   it("ignores empty text, a missing FontFaceSet and a failed load", async () => {
-    const onLoaded = vi.fn();
-    createPixelGlyphs(undefined, PIXEL_TAG_FONT, onLoaded).request("뷁");
+    const onLoaded = vi.fn(() => true);
+    createCanvasGlyphs(undefined, PIXEL_TAG_FONT, onLoaded).request("뷁");
     const { fonts, fail } = fakeFonts("");
-    const glyphs = createPixelGlyphs(fonts, PIXEL_TAG_FONT, onLoaded);
+    const glyphs = createCanvasGlyphs(fonts, PIXEL_TAG_FONT, onLoaded);
     glyphs.request("");
     expect(fonts.check).not.toHaveBeenCalled();
     glyphs.request("뷁");
     await fail();
+    expect(onLoaded).not.toHaveBeenCalled();
+  });
+
+  it("asks again after a failed load, so a transient network error does not keep the fallback font", async () => {
+    const { fonts, fail, settle } = fakeFonts("");
+    const onLoaded = vi.fn(() => true);
+    const glyphs = createCanvasGlyphs(fonts, PIXEL_TAG_FONT, onLoaded);
+    glyphs.request("뷁");
+    await fail();
+    glyphs.request("뷁");
+    expect(fonts.load).toHaveBeenCalledTimes(2);
+    await settle();
+    expect(onLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it("redraws on the next flush when the faces arrived while the scene could not draw", async () => {
+    const { fonts, settle } = fakeFonts("");
+    let active = false;
+    const onLoaded = vi.fn(() => active);
+    const glyphs = createCanvasGlyphs(fonts, PIXEL_TAG_FONT, onLoaded);
+    glyphs.request("햏");
+    await settle();
+    expect(onLoaded).toHaveBeenCalledTimes(1);
+    glyphs.flush();
+    expect(onLoaded).toHaveBeenCalledTimes(2);
+    active = true;
+    glyphs.flush();
+    glyphs.flush();
+    expect(onLoaded).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not redraw on flush when nothing was missed", () => {
+    const onLoaded = vi.fn(() => true);
+    createCanvasGlyphs(fakeFonts("").fonts, BUBBLE_FONT, onLoaded).flush();
     expect(onLoaded).not.toHaveBeenCalled();
   });
 
@@ -70,6 +104,7 @@ describe("pixel glyphs for canvas text (TD-003: the pixel font is split by unico
   it("preloads every canvas font with Phaser's metrics string (metrics are cached when a text is made)", () => {
     const style = readFileSync(fileURLToPath(import.meta.resolve("phaser/src/gameobjects/text/TextStyle.js")), "utf8");
     expect(style).toContain(`testString: [ 'testString', '${PHASER_METRICS_TEXT}' ]`);
-    expect(CANVAS_FONTS).toEqual([PIXEL_TAG_FONT, '12px "Pretendard Variable"']);
+    expect(CANVAS_FONTS).toEqual([PIXEL_TAG_FONT, BUBBLE_FONT]);
+    expect(BUBBLE_FONT).toBe('12px "Pretendard Variable"');
   });
 });
