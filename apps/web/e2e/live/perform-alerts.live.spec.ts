@@ -34,6 +34,13 @@ async function closeFriendsPanel(page: Page, phone: boolean) {
   if (phone) await page.getByRole("button", { name: ko.shell.panelClose, exact: true }).click();
 }
 
+/**
+ * Budget (FWW m8, measured 2026-11-17) of the polls on the world and the wire (studio entered, avatar drawn, stage
+ * started/ended/re-pointed, the re-point push): max 0.2 s on all cores (n=6 per site, the gate's condition) and 0.84 s
+ * pinned to the slow cores 10-13 (n=2 per site). 15 s is the shared live budget for a world step, kept well above both.
+ */
+const WORLD_MS = 15_000;
+
 for (const { phone, size, tag } of sizes) {
   test(`${tag}: a friend's perform in their own studio toasts, lists, ends, and a restart within 30 min re-points silently`, async ({ browser, baseURL }) => {
     // Two performs, a studio allocation, a friend's visit and a reconnect: about 45 s on all cores (n=1).
@@ -43,7 +50,7 @@ for (const { phone, size, tag } of sizes) {
     const a: Person = { page: singer.page, id: singer.id, name: `노래${run}`, tag: "", handle: "", wire: singer.wire, navigations: () => 0 };
     const room = await allocate(a.page, admin, `${PREFIX}${run}`);
     await resultCard(a.page).getByRole("button", { name: ko.notification.visit, exact: true }).click();
-    await expect.poll(async () => (await mapView(a.page))?.mapId, { timeout: 15_000 }).toBe("studio");
+    await expect.poll(async () => (await mapView(a.page))?.mapId, { timeout: WORLD_MS }).toBe("studio");
 
     // B listens in the hall; E (also a friend) goes into A's studio. Each asks and A accepts, so each gets the
     // accepted push and its friends list (with A's studio) refreshes without a reload.
@@ -53,16 +60,16 @@ for (const { phone, size, tag } of sizes) {
     await befriend(e, a);
     const ePanel = await friendsPanel(e.page, false);
     await ePanel.getByRole("button", { name: ko.friends.visit, exact: true }).click();
-    await expect.poll(async () => (await mapView(e.page))?.mapId, { timeout: 15_000 }).toBe("studio");
+    await expect.poll(async () => (await mapView(e.page))?.mapId, { timeout: WORLD_MS }).toBe("studio");
     // The performer's page draws E in the studio: the world actor has E in that room.
-    await expect.poll(async () => (await mapView(a.page))?.avatars.some(p => p.userId === e.id), { timeout: 15_000 }).toBe(true);
+    await expect.poll(async () => (await mapView(a.page))?.avatars.some(p => p.userId === e.id), { timeout: WORLD_MS }).toBe(true);
     const before = (await notifications(b.page)).unreadCount;
     await expect(bell(b.page, before)).toBeVisible();
 
     // Scenario 1: A starts a perform → B's toast, bell +1, friends row, inbox row.
     const upload = await uploadPerform(a.page, 90);
     const firstItem = await queuePerform(a.page, upload.id, true, room.studioId);
-    await expect.poll(() => stage(a.wire)?.performerUserId, { timeout: 15_000 }).toBe(a.id);
+    await expect.poll(() => stage(a.wire)?.performerUserId, { timeout: WORLD_MS }).toBe(a.id);
     const toast = performToast(b.page);
     await expect(toast).toBeVisible();
     await expect(toast).toContainText(t(ko.notification.performToast, { name: a.name }));
@@ -88,6 +95,8 @@ for (const { phone, size, tag } of sizes) {
     const from = b.wire.length;
     const refetched = b.page.waitForResponse(r => new URL(r.url()).pathname === "/api/me/notifications" && !new URL(r.url()).searchParams.has("filter") && r.request().method() === "GET" && r.ok());
     await releaseSocket(b.page);
+    // Budget (FWW m8): the snapshot of the new socket came max 1.86 s after the release (all cores n=6, slow cores
+    // 10-13 n=2: the client's reconnect backoff); 20 s also covers a second backoff step.
     await expect.poll(() => b.wire.slice(from).some(f => f.body.case === "snapshot"), { timeout: 20_000 }).toBe(true);
     await refetched;
     // Nothing about the perform came on the new socket before the inbox opens (opening it pushes the read rows).
@@ -103,7 +112,7 @@ for (const { phone, size, tag } of sizes) {
     // A stops: B's open inbox row turns "· 끝났어요" with no button through the push.
     const beforeEnd = b.wire.length;
     await pageApi(a.page, "POST", `/api/studios/${room.studioId}/playback/skip`, { itemId: firstItem.id });
-    await expect.poll(() => stage(a.wire)?.itemId ?? "", { timeout: 15_000 }).toBe("");
+    await expect.poll(() => stage(a.wire)?.itemId ?? "", { timeout: WORLD_MS }).toBe("");
     await expect(row).toContainText(ko.notification.performEnded);
     await expect(row.getByRole("button")).toHaveCount(0);
     const started = performPushes(b.wire)[0]!;
@@ -123,8 +132,8 @@ for (const { phone, size, tag } of sizes) {
     // The e2e profile has no injectable clock, so the 30-minute boundary itself is FriendPerformAlertsTest's.
     const beforeRestart = b.wire.length;
     const secondItem = await queuePerform(a.page, upload.id, true, room.studioId);
-    await expect.poll(() => stage(a.wire)?.itemId, { timeout: 15_000 }).toBe(secondItem.id);
-    await expect.poll(() => performPushes(b.wire.slice(beforeRestart)).map(p => ({ id: p.id, live: p.live })), { timeout: 15_000 })
+    await expect.poll(() => stage(a.wire)?.itemId, { timeout: WORLD_MS }).toBe(secondItem.id);
+    await expect.poll(() => performPushes(b.wire.slice(beforeRestart)).map(p => ({ id: p.id, live: p.live })), { timeout: WORLD_MS })
       .toEqual([{ id: started.id, live: true }]);
     // The re-point keeps the item's read state: the bell stays at 0.
     await bell(b.page, 0).click();

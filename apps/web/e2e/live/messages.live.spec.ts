@@ -4,7 +4,7 @@ import { devLogin } from "./dev-login";
 import { ApiSession } from "./live-client";
 import { bell, befriend, composeTo, conversations, DESKTOP, envelope, holdSocket, inbox, inboxRow, ko, lookup, messagesWindow, notifications, openConversation, openMessages, person, PHONE, refusalCopy, releaseSocket, reopen, sendMessage, sent, setReceive, shot, sizes, t, thread } from "./messages-page";
 import { closeOpened, runId, track } from "./playback-page";
-import { formatStudioTime } from "../../src/shared/lib/studio/format";
+import { studioTimeFormat } from "../../src/shared/lib/studio/format";
 import { pageApi } from "./world-page";
 
 // M22 L (#528): 쪽지 against the real server, scenarios 3, 4, 5 and 7 of the L spec. Every test makes its own people
@@ -12,6 +12,9 @@ import { pageApi } from "./world-page";
 // 220) move the badges and rows.
 
 test.use({ actionTimeout: 15_000 });
+// Budget (FWW m8, measured 2026-11-17): the longest case here that keeps this default (the daily limit sets its own)
+// took max 17.6 s on all cores (n=3 per case, the gate's condition) and 51.6 s pinned to the slow cores 10-13 (n=1):
+// 120 s keeps more than 2x margin on the slow cores.
 test.beforeEach(() => { test.setTimeout(120_000); });
 test.afterEach(closeOpened);
 
@@ -204,6 +207,8 @@ test("resume after a dropped socket shows one row and server-matching badges", a
   const listed = b.page.waitForResponse(r => new URL(r.url()).pathname === "/api/me/conversations" && r.request().method() === "GET" && r.ok());
   const inboxed = b.page.waitForResponse(r => new URL(r.url()).pathname === "/api/me/notifications" && !new URL(r.url()).searchParams.has("filter") && r.request().method() === "GET" && r.ok());
   await releaseSocket(b.page);
+  // Budget (FWW m8): the snapshot of the new socket came max 1.86 s after the release (all cores n=3, slow cores 10-13
+  // n=1, both 1.85-1.86 s: the client's reconnect backoff); 20 s also covers a second backoff step.
   await expect.poll(() => b.wire.slice(from).some(f => f.body.case === "snapshot"), { timeout: 20_000 }).toBe(true);
   await Promise.all([listed, inboxed]);
   expect(b.wire.slice(from).some(f => f.body.case === "messagesChanged"), "nothing replayed on the new socket").toBe(false);
@@ -260,8 +265,9 @@ test("a reported message reaches the admin reports page with its snapshot", asyn
   await expect(row).toHaveCount(1);
   await expect(row.getByText(ko.admin.reports.messageKind, { exact: true })).toBeVisible();
   await expect(row.getByTestId("admin-report-message")).toHaveText(body);
-  // FWW m8: the page's formatter run in Node (the admin page's locale and time zone are this process's).
-  const time = formatStudioTime(message.message.createdAt);
+  // FWW m8: the page formatter's locale and options, imported in Node (no /src import from the dev server) and applied
+  // in the page, whose ICU differs from Node's (Node 24 writes ko-KR "AM" where Chromium writes "오전").
+  const time = await admin.evaluate(({ sentAt, format }) => new Intl.DateTimeFormat(format.locale, format.options).format(new Date(sentAt)), { sentAt: message.message.createdAt, format: studioTimeFormat });
   await expect(row.getByText(t(ko.admin.reports.messageSender, { sender: c.handle, time }), { exact: true })).toBeVisible();
   await expect(row.getByText(t(ko.admin.reports.messageConversation, { id: message.conversation.id }), { exact: true })).toBeVisible();
   await row.scrollIntoViewIfNeeded();
