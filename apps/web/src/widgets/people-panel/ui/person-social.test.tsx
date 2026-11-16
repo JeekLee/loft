@@ -31,7 +31,7 @@ describe("person relationship actions", () => {
     setup(relation);
     if (chip) expect(screen.getByText(chip)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: `${user.nickname} 메뉴` }));
-    expect(screen.getAllByRole("menuitem")[0]?.textContent).toBe(action);
+    expect(screen.getAllByRole("menuitem").map(item => item.textContent).slice(0, 2)).toEqual(["✉ 쪽지 보내기", action]);
     expect(screen.getByRole("menuitem", { name: "차단" })).toBeTruthy();
   });
   it.each([false, true])("popover/sheet phone=%s shares friend rules", phone => {
@@ -45,7 +45,7 @@ describe("person relationship actions", () => {
   });
   it.each([[false, "none", "친구 신청"], [true, "none", "친구 신청"], [false, "sent", "신청 취소"], [true, "sent", "신청 취소"], [false, "received", "수락"], [true, "received", "수락"]] as const)("phone %s relation %s", (phone, relation, action) => {
     layout.phone = phone; setup(relation, true);
-    expect(within(screen.getByRole("dialog")).getAllByRole("button")[0]?.textContent).toBe(action);
+    expect(within(screen.getByRole("dialog")).getAllByRole("button").map(button => button.textContent).slice(0, 2)).toEqual(["✉ 쪽지 보내기", action]);
   });
 
   it("closes when the person leaves", () => {

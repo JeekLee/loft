@@ -120,11 +120,14 @@ describe("PeoplePanel with voice (M3 V7)", () => {
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(within(menu()).getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      t("message.sendTo"),
       t("friends.person.request"),
       t("world.people.menu.mute"),
       t("world.people.menu.block"),
       t("world.people.menu.report"),
     ]);
+    expect(document.activeElement).toBe(within(menu()).getByRole("menuitem", { name: t("message.sendTo") }));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
     expect(document.activeElement).toBe(within(menu()).getByRole("menuitem", { name: t("friends.person.request") }));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
     expect(document.activeElement).toBe(item("mute"));
@@ -133,7 +136,7 @@ describe("PeoplePanel with voice (M3 V7)", () => {
     fireEvent.keyDown(document.activeElement!, { key: "End" });
     expect(document.activeElement).toBe(item("report"));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(within(menu()).getByRole("menuitem", { name: t("friends.person.request") }));
+    expect(document.activeElement).toBe(within(menu()).getByRole("menuitem", { name: t("message.sendTo") }));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
     expect(document.activeElement).toBe(item("report"));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });

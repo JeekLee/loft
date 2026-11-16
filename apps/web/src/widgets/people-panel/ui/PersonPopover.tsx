@@ -7,6 +7,7 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { Modal } from "@/shared/ui/modal";
 import { getTabbables, pushOverlay } from "@/shared/ui/overlay";
 import { tokens } from "@/shared/ui/tokens";
+import { mapViewport, placePopover } from "../model/popover-placement";
 import { PersonActions, RelationChip } from "./PersonActions";
 
 const direction = "down" as const;
@@ -25,8 +26,8 @@ export function PersonPopover({ userId, anchor, onClose }: PersonClick & { onClo
   const subtitle = t(inStudio ? "friends.person.sameStudio" : "friends.person.sameFloor", { number });
   const avatar = <span className="block size-10 shrink-0 bg-surface" aria-hidden="true">{manifest ? <AvatarPreview compact manifest={manifest} look={person.appearance} direction={direction} label={person.name} /> : null}</span>;
   const actions = <div className="flex flex-col gap-1"><PersonActions person={person} onDone={onClose} sheet={phone} /></div>;
-  return phone ? <Modal title={title} phoneSheet hideCloseButton onClose={onClose} headerDetail={{ leading: avatar, subtitle, trailing: <RelationChip userId={userId} />, handle: true }}>{actions}</Modal>
-    : <AvatarPopover anchor={anchor} onClose={onClose} title={title}><div className="flex items-center gap-3 border-b border-border pb-3">{avatar}<div className="min-w-0"><span className="block break-words text-sm font-semibold">{title}</span><span className="text-xs text-text-muted">{subtitle}</span></div><RelationChip userId={userId} /></div>{actions}</AvatarPopover>;
+  return phone ? <Modal title={title} phoneSheet hideCloseButton onClose={onClose} headerDetail={{ leading: avatar, subtitle, trailing: <RelationChip userId={userId} notFriend />, handle: true }}>{actions}</Modal>
+    : <AvatarPopover anchor={anchor} onClose={onClose} title={title}><div className="flex items-center gap-3 border-b border-border pb-3">{avatar}<div className="min-w-0"><span className="block break-words text-sm font-semibold">{title}</span><span className="text-xs text-text-muted">{subtitle}</span></div><RelationChip userId={userId} notFriend /></div>{actions}</AvatarPopover>;
 }
 function AvatarPopover({ anchor, onClose, title, children }: { anchor: { x: number; y: number }; onClose: () => void; title: string; children: ReactNode }) {
   const id = useId();
@@ -37,7 +38,8 @@ function AvatarPopover({ anchor, onClose, title, children }: { anchor: { x: numb
   useLayoutEffect(() => {
     const update = () => {
       const box = panel.current?.getBoundingClientRect();
-      if (box) setPosition({ left: Math.max(0, Math.min(anchor.x, window.innerWidth - box.width)), top: Math.max(0, Math.min(anchor.y, window.innerHeight - box.height)) });
+      // R22: beside the click point, flipped and clamped inside the visible map.
+      if (box) setPosition(placePopover(anchor, { width: box.width, height: box.height }, mapViewport()));
     };
     update(); window.addEventListener("resize", update);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);

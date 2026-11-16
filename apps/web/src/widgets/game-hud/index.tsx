@@ -7,7 +7,8 @@ import { useTranslation } from "@/shared/lib/i18n";
 import { GearIcon } from "@/shared/ui/icons";
 import { tokens } from "@/shared/ui/tokens";
 
-export function GameHud({ connection, notification }: { connection: ReactNode; notification: ReactNode }) {
+/** `messages` (M22 R21): the ✉ slot left of the bell, filled by the home page only while the flag is on. */
+export function GameHud({ connection, notification, messages = null }: { connection: ReactNode; notification: ReactNode; messages?: ReactNode }) {
   const { t } = useTranslation();
   const { data: viewer } = useViewer();
   const floor = useWorldState(s => s.floor);
@@ -26,6 +27,7 @@ export function GameHud({ connection, notification }: { connection: ReactNode; n
       </p>
     </div>
     <div data-shell-actions data-has-notification className="absolute right-3 top-3 flex gap-2" style={{ zIndex: tokens.layer.panel + 2 }}>
+    {messages}
     {notification}
     <Link to={routePaths.settings} aria-label={t("settingsWindow.title")} className="flex size-12 items-center justify-center border border-border bg-surface text-text hover:border-primary" style={{ zIndex: tokens.layer.HUD }}>
       <GearIcon />
