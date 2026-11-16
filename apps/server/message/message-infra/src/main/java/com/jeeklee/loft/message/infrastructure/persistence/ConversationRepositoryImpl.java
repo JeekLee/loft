@@ -14,8 +14,8 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 class ConversationRepositoryImpl implements ConversationRepository, MessageSettingRepository {
-    /** First key of the sender's advisory lock: "MSG\1". */
-    static final int SENDER_LOCK_SPACE = 0x4D534701;
+    /** First key of the per-user advisory lock: "MSG\1". */
+    static final int USER_LOCK_SPACE = 0x4D534701;
 
     private final EntityManager em;
 
@@ -24,15 +24,19 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
     }
 
     @Override
-    public void lockSender(UserId sender) {
-        em.createNativeQuery("select 1 from pg_advisory_xact_lock(:space, hashtext(:sender))")
-                .setParameter("space", SENDER_LOCK_SPACE)
-                .setParameter("sender", sender.toString())
+    public void lockUser(UserId user) {
+        em.createNativeQuery("select 1 from pg_advisory_xact_lock(:space, hashtext(:user))")
+                .setParameter("space", USER_LOCK_SPACE)
+                .setParameter("user", user.toString())
                 .getSingleResult();
     }
 
     @Override
     public Conversation getOrCreate(ConversationPair pair, UserId initiator, ConversationId newId, Instant now) {
+        // Lock an existing row first: the purge deletes with "for update skip locked", so it passes a conversation
+        // that is being written to; if the purge got it first, this waits for it and then finds nothing.
+        var existing = locked(pair);
+        if (existing.isPresent()) return existing.get();
         int created = em.createNativeQuery(
                         "insert into loft.conversation(id,user_low,user_high,initiator_id,created_at,last_message_at) values (:id,:low,:high,:initiator,:now,:now) on conflict (user_low,user_high) do nothing")
                 .setParameter("id", newId.value())
@@ -51,17 +55,30 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
                     .executeUpdate();
         em.clear();
         // When another transaction created it first, its row is committed by now (the insert waited for it).
-        var row = (ConversationJpaEntity) em.createNativeQuery(
-                        "select * from loft.conversation where user_low=:low and user_high=:high",
+        return locked(pair).orElseThrow(() -> new IllegalStateException("conversation vanished while being created"));
+    }
+
+    private Optional<Conversation> locked(ConversationPair pair) {
+        @SuppressWarnings("unchecked")
+        List<ConversationJpaEntity> rows = em.createNativeQuery(
+                        "select * from loft.conversation where user_low=:low and user_high=:high for update",
                         ConversationJpaEntity.class)
                 .setParameter("low", pair.low().value())
                 .setParameter("high", pair.high().value())
-                .getSingleResult();
-        return MessageEntityMapper.domain(row);
+                .getResultList();
+        return rows.stream().findFirst().map(MessageEntityMapper::domain);
     }
 
     @Override
-    public void append(Message m, UserId recipient) {
+    public void append(Message m, UserId recipient, Instant cutoff) {
+        // The conversation row is locked (getOrCreate), so this read is stable.
+        boolean quiet = ((Number) em.createNativeQuery(
+                                        "select count(*) from loft.conversation where id=:conversation and last_message_at<=:cutoff")
+                                .setParameter("conversation", m.conversationId().value())
+                                .setParameter("cutoff", cutoff)
+                                .getSingleResult())
+                        .intValue()
+                > 0;
         em.createNativeQuery(
                         "insert into loft.message(id,conversation_id,sender_id,body,client_id,counts_toward_quota,created_at) values (:id,:conversation,:sender,:body,:client,:counts,:at)")
                 .setParameter("id", m.id().value())
@@ -72,6 +89,7 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
                 .setParameter("counts", m.countsTowardQuota())
                 .setParameter("at", m.createdAt())
                 .executeUpdate();
+        lockParticipants(List.of(m.conversationId().value()));
         // Never move the last message back (two senders of one conversation commit in either order).
         em.createNativeQuery(
                         "update loft.conversation set last_message_at=:at,last_message_id=:id where id=:conversation and (last_message_id is null or last_message_id<:id)")
@@ -80,16 +98,41 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
                 .setParameter("conversation", m.conversationId().value())
                 .executeUpdate();
         em.createNativeQuery(
-                        "update loft.conversation_participant set unread_count=unread_count+1 where conversation_id=:conversation and user_id=:recipient")
+                        "update loft.conversation_participant set unread_count=unread_count+1 where conversation_id=:conversation and user_id=:recipient and (last_read_message_id is null or last_read_message_id<:id)")
                 .setParameter("conversation", m.conversationId().value())
                 .setParameter("recipient", recipient.value())
+                .setParameter("id", m.id().value())
                 .executeUpdate();
         em.createNativeQuery(
                         "update loft.conversation_participant set has_sent=true where conversation_id=:conversation and user_id=:sender and not has_sent")
                 .setParameter("conversation", m.conversationId().value())
                 .setParameter("sender", m.senderId().value())
                 .executeUpdate();
+        // Messages older than the cutoff are invisible but may still be counted until the purge reaches them.
+        if (quiet) recountUnread(Set.of(m.conversationId().value()), cutoff);
         em.clear();
+    }
+
+    /**
+     * Locks the participant rows of {@code conversations} in one global order (conversation, user). Every writer of
+     * several participant rows takes them this way first, so they never deadlock each other, and a recount that runs
+     * as the next statement starts from a snapshot taken after the locks (a READ COMMITTED update that waited for a
+     * row lock would otherwise recount from its pre-wait snapshot and miss the message that just committed).
+     */
+    private void lockParticipants(Collection<String> conversations) {
+        em.createNativeQuery(
+                        "select 1 from loft.conversation_participant where conversation_id in (:ids) order by conversation_id,user_id for update")
+                .setParameter("ids", conversations)
+                .getResultList();
+    }
+
+    private void recountUnread(Collection<String> conversations, Instant cutoff) {
+        lockParticipants(conversations);
+        em.createNativeQuery(
+                        "update loft.conversation_participant p set unread_count=(select count(*) from loft.message m where m.conversation_id=p.conversation_id and m.sender_id<>p.user_id and m.created_at>:cutoff and (p.last_read_message_id is null or m.id>p.last_read_message_id)) where p.conversation_id in (:ids)")
+                .setParameter("cutoff", cutoff)
+                .setParameter("ids", conversations)
+                .executeUpdate();
     }
 
     @Override
@@ -120,6 +163,9 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
 
     @Override
     public List<Tombstone> forget(UserId user) {
+        // Waits for the user's in-flight sends and sends to them (both take this lock); later ones re-check the
+        // account under the lock and find it gone.
+        lockUser(user);
         @SuppressWarnings("unchecked")
         List<String> ids = em.createNativeQuery(
                         "select conversation_id from loft.conversation_participant where user_id=:user", String.class)
@@ -127,6 +173,7 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
                 .getResultList();
         List<Tombstone> tombstones = new ArrayList<>();
         if (!ids.isEmpty()) {
+            lockParticipants(ids);
             em.createNativeQuery("delete from loft.message where conversation_id in (:ids)")
                     .setParameter("ids", ids)
                     .executeUpdate();
@@ -166,12 +213,7 @@ class ConversationRepositoryImpl implements ConversationRepository, MessageSetti
                 .setParameter("limit", limit)
                 .getResultList();
         Set<String> conversations = new LinkedHashSet<>(touched);
-        if (!conversations.isEmpty())
-            em.createNativeQuery(
-                            "update loft.conversation_participant p set unread_count=(select count(*) from loft.message m where m.conversation_id=p.conversation_id and m.sender_id<>p.user_id and m.created_at>:cutoff and (p.last_read_message_id is null or m.id>p.last_read_message_id)) where p.conversation_id in (:ids)")
-                    .setParameter("cutoff", cutoff)
-                    .setParameter("ids", conversations)
-                    .executeUpdate();
+        if (!conversations.isEmpty()) recountUnread(conversations, cutoff);
         em.clear();
         return touched.size();
     }

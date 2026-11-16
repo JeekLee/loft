@@ -6,20 +6,28 @@ import java.util.*;
 
 /** The conversation aggregate: its participants and messages. */
 public interface ConversationRepository {
-    /** Serializes one sender's sends until commit (quota and clientId checks see committed state). */
-    void lockSender(UserId sender);
+    /**
+     * A per-user transaction lock (until commit). A send takes both people's locks in one order (canonical string), so
+     * one sender's quota/clientId checks see committed state and a send cannot interleave with either person's account
+     * deletion ({@link #forget} takes the deleted user's lock first).
+     */
+    void lockUser(UserId user);
 
     /**
-     * The pair's conversation, created with both participant rows when absent. Race-safe on the pair's unique key: the
-     * insert does nothing when another transaction created it first, and the row is read back.
+     * The pair's conversation, locked until commit ({@code for update}, so the purge's {@code skip locked} passes it
+     * by), created with both participant rows when absent. Race-safe on the pair's unique key: the insert does nothing
+     * when another transaction created it first, and the row is read back. A conversation the purge deleted meanwhile
+     * is simply created afresh.
      */
     Conversation getOrCreate(ConversationPair pair, UserId initiator, ConversationId newId, Instant now);
 
     /**
      * Stores {@code message} and, in the same transaction, makes it the conversation's last message, adds one to the
-     * recipient's unread count and marks the sender {@code has_sent}.
+     * recipient's unread count (unless the message sorts at or behind the recipient's read cursor) and marks the sender
+     * {@code has_sent}. When the conversation had gone quiet past {@code cutoff}, both unread counts are recounted
+     * exactly (invisible old messages no longer count).
      */
-    void append(Message message, UserId recipient);
+    void append(Message message, UserId recipient, Instant cutoff);
 
     /**
      * Moves {@code reader}'s cursor to {@code upTo} unless it already is at or past it (never back), then recounts the
@@ -30,7 +38,8 @@ public interface ConversationRepository {
     record Tombstone(ConversationId conversationId, UserId counterpart) {}
 
     /**
-     * Account deletion (ruling R13): deletes every message of {@code user}'s conversations, {@code user}'s participant
+     * Account deletion (ruling R13): takes {@code user}'s lock first (waits for that user's in-flight sends and sends
+     * to them), then deletes every message of {@code user}'s conversations, {@code user}'s participant
      * rows; the counterpart keeps an empty conversation marked {@code counterpart_deleted} with nothing unread.
      * Conversations nobody is left in are deleted, and so is {@code user}'s receive setting. Returns the tombstones left behind.
      */

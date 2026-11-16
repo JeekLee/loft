@@ -27,6 +27,20 @@ class MessageBodyTest {
     }
 
     @Test
+    void invisibleAndSpaceLikeFillersAreBlankButStoredAsTyped() {
+        for (String filler : new String[] {
+            "\u3164", "\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u115f", "\u1160", "\u00a0", "\u2003",
+            "\u3000", "\u202f"
+        }) {
+            assertThat(MessageBody.parse(filler))
+                    .as("U+%04X", (int) filler.charAt(0))
+                    .isEmpty();
+            assertThat(MessageBody.parse(" " + filler + "\n" + filler)).isEmpty();
+        }
+        assertThat(MessageBody.parse("\u3164안녕\u200b").map(MessageBody::value)).contains("\u3164안녕\u200b");
+    }
+
+    @Test
     void countsCodePointsNotUtf16Units() {
         String emoji = "😀".repeat(500); // 1000 UTF-16 units, 500 code points
         assertThat(MessageBody.parse(emoji)).isPresent();

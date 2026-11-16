@@ -18,8 +18,12 @@ final class InMemoryMessages implements ConversationRepository, MessageSettingRe
             .thenComparing(m -> m.id().value())
             .reversed();
 
+    final List<UserId> locks = new ArrayList<>();
+
     @Override
-    public void lockSender(UserId sender) {}
+    public void lockUser(UserId user) {
+        locks.add(user);
+    }
 
     @Override
     public Conversation getOrCreate(ConversationPair pair, UserId initiator, ConversationId newId, Instant now) {
@@ -35,7 +39,7 @@ final class InMemoryMessages implements ConversationRepository, MessageSettingRe
     }
 
     @Override
-    public void append(Message m, UserId recipient) {
+    public void append(Message m, UserId recipient, Instant cutoff) {
         messages.put(m.id(), m);
         var c = conversations.get(m.conversationId());
         conversations.put(

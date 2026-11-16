@@ -3941,7 +3941,7 @@
                 }
               }
             },
-            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast: 10 messages or 60 send requests per minute, 30 lookups per minute (Retry-After in seconds)"
           }
         },
         "security" : [ {
@@ -4021,7 +4021,7 @@
                 }
               }
             },
-            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast: 10 messages or 60 send requests per minute, 30 lookups per minute (Retry-After in seconds)"
           }
         },
         "security" : [ {
@@ -4119,7 +4119,7 @@
                 }
               }
             },
-            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast: 10 messages or 60 send requests per minute, 30 lookups per minute (Retry-After in seconds)"
           }
         },
         "security" : [ {
@@ -4209,7 +4209,7 @@
                 }
               }
             },
-            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast: 10 messages or 60 send requests per minute, 30 lookups per minute (Retry-After in seconds)"
           }
         },
         "security" : [ {
@@ -4435,7 +4435,7 @@
                 }
               }
             },
-            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast: 10 messages or 60 send requests per minute, 30 lookups per minute (Retry-After in seconds)"
           }
         },
         "security" : [ {
@@ -4515,7 +4515,7 @@
                 }
               }
             },
-            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast: 10 messages or 60 send requests per minute, 30 lookups per minute (Retry-After in seconds)"
           }
         },
         "security" : [ {
@@ -4590,6 +4590,16 @@
             },
             "description" : "MSG-002 no such person; MSG-009 no such conversation (or not mine)"
           },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "MSG-010 clientId already used for another recipient or text"
+          },
           "429" : {
             "content" : {
               "application/json" : {
@@ -4598,7 +4608,7 @@
                 }
               }
             },
-            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast: 10 messages or 60 send requests per minute, 30 lookups per minute (Retry-After in seconds)"
           }
         },
         "security" : [ {
@@ -6138,7 +6148,7 @@
                 }
               }
             },
-            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast (Retry-After in seconds)"
+            "description" : "MSG-007 daily non-friend quota; MSG-008 too fast: 10 messages or 60 send requests per minute, 30 lookups per minute (Retry-After in seconds)"
           }
         },
         "security" : [ {

@@ -36,7 +36,7 @@ public class WorldMessagePusher implements MessagePusher {
                                     .setMessagesChanged(proto(change))
                                     .build());
         } catch (RuntimeException e) {
-            log.warn("Messages change could not be queued; the next REST fetch restores it");
+            log.warn("Messages change could not be queued; the next REST fetch restores it", e);
         }
     }
 
