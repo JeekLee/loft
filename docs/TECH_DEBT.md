@@ -157,7 +157,7 @@
 
 ### TD-015: 계정 삭제가 작업실과 대기 중인 신청을 정리하지 않는다 (M4)
 
-- 상태: 상환됨 (2026-11-16, PR #TBD) — [#538](https://github.com/JeekLee/loft/issues/538)
+- 상태: 상환됨 (2026-11-16, PR #555) — [#538](https://github.com/JeekLee/loft/issues/538)
 - 영역: backend
 - 위치: `apps/server/studio/studio-infra`(리스너 없음), KI-029
 - 내용: `UserDeletedEvent` 를 받는 studio 쪽 리스너가 없어 탈퇴한 주인의 작업실이 ALLOCATED 로 남고, PENDING 신청도 남는다(M4 최종 리뷰 M2).
