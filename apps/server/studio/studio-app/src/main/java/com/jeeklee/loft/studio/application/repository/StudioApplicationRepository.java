@@ -18,6 +18,14 @@ public interface StudioApplicationRepository {
     List<StudioApplication> findPending();
 
     /**
+     * Deletes the pending application of {@code applicant}, if any (account deletion, ruling R1). Decided
+     * applications stay.
+     *
+     * @return how many rows were deleted (0 or 1)
+     */
+    int deletePendingByApplicant(MemberId applicant);
+
+    /**
      * Inserts or updates {@code application} and flushes. Updates are optimistic-locked.
      *
      * @throws com.jeeklee.loft.shared.exception.ConflictException {@code STU-008} when the applicant already has

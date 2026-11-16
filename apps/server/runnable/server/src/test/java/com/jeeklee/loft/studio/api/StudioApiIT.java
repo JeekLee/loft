@@ -471,14 +471,10 @@ class StudioApiIT {
     }
 
     @Test
-    void deletedApplicantsKeepNullNamesButDeletedOwnersReturnTheirStudios() {
-        // Pending applications retain member IDs for history (R23); M17 returns an owner's active studio.
+    void deletedApplicantsLosePendingApplicationsAndDeletedOwnersReturnTheirStudios() {
+        // TD-015 ruling R1: a deleted account's pending application is deleted; M17 returns an owner's active studio.
         String luna = http.devLogin("luna@example.com", "루나");
         String sol = http.devLogin("sol@example.com", "솔라");
-        String lunaId = users.findByGoogleSubject("dev:luna@example.com")
-                .orElseThrow()
-                .id()
-                .value();
         String pending = group(
                 ID,
                 post(luna, "/api/studio-applications", application("남은 신청", "")).body());
@@ -493,12 +489,24 @@ class StudioApiIT {
         assertThat(send(luna, "DELETE", "/api/me", null).statusCode()).isEqualTo(204);
         assertThat(send(sol, "DELETE", "/api/me", null).statusCode()).isEqualTo(204);
 
-        assertThat(http.get("/api/admin/studio-applications", admin).body())
-                .matches("\\[\\{\"id\":\"" + pending + "\",\"applicant\":\\{\"userId\":\"" + lunaId
-                        + "\",\"name\":null,\"tag\":null},\"name\":\"남은 신청\",\"intro\":\"\",\"submittedAt\":"
-                        + TIME + "}]");
+        assertThat(http.get("/api/admin/studio-applications", admin).body()).isEqualTo("[]");
+        assertCode(post(admin, "/api/admin/studio-applications/" + pending + "/approve", null), 404, "COM-404");
         assertThat(http.get("/api/studios/" + studioId, admin).statusCode()).isEqualTo(404);
         assertThat(http.get("/api/admin/studios", admin).body()).doesNotContain(studioId);
+    }
+
+    @Test
+    void approvingAnApplicantWhoseAccountIsGoneAnswersStu040() {
+        // The cleanup missed (the account row went without UserDeletedEvent): approve still refuses.
+        String luna = http.devLogin("luna@example.com", "루나");
+        String pending = group(
+                ID,
+                post(luna, "/api/studio-applications", application("유령 신청", "")).body());
+        users.delete(
+                users.findByGoogleSubject("dev:luna@example.com").orElseThrow().id());
+
+        assertCode(post(admin, "/api/admin/studio-applications/" + pending + "/approve", null), 409, "STU-040");
+        assertThat(http.get("/api/admin/studios", admin).body()).doesNotContain("유령 신청");
     }
 
     @Test

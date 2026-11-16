@@ -86,7 +86,23 @@ class NotificationIT {
         return new TransactionTemplate(manager);
     }
 
+    @Autowired
+    com.jeeklee.loft.identity.application.repository.UserRepository users;
+
+    /** Approve refuses an applicant whose account does not exist ({@code STU-040}): register it first. */
+    private void registered(String id) {
+        var userId = new com.jeeklee.loft.identity.domain.model.UserId(id);
+        if (users.findById(userId).isEmpty()) {
+            users.save(com.jeeklee.loft.identity.domain.model.User.register(
+                    userId,
+                    new com.jeeklee.loft.identity.domain.model.GoogleAccount(
+                            "it-" + id, "it-" + id + "@example.com", true),
+                    java.time.Instant.parse("2026-11-16T00:00:00Z")));
+        }
+    }
+
     private ApplicationId apply(UUID id) {
+        registered(id.toString());
         return applications.submit(new MemberId(id.toString()), "음악방", "");
     }
 

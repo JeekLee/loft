@@ -46,6 +46,11 @@ class StudioApplicationRepositoryImpl implements StudioApplicationRepository {
     }
 
     @Override
+    public int deletePendingByApplicant(MemberId applicant) {
+        return jpa.deleteByApplicantIdAndStatus(applicant.value(), ApplicationStatus.PENDING);
+    }
+
+    @Override
     public StudioApplication save(StudioApplication application) {
         try {
             return StudioApplicationEntityMapper.toDomain(

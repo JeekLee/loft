@@ -13,6 +13,7 @@ import com.jeeklee.loft.studio.domain.model.StudioName;
 import java.time.Clock;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** A user applies for a studio. There is no withdraw (ruling R8). */
@@ -57,5 +58,17 @@ public class StudioApplicationService {
                 StudioApplication.submit(ids.nextApplicationId(), applicant, name, intro, clock.instant()));
         events.publishEvent(new StudioApplicationSubmitted(saved.id(), applicant, name));
         return saved.id();
+    }
+
+    /**
+     * Deletes the pending application of a deleted account (TD-015, ruling R1): a REJECTED row would keep the
+     * deleted user's text and look like an admin decision. Approved and rejected applications stay. Runs in its own
+     * transaction because its caller is an after-commit listener of the account deletion.
+     *
+     * @return how many applications were deleted (0 or 1)
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int deletePendingOf(MemberId applicant) {
+        return applications.deletePendingByApplicant(applicant);
     }
 }

@@ -3,6 +3,10 @@ package com.jeeklee.loft.studio;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.jeeklee.loft.identity.application.repository.UserRepository;
+import com.jeeklee.loft.identity.domain.model.GoogleAccount;
+import com.jeeklee.loft.identity.domain.model.User;
+import com.jeeklee.loft.identity.domain.model.UserId;
 import com.jeeklee.loft.shared.exception.AbstractException;
 import com.jeeklee.loft.shared.exception.CommonErrorCode;
 import com.jeeklee.loft.shared.exception.ErrorCode;
@@ -31,6 +35,7 @@ import com.jeeklee.loft.studio.domain.model.StudioKind;
 import com.jeeklee.loft.studio.domain.model.StudioName;
 import com.jeeklee.loft.support.CommittedEventRecorder;
 import com.jeeklee.loft.support.IntegrationTest;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -61,7 +66,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ExtendWith(OutputCaptureExtension.class)
 class StudioAllocationServiceIT {
 
-    private static final MemberId ADMIN = member();
+    private static final MemberId ADMIN = new MemberId(uuid());
 
     @Autowired
     StudioApplicationService applications;
@@ -83,6 +88,9 @@ class StudioAllocationServiceIT {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    UserRepository users;
 
     @BeforeEach
     void clearEvents() {
@@ -401,8 +409,15 @@ class StudioAllocationServiceIT {
                 .isEqualTo(code);
     }
 
-    private static MemberId member() {
-        return new MemberId(uuid());
+    /** A member whose account exists: approve refuses a deleted applicant ({@code STU-040}). */
+    private MemberId member() {
+        String subject = "studio-" + uuid();
+        return new MemberId(users.save(User.register(
+                        new UserId(uuid()),
+                        new GoogleAccount(subject, subject + "@example.com", true),
+                        Instant.parse("2026-11-16T00:00:00Z")))
+                .id()
+                .value());
     }
 
     private static String uuid() {

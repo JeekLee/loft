@@ -18,6 +18,14 @@ public interface StudioMembers {
     }
 
     /**
+     * Whether {@code member}'s account still exists. The default asks {@link #namesOf}, whose result leaves deleted
+     * accounts out.
+     */
+    default boolean exists(MemberId member) {
+        return namesOf(java.util.List.of(member)).containsKey(member);
+    }
+
+    /**
      * The current name and tag of each of {@code members} whose account still exists, keyed by member. A deleted
      * account is missing from the result (the admin screens then show it as deleted, ruling R23). An account
      * without a nickname would be missing too, but cannot be a member here: the onboarding guard refuses every
