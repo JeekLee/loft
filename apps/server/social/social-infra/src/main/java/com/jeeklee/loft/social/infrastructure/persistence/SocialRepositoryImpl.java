@@ -29,6 +29,17 @@ class SocialRepositoryImpl implements SocialRepository {
                 me.value()));
     }
 
+    @Override
+    public boolean areFriends(UserId a, UserId b) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM loft.social_friendships WHERE user_low=LEAST(?::uuid,?::uuid) AND user_high=GREATEST(?::uuid,?::uuid))",
+                Boolean.class,
+                a.value(),
+                b.value(),
+                a.value(),
+                b.value()));
+    }
+
     public List<FriendRequest> requests(UserId me) {
         return jdbc.query(
                 "SELECT * FROM loft.social_friend_requests WHERE requester_id=? OR addressee_id=? ORDER BY created_at,requester_id,addressee_id",
